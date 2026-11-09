@@ -49,10 +49,7 @@ import {
 import {focusOutlineProps} from '../../../utils/focusOutline.stylex';
 import {Icon} from '../../../Icon';
 import {mergeRefs} from '../../../utils';
-import {
-  hasInteractiveAncestor,
-  hasTextSelection,
-} from '../../../hooks/useClickableContainer';
+import {shouldSuppressRowPress} from '../../rowPressGuard';
 import type {
   TablePlugin,
   TableColumn,
@@ -70,7 +67,6 @@ registerEnglishFallback(english);
 import {TableContext} from '../../TableContext';
 import {defaultCellRenderer} from '../../columnUtils';
 import {registerCountIndependentPlugin} from '../../tableRowContextUsage';
-import {reducedMotionTransform} from '../../../motion/reducedMotion.stylex';
 
 // =============================================================================
 // Types
@@ -86,16 +82,6 @@ export interface TableTreeRowMeta {
   hasChildren: boolean;
   /** Whether the row is currently expanded. */
   isExpanded: boolean;
-  /**
-   * 1-based position of the row in its complete sibling group.
-   * `useTableTreeState` supplies it.
-   */
-  posInSet?: number;
-  /**
-   * Number of rows in the row's complete sibling group.
-   * `useTableTreeState` counts the siblings in its `data`.
-   */
-  setSize?: number;
 }
 
 /**
@@ -379,10 +365,7 @@ const treeStyles = stylex.create({
   },
   chevronIcon: {
     transitionProperty: 'transform',
-    transitionDuration: {
-      default: `calc(150ms * ${reducedMotionTransform.factor})`,
-      '@media (prefers-reduced-motion: reduce)': '0s',
-    },
+    transitionDuration: '150ms',
   },
   // The RTL mirror is folded into each state's transform rather than living on
   // a parent span. Both are `transform`, so on one element the later value
@@ -828,21 +811,19 @@ export function useTableTreeData<T extends Record<string, unknown>>(
           htmlProps: {
             ...withRef.htmlProps,
             onClick: (event: React.MouseEvent<HTMLTableRowElement>) => {
-              // Don't hijack clicks on interactive cell content (the chevron
-              // already stops propagation, but a composed selection checkbox,
-              // link, or action button does not) or a text selection. Shared
-              // with `useClickableContainer` and the row-expansion plugin, so
-              // the three surfaces cannot drift apart on what counts as
-              // "this click belongs to something else".
+              // Don't hijack clicks on interactive cell content or a text
+              // selection. Shared with the row-expansion and activation
+              // plugins through one row-press guard, so the three surfaces
+              // cannot drift apart on what counts as "this click belongs to
+              // something else".
               const row = event.currentTarget;
-              const target = event.target;
-              if (!(target instanceof Element)) {
-                return;
-              }
-              if (target !== row && hasInteractiveAncestor(target, row)) {
-                return;
-              }
-              if (hasTextSelection(row)) {
+              if (
+                shouldSuppressRowPress(row, event.target, {
+                  nestedRow: false,
+                  readonlyScope: false,
+                  selection: 'contain',
+                })
+              ) {
                 return;
               }
               cfg.onToggleItem(item);
