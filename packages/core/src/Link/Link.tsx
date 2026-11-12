@@ -394,6 +394,7 @@ export function Link({
   const contentRef = useFocusAcrossSwap<HTMLElement>(undefined, {
     getFocusTarget: resolveLinkFocusTarget,
     restoreFocus: isDisabled,
+    isDisabled,
   });
   // Determine target and rel based on isExternalLink
   const {target, rel} = computeTargetAndRel(
