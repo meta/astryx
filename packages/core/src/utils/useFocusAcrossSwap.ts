@@ -51,8 +51,10 @@ export function useFocusAcrossSwap<T extends HTMLElement>(
   ref?: Ref<T>,
   {
     getFocusTarget,
+    restoreFocus = true,
   }: {
     getFocusTarget?: (node: T) => HTMLElement | null;
+    restoreFocus?: boolean;
   } = {},
 ): (node: T | null) => (() => void) | undefined {
   const focusedNodeRef = useRef<{
@@ -76,6 +78,7 @@ export function useFocusAcrossSwap<T extends HTMLElement>(
       const resolved = getFocusTarget ? getFocusTarget(node) : node;
       const target = isNativeTarget(resolved) ? resolved : null;
       if (
+        restoreFocus &&
         target?.isConnected &&
         outgoing !== null &&
         outgoing.target !== target &&
@@ -102,6 +105,6 @@ export function useFocusAcrossSwap<T extends HTMLElement>(
         release?.();
       };
     },
-    [ref, getFocusTarget],
+    [ref, getFocusTarget, restoreFocus],
   );
 }

@@ -43,13 +43,16 @@ function ContentExample({
   isDisabled,
   revision = 0,
   forwardedRef,
+  restoreFocus,
 }: {
   isDisabled: boolean;
   revision?: number;
   forwardedRef?: Ref<HTMLSpanElement>;
+  restoreFocus?: boolean;
 }) {
   const ref = useFocusAcrossSwap(forwardedRef, {
     getFocusTarget: getContentOwner,
+    restoreFocus,
   });
   return (
     <div key={`${isDisabled}-${revision}`} role="button" tabIndex={-1}>
@@ -157,6 +160,17 @@ describe('useFocusAcrossSwap', () => {
     unmount();
     expect(release).toHaveBeenCalledTimes(3);
     expect(ref).not.toHaveBeenCalledWith(null);
+  });
+
+  it('lets a caller limit restoration to the disabled replacement', () => {
+    const {rerender} = render(
+      <ContentExample isDisabled={false} restoreFocus={false} />,
+    );
+    screen.getByRole('button').focus();
+    rerender(<ContentExample isDisabled restoreFocus />);
+    expect(screen.getByRole('button')).toHaveFocus();
+    rerender(<ContentExample isDisabled={false} restoreFocus={false} />);
+    expect(screen.getByRole('button')).not.toHaveFocus();
   });
 
   it('restores focus when the replacement finds focus on the document root', () => {
