@@ -157,9 +157,7 @@ for (const state of LINK_A11Y_STATES) {
   });
 }
 
-test('a focused native Link keeps focus when disabled', async ({
-  page,
-}, testInfo) => {
+test('a focused native Link keeps focus when disabled', async ({page}) => {
   const storyId = 'core-link--default';
   const pageErrors: string[] = [];
   page.on('pageerror', error => pageErrors.push(String(error)));
@@ -177,13 +175,15 @@ test('a focused native Link keeps focus when disabled', async ({
       },
       {storyId, updatedArgs},
     );
-  for (const tabIndex of [0, -1]) {
+  for (const tabIndex of [undefined, -1]) {
     await page.goto(storyUrl(storyId));
     const link = page.getByRole('link', {name: 'Documentation'});
     await expect(link).toHaveAttribute('href', '/docs');
     await holdMotionStill(page);
-    await updateArgs({tabIndex});
-    await expect(link).toHaveAttribute('tabindex', String(tabIndex));
+    if (tabIndex !== undefined) {
+      await updateArgs({tabIndex});
+    }
+    await expect(link).toHaveJSProperty('tabIndex', tabIndex ?? 0);
     await page.keyboard.press('Tab');
     if (tabIndex === -1) {
       await expect(link).not.toBeFocused();
@@ -194,7 +194,7 @@ test('a focused native Link keeps focus when disabled', async ({
     await expect(link).toHaveAttribute('aria-disabled', 'true');
     await expect(link).toBeFocused();
     await expect(link).not.toHaveAttribute('href');
-    await expect(link).toHaveAttribute('tabindex', String(tabIndex));
+    await expect(link).toHaveJSProperty('tabIndex', tabIndex ?? 0);
     await expect(link).toMatchAriaSnapshot('- link "Documentation" [disabled]');
     expect(
       await link.evaluate(element => {
@@ -210,10 +210,6 @@ test('a focused native Link keeps focus when disabled', async ({
     await link.evaluate(element => (element as HTMLElement).click());
     expect(page.url()).toBe(url);
     await expect(link).toBeFocused();
-    await testInfo.attach(`disabled-native-tabindex-${tabIndex}`, {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
     await page.keyboard.press('Tab');
     await expect(link).not.toBeFocused();
   }

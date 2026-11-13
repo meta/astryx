@@ -321,7 +321,7 @@ function disabledAnchorProps(onKeyDown?: LinkKeyDownHandler) {
   } as const;
 }
 
-function resolveLinkFocusTarget(node: HTMLElement): HTMLElement | null {
+function getLinkFocusTarget(node: HTMLElement): HTMLElement | null {
   const root = node.closest('.astryx-link');
   const control = node.closest<HTMLElement>(
     'a,button,[role="link"],[role="button"],[tabindex]',
@@ -392,9 +392,7 @@ export function Link({
   const LinkComponent = useLinkComponent(as);
   const role = useInteractiveRole({href, onClick, isDisabled});
   const contentRef = useFocusAcrossSwap<HTMLElement>(undefined, {
-    getFocusTarget: resolveLinkFocusTarget,
-    restoreFocus: isDisabled,
-    isDisabled,
+    getFocusTarget: getLinkFocusTarget,
   });
   // Determine target and rel based on isExternalLink
   const {target, rel} = computeTargetAndRel(

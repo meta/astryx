@@ -51,18 +51,13 @@ export function useFocusAcrossSwap<T extends HTMLElement>(
   ref?: Ref<T>,
   {
     getFocusTarget,
-    restoreFocus = true,
-    isDisabled,
   }: {
     getFocusTarget?: (node: T) => HTMLElement | null;
-    restoreFocus?: boolean;
-    isDisabled?: boolean;
   } = {},
 ): (node: T | null) => (() => void) | undefined {
   const focusedNodeRef = useRef<{
     target: HTMLElement;
     source: T;
-    isDisabled: boolean | undefined;
   } | null>(null);
 
   // Activity keeps hidden DOM; its focus handoff must not survive a disconnect.
@@ -81,10 +76,8 @@ export function useFocusAcrossSwap<T extends HTMLElement>(
       const resolved = getFocusTarget ? getFocusTarget(node) : node;
       const target = isNativeTarget(resolved) ? resolved : null;
       if (
-        restoreFocus &&
         target?.isConnected &&
         outgoing !== null &&
-        (isDisabled === undefined || outgoing.isDisabled !== isDisabled) &&
         outgoing.target !== target &&
         !outgoing.target.isConnected &&
         !wasHidden(outgoing.source) &&
@@ -95,9 +88,7 @@ export function useFocusAcrossSwap<T extends HTMLElement>(
       const release = mergeRefs<T>(ref)(node);
       return () => {
         const outgoing =
-          target && ownsFocus(target)
-            ? {target, source: node, isDisabled}
-            : null;
+          target && ownsFocus(target) ? {target, source: node} : null;
         focusedNodeRef.current = outgoing;
         if (outgoing) {
           // Descendant refs can detach without disconnecting this hook's Effect.
@@ -111,6 +102,6 @@ export function useFocusAcrossSwap<T extends HTMLElement>(
         release?.();
       };
     },
-    [ref, getFocusTarget, restoreFocus, isDisabled],
+    [ref, getFocusTarget],
   );
 }

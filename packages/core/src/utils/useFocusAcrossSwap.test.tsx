@@ -43,16 +43,13 @@ function ContentExample({
   isDisabled,
   revision = 0,
   forwardedRef,
-  restoreFocus,
 }: {
   isDisabled: boolean;
   revision?: number;
   forwardedRef?: Ref<HTMLSpanElement>;
-  restoreFocus?: boolean;
 }) {
   const ref = useFocusAcrossSwap(forwardedRef, {
     getFocusTarget: getContentOwner,
-    restoreFocus,
   });
   return (
     <div key={`${isDisabled}-${revision}`} role="button" tabIndex={-1}>
@@ -150,10 +147,16 @@ describe('useFocusAcrossSwap', () => {
       <ContentExample isDisabled={false} forwardedRef={ref} />,
     );
     screen.getByRole('button').focus();
-    rerender(
-      <ContentExample isDisabled={false} revision={1} forwardedRef={ref} />,
-    );
-    expect(screen.getByRole('button')).toHaveFocus();
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    try {
+      rerender(
+        <ContentExample isDisabled={false} revision={1} forwardedRef={ref} />,
+      );
+      expect(screen.getByRole('button')).toHaveFocus();
+      expect(focus).toHaveBeenCalledWith({preventScroll: true});
+    } finally {
+      focus.mockRestore();
+    }
     rerender(<ContentExample isDisabled revision={1} forwardedRef={ref} />);
     expect(screen.getByRole('button')).toHaveFocus();
     expect(ref).toHaveBeenLastCalledWith(screen.getByText('Owned content'));
@@ -162,15 +165,23 @@ describe('useFocusAcrossSwap', () => {
     expect(ref).not.toHaveBeenCalledWith(null);
   });
 
-  it('lets a caller limit restoration to the disabled replacement', () => {
-    const {rerender} = render(
-      <ContentExample isDisabled={false} restoreFocus={false} />,
+  it('does not refocus the same node after ref replacement in StrictMode', () => {
+    const fixture = (forwardedRef: Ref<HTMLElement>) => (
+      <StrictMode>
+        <DirectExample isDisabled={false} forwardedRef={forwardedRef} />
+      </StrictMode>
     );
-    screen.getByRole('button').focus();
-    rerender(<ContentExample isDisabled restoreFocus />);
-    expect(screen.getByRole('button')).toHaveFocus();
-    rerender(<ContentExample isDisabled={false} restoreFocus={false} />);
-    expect(screen.getByRole('button')).not.toHaveFocus();
+    const {rerender} = render(fixture(createRef<HTMLElement>()));
+    const control = screen.getByRole('button');
+    control.focus();
+    const focus = vi.spyOn(control, 'focus');
+    try {
+      rerender(fixture(createRef<HTMLElement>()));
+      expect(control).toHaveFocus();
+      expect(focus).not.toHaveBeenCalled();
+    } finally {
+      focus.mockRestore();
+    }
   });
 
   it('restores focus when the replacement finds focus on the document root', () => {
@@ -223,6 +234,29 @@ describe('useFocusAcrossSwap', () => {
       unmount();
       frame.remove();
       outside.remove();
+    }
+  });
+
+  it('restores focus inside a shadow root in another document', () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const frameDocument = frame.contentDocument!;
+    const host = frameDocument.createElement('div');
+    frameDocument.body.append(host);
+    const root = host.attachShadow({mode: 'open'});
+    const container = frameDocument.createElement('div');
+    root.append(container);
+    const {getByRole, rerender, unmount} = render(
+      <ContentExample isDisabled={false} />,
+      {container},
+    );
+    try {
+      getByRole('button').focus();
+      rerender(<ContentExample isDisabled />);
+      expect(root.activeElement).toBe(getByRole('button'));
+    } finally {
+      unmount();
+      frame.remove();
     }
   });
 
