@@ -108,13 +108,17 @@ import {useInputContainer} from '../hooks/useInputContainer';
 import {useInputStatusIcon} from '../hooks/useInputStatusIcon';
 import {useResolvedRequired} from '../hooks/useResolvedRequired';
 import {useInputGroup} from '../InputGroup/InputGroupContext';
-import {InputGroupInternalContext} from '../InputGroup/InputGroupInternalContext';
+import {
+  InputGroupInternalContext,
+  useIsMemberInvalid,
+} from '../InputGroup/InputGroupInternalContext';
 import {
   LabelFieldHostContext,
   labelFieldControlProps,
   labelFieldLineStyles,
   labelFieldStyles,
 } from '../SelectableCard/labelFieldHost';
+import type {BaseProps} from '../BaseProps';
 import {
   type FieldInputBaseProps,
   useFieldInputStyling,
@@ -374,6 +378,7 @@ export function TextInput({
   const labelFieldHost = use(LabelFieldHostContext);
   // Inside a labelField the field shows no status; the group shows it.
   const status = labelFieldHost ? undefined : statusProp;
+  const isMemberInvalid = useIsMemberInvalid(status);
   const isDisabled =
     isDisabledProp ||
     inputGroupState.isDisabled ||
@@ -611,7 +616,7 @@ export function TextInput({
           undefined
         }
         aria-required={isEffectivelyRequired ? 'true' : undefined}
-        aria-invalid={status?.type === 'error' ? 'true' : undefined}
+        aria-invalid={isMemberInvalid ? 'true' : undefined}
         aria-busy={isBusy || undefined}
         aria-labelledby={inputLabelledBy}
         {...stylex.props(styles.input, isDisabled && styles.inputDisabled)}
