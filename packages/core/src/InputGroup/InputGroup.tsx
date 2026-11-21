@@ -263,12 +263,14 @@ export function InputGroup({
     () => ({isInGroup: true as const, labelID, describedByIDs}),
     [labelID, describedByIDs],
   );
+  const isInvalid = status?.type === 'error';
   const internalContextValue = useMemo(
     () => ({
       isDisabled,
+      isInvalid,
       memberRejections: {held, shownMemberID, statusKey, hold},
     }),
-    [isDisabled, held, shownMemberID, statusKey, hold],
+    [isDisabled, isInvalid, held, shownMemberID, statusKey, hold],
   );
 
   return (
