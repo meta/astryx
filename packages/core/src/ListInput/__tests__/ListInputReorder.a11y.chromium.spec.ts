@@ -2,7 +2,7 @@
 
 /**
  * @file ListInputReorder.a11y.chromium.spec.ts
- * @input The Lab/ListInput › Tag Options and Reorder Handle Options stories
+ * @input The Core/ListInput › Tag Options and Reorder Handle Options stories
  *   and the A11y/ListInput › Fixed record fixture in a built Storybook. Real
  *   Chromium touch input (CDP) and keys on a phone viewport
  * @output Browser evidence that on a touch screen a keyboard move slides the
@@ -67,7 +67,7 @@ async function movingRecords(page: Page) {
       ),
   );
 }
-const STORY = 'lab-listinput--tag-options';
+const STORY = 'core-listinput--tag-options';
 
 test('on a touch screen a keyboard move slides the two records it swaps', async ({
   page,
@@ -398,7 +398,7 @@ test.describe('a finger on the reorder handle', () => {
     isClipped = false,
   ) {
     await page.goto(
-      `${storybook.origin}/iframe.html?id=lab-listinput--reorder-handle-options&viewMode=story&args=placement:${placement};revealBehavior:${revealBehavior}`,
+      `${storybook.origin}/iframe.html?id=core-listinput--reorder-handle-options&viewMode=story&args=placement:${placement};revealBehavior:${revealBehavior}`,
     );
     const handle = page.locator(HANDLE).first();
     await handle.waitFor();
