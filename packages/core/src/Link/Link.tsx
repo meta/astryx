@@ -380,7 +380,6 @@ export function Link({
   className,
   style,
   ref,
-  tabIndex,
   ...props
 }: LinkProps) {
   // Constant marker props; the hook's only effect is installing the shared
@@ -452,7 +451,6 @@ export function Link({
       <button
         ref={ref as React.Ref<HTMLButtonElement>}
         type="button"
-        tabIndex={tabIndex}
         onClick={onClick}
         {...(isDisabled ? undefined : pressable)}
         aria-label={label || undefined}
@@ -491,7 +489,6 @@ export function Link({
       <a
         ref={ref as React.Ref<HTMLAnchorElement>}
         aria-label={label || undefined}
-        tabIndex={tabIndex ?? 0}
         {...mergeProps(
           themeProps('link', {color}),
           focusOutlineProps.focusVisible(
@@ -508,6 +505,7 @@ export function Link({
           style,
         )}
         {...props}
+        tabIndex={props.tabIndex ?? 0}
         {...reflectedAttributes}
         {...disabledAnchorProps(props.onKeyDown)}>
         {sharedContent}
@@ -524,7 +522,7 @@ export function Link({
         {...(isDisabled ? undefined : pressable)}
         aria-label={label || undefined}
         aria-disabled={isDisabled || undefined}
-        tabIndex={tabIndex}
+        tabIndex={isDisabled ? -1 : undefined}
         {...mergeProps(
           themeProps('link', {color}),
           focusOutlineProps.focusVisible(

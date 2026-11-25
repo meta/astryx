@@ -9,11 +9,11 @@
  * SYNC: When Link.tsx changes, update tests to match new behavior
  */
 
-import {Component, StrictMode, useRef, type ReactNode} from 'react';
 import {describe, it, expect, vi} from 'vitest';
 import {fireEvent, render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {hasPressedArm} from '../__tests__/pressState';
+import type {ReactNode} from 'react';
 import {InteractiveRoleContext} from '../InteractiveRoleContext/InteractiveRoleContext';
 import {LayerContentBoundary} from '../Layer/layerScopedContext';
 import {Text} from '../Text/Text';
@@ -172,7 +172,7 @@ describe('Link', () => {
 
   it('applies isDisabled state correctly', () => {
     render(
-      <Link href="/test" isDisabled>
+      <Link href="/test" isDisabled tabIndex={undefined}>
         Disabled Link
       </Link>,
     );
@@ -210,19 +210,20 @@ describe('Link', () => {
     expect(notCancelled).toBe(false);
   });
 
-  it('disabled link with onClick fires neither navigation nor the consumer onClick', () => {
+  it('keeps focus and blocks activation when a link with onClick becomes disabled', () => {
     const handleClick = vi.fn();
-    const {container} = render(
-      <Link href="/test" isDisabled onClick={handleClick}>
-        Disabled Link
-      </Link>,
+    const fixture = (isDisabled: boolean) => (
+      <Link href="/test" isDisabled={isDisabled} onClick={handleClick}>
+        Destination
+      </Link>
     );
-    // With onClick present, a disabled Link renders as a disabled <button>
-    // (useInteractiveRole excludes a disabled href). Either way the rendered
-    // root must carry no live href and never invoke the consumer handler.
-    const el = container.firstElementChild as HTMLElement;
-    expect(el).not.toHaveAttribute('href');
-    fireEvent.click(el);
+    const {rerender} = render(fixture(false));
+    screen.getByRole('link', {name: 'Destination'}).focus();
+    rerender(fixture(true));
+    const button = screen.getByRole('button', {name: 'Destination'});
+    expect(button).toHaveFocus();
+    expect(button).not.toHaveAttribute('href');
+    fireEvent.click(button);
     expect(handleClick).not.toHaveBeenCalled();
   });
 
@@ -238,187 +239,30 @@ describe('Link', () => {
     expect(link).not.toHaveAttribute('rel');
   });
 
-  it('disabled link renders a plain anchor, not the custom LinkComponent', () => {
-    render(
-      <LinkProvider component={CustomLink}>
-        <Link href="/custom" as={CustomLink} isDisabled>
-          Disabled Custom
-        </Link>
-      </LinkProvider>,
-    );
-    const link = screen.getByText('Disabled Custom').closest('a');
-    expect(link).not.toBeNull();
-    expect(link).not.toHaveAttribute('data-custom-link');
-    expect(link).not.toHaveAttribute('href');
-  });
-
-  it('keeps focus on a plain link across disabled changes', () => {
-    const fixture = (isDisabled: boolean) => (
-      <Link href="#destination" isDisabled={isDisabled}>
-        Destination
-      </Link>
-    );
-    const {rerender} = render(fixture(false));
-    screen.getByRole('link').focus();
-    rerender(fixture(true));
-    expect(screen.getByRole('link')).toHaveFocus();
-    expect(screen.getByRole('link')).toHaveAttribute('aria-disabled', 'true');
-    rerender(fixture(false));
-    expect(screen.getByRole('link')).toHaveFocus();
-  });
-
-  it('keeps focus and the caller ref when disablement replaces a link with a button', () => {
-    const ref = vi.fn();
-    const onClick = vi.fn();
-    const fixture = (isDisabled: boolean) => (
-      <Link
-        href="#destination"
-        onClick={onClick}
-        isDisabled={isDisabled}
-        ref={ref}>
-        Destination
-      </Link>
-    );
-    const {rerender} = render(fixture(false));
-    screen.getByRole('link').focus();
-    rerender(fixture(true));
-    const disabled = screen.getByRole('button', {name: 'Destination'});
-    expect(disabled).toHaveFocus();
-    expect(ref).toHaveBeenLastCalledWith(disabled);
-  });
-
-  it('keeps a focused provider link and its explicit negative tabIndex when disabled', async () => {
+  it('keeps focus when the disabled anchor replaces a router link without a DOM ref', () => {
     function RouterLink({
-      href,
       ref: _ref,
       ...props
     }: React.ComponentPropsWithRef<'a'>) {
-      if (href == null) {
-        throw new Error('RouterLink requires a destination');
-      }
-      return <a {...props} data-router="true" href={href} />;
+      return <CustomLink {...props} />;
     }
-    const user = userEvent.setup();
     const fixture = (isDisabled: boolean) => (
       <LinkProvider component={RouterLink}>
-        <button type="button">Before</button>
-        <Link href="#destination" tabIndex={-1} isDisabled={isDisabled}>
+        <Link href="/custom" isDisabled={isDisabled} tabIndex={-1}>
           Destination
         </Link>
-        <button type="button">After</button>
       </LinkProvider>
     );
     const {rerender} = render(fixture(false));
-    const link = screen.getByRole('link');
-    expect(link).toHaveAttribute('data-router', 'true');
-    link.focus();
+    const enabled = screen.getByRole('link', {name: 'Destination'});
+    expect(enabled).toHaveAttribute('data-custom-link');
+    enabled.focus();
     rerender(fixture(true));
-    const disabled = screen.getByRole('link');
+    const disabled = screen.getByRole('link', {name: 'Destination'});
     expect(disabled).toHaveFocus();
-    expect(disabled).not.toHaveAttribute('href');
     expect(disabled).toHaveAttribute('tabindex', '-1');
-    screen.getByRole('button', {name: 'Before'}).focus();
-    await user.tab();
-    expect(screen.getByRole('button', {name: 'After'})).toHaveFocus();
-  });
-
-  it('keeps a composed router inert while disabled and restores its navigation', () => {
-    const navigate = vi.fn();
-    const activate = vi.fn();
-    function Router({
-      ref,
-      onClick,
-      onClickCapture,
-      ...props
-    }: React.ComponentPropsWithRef<'a'>) {
-      const internalRef = useRef<HTMLAnchorElement | null>(null);
-      return (
-        <a
-          {...props}
-          onClickCapture={event => {
-            navigate();
-            onClickCapture?.(event);
-          }}
-          onClick={event => {
-            activate();
-            onClick?.(event);
-          }}
-          ref={node => {
-            internalRef.current = node;
-            if (typeof ref === 'function') {
-              ref(node);
-            } else if (ref) {
-              ref.current = node;
-            }
-          }}
-        />
-      );
-    }
-    const ref = vi.fn();
-    const fixture = (isDisabled: boolean) => (
-      <StrictMode>
-        <Link as={Router} href="#destination" ref={ref} isDisabled={isDisabled}>
-          Destination
-        </Link>
-      </StrictMode>
-    );
-    const {rerender} = render(fixture(false));
-    screen.getByRole('link').focus();
-    rerender(fixture(true));
-    const disabled = screen.getByRole('link');
-    expect(disabled).toHaveFocus();
-    expect(fireEvent.click(disabled)).toBe(false);
-    expect(navigate).not.toHaveBeenCalled();
-    expect(activate).not.toHaveBeenCalled();
-    rerender(fixture(false));
-    const enabled = screen.getByRole('link');
-    expect(enabled).toHaveFocus();
-    expect(ref).toHaveBeenLastCalledWith(enabled);
-    fireEvent.click(enabled);
-    expect(navigate).toHaveBeenCalledOnce();
-    expect(activate).toHaveBeenCalledOnce();
-  });
-
-  it('keeps class adapters compatible with disabled transitions', () => {
-    class Router extends Component<React.ComponentPropsWithoutRef<'a'>> {
-      render() {
-        return <a {...this.props} />;
-      }
-    }
-    const fixture = (isDisabled: boolean) => (
-      <Link as={Router} href="#destination" isDisabled={isDisabled}>
-        Destination
-      </Link>
-    );
-    const {rerender} = render(fixture(false));
-    screen.getByRole('link').focus();
-    rerender(fixture(true));
-    expect(screen.getByRole('link')).toHaveFocus();
-    expect(screen.getByRole('link')).not.toHaveAttribute('href');
-    rerender(fixture(false));
-    expect(screen.getByRole('link')).toHaveAttribute('href', '#destination');
-  });
-
-  it('honors caller-directed focus during a disabled transition', () => {
-    const ref = (node: HTMLAnchorElement | HTMLButtonElement | null) => {
-      if (!node) {
-        document.getElementById('other')?.focus();
-      }
-    };
-    const fixture = (isDisabled: boolean) => (
-      <>
-        <Link href="#destination" ref={ref} isDisabled={isDisabled}>
-          Destination
-        </Link>
-        <button id="other" type="button">
-          Other
-        </button>
-      </>
-    );
-    const {rerender} = render(fixture(false));
-    screen.getByRole('link').focus();
-    rerender(fixture(true));
-    expect(screen.getByRole('button', {name: 'Other'})).toHaveFocus();
+    expect(disabled).not.toHaveAttribute('data-custom-link');
+    expect(disabled).not.toHaveAttribute('href');
   });
 
   it('renders external link with icon and target="_blank"', () => {

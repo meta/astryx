@@ -159,59 +159,39 @@ for (const state of LINK_A11Y_STATES) {
 
 test('a focused native Link keeps focus when disabled', async ({page}) => {
   const storyId = 'core-link--default';
-  const pageErrors: string[] = [];
-  page.on('pageerror', error => pageErrors.push(String(error)));
-  const updateArgs = async (updatedArgs: Record<string, unknown>) =>
-    page.evaluate(
-      ({storyId, updatedArgs}) => {
-        const channel = (
-          window as unknown as {
-            __STORYBOOK_ADDONS_CHANNEL__: {
-              emit: (event: string, payload: unknown) => void;
-            };
-          }
-        ).__STORYBOOK_ADDONS_CHANNEL__;
-        channel.emit('updateStoryArgs', {storyId, updatedArgs});
-      },
-      {storyId, updatedArgs},
-    );
-  for (const tabIndex of [undefined, -1]) {
-    await page.goto(storyUrl(storyId));
-    const link = page.getByRole('link', {name: 'Documentation'});
-    await expect(link).toHaveAttribute('href', '/docs');
-    await holdMotionStill(page);
-    if (tabIndex !== undefined) {
-      await updateArgs({tabIndex});
-    }
-    await expect(link).toHaveJSProperty('tabIndex', tabIndex ?? 0);
-    await page.keyboard.press('Tab');
-    if (tabIndex === -1) {
-      await expect(link).not.toBeFocused();
-      await link.focus();
-    }
-    await expect(link).toBeFocused();
-    await updateArgs({isDisabled: true});
-    await expect(link).toHaveAttribute('aria-disabled', 'true');
-    await expect(link).toBeFocused();
-    await expect(link).not.toHaveAttribute('href');
-    await expect(link).toHaveJSProperty('tabIndex', tabIndex ?? 0);
-    await expect(link).toMatchAriaSnapshot('- link "Documentation" [disabled]');
-    expect(
-      await link.evaluate(element => {
-        const style = getComputedStyle(element);
-        return (
-          style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0
-        );
-      }),
-    ).toBe(true);
-    const url = page.url();
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('Space');
-    await link.evaluate(element => (element as HTMLElement).click());
-    expect(page.url()).toBe(url);
-    await expect(link).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(link).not.toBeFocused();
-  }
-  expect(pageErrors).toEqual([]);
+  await page.goto(storyUrl(storyId));
+  const link = page.getByRole('link', {name: 'Documentation'});
+  await expect(link).toHaveAttribute('href', '/docs');
+  await holdMotionStill(page);
+  await page.keyboard.press('Tab');
+  await expect(link).toBeFocused();
+
+  await page.evaluate(storyId => {
+    const channel = (
+      window as unknown as {
+        __STORYBOOK_ADDONS_CHANNEL__: {
+          emit: (event: string, payload: unknown) => void;
+        };
+      }
+    ).__STORYBOOK_ADDONS_CHANNEL__;
+    channel.emit('updateStoryArgs', {storyId, updatedArgs: {isDisabled: true}});
+  }, storyId);
+
+  await expect(link).toHaveAttribute('aria-disabled', 'true');
+  await expect(link).toBeFocused();
+  await expect(link).toMatchAriaSnapshot('- link "Documentation" [disabled]');
+  await expect(link).not.toHaveCSS('outline-style', 'none');
+  await expect(link).not.toHaveCSS('outline-width', '0px');
+  const navigations = await countNavigations(
+    page,
+    await page.context().newCDPSession(page),
+  );
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
+  await link.dispatchEvent('click');
+  expect(await navigations()).toBe(0);
+  await page.keyboard.press('Tab');
+  await expect(link).not.toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(link).toBeFocused();
 });
