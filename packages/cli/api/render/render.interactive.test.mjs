@@ -3,9 +3,9 @@
 /**
  * @file Tests for the page's script in a rendered file: every render carries
  * the page's own script, which draws the live page over its markup in a
- * browser, and the file stays one self-describing, reversible file. Also how
- * the render refuses when esbuild, the CLI's dependency that builds the
- * script, is missing.
+ * browser, and the file stays one self-describing, reversible file. Also
+ * which esbuild builds the script, the CLI's esbuild-wasm included, and how
+ * the render refuses when no esbuild can.
  */
 
 import * as fs from 'node:fs';
@@ -22,7 +22,8 @@ import {
   SOURCE_TYPE,
 } from '../../foundation/render/source-block.mjs';
 import {ROOT_ID, scriptSafe} from '../../foundation/render/client-bundle.mjs';
-import {findEsbuild} from '../../foundation/render/esbuild-dependency.mjs';
+import {CLI_DIR, findEsbuild} from '../../foundation/render/esbuild-dependency.mjs';
+import {findInstalledPackage} from '../../foundation/fs/paths.mjs';
 import {CARRY_ATTR, RenderError, renderPage} from '../../foundation/render/render-page.mjs';
 import {cliVersion} from '../../foundation/integrations/cli-peer-version.mjs';
 import {runCli} from '../../test-utils/run-cli.mjs';
@@ -2057,6 +2058,38 @@ describe('esbuild, which builds the script', () => {
       fs.rmSync(cliDir, {recursive: true, force: true});
     }
   });
+
+  it("builds the page's script with the CLI's esbuild-wasm when no native esbuild is in range", async () => {
+    // A CLI folder that holds only the real esbuild-wasm, as an install
+    // without a native esbuild does; the fixture project has none either.
+    const cliDir = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-wasm-only-'));
+    try {
+      fs.writeFileSync(
+        path.join(cliDir, 'package.json'),
+        JSON.stringify({dependencies: {'esbuild-wasm': '^0.28.2'}}),
+      );
+      fs.mkdirSync(path.join(cliDir, 'node_modules'));
+      fs.symlinkSync(
+        /** @type {string} */ (findInstalledPackage(CLI_DIR, 'esbuild-wasm')),
+        path.join(cliDir, 'node_modules', 'esbuild-wasm'),
+        process.platform === 'win32' ? 'junction' : 'dir',
+      );
+      const page = await renderPage(path.join(dir, 'src/counter.tsx'), {
+        esbuildFrom: cliDir,
+        output: path.join(dir, 'wasm.html'),
+        cwd: dir,
+      });
+      expect(page.esbuild).toMatchObject({
+        build: 'esbuild-wasm',
+        version: expect.stringMatching(/^0\.28\.\d+$/),
+        reason: 'no native esbuild satisfying ^0.28.2 is installed',
+      });
+      expect(page.scriptBytes).toBeGreaterThan(10_000);
+      expect(page.scriptModules).toBeGreaterThan(3);
+    } finally {
+      fs.rmSync(cliDir, {recursive: true, force: true});
+    }
+  }, 120_000);
 
   it('never comes up in doctor, installed or not', async () => {
     put(
