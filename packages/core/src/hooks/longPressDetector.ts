@@ -5,7 +5,8 @@
  * @input The long-press numbers (motion/uikit/longPress.ts) and touch events
  * @output createLongPressDetector(): one long press at a time, timed on the
  *   touch events' clock, with no React. A press that fires claims the press
- *   that is down (utils/pressClaim.ts).
+ *   that is down (utils/pressClaim.ts), and a touch press that fired cancels
+ *   its lift and arms the click guard (utils/clickGuard.ts).
  * @position Internal; the core of useLongPress and useLongPressDetector
  *   (useLongPress.ts). Not in the hooks entry.
  *
@@ -17,6 +18,8 @@ import {
   LONG_PRESS_DURATION_MS,
 } from '../motion/uikit/longPress';
 import {clockOf, timeOn, type EventClock} from '../utils/inputAge';
+import {armClickGuard} from '../utils/clickGuard';
+import {isDocument} from '../utils/nodeType';
 import {claimPress} from '../utils/pressClaim';
 
 // The hold is a deadline on the touch events' timestamps, on the clock of the
@@ -63,6 +66,10 @@ export interface LongPressTouchEvent {
   };
   readonly timeStamp: number;
   readonly view?: unknown;
+  /** False for a touch cancel, which has no default to prevent. */
+  readonly cancelable?: boolean;
+  /** The lift's, for a touch press that fired: its tap is cancelled. */
+  readonly preventDefault?: () => void;
 }
 
 /** @internal One detector: start a press, report its touches, or drop it. */
@@ -76,7 +83,10 @@ export interface LongPressDetector {
   touchStart: (event: LongPressTouchEvent) => void;
   /** A touch moved: past the tolerance the press is off. */
   touchMove: (event: LongPressTouchEvent) => void;
-  /** The lift or the cancel. A press it is stamped past reports first. */
+  /**
+   * The lift or the cancel. A press it is stamped past reports first, and the
+   * lift of a touch press that fired is cancelled.
+   */
   touchEnd: (event?: LongPressTouchEvent) => void;
   /**
    * Report the pointer's new position. Past the tolerance the press is off.
@@ -102,6 +112,10 @@ export function createLongPressDetector(
   let deadline: number | null = null;
   let clock: EventClock | null = null;
   let pressTolerance: LongPressTolerance | null = null;
+  // The pending press began with a touch, not by hand.
+  let touchPress = false;
+  // A touch press fired, so its lift is cancelled when it comes.
+  let liftClaimed = false;
 
   const cancel = () => {
     if (timer != null) {
@@ -118,6 +132,7 @@ export function createLongPressDetector(
     if (at == null) {
       return;
     }
+    liftClaimed = touchPress;
     cancel();
     // The press acted, so its lift is not a tap: a box under the finger adds
     // no click of its own.
@@ -144,6 +159,7 @@ export function createLongPressDetector(
       return;
     }
     cancel();
+    liftClaimed = false;
     const delayMs = options.delayMs ?? DEFAULT_DELAY_MS;
     from = {x: point.x, y: point.y};
     pressTolerance = tolerance ?? null;
@@ -194,6 +210,7 @@ export function createLongPressDetector(
 
   return {
     start(point, tolerance) {
+      touchPress = false;
       begin(point, tolerance, undefined);
     },
     touchStart(event) {
@@ -209,6 +226,7 @@ export function createLongPressDetector(
       const touch = event.touches[0];
       const touchClock = clockOf(event);
       const at = timeOn(touchClock, event.timeStamp);
+      touchPress = true;
       begin(
         {x: touch.clientX, y: touch.clientY},
         undefined,
@@ -232,7 +250,21 @@ export function createLongPressDetector(
     },
     touchEnd(event) {
       fireIfDue(event);
+      const claimed = liftClaimed;
+      liftClaimed = false;
       cancel();
+      // The press acted, so its lift is not a tap. The browser saw no long
+      // press of its own and would click what is under the finger. The lift
+      // is cancelled, and the click guard takes the late mouse events and the
+      // click that WebKit can still send (utils/clickGuard.ts).
+      if (claimed && event?.cancelable === true) {
+        event.preventDefault?.();
+        const doc = (event.view as {document?: unknown} | null | undefined)
+          ?.document;
+        if (isDocument(doc)) {
+          armClickGuard(doc, {takesLateMouse: true});
+        }
+      }
     },
     moveTo,
     cancel,
