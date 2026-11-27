@@ -11,7 +11,8 @@
  * branch, so the classifier was never fed and every pull request ran full lint.
  * These cases run the real step script
  * and the real classifier with real git, checked out the way the workflow
- * checks out.
+ * checks out. They also pin the heap that the Lint job and the root lint
+ * scripts give ESLint.
  */
 
 import {execFileSync, spawnSync} from 'node:child_process';
@@ -210,6 +211,24 @@ describe('required lint routing', () => {
       steps.find(step => step.name === 'Check the comment-provenance baseline')
         .env.NODE_OPTIONS,
     ).toBe(eslint.env.NODE_OPTIONS);
+  });
+
+  it("gives the root lint scripts the Lint job's heap, as a node flag", () => {
+    // A local `pnpm lint` has no workflow env, so the script itself names the
+    // heap. A shell `NODE_OPTIONS=` prefix would not run on Windows.
+    const heap = steps
+      .find(step => step.name === 'Run ESLint')
+      .env.NODE_OPTIONS.match(/--max-old-space-size=(\d+)/)[1];
+    const {scripts} = JSON.parse(
+      fs.readFileSync(path.join(root, 'package.json'), 'utf8'),
+    );
+    for (const name of ['lint', 'lint:strict']) {
+      const script = scripts[name];
+      // The heap goes to the Node process that runs ESLint, as a flag.
+      expect(script).toMatch(/\bnode --max-old-space-size=\d+ \S*eslint\S*/);
+      expect(script.match(/--max-old-space-size=(\d+)/)?.[1]).toBe(heap);
+      expect(script).not.toContain('NODE_OPTIONS=');
+    }
   });
 
   it('checks the comment-provenance baseline in full lint, and a baseline-only change runs it', () => {
