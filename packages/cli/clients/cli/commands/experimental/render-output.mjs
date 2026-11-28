@@ -99,6 +99,11 @@ export function printRendered(d, run) {
       ...(d.notCarried?.length ? {notCarried: fileList(d.notCarried)} : {}),
       stylesheets: d.stylesheets.join(', ') || 'none',
       scriptModules: d.scriptModules,
+      // Which esbuild built the script, and why: esbuild-wasm builds about
+      // twice as slowly, so a slow export says so here.
+      ...(d.esbuild
+        ? {esbuild: `${[d.esbuild.build, d.esbuild.version].filter(Boolean).join(' ')} (${d.esbuild.reason})`}
+        : {}),
     }),
     // Each image not fetched prints its own `url` and `reason`, as the
     // JSON's `remoteImages.failed` lists them, for the first ten; the JSON
