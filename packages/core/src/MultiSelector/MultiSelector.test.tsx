@@ -43,6 +43,7 @@ import {
   type ComponentProps,
 } from 'react';
 import {createPortal} from 'react-dom';
+import {renderToString} from 'react-dom/server';
 import {Dialog} from '../Dialog/Dialog';
 import {Icon} from '../Icon';
 import {InternationalizationProvider} from '../i18n';
@@ -89,6 +90,20 @@ function generateThemeTestCSS(theme: Parameters<typeof generateThemeCSS>[0]) {
 // Module-level constants to satisfy @eslint-react/no-unstable-default-props.
 const ANNOUNCE_OPTIONS = ['Apple', 'Banana', 'Orange'] as const;
 const EMPTY_VALUE: string[] = [];
+
+/** The text of an element, without its hidden measurement copies. */
+function shownText(element: HTMLElement): string {
+  const copy = element.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll('[aria-hidden="true"]').forEach(node => node.remove());
+  return copy.textContent ?? '';
+}
+
+/** The labels of the badges a trigger shows, without its measurement copy. */
+function shownBadgeText(trigger: HTMLElement): string[] {
+  return [...trigger.querySelectorAll<HTMLElement>('.astryx-badge')]
+    .filter(badge => badge.closest('[aria-hidden="true"]') == null)
+    .map(badge => badge.textContent ?? '');
+}
 
 function politeRegion(): HTMLElement | null {
   return document.querySelector('[data-astryx-live-region="polite"]');
@@ -589,6 +604,67 @@ describe('MultiSelector', () => {
     expect(screen.getByText('3 weitere')).toBeInTheDocument();
   });
 
+  describe('badges that do not fit', () => {
+    const FIVE = ['Apple', 'Banana', 'Orange', 'Pear', 'Plum'];
+
+    it('server-renders maxBadges badges and the count of the rest', () => {
+      const host = document.createElement('div');
+      host.innerHTML = renderToString(
+        <MultiSelector
+          label="Fruit"
+          options={FIVE}
+          value={FIVE}
+          onChange={() => {}}
+          triggerDisplay="badges"
+          maxBadges={2}
+        />,
+      );
+      const trigger = host.querySelector<HTMLElement>('[role="combobox"]');
+      expect(trigger).not.toBeNull();
+      expect(shownBadgeText(trigger!)).toEqual(['Apple', 'Banana']);
+      expect(shownText(trigger!)).toContain('+3');
+    });
+
+    it('folds the badges past the trigger width into the count, which names every hidden value', async () => {
+      // jsdom has no layout: each badge is 50px, the count 20px, and the row
+      // 75px, so one badge and the count fit.
+      const widths = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          if (this.classList.contains('astryx-badge')) {
+            return 50;
+          }
+          if (
+            this.previousElementSibling?.getAttribute('aria-hidden') === 'true'
+          ) {
+            return 75;
+          }
+          if (/^\+\d/.test((this.textContent ?? '').trim())) {
+            return 20;
+          }
+          return 0;
+        });
+      try {
+        render(
+          <MultiSelector
+            label="Fruit"
+            options={FIVE}
+            value={FIVE}
+            onChange={() => {}}
+            triggerDisplay="badges"
+            maxBadges={3}
+          />,
+        );
+        const trigger = screen.getByRole('combobox');
+        await act(async () => {});
+        expect(shownBadgeText(trigger)).toEqual(['Apple']);
+        expect(shownText(trigger)).toContain('+4');
+      } finally {
+        widths.mockRestore();
+      }
+    });
+  });
+
   it('formats the labels display with formatValue', () => {
     render(
       <MultiSelector
@@ -615,9 +691,10 @@ describe('MultiSelector', () => {
       />,
     );
     expect(screen.queryByText('formatted')).not.toBeInTheDocument();
-    const trigger = within(screen.getByRole('combobox'));
-    expect(trigger.getByText('Apple')).toBeInTheDocument();
-    expect(trigger.getByText('Banana')).toBeInTheDocument();
+    expect(shownBadgeText(screen.getByRole('combobox'))).toEqual([
+      'Apple',
+      'Banana',
+    ]);
   });
 
   it('shows the placeholder rather than calling formatValue when empty', () => {

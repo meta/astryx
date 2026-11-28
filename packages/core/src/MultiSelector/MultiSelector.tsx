@@ -56,6 +56,7 @@ import {PanelSearchInput} from '../Field/PanelSearchInput';
 import {CheckboxInput} from '../CheckboxInput';
 import type {IndicatorPosition} from '../Indicator';
 import {Badge} from '../Badge';
+import {useOverflowInternal} from '../hooks/useOverflow';
 import {
   colorVars,
   focusVars,
@@ -208,8 +209,8 @@ const styles = stylex.create({
   triggerPlaceholder: {
     color: colorVars['--color-text-secondary'],
   },
-  // Inside an InputGroup the group's row is the height (`groupStyles.inGroup`),
-  // so the trigger drops its padding.
+  // Inside an InputGroup the trigger drops its padding. An input or secondary
+  // trigger takes the group's row height from `groupStyles.inGroup`.
   triggerInGroup: {
     paddingBlock: 0,
   },
@@ -230,9 +231,26 @@ const styles = stylex.create({
   },
   triggerBadges: {
     display: 'flex',
-    flexWrap: 'wrap',
-    gap: spacingVars['--spacing-1'],
     alignItems: 'center',
+    gap: spacingVars['--spacing-1'],
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    minWidth: 0,
+    overflow: 'hidden',
+    whiteSpace: 'nowrap',
+  },
+  // A hidden copy of every badge and the widest count, which the row measures.
+  triggerBadgesMeasure: {
+    position: 'absolute',
+    visibility: 'hidden',
+    height: 0,
+    overflow: 'hidden',
+    display: 'flex',
+    alignItems: 'center',
+    gap: spacingVars['--spacing-1'],
+    whiteSpace: 'nowrap',
+    pointerEvents: 'none',
   },
   triggerOverflow: {
     flexShrink: 0,
@@ -1122,6 +1140,47 @@ function filterOptionsByQuery(
     return items;
   }
   return items.filter(item => optionMatchesQuery(item, query));
+}
+
+interface TriggerBadgesProps {
+  labels: ReadonlyArray<string>;
+  maxBadges: number;
+  renderCount: (count: number) => ReactNode;
+}
+
+/**
+ * The selected values as one row of badges. At most `maxBadges` show, and
+ * fewer when the trigger is too narrow. The count names every value that
+ * does not show. Before the row is measured, as in a server render, it shows
+ * `maxBadges` badges and the count.
+ */
+function TriggerBadges({labels, maxBadges, renderCount}: TriggerBadgesProps) {
+  const {containerRef, measureRef, visibleCount} = useOverflowInternal(
+    labels.length,
+    {maxVisibleItems: maxBadges},
+    {tracksRows: false, gapToken: spacingVars['--spacing-1']},
+  );
+  const shownCount = Math.min(visibleCount, maxBadges);
+  const hiddenCount = labels.length - shownCount;
+  const badges = labels.map(label => (
+    <Badge key={label} label={label} variant="neutral" />
+  ));
+  return (
+    <>
+      <span
+        ref={measureRef}
+        aria-hidden="true"
+        inert
+        {...stylex.props(styles.triggerBadgesMeasure)}>
+        {badges}
+        {renderCount(labels.length)}
+      </span>
+      <span ref={containerRef} {...stylex.props(styles.triggerBadges)}>
+        {badges.slice(0, shownCount)}
+        {hiddenCount > 0 && renderCount(hiddenCount)}
+      </span>
+    </>
+  );
 }
 
 /**
@@ -2040,22 +2099,18 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
         );
       }
 
-      case 'badges': {
-        const displayed = selectedLabels.slice(0, maxBadges);
-        const remaining = selectedLabels.length - displayed.length;
+      case 'badges':
         return (
-          <span {...stylex.props(styles.triggerBadges)}>
-            {displayed.map(label => (
-              <Badge key={label} label={label} variant="neutral" />
-            ))}
-            {remaining > 0 && (
+          <TriggerBadges
+            labels={selectedLabels}
+            maxBadges={maxBadges}
+            renderCount={count => (
               <span {...stylex.props(styles.triggerOverflow)}>
-                {t('@astryx.multiSelector.overflowCount', {count: remaining})}
+                {t('@astryx.multiSelector.overflowCount', {count})}
               </span>
             )}
-          </span>
+          />
         );
-      }
     }
   }, [
     optimisticValue,
