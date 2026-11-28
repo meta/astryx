@@ -1,4 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
+// @pr-a11y scope ^(packages/core/src/(hooks/(useKeyboardHint|anchoredHint)|Layer/useLayer)|apps/storybook/stories/useKeyboardHint)
 
 /**
  * @file useKeyboardHintExit.a11y.chromium.spec.ts
