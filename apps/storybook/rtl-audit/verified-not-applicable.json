@@ -174,7 +174,8 @@
       "packages/core/src/Layout/LayoutDividerContext.ts": "sha256:cd00419235117ed95d6d9b4d3e58644b545f10a9844fe5157ffceaa0fa182fee",
       "packages/core/src/Layout/padding.stylex.ts": "sha256:6b9cdef4c750de68207366461a16bd4ec0a40ab2df39e0a64b0cb5d7653042da",
       "packages/core/src/Layout/layoutEdges.stylex.ts": "sha256:dedbaa62a25fffe4f44ed487613f5c52c5394c7b63d01f75d6dda062e6f90997",
-      "packages/core/src/Layout/containerBlockBleed.stylex.ts": "sha256:7847e4f2e4c12fe412da869a02700d61f868d45f5674611375a8d22203f0149a"
+      "packages/core/src/Layout/containerBlockBleed.stylex.ts": "sha256:7847e4f2e4c12fe412da869a02700d61f868d45f5674611375a8d22203f0149a",
+      "packages/core/src/Layout/paddingStyles.stylex.ts": "sha256:f1a62d686cf6741869d88d3c2e6e84af35620ce91c39ccbc37823a80c71ca59a"
     }
   },
   {
@@ -186,7 +187,8 @@
       "packages/core/src/Layout/LayoutDividerContext.ts": "sha256:cd00419235117ed95d6d9b4d3e58644b545f10a9844fe5157ffceaa0fa182fee",
       "packages/core/src/Layout/padding.stylex.ts": "sha256:6b9cdef4c750de68207366461a16bd4ec0a40ab2df39e0a64b0cb5d7653042da",
       "packages/core/src/Layout/layoutEdges.stylex.ts": "sha256:dedbaa62a25fffe4f44ed487613f5c52c5394c7b63d01f75d6dda062e6f90997",
-      "packages/core/src/Layout/containerBlockBleed.stylex.ts": "sha256:7847e4f2e4c12fe412da869a02700d61f868d45f5674611375a8d22203f0149a"
+      "packages/core/src/Layout/containerBlockBleed.stylex.ts": "sha256:7847e4f2e4c12fe412da869a02700d61f868d45f5674611375a8d22203f0149a",
+      "packages/core/src/Layout/paddingStyles.stylex.ts": "sha256:f1a62d686cf6741869d88d3c2e6e84af35620ce91c39ccbc37823a80c71ca59a"
     }
   },
   {
