@@ -38,8 +38,9 @@ import {
 // `experimental.iconSet`, so regenerating from main skips these, which
 // compare with the goldens the project without icon sets wrote. Once the
 // feature is on main, `vitest run
-// packages/cli/test/experimental-isolation.test.mjs --update` in a branch
-// runs them too.
+// packages/cli/test/experimental-isolation.test.mjs
+// packages/cli/test/experimental-isolation-icon-sets.test.mjs --update` in a
+// branch runs them too.
 describe.skipIf(REGENERATING)(
   "with an icon set installed and configured, search's results are unchanged",
   () => {
@@ -151,11 +152,6 @@ describe.skipIf(REGENERATING)(
     });
   },
 );
-
-// With no icon-set package installed and no `experimental.iconSet`, the
-// icon feature gate is off: a source's malformed icon-set entry is an
-// unknown kind, so the source still counts and discover answers as the CLI
-// without icon sets does.
 
 // An installed icon-set package turns the icon feature gate on
 // (spec:AST-084 FR0) with no `experimental.iconSet`: discover, doctor,

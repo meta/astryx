@@ -17,15 +17,9 @@
 import {afterAll, beforeAll} from 'vitest';
 import {spawnSync} from 'node:child_process';
 import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
-import {createHash} from 'node:crypto';
-import {pathToFileURL} from 'node:url';
 import {CLI_ROOT} from '../foundation/fs/paths.mjs';
 import {runCli} from './run-cli.mjs';
-import {startCliSequence} from './run-cli-sequence.mjs';
-import {writeIconSetProject} from './icon-set-fixture.mjs';
-import {fillTemplatePlaceholders} from '../foundation/discovery/template-placeholders.mjs';
 
 /**
  * The only docs that may set `searchable: true` (spec:AST-017 FR27, the
