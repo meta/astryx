@@ -239,15 +239,6 @@
     }
   },
   {
-    "component": "core/ChatComposerInput",
-    "reason": "ChatComposerInput is a full-width block-flow editing surface whose placeholder uses logical inline insets and whose text and caret direction follow native bidirectional content. It owns no left/right glyph, physical inline positioning, inline reordering, horizontal scroll or drag behavior, side-placed overlay, or horizontal keyboard action; trigger-menu presentation is delegated to the Typeahead behavior owner.",
-    "evidence": {
-      "apps/storybook/stories/ChatComposerInput.stories.tsx": "sha256:41f39ed70672c0539e2dcce96cf782581147ce23624e1ed8028852b6be72e8ce",
-      "packages/core/src/Chat/ChatComposerInput.tsx": "sha256:aae2cdbd57a365bf750bf8bdfeefb3c70c217af26c7d7d775fb61730679ad8f3",
-      "packages/core/src/Chat/index.ts": "sha256:8cb12e12ffc86807db83fb3ce78573a06b4d0166d0b6aad87ef7a74eb1ec5019"
-    }
-  },
-  {
     "component": "core/ChatComposerDrawer",
     "reason": "ChatComposerDrawer uses normal block and flex flow with logical inline spacing and symmetric top corners. Its collapse handle is horizontal and centered, the disclosure action moves only on the block axis, and its count, attachment, vertical expand/collapse, and caller-owned child content add no component-owned left/right glyph, physical inline positioning, order, horizontal scrolling or dragging, overlay placement, or directional keyboard behavior.",
     "evidence": {
