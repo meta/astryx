@@ -29,10 +29,14 @@ import {Dialog} from '@astryxdesign/core/Dialog';
 import {useAnnounce} from '@astryxdesign/core/hooks';
 import {
   Table,
+  useTableColumnResize,
   useTableColumnSettings,
   useTableColumnSettingsState,
+  useTableRowExpansion,
   useTableSelection,
+  useTableStickyColumns,
   type TableColumn,
+  type TablePlugin,
 } from '@astryxdesign/core/Table';
 import {useTableDragAndDropColumns} from './useTableDragAndDropColumns';
 
@@ -154,6 +158,134 @@ function SettingsTasks({
       plugins={{columnSettings, dragColumns}}
     />
   );
+}
+
+/** Tasks with one of Core's plugins that wraps the scroll area's ref after the drag's. */
+function WrappedTasks({
+  later,
+}: {
+  later: 'sticky' | 'resize' | 'expansion';
+}): ReactNode {
+  const reorderable = useMemo(
+    () => createReorderable({onReorder: () => {}}),
+    [],
+  );
+  const dragColumns = useTableDragAndDropColumns<Task>({
+    reorderable,
+    columnKeys: COLUMNS.map(column => column.key),
+  });
+  const sticky = useTableStickyColumns<Task>({startKeys: ['name']});
+  const resize = useTableColumnResize<Task>({});
+  const [expandedKeys] = useState(() => new Set<string>());
+  const expansion = useTableRowExpansion<Task>({
+    expandedKeys,
+    onToggle: () => {},
+    getRowKey: task => task.id,
+    renderExpanded: task => task.name,
+    getRowLabel: task => task.name,
+  });
+  const wrapper = {sticky, resize, expansion}[later];
+  return (
+    <Table
+      aria-label="Tasks"
+      data={TASKS}
+      columns={COLUMNS}
+      idKey="id"
+      plugins={{dragColumns, wrapper}}
+    />
+  );
+}
+
+/** The hook in the component that renders, and the Table in a child that shows it later. */
+function LaterTasks(): ReactNode {
+  const reorderable = useMemo(
+    () => createReorderable({onReorder: () => {}}),
+    [],
+  );
+  const dragColumns = useTableDragAndDropColumns<Task>({
+    reorderable,
+    columnKeys: COLUMNS.map(column => column.key),
+  });
+  return <Disclosure dragColumns={dragColumns} />;
+}
+
+function Disclosure({
+  dragColumns,
+}: {
+  dragColumns: TablePlugin<Task>;
+}): ReactNode {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setIsOpen(open => !open)}>
+        Tasks
+      </button>
+      {isOpen ? (
+        <Table
+          aria-label="Tasks"
+          data={TASKS}
+          columns={COLUMNS}
+          idKey="id"
+          plugins={{dragColumns}}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * Counts the listeners added to elements and not removed since. React's own
+ * root listeners, bound functions it keeps for the page's life, are left out.
+ */
+function trackListeners(): (target?: EventTarget, type?: string) => number {
+  const live = new Map<EventTarget, Set<string>>();
+  const ids = new WeakMap<object, number>();
+  let count = 0;
+  const idOf = (value: object) => {
+    let id = ids.get(value);
+    if (id == null) {
+      count += 1;
+      id = count;
+      ids.set(value, id);
+    }
+    return id;
+  };
+  const keyOf = (
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    options?: boolean | EventListenerOptions,
+  ) =>
+    `${type}:${idOf(listener)}:${typeof options === 'boolean' ? options : options?.capture === true}`;
+  const add = EventTarget.prototype.addEventListener;
+  const remove = EventTarget.prototype.removeEventListener;
+  vi.spyOn(EventTarget.prototype, 'addEventListener').mockImplementation(
+    function (this: EventTarget, type, listener, options) {
+      if (
+        this instanceof Element &&
+        listener != null &&
+        !String(listener).includes('[native code]')
+      ) {
+        const keys = live.get(this) ?? new Set<string>();
+        keys.add(keyOf(type, listener, options));
+        live.set(this, keys);
+      }
+      add.call(this, type, listener, options);
+    },
+  );
+  vi.spyOn(EventTarget.prototype, 'removeEventListener').mockImplementation(
+    function (this: EventTarget, type, listener, options) {
+      if (listener != null) {
+        live.get(this)?.delete(keyOf(type, listener, options));
+      }
+      remove.call(this, type, listener, options);
+    },
+  );
+  return (target?: EventTarget, type?: string) =>
+    target == null
+      ? [...live.values()].reduce((sum, keys) => sum + keys.size, 0)
+      : [...(live.get(target) ?? [])].filter(
+          key => type == null || key.startsWith(`${type}:`),
+        ).length;
 }
 
 const handleOf = (name: string) =>
@@ -543,6 +675,35 @@ describe('useTableDragAndDropColumns', () => {
     expect(handleOf('Owner')).toHaveAttribute('aria-pressed', 'true');
     await user.keyboard('{ArrowRight}');
     expect(headers()).toEqual(['Name', 'Status', 'Owner', 'Due']);
+  });
+
+  it.each(['sticky', 'resize', 'expansion'] as const)(
+    "removes every listener of its drags at unmount, listed before Core's %s plugin",
+    later => {
+      const listeners = trackListeners();
+      render(<WrappedTasks later={later} />);
+      expect(listeners()).toBeGreaterThan(0);
+      cleanup();
+      expect(listeners()).toBe(0);
+    },
+  );
+
+  it('drags in a Table that a child shows later from its own state, and lets go as the child hides it', async () => {
+    const user = userEvent.setup();
+    const listeners = trackListeners();
+    render(<LaterTasks />);
+    await user.click(screen.getByRole('button', {name: 'Tasks'}));
+    // The mouse input listens for presses on the scroll area that holds the
+    // table, and the drag mark's key listener captures there.
+    const area = screen
+      .getByRole('table')
+      .closest('[role="group"]') as HTMLElement;
+    expect(listeners(area, 'pointerdown')).toBe(1);
+    expect(listeners(area, 'keydown')).toBe(1);
+    await user.click(screen.getByRole('button', {name: 'Tasks'}));
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(listeners(area, 'pointerdown')).toBe(0);
+    expect(listeners(area, 'keydown')).toBe(0);
   });
 
   it('counts the active columns of column settings, which own the order', async () => {
