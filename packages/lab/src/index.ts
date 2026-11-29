@@ -446,3 +446,12 @@ export {
   type UseRefreshControlOptions,
   type UseRefreshControlResult,
 } from './RefreshControl';
+
+// Table server pagination: load numbered pages and a total with core Pagination controls
+export {
+  useTableServerPagination,
+  type TableServerPage,
+  type TableServerPageRequest,
+  type UseTableServerPaginationConfig,
+  type UseTableServerPaginationResult,
+} from './TableServerPagination/useTableServerPagination';

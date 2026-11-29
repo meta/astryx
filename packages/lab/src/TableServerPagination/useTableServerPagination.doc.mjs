@@ -1,0 +1,96 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/** @type {import('@astryxdesign/cli/authoring').HookDoc} */
+export default {
+  type: 'function',
+  name: 'useTableServerPagination',
+  displayName: 'useTableServerPagination',
+  importPath: '@astryxdesign/lab',
+  relatedComponents: ['Table', 'Pagination'],
+  relatedHooks: ['useTablePagination'],
+  params: [
+    {
+      name: 'loadPage',
+      type: '(request: {page: number; pageSize: number; signal: AbortSignal}) => Promise<{rows: T[]; totalItems: number}>',
+      description:
+        'Fetches one page, numbered from 1, and the number of rows on all pages. Pass the signal to your fetch call: it aborts when a newer request, a reset, or an unmount replaces the request.',
+      required: true,
+    },
+    {
+      name: 'resetKey',
+      type: 'unknown',
+      description:
+        'Any value, compared with Object.is. When it changes, the hook loads the first page again. Derive it from the sort and filter state that loadPage reads, as a string or a stable object rather than a new array on each render.',
+    },
+    {
+      name: 'pageSize',
+      type: 'number',
+      description:
+        'Rows per page, passed to loadPage. A change returns to the first page.',
+      default: '10',
+    },
+    {
+      name: 'pagination',
+      type: "Omit<UseTablePaginationConfig, 'page' | 'onPageChange' | 'totalItems' | 'totalPages' | 'hasMore' | 'pageSize'>",
+      description:
+        'Display options passed to useTablePagination, such as variant, position, label, pageSizeOptions and onPageSizeChange. The hook supplies the page and the row count.',
+    },
+  ],
+  returns: [
+    {
+      name: 'data',
+      type: 'T[]',
+      description:
+        'The rows of the shown page. Pass them to Table data. They stay in place while another page loads.',
+    },
+    {
+      name: 'plugin',
+      type: 'TablePlugin<T>',
+      description:
+        'Pass it to Table as plugins={{pagination: plugin}}. It draws the pagination controls and marks the table aria-busy while a page loads.',
+    },
+    {
+      name: 'page',
+      type: 'number',
+      description: 'The shown page, from 1.',
+    },
+    {
+      name: 'totalItems',
+      type: 'number',
+      description:
+        'The row count that the shown page reported, or 0 before the first page loads.',
+    },
+    {
+      name: 'isLoading',
+      type: 'boolean',
+      description: 'True while a page request is in flight.',
+    },
+    {
+      name: 'error',
+      type: 'Error | null',
+      description:
+        'Why the latest request failed, or null. A rejection that is not an Error becomes the cause of one. The shown page stays in place.',
+    },
+    {
+      name: 'retry',
+      type: '() => void',
+      description: 'Requests the latest requested page again.',
+    },
+  ],
+  usage: {
+    description:
+      'Experimental adapter for a Table whose server returns one numbered page and the total row count. The controls offer every page, and only the latest request can change the table. When rows were removed and the requested page is past the new last page, the hook loads the last page instead.',
+    bestPractices: [
+      {
+        guidance: true,
+        description:
+          'Show error with a retry action near the table, in a live region such as an error Banner with role="alert", so screen readers hear it. The hook keeps the shown rows when a request fails.',
+      },
+      {
+        guidance: false,
+        description:
+          'Do not slice data again or combine this plugin with another pagination plugin. Each page already holds only its own rows.',
+      },
+    ],
+  },
+};
