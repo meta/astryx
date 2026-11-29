@@ -1080,6 +1080,9 @@ test.afterAll(async () => {
 
 async function runCase(page: Page, item: AuditCase) {
   await page.setViewportSize(item.viewport);
+  // The pointer position survives navigation; park it so it cannot hover the
+  // next story.
+  await page.mouse.move(0, 0);
   await page.emulateMedia({
     colorScheme: item.mode,
     reducedMotion: 'reduce',
