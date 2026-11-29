@@ -192,35 +192,14 @@ const styles = stylex.create({
     },
   },
   // Forced colors drop the ring's shadow and repaint the border. A selected
-  // card draws a 2px `Highlight` border on its own box instead. The padding
-  // gives up the same 2px, so the content does not move. A card with no
-  // padding has none to give up, so its content area loses the 2px. A border
-  // stays on the edge when a fixed-height card scrolls. The focus outline
-  // stays separate.
+  // card draws a 2px `Highlight` border on its own box instead. A border stays
+  // on the edge when a fixed-height card scrolls. The border takes its own
+  // space, so a selected card is up to 2px larger on each side. The focus
+  // outline stays separate.
   selectedForcedColors: {
     borderWidth: {default: null, '@media (forced-colors: active)': '2px'},
     borderStyle: {default: null, '@media (forced-colors: active)': 'solid'},
     borderColor: {default: null, '@media (forced-colors: active)': 'Highlight'},
-    paddingInlineStart: {
-      default: null,
-      '@media (forced-colors: active)':
-        'calc(var(--container-padding-inline-start) - 2px)',
-    },
-    paddingInlineEnd: {
-      default: null,
-      '@media (forced-colors: active)':
-        'calc(var(--container-padding-inline-end) - 2px)',
-    },
-    paddingBlockStart: {
-      default: null,
-      '@media (forced-colors: active)':
-        'calc(var(--container-padding-block-start) - 2px)',
-    },
-    paddingBlockEnd: {
-      default: null,
-      '@media (forced-colors: active)':
-        'calc(var(--container-padding-block-end) - 2px)',
-    },
   },
   disabled: {
     cursor: 'default',
@@ -582,11 +561,12 @@ export function SelectableCard({
         themeProps('selectable-card', {
           variant,
           selected: isSelected ? 'true' : 'false',
+          disabled: isDisabled ? 'disabled' : null,
         }),
         // Rings for the card's own checkbox only. A control in its children
         // rings itself. The forced-colors ring is a class here, outside the
         // merged styles. A `null` default there would unset the card's
-        // border and padding in every color mode.
+        // border in every color mode.
         stylex.props(
           focusWithinOwner,
           isSelected && styles.selectedForcedColors,
