@@ -7,6 +7,7 @@ import {
   announceMessage,
   enclosingModalDialog,
 } from '../hooks/useAnnounce';
+import {INSERTION_LINE_THICKNESS} from '../List/ListReorderHandle';
 import {createReorderable} from './createReorderable';
 import type {ReorderMove} from './createReorderable';
 
@@ -180,6 +181,38 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     ]);
     expect(milk).toHaveFocus();
     expect(milk).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it("draws reorder mode's line between two items' own boxes, past a divider that is no item", async () => {
+    const {container, handle} = track(
+      renderPlainList(['Milk', 'Eggs', 'Bread']),
+    );
+    // A divider after Milk, which `items()` does not list.
+    const divider = document.createElement('div');
+    divider.setAttribute('role', 'separator');
+    container.insertBefore(divider, container.children[1]);
+    // Each element is 40 px tall, laid out in the container's order.
+    for (const element of Array.from(container.children)) {
+      Object.defineProperties(element, {
+        offsetParent: {configurable: true, get: () => container},
+        offsetTop: {
+          configurable: true,
+          get: () => Array.from(container.children).indexOf(element) * 40,
+        },
+        offsetHeight: {configurable: true, value: 40},
+      });
+    }
+    const bread = handle('Bread');
+    act(() => bread.click());
+    fireEvent.keyDown(bread, {key: 'ArrowUp'});
+    await settle();
+    // Milk ends at 40 px and Bread starts at 80 px, below the divider: the
+    // line stands midway, as if the divider were not there.
+    await waitFor(() =>
+      expect(container.style.getPropertyValue('--astryx-reorder-line-y')).toBe(
+        `${60 - INSERTION_LINE_THICKNESS / 2}px`,
+      ),
+    );
   });
 
   it('commits a move the app applies in a microtask, as a React flush does', async () => {
