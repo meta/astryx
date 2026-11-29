@@ -782,7 +782,7 @@ interface SelectorPropsBase<
 
   /**
    * Placeholder text when no value is selected.
-   * @default 'Select…'
+   * @default 'Select...'
    */
   placeholder?: string;
 
@@ -886,7 +886,7 @@ interface SelectorPropsBase<
 
   /**
    * Placeholder text for the search input.
-   * @default 'Search…'
+   * @default 'Search...'
    */
   searchPlaceholder?: string;
 
