@@ -4,7 +4,8 @@
 
 /**
  * @file useScrollOverflow.ts
- * @input React refs, state and effects, and react-dom's flushSync
+ * @input React refs, state, memo and effects, useCommittedRef, and react-dom's
+ *   flushSync
  * @output useScrollOverflow, which tracks the overflow at the scroll edges,
  *   and the internal useShownScrollOverflow, which can also measure from a
  *   position its caller reports
@@ -240,7 +241,8 @@ export function useShownScrollOverflow(
   options: {
     /**
      * The classes the caller sets on the container from the edges this hook
-     * reports. A write that only adds or removes them is not measured again.
+     * reports. The hook does not measure again for a write that only adds or
+     * removes them.
      */
     readonly ownClassNames?: ReadonlyArray<string>;
   } = {},
