@@ -133,7 +133,8 @@ export function TableColumnSettingsMenu<TColumnKey extends string = string>({
   const {columns} = state.columnSettingsConfig;
   const columnIndex = new Map(columns.map((column, i) => [column.key, i]));
   // An always-visible column counts as shown even when the active keys leave
-  // it out, and every write includes it, so the count matches the table.
+  // it out, and every write includes it. The Table shows it from the first
+  // write, because its plugin reads the keys as they are.
   const activeKeys = columns
     .filter(column => !state.isColumnToggleable(column.key))
     .reduce<ReadonlyArray<TColumnKey>>(
