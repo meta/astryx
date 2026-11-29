@@ -51,8 +51,11 @@ export function useFocusAcrossSwap<T extends HTMLElement>(
   ref?: Ref<T>,
   {
     getFocusTarget,
+    isDisabled,
   }: {
     getFocusTarget?: (node: T) => HTMLElement | null;
+    // With this option, only an enabled control hands focus to a disabled replacement.
+    isDisabled?: boolean;
   } = {},
 ): (node: T | null) => (() => void) | undefined {
   const focusedNodeRef = useRef<{
@@ -76,6 +79,7 @@ export function useFocusAcrossSwap<T extends HTMLElement>(
       const resolved = getFocusTarget ? getFocusTarget(node) : node;
       const target = isNativeTarget(resolved) ? resolved : null;
       if (
+        isDisabled !== false &&
         target?.isConnected &&
         outgoing !== null &&
         outgoing.target !== target &&
@@ -88,7 +92,9 @@ export function useFocusAcrossSwap<T extends HTMLElement>(
       const release = mergeRefs<T>(ref)(node);
       return () => {
         const outgoing =
-          target && ownsFocus(target) ? {target, source: node} : null;
+          !isDisabled && target && ownsFocus(target)
+            ? {target, source: node}
+            : null;
         focusedNodeRef.current = outgoing;
         if (outgoing) {
           // Descendant refs can detach without disconnecting this hook's Effect.
@@ -102,6 +108,6 @@ export function useFocusAcrossSwap<T extends HTMLElement>(
         release?.();
       };
     },
-    [ref, getFocusTarget],
+    [ref, getFocusTarget, isDisabled],
   );
 }

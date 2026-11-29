@@ -170,18 +170,41 @@ describe('Link', () => {
     expect(screen.getByRole('link')).toBeInTheDocument();
   });
 
-  it('applies isDisabled state correctly', () => {
-    render(
-      <Link href="/test" isDisabled tabIndex={undefined}>
+  it('keeps a native link focused when disabled without restoring focus on re-enable', () => {
+    const fixture = (isDisabled: boolean) => (
+      <Link href="/test" isDisabled={isDisabled} tabIndex={undefined}>
         Disabled Link
-      </Link>,
+      </Link>
     );
+    const {rerender} = render(fixture(false));
+    screen.getByRole('link').focus();
+    rerender(fixture(true));
     // The href-less anchor keeps a Tab stop and an explicit link role.
     const link = screen.getByRole('link', {name: 'Disabled Link'});
     expect(link).toHaveAttribute('aria-disabled', 'true');
     expect(link).toHaveAttribute('tabIndex', '0');
     // Visual classes are preserved in the disabled state.
     expect(link?.className).toContain('astryx-link');
+    expect(link).toHaveFocus();
+    rerender(fixture(false));
+    expect(screen.getByRole('link')).not.toHaveFocus();
+  });
+
+  it('does not hand off focus when the element changes without a change in availability', () => {
+    const fixture = (isDisabled: boolean, href?: string) => (
+      <Link href={href} isDisabled={isDisabled}>
+        Destination
+      </Link>
+    );
+    const {rerender} = render(fixture(false));
+    screen.getByRole('button').focus();
+    rerender(fixture(false, '/test'));
+    expect(screen.getByRole('link')).not.toHaveFocus();
+
+    rerender(fixture(true, '/test'));
+    screen.getByRole('link').focus();
+    rerender(fixture(true));
+    expect(screen.getByRole('button')).not.toHaveFocus();
   });
 
   it('disabled link has no href attribute', () => {
@@ -220,6 +243,9 @@ describe('Link', () => {
     const {rerender} = render(fixture(false));
     screen.getByRole('link', {name: 'Destination'}).focus();
     rerender(fixture(true));
+    // With onClick present, a disabled Link renders as a disabled <button>
+    // (useInteractiveRole excludes a disabled href). Either way the rendered
+    // root must carry no live href and never invoke the consumer handler.
     const button = screen.getByRole('button', {name: 'Destination'});
     expect(button).toHaveFocus();
     expect(button).not.toHaveAttribute('href');

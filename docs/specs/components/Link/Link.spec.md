@@ -187,8 +187,7 @@ carries no anatomy-theming map.
 - `family:navigation-destinations` and `spec:AST-005` own destination
   handling (FR4); Link is a member and keeps its own disabled semantics (FR7 of
   the family).
-- `spec:AST-085` owns disabled focusability; Link meets FR1, FR2, and FR5's
-  steady-state exposure in every form.
+- `spec:AST-085` owns disabled focusability; Link meets FR1, FR2, FR4, and FR5.
 - `component:LinkProvider` supplies the subtree link component (ORD2).
 
 ## Verification map
