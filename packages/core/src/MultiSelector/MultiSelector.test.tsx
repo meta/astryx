@@ -632,6 +632,46 @@ describe('MultiSelector', () => {
   describe('badges that do not fit', () => {
     const FIVE = ['Apple', 'Banana', 'Orange', 'Pear', 'Plum'];
 
+    it('folds again when the count it shows gains a digit', async () => {
+      const TWELVE = Array.from({length: 12}, (_, index) => `Item ${index}`);
+      // Each badge is 50px and each count character 10px, so "+9" is 20px
+      // and "+10" 30px. The 125px row holds two badges beside "+9" but not
+      // beside "+10", so the fold must measure again and keep one badge.
+      const widths = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          if (this.classList.contains('astryx-badge')) {
+            return 50;
+          }
+          const text = (this.textContent ?? '').trim();
+          return /^\+\d+$/.test(text) ? text.length * 10 : 0;
+        });
+      const rowWidth = vi
+        .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.getAttribute('aria-hidden') === 'true' ? 125 : 0;
+        });
+      try {
+        render(
+          <MultiSelector
+            label="Items"
+            options={TWELVE}
+            value={TWELVE}
+            onChange={() => {}}
+            triggerDisplay="badges"
+            maxBadges={3}
+          />,
+        );
+        const trigger = screen.getByRole('combobox');
+        await act(async () => {});
+        expect(shownBadgeText(trigger)).toEqual(['Item 0']);
+        expect(shownCountText(trigger)).toBe('+11');
+      } finally {
+        widths.mockRestore();
+        rowWidth.mockRestore();
+      }
+    });
+
     it('server-renders maxBadges badges and the count of the rest', () => {
       const host = document.createElement('div');
       host.innerHTML = renderToString(

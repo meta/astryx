@@ -210,8 +210,8 @@ const styles = stylex.create({
   triggerPlaceholder: {
     color: colorVars['--color-text-secondary'],
   },
-  // Inside an InputGroup the trigger drops its padding. An input or secondary
-  // trigger takes the group's row height from `groupStyles.inGroup`.
+  // An input or secondary trigger takes the group's row height from
+  // `groupStyles.inGroup`.
   triggerInGroup: {
     paddingBlock: 0,
   },
@@ -1161,11 +1161,12 @@ function TriggerBadges({labels, maxBadges, countText}: TriggerBadgesProps) {
   const shownCount = Math.min(fitCount, badgeCount);
   // Syncs the shown count with the row's laid-out width. A badge that does
   // not fit stays in the row, hidden and out of its flow, so its width is
-  // known.
+  // known. A new shown count measures again, because the count it renders
+  // can be wider.
   useIsomorphicLayoutEffect(() => {
     // A layout effect runs after the row is attached.
     const row = rowRef.current as HTMLSpanElement;
-    return observeResize(row, () => {
+    const fit = () => {
       const badges = Array.from(row.children) as HTMLElement[];
       const count = badges.pop() as HTMLElement;
       const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
@@ -1182,8 +1183,9 @@ function TriggerBadges({labels, maxBadges, countText}: TriggerBadgesProps) {
         fits += 1;
       }
       setFitCount(fits);
-    });
-  }, [labels, maxBadges]);
+    };
+    return observeResize(row, fit);
+  }, [labels, maxBadges, fitCount]);
   const shown = labels.slice(0, badgeCount);
   return (
     <>
