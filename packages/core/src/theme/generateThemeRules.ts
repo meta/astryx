@@ -1815,9 +1815,11 @@ const SILENT_SINK: DiagnosticSink = () => {};
  * first, and the size rule's font sizes follow it, after the type rules. So
  * they win in any authored order, and a value the browser drops falls back to
  * the token. At the theme root, a size whose rule sets a font size only in a
- * color mode keeps Core's token as its base. On a media surface or in an
- * adaptation, what the layer's own rule leaves unset comes from the root
- * theme's size rule (`inherited`), then Core's token.
+ * color mode keeps Core's token as its base. On a media surface, what the
+ * surface's own rule leaves unset comes from the root theme's size rule
+ * (`inherited`), then Core's token. Adaptations do not call this per block;
+ * `generateAdaptationCSS` writes one root guard and replays each rule's own
+ * sizes after every block.
  *
  * Only `font-size` is overridden; line-height and other type properties are
  * intentionally preserved, matching the prop's documented contract.
@@ -2146,9 +2148,10 @@ export function generateOnMediaCSS(
   // carries the root theme's size where the surface sets none. An
   // adaptation's own size font size is a later write than the root's, and
   // only the surface's own size outranks it. So, after the surfaces and in
-  // rule order, each rule's base size font sizes are written again on the
-  // surface keys the surface used, for the sizes it leaves unset. Surfaces do
-  // not lower color-mode blocks, so only the base is.
+  // rule order, each rule's own size font sizes, color-mode ones included,
+  // are written again on the surface keys the surface used, for the sizes it
+  // leaves unset. A surface fixes the mode, so only its own mode's size
+  // applies there.
   const adaptationSurfaceSizeBlocks: string[] = [];
   for (const rule of rules) {
     const sizeParts: string[] = [];
@@ -2159,12 +2162,12 @@ export function generateOnMediaCSS(
       }
       const sizes: Record<string, unknown> = {};
       for (const sizeName of Object.keys(TEXT_SIZE_TOKEN_MAP)) {
-        const fontSize = authoredSizeFont(rule.components, sizeName)?.fontSize;
+        const own = authoredSizeFont(rule.components, sizeName);
         if (
-          fontSize !== undefined &&
+          own !== null &&
           authoredSizeFont(onMedia?.components, sizeName) === null
         ) {
-          sizes[`size:${sizeName}`] = {fontSize};
+          sizes[`size:${sizeName}`] = own;
         }
       }
       if (Object.keys(sizes).length === 0) {
