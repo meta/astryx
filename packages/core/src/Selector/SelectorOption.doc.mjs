@@ -72,7 +72,6 @@ export const docsZh = {
       type: "'stacked' | 'inline'",
       description:
         "标签与描述的排列方式。'stacked' 把描述放在单独一行；'inline' 让两者保持在同一行，使行适合固定高度的容器。仅当作为 InputGroup 内 Selector 触发器的值时，行高被固定并强制使用 'inline'。",
-      default: "'stacked'",
     },
     {
       name: 'endContent',
@@ -94,7 +93,7 @@ export const docsDense = {
     description:
       'Secondary description text; below label when stacked, same line when inline.',
     layout:
-      "'stacked' (default): description on its own line; 'inline': one line. A trigger value inside InputGroup is forced 'inline'.",
+      "'stacked': description on its own line; 'inline': one line. A trigger value inside InputGroup is forced 'inline'.",
     endContent: 'Additional content after label+description.',
   },
 };
