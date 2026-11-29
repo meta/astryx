@@ -11,6 +11,7 @@
 import {describe, it, expect, vi} from 'vitest';
 import {render, screen, fireEvent} from '@testing-library/react';
 import {SelectableCard} from './SelectableCard';
+import {getForcedColorsRules} from '../__tests__/forcedColors';
 import {
   afterPaintsPress,
   hasReleaseFade,
@@ -347,5 +348,21 @@ describe('SelectableCard target, handler order and passthrough (FR1, FR2, FR5, F
     expect(root.style.marginInlineStart).toBe('4px');
     expect(root).not.toHaveAttribute('role');
     expect(root).not.toHaveAttribute('tabindex');
+  });
+});
+
+// jsdom cannot emulate forced-colors rendering, so this asserts that the
+// compiled output holds the forced-colors ring; the browser spec
+// SelectableCardForcedColors.a11y.chromium.spec.ts checks the paint.
+describe('SelectableCard forced colors (FR3)', () => {
+  it('compiles a Highlight ring on the selected card for forced colors', () => {
+    render(
+      <SelectableCard label="React" isSelected={true} onChange={() => {}}>
+        React
+      </SelectableCard>,
+    );
+    const css = getForcedColorsRules();
+    expect(css).toMatch(/::after\s*\{[^}]*border-color: highlight/);
+    expect(css).toMatch(/::after\s*\{[^}]*border-width: 2px/);
   });
 });
