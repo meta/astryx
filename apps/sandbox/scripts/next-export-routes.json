@@ -355,6 +355,7 @@
     "/templates/FormLayoutMixedControls/",
     "/templates/FormLayoutNested/",
     "/templates/FormLayoutShowcase/",
+    "/templates/GridAccessibilityUsage/",
     "/templates/GridDashboardLayout/",
     "/templates/GridGalleryExample/",
     "/templates/GridResponsiveAutoFit/",

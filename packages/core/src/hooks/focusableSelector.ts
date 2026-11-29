@@ -14,7 +14,11 @@
  *   public barrel — internal implementation detail.
  */
 
-import {isDialogShown, isDisplayedWhileClosed} from '../utils/nodeType';
+import {
+  isDialogShown,
+  isDisplayedWhileClosed,
+  isElement,
+} from '../utils/nodeType';
 import {sharedWeakMap} from '../utils/sharedRealm';
 
 /**
@@ -51,7 +55,14 @@ export function isDisabledWithin(
  * or link, so callers that walk Tab stops filter with this.
  */
 export function isTabStop(element: Element): boolean {
-  const value = element.getAttribute('tabindex');
+  return isTabStopValue(element.getAttribute('tabindex'));
+}
+
+/**
+ * Whether a `tabindex` value, or none, keeps an element in the Tab order: a
+ * value that is not a number counts, as the browser does. Internal.
+ */
+export function isTabStopValue(value: string | null): boolean {
   return value == null || !(Number.parseInt(value, 10) < 0);
 }
 
@@ -112,6 +123,33 @@ export function isVisiblyFocusable(el: HTMLElement): boolean {
     }
   }
   return true;
+}
+
+/**
+ * Whether a `display: none` ancestor inside `container` (the container
+ * included) hides the element, such as a wrapper hidden at some widths.
+ * `parentOf` names each ancestor: the parent node by default, or the flat-tree
+ * parent for a caller that reaches controls in shadow roots. The page's own
+ * menus pay for no flat-tree walk. `isVisiblyFocusable` reads only the
+ * element's own display, because a focus return reads it too. Internal.
+ */
+export function isInsideHiddenWrapper(
+  element: HTMLElement,
+  container: HTMLElement,
+  parentOf: (node: Node) => Node | null = node => node.parentNode,
+): boolean {
+  if (typeof window === 'undefined' || !window.getComputedStyle) {
+    return false;
+  }
+  for (let node = parentOf(element); node != null; node = parentOf(node)) {
+    if (isElement(node) && window.getComputedStyle(node).display === 'none') {
+      return true;
+    }
+    if (node === container) {
+      break;
+    }
+  }
+  return false;
 }
 
 /**

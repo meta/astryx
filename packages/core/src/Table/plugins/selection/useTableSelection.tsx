@@ -53,7 +53,12 @@ import {
 import * as stylex from '@stylexjs/stylex';
 import {CheckboxInput} from '../../../CheckboxInput';
 import {mergeRefs} from '../../../utils';
-import type {TablePlugin, TableColumn, BodyRowRenderProps} from '../../types';
+import type {
+  TablePlugin,
+  TableColumn,
+  BodyRowRenderProps,
+  TableRowContext,
+} from '../../types';
 import {pixel} from '../../columnUtils';
 import {
   registerEnglishFallback,
@@ -165,13 +170,16 @@ const SELECTED_STATE = themeDataAttributes({selected: 'selected'});
  * `table-row` target's `selected` theme state follows it, so a theme can
  * style a selected row.
  */
+const SELECTION_ACCESSIBILITY = Object.freeze({multiselectable: true});
+
 function applyRowSelectionStyle(
   el: HTMLTableRowElement,
   isSelected: boolean,
   hasRowHighlight: boolean,
+  isUnselectedExposed: boolean,
 ): void {
-  if (isSelected) {
-    el.setAttribute('aria-selected', 'true');
+  if (isSelected || isUnselectedExposed) {
+    el.setAttribute('aria-selected', String(isSelected));
   } else {
     el.removeAttribute('aria-selected');
   }
@@ -397,6 +405,7 @@ export function useTableSelection<T extends Record<string, unknown>>(
   const plugin = useMemo(
     (): TablePlugin<T> => ({
       rowModel: 'flat',
+      accessibility: SELECTION_ACCESSIBILITY,
       transformTableContext(children: ReactNode) {
         return (
           <SelectionStoreContext value={store}>
@@ -410,7 +419,15 @@ export function useTableSelection<T extends Record<string, unknown>>(
         return [selectionColumn, ...columns];
       },
 
-      transformBodyRow(props: BodyRowRenderProps, item: T) {
+      transformBodyRow(
+        props: BodyRowRenderProps,
+        item: T,
+        _index: number,
+        context?: TableRowContext,
+      ) {
+        // An active accessibility module exposes unselected rows as such.
+        const isModuleActive =
+          (context?.render.accessibility ?? 'default') !== 'default';
         // Attach a ref to the <tr> that subscribes to the store for
         // imperative row styling. Each row manages its own subscription
         // and self-cleans when disconnected — no central element tracking.
@@ -424,6 +441,7 @@ export function useTableSelection<T extends Record<string, unknown>>(
               el,
               config.getIsItemSelected(item),
               config.hasRowHighlight ?? true,
+              isModuleActive && (config.getIsItemSelectable?.(item) ?? true),
             );
           };
           // Apply initial style
