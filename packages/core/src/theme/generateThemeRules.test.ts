@@ -2779,3 +2779,286 @@ describe('a media surface that flips with the page', () => {
     expect(css).not.toContain('data-astryx-media-dark-page');
   });
 });
+
+describe('Text size font sizes in later adaptation and media-surface blocks', () => {
+  const REDUCE = '(prefers-reduced-motion: reduce)';
+  const MORE = '(prefers-contrast: more)';
+
+  /**
+   * The font size the cascade gives `<Text type size>` in a model of the
+   * theme's component CSS: the media queries that match, and whether the text
+   * sits in a dark media surface, on a light page. A media-surface rule
+   * outweighs a rule without one; between equal weights the later rule wins.
+   * Color-mode blocks and dark-page copies are out of the model.
+   */
+  function textFontSize(
+    css: string,
+    {
+      type,
+      size,
+      media,
+      inDarkSurface = false,
+    }: {type: string; size: string; media: string[]; inDarkSurface?: boolean},
+  ): string | undefined {
+    const active = new Set([
+      'not all and (prefers-color-scheme: dark)',
+      ...media,
+    ]);
+    const heads: string[] = [];
+    let best: {weight: number; value: string} | undefined;
+    let i = 0;
+    while (i < css.length) {
+      const open = css.indexOf('{', i);
+      const close = css.indexOf('}', i);
+      if (close !== -1 && (open === -1 || close < open)) {
+        heads.pop();
+        i = close + 1;
+        continue;
+      }
+      if (open === -1) {
+        break;
+      }
+      const head = css.slice(i, open).trim();
+      if (head.startsWith('@')) {
+        heads.push(head);
+        i = open + 1;
+        continue;
+      }
+      const end = css.indexOf('}', open);
+      const body = css.slice(open + 1, end);
+      i = end + 1;
+      const applies = heads
+        .filter(h => h.startsWith('@media '))
+        .every(h => active.has(h.slice('@media '.length).trim()));
+      const value = [...body.matchAll(/font-size:\s*([^;]+);/g)].at(-1)?.[1];
+      if (!applies || value === undefined) {
+        continue;
+      }
+      for (const selector of splitSelectorList(head)) {
+        // A dark surface's rule on a light page starts with that surface (its
+        // dark-page guard sits in a :where). Any other selector that names a
+        // surface, a color mode or the scheme is out of the model.
+        const inSurface = selector.startsWith(':is([data-astryx-media="dark"]');
+        if (
+          !inSurface &&
+          /data-astryx-media|data-theme|scheme/.test(selector)
+        ) {
+          continue;
+        }
+        if (inSurface && !inDarkSurface) {
+          continue;
+        }
+        const target = [`[data-size="${size}"]`, `[data-type="${type}"]`];
+        const tail = selector.replace(/\)+$/, '');
+        if (
+          !selector.includes('.astryx-text') ||
+          !target.some(t => tail.endsWith(t))
+        ) {
+          continue;
+        }
+        const weight = inSurface ? 1 : 0;
+        if (best === undefined || weight >= best.weight) {
+          best = {weight, value: value.trim()};
+        }
+      }
+    }
+    return best?.value;
+  }
+
+  function splitSelectorList(list: string): string[] {
+    const out: string[] = [];
+    let depth = 0;
+    let start = 0;
+    for (let k = 0; k < list.length; k += 1) {
+      const c = list[k];
+      if (c === '(') {
+        depth += 1;
+      } else if (c === ')') {
+        depth -= 1;
+      } else if (c === ',' && depth === 0) {
+        out.push(list.slice(start, k).trim());
+        start = k + 1;
+      }
+    }
+    out.push(list.slice(start).trim());
+    return out;
+  }
+
+  const supportingXsm = (css: string, media: string[], inDarkSurface = false) =>
+    textFontSize(css, {type: 'supporting', size: 'xsm', media, inDarkSurface});
+
+  it("keeps an adaptation's size font size when a later adaptation restyles the type", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'size-later-adapt',
+        components: {text: {'size:xsm': {fontSize: '9px'}}},
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {components: {text: {'size:xsm': {fontSize: '11px'}}}},
+            },
+            {
+              when: {contrast: 'more'},
+              value: {
+                components: {text: {'type:supporting': {fontSize: '20px'}}},
+              },
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(supportingXsm(css, [REDUCE, MORE])).toBe('11px');
+    expect(supportingXsm(css, [MORE])).toBe('9px');
+    expect(supportingXsm(css, [REDUCE])).toBe('11px');
+    expect(supportingXsm(css, [])).toBe('9px');
+  });
+
+  it('lets the later of two adaptations that set a size font size win', () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'size-two-adapt',
+        components: {text: {'type:supporting': {fontSize: '20px'}}},
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {components: {text: {'size:xsm': {fontSize: '11px'}}}},
+            },
+            {
+              when: {contrast: 'more'},
+              value: {components: {text: {'size:xsm': {fontSize: '13px'}}}},
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(supportingXsm(css, [REDUCE, MORE])).toBe('13px');
+    expect(supportingXsm(css, [REDUCE])).toBe('11px');
+    expect(supportingXsm(css, [MORE])).toBe('13px');
+    expect(supportingXsm(css, [])).toBe('var(--font-size-xs)');
+  });
+
+  it("keeps an adaptation's size font size inside a media surface that restyles the type", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'size-surface-adapt',
+        components: {text: {'size:xsm': {fontSize: '9px'}}},
+        onDark: {
+          components: {text: {'type:supporting': {fontSize: '20px'}}},
+        },
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {components: {text: {'size:xsm': {fontSize: '11px'}}}},
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(supportingXsm(css, [REDUCE], true)).toBe('11px');
+    expect(supportingXsm(css, [], true)).toBe('9px');
+    expect(supportingXsm(css, [REDUCE])).toBe('11px');
+  });
+
+  it("keeps an adaptation's dark-only size font size inside a dark surface that restyles the type", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'size-surface-adapt-mode',
+        components: {text: {'size:xsm': {fontSize: '9px'}}},
+        onDark: {
+          components: {text: {'type:supporting': {fontSize: '20px'}}},
+        },
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {
+                components: {
+                  text: {'size:xsm': {'@dark': {fontSize: '13px'}}},
+                },
+              },
+            },
+          ],
+        },
+      }),
+    ).component;
+    // A dark surface fixes the mode, so the adaptation's dark size applies.
+    expect(supportingXsm(css, [REDUCE], true)).toBe('13px');
+    expect(supportingXsm(css, [], true)).toBe('9px');
+  });
+
+  it("keeps an adaptation's size font size inside a dark surface whose size rule sets only a light size", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'size-surface-other-mode',
+        components: {text: {'size:xsm': {fontSize: '9px'}}},
+        onDark: {
+          components: {
+            text: {
+              'type:supporting': {fontSize: '20px'},
+              // A dark surface never writes its @light block.
+              'size:xsm': {'@light': {fontSize: '15px'}},
+            },
+          },
+        },
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {components: {text: {'size:xsm': {fontSize: '11px'}}}},
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(supportingXsm(css, [REDUCE], true)).toBe('11px');
+  });
+
+  it("lets a media surface's own size font size win over an adaptation's", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'size-surface-own',
+        components: {text: {'size:xsm': {fontSize: '9px'}}},
+        onDark: {
+          components: {
+            text: {
+              'type:supporting': {fontSize: '20px'},
+              'size:xsm': {fontSize: '15px'},
+            },
+          },
+        },
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {components: {text: {'size:xsm': {fontSize: '11px'}}}},
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(supportingXsm(css, [REDUCE], true)).toBe('15px');
+    expect(supportingXsm(css, [], true)).toBe('15px');
+  });
+
+  it("gives a size no layer styles Core's token over an adaptation that restyles the type", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'size-token-adapt',
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {
+                components: {text: {'type:supporting': {fontSize: '20px'}}},
+              },
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(supportingXsm(css, [REDUCE])).toBe('var(--font-size-xs)');
+  });
+});
