@@ -58,14 +58,21 @@ function Fixture({
 }
 
 function pointer(
-  type: 'pointerover' | 'pointerout' | 'pointerdown',
+  type:
+    | 'pointerover'
+    | 'pointerout'
+    | 'pointerdown'
+    | 'pointerup'
+    | 'pointercancel',
   target: Element,
   {
     pointerType = 'mouse',
+    pointerId = 1,
     relatedTarget = null,
     button = 0,
   }: {
     pointerType?: string;
+    pointerId?: number;
     relatedTarget?: Element | null;
     button?: number;
   } = {},
@@ -77,6 +84,7 @@ function pointer(
     button,
   });
   Object.defineProperty(event, 'pointerType', {value: pointerType});
+  Object.defineProperty(event, 'pointerId', {value: pointerId});
   act(() => {
     target.dispatchEvent(event);
   });
@@ -195,7 +203,26 @@ describe('useTablePrefetch', () => {
     expect(onPrefetch).not.toHaveBeenCalled();
 
     pointer('pointerdown', cell('Open'), {pointerType: 'touch'});
+    expect(onPrefetch).not.toHaveBeenCalled();
+    pointer('pointerup', cell('Open'), {pointerType: 'touch'});
     expect(onPrefetch).toHaveBeenCalledWith(request('a', 'press'));
+  });
+
+  it('does not report a touch that turns into a scroll', () => {
+    const onPrefetch = vi.fn();
+    render(<Fixture onPrefetch={onPrefetch} />);
+
+    pointer('pointerdown', cell('Open'), {pointerType: 'touch'});
+    pointer('pointercancel', cell('Open'), {pointerType: 'touch'});
+    pointer('pointerup', cell('Open'), {pointerType: 'touch'});
+    pointer('pointerdown', cell('Closed'), {
+      pointerType: 'touch',
+      pointerId: 2,
+    });
+    pointer('pointerup', cell('Open'), {pointerType: 'touch', pointerId: 2});
+    pointer('pointerdown', cell('Open'), {pointerType: 'touch', pointerId: 3});
+    pointer('pointerup', cell('Open'), {pointerType: 'touch', pointerId: 4});
+    expect(onPrefetch).not.toHaveBeenCalled();
   });
 
   it('reports a row when keyboard focus rests in it, and cancels on blur', () => {
@@ -288,6 +315,24 @@ describe('useTablePrefetch', () => {
     expect(onOpen).toHaveBeenCalledWith('a');
   });
 
+  it('skips the report when an earlier handler prevents the default', () => {
+    const onPrefetch = vi.fn();
+    const other: TablePlugin<Row> = {
+      transformTable: props => ({
+        ...props,
+        htmlProps: {
+          ...props.htmlProps,
+          onPointerDown: (event: {preventDefault: () => void}) =>
+            event.preventDefault(),
+        },
+      }),
+    };
+    render(<Fixture onPrefetch={onPrefetch} extraPlugins={{other}} />);
+
+    pointer('pointerdown', cell('Open'));
+    expect(onPrefetch).not.toHaveBeenCalled();
+  });
+
   it('reports each cell with its column key when the scope is cell', () => {
     const onPrefetch = vi.fn();
     render(<Fixture onPrefetch={onPrefetch} scope="cell" />);
@@ -299,6 +344,45 @@ describe('useTablePrefetch', () => {
       [request('a', 'press', 'name')],
       [request('a', 'press', 'status')],
     ]);
+  });
+
+  it('finds the column by aria-colindex when the header has other cells', () => {
+    const onPrefetch = vi.fn();
+    const positions: TablePlugin<Row> = {
+      transformHeaderRow: props => ({
+        ...props,
+        children: (
+          <>
+            <th aria-hidden="true" />
+            {props.children}
+          </>
+        ),
+      }),
+      transformHeaderCell: props => ({
+        ...props,
+        htmlProps: {
+          ...props.htmlProps,
+          'aria-colindex': (props.columnIndex ?? 0) + 1,
+        },
+      }),
+      transformBodyCell: (props, column, _item, _index, all) => ({
+        ...props,
+        htmlProps: {
+          ...props.htmlProps,
+          'aria-colindex': all.findIndex(c => c.key === column.key) + 1,
+        },
+      }),
+    };
+    render(
+      <Fixture
+        onPrefetch={onPrefetch}
+        scope="cell"
+        extraPlugins={{positions}}
+      />,
+    );
+
+    pointer('pointerdown', cell('Open'));
+    expect(onPrefetch).toHaveBeenCalledWith(request('a', 'press', 'status'));
   });
 
   it('reports nothing for the row element itself when the scope is cell', () => {
@@ -358,6 +442,12 @@ describe('useTablePrefetch', () => {
     expect(onPrefetch).not.toHaveBeenCalled();
     pointer('pointerdown', cell('Open'));
     expect(onPrefetch).toHaveBeenCalledTimes(1);
+    pointer('pointerdown', cell('Closed'), {pointerType: 'touch'});
+    pointer('pointercancel', cell('Closed'), {pointerType: 'touch'});
+    expect(onPrefetch).toHaveBeenCalledTimes(1);
+    pointer('pointerdown', cell('Closed'), {pointerType: 'touch'});
+    pointer('pointerup', cell('Closed'), {pointerType: 'touch'});
+    expect(onPrefetch).toHaveBeenLastCalledWith(request('b', 'press'));
   });
 
   it('ignores the header and stops a pending report on unmount', () => {
@@ -367,6 +457,18 @@ describe('useTablePrefetch', () => {
     pointer('pointerdown', screen.getByText('Status'));
     pointer('pointerover', cell('Open'));
     unmount();
+    advance(1000);
+    expect(onPrefetch).not.toHaveBeenCalled();
+  });
+
+  it('clears a pending report when it is disabled', () => {
+    const onPrefetch = vi.fn();
+    const {rerender} = render(<Fixture onPrefetch={onPrefetch} />);
+
+    pointer('pointerover', cell('Open'));
+    advance(100);
+    rerender(<Fixture onPrefetch={onPrefetch} isEnabled={false} />);
+    rerender(<Fixture onPrefetch={onPrefetch} />);
     advance(1000);
     expect(onPrefetch).not.toHaveBeenCalled();
   });

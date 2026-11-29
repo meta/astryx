@@ -11,20 +11,10 @@
  *   no network, router or cache code
  */
 
-import {
-  useEffect,
-  useMemo,
-  type FocusEvent,
-  type PointerEvent,
-  type SyntheticEvent,
-} from 'react';
-import type {
-  TableColumn,
-  TablePlugin,
-  TableRenderProps,
-} from '@astryxdesign/core/Table';
+import {useEffect, useMemo, type FocusEvent, type PointerEvent} from 'react';
+import type {TablePlugin, TableRenderProps} from '@astryxdesign/core/Table';
 import {useCommittedRef} from '@astryxdesign/core/internal/committed-ref';
-import {mergeRefs} from '@astryxdesign/core/utils';
+import {composeEventHandlers, mergeRefs} from '@astryxdesign/core/utils';
 
 /** What showed the intent: a resting pointer, resting focus, or a press. */
 export type TablePrefetchTrigger = 'hover' | 'focus' | 'press';
@@ -35,7 +25,10 @@ export interface TablePrefetchRequest<T> {
   readonly item: T;
   /** The row's key: its `idKey` value, or its index without `idKey`. */
   readonly rowKey: string | number;
-  /** The key of the cell's column. Present when `scope` is `'cell'`. */
+  /**
+   * The key of the cell's column, read from the `data-column-key` of the
+   * header cell above it. Present when `scope` is `'cell'`.
+   */
   readonly columnKey?: string;
   /** What showed the intent. */
   readonly trigger: TablePrefetchTrigger;
@@ -107,25 +100,17 @@ function prefersReducedData(element: Element): boolean {
   return view.matchMedia?.('(prefers-reduced-data: reduce)').matches === true;
 }
 
-function chain<E extends SyntheticEvent>(
-  first: ((event: E) => void) | undefined,
-  second: (event: E) => void,
-): (event: E) => void {
-  return event => {
-    first?.(event);
-    second(event);
-  };
-}
-
 /**
  * A Table plugin that reports when a person shows intent to open a row or a
  * cell, so that the app can prefetch its details. A mouse or pen pointer that
  * rests on a row, and keyboard focus that rests in a row, report after
- * `delay`; a primary press reports at once. Leaving the row before `delay`
- * cancels the report. When the person asks for reduced data, only a press
- * reports. Each data item reports once until its prefetch fails. The plugin
- * listens on the table element only, and it changes no markup, focus or
- * activation.
+ * `delay`. A primary mouse or pen press reports at once, and a touch reports
+ * when it lifts on the same row; a touch that turns into a scroll does not.
+ * Leaving the row before `delay` cancels the report. When the person asks for
+ * reduced data, only a press reports. Each data item reports once until its
+ * prefetch fails. The plugin listens on the table element only, after the
+ * table's other handlers: a handler that prevents the default skips the
+ * report. It changes no markup, focus or activation.
  *
  * @example
  * ```
@@ -145,8 +130,8 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
 
   const runtime = useMemo(() => {
     const rows = new WeakMap<Element, RowEntry<T>>();
-    // Keyed by the data item, so a row reports again when the app replaces
-    // its item, and a row that leaves the data does not stay in memory.
+    // The key is the data item. A replaced item reports again. A dropped
+    // item is freed.
     const reported = new WeakMap<T, Set<string>>();
     const isReported = (target: Target<T>) =>
       reported.get(target.item)?.has(target.unit) === true;
@@ -154,7 +139,7 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
       hover: null,
       focus: null,
     };
-    let columns: ReadonlyArray<TableColumn<T>> = [];
+    let tap: {pointerId: number; id: string} | null = null;
 
     const cancel = (kind: 'hover' | 'focus') => {
       const wait = waits[kind];
@@ -164,12 +149,26 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
       }
     };
 
-    // While columns window, spacer cells shift the cell index, and each cell
-    // carries its position in the full column list as aria-colindex.
-    const columnKeyOf = (cell: HTMLTableCellElement): string | undefined => {
+    // Table writes each column's key on its header cell. While columns
+    // window, spacer cells shift the cell index, so the header cell is found
+    // by the aria-colindex that both cells carry.
+    const columnKeyOf = (
+      cell: HTMLTableCellElement,
+      table: Element,
+    ): string | undefined => {
+      const head = (table as HTMLTableElement).tHead;
+      const headerRow = head?.rows[head.rows.length - 1];
+      if (headerRow == null) {
+        return undefined;
+      }
       const position = cell.getAttribute('aria-colindex');
-      const index = position == null ? cell.cellIndex : Number(position) - 1;
-      return columns[index]?.key;
+      const headerCell =
+        position == null
+          ? headerRow.cells[cell.cellIndex]
+          : Array.from(headerRow.cells).find(
+              header => header.getAttribute('aria-colindex') === position,
+            );
+      return headerCell?.getAttribute('data-column-key') ?? undefined;
     };
 
     const resolve = (
@@ -186,7 +185,9 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
               ? (child as HTMLTableCellElement)
               : null;
           const columnKey =
-            scope === 'cell' && cell != null ? columnKeyOf(cell) : undefined;
+            scope === 'cell' && cell != null
+              ? columnKeyOf(cell, table)
+              : undefined;
           if (scope === 'cell' && columnKey == null) {
             return null;
           }
@@ -276,11 +277,15 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
     const isHoverPointer = (pointerType: string) =>
       pointerType === 'mouse' || pointerType === 'pen';
 
+    const press = (target: Target<T>) => {
+      if (waits.hover?.id === target.id) {
+        cancel('hover');
+      }
+      report(target, 'press');
+    };
+
     return {
       rows,
-      setColumns(next: ReadonlyArray<TableColumn<T>>) {
-        columns = next;
-      },
       onPointerOver(event: PointerEvent<HTMLTableElement>) {
         if (isHoverPointer(event.pointerType)) {
           const table = event.currentTarget;
@@ -302,11 +307,30 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
           return;
         }
         const target = resolve(event.target, event.currentTarget);
-        if (target != null) {
-          if (waits.hover?.id === target.id) {
-            cancel('hover');
-          }
-          report(target, 'press');
+        if (target == null) {
+          tap = null;
+        } else if (event.pointerType === 'touch') {
+          // A touch can still turn into a scroll, which ends in
+          // pointercancel. Only a touch that lifts on the same row is a tap.
+          tap = {pointerId: event.pointerId, id: target.id};
+        } else {
+          press(target);
+        }
+      },
+      onPointerUp(event: PointerEvent<HTMLTableElement>) {
+        const start = tap;
+        if (start == null || start.pointerId !== event.pointerId) {
+          return;
+        }
+        tap = null;
+        const target = resolve(event.target, event.currentTarget);
+        if (target?.id === start.id) {
+          press(target);
+        }
+      },
+      onPointerCancel(event: PointerEvent<HTMLTableElement>) {
+        if (tap?.pointerId === event.pointerId) {
+          tap = null;
         }
       },
       dispose() {
@@ -316,9 +340,9 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
     };
   }, [scope]);
 
-  // Syncs the browser timers of pending waits with the runtime: unmount or a
-  // new scope clears them, so no report fires for a table that is gone.
-  useEffect(() => runtime.dispose, [runtime]);
+  // Syncs the browser timers of pending waits with the runtime and
+  // `isEnabled`: unmount, a new scope or a change of `isEnabled` clears them.
+  useEffect(() => runtime.dispose, [runtime, isEnabled]);
 
   return useMemo((): TablePlugin<T> => {
     const plugin: TablePlugin<T> = {
@@ -327,20 +351,31 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
         ...props,
         htmlProps: {
           ...props.htmlProps,
-          onPointerOver: chain(
+          onPointerOver: composeEventHandlers(
             props.htmlProps.onPointerOver,
             runtime.onPointerOver,
           ),
-          onPointerOut: chain(
+          onPointerOut: composeEventHandlers(
             props.htmlProps.onPointerOut,
             runtime.onPointerOut,
           ),
-          onPointerDown: chain(
+          onPointerDown: composeEventHandlers(
             props.htmlProps.onPointerDown,
             runtime.onPointerDown,
           ),
-          onFocus: chain(props.htmlProps.onFocus, runtime.onFocus),
-          onBlur: chain(props.htmlProps.onBlur, runtime.onBlur),
+          onPointerUp: composeEventHandlers(
+            props.htmlProps.onPointerUp,
+            runtime.onPointerUp,
+          ),
+          onPointerCancel: composeEventHandlers(
+            props.htmlProps.onPointerCancel,
+            runtime.onPointerCancel,
+          ),
+          onFocus: composeEventHandlers(
+            props.htmlProps.onFocus,
+            runtime.onFocus,
+          ),
+          onBlur: composeEventHandlers(props.htmlProps.onBlur, runtime.onBlur),
         },
       }),
       transformBodyRow: (props, item, index, context) => {
@@ -353,12 +388,6 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
         return {...props, ref: mergeRefs(props.ref, register)};
       },
     };
-    if (scope === 'cell') {
-      plugin.transformBodyCell = (props, _column, _item, _index, columns) => {
-        runtime.setColumns(columns);
-        return props;
-      };
-    }
     return plugin;
-  }, [runtime, scope]);
+  }, [runtime]);
 }
