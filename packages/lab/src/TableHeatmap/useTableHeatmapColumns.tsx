@@ -16,7 +16,7 @@ import {
   type DataTokenName,
 } from '@astryxdesign/core/theme/dataTokens.stylex';
 import {colorVars} from '@astryxdesign/core/theme/tokens.stylex';
-import {devWarn} from '@astryxdesign/core/utils';
+import {useDevWarning} from '@astryxdesign/core/hooks';
 
 /** The sequential data ramps a heat column can use. */
 export const TABLE_HEATMAP_RAMPS = [
@@ -152,12 +152,6 @@ function buildScale<T>(
   const read =
     column.getValue ?? ((row: T) => (row as Record<string, unknown>)[key]);
   const ramp = column.ramp ?? 'blue';
-  if (column.domain != null && !isIncreasingPair(column.domain)) {
-    devWarn(
-      'useTableHeatmapColumns',
-      `the domain of column "${key}" is not two finite numbers, low then high. The column scales over its data instead.`,
-    );
-  }
   let low = Infinity;
   let high = -Infinity;
   if (isIncreasingPair(column.domain)) {
@@ -190,8 +184,9 @@ function buildScale<T>(
  * Returns a Table plugin that fills each cell of the named columns with a
  * band of a data ramp, from the cell value's place in the column's range.
  *
- * The cell keeps its value as text, so the colour is never the only cue,
- * and each band takes a text colour that reaches 4.5:1 on it. The range
+ * The cell keeps its value as text, so the colour is never the only cue.
+ * With Core's default text tokens, each band takes a text colour that reaches
+ * 4.5:1 on it. The range
  * comes from every row in `data`, so a windowed table scales over all its
  * rows, not only the mounted ones. A missing or non-numeric value leaves its
  * cell unpainted.
@@ -209,6 +204,19 @@ export function useTableHeatmapColumns<T extends Record<string, unknown>>({
   data,
   columns,
 }: UseTableHeatmapColumnsOptions<T>): TablePlugin<T> {
+  const invalidDomains = useMemo(
+    () =>
+      Object.keys(columns).filter(key => {
+        const domain = columns[key]?.domain;
+        return domain != null && !isIncreasingPair(domain);
+      }),
+    [columns],
+  );
+  useDevWarning(
+    'useTableHeatmapColumns',
+    `the domain of column ${invalidDomains.map(key => `"${key}"`).join(', ')} is not two finite numbers, low then high. Such a column scales over its data instead.`,
+    invalidDomains.length > 0,
+  );
   const scales = useMemo(
     () =>
       new Map(
@@ -221,7 +229,8 @@ export function useTableHeatmapColumns<T extends Record<string, unknown>>({
   );
   return useMemo<TablePlugin<T>>(
     () => ({
-      // Heat cells keep one product row per data item.
+      // Without a declared row model, a body-cell transform makes the row
+      // model custom, and Table turns row windowing off.
       rowModel: 'flat',
       transformBodyCell(props, column, item) {
         const scale = scales.get(column.key);
