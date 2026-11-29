@@ -167,7 +167,10 @@ describe('useTableHeatmapColumns', () => {
   it('warns in development about a domain that is not an increasing pair', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
-      render(<HeatmapTable heat={{sales: {domain: [50, 50]}}} />);
+      const heat = {sales: {domain: [50, 50] as const}};
+      const {rerender} = render(<HeatmapTable heat={heat} />);
+      // New data rebuilds the scales but does not warn again.
+      rerender(<HeatmapTable heat={heat} data={[...rows]} />);
       expect(warn).toHaveBeenCalledTimes(1);
       expect(String(warn.mock.calls[0]?.[0])).toContain('domain');
       expect(styleOf(cellOf('North', 'sales'))).toContain(
