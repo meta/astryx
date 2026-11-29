@@ -7,10 +7,40 @@
  * other order keeps one cell per column.
  */
 
-import {act} from 'react';
+import {act, type ComponentType} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
-import {afterEach, beforeEach, describe, expect, it} from 'vitest';
-import TableCustomRowTable from '../../assets/templates/blocks/components/Table/TableCustomRowTable';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+// The Total column formats each value with Intl.NumberFormat, so the values
+// it formats show which rows ran the column renderers.
+const formattedTotals: number[] = [];
+let TableCustomRowTable: ComponentType;
+
+beforeAll(async () => {
+  const RealNumberFormat = Intl.NumberFormat;
+  vi.spyOn(Intl, 'NumberFormat').mockImplementation(function (
+    locales?: string | string[],
+    options?: Intl.NumberFormatOptions,
+  ) {
+    const real = new RealNumberFormat(locales, options);
+    return {
+      format: (value: number) => {
+        formattedTotals.push(value);
+        return real.format(value);
+      },
+    } as Intl.NumberFormat;
+  } as unknown as typeof Intl.NumberFormat);
+  ({default: TableCustomRowTable} =
+    await import('../../assets/templates/blocks/components/Table/TableCustomRowTable'));
+});
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -37,6 +67,7 @@ function rowContaining(text: string): HTMLTableRowElement {
 }
 
 beforeEach(() => {
+  formattedTotals.length = 0;
   container = document.createElement('div');
   document.body.appendChild(container);
   act(() => {
@@ -66,9 +97,14 @@ describe('Table custom row example', () => {
     expect(cells[0].textContent).toContain('Refund sent to Bruno Silva');
   });
 
-  it('shows the message instead of the order values for a cancelled order', () => {
+  it('does not run the column renderers for a cancelled order', () => {
     const row = rowContaining('#1043');
     expect(row.textContent).not.toContain('£');
+    expect(row.textContent).not.toContain('Cancelled');
+    expect(formattedTotals).not.toContain(64.5);
+    expect(formattedTotals).toEqual(
+      expect.arrayContaining([120, 310.25, 42, 89.99]),
+    );
   });
 
   it('keeps one cell per column for the other orders', () => {

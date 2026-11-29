@@ -51,18 +51,16 @@ const columns: TableColumn<Order>[] = [
 ];
 
 /**
- * Renders a cancelled order as one full-width row. The cell transform stops
- * the column renderers for that row, and the row transform replaces its
- * cells. Every other row passes through unchanged.
+ * Renders a cancelled order as one full-width row. The row transform replaces
+ * the row's cells before they mount, so the column renderers do not run for
+ * that row. Every other row passes through unchanged. `columnCount` is the
+ * number of columns the table renders: count the columns other plugins add,
+ * such as a selection or row index column.
  */
 function useCancelledOrderRows(columnCount: number): TablePlugin<Order> {
   return useMemo(
     (): TablePlugin<Order> => ({
       rowModel: 'flat',
-      transformBodyCell: (props, _column, order) =>
-        order.status === 'Cancelled'
-          ? {...props, isContentSuppressed: true}
-          : props,
       transformBodyRow: (props, order) => {
         if (order.status !== 'Cancelled') {
           return props;
