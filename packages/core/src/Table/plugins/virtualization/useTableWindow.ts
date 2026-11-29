@@ -478,9 +478,8 @@ export function useTableWindow<T>({
   // height while every row still shows.
   useEffect(() => {
     // Development diagnostic: only a scroll area as tall as what its content
-    // box holds, within a pixel of rounding, means the parent gives no height.
-    // A sized parent with room leaves space below, and one that clips the Load
-    // more row scrolls.
+    // box holds means the parent gives no height. A sized parent with room
+    // leaves space below, and one that clips the Load more row scrolls.
     const area = viewport.current;
     const content = area?.firstElementChild;
     if (
@@ -493,12 +492,14 @@ export function useTableWindow<T>({
     }
     // The content box itself can stretch to a sized area, as the loading
     // plugin's grid does, so add up what it holds. offsetHeight is in the
-    // same untransformed pixels as clientHeight.
+    // same untransformed pixels as clientHeight, and both snap to whole
+    // pixels from the same layout edges, so a parent with no height measures
+    // equal and one at least a pixel taller does not.
     let held = 0;
     for (const child of Array.from(content.children)) {
       held += (child as HTMLElement).offsetHeight || 0;
     }
-    if (Math.abs(held - area.clientHeight) <= 1) {
+    if (held === area.clientHeight) {
       warnings('Table', UNBOUNDED_PARENT_MESSAGE);
     }
   }, [showsEveryRow, snapshot.viewportHeight, viewport, warnings]);
