@@ -231,6 +231,8 @@ const styles = stylex.create({
     whiteSpace: 'nowrap',
   },
   triggerBadges: {
+    // A folded badge is placed against the row, so it measures as in the row.
+    position: 'relative',
     display: 'flex',
     alignItems: 'center',
     gap: spacingVars['--spacing-1'],
@@ -1159,10 +1161,12 @@ function TriggerBadges({labels, maxBadges, countText}: TriggerBadgesProps) {
   const [fitCount, setFitCount] = useState(maxBadges);
   const badgeCount = Math.min(labels.length, maxBadges);
   const shownCount = Math.min(fitCount, badgeCount);
-  // Syncs the shown count with the row's laid-out width. A badge that does
-  // not fit stays in the row, hidden and out of its flow, so its width is
-  // known. A new shown count measures again, because the count it renders
-  // can be wider.
+  const countLabel = countText(labels.length - shownCount || labels.length);
+  // Syncs the shown count with the row's laid-out width, in one pass that
+  // reads every width before it writes. A badge that does not fit stays in
+  // the row, hidden and out of its flow, so its width is known. The row
+  // measures again only when the rendered count text changes, because that
+  // text can be wider. It converges, because the count only widens.
   useIsomorphicLayoutEffect(() => {
     // A layout effect runs after the row is attached.
     const row = rowRef.current as HTMLSpanElement;
@@ -1170,13 +1174,14 @@ function TriggerBadges({labels, maxBadges, countText}: TriggerBadgesProps) {
       const badges = Array.from(row.children) as HTMLElement[];
       const count = badges.pop() as HTMLElement;
       const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+      const room = row.clientWidth;
       let width = 0;
       let fits = 0;
       for (const badge of badges) {
         width += badge.offsetWidth + (fits > 0 ? gap : 0);
         if (
           width + (fits + 1 < labels.length ? gap + count.offsetWidth : 0) >
-          row.clientWidth
+          room
         ) {
           break;
         }
@@ -1185,7 +1190,7 @@ function TriggerBadges({labels, maxBadges, countText}: TriggerBadgesProps) {
       setFitCount(fits);
     };
     return observeResize(row, fit);
-  }, [labels, maxBadges, fitCount]);
+  }, [labels, maxBadges, countLabel]);
   const shown = labels.slice(0, badgeCount);
   return (
     <>
@@ -1215,7 +1220,7 @@ function TriggerBadges({labels, maxBadges, countText}: TriggerBadgesProps) {
             styles.triggerOverflow,
             shownCount === labels.length && styles.triggerBadgeFolded,
           )}>
-          {countText(labels.length - shownCount || labels.length)}
+          {countLabel}
         </span>
       </span>
     </>

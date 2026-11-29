@@ -632,7 +632,62 @@ describe('MultiSelector', () => {
   describe('badges that do not fit', () => {
     const FIVE = ['Apple', 'Banana', 'Orange', 'Pear', 'Plum'];
 
+    /** Counts the fit passes: each reads the badge row's gap once. */
+    function countFitPasses() {
+      const real = window.getComputedStyle.bind(window);
+      let passes = 0;
+      const spy = vi
+        .spyOn(window, 'getComputedStyle')
+        .mockImplementation((element, pseudo) => {
+          if (
+            element instanceof HTMLElement &&
+            element.getAttribute('aria-hidden') === 'true' &&
+            element.querySelector('.astryx-badge') != null
+          ) {
+            passes += 1;
+          }
+          return real(element, pseudo);
+        });
+      return {passes: () => passes, restore: () => spy.mockRestore()};
+    }
+
+    it('measures once when every badge fits', async () => {
+      const fitPasses = countFitPasses();
+      const widths = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.classList.contains('astryx-badge') ? 50 : 20;
+        });
+      const rowWidth = vi
+        .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.getAttribute('aria-hidden') === 'true' ? 400 : 0;
+        });
+      try {
+        render(
+          <MultiSelector
+            label="Fruit"
+            options={FIVE}
+            value={FIVE.slice(0, 3)}
+            onChange={() => {}}
+            triggerDisplay="badges"
+            maxBadges={3}
+          />,
+        );
+        await act(async () => {});
+        expect(shownBadgeText(screen.getByRole('combobox'))).toEqual(
+          FIVE.slice(0, 3),
+        );
+        expect(fitPasses.passes()).toBe(1);
+      } finally {
+        fitPasses.restore();
+        widths.mockRestore();
+        rowWidth.mockRestore();
+      }
+    });
+
     it('folds again when the count it shows gains a digit', async () => {
+      const fitPasses = countFitPasses();
       const TWELVE = Array.from({length: 12}, (_, index) => `Item ${index}`);
       // Each badge is 50px and each count character 10px, so "+9" is 20px
       // and "+10" 30px. The 125px row holds two badges beside "+9" but not
@@ -666,7 +721,11 @@ describe('MultiSelector', () => {
         await act(async () => {});
         expect(shownBadgeText(trigger)).toEqual(['Item 0']);
         expect(shownCountText(trigger)).toBe('+11');
+        // One pass per change of the rendered count text: "+9" shows "+10",
+        // "+10" shows "+11", and "+11" confirms it. At most maxBadges + 1.
+        expect(fitPasses.passes()).toBe(3);
       } finally {
+        fitPasses.restore();
         widths.mockRestore();
         rowWidth.mockRestore();
       }
