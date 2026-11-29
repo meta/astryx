@@ -368,7 +368,8 @@ for (const mode of ['light', 'dark'] as const) {
 }
 
 // The narrow-list story fixes its own direction, so it runs once.
-for (const direction of ['ltr'] as const) {
+{
+  const direction = 'ltr';
   cases.push({
     key: `narrow__light__${direction}`,
     group: 'narrow',
@@ -510,7 +511,11 @@ async function runCase(page: Page, item: AuditCase) {
   };
   try {
     await page.goto(url, {waitUntil: 'load'});
-    await page.locator('#storybook-root .astryx-selector').first().waitFor();
+    // A missing story fails this receipt instead of stalling the group.
+    await page
+      .locator('#storybook-root .astryx-selector')
+      .first()
+      .waitFor({timeout: 15_000});
     await page.waitForFunction(
       () =>
         (window as StorybookPreviewWindow).__STORYBOOK_PREVIEW__?.currentRender

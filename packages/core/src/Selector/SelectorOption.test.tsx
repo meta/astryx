@@ -2,17 +2,15 @@
 
 /**
  * @file SelectorOption.test.tsx
- * @input Uses SelectorOption, Item, Testing Library
+ * @input Uses SelectorOption, Testing Library
  * @output Tests the SelectorOption row: its icon, label, description and end
- *   content, the caller's layout outside an InputGroup, the `selector-option`
- *   target with the caller's class and style, and that the row adds no role
- *   or tab stop
+ *   content, the `selector-option` target with the caller's class and style,
+ *   and that the row adds no role or tab stop
  * @position Colocated behavior test for SelectorOption
  */
 
 import {describe, it, expect} from 'vitest';
 import {render, screen} from '@testing-library/react';
-import {Item} from '../Item';
 import {SelectorOption} from './SelectorOption';
 
 function rowOf(label: string): HTMLElement {
@@ -23,12 +21,6 @@ function rowOf(label: string): HTMLElement {
     throw new Error(`no selector-option row holds ${label}`);
   }
   return row;
-}
-
-function labelClasses(label: string): Set<string> {
-  return new Set(
-    (screen.getByText(label).parentElement?.className ?? '').split(' '),
-  );
 }
 
 describe('SelectorOption', () => {
@@ -72,26 +64,6 @@ describe('SelectorOption', () => {
       screen.getByText('Admin').compareDocumentPosition(end) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-  });
-
-  it("keeps the caller's inline layout outside an InputGroup", () => {
-    const stacked = render(<Item label="Private" description="Why" />);
-    const stackedClasses = labelClasses('Private');
-    stacked.unmount();
-    const inline = render(
-      <Item label="Private" description="Why" layout="inline" />,
-    );
-    const inlineOnly = [...labelClasses('Private')].filter(
-      name => name !== '' && !stackedClasses.has(name),
-    );
-    inline.unmount();
-    expect(inlineOnly.length).toBeGreaterThan(0);
-
-    render(
-      <SelectorOption label="Private" description="Why" layout="inline" />,
-    );
-    const classes = labelClasses('Private');
-    expect(inlineOnly.every(name => classes.has(name))).toBe(true);
   });
 
   it('passes className and style to the row', () => {

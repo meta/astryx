@@ -32,7 +32,7 @@ export const docs = {
       name: 'layout',
       type: "'stacked' | 'inline'",
       description:
-        "How the label and description sit together. 'stacked' puts the description on its own line; 'inline' keeps both on one line so the row fits a fixed-height host. Inside a Selector trigger the trigger's padding sizes itself to whichever layout you pick, so both land on the 4px rhythm; an InputGroup pins the row height and forces 'inline'.",
+        "How the label and description sit together. 'stacked' puts the description on its own line; 'inline' keeps both on one line so the row fits a fixed-height host. Inside a Selector trigger the trigger's padding sizes itself to whichever layout you pick, so both land on the 4px rhythm; as a trigger value inside an InputGroup the row height is pinned and 'inline' is forced.",
       default: "'stacked'",
     },
     {
@@ -71,7 +71,7 @@ export const docsZh = {
       name: 'layout',
       type: "'stacked' | 'inline'",
       description:
-        "标签与描述的排列方式。'stacked' 把描述放在单独一行；'inline' 让两者保持在同一行，使行适合固定高度的容器。InputGroup 会固定行高并强制使用 'inline'。",
+        "标签与描述的排列方式。'stacked' 把描述放在单独一行；'inline' 让两者保持在同一行，使行适合固定高度的容器。仅当作为 InputGroup 内 Selector 触发器的值时，行高被固定并强制使用 'inline'。",
       default: "'stacked'",
     },
     {
@@ -94,7 +94,7 @@ export const docsDense = {
     description:
       'Secondary description text; below label when stacked, same line when inline.',
     layout:
-      "'stacked' (default): description on its own line; 'inline': one line. InputGroup forces 'inline'.",
+      "'stacked' (default): description on its own line; 'inline': one line. A trigger value inside InputGroup is forced 'inline'.",
     endContent: 'Additional content after label+description.',
   },
 };
