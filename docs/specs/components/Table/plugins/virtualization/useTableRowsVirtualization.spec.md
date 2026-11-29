@@ -25,6 +25,7 @@ verified_by:
     packages/core/src/Table/plugins/virtualization/useTableRowsVirtualization.test.tsx,
     packages/core/src/Table/__tests__/TableVirtualization.a11y.chromium.spec.ts,
     packages/core/src/Table/Table.perf.test.tsx,
+    packages/core/src/Table/TableWindowFallback.test.tsx,
     scripts/check-knowledge.mjs,
   ]
 parent_component: component:Table
@@ -80,6 +81,13 @@ Consumer migration instructions belong in consumer docs and release notes.
 - Fixed-height capability and Table's admission into the shared list window.
 - Table's retained-focus participation and virtualized accessibility outcomes.
 - Supported flat-row composition, fixed-height admission and performance targets.
+- The admission of a column that a Lab Table plugin adds, whose cells keep the
+  fixed row height. The plugin registers the column object that reaches Table
+  with `registerFixedHeightColumn(column)` from the internal
+  `@astryxdesign/core/internal/table` entry, as Core's selection and
+  row-number columns register. The entry takes only the column: it admits no
+  incompatible column and renders no logical position. A column without the
+  registration and with a `renderCell` falls back under FR14.
 
 **Does not own / non-goals**
 
