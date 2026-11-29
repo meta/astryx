@@ -104,6 +104,13 @@ export {
 } from './ChatReasoning/ChatReasoning';
 export * from './Chat';
 
+// Table row expansion data source: load detail content when a row opens
+export {
+  useTableRowExpansionDataSource,
+  type UseTableRowExpansionDataSourceConfig,
+  type UseTableRowExpansionDataSourceResult,
+} from './TableRowExpansionDataSource/useTableRowExpansionDataSource';
+
 // DialogHeroHeader — hero-style Dialog header (meta/astryx#4182)
 export {
   DialogHeroHeader,
