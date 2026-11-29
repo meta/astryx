@@ -1824,7 +1824,10 @@ const SILENT_SINK: DiagnosticSink = () => {};
  *
  * Gated on the theme touching `text` (which includes the auto-generated
  * type-scale rules) — with no theme type rule to beat, the base-layer StyleX
- * class already wins and no override is needed.
+ * class already wins and no override is needed. `forceAll` drops the gate, for
+ * the guard after adaptation blocks that restyle a type. `authoredOnly` emits
+ * only the font sizes `components` itself sets, with no token and nothing
+ * inherited, so a conditional block replays just its own writes.
  */
 function generateSizeOverrides(
   components: Record<string, unknown>,
@@ -1833,21 +1836,37 @@ function generateSizeOverrides(
     surface,
     inherited,
     rules = {},
+    forceAll = false,
+    authoredOnly = false,
   }: {
     surface?: MediaSurface;
     inherited?: Record<string, unknown>;
     rules?: ComponentRuleOptions;
+    forceAll?: boolean;
+    authoredOnly?: boolean;
   } = {},
 ): void {
-  if (!('text' in components)) {
+  if (!forceAll && !('text' in components)) {
     return;
   }
   for (const [sizeName, sizeValue] of Object.entries(TEXT_SIZE_TOKEN_MAP)) {
     const suffix = parseStyleKey(`size:${sizeName}`);
-    parts.push(
-      `  ${componentSelector('text', suffix, surface)} { font-size: ${sizeValue}; }`,
-    );
+    if (!authoredOnly) {
+      parts.push(
+        `  ${componentSelector('text', suffix, surface)} { font-size: ${sizeValue}; }`,
+      );
+    }
     const own = authoredSizeFont(components, sizeName);
+    if (authoredOnly) {
+      if (own) {
+        generateComponentRules(
+          {text: {[`size:${sizeName}`]: own as StyleOverrides}},
+          parts,
+          {...rules, surface, sink: SILENT_SINK},
+        );
+      }
+      continue;
+    }
     const root = authoredSizeFont(inherited, sizeName);
     if (!(own ?? root)) {
       continue;
@@ -2123,7 +2142,60 @@ export function generateOnMediaCSS(
     }
   }
 
-  if (parts.length === 0 && adaptationMediaRoleBlocks.length === 0) {
+  // A surface that restyles a type writes a size override after it, which
+  // carries the root theme's size where the surface sets none. An
+  // adaptation's own size font size is a later write than the root's, and
+  // only the surface's own size outranks it. So, after the surfaces and in
+  // rule order, each rule's base size font sizes are written again on the
+  // surface keys the surface used, for the sizes it leaves unset. Surfaces do
+  // not lower color-mode blocks, so only the base is.
+  const adaptationSurfaceSizeBlocks: string[] = [];
+  for (const rule of rules) {
+    const sizeParts: string[] = [];
+    for (const side of ['dark', 'light'] as const) {
+      const onMedia = side === 'dark' ? theme.__onDark : theme.__onLight;
+      if (!hasTextComponentRules(onMedia?.components)) {
+        continue;
+      }
+      const sizes: Record<string, unknown> = {};
+      for (const sizeName of Object.keys(TEXT_SIZE_TOKEN_MAP)) {
+        const fontSize = authoredSizeFont(rule.components, sizeName)?.fontSize;
+        if (
+          fontSize !== undefined &&
+          authoredSizeFont(onMedia?.components, sizeName) === null
+        ) {
+          sizes[`size:${sizeName}`] = {fontSize};
+        }
+      }
+      if (Object.keys(sizes).length === 0) {
+        continue;
+      }
+      for (const {surface, media} of surfaceKeys(side, flipped)) {
+        const surfaceParts: string[] = [];
+        generateSizeOverrides({text: sizes}, surfaceParts, {
+          surface,
+          authoredOnly: true,
+          rules: {resetInheritedPaddingSpecificity: true},
+        });
+        sizeParts.push(
+          media === undefined
+            ? surfaceParts.join('\n\n')
+            : `  @media ${media} {\n${surfaceParts.join('\n\n')}\n  }`,
+        );
+      }
+    }
+    if (sizeParts.length > 0) {
+      adaptationSurfaceSizeBlocks.push(
+        generateAdaptationMediaBlock(rule.query, sizeParts, scopeSelector),
+      );
+    }
+  }
+
+  if (
+    parts.length === 0 &&
+    adaptationMediaRoleBlocks.length === 0 &&
+    adaptationSurfaceSizeBlocks.length === 0
+  ) {
     return '';
   }
 
@@ -2134,8 +2206,44 @@ export function generateOnMediaCSS(
       `@scope (${scopeSelector}) to (${THEME_SCOPE_TO}) {\n${inner}\n}`,
     );
   }
-  blocks.push(...adaptationMediaRoleBlocks);
+  blocks.push(...adaptationMediaRoleBlocks, ...adaptationSurfaceSizeBlocks);
   return blocks.join('\n\n');
+}
+
+/**
+ * The surface keys, and the media query each one's rules sit in, that the
+ * side's own component rules use: the side itself, or its two unflipped forms
+ * where a dark page flips the other side, and its two dark-page forms where a
+ * dark page flips this side. A side with component rules is never covered by
+ * the other side's copy, so this is the order `generateOnMediaCSS` emits them.
+ */
+function surfaceKeys(
+  side: MediaSide,
+  flipped: ReadonlySet<MediaSide>,
+): {surface: MediaSurface; media?: string}[] {
+  const other: MediaSide = side === 'dark' ? 'light' : 'dark';
+  const keys: {surface: MediaSurface; media?: string}[] = flipped.has(other)
+    ? [
+        {
+          surface: `${side}@unflipped`,
+          media: 'not all and (prefers-color-scheme: dark)',
+        },
+        {
+          surface: `${side}@unflipped-preference`,
+          media: '(prefers-color-scheme: dark)',
+        },
+      ]
+    : [{surface: side}];
+  if (flipped.has(side)) {
+    keys.push(
+      {surface: `${side}@dark-page`},
+      {
+        surface: `${side}@dark-page-preference`,
+        media: '(prefers-color-scheme: dark)',
+      },
+    );
+  }
+  return keys;
 }
 
 /** Generate only the declarations one adaptation rule writes. */
@@ -2145,7 +2253,6 @@ function generateAdaptationRuleRules(
   sink: DiagnosticSink,
   statusRoleDefaults: [string, string][],
   themeDarkPageSides: ReadonlySet<MediaSide>,
-  themeComponents?: Record<string, unknown>,
 ): string[] {
   const parts: string[] = [];
   const tokens = tokenBlock(
@@ -2169,16 +2276,19 @@ function generateAdaptationRuleRules(
       darkPageSides: themeDarkPageSides,
     });
     generateColorOverrides(rule.components, parts);
-    generateSizeOverrides(rule.components, parts, {
-      inherited: themeComponents,
-      rules: {
-        resetInheritedPaddingSpecificity: true,
-        location,
-        darkPageSides: themeDarkPageSides,
-      },
-    });
   }
   return parts;
+}
+
+function hasTextComponentRules(
+  components: Record<string, unknown> | undefined,
+): boolean {
+  const textRules = components?.text;
+  return (
+    textRules !== null &&
+    typeof textRules === 'object' &&
+    !Array.isArray(textRules)
+  );
 }
 
 function hasHeadingComponentRules(
@@ -2248,7 +2358,6 @@ export function generateAdaptationCSS(
       sink,
       statusRoleDefaults[index],
       themeDarkPageSides,
-      theme.components,
     );
     if (parts.length === 0) {
       continue;
@@ -2276,6 +2385,44 @@ export function generateAdaptationCSS(
       blocks.push(
         generateAdaptationMediaBlock(rule.query, [roleRule], scopeSelector),
       );
+    }
+  }
+
+  if (rules.some(rule => hasTextComponentRules(rule.components))) {
+    // The Text size override follows the Heading weight model. One
+    // unconditional root guard after every block keeps a size over any type
+    // an adaptation restyles. Each rule's own size writes follow it in rule
+    // order, so a later block that only restyles a type cannot replace an
+    // earlier rule's size, and the last matching size write wins.
+    const sizeRules = {
+      resetInheritedPaddingSpecificity: true,
+      darkPageSides: themeDarkPageSides,
+    };
+    const rootSizeParts: string[] = [];
+    generateSizeOverrides(theme.components ?? {}, rootSizeParts, {
+      forceAll: true,
+      rules: sizeRules,
+    });
+    blocks.push(
+      `@scope (${scopeSelector}) to (${THEME_SCOPE_TO}) {\n${rootSizeParts.join(
+        '\n\n',
+      )}\n}`,
+    );
+    for (const rule of rules) {
+      const authoredSizeParts: string[] = [];
+      generateSizeOverrides(rule.components ?? {}, authoredSizeParts, {
+        authoredOnly: true,
+        rules: sizeRules,
+      });
+      if (authoredSizeParts.length > 0) {
+        blocks.push(
+          generateAdaptationMediaBlock(
+            rule.query,
+            authoredSizeParts,
+            scopeSelector,
+          ),
+        );
+      }
     }
   }
 

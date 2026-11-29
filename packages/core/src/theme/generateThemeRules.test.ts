@@ -2871,9 +2871,11 @@ describe('Text size font sizes in later adaptation and media-surface blocks', ()
     let start = 0;
     for (let k = 0; k < list.length; k += 1) {
       const c = list[k];
-      if (c === '(') depth += 1;
-      else if (c === ')') depth -= 1;
-      else if (c === ',' && depth === 0) {
+      if (c === '(') {
+        depth += 1;
+      } else if (c === ')') {
+        depth -= 1;
+      } else if (c === ',' && depth === 0) {
         out.push(list.slice(start, k).trim());
         start = k + 1;
       }
