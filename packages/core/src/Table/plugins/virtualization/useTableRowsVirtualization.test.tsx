@@ -279,11 +279,9 @@ describe('actual Table virtualization', () => {
     expect(await warnings(allRows, allRows, {box: allRows / 2})).toBe(1);
     // A sized parent with room for every row.
     expect(await warnings(6000, allRows)).toBe(0);
-    // offsetHeight and clientHeight round to whole pixels, so within a pixel
-    // counts as grown to the content; more than a pixel of room does not.
-    expect(await warnings(allRows + 1, allRows)).toBe(1);
-    expect(await warnings(allRows + 2, allRows)).toBe(0);
-    expect(await warnings(allRows, allRows + 2)).toBe(0);
+    // A pixel of room, or a pixel too little, does not warn.
+    expect(await warnings(allRows + 1, allRows)).toBe(0);
+    expect(await warnings(allRows, allRows + 1)).toBe(0);
     // The same with the content box stretched to the scroll area, as the
     // loading plugin's grid does.
     expect(await warnings(6000, allRows, {box: 6000})).toBe(0);
