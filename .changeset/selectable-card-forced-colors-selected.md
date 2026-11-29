@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] SelectableCard: in forced colors (Windows High Contrast), a selected card now draws a 2px border in the system Highlight color on its own edge, so the selection stays visible, also when a fixed-height card scrolls. Before, a selected card painted the same as an unselected one. The border takes its own space, so under forced colors a selected card is up to 2px larger on each side. A theme that sets the card's border color keeps owning it. Normal color modes are unchanged.
+[fix] SelectableCard: in forced colors (Windows High Contrast), a selected card now draws a 2px ring in the system Highlight color inside its edge, so the selection stays visible. Before, a selected card painted the same as an unselected one. The ring takes no space, so a toggle moves nothing, and it keeps Highlight under a theme that sets the card's border color. Normal color modes are unchanged.
 
 @cixzhang
