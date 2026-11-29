@@ -241,9 +241,14 @@ const styles = stylex.create({
     overflow: 'hidden',
     whiteSpace: 'nowrap',
   },
-  // A folded badge goes after the count, hidden, so the row can measure it.
+  // A row badge keeps its own width, so the row measures what fits.
+  triggerBadge: {
+    flexShrink: 0,
+  },
+  // A folded badge leaves the row's flow, hidden, so the row can still
+  // measure it.
   triggerBadgeFolded: {
-    order: 1,
+    position: 'absolute',
     visibility: 'hidden',
   },
   triggerOverflow: {
@@ -1155,7 +1160,8 @@ function TriggerBadges({labels, maxBadges, countText}: TriggerBadgesProps) {
   const badgeCount = Math.min(labels.length, maxBadges);
   const shownCount = Math.min(fitCount, badgeCount);
   // Syncs the shown count with the row's laid-out width. A badge that does
-  // not fit stays in the row after the count, hidden, so its width is known.
+  // not fit stays in the row, hidden and out of its flow, so its width is
+  // known.
   useIsomorphicLayoutEffect(() => {
     // A layout effect runs after the row is attached.
     const row = rowRef.current as HTMLSpanElement;
@@ -1196,7 +1202,10 @@ function TriggerBadges({labels, maxBadges, countText}: TriggerBadgesProps) {
             key={label}
             label={label}
             variant="neutral"
-            xstyle={index < shownCount ? undefined : styles.triggerBadgeFolded}
+            xstyle={[
+              styles.triggerBadge,
+              index >= shownCount && styles.triggerBadgeFolded,
+            ]}
           />
         ))}
         <span
