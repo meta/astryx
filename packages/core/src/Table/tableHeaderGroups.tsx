@@ -9,8 +9,11 @@
  */
 import type {ReactNode, TdHTMLAttributes} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {borderVars, colorVars} from '../theme/tokens.stylex';
-import {useTableContext} from './useTableCellStyles';
+import {
+  buildDividerStyles,
+  tableColumnDividerStyles,
+  useTableContext,
+} from './useTableCellStyles';
 import type {
   HeaderCellRenderProps,
   TableColumn,
@@ -112,14 +115,6 @@ const fillerStyles = stylex.create({
     // A pinned filler draws no divider either (plugins/stickyColumns).
     '--_table-row-divider-width': '0px',
   },
-  columnDivider: {
-    borderInlineEndWidth: {
-      default: borderVars['--border-width'],
-      ':last-child': '0',
-    },
-    borderInlineEndStyle: 'solid',
-    borderInlineEndColor: colorVars['--color-border'],
-  },
 });
 
 /**
@@ -131,13 +126,14 @@ export function TableHeaderFillerCell({
   xstyle,
 }: Pick<HeaderCellRenderProps, 'htmlProps' | 'xstyle'>): ReactNode {
   const context = useTableContext();
-  const hasColumnDividers =
-    context?.dividers === 'columns' || context?.dividers === 'grid';
   const {style, className, ...rest} =
     htmlProps as TdHTMLAttributes<HTMLTableCellElement>;
+  // The filler takes the column dividers only: it has no row line.
   const styled = stylex.props(
     fillerStyles.cell,
-    hasColumnDividers && fillerStyles.columnDivider,
+    ...(context == null
+      ? []
+      : buildDividerStyles(context, null, tableColumnDividerStyles.cell)),
     ...xstyle,
   );
   return (

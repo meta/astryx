@@ -504,9 +504,9 @@ function syncPinnedDividers(
 /**
  * Pins one header cell, or a group header cell over pinned columns.
  *
- * `position` and the inline offset are inline styles, so they win over the
- * `position: relative` the resize plugin appends to a header cell for its
- * handle, whatever order the caller lists the plugins in.
+ * `position` and the inline offset are inline styles. So they win over the
+ * `position: relative` that the resize plugin adds to a header cell for its
+ * handle, in any plugin order.
  */
 function pinHeaderCell(
   props: HeaderCellRenderProps,

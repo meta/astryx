@@ -5,8 +5,9 @@
 /**
  * @file useTableCellStyles.ts
  * @input React, StyleX, TableContext, theme tokens
- * @output Exports shared cell styling utilities
- * @position Utility layer; consumed by TableCell and TableHeaderCell
+ * @output Exports shared cell styling utilities and the column divider style
+ * @position Utility layer; consumed by TableCell, TableHeaderCell and the
+ *   group header filler cell
  *
  * Consolidates the shared pattern of building divider style arrays
  * and merging consumer xstyle. Eliminates structural duplication
@@ -15,11 +16,29 @@
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/Table/TableCell.tsx
  * - /packages/core/src/Table/TableHeaderCell.tsx
+ * - /packages/core/src/Table/tableHeaderGroups.tsx
  */
 
 import {use} from 'react';
+import * as stylex from '@stylexjs/stylex';
+import {borderVars, colorVars} from '../theme/tokens.stylex';
 import type {StyleXStyles} from '../theme/types';
 import {TableContext, type TableContextValue} from './TableContext';
+
+/**
+ * The inline-end line every cell draws under `columns` and `grid` dividers.
+ * Body, header and filler cells share it, so their column lines match.
+ */
+export const tableColumnDividerStyles = stylex.create({
+  cell: {
+    borderInlineEndWidth: {
+      default: borderVars['--border-width'],
+      ':last-child': '0',
+    },
+    borderInlineEndStyle: 'solid',
+    borderInlineEndColor: colorVars['--color-border'],
+  },
+});
 
 // =============================================================================
 // Shared Style Builders

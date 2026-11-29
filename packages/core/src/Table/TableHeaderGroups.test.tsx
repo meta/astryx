@@ -69,11 +69,14 @@ describe('Table column header groups', () => {
     ]);
   });
 
-  it('gives a group header cell colgroup scope and keeps col scope below it', () => {
+  it('gives a group header cell col scope over the columns it spans', () => {
     render(<Table data={sales} columns={quarterColumns} aria-label="Sales" />);
     const [groups, columns] = headerRows();
     const q1 = within(groups).getByText('Q1').closest('th');
-    expect(q1).toHaveAttribute('scope', 'colgroup');
+    // A `col` header with a span heads every column it spans; a `colgroup`
+    // header needs a `<colgroup>` per group to head anything.
+    expect(q1).toHaveAttribute('scope', 'col');
+    expect(q1).toHaveAttribute('colspan', '3');
     for (const cell of Array.from(columns.cells)) {
       expect(cell).toHaveAttribute('scope', 'col');
     }

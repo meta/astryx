@@ -1121,7 +1121,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
             <HeaderCellComponent
               key={cell.start}
               {...cellProps.htmlProps}
-              scope="colgroup"
+              scope="col"
               xstyle={cellProps.xstyle}>
               {cell.header}
             </HeaderCellComponent>

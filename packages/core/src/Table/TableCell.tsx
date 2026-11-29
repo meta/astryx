@@ -38,6 +38,7 @@ import {
 import {
   useTableContext,
   buildDividerStyles,
+  tableColumnDividerStyles,
   mergeXStyle,
 } from './useTableCellStyles';
 import {mergeProps} from '../utils';
@@ -183,17 +184,6 @@ const dividerRowStyles = stylex.create({
   },
 });
 
-const dividerColumnStyles = stylex.create({
-  cell: {
-    borderInlineEndWidth: {
-      default: borderVars['--border-width'],
-      ':last-child': '0',
-    },
-    borderInlineEndStyle: 'solid',
-    borderInlineEndColor: colorVars['--color-border'],
-  },
-});
-
 const verticalAlignStyles = stylex.create({
   middle: {
     verticalAlign: 'middle',
@@ -247,7 +237,7 @@ export function TableCell({
         ...buildDividerStyles(
           ctx,
           dividerRowStyles.cell,
-          dividerColumnStyles.cell,
+          tableColumnDividerStyles.cell,
         ),
         ...(hasContextMenu ? [contextMenuCellStyles.cell] : []),
         // While a glide moves the row, its divider moves with it.
