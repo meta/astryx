@@ -109,8 +109,10 @@ function prefersReducedData(element: Element): boolean {
  * Leaving the row before `delay` cancels the report. When the person asks for
  * reduced data, only a press reports. Each data item reports once until its
  * prefetch fails. The plugin listens on the table element only, after the
- * table's other handlers: a handler that prevents the default skips the
- * report. It changes no markup, focus or activation.
+ * handlers that earlier plugins set there: a handler that prevents the
+ * default skips the report. A pointer or focus handler passed to Table itself
+ * replaces the plugin's handler for that event. The plugin changes no markup,
+ * focus or activation.
  *
  * @example
  * ```
@@ -149,9 +151,9 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
       }
     };
 
-    // Table writes each column's key on its header cell. While columns
-    // window, spacer cells shift the cell index, so the header cell is found
-    // by the aria-colindex that both cells carry.
+    // Table writes each column's key on its header cell. Spacer cells shift
+    // the cell index while columns window. Match the header cell by the
+    // aria-colindex that both cells carry.
     const columnKeyOf = (
       cell: HTMLTableCellElement,
       table: Element,
