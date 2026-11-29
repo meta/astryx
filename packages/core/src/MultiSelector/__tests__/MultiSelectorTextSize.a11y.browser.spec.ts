@@ -163,11 +163,14 @@ for (const [textSize, rootFontSize] of [
       const shown = [
         ...control.querySelectorAll<HTMLElement>('.astryx-badge'),
       ].filter(isShown);
-      const rects = shown.map(badge => badge.getBoundingClientRect());
-      const count = [...el.querySelectorAll<HTMLElement>('span')]
+      const countChip = [...el.querySelectorAll<HTMLElement>('span')]
         .filter(isShown)
-        .map(span => (span.textContent ?? '').trim())
-        .find(text => /^\+\d+/.test(text));
+        .find(span => /^\+\d+$/.test((span.textContent ?? '').trim()));
+      const count = countChip?.textContent?.trim();
+      // The count chip is part of the row, so it too must fit the trigger.
+      const rects = [...shown, ...(countChip == null ? [] : [countChip])].map(
+        node => node.getBoundingClientRect(),
+      );
       return {
         height: box.height,
         token,
@@ -183,7 +186,10 @@ for (const [textSize, rootFontSize] of [
         count: count == null ? null : Number(count.replace(/\D/g, '')),
       };
     });
-    expect(read.shown).toBeGreaterThan(0);
+    // At 200% text no badge may fit beside the count; the count alone shows.
+    if (rootFontSize == null) {
+      expect(read.shown).toBeGreaterThan(0);
+    }
     expect(read.shown).toBeLessThan(3);
     expect(read.rows).toBe(1);
     expect(read.isInside).toBe(true);
