@@ -191,32 +191,33 @@ const styles = stylex.create({
       },
     },
   },
-  // Forced colors drop the inset ring's shadow and repaint the border, so a
-  // selected card would paint as an unselected one. The `::after` layer draws
-  // a 2px ring in the system `Highlight` color instead, inside the card, so
-  // layout does not move and the focus outline stays its own.
+  // Forced colors drop the ring's shadow and repaint the border. A selected
+  // card draws a 2px `Highlight` border on its own box instead. The padding
+  // gives up the same 2px, so the content does not move. A border stays on the
+  // edge when a fixed-height card scrolls. The focus outline stays separate.
   selectedForcedColors: {
-    '::after': {
-      borderWidth: {default: null, '@media (forced-colors: active)': '2px'},
-      borderStyle: {default: null, '@media (forced-colors: active)': 'solid'},
-      borderColor: {
-        default: null,
-        '@media (forced-colors: active)': 'Highlight',
-      },
+    borderWidth: {default: null, '@media (forced-colors: active)': '2px'},
+    borderStyle: {default: null, '@media (forced-colors: active)': 'solid'},
+    borderColor: {default: null, '@media (forced-colors: active)': 'Highlight'},
+    paddingInlineStart: {
+      default: null,
+      '@media (forced-colors: active)':
+        'calc(var(--container-padding-inline-start) - 2px)',
     },
-  },
-  // A disabled card has no overlay layer, so the forced-colors ring brings
-  // its own.
-  selectedForcedColorsLayer: {
-    '::after': {
-      content: {default: null, '@media (forced-colors: active)': '""'},
-      position: {default: null, '@media (forced-colors: active)': 'absolute'},
-      inset: {default: null, '@media (forced-colors: active)': 0},
-      borderRadius: {
-        default: null,
-        '@media (forced-colors: active)': 'inherit',
-      },
-      pointerEvents: {default: null, '@media (forced-colors: active)': 'none'},
+    paddingInlineEnd: {
+      default: null,
+      '@media (forced-colors: active)':
+        'calc(var(--container-padding-inline-end) - 2px)',
+    },
+    paddingBlockStart: {
+      default: null,
+      '@media (forced-colors: active)':
+        'calc(var(--container-padding-block-start) - 2px)',
+    },
+    paddingBlockEnd: {
+      default: null,
+      '@media (forced-colors: active)':
+        'calc(var(--container-padding-block-end) - 2px)',
     },
   },
   disabled: {
@@ -581,8 +582,13 @@ export function SelectableCard({
           selected: isSelected ? 'true' : 'false',
         }),
         // Rings for the card's own checkbox only; a control in its children
-        // rings itself.
-        stylex.props(focusWithinOwner),
+        // rings itself. The forced-colors ring is a class here, not in the
+        // merged styles: a `null` default there would unset the card's border
+        // and padding in every color mode.
+        stylex.props(
+          focusWithinOwner,
+          isSelected && styles.selectedForcedColors,
+        ),
         classNameProp,
         style,
       )}
@@ -591,8 +597,6 @@ export function SelectableCard({
           styles.interactive,
           isSelected && selectedStyleForVariant(variant),
           !isDisabled && styles.overlay,
-          isSelected && styles.selectedForcedColors,
-          isSelected && isDisabled && styles.selectedForcedColorsLayer,
           // The touch press's strength and release, on the element the
           // controller writes to; the `::after` above paints off it.
           !isDisabled && interactionOverlayStyles.pressedAlpha,

@@ -359,7 +359,8 @@ describe('SelectableCard forced colors (FR3)', () => {
       </SelectableCard>,
     );
     const css = getForcedColorsRules();
-    expect(css).toMatch(/::after\s*\{[^}]*border-color: highlight/);
-    expect(css).toMatch(/::after\s*\{[^}]*border-width: 2px/);
+    expect(css).toContain('border-color: highlight');
+    expect(css).toContain('border-width: 2px');
+    expect(css).not.toMatch(/::after\s*\{[^}]*border-color: highlight/);
   });
 });
