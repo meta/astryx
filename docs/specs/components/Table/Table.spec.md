@@ -440,6 +440,7 @@ region rule above is unchanged.
 | Sort indicator glyph  | Shows the current sort direction through Icon; absent when the `table-sort-indicator` slot resolves to no icon.                                                                   | `component:Icon`               | Supporting     | FR5                     |
 | Sort priority         | Shows a column's position in active multi-sort order.                                                                                                                             | Current source and public docs | Supporting     | FR5                     |
 | Selection control     | Selects all eligible rows or one eligible row through CheckboxInput, in multiple mode (FR6).                                                                                      | `component:CheckboxInput`      | Prominent      | FR6                     |
+| Selection radio       | Selects one eligible row through a native radio the radio indicator draws.                                                                                                        | `component:Indicator`          | Prominent      | FR6                     |
 | Body section          | Groups data, empty-state, placeholder, and expanded-detail rows.                                                                                                                  | Current source and public docs | Supporting     | FR2-FR4, FR7, FR8, FR27 |
 | Placeholder row       | Shows a Skeleton line in each mounted column, hidden from assistive technology, while the first rows load.                                                                        | `component:Skeleton`           | Supporting     | FR27                    |
 | Row                   | Groups standard header, body, or footer cells.                                                                                                                                    | Current source and public docs | Supporting     | FR2-FR4, FR6            |
@@ -474,6 +475,9 @@ region rule above is unchanged.
       "owner": "component:CheckboxInput",
       "target": "checkbox-input"
     }
+  },
+  "Selection radio": {
+    "delegatesTo": {"owner": "component:Indicator", "target": "radio-indicator"}
   },
   "Body section": {"target": "table-body"},
   "Row": {"target": "table-row"},

@@ -47,6 +47,7 @@ export {TableContext} from './TableContext';
 export {TableSelectionToolbar} from './TableSelectionToolbar';
 export {useTableSelection} from './plugins/selection';
 export {useTableSelectionState} from './plugins/selection';
+export {useTableSingleSelection} from './plugins/selection';
 export {useTableSortable} from './plugins/sortable';
 export {useTableSortableState} from './plugins/sortable';
 export {useTablePagination, paginateData} from './plugins/pagination';
@@ -109,7 +110,11 @@ export type {TableBodyProps} from './TableBody';
 export type {TableFooterProps} from './TableFooter';
 export type {TableContextValue} from './TableContext';
 export type {TableSelectionToolbarProps} from './TableSelectionToolbar';
-export type {UseTableSelectionConfig} from './plugins/selection';
+export type {
+  TableSelectionMode,
+  UseTableSelectionConfig,
+  UseTableSingleSelectionConfig,
+} from './plugins/selection';
 export type {
   TableSelectionState,
   UseTableSelectionStateConfig,

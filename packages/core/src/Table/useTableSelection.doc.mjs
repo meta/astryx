@@ -7,8 +7,15 @@ export const docs = {
   subComponentOf: 'Table',
   displayName: 'useTableSelection',
   description:
-    'Hook that returns a TablePlugin implementing row selection with checkboxes, select-all, and aria-selected. Uses React Context for independent checkbox re-renders.',
+    'Hook that returns a TablePlugin implementing row selection with checkboxes, select-all, and aria-selected. Uses React Context for independent checkbox re-renders. For a table where a person chooses exactly one row, use useTableSingleSelection.',
   props: [
+    {
+      name: 'selectionMode',
+      type: "'multiple' | 'single'",
+      description:
+        "The mode useTableSelectionState was given, which its selectionConfig passes on. useTableSelection draws checkboxes in either mode and warns in development for 'single': pass a single-mode selectionConfig to useTableSingleSelection, which draws one radio per selectable row.",
+      default: "'multiple'",
+    },
     {
       name: 'getIsItemSelected',
       type: '(item: T) => boolean',
@@ -139,6 +146,13 @@ export const docsZh = {
     '返回 TablePlugin 的 Hook，实现带复选框、全选和 aria-selected 的行选择功能。使用 React Context 实现独立的复选框重新渲染。',
   props: [
     {
+      name: 'selectionMode',
+      type: "'multiple' | 'single'",
+      description:
+        "useTableSelectionState 收到的模式，由它返回的 selectionConfig 传入。useTableSelection 在两种模式下都绘制复选框，收到 'single' 时会在开发环境中警告：请把单选模式的 selectionConfig 传给 useTableSingleSelection，它为每个可选择行绘制一个单选按钮。",
+      default: "'multiple'",
+    },
+    {
       name: 'getIsItemSelected',
       type: '(item: T) => boolean',
       description: '返回给定项是否当前被选中。',
@@ -204,6 +218,8 @@ export const docsDense = {
   description:
     'Hook returning TablePlugin for row selection w/ checkboxes, select-all, aria-selected. Uses React Context for independent checkbox re-renders.',
   propDescriptions: {
+    selectionMode:
+      "Set by useTableSelectionState. 'single' => still checkboxes, plus a dev warning: use useTableSingleSelection for radios. Defaults to 'multiple'.",
     getIsItemSelected: 'Returns whether item is selected.',
     onSelectItem:
       'Called on row checkbox toggle; isSelected = new desired state.',
