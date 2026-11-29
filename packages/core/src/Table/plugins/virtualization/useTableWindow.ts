@@ -481,15 +481,18 @@ export function useTableWindow<T>({
     // box holds means the parent gives no height. A sized parent with room
     // leaves space below, and one that clips the Load more row scrolls.
     const area = viewport.current;
-    const first = area?.firstElementChild?.firstElementChild;
-    const last = area?.firstElementChild?.lastElementChild;
+    // The content box useScrollableArea renders inside the scroll area.
+    const content = area?.firstElementChild as HTMLElement | null | undefined;
+    const first = content?.firstElementChild;
+    const last = content?.lastElementChild;
     if (
       process.env.NODE_ENV === 'production' ||
       !showsEveryRow ||
       area == null ||
+      content == null ||
       first == null ||
       last == null ||
-      area.offsetHeight === 0
+      content.offsetHeight === 0
     ) {
       return;
     }
@@ -497,8 +500,10 @@ export function useTableWindow<T>({
     // can stretch to a sized area as the loading plugin's grid does. Round
     // that one length once, as clientHeight is: rounding each box would add
     // up their halves. Rects include ancestor transforms and clientHeight
-    // does not, so the area's own two heights give the scale.
-    const scale = area.getBoundingClientRect().height / area.offsetHeight;
+    // does not. The content box's own two heights give the scale; the scroll
+    // area's would include a horizontal scrollbar, whose thickness can be a
+    // fraction of a pixel under display scaling.
+    const scale = content.getBoundingClientRect().height / content.offsetHeight;
     const held = Math.round(
       (last.getBoundingClientRect().bottom -
         first.getBoundingClientRect().top) /
