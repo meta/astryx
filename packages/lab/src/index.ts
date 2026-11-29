@@ -107,6 +107,14 @@ export {
   type StatSize,
 } from './Stat';
 
+// Table Relay pagination: page through a Relay-style connection with core Pagination controls
+export {
+  useTableRelayPagination,
+  type TableRelayConnection,
+  type UseTableRelayPaginationConfig,
+  type UseTableRelayPaginationResult,
+} from './TableRelayPagination/useTableRelayPagination';
+
 // Schedule — experimental full-calendar views
 export * from './Schedule';
 
