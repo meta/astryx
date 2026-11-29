@@ -7,12 +7,12 @@
  * @input A reorderable object made by createReorderable, the keys of the
  *   columns it orders, and a Table's header cells
  * @output `useTableDragAndDropColumns`, a Table plugin that puts a reorder
- *   handle in the header cell of each of those columns. A column moves by
- *   keyboard or by the hint's buttons in reorder mode, and each move reports
+ *   handle in the header cell of each of those columns. A column drags by
+ *   its handle, or moves by keyboard in reorder mode, and each move reports
  *   its key and its index after the move among the keys
  * @position Lab Table plugin. Core's reorder session moves rows along the
- *   block axis only, so this plugin runs the same reorder mode, strings and
- *   hint along the inline axis
+ *   block axis only, so this plugin runs the same reorder mode, strings,
+ *   hint and pointer input along the inline axis
  */
 
 import {
@@ -52,6 +52,7 @@ import {
   isRtlElement,
   touchHitAreaStyles,
   useTouchHitArea,
+  useTouchPresentation,
 } from '@astryxdesign/core/internal/touch';
 import type {TableColumn, TablePlugin} from '@astryxdesign/core/Table';
 import {colorVars, spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
@@ -128,6 +129,13 @@ const styles = stylex.create({
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
     userSelect: 'none',
+    // Until a finger's hold claims the drag, a flick on the handle scrolls
+    // the table, as a List row's handle does.
+    touchAction: {
+      default: null,
+      '@media (pointer: coarse)': 'manipulation',
+    },
+    WebkitTapHighlightColor: 'transparent',
   },
   pressed: {
     backgroundColor: {
@@ -147,7 +155,7 @@ const styles = stylex.create({
     position: 'relative',
   },
   // The insertion line: it stands between two header cells, the full height
-  // of the table, while reorder mode marks a column's new place.
+  // of the table, while a drag or reorder mode marks a column's new place.
   line: {
     position: 'absolute',
     insetBlockStart: 0,
@@ -284,10 +292,15 @@ function ColumnReorderHost({reorder}: {reorder: ColumnReorder}): ReactNode {
     reorder.setAnnouncer(announcer);
     return () => reorder.setAnnouncer(null);
   }, [reorder, announcer]);
+  // A finger drags after a hold under every primary pointer; a pen does
+  // where the primary pointer is coarse.
+  const {isTouch} = useTouchPresentation();
   // Syncs the reorder, which lives outside React, with this commit's columns.
   useLayoutEffect(() => {
     reorder.commit();
   });
+  // External system: the pointer input on the table's scroll area.
+  useLayoutEffect(() => reorder.attachDrags(isTouch), [reorder, isTouch]);
   return (
     <>
       <span id={reorder.hintId} hidden>
@@ -299,10 +312,12 @@ function ColumnReorderHost({reorder}: {reorder: ColumnReorder}): ReactNode {
 }
 
 /**
- * Makes a Table's columns reorderable by keyboard and by taps. Each
+ * Makes a Table's columns reorderable by dragging and by keyboard. Each
  * column in `columnKeys` gets a reorder handle at the end of its header
- * cell, or at its start, as the reorderable's `handle.placement` says.
- * Activating the handle turns on reorder mode: Left and
+ * cell, or at its start, as the reorderable's `handle.placement` says. A
+ * mouse drags a column by its handle at once, and a finger after a hold: a
+ * line marks where it will land, and the columns move once, at the drop.
+ * Activating the handle without a drag turns on reorder mode: Left and
  * Right move the column one place at a time, mirrored in right-to-left, and
  * Escape ends the mode. Screen readers hear each move with the column's place
  * and neighbours.

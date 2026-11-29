@@ -6,8 +6,9 @@
  *   render's options and strings, and the announcer inside the table
  * @output `createColumnReorder`: the reorder of a Table's columns along the
  *   inline axis. Reorder mode moves a column one place per arrow key or hint
- *   button. An insertion line marks the edge the column came in through, and
- *   every move reports once and announces once, after it lands
+ *   button, and a drag of its handle (columnDrag.ts) drops it once, at the
+ *   release. An insertion line marks the new place, and every move reports
+ *   once and announces once, after it lands
  * @position Internal to useTableDragAndDropColumns.tsx. It lives outside
  *   React, and a commit of the table lands its moves
  */
@@ -19,6 +20,7 @@ import {
   type ReorderMessages,
 } from '@astryxdesign/core/internal/reorder-mode';
 import type {AnnounceFn} from '@astryxdesign/core/hooks';
+import {createColumnDrag} from './columnDrag';
 
 /** The latest render's options and strings. */
 export interface ColumnReorderConfiguration {
@@ -62,6 +64,8 @@ export interface ColumnReorder {
   setAnnouncer(announcer: {readonly current: AnnounceFn} | null): void;
   setScrollArea(area: RefObject<HTMLDivElement | null>): void;
   setLine(line: HTMLDivElement | null): void;
+  /** Attaches the drags to the scroll area. Returns the detach. */
+  attachDrags(isCoarsePointer: boolean): () => void;
   /** Runs after each commit of the table: a reported move lands. */
   commit(): void;
   dispose(): void;
@@ -75,24 +79,6 @@ interface PendingMove {
   readonly to: number;
   readonly landed: () => string;
   readonly kept: string;
-}
-
-/**
- * Whether the column at `to` bounds a move of the one at `from`: it is in a
- * run of kept columns at an end of `order`. A kept column in the middle is
- * passed.
- */
-export function boundsMove(
-  order: ReadonlyArray<string>,
-  isMovable: (key: string) => boolean,
-  from: number,
-  to: number,
-): boolean {
-  const {start, end} = movableRange(
-    order.map(key => ({top: 0, height: 0, isFixed: !isMovable(key)})),
-    from,
-  );
-  return to < start || to > end;
 }
 
 export function createColumnReorder(
@@ -222,7 +208,8 @@ export function createColumnReorder(
     if (from < 0 || modeKey !== key || to < 0 || to >= order.length) {
       return;
     }
-    if (boundsMove(order, isMovable, from, to)) {
+    const {start, end} = rangeFrom(from);
+    if (to < start || to > end) {
       announce(messages().refused(nameAt(order, to)));
       return;
     }
@@ -241,6 +228,39 @@ export function createColumnReorder(
     hideLine();
     notify();
   };
+
+  const rangeFrom = (from: number) =>
+    movableRange(
+      keys().map(key => ({top: 0, height: 0, isFixed: !isMovable(key)})),
+      from,
+    );
+
+  const drag = createColumnDrag({
+    keys,
+    headerOf,
+    handleAt: target => {
+      for (const [key, handle] of handles) {
+        if (target instanceof Node && handle.contains(target)) {
+          return {key, handle};
+        }
+      }
+      return null;
+    },
+    scrollArea: () => scrollArea?.current ?? null,
+    rangeFrom,
+    showLine: (x, top, height) => {
+      if (line != null) {
+        line.style.translate = `${x - 1}px ${top}px`;
+        line.style.blockSize = `${height}px`;
+        line.hidden = false;
+      }
+    },
+    hideLine,
+    endMode: () => reorder.endMode(),
+    announce,
+    messages,
+    report: move => report(move),
+  });
 
   const reorder: ColumnReorder = {
     hintId,
@@ -265,11 +285,24 @@ export function createColumnReorder(
           handles.delete(key);
           releases.delete(key);
         }
+        // A handle that leaves the page mid-drag cancels the drag, as a
+        // List's does. One React only re-attaches stays on the page.
+        queueMicrotask(() => {
+          if (!element.isConnected) {
+            drag.release(element);
+          }
+        });
       };
       releases.set(key, release);
       return release;
     },
     toggle: key => {
+      const handle = handles.get(key);
+      // The click that ends a drag from the handle is not a toggle, and no
+      // handle toggles while a drag runs.
+      if (drag.isActive() || (handle != null && drag.takeDrag(handle))) {
+        return;
+      }
       if (modeKey === key) {
         reorder.endMode();
       } else if (isMovable(key)) {
@@ -348,6 +381,7 @@ export function createColumnReorder(
     setLine: element => {
       line = element;
     },
+    attachDrags: isCoarsePointer => drag.attach(isCoarsePointer),
     commit: () => {
       const order = keys();
       if (pending != null && order[pending.to] === pending.key) {
@@ -378,9 +412,12 @@ export function createColumnReorder(
         // A landed move changes which end the column in the mode sits at.
         notify();
       }
-      placeModeLine();
+      if (!drag.isActive()) {
+        placeModeLine();
+      }
     },
     dispose: () => {
+      drag.dispose();
       if (pendingTimer != null) {
         clearTimeout(pendingTimer);
         pendingTimer = null;

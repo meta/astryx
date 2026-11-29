@@ -118,9 +118,9 @@ function DefaultDemo() {
 }
 
 /**
- * Focus the handle at the end of a column's header and press Space or Enter,
- * then Left and Right, to move the column one place at a time. Or tap the
- * handle, then the hint's moves. Escape or Done ends reorder mode.
+ * Drag a column by the handle at the end of its header, or focus the handle
+ * and press Space or Enter, then Left and Right, to move it one place at a
+ * time. Escape ends reorder mode.
  */
 export const Default: StoryObj = {
   render: () => <DefaultDemo />,
