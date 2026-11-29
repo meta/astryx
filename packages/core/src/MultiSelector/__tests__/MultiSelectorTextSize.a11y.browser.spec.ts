@@ -159,11 +159,10 @@ for (const [textSize, rootFontSize] of [
       probe.remove();
       const box = control.getBoundingClientRect();
       // The painted row is aria-hidden: a visually hidden copy speaks for
-      // it. The inert copy is the row's measurement.
-      const isPainted = (node: Element) => {
-        const hidden = node.closest('[aria-hidden="true"]');
-        return hidden != null && hidden.closest('[inert]') == null;
-      };
+      // it. A folded badge stays in the row, hidden.
+      const isPainted = (node: Element) =>
+        node.closest('[aria-hidden="true"]') != null &&
+        getComputedStyle(node).visibility !== 'hidden';
       const shown = [
         ...control.querySelectorAll<HTMLElement>('.astryx-badge'),
       ].filter(isPainted);

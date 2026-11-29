@@ -56,7 +56,8 @@ import {PanelSearchInput} from '../Field/PanelSearchInput';
 import {CheckboxInput} from '../CheckboxInput';
 import type {IndicatorPosition} from '../Indicator';
 import {Badge} from '../Badge';
-import {useOverflowInternal} from '../hooks/useOverflow';
+import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
+import {observeResize} from '../utils/sharedResizeObserver';
 import {
   colorVars,
   focusVars,
@@ -240,17 +241,10 @@ const styles = stylex.create({
     overflow: 'hidden',
     whiteSpace: 'nowrap',
   },
-  // A hidden copy of every badge and the widest count, which the row measures.
-  triggerBadgesMeasure: {
-    position: 'absolute',
+  // A folded badge goes after the count, hidden, so the row can measure it.
+  triggerBadgeFolded: {
+    order: 1,
     visibility: 'hidden',
-    height: 0,
-    overflow: 'hidden',
-    display: 'flex',
-    alignItems: 'center',
-    gap: spacingVars['--spacing-1'],
-    whiteSpace: 'nowrap',
-    pointerEvents: 'none',
   },
   triggerOverflow: {
     flexShrink: 0,
@@ -1145,7 +1139,7 @@ function filterOptionsByQuery(
 interface TriggerBadgesProps {
   labels: ReadonlyArray<string>;
   maxBadges: number;
-  renderCount: (count: number) => ReactNode;
+  countText: (count: number) => string;
 }
 
 /**
@@ -1155,38 +1149,63 @@ interface TriggerBadgesProps {
  * `maxBadges` badges and the count. Assistive technology reads `maxBadges`
  * values and the count at every width, so a narrow row loses no value.
  */
-function TriggerBadges({labels, maxBadges, renderCount}: TriggerBadgesProps) {
-  const {containerRef, measureRef, visibleCount} = useOverflowInternal(
-    labels.length,
-    {maxVisibleItems: maxBadges},
-    {tracksRows: false, gapToken: spacingVars['--spacing-1']},
-  );
-  const shownCount = Math.min(visibleCount, maxBadges);
-  const spokenCount = Math.min(labels.length, maxBadges);
-  const badges = labels.map(label => (
-    <Badge key={label} label={label} variant="neutral" />
-  ));
+function TriggerBadges({labels, maxBadges, countText}: TriggerBadgesProps) {
+  const rowRef = useRef<HTMLSpanElement>(null);
+  const [fitCount, setFitCount] = useState(maxBadges);
+  const badgeCount = Math.min(labels.length, maxBadges);
+  const shownCount = Math.min(fitCount, badgeCount);
+  // Syncs the shown count with the row's laid-out width. A badge that does
+  // not fit stays in the row after the count, hidden, so its width is known.
+  useIsomorphicLayoutEffect(() => {
+    // A layout effect runs after the row is attached.
+    const row = rowRef.current as HTMLSpanElement;
+    return observeResize(row, () => {
+      const badges = Array.from(row.children) as HTMLElement[];
+      const count = badges.pop() as HTMLElement;
+      const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+      let width = 0;
+      let fits = 0;
+      for (const badge of badges) {
+        width += badge.offsetWidth + (fits > 0 ? gap : 0);
+        if (
+          width + (fits + 1 < labels.length ? gap + count.offsetWidth : 0) >
+          row.clientWidth
+        ) {
+          break;
+        }
+        fits += 1;
+      }
+      setFitCount(fits);
+    });
+  }, [labels, maxBadges]);
+  const shown = labels.slice(0, badgeCount);
   return (
     <>
-      <span
-        ref={measureRef}
-        aria-hidden="true"
-        inert
-        {...stylex.props(styles.triggerBadgesMeasure)}>
-        {badges}
-        {renderCount(labels.length)}
-      </span>
       <VisuallyHidden>
-        {badges.slice(0, spokenCount)}
-        {labels.length > spokenCount &&
-          renderCount(labels.length - spokenCount)}
+        {shown.map(label => (
+          <Badge key={label} label={label} variant="neutral" />
+        ))}
+        {labels.length > badgeCount && countText(labels.length - badgeCount)}
       </VisuallyHidden>
       <span
-        ref={containerRef}
+        ref={rowRef}
         aria-hidden="true"
         {...stylex.props(styles.triggerBadges)}>
-        {badges.slice(0, shownCount)}
-        {labels.length > shownCount && renderCount(labels.length - shownCount)}
+        {shown.map((label, index) => (
+          <Badge
+            key={label}
+            label={label}
+            variant="neutral"
+            xstyle={index < shownCount ? undefined : styles.triggerBadgeFolded}
+          />
+        ))}
+        <span
+          {...stylex.props(
+            styles.triggerOverflow,
+            shownCount === labels.length && styles.triggerBadgeFolded,
+          )}>
+          {countText(labels.length - shownCount || labels.length)}
+        </span>
       </span>
     </>
   );
@@ -2113,11 +2132,9 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           <TriggerBadges
             labels={selectedLabels}
             maxBadges={maxBadges}
-            renderCount={count => (
-              <span {...stylex.props(styles.triggerOverflow)}>
-                {t('@astryx.multiSelector.overflowCount', {count})}
-              </span>
-            )}
+            countText={count =>
+              t('@astryx.multiSelector.overflowCount', {count})
+            }
           />
         );
     }

@@ -99,24 +99,33 @@ function spokenText(element: HTMLElement): string {
 }
 
 /**
- * The painted badge row of a badges trigger: aria-hidden, because a hidden
- * copy speaks for it, and not the inert measurement copy.
+ * The painted badge row of a badges trigger: aria-hidden, because a visually
+ * hidden copy speaks for it.
  */
 function paintedRow(trigger: HTMLElement): HTMLElement {
-  const row = [
-    ...trigger.querySelectorAll<HTMLElement>('[aria-hidden="true"]'),
-  ].find(node => !node.hasAttribute('inert'));
+  const row = trigger.querySelector<HTMLElement>('[aria-hidden="true"]');
   if (row == null) {
     throw new Error('no painted badge row');
   }
   return row;
 }
 
+/** Whether a badge or count in the painted row is folded out of view. */
+function isFolded(node: Element): boolean {
+  return node.className.includes('triggerBadgeFolded');
+}
+
 /** The labels of the badges a trigger paints. */
 function shownBadgeText(trigger: HTMLElement): string[] {
-  return [
-    ...paintedRow(trigger).querySelectorAll<HTMLElement>('.astryx-badge'),
-  ].map(badge => badge.textContent ?? '');
+  return [...paintedRow(trigger).querySelectorAll<HTMLElement>('.astryx-badge')]
+    .filter(badge => !isFolded(badge))
+    .map(badge => badge.textContent ?? '');
+}
+
+/** The count a trigger paints after its badges, or null when none shows. */
+function shownCountText(trigger: HTMLElement): string | null {
+  const count = paintedRow(trigger).lastElementChild;
+  return count == null || isFolded(count) ? null : count.textContent;
 }
 
 function politeRegion(): HTMLElement | null {
@@ -617,7 +626,7 @@ describe('MultiSelector', () => {
     );
     const trigger = screen.getByRole('combobox');
     expect(spokenText(trigger)).toContain('3 weitere');
-    expect(paintedRow(trigger).textContent).toContain('3 weitere');
+    expect(shownCountText(trigger)).toBe('3 weitere');
   });
 
   describe('badges that do not fit', () => {
@@ -638,29 +647,30 @@ describe('MultiSelector', () => {
       const trigger = host.querySelector<HTMLElement>('[role="combobox"]');
       expect(trigger).not.toBeNull();
       expect(shownBadgeText(trigger!)).toEqual(['Apple', 'Banana']);
-      expect(paintedRow(trigger!).textContent).toContain('+3');
+      expect(shownCountText(trigger!)).toBe('+3');
       expect(spokenText(trigger!)).toBe('AppleBanana+3');
     });
 
     it('folds the badges past the trigger width into the count, which names every hidden value', async () => {
       // jsdom has no layout: each badge is 50px, the count 20px, and the row
       // 75px, so one badge and the count fit.
+      const isRow = (node: HTMLElement) =>
+        node.getAttribute('aria-hidden') === 'true';
       const widths = vi
         .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
         .mockImplementation(function (this: HTMLElement) {
           if (this.classList.contains('astryx-badge')) {
             return 50;
           }
-          if (
-            this.getAttribute('aria-hidden') === 'true' &&
-            !this.hasAttribute('inert')
-          ) {
-            return 75;
-          }
           if (/^\+\d/.test((this.textContent ?? '').trim())) {
             return 20;
           }
           return 0;
+        });
+      const rowWidth = vi
+        .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return isRow(this) ? 75 : 0;
         });
       try {
         render(
@@ -676,7 +686,7 @@ describe('MultiSelector', () => {
         const trigger = screen.getByRole('combobox');
         await act(async () => {});
         expect(shownBadgeText(trigger)).toEqual(['Apple']);
-        expect(paintedRow(trigger).textContent).toContain('+4');
+        expect(shownCountText(trigger)).toBe('+4');
         // Assistive technology still reads maxBadges values and the count.
         expect(spokenText(trigger)).toBe('AppleBananaOrange+2');
         // The painted row is aria-hidden, so it must hold no tab stop.
@@ -687,6 +697,7 @@ describe('MultiSelector', () => {
         ).toHaveLength(0);
       } finally {
         widths.mockRestore();
+        rowWidth.mockRestore();
       }
     });
   });
