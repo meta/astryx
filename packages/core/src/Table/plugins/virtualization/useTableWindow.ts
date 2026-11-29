@@ -481,23 +481,29 @@ export function useTableWindow<T>({
     // box holds means the parent gives no height. A sized parent with room
     // leaves space below, and one that clips the Load more row scrolls.
     const area = viewport.current;
-    const content = area?.firstElementChild;
+    const first = area?.firstElementChild?.firstElementChild;
+    const last = area?.firstElementChild?.lastElementChild;
     if (
       process.env.NODE_ENV === 'production' ||
       !showsEveryRow ||
       area == null ||
-      content == null
+      first == null ||
+      last == null ||
+      area.offsetHeight === 0
     ) {
       return;
     }
-    // The content box can stretch to a sized area, as the loading plugin's
-    // grid does, so add up what it holds. offsetHeight and clientHeight ignore
-    // transforms and snap to whole pixels the same way. A parent with no
-    // height then measures equal, and one a pixel or more taller does not.
-    let held = 0;
-    for (const child of Array.from(content.children)) {
-      held += (child as HTMLElement).offsetHeight || 0;
-    }
+    // Measure from the first held box to the last, not the content box, which
+    // can stretch to a sized area as the loading plugin's grid does. Round
+    // that one length once, as clientHeight is: rounding each box would add
+    // up their halves. Rects include ancestor transforms and clientHeight
+    // does not, so the area's own two heights give the scale.
+    const scale = area.getBoundingClientRect().height / area.offsetHeight;
+    const held = Math.round(
+      (last.getBoundingClientRect().bottom -
+        first.getBoundingClientRect().top) /
+        scale,
+    );
     if (held === area.clientHeight) {
       warnings('Table', UNBOUNDED_PARENT_MESSAGE);
     }
