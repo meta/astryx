@@ -181,6 +181,8 @@ async function readCards(page: Page) {
         tabIndex: card.getAttribute('tabindex'),
         dataSelected: card.getAttribute('data-selected'),
         dataVariant: card.getAttribute('data-variant'),
+        dataDisabled: card.getAttribute('data-disabled') === 'disabled',
+        hasDisabledAttribute: card.hasAttribute('data-disabled'),
         opacity: style.opacity,
         shadow: style.boxShadow,
         borderColor: style.borderTopColor,
@@ -475,10 +477,14 @@ for (const mode of ['light', 'dark'] as const) {
           item.cursor === 'default',
           `${item.label}: cursor ${item.cursor}`,
         );
+        check(
+          item.dataDisabled,
+          `${item.label}: no data-disabled on the target`,
+        );
       }
       check(
-        enabled?.opacity === '1',
-        `enabled card opacity ${enabled?.opacity}`,
+        enabled?.hasDisabledAttribute === false && enabled.opacity === '1',
+        `enabled card: data-disabled present ${enabled?.hasDisabledAttribute} opacity ${enabled?.opacity}`,
       );
       const axe = await checkAxe(page, check);
       await frame('rest', {rest, axe});
