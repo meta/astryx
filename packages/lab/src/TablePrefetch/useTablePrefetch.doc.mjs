@@ -12,7 +12,7 @@ export default {
       name: 'options',
       type: 'UseTablePrefetchOptions<T>',
       description:
-        "Pass onPrefetch, called with {item, rowKey, columnKey, trigger} when a person shows intent to open a row. Start your own prefetch there, through your router or data cache, and return its promise: a rejected promise or a thrown error stays silent, and the next intent reports that row again. scope is 'row' (default) or 'cell'; 'cell' reports each cell with its column key. delay (default 150) is how many milliseconds a mouse or pen pointer, or keyboard focus, rests on a row before it reports. Set isEnabled to false to stop reporting.",
+        "Pass onPrefetch, called with {item, rowKey, columnKey, trigger} when a person shows intent to open a row. Start your own prefetch there, through your router or data cache, and return its promise: a rejected promise or a thrown error stays silent, and the next intent reports that row again. scope is 'row' (default) or 'cell'; 'cell' reports each cell with the column key that Table writes on the header cell above it. delay (default 150) is how many milliseconds a mouse or pen pointer, or keyboard focus, rests on a row before it reports. Set isEnabled to false to stop reporting and clear any pending wait.",
     },
   ],
   returns: [
@@ -25,7 +25,7 @@ export default {
   ],
   usage: {
     description:
-      'Prefetch the details of a row while a person decides to open it. A mouse or pen pointer that rests on a row, or keyboard focus that rests in it, reports after the delay; leaving the row first cancels it. A primary press, by mouse, pen or touch, reports at once. When the person asks for reduced data (Save-Data or prefers-reduced-data), only a press reports. Each data item reports once until its prefetch fails; a new item for a row reports again. The plugin has no network code: your callback decides what to load, and your cache decides how long to keep it.',
+      'Prefetch the details of a row while a person decides to open it. A mouse or pen pointer that rests on a row, or keyboard focus that rests in it, reports after the delay; leaving the row first cancels it. A primary mouse or pen press reports at once, and a touch reports when it lifts on the same row; a touch that turns into a scroll does not report. When the person asks for reduced data (Save-Data or prefers-reduced-data), only a press reports. Each data item reports once until its prefetch fails; a new item for a row reports again. The plugin has no network code: your callback decides what to load, and your cache decides how long to keep it.',
     bestPractices: [
       {
         guidance: true,
