@@ -168,8 +168,8 @@ const REGEX_PREFIX_KEYWORD =
 /**
  * True when a `/` at `index` starts a regular expression literal rather than
  * division: at the start of a line, after an opening/operator punctuation
- * token, or after a keyword that precedes an expression. A `/` after `<` is
- * a JSX closing tag.
+ * token, or after a keyword that precedes an expression. A `/` after `<`
+ * closes a JSX tag, and so does a `/>` after `}` or at the start of a line.
  */
 function canStartRegex(source, index, lineStart) {
   let j = index - 1;
@@ -178,6 +178,11 @@ function canStartRegex(source, index, lineStart) {
     (source[j] === ' ' || source[j] === '\t' || source[j] === '\r')
   ) {
     j -= 1;
+  }
+  // `/>` closes a self-closing JSX tag after an expression attribute or at the
+  // start of a line.
+  if (source[index + 1] === '>' && (j < lineStart || source[j] === '}')) {
+    return false;
   }
   if (j < lineStart) return true;
   const prev = source[j];
@@ -441,8 +446,8 @@ function guardsLazyInit(text, ref) {
  * or in an inline `useMemo`, `useState` or `useReducer` callback. A use in an
  * Effect, a handler or another nested function does not run during render.
  * With `lazyCounts`, lazy initialization (`if (ref.current == null) …`) does
- * not count either. The scan reads text. It recognizes strings, comments and
- * template literals, and no other syntax.
+ * not count either. The scan reads text. It recognizes strings, comments,
+ * template literals, and regex literals.
  */
 function renderUses(source, uses, {lazyCounts}) {
   const found = [];

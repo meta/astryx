@@ -9,6 +9,7 @@ import {
   addsDocumentListener,
   authoredLineCount,
   changesetFindings,
+  effectBody,
   effectFindings,
   mergeFindings,
   recordGapFindings,
@@ -570,18 +571,18 @@ describe('effectFindings', () => {
   });
 
   it('scans past a regex literal holding a quote inside an Effect', () => {
-    expect(
-      findingsFor(
-        [
-          '// Syncs quote handling with the external listener.',
-          'useEffect(() => {',
-          "  if (/'/.test(text)) {",
-          '    sync();',
-          '  }',
-          '});',
-        ].join('\n'),
-      ),
-    ).toEqual([]);
+    const lines = [
+      '// Syncs quote handling with the external listener.',
+      'useEffect(() => {',
+      "  if (/'/.test(text)) {",
+      '    sync();',
+      '  }',
+      '});',
+    ];
+    expect(effectBody(lines, 1)).toBe(
+      "\n  if (/'/.test(text)) {\n    sync();\n  }\n",
+    );
+    expect(findingsFor(lines.join('\n'))).toEqual([]);
   });
 
   it('reads a JSX closing tag as markup, not as a regex', () => {
@@ -594,6 +595,24 @@ describe('effectFindings', () => {
           '  return (',
           '    <>',
           '      {popover.render(<button type="button">Inside</button>)}',
+          '    </>',
+          '  );',
+          '}',
+          'anchorRef.current = null;',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('reads a self-closing JSX tag as markup, not as a regex', () => {
+    // `/>` after `}` must not swallow the `)}` that follows it.
+    expect(
+      findingsFor(
+        [
+          'function Test() {',
+          '  return (',
+          '    <>',
+          '      {popover.render(<Button onPress={close} />)}',
           '    </>',
           '  );',
           '}',
