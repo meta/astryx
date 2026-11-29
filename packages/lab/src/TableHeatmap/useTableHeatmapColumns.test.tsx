@@ -36,9 +36,11 @@ const columns: TableColumn<Row>[] = [
 function HeatmapTable({
   data = rows,
   heat,
+  textOverflow,
 }: {
   data?: Row[];
   heat: Record<string, TableHeatmapColumn<Row>>;
+  textOverflow?: 'wrap' | 'truncate';
 }) {
   const heatmap = useTableHeatmapColumns({data, columns: heat});
   return (
@@ -48,6 +50,7 @@ function HeatmapTable({
       idKey="id"
       aria-label="Sales"
       plugins={{heatmap}}
+      textOverflow={textOverflow}
     />
   );
 }
@@ -96,6 +99,18 @@ describe('useTableHeatmapColumns', () => {
     expect(styleOf(dark)).toContain('var(--color-on-dark)');
     expect(light).toHaveTextContent('0');
     expect(dark).toHaveTextContent('100');
+  });
+
+  it('gives a truncated value, which Text wraps, the same text colour', () => {
+    render(<HeatmapTable heat={SALES} textOverflow="truncate" />);
+    const light = cellOf('North', 'sales');
+    const dark = cellOf('Central', 'sales');
+    // Text reads --color-text-primary, so the cell sets it to its text colour.
+    expect(styleOf(light)).toContain(
+      'color-text-primary: var(--color-on-light)',
+    );
+    expect(styleOf(dark)).toContain('color-text-primary: var(--color-on-dark)');
+    expect(within(dark).getByText('100')).not.toBe(dark);
   });
 
   it('leaves a missing value and every other column unpainted', () => {
@@ -149,7 +164,7 @@ describe('useTableHeatmapColumns', () => {
     }
   });
 
-  it('warns once in development about a domain that is not an increasing pair', () => {
+  it('warns in development about a domain that is not an increasing pair', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       render(<HeatmapTable heat={{sales: {domain: [50, 50]}}} />);
