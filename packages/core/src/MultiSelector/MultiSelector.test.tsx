@@ -679,6 +679,12 @@ describe('MultiSelector', () => {
         expect(paintedRow(trigger).textContent).toContain('+4');
         // Assistive technology still reads maxBadges values and the count.
         expect(spokenText(trigger)).toBe('AppleBananaOrange+2');
+        // The painted row is aria-hidden, so it must hold no tab stop.
+        expect(
+          paintedRow(trigger).querySelectorAll(
+            'a[href], button, input, select, textarea, [tabindex], [contenteditable]',
+          ),
+        ).toHaveLength(0);
       } finally {
         widths.mockRestore();
       }
