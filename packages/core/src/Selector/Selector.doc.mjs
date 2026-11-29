@@ -223,7 +223,7 @@ export const docs = {
       name: 'searchPlaceholder',
       type: 'string',
       description: 'Placeholder text for the search input.',
-      default: "'Search...'",
+      default: "'Search…'",
     },
     {
       name: 'emptyText',
@@ -243,7 +243,7 @@ export const docs = {
       name: 'placeholder',
       type: 'string',
       description: 'Placeholder text shown when no value is selected.',
-      default: "'Select...'",
+      default: "'Select…'",
     },
     {
       name: 'size',
@@ -400,6 +400,12 @@ export const docs = {
         'Key handler on the trigger button. Runs after the built-in keyboard model and is skipped for keys it handles and cancels.',
     },
     {
+      name: 'ref',
+      type: 'Ref<HTMLButtonElement>',
+      description:
+        'Ref to the trigger button, which shows the value and carries the accessible name. The trigger is also the combobox, except with hasSearch on a selector that is not read-only, where the search input in the open list is the combobox.',
+    },
+    {
       name: 'containerXstyle',
       type: 'StyleXStyles',
       description:
@@ -443,6 +449,11 @@ export const docs = {
         guidance: true,
         description:
           'Provide a visible label so users understand what they are selecting.',
+      },
+      {
+        guidance: true,
+        description:
+          'Selector implements the WAI-ARIA APG select-only combobox pattern (https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/): the trigger is the combobox, and the open list is a listbox named by the label. ArrowDown, ArrowUp, Enter or Space opens the list; the arrows, Home and End move the highlight; Enter selects and closes; Escape closes without a change. With hasSearch, the search input in the open list is the combobox and filters the list as you type.',
       },
       {
         guidance: true,
@@ -523,6 +534,11 @@ export const docsZh = {
       {
         guidance: true,
         description:
+          'Selector implements the WAI-ARIA APG select-only combobox pattern (https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/): the trigger is the combobox, and the open list is a listbox named by the label. ArrowDown, ArrowUp, Enter or Space opens the list; the arrows, Home and End move the highlight; Enter selects and closes; Escape closes without a change. With hasSearch, the search input in the open list is the combobox and filters the list as you type.',
+      },
+      {
+        guidance: true,
+        description:
           'Use sections and dividers to organize options when the list exceeds ~8 items.',
       },
       {
@@ -580,6 +596,11 @@ export const docsDense = {
         guidance: true,
         description:
           'Provide a visible label so users understand what they are selecting.',
+      },
+      {
+        guidance: true,
+        description:
+          'Selector implements the WAI-ARIA APG select-only combobox pattern (https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/): the trigger is the combobox, and the open list is a listbox named by the label. ArrowDown, ArrowUp, Enter or Space opens the list; the arrows, Home and End move the highlight; Enter selects and closes; Escape closes without a change. With hasSearch, the search input in the open list is the combobox and filters the list as you type.',
       },
       {
         guidance: true,
