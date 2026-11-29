@@ -823,9 +823,11 @@ export function Item({
     };
   });
 
-  // Syncs the caller's delegated control with the row's press: a press on it
-  // is the row's, so the row paints it and the control does not. The row
-  // marks the control on each commit while the row takes presses.
+  // Syncs the row's press with the caller's delegated control, a DOM node the
+  // row does not render and cannot see mount or change. A press on it is the
+  // row's, so the row paints it and the control does not. On each commit the
+  // row marks the control while the row takes presses; cleanup frees it, also
+  // when the ref moves to another node or the row unmounts.
   useIsomorphicLayoutEffect(() => {
     const control = interactiveRef?.current;
     if (!isDelegate || isDisabled || control == null) {
