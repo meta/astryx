@@ -50,6 +50,17 @@ import {
   useComponentTranslator,
 } from '../../../i18n/useComponentTranslator';
 import english from '../../../i18n/generated-english/Table/plugins/columnResize/useTableColumnResize.generated';
+import {
+  applyColumnWidth,
+  holdColumn,
+  holdColumnWidth,
+  readInlineSizes,
+  releaseColumn,
+  restoreColumn,
+  setInlineSizes,
+  type HeldColumn,
+  type InlineSizes,
+} from './columnWidthWrites';
 
 registerEnglishFallback(english);
 
@@ -354,18 +365,6 @@ const headerCellRelative = stylex.create({
 // Drag State (ref-based, not React state — avoids re-renders during drag)
 // =============================================================================
 
-type InlineSizes = readonly [width: string, minWidth: string, maxWidth: string];
-
-function readInlineSizes(th: HTMLTableCellElement): InlineSizes {
-  return [th.style.width, th.style.minWidth, th.style.maxWidth];
-}
-
-function setInlineSizes(th: HTMLTableCellElement, sizes: InlineSizes) {
-  th.style.width = sizes[0];
-  th.style.minWidth = sizes[1];
-  th.style.maxWidth = sizes[2];
-}
-
 /**
  * A header cell's sizes during a pointer drag. The drag writes each size as
  * `calc(<n>px)`, so another write during the drag of the same pixels still
@@ -377,6 +376,8 @@ interface HeldCell {
   restore: InlineSizes;
   /** The drag's last write, or `null` before its first write. */
   written: InlineSizes | null;
+  /** The column's `col`, held with the cell, when the table has a colgroup. */
+  col: HeldColumn | null;
 }
 
 /**
@@ -397,6 +398,7 @@ function restoredSizes(cell: HeldCell): InlineSizes {
 }
 
 function holdCellWidth(cell: HeldCell, px: string) {
+  holdColumnWidth(cell.col, px);
   cell.restore = restoredSizes(cell);
   const marked = `calc(${px})`;
   setInlineSizes(cell.th, [marked, marked, marked]);
@@ -405,6 +407,7 @@ function holdCellWidth(cell: HeldCell, px: string) {
 
 /** Leaves the drag's last sizes on the cell as plain pixels. */
 function releaseCell(cell: HeldCell) {
+  releaseColumn(cell.col);
   const written = cell.written;
   if (written == null) {
     return;
@@ -601,6 +604,7 @@ function ResizeHandle({
         th: s.th,
         restore: readInlineSizes(s.th),
         written: null,
+        col: holdColumn(s.th),
       }));
       const initialWidths = computeColumnWidths(drag, 0);
       held.forEach((cell, i) => {
@@ -684,6 +688,7 @@ function ResizeHandle({
         // that Table wrote, so each cell gets back the sizes it had.
         for (const cell of held) {
           setInlineSizes(cell.th, restoredSizes(cell));
+          restoreColumn(cell.col);
         }
       }
 
@@ -775,12 +780,7 @@ function ResizeHandle({
 
       const widths = computeColumnWidths(drag, delta);
 
-      snapshots.forEach((s, i) => {
-        const px = `${widths[i]}px`;
-        s.th.style.width = px;
-        s.th.style.minWidth = px;
-        s.th.style.maxWidth = px;
-      });
+      snapshots.forEach((s, i) => applyColumnWidth(s.th, `${widths[i]}px`));
 
       // Build updates — all columns except the last (which flexes)
       const updates: Record<string, number> = {};

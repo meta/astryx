@@ -32,7 +32,11 @@ import {
   containerEdgeStyles,
   cutHeadingStyles,
 } from './table.stylex';
-import {useTableContext, mergeXStyle} from './useTableCellStyles';
+import {
+  mergeXStyle,
+  tableColumnDividerStyles,
+  useTableContext,
+} from './useTableCellStyles';
 import {
   hasTableContextActions,
   wrapInTableContextMenu,
@@ -133,17 +137,6 @@ const headerMenuCellStyles = stylex.create({
   },
 });
 
-const dividerColumnStyles = stylex.create({
-  cell: {
-    borderInlineEndWidth: {
-      default: borderVars['--border-width'],
-      ':last-child': '0',
-    },
-    borderInlineEndStyle: 'solid',
-    borderInlineEndColor: colorVars['--color-border'],
-  },
-});
-
 /**
  * TableHeaderCell — a `<th>` wrapper for header cells.
  *
@@ -199,7 +192,7 @@ export function TableHeaderCell({
     );
     // Column dividers come from the shared builder (column axis only).
     if (ctx.dividers === 'columns' || ctx.dividers === 'grid') {
-      cellStyles.push(dividerColumnStyles.cell);
+      cellStyles.push(tableColumnDividerStyles.cell);
     }
     if (hasContextMenu) {
       cellStyles.push(headerMenuCellStyles.cell);
