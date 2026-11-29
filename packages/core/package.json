@@ -864,6 +864,11 @@
       "types": "./dist/internal/reorder.d.ts",
       "default": "./dist/internal/reorder.js"
     },
+    "./internal/reorder-mode": {
+      "source": "./src/internal/reorder-mode.ts",
+      "types": "./dist/internal/reorder-mode.d.ts",
+      "default": "./dist/internal/reorder-mode.js"
+    },
     "./internal/reorderHandle.stylex": {
       "source": "./src/internal/reorderHandle.stylex.ts",
       "types": "./dist/internal/reorderHandle.stylex.d.ts",
