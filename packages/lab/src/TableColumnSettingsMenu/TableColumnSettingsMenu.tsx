@@ -131,11 +131,17 @@ export function TableColumnSettingsMenu<TColumnKey extends string = string>({
   const shownCountText = (shown: number, total: number) =>
     t('@astryx.table.columnSettings.shownCount', {shown, total});
   const {columns} = state.columnSettingsConfig;
-  const activeKeys = state.activeColumnKeys;
   const columnIndex = new Map(columns.map((column, i) => [column.key, i]));
-  const shownCount = columns.filter(column =>
-    state.isColumnActive(column.key),
-  ).length;
+  // An always-visible column counts as shown even when the active keys leave
+  // it out, and every write includes it, so the count matches the table.
+  const activeKeys = columns
+    .filter(column => !state.isColumnToggleable(column.key))
+    .reduce<ReadonlyArray<TColumnKey>>(
+      (keys, column) => withColumnShown(keys, column.key, columnIndex),
+      state.activeColumnKeys,
+    );
+  const activeSet = new Set(activeKeys);
+  const shownCount = columns.filter(column => activeSet.has(column.key)).length;
   const totalCount = columns.length;
 
   const writeKeys = (next: ReadonlyArray<TColumnKey>) => {
@@ -164,7 +170,7 @@ export function TableColumnSettingsMenu<TColumnKey extends string = string>({
   const canHideAll = countShown(hideAllKeys) < shownCount;
 
   const renderColumn = (column: ColumnSettingsOption<TColumnKey>) => {
-    const isActive = state.isColumnActive(column.key);
+    const isActive = activeSet.has(column.key);
     const isAlwaysVisible = !state.isColumnToggleable(column.key);
     const isLastShown = isActive && shownCount === 1;
     return (
