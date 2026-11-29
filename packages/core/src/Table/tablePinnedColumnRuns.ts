@@ -5,7 +5,7 @@
  * @output The widest pinned start and end runs, without a new caller prop,
  *   and the pinning of a header cell that spans columns
  * @position Shared between the sticky columns plugin, column windowing and
- *   the group header rows that Table renders
+ *   the group header rows plugin
  */
 import type {HeaderCellRenderProps, TableColumn} from './types';
 import {sharedWeakMap} from '../utils/sharedRealm';

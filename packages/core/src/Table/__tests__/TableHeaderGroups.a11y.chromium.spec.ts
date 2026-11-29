@@ -1,5 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-// @pr-a11y scope ^(packages/core/src/Table/(BaseTable\.tsx|tableHeaderGroups\.tsx|tablePinnedColumnRuns\.ts|plugins/stickyColumns/)|apps/storybook/stories/Table\.stories\.tsx$)
+// @pr-a11y scope ^(packages/core/src/Table/(BaseTable\.tsx|tableHeaderGroupRows\.ts|tablePinnedColumnRuns\.ts|plugins/(headerGroups|stickyColumns)/)|apps/storybook/stories/Table\.stories\.tsx$)
 
 /**
  * @file TableHeaderGroups.a11y.chromium.spec.ts

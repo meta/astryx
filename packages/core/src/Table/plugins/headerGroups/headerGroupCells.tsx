@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file tableHeaderGroups.tsx
+ * @file headerGroupCells.tsx
  * @input The resolved columns, their `headerGroups`, and where runs must break
  * @output The cells of each group header row, and the empty filler cell
- * @position Table internals; BaseTable renders the group header rows above
- *   the column header row
+ * @position Behind useTableHeaderGroups, which renders the group header rows
+ *   above the column header row
  */
 import type {ReactNode, TdHTMLAttributes} from 'react';
 import * as stylex from '@stylexjs/stylex';
@@ -13,12 +13,12 @@ import {
   buildDividerStyles,
   tableColumnDividerStyles,
   useTableContext,
-} from './useTableCellStyles';
+} from '../../useTableCellStyles';
 import type {
   HeaderCellRenderProps,
   TableColumn,
   TableColumnHeaderGroup,
-} from './types';
+} from '../../types';
 
 /** One cell of a group header row: a group, or a filler without a group. */
 export interface HeaderGroupCell {

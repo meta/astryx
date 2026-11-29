@@ -3,7 +3,8 @@
 import {useState} from 'react';
 import {fireEvent, render, screen, within} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
-import {Table} from './Table';
+import {Table, type TableProps} from './Table';
+import {useTableHeaderGroups} from './plugins/headerGroups/useTableHeaderGroups';
 import {pixel} from './columnUtils';
 import {useTableColumnResize} from './plugins/columnResize/useTableColumnResize';
 import type {TableColumn, TablePlugin, TableRowContext} from './types';
@@ -47,6 +48,12 @@ function headerRows(): HTMLTableRowElement[] {
 }
 
 /** Each cell of a header row as `text/tag/colSpan`. */
+/** A Table with the group header rows turned on. */
+function GroupedTable<T extends Record<string, unknown>>(props: TableProps<T>) {
+  const groups = useTableHeaderGroups<T>();
+  return <Table {...props} plugins={{groups, ...props.plugins}} />;
+}
+
 function describeRow(row: HTMLTableRowElement): string[] {
   return Array.from(row.cells).map(
     cell =>
@@ -56,7 +63,9 @@ function describeRow(row: HTMLTableRowElement): string[] {
 
 describe('Table column header groups', () => {
   it('renders one group header row above the column header row', () => {
-    render(<Table data={sales} columns={quarterColumns} aria-label="Sales" />);
+    render(
+      <GroupedTable data={sales} columns={quarterColumns} aria-label="Sales" />,
+    );
     const rows = headerRows();
     expect(rows).toHaveLength(2);
     expect(describeRow(rows[0])).toEqual(['/td/1', 'Q1/th/3', 'Q2/th/1']);
@@ -70,7 +79,9 @@ describe('Table column header groups', () => {
   });
 
   it('gives a group header cell col scope over the columns it spans', () => {
-    render(<Table data={sales} columns={quarterColumns} aria-label="Sales" />);
+    render(
+      <GroupedTable data={sales} columns={quarterColumns} aria-label="Sales" />,
+    );
     const [groups, columns] = headerRows();
     const q1 = within(groups).getByText('Q1').closest('th');
     // A `col` header with a span heads every column it spans; a `colgroup`
@@ -98,7 +109,7 @@ describe('Table column header groups', () => {
         headerGroups: [{key: 't', header: 'All'}],
       },
     ];
-    render(<Table data={sales} columns={columns} aria-label="Sales" />);
+    render(<GroupedTable data={sales} columns={columns} aria-label="Sales" />);
     const rows = headerRows();
     expect(rows).toHaveLength(3);
     expect(describeRow(rows[0])).toEqual(['/td/1', '2026/th/3', '/td/1']);
@@ -115,7 +126,7 @@ describe('Table column header groups', () => {
       {key: 'jan', header: 'Jan', headerGroups: [{key: 'a', header: 'A'}, Q1]},
       {key: 'feb', header: 'Feb', headerGroups: [{key: 'b', header: 'B'}, Q1]},
     ];
-    render(<Table data={sales} columns={columns} aria-label="Sales" />);
+    render(<GroupedTable data={sales} columns={columns} aria-label="Sales" />);
     expect(describeRow(headerRows()[1])).toEqual(['Q1/th/1', 'Q1/th/1']);
   });
 
@@ -124,7 +135,7 @@ describe('Table column header groups', () => {
       {key: 'jan', header: 'Jan', headerGroups: [{key: 'q1', header: 'First'}]},
       {key: 'feb', header: 'Feb', headerGroups: [{key: 'q1', header: 'Later'}]},
     ];
-    render(<Table data={sales} columns={columns} aria-label="Sales" />);
+    render(<GroupedTable data={sales} columns={columns} aria-label="Sales" />);
     expect(describeRow(headerRows()[0])).toEqual(['First/th/2']);
   });
 
@@ -138,7 +149,7 @@ describe('Table column header groups', () => {
       },
     };
     render(
-      <Table
+      <GroupedTable
         data={sales}
         columns={quarterColumns}
         aria-label="Sales"
@@ -158,7 +169,30 @@ describe('Table column header groups', () => {
       void headerGroups;
       return column;
     });
-    render(<Table data={sales} columns={columns} aria-label="Sales" />);
+    render(<GroupedTable data={sales} columns={columns} aria-label="Sales" />);
+    expect(headerRows()).toHaveLength(1);
+    expect(screen.queryByRole('columnheader', {name: 'Q1'})).toBeNull();
+    expect(screen.getByRole('table').querySelector('colgroup')).toBeNull();
+  });
+
+  it('takes the plugin without a warning, though it has no transform', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      render(
+        <GroupedTable
+          data={sales}
+          columns={quarterColumns}
+          aria-label="Sales"
+        />,
+      );
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('ignores headerGroups until the plugin turns the rows on', () => {
+    render(<Table data={sales} columns={quarterColumns} aria-label="Sales" />);
     expect(headerRows()).toHaveLength(1);
     expect(screen.queryByRole('columnheader', {name: 'Q1'})).toBeNull();
     expect(screen.getByRole('table').querySelector('colgroup')).toBeNull();
@@ -180,7 +214,7 @@ describe('Table column header groups', () => {
         columns: columns as TableColumn<Record<string, unknown>>[],
       });
       return (
-        <Table
+        <GroupedTable
           data={sales}
           columns={columns}
           aria-label="Sales"
@@ -235,7 +269,7 @@ describe('Table column header groups', () => {
         getIsAllSelected: () => false,
       });
       return (
-        <Table
+        <GroupedTable
           data={sales}
           columns={quarterColumns.map(column =>
             column.key === 'jan' ? {...column, sortable: true} : column,
@@ -279,7 +313,7 @@ describe('Table column header groups', () => {
       });
       return (
         <div style={{height: 320}}>
-          <Table
+          <GroupedTable
             data={many}
             columns={quarterColumns}
             idKey="id"
@@ -327,7 +361,7 @@ describe('Table column header groups', () => {
         endKeys: ['apr'],
       });
       return (
-        <Table
+        <GroupedTable
           data={sales}
           columns={columns}
           aria-label="Sales"
@@ -355,7 +389,7 @@ describe('Table column header groups', () => {
     function Pinned() {
       const sticky = useTableStickyColumns<Sale>({startKeys: ['region']});
       return (
-        <Table
+        <GroupedTable
           data={sales}
           columns={quarterColumns}
           aria-label="Sales"
@@ -381,7 +415,7 @@ describe('Table column header groups', () => {
         initialViewportWidth: 400,
       });
       return (
-        <Table
+        <GroupedTable
           data={sales}
           columns={wide}
           idKey="id"

@@ -16,7 +16,7 @@
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/Table/TableCell.tsx
  * - /packages/core/src/Table/TableHeaderCell.tsx
- * - /packages/core/src/Table/tableHeaderGroups.tsx
+ * - /packages/core/src/Table/plugins/headerGroups/headerGroupCells.tsx
  */
 
 import {use} from 'react';

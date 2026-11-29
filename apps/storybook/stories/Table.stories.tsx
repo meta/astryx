@@ -17,6 +17,7 @@ import {
   useTableColumnResize,
   useTableSelection,
   useTableStickyColumns,
+  useTableHeaderGroups,
 } from '@astryxdesign/core/Table';
 import type {TableSortState} from '@astryxdesign/core/Table';
 import type {TableColumn} from '@astryxdesign/core/Table';
@@ -1453,6 +1454,7 @@ export const ColumnHeaderGroups: Story = {
       getIsIndeterminate: () =>
         selected.size > 0 && selected.size < quarterSales.length,
     });
+    const groups = useTableHeaderGroups<QuarterSales>();
     const sticky = useTableStickyColumns<QuarterSales>({
       startKeys: ['region'],
       endKeys: ['total'],
@@ -1474,7 +1476,7 @@ export const ColumnHeaderGroups: Story = {
           columns={quarterColumns}
           idKey="id"
           aria-label="Sales by month"
-          plugins={{sort: sortable, selection, sticky}}
+          plugins={{sort: sortable, selection, sticky, groups}}
         />
       </div>
     );
