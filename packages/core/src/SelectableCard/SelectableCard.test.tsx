@@ -224,7 +224,7 @@ describe('SelectableCard target, handler order and passthrough (FR1, FR2, FR5, F
     return root;
   }
 
-  it('reflects variant and selection on the selectable-card target', () => {
+  it('reflects variant, selection and disabled on the selectable-card target', () => {
     const {container, rerender} = render(
       <SelectableCard
         label="Test"
@@ -236,16 +236,19 @@ describe('SelectableCard target, handler order and passthrough (FR1, FR2, FR5, F
     );
     expect(card(container)).toHaveAttribute('data-variant', 'blue');
     expect(card(container)).toHaveAttribute('data-selected', 'false');
+    expect(card(container)).not.toHaveAttribute('data-disabled');
     rerender(
       <SelectableCard
         label="Test"
         isSelected
         onChange={() => {}}
-        variant="blue">
+        variant="blue"
+        isDisabled>
         Content
       </SelectableCard>,
     );
     expect(card(container)).toHaveAttribute('data-selected', 'true');
+    expect(card(container)).toHaveAttribute('data-disabled', 'disabled');
   });
 
   it('toggles once for a surface click and then runs the caller onClick', () => {
