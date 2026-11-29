@@ -282,7 +282,6 @@ export {
   type TableInfinityMeasuredRows,
 } from './TableInfinity/useTableInfinityMeasuredRows';
 
-// TableColumnSettingsMenu — shows and hides Table columns from a menu
 export {
   TableColumnSettingsMenu,
   type TableColumnSettingsMenuProps,

@@ -10,5 +10,11 @@ export default {
   exampleFor: 'TableColumnSettingsMenu',
   isReady: true,
   aspectRatio: 16 / 9,
-  componentsUsed: ['TableColumnSettingsMenu', 'Table', 'Toolbar', 'Text'],
+  componentsUsed: [
+    'TableColumnSettingsMenu',
+    'Table',
+    'Toolbar',
+    'Text',
+    'VStack',
+  ],
 };

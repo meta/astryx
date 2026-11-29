@@ -11,5 +11,11 @@ export default {
   isReady: true,
   isShowcase: true,
   aspectRatio: 16 / 9,
-  componentsUsed: ['TableColumnSettingsMenu', 'Table', 'Toolbar', 'Text'],
+  componentsUsed: [
+    'TableColumnSettingsMenu',
+    'Table',
+    'Toolbar',
+    'Text',
+    'VStack',
+  ],
 };
