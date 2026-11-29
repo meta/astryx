@@ -32,7 +32,7 @@ import {
   getAllInjectedCss,
   getForcedColorsRules,
 } from '../__tests__/forcedColors';
-import {getTooltip} from '../__tests__/tooltipDescription';
+import {getTooltip, tooltipTextOnHover} from '../__tests__/tooltipDescription';
 
 // Mock showPopover/hidePopover (not implemented in jsdom) so the tooltip layer
 // reflects its open state via a `popover-open` attribute the tests can assert.
@@ -1153,7 +1153,13 @@ describe('SegmentedControl resource budget (PR1)', () => {
     };
   }
 
-  function Controls({count}: {count: number}) {
+  function Controls({
+    count,
+    disabledMessage,
+  }: {
+    count: number;
+    disabledMessage?: string;
+  }) {
     return (
       <>
         {Array.from({length: count}, (_, index) => (
@@ -1161,7 +1167,9 @@ describe('SegmentedControl resource budget (PR1)', () => {
             key={index}
             value="grid"
             onChange={() => {}}
-            label={`View mode ${index}`}>
+            label={`View mode ${index}`}
+            isDisabled={disabledMessage != null}
+            disabledMessage={disabledMessage}>
             <SegmentedControlItem value="grid" label="Grid" />
             <SegmentedControlItem value="list" label="List" />
           </SegmentedControl>
@@ -1177,6 +1185,30 @@ describe('SegmentedControl resource budget (PR1)', () => {
       const withOne = listeners.current();
       rerender(<Controls count={6} />);
       expect(listeners.current()).toBe(withOne);
+    } finally {
+      listeners.restore();
+    }
+  });
+
+  it('adds no window or document listener per control disabled with a reason', async () => {
+    const reason = 'Choose a project to switch views';
+    const listeners = trackGlobalListeners();
+    try {
+      const {rerender} = render(
+        <Controls count={1} disabledMessage={reason} />,
+      );
+      const withOne = listeners.current();
+      rerender(<Controls count={6} disabledMessage={reason} />);
+      expect(listeners.current()).toBe(withOne);
+      // The first reason tooltip to mount may install the page's shared
+      // listeners; the ones after it add none.
+      const [first, ...rest] = screen.getAllByRole('radiogroup');
+      expect(await tooltipTextOnHover(first)).toBe(reason);
+      const shared = listeners.current();
+      for (const group of rest) {
+        expect(await tooltipTextOnHover(group)).toBe(reason);
+      }
+      expect(listeners.current()).toBe(shared);
     } finally {
       listeners.restore();
     }
