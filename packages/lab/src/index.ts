@@ -341,6 +341,12 @@ export * from './ListInput';
 
 export {useTableInfinityVirtualization} from './TableInfinity/useTableInfinityVirtualization';
 
+// TableColumnSettingsMenu — shows and hides Table columns from a menu
+export {
+  TableColumnSettingsMenu,
+  type TableColumnSettingsMenuProps,
+} from './TableColumnSettingsMenu/TableColumnSettingsMenu';
+
 // LogStream — experimental streaming log viewer
 export {
   LogStream,
