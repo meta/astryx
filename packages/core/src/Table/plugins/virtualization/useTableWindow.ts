@@ -464,9 +464,8 @@ export function useTableWindow<T>({
     focusContainer: body,
   });
 
-  // Every row shows at once, and there are more rows than the first window.
-  // Either the parent gives the Table no height, so its scroll area grows to
-  // its content, or a sized parent has room for every row.
+  // A parent with no height and a sized parent with room for every row both
+  // show every row; the effect below tells them apart.
   const showsEveryRow =
     plan != null &&
     seedPlan != null &&
@@ -476,8 +475,9 @@ export function useTableWindow<T>({
     snapshot.viewportHeight + 1 >= snapshot.startOffset + plan.totalHeight;
   const [warnings] = useState(createDevWarnings);
   useEffect(() => {
-    // Development diagnostic: only a scroll area as tall as its content means
-    // the parent gives no height. A sized parent with room leaves space below.
+    // Development diagnostic: only a scroll area exactly as tall as its
+    // content means the parent gives no height. A sized parent with room
+    // leaves space below, and one that clips the Load more row scrolls.
     const area = viewport.current;
     const content = area?.firstElementChild;
     if (
@@ -488,7 +488,9 @@ export function useTableWindow<T>({
     ) {
       return;
     }
-    if (content.getBoundingClientRect().height + 1 >= area.clientHeight) {
+    if (
+      Math.abs(content.getBoundingClientRect().height - area.clientHeight) <= 1
+    ) {
       warnings('Table', UNBOUNDED_PARENT_MESSAGE);
     }
   }, [showsEveryRow, viewport, warnings]);
