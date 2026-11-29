@@ -31,15 +31,15 @@ references:
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                                                                      |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | New opt-in plugin hook `useTableGrid()`, which takes no arguments and returns a `TablePlugin`. No Table protocol field changes.                                                                                                                               |
-| Behavior                | A flat data table becomes an APG grid with row focus: one Tab stop for the body rows, Up and Down between rows, Home, End and the Page keys, and the inline-end and inline-start arrows into and out of a row's cell controls.                                |
-| End-user impact         | Keyboard and screen-reader users move through a flat table's rows with arrow keys from one Tab stop, instead of tabbing through every row or every control in it. Tables without the plugin are unchanged.                                                    |
-| Builder impact          | One extra plugin entry and an explicit unique `idKey`. Adopting it changes the table's role to `grid`, makes the body rows one Tab stop and takes body-cell controls out of the Tab order; tests that query `role="table"` query `grid`.                      |
-| Compatibility/readiness | Additive and opt-in; omitting the plugin preserves every released table behavior. Authority: `draft`, decisions pending owner approval. Implementation, unit and real-browser verification are required before release.                                       |
-| Review checks           | Reject a second Tab stop among body rows, a body-cell control left in the Tab order, Left and Right not mirrored under RTL, a whole-row owner claim, a handled Enter or Space on a row, a focus move that re-renders the whole body, or a new protocol field. |
-| Governing rules         | `spec:AST-020` FR15 (adopt a pattern where the part acts as one composite); `architecture:internationalization` INV11 (direction from the DOM); `architecture:interaction-modality` INV1, INV3, INV4; `component:Table` FR1, FR9, FR16, FR17.                 |
+| Area                    | Contract                                                                                                                                                                                                                                                                                            |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | New opt-in plugin hook `useTableGrid()`, which takes no arguments and returns a `TablePlugin`. No Table protocol field changes.                                                                                                                                                                     |
+| Behavior                | A flat data table becomes an APG grid with row focus: one Tab stop for the body rows, Up and Down between rows, Home, End and the Page keys, and the inline-end and inline-start arrows into and out of a row's cell controls.                                                                      |
+| End-user impact         | Keyboard and screen-reader users move through a flat table's rows with arrow keys from one Tab stop, instead of tabbing through every row or every control in it. Tables without the plugin are unchanged.                                                                                          |
+| Builder impact          | One extra plugin entry and an explicit unique `idKey`. Adopting it changes the table's role to `grid`, makes the body rows one Tab stop and takes the controls in body product rows out of the Tab order; tests that query `role="table"` query `grid`.                                             |
+| Compatibility/readiness | Additive and opt-in; omitting the plugin preserves every released table behavior. Authority: `draft`, decisions pending owner approval. Implementation, unit and real-browser verification are required before release.                                                                             |
+| Review checks           | Reject a second Tab stop among body rows, a body product row's control left in the Tab order, Left and Right not mirrored under RTL, a whole-row owner claim, a handled Enter or Space on a row, a focus move re-rendering the body, or a new protocol field.                                       |
+| Governing rules         | `spec:AST-020` FR15 (adopt a pattern where the part acts as one composite); `architecture:internationalization` INV11 (direction from the DOM); `architecture:interaction-modality` INV1, INV3, INV4; `architecture:react-component-runtime` INV19 (DEC-5); `component:Table` FR1, FR9, FR16, FR17. |
 
 This table is a review projection; the body below is authoritative.
 
@@ -60,8 +60,8 @@ action: Enter and Space on a row belong to a later row owner, such as
 - Compatibility class: additive opt-in plugin hook.
 - Adopting the plugin changes three observable things for a flat table: the
   `<table>` role is `grid`; the body rows hold one Tab stop in place of each
-  row's own stop (activation) and each body-cell control's stop; body-cell
-  controls are reached with the inline-end arrow and leave with the
+  row's own stop (activation) and each stop of a control in a body product
+  row; those controls are reached with the inline-end arrow and leave with the
   inline-start arrow, Up, Down or Escape (FR3–FR5). Header controls keep their
   Tab stops.
 - Migration decision: DEC-1.
@@ -75,7 +75,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 - The `grid` role on the Table element and the computed `row`, `gridcell` and
   `columnheader` exposure inside it while active.
 - The roving Tab stop across body product rows, the tab order of controls
-  inside body cells while active, the row and cell-control key model, the row
+  inside body product rows while active, the row and cell-control key model, the row
   focus ring, and focus preservation across data changes.
 
 **Does not own / non-goals**
@@ -106,7 +106,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Plugin            | `useTableGrid()` returning a `TablePlugin`                                                                                            | Opt-in grid semantics and keyboard model for a flat table | Absent: native table                     | `module:Table/useTableGrid` | Additive from first release |
 | Activity          | `active`, `inert`                                                                                                                     | Whether the plugin contributes anything to the render     | Derived (FR1)                            | `module:Table/useTableGrid` | Stable                      |
 | Row stop          | One body product row key                                                                                                              | The row that holds `tabindex=0`                           | First body product row                   | `module:Table/useTableGrid` | Stable                      |
-| Focus location    | `row`, `control` (a focusable element inside a body cell), outside                                                                    | What the key model applies to                             | Outside                                  | `module:Table/useTableGrid` | Stable                      |
+| Focus location    | `row`, `control` (a focusable element in a body product row's cell), outside                                                          | What the key model applies to                             | Outside                                  | `module:Table/useTableGrid` | Stable                      |
 | Cell control kind | `press` (button, link, checkbox, radio, menu trigger), `editable` (text entry, contenteditable, select, slider, spinbutton, combobox) | Whether arrow keys belong to the grid or to the control   | Derived from the element's role and type | `module:Table/useTableGrid` | Stable                      |
 
 Consumer signatures and examples belong in `useTableGrid.doc.mjs`.
@@ -192,8 +192,8 @@ Consumer signatures and examples belong in `useTableGrid.doc.mjs`.
 ## Parent and system relationships
 
 - `component:Table` owns the plugin protocol, named ordering, row-model
-  admission, windowing admission, the Scroll region stop and the
-  removed-content focus owner. This module adds no protocol field.
+  admission, windowing admission, the Scroll region stop and the focus owner
+  for removed loading and windowed rows. This module adds no protocol field.
 - `module:Table/useTableActivation` owns the row action. It runs after this
   module's handlers and keeps this module's row `tabindex` values.
 - A tree table's treegrid semantics and keys are outside this module; this
@@ -265,6 +265,26 @@ Escape, the inline-start arrow from the first control, Up and Down all return
 focus to rows. The APG Grid pattern uses Enter or F2 to enter a cell's own
 interaction only where cells take focus; here rows take focus, Enter belongs to
 the row's owner (DEC-3), and no current Astryx grid record uses F2.
+
+### DEC-5 — The grid keeps its own focus controller
+
+**Reference:** `module:Table/useTableGrid/DEC-5`
+**Decider:** pending
+
+The plugin's focus and keyboard code is longer than the 300 lines after which
+`architecture:react-component-runtime` INV19 asks for a shared engine, and no
+shared engine fits. `useListFocus` treats a list that does not scroll itself as
+End and Home for the Page keys, so a page-scrolled table would jump to its last
+row; it repairs no focus when the focused item leaves, and it has no entry into
+an item's own controls. `useTreeFocus` moves through expandable tree items, and
+`useGridFocus` moves between cells, not rows. The controller reuses Core's
+focusable-element selector, its DOM direction read and its temporary
+programmatic focus, and a later shared row-focus engine for this module and the
+treegrid can absorb it.
+
+Rejected: building the grid on `useListFocus`, which would need Page keys for
+page-scrolled containers, focus repair and child-control entry added to every
+list that uses it.
 
 ## Open questions
 
