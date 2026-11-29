@@ -267,8 +267,9 @@ const rule = {
      * cannot take one. A type the rule cannot read (an `any` or `unknown`
      * component, or props that are `any`, `unknown`, an index signature, or a
      * union with any such member or an `xstyle` member) counts as yes, so the
-     * rule still reports. Without types, every component except those
-     * family:input-fields FR10 binds, matched by imported name.
+     * rule still reports. Without types, every component except the
+     * family:input-fields members, CheckboxList, RadioList and Slider, matched
+     * by imported name.
      */
     function childTakesXstyle(child) {
       if (checker != null) {
@@ -304,8 +305,8 @@ const rule = {
     /**
      * The name a JSX tag's component has where it is exported: the imported
      * name for `import {Selector as S}`, and the last segment for
-     * `<Core.Selector>`. A default import gives no name, because no
-     * control that FR10 binds has a default export.
+     * `<Core.Selector>`. A default import gives no name, because none of the
+     * controls the fallback skips has a default export.
      */
     function importedComponentName(nameNode) {
       if (nameNode.type === 'JSXMemberExpression') {
