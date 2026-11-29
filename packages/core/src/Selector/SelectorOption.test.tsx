@@ -5,13 +5,15 @@
  * @input Uses SelectorOption, Testing Library
  * @output Tests the SelectorOption row: its icon, label, description and end
  *   content, the `selector-option` target with the caller's class and style,
- *   and that the row has no role, no tabindex and nothing focusable inside
+ *   that the row has no role, no tabindex and nothing focusable inside, that
+ *   its `ref` and DOM props reach the row, and that a caller `role`,
+ *   `aria-selected` or `onClick` does not
  * @position Colocated behavior test for SelectorOption
  */
 
-import {forwardRef, type SVGProps} from 'react';
-import {describe, it, expect} from 'vitest';
-import {render, screen} from '@testing-library/react';
+import {createRef, forwardRef, type SVGProps} from 'react';
+import {describe, it, expect, vi} from 'vitest';
+import {fireEvent, render, screen} from '@testing-library/react';
 import {SelectorOption} from './SelectorOption';
 
 function rowOf(label: string): HTMLElement {
@@ -94,6 +96,53 @@ describe('SelectorOption', () => {
     const row = rowOf('Alice');
     expect(row).toHaveClass('caller-row');
     expect(row.style.color).toBe('rgb(1, 2, 3)');
+  });
+
+  it('connects its ref to the row', () => {
+    const ref = createRef<HTMLElement>();
+    render(<SelectorOption ref={ref} label="Alice" />);
+    expect(ref.current).toBe(rowOf('Alice'));
+  });
+
+  it('passes DOM, data, ARIA and event props to the row', () => {
+    const onPointerDown = vi.fn();
+    const onMouseEnter = vi.fn();
+    render(
+      <SelectorOption
+        label="Alice"
+        id="alice-row"
+        data-testid="alice"
+        aria-describedby="alice-note"
+        onPointerDown={onPointerDown}
+        onMouseEnter={onMouseEnter}
+      />,
+    );
+    const row = rowOf('Alice');
+    expect(row).toHaveAttribute('id', 'alice-row');
+    expect(row).toHaveAttribute('data-testid', 'alice');
+    expect(row).toHaveAttribute('aria-describedby', 'alice-note');
+    fireEvent.pointerDown(row);
+    fireEvent.mouseEnter(row);
+    expect(onPointerDown).toHaveBeenCalledTimes(1);
+    expect(onMouseEnter).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the role, the selected state and the press for the option row', () => {
+    const onClick = vi.fn();
+    // A caller using the props from JavaScript, past the type.
+    const callerProps = {
+      role: 'button',
+      'aria-selected': true,
+      onClick,
+    } as unknown as Record<string, never>;
+    render(<SelectorOption label="Alice" {...callerProps} />);
+    const row = rowOf('Alice');
+    expect(row).not.toHaveAttribute('role');
+    expect(row).not.toHaveAttribute('aria-selected');
+    // One press target: no invisible action button inside the row.
+    expect(row.querySelector('button, a[href], [tabindex]')).toBeNull();
+    fireEvent.click(row);
+    expect(onClick).not.toHaveBeenCalled();
   });
 
   it('gives the row no role, no tabindex and nothing focusable inside', () => {

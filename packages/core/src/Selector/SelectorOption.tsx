@@ -4,7 +4,9 @@
 
 /**
  * @file SelectorOption.tsx
- * @output Exports SelectorOption component for custom option rendering
+ * @input Uses Item, Icon, and the Selector row layout context
+ * @output Exports SelectorOption component for custom option rendering; its
+ *   `ref` and DOM props reach the row
  * @position Sub-component; used by Selector and consumers for custom options
  *
  * Composes Item for the shared start content + label + description + end content layout.
@@ -16,6 +18,7 @@ import type {StyleXStyles} from '@stylexjs/stylex';
 import {renderIconSlot, type IconType} from '../Icon';
 import {Item} from '../Item';
 import {useSelectorRowLayout} from './SelectorRowLayoutContext';
+import type {BaseProps} from '../BaseProps';
 import {mergeProps} from '../utils';
 import {themeProps} from '../utils/themeProps';
 
@@ -31,7 +34,15 @@ const embeddedStyles = stylex.create({
   },
 });
 
-export interface SelectorOptionProps {
+export interface SelectorOptionProps extends Omit<
+  BaseProps<HTMLElement>,
+  'role' | 'aria-selected' | 'onClick'
+> {
+  /**
+   * Ref to the row element.
+   */
+  ref?: React.Ref<HTMLElement>;
+
   /**
    * Icon to display before the label.
    */
@@ -122,13 +133,29 @@ export function SelectorOption({
   xstyle,
   className,
   style,
+  ref,
+  ...rest
 }: SelectorOptionProps) {
   // A height-pinned host (the trigger inside an InputGroup) overrides the
   // caller's choice: the row physically cannot be two lines there.
   const enforcedLayout = useSelectorRowLayout();
+  // The Selector option row owns the role, the selected state and the press.
+  // On Item, `onClick` would add a second press target inside the option.
+  const {
+    role: _role,
+    'aria-selected': _selected,
+    onClick: _onClick,
+    ...domProps
+  } = rest as typeof rest & {
+    role?: unknown;
+    'aria-selected'?: unknown;
+    onClick?: unknown;
+  };
 
   return (
     <Item
+      {...domProps}
+      ref={ref}
       startContent={
         icon
           ? renderIconSlot(icon, {size: 'sm', color: 'secondary'})
