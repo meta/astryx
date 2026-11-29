@@ -130,7 +130,9 @@ function useLoadingSource(isLoading: boolean): TablePluginRenderState {
       },
     };
   });
-  // Publishes the request state to the loading store that Table subscribes to.
+  // Effect: synchronizes the loading store that Table subscribes to with the
+  // request state. Not a callback, ref callback or CSS because the state
+  // arrives as a prop, and the store must not notify Table during render.
   useLayoutEffect(() => store.set(isLoading), [store, isLoading]);
   return store.source;
 }
