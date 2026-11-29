@@ -7,8 +7,8 @@
  *   stories in real Chromium, with forced colors emulated and without
  * @output Browser evidence that, in forced colors, a selected card draws a 2px
  *   border in the system Highlight color on its own edge, also when a
- *   fixed-height card scrolls, and an unselected card draws none; outside
- *   forced colors no card draws it
+ *   fixed-height card scrolls or has zero padding, and an unselected card
+ *   draws none; outside forced colors no card draws it
  * @position Regression proof for SelectableCard's forced-colors selection
  *   (Chromium only: Playwright's WebKit matches the forced-colors query but
  *   forces nothing)
@@ -189,6 +189,39 @@ test('in forced colors a scrolled fixed-height card keeps the ring on its edge',
   // The top and bottom edges carry the ring after the scroll.
   expect(await read(box, midX, 0)).toEqual(highlight);
   expect(await read(box, midX, Math.floor(box.height) - 1)).toEqual(highlight);
+});
+
+test('in forced colors a selected card with zero padding still rings in Highlight', async ({
+  page,
+}) => {
+  const {highlight} = await readRings(
+    page,
+    'core-selectablecard--multi-select',
+    'active',
+  );
+  const ring = await page.evaluate(() => {
+    // `padding={0}` sets the container padding variables to zero.
+    const card = document.querySelector<HTMLElement>(
+      '.astryx-selectable-card[data-selected="true"]',
+    )!;
+    for (const side of [
+      'inline-start',
+      'inline-end',
+      'block-start',
+      'block-end',
+    ]) {
+      card.style.setProperty(`--container-padding-${side}`, '0px');
+    }
+    const style = getComputedStyle(card);
+    return {
+      width: parseFloat(style.borderTopWidth),
+      style: style.borderTopStyle,
+      color: style.borderTopColor,
+      padding: parseFloat(style.paddingInlineStart),
+    };
+  });
+  expect(ring).toMatchObject({width: 2, style: 'solid', color: highlight});
+  expect(ring.padding).toBe(0);
 });
 
 test('outside forced colors no card draws the ring', async ({page}) => {
