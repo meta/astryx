@@ -60,6 +60,23 @@ test('the loading story finishes after its automatic loads, with every row loade
   expect(await rowsWhenFinished(page)).toBe(20);
 });
 
+test('the loading story settles without an error while the clock is held still', async ({
+  page,
+}) => {
+  // The visual gate holds the clock still while it captures; timers still run.
+  await page.clock.setFixedTime(new Date('2026-01-15T10:00:00Z'));
+  const errors: string[] = [];
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  await page.setViewportSize({width: 1280, height: 720});
+  const started = performance.now();
+  expect(await rowsWhenFinished(page)).toBe(20);
+  // The loads take about 2 s; the story waits a quiet second after them.
+  expect(performance.now() - started).toBeLessThan(8000);
+  expect(errors).toEqual([]);
+});
+
 test('the loading story still finishes with its first rows when the end of the table is out of view', async ({
   page,
 }) => {
