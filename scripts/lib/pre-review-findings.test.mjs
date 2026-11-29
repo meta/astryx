@@ -622,6 +622,47 @@ describe('effectFindings', () => {
     ).toEqual([]);
   });
 
+  it('reads a slash after a non-null assertion as division', () => {
+    expect(
+      findingsFor(
+        [
+          'function Panel({size, limit, value}) {',
+          '  const latestRef = useRef(value);',
+          '  if (size! / 2 > limit) {',
+          '    grow();',
+          '  }',
+          '  latestRef.current = value;',
+          '  return null;',
+          '}',
+        ].join('\n'),
+      ),
+    ).toEqual([[6, '`latestRef.current` is written during render']]);
+  });
+
+  it('reads a slash in JSX text after an expression or a tag as text', () => {
+    expect(
+      findingsFor(
+        [
+          'function Count({items, total, value}) {',
+          '  const latestRef = useRef(value);',
+          '  const view = (',
+          '    <p>',
+          '      {items.length}/{total} {items.map(item => (',
+          '        <span key={item}>{item}</span>',
+          '      ))}',
+          '      <b>/{items.map(item => (',
+          '        <i key={item}>{item}</i>',
+          '      ))}</b>',
+          '    </p>',
+          '  );',
+          '  latestRef.current = value;',
+          '  return view;',
+          '}',
+        ].join('\n'),
+      ),
+    ).toEqual([[13, '`latestRef.current` is written during render']]);
+  });
+
   it('ends a template interpolation at its own closing brace', () => {
     expect(
       findingsFor(
