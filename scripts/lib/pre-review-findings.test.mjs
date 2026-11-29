@@ -639,17 +639,14 @@ describe('effectFindings', () => {
       effectBody(
         [
           'useEffect(() => {',
-          "  const quoted = x => /'/.test(x);",
-          '  if (quoted(a)) {',
+          "  if ([a].some(x => /'/.test(x))) {",
           '    b();',
           '  }',
           '});',
         ],
         0,
       ),
-    ).toBe(
-      "\n  const quoted = x => /'/.test(x);\n  if (quoted(a)) {\n    b();\n  }\n",
-    );
+    ).toBe("\n  if ([a].some(x => /'/.test(x))) {\n    b();\n  }\n");
   });
 
   it('reads a slash after a non-null assertion as division', () => {
