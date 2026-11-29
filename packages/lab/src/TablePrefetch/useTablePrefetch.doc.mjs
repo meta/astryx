@@ -20,7 +20,7 @@ export default {
       name: 'plugin',
       type: 'TablePlugin<T>',
       description:
-        'Pass it in Table.plugins under any name. It listens on the table element only, adds no handler to rows or cells, and changes no markup, focus or activation. It reports body rows in data mode, not header cells or rows you compose as children.',
+        "Pass it in Table.plugins under any name. It listens on the table element only, adds no handler to rows or cells, and changes no markup, focus or activation. It reports body rows in data mode, not header cells or rows you compose as children. A pointer or focus handler passed to Table itself (onPointerOver, onPointerOut, onPointerDown, onPointerUp, onPointerCancel, onFocus or onBlur) replaces the plugin's handler for that event, so set such a handler in another plugin's transformTable instead.",
     },
   ],
   usage: {
