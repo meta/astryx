@@ -9,6 +9,7 @@
  * @position Colocated behavior test for SelectorOption
  */
 
+import {forwardRef, type SVGProps} from 'react';
 import {describe, it, expect} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import {SelectorOption} from './SelectorOption';
@@ -23,23 +24,38 @@ function rowOf(label: string): HTMLElement {
   return row;
 }
 
+function Glyph(props: SVGProps<SVGSVGElement>) {
+  return <svg data-testid="glyph" {...props} />;
+}
+
+// Heroicons are forwardRef components; this case takes their icon path.
+// eslint-disable-next-line @eslint-react/no-forward-ref
+const ForwardGlyph = forwardRef<SVGSVGElement, SVGProps<SVGSVGElement>>(
+  (props, ref) => <svg ref={ref} data-testid="glyph" {...props} />,
+);
+ForwardGlyph.displayName = 'ForwardGlyph';
+
 describe('SelectorOption', () => {
-  it('draws an icon component as a small secondary decorative Icon before the label', () => {
-    function Glyph(props: React.SVGProps<SVGSVGElement>) {
-      return <svg data-testid="glyph" {...props} />;
-    }
-    render(<SelectorOption icon={Glyph} label="Alice" description="Admin" />);
-    const icon = screen.getByTestId('glyph').closest('.astryx-icon');
-    expect(icon).not.toBeNull();
-    expect(icon).toHaveAttribute('data-size', 'sm');
-    expect(icon).toHaveAttribute('data-color', 'secondary');
-    expect(icon?.closest('[aria-hidden="true"]')).not.toBeNull();
-    const label = screen.getByText('Alice');
-    expect(
-      icon!.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(screen.getByText('Admin')).toBeInTheDocument();
-  });
+  it.each([
+    ['a function component', Glyph],
+    ['a forwardRef component', ForwardGlyph],
+    ['a semantic name', 'search'],
+  ] as const)(
+    'draws %s as a small secondary decorative Icon before the label',
+    (_kind, glyph) => {
+      render(<SelectorOption icon={glyph} label="Alice" description="Admin" />);
+      const icon = rowOf('Alice').querySelector('.astryx-icon');
+      expect(icon).not.toBeNull();
+      expect(icon).toHaveAttribute('data-size', 'sm');
+      expect(icon).toHaveAttribute('data-color', 'secondary');
+      expect(icon?.closest('[aria-hidden="true"]')).not.toBeNull();
+      const label = screen.getByText('Alice');
+      expect(
+        icon!.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(screen.getByText('Admin')).toBeInTheDocument();
+    },
+  );
 
   it('renders other icon content as the caller gave it', () => {
     render(
