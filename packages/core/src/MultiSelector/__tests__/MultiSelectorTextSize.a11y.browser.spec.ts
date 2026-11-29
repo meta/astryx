@@ -158,20 +158,29 @@ for (const [textSize, rootFontSize] of [
       const token = probe.getBoundingClientRect().height;
       probe.remove();
       const box = control.getBoundingClientRect();
-      const isShown = (node: Element) =>
-        node.closest('[aria-hidden="true"]') == null;
+      // The painted row is aria-hidden: a visually hidden copy speaks for
+      // it. The inert copy is the row's measurement.
+      const isPainted = (node: Element) => {
+        const hidden = node.closest('[aria-hidden="true"]');
+        return hidden != null && hidden.closest('[inert]') == null;
+      };
       const shown = [
         ...control.querySelectorAll<HTMLElement>('.astryx-badge'),
-      ].filter(isShown);
+      ].filter(isPainted);
       const countChip = [...el.querySelectorAll<HTMLElement>('span')]
-        .filter(isShown)
+        .filter(isPainted)
         .find(span => /^\+\d+$/.test((span.textContent ?? '').trim()));
       const count = countChip?.textContent?.trim();
       // The count chip is part of the row, so it too must fit the trigger.
       const rects = [...shown, ...(countChip == null ? [] : [countChip])].map(
         node => node.getBoundingClientRect(),
       );
+      const spoken = el.cloneNode(true) as HTMLElement;
+      spoken
+        .querySelectorAll('[aria-hidden="true"]')
+        .forEach(node => node.remove());
       return {
+        spoken: spoken.textContent ?? '',
         height: box.height,
         token,
         shown: shown.length,
@@ -194,6 +203,9 @@ for (const [textSize, rootFontSize] of [
     expect(read.rows).toBe(1);
     expect(read.isInside).toBe(true);
     expect(read.count).toBe(BADGES_SELECTED - read.shown);
+    // Assistive technology still reads `maxBadges` values and the count,
+    // whatever the row paints.
+    expect(read.spoken).toBe('NameEmailRole+2');
     if (rootFontSize == null) {
       expect(read.height).toBe(read.token);
     }

@@ -91,18 +91,32 @@ function generateThemeTestCSS(theme: Parameters<typeof generateThemeCSS>[0]) {
 const ANNOUNCE_OPTIONS = ['Apple', 'Banana', 'Orange'] as const;
 const EMPTY_VALUE: string[] = [];
 
-/** The text of an element, without its hidden measurement copies. */
-function shownText(element: HTMLElement): string {
+/** The text assistive technology reads in an element: no aria-hidden part. */
+function spokenText(element: HTMLElement): string {
   const copy = element.cloneNode(true) as HTMLElement;
   copy.querySelectorAll('[aria-hidden="true"]').forEach(node => node.remove());
   return copy.textContent ?? '';
 }
 
-/** The labels of the badges a trigger shows, without its measurement copy. */
+/**
+ * The painted badge row of a badges trigger: aria-hidden, because a hidden
+ * copy speaks for it, and not the inert measurement copy.
+ */
+function paintedRow(trigger: HTMLElement): HTMLElement {
+  const row = [
+    ...trigger.querySelectorAll<HTMLElement>('[aria-hidden="true"]'),
+  ].find(node => !node.hasAttribute('inert'));
+  if (row == null) {
+    throw new Error('no painted badge row');
+  }
+  return row;
+}
+
+/** The labels of the badges a trigger paints. */
 function shownBadgeText(trigger: HTMLElement): string[] {
-  return [...trigger.querySelectorAll<HTMLElement>('.astryx-badge')]
-    .filter(badge => badge.closest('[aria-hidden="true"]') == null)
-    .map(badge => badge.textContent ?? '');
+  return [
+    ...paintedRow(trigger).querySelectorAll<HTMLElement>('.astryx-badge'),
+  ].map(badge => badge.textContent ?? '');
 }
 
 function politeRegion(): HTMLElement | null {
@@ -601,7 +615,9 @@ describe('MultiSelector', () => {
         />
       </InternationalizationProvider>,
     );
-    expect(screen.getByText('3 weitere')).toBeInTheDocument();
+    const trigger = screen.getByRole('combobox');
+    expect(spokenText(trigger)).toContain('3 weitere');
+    expect(paintedRow(trigger).textContent).toContain('3 weitere');
   });
 
   describe('badges that do not fit', () => {
@@ -622,7 +638,8 @@ describe('MultiSelector', () => {
       const trigger = host.querySelector<HTMLElement>('[role="combobox"]');
       expect(trigger).not.toBeNull();
       expect(shownBadgeText(trigger!)).toEqual(['Apple', 'Banana']);
-      expect(shownText(trigger!)).toContain('+3');
+      expect(paintedRow(trigger!).textContent).toContain('+3');
+      expect(spokenText(trigger!)).toBe('AppleBanana+3');
     });
 
     it('folds the badges past the trigger width into the count, which names every hidden value', async () => {
@@ -635,7 +652,8 @@ describe('MultiSelector', () => {
             return 50;
           }
           if (
-            this.previousElementSibling?.getAttribute('aria-hidden') === 'true'
+            this.getAttribute('aria-hidden') === 'true' &&
+            !this.hasAttribute('inert')
           ) {
             return 75;
           }
@@ -658,7 +676,9 @@ describe('MultiSelector', () => {
         const trigger = screen.getByRole('combobox');
         await act(async () => {});
         expect(shownBadgeText(trigger)).toEqual(['Apple']);
-        expect(shownText(trigger)).toContain('+4');
+        expect(paintedRow(trigger).textContent).toContain('+4');
+        // Assistive technology still reads maxBadges values and the count.
+        expect(spokenText(trigger)).toBe('AppleBananaOrange+2');
       } finally {
         widths.mockRestore();
       }

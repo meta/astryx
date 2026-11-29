@@ -1152,7 +1152,8 @@ interface TriggerBadgesProps {
  * The selected values as one row of badges. At most `maxBadges` show, and
  * fewer when the trigger is too narrow. The count names every value that
  * does not show. Before the row is measured, as in a server render, it shows
- * `maxBadges` badges and the count.
+ * `maxBadges` badges and the count. Assistive technology reads `maxBadges`
+ * values and the count at every width, so a narrow row loses no value.
  */
 function TriggerBadges({labels, maxBadges, renderCount}: TriggerBadgesProps) {
   const {containerRef, measureRef, visibleCount} = useOverflowInternal(
@@ -1161,7 +1162,7 @@ function TriggerBadges({labels, maxBadges, renderCount}: TriggerBadgesProps) {
     {tracksRows: false, gapToken: spacingVars['--spacing-1']},
   );
   const shownCount = Math.min(visibleCount, maxBadges);
-  const hiddenCount = labels.length - shownCount;
+  const spokenCount = Math.min(labels.length, maxBadges);
   const badges = labels.map(label => (
     <Badge key={label} label={label} variant="neutral" />
   ));
@@ -1175,9 +1176,17 @@ function TriggerBadges({labels, maxBadges, renderCount}: TriggerBadgesProps) {
         {badges}
         {renderCount(labels.length)}
       </span>
-      <span ref={containerRef} {...stylex.props(styles.triggerBadges)}>
+      <VisuallyHidden>
+        {badges.slice(0, spokenCount)}
+        {labels.length > spokenCount &&
+          renderCount(labels.length - spokenCount)}
+      </VisuallyHidden>
+      <span
+        ref={containerRef}
+        aria-hidden="true"
+        {...stylex.props(styles.triggerBadges)}>
         {badges.slice(0, shownCount)}
-        {hiddenCount > 0 && renderCount(hiddenCount)}
+        {labels.length > shownCount && renderCount(labels.length - shownCount)}
       </span>
     </>
   );
