@@ -342,6 +342,12 @@ export {
   useTableInfinityMeasuredRows,
   type TableInfinityMeasuredRows,
 } from './TableInfinity/useTableInfinityMeasuredRows';
+export {
+  useTableHeatmapColumns,
+  type TableHeatmapColumn,
+  type TableHeatmapRamp,
+  type UseTableHeatmapColumnsOptions,
+} from './TableHeatmap/useTableHeatmapColumns';
 
 // LogStream — experimental streaming log viewer
 export {
