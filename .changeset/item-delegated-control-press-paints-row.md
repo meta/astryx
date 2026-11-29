@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] An `Item` row that delegates to a control with `interactiveRef` now paints a press on that control once, on the row. Before, when the control was itself a pressable surface such as a `Link`, a mouse press painted the row and a second band over the control, and a finger press painted only the control. A disabled row leaves the control its own press.
+[fix] An `Item` row that delegates with `interactiveRef` to a control that is itself a pressable surface, such as a `Link`, now takes that control's press: a finger or pen press paints the row instead of the control, and the control's own mouse press overlay turns off, so a mouse press shows the row's press once. A disabled row, or a disabled control, keeps the press as before.
 
 @cixzhang

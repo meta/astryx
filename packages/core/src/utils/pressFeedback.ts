@@ -404,20 +404,30 @@ function surfaceAt(target: EventTarget | null): HTMLElement | null {
     return null;
   }
   const marked = target.closest(`[${PRESSABLE_ATTRIBUTE}]`);
-  // A press on the control a row delegates to is the row's press, so the row
-  // paints it (privateAttributes/pressDelegate.stylex.ts).
-  const found =
-    marked instanceof Element ? (pressDelegateRow(marked) ?? marked) : marked;
-  // A held surface (an open swipe row) is read as a disabled one: it takes
-  // the press and paints nothing (privateAttributes/pressHeld.stylex.ts).
-  if (
-    !(found instanceof HTMLElement) ||
-    found.matches(DISABLED) ||
-    isPressHeld(found)
-  ) {
+  if (!isLiveSurface(marked)) {
     return null;
   }
-  return found;
+  // A press on the control a row delegates to is the row's press, so the row
+  // paints it (privateAttributes/pressDelegate.stylex.ts). A disabled or
+  // held control is checked first, so it takes the press and paints nothing.
+  const row = pressDelegateRow(marked);
+  if (row == null) {
+    return marked;
+  }
+  return isLiveSurface(row) ? row : null;
+}
+
+/**
+ * Whether `element` is a surface that paints a press. A held surface (an open
+ * swipe row) is read as a disabled one: it takes the press and paints nothing
+ * (privateAttributes/pressHeld.stylex.ts).
+ */
+function isLiveSurface(element: Element | null): element is HTMLElement {
+  return (
+    element instanceof HTMLElement &&
+    !element.matches(DISABLED) &&
+    !isPressHeld(element)
+  );
 }
 
 /**

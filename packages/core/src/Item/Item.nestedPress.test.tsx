@@ -18,6 +18,7 @@ import {useRef} from 'react';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {PRESS_ONSET_MS} from '../utils/pressGesture';
 import {PRESSED_ATTRIBUTE} from '../utils/pressFeedback';
+import {Button} from '../Button/Button';
 import {Link} from '../Link/Link';
 import {Item} from './Item';
 
@@ -48,6 +49,16 @@ function LinkDelegatingRow({isDisabled = false}: {isDisabled?: boolean}) {
       }
       interactiveRef={ref}
       isDisabled={isDisabled}
+    />
+  );
+}
+
+function DisabledButtonDelegatingRow() {
+  const ref = useRef<HTMLButtonElement>(null);
+  return (
+    <Item
+      label={<Button ref={ref} label="Open" isDisabled onClick={() => {}} />}
+      interactiveRef={ref}
     />
   );
 }
@@ -126,4 +137,13 @@ it('leaves a Link its own press when its row is disabled', () => {
   fingerOn(link);
   expect(link.getAttribute(PRESSED_ATTRIBUTE)).toBe('on');
   fireEvent.pointerUp(link, {pointerType: 'touch', pointerId: 1});
+});
+
+it('paints nothing for a finger on a disabled delegated Button in an enabled row', () => {
+  render(<DisabledButtonDelegatingRow />);
+  const button = screen.getByRole('button', {name: 'Open'});
+  fingerOn(button);
+  expect(rowOf(button).hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+  expect(button.hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+  fireEvent.pointerUp(button, {pointerType: 'touch', pointerId: 1});
 });
