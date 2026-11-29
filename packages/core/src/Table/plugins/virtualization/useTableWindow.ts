@@ -477,9 +477,10 @@ export function useTableWindow<T>({
   // Reruns when the measured height changes: a sized parent can lose its
   // height while every row still shows.
   useEffect(() => {
-    // Development diagnostic: only a scroll area exactly as tall as what its
-    // content box holds means the parent gives no height. A sized parent with
-    // room leaves space below, and one that clips the Load more row scrolls.
+    // Development diagnostic: only a scroll area as tall as what its content
+    // box holds, within a pixel of rounding, means the parent gives no height.
+    // A sized parent with room leaves space below, and one that clips the Load
+    // more row scrolls.
     const area = viewport.current;
     const content = area?.firstElementChild;
     if (
