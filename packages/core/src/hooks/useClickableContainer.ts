@@ -195,8 +195,8 @@ function markNestedPress(container: HTMLElement): void {
 
 /**
  * Makes a press on `control`, the control a row delegates to, the row's
- * press: it activates the row, so the row paints it and the control does not
- * (`architecture:press-feedback` INV7). The press controller paints the row
+ * press: it activates the row, so the row paints it and the control does not.
+ * The press controller paints the row
  * for a finger. For a mouse or a pen, the control's `:active` paint gives way
  * to its rest paint, and the row's own `:active` paint shows. Returns the
  * cleanup. Not part of the package's public API.

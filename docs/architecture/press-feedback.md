@@ -18,6 +18,7 @@ applies_to:
     packages/core/src/privateAttributes/pressBox.stylex.ts,
     packages/core/src/privateAttributes/pressGroupItem.stylex.ts,
     packages/core/src/privateAttributes/pressHeld.stylex.ts,
+    packages/core/src/privateAttributes/pressDelegate.stylex.ts,
     packages/core/src/privateAttributes/pressHoldsDrag.stylex.ts,
     packages/core/src/privateAttributes/menuPressLit.stylex.ts,
     packages/core/src/hooks/useGroupPressTracking.ts,

@@ -11,10 +11,8 @@
  *   hooks/useClickableContainer.ts, and the press controller reads it
  *   (utils/pressFeedback.ts). No package entry exports it.
  *
- * A press on the control a row delegates to activates the row, so the row
- * paints it (`architecture:press-feedback` INV7). The control stays a
- * pressable surface for everything else; the controller reads the mark and
- * paints the row around it instead.
+ * The control stays a pressable surface. For a press on it, the controller
+ * paints the row around it instead, because that press activates the row.
  */
 
 const PRESS_DELEGATE = 'data-astryx-press-delegate';
