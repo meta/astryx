@@ -5,13 +5,15 @@
  * @input Uses SelectorOption, Testing Library
  * @output Tests the SelectorOption row: its icon, label, description and end
  *   content, the `selector-option` target with the caller's class and style,
- *   that the row has no role, no tabindex and nothing focusable inside, that
- *   its `ref` and DOM props reach the row, and that a caller `role`,
- *   `aria-selected` or `onClick` does not
+ *   the caller's `xstyle` applied after the row's base reset, that the row
+ *   has no role, no tabindex and nothing focusable inside, that its `ref` and
+ *   DOM props reach the row, and that a caller `role`, `aria-selected` or
+ *   `onClick` does not
  * @position Colocated behavior test for SelectorOption
  */
 
 import {createRef, forwardRef, type SVGProps} from 'react';
+import * as stylex from '@stylexjs/stylex';
 import {describe, it, expect, vi} from 'vitest';
 import {fireEvent, render, screen} from '@testing-library/react';
 import {SelectorOption} from './SelectorOption';
@@ -24,6 +26,20 @@ function rowOf(label: string): HTMLElement {
     throw new Error(`no selector-option row holds ${label}`);
   }
   return row;
+}
+
+const callerStyles = stylex.create({
+  row: {
+    paddingInline: 8,
+    borderRadius: 4,
+  },
+});
+
+/** The atomic StyleX classes on an element, without debug or target names. */
+function classesOf(element: HTMLElement): Set<string> {
+  return new Set(
+    element.className.split(/\s+/).filter(name => /^x[a-z0-9]+$/.test(name)),
+  );
 }
 
 function Glyph(props: SVGProps<SVGSVGElement>) {
@@ -143,6 +159,25 @@ describe('SelectorOption', () => {
     expect(row.querySelector('button, a[href], [tabindex]')).toBeNull();
     fireEvent.click(row);
     expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("applies the caller's xstyle after the row's base reset", () => {
+    const {unmount} = render(<SelectorOption label="Alice" />);
+    const base = classesOf(rowOf('Alice'));
+    unmount();
+    render(<SelectorOption label="Alice" xstyle={callerStyles.row} />);
+    const styled = classesOf(rowOf('Alice'));
+    const caller = classesOf({
+      className: stylex.props(callerStyles.row).className ?? '',
+    } as HTMLElement);
+    expect(caller.size).toBeGreaterThan(0);
+    // The caller's padding and radius reach the row.
+    for (const name of caller) {
+      expect(styled).toContain(name);
+    }
+    // They replace the base reset's padding and radius, not sit beside them.
+    const replaced = [...base].filter(name => !styled.has(name));
+    expect(replaced.length).toBeGreaterThanOrEqual(caller.size);
   });
 
   it('gives the row no role, no tabindex and nothing focusable inside', () => {
