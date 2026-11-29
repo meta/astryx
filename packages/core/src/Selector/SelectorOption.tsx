@@ -43,7 +43,8 @@ export interface SelectorOptionProps {
   label: ReactNode;
 
   /**
-   * Secondary description text displayed below the label.
+   * Secondary description text: below the label in the stacked layout, on
+   * the same line in the inline layout.
    */
   description?: ReactNode;
 
@@ -54,8 +55,8 @@ export interface SelectorOptionProps {
    *
    * In a Selector trigger this is the caller's choice and the trigger sizes
    * itself to it — one line at the size token, two lines exactly one text line
-   * taller. Inside an `InputGroup` the row height is pinned by the group, so
-   * `inline` is forced.
+   * taller. As a trigger value inside an `InputGroup` the row height is pinned
+   * by the group, so `inline` is forced; options in the list keep this choice.
    *
    * @default 'stacked'
    */
@@ -92,8 +93,8 @@ export interface SelectorOptionProps {
 /**
  * A helper component for rendering custom selector options with consistent styling.
  *
- * Use this inside the `renderOption` prop of Selector to create
- * custom option layouts while maintaining design system consistency.
+ * Use this inside the `renderOption` or `renderValue` function of Selector to
+ * create custom option layouts while maintaining design system consistency.
  *
  * @example
  * ```

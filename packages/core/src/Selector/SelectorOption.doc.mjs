@@ -8,7 +8,7 @@ export const docs = {
   displayName: 'Selector Option',
   isHiddenFromOverview: true,
   description:
-    'Helper component for custom item rendering inside an Selector renderOption prop.',
+    'Helper component for custom item rendering inside a Selector renderOption or renderValue function.',
   props: [
     {
       name: 'label',
@@ -25,13 +25,14 @@ export const docs = {
     {
       name: 'description',
       type: 'ReactNode',
-      description: 'Secondary description text displayed below the label.',
+      description:
+        'Secondary description text: below the label in the stacked layout, on the same line in the inline layout.',
     },
     {
       name: 'layout',
       type: "'stacked' | 'inline'",
       description:
-        "How the label and description sit together. 'stacked' puts the description on its own line; 'inline' keeps both on one line so the row fits a fixed-height host. Inside a Selector trigger the trigger's padding sizes itself to whichever layout you pick, so both land on the 4px rhythm; an InputGroup pins the row height and forces 'inline'.",
+        "How the label and description sit together. 'stacked' puts the description on its own line; 'inline' keeps both on one line so the row fits a fixed-height host. Inside a Selector trigger the trigger's padding sizes itself to whichever layout you pick, so both land on the 4px rhythm; as a trigger value inside an InputGroup the row height is pinned and 'inline' is forced.",
       default: "'stacked'",
     },
     {
@@ -48,7 +49,7 @@ export const docsZh = {
   isHiddenFromOverview: true,
   displayName: 'Selector Option',
   description:
-    '用于在 Selector 的 renderOption 渲染函数中自定义选项渲染的辅助组件。',
+    '用于在 Selector 的 renderOption 或 renderValue 渲染函数中自定义选项渲染的辅助组件。',
   props: [
     {
       name: 'label',
@@ -64,7 +65,13 @@ export const docsZh = {
     {
       name: 'description',
       type: 'ReactNode',
-      description: '显示在标签下方的次要描述文本。',
+      description: '次要描述文本：堆叠布局时位于标签下方，内联布局时与标签在同一行。',
+    },
+    {
+      name: 'layout',
+      type: "'stacked' | 'inline'",
+      description:
+        "标签与描述的排列方式。'stacked' 把描述放在单独一行；'inline' 让两者保持在同一行，使行适合固定高度的容器。仅当作为 InputGroup 内 Selector 触发器的值时，行高被固定并强制使用 'inline'。",
     },
     {
       name: 'endContent',
@@ -79,11 +86,14 @@ export const docsDense = {
   isHiddenFromOverview: true,
   displayName: 'Selector Option',
   description:
-    'Helper component for custom item rendering inside Selector renderOption prop.',
+    'Helper component for custom item rendering inside Selector renderOption or renderValue.',
   propDescriptions: {
     label: 'Primary label text for item.',
     icon: 'Icon displayed before label; built-in meaning OK, e.g. \'search\' (`astryx docs icons`), or icon component/element.',
-    description: 'Secondary description text below label.',
+    description:
+      'Secondary description text; below label when stacked, same line when inline.',
+    layout:
+      "'stacked': description on its own line; 'inline': one line. A trigger value inside InputGroup is forced 'inline'.",
     endContent: 'Additional content after label+description.',
   },
 };
