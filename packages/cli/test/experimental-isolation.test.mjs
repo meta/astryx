@@ -920,7 +920,10 @@ describe('with no icon set, stable output is unchanged', () => {
         'utf-8',
       ),
     ).source;
-    const shown = astryx(['template', 'settings-dialog', '--json']);
+    const shown = await cliRun(
+      ['template', 'settings-dialog', '--json'],
+      project,
+    );
     expect(shown.status).toBe(0);
     const shownBody = JSON.parse(shown.stdout);
     expect(shownBody.data).not.toHaveProperty('icons');
@@ -929,12 +932,10 @@ describe('with no icon set, stable output is unchanged', () => {
       path.join(GOLDEN, 'template-show.json'),
     );
 
-    const copied = astryx([
-      'template',
-      'settings-dialog',
-      'out/json',
-      '--json',
-    ]);
+    const copied = await cliRun(
+      ['template', 'settings-dialog', 'out/json', '--json'],
+      project,
+    );
     expect(copied.status).toBe(0);
     const copiedBody = JSON.parse(copied.stdout);
     expect(copiedBody.data).not.toHaveProperty('icons');
@@ -942,7 +943,10 @@ describe('with no icon set, stable output is unchanged', () => {
       path.join(GOLDEN, 'template-copy.json'),
     );
 
-    const text = astryx(['template', 'settings-dialog', 'out/text']);
+    const text = await cliRun(
+      ['template', 'settings-dialog', 'out/text'],
+      project,
+    );
     expect(text.status).toBe(0);
     expect(`${text.stdout}${text.stderr}`).not.toContain('icons:');
     await expect(
