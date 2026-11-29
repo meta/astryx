@@ -4089,6 +4089,11 @@
       "aliases": []
     },
     {
+      "name": "example-use-table-grid-keyboard-row-navigation",
+      "path": "examples/use-table-grid/keyboard-row-navigation",
+      "aliases": []
+    },
+    {
       "name": "example-use-table-grouped-rows-collapsible-groups",
       "path": "examples/use-table-grouped-rows/collapsible-groups",
       "aliases": []
@@ -4566,6 +4571,11 @@
     {
       "name": "hook-use-table-filtering",
       "path": "hooks/use-table-filtering",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-table-grid",
+      "path": "hooks/use-table-grid",
       "aliases": []
     },
     {

@@ -353,6 +353,7 @@
     "/templates/FormLayoutShowcase/",
     "/templates/GridDashboardLayout/",
     "/templates/GridGalleryExample/",
+    "/templates/GridHookUsage/",
     "/templates/GridResponsiveAutoFit/",
     "/templates/GridShowcase/",
     "/templates/GridSpanColumns/",

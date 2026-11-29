@@ -55,6 +55,7 @@ export {useTableColumnSettingsState} from './plugins/columnSettings';
 export {useTableColumnResize} from './plugins/columnResize';
 export {useTableStickyColumns} from './plugins/stickyColumns';
 export {useTableGroupedRows} from './plugins/groupedRows';
+export {useTableGrid} from './plugins/grid';
 export {useTableRowIndex} from './plugins/rowIndex';
 export {useTableInfiniteScroll} from './plugins/infiniteScroll';
 export {useTableRowStatus} from './plugins/rowStatus';
