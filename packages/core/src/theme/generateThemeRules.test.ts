@@ -2989,6 +2989,33 @@ describe('Text size font sizes in later adaptation and media-surface blocks', ()
     expect(supportingXsm(css, [], true)).toBe('9px');
   });
 
+  it("keeps an adaptation's size font size inside a dark surface whose size rule sets only a light size", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'size-surface-other-mode',
+        components: {text: {'size:xsm': {fontSize: '9px'}}},
+        onDark: {
+          components: {
+            text: {
+              'type:supporting': {fontSize: '20px'},
+              // A dark surface never writes its @light block.
+              'size:xsm': {'@light': {fontSize: '15px'}},
+            },
+          },
+        },
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {components: {text: {'size:xsm': {fontSize: '11px'}}}},
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(supportingXsm(css, [REDUCE], true)).toBe('11px');
+  });
+
   it("lets a media surface's own size font size win over an adaptation's", () => {
     const css = generateThemeCSS(
       defineTheme({
