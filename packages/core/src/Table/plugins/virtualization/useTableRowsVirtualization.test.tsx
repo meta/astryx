@@ -223,8 +223,10 @@ describe('actual Table virtualization', () => {
     // height and `parts` the heights of what its content box holds, in CSS
     // pixels and possibly fractional. Like a browser, offsetHeight and
     // clientHeight round each box to whole pixels and ignore transforms, while
-    // getBoundingClientRect is fractional and scaled by `scale`.
-    const layout = {area: 0, parts: [0], scale: 1, isStretched: false};
+    // getBoundingClientRect is fractional and scaled by `scale`. `bar` is a
+    // horizontal scrollbar's thickness, which sits outside clientHeight and
+    // can be a fraction of a pixel under display scaling.
+    const layout = {area: 0, parts: [0], scale: 1, isStretched: false, bar: 0};
     let reads = 0;
     const isArea = (el: Element | null) =>
       el?.matches('[role="group"]') === true;
@@ -233,6 +235,10 @@ describe('actual Table virtualization', () => {
         ? Array.from(el.parentElement!.children).indexOf(el)
         : -1;
     const held = () => layout.parts.reduce((sum, part) => sum + part, 0);
+    // A grid stretches the content box itself to a sized scroll area, as the
+    // loading plugin's does.
+    const contentBox = () =>
+      layout.isStretched ? Math.max(layout.area, held()) : held();
     async function settle() {
       await act(async () => {
         await new Promise(resolve => setTimeout(resolve, 0));
@@ -245,15 +251,17 @@ describe('actual Table virtualization', () => {
         element = <Fixture />,
         scale = 1,
         isStretched = false,
+        bar = 0,
         resizeTo,
       }: {
         element?: React.ReactElement;
         scale?: number;
         isStretched?: boolean;
+        bar?: number;
         resizeTo?: number;
       } = {},
     ) {
-      Object.assign(layout, {area, parts, scale, isStretched});
+      Object.assign(layout, {area, parts, scale, isStretched, bar});
       reads = 0;
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const client = vi
@@ -270,25 +278,23 @@ describe('actual Table virtualization', () => {
         .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
         .mockImplementation(function (this: HTMLElement) {
           if (isArea(this)) {
-            return Math.round(layout.area);
+            return Math.round(layout.area + layout.bar);
+          }
+          if (isArea(this.parentElement)) {
+            return Math.round(contentBox());
           }
           const index = partIndex(this);
           return index < 0 ? 0 : Math.round(layout.parts[index] ?? 0);
         });
-      // A grid stretches the content box itself to a sized scroll area, as
-      // the loading plugin's does.
       const rect = vi
         .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
         .mockImplementation(function (this: HTMLElement) {
           const {scale: s} = layout;
           if (isArea(this)) {
-            return new DOMRect(0, 0, 0, layout.area * s);
+            return new DOMRect(0, 0, 0, (layout.area + layout.bar) * s);
           }
           if (isArea(this.parentElement)) {
-            const box = layout.isStretched
-              ? Math.max(layout.area, held())
-              : held();
-            return new DOMRect(0, 0, 0, box * s);
+            return new DOMRect(0, 0, 0, contentBox() * s);
           }
           const index = partIndex(this);
           if (index < 0) {
@@ -340,6 +346,17 @@ describe('actual Table virtualization', () => {
     ).toBe(1);
     expect(
       await warnings(table + loadMore + 1, [table, loadMore], withLoadMore),
+    ).toBe(0);
+    // A horizontal scrollbar 16px thick at a 1.5 display scale is 10.67 CSS
+    // pixels, outside the scroll area's clientHeight.
+    const bar = 16 / 1.5;
+    expect(await warnings(table, [table], {bar})).toBe(1);
+    expect(
+      await warnings(table + loadMore + 1, [table, loadMore], {
+        ...withLoadMore,
+        bar,
+        isStretched: true,
+      }),
     ).toBe(0);
     // A sized parent with room, with the content box stretched to the scroll
     // area.
