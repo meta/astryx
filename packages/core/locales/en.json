@@ -651,6 +651,14 @@
     "defaultMessage": "Move down",
     "description": "Accessible label of the down-arrow button in the hint a List row's reorder mode shows: it moves the row one place down, as the Down arrow key does."
   },
+  "@astryx.list.reorderMoveLeft": {
+    "defaultMessage": "Move left",
+    "description": "Accessible label of the left-arrow button in the hint that reorder mode shows for items in a row, such as a Table's columns: it moves the item one place to the left, as the Left arrow key does."
+  },
+  "@astryx.list.reorderMoveRight": {
+    "defaultMessage": "Move right",
+    "description": "Accessible label of the right-arrow button in the hint that reorder mode shows for items in a row, such as a Table's columns: it moves the item one place to the right, as the Right arrow key does."
+  },
   "@astryx.list.reorderDone": {
     "defaultMessage": "Done",
     "description": "Button in the hint a List row's reorder mode shows: it ends the mode and keeps the moves, as Escape does."

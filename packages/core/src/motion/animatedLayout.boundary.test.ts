@@ -158,6 +158,8 @@ describe('architecture:react-component-runtime INV12 source boundary', () => {
       .sort();
     expect(users).toEqual([
       'List/listReorderEngine.tsx',
+      // Lab's column reorder builds its preview on it.
+      'internal/reorder-mode.ts',
       'motion/animatedLayout.ts',
       'motion/transientCopy.ts',
     ]);

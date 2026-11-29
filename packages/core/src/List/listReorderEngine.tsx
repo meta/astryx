@@ -7,9 +7,11 @@
  * @input A List's element and its reorderable object's options, through
  *   List/listReorderContext.ts. Also the reorder model (List/reorderModel.ts),
  *   the touch layer (List/ListReorderTouch.ts) and the row moves of
- *   utils/rowMotion.ts. Also the edge autoscroll, the touch presentation,
- *   the shared announcer, and the anchored hint that Core's keyboard hints
- *   share (hooks/anchoredHint.tsx)
+ *   utils/rowMotion.ts. Also the reorder parts it shares with Lab
+ *   collections: autoscroll, scroll watch, strings, pointer input and mode
+ *   hint (List/reorderAutoscroll.ts, List/reorderScrollWatch.ts,
+ *   List/reorderMessages.ts, List/reorderPointer.ts, List/ReorderModeHint.tsx),
+ *   the touch presentation and the shared announcer
  * @output `listReorderEngine`, the machinery a reorderable object carries:
  *   the reorder session of a List, its Host and its handle. A drag from a
  *   handle leaves the rows in place. The row dims where it is, and a preview
@@ -67,37 +69,24 @@
  */
 
 import {
-  useRef,
   useSyncExternalStore,
   type Key,
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import * as stylex from '@stylexjs/stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
-import {useCommittedRef} from '../hooks/useCommittedRef';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {
   useAnnounce,
   type AnnounceFn,
   type AnnouncePoliteness,
 } from '../hooks/useAnnounce';
-import type {TranslatorFn} from '../i18n/useTranslator';
 import {
   registerEnglishFallback,
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/List/listReorderEngine.generated';
-import {useLayer} from '../Layer/useLayer';
-import {useLayerDismissal} from '../Layer/useLayerDismissal';
-import {Kbd} from '../Kbd/Kbd';
-import {anchoredHintStyles, renderAnchoredHint} from '../hooks/anchoredHint';
-import {spacingVars} from '../theme/tokens.stylex';
-import {focusOutlineProps} from '../utils/focusOutline.stylex';
-import type {LongPressGestureRecognizer} from '../gestures/LongPressGestureRecognizer';
-import {VelocityTracker} from '../gestures/VelocityTracker';
-import {inertClone, paintedBackground} from '../motion/inertClone';
-import {reorder} from '../motion/uikit/reorder';
+import {paintedBackground, previewCopyOf} from '../motion/inertClone';
 import {reducedMotionCrossFade} from '../motion/uikit/timing';
 import {
   animatorFor,
@@ -106,13 +95,16 @@ import {
   motionOf,
   releaseMotion,
 } from '../utils/rowMotion';
-import {edgeAutoscroll, type EdgeAutoscroll} from '../utils/edgeAutoscroll';
-import {msSinceInput} from '../utils/inputAge';
-import {subscribeInput} from '../utils/inputStream';
+import type {EdgeAutoscroll} from '../utils/edgeAutoscroll';
+import {reorderAutoscroll} from './reorderAutoscroll';
+import {
+  watchReorderScroll,
+  type ReorderScrollWatch,
+} from './reorderScrollWatch';
+import {ReorderModeHint} from './ReorderModeHint';
+import {reorderMessagesFrom, type ReorderMessages} from './reorderMessages';
 import {nearestScroller} from '../utils/scrollingAncestor';
 import {useTouchPresentation} from '../utils/touchPresentation';
-import {useTouchHitArea} from '../utils/touchHitArea';
-import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {createDevWarnings, devWarn} from '../utils/devWarning';
 import {observeMutations} from '../utils/sharedMutationObserver';
 import {isLeaving, markLeaving} from '../privateAttributes/leaving.stylex';
@@ -150,13 +142,15 @@ import {
   reorderRowLayout,
   reorderRowStyle,
 } from './ListReorderHandle';
-import {attachTouchHold, touchMotion} from './ListReorderTouch';
+import {touchMotion} from './ListReorderTouch';
+import {attachReorderHold, attachReorderMouse} from './reorderPointer';
 import type {
   ListReorderContextValue,
   ListReorderEngine,
   ListReorderOptions,
   ListReorderSession,
   ReorderRows,
+  ReorderStarter,
 } from './listReorderContext';
 import {
   autoscrollStep,
@@ -173,7 +167,7 @@ registerEnglishFallback(english);
  * button itself. The date wheel's mouse drag uses the same value
  * (DateInput/usePointerDragScroll.ts `DRAG_SLOP`); a test keeps them equal.
  */
-export const MOUSE_DRAG_SLOP = 4;
+export {MOUSE_DRAG_SLOP} from './reorderPointer';
 
 /** Moves under half a pixel are layout noise. */
 const MIN_MOVE_PX = 0.5;
@@ -189,15 +183,12 @@ const START_FOCUS_CLAIM_MS = 150;
  * The sessions each reorderable object (by its options) is mounted on, in
  * the order they mounted: `start` uses the last.
  */
-const sessionsByOptions = new WeakMap<
-  ListReorderOptions,
-  ListReorderController[]
->();
+const sessionsByOptions = new WeakMap<ListReorderOptions, ReorderStarter[]>();
 
 /** Records `controller` as mounted with `options`; returns the removal. */
 function mountSession(
   options: ListReorderOptions,
-  controller: ListReorderController,
+  controller: ReorderStarter,
 ): () => void {
   const sessions = sessionsByOptions.get(options) ?? [];
   sessionsByOptions.set(options, [
@@ -337,23 +328,6 @@ function overlay(element: HTMLElement): HTMLElement {
     translate: '0px 0px',
   });
   return element;
-}
-
-/**
- * A copy of `row` that takes no part in the page (`inertClone`). It has no
- * ids, names or form, so a copied checked radio leaves the row's checked. A
- * row holding a canvas that reads back empty is not copied: its bare box is.
- */
-function previewCopyOf(row: HTMLElement): HTMLElement {
-  const copy = inertClone(row);
-  if (copy != null) {
-    return copy;
-  }
-  const box = row.cloneNode(false) as HTMLElement;
-  for (const name of ['id', 'data-testid', 'name', 'for', 'autofocus']) {
-    box.removeAttribute(name);
-  }
-  return box;
 }
 
 /**
@@ -558,19 +532,8 @@ interface DragSession {
   readonly background: string | null;
   /** The preview's offset from its row's place, as last written. */
   previewOffset: number;
-  /**
-   * A scroll the engine did not cause moved the scroller since its offset
-   * was last read (`syncScroll`).
-   */
-  scrollStale: boolean;
-  /** The engine's own scroll still waits for its scroll event. */
-  ownScroll: boolean;
-  /** The engine wrote since the last frame that renders its writes. */
-  wrote: boolean;
-  /** A fold waits for a later frame (`foldInFrame`). */
-  foldArmed: boolean;
-  /** Stops watching the scroller's scroll events. */
-  stopScrollWatch: () => void;
+  /** The watch of the scroller for a scroll the engine did not cause. */
+  readonly scrollWatch: ReorderScrollWatch;
 }
 
 /** The inline values a drag overrides until its rows rest. */
@@ -633,62 +596,6 @@ interface PendingAnnouncement {
   readonly politeness: AnnouncePoliteness | undefined;
 }
 
-/** The strings the controller announces, from the translator. */
-interface ReorderMessages {
-  /**
-   * A row's place in reorder mode: its name, place and count. Also the names
-   * of the rows before and after it, null at the top or the end.
-   */
-  place: (
-    label: string,
-    position: number,
-    total: number,
-    previous: string | null,
-    next: string | null,
-  ) => string;
-  /** A reorder mode move refused by the row that stays where it would go. */
-  refused: (label: string) => string;
-  /** A row's name when it shows no text: its place. */
-  itemAt: (position: number) => string;
-  /** Reorder mode ended: the row's name and its place. */
-  modeDone: (label: string, position: number, total: number) => string;
-  pickedUp: (position: number, total: number) => string;
-  dropped: (position: number, total: number) => string;
-  cancelled: (position: number, total: number) => string;
-}
-
-function messagesFrom(t: TranslatorFn): ReorderMessages {
-  return {
-    place: (label, position, total, previous, next) =>
-      previous == null
-        ? t('@astryx.list.reorderPlaceTop', {label, position, total, next})
-        : next == null
-          ? t('@astryx.list.reorderPlaceEnd', {
-              label,
-              position,
-              total,
-              previous,
-            })
-          : t('@astryx.list.reorderPlace', {
-              label,
-              position,
-              total,
-              previous,
-              next,
-            }),
-    refused: label => t('@astryx.list.reorderRefused', {label}),
-    itemAt: position => t('@astryx.list.reorderItemAt', {position}),
-    modeDone: (label, position, total) =>
-      t('@astryx.list.reorderModeDone', {label, position, total}),
-    pickedUp: (position, total) =>
-      t('@astryx.list.reorderPickedUp', {position, total}),
-    dropped: (position, total) =>
-      t('@astryx.list.reorderDropped', {position, total}),
-    cancelled: (position, total) =>
-      t('@astryx.list.reorderCancelled', {position, total}),
-  };
-}
-
 /** What a gesture listener hands the controller. */
 export interface ReorderGestureEvent {
   readonly state: 'began' | 'changed' | 'ended' | 'cancelled';
@@ -701,23 +608,6 @@ export interface ReorderGestureEvent {
   readonly velocity?: number;
   /** At a release, its time on the motion clock. */
   readonly time?: number;
-}
-
-/** A long press's state as a reorder gesture's; null while it waits. */
-function gestureStateOf(
-  recognizer: LongPressGestureRecognizer,
-): ReorderGestureEvent['state'] | null {
-  switch (recognizer.state) {
-    case 'began':
-    case 'changed':
-    case 'ended':
-    case 'cancelled':
-      return recognizer.state;
-    case 'failed':
-      return 'cancelled';
-    case 'possible':
-      return null;
-  }
 }
 
 /**
@@ -829,19 +719,6 @@ export class ListReorderController implements ListReorderSession {
 
   private get animates(): boolean {
     return this.presentation === 'uikit';
-  }
-
-  /**
-   * Whether a pointer drags from a handle without a hold: a mouse, or a pen
-   * where the primary pointer is fine. A finger, and a pen where the primary
-   * pointer is coarse, keep the hold. The touch presentation is the coarse
-   * primary pointer.
-   */
-  private dragsAtOnce(pointerType: string): boolean {
-    return (
-      pointerType === 'mouse' ||
-      (pointerType === 'pen' && this.presentation !== 'uikit')
-    );
   }
 
   /**
@@ -1261,86 +1138,32 @@ export class ListReorderController implements ListReorderSession {
     if (list == null) {
       return () => {};
     }
-    const onPointerDown = (event: PointerEvent) => {
-      if (!this.dragsAtOnce(event.pointerType) || event.button !== 0) {
-        return;
-      }
-      const handle = this.handleOf(event.target);
-      if (handle == null) {
-        return;
-      }
-      this.endMouse?.();
-      this.draggedHandle = null;
-      const {pointerId, clientX: x, clientY: y} = event;
-      let isDragging = false;
-      // The pointer's velocity, for the glide a release hands it to.
-      const velocity = new VelocityTracker();
-      velocity.add(x, y, event.timeStamp);
-      const end = () => {
-        list.removeEventListener('pointermove', onMove);
-        list.removeEventListener('pointerup', onUp);
-        list.removeEventListener('pointercancel', onCancel);
-        list.removeEventListener('lostpointercapture', onCancel);
-        if (handle.hasPointerCapture?.(pointerId)) {
-          handle.releasePointerCapture(pointerId);
-        }
-        if (this.endMouse === end) {
-          this.endMouse = null;
-        }
-      };
-      const onMove = (move: PointerEvent) => {
-        if (move.pointerId !== pointerId) {
-          return;
-        }
-        velocity.add(move.clientX, move.clientY, move.timeStamp);
-        if (!isDragging) {
-          if (
-            Math.hypot(move.clientX - x, move.clientY - y) < MOUSE_DRAG_SLOP
-          ) {
-            return;
+    // The touch presentation is the coarse primary pointer.
+    const mouse = attachReorderMouse(
+      list,
+      () => this.presentation === 'uikit',
+      {
+        handleOf: target => this.handleOf(target),
+        onPress: () => {
+          this.draggedHandle = null;
+        },
+        onGesture: (handle, event) => {
+          if (event.state === 'began') {
+            this.draggedHandle = handle;
           }
-          isDragging = true;
-          this.draggedHandle = handle;
-          this.gesture(this.rowOf(handle), {state: 'began', y});
-        }
-        this.gesture(null, {state: 'changed', y: move.clientY});
-      };
-      const onUp = (up: PointerEvent) => {
-        if (up.pointerId !== pointerId) {
-          return;
-        }
-        end();
-        if (isDragging) {
-          velocity.add(up.clientX, up.clientY, up.timeStamp);
-          this.gesture(null, {
-            state: 'ended',
-            y: up.clientY,
-            velocity: velocity.velocity(up.timeStamp).y,
-            // The release on the motion clock, from the pointer's own stamp.
-            time: motionNow() - msSinceInput(up.timeStamp, up),
+          this.gesture(event.state === 'began' ? this.rowOf(handle) : null, {
+            state: event.state,
+            y: event.y,
+            velocity: event.velocity?.y,
+            time: event.time,
           });
-        }
-      };
-      const onCancel = (cancel: PointerEvent) => {
-        if (cancel.pointerId !== pointerId) {
-          return;
-        }
-        end();
-        if (isDragging) {
-          this.gesture(null, {state: 'cancelled', y: cancel.clientY});
-        }
-      };
-      list.addEventListener('pointermove', onMove);
-      list.addEventListener('pointerup', onUp);
-      list.addEventListener('pointercancel', onCancel);
-      list.addEventListener('lostpointercapture', onCancel);
-      handle.setPointerCapture?.(pointerId);
-      this.endMouse = end;
-    };
-    list.addEventListener('pointerdown', onPointerDown);
+        },
+      },
+    );
+    this.endMouse = () => mouse.endPress();
     return () => {
-      this.endMouse?.();
-      list.removeEventListener('pointerdown', onPointerDown);
+      mouse.detach();
+      this.endMouse = null;
     };
   }
 
@@ -1355,47 +1178,20 @@ export class ListReorderController implements ListReorderSession {
     if (list == null) {
       return () => {};
     }
-    let held: HTMLElement | null = null;
-    // The finger's velocity, for the glide a release hands it to.
-    const velocity = new VelocityTracker();
-    return attachTouchHold(
-      list,
-      isCoarsePointer ? ['touch', 'pen'] : ['touch'],
-      target => {
-        const handle = this.handleOf(target);
-        if (handle != null) {
-          held = handle;
+    return attachReorderHold(list, isCoarsePointer, {
+      handleOf: target => this.handleOf(target),
+      onGesture: (handle, event) => {
+        if (event.state === 'began') {
+          this.draggedHandle = handle;
         }
-        return handle != null;
+        this.gesture(event.state === 'began' ? this.rowOf(handle) : null, {
+          state: event.state,
+          y: event.y,
+          velocity: event.velocity?.y,
+          time: event.time,
+        });
       },
-      recognizer => {
-        const state = gestureStateOf(recognizer);
-        if (state === 'began') {
-          this.draggedHandle = held;
-          velocity.reset();
-        }
-        // One sample per event, at the event's time.
-        const touch = recognizer.trackedTouches[0];
-        if (touch != null && state != null && state !== 'cancelled') {
-          velocity.add(touch.x, touch.y, touch.time);
-        }
-        if (state != null) {
-          this.gesture(state === 'began' ? this.rowOf(held) : null, {
-            state,
-            y: recognizer.location().y,
-            velocity:
-              state === 'ended' && touch != null
-                ? velocity.velocity(touch.time).y
-                : undefined,
-            // A tracked touch keeps the time of its last move, which can be
-            // long before the lift. The recognizer ends in the lift's own
-            // task, so now is the lift.
-            time: state === 'ended' ? motionNow() : undefined,
-          });
-        }
-      },
-      target => this.handleOf(target) != null,
-    );
+    });
   }
 
   // --- Pointer drags ---------------------------------------------------
@@ -1537,13 +1333,7 @@ export class ListReorderController implements ListReorderSession {
       scroller,
       scrolled: 0,
       lastY: y,
-      edge: edgeAutoscroll({
-        intervalMs: reorder.autoscroll.tickMs,
-        // UIKit's run-loop timer: a late fire catches up one tick, and a
-        // longer stall is skipped. Engines fire a 20 ms interval every 20 to
-        // 25 ms.
-        catchUp: true,
-        now: motionNow,
+      edge: reorderAutoscroll({
         step: () => this.edgeStep(session),
         apply: delta => this.scrollBy(session, delta),
       }),
@@ -1552,14 +1342,14 @@ export class ListReorderController implements ListReorderSession {
       preview,
       background,
       previewOffset: 0,
-      scrollStale: false,
-      ownScroll: false,
-      wrote: true,
-      foldArmed: false,
-      stopScrollWatch: () => {},
+      // A wheel or a key scroll folds into the drag in a later frame.
+      scrollWatch: watchReorderScroll(scroller.element, () => {
+        if (this.session === session) {
+          this.track(session.lastY);
+        }
+      }),
     };
     this.session = session;
-    session.stopScrollWatch = this.watchScroll(session);
     // Rows still sliding from an earlier drag go to their places.
     this.moveTo(dragged);
     this.track(y);
@@ -1590,11 +1380,11 @@ export class ListReorderController implements ListReorderSession {
     if (session == null) {
       return;
     }
-    if (session.scrollStale) {
+    if (session.scrollWatch.takeStale()) {
       this.syncScroll(session);
     }
     session.lastY = y;
-    session.wrote = true;
+    session.scrollWatch.noteWrite();
     const {geometry, dragged} = session;
     const row = geometry.rows[dragged];
     const origin = session.origin - session.scrolled;
@@ -1666,7 +1456,7 @@ export class ListReorderController implements ListReorderSession {
     if (this.session !== session) {
       return 0;
     }
-    if (session.scrollStale) {
+    if (session.scrollWatch.takeStale()) {
       this.syncScroll(session);
     }
     const {geometry, dragged} = session;
@@ -1691,85 +1481,9 @@ export class ListReorderController implements ListReorderSession {
     scroller.element.scrollTop = next;
     session.scrolled += moved;
     scroller.position = next;
-    // Its scroll event comes in the next frame, before that frame's
-    // callbacks. A write that moves nothing sends none.
-    session.ownScroll = true;
-    requestAnimationFrame(() => {
-      session.ownScroll = false;
-    });
+    session.scrollWatch.noteOwnScroll();
     this.track(session.lastY);
     return moved;
-  }
-
-  /**
-   * Watches the scroller for a scroll the engine did not cause, such as a
-   * wheel or a key. A later frame folds it in (`armFold`).
-   */
-  private watchScroll(session: DragSession): () => void {
-    const doc = session.list.ownerDocument;
-    const view = doc.defaultView;
-    if (view == null) {
-      return () => {};
-    }
-    const {element} = session.scroller;
-    const page = doc.scrollingElement ?? doc.documentElement;
-    // The page's own scroll is reported on the document.
-    const own = element === page ? doc : element;
-    // A scroll around the list's scroller can move it on screen too, as when
-    // a wheel at the end of a box scrolls the page.
-    const isAround = (target: EventTarget) =>
-      own !== doc &&
-      (target === doc ||
-        (target instanceof Element &&
-          target !== element &&
-          target.contains(element)));
-    return subscribeInput(view, 'scroll', event => {
-      const {target} = event;
-      if (
-        target == null ||
-        this.session !== session ||
-        (target !== own && !isAround(target))
-      ) {
-        return;
-      }
-      if (target === own && session.ownScroll) {
-        session.ownScroll = false;
-        return;
-      }
-      session.scrollStale = true;
-      this.armFold(session);
-    });
-  }
-
-  /**
-   * Folds a scroll into the drag in the next frame without a move or a tick.
-   * The writes made so far render first, so its one read forces no layout.
-   */
-  private armFold(session: DragSession): void {
-    if (session.foldArmed) {
-      return;
-    }
-    session.foldArmed = true;
-    requestAnimationFrame(() => {
-      // Everything written so far renders after this frame's callbacks.
-      session.wrote = false;
-      requestAnimationFrame(() => this.foldInFrame(session));
-    });
-  }
-
-  private foldInFrame(session: DragSession): void {
-    session.foldArmed = false;
-    if (this.session !== session || !session.scrollStale) {
-      return;
-    }
-    if (session.wrote) {
-      // The engine wrote in this frame, so the read waits another frame.
-      session.wrote = false;
-      session.foldArmed = true;
-      requestAnimationFrame(() => this.foldInFrame(session));
-      return;
-    }
-    this.track(session.lastY);
   }
 
   /**
@@ -1778,7 +1492,6 @@ export class ListReorderController implements ListReorderSession {
    * task.
    */
   private syncScroll(session: DragSession): void {
-    session.scrollStale = false;
     const {scroller} = session;
     const {element} = scroller;
     const position = element.scrollTop;
@@ -1812,12 +1525,13 @@ export class ListReorderController implements ListReorderSession {
     if (session == null) {
       return;
     }
-    if (session.scrollStale) {
+    if (session.scrollWatch.takeStale()) {
+      this.syncScroll(session);
       this.track(session.lastY);
     }
     this.session = null;
     this.stopAutoscroll(session);
-    session.stopScrollWatch();
+    session.scrollWatch.stop();
     const {geometry, dragged, position, rows, list} = session;
     const element = rows[dragged];
     // Where the preview is now: on the commit the dragged row glides from
@@ -1878,7 +1592,7 @@ export class ListReorderController implements ListReorderSession {
     }
     this.session = null;
     this.stopAutoscroll(session);
-    session.stopScrollWatch();
+    session.scrollWatch.stop();
     // Nothing moved: the preview and the line go and the row is itself again
     // at once.
     this.clearOverlays(session);
@@ -2517,7 +2231,7 @@ function ListReorderHost({reorder}: {reorder: ListReorderContextValue}) {
     controller.configure({
       options,
       announce,
-      messages: messagesFrom(t),
+      messages: reorderMessagesFrom(t),
       presentation: isTouch ? 'uikit' : 'theme',
     });
   });
@@ -2553,144 +2267,25 @@ function ListReorderHost({reorder}: {reorder: ListReorderContextValue}) {
   );
 }
 
-const hintStyles = stylex.create({
-  // A glyph or Done: the hint's text, with nothing of a button's own, the
-  // same size under every pointer. A finger's 44 px target is the shared
-  // touch hit layer, which stops short of a neighbouring target.
-  button: {
-    position: 'relative',
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    margin: 0,
-    padding: 0,
-    borderWidth: 0,
-    borderRadius: 4,
-    backgroundColor: 'transparent',
-    color: 'inherit',
-    fontFamily: 'inherit',
-    fontSize: 'inherit',
-    lineHeight: 'inherit',
-    cursor: {
-      default: 'pointer',
-      ':is(:disabled,[aria-disabled="true"])': 'default',
-    },
-  },
-  done: {
-    paddingInline: spacingVars['--spacing-1'],
-  },
-});
-
-/**
- * One of the hint's buttons: it never takes the focus from the handle (a
- * press does not move it), and does what its key does.
- */
-function HintButton({
-  label,
-  onPress,
-  isText = false,
-  children,
-}: {
-  label?: string;
-  onPress: () => void;
-  isText?: boolean;
-  children: ReactNode;
-}) {
-  // A finger's target: the shared touch hit area grows the button's hit
-  // layer where the primary pointer is coarse.
-  const hitAreaRef = useTouchHitArea(true);
-  return (
-    <button
-      ref={hitAreaRef}
-      type="button"
-      tabIndex={-1}
-      aria-label={label}
-      onPointerDown={event => event.preventDefault()}
-      onMouseDown={event => event.preventDefault()}
-      onClick={onPress}
-      {...focusOutlineProps.focusVisible([
-        hintStyles.button,
-        isText && hintStyles.done,
-        touchHitAreaStyles.layer,
-      ])}>
-      {children}
-    </button>
-  );
-}
-
-/**
- * Reorder mode's hint. It is anchored below the start of the handle whose
- * row is in the mode, in Core's keyboard hint's layer and theme roles. It
- * shows the moves for the list's axis and Done until the mode ends. Each
- * move is a button that does what its key does, with the same announcement,
- * and the focus stays on the handle. Done ends the mode as Escape does. So
- * a pointer or a finger can reorder by tapping the handle, the moves, then
- * Done.
- */
+/** Reorder mode's hint for the list's rows, along the block axis. */
 function ListReorderModeHint({
   controller,
 }: {
   controller: ListReorderController;
 }): ReactNode {
-  const t = useComponentTranslator();
   const target = useSyncExternalStore(
     controller.subscribeMode,
     () => controller.modeTarget,
     () => null,
   );
-  const layer = useLayer({mode: 'context'});
-  // The latest layer handle, for the effect below, which re-runs only when
-  // the mode's row changes.
-  const layerRef = useCommittedRef(layer);
-  const hintRef = useRef<HTMLElement | null>(null);
-  // External system: the hint's popover in the top layer (useLayer),
-  // anchored to the handle of the row in reorder mode. Shown while that row
-  // is in the mode; hidden and unanchored when the mode ends or moves on.
-  useIsomorphicLayoutEffect(() => {
-    if (target == null) {
-      return undefined;
-    }
-    const shown = layerRef.current;
-    shown.ref(target);
-    shown.show();
-    return () => {
-      shown.hide();
-      shown.ref(null);
-    };
-  }, [target]);
-  // The shared dismissal stack. While the hint is up, an Escape that reaches
-  // the stack, with the focus in the hint, ends reorder mode. A layer below
-  // it, such as a Dialog, stays open. The handle claims its own Escape first.
-  useLayerDismissal({
-    isActive: target != null,
-    onDismiss: () => controller.endMode(),
-    getContainer: () => hintRef.current,
-  });
-  return renderAnchoredHint(
-    layer,
-    target == null ? null : (
-      <span
-        ref={element => {
-          hintRef.current = element;
-          controller.setHintElement(element);
-        }}
-        {...stylex.props(anchoredHintStyles.keys)}>
-        <HintButton
-          label={t('@astryx.list.reorderMoveUp')}
-          onPress={() => controller.step(target, -1)}>
-          <Kbd keys="up" aria-hidden />
-        </HintButton>
-        <HintButton
-          label={t('@astryx.list.reorderMoveDown')}
-          onPress={() => controller.step(target, 1)}>
-          <Kbd keys="down" aria-hidden />
-        </HintButton>
-        <HintButton isText onPress={() => controller.endMode()}>
-          {t('@astryx.list.reorderDone')}
-        </HintButton>
-      </span>
-    ),
-    {isInteractive: true},
+  return (
+    <ReorderModeHint
+      target={target}
+      axis="block"
+      onMove={move => controller.step(target, move === 'up' ? -1 : 1)}
+      onDone={() => controller.endMode()}
+      onHintElement={element => controller.setHintElement(element)}
+    />
   );
 }
 
@@ -2698,6 +2293,8 @@ function ListReorderModeHint({
 export const listReorderEngine: ListReorderEngine = {
   createSession: (getList, hintId, rows) =>
     new ListReorderController(getList, hintId, rows),
+  mountStarter: (options, starter) =>
+    mountSession(options.startedBy ?? options, starter),
   start: (options, key) => {
     const sessions = sessionsByOptions.get(options) ?? [];
     if (sessions.length > 1) {
