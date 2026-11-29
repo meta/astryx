@@ -5,10 +5,10 @@
  * @input A layer's placement and alignment
  * @output The `@position-try` rules for its slide options and their names, and
  *   the beside and fit options of a layer that must never settle over its
- *   anchor
+ *   anchor, and the Firefox overflow options
  * @position Layer runtime geometry; the slide of spec:AST-059 FR4
  *
- * Every option places the layer with `anchor()` insets, not a position area.
+ * The rules use insets, not a position area.
  * A position area grows to include an anchor that runs past the viewport, so
  * an option can fit there while the layer leaves the screen. Insets resolve
  * against the viewport itself.
@@ -226,9 +226,32 @@ export function getAnchorClearFallbacks(placement: LayerPlacement): string {
   return `flip-block, ${besideRuleName('end')}, ${besideRuleName('start')}, ${fitRuleName(placement)}, ${fitRuleName(opposite)}`;
 }
 
-/**
- * Every slide rule, for every placement, and the beside and fit rules.
- */
+type BlockPlacement = 'above' | 'below';
+
+function viewportRuleName(
+  placement: BlockPlacement,
+  shiftInline: boolean,
+): string {
+  return `--astryx-layer-viewport-${placement}${shiftInline ? '-slide' : ''}`;
+}
+
+/** The extra options for Firefox's auto inline inset. */
+export function viewportFitFallbacks(placement: BlockPlacement): string {
+  return `, ${viewportRuleName(placement, false)}, ${viewportRuleName(placement, true)}`;
+}
+
+// A tall layer may not fit on either side of its anchor. First fit it on
+// the block axis with its inline alignment intact. Only slide on the inline
+// axis as well if the aligned box would leave the viewport.
+function viewportRule(placement: BlockPlacement, shiftInline: boolean): string {
+  const block =
+    placement === 'below'
+      ? `inset-block-start:calc(0px - ${LIFT});align-self:self-end;`
+      : `inset-block-end:${LIFT};align-self:self-start;`;
+  return `@position-try ${viewportRuleName(placement, shiftInline)}{${block}${shiftInline ? spanGeometry(placement) : ''}}`;
+}
+
+/** The slide, beside, fit and viewport rules. */
 export function slideRulesCss(): string {
   return [
     ...PLACEMENTS.flatMap(placement => [
@@ -239,6 +262,10 @@ export function slideRulesCss(): string {
     besideRule('start'),
     fitRule('above'),
     fitRule('below'),
+    viewportRule('above', false),
+    viewportRule('above', true),
+    viewportRule('below', false),
+    viewportRule('below', true),
   ].join('');
 }
 

@@ -2,5 +2,5 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] Keyboard hints stay aligned with the focused control in right-to-left regions in Firefox.
+[fix] Popovers and keyboard hints stay aligned with their anchors in right-to-left regions in Firefox.
 @korkt-kim
