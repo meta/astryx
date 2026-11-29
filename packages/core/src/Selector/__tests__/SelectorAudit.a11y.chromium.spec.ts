@@ -801,8 +801,11 @@ for (const mode of ['light', 'dark'] as const) {
     viewport: DESKTOP,
     run: async (page, check, frame) => {
       const rest = await readSelectors(page);
-      const loading = rest.triggers[3];
-      check(loading?.busy === 'true', `loading aria-busy ${loading?.busy}`);
+      const loadingTrigger = page.getByRole('combobox', {
+        name: 'Loading (no message)',
+      });
+      const loadingBusy = await loadingTrigger.getAttribute('aria-busy');
+      check(loadingBusy === 'true', `loading aria-busy ${loadingBusy}`);
       const restAxe = await checkAxe(page, check);
       await frame('rest', {rest, axe: restAxe});
 
@@ -826,9 +829,11 @@ for (const mode of ['light', 'dark'] as const) {
       await frame('open-empty', {list: empty.list, axe: emptyAxe});
       await page.keyboard.press('Escape');
 
-      await page.locator('#storybook-root [role="combobox"]').nth(3).click();
+      await loadingTrigger.click();
+      await expect(loadingTrigger).toHaveAttribute('aria-expanded', 'true');
       await settle(page);
       const busyOpen = await readSelectors(page);
+      check(busyOpen.popup != null, 'the loading list did not open');
       check(
         !(busyOpen.list?.text ?? '').includes('No options'),
         'loading list shows the empty text',
@@ -979,7 +984,9 @@ for (const mode of ['light', 'dark'] as const) {
       await expect(
         page.locator('#storybook-root [role="combobox"]'),
       ).toHaveAttribute('aria-expanded', 'false');
-      await page.waitForTimeout(400);
+      await expect(
+        page.locator('#storybook-root [role="combobox"]'),
+      ).toBeFocused();
       await settle(page);
       const closed = await readSelectors(page);
       check(

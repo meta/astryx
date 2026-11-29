@@ -209,7 +209,7 @@ export const docs = {
       name: 'hasClear',
       type: 'boolean',
       description:
-        'Shows a clear (×) button when a value is selected; with it, value becomes required and accepts null, and onChange receives null when the user clears the selection.',
+        'Shows a clear (×) button when a value is selected; with it, value becomes required and accepts null, and onChange receives null when the user clears the selection. A keyboard clear returns focus to the trigger; a pointer press leaves focus where it was.',
       default: 'false',
     },
     {
@@ -453,7 +453,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Selector implements the WAI-ARIA APG select-only combobox pattern (https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/): the trigger is the combobox, and the open list is a listbox named by the label. ArrowDown, ArrowUp, Enter or Space opens the list; the arrows, Home and End move the highlight; Enter selects and closes; Escape closes without a change. With hasSearch, the search input in the open list is the combobox and filters the list as you type.',
+          'Selector follows the WAI-ARIA APG select-only combobox pattern (https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/): the trigger is the combobox, and the open list is a listbox named by the label. ArrowDown, ArrowUp, Enter or Space opens the list; in the open list the arrows, Home and End move the highlight, Enter or Space selects and closes, and Escape closes without a change. With hasSearch, the search input in the open list is the combobox: typing filters the list, the arrows, PageUp and PageDown move the highlight, Home and End move the caret, and Enter selects.',
       },
       {
         guidance: true,
@@ -534,7 +534,7 @@ export const docsZh = {
       {
         guidance: true,
         description:
-          'Selector implements the WAI-ARIA APG select-only combobox pattern (https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/): the trigger is the combobox, and the open list is a listbox named by the label. ArrowDown, ArrowUp, Enter or Space opens the list; the arrows, Home and End move the highlight; Enter selects and closes; Escape closes without a change. With hasSearch, the search input in the open list is the combobox and filters the list as you type.',
+          'Selector follows the WAI-ARIA APG select-only combobox pattern (https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/): the trigger is the combobox, and the open list is a listbox named by the label. ArrowDown, ArrowUp, Enter or Space opens the list; in the open list the arrows, Home and End move the highlight, Enter or Space selects and closes, and Escape closes without a change. With hasSearch, the search input in the open list is the combobox: typing filters the list, the arrows, PageUp and PageDown move the highlight, Home and End move the caret, and Enter selects.',
       },
       {
         guidance: true,
@@ -600,7 +600,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Selector implements the WAI-ARIA APG select-only combobox pattern (https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/): the trigger is the combobox, and the open list is a listbox named by the label. ArrowDown, ArrowUp, Enter or Space opens the list; the arrows, Home and End move the highlight; Enter selects and closes; Escape closes without a change. With hasSearch, the search input in the open list is the combobox and filters the list as you type.',
+          'Selector follows the WAI-ARIA APG select-only combobox pattern (https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/): the trigger is the combobox, and the open list is a listbox named by the label. ArrowDown, ArrowUp, Enter or Space opens the list; in the open list the arrows, Home and End move the highlight, Enter or Space selects and closes, and Escape closes without a change. With hasSearch, the search input in the open list is the combobox: typing filters the list, the arrows, PageUp and PageDown move the highlight, Home and End move the caret, and Enter selects.',
       },
       {
         guidance: true,
