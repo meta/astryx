@@ -527,7 +527,11 @@ for (const mode of ['light', 'dark'] as const) {
       );
       await frame('trigger-hover', {trigger: hovered.triggers[0]});
 
-      await trigger.click();
+      await page.mouse.down();
+      await settle(page);
+      const pressed = await readSelectors(page);
+      await frame('trigger-pressed', {trigger: pressed.triggers[0]});
+      await page.mouse.up();
       await page.locator('[role="listbox"]').waitFor();
       await page.locator('[role="option"]', {hasText: 'Banana'}).hover();
       await settle(page);
@@ -647,6 +651,18 @@ for (const mode of ['light', 'dark'] as const) {
         }
         const axe = await checkAxe(page, check);
         await frame('rest', {rest, axe});
+        if (entry.key === 'ghost') {
+          await page
+            .locator('#storybook-root [role="combobox"]')
+            .first()
+            .hover();
+          await page.mouse.down();
+          await settle(page);
+          const pressed = await readSelectors(page);
+          await frame('pressed', {trigger: pressed.triggers[0]});
+          await page.mouse.up();
+          await page.keyboard.press('Escape');
+        }
       },
     });
   }
