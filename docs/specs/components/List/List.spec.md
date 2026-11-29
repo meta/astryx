@@ -21,6 +21,7 @@ verified_by:
     scripts/list-layout-engine-bundle.test.mjs,
     packages/core/src/List/__tests__/ListUpdates.interaction.browser.spec.ts,
     packages/core/src/List/__tests__/ListReorder.test.tsx,
+    packages/core/src/internal/reorder.test.tsx,
     packages/core/src/List/__tests__/ListReorderLayout.test.tsx,
     packages/core/src/List/__tests__/ListReorderTouch.interaction.browser.spec.ts,
     packages/core/src/List/__tests__/ListReorderPointer.interaction.browser.spec.ts,
@@ -117,6 +118,20 @@ Consumer migration instructions belong in consumer docs and release notes.
   through `@astryxdesign/core/internal/reorder`. It tells whether an element
   is a reorder handle, so a Lab collection that puts the handle beside its
   own controls tells them apart: ListInput's field focus skips the handle.
+- The reorder session for rows that are not ListItems, internal to Core and
+  reached through `@astryxdesign/core/internal/reorder`: `useListReorderScope`
+  runs List's reorder session over a Lab collection's rows, and
+  `ListReorderScope` gives those rows its handle, instructions and hint. A
+  collection whose rows are not its container's children passes a
+  `ReorderRows`. It reads the rows, places each mounted row in the
+  collection's full order, and fits the drag preview to its row's layout. A
+  collection that mounts only some of its items then reports each move and
+  counts each announced place among all of them (`spec:AST-103` FR1, FR4).
+  Its keyboard moves step through the full order, and a run of kept rows
+  bounds them where the run reaches an end of the full order. `spec:AST-103`
+  FR1 limit: the session reads which items are kept only from the rows it
+  mounts and the items the collection names (`keyAt`), so a kept run at an
+  end that it neither mounts nor names bounds no move.
 - `@astryxdesign/core/internal/reorderHandle.stylex` holds the reorder
   handle's grip and reach sizes (`grip`, `targetReach`, `touchReach`), which
   List, ListInput and TransferList share. It is internal, like the other
