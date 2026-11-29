@@ -367,7 +367,8 @@ for (const mode of ['light', 'dark'] as const) {
   });
 }
 
-for (const direction of ['ltr', 'rtl'] as const) {
+// The narrow-list story fixes its own direction, so it runs once.
+for (const direction of ['ltr'] as const) {
   cases.push({
     key: `narrow__light__${direction}`,
     group: 'narrow',

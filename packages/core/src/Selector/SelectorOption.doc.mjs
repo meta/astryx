@@ -8,7 +8,7 @@ export const docs = {
   displayName: 'Selector Option',
   isHiddenFromOverview: true,
   description:
-    'Helper component for custom item rendering inside an Selector renderOption prop.',
+    'Helper component for custom item rendering inside a Selector renderOption or renderValue function.',
   props: [
     {
       name: 'label',
@@ -25,7 +25,8 @@ export const docs = {
     {
       name: 'description',
       type: 'ReactNode',
-      description: 'Secondary description text displayed below the label.',
+      description:
+        'Secondary description text: below the label in the stacked layout, on the same line in the inline layout.',
     },
     {
       name: 'layout',
@@ -48,7 +49,7 @@ export const docsZh = {
   isHiddenFromOverview: true,
   displayName: 'Selector Option',
   description:
-    '用于在 Selector 的 renderOption 渲染函数中自定义选项渲染的辅助组件。',
+    '用于在 Selector 的 renderOption 或 renderValue 渲染函数中自定义选项渲染的辅助组件。',
   props: [
     {
       name: 'label',
@@ -64,7 +65,14 @@ export const docsZh = {
     {
       name: 'description',
       type: 'ReactNode',
-      description: '显示在标签下方的次要描述文本。',
+      description: '次要描述文本：堆叠布局时位于标签下方，内联布局时与标签在同一行。',
+    },
+    {
+      name: 'layout',
+      type: "'stacked' | 'inline'",
+      description:
+        "标签与描述的排列方式。'stacked' 把描述放在单独一行；'inline' 让两者保持在同一行，使行适合固定高度的容器。InputGroup 会固定行高并强制使用 'inline'。",
+      default: "'stacked'",
     },
     {
       name: 'endContent',
@@ -79,11 +87,14 @@ export const docsDense = {
   isHiddenFromOverview: true,
   displayName: 'Selector Option',
   description:
-    'Helper component for custom item rendering inside Selector renderOption prop.',
+    'Helper component for custom item rendering inside Selector renderOption or renderValue.',
   propDescriptions: {
     label: 'Primary label text for item.',
     icon: 'Icon displayed before label; built-in meaning OK, e.g. \'search\' (`astryx docs icons`), or icon component/element.',
-    description: 'Secondary description text below label.',
+    description:
+      'Secondary description text; below label when stacked, same line when inline.',
+    layout:
+      "'stacked' (default): description on its own line; 'inline': one line. InputGroup forces 'inline'.",
     endContent: 'Additional content after label+description.',
   },
 };

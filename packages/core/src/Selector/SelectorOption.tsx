@@ -43,7 +43,8 @@ export interface SelectorOptionProps {
   label: ReactNode;
 
   /**
-   * Secondary description text displayed below the label.
+   * Secondary description text: below the label in the stacked layout, on
+   * the same line in the inline layout.
    */
   description?: ReactNode;
 
