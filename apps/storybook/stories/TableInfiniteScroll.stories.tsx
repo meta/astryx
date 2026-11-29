@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 import {useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import {expect, waitFor} from 'storybook/test';
 import {Table, useTableInfiniteScroll} from '@astryxdesign/core';
 const LOAD_DELAY_MS = 400;
+const POLL_MS = 100;
 const rows = Array.from({length: 20}, (_, index) => ({
   id: String(index),
   name: `Product ${index + 1}`,
@@ -39,20 +39,21 @@ export const ManualAndAutomaticLoading: StoryObj = {
   render: () => <Example />,
   // Loads chain while the end of the table is in view. The story is done when
   // the row count holds for longer than one load takes, so a picture taken
-  // then shows the same rows on a fast or a slow machine.
+  // then shows the same rows on a fast or a slow machine. It counts quiet
+  // polls, not clock time: the visual gate holds the clock still.
   play: async ({canvasElement}) => {
+    const quietPolls = Math.ceil((LOAD_DELAY_MS * 2.5) / POLL_MS);
+    const maxPolls = Math.ceil(15000 / POLL_MS);
     let count = -1;
-    let since = Date.now();
-    await waitFor(
-      () => {
-        const now = canvasElement.querySelectorAll('tbody tr').length;
-        if (now !== count) {
-          count = now;
-          since = Date.now();
-        }
-        expect(Date.now() - since).toBeGreaterThan(LOAD_DELAY_MS * 2.5);
-      },
-      {timeout: 15000, interval: 100},
-    );
+    let quiet = 0;
+    for (let poll = 0; quiet < quietPolls; poll += 1) {
+      if (poll > maxPolls) {
+        throw new Error('The table rows did not settle.');
+      }
+      await new Promise(resolve => setTimeout(resolve, POLL_MS));
+      const now = canvasElement.querySelectorAll('tbody tr').length;
+      quiet = now === count ? quiet + 1 : 0;
+      count = now;
+    }
   },
 };
