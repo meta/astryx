@@ -20,6 +20,10 @@ import {
 } from '../../../api/doctor/doctor.mjs';
 import {MIN_NODE_VERSION} from '../../../foundation/env/node-version.mjs';
 import {
+  pointUserFolders,
+  restoreUserFolders,
+} from '../../../test-utils/test-home.mjs';
+import {
   CLI_VERSION,
   linkThisCliAsProjectCli,
 } from '../../../test-utils/release-fixtures.mjs';
@@ -472,39 +476,16 @@ describe('doctor — text output mirrors the JSON', () => {
   // The test compares two doctor runs. The newest-release check reads the
   // update state in the per-user folders, and every test worker shares the
   // run's home folder, so another worker can change that state between the
-  // two runs. Each run here reads a home folder of its own.
-  const HOME_KEYS = [
-    'HOME',
-    'USERPROFILE',
-    'XDG_CONFIG_HOME',
-    'XDG_CACHE_HOME',
-    'XDG_DATA_HOME',
-    'XDG_STATE_HOME',
-    'APPDATA',
-    'LOCALAPPDATA',
-  ];
+  // two runs. Each test here reads a home folder of its own.
   /** @type {Record<string, string | undefined>} */
-  let savedHome = {};
+  let replaced = {};
   let ownHome = '';
   beforeEach(() => {
-    savedHome = Object.fromEntries(
-      HOME_KEYS.map(key => [key, process.env[key]]),
-    );
     ownHome = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-doctor-home-'));
-    process.env.HOME = ownHome;
-    process.env.USERPROFILE = ownHome;
-    process.env.XDG_CONFIG_HOME = path.join(ownHome, '.config');
-    process.env.XDG_CACHE_HOME = path.join(ownHome, '.cache');
-    process.env.XDG_DATA_HOME = path.join(ownHome, '.local', 'share');
-    process.env.XDG_STATE_HOME = path.join(ownHome, '.local', 'state');
-    process.env.APPDATA = path.join(ownHome, 'AppData', 'Roaming');
-    process.env.LOCALAPPDATA = path.join(ownHome, 'AppData', 'Local');
+    replaced = pointUserFolders(ownHome);
   });
   afterEach(() => {
-    for (const [key, value] of Object.entries(savedHome)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
+    restoreUserFolders(replaced);
     fs.rmSync(ownHome, {recursive: true, force: true});
   });
 

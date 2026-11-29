@@ -19,6 +19,8 @@ import {
   moveUserHome,
   playwrightBrowsersFolder,
   noAutoMaintenance,
+  pointUserFolders,
+  restoreUserFolders,
 } from './test-home.mjs';
 
 afterEach(() => {
@@ -226,5 +228,19 @@ describe('git automatic maintenance in a test run', () => {
     } finally {
       fs.rmSync(repo, {recursive: true, force: true});
     }
+  });
+});
+
+describe('pointUserFolders', () => {
+  it('points every per-user folder at a home, and restoreUserFolders puts each back or unsets it', () => {
+    /** @type {Record<string, string | undefined>} */
+    const env = {HOME: '/before', XDG_CONFIG_HOME: '/before/config'};
+    const home = path.join(os.tmpdir(), 'own-home');
+    const replaced = pointUserFolders(home, env);
+    expect(env.HOME).toBe(home);
+    expect(env.XDG_CONFIG_HOME).toBe(path.join(home, '.config'));
+    expect(env.APPDATA).toBe(path.join(home, 'AppData', 'Roaming'));
+    restoreUserFolders(replaced, env);
+    expect(env).toEqual({HOME: '/before', XDG_CONFIG_HOME: '/before/config'});
   });
 });
