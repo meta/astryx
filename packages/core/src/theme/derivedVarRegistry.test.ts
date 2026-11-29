@@ -435,16 +435,17 @@ const VARS_WITHOUT_DERIVED_MAPPING = new Set([
   '--button-icon-only-aspect',
   '--_avatar-group-overlap',
   '--_field-status-overlap',
+  '--_tab-indicator-bottom',
   '--_codeblock-gutter-width',
   // The page's direction, read with :dir(rtl) on the block root so the
   // gutter mirrors; a theme has no direction to set.
   '--_codeblock-direction',
-  '--_tab-indicator-bottom',
   // Hit-area outset on a ::after overlay, and whether that overlay is
   // generated at all — `inset` and `content` on a pseudo-element are not
   // properties a theme author sets on the component.
   '--_thumbnail-hit-inset',
   '--_power-search-sheet-hit-inset',
+  '--_power-search-sheet-hit-content',
   // A reorderable list's values for its rows' handle room: whether the
   // handles take a place, their targets' reach, and a bleeding list's start
   // padding. They are reorder layout, not properties a theme author sets.
@@ -481,7 +482,6 @@ const VARS_WITHOUT_DERIVED_MAPPING = new Set([
   // A CheckboxList row's own press paint, handed to its checkbox's box:
   // written by the row's own press arms, never a value a theme author sets.
   '--_checkbox-row-press-paint',
-  '--_power-search-sheet-hit-content',
   // Placement and swipe lifecycle values are private Toast behavior. A theme
   // author controls the surface transform/opacity as a whole, not these values.
   '--_toast-slide-y',
