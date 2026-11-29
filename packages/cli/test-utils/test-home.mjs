@@ -93,6 +93,7 @@ export function gitGlobalConfig(env = process.env, home = os.homedir()) {
  * npm its cache.
  * Playwright still finds the browsers the developer installed, and git its
  * global configuration: each reads them in place and writes nothing there.
+ * Git runs with automatic maintenance off (see noAutoMaintenance).
  * The temp folder must not hold `home`: the CLI takes no scratch copy in a
  * temp folder that holds the home folder.
  * @param {string} home
@@ -126,6 +127,37 @@ export function moveUserHome(home, tmp, env = process.env) {
   env.TMPDIR = tmp;
   env.TEMP = tmp;
   env.TMP = tmp;
+  noAutoMaintenance(env);
+}
+
+/** The git settings a test run adds: automatic maintenance off. */
+const NO_AUTO_MAINTENANCE = [
+  ['maintenance.auto', 'false'],
+  ['gc.auto', '0'],
+];
+
+/**
+ * Turns git's automatic maintenance off for every git command the run starts,
+ * through git's GIT_CONFIG_* settings (after any the environment already
+ * has). After a commit, git starts a detached `git maintenance run --auto`
+ * that writes a lock file in .git/objects and removes it after the command
+ * returns, so a test that copies or removes a fixture repository at that
+ * moment can lose a file mid-copy (ENOENT). Adds nothing twice.
+ * @param {Record<string, string | undefined>} env
+ */
+export function noAutoMaintenance(env) {
+  const count = Number.parseInt(env.GIT_CONFIG_COUNT ?? '', 10) || 0;
+  const present = new Set(
+    Array.from({length: count}, (_, i) => env[`GIT_CONFIG_KEY_${i}`]),
+  );
+  let next = count;
+  for (const [key, value] of NO_AUTO_MAINTENANCE) {
+    if (present.has(key)) continue;
+    env[`GIT_CONFIG_KEY_${next}`] = key;
+    env[`GIT_CONFIG_VALUE_${next}`] = value;
+    next += 1;
+  }
+  env.GIT_CONFIG_COUNT = String(next);
 }
 
 /**
