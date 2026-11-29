@@ -5,7 +5,7 @@
  * @input Uses SelectorOption, Testing Library
  * @output Tests the SelectorOption row: its icon, label, description and end
  *   content, the `selector-option` target with the caller's class and style,
- *   and that the row adds no role or tab stop
+ *   and that the row has no role or tabindex of its own
  * @position Colocated behavior test for SelectorOption
  */
 
@@ -79,7 +79,7 @@ describe('SelectorOption', () => {
     expect(row.style.color).toBe('rgb(1, 2, 3)');
   });
 
-  it('adds no role and no tab stop to the row', () => {
+  it('gives the row no role and no tabindex of its own', () => {
     render(<SelectorOption label="Alice" description="Admin" />);
     const row = rowOf('Alice');
     expect(row).not.toHaveAttribute('role');
