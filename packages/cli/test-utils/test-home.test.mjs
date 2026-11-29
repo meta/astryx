@@ -154,7 +154,7 @@ describe("the developer's git configuration", () => {
 });
 
 describe('git automatic maintenance in a test run', () => {
-  it('is off for every git command the run starts, after the settings the environment already has', () => {
+  it('is off for git that inherits the run environment, after the settings the environment already has', () => {
     /** @type {Record<string, string | undefined>} */
     const env = {
       GIT_CONFIG_COUNT: '1',
