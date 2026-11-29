@@ -14,14 +14,15 @@ import type {TableColumnLayout} from './tableColumnWindowing';
 import type {
   TableColumn,
   TableHeaderCellComponentProps,
+  TablePlugin,
   TableRowComponentProps,
 } from './types';
 
 /** What BaseTable gives the renderer for the group header rows. */
-export interface TableHeaderGroupRowsInput {
+export interface TableHeaderGroupRowsInput<T extends Record<string, unknown>> {
   /** The final columns, after every `transformColumns` step. */
-  readonly columns: ReadonlyArray<TableColumn<never>>;
-  readonly plugins: ReadonlyArray<object>;
+  readonly columns: ReadonlyArray<TableColumn<T>>;
+  readonly plugins: ReadonlyArray<TablePlugin<T>>;
   /** The column window's layout while columns window. */
   readonly columnLayout: TableColumnLayout | undefined;
   /** Whether rows window, so header rows carry `aria-rowindex`. */
@@ -35,7 +36,9 @@ export interface TableHeaderGroupRenderer {
   /** The number of group header rows: the longest `headerGroups` list. */
   levels: (columns: ReadonlyArray<TableColumn<never>>) => number;
   /** The group header rows, outermost first. */
-  renderRows: (input: TableHeaderGroupRowsInput) => ReactElement[];
+  renderRows: <T extends Record<string, unknown>>(
+    input: TableHeaderGroupRowsInput<T>,
+  ) => ReactElement[];
   /**
    * A `<col>` for each column. Fixed layout sizes columns from the first
    * row, which is now a group header row, so each `col` takes the width of

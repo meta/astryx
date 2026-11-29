@@ -7,7 +7,7 @@
  * @position Shared between the sticky columns plugin, column windowing and
  *   the group header rows plugin
  */
-import type {HeaderCellRenderProps, TableColumn} from './types';
+import type {HeaderCellRenderProps, TableColumn, TablePlugin} from './types';
 import {sharedWeakMap} from '../utils/sharedRealm';
 
 /** Column counts in the pinned start and end runs. */
@@ -57,47 +57,41 @@ export function resolvePinnedColumnRuns<T extends Record<string, unknown>>(
 
 /**
  * Pins a header cell that spans the columns from `first` through `last`, all
- * in one pinned run. Returns the props unchanged when the columns are not
- * pinned.
+ * in one pinned run. A pinning plugin pins it as it pins a column header cell:
+ * a span in the start run as its first column, and a span in the end run as
+ * its last column, whose offset is the span's. Returns the props unchanged
+ * when the columns are not pinned.
  */
-type PinnedSpanResolver = (
-  props: HeaderCellRenderProps,
-  first: number,
-  last: number,
-  columns: ReadonlyArray<TableColumn<Record<string, unknown>>>,
-) => HeaderCellRenderProps;
-const pinnedSpanResolvers = sharedWeakMap<object, PinnedSpanResolver>(
-  'table/pinned-header-spans',
-  1,
-);
-
-/**
- * Lets a first-party plugin that pins columns pin a group header cell over
- * them, so the cell stays with its columns.
- */
-export function registerPinnedHeaderSpan(
-  plugin: object,
-  resolve: PinnedSpanResolver,
-): void {
-  pinnedSpanResolvers.set(plugin, resolve);
-}
-
-/** Applies each pinning plugin to a header cell that spans columns. */
 export function pinHeaderSpan<T extends Record<string, unknown>>(
-  plugins: ReadonlyArray<object>,
+  plugins: ReadonlyArray<TablePlugin<T>>,
   props: HeaderCellRenderProps,
   first: number,
   last: number,
   columns: ReadonlyArray<TableColumn<T>>,
 ): HeaderCellRenderProps {
-  return plugins.reduce<HeaderCellRenderProps>(
-    (current, plugin) =>
-      pinnedSpanResolvers.get(plugin)?.(
-        current,
-        first,
-        last,
-        columns as ReadonlyArray<TableColumn<Record<string, unknown>>>,
-      ) ?? current,
-    props,
-  );
+  const allColumns = columns as ReadonlyArray<
+    TableColumn<Record<string, unknown>>
+  >;
+  return plugins.reduce<HeaderCellRenderProps>((current, plugin) => {
+    const runs = pinnedRunResolvers.get(plugin)?.(allColumns);
+    const anchorIndex =
+      runs == null
+        ? undefined
+        : first < runs.startCount
+          ? first
+          : last >= columns.length - runs.endCount
+            ? last
+            : undefined;
+    const anchor = anchorIndex == null ? undefined : columns[anchorIndex];
+    return anchorIndex == null ||
+      anchor == null ||
+      plugin.transformHeaderCell == null
+      ? current
+      : plugin.transformHeaderCell(
+          {...current, columnIndex: anchorIndex, columns: allColumns},
+          anchor,
+          anchorIndex,
+          columns,
+        );
+  }, props);
 }

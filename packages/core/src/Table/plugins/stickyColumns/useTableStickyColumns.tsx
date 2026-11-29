@@ -42,7 +42,6 @@ import {
 } from '../../tableColumnAdmission';
 import {
   registerPinnedColumnRuns,
-  registerPinnedHeaderSpan,
   type PinnedColumnRuns,
 } from '../../tablePinnedColumnRuns';
 import {collapsedBottom} from '../../rowDivider';
@@ -520,37 +519,6 @@ function syncPinnedDividers(
 }
 
 /**
- * Pins one header cell, or a group header cell over pinned columns.
- *
- * `position` and the inline offset are inline styles. So they win over the
- * `position: relative` that the resize plugin adds to a header cell for its
- * handle, in any plugin order.
- */
-function pinHeaderCell(
-  props: HeaderCellRenderProps,
-  side: StickySide,
-): HeaderCellRenderProps {
-  const offsetStyle: CSSProperties =
-    side.edge === 'start'
-      ? {position: 'sticky', insetInlineStart: side.offset}
-      : {position: 'sticky', insetInlineEnd: side.offset};
-  return {
-    ...props,
-    htmlProps: {
-      ...props.htmlProps,
-      ...PINNED_PROPS,
-      style: {...props.htmlProps.style, ...offsetStyle},
-    },
-    xstyle: [
-      ...props.xstyle,
-      stickyStyles.cell,
-      stickyStyles.headerCell,
-      side.edge === 'start' ? shadowStyles.start : shadowStyles.end,
-    ],
-  };
-}
-
-/**
  * Rendered inside the table: when the colour mode or the theme around it
  * changes (a Theme's, wherever that Theme sits above the table, or the
  * operating system's mode under `system`), the colours resolve again with no
@@ -816,7 +784,39 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
         column: TableColumn<T>,
       ): HeaderCellRenderProps {
         const side = resolveStickySide(readOffsets(props.columns), column.key);
-        return side ? pinHeaderCell(props, side) : props;
+        if (!side) {
+          return props;
+        }
+        // position/inline-offset are runtime values → set via inline style so
+        // they are authoritative regardless of plugin composition order (the
+        // resize plugin also writes inline style on header cells).
+        //
+        // `position` belongs inline for the same reason, and used not to be:
+        // it was left to `stickyStyles.cell`, which put it in the same xstyle
+        // array the resize plugin appends `position: relative` to for its
+        // handle's containing block. Whichever plugin was appended later won,
+        // so a pinned column silently stopped pinning depending on the order
+        // the caller happened to write `plugins={{ ... }}`. Inline wins over
+        // both, which makes the composition order-independent instead of
+        // buying a lucky order from the plugin sequence.
+        const offsetStyle: CSSProperties =
+          side.edge === 'start'
+            ? {position: 'sticky', insetInlineStart: side.offset}
+            : {position: 'sticky', insetInlineEnd: side.offset};
+        return {
+          ...props,
+          htmlProps: {
+            ...props.htmlProps,
+            ...PINNED_PROPS,
+            style: {...props.htmlProps.style, ...offsetStyle},
+          },
+          xstyle: [
+            ...props.xstyle,
+            stickyStyles.cell,
+            stickyStyles.headerCell,
+            side.edge === 'start' ? shadowStyles.start : shadowStyles.end,
+          ],
+        };
       },
 
       transformBodyCell(
@@ -904,16 +904,5 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
   registerPinnedColumnRuns(plugin, columns =>
     countPinnedRuns(columns, pinned.start, pinned.end),
   );
-  // A span sits in one pinned run: its first column pins a start part, and
-  // its last column pins an end part at that column's offset.
-  registerPinnedHeaderSpan(plugin, (props, first, last, columns) => {
-    const offsets = readOffsets(columns);
-    const start = resolveStickySide(offsets, columns[first]?.key ?? '');
-    if (start?.edge === 'start') {
-      return pinHeaderCell(props, start);
-    }
-    const end = resolveStickySide(offsets, columns[last]?.key ?? '');
-    return end?.edge === 'end' ? pinHeaderCell(props, end) : props;
-  });
   return registerCountIndependentPlugin(plugin);
 }
