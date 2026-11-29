@@ -348,6 +348,15 @@ export * from './ListInput';
 
 export {useTableInfinityVirtualization} from './TableInfinity/useTableInfinityVirtualization';
 
+// Table cursor pagination: page through a cursor API with core Pagination controls
+export {
+  useTableCursorPagination,
+  type TableCursorPage,
+  type TableCursorPageRequest,
+  type UseTableCursorPaginationConfig,
+  type UseTableCursorPaginationResult,
+} from './TableCursorPagination/useTableCursorPagination';
+
 // LogStream — experimental streaming log viewer
 export {
   LogStream,
