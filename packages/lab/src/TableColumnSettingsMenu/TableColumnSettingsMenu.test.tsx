@@ -294,6 +294,28 @@ describe('TableColumnSettingsMenu', () => {
     expect(onChange).toHaveBeenLastCalledWith(['role']);
   });
 
+  it('counts and keeps an always-visible column that the active keys leave out', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Fixture initialKeys={['email', 'role']} onChange={onChange} />);
+    await openMenu(user);
+
+    expect(item('Name')).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByText('3 of 4 shown')).toBeInTheDocument();
+
+    await user.click(item('Team'));
+    expect(onChange).toHaveBeenLastCalledWith([
+      'name',
+      'email',
+      'role',
+      'team',
+    ]);
+    await user.click(action('Hide all'));
+    expect(onChange).toHaveBeenLastCalledWith(['name']);
+    expect(announce).toHaveBeenLastCalledWith('1 of 4 shown');
+    expect(headers()).toEqual(['Name']);
+  });
+
   it('puts grouped columns under a named group', async () => {
     const user = userEvent.setup();
     const columns: ColumnSettingsOption[] = [
