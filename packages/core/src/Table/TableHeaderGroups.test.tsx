@@ -1,0 +1,405 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+import {useState} from 'react';
+import {fireEvent, render, screen, within} from '@testing-library/react';
+import {describe, expect, it, vi} from 'vitest';
+import {Table} from './Table';
+import {pixel} from './columnUtils';
+import {useTableColumnResize} from './plugins/columnResize/useTableColumnResize';
+import type {TableColumn, TablePlugin, TableRowContext} from './types';
+import {useTableSortable} from './plugins/sortable/useTableSortable';
+import {useTableSelection} from './plugins/selection/useTableSelection';
+import {useTableStickyColumns} from './plugins/stickyColumns/useTableStickyColumns';
+import {useTableRowsVirtualization} from './plugins/virtualization/useTableRowsVirtualization';
+import {useTableColumnsVirtualization} from './plugins/virtualization/useTableColumnsVirtualization';
+
+type Sale = {
+  id: number;
+  region: string;
+  jan: number;
+  feb: number;
+  mar: number;
+  apr: number;
+  total: number;
+};
+
+const sales: Sale[] = [
+  {id: 1, region: 'North', jan: 1, feb: 2, mar: 3, apr: 4, total: 10},
+  {id: 2, region: 'South', jan: 5, feb: 6, mar: 7, apr: 8, total: 26},
+];
+
+const Q1 = {key: 'q1', header: 'Q1'};
+const Q2 = {key: 'q2', header: 'Q2'};
+const YEAR = {key: '2026', header: '2026'};
+
+const quarterColumns: TableColumn<Sale>[] = [
+  {key: 'region', header: 'Region'},
+  {key: 'jan', header: 'Jan', headerGroups: [Q1]},
+  {key: 'feb', header: 'Feb', headerGroups: [Q1]},
+  {key: 'mar', header: 'Mar', headerGroups: [Q1]},
+  {key: 'apr', header: 'Apr', headerGroups: [Q2]},
+];
+
+function headerRows(): HTMLTableRowElement[] {
+  const table = screen.getByRole('table');
+  const thead = table.querySelector('thead');
+  return Array.from(thead?.querySelectorAll(':scope > tr') ?? []);
+}
+
+/** Each cell of a header row as `text/tag/colSpan`. */
+function describeRow(row: HTMLTableRowElement): string[] {
+  return Array.from(row.cells).map(
+    cell =>
+      `${cell.textContent ?? ''}/${cell.tagName.toLowerCase()}/${cell.colSpan}`,
+  );
+}
+
+describe('Table column header groups', () => {
+  it('renders one group header row above the column header row', () => {
+    render(<Table data={sales} columns={quarterColumns} aria-label="Sales" />);
+    const rows = headerRows();
+    expect(rows).toHaveLength(2);
+    expect(describeRow(rows[0])).toEqual(['/td/1', 'Q1/th/3', 'Q2/th/1']);
+    expect(describeRow(rows[1])).toEqual([
+      'Region/th/1',
+      'Jan/th/1',
+      'Feb/th/1',
+      'Mar/th/1',
+      'Apr/th/1',
+    ]);
+  });
+
+  it('gives a group header cell colgroup scope and keeps col scope below it', () => {
+    render(<Table data={sales} columns={quarterColumns} aria-label="Sales" />);
+    const [groups, columns] = headerRows();
+    const q1 = within(groups).getByText('Q1').closest('th');
+    expect(q1).toHaveAttribute('scope', 'colgroup');
+    for (const cell of Array.from(columns.cells)) {
+      expect(cell).toHaveAttribute('scope', 'col');
+    }
+    const filler = groups.cells[0];
+    expect(filler.tagName).toBe('TD');
+    expect(filler).toBeEmptyDOMElement();
+    expect(filler).not.toHaveAttribute('tabindex');
+  });
+
+  it('aligns shorter lists at the column header row', () => {
+    const columns: TableColumn<Sale>[] = [
+      {key: 'region', header: 'Region'},
+      {key: 'jan', header: 'Jan', headerGroups: [YEAR, Q1]},
+      {key: 'feb', header: 'Feb', headerGroups: [YEAR, Q1]},
+      {key: 'apr', header: 'Apr', headerGroups: [YEAR, Q2]},
+      {
+        key: 'total',
+        header: 'Total',
+        headerGroups: [{key: 't', header: 'All'}],
+      },
+    ];
+    render(<Table data={sales} columns={columns} aria-label="Sales" />);
+    const rows = headerRows();
+    expect(rows).toHaveLength(3);
+    expect(describeRow(rows[0])).toEqual(['/td/1', '2026/th/3', '/td/1']);
+    expect(describeRow(rows[1])).toEqual([
+      '/td/1',
+      'Q1/th/2',
+      'Q2/th/1',
+      'All/th/1',
+    ]);
+  });
+
+  it('does not join columns whose outer groups differ', () => {
+    const columns: TableColumn<Sale>[] = [
+      {key: 'jan', header: 'Jan', headerGroups: [{key: 'a', header: 'A'}, Q1]},
+      {key: 'feb', header: 'Feb', headerGroups: [{key: 'b', header: 'B'}, Q1]},
+    ];
+    render(<Table data={sales} columns={columns} aria-label="Sales" />);
+    expect(describeRow(headerRows()[1])).toEqual(['Q1/th/1', 'Q1/th/1']);
+  });
+
+  it('shows the header of the first column of a run', () => {
+    const columns: TableColumn<Sale>[] = [
+      {key: 'jan', header: 'Jan', headerGroups: [{key: 'q1', header: 'First'}]},
+      {key: 'feb', header: 'Feb', headerGroups: [{key: 'q1', header: 'Later'}]},
+    ];
+    render(<Table data={sales} columns={columns} aria-label="Sales" />);
+    expect(describeRow(headerRows()[0])).toEqual(['First/th/2']);
+  });
+
+  it('builds the runs from the columns after every column transform', () => {
+    const reorder: TablePlugin<Sale> = {
+      transformColumns: columns => {
+        const [region, jan, feb, mar, apr] = columns;
+        // Feb leaves the table; Apr moves between Jan and Mar.
+        void feb;
+        return [region, jan, apr, mar];
+      },
+    };
+    render(
+      <Table
+        data={sales}
+        columns={quarterColumns}
+        aria-label="Sales"
+        plugins={{reorder}}
+      />,
+    );
+    expect(describeRow(headerRows()[0])).toEqual([
+      '/td/1',
+      'Q1/th/1',
+      'Q2/th/1',
+      'Q1/th/1',
+    ]);
+  });
+
+  it('renders the released single header row without groups', () => {
+    const columns = quarterColumns.map(({headerGroups, ...column}) => {
+      void headerGroups;
+      return column;
+    });
+    render(<Table data={sales} columns={columns} aria-label="Sales" />);
+    expect(headerRows()).toHaveLength(1);
+    expect(screen.queryByRole('columnheader', {name: 'Q1'})).toBeNull();
+    expect(screen.getByRole('table').querySelector('colgroup')).toBeNull();
+  });
+
+  it('sizes each column through its col, and a resize reaches it', () => {
+    const columns = quarterColumns.map(column => ({
+      ...column,
+      width: pixel(100),
+    }));
+    function Resizable() {
+      const [columnWidths, setColumnWidths] = useState<Record<string, number>>({
+        region: 200,
+      });
+      const resize = useTableColumnResize<Sale>({
+        columnWidths,
+        onColumnResizeEnd: updates =>
+          setColumnWidths(previous => ({...previous, ...updates})),
+        columns: columns as TableColumn<Record<string, unknown>>[],
+      });
+      return (
+        <Table
+          data={sales}
+          columns={columns}
+          aria-label="Sales"
+          plugins={{resize}}
+        />
+      );
+    }
+    render(<Resizable />);
+    const cols = Array.from(
+      screen
+        .getByRole('table')
+        .querySelectorAll<HTMLTableColElement>(':scope > colgroup > col'),
+    );
+    expect(cols.map(col => col.style.width)).toEqual([
+      '200px',
+      '100px',
+      '100px',
+      '100px',
+      '100px',
+    ]);
+    const handle = screen.getAllByRole('separator')[0];
+    handle.focus();
+    fireEvent.keyDown(handle, {key: 'ArrowRight'});
+    expect(cols[0].style.width).toBe('210px');
+
+    // A drag moves the col before it commits, and a cancel puts it back.
+    fireEvent.pointerDown(handle, {clientX: 200, pointerId: 1});
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {
+        clientX: 230,
+        pointerId: 1,
+        bubbles: true,
+      }),
+    );
+    expect(cols[0].style.width).toBe('240px');
+    window.dispatchEvent(
+      new PointerEvent('pointercancel', {pointerId: 1, bubbles: true}),
+    );
+    expect(cols[0].style.width).toBe('210px');
+  });
+
+  it('puts a filler above a column a plugin adds, and keeps controls in the column header row', () => {
+    function Selectable() {
+      const sort = useTableSortable<Sale>({
+        sort: [{sortKey: 'jan', direction: 'ascending'}],
+        onSortChange: () => {},
+      });
+      const selection = useTableSelection<Sale>({
+        getIsItemSelected: () => false,
+        onSelectItem: () => {},
+        onSelectAll: () => {},
+        getIsAllSelected: () => false,
+      });
+      return (
+        <Table
+          data={sales}
+          columns={quarterColumns.map(column =>
+            column.key === 'jan' ? {...column, sortable: true} : column,
+          )}
+          idKey="id"
+          aria-label="Sales"
+          plugins={{sort, selection}}
+        />
+      );
+    }
+    render(<Selectable />);
+    const [groups, columns] = headerRows();
+    expect(describeRow(groups)).toEqual(['/td/2', 'Q1/th/3', 'Q2/th/1']);
+    expect(within(groups).queryByRole('button')).toBeNull();
+    expect(within(groups).queryByRole('checkbox')).toBeNull();
+    expect(within(columns).getByRole('checkbox')).toBeInTheDocument();
+    const jan = within(columns).getByRole('button', {name: /Jan/});
+    expect(jan.closest('th')).toHaveAttribute('aria-sort', 'ascending');
+  });
+
+  it('counts every header row in the row metadata of a windowed table', () => {
+    const many: Sale[] = Array.from({length: 200}, (_, index) => ({
+      ...sales[0],
+      id: index,
+      region: `Region ${index}`,
+    }));
+    const counts: number[] = [];
+    const probe: TablePlugin<Sale> = {
+      rowModel: 'flat',
+      transformBodyRow: (props, _item, _index, context?: TableRowContext) => {
+        if (context != null) {
+          counts.push(context.headerRowCount);
+        }
+        return props;
+      },
+    };
+    function Windowed() {
+      const rows = useTableRowsVirtualization({
+        rowHeight: 32,
+        initialViewportHeight: 320,
+      });
+      return (
+        <div style={{height: 320}}>
+          <Table
+            data={many}
+            columns={quarterColumns}
+            idKey="id"
+            aria-label="Sales"
+            virtualization={rows}
+            plugins={{probe}}
+          />
+        </div>
+      );
+    }
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      render(<Windowed />);
+      const table = screen.getByRole('table', {name: 'Sales'});
+      expect(table).toHaveAttribute('aria-rowcount', '202');
+      const [groups, columns] = headerRows();
+      expect(groups).toHaveAttribute('aria-rowindex', '1');
+      expect(columns).toHaveAttribute('aria-rowindex', '2');
+      const firstBody = table.querySelector('tbody > tr[aria-rowindex]');
+      expect(firstBody).toHaveAttribute('aria-rowindex', '3');
+      expect(counts.length).toBeGreaterThan(0);
+      expect(new Set(counts)).toEqual(new Set([2]));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('splits a run at a pinned edge and pins the part over pinned columns', () => {
+    const columns: TableColumn<Sale>[] = [
+      {
+        key: 'region',
+        header: 'Region',
+        headerGroups: [{key: 'id', header: 'Who'}],
+      },
+      {
+        key: 'total',
+        header: 'Total',
+        headerGroups: [{key: 'id', header: 'Who'}],
+      },
+      ...quarterColumns.slice(1),
+    ];
+    function Pinned() {
+      const sticky = useTableStickyColumns<Sale>({
+        startKeys: ['region'],
+        endKeys: ['apr'],
+      });
+      return (
+        <Table
+          data={sales}
+          columns={columns}
+          aria-label="Sales"
+          plugins={{sticky}}
+        />
+      );
+    }
+    render(<Pinned />);
+    const [groups] = headerRows();
+    expect(describeRow(groups)).toEqual([
+      'Who/th/1',
+      'Who/th/1',
+      'Q1/th/3',
+      'Q2/th/1',
+    ]);
+    const [pinnedStart, scrolling, , pinnedEnd] = Array.from(groups.cells);
+    expect(pinnedStart.style.position).toBe('sticky');
+    expect(pinnedStart.style.insetInlineStart).toBe('0px');
+    expect(scrolling.style.position).not.toBe('sticky');
+    expect(pinnedEnd.style.position).toBe('sticky');
+    expect(pinnedEnd.style.insetInlineEnd).toBe('0px');
+  });
+
+  it('pins a filler above a pinned column', () => {
+    function Pinned() {
+      const sticky = useTableStickyColumns<Sale>({startKeys: ['region']});
+      return (
+        <Table
+          data={sales}
+          columns={quarterColumns}
+          aria-label="Sales"
+          plugins={{sticky}}
+        />
+      );
+    }
+    render(<Pinned />);
+    const filler = headerRows()[0].cells[0];
+    expect(filler.tagName).toBe('TD');
+    expect(filler.style.position).toBe('sticky');
+    expect(filler.style.insetInlineStart).toBe('0px');
+  });
+
+  it('renders every column with a diagnostic while columns would window', () => {
+    const wide: TableColumn<Sale>[] = Array.from({length: 40}, (_, index) => ({
+      key: index === 0 ? 'region' : `c${index}`,
+      header: `C${index}`,
+      headerGroups: index === 0 ? undefined : [Q1],
+    }));
+    function Windowed() {
+      const columnsWindow = useTableColumnsVirtualization({
+        initialViewportWidth: 400,
+      });
+      return (
+        <Table
+          data={sales}
+          columns={wide}
+          idKey="id"
+          aria-label="Sales"
+          virtualization={columnsWindow}
+        />
+      );
+    }
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      render(<Windowed />);
+      expect(
+        warn.mock.calls.some(call =>
+          String(call[0]).includes('column header groups'),
+        ),
+      ).toBe(true);
+      const [groups, columns] = headerRows();
+      expect(columns.cells).toHaveLength(40);
+      expect(describeRow(groups)).toEqual(['/td/1', 'Q1/th/39']);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});

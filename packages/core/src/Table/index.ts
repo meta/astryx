@@ -76,6 +76,7 @@ export {
 } from './columnUtils';
 export type {
   TableColumn,
+  TableColumnHeaderGroup,
   TableColumnAlign,
   TableVerticalAlign,
   ColumnWidth,

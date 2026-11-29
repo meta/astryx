@@ -421,9 +421,42 @@ function releaseCell(cell: HeldCell) {
 interface ColumnSnapshot {
   key: string;
   th: HTMLTableCellElement;
+  /**
+   * The column's `col`, which sizes the column when group header rows sit
+   * above the column header row, and its width before the drag.
+   */
+  col: HTMLTableColElement | null;
+  colWidth: string;
   initialWidth: number;
   minWidth: number;
   maxWidth: number;
+}
+
+/** The `col` at a header cell's place, in a table that renders a colgroup. */
+function columnElementOf(
+  cell: HTMLTableCellElement,
+): HTMLTableColElement | null {
+  const col = cell.closest('table')?.querySelector(':scope > colgroup')
+    ?.children[cell.cellIndex];
+  return col instanceof HTMLTableColElement ? col : null;
+}
+
+function applyDragWidth(snapshot: ColumnSnapshot, px: string): void {
+  snapshot.th.style.width = px;
+  snapshot.th.style.minWidth = px;
+  snapshot.th.style.maxWidth = px;
+  if (snapshot.col != null) {
+    snapshot.col.style.width = px;
+  }
+}
+
+function restoreWidth(snapshot: ColumnSnapshot): void {
+  snapshot.th.style.width = '';
+  snapshot.th.style.minWidth = '';
+  snapshot.th.style.maxWidth = '';
+  if (snapshot.col != null) {
+    snapshot.col.style.width = snapshot.colWidth;
+  }
 }
 
 interface DragState {
@@ -562,9 +595,12 @@ function ResizeHandle({
         }
         const rendered = cell.getBoundingClientRect().width;
         const override = currentWidths[key];
+        const columnElement = columnElementOf(cell);
         snapshots.push({
           key,
           th: cell,
+          col: columnElement,
+          colWidth: columnElement?.style.width ?? '',
           initialWidth: override ?? (rendered > 0 ? rendered : 0),
           minWidth: col
             ? resolveColumnMinWidth(col.width, configRef.current.minWidth)
@@ -744,9 +780,12 @@ function ResizeHandle({
         }
         const rendered = cell.getBoundingClientRect().width;
         const override = currentWidths[key];
+        const columnElement = columnElementOf(cell);
         snapshots.push({
           key,
           th: cell,
+          col: columnElement,
+          colWidth: columnElement?.style.width ?? '',
           initialWidth: override ?? (rendered > 0 ? rendered : 0),
           minWidth: col
             ? resolveColumnMinWidth(col.width, configRef.current.minWidth)
@@ -777,9 +816,7 @@ function ResizeHandle({
 
       snapshots.forEach((s, i) => {
         const px = `${widths[i]}px`;
-        s.th.style.width = px;
-        s.th.style.minWidth = px;
-        s.th.style.maxWidth = px;
+        applyDragWidth(s, px);
       });
 
       // Build updates — all columns except the last (which flexes)
