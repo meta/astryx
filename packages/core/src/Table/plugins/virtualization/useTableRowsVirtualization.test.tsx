@@ -240,6 +240,9 @@ describe('actual Table virtualization', () => {
     expect(await warnings(allRows, allRows)).toBe(1);
     // A sized parent with room for every row.
     expect(await warnings(6000, allRows)).toBe(0);
+    // A sized parent that holds every row but not the Load more row after
+    // them: the content is taller than the scroll area.
+    expect(await warnings(allRows, allRows + 56)).toBe(0);
     // A sized parent that holds a few rows.
     expect(await warnings(240, allRows)).toBe(0);
     // No more rows than the first window mounts anyway.
