@@ -22,7 +22,7 @@ export const docs = {
     ],
   },
   props: [
-    {name: 'label', type: 'string', description: 'Accessibility label.', required: true},
+    {name: 'label', type: 'string', description: "Accessible name of the card's checkbox. Name the option the card stands for: a screen reader announces it with the checked state.", required: true},
     {name: 'isSelected', type: 'boolean', description: 'Controlled selection state.', required: true},
     {name: 'onChange', type: '(isSelected: boolean) => void', description: 'Called when toggled.', required: true},
     {name: 'isDisabled', type: 'boolean', description: 'Disables the card.', default: 'false'},
@@ -74,7 +74,7 @@ export const docsDense = {
     ],
   },
   propDescriptions: {
-    label: 'accessibility label',
+    label: "checkbox's accessible name; name the option",
     isSelected: 'controlled selection state',
     onChange: 'called when toggled',
     isDisabled: 'disables card',

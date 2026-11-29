@@ -93,6 +93,8 @@ export function gitGlobalConfig(env = process.env, home = os.homedir()) {
  * npm its cache.
  * Playwright still finds the browsers the developer installed, and git its
  * global configuration: each reads them in place and writes nothing there.
+ * Git that inherits this environment runs with automatic maintenance off
+ * (see noAutoMaintenance).
  * The temp folder must not hold `home`: the CLI takes no scratch copy in a
  * temp folder that holds the home folder.
  * @param {string} home
@@ -126,6 +128,44 @@ export function moveUserHome(home, tmp, env = process.env) {
   env.TMPDIR = tmp;
   env.TEMP = tmp;
   env.TMP = tmp;
+  noAutoMaintenance(env);
+}
+
+/** The git settings a test run adds: automatic maintenance off. */
+const NO_AUTO_MAINTENANCE = [
+  ['maintenance.auto', 'false'],
+  ['gc.auto', '0'],
+];
+
+/**
+ * Turns git's automatic maintenance off for the git processes that inherit
+ * the run's environment, through git's GIT_CONFIG_* settings (after any the
+ * environment already has). After a commit, git starts a detached
+ * `git maintenance run --auto` that writes a lock file in .git/objects and
+ * removes it after the command returns, so a test that copies or removes a
+ * fixture repository at that moment can lose a file mid-copy (ENOENT). A
+ * setting is added unless the environment's last entry for its key already
+ * holds the same value, so an earlier `maintenance.auto=true` is overridden
+ * and nothing is added twice. Not reached: the `git-receive-pack` that a push
+ * into a local repository starts (git clears GIT_CONFIG_COUNT for it), and a
+ * command's own `-c maintenance.auto=true`.
+ * @param {Record<string, string | undefined>} env
+ */
+export function noAutoMaintenance(env) {
+  const count = Number.parseInt(env.GIT_CONFIG_COUNT ?? '', 10) || 0;
+  // The last entry for a key wins, so only that one tells what git uses.
+  const current = new Map();
+  for (let i = 0; i < count; i += 1) {
+    current.set(env[`GIT_CONFIG_KEY_${i}`], env[`GIT_CONFIG_VALUE_${i}`]);
+  }
+  let next = count;
+  for (const [key, value] of NO_AUTO_MAINTENANCE) {
+    if (current.get(key) === value) continue;
+    env[`GIT_CONFIG_KEY_${next}`] = key;
+    env[`GIT_CONFIG_VALUE_${next}`] = value;
+    next += 1;
+  }
+  env.GIT_CONFIG_COUNT = String(next);
 }
 
 /**
