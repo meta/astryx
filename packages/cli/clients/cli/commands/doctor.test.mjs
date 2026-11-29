@@ -469,6 +469,45 @@ describe('doctor — command', () => {
 describe('doctor — text output mirrors the JSON', () => {
   const TOKEN = {pass: '[ok]', warn: '[warn]', fail: '[fail]', info: '[info]'};
 
+  // The test compares two doctor runs. The newest-release check reads the
+  // update state in the per-user folders, and every test worker shares the
+  // run's home folder, so another worker can change that state between the
+  // two runs. Each run here reads a home folder of its own.
+  const HOME_KEYS = [
+    'HOME',
+    'USERPROFILE',
+    'XDG_CONFIG_HOME',
+    'XDG_CACHE_HOME',
+    'XDG_DATA_HOME',
+    'XDG_STATE_HOME',
+    'APPDATA',
+    'LOCALAPPDATA',
+  ];
+  /** @type {Record<string, string | undefined>} */
+  let savedHome = {};
+  let ownHome = '';
+  beforeEach(() => {
+    savedHome = Object.fromEntries(
+      HOME_KEYS.map(key => [key, process.env[key]]),
+    );
+    ownHome = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-doctor-home-'));
+    process.env.HOME = ownHome;
+    process.env.USERPROFILE = ownHome;
+    process.env.XDG_CONFIG_HOME = path.join(ownHome, '.config');
+    process.env.XDG_CACHE_HOME = path.join(ownHome, '.cache');
+    process.env.XDG_DATA_HOME = path.join(ownHome, '.local', 'share');
+    process.env.XDG_STATE_HOME = path.join(ownHome, '.local', 'state');
+    process.env.APPDATA = path.join(ownHome, 'AppData', 'Roaming');
+    process.env.LOCALAPPDATA = path.join(ownHome, 'AppData', 'Local');
+  });
+  afterEach(() => {
+    for (const [key, value] of Object.entries(savedHome)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    fs.rmSync(ownHome, {recursive: true, force: true});
+  });
+
   it('prints each check on one line, every field in legend order, and the summary on one line', async () => {
     const prevCwd = process.cwd();
     const prevExit = process.exitCode;
