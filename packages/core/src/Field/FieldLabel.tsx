@@ -31,6 +31,7 @@ import {
 import {renderIconSlot} from '../Icon/Icon';
 import type {IconType} from '../Icon';
 import {InfoTip} from '../InfoTip/InfoTip';
+import {Text} from '../Text/Text';
 import {themeProps} from '../utils/themeProps';
 import {withTextDirection} from '../utils/textDirection';
 import {useInputContainer} from '../hooks/useInputContainer';
@@ -383,17 +384,30 @@ export function FieldLabel({
         isLabelHidden && styles.labelGroupHidden,
       )}>
       {labelWithHelp}
-      <span
-        ref={forwardsDescriptionClick ? descriptionRef : undefined}
-        id={descriptionID}
-        {...(forwardsDescriptionClick ? descriptionClickProps : undefined)}
-        {...stylex.props(
-          styles.description,
-          forwardsDescriptionClick && styles.descriptionClickable,
-          isLabelHidden && styles.srOnly,
-        )}>
-        {descriptionText}
-      </span>
+      {isLabelHidden ? (
+        <span
+          ref={forwardsDescriptionClick ? descriptionRef : undefined}
+          id={descriptionID}
+          {...(forwardsDescriptionClick ? descriptionClickProps : undefined)}
+          {...stylex.props(
+            styles.description,
+            forwardsDescriptionClick && styles.descriptionClickable,
+            styles.srOnly,
+          )}>
+          {descriptionText}
+        </span>
+      ) : (
+        <Text
+          ref={forwardsDescriptionClick ? descriptionRef : undefined}
+          type="supporting"
+          id={descriptionID}
+          {...(forwardsDescriptionClick ? descriptionClickProps : undefined)}
+          xstyle={
+            forwardsDescriptionClick ? styles.descriptionClickable : undefined
+          }>
+          {descriptionText}
+        </Text>
+      )}
     </div>
   );
 }
