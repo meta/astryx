@@ -5,10 +5,12 @@ import type {Meta, StoryObj} from '@storybook/react';
 import {
   Table,
   pixel,
+  useTableRowsVirtualization,
   useTableSelection,
   useTableStickyColumns,
   type TableColumn,
 } from '@astryxdesign/core/Table';
+import {VStack} from '@astryxdesign/core/Layout';
 import {
   useTableHeatmapColumns,
   type TableHeatmapColumn,
@@ -181,6 +183,51 @@ export const PinnedAndSelected: Story = {
           plugins={{selection, sticky, heatmap}}
         />
       </div>
+    );
+  },
+};
+
+interface Store extends Record<string, unknown> {
+  id: string;
+  store: string;
+  sales: number;
+}
+
+const stores: Store[] = Array.from({length: 1000}, (_, index) => ({
+  id: String(index),
+  store: `Store ${index + 1}`,
+  sales: (index * 37) % 101,
+}));
+
+const storeColumns: TableColumn<Store>[] = [
+  {key: 'store', header: 'Store', width: pixel(160)},
+  {key: 'sales', header: 'Sales', width: pixel(120), align: 'end'},
+];
+
+const SALES: Record<string, TableHeatmapColumn<Store>> = {sales: {}};
+
+/**
+ * 1,000 rows with row windowing, so cells truncate their text. The scale runs
+ * over every row, not only the mounted ones.
+ */
+export const Windowed: Story = {
+  render: function Render() {
+    const heatmap = useTableHeatmapColumns({data: stores, columns: SALES});
+    const virtualization = useTableRowsVirtualization({
+      rowHeight: 40,
+      initialViewportHeight: 320,
+    });
+    return (
+      <VStack height={320} width={320}>
+        <Table
+          data={stores}
+          columns={storeColumns}
+          idKey="id"
+          aria-label="Sales by store"
+          plugins={{heatmap}}
+          virtualization={virtualization}
+        />
+      </VStack>
     );
   },
 };

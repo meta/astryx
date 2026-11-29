@@ -61,9 +61,10 @@ export interface UseTableHeatmapColumnsOptions<T> {
 }
 
 /**
- * The first band of each ramp that needs light text. Every band reaches
- * 4.5:1 with the text it takes; the data ramps are the same in light and
- * dark mode, so one choice holds in both.
+ * The first band of each ramp that needs light text. With the default
+ * `--color-on-light` and `--color-on-dark`, every band reaches 4.5:1 with the
+ * text it takes, in both modes. Only the gray ramp changes in dark mode, and
+ * its bands keep the same text.
  */
 const FIRST_DARK_BAND: Record<TableHeatmapRamp, TableHeatmapBand> = {
   blue: 4,
@@ -98,10 +99,13 @@ const styles = stylex.create({
   // A heat cell keeps its band colour in every row state, so its text keeps
   // its contrast. A pinned column paints `--table-sticky-background` as its
   // opaque base and replays the row's `--table-row-overlay` over it; a heat
-  // cell sets the base to its band and clears the overlay.
+  // cell sets the base to its band and clears the overlay. A truncating cell
+  // wraps its value in Text, which reads `--color-text-primary`, so the cell
+  // sets that token to its text colour too.
   fill: (background: string, text: string) => ({
     backgroundColor: background,
     color: text,
+    '--color-text-primary': text,
     '--table-sticky-background': background,
     '--table-row-overlay': 'transparent',
   }),

@@ -58,7 +58,7 @@ export default {
         criterion: '1.4.3 Contrast (Minimum)',
         requirement: '4.5:1',
         description:
-          'Each band of every ramp takes black text (--color-on-light) or white text (--color-on-dark), whichever reaches 4.5:1 on that band. The lowest pair is 4.70:1 (white on pink 4 and shamrock 4). The data ramps keep their colors in light and dark mode, so the same pairs hold in both.',
+          'Each band of every ramp takes --color-on-light or --color-on-dark text, in wrapped and truncated cells. With the default tokens, that text reaches 4.5:1 on every band in light and dark mode; the lowest pair is 4.70:1 (white on pink 4 and shamrock 4). A theme that softens --color-on-light or --color-on-dark can fall below 4.5:1 on middle bands, so check the bands you use against your theme.',
         states: ['light mode', 'dark mode'],
       },
       {

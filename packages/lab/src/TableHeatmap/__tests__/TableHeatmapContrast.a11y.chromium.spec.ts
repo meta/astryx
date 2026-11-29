@@ -5,8 +5,8 @@
  * @file TableHeatmapContrast.a11y.chromium.spec.ts
  * @input The built Lab/TableHeatmapColumns stories in real Chromium
  * @output Evidence that every heat cell's text reaches 4.5:1 on the color
- *   the cell shows, in light and dark mode, in a selected row and in a
- *   pinned column
+ *   the cell shows, in light and dark mode, in a selected row, in a pinned
+ *   column and in a windowed table whose cells truncate
  * @position Browser binding for the heat cell contrast. The text color and
  *   the band come from resolved theme tokens, and a pinned cell paints the
  *   row's state on a layer over its base, so only a real engine shows the
@@ -52,8 +52,9 @@ async function openStory(
 }
 
 /**
- * Each heat cell's contrast: its text color against its own background with
- * the layer a pinned cell paints over it (`::before`) composited on top.
+ * Each heat cell's contrast: the color of the element that holds its text
+ * against the cell's background, with the layer a pinned cell paints over it
+ * (`::before`) composited on top.
  */
 async function readHeatCells(page: Page): Promise<HeatCellReading[]> {
   return page.evaluate(() => {
@@ -89,7 +90,12 @@ async function readHeatCells(page: Page): Promise<HeatCellReading[]> {
             i < 3 ? top[i] * top[3] + c * (1 - top[3]) : 1,
           );
         }
-        const text = parse(getComputedStyle(cell).color);
+        // A truncating cell wraps its value in Text; measure that element.
+        const holder =
+          Array.from(cell.querySelectorAll<HTMLElement>('*'))
+            .filter(element => element.textContent === cell.textContent)
+            .pop() ?? cell;
+        const text = parse(getComputedStyle(holder).color);
         const [high, low] = [luminance(base), luminance(text)].sort(
           (x, y) => y - x,
         );
@@ -119,6 +125,22 @@ for (const [mode, globals] of [
       expect(new Set(cells.map(cell => cell.background)).size).toBe(45);
       for (const cell of cells) {
         expect(cell.ratio, `band value ${cell.text}`).toBeGreaterThanOrEqual(
+          MIN_CONTRAST,
+        );
+      }
+    });
+
+    test('a windowed table, whose cells truncate, keeps the contrast', async ({
+      page,
+    }) => {
+      await openStory(page, 'windowed', globals);
+      const cells = await readHeatCells(page);
+      expect(cells.length).toBeGreaterThan(5);
+      expect(
+        await page.locator('#storybook-root td span').count(),
+      ).toBeGreaterThan(0);
+      for (const cell of cells) {
+        expect(cell.ratio, `value ${cell.text}`).toBeGreaterThanOrEqual(
           MIN_CONTRAST,
         );
       }
