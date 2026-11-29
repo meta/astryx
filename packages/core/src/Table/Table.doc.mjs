@@ -27,6 +27,18 @@ const anatomy = [
       'Cell that identifies one column and may contain sorting or bulk-selection controls.',
   },
   {
+    name: 'Group header cell',
+    required: false,
+    description:
+      "Cell in a group header row that names a group of adjacent columns, from the columns' headerGroups.",
+  },
+  {
+    name: 'Group filler cell',
+    required: false,
+    description:
+      'Empty cell in a group header row above columns that have no group at that level.',
+  },
+  {
     name: 'Sort control',
     required: false,
     description:
@@ -212,7 +224,7 @@ export const docs = {
       name: 'columns',
       type: 'TableColumn<T>[]',
       description:
-        "Column definitions: each column has {key, header, width?, align?, renderCell?}, and Table has no onRowClick prop; the supported way to open a dialog, side panel or detail page from a row is a Link or Button in the row's main cell (renderCell) that opens it, and to show a row's details inline on a click anywhere on it, use useTableRowExpansion with hasRowClickExpansion; on a phone, column floors wider than the screen scroll sideways, so for a phone-first page also render one List with `hasDividers` (not a Card per item) and switch with a StyleX `display` rule under `@media` (Best practices). The `header` field sets the column heading text. If omitted, columns are auto-generated from data object keys. The `width` field is typed as `ColumnWidth` (not a number); use `proportional(n)` or `pixel(n)` helpers imported from `@astryxdesign/core/Table`. Omitting `width` keeps an equal flexible share with a compact 60px readability floor. To give one column a different floor, set `width: proportional(1, {minWidth: 80})`; its `minWidth` replaces the 60px floor for that column. Example: `width: pixel(120)` for 120px fixed, `width: proportional(1)` for a flexible column with a 120px default minimum.",
+        "Column definitions: each column has {key, header, width?, align?, renderCell?}, and Table has no onRowClick prop; the supported way to open a dialog, side panel or detail page from a row is a Link or Button in the row's main cell (renderCell) that opens it, and to show a row's details inline on a click anywhere on it, use useTableRowExpansion with hasRowClickExpansion; on a phone, column floors wider than the screen scroll sideways, so for a phone-first page also render one List with `hasDividers` (not a Card per item) and switch with a StyleX `display` rule under `@media` (Best practices). The `header` field sets the column heading text. If omitted, columns are auto-generated from data object keys. The `width` field is typed as `ColumnWidth` (not a number); use `proportional(n)` or `pixel(n)` helpers imported from `@astryxdesign/core/Table`. Omitting `width` keeps an equal flexible share with a compact 60px readability floor. To give one column a different floor, set `width: proportional(1, {minWidth: 80})`; its `minWidth` replaces the 60px floor for that column. Example: `width: pixel(120)` for 120px fixed, `width: proportional(1)` for a flexible column with a 120px default minimum. To put a header such as Q1 above several columns, give each of them `headerGroups: [{key: 'q1', header: 'Q1'}]` (outermost group first); adjacent columns with the same keys share one group header cell.",
     },
     {
       name: 'idKey',
@@ -440,6 +452,21 @@ const columns = [
   columns={columns}
   idKey="id"
 />;`,
+    },
+    {
+      label: 'Group columns under a shared header',
+      code: `const q1 = {key: 'q1', header: 'Q1'};
+const q2 = {key: 'q2', header: 'Q2'};
+
+const columns = [
+  {key: 'region', header: 'Region'},
+  {key: 'jan', header: 'Jan', headerGroups: [q1]},
+  {key: 'feb', header: 'Feb', headerGroups: [q1]},
+  {key: 'mar', header: 'Mar', headerGroups: [q1]},
+  {key: 'apr', header: 'Apr', headerGroups: [q2]},
+];
+
+<Table data={sales} columns={columns} idKey="id" />;`,
     },
   ],
 };

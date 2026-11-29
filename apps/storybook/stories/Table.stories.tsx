@@ -15,6 +15,8 @@ import {
   pixel,
   useTableSortable,
   useTableColumnResize,
+  useTableSelection,
+  useTableStickyColumns,
 } from '@astryxdesign/core/Table';
 import type {TableSortState} from '@astryxdesign/core/Table';
 import type {TableColumn} from '@astryxdesign/core/Table';
@@ -1308,6 +1310,172 @@ export const PropsTablePattern: Story = {
             dividers="rows"
           />
         </div>
+      </div>
+    );
+  },
+};
+
+interface QuarterSales extends Record<string, unknown> {
+  id: string;
+  region: string;
+  jan: number;
+  feb: number;
+  mar: number;
+  apr: number;
+  may: number;
+  total: number;
+}
+
+const quarterSales: QuarterSales[] = [
+  {
+    id: 'n',
+    region: 'North',
+    jan: 12,
+    feb: 18,
+    mar: 25,
+    apr: 31,
+    may: 28,
+    total: 114,
+  },
+  {
+    id: 's',
+    region: 'South',
+    jan: 41,
+    feb: 38,
+    mar: 44,
+    apr: 52,
+    may: 49,
+    total: 224,
+  },
+  {
+    id: 'e',
+    region: 'East',
+    jan: 63,
+    feb: 70,
+    mar: 58,
+    apr: 61,
+    may: 66,
+    total: 318,
+  },
+  {
+    id: 'w',
+    region: 'West',
+    jan: 80,
+    feb: 86,
+    mar: 91,
+    apr: 95,
+    may: 90,
+    total: 442,
+  },
+];
+
+const YEAR = {key: '2026', header: '2026'};
+const Q1 = {key: 'q1', header: 'Q1'};
+const Q2 = {key: 'q2', header: 'Q2'};
+
+const quarterColumns: TableColumn<QuarterSales>[] = [
+  {key: 'region', header: 'Region', width: pixel(120)},
+  {
+    key: 'jan',
+    header: 'Jan',
+    width: pixel(88),
+    align: 'end',
+    sortable: true,
+    headerGroups: [YEAR, Q1],
+  },
+  {
+    key: 'feb',
+    header: 'Feb',
+    width: pixel(88),
+    align: 'end',
+    headerGroups: [YEAR, Q1],
+  },
+  {
+    key: 'mar',
+    header: 'Mar',
+    width: pixel(88),
+    align: 'end',
+    headerGroups: [YEAR, Q1],
+  },
+  {
+    key: 'apr',
+    header: 'Apr',
+    width: pixel(88),
+    align: 'end',
+    headerGroups: [YEAR, Q2],
+  },
+  {
+    key: 'may',
+    header: 'May',
+    width: pixel(88),
+    align: 'end',
+    headerGroups: [YEAR, Q2],
+  },
+  {key: 'total', header: 'Total', width: pixel(96), align: 'end'},
+];
+
+/**
+ * Two levels of column header groups above the column headers. Region and
+ * Total have no group, so empty cells sit above them. The table pins Region
+ * and Total, sorts by Jan and selects rows; the sort and selection controls
+ * stay in the column header row.
+ */
+export const ColumnHeaderGroups: Story = {
+  args: {density: 'balanced', dividers: 'rows'},
+  render: function Render(args) {
+    const [sort, setSort] = useState<TableSortState>([
+      {sortKey: 'jan', direction: 'descending'},
+    ]);
+    const [selected, setSelected] = useState<ReadonlySet<string>>(
+      () => new Set(['e']),
+    );
+    const sortable = useTableSortable<QuarterSales>({
+      sort,
+      onSortChange: setSort,
+    });
+    const selection = useTableSelection<QuarterSales>({
+      getIsItemSelected: row => selected.has(row.id),
+      onSelectItem: ({item, isSelected}) =>
+        setSelected(current => {
+          const next = new Set(current);
+          if (isSelected) {
+            next.add(item.id);
+          } else {
+            next.delete(item.id);
+          }
+          return next;
+        }),
+      onSelectAll: ({isAllSelected}) =>
+        setSelected(
+          isAllSelected ? new Set(quarterSales.map(row => row.id)) : new Set(),
+        ),
+      getIsAllSelected: () => selected.size === quarterSales.length,
+      getIsIndeterminate: () =>
+        selected.size > 0 && selected.size < quarterSales.length,
+    });
+    const sticky = useTableStickyColumns<QuarterSales>({
+      startKeys: ['region'],
+      endKeys: ['total'],
+    });
+    const rows = [...quarterSales].sort((a, b) => {
+      const [entry] = sort;
+      if (entry == null) {
+        return 0;
+      }
+      const key = entry.sortKey as keyof QuarterSales;
+      const order = Number(a[key]) - Number(b[key]);
+      return entry.direction === 'ascending' ? order : -order;
+    });
+    return (
+      <div style={{maxWidth: 560}}>
+        <Table
+          {...args}
+          data={rows}
+          columns={quarterColumns}
+          idKey="id"
+          aria-label="Sales by month"
+          plugins={{sort: sortable, selection, sticky}}
+        />
       </div>
     );
   },

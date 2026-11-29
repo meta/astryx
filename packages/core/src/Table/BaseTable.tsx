@@ -80,6 +80,12 @@ import {TableRow} from './TableRow';
 import {TableCell} from './TableCell';
 import {TableHeaderCell} from './TableHeaderCell';
 import {TableHeader} from './TableHeader';
+import {
+  countHeaderGroupLevels,
+  planHeaderGroupRows,
+  TableHeaderFillerCell,
+} from './tableHeaderGroups';
+import {pinHeaderSpan, resolvePinnedColumnRuns} from './tablePinnedColumnRuns';
 import {TableBody} from './TableBody';
 import {
   bodyRowPlacement,
@@ -714,7 +720,26 @@ function BaseTableInner<T extends Record<string, unknown>>({
   // Every render with the same columns gets one array, so a render React
   // discards cannot leave another. No state or ref is written during render.
   const resolvedColumns = internByIdentity(transformedColumns);
-  const headerRowCount = mode === 'data' && resolvedColumns.length > 0 ? 1 : 0;
+  const headerGroupLevels = useMemo(
+    () => countHeaderGroupLevels(resolvedColumns),
+    [resolvedColumns],
+  );
+  const headerRowCount =
+    mode === 'data' && resolvedColumns.length > 0 ? headerGroupLevels + 1 : 0;
+  // A group cell never spans a pinned edge, so its pinned part can stick.
+  const headerGroupRows = useMemo(() => {
+    if (headerGroupLevels === 0) {
+      return [];
+    }
+    const {startCount, endCount} = resolvePinnedColumnRuns(
+      plugins,
+      resolvedColumns,
+    );
+    return planHeaderGroupRows(
+      resolvedColumns,
+      new Set([startCount, resolvedColumns.length - endCount]),
+    );
+  }, [headerGroupLevels, plugins, resolvedColumns]);
   const {
     rows: rowsCapability,
     columns: columnsConfig,
@@ -910,6 +935,11 @@ function BaseTableInner<T extends Record<string, unknown>>({
     columnLayout: TableColumnLayout | undefined,
     columnFocusProps?: TableColumnFocusProps,
   ): ReactNode => {
+    // With group header rows above it, the column header row is not the first
+    // row, and fixed layout sizes columns from the first row. Each `col` then
+    // carries its column header's width.
+    const columnWidths: (string | number | undefined)[] = [];
+
     // --- Plugin pipeline: header cells ---
     const renderHeaderCell = (col: TableColumn<T>, columnIndex: number) => {
       const headerContent = col.header ?? col.key;
@@ -959,6 +989,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
         ...cellRenderProps.htmlProps,
         style: existingStyle ? {...widthStyle, ...existingStyle} : widthStyle,
       };
+      columnWidths[columnIndex] = mergedHtmlProps.style.width;
 
       // Resolve header content from slots — plugins write to named slots
       // to avoid conflicts (e.g. sort writes `after`, resize writes `overlay`)
@@ -1064,6 +1095,41 @@ function BaseTableInner<T extends Record<string, unknown>>({
         ? resolvedColumns.map(renderHeaderCell)
         : columnLayout.mapColumns(resolvedColumns, renderHeaderCell);
 
+    const groupHeaderRows = headerGroupRows.map(({level, cells}) => (
+      <RowComponent
+        key={`\u0000group:${level}`}
+        aria-rowindex={windowPlan.isWindowed ? level + 1 : undefined}
+        isHeaderRow>
+        {cells.map(cell => {
+          const cellProps = pinHeaderSpan(
+            plugins,
+            {
+              htmlProps: {colSpan: cell.end - cell.start},
+              xstyle: [],
+            },
+            cell.start,
+            cell.end - 1,
+            resolvedColumns,
+          );
+          return cell.kind === 'filler' ? (
+            <TableHeaderFillerCell
+              key={cell.start}
+              htmlProps={cellProps.htmlProps}
+              xstyle={cellProps.xstyle}
+            />
+          ) : (
+            <HeaderCellComponent
+              key={cell.start}
+              {...cellProps.htmlProps}
+              scope="colgroup"
+              xstyle={cellProps.xstyle}>
+              {cell.header}
+            </HeaderCellComponent>
+          );
+        })}
+      </RowComponent>
+    ));
+
     // --- Plugin pipeline: header row ---
     const headerRowRenderProps = applyPlugins(
       plugins,
@@ -1148,13 +1214,24 @@ function BaseTableInner<T extends Record<string, unknown>>({
           children
         ) : (
           <>
+            {hasColumns && groupHeaderRows.length > 0 && (
+              <colgroup>
+                {resolvedColumns.map((column, columnIndex) => (
+                  <col
+                    key={column.key}
+                    style={{width: columnWidths[columnIndex]}}
+                  />
+                ))}
+              </colgroup>
+            )}
             {hasColumns && (
               <TableHeader>
+                {groupHeaderRows}
                 <RowComponent
                   {...headerRowRenderProps.htmlProps}
                   aria-rowindex={
                     windowPlan.isWindowed
-                      ? 1
+                      ? headerRowCount
                       : headerRowRenderProps.htmlProps['aria-rowindex']
                   }
                   isHeaderRow
@@ -1267,7 +1344,11 @@ function BaseTableInner<T extends Record<string, unknown>>({
       <ColumnWindow
         capability={columnsConfig}
         input={{
-          fallbackReason: sharedFallbackReason,
+          fallbackReason:
+            sharedFallbackReason ??
+            (headerGroupLevels > 0
+              ? 'column header groups need every column mounted'
+              : undefined),
           hasFixedHeightColumns,
           columns: sizedColumns,
           plugins,
