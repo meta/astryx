@@ -8,7 +8,8 @@
  * @output onClick, onMouseUp and onPointerDown handlers for the container;
  *   INTERACTIVE_SELECTORS list; hasInteractiveAncestor, pressBelongsToControl
  *   and the shared innermostInteractive walk; the internal useClickableContainerProxy, the
- *   handlers without the marker
+ *   handlers without the marker, and delegatePressToRow, which gives a press
+ *   on a delegated control to its row
  * @position Core hook for clickable containers with nested interactive
  *   elements. A click on a nested button or link does not run the card's
  *   action. A mouse or pen press there shows no press on the card, and so
@@ -38,6 +39,7 @@ import {isLayerSurface} from '../Layer/layerSurfacePress';
 import {isSafeUrl} from '../utils/safeUrl';
 import {cancelPress} from '../utils/pressFeedback';
 import {subscribeInput} from '../utils/inputStream';
+import {setPressDelegate} from '../privateAttributes/pressDelegate.stylex';
 
 /**
  * The attribute this hook sets on the container it makes clickable. A click
@@ -189,6 +191,23 @@ function markNestedPress(container: HTMLElement): void {
       stop();
     }
   }
+}
+
+/**
+ * Makes a press on `control`, the control a row delegates to, the row's
+ * press: it activates the row, so the row paints it and the control does not
+ * (`architecture:press-feedback` INV7). The press controller paints the row
+ * for a finger. For a mouse or a pen, the control's `:active` paint gives way
+ * to its rest paint, and the row's own `:active` paint shows. Returns the
+ * cleanup. Not part of the package's public API.
+ */
+export function delegatePressToRow(control: HTMLElement): () => void {
+  setPressDelegate(control, true);
+  control.style.setProperty(NESTED_PRESS_PAINT, 'var(--_nested-press-rest)');
+  return () => {
+    setPressDelegate(control, false);
+    control.style.removeProperty(NESTED_PRESS_PAINT);
+  };
 }
 
 /**

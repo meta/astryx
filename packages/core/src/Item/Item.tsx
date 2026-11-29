@@ -66,6 +66,7 @@ import {computeTargetAndRel} from '../Link/computeTargetAndRel';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import {
   cancelNestedPress,
+  delegatePressToRow,
   pressBelongsToControl,
   PRESSABLE_CONTAINER_ATTRIBUTE,
   useClickableContainerProxy,
@@ -820,6 +821,17 @@ export function Item({
         control.removeAttribute('aria-current');
       }
     };
+  });
+
+  // Syncs the caller's delegated control with the row's press: a press on it
+  // is the row's, so the row paints it and the control does not. The row
+  // marks the control on each commit while the row takes presses.
+  useIsomorphicLayoutEffect(() => {
+    const control = interactiveRef?.current;
+    if (!isDelegate || isDisabled || control == null) {
+      return;
+    }
+    return delegatePressToRow(control);
   });
 
   // The description element's id, published through ItemDescriptionContext so a

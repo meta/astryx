@@ -64,6 +64,7 @@ import {isInsideScrollView} from './scrollView';
 import {msSinceInput} from './inputAge';
 import {TOUCH_QUERY} from './touchPresentation';
 import {pressBoxesIn} from '../privateAttributes/pressBox.stylex';
+import {pressDelegateRow} from '../privateAttributes/pressDelegate.stylex';
 import {isPrimaryClick} from './primaryClick';
 import {holdsPressThroughDrag} from '../privateAttributes/pressHoldsDrag.stylex';
 import {isTrackedByGroup} from '../privateAttributes/pressGroupItem.stylex';
@@ -402,7 +403,11 @@ function surfaceAt(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof Element)) {
     return null;
   }
-  const found = target.closest(`[${PRESSABLE_ATTRIBUTE}]`);
+  const marked = target.closest(`[${PRESSABLE_ATTRIBUTE}]`);
+  // A press on the control a row delegates to is the row's press, so the row
+  // paints it (privateAttributes/pressDelegate.stylex.ts).
+  const found =
+    marked instanceof Element ? (pressDelegateRow(marked) ?? marked) : marked;
   // A held surface (an open swipe row) is read as a disabled one: it takes
   // the press and paints nothing (privateAttributes/pressHeld.stylex.ts).
   if (
@@ -518,7 +523,7 @@ function paintsFinePointerPress(surface: Element): boolean {
  * The surface a mouse button's or the Space key's press paints, if any: the
  * innermost marked surface, outside a menu and off a tracked action. A key's
  * press paints only a focused element that is itself the surface, as
- * `:active` does.
+ * `:active` does, or the row it is the delegated control of.
  */
 function buttonSurfaceAt(
   target: EventTarget | null,
@@ -532,7 +537,11 @@ function buttonSurfaceAt(
   if (pointerId != null && isTrackedByGroup(element, 'mouse')) {
     return null;
   }
-  if (pointerId == null && element !== target) {
+  if (
+    pointerId == null &&
+    element !== target &&
+    !(target instanceof Element && pressDelegateRow(target) === element)
+  ) {
     return null;
   }
   return element;
