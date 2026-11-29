@@ -385,6 +385,36 @@ describe('Table column header groups', () => {
     expect(pinnedEnd.style.insetInlineEnd).toBe('0px');
   });
 
+  it('pins a part over two end-pinned columns at its last column', () => {
+    const q2 = {key: 'q2', header: 'Q2'};
+    const columns: TableColumn<Sale>[] = [
+      {key: 'region', header: 'Region', width: pixel(120)},
+      {key: 'jan', header: 'Jan', width: pixel(100)},
+      {key: 'apr', header: 'Apr', width: pixel(100), headerGroups: [q2]},
+      {key: 'total', header: 'Total', width: pixel(100), headerGroups: [q2]},
+    ];
+    function Pinned() {
+      const sticky = useTableStickyColumns<Sale>({endKeys: ['apr', 'total']});
+      return (
+        <GroupedTable
+          data={sales}
+          columns={columns}
+          aria-label="Sales"
+          plugins={{sticky}}
+        />
+      );
+    }
+    render(<Pinned />);
+    const [groups, header] = headerRows();
+    expect(describeRow(groups)).toEqual(['/td/2', 'Q2/th/2']);
+    const part = groups.cells[1];
+    expect(part.style.position).toBe('sticky');
+    // The end run pins from the end: the part takes its last column's
+    // offset, not the 100px offset of its first column.
+    expect(header.cells[2].style.insetInlineEnd).toBe('100px');
+    expect(part.style.insetInlineEnd).toBe('0px');
+  });
+
   it('pins a filler above a pinned column', () => {
     function Pinned() {
       const sticky = useTableStickyColumns<Sale>({startKeys: ['region']});
