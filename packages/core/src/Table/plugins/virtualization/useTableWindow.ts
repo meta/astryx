@@ -474,10 +474,12 @@ export function useTableWindow<T>({
     isPositiveFinite(snapshot.viewportHeight) &&
     snapshot.viewportHeight + 1 >= snapshot.startOffset + plan.totalHeight;
   const [warnings] = useState(createDevWarnings);
+  // Reruns when the measured height changes: a sized parent can lose its
+  // height while every row still shows.
   useEffect(() => {
-    // Development diagnostic: only a scroll area exactly as tall as its
-    // content means the parent gives no height. A sized parent with room
-    // leaves space below, and one that clips the Load more row scrolls.
+    // Development diagnostic: only a scroll area exactly as tall as what its
+    // content box holds means the parent gives no height. A sized parent with
+    // room leaves space below, and one that clips the Load more row scrolls.
     const area = viewport.current;
     const content = area?.firstElementChild;
     if (
@@ -488,12 +490,17 @@ export function useTableWindow<T>({
     ) {
       return;
     }
-    if (
-      Math.abs(content.getBoundingClientRect().height - area.clientHeight) <= 1
-    ) {
+    // The content box itself can stretch to a sized area, as the loading
+    // plugin's grid does, so add up what it holds. offsetHeight is in the
+    // same untransformed pixels as clientHeight.
+    let held = 0;
+    for (const child of Array.from(content.children)) {
+      held += (child as HTMLElement).offsetHeight || 0;
+    }
+    if (Math.abs(held - area.clientHeight) <= 1) {
       warnings('Table', UNBOUNDED_PARENT_MESSAGE);
     }
-  }, [showsEveryRow, viewport, warnings]);
+  }, [showsEveryRow, snapshot.viewportHeight, viewport, warnings]);
 
   const totalHeight = plan?.totalHeight ?? 0;
   const revision = snapshot.revision;
