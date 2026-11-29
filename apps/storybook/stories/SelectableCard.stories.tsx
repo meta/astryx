@@ -233,6 +233,7 @@ export const WithNestedButton: Story = {
 };
 
 export const Disabled: Story = {
+  tags: ['visual-baseline'],
   render: () => (
     <HStack gap={3}>
       <SelectableCard
