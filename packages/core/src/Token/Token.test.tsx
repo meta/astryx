@@ -451,7 +451,8 @@ describe('Token accessibility', () => {
       const anchor = anchorOf(label);
       expect(anchor, label).toHaveAttribute('aria-disabled', 'true');
       expect(anchor, label).not.toHaveAttribute('href');
-      expect(anchor, label).not.toHaveAttribute('tabindex');
+      // Focusable, as a disabled control stays, but out of the tab order.
+      expect(anchor, label).toHaveAttribute('tabindex', '-1');
       expect(await tabStops(), label).not.toContain(anchor);
     }
   });

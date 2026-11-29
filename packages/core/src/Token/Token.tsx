@@ -453,8 +453,9 @@ export function Token({
         role="link"
         aria-disabled={true}
         // Disabling keeps the tab order. A destination the shared link
-        // component rejects renders with no tab stop, so it gets none here.
-        tabIndex={isSafeDestination(href) ? 0 : undefined}
+        // component rejects has no tab stop, so the anchor stays focusable
+        // but out of the tab order.
+        tabIndex={isSafeDestination(href) ? 0 : -1}
         {...mergeProps(
           themeProps('token', {color, size, disabled: 'disabled'}),
           focusOutlineProps.focusVisible(
