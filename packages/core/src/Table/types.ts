@@ -230,11 +230,11 @@ export interface TableColumn<T extends Record<string, unknown>> {
    */
   renderCell?: (item: T) => ReactNode;
   /**
-   * The groups above this column, from the outermost to the innermost. Table
-   * adds one header row for each level above the column headers. Adjacent
-   * columns that list the same key at a level, under the same outer groups,
-   * share one group header cell. The innermost group sits directly above the
-   * column header.
+   * The groups above this column, from the outermost to the innermost. With
+   * the `useTableHeaderGroups` plugin, Table adds one header row for each
+   * level above the column headers. Adjacent columns that list the same key
+   * at a level, under the same outer groups, share one group header cell. The
+   * innermost group sits directly above the column header.
    *
    * @example
    * ```
