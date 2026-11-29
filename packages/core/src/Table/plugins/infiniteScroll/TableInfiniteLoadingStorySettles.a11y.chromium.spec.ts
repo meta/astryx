@@ -67,7 +67,9 @@ test('the loading story settles without an error while the clock is held still',
   await page.clock.setFixedTime(new Date('2026-01-15T10:00:00Z'));
   const errors: string[] = [];
   page.on('console', message => {
-    if (message.type() === 'error') errors.push(message.text());
+    if (message.type() === 'error') {
+      errors.push(message.text());
+    }
   });
   await page.setViewportSize({width: 1280, height: 720});
   const started = performance.now();
