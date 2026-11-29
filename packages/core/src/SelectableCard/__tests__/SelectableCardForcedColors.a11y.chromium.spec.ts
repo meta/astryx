@@ -172,11 +172,12 @@ test('in forced colors a toggle moves no card', async ({page}) => {
       }),
     );
   const before = await boxes();
-  // The story selects only its first card; the second starts unselected.
-  const card = page.locator('.astryx-selectable-card').nth(1);
-  await expect(card).toHaveAttribute('data-selected', 'false');
-  await card.click();
+  // The story selects only its first card. Turning it off leaves no
+  // selected card, so a ring that took space would change the row's height.
+  const card = page.locator('.astryx-selectable-card').first();
   await expect(card).toHaveAttribute('data-selected', 'true');
+  await card.click();
+  await expect(card).toHaveAttribute('data-selected', 'false');
   expect(await boxes()).toEqual(before);
 });
 
