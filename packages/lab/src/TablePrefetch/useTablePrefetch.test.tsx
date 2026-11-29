@@ -1,0 +1,400 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+import {act, render, screen} from '@testing-library/react';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {
+  Table,
+  type BodyRowRenderProps,
+  type TableColumn,
+  type TablePlugin,
+} from '@astryxdesign/core/Table';
+import {
+  useTablePrefetch,
+  type TablePrefetchRequest,
+  type UseTablePrefetchOptions,
+} from './useTablePrefetch';
+
+type Row = {id: string; name: string; status: string};
+
+const rows: Row[] = [
+  {id: 'a', name: 'Ana', status: 'Open'},
+  {id: 'b', name: 'Bruno', status: 'Closed'},
+];
+
+const onOpen = vi.fn();
+
+const columns: TableColumn<Row>[] = [
+  {
+    key: 'name',
+    header: 'Name',
+    renderCell: row => (
+      <button type="button" onClick={() => onOpen(row.id)}>
+        {row.name}
+      </button>
+    ),
+  },
+  {key: 'status', header: 'Status'},
+];
+
+function Fixture({
+  hasIdKey = true,
+  extraPlugins = {},
+  data = rows,
+  ...options
+}: UseTablePrefetchOptions<Row> & {
+  hasIdKey?: boolean;
+  extraPlugins?: Record<string, TablePlugin<Row>>;
+  data?: Row[];
+}) {
+  const prefetch = useTablePrefetch<Row>(options);
+  return (
+    <Table
+      data={data}
+      columns={columns}
+      idKey={hasIdKey ? 'id' : undefined}
+      plugins={{...extraPlugins, prefetch}}
+    />
+  );
+}
+
+function pointer(
+  type: 'pointerover' | 'pointerout' | 'pointerdown',
+  target: Element,
+  {
+    pointerType = 'mouse',
+    relatedTarget = null,
+    button = 0,
+  }: {
+    pointerType?: string;
+    relatedTarget?: Element | null;
+    button?: number;
+  } = {},
+) {
+  const event = new MouseEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    relatedTarget,
+    button,
+  });
+  Object.defineProperty(event, 'pointerType', {value: pointerType});
+  act(() => {
+    target.dispatchEvent(event);
+  });
+}
+
+function cell(text: string): HTMLElement {
+  const element = screen.getByText(text).closest('td');
+  if (element == null) {
+    throw new Error(`no cell holds "${text}"`);
+  }
+  return element;
+}
+
+function advance(ms: number) {
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+}
+
+function request(
+  id: string,
+  trigger: TablePrefetchRequest<Row>['trigger'],
+  columnKey?: string,
+) {
+  return {
+    item: rows.find(row => row.id === id),
+    rowKey: id,
+    trigger,
+    ...(columnKey == null ? null : {columnKey}),
+  };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  onOpen.mockClear();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('useTablePrefetch', () => {
+  it('reports a row after the pointer rests on it for the delay', () => {
+    const onPrefetch = vi.fn();
+    render(<Fixture onPrefetch={onPrefetch} />);
+
+    pointer('pointerover', cell('Open'));
+    advance(149);
+    expect(onPrefetch).not.toHaveBeenCalled();
+    advance(1);
+    expect(onPrefetch).toHaveBeenCalledTimes(1);
+    expect(onPrefetch).toHaveBeenCalledWith(request('a', 'hover'));
+  });
+
+  it('cancels the report when the pointer leaves the row first', () => {
+    const onPrefetch = vi.fn();
+    render(<Fixture onPrefetch={onPrefetch} delay={100} />);
+
+    pointer('pointerover', cell('Open'));
+    advance(50);
+    pointer('pointerout', cell('Open'), {relatedTarget: document.body});
+    advance(500);
+    expect(onPrefetch).not.toHaveBeenCalled();
+  });
+
+  it('keeps one wait while the pointer moves between cells of a row', () => {
+    const onPrefetch = vi.fn();
+    render(<Fixture onPrefetch={onPrefetch} delay={100} />);
+
+    pointer('pointerover', cell('Open'));
+    advance(60);
+    pointer('pointerout', cell('Open'), {
+      relatedTarget: screen.getByText('Ana'),
+    });
+    pointer('pointerover', screen.getByText('Ana'));
+    advance(40);
+    expect(onPrefetch).toHaveBeenCalledTimes(1);
+    expect(onPrefetch).toHaveBeenCalledWith(request('a', 'hover'));
+  });
+
+  it('reports only the row the pointer rests on', () => {
+    const onPrefetch = vi.fn();
+    render(<Fixture onPrefetch={onPrefetch} delay={100} />);
+
+    pointer('pointerover', cell('Open'));
+    advance(60);
+    pointer('pointerout', cell('Open'), {relatedTarget: cell('Closed')});
+    pointer('pointerover', cell('Closed'));
+    advance(60);
+    expect(onPrefetch).not.toHaveBeenCalled();
+    advance(40);
+    expect(onPrefetch).toHaveBeenCalledTimes(1);
+    expect(onPrefetch).toHaveBeenCalledWith(request('b', 'hover'));
+  });
+
+  it('reports a press at once and does not report the same row again', () => {
+    const onPrefetch = vi.fn();
+    render(<Fixture onPrefetch={onPrefetch} />);
+
+    pointer('pointerover', cell('Open'));
+    pointer('pointerdown', cell('Open'));
+    expect(onPrefetch).toHaveBeenCalledTimes(1);
+    expect(onPrefetch).toHaveBeenCalledWith(request('a', 'press'));
+    advance(1000);
+    expect(onPrefetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not treat a touch or a secondary button as hover or press intent', () => {
+    const onPrefetch = vi.fn();
+    render(<Fixture onPrefetch={onPrefetch} />);
+
+    pointer('pointerover', cell('Open'), {pointerType: 'touch'});
+    advance(1000);
+    pointer('pointerdown', cell('Open'), {button: 2});
+    expect(onPrefetch).not.toHaveBeenCalled();
+
+    pointer('pointerdown', cell('Open'), {pointerType: 'touch'});
+    expect(onPrefetch).toHaveBeenCalledWith(request('a', 'press'));
+  });
+
+  it('reports a row when keyboard focus rests in it, and cancels on blur', () => {
+    const onPrefetch = vi.fn();
+    render(<Fixture onPrefetch={onPrefetch} delay={100} />);
+
+    act(() => screen.getByRole('button', {name: 'Ana'}).focus());
+    advance(50);
+    act(() => screen.getByRole('button', {name: 'Ana'}).blur());
+    advance(500);
+    expect(onPrefetch).not.toHaveBeenCalled();
+
+    act(() => screen.getByRole('button', {name: 'Bruno'}).focus());
+    advance(100);
+    expect(onPrefetch).toHaveBeenCalledTimes(1);
+    expect(onPrefetch).toHaveBeenCalledWith(request('b', 'focus'));
+  });
+
+  it('reports each data item once', () => {
+    const onPrefetch = vi.fn();
+    render(<Fixture onPrefetch={onPrefetch} hasIdKey={false} />);
+
+    for (let i = 0; i < 3; i++) {
+      pointer('pointerover', cell('Open'));
+      advance(200);
+      pointer('pointerout', cell('Open'), {relatedTarget: document.body});
+    }
+    pointer('pointerdown', cell('Open'));
+    expect(onPrefetch).toHaveBeenCalledTimes(1);
+    expect(onPrefetch).toHaveBeenCalledWith({
+      item: rows[0],
+      rowKey: 0,
+      trigger: 'hover',
+    });
+  });
+
+  it('reports a row again when the app replaces its data item', () => {
+    const onPrefetch = vi.fn();
+    const {rerender} = render(<Fixture onPrefetch={onPrefetch} />);
+
+    pointer('pointerdown', cell('Open'));
+    const updated = rows.map(row => ({...row, status: `${row.status} now`}));
+    rerender(<Fixture onPrefetch={onPrefetch} data={updated} />);
+    pointer('pointerdown', cell('Open now'));
+    expect(onPrefetch).toHaveBeenCalledTimes(2);
+    expect(onPrefetch).toHaveBeenLastCalledWith({
+      item: updated[0],
+      rowKey: 'a',
+      trigger: 'press',
+    });
+  });
+
+  it('reports a row again after its prefetch rejects or throws', async () => {
+    const onPrefetch = vi
+      .fn<(request: TablePrefetchRequest<Row>) => unknown>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementationOnce(() => {
+        throw new Error('no cache');
+      })
+      .mockResolvedValue(undefined);
+    render(<Fixture onPrefetch={onPrefetch} />);
+
+    pointer('pointerdown', cell('Open'));
+    await act(async () => {});
+    pointer('pointerdown', cell('Open'));
+    pointer('pointerdown', cell('Open'));
+    await act(async () => {});
+    pointer('pointerdown', cell('Open'));
+    expect(onPrefetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps activation and other handlers working', () => {
+    const onPrefetch = vi.fn(() => {
+      throw new Error('cache down');
+    });
+    const onTablePointerDown = vi.fn();
+    const other: TablePlugin<Row> = {
+      transformTable: props => ({
+        ...props,
+        htmlProps: {...props.htmlProps, onPointerDown: onTablePointerDown},
+      }),
+    };
+    render(<Fixture onPrefetch={onPrefetch} extraPlugins={{other}} />);
+
+    const button = screen.getByRole('button', {name: 'Ana'});
+    pointer('pointerdown', button);
+    act(() => button.click());
+    expect(onPrefetch).toHaveBeenCalledTimes(1);
+    expect(onTablePointerDown).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith('a');
+  });
+
+  it('reports each cell with its column key when the scope is cell', () => {
+    const onPrefetch = vi.fn();
+    render(<Fixture onPrefetch={onPrefetch} scope="cell" />);
+
+    pointer('pointerdown', screen.getByText('Ana'));
+    pointer('pointerdown', cell('Open'));
+    pointer('pointerdown', cell('Open'));
+    expect(onPrefetch.mock.calls).toEqual([
+      [request('a', 'press', 'name')],
+      [request('a', 'press', 'status')],
+    ]);
+  });
+
+  it('reports nothing for the row element itself when the scope is cell', () => {
+    const onPrefetch = vi.fn();
+    render(<Fixture onPrefetch={onPrefetch} scope="cell" />);
+
+    const row = cell('Open').closest('tr');
+    if (row == null) {
+      throw new Error('the Open cell has no row');
+    }
+    pointer('pointerdown', row);
+    expect(onPrefetch).not.toHaveBeenCalled();
+  });
+
+  it('drops a pending hover when a press reports the same row', async () => {
+    const onPrefetch = vi
+      .fn<(request: TablePrefetchRequest<Row>) => unknown>()
+      .mockRejectedValue(new Error('offline'));
+    render(<Fixture onPrefetch={onPrefetch} />);
+
+    pointer('pointerover', cell('Open'));
+    pointer('pointerdown', cell('Open'));
+    await act(async () => {});
+    advance(1000);
+    expect(onPrefetch).toHaveBeenCalledTimes(1);
+    expect(onPrefetch).toHaveBeenCalledWith(request('a', 'press'));
+  });
+
+  it('reports only a press when the person asks for reduced data', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query === '(prefers-reduced-data: reduce)',
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })),
+    );
+    const onPrefetch = vi.fn();
+    render(<Fixture onPrefetch={onPrefetch} />);
+
+    pointer('pointerover', cell('Open'));
+    act(() => screen.getByRole('button', {name: 'Bruno'}).focus());
+    advance(1000);
+    expect(onPrefetch).not.toHaveBeenCalled();
+    pointer('pointerdown', cell('Open'));
+    expect(onPrefetch).toHaveBeenCalledWith(request('a', 'press'));
+  });
+
+  it('reports only a press when the browser asks to save data', () => {
+    vi.stubGlobal('navigator', {...navigator, connection: {saveData: true}});
+    const onPrefetch = vi.fn();
+    render(<Fixture onPrefetch={onPrefetch} />);
+
+    pointer('pointerover', cell('Open'));
+    advance(1000);
+    expect(onPrefetch).not.toHaveBeenCalled();
+    pointer('pointerdown', cell('Open'));
+    expect(onPrefetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores the header and stops a pending report on unmount', () => {
+    const onPrefetch = vi.fn();
+    const {unmount} = render(<Fixture onPrefetch={onPrefetch} />);
+
+    pointer('pointerdown', screen.getByText('Status'));
+    pointer('pointerover', cell('Open'));
+    unmount();
+    advance(1000);
+    expect(onPrefetch).not.toHaveBeenCalled();
+  });
+
+  it('reports nothing while it is disabled', () => {
+    const onPrefetch = vi.fn();
+    render(<Fixture onPrefetch={onPrefetch} isEnabled={false} />);
+
+    pointer('pointerover', cell('Open'));
+    advance(1000);
+    pointer('pointerdown', cell('Open'));
+    expect(onPrefetch).not.toHaveBeenCalled();
+  });
+
+  it('adds no handler to a row', () => {
+    let plugin: TablePlugin<Row> | undefined;
+    function Probe() {
+      plugin = useTablePrefetch<Row>({onPrefetch: () => {}});
+      return null;
+    }
+    render(<Probe />);
+    const props: BodyRowRenderProps = {
+      htmlProps: {className: 'row'},
+      xstyle: [],
+      children: null,
+    };
+    const result = plugin?.transformBodyRow?.(props, rows[0], 0);
+    expect(result?.htmlProps).toBe(props.htmlProps);
+    expect(plugin?.transformBodyCell).toBeUndefined();
+  });
+});
