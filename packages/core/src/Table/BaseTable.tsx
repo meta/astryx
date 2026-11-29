@@ -1300,11 +1300,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
       <ColumnWindow
         capability={columnsConfig}
         input={{
-          fallbackReason:
-            sharedFallbackReason ??
-            (headerGroupLevels > 0
-              ? 'column header groups need every column mounted'
-              : undefined),
+          fallbackReason: sharedFallbackReason,
           hasFixedHeightColumns,
           columns: sizedColumns,
           plugins,

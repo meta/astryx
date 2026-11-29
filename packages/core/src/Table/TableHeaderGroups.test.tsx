@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {useState} from 'react';
-import {fireEvent, render, screen, within} from '@testing-library/react';
+import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
 import {Table, type TableProps} from './Table';
 import {useTableHeaderGroups} from './plugins/headerGroups/useTableHeaderGroups';
@@ -434,39 +434,177 @@ describe('Table column header groups', () => {
     expect(filler.style.insetInlineStart).toBe('0px');
   });
 
-  it('renders every column with a diagnostic while columns would window', () => {
-    const wide: TableColumn<Sale>[] = Array.from({length: 40}, (_, index) => ({
-      key: index === 0 ? 'region' : `c${index}`,
-      header: `C${index}`,
-      headerGroups: index === 0 ? undefined : [Q1],
-    }));
-    function Windowed() {
-      const columnsWindow = useTableColumnsVirtualization({
-        initialViewportWidth: 400,
-      });
-      return (
-        <GroupedTable
-          data={sales}
-          columns={wide}
-          idKey="id"
-          aria-label="Sales"
-          virtualization={columnsWindow}
-        />
-      );
-    }
+  it('lays out each group header row like the column header row while columns window', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       render(<Windowed />);
-      expect(
-        warn.mock.calls.some(call =>
-          String(call[0]).includes('column header groups'),
-        ),
-      ).toBe(true);
+      expect(warn).not.toHaveBeenCalled();
       const [groups, columns] = headerRows();
-      expect(columns.cells).toHaveLength(40);
-      expect(describeRow(groups)).toEqual(['/td/1', 'Q1/th/39']);
+      // Pinned c0, mounted c1-c5, one spacer for c6-c38, pinned c39.
+      expect(columns.cells).toHaveLength(8);
+      const spacer = columns.cells[6];
+      expect(spacer).toHaveAttribute('aria-hidden', 'true');
+      expect(describeRow(groups)).toEqual([
+        '/td/1',
+        'G0/th/4',
+        'G1/th/1',
+        '/td/1',
+        'G9/th/1',
+      ]);
+      const groupSpacer = groups.cells[3];
+      expect(groupSpacer).toHaveAttribute('aria-hidden', 'true');
+      expect(groupSpacer.getAttribute('style')).toBe(
+        spacer.getAttribute('style'),
+      );
+      expect(
+        Array.from(groups.cells).map(cell =>
+          cell.getAttribute('aria-colindex'),
+        ),
+      ).toEqual(['1', '2', '6', null, '40']);
+      expect(groups.cells[4].style.insetInlineEnd).toBe('0px');
+      const cols = Array.from(
+        screen
+          .getByRole('table')
+          .querySelectorAll<HTMLTableColElement>(':scope > colgroup > col'),
+      );
+      expect(cols.map(col => col.style.width)).toEqual([
+        '100px',
+        '100px',
+        '100px',
+        '100px',
+        '100px',
+        '100px',
+        '',
+        '100px',
+      ]);
+      // A spacer's col takes the width it stands for, as its cell does.
+      expect(cols[6].getAttribute('style')).toContain('3300px');
     } finally {
       warn.mockRestore();
     }
   });
+
+  it('keeps both spacers in a group header row scrolled to the middle', async () => {
+    const restore = measureViewport({width: 500, scrollLeft: 2000});
+    try {
+      render(<Windowed />);
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+      const [groups, columns] = headerRows();
+      const isSpacer = (cell: HTMLTableCellElement) =>
+        cell.getAttribute('aria-hidden') === 'true';
+      const columnSpacers = Array.from(columns.cells).filter(isSpacer);
+      const groupSpacers = Array.from(groups.cells).filter(isSpacer);
+      expect(columnSpacers).toHaveLength(2);
+      expect(groupSpacers.map(cell => cell.getAttribute('style'))).toEqual(
+        columnSpacers.map(cell => cell.getAttribute('style')),
+      );
+      // Between and beside the spacers, the group parts span exactly the
+      // cells of the column header row, and each part starts at a column.
+      const spans = (row: HTMLTableRowElement) =>
+        Array.from(row.cells).map(cell =>
+          isSpacer(cell) ? 'spacer' : cell.colSpan,
+        );
+      const runs = (list: (number | 'spacer')[]) =>
+        list
+          .join(',')
+          .split('spacer')
+          .map(run =>
+            run
+              .split(',')
+              .filter(Boolean)
+              .reduce((sum, span) => sum + Number(span), 0),
+          );
+      expect(runs(spans(groups))).toEqual(runs(spans(columns)));
+      const columnIndexes = Array.from(columns.cells).map(cell =>
+        cell.getAttribute('aria-colindex'),
+      );
+      for (const cell of Array.from(groups.cells).filter(
+        cell => !isSpacer(cell),
+      )) {
+        expect(columnIndexes).toContain(cell.getAttribute('aria-colindex'));
+      }
+      // The first mounted run starts inside a group of four, so that group
+      // shows its header on the part after the first spacer.
+      const afterSpacer = groups.cells[2];
+      expect(afterSpacer.textContent).toMatch(/^G\d$/);
+      expect(afterSpacer.colSpan).toBeLessThan(4);
+    } finally {
+      restore();
+    }
+  });
 });
+
+// c0 has no group; c1-c4 are g0, c5-c8 are g1, and so on to g9 (c37-c39).
+const wide: TableColumn<Record<string, unknown>>[] = Array.from(
+  {length: 40},
+  (_, index) => ({
+    key: `c${index}`,
+    header: `C${index}`,
+    width: pixel(100),
+    headerGroups:
+      index === 0
+        ? undefined
+        : [
+            {
+              key: `g${Math.floor((index - 1) / 4)}`,
+              header: `G${Math.floor((index - 1) / 4)}`,
+            },
+          ],
+  }),
+);
+const wideRows = Array.from({length: 3}, (_, row) => ({
+  id: `r${row}`,
+  ...Object.fromEntries(wide.map(column => [column.key, `${row}`])),
+}));
+
+function Windowed() {
+  const columnsWindow = useTableColumnsVirtualization({
+    initialViewportWidth: 500,
+  });
+  const sticky = useTableStickyColumns({
+    startKeys: ['c0'],
+    endKeys: ['c39'],
+  });
+  const groups = useTableHeaderGroups();
+  return (
+    <Table
+      data={wideRows}
+      columns={wide}
+      idKey="id"
+      aria-label="Sales"
+      virtualization={columnsWindow}
+      plugins={{sticky, groups}}
+    />
+  );
+}
+
+/** jsdom has no layout: give the Table's scroll area measured sizes. */
+function measureViewport({
+  width,
+  scrollLeft,
+}: {
+  width: number;
+  scrollLeft: number;
+}): () => void {
+  const isArea = (element: Element) => element.matches('[role="group"]');
+  const spies = [
+    vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return isArea(this) ? 300 : 0;
+      }),
+    vi
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return isArea(this) ? width : 0;
+      }),
+    vi
+      .spyOn(Element.prototype, 'scrollLeft', 'get')
+      .mockImplementation(function (this: Element) {
+        return isArea(this) ? scrollLeft : 0;
+      }),
+  ];
+  return () => spies.forEach(spy => spy.mockRestore());
+}

@@ -1,12 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-// @pr-a11y scope ^(packages/core/src/Table/(BaseTable\.tsx|tableHeaderGroupRows\.ts|tablePinnedColumnRuns\.ts|plugins/(headerGroups|stickyColumns)/)|apps/storybook/stories/Table\.stories\.tsx$)
+// @pr-a11y scope ^(packages/core/src/Table/(BaseTable\.tsx|tableHeaderGroupRows\.ts|tablePinnedColumnRuns\.ts|plugins/(headerGroups|stickyColumns|virtualization)/)|apps/storybook/stories/Table(Virtualization)?\.stories\.tsx$)
 
 /**
  * @file TableHeaderGroups.a11y.chromium.spec.ts
  * @input The built Table column header groups story in real Chromium
  * @output Evidence that each group header cell lines up with the column
  *   header cells it spans, that a part over pinned columns stays while the
- *   rest scrolls, and that sorting stays in the column header row, in both
+ *   rest scrolls, that sorting stays in the column header row, and that a
+ *   windowed group header row keeps the column header row's spacers, in both
  *   directions
  * @position Browser binding for the group header rows. jsdom has no layout,
  *   so it cannot show that the spans line up or that a part sticks.
@@ -80,22 +81,22 @@ async function worstMisalignment(page: Page): Promise<number> {
   });
 }
 
-/** Scrolls the Table's region to its inline end and waits two frames. */
-async function scrollToEnd(page: Page): Promise<void> {
-  await page.evaluate(async () => {
+/** Scrolls the Table's region to `offset`, or its inline end, and waits. */
+async function scrollTo(page: Page, offset?: number): Promise<void> {
+  await page.evaluate(async offset => {
     const region = document.querySelector<HTMLElement>(
       '#storybook-root .astryx-table-scroll-wrapper',
     );
     if (region == null) {
       throw new Error('No Table scroll region');
     }
-    const end = region.scrollWidth;
+    const end = offset ?? region.scrollWidth;
     region.scrollLeft =
       getComputedStyle(region).direction === 'rtl' ? -end : end;
-    await new Promise(resolve =>
-      requestAnimationFrame(() => requestAnimationFrame(resolve)),
-    );
-  });
+    for (let frame = 0; frame < 4; frame++) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+  }, offset);
 }
 
 for (const dir of ['ltr', 'rtl']) {
@@ -117,7 +118,7 @@ for (const dir of ['ltr', 'rtl']) {
         filler: (await pinnedFiller.boundingBox())?.x,
         year: (await year.boundingBox())?.x,
       };
-      await scrollToEnd(page);
+      await scrollTo(page);
       const after = {
         filler: (await pinnedFiller.boundingBox())?.x,
         year: (await year.boundingBox())?.x,
@@ -138,6 +139,41 @@ for (const dir of ['ltr', 'rtl']) {
       await expect(jan).not.toHaveAttribute('aria-sort', 'descending');
       await jan.getByRole('button').click();
       await expect(jan).toHaveAttribute('aria-sort', 'ascending');
+    });
+
+    test('a windowed group header row keeps the column header row spacers', async ({
+      page,
+    }) => {
+      await openStory(
+        page,
+        'core-table-virtualization--column-windowing-header-groups',
+        dir,
+      );
+      await scrollTo(page, 6000);
+      await expect.poll(async () => worstMisalignment(page)).toBeLessThan(1);
+      const [groups, columns] = await page.evaluate(() =>
+        Array.from(
+          document.querySelector<HTMLTableSectionElement>(
+            '#storybook-root thead',
+          )?.rows ?? [],
+        ).map(row => {
+          const cells: HTMLTableCellElement[] = Array.from(row.cells);
+          return {
+            spacers: cells
+              .filter(cell => cell.getAttribute('aria-hidden') === 'true')
+              .map(cell => Math.round(cell.getBoundingClientRect().width)),
+            colindex: cells
+              .filter(cell => cell.getAttribute('aria-hidden') !== 'true')
+              .map(cell => cell.getAttribute('aria-colindex')),
+          };
+        }),
+      );
+      expect(columns.spacers.length).toBeGreaterThan(0);
+      expect(groups.spacers).toEqual(columns.spacers);
+      // Each group part starts at one of the mounted columns.
+      for (const colindex of groups.colindex) {
+        expect(columns.colindex).toContain(colindex);
+      }
     });
   });
 }
