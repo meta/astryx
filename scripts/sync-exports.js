@@ -242,6 +242,7 @@ const FILE_MODULE_SUBPATH_EXPORTS = [
   // (architecture:react-component-runtime INV13).
   'internal/indicatorPress.stylex',
   'internal/reorder',
+  'internal/reorder-mode',
   'internal/reorderHandle.stylex',
   'internal/scrollbarPresentation.stylex',
   'internal/touchHitArea.stylex',
