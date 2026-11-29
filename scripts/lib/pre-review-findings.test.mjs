@@ -556,6 +556,53 @@ describe('effectFindings', () => {
     ).toEqual([]);
   });
 
+  it('scans past a regex literal holding a backtick inside an Effect', () => {
+    expect(
+      findingsFor(
+        [
+          '// Strips backticks into the label ref.',
+          'useEffect(() => {',
+          "  labelRef.current = text.replace(/`/g, '');",
+          '});',
+        ].join('\n'),
+      ),
+    ).toEqual([[2, 'The Effect only copies a value into a ref']]);
+  });
+
+  it('scans past a regex literal holding a quote inside an Effect', () => {
+    expect(
+      findingsFor(
+        [
+          '// Syncs quote handling with the external listener.',
+          'useEffect(() => {',
+          "  if (/'/.test(text)) {",
+          '    sync();',
+          '  }',
+          '});',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('reads a JSX closing tag as markup, not as a regex', () => {
+    // `</button>)}` must not swallow its `)}`: the write after the component
+    // ends is not a render write.
+    expect(
+      findingsFor(
+        [
+          'function Test() {',
+          '  return (',
+          '    <>',
+          '      {popover.render(<button type="button">Inside</button>)}',
+          '    </>',
+          '  );',
+          '}',
+          'anchorRef.current = null;',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
   it('ends a template interpolation at its own closing brace', () => {
     expect(
       findingsFor(
