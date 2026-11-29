@@ -124,6 +124,19 @@ export interface TableColumnLayout {
     columns: ReadonlyArray<C>,
     renderCell: (column: C, columnIndex: number) => ReactElement,
   ) => ReactElement[];
+  /**
+   * Builds the cells of a row whose cells span runs of columns, such as a
+   * group header row: the same spacers as `mapColumns`, and each run split
+   * into one part per mounted range, from `start` to `end` (exclusive).
+   */
+  mapSpans: <S extends {readonly start: number; readonly end: number}>(
+    spans: ReadonlyArray<S>,
+    renderSpan: (span: S, start: number, end: number) => ReactElement,
+  ) => ReactElement[];
+  /** Builds the `<col>` of each mounted column and of each spacer. */
+  mapColumnElements: (
+    renderColumn: (columnIndex: number) => ReactElement,
+  ) => ReactElement[];
 }
 
 /** What BaseTable gives the column window before it renders the table. */

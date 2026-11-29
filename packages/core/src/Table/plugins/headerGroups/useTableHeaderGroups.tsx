@@ -59,12 +59,25 @@ function planRows(columns: Columns, plugins: ReadonlyArray<object>) {
 
 const renderer: TableHeaderGroupRenderer = {
   levels: countHeaderGroupLevels,
-  renderRows: ({columns, plugins, isWindowed, Row, HeaderCell}) => {
-    // One part of a group cell: the columns from `start` to `end`.
+  renderRows: ({
+    columns,
+    plugins,
+    columnLayout,
+    isWindowed,
+    Row,
+    HeaderCell,
+  }) => {
+    // One part of a group cell: the mounted columns from `start` to `end`.
     const renderCell = (cell: HeaderGroupCell, start: number, end: number) => {
       const cellProps = pinHeaderSpan(
         plugins,
-        {htmlProps: {colSpan: end - start}, xstyle: []},
+        {
+          htmlProps: {
+            colSpan: end - start,
+            ...(columnLayout == null ? null : {'aria-colindex': start + 1}),
+          },
+          xstyle: [],
+        },
         start,
         end - 1,
         columns,
@@ -90,14 +103,25 @@ const renderer: TableHeaderGroupRenderer = {
         key={`\u0000group:${level}`}
         aria-rowindex={isWindowed ? level + 1 : undefined}
         isHeaderRow>
-        {cells.map(cell => renderCell(cell, cell.start, cell.end))}
+        {/* A windowed group header row has the column header row's spacers,
+            and a spacer splits a group cell into one part on each side. */}
+        {columnLayout == null
+          ? cells.map(cell => renderCell(cell, cell.start, cell.end))
+          : columnLayout.mapSpans(cells, renderCell)}
       </Row>
     ));
   },
-  renderColumns: (columns, widths) =>
-    columns.map((column, columnIndex) => (
-      <col key={column.key} style={{width: widths[columnIndex]}} />
-    )),
+  renderColumns: (columns, widths, columnLayout) => {
+    const renderColumn = (columnIndex: number) => (
+      <col
+        key={columns[columnIndex]?.key}
+        style={{width: widths[columnIndex]}}
+      />
+    );
+    return columnLayout == null
+      ? columns.map((_, columnIndex) => renderColumn(columnIndex))
+      : columnLayout.mapColumnElements(renderColumn);
+  },
 };
 
 /**
@@ -105,9 +129,9 @@ const renderer: TableHeaderGroupRenderer = {
  * the columns' `headerGroups` above the column header row.
  *
  * Adjacent columns that list the same group keys share one group header
- * cell, which heads every column it spans. Groups follow hidden, moved and
- * pinned columns, and sorting, selection and resize stay in the column
- * header row. Without this plugin, Table ignores `headerGroups`.
+ * cell, which heads every column it spans. Groups follow hidden, moved,
+ * pinned and windowed columns, and sorting, selection and resize stay in the
+ * column header row. Without this plugin, Table ignores `headerGroups`.
  *
  * @example
  * ```

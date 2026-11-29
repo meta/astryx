@@ -23,7 +23,7 @@ export const docs = {
   ],
   usage: {
     description:
-      "Turns on group header rows: one row for each level of the columns' headerGroups, above the column header row. Adjacent columns that list the same group keys share one group header cell, which heads every column it spans; a column without a group gets an empty cell above it. Groups follow hidden, moved and pinned columns, and sorting, selection and resize stay in the column header row. Without this plugin, Table ignores headerGroups.",
+      "Turns on group header rows: one row for each level of the columns' headerGroups, above the column header row. Adjacent columns that list the same group keys share one group header cell, which heads every column it spans; a column without a group gets an empty cell above it. Groups follow hidden, moved, pinned and windowed columns, and sorting, selection and resize stay in the column header row. Without this plugin, Table ignores headerGroups.",
     bestPractices: [
       {
         guidance: true,
@@ -48,6 +48,6 @@ export const docsDense = {
     "Returns a TablePlugin that renders one group header row per level of the columns' headerGroups above the column header row. Without it, Table ignores headerGroups.",
   usage: {
     description:
-      'Adjacent columns with the same group keys share a cell that heads the columns it spans. Groups follow hidden, moved and pinned columns; controls stay on the column headers.',
+      'Adjacent columns with the same group keys share a cell that heads the columns it spans. Groups follow hidden, moved, pinned and windowed columns; controls stay on the column headers.',
   },
 };
