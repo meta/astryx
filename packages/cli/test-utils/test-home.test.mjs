@@ -174,6 +174,27 @@ describe('git automatic maintenance in a test run', () => {
     });
   });
 
+  it('overrides an earlier setting that turns automatic maintenance on', () => {
+    /** @type {Record<string, string | undefined>} */
+    const env = {
+      GIT_CONFIG_COUNT: '2',
+      GIT_CONFIG_KEY_0: 'maintenance.auto',
+      GIT_CONFIG_VALUE_0: 'true',
+      GIT_CONFIG_KEY_1: 'gc.auto',
+      GIT_CONFIG_VALUE_1: '0',
+    };
+    noAutoMaintenance(env);
+    expect(env).toEqual({
+      GIT_CONFIG_COUNT: '3',
+      GIT_CONFIG_KEY_0: 'maintenance.auto',
+      GIT_CONFIG_VALUE_0: 'true',
+      GIT_CONFIG_KEY_1: 'gc.auto',
+      GIT_CONFIG_VALUE_1: '0',
+      GIT_CONFIG_KEY_2: 'maintenance.auto',
+      GIT_CONFIG_VALUE_2: 'false',
+    });
+  });
+
   it('leaves no detached git maintenance writing into a repository a test commits to', () => {
     const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'git-maintenance-'));
     try {

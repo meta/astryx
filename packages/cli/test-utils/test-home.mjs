@@ -142,17 +142,21 @@ const NO_AUTO_MAINTENANCE = [
  * has). After a commit, git starts a detached `git maintenance run --auto`
  * that writes a lock file in .git/objects and removes it after the command
  * returns, so a test that copies or removes a fixture repository at that
- * moment can lose a file mid-copy (ENOENT). Adds nothing twice.
+ * moment can lose a file mid-copy (ENOENT). A setting is added unless the
+ * environment's last entry for its key already holds the same value, so an
+ * earlier `maintenance.auto=true` is overridden and nothing is added twice.
  * @param {Record<string, string | undefined>} env
  */
 export function noAutoMaintenance(env) {
   const count = Number.parseInt(env.GIT_CONFIG_COUNT ?? '', 10) || 0;
-  const present = new Set(
-    Array.from({length: count}, (_, i) => env[`GIT_CONFIG_KEY_${i}`]),
-  );
+  // The last entry for a key wins, so only that one tells what git uses.
+  const current = new Map();
+  for (let i = 0; i < count; i += 1) {
+    current.set(env[`GIT_CONFIG_KEY_${i}`], env[`GIT_CONFIG_VALUE_${i}`]);
+  }
   let next = count;
   for (const [key, value] of NO_AUTO_MAINTENANCE) {
-    if (present.has(key)) continue;
+    if (current.get(key) === value) continue;
     env[`GIT_CONFIG_KEY_${next}`] = key;
     env[`GIT_CONFIG_VALUE_${next}`] = value;
     next += 1;
