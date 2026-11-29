@@ -36,6 +36,7 @@ verified_by:
 modules:
   [
     module:Table/useTableActivation,
+    module:Table/useTableGrid,
     module:Table/useTableRowExpansion,
     module:Table/useTableTreeData,
     module:Table/useTableInfiniteScroll,
@@ -375,6 +376,10 @@ focus. Native Table structure, header scope, sort/selection/expansion semantics
 remain independently owned; the shared pipeline never confers correctness on a
 module's output.
 
+An active `module:Table/useTableGrid` (its FR1) replaces the native table role
+with `grid` for a flat table and owns its body-row focus and keys; the Scroll
+region rule above is unchanged.
+
 ## Design relationships
 
 | Anatomy or state      | Design requirement                                                                                                  | Representation authority       | Hierarchy role | Component contract |
@@ -465,6 +470,9 @@ for this aggregate ownership.
   additions are optional transform context, the `rowModel`, `wholeRowOwner` and
   `renderState` plugin fields, and the atomic data-mode windowing opt-in;
   ordinary Table callers do not acquire new required fields.
+- `module:Table/useTableGrid` owns the grid role, roving body-row focus and key
+  model of a flat table. It adds no protocol field and claims no whole-row
+  owner; Table owns only its admission (FR17, FR18) and ordering (FR9).
 - `module:Table/useTableRowStatus` owns the row-status module's API, generated
   anatomy, resolution and warning precedence, accessibility, performance,
   migration, and evidence. Table owns only the shared plugin protocol and its
