@@ -411,7 +411,7 @@ describe('the press reaches the surface the finger landed on', () => {
     expect(control.hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
   });
 
-  it('paints a Space press on a focused button a row delegates to on the row, where the controller paints Space presses', () => {
+  it('paints a Space press on a focused button a row delegates to on the button itself, where the controller paints Space presses', () => {
     coarsePrimaryPointer();
     const control = pressable('button');
     rows[0].appendChild(control);
@@ -420,8 +420,8 @@ describe('the press reaches the surface the finger landed on', () => {
     control.dispatchEvent(
       new KeyboardEvent('keydown', {key: ' ', bubbles: true, cancelable: true}),
     );
-    expect(rows[0].getAttribute(PRESSED_ATTRIBUTE)).toBe('on');
-    expect(control.hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+    expect(control.getAttribute(PRESSED_ATTRIBUTE)).toBe('on');
+    expect(rows[0].hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
     control.dispatchEvent(
       new KeyboardEvent('keyup', {key: ' ', bubbles: true, cancelable: true}),
     );

@@ -399,7 +399,10 @@ function apply(slot: Slot, step: PressStep, sinceEventMs = 0): void {
  * disabled surface takes it and paints nothing, so a press on a disabled
  * control does not light the row around it.
  */
-function surfaceAt(target: EventTarget | null): HTMLElement | null {
+function surfaceAt(
+  target: EventTarget | null,
+  followsDelegate = true,
+): HTMLElement | null {
   if (!(target instanceof Element)) {
     return null;
   }
@@ -407,10 +410,12 @@ function surfaceAt(target: EventTarget | null): HTMLElement | null {
   if (!isLiveSurface(marked)) {
     return null;
   }
-  // A press on the control a row delegates to is the row's press, so the row
-  // paints it (privateAttributes/pressDelegate.stylex.ts). A disabled or
-  // held control is checked first, so it takes the press and paints nothing.
-  const row = pressDelegateRow(marked);
+  // A pointer's press on the control a row delegates to is the row's press,
+  // so the row paints it (privateAttributes/pressDelegate.stylex.ts). A key's
+  // press stays on the control, which paints its own press until release. A
+  // disabled or held control is checked first, so it takes the press and
+  // paints nothing.
+  const row = followsDelegate ? pressDelegateRow(marked) : null;
   if (row == null) {
     return marked;
   }
@@ -533,13 +538,13 @@ function paintsFinePointerPress(surface: Element): boolean {
  * The surface a mouse button's or the Space key's press paints, if any: the
  * innermost marked surface, outside a menu and off a tracked action. A key's
  * press paints only a focused element that is itself the surface, as
- * `:active` does, or the row it is the delegated control of.
+ * `:active` does.
  */
 function buttonSurfaceAt(
   target: EventTarget | null,
   pointerId: number | null,
 ): HTMLElement | null {
-  const element = surfaceAt(target);
+  const element = surfaceAt(target, pointerId != null);
   if (element == null || element.closest(MENU_PRESS_ROOT) != null) {
     return null;
   }
@@ -547,11 +552,7 @@ function buttonSurfaceAt(
   if (pointerId != null && isTrackedByGroup(element, 'mouse')) {
     return null;
   }
-  if (
-    pointerId == null &&
-    element !== target &&
-    !(target instanceof Element && pressDelegateRow(target) === element)
-  ) {
+  if (pointerId == null && element !== target) {
     return null;
   }
   return element;
