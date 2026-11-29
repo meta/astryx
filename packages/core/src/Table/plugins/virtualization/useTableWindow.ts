@@ -490,11 +490,10 @@ export function useTableWindow<T>({
     ) {
       return;
     }
-    // The content box itself can stretch to a sized area, as the loading
-    // plugin's grid does, so add up what it holds. offsetHeight is in the
-    // same untransformed pixels as clientHeight, and both snap to whole
-    // pixels from the same layout edges, so a parent with no height measures
-    // equal and one at least a pixel taller does not.
+    // The content box can stretch to a sized area, as the loading plugin's
+    // grid does, so add up what it holds. offsetHeight and clientHeight ignore
+    // transforms and snap to whole pixels the same way. A parent with no
+    // height then measures equal, and one a pixel or more taller does not.
     let held = 0;
     for (const child of Array.from(content.children)) {
       held += (child as HTMLElement).offsetHeight || 0;
