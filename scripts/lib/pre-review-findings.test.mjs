@@ -622,6 +622,36 @@ describe('effectFindings', () => {
     ).toEqual([]);
   });
 
+  it('still reads a regex after a prefix `!` or an arrow', () => {
+    expect(
+      effectBody(
+        [
+          'useEffect(() => {',
+          "  if (!/'/.test(a)) {",
+          '    b();',
+          '  }',
+          '});',
+        ],
+        0,
+      ),
+    ).toBe("\n  if (!/'/.test(a)) {\n    b();\n  }\n");
+    expect(
+      effectBody(
+        [
+          'useEffect(() => {',
+          "  const quoted = x => /'/.test(x);",
+          '  if (quoted(a)) {',
+          '    b();',
+          '  }',
+          '});',
+        ],
+        0,
+      ),
+    ).toBe(
+      "\n  const quoted = x => /'/.test(x);\n  if (quoted(a)) {\n    b();\n  }\n",
+    );
+  });
+
   it('reads a slash after a non-null assertion as division', () => {
     expect(
       findingsFor(
