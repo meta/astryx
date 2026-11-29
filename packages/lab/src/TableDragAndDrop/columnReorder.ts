@@ -115,7 +115,7 @@ export function createColumnReorder(
   // Table names each header cell by its column's key.
   const headerOf = (key: string) =>
     Array.from(
-      scrollArea?.current?.querySelectorAll<HTMLElement>('thead th') ?? [],
+      scrollArea?.current?.querySelector('table')?.tHead?.rows[0]?.cells ?? [],
     ).find(header => header.getAttribute('data-column-key') === key) ?? null;
 
   /** Shows the line at `x`, in viewport pixels, beside the table's cells. */

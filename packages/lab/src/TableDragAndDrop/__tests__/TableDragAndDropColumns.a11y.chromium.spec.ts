@@ -5,15 +5,16 @@
  * @input The Lab/TableDragAndDropColumns stories in a built Storybook, driven
  *   by a real Chromium mouse, keyboard and touch input (CDP)
  * @output Browser evidence that a column drags sideways by its header's
- *   handle, under a finger after a hold: a line marks the drop between two
- *   header cells, and the columns move once, at the drop. Its moves read no
- *   box or scroll offset, and a pinned header cell takes the drop and the
- *   line where it shows. A drag ends reorder mode and takes no second
- *   pointer. A drag near the scroll area's edge scrolls it and drops past
- *   the columns mounted at its start. Reorder mode moves a column by
- *   keyboard, mirrored in right-to-left, keeps the focus on its handle and
- *   in view, shows the hint's buttons and announces each place. A pinned,
- *   kept column bounds the moves, and windowed columns stay windowed
+ *   handle, under a finger after a hold: its cells dim, a preview of those in
+ *   the window follows the pointer, a line marks the drop, and the columns
+ *   move once, at the drop. Its moves read no box or scroll offset, and a
+ *   pinned header cell takes the drop and the line where it shows. A drag
+ *   ends reorder mode and takes no second pointer. A drag near the scroll
+ *   area's edge scrolls it and drops past the columns mounted at its start.
+ *   Reorder mode moves a column by keyboard, mirrored in right-to-left,
+ *   keeps the focus on its handle and in view, shows the hint's buttons and
+ *   announces each place. A pinned, kept column bounds the moves, and
+ *   windowed columns stay windowed
  * @position Chromium proof for Lab's useTableDragAndDropColumns
  */
 
@@ -474,6 +475,214 @@ test('a drag released back on its handle drops the column in its place and turns
   await expect(page.getByTestId('order')).toHaveText(
     'title owner status due points',
   );
+});
+
+test('the preview copies only the rows in the window when the table scrolls with the page', async ({
+  page,
+}) => {
+  await openStory(page, 'lab-tabledraganddropcolumns--default');
+  // The window ends inside the second body row.
+  const rows = page.locator(`${ROOT} table`).first().locator('tbody tr');
+  const second = await rows.nth(1).boundingBox();
+  if (second == null) {
+    throw new Error('The rows must render.');
+  }
+  await page.setViewportSize({
+    width: 1280,
+    height: Math.floor(second.y + second.height - 1),
+  });
+  const box = await handleOf(page, 'Owner').boundingBox();
+  if (box == null) {
+    throw new Error('The Owner handle must render.');
+  }
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 60, y, {steps: 5});
+  const copied = await page.evaluate(
+    root =>
+      document.querySelectorAll<HTMLTableElement>(`${root} table`)[1]?.rows
+        .length ?? 0,
+    ROOT,
+  );
+  await page.mouse.up();
+  // The header and the two body rows in the window.
+  expect(copied).toBe(3);
+  expect(await rows.count()).toBeGreaterThan(3);
+});
+
+test("a copied cell below a row the column has no cell in, such as a group row, stands at its own row's place", async ({
+  page,
+}) => {
+  await openStory(page, 'lab-tabledraganddropcolumns--default');
+  // A group row, one cell across every column, before the second body row.
+  await page.evaluate(root => {
+    const table = document.querySelector<HTMLTableElement>(`${root} table`);
+    const body = table?.tBodies[0];
+    const columns = table?.tHead?.rows[0].cells.length ?? 1;
+    if (body == null || body.rows.length < 2) {
+      throw new Error('The rows must render.');
+    }
+    const group = document.createElement('tr');
+    const cell = group.insertCell();
+    cell.colSpan = columns;
+    cell.style.blockSize = '48px';
+    cell.textContent = 'Group';
+    body.insertBefore(group, body.rows[1]);
+  }, ROOT);
+  const box = await handleOf(page, 'Owner').boundingBox();
+  if (box == null) {
+    throw new Error('The Owner handle must render.');
+  }
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 60, y, {steps: 5});
+  const tops = await page.evaluate(root => {
+    const [table, ...copies] = Array.from(
+      document.querySelectorAll<HTMLTableElement>(`${root} table`),
+    );
+    const header = Array.from(table.tHead?.rows[0].cells ?? []).find(cell =>
+      cell.textContent?.includes('Owner'),
+    );
+    const index = header?.cellIndex ?? -1;
+    const copied = copies.flatMap(copy =>
+      Array.from(copy.rows, row => ({
+        text: row.textContent?.trim(),
+        top: Math.round(row.getBoundingClientRect().top),
+      })),
+    );
+    const placed = copied.map(({text}) => {
+      const row = Array.from(table.rows).find(
+        candidate => candidate.cells[index]?.textContent?.trim() === text,
+      );
+      return Math.round(row?.getBoundingClientRect().top ?? -1);
+    });
+    return {copied: copied.map(({top}) => top), placed, count: copied.length};
+  }, ROOT);
+  await page.mouse.up();
+  expect(tops.count).toBeGreaterThan(2);
+  expect(tops.copied).toEqual(tops.placed);
+});
+
+test("the drop line stands above the preview, and the preview and the line stop at the table's end, so the scroll area keeps its width", async ({
+  page,
+}) => {
+  await openStory(page, 'lab-tabledraganddropcolumns--default');
+  const area = scrollAreaOf(page);
+  const widthBefore = await area.evaluate(element => element.scrollWidth);
+  const box = await handleOf(page, 'Due').boundingBox();
+  if (box == null) {
+    throw new Error('The Due handle must render.');
+  }
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  // Due far past Points, the last column: the line marks the table's end.
+  await page.mouse.move(x + 400, y, {steps: 8});
+  const during = await page.evaluate(root => {
+    const [table, copy] = Array.from(
+      document.querySelectorAll<HTMLTableElement>(`${root} table`),
+    );
+    const line = table.previousElementSibling as HTMLElement;
+    const tableBox = table.getBoundingClientRect();
+    const copyBox = copy.getBoundingClientRect();
+    const lineBox = line.getBoundingClientRect();
+    return {
+      isLineShown: !line.hidden,
+      lineEnd: Math.round(lineBox.right),
+      lineZ: Number(getComputedStyle(line).zIndex),
+      copyZ: Number(getComputedStyle(copy).zIndex),
+      copyEnd: Math.round(copyBox.right),
+      tableEnd: Math.round(tableBox.right),
+    };
+  }, ROOT);
+  const widthDuring = await area.evaluate(element => element.scrollWidth);
+  await page.mouse.up();
+  expect(during.lineZ).toBeGreaterThan(during.copyZ);
+  expect(during.copyEnd).toBeLessThanOrEqual(during.tableEnd);
+  expect(during.isLineShown).toBe(true);
+  expect(during.lineEnd).toBeLessThanOrEqual(during.tableEnd);
+  expect(widthDuring).toBe(widthBefore);
+});
+
+test("a drag dims the column's cells and moves a preview of them, with their widths and row heights, with the pointer; the drop removes it", async ({
+  page,
+}) => {
+  await openStory(page, 'lab-tabledraganddropcolumns--default');
+  const box = await handleOf(page, 'Owner').boundingBox();
+  if (box == null) {
+    throw new Error('The Owner handle must render.');
+  }
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 12, y, {steps: 3});
+  const start = await page.evaluate(
+    root =>
+      document.querySelectorAll(`${root} table`)[1]?.getBoundingClientRect()
+        .left ?? null,
+    ROOT,
+  );
+  await page.mouse.move(x + 112, y, {steps: 10});
+  const during = await page.evaluate(root => {
+    const [table, preview] = Array.from(
+      document.querySelectorAll<HTMLTableElement>(`${root} table`),
+    );
+    const header = Array.from(table.tHead?.rows[0].cells ?? []).find(cell =>
+      cell.textContent?.includes('Owner'),
+    );
+    if (preview == null || header == null) {
+      return null;
+    }
+    const source = Array.from(table.rows).map(
+      row => row.cells[header.cellIndex],
+    );
+    return {
+      hidden: preview.getAttribute('aria-hidden'),
+      inert: preview.inert,
+      opacity: getComputedStyle(preview).opacity,
+      left: preview.getBoundingClientRect().left,
+      text: Array.from(preview.rows).map(row => row.textContent?.trim()),
+      sourceText: source.map(cell => cell.textContent?.trim()),
+      widths: Array.from(preview.rows).map(row =>
+        Math.round(row.cells[0].getBoundingClientRect().width),
+      ),
+      sourceWidths: source.map(cell =>
+        Math.round(cell.getBoundingClientRect().width),
+      ),
+      heights: Array.from(preview.rows).map(row =>
+        Math.round(row.getBoundingClientRect().height),
+      ),
+      sourceHeights: source.map(cell =>
+        Math.round(cell.parentElement?.getBoundingClientRect().height ?? 0),
+      ),
+      sourceOpacity: source.map(cell => getComputedStyle(cell).opacity),
+    };
+  }, ROOT);
+  expect(during).not.toBeNull();
+  expect(during?.hidden).toBe('true');
+  expect(during?.inert).toBe(true);
+  expect(during?.opacity).toBe('0.6');
+  expect(during?.text).toEqual(during?.sourceText);
+  expect(during?.widths).toEqual(during?.sourceWidths);
+  expect(during?.heights).toEqual(during?.sourceHeights);
+  expect(new Set(during?.sourceOpacity)).toEqual(new Set(['0.6']));
+  // It follows the pointer's 100 px.
+  expect((during?.left ?? 0) - (start ?? 0)).toBeCloseTo(100, -1);
+  await page.mouse.up();
+  await expect(page.locator(`${ROOT} table`)).toHaveCount(1);
+  const after = await page.evaluate(root => {
+    const table = document.querySelector<HTMLTableElement>(`${root} table`);
+    return Array.from(table?.rows ?? []).flatMap(row =>
+      Array.from(row.cells).map(cell => getComputedStyle(cell).opacity),
+    );
+  }, ROOT);
+  expect(new Set(after)).toEqual(new Set(['1']));
 });
 
 test('reorder mode moves a column by keyboard, keeps the focus on its handle, shows the hint and a line at the edge it came in through, and announces each place', async ({
