@@ -214,7 +214,7 @@ describe('actual Table virtualization', () => {
     cleanup();
     warn.mockRestore();
   });
-  it('keeps a content-sized scroll area for a columns capability alone and in children mode', () => {
+  it('keeps a content-sized scroll area for a columns capability alone, an invalid list and children mode', () => {
     function ColumnsOnly() {
       const virtualization = useTableColumnsVirtualization({
         initialViewportWidth: 400,
@@ -225,6 +225,22 @@ describe('actual Table virtualization', () => {
           columns={columns}
           idKey="id"
           virtualization={virtualization}
+        />
+      );
+    }
+    function InvalidList() {
+      const virtualization = useTableRowsVirtualization({
+        rowHeight: 48,
+        initialViewportHeight: 240,
+      });
+      // Two rows capabilities make an invalid list, which falls back.
+      return (
+        <Table
+          data={data}
+          columns={columns}
+          idKey="id"
+          virtualization={[virtualization, virtualization]}
+          textOverflow="wrap"
         />
       );
     }
@@ -244,7 +260,7 @@ describe('actual Table virtualization', () => {
       );
     }
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    for (const Case of [ColumnsOnly, Children]) {
+    for (const Case of [ColumnsOnly, InvalidList, Children]) {
       render(<Case />);
       const region = screen.getByRole('table').closest('[role="group"]');
       expect(getComputedStyle(region as Element).height).not.toContain('100%');
