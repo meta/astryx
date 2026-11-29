@@ -191,11 +191,10 @@ const styles = stylex.create({
       },
     },
   },
-  // Forced colors drop the ring's shadow and repaint the border. The `::after`
-  // layer draws a 2px `Highlight` ring inside the card instead. It takes no
-  // space, so a toggle moves nothing. A theme does not style the layer, so the
-  // ring keeps its color. The focus outline stays separate. On a fixed-height
-  // card whose content scrolls, the layer scrolls with that content.
+  // Forced colors drop the ring's shadow and repaint the border, so selection
+  // needs its own ring. The layer takes no space, so a toggle moves nothing. A
+  // theme's border color on the card does not reach the layer. On a
+  // fixed-height card whose content scrolls, the layer scrolls with it.
   selectedForcedColors: {
     '::after': {
       borderWidth: {default: null, '@media (forced-colors: active)': '2px'},
