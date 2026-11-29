@@ -654,6 +654,30 @@ export const samples = {
     }
     return React.createElement(Sample);
   },
+  // The hook takes a reorderable object and the keys of the columns it
+  // orders, as an app does.
+  lab__useTableDragAndDropColumns: ({React, mod, Core}) => {
+    function Sample() {
+      const [reorderable] = React.useState(() =>
+        Core.createReorderable({onReorder: noop}),
+      );
+      const dragColumns = mod.useTableDragAndDropColumns({
+        reorderable,
+        columnKeys: ['name', 'owner'],
+      });
+      return React.createElement(Core.Table, {
+        'aria-label': 'Tasks',
+        data: [{id: 't1', name: 'Notes', owner: 'Ava'}],
+        columns: [
+          {key: 'name', header: 'Name'},
+          {key: 'owner', header: 'Owner'},
+        ],
+        idKey: 'id',
+        plugins: {dragColumns},
+      });
+    }
+    return React.createElement(Sample);
+  },
   // The hook throws by design without a positive count and whole-pixel
   // geometry, so the sample gives both, as an app does.
   lab__useTableInfinityVirtualization: ({React, mod, Core}) => {
