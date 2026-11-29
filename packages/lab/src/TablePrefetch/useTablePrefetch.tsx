@@ -111,9 +111,9 @@ function prefersReducedData(element: Element): boolean {
  * prefetch fails. The plugin listens on the table element only, after the
  * handlers that earlier plugins set there: a handler that prevents the
  * default skips the report. A pointer or focus handler passed to Table itself
- * can replace the plugin's handler for that event: Table runs both only for
- * onFocus, onBlur and onPointerDown while it windows its columns. The plugin
- * changes no markup, focus or activation.
+ * can replace the plugin's handler for that event, so set such a handler in
+ * another plugin's `transformTable`. The plugin changes no markup, focus or
+ * activation.
  *
  * @example
  * ```
