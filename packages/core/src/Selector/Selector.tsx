@@ -1774,7 +1774,10 @@ export function Selector<T extends SelectorOptionType>(
     onMatch: index => {
       const item = selectableItems[index];
       if (surface.isOpen) {
-        setHighlightedIndex(index);
+        // A held open shows no option yet, so it keeps its opening option.
+        if (surface.isListShown) {
+          setHighlightedIndex(index);
+        }
       } else if (item.value !== optimisticValue) {
         commitValue(item.value);
         announce(item.label ?? item.value);

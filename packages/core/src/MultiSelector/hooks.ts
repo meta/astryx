@@ -59,8 +59,8 @@ interface UseMultiComboboxOptions {
 interface UseMultiComboboxInternalOptions extends UseMultiComboboxOptions {
   /**
    * Whether the open list is in the document. False while an open waits for
-   * its surface to load. A second press, Enter, Space and the highlight keys
-   * then leave that open as it is.
+   * its surface to load. A second press, Enter, Space, the highlight keys and
+   * a typed letter then leave that open as it is.
    * Defaults to `isOpen`.
    */
   isListShown?: boolean;
@@ -145,6 +145,10 @@ export function useMultiComboboxInternal({
     isDisabled: index => selectableItems[index]?.disabled === true,
     getCurrentIndex: () => (isOpen ? highlightedIndex : -1),
     onMatch: index => {
+      // A held open shows no option yet, so it keeps its opening option.
+      if (isOpen && !isListShown) {
+        return;
+      }
       if (isOpen || onOpen() !== false) {
         setHighlightedIndex(index);
       }
@@ -256,7 +260,7 @@ export function useMultiComboboxInternal({
       }
 
       // While an open waits for its list, no option shows. The open keeps its
-      // opening option, and in a grid the inline arrows cannot reach an action.
+      // opening option. In a grid, the inline arrows cannot reach an action.
       if (
         isOpen &&
         !isListShown &&
