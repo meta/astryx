@@ -463,9 +463,9 @@ describe('SideNavHeading', () => {
       }
       await user.hover(screen.getByRole('button', {name: 'Switch org'}));
       expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
-      await user.hover(screen.getByText('Account'));
+      const root = container.querySelector(`.${TARGET}`) as HTMLElement;
+      await user.hover(within(root).getByText('Account'));
       expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
-      expect(container.querySelector(`.${TARGET}`)).not.toBeNull();
     });
 
     it('still opens the whole-trigger menu with a click on the block', async () => {
