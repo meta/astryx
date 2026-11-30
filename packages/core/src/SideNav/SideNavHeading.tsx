@@ -44,6 +44,7 @@ import {useSideNavCollapse} from './SideNavCollapseContext';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import type {LinkComponentType} from '../Link/types';
 import {mergeProps} from '../utils';
+import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import type {BaseProps} from '../BaseProps';
 import {useMenuHover} from '../hooks/useMenuHover';
@@ -361,6 +362,31 @@ export interface SideNavHeadingProps extends BaseProps<HTMLDivElement> {
 // =============================================================================
 
 /**
+ * The component's own event handlers, each chained before the caller's handler
+ * for the same event, so a caller handler never replaces the menu's behavior.
+ */
+function ownHandlersFirst(
+  own: Record<string, unknown>,
+  caller: Record<string, unknown>,
+): Record<string, unknown> {
+  const chained: Record<string, unknown> = {...own};
+  for (const [name, handler] of Object.entries(own)) {
+    const callerHandler = caller[name];
+    if (
+      name.startsWith('on') &&
+      typeof handler === 'function' &&
+      typeof callerHandler === 'function'
+    ) {
+      chained[name] = chainEventHandlers(
+        handler as (event: React.SyntheticEvent) => void,
+        callerHandler as (event: React.SyntheticEvent) => void,
+      );
+    }
+  }
+  return chained;
+}
+
+/**
  * Product/suite/account heading for SideNav.
  *
  * Supports smart interaction boundary logic:
@@ -500,8 +526,12 @@ export function SideNavHeading({
     if (headingHref) {
       collapsedElement = (
         <LinkComponent
+          {...(props as React.AnchorHTMLAttributes<HTMLAnchorElement>)}
           ref={collapsedSetRef as React.Ref<HTMLAnchorElement>}
           href={headingHref}
+          // The icon-only link keeps its role and is named by `heading` alone.
+          role={undefined}
+          aria-labelledby={undefined}
           aria-label={heading}
           {...pressable}
           data-testid={testId}
@@ -523,13 +553,20 @@ export function SideNavHeading({
       collapsedElement = (
         <>
           <button
+            {...(props as React.ButtonHTMLAttributes<HTMLButtonElement>)}
             ref={collapsedSetRef}
             type="button"
+            // The icon-only button keeps its role and is named by `heading`
+            // alone.
+            role={undefined}
+            aria-labelledby={undefined}
             aria-label={heading}
             {...pressable}
             data-testid={testId}
-            {...popover.triggerProps}
-            {...triggerProps}
+            {...ownHandlersFirst(
+              {...popover.triggerProps, ...triggerProps},
+              props,
+            )}
             {...mergeProps(
               themeProps('side-nav-heading'),
               focusOutlineProps.focusVisible(
@@ -779,9 +816,10 @@ export function SideNavHeading({
     return (
       <>
         <div
+          {...props}
           ref={setRef}
           data-testid={testId}
-          {...triggerProps}
+          {...ownHandlersFirst(triggerProps, props)}
           {...mergeProps(
             themeProps('side-nav-heading'),
             stylex.props(styles.root, styles.menuTrigger, xstyle),
@@ -796,10 +834,16 @@ export function SideNavHeading({
               ref={setTriggerEl}
               type="button"
               aria-label={t('@astryx.sideNav.heading.openMenu', {heading})}
-              onClick={e => {
-                e.stopPropagation();
-                triggerProps.onClick();
-              }}
+              onClick={chainEventHandlers(
+                (e: React.MouseEvent<HTMLButtonElement>) => {
+                  e.stopPropagation();
+                  triggerProps.onClick();
+                },
+                // The press stops here, so the caller's click on the
+                // heading gets it from this button.
+                props.onClick as
+                  React.MouseEventHandler<HTMLButtonElement> | undefined,
+              )}
               {...popover.triggerProps}
               {...focusOutlineProps.focusVisible(
                 styles.chevron,
@@ -855,9 +899,10 @@ export function SideNavHeading({
     return (
       <>
         <div
+          {...props}
           ref={setRef}
           data-testid={testId}
-          {...triggerProps}
+          {...ownHandlersFirst(triggerProps, props)}
           {...mergeProps(
             themeProps('side-nav-heading'),
             stylex.props(styles.root, xstyle),
@@ -881,10 +926,16 @@ export function SideNavHeading({
                 ref={setTriggerEl}
                 type="button"
                 aria-label={t('@astryx.sideNav.heading.openMenu', {heading})}
-                onClick={e => {
-                  e.stopPropagation();
-                  triggerProps.onClick();
-                }}
+                onClick={chainEventHandlers(
+                  (e: React.MouseEvent<HTMLButtonElement>) => {
+                    e.stopPropagation();
+                    triggerProps.onClick();
+                  },
+                  // The press stops here, so the caller's click on the
+                  // heading gets it from this button.
+                  props.onClick as
+                    React.MouseEventHandler<HTMLButtonElement> | undefined,
+                )}
                 {...popover.triggerProps}
                 {...focusOutlineProps.focusVisible(
                   styles.chevron,
