@@ -6,8 +6,9 @@
  * @input The `Core/Button` Busy Link story in a built Storybook, with real
  *   mouse and keyboard input.
  * @output Real-engine proof that a busy link Button blocks an ordinary click
- *   and Enter, and lets a Control- or Command-click open its destination in a
- *   new tab without calling the caller's or an ancestor's handler.
+ *   and Enter, and lets the platform's new-tab click (Command on Apple,
+ *   Control elsewhere) open its destination in a new tab without calling the
+ *   caller's or an ancestor's handler; off Apple a Meta-click stays blocked.
  * @position Run with `pnpm test:a11y-contract`. jsdom opens no tab, so only a
  *   browser shows the modified click's default.
  */
@@ -42,7 +43,7 @@ async function open(page: Page) {
 
 const untouched = 'Button clicks: 0. Ancestor clicks: 0.';
 
-test('a Control- or Command-click on a busy link opens a new tab and calls no handler', async ({
+test("the platform's new-tab click on a busy link opens a new tab and calls no handler", async ({
   page,
   context,
 }) => {
@@ -71,6 +72,31 @@ test('an ordinary click and Enter on a busy link stay blocked', async ({
   await link.focus();
   await page.keyboard.press('Enter');
   // Two frames, so a navigation either input started would show.
+  await page.evaluate(
+    async () =>
+      new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
+
+  expect(page.url()).toBe(before);
+  expect(context.pages()).toHaveLength(1);
+  await expect(page.getByText(untouched)).toBeVisible();
+});
+
+test('off Apple, a Meta-click on a busy link stays blocked', async ({
+  page,
+  context,
+}) => {
+  const link = await open(page);
+  test.skip(
+    await page.evaluate(() => /Mac|iPhone|iPad|iPod/.test(navigator.platform)),
+    'Meta is the new-tab key on Apple platforms',
+  );
+  const before = page.url();
+
+  await link.click({modifiers: ['Meta'], force: true});
+  // Two frames, so a navigation the click started would show.
   await page.evaluate(
     async () =>
       new Promise(resolve =>

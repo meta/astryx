@@ -325,11 +325,6 @@ export const LinkButton: Story = {
   ),
 };
 
-/**
- * Demonstrates button text truncation in constrained containers.
- * When a button's container is narrower than the button's natural width,
- * the label truncates with an ellipsis instead of wrapping to multiple lines.
- */
 function BusyLinkExample() {
   const [clicks, setClicks] = useState(0);
   const [ancestorClicks, setAncestorClicks] = useState(0);
@@ -356,6 +351,11 @@ export const BusyLink: Story = {
   render: () => <BusyLinkExample />,
 };
 
+/**
+ * Demonstrates button text truncation in constrained containers.
+ * When a button's container is narrower than the button's natural width,
+ * the label truncates with an ellipsis instead of wrapping to multiple lines.
+ */
 export const Truncation: Story = {
   render: () => (
     <div style={{display: 'flex', flexDirection: 'column', gap: '16px'}}>
