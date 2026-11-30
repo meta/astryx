@@ -30,6 +30,7 @@ import {SegmentedControl} from './SegmentedControl';
 import {SegmentedControlItem} from './SegmentedControlItem';
 import {SizeProvider} from '../SizeContext/SizeContext';
 import {colorVars, fontWeightVars} from '../theme/tokens.stylex';
+import {stubMatchMedia} from '../__tests__/stubMatchMedia';
 
 // Each property is also set by one of the segment's own styles: the base,
 // the size, the fill layout, the icon-only segment, the selected state, the
@@ -908,7 +909,7 @@ describe('SegmentedControl disabled state', () => {
           </SegmentedControl>
         </>,
       );
-    const expectCallerStyles = () => {
+    const expectCallerStyles = (isTouch: boolean) => {
       const caller = getComputedStyle(screen.getByTestId('caller'));
       // Grid is selected, List takes the hover overlay, Tiles is disabled and
       // Star is icon-only. Every segment takes the fill layout.
@@ -923,31 +924,26 @@ describe('SegmentedControl disabled state', () => {
       );
       expect(plain.justifyContent).not.toBe(caller.justifyContent);
       expect(plain.height).not.toBe(caller.height);
+      // The touch presentation turns the plain segment's transitions off,
+      // which shows that it applied.
+      if (isTouch) {
+        expect(plain.transitionProperty).toBe('none');
+      } else {
+        expect(plain.transitionProperty).not.toBe('none');
+      }
     };
 
     const {unmount} = renderSegments();
-    expectCallerStyles();
+    expectCallerStyles(false);
     unmount();
 
     // The touch presentation adds its own style to every segment.
-    const coarse = vi.spyOn(window, 'matchMedia').mockImplementation(
-      (query: string) =>
-        ({
-          matches: query === '(pointer: coarse)',
-          media: query,
-          onchange: null,
-          addListener: () => {},
-          removeListener: () => {},
-          addEventListener: () => {},
-          removeEventListener: () => {},
-          dispatchEvent: () => false,
-        }) as MediaQueryList,
-    );
+    stubMatchMedia({pointer: 'coarse'});
     try {
       renderSegments();
-      expectCallerStyles();
+      expectCallerStyles(true);
     } finally {
-      coarse.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 
