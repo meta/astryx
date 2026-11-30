@@ -17,7 +17,9 @@
  * A file whose assertions read drawn components or pictures calls
  * `realRenders(true)` at its top (the setup file sets every file back to
  * the default before it starts). `THEME_EDIT_REAL_RENDERS=1` (or
- * `THEME_EDIT_SLOW=1`) draws for real everywhere.
+ * `THEME_EDIT_SLOW=1`) draws for real everywhere. Its picture cases call
+ * {@link needPictures}: a machine with no browser skips them, and CI fails
+ * them.
  *
  * @position test-utils — used by vitest.setup.node.mjs and the theme-edit
  *   test files
@@ -64,6 +66,30 @@ export function resetRenders() {
  */
 export function realRenders(on) {
   state().real = on || REAL_EVERYWHERE;
+}
+
+/**
+ * Skip a case that needs pictures when its result says that no picture was
+ * taken (no browser, one that cannot start here, or one that failed or
+ * stopped on the page) or that no browser was found to measure one, and say
+ * why. Where a picture was taken, the case runs. On CI it never skips: a
+ * case that gets no picture there fails, with the reason.
+ * @param {any} r a theme editor result
+ * @param {import('vitest').TestContext} ctx
+ */
+export function needPictures(r, ctx) {
+  if (r.data.pictures?.length) return;
+  const why = [r.data.pictureProblem, ...(r.data.notes ?? [])].find(
+    (/** @type {string | null | undefined} */ text) =>
+      /No picture was taken|No browser was found to take the picture/.test(
+        text ?? '',
+      ),
+  );
+  if (!why) return;
+  if (process.env.CI)
+    throw new Error(`No picture on CI, where picture cases run: ${why}`);
+  console.warn(`skipped: ${why}`);
+  ctx.skip();
 }
 
 /**
