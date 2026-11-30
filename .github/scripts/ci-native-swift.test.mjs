@@ -85,6 +85,9 @@ describe('native Swift routing', () => {
           'Stop when CI admission refused the run',
           'Require a decided Swift runner',
           'Skip Swift work outside its scope',
+          // Also runs after a failed test; its own test pins that it still
+          // needs the Swift scope.
+          'Upload native component screenshots',
         ].includes(candidate.name)
       ) {
         continue;
@@ -167,7 +170,8 @@ describe('native Swift routing', () => {
       {ASTRYX_SCREENSHOT_DIR: dir},
     );
     const upload = step(swift, 'Upload native component screenshots');
-    expect(upload.if).toBe(applies);
+    // A failed test still uploads what it drew.
+    expect(upload.if).toBe('${{ !cancelled() && ' + applies + ' }}');
     expect(upload.uses).toBe('actions/upload-artifact@v7');
     expect(upload.with).toMatchObject({
       name: 'native-screenshots-${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}',

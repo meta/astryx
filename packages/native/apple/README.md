@@ -224,7 +224,7 @@ light and dark, on the iOS Simulator, and Card also with Increase Contrast on
 and at the largest text size; each state must draw something over the body
 background.
 CI uploads them as the `native-screenshots-<head sha>` artifact of the
-`test-native-swift` job, one PNG per state at
+`test-native-swift` job, also when a test fails, one PNG per state drawn at
 `apple/<Component>/<state>-<light|dark>.png`. To write them locally, run the
 tests on an iOS Simulator with `TEST_RUNNER_ASTRYX_SCREENSHOT_DIR` set to a
 directory.

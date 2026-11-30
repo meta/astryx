@@ -2320,7 +2320,8 @@ jobs:
       # with the head SHA so captures line up with the web screenshots of the
       # same commit.
       - name: Upload native component screenshots
-        if: needs.native-swift-runner.outputs.applies == 'true'
+        # Also after a failed test, when the captures show what went wrong.
+        if: ${{ !cancelled() && needs.native-swift-runner.outputs.applies == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: native-screenshots-${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
