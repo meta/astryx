@@ -198,6 +198,10 @@ const styles = stylex.create({
     maxWidth: '100%',
     alignItems: 'center',
   },
+  // A long token wraps here as it does in the link's label.
+  linkLineLabel: {
+    minWidth: 0,
+  },
   headingLink: {
     textDecoration: 'none',
     color: 'inherit',
@@ -675,7 +679,7 @@ export function SideNavHeading({
         </Link>
       ) : (
         <span {...stylex.props(styles.linkLineText)}>
-          <Text size="xsm" color="secondary">
+          <Text size="xsm" color="secondary" xstyle={styles.linkLineLabel}>
             {text}
           </Text>
         </span>
@@ -725,8 +729,6 @@ export function SideNavHeading({
     <span {...stylex.props(styles.headerEndContent)}>{headerEndContent}</span>
   );
 
-  // The open menu's heading button: the block's icon and lines as text, with
-  // the chevron after the title.
   const popoverHeadingContent = (
     <button
       type="button"

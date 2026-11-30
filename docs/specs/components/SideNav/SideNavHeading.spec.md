@@ -89,7 +89,7 @@ Consumer migration instructions belong in consumer docs and release notes.
   holds the links carries the menu's trigger handlers. With touch or the
   keyboard, activating the heading or suite link both navigates and opens the
   menu, moving focus to its first item. With a mouse, moving the pointer onto
-  the block opens the menu at once over it, so a click lands on the menu's heading button, with its repeated links, rather than on the link underneath. Both break FR2's split between
+  the block opens the menu at once over it, so a click lands on the menu's heading button, with its repeated lines, rather than on the link underneath. Both break FR2's split between
   the links and the menu trigger.
 - **End content also opens the menu.** In both menu configurations
   `headerEndContent` renders inside the block that carries the menu's trigger
