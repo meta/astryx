@@ -430,7 +430,7 @@ cases.push({
         .slice(0, 5)
         .map(({element, right}) => ({
           tag: element.tagName.toLowerCase(),
-          className: String(element.getAttribute('class') ?? '').slice(0, 80),
+          className: (element.getAttribute('class') ?? '').slice(0, 80),
           right,
         })),
       nav: document
