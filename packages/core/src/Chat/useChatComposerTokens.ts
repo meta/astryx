@@ -21,10 +21,15 @@
  */
 
 import {useCallback, useState} from 'react';
-import {ensureCaretInside, insertTextAtCursor} from './chatComposerSelection';
+import {
+  ensureCaretInside,
+  insertTextAtCursor,
+  placeCaretAfterRemovedToken,
+} from './chatComposerSelection';
 import type {
   ChatComposerToken,
   ChatComposerTokenCustom,
+  ChatComposerTrigger,
 } from './ChatComposerInput';
 
 // =============================================================================
@@ -85,6 +90,20 @@ function isInsideToken(node: Node): HTMLElement | null {
   return null;
 }
 
+function createTokenPortal(token: ChatComposerToken): TokenPortal {
+  const span = document.createElement('span');
+  const id = `token-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  span.setAttribute('data-astryx-token', '');
+  span.setAttribute('data-astryx-token-value', token.value);
+  span.setAttribute('data-astryx-token-id', id);
+  span.contentEditable = 'false';
+  span.style.display = 'inline-flex';
+  span.style.alignItems = 'center';
+  span.style.height = '1lh';
+  span.style.verticalAlign = 'top';
+  return {id, span, token};
+}
+
 // =============================================================================
 // Hook
 // =============================================================================
@@ -93,6 +112,19 @@ export function useChatComposerTokens({
   editableRef,
   onEmitChange,
 }: UseChatComposerTokensOptions): UseChatComposerTokensReturn {
+  const {restoreValue: _restoreValue, ...tokens} =
+    useChatComposerTokensInternal({
+      editableRef,
+      onEmitChange,
+    });
+  return tokens;
+}
+
+// Draft restoration stays internal so the public token handle is unchanged.
+export function useChatComposerTokensInternal({
+  editableRef,
+  onEmitChange,
+}: UseChatComposerTokensOptions) {
   const [tokenPortals, setTokenPortals] = useState<TokenPortal[]>([]);
 
   // --- Insert token at cursor ---
@@ -113,16 +145,8 @@ export function useChatComposerTokens({
       const range = selection.getRangeAt(0);
 
       // Create a non-editable container — React will portal the Badge into it
-      const span = document.createElement('span');
-      const id = `token-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      span.setAttribute('data-astryx-token', '');
-      span.setAttribute('data-astryx-token-value', token.value);
-      span.setAttribute('data-astryx-token-id', id);
-      span.contentEditable = 'false';
-      span.style.display = 'inline-flex';
-      span.style.alignItems = 'center';
-      span.style.height = '1lh';
-      span.style.verticalAlign = 'top';
+      const portal = createTokenPortal(token);
+      const {id, span} = portal;
 
       range.deleteContents();
       range.insertNode(span);
@@ -132,14 +156,62 @@ export function useChatComposerTokens({
       span.after(space);
 
       const newRange = document.createRange();
-      newRange.setStartAfter(space);
+      newRange.setStart(space, space.length);
       newRange.collapse(true);
       selection.removeAllRanges();
       selection.addRange(newRange);
 
       // Register for portal rendering
-      setTokenPortals(prev => [...prev, {id, span, token}]);
+      setTokenPortals(prev => [...prev, portal]);
       return id;
+    },
+    [editableRef],
+  );
+
+  const restoreValue = useCallback(
+    (value: string, triggers: ChatComposerTrigger[] = []) => {
+      const editable = editableRef.current;
+      if (!editable) {
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+      const portals: TokenPortal[] = [];
+      let text = '';
+      for (const part of value.split(/(\s+)/)) {
+        if (!part) {
+          continue;
+        }
+        let token: ChatComposerToken | null = null;
+        if (!/^\s+$/.test(part)) {
+          for (const trigger of triggers) {
+            const parsed = trigger.deserialize?.(part);
+            // Restoration must not change the serialized draft.
+            if (parsed?.value === part) {
+              token = parsed;
+              break;
+            }
+          }
+        }
+        if (token) {
+          if (text) {
+            fragment.append(text);
+            text = '';
+          }
+          const portal = createTokenPortal(token);
+          fragment.append(portal.span);
+          portals.push(portal);
+        } else {
+          text += part;
+        }
+      }
+      if (text) {
+        fragment.append(text);
+      }
+
+      // Unlike insertion, restoration adds no trailing no-break space and does not place the caret.
+      editable.replaceChildren(fragment);
+      setTokenPortals(portals);
     },
     [editableRef],
   );
@@ -181,10 +253,15 @@ export function useChatComposerTokens({
       ) {
         e.preventDefault();
         const tokenSpan = startContainer.previousSibling;
+        const before = tokenSpan.previousSibling;
+        const after = startContainer.nextSibling;
         const parent = startContainer.parentNode;
         if (parent) {
           parent.removeChild(startContainer);
           parent.removeChild(tokenSpan);
+          if (parent instanceof HTMLElement) {
+            placeCaretAfterRemovedToken(parent, before, after);
+          }
         }
         onEmitChange();
         return true;
@@ -221,7 +298,8 @@ export function useChatComposerTokens({
         const space = tokenEl.nextSibling;
         const newRange = document.createRange();
         if (space && space.nodeType === Node.TEXT_NODE) {
-          newRange.setStartAfter(space);
+          const textNode = space as Text;
+          newRange.setStart(textNode, textNode.nodeValue?.length ?? 0);
         } else {
           newRange.setStartAfter(tokenEl);
         }
@@ -268,7 +346,7 @@ export function useChatComposerTokens({
       const selection = window.getSelection();
       if (selection) {
         const range = document.createRange();
-        range.setStartAfter(textNode);
+        range.setStart(textNode, textNode.length);
         range.collapse(true);
         selection.removeAllRanges();
         selection.addRange(range);
@@ -295,5 +373,6 @@ export function useChatComposerTokens({
     handleKeyDown,
     handlePaste,
     cleanupPortals,
+    restoreValue,
   };
 }

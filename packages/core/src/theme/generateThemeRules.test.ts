@@ -6,6 +6,7 @@
  * correct, consistently ordered CSS for both runtime and build paths.
  */
 
+import {PRESS_BELIEVED_SELECTOR} from '../privateAttributes/press';
 import {describe, it, expect, vi} from 'vitest';
 import {
   defineTheme,
@@ -15,6 +16,16 @@ import {
   generateThemeRules,
   type DefinedTheme,
 } from './index';
+import {radiusCorners} from './generateThemeRules';
+
+/**
+ * Inverted surfaces that keep one side in both page modes, so a test about
+ * other rules sees no dark-page scoping (INV21 has its own tests).
+ */
+const KEEPS_SIDE = {
+  '--color-background-inverted': '#0a1317',
+  '--color-background-error-inverted': '#a8071e',
+};
 
 function topLevelCSSBlocks(css: string): string[] {
   const blocks: string[] = [];
@@ -90,9 +101,17 @@ describe('generateThemeRules', () => {
   it('includes :scope token block with type scale tokens', () => {
     const scopeRule = rules.find(r => r.includes(':scope'));
     expect(scopeRule).toBeDefined();
-    // Raw size tokens are rem values
-    expect(scopeRule).toContain('--font-size-base: 0.875rem');
-    expect(scopeRule).toContain('--font-size-2xl: 1.5rem');
+    // Raw size tokens are rem values, scaled by the reader's text size where
+    // the root Theme gives the page one (spec:AST-102 FR3; 1 elsewhere)
+    expect(scopeRule).toContain(
+      '--_scaled-font-size-base: min(calc(0.875rem * var(--_dynamic-type-body, 1)), var(--_scaled-font-size-lg))',
+    );
+    expect(scopeRule).toContain(
+      '--font-size-base: var(--_scaled-font-size-base)',
+    );
+    expect(scopeRule).toContain(
+      '--_scaled-font-size-2xl: min(calc(1.5rem * var(--_dynamic-type-title1, 1)), var(--_scaled-font-size-3xl))',
+    );
     // Semantic tokens are var() refs
     expect(scopeRule).toContain('--text-heading-1-size: var(--font-size-2xl)');
     expect(scopeRule).toContain('--text-heading-4-size: var(--font-size-base)');
@@ -117,9 +136,16 @@ describe('generateThemeRules', () => {
       '--font-size-4xl',
     ];
     for (const token of rawSizeTokens) {
-      const match = scopeRule.match(new RegExp(`${token}: ([^;]+)`));
+      const match = scopeRule.match(new RegExp(`\\s${token}: ([^;]+)`));
       expect(match).not.toBeNull();
-      expect(match![1]).toMatch(/rem$/);
+      // The step reads its private scaled size: the theme's own rem value,
+      // times the reader's scale for its step.
+      const scaled = `--_scaled-${token.slice(2)}`;
+      expect(match![1]).toBe(`var(${scaled})`);
+      const own = scopeRule.match(new RegExp(`${scaled}: ([^;]+)`));
+      expect(own![1]).toMatch(
+        /^min\(calc\([\d.]+rem \* var\(--_dynamic-type-[a-z0-9-]+, 1\)\), var\(--_scaled-font-size-[a-z0-9]+\)\)$/,
+      );
     }
   });
 
@@ -174,12 +200,261 @@ describe('generateThemeRules', () => {
     }
   });
 
+  it('writes nothing for a part or surface value left undefined, as for a page token', () => {
+    const theme = defineTheme({
+      name: 'unset-values',
+      tokens: {'--radius-element': undefined},
+      components: {
+        button: {
+          base: {
+            '--radius-element': undefined as unknown as string,
+            padding: undefined as unknown as string,
+            ':hover': {color: undefined as unknown as string},
+          },
+        },
+      },
+      onDark: {
+        tokens: {'--color-accent': undefined},
+        components: {
+          button: {base: {padding: undefined as unknown as string}},
+          card: undefined as unknown as Record<string, Record<string, string>>,
+        },
+      },
+    });
+    const warnings: string[] = [];
+    const css = [
+      ...generateThemeRules(theme, warnings),
+      generateOnMediaCSS(theme, warnings),
+    ].join('\n');
+    expect(css).not.toMatch(/:\s*undefined;/);
+    expect(css).not.toContain('.astryx-card');
+    // A block left with no value writes no empty rule.
+    expect(css).not.toMatch(/:hover[^{]*\{\s*\}/);
+    expect(warnings).toEqual([]);
+  });
+
+  it('keeps an inherited part value a child leaves undefined, in a style key and a color-mode block', () => {
+    const base = defineTheme({
+      name: 'unset-base',
+      components: {
+        button: {base: {padding: '8px', '@dark': {color: 'white'}}},
+      },
+    });
+    const child = defineTheme({
+      extends: base,
+      name: 'unset-child',
+      components: {
+        button: {
+          base: {
+            padding: undefined as unknown as string,
+            '@dark': {color: undefined as unknown as string},
+          },
+        },
+      },
+    });
+    const merged = child.components?.button?.base as Record<string, unknown>;
+    expect(merged.padding).toBe('8px');
+    expect(merged['@dark']).toEqual({color: 'white'});
+    const css = generateThemeRules(child).join('\n');
+    expect(css).toMatch(/padding: 8px;/);
+    expect(css).toMatch(/color: white;/);
+    expect(css).not.toMatch(/:\s*undefined;/);
+  });
+
+  it('writes nothing for a component or style key a rule source leaves undefined', () => {
+    const plain = generateThemeRules({
+      tokens: {},
+      components: {link: {base: {color: 'red'}}},
+    });
+    const unset = generateThemeRules({
+      tokens: {},
+      components: {
+        link: {base: {color: 'red'}},
+        card: {base: undefined as unknown as Record<string, string>},
+        text: undefined as unknown as Record<string, Record<string, string>>,
+      },
+    });
+    expect(unset).toEqual(plain);
+  });
+
+  it('writes no Text, Heading or Link override for a component whose every value is left undefined', () => {
+    const plain = generateThemeRules({tokens: {}});
+    expect(
+      generateThemeRules({
+        tokens: {},
+        components: {
+          text: {base: undefined as unknown as Record<string, string>},
+          link: {
+            base: {color: undefined as unknown as string},
+          },
+        },
+      }),
+    ).toEqual(plain);
+    const defined = defineTheme({
+      name: 'unset-text',
+      components: {
+        text: {base: undefined as unknown as Record<string, string>},
+      },
+    });
+    expect(defined.components?.text).toBeUndefined();
+    // A color-mode block whose every value is undefined is not set either,
+    // so its component writes no override rules.
+    expect(
+      generateThemeRules({
+        tokens: {},
+        components: {
+          text: {
+            base: {'@dark': {color: undefined as unknown as string}},
+          },
+          heading: {
+            base: {'@dark': {color: undefined as unknown as string}},
+          },
+          link: {
+            base: {'@light': {color: undefined as unknown as string}},
+          },
+        },
+      }),
+    ).toEqual(plain);
+    // A pseudo-class block whose every value is undefined stays, empty: it
+    // is restated, so its component is themed and writes exactly what a
+    // component given an empty style key writes (its prop override rules),
+    // and the block itself writes nothing.
+    const hover = generateThemeRules({
+      tokens: {},
+      components: {
+        text: {base: {':hover': {color: undefined as unknown as string}}},
+        heading: {base: {':hover': {color: undefined as unknown as string}}},
+        link: {base: {':hover': {color: undefined as unknown as string}}},
+      },
+    });
+    const themed = generateThemeRules({
+      tokens: {},
+      components: {text: {base: {}}, heading: {base: {}}, link: {base: {}}},
+    });
+    expect(hover).toEqual(themed);
+    expect(themed).not.toEqual(plain);
+  });
+
+  it('replaces an inherited pseudo-class block with a restated one whose every value is left undefined', () => {
+    const base = defineTheme({
+      name: 'hover-base',
+      components: {
+        button: {base: {':hover': {color: 'red', borderColor: 'blue'}}},
+      },
+    });
+    const child = defineTheme({
+      extends: base,
+      name: 'hover-child',
+      components: {
+        button: {base: {':hover': {color: undefined as unknown as string}}},
+      },
+    });
+    expect(child.components?.button?.base?.[':hover']).toStrictEqual({});
+    const css = generateThemeRules(child).join('\n');
+    expect(css).not.toMatch(/border-color: blue/);
+    expect(css).not.toMatch(/:hover[^{]*\{\s*\}/);
+  });
+
+  it('keeps null as it was: it replaces an inherited value and is written as it is', () => {
+    const base = defineTheme({
+      name: 'null-base',
+      components: {
+        button: {base: {padding: '8px', '@dark': {color: 'white'}}},
+      },
+    });
+    const child = defineTheme({
+      extends: base,
+      name: 'null-child',
+      components: {
+        button: {
+          base: {
+            padding: null as unknown as string,
+            '@dark': {color: null as unknown as string},
+          },
+        },
+      },
+    });
+    const merged = child.components?.button?.base as Record<string, unknown>;
+    expect(merged.padding).toBeNull();
+    expect(merged['@dark']).toEqual({color: null});
+    const css = generateThemeRules(child).join('\n');
+    expect(css).toMatch(/padding: null;/);
+    expect(css).not.toMatch(/padding: 8px;/);
+  });
+
   it('includes explicit component overrides', () => {
     const buttonRule = rules.find(r =>
       r.includes('.astryx-button[data-variant="secondary"]'),
     );
     expect(buttonRule).toBeDefined();
     expect(buttonRule).toContain('light-dark(rgba(5, 54, 89, 0.1)');
+  });
+
+  // A themed press follows the touch press model: `:active` stays for a fine
+  // pointer, and under a coarse pointer the press controller's attribute
+  // takes its place, so a finger paints the theme's press only when the
+  // press is believed, never on the touch or through a scroll.
+  it('emits a themed :active as the press model does: :active for a fine pointer, the press attribute under a coarse one', () => {
+    const pressTheme = defineTheme({
+      name: 'press-dual',
+      components: {
+        button: {
+          base: {
+            ':active': {backgroundColor: 'rebeccapurple'},
+          },
+        },
+      },
+    });
+    const css = generateThemeRules(pressTheme).join('\n');
+    const fine = css.match(
+      /@media not all and \(pointer: coarse\) \{\s*([^{]+)\{([^}]*)\}/,
+    );
+    expect(fine?.[1]).toContain('.astryx-button:active');
+    expect(fine?.[2]).toContain('background-color: rebeccapurple');
+    const coarse = css.match(
+      /@media \(pointer: coarse\) \{\s*([^{]+)\{([^}]*)\}/,
+    );
+    expect(coarse?.[1]).toContain(`.astryx-button${PRESS_BELIEVED_SELECTOR}`);
+    expect(coarse?.[1]).not.toContain(':active');
+    expect(coarse?.[2]).toContain('background-color: rebeccapurple');
+    // No bare :active rule a finger would match on the touch.
+    const outsideFineArm = css.replace(
+      /@media not all and \(pointer: coarse\) \{[^{}]*\{[^}]*\}\s*\}/g,
+      '',
+    );
+    expect(outsideFineArm).not.toContain('.astryx-button:active');
+  });
+
+  // The press controller marks Switch's row, which wraps the themed
+  // `astryx-switch`, so the coarse arm reaches a mark around the element.
+  it('reaches a press marked on a wrapper or inside the themed element under a coarse pointer', () => {
+    const pressTheme = defineTheme({
+      name: 'press-dual-switch',
+      components: {
+        switch: {base: {':active': {backgroundColor: 'rebeccapurple'}}},
+      },
+    });
+    const css = generateThemeRules(pressTheme).join('\n');
+    const coarse = css.match(
+      /@media \(pointer: coarse\) \{\s*([^{]+)\{([^}]*)\}/,
+    );
+    expect(coarse?.[1]).toContain(`.astryx-switch${PRESS_BELIEVED_SELECTOR}`);
+  });
+
+  it('keeps the rest of a selector around a themed :active in both arms', () => {
+    const pressTheme = defineTheme({
+      name: 'press-dual-compound',
+      components: {
+        button: {
+          'variant:primary': {
+            ':active:not(:focus-visible)': {color: 'white'},
+          },
+        },
+      },
+    });
+    const css = generateThemeRules(pressTheme).join('\n');
+    expect(css).toContain(':active:not(:focus-visible)');
+    expect(css).toContain(`${PRESS_BELIEVED_SELECTOR}:not(:focus-visible)`);
   });
 
   it('applies pseudo-class suffixes to the canonical selector', () => {
@@ -328,6 +603,53 @@ describe('generateThemeRules', () => {
     expect(
       rules.some(r => r.includes('.astryx-text[data-color="accent"]')),
     ).toBe(true);
+    // A Link's label is a Text with color="inherit": a theme that styles the
+    // text target's color must not split it from the link's own color.
+    expect(
+      rules.some(
+        r =>
+          r.includes('.astryx-text[data-color="inherit"]') &&
+          r.includes('color: inherit'),
+      ),
+    ).toBe(true);
+  });
+
+  it("keeps a link's hover tint of its color prop when a theme styles the link", () => {
+    const linkRules = generateThemeRules(
+      defineTheme({
+        name: 'link-pins',
+        components: {link: {base: {textDecoration: 'underline'}}},
+      }),
+    );
+    const pins = linkRules.join('\n');
+    // At rest the prop's color; on hover Core's tint of it, for the colors
+    // Core tints.
+    for (const name of ['primary', 'secondary', 'accent']) {
+      expect(pins).toContain(
+        `.astryx-link[data-color="${name}"] { color: var(--color-text-${name}); }`,
+      );
+      expect(pins).toContain(
+        `.astryx-link[data-color="${name}"]:where(:hover):where(:not(:disabled,[aria-disabled="true"])) { color: color-mix(in srgb, var(--color-text-${name}), var(--color-tint-hover) 15%); }`,
+      );
+    }
+    expect(pins).not.toContain('[data-color="disabled"]:where(:hover)');
+  });
+
+  it("lets a theme's hover color on a link color key win over the hover pin", () => {
+    const linkRules = generateThemeRules(
+      defineTheme({
+        name: 'link-hover',
+        components: {link: {'color:accent': {':hover': {color: '#0000ff'}}}},
+      }),
+    ).join('\n');
+    // The theme's rule carries :hover itself; the pin's :hover sits in
+    // :where(), so the theme's rule is the heavier one.
+    expect(linkRules).toMatch(
+      /\.astryx-link\[data-color="accent"\]:hover[^{]*\{\s*color: #0000ff;/,
+    );
+    expect(linkRules).toContain(
+      '.astryx-link[data-color="accent"]:where(:hover):where(:not(:disabled,[aria-disabled="true"])) { color: color-mix(',
+    );
   });
 
   // --- Size-prop overrides (so `size` beats a themed `type`) ---
@@ -415,6 +737,202 @@ describe('generateThemeRules', () => {
     expect(component).toContain('.astryx-text[data-size="2xs"]');
     expect(component).toContain('.astryx-text[data-size="xsm"]');
     expect(prose).not.toContain('.astryx-text[data-size="2xs"]');
+  });
+});
+
+describe("Text size overrides and a theme's own size rule", () => {
+  // The font size of the last rule on `selector` that sets one: within one
+  // layer and specificity, the last such rule is the one that applies.
+  const lastFontSize = (css: string, selector: string) =>
+    [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(
+        ([, sel, body]) =>
+          (sel.trim().endsWith(selector) ||
+            sel.trim().endsWith(`:is(${selector})`)) &&
+          body.includes('font-size:'),
+      )
+      .at(-1)?.[2]
+      .match(/font-size:\s*([^;]+);/)?.[1]
+      .trim();
+  const XSM = '.astryx-text[data-size="xsm"]';
+  const SM = '.astryx-text[data-size="sm"]';
+
+  it("keeps a theme's own size rule over Core's size token", () => {
+    const css = generateThemeRules(
+      defineTheme({
+        name: 'size-own',
+        components: {
+          text: {
+            'type:supporting': {fontSize: '20px'},
+            'size:xsm': {fontSize: '9px'},
+          },
+        },
+      }),
+    ).join('\n');
+    expect(lastFontSize(css, XSM)).toBe('9px');
+    // A size the theme does not style keeps Core's token.
+    expect(lastFontSize(css, SM)).toBe('var(--font-size-sm)');
+  });
+
+  it('lets a size rule win over a type rule in whatever order the theme writes them', () => {
+    const css = generateThemeRules(
+      defineTheme({
+        name: 'size-first',
+        components: {
+          text: {
+            'size:xsm': {fontSize: '9px'},
+            'type:supporting': {fontSize: '20px'},
+          },
+        },
+      }),
+    ).join('\n');
+    expect(css.lastIndexOf(XSM)).toBeGreaterThan(
+      css.indexOf('.astryx-text[data-type="supporting"]'),
+    );
+    expect(lastFontSize(css, XSM)).toBe('9px');
+  });
+
+  it("falls back to Core's token for a size font size the boundary check refuses", () => {
+    const css = generateThemeRules(
+      defineTheme({
+        name: 'size-refused',
+        components: {
+          text: {
+            'type:supporting': {fontSize: '20px'},
+            'size:xsm': {fontSize: '9px; color: red'},
+          },
+        },
+      }),
+      [],
+    ).join('\n');
+    expect(lastFontSize(css, XSM)).toBe('var(--font-size-xs)');
+  });
+
+  it("keeps Core's token under a size font size the browser drops", () => {
+    const css = generateThemeRules(
+      defineTheme({
+        name: 'size-not-css',
+        components: {
+          text: {
+            'type:supporting': {fontSize: '20px'},
+            'size:xsm': {fontSize: '9xp'},
+          },
+        },
+      }),
+    ).join('\n');
+    const typeAt = css.indexOf('.astryx-text[data-type="supporting"]');
+    // The token rule follows the type rule, so when the browser drops the
+    // authored value, the size still beats the type.
+    expect(
+      css.lastIndexOf(`${XSM} { font-size: var(--font-size-xs); }`),
+    ).toBeGreaterThan(typeAt);
+    expect(lastFontSize(css, XSM)).toBe('9xp');
+  });
+
+  it("re-emits only a size rule's font size, so the type keeps its line height", () => {
+    const css = generateThemeRules(
+      defineTheme({
+        name: 'size-shorthand',
+        components: {
+          text: {
+            'type:supporting': {fontSize: '20px', lineHeight: '30px'},
+            'size:xsm': {font: '9px serif'},
+          },
+        },
+      }),
+    ).join('\n');
+    // The last xsm rule, the override, sets only a font size: no shorthand
+    // that would reset the type's line height after the type rule.
+    const lastXsm = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, sel]) => sel.trim().endsWith(XSM))
+      .at(-1)?.[2];
+    expect(lastXsm).not.toMatch(/\bfont:/);
+    expect(lastFontSize(css, XSM)).toBe('var(--font-size-xs)');
+  });
+
+  it("keeps a size rule's color-mode font size after the type rule", () => {
+    const css = generateThemeRules(
+      defineTheme({
+        name: 'size-modes',
+        components: {
+          // Size rules first: only the override can place them after the type.
+          text: {
+            'size:xsm': {fontSize: '9px', '@dark': {fontSize: '11px'}},
+            'size:sm': {'@dark': {fontSize: '13px'}},
+            'type:supporting': {fontSize: '20px'},
+          },
+        },
+      }),
+    ).join('\n');
+    const typeAt = css.indexOf('.astryx-text[data-type="supporting"]');
+    expect(css.lastIndexOf('font-size: 11px')).toBeGreaterThan(typeAt);
+    expect(css.lastIndexOf('font-size: 13px')).toBeGreaterThan(typeAt);
+    // A size whose rule sets a font size only in dark keeps Core's token in
+    // light, after the type rule.
+    expect(lastFontSize(css, SM)).toBe('var(--font-size-sm)');
+    expect(css.lastIndexOf(SM)).toBeGreaterThan(typeAt);
+  });
+
+  it("keeps the theme's size rule on a media surface that restyles the type", () => {
+    const css = generateOnMediaCSS(
+      defineTheme({
+        name: 'size-surface',
+        components: {text: {'size:xsm': {fontSize: '9px'}}},
+        onDark: {
+          components: {text: {'type:supporting': {fontSize: '22px'}}},
+        },
+      }),
+    );
+    expect(lastFontSize(css, XSM)).toBe('9px');
+    expect(lastFontSize(css, SM)).toBe('var(--font-size-sm)');
+  });
+
+  it("keeps the root theme's size font size in the other mode when an adaptation sets one only in dark", () => {
+    const css = generateAdaptationCSS(
+      defineTheme({
+        name: 'size-adapt-mode',
+        components: {text: {'size:xsm': {fontSize: '9px'}}},
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {
+                components: {
+                  text: {'size:xsm': {'@dark': {fontSize: '11px'}}},
+                },
+              },
+            },
+          ],
+        },
+      }),
+    ).component;
+    // The adaptation's base is the root theme's 9px, which follows Core's
+    // token, not the token alone.
+    expect(css.lastIndexOf('font-size: 9px')).toBeGreaterThan(
+      css.lastIndexOf('var(--font-size-xs)'),
+    );
+    expect(css).toContain('font-size: 11px');
+  });
+
+  it("keeps the theme's size rule in an adaptation that restyles the type", () => {
+    const css = generateAdaptationCSS(
+      defineTheme({
+        name: 'size-adapt',
+        components: {text: {'size:xsm': {fontSize: '9px'}}},
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {
+                components: {text: {'type:supporting': {fontSize: '22px'}}},
+              },
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(lastFontSize(css, XSM)).toBe('9px');
+    expect(lastFontSize(css, SM)).toBe('var(--font-size-sm)');
   });
 });
 
@@ -552,6 +1070,7 @@ describe('generateThemeRules with an explicit Heading weight prop', () => {
   it('re-emits explicit weight overrides after media-specific type rules', () => {
     const themed = defineTheme({
       name: 'media-heading-weight',
+      tokens: KEEPS_SIDE,
       components: {
         heading: {
           'weight:bold': {fontWeight: '900'},
@@ -578,6 +1097,7 @@ describe('generateThemeRules with an explicit Heading weight prop', () => {
   it('carries an authored main weight past a media-specific type rule', () => {
     const themed = defineTheme({
       name: 'inherited-media-heading-weight',
+      tokens: KEEPS_SIDE,
       components: {
         heading: {
           'weight:bold': {fontWeight: '900'},
@@ -603,6 +1123,7 @@ describe('generateThemeRules with an explicit Heading weight prop', () => {
   it('scopes Text color and size guards after each media-surface type rule', () => {
     const themed = defineTheme({
       name: 'media-text-prop-guards',
+      tokens: KEEPS_SIDE,
       onDark: {
         components: {
           text: {'type:large': {color: '#fff', fontSize: '4rem'}},
@@ -863,6 +1384,7 @@ describe('generateThemeRules with an explicit Heading weight prop', () => {
   it('keeps onDark and onLight weight guards after adaptation guards', () => {
     const themed = defineTheme({
       name: 'surface-adapted-heading-weight',
+      tokens: KEEPS_SIDE,
       adaptations: {
         rules: [
           {
@@ -908,6 +1430,189 @@ describe('generateThemeRules with an explicit Heading weight prop', () => {
 // =============================================================================
 
 describe('derived var expansion', () => {
+  describe('a radius of each corner', () => {
+    const rule = (name: string, card: Record<string, string>) =>
+      generateThemeRules(
+        defineTheme({name, components: {card: {base: card}}}),
+      ).find(r => r.includes('.astryx-card')) ?? '';
+
+    it('writes each corner of a card radius to its corner variable, and no logical corner', () => {
+      const css = rule('test-corners', {borderRadius: '12px 12px 0 0'});
+      expect(css).toContain('border-radius: 12px 12px 0 0');
+      expect(css).toContain('--_card-radius-top-left: 12px');
+      expect(css).toContain('--_card-radius-top-right: 12px');
+      expect(css).toContain('--_card-radius-bottom-right: 0');
+      expect(css).toContain('--_card-radius-bottom-left: 0');
+      expect(css).toContain('--_card-radius-start-start: initial');
+      expect(css).toContain('--_card-radius-end-end: initial');
+    });
+
+    it('writes the same corner everywhere for one radius, so a rule it overrides leaves no corner behind', () => {
+      const css = rule('test-corners-one', {borderRadius: '32px'});
+      expect(css).toContain('--_card-radius: 32px');
+      for (const corner of [
+        'top-left',
+        'top-right',
+        'bottom-right',
+        'bottom-left',
+      ]) {
+        expect(css).toContain(`--_card-radius-${corner}: 32px`);
+      }
+    });
+
+    it('writes a corner longhand to its own corner variable, after the radius it follows', () => {
+      const css = rule('test-corners-longhand', {
+        borderRadius: '0',
+        borderStartStartRadius: '20px',
+        borderBottomRightRadius: '6px',
+      });
+      expect(css).toContain('--_card-radius-start-start: 20px');
+      expect(css).not.toContain('--_card-radius-start-start: initial');
+      expect(css).toContain('--_card-radius-bottom-right: 6px');
+      expect(css).not.toContain('--_card-radius-bottom-right: 0');
+    });
+
+    it('a radius after a corner longhand replaces that corner', () => {
+      const css = rule('test-corners-replaced', {
+        borderStartStartRadius: '20px',
+        borderRadius: '4px',
+      });
+      expect(css).not.toContain('--_card-radius-start-start: 20px');
+      expect(css).toContain('--_card-radius-start-start: initial');
+    });
+
+    it('writes no corner variable for a component that reads one radius', () => {
+      const css =
+        generateThemeRules(
+          defineTheme({
+            name: 'test-corners-button',
+            components: {button: {base: {borderRadius: '4px 4px 0 0'}}},
+          }),
+        ).find(r => r.includes('.astryx-button')) ?? '';
+      expect(css).toContain('--_button-radius: 4px 4px 0 0');
+      expect(css).not.toContain('--_button-radius-top-left');
+    });
+  });
+
+  it('reads the corners of a radius as its longhands take them', () => {
+    expect(radiusCorners('0 0 6px 6px')).toEqual(['0', '0', '6px', '6px']);
+    expect(radiusCorners('4px 8px')).toEqual(['4px', '8px', '4px', '8px']);
+    expect(radiusCorners('1px 2px 3px')).toEqual(['1px', '2px', '3px', '2px']);
+    expect(radiusCorners('8px 4px / 2px')).toEqual([
+      '8px 2px',
+      '4px 2px',
+      '8px 2px',
+      '4px 2px',
+    ]);
+    expect(radiusCorners('calc(1rem / 2) var(--radius-inner)')).toEqual([
+      'calc(1rem / 2)',
+      'var(--radius-inner)',
+      'calc(1rem / 2)',
+      'var(--radius-inner)',
+    ]);
+    expect(radiusCorners('1px 2px 3px 4px 5px')).toBeNull();
+    expect(radiusCorners('1px / 2px / 3px')).toBeNull();
+  });
+
+  /** The rule for one selector text, by its start. */
+  const ruleAt = (css: string, start: string) => {
+    const at = css.indexOf(start);
+    return at < 0 ? undefined : css.slice(at, css.indexOf('}', at));
+  };
+
+  it('lowers a pseudo-class block like its resting rule: a normal mapping', () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'pseudo-class-mapping',
+        components: {button: {base: {':hover': {borderRadius: '9px'}}}},
+      }),
+    ).component;
+    const hover = ruleAt(css, '.astryx-button:hover');
+    expect(hover).toContain('border-radius: 9px');
+    expect(hover).toContain('--_button-radius: 9px');
+  });
+
+  it('lowers a pseudo-class block like its resting rule: replaces', () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'pseudo-class-replaces',
+        components: {icon: {base: {':hover': {width: '20px'}}}},
+      }),
+    ).component;
+    const hover = ruleAt(css, '.astryx-icon:hover');
+    expect(hover).toContain('--_icon-width: 20px');
+    expect(hover).not.toMatch(/(^|[\s;])width: 20px/);
+  });
+
+  it('lowers a pseudo-class block like its resting rule: container padding', () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'pseudo-class-container',
+        components: {card: {base: {':hover': {padding: '20px'}}}},
+      }),
+    ).component;
+    const hover = ruleAt(css, '.astryx-card:hover');
+    expect(hover).toContain('--astryx-card-padding: 20px');
+  });
+
+  it('lowers a pseudo-class block on a media surface too', () => {
+    const css = generateOnMediaCSS(
+      defineTheme({
+        name: 'pseudo-class-media',
+        onDark: {
+          components: {button: {base: {':hover': {borderRadius: '9px'}}}},
+        },
+      }),
+    );
+    expect(css).toMatch(/:hover[^{]*\{[^}]*--_button-radius: 9px/);
+  });
+
+  it('reports a rejected pseudo-class declaration once, under the name the theme wrote', () => {
+    const warnings: string[] = [];
+    const css = generateThemeRules(
+      defineTheme({
+        name: 'pseudo-class-boundary',
+        components: {
+          icon: {base: {':hover': {width: '20px} .x { color: red'}}},
+          button: {base: {':hover': {borderRadius: '9px} .x { color: red'}}},
+        },
+      }),
+      warnings,
+    ).join('\n');
+    expect(css).not.toContain('.x {');
+    expect(warnings.filter(w => w.includes('"width"'))).toHaveLength(1);
+    expect(warnings.filter(w => w.includes('"border-radius"'))).toHaveLength(1);
+    // No private name reaches the author.
+    expect(warnings.join('\n')).not.toMatch(/--_/);
+    expect(warnings).toHaveLength(2);
+  });
+
+  it('writes a pseudo-element block as authored', () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'pseudo-element-as-written',
+        components: {
+          card: {base: {'::before': {padding: '4px'}}},
+          icon: {base: {'::after': {width: '2px'}}},
+          section: {base: {':after': {padding: '6px'}}},
+          button: {base: {':hover::after': {borderRadius: '3px'}}},
+        },
+      }),
+    ).component;
+    const before = ruleAt(css, '.astryx-card::before');
+    expect(before).toContain('padding: 4px');
+    expect(before).not.toContain('--astryx-card-padding');
+    const after = ruleAt(css, '.astryx-icon::after');
+    expect(after).toContain('width: 2px');
+    expect(after).not.toContain('--_icon-width');
+    // (A CSS2 one-colon pseudo-element too.)
+    const oneColon = ruleAt(css, '.astryx-section:after');
+    expect(oneColon).toContain('padding: 6px');
+    expect(oneColon).not.toContain('--astryx-section-padding');
+    expect(css).toMatch(/:hover[^{]*::after[^{]*\{[^}]*border-radius: 3px/);
+    expect(css).not.toContain('--_button-radius: 3px');
+  });
+
   it('emits borderRadius AND internal var for card', () => {
     const theme = defineTheme({
       name: 'test-derived',
@@ -982,18 +1687,20 @@ describe('derived var expansion', () => {
     expect(spaciousRule).toContain('--_item-inset-inline: var(--spacing-4)');
   });
 
-  it('emits internal vars for chat composer', () => {
+  it('emits internal vars for the chat-composer target', () => {
     const theme = defineTheme({
-      name: 'test-derived-chat',
+      name: 'test-derived-chat-composer',
       components: {
-        chat: {
+        'chat-composer': {
           base: {borderRadius: '24px', padding: '12px'},
         },
       },
     });
     const rules = generateThemeRules(theme);
-    const rule = rules.find(r => r.includes('.astryx-chat'));
+    const rule = rules.find(r => r.includes('.astryx-chat-composer'));
     expect(rule).toBeDefined();
+    expect(rule).toMatch(/^\s*border-radius: 24px;/m);
+    expect(rule).toMatch(/^\s*padding: 12px;/m);
     expect(rule).toContain('--_chat-composer-radius: 24px');
     expect(rule).toContain('--_chat-composer-padding: 12px');
   });
@@ -1089,6 +1796,94 @@ describe('derived var expansion', () => {
     expect(rule).toBeDefined();
     // Container expansion emits --astryx-card-padding token
     expect(rule).toContain('--astryx-card-padding: 20px');
+  });
+
+  it.each([
+    [
+      'padding',
+      'clamp(8px, 2vw, 16px)',
+      ['--astryx-card-padding: clamp(8px, 2vw, 16px);'],
+    ],
+    ['padding', 'max(8px, 2vw)', ['--astryx-card-padding: max(8px, 2vw);']],
+    [
+      'padding',
+      'calc(1px + 2px) min(4px, 1vw)',
+      [
+        '--astryx-card-padding-block-start: calc(1px + 2px);',
+        '--astryx-card-padding-block-end: calc(1px + 2px);',
+        '--astryx-card-padding-inline: min(4px, 1vw);',
+      ],
+    ],
+    [
+      'paddingBlock',
+      'var(--x, 1px 2px)',
+      [
+        '--astryx-card-padding-block-start: var(--x, 1px 2px);',
+        '--astryx-card-padding-block-end: var(--x, 1px 2px);',
+      ],
+    ],
+    [
+      'paddingInline',
+      'calc(1px + 2px) 4px',
+      [
+        '--astryx-card-padding-inline-start: calc(1px + 2px);',
+        '--astryx-card-padding-inline-end: 4px;',
+      ],
+    ],
+  ])(
+    'keeps each %s component whole when it holds spaces: %s',
+    (prop, value, declarations) => {
+      const theme = defineTheme({
+        name: 'test-padding-functions',
+        components: {card: {base: {[prop]: value}}},
+      });
+      const rule = generateThemeRules(theme).find(r =>
+        r.includes('.astryx-card'),
+      );
+      for (const declaration of declarations) {
+        expect(rule).toContain(declaration);
+      }
+    },
+  );
+
+  it.each([
+    [
+      {paddingInlineStart: '4px', paddingInline: ''},
+      '--astryx-card-padding-inline-start: 4px;',
+    ],
+    [
+      {paddingBlockStart: '4px', paddingBlock: ''},
+      '--astryx-card-padding-block-start: 4px;',
+    ],
+    [
+      {paddingBlockStart: '4px', padding: ''},
+      '--astryx-card-padding-block-start: 4px;',
+    ],
+  ])(
+    'keeps the longhands before an empty shorthand: %j',
+    (base, declaration) => {
+      const theme = defineTheme({
+        name: 'test-padding-empty-shorthand',
+        components: {card: {base}},
+      });
+      const rule = generateThemeRules(theme).find(r =>
+        r.includes('.astryx-card'),
+      );
+      expect(rule).toContain(declaration);
+    },
+  );
+
+  it('emits no padding token for an empty padding value', () => {
+    // An empty value has no components, so there is nothing to emit; a
+    // `--astryx-card-padding: ;` declaration would be invalid CSS.
+    const theme = defineTheme({
+      name: 'test-padding-empty',
+      components: {card: {base: {padding: ''}}},
+    });
+    const rule = generateThemeRules(theme).find(r =>
+      r.includes('.astryx-card'),
+    );
+    expect(rule ?? '').not.toContain('--astryx-card-padding');
   });
 
   it('handles variant-specific derived vars', () => {
@@ -1192,6 +1987,26 @@ describe('derived var expansion', () => {
     // which an unlayered consumer build wins — the vars have no competitor.
     expect(rule).not.toMatch(/[{;]\s*width: 2px/);
     expect(rule).not.toMatch(/[{;]\s*height: 12px/);
+  });
+});
+
+describe('the room between a control and its label', () => {
+  it.each([
+    ['checkbox-input', '--_checkbox-input-gap'],
+    ['switch-field', '--_switch-field-gap'],
+  ])('routes gap on %s to its row (no raw gap on the field)', (target, v) => {
+    const theme = defineTheme({
+      name: `test-derived-${target}-gap`,
+      components: {[target]: {base: {gap: '3px'}}},
+    });
+    const rule = generateThemeRules(theme).find(r =>
+      r.includes(`.astryx-${target}`),
+    );
+    expect(rule).toBeDefined();
+    expect(rule).toContain(`${v}: 3px`);
+    // The field also holds the status message: a raw gap there would space
+    // the row from the status instead of the box from its label.
+    expect(rule).not.toMatch(/[{;]\s*gap: 3px/);
   });
 });
 
@@ -1767,6 +2582,7 @@ describe('declaration assembly keeps values as values', () => {
     const {css} = generate(
       defineTheme({
         name: 'brand',
+        tokens: KEEPS_SIDE,
         components: {heading: {'weight:bold': {fontWeight: payload}}},
         onDark: {components: {heading: {'level:1': {fontSize: '2rem'}}}},
       }),
@@ -1866,5 +2682,383 @@ describe('declaration assembly keeps values as values', () => {
       expect.stringContaining('in onDark.tokens:'),
       expect.stringContaining('in adaptations[0].tokens:'),
     ]);
+  });
+});
+
+describe('a media surface that flips with the page', () => {
+  const surfaces = (tokens: Record<string, [string, string]>) =>
+    generateOnMediaCSS(defineTheme({name: 'flip', tokens}));
+
+  it("writes the light side's rules for a dark page when an inverted surface flips", () => {
+    const css = surfaces({
+      '--color-background-inverted': ['#0a1317', '#f4f0e8'],
+      '--color-on-dark': ['#ffffff', '#ffffff'],
+      '--color-on-light': ['#111111', '#111111'],
+    });
+    expect(css).toContain(
+      ':where(:scope[data-theme="dark"]) [data-astryx-media-dark-page="light"]',
+    );
+    expect(css).toMatch(
+      /@media \(prefers-color-scheme: dark\) \{\n {2}[^{]*\[data-astryx-media-dark-page="light"\]/,
+    );
+  });
+
+  it('draws a root color-mode block by the side a flipped surface takes on a dark page', () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'flip-modes',
+        tokens: {
+          '--color-background-inverted': ['#0a1317', '#f4f0e8'],
+          '--color-on-dark': ['#ffffff', '#ffffff'],
+          '--color-on-light': ['#111111', '#111111'],
+        },
+        components: {
+          button: {
+            base: {
+              '@dark': {color: '#fafafa'},
+              '@light': {color: '#121212'},
+            },
+          },
+        },
+      }),
+    ).component;
+    const rules = css.split('}').map(rule => rule.trim());
+    const flipped =
+      ':scope[data-theme="dark"] [data-astryx-media-dark-page="light"] *';
+    // Inside the flipped surface on a dark page the light block applies...
+    expect(
+      rules.some(
+        rule =>
+          rule.includes(`:where(${flipped}`) && rule.includes('color: #121212'),
+      ),
+    ).toBe(true);
+    // ...and the dark block's nearest-surface rule leaves it out there.
+    expect(
+      rules.some(
+        rule =>
+          rule.includes(`:where(:not(${flipped}`) &&
+          rule.includes('color: #fafafa'),
+      ),
+    ).toBe(true);
+  });
+
+  it("leaves the light-page side's overrides out of a surface a dark page flips", () => {
+    const css = generateOnMediaCSS(
+      defineTheme({
+        name: 'flip-scope',
+        tokens: {
+          '--color-background-inverted': ['#0a1317', '#f4f0e8'],
+          '--color-on-dark': ['#ffffff', '#ffffff'],
+          '--color-on-light': ['#111111', '#111111'],
+        },
+        onDark: {
+          components: {button: {base: {backgroundColor: '#000000'}}},
+        },
+      }),
+    );
+    const rules = css.split('}').map(rule => rule.trim());
+    const fill = rules.filter(rule =>
+      rule.includes('background-color: #000000'),
+    );
+    expect(fill.length).toBeGreaterThan(0);
+    // Each dark-side fill rule leaves out a surface a dark page flips light.
+    for (const rule of fill) {
+      expect(rule).toContain(
+        ':where(:not(:scope[data-theme="dark"] [data-astryx-media-dark-page="light"]',
+      );
+    }
+  });
+
+  it('writes no dark-page rules when every inverted surface keeps its side', () => {
+    const css = surfaces({
+      '--color-background-inverted': ['#0a1317', '#0a1317'],
+      '--color-background-error-inverted': ['#a8071e', '#a8071e'],
+      '--color-on-dark': ['#ffffff', '#ffffff'],
+      '--color-on-light': ['#111111', '#111111'],
+    });
+    expect(css).not.toContain('data-astryx-media-dark-page');
+  });
+});
+
+describe('Text size font sizes in later adaptation and media-surface blocks', () => {
+  const REDUCE = '(prefers-reduced-motion: reduce)';
+  const MORE = '(prefers-contrast: more)';
+
+  /**
+   * The font size the cascade gives `<Text type size>` in a model of the
+   * theme's component CSS: the media queries that match, and whether the text
+   * sits in a dark media surface, on a light page. A media-surface rule
+   * outweighs a rule without one; between equal weights the later rule wins.
+   * Color-mode blocks and dark-page copies are out of the model.
+   */
+  function textFontSize(
+    css: string,
+    {
+      type,
+      size,
+      media,
+      inDarkSurface = false,
+    }: {type: string; size: string; media: string[]; inDarkSurface?: boolean},
+  ): string | undefined {
+    const active = new Set([
+      'not all and (prefers-color-scheme: dark)',
+      ...media,
+    ]);
+    const heads: string[] = [];
+    let best: {weight: number; value: string} | undefined;
+    let i = 0;
+    while (i < css.length) {
+      const open = css.indexOf('{', i);
+      const close = css.indexOf('}', i);
+      if (close !== -1 && (open === -1 || close < open)) {
+        heads.pop();
+        i = close + 1;
+        continue;
+      }
+      if (open === -1) {
+        break;
+      }
+      const head = css.slice(i, open).trim();
+      if (head.startsWith('@')) {
+        heads.push(head);
+        i = open + 1;
+        continue;
+      }
+      const end = css.indexOf('}', open);
+      const body = css.slice(open + 1, end);
+      i = end + 1;
+      const applies = heads
+        .filter(h => h.startsWith('@media '))
+        .every(h => active.has(h.slice('@media '.length).trim()));
+      const value = [...body.matchAll(/font-size:\s*([^;]+);/g)].at(-1)?.[1];
+      if (!applies || value === undefined) {
+        continue;
+      }
+      for (const selector of splitSelectorList(head)) {
+        // A dark surface's rule on a light page starts with that surface (its
+        // dark-page guard sits in a :where). Any other selector that names a
+        // surface, a color mode or the scheme is out of the model.
+        const inSurface = selector.startsWith(':is([data-astryx-media="dark"]');
+        if (
+          !inSurface &&
+          /data-astryx-media|data-theme|scheme/.test(selector)
+        ) {
+          continue;
+        }
+        if (inSurface && !inDarkSurface) {
+          continue;
+        }
+        const target = [`[data-size="${size}"]`, `[data-type="${type}"]`];
+        const tail = selector.replace(/\)+$/, '');
+        if (
+          !selector.includes('.astryx-text') ||
+          !target.some(t => tail.endsWith(t))
+        ) {
+          continue;
+        }
+        const weight = inSurface ? 1 : 0;
+        if (best === undefined || weight >= best.weight) {
+          best = {weight, value: value.trim()};
+        }
+      }
+    }
+    return best?.value;
+  }
+
+  function splitSelectorList(list: string): string[] {
+    const out: string[] = [];
+    let depth = 0;
+    let start = 0;
+    for (let k = 0; k < list.length; k += 1) {
+      const c = list[k];
+      if (c === '(') {
+        depth += 1;
+      } else if (c === ')') {
+        depth -= 1;
+      } else if (c === ',' && depth === 0) {
+        out.push(list.slice(start, k).trim());
+        start = k + 1;
+      }
+    }
+    out.push(list.slice(start).trim());
+    return out;
+  }
+
+  const supportingXsm = (css: string, media: string[], inDarkSurface = false) =>
+    textFontSize(css, {type: 'supporting', size: 'xsm', media, inDarkSurface});
+
+  it("keeps an adaptation's size font size when a later adaptation restyles the type", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'size-later-adapt',
+        components: {text: {'size:xsm': {fontSize: '9px'}}},
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {components: {text: {'size:xsm': {fontSize: '11px'}}}},
+            },
+            {
+              when: {contrast: 'more'},
+              value: {
+                components: {text: {'type:supporting': {fontSize: '20px'}}},
+              },
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(supportingXsm(css, [REDUCE, MORE])).toBe('11px');
+    expect(supportingXsm(css, [MORE])).toBe('9px');
+    expect(supportingXsm(css, [REDUCE])).toBe('11px');
+    expect(supportingXsm(css, [])).toBe('9px');
+  });
+
+  it('lets the later of two adaptations that set a size font size win', () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'size-two-adapt',
+        components: {text: {'type:supporting': {fontSize: '20px'}}},
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {components: {text: {'size:xsm': {fontSize: '11px'}}}},
+            },
+            {
+              when: {contrast: 'more'},
+              value: {components: {text: {'size:xsm': {fontSize: '13px'}}}},
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(supportingXsm(css, [REDUCE, MORE])).toBe('13px');
+    expect(supportingXsm(css, [REDUCE])).toBe('11px');
+    expect(supportingXsm(css, [MORE])).toBe('13px');
+    expect(supportingXsm(css, [])).toBe('var(--font-size-xs)');
+  });
+
+  it("keeps an adaptation's size font size inside a media surface that restyles the type", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'size-surface-adapt',
+        components: {text: {'size:xsm': {fontSize: '9px'}}},
+        onDark: {
+          components: {text: {'type:supporting': {fontSize: '20px'}}},
+        },
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {components: {text: {'size:xsm': {fontSize: '11px'}}}},
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(supportingXsm(css, [REDUCE], true)).toBe('11px');
+    expect(supportingXsm(css, [], true)).toBe('9px');
+    expect(supportingXsm(css, [REDUCE])).toBe('11px');
+  });
+
+  it("keeps an adaptation's dark-only size font size inside a dark surface that restyles the type", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'size-surface-adapt-mode',
+        components: {text: {'size:xsm': {fontSize: '9px'}}},
+        onDark: {
+          components: {text: {'type:supporting': {fontSize: '20px'}}},
+        },
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {
+                components: {
+                  text: {'size:xsm': {'@dark': {fontSize: '13px'}}},
+                },
+              },
+            },
+          ],
+        },
+      }),
+    ).component;
+    // A dark surface fixes the mode, so the adaptation's dark size applies.
+    expect(supportingXsm(css, [REDUCE], true)).toBe('13px');
+    expect(supportingXsm(css, [], true)).toBe('9px');
+  });
+
+  it("keeps an adaptation's size font size inside a dark surface whose size rule sets only a light size", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'size-surface-other-mode',
+        components: {text: {'size:xsm': {fontSize: '9px'}}},
+        onDark: {
+          components: {
+            text: {
+              'type:supporting': {fontSize: '20px'},
+              // A dark surface never writes its @light block.
+              'size:xsm': {'@light': {fontSize: '15px'}},
+            },
+          },
+        },
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {components: {text: {'size:xsm': {fontSize: '11px'}}}},
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(supportingXsm(css, [REDUCE], true)).toBe('11px');
+  });
+
+  it("lets a media surface's own size font size win over an adaptation's", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'size-surface-own',
+        components: {text: {'size:xsm': {fontSize: '9px'}}},
+        onDark: {
+          components: {
+            text: {
+              'type:supporting': {fontSize: '20px'},
+              'size:xsm': {fontSize: '15px'},
+            },
+          },
+        },
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {components: {text: {'size:xsm': {fontSize: '11px'}}}},
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(supportingXsm(css, [REDUCE], true)).toBe('15px');
+    expect(supportingXsm(css, [], true)).toBe('15px');
+  });
+
+  it("gives a size no layer styles Core's token over an adaptation that restyles the type", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'size-token-adapt',
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {
+                components: {text: {'type:supporting': {fontSize: '20px'}}},
+              },
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(supportingXsm(css, [REDUCE])).toBe('var(--font-size-xs)');
   });
 });

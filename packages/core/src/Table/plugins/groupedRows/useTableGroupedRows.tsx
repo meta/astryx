@@ -21,7 +21,14 @@ import {
 } from '../../../theme/tokens.stylex';
 import {Icon} from '../../../Icon';
 import type {TablePlugin} from '../../types';
-import {useTranslator} from '../../../i18n';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../../../i18n/useComponentTranslator';
+import english from '../../../i18n/generated-english/Table/plugins/groupedRows/useTableGroupedRows.generated';
+import {reducedMotionTransform} from '../../../motion/reducedMotion.stylex';
+
+registerEnglishFallback(english);
 
 // A synthetic group-header row injected into the flattened data. Real rows
 // never carry this marker.
@@ -180,7 +187,10 @@ const styles = stylex.create({
   },
   chevronIcon: {
     transitionProperty: 'transform',
-    transitionDuration: '150ms',
+    transitionDuration: {
+      default: `calc(150ms * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
   },
   // The RTL mirror is folded into each state's transform rather than living on
   // a parent span. Both are `transform`, so on one element the later value
@@ -272,7 +282,7 @@ const styles = stylex.create({
 export function useTableGroupedRows<T extends Record<string, unknown>>(
   config: UseTableGroupedRowsConfig<T>,
 ): UseTableGroupedRowsResult<T> {
-  const t = useTranslator();
+  const t = useComponentTranslator();
   const {
     data,
     groupBy,
@@ -347,6 +357,7 @@ export function useTableGroupedRows<T extends Record<string, unknown>>(
 
   const plugin = useMemo(
     (): TablePlugin<T> => ({
+      rowModel: 'grouped',
       // A header row is not one of the caller's rows, so running a cell
       // renderer against it can only misread it or throw — and the cells are
       // discarded by `transformBodyRow` below regardless.

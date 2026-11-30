@@ -1,7 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+import {useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
+import {Button} from '@astryxdesign/core/Button';
 import {CodeBlock} from '@astryxdesign/core/CodeBlock';
+import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
+import {Layout, LayoutContent} from '@astryxdesign/core/Layout';
+import {java} from '@astryxdesign/core/CodeBlock/languages/java';
+import {thrift} from '@astryxdesign/core/CodeBlock/languages/thrift';
 import {IconButton} from '@astryxdesign/core/IconButton';
 
 const meta: Meta<typeof CodeBlock> = {
@@ -224,6 +230,52 @@ export const EndContentTall: Story = {
     ),
     width: '360px',
   },
+};
+
+// Built-in languages colour with no setup.
+export const BuiltInLanguages: Story = {
+  render: () => (
+    <div style={{display: 'grid', gap: 16, maxWidth: 520}}>
+      <CodeBlock
+        language="cpp"
+        code={
+          '#include <vector>\n// Sum a vector\nint sum(const std::vector<int>& v) {\n  int total = 0;\n  for (int x : v) total += x;\n  return total;\n}'
+        }
+      />
+      <CodeBlock
+        language="rust"
+        code={
+          '// Parse a port\nfn port(s: &str) -> Result<u16, String> {\n    s.parse::<u16>().map_err(|e| e.to_string())\n}'
+        }
+      />
+      <CodeBlock
+        language="sql"
+        code={
+          "-- Active users this week\nSELECT id, name FROM users\nWHERE last_seen > NOW() - INTERVAL '7 days'\nORDER BY name;"
+        }
+      />
+    </div>
+  ),
+};
+
+// A less common language is one import, passed as the language.
+export const LanguageModules: Story = {
+  render: () => (
+    <div style={{display: 'grid', gap: 16, maxWidth: 520}}>
+      <CodeBlock
+        language={thrift}
+        code={
+          '# A user record\nstruct User {\n  1: required i64 id;\n  2: optional string name;\n}'
+        }
+      />
+      <CodeBlock
+        language={java}
+        code={
+          '// Greet a user\npublic final class Greeter {\n  String greet(String name) { return "hello, " + name; }\n}'
+        }
+      />
+    </div>
+  ),
 };
 
 export const JSON: Story = {
@@ -449,4 +501,52 @@ export const Collapsible: Story = {
     hasLineNumbers: true,
     isCollapsible: true,
   },
+};
+
+/**
+ * A code excerpt: N lines around a point of interest, with the gutter
+ * showing the lines' real file numbers. highlightLines uses the same file
+ * coordinates, so the point of interest stays emphasized.
+ */
+export const Excerpt: Story = {
+  args: {
+    code: `  const response = await fetch(\`/api/users/\${id}\`);
+  if (!response.ok) {
+    throw new Error(\`HTTP \${response.status}\`);
+  }
+  return response.json();`,
+    language: 'typescript',
+    title: 'useUser.ts — lines 40–44',
+    hasLineNumbers: true,
+    startLineNumber: 40,
+    highlightLines: [42],
+  },
+};
+
+// Copy outside a dialog and inside an open modal Dialog. In a frame whose
+// permissions policy does not allow `clipboard-write`, Copy goes through the
+// browser's copy command; the modal makes the rest of the page inert.
+function CopyInADialogStory() {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 16}}>
+      <CodeBlock code="npm install outside" language="bash" />
+      <Button label="Open dialog" onClick={() => setIsOpen(true)} />
+      <Dialog isOpen={isOpen} onOpenChange={setIsOpen}>
+        <Layout
+          header={<DialogHeader title="Install" onOpenChange={setIsOpen} />}
+          content={
+            <LayoutContent>
+              <CodeBlock code="npm install inside" language="bash" />
+            </LayoutContent>
+          }
+        />
+      </Dialog>
+    </div>
+  );
+}
+
+export const CopyInADialog: Story = {
+  name: 'Copy in a dialog',
+  render: () => <CopyInADialogStory />,
 };

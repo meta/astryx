@@ -150,9 +150,14 @@ authoring check; it does not replace runtime catalog validation.
   own `AppShell` and global navigation because demonstrating that chrome is its
   purpose. The contributor guide owns the exact root-component recipe.
 - **INV8 — Copying is a self-contained snapshot.** The emitted source belongs to the
-  adopting project. Repository-only demo assets are replaced during copy so the
-  scaffold does not depend on Astryx preview hosting. Later catalog updates do not
-  mutate copied projects.
+  adopting project. Repository-only demo assets and demo-content elements are
+  replaced with generic placeholders, and docs-only presentation wrappers are
+  removed, during copy; `template copy` and the docsite's shadcn Install item
+  are copies. `template show` returns the same source a copy writes. Other
+  example source handed out without a copy replaces only demo-content elements
+  and removes docs-only presentation wrappers. Live previews render the
+  originals.
+  Later catalog updates do not mutate copied projects.
 - **INV9 — Catalog values may evolve.** Template ids, labels, metadata, categories,
   example data, and starter source are mutable catalog data under
   `spec:AST-017/DEC-2`.
@@ -173,7 +178,7 @@ This record does not absorb adjacent facts:
 - The shipped `authoring/building-blocks/templates/write-good-templates` guides own the public
   grading rules, rubric version, grade bands, categories, weights, and agent
   workflow. The public
-  [Contributing Templates](https://github.com/facebook/astryx/wiki/Contributing-Templates)
+  [Contributing Templates](https://github.com/meta/astryx/wiki/Contributing-Templates)
   guide owns contributor workflow and the score-ledger publication procedure,
   and links to the shipped rubric instead of copying it. Its current statement
   that renaming is breaking is superseded by `spec:AST-017/DEC-2`.
@@ -218,6 +223,23 @@ This record does not absorb adjacent facts:
   runtime template envelope.
 - `packages/cli/foundation/discovery/template-adapter.mjs` — current source loaders,
   normalization, projections, and shared template IO.
+- `replaceTemplateDemos` in `template-adapter.mjs` — the INV8 replacement step a
+  copy runs: `replaceDemoContent` replaces each demo-content element with a
+  generic placeholder and drops that import, then `replaceDemoMedia` replaces
+  `/template-assets/` media URLs. Demo-content elements appear in motion and
+  gesture examples, where a real Astryx component wraps docs-only contents, such
+  as `<Card><PlayingCardContents /></Card>`; the element pass keeps the outer
+  component. A demo-content element is an element imported from the one
+  repository-only demo-content module. The module and the import rule are
+  internal mechanism, not a public contract
+  (`architecture:knowledge-contracts/INV18`); `spec:AST-028` FR13 states the
+  outcome. `template copy`, `template show`, and the docsite's shadcn Install
+  item run `replaceTemplateDemos`, and so does the docsite MCP server's
+  `template` tool; the copy receipt and the `template show` response report the
+  element count as `demoContentReplaced`. The docsite Code tab, Open in
+  Playground, the Sandbox code view, the docsite MCP server's `component` tool
+  with `showcase`, and `astryx component <Name> --showcase` run only
+  `replaceDemoContent`, so they keep their fixture media (`spec:AST-033` FR23).
 - `packages/cli/foundation/config/project.mjs` — project diagnostics and current
   integration-template re-collection.
 - `packages/cli/api/template/` — list, show, skeleton, and copy operations.
@@ -234,14 +256,15 @@ This record does not absorb adjacent facts:
 
 ## Verification
 
-| Scope                                 | Current evidence                                                              | Missing before `current`                                                                        |
-| ------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Source shapes and integration parsing | `parse.test.mjs`, `template-suffix.test.mjs`, `template-integration.test.mjs` | One corpus check that runs every shipped page and block through the normalized boundary         |
-| Catalog membership and diagnostics    | `template-adapter.test.mjs`, `project.test.mjs`                               | One catalog implementation; no duplicate collection; every invalid source reported consistently |
-| `init` projection                     | `init.test.mjs`                                                               | Selection of every named built-in page from the catalog instead of a directory scan             |
-| Docsite and sandbox projections       | `data-extraction.test.ts`, generated registry checks                          | Membership parity and live-preview coverage derived from catalog metadata                       |
-| Copy boundary                         | `template.test.mjs`, `template-suffix.test.mjs`                               | Mutation coverage for preview-only asset removal and snapshot independence                      |
-| Rubric evidence                       | Versioned scorecards carrying `commit` and `rubricVersion`                    | None for architecture; scores remain audit evidence rather than authority                       |
+| Scope                                 | Current evidence                                                                                                                                                                                                                    | Missing before `current`                                                                        |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Source shapes and integration parsing | `parse.test.mjs`, `template-suffix.test.mjs`, `template-integration.test.mjs`                                                                                                                                                       | One corpus check that runs every shipped page and block through the normalized boundary         |
+| Catalog membership and diagnostics    | `template-adapter.test.mjs`, `project.test.mjs`                                                                                                                                                                                     | One catalog implementation; no duplicate collection; every invalid source reported consistently |
+| `init` projection                     | `init.test.mjs`                                                                                                                                                                                                                     | Selection of every named built-in page from the catalog instead of a directory scan             |
+| Docsite and sandbox projections       | `data-extraction.test.ts`, generated registry checks                                                                                                                                                                                | Membership parity and live-preview coverage derived from catalog metadata                       |
+| Copy boundary                         | `template.test.mjs`, `template-suffix.test.mjs`                                                                                                                                                                                     | Mutation coverage for preview-only asset removal and snapshot independence                      |
+| Demo-content replacement              | `template-adapter.demo-content.test.mjs`, `copy.receipt.test.mjs`, `show.test.mjs`, `showcase.test.mjs`, `generate-shadcn-registry.test.mjs`, `sync-templates.test.mjs`, docsite `data-extraction.test.ts` and `mcp-server.test.ts` | A live preview renders the original                                                             |
+| Rubric evidence                       | Versioned scorecards carrying `commit` and `rubricVersion`                                                                                                                                                                          | None for architecture; scores remain audit evidence rather than authority                       |
 
 ## Shipped-catalog audit
 

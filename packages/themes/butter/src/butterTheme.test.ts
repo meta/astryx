@@ -58,6 +58,39 @@ describe('butter touch + narrow type pin', () => {
   });
 });
 
+describe('butter input status roles', () => {
+  it('keeps bright per-input status rims and glyphs on the border and icon roles', () => {
+    const inputs = [
+      'text-input',
+      'text-area',
+      'number-input',
+      'date-input',
+      'time-input',
+      'selector',
+      'multi-selector',
+      'typeahead',
+      'tokenizer',
+    ];
+
+    const {green, red, yellow} = butterModePalettes;
+    for (const input of inputs) {
+      const component = butterTheme.components![input];
+      expect(component['status:success']).toMatchObject({
+        '--color-border-success': `light-dark(${green.light[55]}, ${green.light[70]})`,
+        '--color-icon-success': `light-dark(${green.light[55]}, ${green.light[70]})`,
+      });
+      expect(component['status:warning']).toMatchObject({
+        '--color-border-warning': `light-dark(${yellow.light[55]}, ${yellow.light[80]})`,
+        '--color-icon-warning': `light-dark(${yellow.light[55]}, ${yellow.light[80]})`,
+      });
+      expect(component['status:error']).toMatchObject({
+        '--color-border-error': red.light[60],
+        '--color-icon-error': red.light[60],
+      });
+    }
+  });
+});
+
 describe('butter secondary ComplexSelector', () => {
   it('keeps the hover fill off a disabled trigger in either form', () => {
     expect(generateThemeCSS(butterTheme).component).toMatch(
@@ -125,16 +158,12 @@ describe('butter color token mapping completeness', () => {
     });
     expect(butterTheme.components?.banner).toMatchObject({
       'status:info': {
-        '--color-accent-muted': accent.light[55],
-        '--color-text-primary': neutral.light[15],
-        '--color-text-secondary': neutral.light[15],
-        '--color-accent': neutral.light[15],
+        '--color-info-muted': accent.light[55],
+        '--color-on-info-muted': neutral.light[15],
       },
       'status:error': {
         '--color-error-muted': red.light[60],
-        '--color-text-primary': neutral.light[15],
-        '--color-text-secondary': neutral.light[15],
-        '--color-error': neutral.light[15],
+        '--color-on-error-muted': neutral.light[15],
       },
     });
     expect(
@@ -149,4 +178,80 @@ describe('butter color token mapping completeness', () => {
       },
     });
   });
+});
+
+describe('butter progress fills', () => {
+  // In light mode the banner stops read at 1.2:1 to 2.6:1 on the progress
+  // track, so each status fill takes the theme's status role, which reaches
+  // 3:1 on it.
+  const {green, neutral, red, yellow} = butterModePalettes;
+  const track = {light: neutral.light[85], dark: neutral.dark[40]};
+
+  it('draws the progress track on those stops', () => {
+    expect(butterTheme.components?.['progress-bar-track']?.base).toMatchObject({
+      backgroundColor: `light-dark(${track.light}, ${track.dark})`,
+    });
+  });
+
+  const fills = {
+    success: {light: green.light[25], dark: green.dark[70]},
+    warning: {light: yellow.light[30], dark: yellow.dark[75]},
+    error: {light: red.light[30], dark: red.dark[85]},
+  };
+
+  it.each(Object.entries(fills))(
+    'keeps a %s fill at 3:1 on the track',
+    (variant, fill) => {
+      expect(
+        butterTheme.components?.['progress-bar-fill']?.[`variant:${variant}`],
+      ).toMatchObject({backgroundColor: `var(--color-${variant})`});
+      expect(butterTheme.tokens[`--color-${variant}`]).toBe(
+        `light-dark(${fill.light}, ${fill.dark})`,
+      );
+      expect(contrast(fill.light, track.light)).toBeGreaterThanOrEqual(3);
+      expect(contrast(fill.dark, track.dark)).toBeGreaterThanOrEqual(3);
+    },
+  );
+
+  const marks = {
+    success: {light: green.light[85], dark: green.dark[15]},
+    warning: {light: yellow.light[95], dark: yellow.dark[15]},
+    error: {light: red.light[95], dark: red.dark[15]},
+  };
+
+  it.each(Object.entries(marks))(
+    'draws a mark on a %s fill in that status on-color, at 3:1 on the fill',
+    (variant, mark) => {
+      expect(
+        butterTheme.components?.['progress-bar-mark']?.[
+          `placement:fill+variant:${variant}`
+        ],
+      ).toMatchObject({backgroundColor: `var(--color-on-${variant})`});
+      expect(butterTheme.tokens[`--color-on-${variant}`]).toBe(
+        `light-dark(${mark.light}, ${mark.dark})`,
+      );
+      const fill = fills[variant as keyof typeof fills];
+      expect(contrast(mark.light, fill.light)).toBeGreaterThanOrEqual(3);
+      expect(contrast(mark.dark, fill.dark)).toBeGreaterThanOrEqual(3);
+    },
+  );
+
+  it.each(['neutral', 'disabled'])(
+    'keeps a %s fill at 3:1 on the track: secondary text in light, stop 80 in dark',
+    variant => {
+      expect(
+        butterTheme.components?.['progress-bar-fill']?.[`variant:${variant}`],
+      ).toMatchObject({
+        backgroundColor: `light-dark(var(--color-text-secondary), ${neutral.dark[80]})`,
+      });
+      // Secondary text in light mode is stop 45.
+      expect(butterTheme.tokens['--color-text-secondary']).toBe(
+        `light-dark(${neutral.light[45]}, ${neutral.dark[70]})`,
+      );
+      expect(contrast(neutral.light[45], track.light)).toBeGreaterThanOrEqual(
+        3,
+      );
+      expect(contrast(neutral.dark[80], track.dark)).toBeGreaterThanOrEqual(3);
+    },
+  );
 });

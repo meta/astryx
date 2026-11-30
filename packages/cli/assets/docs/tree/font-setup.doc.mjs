@@ -45,7 +45,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Three font roles: body (UI text), heading (titles and headings), and code (monospace). By default, body and heading share the same system font stack; code uses a monospace stack. Custom themes can assign different families per role; heading inherits from body when not explicitly set.',
+          text: "Three font roles: body (UI text), heading (titles and headings), and code (monospace). By default, body and heading share the same system font stack; code uses a monospace stack. Custom themes can assign different families per role, and a heading with no family of its own uses the body's; the rest of the heading rule is in {@link generic:fonts-and-assets}.",
         },
         {
           type: 'token-ref',
@@ -83,6 +83,36 @@ export const docs = {
   font-weight: 400 700; /* variable-font range, or one weight per file */
   font-display: swap; /* fallback text stays visible while the font loads */
 }`,
+        },
+        {
+          type: 'prose',
+          text: "In a Next.js app, `next/font` (`next/font/google` or `next/font/local`) loads the font files itself, but under a family name of its own (such as `GeistSans`, or a generated `__Geist_…`), so a theme that names the family (`'Geist'`) never gets the loaded font. Give the font a `variable`, put its class on `<html>`, and set the theme's family to that variable. A `var()` the theme does not set itself, such as next/font's variable, names no font, so `{@command theme build}` has nothing to report for it.",
+        },
+        {
+          type: 'code',
+          lang: 'tsx',
+          label: 'Next.js: next/font in app/layout.tsx',
+          code: `import {Geist} from 'next/font/google';
+
+const geist = Geist({subsets: ['latin'], variable: '--font-geist-sans'});
+
+export default function RootLayout({children}) {
+  return (
+    <html lang="en" className={geist.variable}>
+      <body>{children}</body>
+    </html>
+  );
+}`,
+        },
+        {
+          type: 'code',
+          lang: 'tsx',
+          label: "Next.js: the theme names the font's variable",
+          code: `defineTheme({
+  typography: {
+    body: {family: 'var(--font-geist-sans)', fallbacks: 'system-ui, sans-serif'},
+  },
+});`,
         },
         {
           type: 'prose',

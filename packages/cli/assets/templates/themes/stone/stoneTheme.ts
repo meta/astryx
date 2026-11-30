@@ -26,13 +26,16 @@ const withAlpha = (color: string, alpha: string): string => `${color}${alpha}`;
  */
 const INPUT_STATUS_VARS = {
   'status:success': {
-    '--color-success': lightDark(green.light[55], green.dark[70]),
+    '--color-border-success': lightDark(green.light[55], green.dark[70]),
+    '--color-icon-success': lightDark(green.light[55], green.dark[70]),
   },
   'status:warning': {
-    '--color-warning': lightDark(yellow.light[55], yellow.dark[70]),
+    '--color-border-warning': lightDark(yellow.light[55], yellow.dark[70]),
+    '--color-icon-warning': lightDark(yellow.light[55], yellow.dark[70]),
   },
   'status:error': {
-    '--color-error': lightDark(red.light[60], red.dark[70]),
+    '--color-border-error': lightDark(red.light[60], red.dark[70]),
+    '--color-icon-error': lightDark(red.light[60], red.dark[70]),
   },
 } as const;
 
@@ -113,6 +116,9 @@ const SECONDARY_COMPLEX_SELECTOR = {
     SECONDARY_BUTTON[':hover'],
 } as const;
 
+/** The color modes stone draws: light and dark. */
+export const colorModes = ['light', 'dark'] as const;
+
 export const stoneTheme = defineTheme({
   name: 'stone',
 
@@ -188,9 +194,22 @@ export const stoneTheme = defineTheme({
     '--color-on-dark': neutral.light[100],
     '--color-on-light': [neutral.light[15], neutral.dark[15]],
     '--color-on-accent': [neutral.light[100], neutral.dark[15]],
-    '--color-on-success': [green.light[30], green.dark[90]],
-    '--color-on-error': [red.light[30], red.dark[90]],
-    '--color-on-warning': [yellow.light[30], yellow.dark[90]],
+    '--color-on-success': [neutral.light[100], neutral.dark[10]],
+    '--color-on-error': [neutral.light[100], neutral.dark[10]],
+    '--color-on-warning': [neutral.light[100], neutral.dark[10]],
+
+    '--color-info': [blue.light[40], blue.dark[70]],
+    '--color-info-muted': [blue.light[90], blue.dark[25]],
+    '--color-on-info': [neutral.light[100], neutral.dark[15]],
+
+    '--color-text-info': [blue.light[30], blue.dark[90]],
+    '--color-text-success': [green.light[30], green.dark[90]],
+    '--color-text-warning': [yellow.light[30], yellow.dark[90]],
+    '--color-text-error': [red.light[30], red.dark[90]],
+    '--color-on-info-muted': [blue.light[30], blue.dark[90]],
+    '--color-on-success-muted': [green.light[30], green.dark[25]],
+    '--color-on-warning-muted': [yellow.light[30], yellow.dark[25]],
+    '--color-on-error-muted': [red.light[30], red.dark[25]],
 
     // Icon
     '--color-icon-accent': [neutral.light[15], neutral.dark[95]],
@@ -224,7 +243,7 @@ export const stoneTheme = defineTheme({
     '--color-tint-hover': [neutral.light[0], neutral.dark[100]],
 
     // Typography override
-    '--text-supporting-size': '12px',
+    '--text-supporting-size': '0.75rem', // 12px at the default root size
 
     // Categorical
     // Light mode pairs pastel stop 90 surfaces with stop 30 foregrounds.
@@ -286,6 +305,8 @@ export const stoneTheme = defineTheme({
     '--radius-element': '0.5rem',
     '--radius-container': '0.75rem',
     '--radius-page': '1.5rem',
+    // Chat surfaces stay rounder than cards.
+    '--radius-chat': '28px',
     '--radius-full': '9999px',
 
     // Shadows
@@ -336,49 +357,72 @@ export const stoneTheme = defineTheme({
       },
     },
 
-    // Banner surface declarations live above the theme layer, so redirect the
-    // semantic variables here instead of attempting a losing direct fill.
+    // Banner status surfaces and content use the matching categorical pair.
     banner: {
       'status:info': {
-        '--color-accent-muted': 'var(--color-background-blue)',
-        '--color-text-primary': 'var(--color-text-blue)',
-        '--color-text-secondary': 'var(--color-text-blue)',
-        '--color-accent': 'var(--color-text-blue)',
+        '--color-info-muted': 'var(--color-background-blue)',
+        '--color-on-info-muted': 'var(--color-text-blue)',
       },
       'status:success': {
         '--color-success-muted': 'var(--color-background-green)',
-        '--color-text-primary': 'var(--color-text-green)',
-        '--color-text-secondary': 'var(--color-text-green)',
-        '--color-success': 'var(--color-text-green)',
+        '--color-on-success-muted': 'var(--color-text-green)',
       },
       'status:warning': {
         '--color-warning-muted': 'var(--color-background-yellow)',
-        '--color-text-primary': 'var(--color-text-yellow)',
-        '--color-text-secondary': 'var(--color-text-yellow)',
-        '--color-warning': 'var(--color-text-yellow)',
+        '--color-on-warning-muted': 'var(--color-text-yellow)',
       },
       'status:error': {
         '--color-error-muted': 'var(--color-background-red)',
-        '--color-text-primary': 'var(--color-text-red)',
-        '--color-text-secondary': 'var(--color-text-red)',
-        '--color-error': 'var(--color-text-red)',
+        '--color-on-error-muted': 'var(--color-text-red)',
       },
     },
 
-    // Progress fills use the same family as their matching status surface;
-    // the darker stop in dark mode keeps the channel visible on dark tracks.
+    // Status fills take the theme's status roles, and the accent fill uses the
+    // blue family; each reaches 3:1 on the skeleton track in both modes.
     'progress-bar-fill': {
       'variant:accent': {
-        backgroundColor: lightDark(blue.light[90], blue.dark[70]),
+        backgroundColor: lightDark(blue.light[40], blue.dark[80]),
       },
       'variant:success': {
-        backgroundColor: lightDark(green.light[90], green.dark[70]),
+        backgroundColor: 'var(--color-success)',
       },
       'variant:warning': {
-        backgroundColor: lightDark(yellow.light[90], yellow.dark[70]),
+        backgroundColor: 'var(--color-warning)',
       },
       'variant:error': {
-        backgroundColor: lightDark(red.light[90], red.dark[70]),
+        backgroundColor: 'var(--color-error)',
+      },
+      // The secondary text color (stop 70) reads under 3:1 on the dark track,
+      // so a neutral or disabled fill takes stop 80 there.
+      'variant:neutral': {
+        backgroundColor: lightDark(
+          'var(--color-text-secondary)',
+          neutral.dark[80],
+        ),
+      },
+      'variant:disabled': {
+        backgroundColor: lightDark(
+          'var(--color-text-secondary)',
+          neutral.dark[80],
+        ),
+      },
+    },
+
+    // A mark on a fill is light ink on the dark light-mode fills (stops 30 and
+    // 40) and dark ink on the pale dark-mode fills. A status fill is the
+    // status color, so its mark takes that status's on-color.
+    'progress-bar-mark': {
+      'placement:fill+variant:accent': {
+        backgroundColor: lightDark(neutral.light[100], 'var(--color-on-light)'),
+      },
+      'placement:fill+variant:success': {
+        backgroundColor: 'var(--color-on-success)',
+      },
+      'placement:fill+variant:warning': {
+        backgroundColor: 'var(--color-on-warning)',
+      },
+      'placement:fill+variant:error': {
+        backgroundColor: 'var(--color-on-error)',
       },
     },
 
@@ -400,12 +444,15 @@ export const stoneTheme = defineTheme({
     'field-status': {
       'type:success': {
         backgroundColor: 'var(--color-background-green)',
+        color: 'var(--color-text-green)',
       },
       'type:warning': {
         backgroundColor: 'var(--color-background-yellow)',
+        color: 'var(--color-text-yellow)',
       },
       'type:error': {
         backgroundColor: 'var(--color-background-red)',
+        color: 'var(--color-text-red)',
       },
     },
 
@@ -424,9 +471,78 @@ export const stoneTheme = defineTheme({
     typeahead: INPUT_STATUS_VARS,
     tokenizer: INPUT_STATUS_VARS,
 
+    // Secondary text on a muted or coloured card steps to the nearest
+    // neutral stop that reads at 4.5:1 on that fill, and on the accent tint
+    // of a selected row or a numbered citation over it.
     card: {
       base: {
         padding: 'var(--spacing-3)',
+      },
+      'variant:muted': {
+        '--color-text-secondary': lightDark(
+          neutral.light[35],
+          neutral.dark[80],
+        ),
+      },
+      'variant:blue': {
+        '--color-text-secondary': lightDark(
+          neutral.light[35],
+          neutral.dark[95],
+        ),
+      },
+      'variant:cyan': {
+        '--color-text-secondary': lightDark(
+          neutral.light[35],
+          neutral.dark[95],
+        ),
+      },
+      'variant:gray': {
+        '--color-text-secondary': lightDark(
+          neutral.light[35],
+          neutral.dark[95],
+        ),
+      },
+      'variant:green': {
+        '--color-text-secondary': lightDark(
+          neutral.light[35],
+          neutral.dark[95],
+        ),
+      },
+      'variant:orange': {
+        '--color-text-secondary': lightDark(
+          neutral.light[35],
+          neutral.dark[90],
+        ),
+      },
+      'variant:pink': {
+        '--color-text-secondary': lightDark(
+          neutral.light[35],
+          neutral.dark[90],
+        ),
+      },
+      'variant:purple': {
+        '--color-text-secondary': lightDark(
+          neutral.light[35],
+          neutral.dark[95],
+        ),
+      },
+      'variant:red': {
+        '--color-text-secondary': lightDark(
+          neutral.light[35],
+          neutral.dark[90],
+        ),
+      },
+      'variant:teal': {
+        '--color-text-secondary': lightDark(
+          neutral.light[35],
+          neutral.dark[95],
+        ),
+      },
+      'variant:yellow': {
+        '--color-text-secondary': lightDark(
+          neutral.light[35],
+          neutral.dark[95],
+        ),
       },
     },
 

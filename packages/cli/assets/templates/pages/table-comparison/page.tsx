@@ -101,19 +101,19 @@ import {Tooltip} from '@astryxdesign/core/Tooltip';
 import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
 import {Rectangle, Scatter, ScatterChart, XAxis, YAxis, ZAxis} from 'recharts';
 import {
-  AudioLines,
-  Box,
-  CircleCheck,
-  CircleX,
-  Cpu,
-  FileText,
-  Image as ImageIcon,
-  Plus,
-  Sparkles,
-  Type,
-  Video,
-  Zap,
-} from 'lucide-react';
+  AudioIcon,
+  PackageIcon,
+  SuccessIcon,
+  ErrorIcon,
+  CpuIcon,
+  DocumentIcon,
+  ImageIcon,
+  AddIcon,
+  SparklesIcon,
+  TextIcon,
+  VideoIcon,
+  BoltIcon,
+} from '@astryxdesign/template-icons/lucide';
 
 // ============= CANDIDATES =============
 
@@ -133,11 +133,11 @@ const MODALITY_ORDER: Modality[] = [
 ];
 
 const MODALITY_ICON: Record<Modality, IconType> = {
-  text: Type,
+  text: TextIcon,
   image: ImageIcon,
-  audio: AudioLines,
-  video: Video,
-  document: FileText,
+  audio: AudioIcon,
+  video: VideoIcon,
+  document: DocumentIcon,
 };
 
 /**
@@ -382,10 +382,10 @@ const MODEL_BY_ID = new Map(MODELS.map(model => [model.id, model]));
  * distinction that does not exist.
  */
 const PROVIDER_ICON: Record<string, IconType> = {
-  Northwind: Cpu,
-  'Calder Labs': Sparkles,
-  Halcyon: Zap,
-  'Sable AI': Box,
+  Northwind: CpuIcon,
+  'Calder Labs': SparklesIcon,
+  Halcyon: BoltIcon,
+  'Sable AI': PackageIcon,
 };
 
 /**
@@ -969,12 +969,21 @@ function uptimeStatus(value: number): {
   status: string;
 } {
   if (value >= 99.95) {
-    return {color: colorVars['--color-success'], status: 'Operational'};
+    return {
+      color: colorVars['--color-text-success'],
+      status: 'Operational',
+    };
   }
   if (value >= 99) {
-    return {color: colorVars['--color-warning'], status: 'Degraded'};
+    return {
+      color: colorVars['--color-text-warning'],
+      status: 'Degraded',
+    };
   }
-  return {color: colorVars['--color-error'], status: 'Outage'};
+  return {
+    color: colorVars['--color-text-error'],
+    status: 'Outage',
+  };
 }
 
 interface UptimeDay {
@@ -1280,7 +1289,7 @@ export default function ModelComparisonTemplate() {
                   hAlign="end"
                   height={CELL_CONTENT_HEIGHT}>
                   <Icon
-                    icon={value ? CircleCheck : CircleX}
+                    icon={value ? SuccessIcon : ErrorIcon}
                     size="md"
                     color={value ? 'success' : 'error'}
                     label={value ? 'Supported' : 'Not supported'}
@@ -1414,7 +1423,7 @@ export default function ModelComparisonTemplate() {
             <Button
               label="Add model"
               variant="secondary"
-              icon={<Icon icon={Plus} size="sm" />}
+              icon={<Icon icon={AddIcon} size="sm" />}
               isDisabled={nextModel == null}
               onClick={addModel}
             />
@@ -1422,7 +1431,7 @@ export default function ModelComparisonTemplate() {
         </LayoutHeader>
       }
       content={
-        <LayoutContent padding={4}>
+        <LayoutContent role="main" padding={4}>
           {/* No padding of its own: the table's cells carry the inset, so a
               second one would inset them twice and pull the group headers
               off the card's edges. The card is here for the border, the

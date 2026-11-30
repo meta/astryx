@@ -20,16 +20,20 @@
  * independently — when selection changes, only that row's checkbox
  * re-renders, not the entire table body.
  *
- * Row-level styling (aria-selected, background) uses imperative DOM
+ * Row-level state (aria-selected, the theme state) uses imperative DOM
  * updates via a ref callback on each <tr>. The ref subscribes to the
- * store and applies/removes styles when selection changes — no extra
- * DOM elements and no central element tracking. Each subscription
- * self-cleans when the row disconnects.
+ * store and applies/removes it when selection changes — no extra
+ * DOM elements and no central element tracking. The same callback
+ * publishes the row's selection to Table (`rowPaint`), which paints the
+ * wash. Each subscription self-cleans when the row disconnects.
  *
  * Because the background is an inline style, it outranks anything
  * userland can layer on with StyleX. `hasRowHighlight: false` is the
  * supported way to reclaim the row background; `aria-selected` is
- * unaffected by it.
+ * unaffected by it. A selected row also carries the `table-row` `selected`
+ * theme state (`data-selected="selected"`), whatever `hasRowHighlight` is.
+ * A theme styles the row there. To recolor the wash, a theme sets
+ * `--color-accent-muted`, which the inline background reads.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/Table/useTableSelection.doc.mjs (config prop table)
@@ -38,7 +42,6 @@
  */
 
 import {
-  createContext,
   use,
   useCallback,
   useEffect,
@@ -48,12 +51,22 @@ import {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {colorVars} from '../../../theme/tokens.stylex';
 import {CheckboxInput} from '../../../CheckboxInput';
 import {mergeRefs} from '../../../utils';
 import type {TablePlugin, TableColumn, BodyRowRenderProps} from '../../types';
 import {pixel} from '../../columnUtils';
-import {useTranslator} from '../../../i18n';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../../../i18n/useComponentTranslator';
+import english from '../../../i18n/generated-english/Table/plugins/selection/useTableSelection.generated';
+import {createSharedContext} from '../../../utils/sharedContext';
+import {themeDataAttributes} from '../../../utils/themeProps';
+
+registerEnglishFallback(english);
+import {registerFixedHeightColumn} from '../../tableColumnAdmission';
+import {publishRowState} from '../../rowPaint';
+import {registerCountIndependentPlugin} from '../../tableRowContextUsage';
 
 // =============================================================================
 // Config Type
@@ -141,11 +154,16 @@ function createSelectionStore<T extends Record<string, unknown>>(
   };
 }
 
+/** The `table-row` target's theme state attribute for a selected row. */
+const SELECTED_STATE = themeDataAttributes({selected: 'selected'});
+
 /**
  * Apply or remove selection styling on a <tr> element.
  *
  * `aria-selected` tracks selection on its own: it is the semantic half of
- * the state and stays correct whether or not the row is painted.
+ * the state and stays correct whether or not the row is painted. The
+ * `table-row` target's `selected` theme state follows it, so a theme can
+ * style a selected row.
  */
 function applyRowSelectionStyle(
   el: HTMLTableRowElement,
@@ -157,26 +175,20 @@ function applyRowSelectionStyle(
   } else {
     el.removeAttribute('aria-selected');
   }
-  // Written on every pass, not just when painting: the flag can flip while a
-  // row is already selected, and the wash has to come back off.
-  const wash = isSelected && hasRowHighlight ? selectedBgColor : '';
-  if (el.style.backgroundColor !== wash) {
-    el.style.backgroundColor = wash;
-  }
-  // A pinned column paints its own opaque background over the row, so the
-  // wash alone stops at the freeze line. Publishing it as the row overlay is
-  // what lets useTableStickyColumns replay it on those cells — the same
-  // contract TableRow honours for striping and hover.
-  const currentOverlay = el.style.getPropertyValue(ROW_OVERLAY_VAR);
-  if (wash === '') {
-    if (currentOverlay !== '') {
-      el.style.removeProperty(ROW_OVERLAY_VAR);
-    }
-  } else {
-    if (currentOverlay !== wash) {
-      el.style.setProperty(ROW_OVERLAY_VAR, wash);
+  for (const [name, value] of Object.entries(SELECTED_STATE)) {
+    if (isSelected) {
+      el.setAttribute(name, value ?? '');
+    } else {
+      el.removeAttribute(name);
     }
   }
+  // Published on every pass, not just when selected: the flag can flip while
+  // a row is already selected, and the wash has to come back off. Table
+  // paints the wash from this state, on the row and its pinned cells.
+  publishRowState(el, 'selection', {
+    selected: isSelected,
+    highlight: hasRowHighlight,
+  });
 }
 
 // =============================================================================
@@ -184,7 +196,11 @@ function applyRowSelectionStyle(
 // =============================================================================
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const SelectionStoreContext = createContext<SelectionStore<any> | null>(null);
+const SelectionStoreContext = createSharedContext<SelectionStore<any> | null>(
+  'SelectionStoreContext',
+  1,
+  null,
+);
 SelectionStoreContext.displayName = 'SelectionStoreContext';
 
 // =============================================================================
@@ -235,7 +251,7 @@ function SelectAllCheckboxInner<T extends Record<string, unknown>>({
 }: {
   store: SelectionStore<T>;
 }) {
-  const t = useTranslator();
+  const t = useComponentTranslator();
   const getSnapshot = useCallback(() => {
     const config = store.getConfig();
     const allSelected = config.getIsAllSelected();
@@ -287,7 +303,7 @@ function SelectionCellContentInner<T extends Record<string, unknown>>({
   store: SelectionStore<T>;
   item: T;
 }) {
-  const t = useTranslator();
+  const t = useComponentTranslator();
   const config = store.getConfig();
   const isSelected = useIsItemSelected(store, item);
   const selectable = config.getIsItemSelectable?.(item) ?? true;
@@ -319,15 +335,6 @@ function SelectionCellContentInner<T extends Record<string, unknown>>({
 // =============================================================================
 // Styles
 // =============================================================================
-
-const selectedBgColor = colorVars['--color-accent-muted'];
-
-/**
- * The row's current fill, republished for pinned cells to read. Declared as a
- * literal rather than imported because StyleX needs the same name as a static
- * key on the reading side, so there is no one constant both ends can share.
- */
-const ROW_OVERLAY_VAR = '--table-row-overlay';
 
 const selectionColumnStyles = stylex.create({
   center: {
@@ -387,8 +394,9 @@ export function useTableSelection<T extends Record<string, unknown>>(
     [],
   );
 
-  return useMemo(
+  const plugin = useMemo(
     (): TablePlugin<T> => ({
+      rowModel: 'flat',
       transformTableContext(children: ReactNode) {
         return (
           <SelectionStoreContext value={store}>
@@ -398,6 +406,7 @@ export function useTableSelection<T extends Record<string, unknown>>(
       },
 
       transformColumns(columns: TableColumn<T>[]) {
+        registerFixedHeightColumn(selectionColumn);
         return [selectionColumn, ...columns];
       },
 
@@ -423,12 +432,14 @@ export function useTableSelection<T extends Record<string, unknown>>(
           const unsub = store.subscribe(() => {
             if (!el.isConnected) {
               unsub();
+              publishRowState(el, 'selection', null);
               return;
             }
             applyStyle();
           });
           return () => {
             unsub();
+            publishRowState(el, 'selection', null);
           };
         };
 
@@ -440,4 +451,5 @@ export function useTableSelection<T extends Record<string, unknown>>(
     }),
     [store, selectionColumn],
   );
+  return registerCountIndependentPlugin(plugin);
 }

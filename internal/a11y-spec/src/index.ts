@@ -61,6 +61,7 @@ export {
   type CheckAccessibilitySpecOptions,
   type ExpectationResult,
   type KnownFailure,
+  type KnownFailureEngine,
   type ResultStatus,
 } from './check';
 
@@ -147,6 +148,11 @@ export {
 } from './patterns/landmark';
 
 export {SLIDER_PATTERN, type SliderStateFacts} from './patterns/slider';
+export {
+  SLIDER_MULTITHUMB_PATTERN,
+  UPPER_THUMB,
+  type SliderMultithumbStateFacts,
+} from './patterns/slider-multithumb';
 export {
   PROGRESSBAR_PATTERN,
   type ProgressbarStateFacts,

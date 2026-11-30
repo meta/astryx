@@ -1,4 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
+// @pr-a11y release-only
 
 /**
  * @file TokenizerEndLane.a11y.chromium.spec.ts
@@ -11,7 +12,7 @@
  *   given width, which only a shipping layout engine can show.
  */
 
-import {expect, test, type Page} from '@playwright/test';
+import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
 import {
   DEFAULT_STORYBOOK_DIR,
   serveStorybook,
@@ -52,26 +53,65 @@ async function open(
 }
 
 /**
- * Sets the story's sizing container to `width` and, for every field with a
- * visible clear-all lane, returns each visible box that intersects the lane:
- * tokens, the "+N more" count, and the input's content box (where its text
- * and caret paint).
+ * Sizes the story to `width` (a pixel width, or `max-content` for a
+ * content-sized field) and waits for the layout to settle.
+ *
+ * The sizing box is the story decorator's: the outermost element in the story
+ * whose own inline style sizes it, by a width or by a grid column, and that
+ * holds the fields. An inline size inside a field never counts: the end
+ * lane's reserved Spinner sets its own width inline, and resizing it instead
+ * of the story would widen the lane across the token rows. A grid decorator
+ * sizes its fields through its column, so the column follows the width. The
+ * layer mode's popover takes its width from the in-flow field inside the box.
  */
-async function overlapsAt(page: Page, width: number): Promise<string[]> {
-  return page.evaluate(async width => {
-    // The story decorator's fixed-width box; the layer mode's popover takes
-    // its width from the in-flow field inside it.
-    const host = document.querySelector<HTMLElement>(
-      '#storybook-root [style*="width"]',
-    );
-    if (!host) {
-      throw new Error('No sizing container in the story');
+async function sizeStory(page: Page, width: string): Promise<void> {
+  const box = await page
+    .locator(
+      '#storybook-root [style*="width"], #storybook-root [style*="grid-template-columns"]',
+    )
+    .filter({has: page.locator('.astryx-tokenizer')})
+    .first()
+    .elementHandle({timeout: 5_000});
+  if (box == null) {
+    throw new Error('No sizing container in the story');
+  }
+  await box.evaluate(async (host, width) => {
+    host.style.width = width;
+    if (host.style.gridTemplateColumns !== '') {
+      host.style.gridTemplateColumns =
+        width === 'max-content' ? 'max-content' : `minmax(0, ${width})`;
     }
-    host.style.width = `${width}px`;
     for (let frame = 0; frame < 4; frame++) {
       await new Promise(resolve => requestAnimationFrame(resolve));
     }
+    // The fields sit inside the box, so a pixel width bounds every one of
+    // them; no field inside, or one wider than the box, means the box sized
+    // something else.
+    const fields = host.querySelectorAll('.astryx-tokenizer');
+    if (fields.length === 0) {
+      throw new Error('The sizing box holds no field');
+    }
+    if (width !== 'max-content') {
+      for (const field of fields) {
+        const fieldWidth = field.getBoundingClientRect().width;
+        if (fieldWidth > parseFloat(width) + 0.5) {
+          throw new Error(
+            `Sized the story to ${width}, but a field is ${fieldWidth}px wide`,
+          );
+        }
+      }
+    }
+  }, width);
+}
 
+/**
+ * Sizes the story to `width` and, for every field with a visible clear-all
+ * lane, returns each visible box that intersects the lane: tokens, the "+N
+ * more" count, and the input's content box (where its text and caret paint).
+ */
+async function overlapsAt(page: Page, width: number): Promise<string[]> {
+  await sizeStory(page, `${width}px`);
+  return page.evaluate(width => {
     const isShown = (el: Element) =>
       el.checkVisibility({visibilityProperty: true}) &&
       !el.closest('[aria-hidden="true"]');
@@ -173,32 +213,26 @@ async function sweepWhileBusy(
 }
 
 /**
- * Sizes the story container (a pixel width, or `max-content` for a
- * content-sized field) and returns the field's border box.
+ * Sizes the story (a pixel width, or `max-content` for a content-sized field)
+ * and returns the field's border box.
  */
 async function fieldBoxAt(
   page: Page,
   width: string,
 ): Promise<{width: number; height: number}> {
-  return page.evaluate(async width => {
-    const host = document.querySelector<HTMLElement>(
-      '#storybook-root [style*="width"]',
-    );
+  await sizeStory(page, width);
+  return page.evaluate(() => {
     const field = document.querySelector('button[aria-label="Clear all"]')
       ?.parentElement?.parentElement;
-    if (!host || !field) {
-      throw new Error('Field or sizing container did not render');
-    }
-    host.style.width = width;
-    for (let frame = 0; frame < 4; frame++) {
-      await new Promise(resolve => requestAnimationFrame(resolve));
+    if (!field) {
+      throw new Error('Field did not render');
     }
     const {width: w, height: h} = field.getBoundingClientRect();
     return {
       width: Math.round(w * 100) / 100,
       height: Math.round(h * 100) / 100,
     };
-  }, width);
+  });
 }
 
 /** Adds tokens through the menu, as a person would. */
@@ -221,18 +255,69 @@ async function settledAndBusy(
 ): Promise<string | null> {
   const search = page.getByRole('combobox');
   await search.fill('a');
+  await expect(search).toHaveAttribute('aria-busy', 'true');
   await expect(search).not.toHaveAttribute('aria-busy', 'true');
   const settled = await fieldBoxAt(page, width);
-  await search.press('b');
-  await expect(search).toHaveAttribute('aria-busy', 'true');
-  const busy = await fieldBoxAt(page, width);
-  const stillBusy = (await search.getAttribute('aria-busy')) === 'true';
-  if (!stillBusy) {
-    throw new Error(`The search settled before ${width} was measured`);
+  // Capture busy geometry in the page. A delayed driver read must not
+  // sample the settled field instead of the search it started.
+  const measurement = await search.evaluateHandle(
+    (input, {settled, width}) => {
+      const field = document.querySelector('button[aria-label="Clear all"]')
+        ?.parentElement?.parentElement;
+      if (!field) {
+        throw new Error('Field did not render');
+      }
+      let sawBusy = false;
+      let frame = 0;
+      let change: string | null = null;
+      let finish!: (change: string | null) => void;
+      const result = new Promise<string | null>(resolve => {
+        finish = resolve;
+      });
+      const sample = () => {
+        if (input.getAttribute('aria-busy') !== 'true') {
+          return;
+        }
+        sawBusy = true;
+        const rect = field.getBoundingClientRect();
+        const busy = {
+          width: Math.round(rect.width * 100) / 100,
+          height: Math.round(rect.height * 100) / 100,
+        };
+        if (settled.width !== busy.width || settled.height !== busy.height) {
+          change ??= `${width}: settled ${settled.width}x${settled.height}, busy ${busy.width}x${busy.height}`;
+        }
+        frame = requestAnimationFrame(sample);
+      };
+      const observer = new MutationObserver(() => {
+        if (input.getAttribute('aria-busy') === 'true') {
+          if (!sawBusy) {
+            sample();
+          }
+        } else if (sawBusy) {
+          stop();
+          finish(change);
+        }
+      });
+      const stop = () => {
+        observer.disconnect();
+        cancelAnimationFrame(frame);
+      };
+      observer.observe(input, {
+        attributes: true,
+        attributeFilter: ['aria-busy'],
+      });
+      return {result, stop};
+    },
+    {settled, width},
+  );
+  try {
+    await search.press('b');
+    return await measurement.evaluate(async ({result}) => result);
+  } finally {
+    await measurement.evaluate(({stop}) => stop());
+    await measurement.dispose();
   }
-  return settled.width === busy.width && settled.height === busy.height
-    ? null
-    : `${width}: settled ${settled.width}x${settled.height}, busy ${busy.width}x${busy.height}`;
 }
 
 /**
@@ -333,9 +418,10 @@ for (const direction of ['ltr', 'rtl'] as const) {
       const search = page.getByRole('combobox');
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Performance.enable');
-      // Style recalculations over a short window: a ticking ring animation
-      // recalculates every frame (about 30 in 500ms), an unrendered one does
-      // not. The idle allowance absorbs a stray one-off recalculation.
+      // Style recalculations over a short window: an unrendered ring costs
+      // none. The idle allowance absorbs a stray one-off recalculation. The
+      // busy ring turns on the compositor, so it is checked by its running
+      // animation rather than by recalculations.
       const recalcsOver = async (ms: number) => {
         const count = async () => {
           const {metrics} = await cdp.send('Performance.getMetrics');
@@ -356,6 +442,9 @@ for (const direction of ['ltr', 'rtl'] as const) {
           return {
             hidden: spinner.getAttribute('aria-hidden') === 'true',
             width: spinner.getBoundingClientRect().width,
+            turning: spinner
+              .getAnimations({subtree: true})
+              .some(animation => animation.playState === 'running'),
           };
         });
       const idle = await spinnerState();
@@ -366,7 +455,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
       await expect(search).toHaveAttribute('aria-busy', 'true');
       const busy = await spinnerState();
       expect(busy.hidden).toBe(false);
-      expect(await recalcsOver(500)).toBeGreaterThanOrEqual(10);
+      expect(busy.turning).toBe(true);
       expect(busy.width).toBe(idle.width);
     });
 

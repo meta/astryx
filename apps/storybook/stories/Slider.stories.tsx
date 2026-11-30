@@ -113,6 +113,58 @@ export const CustomStep: Story = {
   },
 };
 
+export const TextValueWidths: Story = {
+  render: () => {
+    const [range, setRange] = useState<[number, number]>([20, 80]);
+    const [rating, setRating] = useState(3);
+    const [opacity, setOpacity] = useState(0.5);
+    const [blend, setBlend] = useState(0.4);
+    return (
+      <div style={{display: 'flex', flexDirection: 'column', gap: 24}}>
+        <Slider
+          label="Price range"
+          min={0}
+          max={1000}
+          step={10}
+          value={range}
+          onChange={setRange}
+          valueDisplay="text"
+        />
+        <Slider
+          label="Blend"
+          min={0}
+          max={0.8}
+          step={0.1}
+          value={blend}
+          onChange={setBlend}
+          valueDisplay="text"
+        />
+        <Slider
+          label="Opacity"
+          min={0}
+          max={1}
+          step={0.1}
+          value={opacity}
+          onChange={setOpacity}
+          valueDisplay="text"
+        />
+        <Slider
+          label="Rating"
+          min={1}
+          max={5}
+          value={rating}
+          onChange={setRating}
+          valueDisplay="text"
+          formatValue={value =>
+            ['Bad', 'Not good', 'Okay', 'Good', 'Great'][value - 1] ?? ''
+          }
+        />
+      </div>
+    );
+  },
+  name: 'Text Value Widths',
+};
+
 export const WithFormatValue: Story = {
   render: args => {
     const [value, setValue] = useState(72);
@@ -302,6 +354,92 @@ export const PressedState: Story = {
           onChange={() => {}}
           isDisabled
         />
+      </div>
+    );
+  },
+};
+
+export const TouchTracking: Story = {
+  name: 'Touch tracking',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Under a finger only the thumb takes a drag, through a touch target larger than it; a swipe from the track scrolls the page, and a tap on the track sets the value when the finger lifts. The value follows the finger’s travel past a 10 px start threshold, so the thumb never jumps to the finger, and a release coasts on before `onChangeEnd` reports the value.',
+      },
+    },
+  },
+  render: args => {
+    const [value, setValue] = useState(30);
+    const [range, setRange] = useState<[number, number]>([40, 40]);
+    const [ends, setEnds] = useState<string[]>([]);
+    const logEnd = (label: string) => (next: number | [number, number]) =>
+      setEnds(previous => [
+        ...previous.slice(-4),
+        `${label} ${Array.isArray(next) ? next.join('–') : next}`,
+      ]);
+    return (
+      <div style={{display: 'flex', flexDirection: 'column', gap: 24}}>
+        <Slider
+          label="Brightness"
+          value={value}
+          onChange={setValue}
+          onChangeEnd={logEnd('Brightness')}
+          valueDisplay="text"
+          max={args.max == null ? undefined : Number(args.max)}
+        />
+        <Slider
+          label="Hours"
+          value={range}
+          onChange={setRange}
+          onChangeEnd={logEnd('Hours')}
+          valueDisplay="text"
+        />
+        <output data-testid="slider-change-end" aria-live="polite">
+          {ends.length === 0 ? 'No change committed yet' : ends.join(', ')}
+        </output>
+      </div>
+    );
+  },
+};
+
+export const InScrollingList: Story = {
+  name: 'In a scrolling list',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Sliders in a scrolling list: a vertical swipe that starts on a thumb scrolls the list, a horizontal one drags the thumb, and inside the scroller the thumb lifts only after the content touch delay.',
+      },
+    },
+  },
+  render: () => {
+    const [values, setValues] = useState(() =>
+      Array.from({length: 12}, (_, index) => (index * 37) % 100),
+    );
+    return (
+      <div
+        data-testid="slider-list"
+        style={{
+          height: 360,
+          overflowY: 'auto',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 20,
+          padding: 16,
+        }}>
+        {values.map((value, index) => (
+          <Slider
+            key={index}
+            label={`Channel ${index + 1}`}
+            value={value}
+            onChange={(next: number) =>
+              setValues(previous =>
+                previous.map((current, i) => (i === index ? next : current)),
+              )
+            }
+          />
+        ))}
       </div>
     );
   },

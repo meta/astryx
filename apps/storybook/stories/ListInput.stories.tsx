@@ -9,11 +9,21 @@
 
 import * as stylex from '@stylexjs/stylex';
 import type {Meta, StoryObj} from '@storybook/react';
-import {useCallback, useMemo, useState} from 'react';
+import {
+  useCallback,
+  useMemo,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import type {ISODateString} from '@astryxdesign/core/Calendar';
 import {DateInput} from '@astryxdesign/core/DateInput';
 import {NumberInput} from '@astryxdesign/core/NumberInput';
 import {Selector} from '@astryxdesign/core/Selector';
+import {
+  createReorderable,
+  type ReorderHandleOptions as ReorderHandle,
+} from '@astryxdesign/core';
 import {pixel, proportional} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
@@ -189,8 +199,43 @@ function createTagColumns(
   ];
 }
 
-function TagOptionsExample({isReorderable}: {isReorderable?: boolean}) {
+/**
+ * The owner's reorder: each move ListInput reports lands in the records,
+ * found by `getItemKey`'s key.
+ */
+function useRecordReorder<T extends {id: string}>(
+  setRecords: Dispatch<SetStateAction<T[]>>,
+  handle?: ReorderHandle,
+) {
+  const revealBehavior = handle?.revealBehavior;
+  const placement = handle?.placement;
+  return useMemo(
+    () =>
+      createReorderable({
+        handle: {revealBehavior, placement},
+        onReorder: ({key, to}: {key: string | number; to: number}) =>
+          setRecords(current => {
+            const moved = current.find(record => record.id === key);
+            if (moved == null) {
+              return current;
+            }
+            const rest = current.filter(record => record !== moved);
+            return [...rest.slice(0, to), moved, ...rest.slice(to)];
+          }),
+      }),
+    [setRecords, revealBehavior, placement],
+  );
+}
+
+function TagOptionsExample({
+  isReorderable,
+  handle,
+}: {
+  isReorderable?: boolean;
+  handle?: ReorderHandle;
+}) {
   const [tags, setTags] = useState(INITIAL_TAGS);
+  const reorderable = useRecordReorder(setTags, handle);
   const {isFieldTouched, markFieldTouched} = useTouchedFields();
   const columns = useMemo(
     () => createTagColumns(markFieldTouched),
@@ -235,10 +280,27 @@ function TagOptionsExample({isReorderable}: {isReorderable?: boolean}) {
           ? {type: 'error', message: 'Enter a label.'}
           : undefined
       }
-      isReorderable={isReorderable || undefined}
+      reorderable={isReorderable ? reorderable : undefined}
     />
   );
 }
+
+type ReorderHandleArgs = {
+  placement: 'start' | 'end';
+  revealBehavior: 'always' | 'adaptive';
+};
+
+/** The reorderable's `handle` option: the handle's edge and how it reveals. */
+export const ReorderHandleOptions: StoryObj<ReorderHandleArgs> = {
+  args: {placement: 'end', revealBehavior: 'adaptive'},
+  argTypes: {
+    placement: {control: 'inline-radio', options: ['end', 'start']},
+    revealBehavior: {control: 'inline-radio', options: ['always', 'adaptive']},
+  },
+  render: ({revealBehavior, placement}) => (
+    <TagOptionsExample isReorderable handle={{revealBehavior, placement}} />
+  ),
+};
 
 /** Controlled tag options with validation at list, item, and field scope. */
 export const TagOptions: Story = {
@@ -800,6 +862,7 @@ const INITIAL_TRIP_LEGS: TripLeg[] = [
 
 function ResponsiveItineraryExample() {
   const [legs, setLegs] = useState(INITIAL_TRIP_LEGS);
+  const reorderable = useRecordReorder(setLegs);
   const {isFieldTouched, markFieldTouched} = useTouchedFields();
   const columns = useMemo<ListInputColumn<TripLeg>[]>(
     () => [
@@ -906,7 +969,7 @@ function ResponsiveItineraryExample() {
           }
           return undefined;
         }}
-        isReorderable
+        reorderable={reorderable}
         isRequired
       />
     </div>
@@ -940,6 +1003,7 @@ function StaticTagsExample({
   status?: React.ComponentProps<typeof ListInput<TagOption>>['status'];
 }) {
   const [tags, setTags] = useState(INITIAL_TAGS.slice(0, 3));
+  const reorderable = useRecordReorder(setTags);
   const columns = useMemo(() => createTagColumns(() => {}), []);
 
   return (
@@ -955,7 +1019,7 @@ function StaticTagsExample({
       isDisabled={isDisabled}
       isLoading={isLoading}
       status={status}
-      isReorderable
+      reorderable={reorderable}
     />
   );
 }
@@ -1025,6 +1089,7 @@ const STRESS_TAGS: TagOption[] = Array.from({length: 25}, (_, index) => ({
 
 function StressExample() {
   const [tags, setTags] = useState(STRESS_TAGS);
+  const reorderable = useRecordReorder(setTags);
   const columns = useMemo(() => createTagColumns(() => {}), []);
 
   return (
@@ -1037,7 +1102,7 @@ function StressExample() {
       createItem={() => ({id: crypto.randomUUID(), color: 'blue', label: ''})}
       columns={columns}
       itemName="tag"
-      isReorderable
+      reorderable={reorderable}
     />
   );
 }

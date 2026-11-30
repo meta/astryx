@@ -22,6 +22,7 @@ export const docs = {
       {guidance: false, description: 'Place more than one primary button in the same view; this dilutes the visual hierarchy.'},
       {guidance: false, description: 'Use the destructive variant without a confirmation step for irreversible actions like deleting data.'},
       {guidance: false, description: 'Use a button for navigation. If it only takes the user to another page, use a link instead. Buttons are for actions like saving, deleting, or submitting.'},
+      {guidance: false, description: "Restyle Button's `::before` (through `xstyle` or a `className` rule) and expect it to hold through a touch press: under a coarse primary pointer, while a press is on or fading, Button paints the press on that pseudo-element (`z-index: -1`, its opacity animated), so your styles merge into the press layer for that moment. At rest Button adds nothing there. Style a child element instead."},
     ],
     accessibility: [
       {
@@ -150,7 +151,7 @@ export const docs = {
     {
       name: 'isDisabled',
       type: 'boolean',
-      description: 'Disables the button. When a tooltip is present, uses aria-disabled instead of native disabled so the button stays focusable.',
+      description: 'Disables the button. Uses aria-disabled instead of native disabled so the button stays focusable.',
       default: 'false',
     },
     {
@@ -171,7 +172,7 @@ export const docs = {
       name: 'width',
       type: 'SizeValue',
       description:
-        "Width of the button. Numbers are treated as pixels, strings are used as-is (e.g., '100%' for a full-width button). By default the button sizes to its content, never grows past its container, and truncates its label with an ellipsis when a row is too narrow; icon-only buttons stay square.",
+        "Width of the button. Numbers are treated as pixels, strings are used as-is (e.g., '100%' for a full-width button). By default the button sizes to its content, never grows past its container, and truncates its label with an ellipsis when a row is too narrow, showing the full label in a tooltip on keyboard focus; icon-only buttons stay square.",
     },
     {
       name: 'children',
@@ -192,7 +193,8 @@ export const docs = {
     {
       name: 'tooltip',
       type: 'string',
-      description: 'Tooltip text shown on hover.',
+      description:
+        'Tooltip text shown on hover. The text shows above the button; for another side, rich content, or control over when it shows, wrap the button in `Tooltip` instead (`placement`, `content`, `isOpen`).',
     },
     {
       name: 'onClick',
@@ -217,6 +219,12 @@ export const docs = {
       type: 'ComponentType',
       description:
         'Custom link component to use when href is provided (e.g. Next.js Link).',
+    },
+    {
+      name: 'ref',
+      type: 'Ref<HTMLButtonElement>',
+      description:
+        'In link mode (with `href` and not disabled) the ref receives the link element, the anchor or the link component\'s element, although the type names `HTMLButtonElement`; otherwise it receives the button.',
     },
     {
       name: 'target',
@@ -350,11 +358,11 @@ export const docsZh = {
     {
       name: 'isDisabled',
       type: 'boolean',
-      description: '禁用按钮。存在工具提示时，使用 aria-disabled 代替原生 disabled 以保持可聚焦。',
+      description: '禁用按钮。使用 aria-disabled 代替原生 disabled 以保持可聚焦。',
       default: 'false',
     },
     {name: 'icon', type: 'ReactNode', description: '图标元素。未显式指定尺寸的 Astryx Icon 在 sm/md 按钮中默认为 sm，在 lg 按钮中默认为 md。仅提供 icon 而不提供 children 时，按钮渲染为正方形的纯图标按钮。'},
-    {name: 'width', type: 'SizeValue', description: "按钮宽度。数字按像素处理，字符串按原样使用（如 '100%' 表示全宽按钮）。默认按内容自适应宽度，不会超出容器；行宽不足时标签以省略号截断；纯图标按钮保持正方形。"},
+    {name: 'width', type: 'SizeValue', description: "按钮宽度。数字按像素处理，字符串按原样使用（如 '100%' 表示全宽按钮）。默认按内容自适应宽度，不会超出容器；行宽不足时标签以省略号截断，键盘聚焦时在提示中显示完整标签；纯图标按钮保持正方形。"},
     {name: 'children', type: 'ReactNode', description: '可选的可见内容覆盖；label 仍然是必需的（用于无障碍名称）。大多数情况使用 <Button label="Save" />。'},
     {
       name: 'endContent',
@@ -362,7 +370,12 @@ export const docsZh = {
       description:
         '标签后方渲染的尾部图标或徽章。仅接受 <Icon> 或 <Badge>。纯图标按钮时忽略。颜色继承自按钮变体。',
     },
-    {name: 'tooltip', type: 'string', description: '悬停时显示的提示文本。'},
+    {
+      name: 'tooltip',
+      type: 'string',
+      description:
+        '悬停时显示的提示文本，显示在按钮上方。要改变位置、使用富内容或控制显示时机，请改用 `Tooltip` 包裹按钮（`placement`、`content`、`isOpen`）。',
+    },
     {name: 'onClick', type: '(e: MouseEvent) => void', description: '标准点击处理函数（从 ButtonHTMLAttributes 透传）。'},
     {
       name: 'clickAction',
@@ -407,6 +420,7 @@ export const docsDense = {
       {guidance: false, description: 'Multiple primary buttons in one view; dilutes hierarchy.'},
       {guidance: false, description: 'Destructive without confirmation for irreversible actions.'},
       {guidance: false, description: 'Button for navigation; use a link if it only takes the user to another page.'},
+      {guidance: false, description: 'xstyle or className on ::before: under a coarse primary pointer it is the touch press layer while a press is on or fading (z-index -1, opacity animated); nothing at rest.'},
     ],
   },
   propDescriptions: {
@@ -422,12 +436,13 @@ export const docsDense = {
     isLoading: 'shows spinner, blocks re-activation but stays focusable (aria-disabled, not native disabled); announces via live region',
     icon: 'icon element rendered before label text; unsized Astryx Icon defaults to sm for sm/md buttons and md for lg',
     isIconOnly: 'when true, renders square icon-only button; label becomes aria-label',
-    width: "Width of button. Numbers=pixels, strings=as-is (e.g. '100%' for full-width). Default: content width, capped at the container; label truncates w/ ellipsis in a narrow row; icon-only stays square.",
+    width: "Width of button. Numbers=pixels, strings=as-is (e.g. '100%' for full-width). Default: content width, capped at the container; label truncates w/ ellipsis in a narrow row (full label in a tooltip); icon-only stays square.",
     children: 'optional visible override; label is still required for a11y. Prefer <Button label="Save" /> over using children',
     endContent: 'trailing icon/badge after label; ignored when isIconOnly; color inherited',
-    tooltip: 'tooltip on hover',
+    tooltip:
+      'tooltip text on hover, shown above; other side, rich content or open control: wrap in Tooltip instead, without this prop (placement, content, isOpen)',
     onClick: 'standard click handler; fires before clickAction',
     clickAction: 'async click handler; shows loading while promise pending',
-    isDisabled: 'disables button; uses aria-disabled when tooltip present',
+    isDisabled: 'disables button; uses aria-disabled instead of native disabled',
   },
 };

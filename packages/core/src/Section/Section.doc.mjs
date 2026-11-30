@@ -64,7 +64,7 @@ export const docs = {
     {
       name: 'padding',
       type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10',
-      description: 'Internal padding using the spacing scale (0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10). Use padding={0} for edge-to-edge content.',
+      description: "Internal padding using the spacing scale (0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10). Use padding={0} for edge-to-edge content. When omitted, each edge takes the theme's per-edge or per-axis section padding, then the nearest ancestor Section's explicit padding (not across an overlay or a layout root such as AppShell), then the theme's section padding, then 4.",
       default: '4',
     },
     {
@@ -122,8 +122,28 @@ export const docs = {
       { guidance: true, description: 'Add dividers between same-background sections that need separation.' },
       { guidance: true, description: 'Combine with a heading + Stack for a typical page section pattern.' },
       { guidance: false, description: 'Use Card when you mean Section. Cards are for discrete items (one notification, one profile). Sections are for page regions.' },
+      { guidance: true, description: "To center a Section, set marginInlineStart and marginInlineEnd to 'auto' in xstyle. If Astryx source is compiled in your app's own StyleX pass, the marginInline shorthand loses to Section's own inline margins." },
     ],
   },
+  examples: [
+    {
+      label: 'Center a Section with a maximum width',
+      code: `import * as stylex from '@stylexjs/stylex';
+import {Section} from '@astryxdesign/core/Section';
+
+const styles = stylex.create({
+  centered: {marginInlineStart: 'auto', marginInlineEnd: 'auto'},
+});
+
+function Page({children}: {children: React.ReactNode}) {
+  return (
+    <Section maxWidth={1280} xstyle={styles.centered}>
+      {children}
+    </Section>
+  );
+}`,
+    },
+  ],
 };
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
@@ -172,7 +192,7 @@ export const docsZh = {
     {
       name: 'padding',
       type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10',
-      description: '使用间距比例的内部内边距（0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10）。使用 padding={0} 实现全宽内容。',
+      description: '使用间距比例的内部内边距（0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10）。使用 padding={0} 实现全宽内容。省略时，每条边依次取主题的单边或单轴区域内边距、最近的上层 Section 显式设置的 padding（不跨越浮层或 AppShell 等布局根）、主题的区域内边距，最后为 4。',
       default: '4',
     },
     {
@@ -230,6 +250,7 @@ export const docsZh = {
       { guidance: true, description: 'Add dividers between same-background sections that need separation.' },
       { guidance: true, description: 'Combine with a heading + Stack for a typical page section pattern.' },
       { guidance: false, description: 'Use Card when you mean Section. Cards are for discrete items (one notification, one profile). Sections are for page regions.' },
+      { guidance: true, description: '要让 Section 居中，在 xstyle 中把 marginInlineStart 和 marginInlineEnd 设为 \'auto\'。如果 Astryx 源码在你的应用自己的 StyleX 编译中处理，marginInline 简写会输给 Section 自身的行内外边距。' },
     ],
   },
 };
@@ -248,6 +269,7 @@ export const docsDense = {
       { guidance: true, description: 'Add dividers between same-background sections that need separation.' },
       { guidance: true, description: 'Combine w/ heading + Stack for typical page section pattern.' },
       { guidance: false, description: 'Use Card when you mean Section. Cards = discrete items (one notification, one profile). Sections = page regions.' },
+      { guidance: true, description: "Center: xstyle marginInlineStart + marginInlineEnd 'auto'. If Astryx source goes through your app's StyleX pass, marginInline shorthand loses to Section's inline margins." },
     ],
   },
   propDescriptions: {
