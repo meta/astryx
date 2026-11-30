@@ -103,19 +103,6 @@ describe('Avatar', () => {
     },
   );
 
-  // jsdom cannot parse `max()` with container units, so the minimum's value is
-  // not readable from the stylesheet; assert which style each size takes.
-  it('gives only xsm initials the 10px minimum', () => {
-    const {rerender} = render(<Avatar name="Ada Lovelace" size="xsm" />);
-    expect(initialsElement('AL').className).toContain(
-      'initialsSizeStyles.proportionalWithMinimum',
-    );
-    rerender(<Avatar name="Ada Lovelace" size="sm" />);
-    expect(initialsElement('AL').className).not.toContain(
-      'proportionalWithMinimum',
-    );
-  });
-
   it('measures the initials against the content box, which is a size container', () => {
     render(<Avatar name="Ada Lovelace" size="md" />);
     const content = initialsElement('AL').parentElement as HTMLElement;

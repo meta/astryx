@@ -87,12 +87,6 @@ const CIRCLE_EDGE_OFFSET_RATIO = (1 - 1 / Math.SQRT2) / 2;
 const INITIALS_FONT_SIZE_RATIO = 0.4;
 
 /**
- * The smallest initials size at `xsm`. 40% of its 20px box is 8px, which is too
- * small to read.
- */
-const XSM_INITIALS_MIN_PX = 10;
-
-/**
  * Named size options.
  *
  * Avatar uses the same abbreviated scale as Icon (`xsm`/`sm`/`md`/`lg`/`xl`),
@@ -260,9 +254,6 @@ const styles = stylex.create({
 const initialsSizeStyles = stylex.create({
   proportional: {
     fontSize: `${INITIALS_FONT_SIZE_RATIO * 100}cqw`,
-  },
-  proportionalWithMinimum: {
-    fontSize: `max(${XSM_INITIALS_MIN_PX}px, ${INITIALS_FONT_SIZE_RATIO * 100}cqw)`,
   },
 });
 
@@ -843,9 +834,7 @@ export function Avatar({
               stylex.props(
                 styles.fallback,
                 avatarGroup == null && styles.loneFallback,
-                resolvedSize === 'xsm'
-                  ? initialsSizeStyles.proportionalWithMinimum
-                  : initialsSizeStyles.proportional,
+                initialsSizeStyles.proportional,
                 dynamicStyles.initials(cssString(initials)),
               ),
             )}
