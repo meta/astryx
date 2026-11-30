@@ -8,11 +8,20 @@
  *   - monaco-editor/min/vs        -> public/monaco/vs   (Monaco AMD loader + workers)
  *   - typescript/lib/typescript.js -> public/vendor/typescript.js (in-browser TSX transpile + AST)
  *
- * Idempotent: skips files that already exist. Run as part of `generate`.
+ * Idempotent: skips a copy that is already current. Run as part of `generate`.
  */
 
 import {createRequire} from 'node:module';
-import {cpSync, copyFileSync, existsSync, mkdirSync, statSync} from 'node:fs';
+import {
+  cpSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import {join, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -55,17 +64,31 @@ function packageDir(name) {
 }
 
 // --- Monaco editor (min/vs) ---
+// The copy records the installed version, so an upgrade replaces an older copy
+// (and the DOMPurify it bundles) instead of keeping it.
 const monacoDir = packageDir('monaco-editor');
 const monacoDest = join(publicDir, 'monaco', 'vs');
+const monacoStamp = join(publicDir, 'monaco', 'VERSION');
 if (!monacoDir) {
   // skipped — warned above
-} else if (existsSync(join(monacoDest, 'loader.js'))) {
-  console.log('monaco: already present at public/monaco/vs — skipping');
 } else {
-  const monacoVs = join(monacoDir, 'min', 'vs');
-  mkdirSync(dirname(monacoDest), {recursive: true});
-  cpSync(monacoVs, monacoDest, {recursive: true});
-  console.log('monaco: copied min/vs -> public/monaco/vs');
+  const version = JSON.parse(
+    readFileSync(join(monacoDir, 'package.json'), 'utf8'),
+  ).version;
+  const copied = existsSync(monacoStamp)
+    ? readFileSync(monacoStamp, 'utf8').trim()
+    : null;
+  if (copied === version && existsSync(join(monacoDest, 'loader.js'))) {
+    console.log(
+      `monaco: ${version} already present at public/monaco/vs — skipping`,
+    );
+  } else {
+    rmSync(monacoDest, {recursive: true, force: true});
+    mkdirSync(dirname(monacoDest), {recursive: true});
+    cpSync(join(monacoDir, 'min', 'vs'), monacoDest, {recursive: true});
+    writeFileSync(monacoStamp, `${version}\n`);
+    console.log(`monaco: copied ${version} min/vs -> public/monaco/vs`);
+  }
 }
 
 // --- TypeScript (browser UMD) ---
