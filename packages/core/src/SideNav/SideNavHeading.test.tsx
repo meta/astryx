@@ -321,7 +321,7 @@ describe('SideNavHeading', () => {
             icon={icon}
             {...props}
             data-probe="root"
-            aria-describedby="hint"
+            aria-details="hint"
             onMouseEnter={() => {
               entered += 1;
             }}
@@ -333,7 +333,7 @@ describe('SideNavHeading', () => {
         const root = container.querySelector(`.${TARGET}`);
         expect(root).not.toBeNull();
         expect(root).toHaveAttribute('data-probe', 'root');
-        expect(root).toHaveAttribute('aria-describedby', 'hint');
+        expect(root).toHaveAttribute('aria-details', 'hint');
         await user.hover(root as Element);
         expect(entered).toBe(1);
       },
