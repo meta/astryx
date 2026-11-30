@@ -1756,7 +1756,6 @@
     "packages/cli/test/global-mode-notes.test.mjs": 0.4,
     "packages/cli/test/golden-reads.test.mjs": 10.5,
     "packages/cli/test/icon-set-doc-pointers.test.mjs": 1.6,
-    "packages/cli/test/icon-words-cli.test.mjs": 0,
     "packages/cli/test/import-command.test.mjs": 2.4,
     "packages/cli/test/install-guidance-surfaces.test.mjs": 0,
     "packages/cli/test/integration-check-failures.test.mjs": 4.1,
