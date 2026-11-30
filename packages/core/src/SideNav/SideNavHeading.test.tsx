@@ -295,6 +295,27 @@ describe('SideNavHeading', () => {
   });
 
   describe('DOM props', () => {
+    it.each([
+      ['collapsed link', {headingHref: '/'}, 'link'],
+      ['collapsed menu button', {menu}, 'button'],
+    ] as [string, Partial<SideNavHeadingProps>, 'link' | 'button'][])(
+      'keeps the heading as the icon-only name when the caller passes aria-labelledby: %s',
+      (_name, props, role) => {
+        render(
+          <Collapsed>
+            <span id="caller-name">Caller name</span>
+            <SideNavHeading
+              heading="Acme"
+              icon={icon}
+              {...props}
+              aria-labelledby="caller-name"
+            />
+          </Collapsed>,
+        );
+        expect(screen.getByRole(role, {name: 'Acme'})).toBeInTheDocument();
+      },
+    );
+
     it('passes props to the heading link when the whole heading is a link beside end content', () => {
       const {container} = render(
         <SideNavHeading
