@@ -229,9 +229,9 @@ export function getAnchorClearFallbacks(placement: LayerPlacement): string {
 
 type BlockPlacement = 'above' | 'below';
 
-// A tall layer may not fit on either side of its anchor. First fit it on
-// the block axis with its inline alignment intact. Only slide on the inline
-// axis as well if the aligned box would leave the viewport.
+// Only Firefox's fallback list names these options. A tall layer first fits
+// on the block axis and keeps its inline alignment. It slides on the inline
+// axis only when the aligned box would leave the viewport.
 function viewportRule(placement: BlockPlacement, shiftInline: boolean): string {
   const block =
     placement === 'below'

@@ -223,6 +223,9 @@ const styles = stylex.create({
   // Firefox aligns from the wrong edge when both inline insets are set and
   // the layer and viewport directions differ. The auto inset makes the
   // anchor edge the only reference. Keep the far margin for overflow checks.
+  // Remove both auto insets and their viewport-fit fallbacks when supported
+  // Firefox versions honor start and end alignment with both inline insets
+  // set on an RTL layer in an LTR page.
   alignInlineStart: {
     insetInlineStart: stylex.firstThatWorks(
       `max(${layerViewportInset.gutterInline}, anchor(inside))`,
@@ -1293,9 +1296,7 @@ function portalDir(
  * A slide option fits wherever the layer fits the viewport; its
  * `anchor-center` alignment keeps the layer's margin box, and so the gutter
  * on both edges, inside the viewport. Content taller than either side fits
- * none of these options. Firefox gets extra viewport-fit options for aligned
- * layers above or below an in-view anchor. Other engines keep the base
- * option and shift the box into the viewport with overflow alignment.
+ * none of these options.
  */
 export function getPositionTryFallbacks(
   placement: LayerPlacement = 'above',
@@ -2754,6 +2755,9 @@ function useLayerImplementation(
         keepsAnchorClear && positioning === 'anchor'
           ? getAnchorClearFallbacks(placement)
           : '';
+      // With an auto inline inset, Firefox needs extra options when a layer
+      // fits neither above nor below the anchor. Other engines use overflow
+      // alignment to shift the base box into the viewport.
       const fitFallbacks =
         !keepsAnchorClear &&
         isAnchorInView &&

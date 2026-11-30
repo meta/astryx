@@ -20,6 +20,8 @@ export const viewportRuleNames = {
 } as const;
 
 // The default suffix is a space so other engines get no extra fallback.
+// Remove these options with the auto insets in useLayer.tsx when Firefox
+// honors start and end alignment in RTL on an LTR page with both insets set.
 export const viewportFitSuffix = stylex.defineVars({
   above: {
     default: ' ',
