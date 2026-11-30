@@ -1842,6 +1842,10 @@ export function Selector<T extends SelectorOptionType>(
       // With hasSearch the query input owns typing, so type-to-select is off.
       if (!hasSearch && typeahead.onKeyDown(e)) {
         e.preventDefault();
+        // A held open drops the letter, so it cannot extend a later search.
+        if (surface.isOpen && !surface.isListShown) {
+          typeahead.reset();
+        }
         return;
       }
       onKeyDown(e);
@@ -1850,6 +1854,8 @@ export function Selector<T extends SelectorOptionType>(
       isDisabled,
       isEffectivelyReadOnly,
       hasSearch,
+      surface.isOpen,
+      surface.isListShown,
       typeahead,
       onKeyDown,
       noteHighlightMove,

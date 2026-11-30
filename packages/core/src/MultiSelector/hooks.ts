@@ -256,6 +256,10 @@ export function useMultiComboboxInternal({
       // it, so Space never extends the typed prefix here.
       if (!hasSearch && e.key !== ' ' && typeahead.onKeyDown(e)) {
         e.preventDefault();
+        // A held open drops the letter, so it cannot extend a later search.
+        if (isOpen && !isListShown) {
+          typeahead.reset();
+        }
         return;
       }
 

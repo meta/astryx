@@ -125,6 +125,7 @@ describe('MultiSelector bottom-sheet load', () => {
             action: <button type="button">Edit Bug</button>,
           },
           {value: 'feature', label: 'Feature'},
+          {value: 'usability', label: 'Usability'},
         ]}
         value={[]}
         onChange={onChange}
@@ -179,6 +180,15 @@ describe('MultiSelector bottom-sheet load', () => {
     expect(active).toHaveTextContent('Bug');
     expect(screen.getAllByRole('dialog', {hidden: true})).toHaveLength(1);
     expect(onChange).not.toHaveBeenCalled();
+
+    // The held letter is not kept for the next search: `u` alone finds
+    // Usability, where `fu` would have found nothing.
+    fireEvent.keyDown(trigger, {key: 'u'});
+    expect(
+      document.getElementById(
+        trigger.getAttribute('aria-activedescendant') ?? '',
+      ),
+    ).toHaveTextContent('Usability');
   });
 
   it("starts the load on a pointer down on a caller's control", () => {
