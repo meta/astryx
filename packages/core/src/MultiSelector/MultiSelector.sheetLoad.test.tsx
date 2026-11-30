@@ -9,8 +9,7 @@
  *   on a pointer down and on a mouse entering it, each on its own, that a
  *   held open stays collapsed and names no listbox or option until the sheet
  *   renders them, and that a sheet trigger names the listbox only while the
- *   sheet is open. Each case loads a new copy of MultiSelector, so the cases
- *   pass in any order
+ *   sheet is open
  * @position Tests; MultiSelector's touch presentation, alongside
  *   MultiSelector.test.tsx
  */
