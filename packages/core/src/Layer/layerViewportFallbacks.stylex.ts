@@ -3,7 +3,8 @@
 /**
  * @input The Firefox engine check
  * @output The extra viewport-fit rule names and conditional fallback suffixes
- * @position Private geometry for layers that use an automatic far inline inset
+ * @position Private geometry for layers that use an automatic far inline inset;
+ *   imported only by useLayer.tsx and layerSlideRules.ts
  */
 
 import * as stylex from '@stylexjs/stylex';
