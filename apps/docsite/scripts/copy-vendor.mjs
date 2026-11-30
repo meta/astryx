@@ -30,20 +30,39 @@ function tryResolve(spec) {
   try {
     return require.resolve(spec);
   } catch {
-    console.warn(`vendor: '${spec}' not installed — skipping (run a full install to enable it)`);
+    console.warn(
+      `vendor: '${spec}' not installed — skipping (run a full install to enable it)`,
+    );
     return null;
   }
 }
 
+/**
+ * A package's folder, found on the node_modules search path rather than through
+ * its exports map: monaco-editor 0.56 and later export neither `package.json`
+ * nor `min/`, so `require.resolve` cannot reach them. Returns null, with a
+ * warning, when the package isn't installed.
+ */
+function packageDir(name) {
+  for (const base of require.resolve.paths(name) ?? []) {
+    const dir = join(base, name);
+    if (existsSync(join(dir, 'package.json'))) return dir;
+  }
+  console.warn(
+    `vendor: '${name}' not installed — skipping (run a full install to enable it)`,
+  );
+  return null;
+}
+
 // --- Monaco editor (min/vs) ---
-const monacoPkg = tryResolve('monaco-editor/package.json');
+const monacoDir = packageDir('monaco-editor');
 const monacoDest = join(publicDir, 'monaco', 'vs');
-if (!monacoPkg) {
+if (!monacoDir) {
   // skipped — warned above
 } else if (existsSync(join(monacoDest, 'loader.js'))) {
   console.log('monaco: already present at public/monaco/vs — skipping');
 } else {
-  const monacoVs = join(dirname(monacoPkg), 'min', 'vs');
+  const monacoVs = join(monacoDir, 'min', 'vs');
   mkdirSync(dirname(monacoDest), {recursive: true});
   cpSync(monacoVs, monacoDest, {recursive: true});
   console.log('monaco: copied min/vs -> public/monaco/vs');
@@ -54,7 +73,10 @@ const tsLib = tryResolve('typescript/lib/typescript.js');
 const tsDest = join(publicDir, 'vendor', 'typescript.js');
 if (!tsLib) {
   // skipped — warned above
-} else if (existsSync(tsDest) && statSync(tsDest).size === statSync(tsLib).size) {
+} else if (
+  existsSync(tsDest) &&
+  statSync(tsDest).size === statSync(tsLib).size
+) {
   console.log(
     'typescript: already present at public/vendor/typescript.js — skipping',
   );
