@@ -34,9 +34,60 @@ const embeddedStyles = stylex.create({
   },
 });
 
+/**
+ * Props the Selector option row or the listbox owns. The option row owns the
+ * role and the selected, disabled, and current state. The listbox owns focus.
+ * On Item, `onClick` adds a second press target inside the option.
+ */
+type OwnedRowProps =
+  | 'role'
+  | 'aria-selected'
+  | 'aria-disabled'
+  | 'aria-current'
+  | 'tabIndex'
+  | 'onClick';
+
+const OWNED_ROW_PROPS: ReadonlySet<string> = new Set<OwnedRowProps>([
+  'role',
+  'aria-selected',
+  'aria-disabled',
+  'aria-current',
+  'tabIndex',
+  'onClick',
+]);
+
+const GLOBAL_ATTRIBUTES: ReadonlySet<string> = new Set([
+  'id',
+  'dir',
+  'draggable',
+  'hidden',
+  'inert',
+]);
+
+/**
+ * The caller props that reach the row: global attributes, ARIA, data, and
+ * event props, without the owned ones. A JavaScript caller can pass any prop.
+ * Item props such as `href` or `isSelected` would add a link or a state
+ * inside the option, so the row takes only DOM attribute names.
+ */
+function rowDomProps(props: Record<string, unknown>): Record<string, unknown> {
+  const rowProps: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(props)) {
+    const isDomName =
+      GLOBAL_ATTRIBUTES.has(name) ||
+      name.startsWith('aria-') ||
+      name.startsWith('data-') ||
+      /^on[A-Z]/.test(name);
+    if (isDomName && !OWNED_ROW_PROPS.has(name)) {
+      rowProps[name] = value;
+    }
+  }
+  return rowProps;
+}
+
 export interface SelectorOptionProps extends Omit<
   BaseProps<HTMLElement>,
-  'role' | 'aria-selected' | 'onClick' | 'tabIndex'
+  OwnedRowProps
 > {
   /**
    * Ref to the row element.
@@ -139,25 +190,10 @@ export function SelectorOption({
   // A height-pinned host (the trigger inside an InputGroup) overrides the
   // caller's choice: the row physically cannot be two lines there.
   const enforcedLayout = useSelectorRowLayout();
-  // The Selector option row owns the role, the selected state, the press and
-  // the focus. On Item, `onClick` would add a second press target inside the
-  // option, and a `tabIndex` a tab stop inside the listbox.
-  const {
-    role: _role,
-    'aria-selected': _selected,
-    onClick: _onClick,
-    tabIndex: _tabIndex,
-    ...domProps
-  } = rest as typeof rest & {
-    role?: unknown;
-    'aria-selected'?: unknown;
-    onClick?: unknown;
-    tabIndex?: unknown;
-  };
 
   return (
     <Item
-      {...domProps}
+      {...rowDomProps(rest)}
       ref={ref}
       startContent={
         icon
