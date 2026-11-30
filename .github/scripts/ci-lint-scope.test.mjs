@@ -491,6 +491,22 @@ describe('formatting of changed files', () => {
     expect(format.if).toBe("github.event_name == 'pull_request'");
   });
 
+  it('finds the installed Prettier on the docs lane, because setup installs dependencies before the step', () => {
+    const setup = steps.find(step => step.uses === './.github/actions/setup');
+    const action = yaml.parse(
+      fs.readFileSync(
+        path.join(root, '.github/actions/setup/action.yml'),
+        'utf8',
+      ),
+    );
+    // Only the spec lane skips setup, and setup installs unless the workflow
+    // turns `install` off. Without that install, the docs lane would fetch
+    // Prettier on every run, as the spec lane does.
+    expect(setup.if).toBe("steps.scope.outputs.spec_only != 'true'");
+    expect(setup.with?.install ?? action.inputs.install.default).toBe('true');
+    expect(steps.indexOf(setup)).toBeLessThan(steps.indexOf(format));
+  });
+
   it('fails a docsite-only pull request whose file Prettier would reformat, with the installed Prettier', () => {
     const result = runFormatStep('export const a   =  1\n', {
       file: 'apps/docsite/src/FormatLaneFixture.tsx',
