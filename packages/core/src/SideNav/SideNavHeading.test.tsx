@@ -295,6 +295,56 @@ describe('SideNavHeading', () => {
   });
 
   describe('DOM props', () => {
+    it('passes props to the heading link when the whole heading is a link beside end content', () => {
+      const {container} = render(
+        <SideNavHeading
+          heading="Acme"
+          headingHref="/"
+          headerEndContent={<button type="button">Org</button>}
+          data-probe="link"
+          aria-details="hint"
+        />,
+      );
+      const link = screen.getByRole('link', {name: 'Acme'});
+      expect(link).toHaveAttribute('data-probe', 'link');
+      expect(link).toHaveAttribute('aria-details', 'hint');
+      expect(container.querySelector(`.${TARGET}`)).not.toHaveAttribute(
+        'data-probe',
+      );
+    });
+
+    it.each([
+      ['whole trigger', {}],
+      ['links plus trigger', {headingHref: '/'}],
+    ] as [string, Partial<SideNavHeadingProps>][])(
+      "gives the caller's click a press on the chevron button too, by mouse and by keyboard: %s",
+      async (_name, props) => {
+        __resetMenuPressForTest();
+        const user = userEvent.setup();
+        let clicks = 0;
+        render(
+          <SideNavHeading
+            heading="Acme"
+            icon={icon}
+            menu={menu}
+            {...props}
+            onClick={() => {
+              clicks += 1;
+            }}
+          />,
+        );
+        const chevron = screen.getByRole('button', {name: /Open menu/});
+        await user.click(chevron);
+        expect(clicks).toBe(1);
+        expect(chevron).toHaveAttribute('aria-expanded', 'true');
+        await user.keyboard('{Escape}');
+        chevron.focus();
+        await user.keyboard('{Enter}');
+        expect(clicks).toBe(2);
+        expect(chevron).toHaveAttribute('aria-expanded', 'true');
+      },
+    );
+
     const forms: [string, Partial<SideNavHeadingProps>, boolean][] = [
       ['plain', {}, false],
       ['whole link', {headingHref: '/'}, false],
