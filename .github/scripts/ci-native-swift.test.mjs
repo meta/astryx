@@ -172,6 +172,10 @@ describe('native Swift routing', () => {
     expect(upload.with).toMatchObject({
       name: 'native-screenshots-${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}',
       path: dir,
+      // A re-run attempt reuses the name, so it must replace the artifact.
+      overwrite: true,
+      'compression-level': 0,
+      'retention-days': 7,
     });
   });
 });

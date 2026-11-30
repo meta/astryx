@@ -2326,7 +2326,11 @@ jobs:
           name: native-screenshots-${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
           path: ${{ runner.temp }}/native-screenshots
           if-no-files-found: warn
-          retention-days: 30
+          # A re-run attempt of the same run uploads the same name again.
+          overwrite: true
+          # PNGs are compressed already, so the archive does not compress them.
+          compression-level: 0
+          retention-days: 7
 
   # The full shadcn registry install, preview and hidden production legs
   # (spec:AST-026 FR10, draft): every item through the pinned client. It runs
