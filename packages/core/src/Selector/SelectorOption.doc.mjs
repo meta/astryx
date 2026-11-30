@@ -45,7 +45,7 @@ export const docs = {
       name: 'ref',
       type: 'React.Ref<HTMLElement>',
       description:
-        "Ref to the row element. Other DOM, data, ARIA, style, class and event props reach the row too, except the ones the Selector option row and listbox own: `role`, `tabIndex`, `aria-selected`, `aria-disabled`, `aria-current` and `onClick`. Selection is Selector's, and a click handler would add a second press target inside the option. Use Selector's `onChange`, or put a control in `endContent`.",
+        "Ref to the row element. Other DOM, data, ARIA, style, class and event props reach the row too, except the ones the Selector option row and listbox own: `role`, `tabIndex`, `aria-selected`, `aria-disabled`, `aria-current` and `onClick`. Item's own `data-density` and `data-align` stay Item's. Selection is Selector's, and a click handler would add a second press target inside the option. Use Selector's `onChange`, or put a control in `endContent`.",
     },
   ],
 };
@@ -90,7 +90,7 @@ export const docsZh = {
       name: 'ref',
       type: 'React.Ref<HTMLElement>',
       description:
-        '指向行元素的 ref。其他 DOM、data、ARIA、样式、class 和事件属性也会传到该行，但由 Selector 选项行和列表框负责的属性除外：`role`、`tabIndex`、`aria-selected`、`aria-disabled`、`aria-current` 和 `onClick`。选择由 Selector 负责，点击处理函数会在选项内再加一个按压目标。请使用 Selector 的 `onChange`，或在 `endContent` 中放置控件。',
+        '指向行元素的 ref。其他 DOM、data、ARIA、样式、class 和事件属性也会传到该行，但由 Selector 选项行和列表框负责的属性除外：`role`、`tabIndex`、`aria-selected`、`aria-disabled`、`aria-current` 和 `onClick`。Item 自身的 `data-density` 和 `data-align` 由 Item 保留。选择由 Selector 负责，点击处理函数会在选项内再加一个按压目标。请使用 Selector 的 `onChange`，或在 `endContent` 中放置控件。',
     },
   ],
 };
@@ -109,6 +109,6 @@ export const docsDense = {
     layout:
       "'stacked': description on its own line; 'inline': one line. A trigger value inside InputGroup is forced 'inline'.",
     endContent: 'Additional content after label+description.',
-    ref: 'Ref to the row; other DOM/data/ARIA/style/class/event props reach it too, except role, tabIndex, aria-selected, aria-disabled, aria-current and onClick (Selector option row and listbox own them; use Selector onChange or a control in endContent).',
+    ref: 'Ref to the row; other DOM/data/ARIA/style/class/event props reach it too, except role, tabIndex, aria-selected, aria-disabled, aria-current and onClick (Selector option row and listbox own them; Item keeps its data-density and data-align; use Selector onChange or a control in endContent).',
   },
 };
