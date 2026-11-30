@@ -24,6 +24,7 @@ import {useMemo, useRef, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {
   colorVars,
+  focusVars,
   spacingVars,
   fontWeightVars,
   radiusVars,
@@ -186,15 +187,16 @@ const styles = stylex.create({
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
   },
-  // A supporting-line link above the heading row takes a 24 px target (WCAG
-  // 2.2 SC 2.5.8) without moving the line: the padding grows its box up into
-  // the header's block padding and down to the heading row, and the matching
-  // negative margin keeps the layout where it was.
+  // The link takes a 24 px target (WCAG 2.2 SC 2.5.8). The padding grows its
+  // box into the space above and below the line. The negative margin cancels
+  // the padding, so the line does not move. The box reaches the rail's
+  // clipping edge, so the focus ring is drawn inside it.
   superheadingLink: {
     paddingBlockStart: spacingVars['--spacing-2'],
     paddingBlockEnd: spacingVars['--spacing-0-5'],
     marginBlockStart: `calc(-1 * ${spacingVars['--spacing-2']})`,
     marginBlockEnd: `calc(-1 * ${spacingVars['--spacing-0-5']})`,
+    outlineOffset: `calc(-1 * ${focusVars['--focus-outline-width']})`,
   },
   headingRow: {
     display: 'flex',
