@@ -186,8 +186,8 @@ const {detach} = reorderable.attach(listElement, {
   one; a given string replaces that message, including over a provider's
   translation. A templated message's key takes the catalog's ICU template
   with the same arguments, such as `place`'s label, position, count, and
-  neighbors, or `dropped`'s position and count. Implementation gap: not
-  built; `labels` does not exist yet, so every string is the catalog's.
+  neighbors, or `dropped`'s position and count. Implementation gap:
+  `labels` does not exist, so every string is the catalog's.
 
 - **FR2 — Present means enabled.** A collection that accepts reordering takes
   the object through one `reorderable` prop; there is no separate boolean.
@@ -288,8 +288,8 @@ const {detach} = reorderable.attach(listElement, {
   stays on the handle however the app moved or re-rendered the item. `attach` takes each string from the object's
   `labels` (FR1), an absent key falling back to the shipped English catalog,
   and formats numbers as a component outside a provider does
-  (`architecture:internationalization` INV3, INV3a). Implementation gap: not
-  built; `attach` uses the shipped English catalog for every string. `detach` ends any drag or reorder
+  (`architecture:internationalization` INV3, INV3a). Implementation gap:
+  `attach` uses the shipped English catalog for every string. `detach` ends any drag or reorder
   mode in progress, calling nothing, and
   removes every listener, observer, timer, element (that container included),
   and attribute `attach` added, restoring each handle's own role, name, and tab order; and creating or importing the object does no DOM
@@ -350,9 +350,8 @@ const {detach} = reorderable.attach(listElement, {
 ## Current-state impact
 
 - `component:List` is the first collection to adopt this object.
-- No collection in Core reorders by drag today. Tokenizer reports a
-  `reorder` change (`spec:AST-056`) without this object. A Lab collection
-  that reorders adopts this object.
+- Tokenizer reports a `reorder` change (`spec:AST-056`) without this object.
+  A Lab collection that reorders adopts this object.
 
 ## Verification
 
