@@ -29,9 +29,17 @@ import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import {SegmentedControl} from './SegmentedControl';
 import {SegmentedControlItem} from './SegmentedControlItem';
 import {SizeProvider} from '../SizeContext/SizeContext';
+import {fontWeightVars} from '../theme/tokens.stylex';
 
+// Each property is also set by one of the segment's own styles: the base,
+// the size, and the selected state.
 const callerStyles = stylex.create({
-  segment: {justifyContent: 'flex-start', whiteSpace: 'normal'},
+  segment: {
+    justifyContent: 'flex-start',
+    whiteSpace: 'normal',
+    height: '40px',
+    fontWeight: fontWeightVars['--font-weight-normal'],
+  },
 });
 import {
   getAllInjectedCss,
@@ -868,10 +876,17 @@ describe('SegmentedControl disabled state', () => {
       const style = getComputedStyle(screen.getByRole('radio', {name}));
       expect(style.justifyContent).toBe('flex-start');
       expect(style.whiteSpace).toBe('normal');
+      expect(style.height).toBe('40px');
     }
+    // The selected Grid keeps the caller's weight, as the unselected List does.
+    const weightOf = (name: string) =>
+      getComputedStyle(screen.getByRole('radio', {name})).fontWeight;
+    expect(weightOf('Grid')).toBe(weightOf('List'));
     const plain = getComputedStyle(screen.getByRole('radio', {name: 'Cards'}));
     expect(plain.justifyContent).toBe('center');
     expect(plain.whiteSpace).toBe('nowrap');
+    expect(plain.height).not.toBe('40px');
+    expect(plain.fontWeight).not.toBe(weightOf('List'));
   });
 
   it('runs every caller handler on the radiogroup while enabled', () => {
