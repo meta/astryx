@@ -29,16 +29,20 @@ import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import {SegmentedControl} from './SegmentedControl';
 import {SegmentedControlItem} from './SegmentedControlItem';
 import {SizeProvider} from '../SizeContext/SizeContext';
-import {fontWeightVars} from '../theme/tokens.stylex';
+import {colorVars, fontWeightVars} from '../theme/tokens.stylex';
 
 // Each property is also set by one of the segment's own styles: the base,
-// the size, and the selected state.
+// the size, the selected state, the hover overlay, the disabled state and
+// the touch presentation.
 const callerStyles = stylex.create({
   segment: {
     justifyContent: 'flex-start',
     whiteSpace: 'normal',
     height: '40px',
     fontWeight: fontWeightVars['--font-weight-normal'],
+    backgroundColor: colorVars['--color-background-muted'],
+    color: colorVars['--color-text-accent'],
+    transitionProperty: 'opacity',
   },
 });
 import {
@@ -856,37 +860,81 @@ describe('SegmentedControl disabled state', () => {
     expect(grid.style.marginInlineStart).toBe('3px');
   });
 
-  it('applies a caller xstyle on a segment after its own styles', () => {
-    render(
-      <SegmentedControl value="grid" onChange={() => {}} label="View mode">
-        <SegmentedControlItem
-          value="grid"
-          label="Grid"
-          xstyle={callerStyles.segment}
-        />
-        <SegmentedControlItem
-          value="list"
-          label="List"
-          xstyle={callerStyles.segment}
-        />
-        <SegmentedControlItem value="cards" label="Cards" />
-      </SegmentedControl>,
+  it('applies a caller xstyle on a segment after all its own styles', () => {
+    const properties = [
+      'justifyContent',
+      'whiteSpace',
+      'height',
+      'fontWeight',
+      'backgroundColor',
+      'color',
+      'transitionProperty',
+    ] as const;
+    const renderSegments = () =>
+      render(
+        <>
+          <div data-testid="caller" {...stylex.props(callerStyles.segment)} />
+          <SegmentedControl value="grid" onChange={() => {}} label="View mode">
+            <SegmentedControlItem
+              value="grid"
+              label="Grid"
+              xstyle={callerStyles.segment}
+            />
+            <SegmentedControlItem
+              value="list"
+              label="List"
+              xstyle={callerStyles.segment}
+            />
+            <SegmentedControlItem
+              value="tiles"
+              label="Tiles"
+              isDisabled
+              xstyle={callerStyles.segment}
+            />
+            <SegmentedControlItem value="cards" label="Cards" />
+          </SegmentedControl>
+        </>,
+      );
+    const expectCallerStyles = () => {
+      const caller = getComputedStyle(screen.getByTestId('caller'));
+      // Grid is selected, List takes the hover overlay, Tiles is disabled.
+      for (const name of ['Grid', 'List', 'Tiles']) {
+        const style = getComputedStyle(screen.getByRole('radio', {name}));
+        for (const property of properties) {
+          expect(style[property], `${name} ${property}`).toBe(caller[property]);
+        }
+      }
+      const plain = getComputedStyle(
+        screen.getByRole('radio', {name: 'Cards'}),
+      );
+      expect(plain.justifyContent).not.toBe(caller.justifyContent);
+      expect(plain.height).not.toBe(caller.height);
+    };
+
+    const {unmount} = renderSegments();
+    expectCallerStyles();
+    unmount();
+
+    // The touch presentation adds its own style to every segment.
+    const coarse = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: query === '(pointer: coarse)',
+          media: query,
+          onchange: null,
+          addListener: () => {},
+          removeListener: () => {},
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          dispatchEvent: () => false,
+        }) as MediaQueryList,
     );
-    for (const name of ['Grid', 'List']) {
-      const style = getComputedStyle(screen.getByRole('radio', {name}));
-      expect(style.justifyContent).toBe('flex-start');
-      expect(style.whiteSpace).toBe('normal');
-      expect(style.height).toBe('40px');
+    try {
+      renderSegments();
+      expectCallerStyles();
+    } finally {
+      coarse.mockRestore();
     }
-    // The selected Grid keeps the caller's weight, as the unselected List does.
-    const weightOf = (name: string) =>
-      getComputedStyle(screen.getByRole('radio', {name})).fontWeight;
-    expect(weightOf('Grid')).toBe(weightOf('List'));
-    const plain = getComputedStyle(screen.getByRole('radio', {name: 'Cards'}));
-    expect(plain.justifyContent).toBe('center');
-    expect(plain.whiteSpace).toBe('nowrap');
-    expect(plain.height).not.toBe('40px');
-    expect(plain.fontWeight).not.toBe(weightOf('List'));
   });
 
   it('runs every caller handler on the radiogroup while enabled', () => {
