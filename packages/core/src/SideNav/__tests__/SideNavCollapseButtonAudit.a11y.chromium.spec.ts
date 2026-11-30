@@ -32,7 +32,7 @@ import {
 import {resetAuditEvidence} from '@astryxdesign/a11y-spec/evidence';
 
 const EVIDENCE = path.resolve(
-  'test-results/sidenav-collapse-button-audit-evidence',
+  'test-results/side-nav-collapse-button-audit-evidence',
 );
 const FOOTER_STORY = 'core-sidenav--collapsible-sidebar';
 const OUTSIDE_STORY = 'core-sidenav--collapse-button-outside';
