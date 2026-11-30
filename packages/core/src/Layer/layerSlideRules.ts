@@ -51,6 +51,7 @@
 
 import type {LayerPlacement} from './useLayer';
 import {layerViewportInset} from './layerViewportInset.stylex';
+import {viewportRuleNames} from './layerViewportFallbacks.stylex';
 
 /** The custom property a layer writes its anchor clearance to. */
 export const LAYER_CLEARANCE_PROPERTY = '--_astryx-layer-clearance';
@@ -228,18 +229,6 @@ export function getAnchorClearFallbacks(placement: LayerPlacement): string {
 
 type BlockPlacement = 'above' | 'below';
 
-function viewportRuleName(
-  placement: BlockPlacement,
-  shiftInline: boolean,
-): string {
-  return `--astryx-layer-viewport-${placement}${shiftInline ? '-slide' : ''}`;
-}
-
-/** The extra options for Firefox's auto inline inset. */
-export function viewportFitFallbacks(placement: BlockPlacement): string {
-  return `, ${viewportRuleName(placement, false)}, ${viewportRuleName(placement, true)}`;
-}
-
 // A tall layer may not fit on either side of its anchor. First fit it on
 // the block axis with its inline alignment intact. Only slide on the inline
 // axis as well if the aligned box would leave the viewport.
@@ -248,7 +237,8 @@ function viewportRule(placement: BlockPlacement, shiftInline: boolean): string {
     placement === 'below'
       ? `inset-block-start:calc(0px - ${LIFT});align-self:self-end;`
       : `inset-block-end:${LIFT};align-self:self-start;`;
-  return `@position-try ${viewportRuleName(placement, shiftInline)}{${block}${shiftInline ? spanGeometry(placement) : ''}}`;
+  const name = viewportRuleNames[placement][shiftInline ? 1 : 0];
+  return `@position-try ${name}{${block}${shiftInline ? spanGeometry(placement) : ''}}`;
 }
 
 /** The slide, beside, fit and viewport rules. */

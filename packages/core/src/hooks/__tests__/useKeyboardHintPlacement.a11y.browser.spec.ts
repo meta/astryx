@@ -54,10 +54,11 @@ test('a start-aligned Popover stays at its RTL trigger in an LTR page', async ({
     .toBeCloseTo(0, 0);
 });
 
-test('a tall Popover still fits inside the inline viewport gutter', async ({
+test('a tall Popover fits inside the viewport gutters from its first frame', async ({
   page,
 }) => {
-  await page.setViewportSize({width: 800, height: 320});
+  const viewport = {width: 800, height: 320};
+  await page.setViewportSize(viewport);
   await page.goto(
     `${storybook()}/iframe.html?id=core-popover--default&viewMode=story&globals=direction:rtl&args=alignment:start`,
   );
@@ -71,23 +72,57 @@ test('a tall Popover still fits inside the inline viewport gutter', async ({
     region.style.paddingBlockStart = '130px';
     region.style.textAlign = 'left';
   });
-  await trigger.click();
-
   const popover = page.locator('[popover]:popover-open').filter({
     hasText: 'Notifications',
   });
-  await expect
-    .poll(async () =>
-      popover.evaluate(el => {
-        const {left, right, top, bottom, width} = el.getBoundingClientRect();
-        return (
-          left >= 15.5 &&
-          right <= window.innerWidth - 15.5 &&
-          top >= 0 &&
-          bottom <= window.innerHeight &&
-          width >= 279.5
-        );
-      }),
-    )
-    .toBe(true);
+  const surface = (element: Element) => {
+    const {left, right, top, bottom, width, height} =
+      element.getBoundingClientRect();
+    return {left, right, top, bottom, width, height};
+  };
+  const anchor = await trigger.evaluate(surface);
+  // Arm the frame read before the click so auto-wait cannot hide a late move.
+  const firstFrame = await page.evaluateHandle(() => ({
+    box: new Promise<ReturnType<typeof surface>>(resolve => {
+      const read = () => {
+        const layer = [
+          ...document.querySelectorAll('[popover]:popover-open'),
+        ].find(element => element.textContent?.includes('Notifications'));
+        if (layer && getComputedStyle(layer).visibility === 'visible') {
+          const {left, right, top, bottom, width, height} =
+            layer.getBoundingClientRect();
+          resolve({left, right, top, bottom, width, height});
+        } else {
+          requestAnimationFrame(read);
+        }
+      };
+      requestAnimationFrame(read);
+    }),
+  }));
+  await trigger.click();
+  await expect(popover).toBeVisible();
+  const first = await firstFrame.evaluate(async ({box}) => box);
+  await firstFrame.dispose();
+  await page.evaluate(
+    async () =>
+      new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
+  const settled = await popover.evaluate(surface);
+  const gutter = 16;
+  expect(settled.height).toBeGreaterThan(
+    Math.max(anchor.top - gutter, viewport.height - gutter - anchor.bottom),
+  );
+  for (const box of [first, settled]) {
+    expect(box.left).toBeGreaterThanOrEqual(gutter - 0.5);
+    expect(box.right).toBeLessThanOrEqual(viewport.width - gutter + 0.5);
+    expect(box.top).toBeGreaterThanOrEqual(gutter - 0.5);
+    expect(box.bottom).toBeLessThanOrEqual(viewport.height - gutter + 0.5);
+    expect(box.width).toBeCloseTo(280, 0);
+  }
+  expect(first.left).toBeCloseTo(settled.left, 0);
+  expect(first.top).toBeCloseTo(settled.top, 0);
+  expect(first.right).toBeCloseTo(settled.right, 0);
+  expect(first.bottom).toBeCloseTo(settled.bottom, 0);
 });

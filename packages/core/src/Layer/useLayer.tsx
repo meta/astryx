@@ -48,6 +48,7 @@ import {resolveLayerPortalTarget} from './layerHost';
 import {layerTextReset} from './layerTextReset.stylex';
 import {layerStructureReset} from './layerStructureReset.stylex';
 import {layerViewportInset} from './layerViewportInset.stylex';
+import {viewportFitSuffix} from './layerViewportFallbacks.stylex';
 import {keyboardLiftStyle, useLayerKeyboardClearance} from './LayerTouch';
 import {
   layerEntranceSide,
@@ -64,7 +65,6 @@ import {
   anchorClearAlignment,
   getAnchorClearFallbacks,
   slideRuleName,
-  viewportFitFallbacks,
 } from './layerSlideRules';
 import {
   afterPopoverOperations,
@@ -220,19 +220,22 @@ const styles = stylex.create({
   // edge, held off the viewport edge by the gutter, and the far inset meets
   // the viewport edge with the gutter as its margin. A margin on the aligned
   // edge would push the layer off its anchor.
+  // Firefox aligns from the wrong edge when both inline insets are set and
+  // the layer and viewport directions differ. The auto inset makes the
+  // anchor edge the only reference. Keep the far margin for overflow checks.
   alignInlineStart: {
     insetInlineStart: stylex.firstThatWorks(
       `max(${layerViewportInset.gutterInline}, anchor(inside))`,
       `max(${layerViewportInset.gutterInlineFallback}, anchor(inside))`,
     ),
-    insetInlineEnd: 0,
+    insetInlineEnd: {default: 0, '@supports (-moz-appearance: none)': 'auto'},
     marginInlineEnd: stylex.firstThatWorks(
       `calc(${layerViewportInset.gutterInline})`,
       `calc(${layerViewportInset.gutterInlineFallback})`,
     ),
   },
   alignInlineEnd: {
-    insetInlineStart: 0,
+    insetInlineStart: {default: 0, '@supports (-moz-appearance: none)': 'auto'},
     insetInlineEnd: stylex.firstThatWorks(
       `max(${layerViewportInset.gutterInline}, anchor(inside))`,
       `max(${layerViewportInset.gutterInlineFallback}, anchor(inside))`,
@@ -242,25 +245,6 @@ const styles = stylex.create({
       `calc(${layerViewportInset.gutterInlineFallback})`,
     ),
   },
-  // Firefox aligns from the wrong edge when both inline insets are set and
-  // the layer and viewport directions differ. The auto inset makes the
-  // anchor edge the only reference. Keep the far margin for overflow checks.
-  firefoxAlignInlineStart: {
-    insetInlineEnd: {default: 0, '@supports (-moz-appearance: none)': 'auto'},
-  },
-  firefoxAlignInlineEnd: {
-    insetInlineStart: {default: 0, '@supports (-moz-appearance: none)': 'auto'},
-  },
-  firefoxViewportFallbacks: {
-    '--_astryx-layer-viewport-fallbacks': {
-      default: null,
-      '@supports (-moz-appearance: none)':
-        'var(--_astryx-layer-viewport-fallback-list)',
-    },
-  },
-  viewportFallbackList: (fallbacks: string) => ({
-    '--_astryx-layer-viewport-fallback-list': fallbacks,
-  }),
   alignBlockStart: {
     insetBlockStart: stylex.firstThatWorks(
       `calc(max(${layerViewportInset.gutterBlock}, anchor(inside)) - ${LIFT})`,
@@ -2770,14 +2754,13 @@ function useLayerImplementation(
         keepsAnchorClear && positioning === 'anchor'
           ? getAnchorClearFallbacks(placement)
           : '';
-      const isInlineAligned =
-        !keepsAnchorClear &&
-        alignment !== 'center' &&
-        (placement === 'above' || placement === 'below');
       const fitFallbacks =
-        isInlineAligned && isAnchorInView
-          ? viewportFitFallbacks(placement)
-          : null;
+        !keepsAnchorClear &&
+        isAnchorInView &&
+        alignment !== 'center' &&
+        (placement === 'above' || placement === 'below')
+          ? ` ${viewportFitSuffix[placement]}`
+          : '';
       const anchorStyle: React.CSSProperties =
         positioning === 'custom'
           ? // Consumer authors its own position styles via `style` — keep
@@ -2786,10 +2769,7 @@ function useLayerImplementation(
           : {
               positionAnchor: anchorId,
               positionTryFallbacks:
-                clearFallbacks ||
-                (fitFallbacks == null
-                  ? standardFallbacks
-                  : `${standardFallbacks} var(--_astryx-layer-viewport-fallbacks, )`),
+                clearFallbacks || `${standardFallbacks}${fitFallbacks}`,
               ...getSelfAlignment(placement, alignment, isAnchorInView),
               ...(clearFallbacks
                 ? {alignSelf: anchorClearAlignment(placement)}
@@ -2825,12 +2805,6 @@ function useLayerImplementation(
           ? [
               styles.viewportFit,
               ...getAnchorGeometry(placement, alignment, isAnchorInView),
-              isInlineAligned &&
-                (alignment === 'start'
-                  ? styles.firefoxAlignInlineStart
-                  : styles.firefoxAlignInlineEnd),
-              fitFallbacks != null && styles.firefoxViewportFallbacks,
-              fitFallbacks != null && styles.viewportFallbackList(fitFallbacks),
             ]
           : null;
 
