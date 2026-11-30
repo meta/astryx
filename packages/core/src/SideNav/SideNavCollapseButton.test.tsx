@@ -8,7 +8,7 @@
  * @position Colocated tests for SideNavCollapseButton
  */
 
-import React, {createRef, useRef, useState} from 'react';
+import React, {Profiler, createRef, memo, useRef, useState} from 'react';
 import {describe, it, expect, vi} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -218,6 +218,50 @@ describe('SideNavCollapseButton', () => {
       await user.click(collapsed);
       const expanded = screen.getByRole('button', {name: 'Collapse sidebar'});
       expect(chevronOf(expanded).className).toBe(expandedChevron);
+    });
+
+    it('does not re-render through handleRef when SideNav re-renders with the same state', async () => {
+      const user = userEvent.setup();
+      const onRender = vi.fn();
+      // The Profiler sits inside the memo, so it reports only renders of the
+      // button itself, not of the parent.
+      const ProfiledButton = memo(function ProfiledButton({
+        handleRef,
+      }: {
+        handleRef: React.RefObject<SideNavImperativeCollapseHandle | null>;
+      }) {
+        return (
+          <Profiler id="toggle" onRender={onRender}>
+            <SideNavCollapseButton handleRef={handleRef} />
+          </Profiler>
+        );
+      });
+      function Harness() {
+        const handleRef = useRef<SideNavImperativeCollapseHandle>(null);
+        const [count, setCount] = useState(0);
+        return (
+          <>
+            <ProfiledButton handleRef={handleRef} />
+            <button type="button" onClick={() => setCount(count + 1)}>
+              Re-render
+            </button>
+            <SideNav handleRef={handleRef} collapsible={{hasButton: false}}>
+              <SideNavItem
+                label={`Home ${count}`}
+                icon={StubIcon}
+                href="/home"
+              />
+            </SideNav>
+          </>
+        );
+      }
+      render(<Harness />);
+      const rendersAfterMount = onRender.mock.calls.length;
+
+      await user.click(screen.getByRole('button', {name: 'Re-render'}));
+      await user.click(screen.getByRole('button', {name: 'Re-render'}));
+      expect(screen.getByRole('link', {name: 'Home 2'})).toBeInTheDocument();
+      expect(onRender).toHaveBeenCalledTimes(rendersAfterMount);
     });
 
     it('reads a SideNav that starts collapsed through handleRef', () => {

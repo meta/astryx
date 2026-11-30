@@ -59,6 +59,7 @@ import {SizeProvider} from '../SizeContext/SizeContext';
 import {useDevWarning} from '../hooks/useDevWarning';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {useCommittedRef} from '../hooks/useCommittedRef';
 import {LayoutChangeSnapshot} from '../motion/LayoutChangeSnapshot';
 import {getFocusableElements} from '../hooks/useFocusTrap';
 import {useFocusLeavingChange} from '../utils/useFocusLeavingChange';
@@ -857,19 +858,35 @@ export function SideNav({
     [],
   );
 
+  // `toggle` changes on every render, so the out-of-tree button gets a stable
+  // one. The snapshot then changes only with the state it reports.
+  const committedToggle = useCommittedRef(toggle);
+  const handleToggle = useCallback(
+    () => committedToggle.current(),
+    [committedToggle],
+  );
+  const handleSnapshot = useMemo(
+    () => ({
+      state: {isCollapsed: collapsed, toggle: handleToggle, isCollapsible},
+      railId: navId,
+    }),
+    [collapsed, handleToggle, isCollapsible, navId],
+  );
   // Syncs the committed collapse state to the deprecated `handleRef` channel,
-  // which an out-of-tree SideNavCollapseButton renders from. Cleanup
-  // withdraws it, so a replaced or unmounted SideNav leaves no stale state.
+  // which an out-of-tree SideNavCollapseButton renders from.
+  useLayoutEffect(() => {
+    if (handleRef != null) {
+      publishSideNavHandle(handleRef, handleSnapshot);
+    }
+  }, [handleRef, handleSnapshot]);
+  // Withdraws the snapshot from the `handleRef` channel when the ref changes or
+  // SideNav unmounts, so the button does not keep a stale state.
   useLayoutEffect(() => {
     if (handleRef == null) {
       return undefined;
     }
-    publishSideNavHandle(handleRef, {
-      state: {isCollapsed: collapsed, toggle, isCollapsible},
-      railId: navId,
-    });
     return () => publishSideNavHandle(handleRef, null);
-  }, [handleRef, collapsed, toggle, isCollapsible, navId]);
+  }, [handleRef]);
 
   // Render mode — when inside AppShell mobile layout, render subsets
   const renderMode = useSideNavRenderMode();
