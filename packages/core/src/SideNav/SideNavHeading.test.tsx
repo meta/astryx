@@ -521,10 +521,10 @@ describe('SideNavHeading', () => {
       for (const link of links) {
         await user.click(link);
         expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+        link.focus();
+        await user.keyboard('{Enter}');
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
       }
-      screen.getByRole('link', {name: 'Suite'}).focus();
-      await user.keyboard('{Enter}');
-      expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
     });
 
     it.each([
@@ -586,6 +586,27 @@ describe('SideNavHeading', () => {
       const root = container.querySelector(`.${TARGET}`) as HTMLElement;
       await user.hover(within(root).getByText('Account'));
       expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('treats a heading line whose destination is rejected as a link, not as the trigger area', async () => {
+      __resetMenuPressForTest();
+      const user = userEvent.setup();
+      const {container} = render(
+        <SideNavHeading
+          heading="Acme"
+          headingHref="#home"
+          icon={icon}
+          menu={menu}
+        />,
+      );
+      const root = container.querySelector(`.${TARGET}`) as HTMLElement;
+      const anchor = within(root).getAllByText('Acme')[0].closest('a');
+      expect(anchor).not.toBeNull();
+      anchor?.removeAttribute('href');
+      await user.click(anchor as HTMLElement);
+      expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+      await user.hover(anchor as HTMLElement);
+      expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
     });
 
     it('still opens the whole-trigger menu with a click on the block', async () => {

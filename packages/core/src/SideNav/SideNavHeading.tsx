@@ -49,6 +49,10 @@ import {isElement} from '../utils/nodeType';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import type {BaseProps} from '../BaseProps';
 import {useMenuHover} from '../hooks/useMenuHover';
+import {
+  innermostInteractive,
+  matchesInteractiveSelectors,
+} from '../hooks/useClickableContainer';
 import {useMenuPress} from '../hooks/useMenuPress';
 import {pressOnItemsOnly} from '../hooks/menuPressOnItems';
 import {menuTouchActionStyles} from '../DropdownMenu/menuTouchAction.stylex';
@@ -497,18 +501,27 @@ export function SideNavHeading({
 
   const closeMenuCtx = useMemo(() => ({closeMenu}), [closeMenu]);
 
-  // The menu's trigger area is the block apart from its links and its end
-  // content: a link is its own destination, and end content is the caller's.
+  // The trigger area excludes the block's links and end content. A link is
+  // its own destination. End content belongs to the caller.
   const endContentRef = useRef<HTMLSpanElement>(null);
+  const chevronRef = useRef<HTMLButtonElement>(null);
+  const setChevronRef = useMergedRefs<HTMLButtonElement>(
+    chevronRef,
+    setTriggerEl,
+  );
   const isHoveringTriggerAreaRef = useRef(false);
   const isOutsideTriggerArea = (target: EventTarget | null): boolean => {
     if (!isElement(target)) {
       return false;
     }
-    const link = target.closest('a[href], [role="link"]');
+    const nestedControl = innermostInteractive(
+      target,
+      rootRef.current,
+      element =>
+        element !== chevronRef.current && matchesInteractiveSelectors(element),
+    );
     return (
-      (link != null && rootRef.current?.contains(link) === true) ||
-      endContentRef.current?.contains(target) === true
+      nestedControl != null || endContentRef.current?.contains(target) === true
     );
   };
   const triggerAreaProps = {
@@ -876,7 +889,7 @@ export function SideNavHeading({
           )}
           {renderTextContent(
             <button
-              ref={setTriggerEl}
+              ref={setChevronRef}
               type="button"
               aria-label={t('@astryx.sideNav.heading.openMenu', {heading})}
               onClick={chainEventHandlers(
@@ -968,7 +981,7 @@ export function SideNavHeading({
           {renderTextContent(
             showChevron ? (
               <button
-                ref={setTriggerEl}
+                ref={setChevronRef}
                 type="button"
                 aria-label={t('@astryx.sideNav.heading.openMenu', {heading})}
                 onClick={chainEventHandlers(
