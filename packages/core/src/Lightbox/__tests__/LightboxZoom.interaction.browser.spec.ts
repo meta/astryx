@@ -979,17 +979,20 @@ test('the 0 key pressed during a pinch from the fitted size returns the photo to
     y: before.stage.y + before.stage.height / 2,
   };
   await stage.focus();
-  // Two fingers spread about a still centre: a pinch with no pan.
-  const left = await driver.press({x: centre.x - 40, y: centre.y}, {id: 0});
-  const right = await driver.press({x: centre.x + 40, y: centre.y}, {id: 1});
-  for (const d of [60, 80, 100, 120]) {
-    await left.move({x: centre.x - d, y: centre.y});
-    await right.move({x: centre.x + d, y: centre.y});
-  }
-  expect((await state()).scale).toBeGreaterThan(1.5);
+  // Two fingers spread about a still centre, rest, and lift together, so no
+  // finger is left down to pan after the pinch ends.
+  const played = driver.play(
+    pinch({
+      center: centre,
+      fromDistance: 80,
+      toDistance: 240,
+      durationMs: 300,
+      restMs: 1500,
+    }),
+  );
+  await expect.poll(async () => (await state()).scale).toBeGreaterThan(1.5);
   await page.keyboard.press('0');
-  await right.lift();
-  await left.lift();
+  await played;
   await waitForRest(photo);
   const after = await state();
   expect(after.scale).toBeCloseTo(1, 3);
