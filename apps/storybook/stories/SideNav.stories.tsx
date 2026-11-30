@@ -960,7 +960,7 @@ export const SectionEndContent: Story = {
 
 /**
  * A collapsed rail whose heading has a menu: the heading is an icon-only
- * button named by its heading. It opens the menu beside the rail and shows
+ * button named by its heading. It opens the menu below the button and shows
  * the heading in a tooltip at the inline end.
  */
 export const CollapsedHeaderMenu: Story = {

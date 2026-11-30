@@ -169,7 +169,7 @@ export const docsDense = {
     subheading: 'Text below heading.',
     subheadingHref: 'Link for subheading.',
     menu: 'Menu content rendered inside popover.',
-    as: 'Custom link component for icon link, whole-heading link, and heading link with menu. Super/subheading links use Link, not as.',
+    as: 'Custom link component for icon link, whole-heading link, and heading link with menu. Super/subheading links, and the heading line when each line is its own link, use Link, not as.',
     headerEndContent: 'Content at trailing edge, after text (and chevron with menu); beside, not inside, a headingHref link. For badges, status, compact actions. Hidden when collapsed.',
   },
 };
