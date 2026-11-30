@@ -103,17 +103,23 @@ describe('SideNavCollapseButton', () => {
       ).toBeInTheDocument();
     });
 
-    it('calls onCollapsedChange with the opposite of isCollapsed', async () => {
-      const user = userEvent.setup();
-      const onCollapsedChange = vi.fn();
-      render(
-        <SideNavCollapseButton
-          collapsible={{isCollapsed: true, onCollapsedChange}}
-        />,
-      );
-      await user.click(screen.getByRole('button', {name: 'Expand sidebar'}));
-      expect(onCollapsedChange).toHaveBeenCalledExactlyOnceWith(false);
-    });
+    it.each([
+      [true, 'Expand sidebar', false],
+      [false, 'Collapse sidebar', true],
+    ])(
+      'calls onCollapsedChange with the opposite of isCollapsed=%s',
+      async (isCollapsed, name, expected) => {
+        const user = userEvent.setup();
+        const onCollapsedChange = vi.fn();
+        render(
+          <SideNavCollapseButton
+            collapsible={{isCollapsed, onCollapsedChange}}
+          />,
+        );
+        await user.click(screen.getByRole('button', {name}));
+        expect(onCollapsedChange).toHaveBeenCalledExactlyOnceWith(expected);
+      },
+    );
 
     it('takes its own collapsible config over the SideNav it sits in', async () => {
       const user = userEvent.setup();
