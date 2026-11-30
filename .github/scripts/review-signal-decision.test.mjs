@@ -12,31 +12,45 @@ const {
   hasWritePermission,
   normalizeReviewApp,
   readCodeGate,
+  readHeadPushedAt,
   readSpecGate,
   resolveReviewApprovals,
   TRAINER_WAITING_TEXT,
   needsTrainerPass,
+  ownerRemovedLabelAtHead,
   trainerPassed,
   OWNER_CLEARED_TEXT,
 } = require('./review-signal-decision.cjs');
 
 const head1 = '1111111111111111111111111111111111111111';
 const head2 = '2222222222222222222222222222222222222222';
-const approval = (login, commitId, state = 'APPROVED') => ({
+// When the head under review was pushed; reviews default to after it.
+const PUSHED = '2026-11-20T10:00:00Z';
+const AFTER = '2026-11-20T11:00:00Z';
+const BEFORE = '2026-11-19T09:00:00Z';
+const approval = (
+  login,
+  commitId,
+  state = 'APPROVED',
+  submittedAt = AFTER,
+) => ({
   user: {login},
   commit_id: commitId,
   state,
+  submitted_at: submittedAt,
 });
 const APP = 'review-app[bot]';
-const appReview = (commitId, state = 'APPROVED') => ({
+const appReview = (commitId, state = 'APPROVED', submittedAt = AFTER) => ({
   user: {login: APP, type: 'Bot'},
   commit_id: commitId,
   state,
+  submitted_at: submittedAt,
 });
 const resolveWithApp = (reviews, {authorHasWrite = true, ...rest} = {}) =>
   resolveReviewApprovals({
     reviews,
     headSha: head2,
+    headPushedAt: PUSHED,
     engOwners: ['engineer'],
     designOwners: ['designer'],
     reviewApp: APP,
@@ -44,12 +58,147 @@ const resolveWithApp = (reviews, {authorHasWrite = true, ...rest} = {}) =>
     ...rest,
   });
 
+describe('reviews GitHub re-binds to a new head', () => {
+  // `headPushedAt` defaults to PUSHED only when the key is absent, so a test
+  // can pass undefined.
+  const resolve = (reviews, options = {}) =>
+    resolveReviewApprovals({
+      reviews,
+      headSha: head2,
+      headPushedAt: 'headPushedAt' in options ? options.headPushedAt : PUSHED,
+      engOwners: ['engineer'],
+      designOwners: ['designer'],
+      reviewApp: APP,
+      authorHasWrite: true,
+    });
+
+  it('does not count an approval submitted before the head was pushed', () => {
+    // GitHub reports the older approval's commit_id as the new head.
+    expect(resolve([appReview(head2, 'APPROVED', BEFORE)])).toMatchObject({
+      codeApproved: false,
+      codeApprovedBy: null,
+    });
+    expect(
+      resolve([approval('engineer', head2, 'APPROVED', BEFORE)]),
+    ).toMatchObject({codeApproved: false});
+    expect(
+      resolve([approval('designer', head2, 'APPROVED', BEFORE)]),
+    ).toMatchObject({designApproved: false});
+  });
+
+  it('counts an approval submitted after the push', () => {
+    expect(
+      resolve([
+        appReview(head2, 'APPROVED', BEFORE),
+        appReview(head2, 'APPROVED', AFTER),
+      ]),
+    ).toMatchObject({codeApproved: true, codeApprovedBy: 'review-app'});
+  });
+
+  it('counts no review when the push time cannot be read', () => {
+    for (const unread of [null, undefined, '', 'not a time']) {
+      expect(
+        resolve(
+          [
+            appReview(head2, 'APPROVED', AFTER),
+            approval('engineer', head2, 'APPROVED', AFTER),
+          ],
+          {headPushedAt: unread},
+        ),
+      ).toEqual({
+        codeApproved: false,
+        codeApprovedBy: null,
+        codeWithdrawn: false,
+        designApproved: false,
+      });
+    }
+  });
+
+  it("does not let an owner's re-bound request for changes block or withdraw", () => {
+    expect(
+      resolve([
+        approval('engineer', head2, 'CHANGES_REQUESTED', BEFORE),
+        appReview(head2, 'APPROVED', AFTER),
+      ]),
+    ).toMatchObject({codeApproved: true, codeWithdrawn: false});
+    expect(
+      resolve([approval('engineer', head2, 'CHANGES_REQUESTED', BEFORE)]),
+    ).toMatchObject({codeApproved: false, codeWithdrawn: false});
+  });
+
+  it('gives no trainer pass for a re-bound owner approval', () => {
+    expect(
+      trainerPassed({
+        reviews: [approval('engineer', head2, 'APPROVED', BEFORE)],
+        headSha: head2,
+        headPushedAt: PUSHED,
+        engOwners: ['engineer'],
+      }),
+    ).toBe(false);
+  });
+});
+
+describe('readHeadPushedAt', () => {
+  const github = ({committed, suites = [], commitFails, suitesFail}) => ({
+    rest: {
+      repos: {
+        getCommit: async () => {
+          if (commitFails) throw new Error('unreadable');
+          return {data: {commit: {committer: {date: committed}}}};
+        },
+      },
+      checks: {
+        listSuitesForRef: async () => {
+          if (suitesFail) throw new Error('unreadable');
+          return {
+            data: {check_suites: suites.map(created_at => ({created_at}))},
+          };
+        },
+      },
+    },
+  });
+  const read = input =>
+    readHeadPushedAt({
+      github: github(input),
+      owner: 'o',
+      repo: 'r',
+      sha: head2,
+    });
+
+  it('is the later of the committer date and the first check suite', async () => {
+    expect(
+      await read({
+        committed: '2026-11-19T08:00:00Z',
+        suites: ['2026-11-20T10:05:00Z', '2026-11-20T10:00:00Z'],
+      }),
+    ).toBe('2026-11-20T10:00:00Z');
+    expect(
+      await read({
+        committed: '2026-11-20T12:00:00Z',
+        suites: ['2026-11-20T10:00:00Z'],
+      }),
+    ).toBe('2026-11-20T12:00:00Z');
+    expect(await read({committed: '2026-11-20T12:00:00Z'})).toBe(
+      '2026-11-20T12:00:00Z',
+    );
+  });
+
+  it('is null when either read fails or the commit has no date', async () => {
+    expect(await read({commitFails: true})).toBeNull();
+    expect(
+      await read({committed: '2026-11-20T12:00:00Z', suitesFail: true}),
+    ).toBeNull();
+    expect(await read({committed: undefined})).toBeNull();
+  });
+});
+
 describe('review-signal exact-head approvals', () => {
   it('does not let an H1 engineering approval clear H2', () => {
     expect(
       resolveReviewApprovals({
         reviews: [approval('engineer', head1)],
         headSha: head2,
+        headPushedAt: PUSHED,
         engOwners: ['engineer'],
         designOwners: ['designer'],
       }),
@@ -66,6 +215,7 @@ describe('review-signal exact-head approvals', () => {
       resolveReviewApprovals({
         reviews: [approval('designer', head1)],
         headSha: head2,
+        headPushedAt: PUSHED,
         engOwners: ['engineer'],
         designOwners: ['designer'],
       }),
@@ -86,6 +236,7 @@ describe('review-signal exact-head approvals', () => {
           approval('designer', head2),
         ],
         headSha: head2,
+        headPushedAt: PUSHED,
         engOwners: ['engineer'],
         designOwners: ['designer'],
       }),
@@ -105,6 +256,7 @@ describe('review-signal exact-head approvals', () => {
           approval('designer', head2, 'DISMISSED'),
         ],
         headSha: head2,
+        headPushedAt: PUSHED,
         engOwners: ['engineer'],
         designOwners: ['designer'],
       }),
@@ -125,6 +277,7 @@ describe('review-signal exact-head approvals', () => {
           approval('engineer-b', head2, 'CHANGES_REQUESTED'),
         ],
         headSha: head2,
+        headPushedAt: PUSHED,
         engOwners: ['engineer-a', 'engineer-b'],
         designOwners: [],
       }),
@@ -404,6 +557,7 @@ describe("a trainer pass for the review app's own pull requests", () => {
     user: {login, type: 'User'},
     state,
     commit_id: commitId,
+    submitted_at: AFTER,
   });
 
   it('applies only to a pull request the review app opened', () => {
@@ -430,7 +584,7 @@ describe("a trainer pass for the review app's own pull requests", () => {
   it("passes on an engineering owner's latest approval of the exact head only", () => {
     const engOwners = ['engineer'];
     const passed = reviews =>
-      trainerPassed({reviews, headSha: HEAD, engOwners});
+      trainerPassed({reviews, headSha: HEAD, headPushedAt: PUSHED, engOwners});
     expect(passed([])).toBe(false);
     expect(passed([review('engineer', 'APPROVED')])).toBe(true);
     expect(passed([review('engineer', 'APPROVED', 'b'.repeat(40))])).toBe(
@@ -458,5 +612,154 @@ describe("a trainer pass for the review app's own pull requests", () => {
       true,
     );
     expect(TRAINER_WAITING_TEXT.length).toBeLessThanOrEqual(140);
+  });
+});
+
+describe('ownerRemovedLabelAtHead', () => {
+  const LABEL = 'needs:design-review';
+  const owners = ['engineer', 'designer'];
+  const at = minute => `2026-11-14T17:${String(minute).padStart(2, '0')}:00Z`;
+  // The head reached the pull request when review-signal first gated it.
+  const arrived = minute => ({
+    context: 'review-required',
+    creator: {login: 'github-actions[bot]'},
+    created_at: at(minute),
+  });
+  const removed = (login, minute, name = LABEL) => ({
+    event: 'unlabeled',
+    actor: {login},
+    label: {name},
+    created_at: at(minute),
+  });
+  // A pushed commit is listed by its committer date, which can be earlier
+  // than both its push and an owner's removal.
+  const added = (login, minute, name = LABEL) => ({
+    event: 'labeled',
+    actor: {login},
+    label: {name},
+    created_at: at(minute),
+  });
+  const forcePushed = (minute, sha = head2) => ({
+    event: 'head_ref_force_pushed',
+    commit_id: sha,
+    created_at: at(minute),
+  });
+  const committed = (minute, sha) => ({
+    event: 'committed',
+    sha,
+    committer: {date: at(minute)},
+  });
+  // The head commit is passed too, as a rule that reads the head from the
+  // timeline's commits would need it; this rule dates the head by its status.
+  const decide = (events, headStatuses) =>
+    ownerRemovedLabelAtHead({
+      events,
+      headStatuses,
+      label: LABEL,
+      owners,
+      headSha: head2,
+    });
+
+  it('sees an owner removal after the head arrived', () => {
+    expect(decide([removed('designer', 30)], [arrived(20)])).toEqual({
+      removedAtHead: true,
+      by: 'designer',
+    });
+    // An engineering owner counts too, and logins compare case-insensitively.
+    expect(decide([removed('Engineer', 30)], [arrived(20)]).removedAtHead).toBe(
+      true,
+    );
+  });
+
+  it('does not count a removal from before the head arrived, whatever the commit date', () => {
+    // A case modelled on #11740's commit ordering: a commit dated 17:05,
+    // pushed at 17:19, after an owner removed the label at 17:14 on the head
+    // before it.
+    expect(
+      decide([committed(5, head2), removed('designer', 14)], [arrived(19)]),
+    ).toEqual({removedAtHead: false, by: null});
+  });
+
+  it('does not count a removal by someone who is not an owner', () => {
+    expect(
+      decide([removed('contributor', 30)], [arrived(20)]).removedAtHead,
+    ).toBe(false);
+  });
+
+  it('counts only the label itself, and only trusted gate statuses for the arrival', () => {
+    expect(
+      decide([removed('designer', 30, 'needs:code-review')], [arrived(20)])
+        .removedAtHead,
+    ).toBe(false);
+    // No review-required status on the head: its arrival is unknown.
+    expect(decide([removed('designer', 30)], []).removedAtHead).toBe(false);
+    // A status another account wrote does not date the head.
+    expect(
+      decide(
+        [removed('designer', 30)],
+        [{...arrived(20), creator: {login: 'someone'}}],
+      ).removedAtHead,
+    ).toBe(false);
+    // The earliest gate status dates the head, not a later rewrite.
+    expect(
+      decide([removed('designer', 30)], [arrived(40), arrived(20)])
+        .removedAtHead,
+    ).toBe(true);
+  });
+
+  it('keeps an owner removal at the same head: a later event there does not add it back', () => {
+    // Removed at 17:30 at the head that arrived 17:20; ready-for-review at
+    // 17:45 is another event at that same head.
+    expect(decide([removed('designer', 30)], [arrived(20)]).removedAtHead).toBe(
+      true,
+    );
+  });
+
+  it('judges a new head again, as before: a removal at the old head does not carry', () => {
+    // Removed at 17:30; a new head arrived at 17:40 and has its own status.
+    expect(decide([removed('designer', 30)], [arrived(40)]).removedAtHead).toBe(
+      false,
+    );
+  });
+
+  it('dates a head a force push brought back from that push (A, then B, then A)', () => {
+    // A arrived at 17:10; B was the head when the owner removed the label at
+    // 17:20; a force push brought A back at 17:30. A's first status is still
+    // the 17:10 one, but the removal was made at B.
+    expect(
+      decide([removed('designer', 20), forcePushed(30)], [arrived(10)]),
+    ).toEqual({removedAtHead: false, by: null});
+    // A removal after that force push counts at A.
+    expect(
+      decide(
+        [removed('designer', 20), forcePushed(30), removed('designer', 35)],
+        [arrived(10)],
+      ).removedAtHead,
+    ).toBe(true);
+  });
+
+  it('does not count a removal made at the parent when the head came back by a plain push', () => {
+    // The head arrived at 17:10; a force push to its parent at 17:15; an owner
+    // removed the label at 17:20 while the parent was the head; the head came
+    // back by a fast-forward, which leaves no event.
+    expect(
+      decide(
+        [forcePushed(15, 'p'.repeat(40)), removed('designer', 20)],
+        [arrived(10)],
+      ),
+    ).toEqual({removedAtHead: false, by: null});
+  });
+
+  it("honours an owner's re-add: a later removal by someone else adds it again", () => {
+    expect(
+      decide(
+        [
+          removed('designer', 30),
+          added('designer', 35),
+          removed('contributor', 40),
+        ],
+        [arrived(20)],
+      ),
+    ).toEqual({removedAtHead: false, by: null});
   });
 });
