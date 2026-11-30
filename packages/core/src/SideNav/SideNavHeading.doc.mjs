@@ -75,7 +75,7 @@ export const docs = {
     {
       name: 'as',
       type: 'LinkComponentType',
-      description: 'Custom link component for the icon link, the whole-heading link and, with `menu`, the heading link. Overrides the default set by LinkProvider. The superheading and subheading links, and the heading line when each line is its own link, use the Link component and do not receive it.',
+      description: 'Custom link component for the icon link, the whole-heading link and, with `menu`, the heading link. It takes precedence over the link component set by LinkProvider. The superheading and subheading links, and the heading line when each line is its own link, use the Link component and do not receive it.',
     },
     {
       name: 'headerEndContent',
@@ -145,7 +145,7 @@ export const docsZh = {
     {
       name: 'as',
       type: 'LinkComponentType',
-      description: '用于图标链接、整体标题链接以及（设置 `menu` 时）标题链接的自定义链接组件。覆盖 LinkProvider 设置的默认组件。上方标题和下方标题链接，以及每行各自为链接时的标题行，使用 Link 组件，不接收此组件。',
+      description: '用于图标链接、整体标题链接以及（设置 `menu` 时）标题链接的自定义链接组件。优先于 LinkProvider 设置的链接组件。上方标题和下方标题链接，以及每行各自为链接时的标题行，使用 Link 组件，不接收此组件。',
     },
     {
       name: 'headerEndContent',
