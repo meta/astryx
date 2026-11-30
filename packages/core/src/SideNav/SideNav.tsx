@@ -42,6 +42,7 @@ import {
   type SideNavCollapseState,
   type SideNavCollapsibleConfig,
   type SideNavImperativeCollapseHandle,
+  publishSideNavHandle,
 } from './SideNavCollapseContext';
 import {SideNavCollapseButton} from './SideNavCollapseButton';
 import {useSideNavRenderMode} from './SideNavRenderContext';
@@ -733,8 +734,9 @@ export function SideNav({
           togglesRef.current.delete(element);
         };
       },
+      railId: navId,
     }),
-    [],
+    [navId],
   );
   const noteRailFocus = useFocusLeavingChange(
     collapsed,
@@ -819,8 +821,8 @@ export function SideNav({
     const next = !collapsed;
     isOwnToggleRef.current = true;
 
-    // Deprecated `handleRef` path only: an out-of-tree button reads this
-    // snapshot while rendering, which can happen before SideNav re-renders.
+    // Deprecated `handleRef` path only: a caller that reads
+    // `getCollapseState()` right after the toggle sees the new state.
     collapseStateRef.current = {
       ...collapseStateRef.current,
       isCollapsed: next,
@@ -854,6 +856,20 @@ export function SideNav({
     }),
     [],
   );
+
+  // Syncs the committed collapse state to the deprecated `handleRef` channel,
+  // which an out-of-tree SideNavCollapseButton renders from. Cleanup
+  // withdraws it, so a replaced or unmounted SideNav leaves no stale state.
+  useLayoutEffect(() => {
+    if (handleRef == null) {
+      return undefined;
+    }
+    publishSideNavHandle(handleRef, {
+      state: {isCollapsed: collapsed, toggle, isCollapsible},
+      railId: navId,
+    });
+    return () => publishSideNavHandle(handleRef, null);
+  }, [handleRef, collapsed, toggle, isCollapsible, navId]);
 
   // Render mode — when inside AppShell mobile layout, render subsets
   const renderMode = useSideNavRenderMode();
