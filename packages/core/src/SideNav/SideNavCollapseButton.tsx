@@ -93,10 +93,8 @@ export interface SideNavCollapseButtonProps extends BaseProps<HTMLButtonElement>
   handleRef?: React.RefObject<SideNavImperativeCollapseHandle | null>;
 
   /**
-   * Accessible name for the icon-only button, used in both states. When
-   * omitted, the button takes the translated default name for the current
-   * state ("Collapse sidebar" or "Expand sidebar" in English). The label is
-   * not shown as text.
+   * Accessible name for the icon-only button, used in both states. The
+   * label is not shown as text.
    */
   label?: string;
 
@@ -108,8 +106,8 @@ export interface SideNavCollapseButtonProps extends BaseProps<HTMLButtonElement>
   size?: ElementSize;
 
   /**
-   * Replaces the default chevron icon. The button stays icon-only and keeps
-   * its name.
+   * Replaces the chevron icon; the button stays icon-only and keeps its
+   * name.
    */
   children?: ReactNode;
 }

@@ -30,7 +30,7 @@ export const docs = {
     {
       name: 'label',
       type: 'string',
-      description: 'Accessible name for the icon-only button, used in both states. When omitted, the button takes the translated default name for the current state ("Collapse sidebar" or "Expand sidebar" in English). The label is not shown as text.',
+      description: 'Accessible name for the icon-only button, used in both states. The label is not shown as text.',
     },
     {
       name: 'size',
@@ -40,7 +40,7 @@ export const docs = {
     {
       name: 'children',
       type: 'ReactNode',
-      description: 'Replaces the default chevron icon. The button stays icon-only and keeps its name.',
+      description: 'Replaces the chevron icon; the button stays icon-only and keeps its name.',
     },
   ],
 };
@@ -64,7 +64,7 @@ export const docsZh = {
     {
       name: 'label',
       type: 'string',
-      description: '仅图标按钮的无障碍名称，两种状态下都使用。省略时，按钮按当前状态使用已翻译的默认名称（英文为“Collapse sidebar”或“Expand sidebar”）。标签不会显示为文本。',
+      description: '仅图标按钮的无障碍名称，两种状态下都使用。标签不会显示为文本。',
     },
     {
       name: 'size',
@@ -74,7 +74,7 @@ export const docsZh = {
     {
       name: 'children',
       type: 'ReactNode',
-      description: '替换默认的箭头图标。按钮仍为仅图标按钮，并保留其名称。',
+      description: '替换箭头图标；按钮仍为仅图标按钮，并保留其名称。',
     },
   ],
 };
@@ -87,8 +87,8 @@ export const docsDense = {
   propDescriptions: {
     collapsible: 'Controlled collapsible config, same object SideNav gets, all keys allowed. Only needed when button rendered outside sidenav.',
     handleRef: 'Deprecated. Pass collapsible instead.',
-    label: 'Accessible name in both states; not shown as text. Omitted: translated default by state (EN "Collapse sidebar" / "Expand sidebar").',
+    label: 'Accessible name in both states; not shown as text.',
     size: "Button size. Inherits from the container ('sm' in a SideNav footer), else 'md'.",
-    children: 'Replaces the default chevron icon; button stays icon-only and keeps its name.',
+    children: 'Replaces the chevron icon; button stays icon-only and keeps its name.',
   },
 };
