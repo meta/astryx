@@ -36,7 +36,7 @@ const embeddedStyles = stylex.create({
 
 export interface SelectorOptionProps extends Omit<
   BaseProps<HTMLElement>,
-  'role' | 'aria-selected' | 'onClick'
+  'role' | 'aria-selected' | 'onClick' | 'tabIndex'
 > {
   /**
    * Ref to the row element.
@@ -139,17 +139,20 @@ export function SelectorOption({
   // A height-pinned host (the trigger inside an InputGroup) overrides the
   // caller's choice: the row physically cannot be two lines there.
   const enforcedLayout = useSelectorRowLayout();
-  // The Selector option row owns the role, the selected state and the press.
-  // On Item, `onClick` would add a second press target inside the option.
+  // The Selector option row owns the role, the selected state, the press and
+  // the focus. On Item, `onClick` would add a second press target inside the
+  // option, and a `tabIndex` a tab stop inside the listbox.
   const {
     role: _role,
     'aria-selected': _selected,
     onClick: _onClick,
+    tabIndex: _tabIndex,
     ...domProps
   } = rest as typeof rest & {
     role?: unknown;
     'aria-selected'?: unknown;
     onClick?: unknown;
+    tabIndex?: unknown;
   };
 
   return (

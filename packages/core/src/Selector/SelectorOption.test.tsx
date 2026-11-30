@@ -7,8 +7,8 @@
  *   content, the `selector-option` target with the caller's class and style,
  *   the caller's `xstyle` applied after the row's base reset, that the row
  *   has no role, no tabindex and nothing focusable inside, that its `ref` and
- *   DOM props reach the row, and that a caller `role`, `aria-selected` or
- *   `onClick` does not
+ *   DOM props reach the row, and that a caller `role`, `aria-selected`,
+ *   `onClick` or `tabIndex` does not
  * @position Colocated behavior test for SelectorOption
  */
 
@@ -150,11 +150,13 @@ describe('SelectorOption', () => {
       role: 'button',
       'aria-selected': true,
       onClick,
+      tabIndex: 0,
     } as unknown as Record<string, never>;
     render(<SelectorOption label="Alice" {...callerProps} />);
     const row = rowOf('Alice');
     expect(row).not.toHaveAttribute('role');
     expect(row).not.toHaveAttribute('aria-selected');
+    expect(row).not.toHaveAttribute('tabindex');
     // One press target: no invisible action button inside the row.
     expect(row.querySelector('button, a[href], [tabindex]')).toBeNull();
     fireEvent.click(row);
