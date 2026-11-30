@@ -1136,6 +1136,7 @@ describe('Button', () => {
 
   it.each([
     {platform: 'MacIntel', newTab: 'metaKey', other: 'ctrlKey'},
+    {platform: 'iPhone', newTab: 'metaKey', other: 'ctrlKey'},
     {platform: 'Linux x86_64', newTab: 'ctrlKey', other: 'metaKey'},
     {platform: 'Win32', newTab: 'ctrlKey', other: 'metaKey'},
   ] as const)(
