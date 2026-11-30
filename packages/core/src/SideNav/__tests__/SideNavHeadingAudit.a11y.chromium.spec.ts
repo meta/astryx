@@ -202,6 +202,8 @@ async function readHeading(page: Page) {
       ?.getBoundingClientRect();
     return {
       count: blocks.length,
+      // Text the block shows, apart from accessible names.
+      text: (block?.textContent ?? '').trim(),
       icon:
         iconRect == null ? null : {left: iconRect.left, right: iconRect.right},
       tag: block?.tagName.toLowerCase() ?? null,
@@ -512,6 +514,7 @@ for (const mode of ['light', 'dark'] as const) {
           heading.tag === 'a' && heading.parts[0]?.name === 'My App',
           `collapsed heading ${JSON.stringify(heading)}`,
         );
+        check(heading.text === '', `collapsed link shows "${heading.text}"`);
         const axe = await checkAxe(page, check, COLLAPSIBLE_STORY);
         await frame('collapsed', {heading, axe});
       },
@@ -529,6 +532,7 @@ for (const mode of ['light', 'dark'] as const) {
           heading.tag === 'button' && heading.parts[0]?.name === 'Product Name',
           `collapsed trigger ${JSON.stringify(heading)}`,
         );
+        check(heading.text === '', `collapsed trigger shows "${heading.text}"`);
         const axe = await checkAxe(page, check, COLLAPSED_MENU_STORY);
         await frame('rest', {heading, axe});
 
