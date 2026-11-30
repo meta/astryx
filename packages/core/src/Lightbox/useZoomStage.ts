@@ -47,6 +47,7 @@ import {
   rawForDragged,
   releaseTarget,
   restRange,
+  restingTransform,
   transformKeepingPoint,
   type StagePoint,
   type ZoomGeometry,
@@ -227,8 +228,18 @@ export function useZoomStage(
   } = core;
   const pinchRef = useRef<PinchSession | null>(null);
   const panRef = useRef<PanSession | null>(null);
-  /** A zoom-out key pressed while a finger held the photo: it runs at the lift. */
+  /** A zoom-out key pressed during a pan or pinch. It runs at the release. */
   const zoomOutAtLiftRef = useRef(false);
+  // The pending zoom-out settles straight to the fitted size. The core's
+  // zoomOut reads its zoomed flag, which a pinch that started at the fitted
+  // size never sets.
+  const runZoomOutAtLift = (geometry: ZoomGeometry) => {
+    zoomOutAtLiftRef.current = false;
+    settleTo(
+      geometry,
+      restingTransform(geometry, {...IDENTITY, scale: geometry.minScale}),
+    );
+  };
   /** A drag to dismiss in progress: the geometry it started from. */
   const dismissRef = useRef<ZoomGeometry | null>(null);
   /** A dismissed photo is leaving: nothing catches it. */
@@ -433,9 +444,8 @@ export function useZoomStage(
       const pan = recognizers.pan;
       const isPanHeld = pan.state === 'began' || pan.state === 'changed';
       if (zoomOutAtLiftRef.current && !isPanHeld) {
-        zoomOutAtLiftRef.current = false;
         panRef.current = null;
-        core.api.zoomOut();
+        runZoomOutAtLift(geometry);
         return;
       }
       const shown = current();
@@ -535,12 +545,16 @@ export function useZoomStage(
       const session = panRef.current;
       panRef.current = null;
       const geometry = geometryRef.current;
-      if (pinchRef.current != null || session == null || geometry == null) {
+      if (pinchRef.current != null || geometry == null) {
         return;
       }
+      // Also after a pinch released past a limit, which ends the pan session
+      // while a finger stays down.
       if (zoomOutAtLiftRef.current) {
-        zoomOutAtLiftRef.current = false;
-        core.api.zoomOut();
+        runZoomOutAtLift(geometry);
+        return;
+      }
+      if (session == null) {
         return;
       }
       // The release carries the shared filter's velocity at the lift: a scroll
@@ -750,8 +764,8 @@ export function useZoomStage(
   return useMemo(
     () => ({
       ...api,
-      // A finger holding the photo would write over the zoom-out at its next
-      // move, so the zoom-out waits for the lift.
+      // A pan or pinch writes the photo at every move and would write over
+      // the zoom-out, so the zoom-out waits for the release.
       zoomOut: () => {
         if (panRef.current != null || pinchRef.current != null) {
           zoomOutAtLiftRef.current = true;
