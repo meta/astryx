@@ -726,7 +726,7 @@ export function Dialog({
       const movedIn =
         focused != null && dialogRef.current?.contains(focused) === true;
       triggerElementRef.current =
-        movedIn && autoFocusOpenerRef.current instanceof HTMLElement
+        movedIn && isHTMLElement(autoFocusOpenerRef.current)
           ? autoFocusOpenerRef.current
           : focused;
       if (focusRecordRef.current != null) {
@@ -1091,12 +1091,14 @@ export function Dialog({
       ref={mergedDialogRef}
       {...safeProps}
       onFocusCapture={(event: React.FocusEvent<HTMLDialogElement>) => {
+        const from = event.relatedTarget;
         if (
           isOpen &&
           !wasOpenRef.current &&
-          autoFocusOpenerRef.current == null
+          autoFocusOpenerRef.current == null &&
+          !(from instanceof Node && event.currentTarget.contains(from))
         ) {
-          autoFocusOpenerRef.current = event.relatedTarget;
+          autoFocusOpenerRef.current = from;
         }
         (
           safeProps as {onFocusCapture?: React.FocusEventHandler}
