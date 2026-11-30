@@ -321,7 +321,7 @@ describe('SideNavHeading', () => {
             icon={icon}
             {...props}
             data-probe="root"
-            aria-describedby="hint"
+            aria-details="hint"
             onMouseEnter={() => {
               entered += 1;
             }}
@@ -333,7 +333,7 @@ describe('SideNavHeading', () => {
         const root = container.querySelector(`.${TARGET}`);
         expect(root).not.toBeNull();
         expect(root).toHaveAttribute('data-probe', 'root');
-        expect(root).toHaveAttribute('aria-describedby', 'hint');
+        expect(root).toHaveAttribute('aria-details', 'hint');
         await user.hover(root as Element);
         expect(entered).toBe(1);
       },
@@ -457,8 +457,10 @@ describe('SideNavHeading', () => {
           headerEndContent={<button type="button">Switch org</button>}
         />,
       );
-      await user.hover(screen.getByRole('link', {name: 'Acme'}));
-      expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+      for (const link of screen.getAllByRole('link', {name: 'Acme'})) {
+        await user.hover(link);
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+      }
       await user.hover(screen.getByRole('button', {name: 'Switch org'}));
       expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
       await user.hover(screen.getByText('Account'));
@@ -469,8 +471,10 @@ describe('SideNavHeading', () => {
     it('still opens the whole-trigger menu with a click on the block', async () => {
       __resetMenuPressForTest();
       const user = userEvent.setup();
-      render(<SideNavHeading heading="Acme" icon={icon} menu={menu} />);
-      await user.click(screen.getByText('Acme'));
+      const {container} = render(
+        <SideNavHeading heading="Acme" icon={icon} menu={menu} />,
+      );
+      await user.click(container.querySelector(`.${TARGET}`) as HTMLElement);
       expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
     });
   });
