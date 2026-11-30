@@ -84,6 +84,7 @@ Consumer migration instructions belong in consumer docs and release notes.
   heading button repeats the icon and text that stay mounted in the rail's block,
   so that content renders twice. `architecture:component-style-authoring` INV7
   has content render once.
+
 ## Ownership boundary
 
 **Owns**
