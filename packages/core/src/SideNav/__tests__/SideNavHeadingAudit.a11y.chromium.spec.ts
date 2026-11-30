@@ -333,6 +333,22 @@ for (const mode of ['light', 'dark'] as const) {
         checkOneTarget(check, heading);
         check(heading.tag === 'a', `whole-heading link is a ${heading.tag}`);
         const link = page.locator(TARGET);
+        const paint = async () =>
+          link.evaluate(element => getComputedStyle(element).backgroundColor);
+        const rest = await paint();
+        await link.hover();
+        await settle(page);
+        // The whole-heading link paints no hover of its own; the frame records
+        // what a pointer sees.
+        const hover = await paint();
+        await frame('hover', {heading, rest, hover});
+        // Press, then release away from the link so nothing navigates.
+        await page.mouse.down();
+        await settle(page);
+        await frame('pressed', {pressed: await paint()});
+        await page.mouse.move(0, 0);
+        await page.mouse.up();
+        await page.locator('body').focus();
         const ring = await checkFocusRing(page, check, link, 'heading link');
         const axe = await checkAxe(page, check);
         await frame('focus-visible', {heading, ring, axe});
