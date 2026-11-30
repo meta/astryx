@@ -234,16 +234,14 @@ export function SideNavCollapseButton({
 
 SideNavCollapseButton.displayName = 'SideNavCollapseButton';
 
-/**
- * What the SideNav behind the deprecated `handleRef` last committed. The
- * layout effect subscribes to that `handleRef` channel and unsubscribes on
- * cleanup, so a toggle shows before the next paint.
- */
+/** What the SideNav behind the deprecated `handleRef` last committed. */
 function useSideNavHandleSnapshot(
   handleRef:
     React.RefObject<SideNavImperativeCollapseHandle | null> | undefined,
 ): SideNavHandleSnapshot | null {
   const [snapshot, setSnapshot] = useState<SideNavHandleSnapshot | null>(null);
+  // Syncs with the `handleRef` channel that SideNav publishes on. It runs in
+  // the layout phase, so a toggle shows before the next paint.
   useLayoutEffect(() => {
     if (handleRef == null) {
       return undefined;
