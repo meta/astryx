@@ -41,7 +41,7 @@ apple/
 │       └── Generated/     # generated; do not edit
 ├── Tests/
 │   ├── AstryxTests/
-│   ├── AstryxScreenshotTests/ # draws every component state on the iOS Simulator
+│   ├── AstryxScreenshotTests/ # draws each component's key states on the iOS Simulator
 │   └── AstryxNativeTests/
 └── Templates/             # page templates to copy; its own package, never published
     ├── Package.swift      # no products; compiles and tests the templates
@@ -220,7 +220,8 @@ component's key states to `Tests/AstryxScreenshotTests/ScreenshotTests.swift`.
 
 `Tests/AstryxScreenshotTests/` draws every component in its key states, in
 light and dark, on the iOS Simulator, and Card also with Increase Contrast on
-and at the largest text size; each state must draw a non-empty image.
+and at the largest text size; each state must draw something over the body
+background.
 CI uploads them as the `native-screenshots-<head sha>` artifact of the
 `test-native-swift` job, one PNG per state at
 `apple/<Component>/<state>-<light|dark>.png`. To write them locally, run the

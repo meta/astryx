@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // Draws every component, in light and dark and in its key states, on the iOS
-// Simulator. Each state must draw a non-empty image. When
+// Simulator. Each state must draw something over the body background. When
 // ASTRYX_SCREENSHOT_DIR is set (CI sets it), each image is also written there
 // as <Component>/<state>-<light|dark>.png, so a run's captures can sit beside
 // the web component screenshots.
@@ -197,6 +197,29 @@ private func png(of capture: Capture, scheme: ColorScheme) -> Data? {
   return image.pngData()
 }
 
+/// Whether `image` has a pixel that differs from its corner pixel. The corner
+/// is `Ground`'s padding, so it is the body background in the scheme drawn; a
+/// state that draws nothing shows only that background. A difference of 8 or
+/// less in each RGBA component is the same color, as in `Pixels.swift`.
+private func drawsOverGround(_ image: UIImage) -> Bool {
+  guard let cgImage = image.cgImage else { return false }
+  let width = cgImage.width
+  let height = cgImage.height
+  var bytes = [UInt8](repeating: 0, count: width * height * 4)
+  guard
+    let context = CGContext(
+      data: &bytes, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    )
+  else { return false }
+  context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+  let ground = Array(bytes[0..<4])
+  return stride(from: 0, to: bytes.count, by: 4).contains { i in
+    (0..<4).contains { abs(Int(bytes[i + $0]) - Int(ground[$0])) > 8 }
+  }
+}
+
 /// What a hosted view read from its environment.
 @MainActor
 private final class SeenEnvironment {
@@ -246,7 +269,7 @@ private struct EnvironmentProbe: View {
     for (scheme, name) in [(ColorScheme.light, "light"), (.dark, "dark")] {
       let data = try #require(png(of: capture, scheme: scheme), "\(capture.component) \(capture.state) \(name) drew nothing")
       let image = try #require(UIImage(data: data))
-      #expect(image.size.width > 1 && image.size.height > 1, "\(capture.component) \(capture.state) \(name) is empty")
+      #expect(drawsOverGround(image), "\(capture.component) \(capture.state) \(name) drew only the body background")
       if let directory {
         let folder = directory.appendingPathComponent(capture.component, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
