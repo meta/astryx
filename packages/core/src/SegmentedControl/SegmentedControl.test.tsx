@@ -13,6 +13,7 @@
  */
 
 import {StrictMode, useState} from 'react';
+import * as stylex from '@stylexjs/stylex';
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import {
   act,
@@ -28,6 +29,10 @@ import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import {SegmentedControl} from './SegmentedControl';
 import {SegmentedControlItem} from './SegmentedControlItem';
 import {SizeProvider} from '../SizeContext/SizeContext';
+
+const callerStyles = stylex.create({
+  segment: {justifyContent: 'flex-start', whiteSpace: 'normal'},
+});
 import {
   getAllInjectedCss,
   getForcedColorsRules,
@@ -841,6 +846,32 @@ describe('SegmentedControl disabled state', () => {
     const grid = screen.getByRole('radio', {name: 'Grid'});
     expect(grid).toHaveClass('caller-segment');
     expect(grid.style.marginInlineStart).toBe('3px');
+  });
+
+  it('applies a caller xstyle on a segment after its own styles', () => {
+    render(
+      <SegmentedControl value="grid" onChange={() => {}} label="View mode">
+        <SegmentedControlItem
+          value="grid"
+          label="Grid"
+          xstyle={callerStyles.segment}
+        />
+        <SegmentedControlItem
+          value="list"
+          label="List"
+          xstyle={callerStyles.segment}
+        />
+        <SegmentedControlItem value="cards" label="Cards" />
+      </SegmentedControl>,
+    );
+    for (const name of ['Grid', 'List']) {
+      const style = getComputedStyle(screen.getByRole('radio', {name}));
+      expect(style.justifyContent).toBe('flex-start');
+      expect(style.whiteSpace).toBe('normal');
+    }
+    const plain = getComputedStyle(screen.getByRole('radio', {name: 'Cards'}));
+    expect(plain.justifyContent).toBe('center');
+    expect(plain.whiteSpace).toBe('nowrap');
   });
 
   it('runs every caller handler on the radiogroup while enabled', () => {
