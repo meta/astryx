@@ -348,12 +348,13 @@ describe('SideNavHeading', () => {
       ['links plus trigger', {headingHref: '/'}],
     ] as [string, Partial<SideNavHeadingProps>][])(
       "leaves the chevron trigger's own menu state alone when the caller passes ARIA to the root: %s",
-      () => {
+      (_name, props) => {
         render(
           <SideNavHeading
             heading="Acme"
             icon={icon}
             menu={menu}
+            {...props}
             aria-expanded
             aria-haspopup="listbox"
           />,
