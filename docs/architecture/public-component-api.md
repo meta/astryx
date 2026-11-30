@@ -65,7 +65,7 @@ deciding_specs:
       "INV16",
       "INV24",
       "INV25",
-      "INV26"
+      "INV31"
     ]
   }
 }
@@ -346,7 +346,7 @@ guidance owns the process used to propose and test APIs.
   including a reachable member tagged internal, goes to human review with that
   row listed, for an owner of this record, as `architecture:knowledge-contracts`
   change coupling step 6 describes. A removed or renamed row follows INV9.
-- **INV26 — Callback props are required or guarded.** A callback the component
+- **INV31 — Callback props are required or guarded.** A callback the component
   cannot work without is typed required. Every other callback is optional, and
   the component calls it only when it is present, so leaving it out never
   throws. For example, Dialog, AlertDialog, Drawer, BottomSheet, and Lightbox
@@ -515,7 +515,7 @@ Rejected: accepting callback refs only in the packages that ask for them.
 | INV23                   | `@astryx/no-raw-private-attribute` lint with its baseline (test files exempt), plus public-API review of the public list | A `data-astryx-*` name or selector written outside its owner module, a test, or the public list; a `dataAttr()` call that names a private attribute; an owner module that exports its raw name or a selector; a package that imports another package's owner module; a caller that sets a property an owner style it spreads also sets; a private attribute in a public export, `.doc.mjs`, or Changeset; a baseline entry added; a public data attribute changed without INV9 evidence |
 | INV24                   | Generator tests, CI's merge-base-to-head surface compare, and the review bot's per-PR API delta                          | A promised export, prop, hook, type, custom property, theme target, public attribute, or event is missing from the delta; a reachable internal-tagged member is missing; an `./internal/*` or Lab member appears; the merge gate passes a pull request that changes a published package when the compare artifact is missing or the generator errors; the review bot's summary notes do not start with the delta or "New public API: none"; a delta row decides acceptance              |
 | INV25                   | Public-API review routing against the pull request's API delta                                                           | A row that no current record decides does not reach human review; a row a current record decides is held for a human; an undeclared row alone draws a request for changes                                                                                                                                                                                                                                                                                                               |
-| INV26                   | Public-API review of callback props. Evidence gap: no automated check                                                    | A callback the component calls without a guard while its type is optional, or a required callback the component works without                                                                                                                                                                                                                                                                                                                                                           |
+| INV31                   | Public-API review of callback props. Evidence gap: no automated check                                                    | A callback the component calls without a guard while its type is optional, or a required callback the component works without                                                                                                                                                                                                                                                                                                                                                           |
 | Consumer-doc projection | `docPropReferences.test.ts` and `docPropLiterals.test.ts`                                                                | Docs name a nonexistent prop or omit public literal choices                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 Known verification gaps:
