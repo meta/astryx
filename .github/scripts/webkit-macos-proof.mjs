@@ -156,7 +156,11 @@ export function renderReport(proof) {
       ...errors.map(error => `  - ${error}`),
     );
   }
-  lines.push('', '| Spec | Result | Tests | Not run |', '| --- | --- | --- | --- |');
+  lines.push(
+    '',
+    '| Spec | Result | Tests | Not run |',
+    '| --- | --- | --- | --- |',
+  );
   for (const row of rows) {
     lines.push(
       `| \`${row.spec}\` | ${row.result} | ${row.tests} | ${row.notRun} |`,

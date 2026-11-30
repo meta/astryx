@@ -184,11 +184,14 @@ describe('the WebKit macOS proof helper', () => {
     const exists = file =>
       file !== 'packages/core/src/Gone/__tests__/Gone.a11y.browser.spec.ts';
     expect(
-      specErrors(['packages/core/src/A/__tests__/A.a11y.browser.spec.ts'], exists),
+      specErrors(
+        ['packages/core/src/A/__tests__/A.a11y.browser.spec.ts'],
+        exists,
+      ),
     ).toEqual([]);
-    expect(specErrors(['.github/scripts/x.a11y.browser.spec.ts'], exists)[0]).toContain(
-      'not a spec file under packages/ or apps/',
-    );
+    expect(
+      specErrors(['.github/scripts/x.a11y.browser.spec.ts'], exists)[0],
+    ).toContain('not a spec file under packages/ or apps/');
     // Chromium-only, interaction and apps/ specs: the desktop WebKit project
     // (WEBKIT_A11Y_SPEC_GLOBS) does not run them, so they fail before setup.
     for (const spec of [
@@ -200,10 +203,17 @@ describe('the WebKit macOS proof helper', () => {
         'the desktop WebKit project does not run it',
       );
     }
-    expect(specErrors(['packages/../etc/x.a11y.browser.spec.ts'], exists)).toHaveLength(1);
-    expect(specErrors(['/packages/core/x.a11y.browser.spec.ts'], exists)).toHaveLength(1);
     expect(
-      specErrors(['packages/core/src/Gone/__tests__/Gone.a11y.browser.spec.ts'], exists)[0],
+      specErrors(['packages/../etc/x.a11y.browser.spec.ts'], exists),
+    ).toHaveLength(1);
+    expect(
+      specErrors(['/packages/core/x.a11y.browser.spec.ts'], exists),
+    ).toHaveLength(1);
+    expect(
+      specErrors(
+        ['packages/core/src/Gone/__tests__/Gone.a11y.browser.spec.ts'],
+        exists,
+      )[0],
     ).toContain('no such file');
     const many = Array.from(
       {length: MAX_SPECS + 1},
@@ -216,11 +226,24 @@ describe('the WebKit macOS proof helper', () => {
   it("reads each spec's result from Playwright's JSON report: a test that did not run fails its spec", () => {
     const A = 'packages/core/src/A/__tests__/A.a11y.browser.spec.ts';
     const spec = (file, ...tests) => ({file, title: 'case', line: 1, tests});
-    const test = (status, results, annotations = []) => ({status, results, annotations});
+    const test = (status, results, annotations = []) => ({
+      status,
+      results,
+      annotations,
+    });
     const pass = test('expected', [{status: 'passed'}]);
     const files = {
-      [A]: [spec(A, pass), spec(A, test('skipped', [{status: 'skipped'}], [{type: 'skip'}]))],
-      B: [spec('B', pass, test('unexpected', [{status: 'failed', error: {message: 'boom'}}]))],
+      [A]: [
+        spec(A, pass),
+        spec(A, test('skipped', [{status: 'skipped'}], [{type: 'skip'}])),
+      ],
+      B: [
+        spec(
+          'B',
+          pass,
+          test('unexpected', [{status: 'failed', error: {message: 'boom'}}]),
+        ),
+      ],
       C: [spec('C', test('flaky', [{status: 'failed'}, {status: 'passed'}]))],
       // The run stopped: one test passed, the next has no result.
       E: [spec('E', pass, test('skipped', []))],
@@ -232,12 +255,23 @@ describe('the WebKit macOS proof helper', () => {
       H: [spec('H', test('skipped', [{status: 'skipped'}], [{type: 'fixme'}]))],
     };
     const report = {
-      suites: Object.entries(files).map(([file, specs]) => ({title: file, file, specs})),
+      suites: Object.entries(files).map(([file, specs]) => ({
+        title: file,
+        file,
+        specs,
+      })),
       errors: [],
     };
     const results = specResults(report, [A, 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
     expect(results.rows.map(row => row.result)).toEqual([
-      'passed', 'failed', 'flaky', 'did not run', 'failed', 'failed', 'failed', 'did not run',
+      'passed',
+      'failed',
+      'flaky',
+      'did not run',
+      'failed',
+      'failed',
+      'failed',
+      'did not run',
     ]);
     expect(results.rows[4].notRun).toBe(1);
     expect(proofPasses(results)).toBe(false);
@@ -247,7 +281,20 @@ describe('the WebKit macOS proof helper', () => {
   it('passes no spec when the run stopped on an error or left no results', () => {
     const A = 'packages/core/src/A/__tests__/A.a11y.browser.spec.ts';
     const stopped = {
-      suites: [{title: A, file: A, specs: [{file: A, title: 'case', line: 1, tests: [{status: 'expected', results: [{status: 'passed'}]}]}]}],
+      suites: [
+        {
+          title: A,
+          file: A,
+          specs: [
+            {
+              file: A,
+              title: 'case',
+              line: 1,
+              tests: [{status: 'expected', results: [{status: 'passed'}]}],
+            },
+          ],
+        },
+      ],
       errors: [{message: 'Error: webServer exited early'}],
     };
     const afterError = specResults(stopped, [A]);
@@ -264,11 +311,24 @@ describe('the WebKit macOS proof helper', () => {
   it("reads the WebKit build's own version from Playwright, and fails when WebKit does not launch", async () => {
     let closed = false;
     const load = async () => ({
-      webkit: {launch: async () => ({version: () => '26.0', close: async () => { closed = true; }})},
+      webkit: {
+        launch: async () => ({
+          version: () => '26.0',
+          close: async () => {
+            closed = true;
+          },
+        }),
+      },
     });
     expect(await webkitVersion(load)).toBe('WebKit 26.0');
     expect(closed).toBe(true);
-    const broken = async () => ({webkit: {launch: async () => { throw new Error('no WebKit'); }}});
+    const broken = async () => ({
+      webkit: {
+        launch: async () => {
+          throw new Error('no WebKit');
+        },
+      },
+    });
     await expect(webkitVersion(broken)).rejects.toThrow('no WebKit');
   });
 
@@ -281,7 +341,9 @@ describe('the WebKit macOS proof helper', () => {
       playwright: 'Version 1.61.1',
       webkit: 'WebKit 26.0',
       results: {
-        rows: [{spec: 'packages/a.spec.ts', result: 'passed', tests: 3, notRun: 0}],
+        rows: [
+          {spec: 'packages/a.spec.ts', result: 'passed', tests: 3, notRun: 0},
+        ],
         errors: [],
         why: '',
       },
