@@ -6,8 +6,8 @@
  * @output Tests the SelectorOption row: its icon, label, description and end
  *   content, the `selector-option` target with the caller's class and style,
  *   that the row has no role, no tabindex and nothing focusable inside, that
- *   its `ref` and DOM props reach the row, and that a caller `role`,
- *   `aria-selected`, `onClick` or `tabIndex` does not
+ *   its `ref` and DOM props reach the row, and that a prop the option row
+ *   owns, or an Item prop, does not
  * @position Colocated behavior test for SelectorOption
  */
 
@@ -129,18 +129,28 @@ describe('SelectorOption', () => {
 
   it('keeps the role, the selected state and the press for the option row', () => {
     const onClick = vi.fn();
-    // A caller using the props from JavaScript, past the type.
+    // A caller using the props from JavaScript, past the type, with Item's own
+    // props too.
     const callerProps = {
       role: 'button',
       'aria-selected': true,
+      'aria-disabled': true,
+      'aria-current': 'true',
       onClick,
       tabIndex: 0,
+      href: '/alice',
+      isSelected: true,
+      isDisabled: true,
     } as unknown as Record<string, never>;
     render(<SelectorOption label="Alice" {...callerProps} />);
     const row = rowOf('Alice');
     expect(row).not.toHaveAttribute('role');
     expect(row).not.toHaveAttribute('aria-selected');
+    expect(row).not.toHaveAttribute('aria-disabled');
+    expect(row).not.toHaveAttribute('aria-current');
     expect(row).not.toHaveAttribute('tabindex');
+    expect(row).not.toHaveAttribute('data-selected');
+    expect(row).not.toHaveAttribute('data-disabled');
     // One press target: no invisible action button inside the row.
     expect(row.querySelector('button, a[href], [tabindex]')).toBeNull();
     fireEvent.click(row);
