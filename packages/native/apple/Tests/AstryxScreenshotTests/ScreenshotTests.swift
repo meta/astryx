@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Draws every component, in light and dark and in its key states, on the iOS
-// Simulator. Each state must draw something over the body background. When
+// Draws Button, TextInput, Text, Heading, Card and Banner, in light and dark
+// and in their key states, on the iOS Simulator. Each state must draw something over the body background. When
 // ASTRYX_SCREENSHOT_DIR is set (CI sets it), each image is also written there
 // as <Component>/<state>-<light|dark>.png, so a run's captures can sit beside
 // the web component screenshots.
@@ -47,7 +47,7 @@ struct Capture {
 private func orderCard() -> some View {
   Astryx.Card {
     VStack(alignment: .leading, spacing: 8) {
-      Astryx.Heading("Order #1042", level: 3)
+      Astryx.Heading("Order #1042", level: .v3)
       Astryx.Text("Arrives Tuesday", color: .secondary)
     }
   }
@@ -55,8 +55,8 @@ private func orderCard() -> some View {
 
 @MainActor
 func allCaptures() -> [Capture] { [
-  // Button: each variant at the default size, the other sizes, an icon, and
-  // the loading and disabled states.
+  // Button: each variant at the default size, the other sizes, and the
+  // loading, disabled and full-width states.
   Capture("Button", "primary") { Astryx.Button(label: "Continue", variant: .primary) {} },
   Capture("Button", "secondary") { Astryx.Button(label: "Continue", variant: .secondary) {} },
   Capture("Button", "ghost") { Astryx.Button(label: "Continue", variant: .ghost) {} },
@@ -68,44 +68,43 @@ func allCaptures() -> [Capture] { [
       Astryx.Button(label: "Large", variant: .primary, size: .lg) {}
     }
   },
-  Capture("Button", "icon") { Astryx.Button(label: "Search", variant: .secondary, icon: "search") {} },
   Capture("Button", "loading") { Astryx.Button(label: "Saving", variant: .primary, isLoading: true) {} },
   Capture("Button", "disabled") { Astryx.Button(label: "Continue", variant: .primary, isDisabled: true) {} },
-  Capture("Button", "fills-width") { Astryx.Button(label: "Sign in", variant: .primary, fillsWidth: true) {} },
+  Capture("Button", "fills-width") { Astryx.Button(label: "Sign in", variant: .primary, width: .fill) {} },
 
   // TextInput: empty with a placeholder, filled, a password, and disabled.
   Capture("TextInput", "placeholder") {
-    Astryx.TextInput(label: "Email", value: .constant(""), type: .email, placeholder: "you@example.com")
+    Astryx.TextInput(label: "Email", value: "", type: .email, placeholder: "you@example.com")
   },
   Capture("TextInput", "filled") {
-    Astryx.TextInput(label: "Name", value: .constant("Ada Lovelace"))
+    Astryx.TextInput(label: "Name", value: "Ada Lovelace")
   },
   Capture("TextInput", "password") {
-    Astryx.TextInput(label: "Password", value: .constant("secret"), type: .password)
+    Astryx.TextInput(label: "Password", value: "secret", type: .password)
   },
   Capture("TextInput", "disabled") {
-    Astryx.TextInput(label: "Name", value: .constant("Ada Lovelace"), isDisabled: true)
+    Astryx.TextInput(label: "Name", value: "Ada Lovelace", isDisabled: true)
   },
 
   // Text and Heading: every type, color, and heading level.
   Capture("Text", "types") {
     VStack(alignment: .leading, spacing: 8) {
-      ForEach(AstryxTextType.allCases, id: \.self) { type in
+      ForEach(TextType.allCases, id: \.self) { type in
         Astryx.Text("\(type.rawValue): The quick brown fox", type: type)
       }
     }
   },
   Capture("Text", "colors") {
     VStack(alignment: .leading, spacing: 8) {
-      ForEach(AstryxTextColor.allCases, id: \.self) { color in
+      ForEach(TextColor.allCases, id: \.self) { color in
         Astryx.Text("\(color.rawValue): The quick brown fox", color: color)
       }
     }
   },
   Capture("Heading", "levels") {
     VStack(alignment: .leading, spacing: 8) {
-      ForEach(1...5, id: \.self) { level in
-        Astryx.Heading("Heading \(level)", level: level)
+      ForEach(HeadingLevel.allCases, id: \.self) { level in
+        Astryx.Heading("Heading \(level.rawValue)", level: level)
       }
     }
   },
