@@ -44,6 +44,7 @@ import {useSideNavCollapse} from './SideNavCollapseContext';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import type {LinkComponentType} from '../Link/types';
 import {mergeProps} from '../utils';
+import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import type {BaseProps} from '../BaseProps';
 import {useMenuHover} from '../hooks/useMenuHover';
@@ -390,6 +391,31 @@ export interface SideNavHeadingProps extends BaseProps<HTMLDivElement> {
  * />
  * ```
  */
+/**
+ * The component's own event handlers, each chained before the caller's handler
+ * for the same event, so a caller handler never replaces the menu's behavior.
+ */
+function ownHandlersFirst(
+  own: Record<string, unknown>,
+  caller: Record<string, unknown>,
+): Record<string, unknown> {
+  const chained: Record<string, unknown> = {...own};
+  for (const [name, handler] of Object.entries(own)) {
+    const callerHandler = caller[name];
+    if (
+      name.startsWith('on') &&
+      typeof handler === 'function' &&
+      typeof callerHandler === 'function'
+    ) {
+      chained[name] = chainEventHandlers(
+        handler as (event: React.SyntheticEvent) => void,
+        callerHandler as (event: React.SyntheticEvent) => void,
+      );
+    }
+  }
+  return chained;
+}
+
 export function SideNavHeading({
   as,
   icon,
@@ -500,6 +526,7 @@ export function SideNavHeading({
     if (headingHref) {
       collapsedElement = (
         <LinkComponent
+          {...(props as React.AnchorHTMLAttributes<HTMLAnchorElement>)}
           ref={collapsedSetRef as React.Ref<HTMLAnchorElement>}
           href={headingHref}
           aria-label={heading}
@@ -523,13 +550,16 @@ export function SideNavHeading({
       collapsedElement = (
         <>
           <button
+            {...(props as React.ButtonHTMLAttributes<HTMLButtonElement>)}
             ref={collapsedSetRef}
             type="button"
             aria-label={heading}
             {...pressable}
             data-testid={testId}
-            {...popover.triggerProps}
-            {...triggerProps}
+            {...ownHandlersFirst(
+              {...popover.triggerProps, ...triggerProps},
+              props,
+            )}
             {...mergeProps(
               themeProps('side-nav-heading'),
               focusOutlineProps.focusVisible(
@@ -779,9 +809,10 @@ export function SideNavHeading({
     return (
       <>
         <div
+          {...props}
           ref={setRef}
           data-testid={testId}
-          {...triggerProps}
+          {...ownHandlersFirst(triggerProps, props)}
           {...mergeProps(
             themeProps('side-nav-heading'),
             stylex.props(styles.root, styles.menuTrigger, xstyle),
@@ -855,9 +886,10 @@ export function SideNavHeading({
     return (
       <>
         <div
+          {...props}
           ref={setRef}
           data-testid={testId}
-          {...triggerProps}
+          {...ownHandlersFirst(triggerProps, props)}
           {...mergeProps(
             themeProps('side-nav-heading'),
             stylex.props(styles.root, xstyle),

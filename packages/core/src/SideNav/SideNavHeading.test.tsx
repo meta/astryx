@@ -294,6 +294,90 @@ describe('SideNavHeading', () => {
     );
   });
 
+  describe('DOM props', () => {
+    const forms: [string, Partial<SideNavHeadingProps>, boolean][] = [
+      ['plain', {}, false],
+      ['whole link', {headingHref: '/'}, false],
+      [
+        'independent links',
+        {superheading: 'Suite', superheadingHref: '/s'},
+        false,
+      ],
+      ['whole trigger', {menu}, false],
+      ['links plus trigger', {menu, headingHref: '/'}, false],
+      ['collapsed link', {headingHref: '/'}, true],
+      ['collapsed menu button', {menu}, true],
+      ['collapsed icon', {}, true],
+    ];
+
+    it.each(forms)(
+      'passes data, ARIA and event props to the root: %s',
+      async (_name, props, isCollapsed) => {
+        const user = userEvent.setup();
+        let entered = 0;
+        const heading = (
+          <SideNavHeading
+            heading="Acme"
+            icon={icon}
+            {...props}
+            data-probe="root"
+            aria-describedby="hint"
+            onMouseEnter={() => {
+              entered += 1;
+            }}
+          />
+        );
+        const {container} = render(
+          isCollapsed ? <Collapsed>{heading}</Collapsed> : heading,
+        );
+        const root = container.querySelector(`.${TARGET}`);
+        expect(root).not.toBeNull();
+        expect(root).toHaveAttribute('data-probe', 'root');
+        expect(root).toHaveAttribute('aria-describedby', 'hint');
+        await user.hover(root as Element);
+        expect(entered).toBe(1);
+      },
+    );
+
+    it.each([
+      ['whole trigger', {}, false],
+      ['links plus trigger', {headingHref: '/'}, false],
+      ['collapsed menu button', {}, true],
+    ] as [string, Partial<SideNavHeadingProps>, boolean][])(
+      "runs the menu's own click before the caller's, which cannot replace it: %s",
+      async (_name, props, isCollapsed) => {
+        __resetMenuPressForTest();
+        const user = userEvent.setup();
+        const calls: string[] = [];
+        const heading = (
+          <SideNavHeading
+            heading="Acme"
+            icon={icon}
+            menu={menu}
+            {...props}
+            aria-label="Caller name"
+            onClick={() => {
+              calls.push('caller');
+            }}
+          />
+        );
+        const {container} = render(
+          isCollapsed ? <Collapsed>{heading}</Collapsed> : heading,
+        );
+        const root = container.querySelector(`.${TARGET}`) as HTMLElement;
+        await user.click(root);
+        expect(calls).toEqual(['caller']);
+        const trigger = isCollapsed
+          ? root
+          : screen.getByRole('button', {name: /Open menu/});
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
+        if (isCollapsed) {
+          expect(root).toHaveAttribute('aria-label', 'Acme');
+        }
+      },
+    );
+  });
+
   describe('focus ring', () => {
     it.each([
       [
