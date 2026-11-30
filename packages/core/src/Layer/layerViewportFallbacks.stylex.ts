@@ -19,8 +19,7 @@ export const viewportRuleNames = {
   ],
 } as const;
 
-// Keep the placement list inline. The default suffix must be whitespace so
-// it adds no extra option outside Firefox.
+// The default suffix is a space so other engines get no extra fallback.
 export const viewportFitSuffix = stylex.defineVars({
   above: {
     default: ' ',

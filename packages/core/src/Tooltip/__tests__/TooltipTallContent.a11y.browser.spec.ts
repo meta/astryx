@@ -436,7 +436,29 @@ test('phone: with no room beside, it opens above when above has more room', asyn
   await expectScrollsInside(page);
 });
 
-test('a fitting RTL tooltip opens above its trigger at inline start, unscrolled', async ({
+test('a tooltip that fits above still opens above, unscrolled', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 900, height: 600});
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=core-tooltip--tall-content&viewMode=story&args=content:A+short+tooltip`,
+  );
+  await holdMotionStill(page);
+  const trigger = page.getByRole('button', {name: 'Hover for details'});
+  await trigger.scrollIntoViewIfNeeded();
+  await trigger.hover();
+  await expect(page.getByRole('tooltip')).toBeVisible();
+  const t = await rect(page, TRIGGER);
+  const s = await rect(page, TOOLTIP);
+  expect(s.bottom).toBeLessThanOrEqual(t.top);
+  const metrics = await page.evaluate(sel => {
+    const el = document.querySelector(sel) as HTMLElement;
+    return {scrollHeight: el.scrollHeight, clientHeight: el.clientHeight};
+  }, TOOLTIP);
+  expect(metrics.scrollHeight).toBe(metrics.clientHeight);
+});
+
+test('a fitting RTL tooltip opens above its trigger at inline start', async ({
   page,
 }) => {
   await page.setViewportSize({width: 900, height: 600});
@@ -454,11 +476,6 @@ test('a fitting RTL tooltip opens above its trigger at inline start, unscrolled'
   const s = await rect(page, TOOLTIP);
   expect(s.bottom).toBeLessThanOrEqual(t.top);
   expect(s.right).toBeCloseTo(t.right, 0);
-  const metrics = await page.evaluate(sel => {
-    const el = document.querySelector(sel) as HTMLElement;
-    return {scrollHeight: el.scrollHeight, clientHeight: el.clientHeight};
-  }, TOOLTIP);
-  expect(metrics.scrollHeight).toBe(metrics.clientHeight);
 });
 
 test('a wheel over a tooltip that fits still scrolls the page', async ({

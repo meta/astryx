@@ -1293,9 +1293,9 @@ function portalDir(
  * A slide option fits wherever the layer fits the viewport; its
  * `anchor-center` alignment keeps the layer's margin box, and so the gutter
  * on both edges, inside the viewport. Content taller than either side fits
- * no option, so the browser keeps the base option and its overflow alignment
- * shifts the box into the viewport, which the software keyboard's cap and
- * lift build on.
+ * none of these options. Firefox gets extra viewport-fit options for aligned
+ * layers above or below an in-view anchor. Other engines keep the base
+ * option and shift the box into the viewport with overflow alignment.
  */
 export function getPositionTryFallbacks(
   placement: LayerPlacement = 'above',

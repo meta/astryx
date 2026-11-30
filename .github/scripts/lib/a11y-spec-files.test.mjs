@@ -4,9 +4,8 @@
  * @file a11y-spec-files.test.mjs
  * @input .github/scripts/lib/a11y-spec-files.mjs, playwright.config.ts and the
  *   spec files the Firefox list names
- * @output Proof that the Firefox project runs exactly the named hover specs,
- *   that each one is an accessibility spec in a hover component's folder, and
- *   that each one moves the pointer
+ * @output Proof that the Firefox project runs the named specs and that each
+ *   hover spec moves the pointer in a hover component's folder
  * @position Node coverage for the browser accessibility spec lists
  */
 
@@ -17,6 +16,7 @@ import {fileURLToPath} from 'node:url';
 import {describe, expect, it} from 'vitest';
 import {
   A11Y_SPEC_GLOBS,
+  FIREFOX_A11Y_SPECS,
   FIREFOX_HOVER_SPECS,
   globToRegExp,
 } from './a11y-spec-files.mjs';
@@ -81,13 +81,17 @@ describe('the Firefox hover specs', () => {
     ]);
   });
 
-  it('is the list the Firefox project in playwright.config.ts runs', () => {
+  it('runs the hover and anchor placement specs in the Firefox project', () => {
+    expect(FIREFOX_A11Y_SPECS).toEqual([
+      ...FIREFOX_HOVER_SPECS,
+      'packages/core/src/hooks/__tests__/useKeyboardHintPlacement.a11y.browser.spec.ts',
+    ]);
     const config = read('playwright.config.ts');
     expect(config).toMatch(
-      /\{\s*name: 'firefox',\s*testMatch: \[\.\.\.FIREFOX_HOVER_SPECS\],\s*use: \{\.\.\.devices\['Desktop Firefox'\]\},?\s*\}/,
+      /\{\s*name: 'firefox',\s*testMatch: \[\.\.\.FIREFOX_A11Y_SPECS\],\s*use: \{\.\.\.devices\['Desktop Firefox'\]\},?\s*\}/,
     );
     expect(config).toMatch(
-      /import \{[^}]*\bFIREFOX_HOVER_SPECS\b[^}]*\} from '\.\/\.github\/scripts\/lib\/a11y-spec-files\.mjs'/s,
+      /import \{[^}]*\bFIREFOX_A11Y_SPECS\b[^}]*\} from '\.\/\.github\/scripts\/lib\/a11y-spec-files\.mjs'/s,
     );
   });
 });

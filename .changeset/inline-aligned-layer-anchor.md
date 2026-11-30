@@ -2,5 +2,5 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] Popovers and keyboard hints, including the List reorder hint, stay aligned with their anchors in right-to-left regions in Firefox.
+[fix] In Firefox, a Popover placed above or below its trigger keeps its start or end alignment in a right-to-left region on a left-to-right page. The `useKeyboardHint` navigation hint also stays aligned with the focused item.
 @korkt-kim
