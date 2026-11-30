@@ -17,6 +17,7 @@ import {
   beforeAll,
   beforeEach,
   afterEach,
+  onTestFinished,
 } from 'vitest';
 import {readFileSync} from 'node:fs';
 import {
@@ -3126,6 +3127,19 @@ describe('Selector', () => {
     });
 
     it('shows the reason tooltip on keyboard focus', async () => {
+      // jsdom guesses `:focus-visible` from the key and focus events that it
+      // saw earlier in this file, so an earlier case can make this Tab focus
+      // look like a pointer focus. A browser shows focus that Tab moves as
+      // focus-visible, so this case states that rule.
+      const matches = HTMLElement.prototype.matches;
+      const focusVisible = vi
+        .spyOn(HTMLElement.prototype, 'matches')
+        .mockImplementation(function (this: HTMLElement, selector: string) {
+          return selector === ':focus-visible'
+            ? this === this.ownerDocument.activeElement
+            : matches.call(this, selector);
+        });
+      onTestFinished(() => focusVisible.mockRestore());
       const user = userEvent.setup();
       render(
         <Selector
