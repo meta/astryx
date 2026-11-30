@@ -101,7 +101,7 @@ import {
   type LayerFocusRecord,
 } from '../utils/focusReturn';
 import {ModalAnnounceProvider} from '../hooks/ModalAnnounceProvider';
-import {isHTMLElement} from '../utils/nodeType';
+import {isHTMLElement, isNode} from '../utils/nodeType';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 import {
   reducesMotion,
@@ -1096,7 +1096,7 @@ export function Dialog({
           isOpen &&
           !wasOpenRef.current &&
           autoFocusOpenerRef.current == null &&
-          !(from instanceof Node && event.currentTarget.contains(from))
+          !(isNode(from) && event.currentTarget.contains(from))
         ) {
           autoFocusOpenerRef.current = from;
         }

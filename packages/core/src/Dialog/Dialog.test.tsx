@@ -1243,6 +1243,31 @@ describe('Dialog', () => {
         expect(secondDocument.activeElement).toBe(continueButton);
       });
 
+      it('keeps an opening-commit focus move inside the dialog from becoming the opener', () => {
+        function Harness({open}: {open: boolean}) {
+          return createPortal(
+            <Dialog isOpen={open} onOpenChange={() => {}} aria-label="Review">
+              {open ? (
+                <>
+                  <input aria-label="First" autoFocus />
+                  <input aria-label="Second" autoFocus />
+                </>
+              ) : null}
+            </Dialog>,
+            secondDocument.body,
+          );
+        }
+        (secondDocument.activeElement as HTMLElement | null)?.blur();
+        const harness = render(<Harness open={false} />);
+
+        harness.rerender(<Harness open />);
+        expect(secondDocument.activeElement).toBe(
+          secondDocument.querySelector('[aria-label="Second"]'),
+        );
+        expect(() => harness.rerender(<Harness open={false} />)).not.toThrow();
+        expect(secondDocument.querySelector('[aria-label="First"]')).toBeNull();
+      });
+
       function SecondDocumentFieldDialog({isOpen}: {isOpen: boolean}) {
         return createPortal(
           <>
