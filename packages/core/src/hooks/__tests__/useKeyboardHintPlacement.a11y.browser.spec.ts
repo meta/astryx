@@ -17,7 +17,7 @@ async function visitPopover(
   page: Page,
   dir: 'rtl' | 'ltr',
   args: string,
-  regionStyle?: Partial<CSSStyleDeclaration>,
+  regionStyle?: Record<string, string>,
 ) {
   await page.goto(
     `${storybook()}/iframe.html?id=core-popover--default&viewMode=story&globals=direction:${dir}&args=${args}`,

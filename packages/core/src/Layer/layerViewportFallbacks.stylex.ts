@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @input Firefox's inline inset support condition
+ * @input The Firefox engine check
  * @output The extra viewport-fit rule names and conditional fallback suffixes
  * @position Private geometry for layers that use an automatic far inline inset
  */
