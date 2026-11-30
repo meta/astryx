@@ -98,7 +98,12 @@ export function specResults(results, specs) {
   for (const suite of results?.suites ?? []) visit(suite);
   return specs.map(spec => {
     const statuses = [...byFile]
-      .filter(([file]) => file === spec || spec.endsWith(`/${file}`) || file.endsWith(`/${spec}`))
+      .filter(
+        ([file]) =>
+          file === spec ||
+          spec.endsWith(`/${file}`) ||
+          file.endsWith(`/${spec}`),
+      )
       .flatMap(([, list]) => list);
     const ran = statuses.filter(status => status !== 'skipped');
     let result = /** @type {'passed' | 'failed' | 'flaky' | 'did not run'} */ (
@@ -184,7 +189,9 @@ async function main(argv) {
     return 0;
   }
   if (command === 'report') {
-    const specs = parseSpecs(fs.readFileSync(String(flag(argv, 'specs')), 'utf8'));
+    const specs = parseSpecs(
+      fs.readFileSync(String(flag(argv, 'specs')), 'utf8'),
+    );
     const resultsFile = String(flag(argv, 'results'));
     const results = fs.existsSync(resultsFile)
       ? JSON.parse(fs.readFileSync(resultsFile, 'utf8'))
@@ -197,7 +204,9 @@ async function main(argv) {
       playwright: output('pnpm', ['exec', 'playwright', '--version']),
       webkit: await webkitVersion(process.cwd()),
       rows,
-      note: results ? undefined : 'Playwright wrote no results, so no spec ran.',
+      note: results
+        ? undefined
+        : 'Playwright wrote no results, so no spec ran.',
     };
     const out = String(flag(argv, 'out'));
     fs.mkdirSync(out, {recursive: true});
@@ -213,7 +222,9 @@ async function main(argv) {
     console.log(markdown);
     return rows.every(row => row.result === 'passed') ? 0 : 1;
   }
-  console.error('usage: webkit-macos-proof.mjs specs --out <file> | report --specs <file> --results <file> --out <dir>');
+  console.error(
+    'usage: webkit-macos-proof.mjs specs --out <file> | report --specs <file> --results <file> --out <dir>',
+  );
   return 2;
 }
 

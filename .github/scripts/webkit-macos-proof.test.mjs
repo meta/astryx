@@ -75,7 +75,8 @@ describe('the WebKit macOS proof workflow', () => {
     expect(Object.keys(workflow.on)).toEqual(['workflow_dispatch']);
     const inputs = workflow.on.workflow_dispatch.inputs;
     expect(Object.keys(inputs)).toEqual(['pr', 'head_sha', 'specs']);
-    for (const input of Object.values(inputs)) expect(input.required).toBe(true);
+    for (const input of Object.values(inputs))
+      expect(input.required).toBe(true);
     expect(source).not.toContain('pull_request_target');
   });
 
@@ -101,14 +102,20 @@ describe('the WebKit macOS proof workflow', () => {
     const unlabeled = checkHead({answer: [HEAD, 'someone/astryx', 'false']});
     expect(unlabeled.status).toBe(1);
     expect(unlabeled.stdout).toContain('no ci:run label');
-    expect(checkHead({answer: [HEAD, 'someone/astryx', 'true']}).status).toBe(0);
+    expect(checkHead({answer: [HEAD, 'someone/astryx', 'true']}).status).toBe(
+      0,
+    );
     // A deleted fork has no head repository; it needs the label too.
     expect(checkHead({answer: [HEAD, '', 'false']}).status).toBe(1);
   });
 
   it('refuses a head that is not a full SHA, and a pull request that is not a number', () => {
-    expect(checkHead({headSha: 'abc123', answer: [HEAD, REPO, 'true']}).status).toBe(1);
-    expect(checkHead({pr: '12; rm', answer: [HEAD, REPO, 'true']}).status).toBe(1);
+    expect(
+      checkHead({headSha: 'abc123', answer: [HEAD, REPO, 'true']}).status,
+    ).toBe(1);
+    expect(checkHead({pr: '12; rm', answer: [HEAD, REPO, 'true']}).status).toBe(
+      1,
+    );
   });
 
   it('checks out the exact head, and keeps no credentials in either checkout', () => {
@@ -123,7 +130,9 @@ describe('the WebKit macOS proof workflow', () => {
       '${{ inputs.head_sha }}',
     );
     // The helper comes from this workflow's ref, not from the head under test.
-    expect(step('Check out the proof helper').with.ref).toBe('${{ github.sha }}');
+    expect(step('Check out the proof helper').with.ref).toBe(
+      '${{ github.sha }}',
+    );
   });
 
   it('runs only the named specs on the WebKit project, within thirty minutes, on macOS', () => {
@@ -132,7 +141,9 @@ describe('the WebKit macOS proof workflow', () => {
     expect(run['timeout-minutes']).toBeLessThanOrEqual(30);
     expect(run.run).toContain('--config playwright.config.ts --project webkit');
     expect(run.run).toContain('"${specs[@]}"');
-    expect(step('Install Playwright WebKit').run).toBe('npx playwright install webkit');
+    expect(step('Install Playwright WebKit').run).toBe(
+      'npx playwright install webkit',
+    );
   });
 
   it('keeps the proof seven days, replacing an earlier proof of the same head', () => {
@@ -158,7 +169,8 @@ describe('the WebKit macOS proof helper', () => {
   });
 
   it('refuses paths outside packages/ or apps/, paths that climb, missing files, and more than the cap', () => {
-    const exists = file => file !== 'packages/core/src/Gone.a11y.browser.spec.ts';
+    const exists = file =>
+      file !== 'packages/core/src/Gone.a11y.browser.spec.ts';
     expect(
       specErrors(['packages/core/src/A/A.a11y.browser.spec.ts'], exists),
     ).toEqual([]);
@@ -185,12 +197,18 @@ describe('the WebKit macOS proof helper', () => {
         {
           file: 'packages/core/src/A/A.a11y.browser.spec.ts',
           specs: [
-            {file: 'packages/core/src/A/A.a11y.browser.spec.ts', tests: [{status: 'expected'}]},
+            {
+              file: 'packages/core/src/A/A.a11y.browser.spec.ts',
+              tests: [{status: 'expected'}],
+            },
           ],
           suites: [
             {
               specs: [
-                {file: 'packages/core/src/A/A.a11y.browser.spec.ts', tests: [{status: 'skipped'}]},
+                {
+                  file: 'packages/core/src/A/A.a11y.browser.spec.ts',
+                  tests: [{status: 'skipped'}],
+                },
               ],
             },
           ],
@@ -198,13 +216,19 @@ describe('the WebKit macOS proof helper', () => {
         {
           file: 'packages/core/src/B/B.a11y.browser.spec.ts',
           specs: [
-            {file: 'packages/core/src/B/B.a11y.browser.spec.ts', tests: [{status: 'expected'}, {status: 'unexpected'}]},
+            {
+              file: 'packages/core/src/B/B.a11y.browser.spec.ts',
+              tests: [{status: 'expected'}, {status: 'unexpected'}],
+            },
           ],
         },
         {
           file: 'packages/core/src/C/C.a11y.browser.spec.ts',
           specs: [
-            {file: 'packages/core/src/C/C.a11y.browser.spec.ts', tests: [{status: 'flaky'}]},
+            {
+              file: 'packages/core/src/C/C.a11y.browser.spec.ts',
+              tests: [{status: 'flaky'}],
+            },
           ],
         },
       ],
@@ -217,7 +241,9 @@ describe('the WebKit macOS proof helper', () => {
         'packages/core/src/D/D.a11y.chromium.spec.ts',
       ]).map(row => row.result),
     ).toEqual(['passed', 'failed', 'flaky', 'did not run']);
-    expect(specResults(null, ['packages/x.spec.ts'])[0].result).toBe('did not run');
+    expect(specResults(null, ['packages/x.spec.ts'])[0].result).toBe(
+      'did not run',
+    );
   });
 
   it('heads the report with a line that says it is not Safari.app, and lists the head, versions and specs', () => {
@@ -232,7 +258,13 @@ describe('the WebKit macOS proof helper', () => {
     });
     const [first] = report.split('\n');
     expect(first).toContain(TITLE);
-    for (const text of [HEAD, '15.5 (build 24F74)', 'Version 1.61.1', 'WebKit 26.0', '| `packages/a.spec.ts` | passed | 3 |']) {
+    for (const text of [
+      HEAD,
+      '15.5 (build 24F74)',
+      'Version 1.61.1',
+      'WebKit 26.0',
+      '| `packages/a.spec.ts` | passed | 3 |',
+    ]) {
       expect(report).toContain(text);
     }
   });
