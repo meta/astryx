@@ -1140,12 +1140,13 @@ describe('Button', () => {
     {platform: 'Linux x86_64', newTab: 'ctrlKey', other: 'metaKey'},
     {platform: 'Win32', newTab: 'ctrlKey', other: 'metaKey'},
   ] as const)(
-    'on $platform leaves only a $newTab click on a busy-only anchor to the browser, without calling any handler',
+    'on $platform leaves only a $newTab click on a busy-only anchor to the browser, and runs no activation for any click',
     ({platform, newTab, other}) => {
       const platformSpy = vi
         .spyOn(navigator, 'platform', 'get')
         .mockReturnValue(platform);
       const handleClick = vi.fn();
+      const handleAction = vi.fn();
       const ancestorClick = vi.fn();
       render(
         <div onClick={ancestorClick}>
@@ -1154,19 +1155,25 @@ describe('Button', () => {
             href="https://example.com"
             isLoading
             onClick={handleClick}
+            clickAction={handleAction}
           />
         </div>,
       );
       const link = screen.getByRole('link', {name: 'Docs'});
-      const isCancelled = (modifier: 'ctrlKey' | 'metaKey') => {
-        const event = createEvent.click(link, {[modifier]: true});
+      const isCancelled = (modifier?: 'ctrlKey' | 'metaKey') => {
+        const event = createEvent.click(
+          link,
+          modifier ? {[modifier]: true} : {},
+        );
         fireEvent(link, event);
         return event.defaultPrevented;
       };
 
       expect(isCancelled(newTab)).toBe(false);
       expect(isCancelled(other)).toBe(true);
+      expect(isCancelled()).toBe(true);
       expect(handleClick).not.toHaveBeenCalled();
+      expect(handleAction).not.toHaveBeenCalled();
       expect(ancestorClick).not.toHaveBeenCalled();
       platformSpy.mockRestore();
     },
