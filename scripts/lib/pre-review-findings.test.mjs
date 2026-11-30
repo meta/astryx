@@ -732,6 +732,79 @@ describe('effectFindings', () => {
     ).toEqual([]);
   });
 
+  it('reads a slash after an astral-plane, escaped, or double non-null operand as division', () => {
+    expect(
+      findingsFor(
+        [
+          'function Panel({\u{20BB7}, foo\\u{41}, a, \u0394new, \u00E9in, limit, value}) {',
+          '  const latestRef = useRef(value);',
+          '  if (\u{20BB7}! / 2 > limit) {',
+          '    grow();',
+          '  }',
+          '  if (foo\\u{41}! / 2 > limit) {',
+          '    grow();',
+          '  }',
+          '  if (a!! / 2 > limit) {',
+          '    grow();',
+          '  }',
+          '  if (\u0394new / 2 > limit) {',
+          '    grow();',
+          '  }',
+          '  if (\u00E9in / 2 > limit) {',
+          '    grow();',
+          '  }',
+          '  latestRef.current = value;',
+          '  return null;',
+          '}',
+        ].join('\n'),
+      ),
+    ).toEqual([[18, '`latestRef.current` is written during render']]);
+  });
+
+  it('reads a regex literal after `of` and `default` keywords', () => {
+    expect(
+      effectBody(
+        [
+          'useEffect(() => {',
+          "  for (const m of /'/.exec(text) ?? []) {",
+          '    sync(m);',
+          '  }',
+          '});',
+        ],
+        0,
+      ),
+    ).toBe("\n  for (const m of /'/.exec(text) ?? []) {\n    sync(m);\n  }\n");
+    expect(
+      findingsFor(
+        [
+          "export default /'/;",
+          'export function View({value}) {',
+          '  const latestRef = useRef(value);',
+          '  latestRef.current = value;',
+          '  return null;',
+          '}',
+        ].join('\n'),
+      ),
+    ).toEqual([[4, '`latestRef.current` is written during render']]);
+  });
+
+  it('reads a self-closing tag with a hyphenated keyword-ending attribute as markup', () => {
+    expect(
+      findingsFor(
+        [
+          'function Test() {',
+          '  return (',
+          '    <>',
+          '      {popover.render(<Slide data-in />)}',
+          '    </>',
+          '  );',
+          '}',
+          'anchorRef.current = null;',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
   it('ends a template interpolation at its own closing brace', () => {
     expect(
       findingsFor(
