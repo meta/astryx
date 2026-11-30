@@ -151,6 +151,20 @@ async function readToggle(toggle: Locator) {
       transition:
         icon == null ? null : getComputedStyle(icon).transitionDuration,
       background: style.backgroundColor,
+      color: icon == null ? null : getComputedStyle(icon).color,
+      backdrop: (() => {
+        for (
+          let node = button.parentElement;
+          node != null;
+          node = node.parentElement
+        ) {
+          const color = getComputedStyle(node).backgroundColor;
+          if (color !== 'rgba(0, 0, 0, 0)' && color !== 'transparent') {
+            return color;
+          }
+        }
+        return getComputedStyle(document.body).backgroundColor;
+      })(),
       outline: {
         style: style.outlineStyle,
         width: style.outlineWidth,
