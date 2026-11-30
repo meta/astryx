@@ -316,6 +316,54 @@ describe('SideNavHeading', () => {
       },
     );
 
+    it.each([
+      ['collapsed link', {headingHref: '/'}, 'link'],
+      ['collapsed menu button', {menu}, 'button'],
+    ] as [string, Partial<SideNavHeadingProps>, 'link' | 'button'][])(
+      "keeps the icon-only control's own role and menu state over a caller's: %s",
+      (_name, props, role) => {
+        render(
+          <Collapsed>
+            <SideNavHeading
+              heading="Acme"
+              icon={icon}
+              {...props}
+              role="img"
+              aria-expanded
+              aria-haspopup="listbox"
+            />
+          </Collapsed>,
+        );
+        const control = screen.getByRole(role, {name: 'Acme'});
+        expect(control).not.toHaveAttribute('role');
+        if (role === 'button') {
+          expect(control).toHaveAttribute('aria-expanded', 'false');
+          expect(control).not.toHaveAttribute('aria-haspopup', 'listbox');
+        }
+      },
+    );
+
+    it.each([
+      ['whole trigger', {}],
+      ['links plus trigger', {headingHref: '/'}],
+    ] as [string, Partial<SideNavHeadingProps>][])(
+      "leaves the chevron trigger's own menu state alone when the caller passes ARIA to the root: %s",
+      () => {
+        render(
+          <SideNavHeading
+            heading="Acme"
+            icon={icon}
+            menu={menu}
+            aria-expanded
+            aria-haspopup="listbox"
+          />,
+        );
+        const chevron = screen.getByRole('button', {name: /Open menu/});
+        expect(chevron).toHaveAttribute('aria-expanded', 'false');
+        expect(chevron).not.toHaveAttribute('aria-haspopup', 'listbox');
+      },
+    );
+
     it('passes props to the heading link when the whole heading is a link beside end content', () => {
       const {container} = render(
         <SideNavHeading

@@ -572,7 +572,8 @@ export function SideNavHeading({
           {...(props as React.AnchorHTMLAttributes<HTMLAnchorElement>)}
           ref={collapsedSetRef as React.Ref<HTMLAnchorElement>}
           href={headingHref}
-          // The icon-only control is named by `heading` alone.
+          // The icon-only link keeps its role and is named by `heading` alone.
+          role={undefined}
           aria-labelledby={undefined}
           aria-label={heading}
           {...pressable}
@@ -598,7 +599,9 @@ export function SideNavHeading({
             {...(props as React.ButtonHTMLAttributes<HTMLButtonElement>)}
             ref={collapsedSetRef}
             type="button"
-            // The icon-only control is named by `heading` alone.
+            // The icon-only button keeps its role and is named by `heading`
+            // alone.
+            role={undefined}
             aria-labelledby={undefined}
             aria-label={heading}
             {...pressable}
