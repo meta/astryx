@@ -32,8 +32,8 @@ import {SizeProvider} from '../SizeContext/SizeContext';
 import {colorVars, fontWeightVars} from '../theme/tokens.stylex';
 
 // Each property is also set by one of the segment's own styles: the base,
-// the size, the selected state, the hover overlay, the disabled state and
-// the touch presentation.
+// the size, the fill layout, the icon-only segment, the selected state, the
+// hover overlay, the disabled state and the touch presentation.
 const callerStyles = stylex.create({
   segment: {
     justifyContent: 'flex-start',
@@ -43,6 +43,7 @@ const callerStyles = stylex.create({
     backgroundColor: colorVars['--color-background-muted'],
     color: colorVars['--color-text-accent'],
     transitionProperty: 'opacity',
+    flexShrink: 1,
   },
 });
 import {
@@ -869,12 +870,17 @@ describe('SegmentedControl disabled state', () => {
       'backgroundColor',
       'color',
       'transitionProperty',
+      'flexShrink',
     ] as const;
     const renderSegments = () =>
       render(
         <>
           <div data-testid="caller" {...stylex.props(callerStyles.segment)} />
-          <SegmentedControl value="grid" onChange={() => {}} label="View mode">
+          <SegmentedControl
+            value="grid"
+            onChange={() => {}}
+            label="View mode"
+            layout="fill">
             <SegmentedControlItem
               value="grid"
               label="Grid"
@@ -891,14 +897,22 @@ describe('SegmentedControl disabled state', () => {
               isDisabled
               xstyle={callerStyles.segment}
             />
+            <SegmentedControlItem
+              value="star"
+              label="Star"
+              icon={<span>*</span>}
+              isLabelHidden
+              xstyle={callerStyles.segment}
+            />
             <SegmentedControlItem value="cards" label="Cards" />
           </SegmentedControl>
         </>,
       );
     const expectCallerStyles = () => {
       const caller = getComputedStyle(screen.getByTestId('caller'));
-      // Grid is selected, List takes the hover overlay, Tiles is disabled.
-      for (const name of ['Grid', 'List', 'Tiles']) {
+      // Grid is selected, List takes the hover overlay, Tiles is disabled and
+      // Star is icon-only. Every segment takes the fill layout.
+      for (const name of ['Grid', 'List', 'Tiles', 'Star']) {
         const style = getComputedStyle(screen.getByRole('radio', {name}));
         for (const property of properties) {
           expect(style[property], `${name} ${property}`).toBe(caller[property]);
