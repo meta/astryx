@@ -207,6 +207,28 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// React entangles each pending async transition with the others, so an
+// Action that never settles holds back every later transition: a later case's
+// optimistic value never reverts and its field stays busy. A case that keeps
+// an Action pending takes it from pendingAction, which settles after the case.
+const pendingActionSettles = new Set<() => void>();
+function pendingAction() {
+  return vi.fn(
+    async () =>
+      new Promise<void>(resolve => {
+        pendingActionSettles.add(resolve);
+      }),
+  );
+}
+afterEach(async () => {
+  await act(async () => {
+    for (const settle of pendingActionSettles) {
+      settle();
+    }
+  });
+  pendingActionSettles.clear();
+});
+
 describe('DateTimeInput touch surface', () => {
   it('uses the bottom-sheet picker on a coarse pointer', () => {
     withMonthLayout(() => {
@@ -840,7 +862,7 @@ describe('DateTimeInput touch surface', () => {
 
   it('keeps accepting in-sheet edits while a changeAction is pending', () => {
     const onChange = vi.fn();
-    const changeAction = vi.fn(async () => new Promise<void>(() => {}));
+    const changeAction = pendingAction();
     render(
       <DateTimeInput
         label="Meeting"
@@ -1170,7 +1192,7 @@ describe('DateTimeInput touch surface', () => {
 
   it('clicking the pending spinner inside an enabled date segment does not open the sheet', () => {
     const onChange = vi.fn();
-    const changeAction = vi.fn(async () => new Promise<void>(() => {}));
+    const changeAction = pendingAction();
     const {container} = render(
       <DateTimeInput
         label="Meeting"

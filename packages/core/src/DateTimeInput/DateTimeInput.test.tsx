@@ -42,6 +42,28 @@ afterEach(() => {
   __resetLiveRegionsForTest();
 });
 
+// React entangles each pending async transition with the others, so an
+// Action that never settles holds back every later transition: a later case's
+// optimistic value never reverts and its field stays busy. A case that keeps
+// an Action pending takes it from pendingAction, which settles after the case.
+const pendingActionSettles = new Set<() => void>();
+function pendingAction() {
+  return vi.fn(
+    async () =>
+      new Promise<void>(resolve => {
+        pendingActionSettles.add(resolve);
+      }),
+  );
+}
+afterEach(async () => {
+  await act(async () => {
+    for (const settle of pendingActionSettles) {
+      settle();
+    }
+  });
+  pendingActionSettles.clear();
+});
+
 function generateThemeTestCSS(theme: Parameters<typeof generateThemeCSS>[0]) {
   const {prose, component} = generateThemeCSS(theme);
   return [prose, component].filter(Boolean).join('\n\n');
@@ -1591,7 +1613,7 @@ describe('DateTimeInput', () => {
     );
 
     it('hides a native time rejection while a changeAction is pending', () => {
-      const changeAction = vi.fn(async () => new Promise<void>(() => {}));
+      const changeAction = pendingAction();
       const {container} = render(field({presentation: 'native', changeAction}));
       const nativeTime =
         container.querySelector<HTMLInputElement>('input[type="time"]');
