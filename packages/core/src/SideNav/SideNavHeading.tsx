@@ -186,6 +186,16 @@ const styles = stylex.create({
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
   },
+  // A supporting-line link above the heading row takes a 24 px target (WCAG
+  // 2.2 SC 2.5.8) without moving the line: the padding grows its box up into
+  // the header's block padding and down to the heading row, and the matching
+  // negative margin keeps the layout where it was.
+  superheadingLink: {
+    paddingBlockStart: spacingVars['--spacing-2'],
+    paddingBlockEnd: spacingVars['--spacing-0-5'],
+    marginBlockStart: `calc(-1 * ${spacingVars['--spacing-2']})`,
+    marginBlockEnd: `calc(-1 * ${spacingVars['--spacing-0-5']})`,
+  },
   headingRow: {
     display: 'flex',
     alignItems: 'center',
@@ -649,7 +659,11 @@ export function SideNavHeading({
     <span {...stylex.props(styles.textContainer)}>
       {superheading &&
         (hasAnyHref && superheadingHref && menu ? (
-          <Link href={superheadingHref} color="secondary" size="xsm">
+          <Link
+            href={superheadingHref}
+            color="secondary"
+            size="xsm"
+            xstyle={styles.superheadingLink}>
             {superheading}
           </Link>
         ) : (

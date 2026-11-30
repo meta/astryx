@@ -83,12 +83,6 @@ const KNOWN: {
   },
   {
     story: LINKS_MENU_STORY,
-    rule: 'target-size',
-    within: `${TARGET} .astryx-link, ${MENU_HEADING_BUTTON} .astryx-link`,
-    reason: 'Open finding: a supporting-line link is shorter than 24 px.',
-  },
-  {
-    story: LINKS_MENU_STORY,
     rule: 'aria-required-children',
     within: '[popover] [role="menu"]',
     reason: 'Story content: the menu holds list items, not menu items.',
