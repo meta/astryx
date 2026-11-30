@@ -45,6 +45,7 @@ import {useLinkComponent} from '../Link/useLinkComponent';
 import type {LinkComponentType} from '../Link/types';
 import {mergeProps} from '../utils';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
+import {isElement} from '../utils/nodeType';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import type {BaseProps} from '../BaseProps';
 import {useMenuHover} from '../hooks/useMenuHover';
@@ -501,7 +502,7 @@ export function SideNavHeading({
   const endContentRef = useRef<HTMLSpanElement>(null);
   const isHoveringTriggerAreaRef = useRef(false);
   const isOutsideTriggerArea = (target: EventTarget | null): boolean => {
-    if (!(target instanceof Element)) {
+    if (!isElement(target)) {
       return false;
     }
     const link = target.closest('a[href], [role="link"]');
