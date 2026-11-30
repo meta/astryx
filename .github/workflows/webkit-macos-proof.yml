@@ -59,19 +59,22 @@ jobs:
             echo "::error::head_sha must be a full 40-character lowercase SHA, not '$HEAD_SHA'."
             exit 1
           fi
-          IFS=$'\t' read -r current head_repo labeled < <(
+          # "|" never appears in a SHA, a repository name or a boolean, and,
+          # unlike a tab, read keeps an empty field. A deleted fork has no head
+          # repository; it reads as "-".
+          IFS='|' read -r current head_repo labeled < <(
             gh api "repos/$REPO/pulls/$PR" \
-              --jq '[.head.sha, (.head.repo.full_name // ""), ([.labels[].name] | index("ci:run") != null)] | @tsv'
+              --jq '[.head.sha, (.head.repo.full_name // "-"), ([.labels[].name] | index("ci:run") != null | tostring)] | join("|")'
           )
           if [ "$current" != "$HEAD_SHA" ]; then
             echo "::error::The head of #$PR moved: it is $current, not $HEAD_SHA. Dispatch again with the current head."
             exit 1
           fi
           if [ "$head_repo" != "$REPO" ] && [ "$labeled" != true ]; then
-            echo "::error::#$PR comes from a fork (${head_repo:-deleted}) and has no ci:run label, so its head does not run here."
+            echo "::error::#$PR comes from a fork ($head_repo) and has no ci:run label, so its head does not run here."
             exit 1
           fi
-          echo "#$PR is at $HEAD_SHA (head repository ${head_repo:-deleted})."
+          echo "#$PR is at $HEAD_SHA (head repository $head_repo)."
 
       - name: Check out the pull request's head
         uses: actions/checkout@v7
@@ -86,7 +89,10 @@ jobs:
         with:
           ref: ${{ github.sha }}
           path: .proof-tools
-          sparse-checkout: .github/scripts/webkit-macos-proof.mjs
+          sparse-checkout: |
+            .github/scripts/webkit-macos-proof.mjs
+            .github/scripts/webkit-a11y-report.mjs
+            .github/scripts/lib/a11y-spec-files.mjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
