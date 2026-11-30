@@ -330,6 +330,32 @@ export const LinkButton: Story = {
  * When a button's container is narrower than the button's natural width,
  * the label truncates with an ellipsis instead of wrapping to multiple lines.
  */
+function BusyLinkExample() {
+  const [clicks, setClicks] = useState(0);
+  const [ancestorClicks, setAncestorClicks] = useState(0);
+  return (
+    <div onClick={() => setAncestorClicks(count => count + 1)}>
+      <Button
+        label="Open report"
+        href="#report"
+        isLoading
+        onClick={() => setClicks(count => count + 1)}
+      />
+      <p>
+        Button clicks: {clicks}. Ancestor clicks: {ancestorClicks}.
+      </p>
+    </div>
+  );
+}
+
+/**
+ * A link Button while it is busy: activation is blocked, and the browser can
+ * still open the destination in another tab. The Chromium suite clicks it.
+ */
+export const BusyLink: Story = {
+  render: () => <BusyLinkExample />,
+};
+
 export const Truncation: Story = {
   render: () => (
     <div style={{display: 'flex', flexDirection: 'column', gap: '16px'}}>

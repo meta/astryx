@@ -880,6 +880,13 @@ export function Button({
     // The ref guard dedupes fire-once actions. Interruptible callers skip it so
     // a re-click while pending starts a fresh action that interrupts the prior.
     if (buttonDisabled || (actionInFlightRef.current && !isInterruptible)) {
+      // A busy link blocks activation only. A Control- or Command-click asks
+      // the browser to open the destination in another tab, so it keeps that
+      // default; neither the caller nor an ancestor hears it.
+      if (renderAsLink && (e.ctrlKey || e.metaKey)) {
+        e.stopPropagation();
+        return;
+      }
       e.preventDefault();
       // An aria-disabled button still receives clicks. preventDefault cancels
       // only its own default action, such as a form submit. Stop propagation

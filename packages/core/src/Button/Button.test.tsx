@@ -1134,6 +1134,42 @@ describe('Button', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  it.each(['ctrlKey', 'metaKey'] as const)(
+    'leaves a %s click on a busy-only anchor to the browser without calling any handler',
+    modifier => {
+      const handleClick = vi.fn();
+      const ancestorClick = vi.fn();
+      render(
+        <div onClick={ancestorClick}>
+          <Button
+            label="Docs"
+            href="https://example.com"
+            isLoading
+            onClick={handleClick}
+          />
+        </div>,
+      );
+      const link = screen.getByRole('link', {name: 'Docs'});
+
+      const event = createEvent.click(link, {[modifier]: true});
+      fireEvent(link, event);
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(handleClick).not.toHaveBeenCalled();
+      expect(ancestorClick).not.toHaveBeenCalled();
+    },
+  );
+
+  it('still cancels a Control-click on a busy button that is not a link', () => {
+    render(<Button label="Save" isLoading />);
+    const button = screen.getByRole('button');
+
+    const event = createEvent.click(button, {ctrlKey: true});
+    fireEvent(button, event);
+
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   it('falls back to <button> with aria-disabled for a disabled href Button', () => {
     render(<Button label="Docs" href="https://example.com" isDisabled />);
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
