@@ -699,15 +699,37 @@ describe('effectFindings', () => {
           '  if (café! / 2 > limit) {',
           '    grow();',
           '  }',
-          '  const ratio = counts.new / counts.total;',
-          '  const half = $in / 2;',
-          "  if (ratio > half) { note('done'); }",
+          '  if (counts.new / counts.total > limit) {',
+          '    grow();',
+          '  }',
+          '  if ($in / 2 > limit) {',
+          '    grow();',
+          '  }',
           '  latestRef.current = value;',
           '  return null;',
           '}',
         ].join('\n'),
       ),
-    ).toEqual([[9, '`latestRef.current` is written during render']]);
+    ).toEqual([[12, '`latestRef.current` is written during render']]);
+  });
+
+  it('reads a self-closing tag at the start of a line as markup', () => {
+    expect(
+      findingsFor(
+        [
+          'function Test() {',
+          '  return (',
+          '    <>',
+          '      {popover.render(',
+          '        <Button onPress={close}',
+          '        />)}',
+          '    </>',
+          '  );',
+          '}',
+          'anchorRef.current = null;',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
   });
 
   it('ends a template interpolation at its own closing brace', () => {
