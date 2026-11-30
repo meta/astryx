@@ -480,6 +480,44 @@ describe('Dialog', () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it('restores focus to the opener when a field in the open commit has autoFocus', () => {
+    function Harness({
+      open,
+      onOpenChange,
+    }: {
+      open: boolean;
+      onOpenChange: (v: boolean) => void;
+    }) {
+      return (
+        <>
+          <button type="button" onClick={() => onOpenChange(true)}>
+            Open
+          </button>
+          <Dialog isOpen={open} onOpenChange={onOpenChange}>
+            {open ? <input aria-label="Name" autoFocus /> : null}
+          </Dialog>
+        </>
+      );
+    }
+
+    let open = false;
+    const setOpen = (v: boolean) => {
+      open = v;
+    };
+    const harness = render(<Harness open={open} onOpenChange={setOpen} />);
+    const opener = screen.getByRole('button', {name: 'Open'});
+    opener.focus();
+
+    fireEvent.click(opener);
+    harness.rerender(<Harness open={open} onOpenChange={setOpen} />);
+    expect(document.activeElement).toBe(screen.getByLabelText('Name'));
+
+    // The field took focus while React committed it, before Dialog's layout
+    // effect ran. Closing still returns focus to the opener.
+    harness.rerender(<Harness open={false} onOpenChange={setOpen} />);
+    expect(document.activeElement).toBe(opener);
+  });
+
   it('keeps the opener when StrictMode re-runs the capture on a dialog first mounted open', () => {
     // StrictMode simulates an unmount/remount after the first commit, which
     // re-runs the layout effect AFTER DialogHeader's own passive effect has
