@@ -190,7 +190,8 @@ const styles = stylex.create({
   // The link takes a 24 px target (WCAG 2.2 SC 2.5.8). The padding grows its
   // box into the space around the line. The negative margin cancels the
   // padding, so the line does not move. The box reaches the rail's clipping
-  // edge, so the focus ring is drawn inside it, clear of the text.
+  // edge, so the ring sits inside it, clear of the text. The box widens by
+  // the inline padding, so the text keeps the column's width.
   superheadingLink: {
     paddingBlockStart: spacingVars['--spacing-2'],
     paddingBlockEnd: spacingVars['--spacing-0-5'],
@@ -198,6 +199,7 @@ const styles = stylex.create({
     marginBlockEnd: `calc(-1 * ${spacingVars['--spacing-0-5']})`,
     paddingInline: spacingVars['--spacing-1'],
     marginInline: `calc(-1 * ${spacingVars['--spacing-1']})`,
+    maxWidth: `calc(100% + 2 * ${spacingVars['--spacing-1']})`,
     outlineOffset: `calc(-1 * ${focusVars['--focus-outline-width']})`,
   },
   headingRow: {
