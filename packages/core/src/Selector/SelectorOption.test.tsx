@@ -127,6 +127,7 @@ describe('SelectorOption', () => {
       <SelectorOption
         label="Alice"
         id="alice-row"
+        part="option-row"
         data-testid="alice"
         aria-describedby="alice-note"
         onPointerDown={onPointerDown}
@@ -135,6 +136,7 @@ describe('SelectorOption', () => {
     );
     const row = rowOf('Alice');
     expect(row).toHaveAttribute('id', 'alice-row');
+    expect(row).toHaveAttribute('part', 'option-row');
     expect(row).toHaveAttribute('data-testid', 'alice');
     expect(row).toHaveAttribute('aria-describedby', 'alice-note');
     fireEvent.pointerDown(row);

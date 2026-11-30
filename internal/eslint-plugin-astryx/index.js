@@ -404,8 +404,9 @@ plugin.configs.strict = {
     '@astryx/no-stylex-null-override': 'error',
     // With type information, a wrapper around a child whose props have no
     // root xstyle is not reported. Without type information, only a
-    // family:input-fields member is skipped, so a wrapper around another
-    // Field-composed control still reports.
+    // family:input-fields member, CheckboxList, RadioList or Slider is
+    // skipped, so a wrapper around another Field-composed control still
+    // reports.
     '@astryx/no-style-only-wrapper': 'error',
     '@astryx/no-wrapper-transform': 'error',
     '@astryx/no-react-introspection': 'error',

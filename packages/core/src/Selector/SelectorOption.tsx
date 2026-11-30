@@ -56,13 +56,33 @@ const OWNED_ROW_PROPS: ReadonlySet<string> = new Set<OwnedRowProps>([
   'onClick',
 ]);
 
-const GLOBAL_ATTRIBUTES: ReadonlySet<string> = new Set([
-  'id',
-  'dir',
-  'draggable',
-  'hidden',
-  'inert',
-]);
+/**
+ * The props `BaseProps` keeps that are not ARIA, data, event, or styling
+ * props. The record lists each one, so a key that `BaseProps` gains fails to
+ * compile until it is listed here.
+ */
+type GlobalAttribute = Exclude<
+  keyof Omit<BaseProps<HTMLElement>, OwnedRowProps>,
+  | `aria-${string}`
+  | `data-${string}`
+  | `on${string}`
+  | 'className'
+  | 'style'
+  | 'xstyle'
+>;
+
+const GLOBAL_ATTRIBUTE_NAMES = {
+  id: true,
+  dir: true,
+  draggable: true,
+  hidden: true,
+  inert: true,
+  part: true,
+} satisfies Record<GlobalAttribute, true>;
+
+const GLOBAL_ATTRIBUTES: ReadonlySet<string> = new Set(
+  Object.keys(GLOBAL_ATTRIBUTE_NAMES),
+);
 
 /**
  * The caller props that reach the row: global attributes, ARIA, data, and
