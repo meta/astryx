@@ -162,6 +162,8 @@ async function readToggle(toggle: Locator) {
       transition:
         icon == null ? null : getComputedStyle(icon).transitionDuration,
       background: style.backgroundColor,
+      // Button paints its hover and press overlays as a background image.
+      overlay: style.backgroundImage,
       color: icon == null ? null : getComputedStyle(icon).color,
       backdrop: (() => {
         for (
@@ -277,8 +279,8 @@ for (const mode of ['light', 'dark'] as const) {
         await settle(page);
         const hover = await readToggle(expand);
         check(
-          hover.background !== rest.background,
-          `hover paints nothing (${hover.background})`,
+          hover.overlay !== rest.overlay && hover.overlay !== 'none',
+          `hover paints nothing (${hover.overlay})`,
         );
         await frame('hover', {toggle: hover});
         await page.mouse.move(0, 0);
@@ -418,6 +420,22 @@ cases.push({
     const scroll = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
+      // The elements that reach past the viewport, to name the overflow.
+      overflowing: [...document.querySelectorAll('#storybook-root *')]
+        .map(element => ({
+          element,
+          right: element.getBoundingClientRect().right,
+        }))
+        .filter(({right}) => right > innerWidth)
+        .slice(0, 5)
+        .map(({element, right}) => ({
+          tag: element.tagName.toLowerCase(),
+          className: String(element.getAttribute('class') ?? '').slice(0, 80),
+          right,
+        })),
+      nav: document
+        .querySelector('#storybook-root .astryx-side-nav')
+        ?.getBoundingClientRect().width,
     }));
     check(
       scroll.scrollWidth <= scroll.clientWidth,
