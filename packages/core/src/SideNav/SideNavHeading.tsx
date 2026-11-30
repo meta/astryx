@@ -362,6 +362,31 @@ export interface SideNavHeadingProps extends BaseProps<HTMLDivElement> {
 // =============================================================================
 
 /**
+ * The component's own event handlers, each chained before the caller's handler
+ * for the same event, so a caller handler never replaces the menu's behavior.
+ */
+function ownHandlersFirst(
+  own: Record<string, unknown>,
+  caller: Record<string, unknown>,
+): Record<string, unknown> {
+  const chained: Record<string, unknown> = {...own};
+  for (const [name, handler] of Object.entries(own)) {
+    const callerHandler = caller[name];
+    if (
+      name.startsWith('on') &&
+      typeof handler === 'function' &&
+      typeof callerHandler === 'function'
+    ) {
+      chained[name] = chainEventHandlers(
+        handler as (event: React.SyntheticEvent) => void,
+        callerHandler as (event: React.SyntheticEvent) => void,
+      );
+    }
+  }
+  return chained;
+}
+
+/**
  * Product/suite/account heading for SideNav.
  *
  * Supports smart interaction boundary logic:
@@ -391,31 +416,6 @@ export interface SideNavHeadingProps extends BaseProps<HTMLDivElement> {
  * />
  * ```
  */
-/**
- * The component's own event handlers, each chained before the caller's handler
- * for the same event, so a caller handler never replaces the menu's behavior.
- */
-function ownHandlersFirst(
-  own: Record<string, unknown>,
-  caller: Record<string, unknown>,
-): Record<string, unknown> {
-  const chained: Record<string, unknown> = {...own};
-  for (const [name, handler] of Object.entries(own)) {
-    const callerHandler = caller[name];
-    if (
-      name.startsWith('on') &&
-      typeof handler === 'function' &&
-      typeof callerHandler === 'function'
-    ) {
-      chained[name] = chainEventHandlers(
-        handler as (event: React.SyntheticEvent) => void,
-        callerHandler as (event: React.SyntheticEvent) => void,
-      );
-    }
-  }
-  return chained;
-}
-
 export function SideNavHeading({
   as,
   icon,
@@ -827,10 +827,16 @@ export function SideNavHeading({
               ref={setTriggerEl}
               type="button"
               aria-label={t('@astryx.sideNav.heading.openMenu', {heading})}
-              onClick={e => {
-                e.stopPropagation();
-                triggerProps.onClick();
-              }}
+              onClick={chainEventHandlers(
+                (e: React.MouseEvent<HTMLButtonElement>) => {
+                  e.stopPropagation();
+                  triggerProps.onClick();
+                },
+                // The press stops here, so the caller's click on the
+                // heading gets it from this button.
+                props.onClick as
+                  React.MouseEventHandler<HTMLButtonElement> | undefined,
+              )}
               {...popover.triggerProps}
               {...focusOutlineProps.focusVisible(
                 styles.chevron,
@@ -913,10 +919,16 @@ export function SideNavHeading({
                 ref={setTriggerEl}
                 type="button"
                 aria-label={t('@astryx.sideNav.heading.openMenu', {heading})}
-                onClick={e => {
-                  e.stopPropagation();
-                  triggerProps.onClick();
-                }}
+                onClick={chainEventHandlers(
+                  (e: React.MouseEvent<HTMLButtonElement>) => {
+                    e.stopPropagation();
+                    triggerProps.onClick();
+                  },
+                  // The press stops here, so the caller's click on the
+                  // heading gets it from this button.
+                  props.onClick as
+                    React.MouseEventHandler<HTMLButtonElement> | undefined,
+                )}
                 {...popover.triggerProps}
                 {...focusOutlineProps.focusVisible(
                   styles.chevron,
