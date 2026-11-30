@@ -690,6 +690,26 @@ describe('effectFindings', () => {
     ).toEqual([[13, '`latestRef.current` is written during render']]);
   });
 
+  it('reads a slash after a non-ASCII operand, a property or an identifier part as division', () => {
+    expect(
+      findingsFor(
+        [
+          'function Panel({café, counts, $in, limit, value}) {',
+          '  const latestRef = useRef(value);',
+          '  if (café! / 2 > limit) {',
+          '    grow();',
+          '  }',
+          '  const ratio = counts.new / counts.total;',
+          '  const half = $in / 2;',
+          "  if (ratio > half) { note('done'); }",
+          '  latestRef.current = value;',
+          '  return null;',
+          '}',
+        ].join('\n'),
+      ),
+    ).toEqual([[9, '`latestRef.current` is written during render']]);
+  });
+
   it('ends a template interpolation at its own closing brace', () => {
     expect(
       findingsFor(
