@@ -29,6 +29,9 @@ const swift = ci.jobs['test-native-swift'];
 const step = (job, name) =>
   job.steps.find(candidate => candidate.name === name);
 const applies = "needs.native-swift-runner.outputs.applies == 'true'";
+// The two conditions a Swift work step may take: in scope, or in scope and
+// also after a failed step. Any other condition, such as always(), fails.
+const scoped = new Set([applies, '${{ !cancelled() && ' + applies + ' }}']);
 
 describe('native Swift routing', () => {
   it('runs the macOS build on a merge-queue entry, where there is no PR file list', () => {
@@ -85,14 +88,25 @@ describe('native Swift routing', () => {
           'Stop when CI admission refused the run',
           'Require a decided Swift runner',
           'Skip Swift work outside its scope',
-          // Also runs after a failed test; its own test pins that it still
-          // needs the Swift scope.
-          'Upload native component screenshots',
         ].includes(candidate.name)
       ) {
         continue;
       }
-      expect(candidate.if, candidate.name ?? candidate.uses).toBe(applies);
+      expect(
+        scoped.has(candidate.if),
+        `${candidate.name ?? candidate.uses}: ${candidate.if}`,
+      ).toBe(true);
+    }
+  });
+
+  it('accepts no other condition for a Swift work step', () => {
+    for (const other of [
+      '${{ always() && ' + applies + ' }}',
+      '${{ !cancelled() }}',
+      'always()',
+      undefined,
+    ]) {
+      expect(scoped.has(other), String(other)).toBe(false);
     }
   });
 
