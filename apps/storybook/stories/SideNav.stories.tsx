@@ -957,3 +957,35 @@ export const SectionEndContent: Story = {
     </SideNav>
   ),
 };
+
+/**
+ * A collapsed rail whose heading has a menu: the heading is an icon-only
+ * button named by its heading. It opens the menu beside the rail and shows
+ * the heading in a tooltip at the inline end.
+ */
+export const CollapsedHeaderMenu: Story = {
+  name: 'Collapsed Header with Menu',
+  render: () => (
+    <SideNav
+      collapsible={{defaultIsCollapsed: true}}
+      header={
+        <SideNavHeading
+          icon={<NavIcon icon={<CubeIcon style={{width: 16, height: 16}} />} />}
+          heading="Product Name"
+          subheading="Business Account"
+          menu={
+            <NavHeadingMenu>
+              <NavHeadingMenuItem label="Personal Account" onClick={() => {}} />
+              <NavHeadingMenuItem label="Acme Corp" onClick={() => {}} />
+              <NavHeadingMenuItem label="Sign out" onClick={() => {}} />
+            </NavHeadingMenu>
+          }
+        />
+      }>
+      <SideNavSection title="Navigation">
+        <SideNavItem label="Dashboard" icon={HomeIcon} isSelected />
+        <SideNavItem label="Settings" icon={Cog6ToothIcon} />
+      </SideNavSection>
+    </SideNav>
+  ),
+};

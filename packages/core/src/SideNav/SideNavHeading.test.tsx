@@ -1,0 +1,311 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file SideNavHeading.test.tsx
+ * @input SideNavHeading, NavHeadingMenu, SideNavCollapseContext
+ * @output Tests for the heading's target and ref in each configuration, its
+ *   part order, the `as` link component, the menu close action and the shared
+ *   focus ring
+ * @position Colocated tests for SideNavHeading
+ */
+
+import React, {createRef, type ReactNode} from 'react';
+import {describe, it, expect} from 'vitest';
+import {render, screen, within} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import * as stylex from '@stylexjs/stylex';
+import {SideNavHeading} from './SideNavHeading';
+import {SideNavCollapseContext} from './SideNavCollapseContext';
+import {NavHeadingMenu, NavHeadingMenuItem} from '../NavMenu';
+import {focusOutlineStyles} from '../utils/focusOutline.stylex';
+import {__resetMenuPressForTest} from '../hooks/useMenuPress';
+
+const TARGET = 'astryx-side-nav-heading';
+
+type Render = (ref: React.Ref<HTMLDivElement>) => React.ReactElement;
+
+const COLLAPSED = {isCollapsed: true, toggle: () => {}, isCollapsible: true};
+
+function Collapsed({children}: {children: ReactNode}) {
+  return (
+    <SideNavCollapseContext value={COLLAPSED}>
+      {children}
+    </SideNavCollapseContext>
+  );
+}
+
+function RouterLink(
+  props: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
+    ref?: React.Ref<HTMLAnchorElement>;
+  },
+) {
+  return <a data-router-link="" {...props} />;
+}
+
+const menu = (
+  <NavHeadingMenu>
+    <NavHeadingMenuItem label="Docs" onClick={() => {}} />
+    <NavHeadingMenuItem label="Status" onClick={() => {}} />
+  </NavHeadingMenu>
+);
+
+const icon = <span data-testid="app-icon">A</span>;
+
+const sharedFocusRingClasses = stylex
+  .props(focusOutlineStyles.focusVisible)
+  .className!.split(' ');
+
+function expectSharedFocusRing(element: Element) {
+  const classes = element.className.split(' ');
+  for (const name of sharedFocusRingClasses) {
+    expect(classes).toContain(name);
+  }
+}
+
+describe('SideNavHeading', () => {
+  describe('target and ref', () => {
+    const expanded: [string, Render][] = [
+      [
+        'plain',
+        (ref: React.Ref<HTMLDivElement>) => (
+          <SideNavHeading ref={ref} heading="Acme" icon={icon} />
+        ),
+      ],
+      [
+        'whole link',
+        (ref: React.Ref<HTMLDivElement>) => (
+          <SideNavHeading
+            ref={ref}
+            heading="Acme"
+            icon={icon}
+            headingHref="/"
+          />
+        ),
+      ],
+      [
+        'whole link with end content',
+        (ref: React.Ref<HTMLDivElement>) => (
+          <SideNavHeading
+            ref={ref}
+            heading="Acme"
+            icon={icon}
+            headingHref="/"
+            headerEndContent={<button type="button">Settings</button>}
+          />
+        ),
+      ],
+      [
+        'independent links',
+        (ref: React.Ref<HTMLDivElement>) => (
+          <SideNavHeading
+            ref={ref}
+            heading="Acme"
+            icon={icon}
+            headingHref="/"
+            superheading="Suite"
+            superheadingHref="/suite"
+          />
+        ),
+      ],
+      [
+        'whole trigger',
+        (ref: React.Ref<HTMLDivElement>) => (
+          <SideNavHeading ref={ref} heading="Acme" icon={icon} menu={menu} />
+        ),
+      ],
+      [
+        'links plus trigger',
+        (ref: React.Ref<HTMLDivElement>) => (
+          <SideNavHeading
+            ref={ref}
+            heading="Acme"
+            icon={icon}
+            headingHref="/"
+            menu={menu}
+          />
+        ),
+      ],
+    ];
+
+    it.each(expanded)(
+      'puts the side-nav-heading target on the element the ref receives: %s',
+      (_name, element) => {
+        const ref = createRef<HTMLDivElement>();
+        render(element(ref));
+        expect(ref.current).not.toBeNull();
+        expect(ref.current).toHaveClass(TARGET);
+        expect(document.querySelectorAll(`.${TARGET}`)).toHaveLength(1);
+      },
+    );
+
+    const collapsed: [string, Render][] = [
+      [
+        'link',
+        (ref: React.Ref<HTMLDivElement>) => (
+          <SideNavHeading
+            ref={ref}
+            heading="Acme"
+            icon={icon}
+            headingHref="/"
+          />
+        ),
+      ],
+      [
+        'menu',
+        (ref: React.Ref<HTMLDivElement>) => (
+          <SideNavHeading ref={ref} heading="Acme" icon={icon} menu={menu} />
+        ),
+      ],
+      [
+        'icon only',
+        (ref: React.Ref<HTMLDivElement>) => (
+          <SideNavHeading ref={ref} heading="Acme" icon={icon} />
+        ),
+      ],
+    ];
+
+    it.each(collapsed)(
+      'puts the side-nav-heading target on the element the ref receives in a collapsed rail: %s',
+      (_name, element) => {
+        const ref = createRef<HTMLDivElement>();
+        render(<Collapsed>{element(ref)}</Collapsed>);
+        expect(ref.current).toHaveClass(TARGET);
+        expect(document.querySelectorAll(`.${TARGET}`)).toHaveLength(1);
+      },
+    );
+  });
+
+  describe('part order', () => {
+    it('shows the icon, then the text, then the end content', () => {
+      render(
+        <SideNavHeading
+          heading="Acme"
+          superheading="Suite"
+          subheading="Production"
+          icon={icon}
+          headerEndContent={<span data-testid="end">E</span>}
+        />,
+      );
+      const order = [
+        screen.getByTestId('app-icon'),
+        screen.getByText('Suite'),
+        screen.getByText('Acme'),
+        screen.getByText('Production'),
+        screen.getByTestId('end'),
+      ];
+      for (let index = 1; index < order.length; index++) {
+        expect(
+          order[index - 1].compareDocumentPosition(order[index]) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+      }
+    });
+
+    it('puts the menu chevron button after the heading, before the end content', () => {
+      render(
+        <SideNavHeading
+          heading="Acme"
+          menu={menu}
+          headerEndContent={<span data-testid="end">E</span>}
+        />,
+      );
+      const block = document.querySelector<HTMLElement>(`.${TARGET}`)!;
+      const chevron = within(block).getByRole('button', {name: /Open menu/});
+      expect(
+        within(block).getByText('Acme').compareDocumentPosition(chevron) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        chevron.compareDocumentPosition(screen.getByTestId('end')) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+  });
+
+  describe('link component', () => {
+    it('draws the icon link and the heading link with `as` in the links-plus-trigger configuration', () => {
+      render(
+        <SideNavHeading
+          as={RouterLink}
+          heading="Acme"
+          icon={icon}
+          headingHref="/"
+          superheading="Suite"
+          superheadingHref="/suite"
+          menu={menu}
+        />,
+      );
+      const headingLinks = screen.getAllByRole('link', {name: 'Acme'});
+      expect(headingLinks).toHaveLength(2);
+      for (const link of headingLinks) {
+        expect(link).toHaveAttribute('data-router-link');
+      }
+      expect(screen.getByRole('link', {name: 'Suite'})).not.toHaveAttribute(
+        'data-router-link',
+      );
+    });
+  });
+
+  describe('menu close action', () => {
+    it('closes the collapsed menu when a menu item is chosen', async () => {
+      __resetMenuPressForTest();
+      const user = userEvent.setup();
+      render(
+        <Collapsed>
+          <SideNavHeading heading="Acme" icon={icon} menu={menu} />
+        </Collapsed>,
+      );
+      const trigger = screen.getByRole('button', {name: 'Acme'});
+      await user.click(trigger);
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      await user.click(
+        screen.getByRole('menuitem', {name: 'Docs', hidden: true}),
+      );
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('keeps the expanded menu open when a menu item is chosen', async () => {
+      __resetMenuPressForTest();
+      const user = userEvent.setup();
+      render(<SideNavHeading heading="Acme" icon={icon} menu={menu} />);
+      const trigger = screen.getByRole('button', {name: /Open menu/});
+      await user.click(trigger);
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      await user.click(
+        screen.getByRole('menuitem', {name: 'Docs', hidden: true}),
+      );
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    });
+  });
+
+  describe('focus ring', () => {
+    it('draws the shared ring on the linked icon', () => {
+      render(
+        <SideNavHeading
+          heading="Acme"
+          icon={icon}
+          headingHref="/"
+          superheading="Suite"
+          superheadingHref="/suite"
+        />,
+      );
+      const iconLink = screen
+        .getAllByRole('link', {name: 'Acme'})
+        .find(link => link.contains(screen.getByTestId('app-icon')));
+      expect(iconLink).toBeDefined();
+      expectSharedFocusRing(iconLink!);
+    });
+
+    it("draws the shared ring on the open menu's heading button", async () => {
+      const user = userEvent.setup();
+      render(<SideNavHeading heading="Acme" icon={icon} menu={menu} />);
+      const trigger = screen.getByRole('button', {name: /Open menu/});
+      await user.click(trigger);
+      const headingButton = [...document.querySelectorAll('button')].find(
+        button => button !== trigger && button.textContent?.includes('Acme'),
+      );
+      expect(headingButton).toBeDefined();
+      expectSharedFocusRing(headingButton!);
+    });
+  });
+});
