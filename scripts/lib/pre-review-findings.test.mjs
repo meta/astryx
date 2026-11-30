@@ -9,6 +9,7 @@ import {
   addsDocumentListener,
   authoredLineCount,
   changesetFindings,
+  effectBody,
   effectFindings,
   mergeFindings,
   recordGapFindings,
@@ -551,6 +552,181 @@ describe('effectFindings', () => {
           '  labelRef.current = `}`;',
           '  sync();',
           '});',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('scans past a regex literal holding a backtick inside an Effect', () => {
+    expect(
+      findingsFor(
+        [
+          '// Strips backticks into the label ref.',
+          'useEffect(() => {',
+          "  labelRef.current = text.replace(/`/g, '');",
+          '});',
+        ].join('\n'),
+      ),
+    ).toEqual([[2, 'The Effect only copies a value into a ref']]);
+  });
+
+  it('scans past a regex literal holding a quote inside an Effect', () => {
+    const lines = [
+      '// Syncs quote handling with the external listener.',
+      'useEffect(() => {',
+      "  if (/'/.test(text)) {",
+      '    sync();',
+      '  }',
+      '});',
+    ];
+    expect(effectBody(lines, 1)).toBe(
+      "\n  if (/'/.test(text)) {\n    sync();\n  }\n",
+    );
+    expect(findingsFor(lines.join('\n'))).toEqual([]);
+  });
+
+  it('reads a JSX closing tag as markup, not as a regex', () => {
+    // `</button>)}` must not swallow its `)}`: the write after the component
+    // ends is not a render write.
+    expect(
+      findingsFor(
+        [
+          'function Test() {',
+          '  return (',
+          '    <>',
+          '      {popover.render(<button type="button">Inside</button>)}',
+          '    </>',
+          '  );',
+          '}',
+          'anchorRef.current = null;',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('reads a self-closing JSX tag as markup, not as a regex', () => {
+    // `/>` after `}` must not swallow the `)}` that follows it.
+    expect(
+      findingsFor(
+        [
+          'function Test() {',
+          '  return (',
+          '    <>',
+          '      {popover.render(<Button onPress={close} />)}',
+          '    </>',
+          '  );',
+          '}',
+          'anchorRef.current = null;',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('still reads a regex after a prefix `!` or an arrow', () => {
+    expect(
+      effectBody(
+        [
+          'useEffect(() => {',
+          "  if (!/'/.test(a)) {",
+          '    b();',
+          '  }',
+          '});',
+        ],
+        0,
+      ),
+    ).toBe("\n  if (!/'/.test(a)) {\n    b();\n  }\n");
+    expect(
+      effectBody(
+        [
+          'useEffect(() => {',
+          "  if ([a].some(x => /'/.test(x))) {",
+          '    b();',
+          '  }',
+          '});',
+        ],
+        0,
+      ),
+    ).toBe("\n  if ([a].some(x => /'/.test(x))) {\n    b();\n  }\n");
+  });
+
+  it('reads a slash after a non-null assertion as division', () => {
+    expect(
+      findingsFor(
+        [
+          'function Panel({size, limit, value}) {',
+          '  const latestRef = useRef(value);',
+          '  if (size! / 2 > limit) {',
+          '    grow();',
+          '  }',
+          '  latestRef.current = value;',
+          '  return null;',
+          '}',
+        ].join('\n'),
+      ),
+    ).toEqual([[6, '`latestRef.current` is written during render']]);
+  });
+
+  it('reads a slash in JSX text after an expression or a tag as text', () => {
+    expect(
+      findingsFor(
+        [
+          'function Count({items, total, value}) {',
+          '  const latestRef = useRef(value);',
+          '  const view = (',
+          '    <p>',
+          '      {items.length}/{total} {items.map(item => (',
+          '        <span key={item}>{item}</span>',
+          '      ))}',
+          '      <b>/{items.map(item => (',
+          '        <i key={item}>{item}</i>',
+          '      ))}</b>',
+          '    </p>',
+          '  );',
+          '  latestRef.current = value;',
+          '  return view;',
+          '}',
+        ].join('\n'),
+      ),
+    ).toEqual([[13, '`latestRef.current` is written during render']]);
+  });
+
+  it('reads a slash after a non-ASCII operand, a property or an identifier part as division', () => {
+    expect(
+      findingsFor(
+        [
+          'function Panel({café, counts, $in, limit, value}) {',
+          '  const latestRef = useRef(value);',
+          '  if (café! / 2 > limit) {',
+          '    grow();',
+          '  }',
+          '  if (counts.new / counts.total > limit) {',
+          '    grow();',
+          '  }',
+          '  if ($in / 2 > limit) {',
+          '    grow();',
+          '  }',
+          '  latestRef.current = value;',
+          '  return null;',
+          '}',
+        ].join('\n'),
+      ),
+    ).toEqual([[12, '`latestRef.current` is written during render']]);
+  });
+
+  it('reads a self-closing tag at the start of a line as markup', () => {
+    expect(
+      findingsFor(
+        [
+          'function Test() {',
+          '  return (',
+          '    <>',
+          '      {popover.render(',
+          '        <Button onPress={close}',
+          '        />)}',
+          '    </>',
+          '  );',
+          '}',
+          'anchorRef.current = null;',
         ].join('\n'),
       ),
     ).toEqual([]);
