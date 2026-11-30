@@ -57,10 +57,12 @@ beforeEach(async () => {
     };
   });
   vi.doMock('../Selector/SelectorBottomSheetFrame', async importOriginal => {
+    // This case's hold: a load that ends late cannot mark a later case ready.
+    const {released, markReady} = frameModule;
     frameModule.requests += 1;
-    await frameModule.released;
+    await released;
     const module = await importOriginal();
-    frameModule.markReady();
+    markReady();
     return module;
   });
   ({loadSelectorBottomSheet} = await import('../Selector/SelectorBottomSheet'));
@@ -88,8 +90,12 @@ beforeEach(async () => {
   );
 });
 
-afterEach(() => {
-  frameModule.release();
+afterEach(async () => {
+  // Settle this case's load, so it cannot end inside the next case.
+  await act(async () => {
+    frameModule.release();
+    await loadSelectorBottomSheet();
+  });
   vi.unstubAllGlobals();
 });
 

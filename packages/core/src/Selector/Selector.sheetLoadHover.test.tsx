@@ -15,6 +15,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import type * as SelectorModule from './Selector';
+import type * as SheetModule from './SelectorBottomSheet';
 
 // Each test gets a frame that no test has loaded yet: `reset` makes a new
 // held load, and `beforeEach` registers the held frame and imports a new copy
@@ -42,6 +43,7 @@ const frameModule = vi.hoisted(() => {
 });
 
 let Selector: typeof SelectorModule.Selector;
+let loadSelectorBottomSheet: (typeof SheetModule)['loadSelectorBottomSheet'];
 
 // The frame's first load under the test transform can take seconds on a busy
 // machine; load the real module first so that load counts against no wait.
@@ -51,13 +53,16 @@ beforeEach(async () => {
   frameModule.reset();
   vi.resetModules();
   vi.doMock('./SelectorBottomSheetFrame', async importOriginal => {
+    // This case's hold: a load that ends late cannot mark a later case ready.
+    const {released, markReady} = frameModule;
     frameModule.requests += 1;
-    await frameModule.released;
+    await released;
     const module = await importOriginal();
-    frameModule.markReady();
+    markReady();
     return module;
   });
   ({Selector} = await import('./Selector'));
+  ({loadSelectorBottomSheet} = await import('./SelectorBottomSheet'));
   HTMLDialogElement.prototype.showModal = vi.fn(function (
     this: HTMLDialogElement,
   ) {
@@ -81,8 +86,12 @@ beforeEach(async () => {
   );
 });
 
-afterEach(() => {
-  frameModule.release();
+afterEach(async () => {
+  // Settle this case's load, so it cannot end inside the next case.
+  await act(async () => {
+    frameModule.release();
+    await loadSelectorBottomSheet();
+  });
   vi.unstubAllGlobals();
 });
 
