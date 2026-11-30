@@ -939,6 +939,36 @@ test("past the maximum the zoom gives way by UIKit's law and settles about the l
   expect(await pageScale(page)).toBe(1);
 });
 
+for (const key of ['0', '-']) {
+  test(`the ${key} key pressed while a finger holds the zoomed photo returns it to the fitted size`, async ({
+    page,
+  }) => {
+    const {driver, photo, stage, state} = await openViewer(page);
+    const before = await state();
+    const centre = {
+      x: before.stage.x + before.stage.width / 2,
+      y: before.stage.y + before.stage.height / 2,
+    };
+    await driver.play(doubleTap(centre), DOUBLE_TAP);
+    await expect.poll(async () => (await state()).scale).toBeGreaterThan(1.5);
+    await waitForRest(photo);
+    await stage.focus();
+    // A finger holds a pan on the zoomed photo while the key is pressed.
+    const finger = await driver.press(centre);
+    for (const dx of [-8, -16, -24, -32]) {
+      await finger.move({x: centre.x + dx, y: centre.y});
+    }
+    await page.keyboard.press(key);
+    await finger.lift();
+    await waitForRest(photo);
+    const after = await state();
+    expect(after.scale).toBeCloseTo(1, 3);
+    expect(after.x).toBeCloseTo(0, 1);
+    expect(after.y).toBeCloseTo(0, 1);
+    await expect(stage).toHaveAttribute('aria-pressed', 'false');
+  });
+}
+
 test('a double tap zooms until the photo fills the screen, about the tapped point', async ({
   page,
 }, testInfo) => {
