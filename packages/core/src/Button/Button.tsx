@@ -81,6 +81,7 @@ import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {
   controlPressLayerStyles,
+  pressCompositedAtFractionalDpr,
   rowPressLayerStyles,
 } from '../privateAttributes/press.stylex';
 import {groupEndStyles} from '../privateAttributes/tooltipDescription.stylex';
@@ -935,6 +936,7 @@ export function Button({
     renderAsLink && styles.link,
     !buttonGroup &&
       (isGroupTracked ? styles.pressableTracked : styles.pressable),
+    !buttonGroup && pressCompositedAtFractionalDpr.control,
     buttonGroup &&
       (buttonGroup.orientation === 'horizontal'
         ? groupStyles.horizontal
