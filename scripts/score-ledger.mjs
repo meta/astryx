@@ -999,7 +999,7 @@ function cloneWikiFresh(dir, remote, gitDir) {
  *
  * It is hard-reset to the remote tip before it is handed back. A working copy
  * left dirty by a crashed run must never ride along on the next agent's commit
- * ? the cache is an optimisation, never a state carrier.
+ * — the cache is an optimisation, never a state carrier.
  */
 export function ensureWikiClone(dir = WIKI_CACHE_DIR, remote = WIKI_REMOTE) {
   const gitDir = path.join(dir, '.git');
