@@ -35,7 +35,10 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
-import {currentUid, isPrivateDir} from '../packages/cli/foundation/env/private-dir.mjs';
+import {
+  currentUid,
+  isPrivateDir,
+} from '../packages/cli/foundation/env/private-dir.mjs';
 import {userCacheDir} from '../packages/cli/foundation/env/user-dirs.mjs';
 
 const require = createRequire(import.meta.url);
@@ -946,15 +949,6 @@ function pathExists(target) {
   }
 }
 
-function assertSafeWindowsDir(dir) {
-  const st = fs.lstatSync(dir);
-  if (st.isSymbolicLink() || !st.isDirectory()) {
-    throw new Error(
-      `refusing to use unsafe wiki cache path (symlink or non-directory): ${dir}`,
-    );
-  }
-}
-
 function git(cwd, ...argv) {
   return execFileSync('git', argv, {
     cwd,
@@ -972,73 +966,68 @@ function tryGit(cwd, ...argv) {
   }
 }
 
+function cloneWikiFresh(dir, remote, gitDir) {
+  fs.mkdirSync(dir, {recursive: true, mode: 0o700});
+  if (currentUid() != null && !isPrivateDir(dir)) {
+    throw new Error(
+      `refusing to use unsafe wiki cache directory (must be a private mode-0700 directory owned by current user): ${dir}`,
+    );
+  }
+  git(
+    path.dirname(dir),
+    'clone',
+    '--depth',
+    '1',
+    '--branch',
+    WIKI_BRANCH,
+    remote,
+    dir,
+  );
+  if (currentUid() != null) {
+    fs.chmodSync(gitDir, 0o700);
+    if (!isPrivateDir(gitDir)) {
+      throw new Error(
+        `refusing to use unsafe wiki cache .git directory: ${gitDir}`,
+      );
+    }
+  }
+}
+
 /**
- * A shallow clone of the wiki, cached between runs so recording a score is not
- * a fresh clone every time.
+ * A shallow clone of the wiki, cached between runs when ownership can be
+ * verified so recording a score is not a fresh clone every time.
  *
  * It is hard-reset to the remote tip before it is handed back. A working copy
  * left dirty by a crashed run must never ride along on the next agent's commit
- * — the cache is an optimisation, never a state carrier.
+ * ? the cache is an optimisation, never a state carrier.
  */
 export function ensureWikiClone(dir = WIKI_CACHE_DIR, remote = WIKI_REMOTE) {
   const gitDir = path.join(dir, '.git');
-  if (currentUid() != null) {
-    if (!pathExists(dir)) {
-      fs.mkdirSync(dir, {recursive: true, mode: 0o700});
+  if (pathExists(dir)) {
+    const st = fs.lstatSync(dir);
+    if (st.isSymbolicLink() || !st.isDirectory()) {
+      throw new Error(
+        `refusing to use unsafe wiki cache path (symlink or non-directory): ${dir}`,
+      );
     }
-    if (!isPrivateDir(dir)) {
+    if (isPrivateDir(dir)) {
+      if (isPrivateDir(gitDir)) {
+        git(dir, 'remote', 'set-url', 'origin', remote);
+        git(dir, 'fetch', '--depth', '1', 'origin', WIKI_BRANCH);
+      } else {
+        fs.rmSync(dir, {recursive: true, force: true});
+        cloneWikiFresh(dir, remote, gitDir);
+      }
+    } else if (currentUid() != null) {
       throw new Error(
         `refusing to use unsafe wiki cache directory (must be a private mode-0700 directory owned by current user): ${dir}`,
       );
-    }
-    if (pathExists(gitDir)) {
-      if (!isPrivateDir(gitDir)) {
-        throw new Error(
-          `refusing to use unsafe wiki cache .git directory: ${gitDir}`,
-        );
-      }
-      git(dir, 'remote', 'set-url', 'origin', remote);
-      git(dir, 'fetch', '--depth', '1', 'origin', WIKI_BRANCH);
     } else {
-      git(
-        path.dirname(dir),
-        'clone',
-        '--depth',
-        '1',
-        '--branch',
-        WIKI_BRANCH,
-        remote,
-        dir,
-      );
-      fs.chmodSync(gitDir, 0o700);
-      if (!isPrivateDir(gitDir)) {
-        throw new Error(
-          `refusing to use unsafe wiki cache .git directory: ${gitDir}`,
-        );
-      }
+      fs.rmSync(dir, {recursive: true, force: true});
+      cloneWikiFresh(dir, remote, gitDir);
     }
   } else {
-    if (pathExists(dir)) {
-      assertSafeWindowsDir(dir);
-    } else {
-      fs.mkdirSync(dir, {recursive: true});
-    }
-    if (pathExists(gitDir)) {
-      assertSafeWindowsDir(gitDir);
-      git(dir, 'remote', 'set-url', 'origin', remote);
-      git(dir, 'fetch', '--depth', '1', 'origin', WIKI_BRANCH);
-    } else {
-      git(
-        path.dirname(dir),
-        'clone',
-        '--depth',
-        '1',
-        '--branch',
-        WIKI_BRANCH,
-        remote,
-        dir,
-      );
-    }
+    cloneWikiFresh(dir, remote, gitDir);
   }
   git(dir, 'checkout', '-B', WIKI_BRANCH, `origin/${WIKI_BRANCH}`);
   git(dir, 'reset', '--hard', `origin/${WIKI_BRANCH}`);

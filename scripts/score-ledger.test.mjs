@@ -90,7 +90,9 @@ const entry = (over = {}) => ({
 
 const withBlocks = (...blocks) => ({
   count: blocks.length,
-  open: blocks.map(b => (typeof b === 'string' ? {id: b, summary: b, issue: null} : b)),
+  open: blocks.map(b =>
+    typeof b === 'string' ? {id: b, summary: b, issue: null} : b,
+  ),
 });
 
 // ---------------------------------------------------------------------------
@@ -146,7 +148,11 @@ describe('the ratchet', () => {
       entry({
         score: 88,
         grade: 'C',
-        blocks: withBlocks('A11', {id: 'T6', summary: 'elevation is unthemeable', issue: 99}),
+        blocks: withBlocks('A11', {
+          id: 'T6',
+          summary: 'elevation is unthemeable',
+          issue: 99,
+        }),
       }),
     );
     expect(r.verdict).toBe('fail');
@@ -168,8 +174,18 @@ describe('the ratchet', () => {
   it('fails when the BLOCK count rises with no named id — the count is the authority', () => {
     const r = compareEntry(
       'Tooltip',
-      entry({blocks: {count: 4, open: [{id: 'A8', summary: 'no touch path', issue: 3885}]}}),
-      entry({blocks: {count: 5, open: [{id: 'A8', summary: 'no touch path', issue: 3885}]}}),
+      entry({
+        blocks: {
+          count: 4,
+          open: [{id: 'A8', summary: 'no touch path', issue: 3885}],
+        },
+      }),
+      entry({
+        blocks: {
+          count: 5,
+          open: [{id: 'A8', summary: 'no touch path', issue: 3885}],
+        },
+      }),
     );
     expect(r.verdict).toBe('fail');
     expect(r.reason).toMatch(/count rose 4 -> 5/);
@@ -183,7 +199,9 @@ describe('the ratchet', () => {
     );
     expect(r.verdict).toBe('incomparable');
     expect(r.verdict).not.toBe('fail');
-    expect(r.reason).toMatch(/incomparable — rubric version changed \(1\.1 -> 1\.2\)/);
+    expect(r.reason).toMatch(
+      /incomparable — rubric version changed \(1\.1 -> 1\.2\)/,
+    );
     expect(r.reason).toMatch(/re-audit/);
   });
 
@@ -197,9 +215,14 @@ describe('the ratchet', () => {
   });
 
   it('runRatchet fails the run when any component regressed', () => {
-    const base = {components: [entry({component: 'Button'}), entry({component: 'Badge'})]};
+    const base = {
+      components: [entry({component: 'Button'}), entry({component: 'Badge'})],
+    };
     const head = {
-      components: [entry({component: 'Button'}), entry({component: 'Badge', score: 10})],
+      components: [
+        entry({component: 'Button'}),
+        entry({component: 'Badge', score: 10}),
+      ],
     };
     const {results, failed} = runRatchet(['Button', 'Badge'], base, head);
     expect(failed).toBe(true);
@@ -208,7 +231,11 @@ describe('the ratchet', () => {
   });
 
   it('runRatchet passes when a touched component is absent from both ledgers', () => {
-    const {failed, results} = runRatchet(['Toast'], {components: []}, {components: []});
+    const {failed, results} = runRatchet(
+      ['Toast'],
+      {components: []},
+      {components: []},
+    );
     expect(failed).toBe(false);
     expect(results[0].verdict).toBe('pass');
   });
@@ -239,9 +266,16 @@ describe('a component is a package AND a name', () => {
       ],
     };
     const {results} = runRatchet(['Shared'], base, head, duplicateRoster);
-    expect(results.map(r => r.component).sort()).toEqual(['core/Shared', 'lab/Shared']);
-    expect(results.find(r => r.component === 'core/Shared').verdict).toBe('pass');
-    expect(results.find(r => r.component === 'lab/Shared').verdict).toBe('fail');
+    expect(results.map(r => r.component).sort()).toEqual([
+      'core/Shared',
+      'lab/Shared',
+    ]);
+    expect(results.find(r => r.component === 'core/Shared').verdict).toBe(
+      'pass',
+    );
+    expect(results.find(r => r.component === 'lab/Shared').verdict).toBe(
+      'fail',
+    );
   });
 
   it('gives each roster row a package-qualified id', () => {
@@ -255,7 +289,9 @@ describe('a component is a package AND a name', () => {
 
 describe('loadLedger never throws', () => {
   it('reports an unreadable path instead of throwing, so CI can pass with a warning', async () => {
-    const {ledger, error} = await loadLedger('/nonexistent/component-scores.json');
+    const {ledger, error} = await loadLedger(
+      '/nonexistent/component-scores.json',
+    );
     expect(ledger).toBeNull();
     expect(error).toMatch(/component-scores\.json/);
   });
@@ -276,7 +312,10 @@ describe('loadLedger never throws', () => {
       fs.mkdtempSync(path.join(TEMP_ROOT, 'ledger-')),
       'l.json',
     );
-    fs.writeFileSync(file, JSON.stringify({ledgerVersion: 1, components: [entry()]}));
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ledgerVersion: 1, components: [entry()]}),
+    );
     const {ledger, error} = await loadLedger(file);
     expect(error).toBeNull();
     expect(ledger.components).toHaveLength(1);
@@ -318,7 +357,7 @@ describe('the ledger fetch is bounded', () => {
     }
   });
 
-  it('defaults to a bounded timeout rather than undici\'s minutes', () => {
+  it("defaults to a bounded timeout rather than undici's minutes", () => {
     expect(LEDGER_FETCH_TIMEOUT_MS).toBeGreaterThan(0);
     expect(LEDGER_FETCH_TIMEOUT_MS).toBeLessThanOrEqual(30_000);
   });
@@ -414,7 +453,9 @@ describe('the flat-package component predicate', () => {
   });
 
   it('returns nothing for a src dir that does not exist', () => {
-    expect(flatPackageComponents(path.join(REPO_ROOT, 'packages/nope/src'))).toEqual([]);
+    expect(
+      flatPackageComponents(path.join(REPO_ROOT, 'packages/nope/src')),
+    ).toEqual([]);
   });
 });
 
@@ -477,7 +518,12 @@ describe('roster, queue and stats', () => {
       component: 'Beta',
       package: 'core',
       live: true,
-      entry: entry({component: 'Beta', score: 80, grade: 'B', lastAudited: '2026-07-01'}),
+      entry: entry({
+        component: 'Beta',
+        score: 80,
+        grade: 'B',
+        lastAudited: '2026-07-01',
+      }),
     },
     {
       component: 'Gamma',
@@ -543,7 +589,10 @@ describe('recording a scorecard', () => {
     rubricVersion: '1.2',
     mode: 'O',
     commit: 'dccdabea0b',
-    blocks: {count: 1, open: [{id: 'A18', summary: 'baseline entries silence axe'}]},
+    blocks: {
+      count: 1,
+      open: [{id: 'A18', summary: 'baseline entries silence axe'}],
+    },
   };
 
   it('derives the grade, applying the open-BLOCK cap', () => {
@@ -560,19 +609,31 @@ describe('recording a scorecard', () => {
 
   it('rejects a grade that contradicts the score', () => {
     expect(() =>
-      applyScorecard(null, {...card, grade: 'A'}, {component: 'Badge', pkg: 'core'}),
+      applyScorecard(
+        null,
+        {...card, grade: 'A'},
+        {component: 'Badge', pkg: 'core'},
+      ),
     ).toThrow(/contradicts score/);
   });
 
   it('rejects an unknown field rather than storing it silently', () => {
     expect(() =>
-      applyScorecard(null, {...card, sore: 74}, {component: 'Badge', pkg: 'core'}),
+      applyScorecard(
+        null,
+        {...card, sore: 74},
+        {component: 'Badge', pkg: 'core'},
+      ),
     ).toThrow(/unknown scorecard field\(s\): sore/);
   });
 
   it('rejects an unknown section id and an unknown section state', () => {
     expect(() =>
-      applyScorecard(null, {...card, sections: {a11yy: {score: 3}}}, {component: 'B', pkg: 'core'}),
+      applyScorecard(
+        null,
+        {...card, sections: {a11yy: {score: 3}}},
+        {component: 'B', pkg: 'core'},
+      ),
     ).toThrow(/unknown section id/);
     expect(() =>
       applyScorecard(
@@ -596,7 +657,16 @@ describe('recording a scorecard', () => {
     expect(() =>
       applyScorecard(
         null,
-        {...card, blocks: {count: 1, open: [{id: 'A1', summary: 'x'}, {id: 'A2', summary: 'y'}]}},
+        {
+          ...card,
+          blocks: {
+            count: 1,
+            open: [
+              {id: 'A1', summary: 'x'},
+              {id: 'A2', summary: 'y'},
+            ],
+          },
+        },
         {component: 'B', pkg: 'core'},
       ),
     ).toThrow(/BLOCKs listed but blocks.count is 1/);
@@ -606,7 +676,13 @@ describe('recording a scorecard', () => {
     expect(() =>
       applyScorecard(
         null,
-        {...card, blocks: [{id: 'A5', summary: 'x'}, {id: 'A6', summary: 'y'}]},
+        {
+          ...card,
+          blocks: [
+            {id: 'A5', summary: 'x'},
+            {id: 'A6', summary: 'y'},
+          ],
+        },
         {component: 'B', pkg: 'core'},
       ),
     ).toThrow(/blocks must be \{count, open: \[\.\.\.\]\}/);
@@ -627,7 +703,13 @@ describe('recording a scorecard', () => {
   });
 
   it('rejects a blocks object missing count or open', () => {
-    for (const blocks of [{open: []}, {count: 0}, {count: '0', open: []}, null, 'none']) {
+    for (const blocks of [
+      {open: []},
+      {count: 0},
+      {count: '0', open: []},
+      null,
+      'none',
+    ]) {
       expect(() =>
         applyScorecard(null, {...card, blocks}, {component: 'B', pkg: 'core'}),
       ).toThrow(/blocks must be/);
@@ -636,7 +718,11 @@ describe('recording a scorecard', () => {
 
   it('refuses to store an unaudited row — an unaudited component simply has none', () => {
     expect(() =>
-      applyScorecard(null, {...card, status: 'unaudited'}, {component: 'B', pkg: 'core'}),
+      applyScorecard(
+        null,
+        {...card, status: 'unaudited'},
+        {component: 'B', pkg: 'core'},
+      ),
     ).toThrow(/audited components only/);
   });
 
@@ -660,7 +746,11 @@ describe('recording a scorecard', () => {
       'not an array',
     ]) {
       expect(() =>
-        applyScorecard(null, {...card, evidence}, {component: 'B', pkg: 'core'}),
+        applyScorecard(
+          null,
+          {...card, evidence},
+          {component: 'B', pkg: 'core'},
+        ),
       ).toThrow(/evidence must be/);
     }
   });
@@ -673,7 +763,11 @@ describe('recording a scorecard', () => {
         evidence: [
           {label: 'bare label'},
           {label: 'with a path', path: 'packages/core/src/Badge/Badge.tsx'},
-          {label: 'with both', path: 'https://example.com/x.png', note: 'measured'},
+          {
+            label: 'with both',
+            path: 'https://example.com/x.png',
+            note: 'measured',
+          },
         ],
       },
       {component: 'B', pkg: 'core'},
@@ -685,8 +779,8 @@ describe('recording a scorecard', () => {
     for (const field of ['rubricVersion', 'lastAudited', 'mode']) {
       const partial = {...card};
       delete partial[field];
-      expect(() =>
-        applyScorecard(null, partial, {component: 'B', pkg: 'core'}),
+      expect(
+        () => applyScorecard(null, partial, {component: 'B', pkg: 'core'}),
         field,
       ).toThrow(new RegExp(field));
     }
@@ -704,11 +798,23 @@ describe('audit mode contract', () => {
   };
 
   it('normalizes canonical and legacy mode spellings', () => {
-    expect(auditModePolicy('N')).toMatchObject({code: 'N', filesBlockIssues: false});
+    expect(auditModePolicy('N')).toMatchObject({
+      code: 'N',
+      filesBlockIssues: false,
+    });
     expect(auditModePolicy('nightly')).toMatchObject({code: 'N'});
-    expect(auditModePolicy('grading')).toMatchObject({code: 'O', filesBlockIssues: true});
-    expect(auditModePolicy('promotion')).toMatchObject({code: 'P', filesBlockIssues: true});
-    expect(auditModePolicy('review')).toMatchObject({code: 'R', filesBlockIssues: false});
+    expect(auditModePolicy('grading')).toMatchObject({
+      code: 'O',
+      filesBlockIssues: true,
+    });
+    expect(auditModePolicy('promotion')).toMatchObject({
+      code: 'P',
+      filesBlockIssues: true,
+    });
+    expect(auditModePolicy('review')).toMatchObject({
+      code: 'R',
+      filesBlockIssues: false,
+    });
     expect(auditModePolicy('invented')).toBeNull();
   });
 
@@ -732,7 +838,9 @@ describe('audit mode contract', () => {
     const component = AUDIT_PROMPT.indexOf(
       '1. start from the nearest current component contract',
     );
-    const modules = AUDIT_PROMPT.indexOf('applicable current\n   public module contract');
+    const modules = AUDIT_PROMPT.indexOf(
+      'applicable current\n   public module contract',
+    );
     const familyDesign = AUDIT_PROMPT.indexOf(
       '2. follow their applicable links to current family and design requirements',
     );
@@ -868,13 +976,21 @@ describe('issue plumbing', () => {
     expect(blockLink({id: 'A8', summary: 'x', issue: 3885})).toContain(
       'https://github.com/meta/astryx/issues/3885',
     );
-    expect(blockLink({id: 'A8', summary: 'x', issue: null})).toContain('no issue filed');
+    expect(blockLink({id: 'A8', summary: 'x', issue: null})).toContain(
+      'no issue filed',
+    );
   });
 
   it('writes an issue body that stands on its own', () => {
     const body = issueBody(
       'Button',
-      entry({mode: 'O', rubricVersion: '1.2', commit: 'dccdabea0b', score: 62.6, grade: 'D'}),
+      entry({
+        mode: 'O',
+        rubricVersion: '1.2',
+        commit: 'dccdabea0b',
+        score: 62.6,
+        grade: 'D',
+      }),
       {
         id: 'T6',
         section: '§2 Theming & token integrity',
@@ -908,7 +1024,11 @@ describe('issue plumbing', () => {
 const SCRIPT = path.join(REPO_ROOT, 'scripts', 'score-ledger.mjs');
 
 const git = (cwd, ...argv) =>
-  execFileSync('git', argv, {cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']}).trim();
+  execFileSync('git', argv, {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
 
 /** Run the CLI and capture everything, exit code included. */
 function cli(argv, {cwd = REPO_ROOT, input, env} = {}) {
@@ -957,10 +1077,19 @@ function makeWiki(seedLedger) {
   const clone = path.join(root, 'clone');
 
   const ledger = `${JSON.stringify(seedLedger, null, 2)}\n`;
-  const seed = {ref: 'refs/heads/master', message: 'seed', files: {'component-scores.json': ledger}};
+  const seed = {
+    ref: 'refs/heads/master',
+    message: 'seed',
+    files: {'component-scores.json': ledger},
+  };
   createRepository(bare, [seed], {bare: true, branch: 'master'});
   // The clone's own config names who commits there.
-  const identity = ['-c', 'user.name=Ledger Test', '-c', 'user.email=ledger-test@example.com'];
+  const identity = [
+    '-c',
+    'user.name=Ledger Test',
+    '-c',
+    'user.email=ledger-test@example.com',
+  ];
   git(root, 'clone', ...identity, '--depth', '1', `file://${bare}`, clone);
   return {root, bare, clone, ledger: path.join(clone, 'component-scores.json')};
 }
@@ -988,10 +1117,15 @@ describe('the commit message', () => {
 
   it('puts the regression reason in the body, with the numbers it moved from', () => {
     const {subject, body} = commitMessage(entry({score: 55, grade: 'F'}), {
-      regression: {reason: 'rescored under a stricter reading of A8', from: {score: 70, blocks: 1}},
+      regression: {
+        reason: 'rescored under a stricter reading of A8',
+        from: {score: 70, blocks: 1},
+      },
     });
     expect(subject).toBe('scores: Button F (55.0), rubric 1.2');
-    expect(body).toContain('Regression allowed: rescored under a stricter reading of A8');
+    expect(body).toContain(
+      'Regression allowed: rescored under a stricter reading of A8',
+    );
     expect(body).toContain('Score 70.0 → 55.0');
   });
 });
@@ -1001,7 +1135,9 @@ describe('wiki URLs', () => {
     expect(repoFromWikiRemote('https://github.com/meta/astryx.wiki.git')).toBe(
       'meta/astryx',
     );
-    expect(repoFromWikiRemote('git@github.com:meta/astryx.wiki.git')).toBe('meta/astryx');
+    expect(repoFromWikiRemote('git@github.com:meta/astryx.wiki.git')).toBe(
+      'meta/astryx',
+    );
   });
 
   it('builds a commit URL GitHub actually serves', () => {
@@ -1014,11 +1150,16 @@ describe('wiki URLs', () => {
 describe('--record', () => {
   it('reads the scorecard from stdin with --from -, so an agent needs no temp file', () => {
     const wiki = makeWiki(ledgerWith());
-    const r = cli(['--record', 'Button', '--from', '-', '--ledger', wiki.ledger], {
-      input: JSON.stringify(scorecard()),
-    });
+    const r = cli(
+      ['--record', 'Button', '--from', '-', '--ledger', wiki.ledger],
+      {
+        input: JSON.stringify(scorecard()),
+      },
+    );
     expect(r.code).toBe(0);
-    const row = readLedger(wiki.ledger).components.find(c => c.component === 'Button');
+    const row = readLedger(wiki.ledger).components.find(
+      c => c.component === 'Button',
+    );
     expect(row).toMatchObject({package: 'core', grade: 'B', score: 81});
   });
 
@@ -1026,9 +1167,12 @@ describe('--record', () => {
     const seeded = ledgerWith(entry({score: 90, grade: 'A'}));
     const wiki = makeWiki(seeded);
     const before = fs.readFileSync(wiki.ledger, 'utf8');
-    const r = cli(['--record', 'Button', '--from', '-', '--ledger', wiki.ledger], {
-      input: JSON.stringify(scorecard({score: 70})),
-    });
+    const r = cli(
+      ['--record', 'Button', '--from', '-', '--ledger', wiki.ledger],
+      {
+        input: JSON.stringify(scorecard({score: 70})),
+      },
+    );
     expect(r.code).toBe(1);
     expect(r.out).toContain('refusing');
     expect(fs.readFileSync(wiki.ledger, 'utf8')).toBe(before);
@@ -1036,14 +1180,23 @@ describe('--record', () => {
 
   it('records the reason on the row when a regression is allowed', () => {
     const wiki = makeWiki(ledgerWith(entry({score: 90, grade: 'A'})));
-    const r = cli([
-      '--record', 'Button',
-      '--from', '-',
-      '--ledger', wiki.ledger,
-      '--allow-regression', 'rescored under v1.2 §5 split',
-    ], {input: JSON.stringify(scorecard({score: 70}))});
+    const r = cli(
+      [
+        '--record',
+        'Button',
+        '--from',
+        '-',
+        '--ledger',
+        wiki.ledger,
+        '--allow-regression',
+        'rescored under v1.2 §5 split',
+      ],
+      {input: JSON.stringify(scorecard({score: 70}))},
+    );
     expect(r.code).toBe(0);
-    const row = readLedger(wiki.ledger).components.find(c => c.component === 'Button');
+    const row = readLedger(wiki.ledger).components.find(
+      c => c.component === 'Button',
+    );
     expect(row.regression.reason).toBe('rescored under v1.2 §5 split');
     expect(row.regression.from).toEqual({score: 90, blocks: 0});
   });
@@ -1055,11 +1208,16 @@ describe('--record', () => {
    * a 30 and pushed, in exactly this way, while testing.
    */
   it('still demands a reason when the rubric version changed and the numbers fell', () => {
-    const wiki = makeWiki(ledgerWith(entry({score: 74.2, grade: 'C', rubricVersion: '1.1'})));
+    const wiki = makeWiki(
+      ledgerWith(entry({score: 74.2, grade: 'C', rubricVersion: '1.1'})),
+    );
     const before = fs.readFileSync(wiki.ledger, 'utf8');
-    const r = cli(['--record', 'Button', '--from', '-', '--ledger', wiki.ledger], {
-      input: JSON.stringify(scorecard({score: 30, rubricVersion: '1.2'})),
-    });
+    const r = cli(
+      ['--record', 'Button', '--from', '-', '--ledger', wiki.ledger],
+      {
+        input: JSON.stringify(scorecard({score: 30, rubricVersion: '1.2'})),
+      },
+    );
     expect(r.code).toBe(1);
     expect(r.out).toContain('refusing');
     expect(r.out).toContain('the numbers went down');
@@ -1067,31 +1225,60 @@ describe('--record', () => {
   });
 
   it('lets a rubric-version RE-SCORE through when the reason is given', () => {
-    const wiki = makeWiki(ledgerWith(entry({score: 74.2, grade: 'C', rubricVersion: '1.1'})));
-    const r = cli([
-      '--record', 'Button', '--from', '-', '--ledger', wiki.ledger,
-      '--allow-regression', 're-audited under v1.2, which splits §5',
-    ], {input: JSON.stringify(scorecard({score: 30, rubricVersion: '1.2'}))});
+    const wiki = makeWiki(
+      ledgerWith(entry({score: 74.2, grade: 'C', rubricVersion: '1.1'})),
+    );
+    const r = cli(
+      [
+        '--record',
+        'Button',
+        '--from',
+        '-',
+        '--ledger',
+        wiki.ledger,
+        '--allow-regression',
+        're-audited under v1.2, which splits §5',
+      ],
+      {input: JSON.stringify(scorecard({score: 30, rubricVersion: '1.2'}))},
+    );
     expect(r.code).toBe(0);
-    const row = readLedger(wiki.ledger).components.find(c => c.component === 'Button');
+    const row = readLedger(wiki.ledger).components.find(
+      c => c.component === 'Button',
+    );
     expect(row.regression.from).toEqual({score: 74.2, blocks: 0});
   });
 
   it('does not demand a reason when a version change IMPROVES the numbers', () => {
-    const wiki = makeWiki(ledgerWith(entry({score: 60, grade: 'D', rubricVersion: '1.1'})));
-    const r = cli(['--record', 'Button', '--from', '-', '--ledger', wiki.ledger], {
-      input: JSON.stringify(scorecard({score: 81, rubricVersion: '1.2'})),
-    });
+    const wiki = makeWiki(
+      ledgerWith(entry({score: 60, grade: 'D', rubricVersion: '1.1'})),
+    );
+    const r = cli(
+      ['--record', 'Button', '--from', '-', '--ledger', wiki.ledger],
+      {
+        input: JSON.stringify(scorecard({score: 81, rubricVersion: '1.2'})),
+      },
+    );
     expect(r.code).toBe(0);
-    const row = readLedger(wiki.ledger).components.find(c => c.component === 'Button');
+    const row = readLedger(wiki.ledger).components.find(
+      c => c.component === 'Button',
+    );
     expect(row.regression).toBeUndefined();
   });
 
   it('rejects a bare --allow-regression — the reason is the point', () => {
     const wiki = makeWiki(ledgerWith(entry({score: 90, grade: 'A'})));
-    const r = cli([
-      '--record', 'Button', '--from', '-', '--ledger', wiki.ledger, '--allow-regression',
-    ], {input: JSON.stringify(scorecard({score: 70}))});
+    const r = cli(
+      [
+        '--record',
+        'Button',
+        '--from',
+        '-',
+        '--ledger',
+        wiki.ledger,
+        '--allow-regression',
+      ],
+      {input: JSON.stringify(scorecard({score: 70}))},
+    );
     expect(r.code).toBe(1);
     expect(r.out).toContain('needs a reason');
   });
@@ -1099,9 +1286,20 @@ describe('--record', () => {
   it('--dry-run prints the diff and the commit message and changes nothing', () => {
     const wiki = makeWiki(ledgerWith());
     const before = fs.readFileSync(wiki.ledger, 'utf8');
-    const r = cli(['--record', 'Button', '--from', '-', '--ledger', wiki.ledger, '--dry-run'], {
-      input: JSON.stringify(scorecard()),
-    });
+    const r = cli(
+      [
+        '--record',
+        'Button',
+        '--from',
+        '-',
+        '--ledger',
+        wiki.ledger,
+        '--dry-run',
+      ],
+      {
+        input: JSON.stringify(scorecard()),
+      },
+    );
     expect(r.code).toBe(0);
     expect(r.out).toContain('--- a/component-scores.json');
     expect(r.out).toContain('+      "component": "Button"');
@@ -1111,21 +1309,26 @@ describe('--record', () => {
   });
 
   it('without --push or --ledger it says how to write, rather than guessing', () => {
-    const r = cli(['--record', 'Button', '--from', '-'], {input: JSON.stringify(scorecard())});
+    const r = cli(['--record', 'Button', '--from', '-'], {
+      input: JSON.stringify(scorecard()),
+    });
     expect(r.code).toBe(1);
     expect(r.out).toContain('--push');
   });
 
   it('keeps Night Watch BLOCKs on the ledger without a filing warning', () => {
     const wiki = makeWiki(ledgerWith());
-    const r = cli(['--record', 'Button', '--from', '-', '--ledger', wiki.ledger], {
-      input: JSON.stringify(
-        scorecard({
-          mode: 'N',
-          blocks: withBlocks({id: 'A8', summary: 'touch path is missing'}),
-        }),
-      ),
-    });
+    const r = cli(
+      ['--record', 'Button', '--from', '-', '--ledger', wiki.ledger],
+      {
+        input: JSON.stringify(
+          scorecard({
+            mode: 'N',
+            blocks: withBlocks({id: 'A8', summary: 'touch path is missing'}),
+          }),
+        ),
+      },
+    );
     expect(r.code).toBe(0);
     expect(r.out).toContain('Night Watch mode keeps 1 unresolved BLOCK');
     expect(r.out).not.toContain('::warning::');
@@ -1134,14 +1337,17 @@ describe('--record', () => {
 
   it.each(['O', 'P'])('warns mode %s to file each unlinked BLOCK', mode => {
     const wiki = makeWiki(ledgerWith());
-    const r = cli(['--record', 'Button', '--from', '-', '--ledger', wiki.ledger], {
-      input: JSON.stringify(
-        scorecard({
-          mode,
-          blocks: withBlocks({id: 'A8', summary: 'touch path is missing'}),
-        }),
-      ),
-    });
+    const r = cli(
+      ['--record', 'Button', '--from', '-', '--ledger', wiki.ledger],
+      {
+        input: JSON.stringify(
+          scorecard({
+            mode,
+            blocks: withBlocks({id: 'A8', summary: 'touch path is missing'}),
+          }),
+        ),
+      },
+    );
     expect(r.code).toBe(0);
     expect(r.out).toContain('::warning::score-ledger');
     expect(r.out).toContain('--file-issues Button --push');
@@ -1154,7 +1360,10 @@ describe('--file-issues audit modes', () => {
     ['R', 'Only grading (O) and promotion (P)'],
   ])('refuses mode %s before filing or changing the ledger', (mode, reason) => {
     const seeded = ledgerWith(
-      entry({mode, blocks: withBlocks({id: 'A8', summary: 'touch path is missing'})}),
+      entry({
+        mode,
+        blocks: withBlocks({id: 'A8', summary: 'touch path is missing'}),
+      }),
     );
     const wiki = makeWiki(seeded);
     const before = fs.readFileSync(wiki.ledger, 'utf8');
@@ -1171,34 +1380,45 @@ describe('--file-issues audit modes', () => {
     expect(fs.readFileSync(wiki.ledger, 'utf8')).toBe(before);
   });
 
-  it.each(['O', 'P'])('allows mode %s to preview one issue per open BLOCK', mode => {
-    const wiki = makeWiki(
-      ledgerWith(
-        entry({mode, blocks: withBlocks({id: 'A8', summary: 'touch path is missing'})}),
-      ),
-    );
-    const r = cli([
-      '--file-issues',
-      'Button',
-      '--ledger',
-      wiki.ledger,
-      '--dry-run',
-    ]);
-    expect(r.code).toBe(0);
-    expect(r.out).toContain('--- would file ---');
-    expect(r.out).toContain('[audit] Button: touch path is missing');
-  });
+  it.each(['O', 'P'])(
+    'allows mode %s to preview one issue per open BLOCK',
+    mode => {
+      const wiki = makeWiki(
+        ledgerWith(
+          entry({
+            mode,
+            blocks: withBlocks({id: 'A8', summary: 'touch path is missing'}),
+          }),
+        ),
+      );
+      const r = cli([
+        '--file-issues',
+        'Button',
+        '--ledger',
+        wiki.ledger,
+        '--dry-run',
+      ]);
+      expect(r.code).toBe(0);
+      expect(r.out).toContain('--- would file ---');
+      expect(r.out).toContain('[audit] Button: touch path is missing');
+    },
+  );
 });
 
 describe('--record --push', () => {
   it('commits and pushes in one command, and prints the commit URL', () => {
     const wiki = makeWiki(ledgerWith());
-    const r = cli(['--record', 'Button', '--from', '-', '--ledger', wiki.ledger, '--push'], {
-      input: JSON.stringify(scorecard()),
-    });
+    const r = cli(
+      ['--record', 'Button', '--from', '-', '--ledger', wiki.ledger, '--push'],
+      {
+        input: JSON.stringify(scorecard()),
+      },
+    );
     expect(r.code).toBe(0);
     expect(r.out).toContain('/wiki/_compare/');
-    expect(remoteLedger(wiki.bare).components.map(c => c.component)).toEqual(['Button']);
+    expect(remoteLedger(wiki.bare).components.map(c => c.component)).toEqual([
+      'Button',
+    ]);
     expect(git(wiki.clone, 'log', '-1', '--format=%s')).toBe(
       'scores: Button B (81.0), rubric 1.2',
     );
@@ -1207,33 +1427,51 @@ describe('--record --push', () => {
   it('pushes nothing when the apply is not clean', () => {
     const wiki = makeWiki(ledgerWith(entry({score: 90, grade: 'A'})));
     const head = git(wiki.bare, 'rev-parse', 'master');
-    const r = cli(['--record', 'Button', '--from', '-', '--ledger', wiki.ledger, '--push'], {
-      input: JSON.stringify(scorecard({score: 70})),
-    });
+    const r = cli(
+      ['--record', 'Button', '--from', '-', '--ledger', wiki.ledger, '--push'],
+      {
+        input: JSON.stringify(scorecard({score: 70})),
+      },
+    );
     expect(r.code).toBe(1);
     expect(git(wiki.bare, 'rev-parse', 'master')).toBe(head);
   });
 
   it('carries the regression reason into the commit message', () => {
     const wiki = makeWiki(ledgerWith(entry({score: 90, grade: 'A'})));
-    const r = cli([
-      '--record', 'Button', '--from', '-', '--ledger', wiki.ledger, '--push',
-      '--allow-regression', 'A8 was scored too kindly in the calibration pass',
-    ], {input: JSON.stringify(scorecard({score: 70}))});
+    const r = cli(
+      [
+        '--record',
+        'Button',
+        '--from',
+        '-',
+        '--ledger',
+        wiki.ledger,
+        '--push',
+        '--allow-regression',
+        'A8 was scored too kindly in the calibration pass',
+      ],
+      {input: JSON.stringify(scorecard({score: 70}))},
+    );
     expect(r.code).toBe(0);
     const message = git(wiki.clone, 'log', '-1', '--format=%B');
     expect(message).toContain('scores: Button C (70.0), rubric 1.2');
-    expect(message).toContain('A8 was scored too kindly in the calibration pass');
+    expect(message).toContain(
+      'A8 was scored too kindly in the calibration pass',
+    );
   });
 
   it('refuses to commit with no git identity', () => {
     const wiki = makeWiki(ledgerWith());
     git(wiki.clone, 'config', '--unset', 'user.name');
     git(wiki.clone, 'config', '--unset', 'user.email');
-    const r = cli(['--record', 'Button', '--from', '-', '--ledger', wiki.ledger, '--push'], {
-      input: JSON.stringify(scorecard()),
-      env: {GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null'},
-    });
+    const r = cli(
+      ['--record', 'Button', '--from', '-', '--ledger', wiki.ledger, '--push'],
+      {
+        input: JSON.stringify(scorecard()),
+        env: {GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null'},
+      },
+    );
     expect(r.code).toBe(1);
     expect(r.out).toContain('no git identity');
   });
@@ -1241,9 +1479,12 @@ describe('--record --push', () => {
   it('refuses to sweep unrelated wiki edits into the commit', () => {
     const wiki = makeWiki(ledgerWith());
     fs.writeFileSync(path.join(wiki.clone, 'Home.md'), 'half-finished edit\n');
-    const r = cli(['--record', 'Button', '--from', '-', '--ledger', wiki.ledger, '--push'], {
-      input: JSON.stringify(scorecard()),
-    });
+    const r = cli(
+      ['--record', 'Button', '--from', '-', '--ledger', wiki.ledger, '--push'],
+      {
+        input: JSON.stringify(scorecard()),
+      },
+    );
     expect(r.code).toBe(1);
     expect(r.out).toContain('unrelated changes');
   });
@@ -1256,7 +1497,12 @@ describe('--record --push', () => {
   it('re-applies onto the winner and keeps both records when two agents race', () => {
     const wiki = makeWiki(ledgerWith());
     const competing = ledgerWith(
-      entry({component: 'Badge', score: 74.2, grade: 'C', lastAudited: '2026-08-09'}),
+      entry({
+        component: 'Badge',
+        score: 74.2,
+        grade: 'C',
+        lastAudited: '2026-08-09',
+      }),
     );
     const competingFile = path.join(wiki.root, 'competing.json');
     fs.writeFileSync(competingFile, `${JSON.stringify(competing, null, 2)}\n`);
@@ -1285,15 +1531,19 @@ describe('--record --push', () => {
     );
     fs.chmodSync(hook, 0o755);
 
-    const r = cli(['--record', 'Button', '--from', '-', '--ledger', wiki.ledger, '--push'], {
-      input: JSON.stringify(scorecard()),
-    });
+    const r = cli(
+      ['--record', 'Button', '--from', '-', '--ledger', wiki.ledger, '--push'],
+      {
+        input: JSON.stringify(scorecard()),
+      },
+    );
     expect(r.code).toBe(0);
     expect(r.out).toContain('retrying once');
-    expect(remoteLedger(wiki.bare).components.map(c => c.component).sort()).toEqual([
-      'Badge',
-      'Button',
-    ]);
+    expect(
+      remoteLedger(wiki.bare)
+        .components.map(c => c.component)
+        .sort(),
+    ).toEqual(['Badge', 'Button']);
   });
 });
 
@@ -1307,9 +1557,12 @@ describe('the generated table is gone', () => {
 
   it('recording writes the JSON and nothing beside it', () => {
     const wiki = makeWiki(ledgerWith());
-    const r = cli(['--record', 'Button', '--from', '-', '--ledger', wiki.ledger], {
-      input: JSON.stringify(scorecard()),
-    });
+    const r = cli(
+      ['--record', 'Button', '--from', '-', '--ledger', wiki.ledger],
+      {
+        input: JSON.stringify(scorecard()),
+      },
+    );
     expect(r.code).toBe(0);
     expect(fs.readdirSync(wiki.clone).filter(f => f !== '.git')).toEqual([
       'component-scores.json',
@@ -1324,22 +1577,34 @@ describe('hardening checks', () => {
     const remote = `file://${wiki.bare}`;
 
     ensureWikiClone(cacheDir, remote);
-    expect(fs.existsSync(path.join(cacheDir, 'component-scores.json'))).toBe(true);
+    expect(fs.existsSync(path.join(cacheDir, 'component-scores.json'))).toBe(
+      true,
+    );
 
     const sentinel = path.join(cacheDir, '.git', 'reuse-sentinel');
     fs.writeFileSync(sentinel, 'keep');
     fs.writeFileSync(path.join(cacheDir, 'dirty.txt'), 'leftover');
     ensureWikiClone(cacheDir, remote);
     expect(fs.existsSync(path.join(cacheDir, 'dirty.txt'))).toBe(false);
-    expect(fs.existsSync(sentinel)).toBe(true);
+    if (typeof process.getuid === 'function') {
+      expect(fs.existsSync(sentinel)).toBe(true);
+    } else {
+      expect(fs.existsSync(sentinel)).toBe(false);
+    }
 
     const linkDir = path.join(wiki.root, 'symlink-cache');
-    fs.symlinkSync(cacheDir, linkDir);
+    fs.symlinkSync(
+      cacheDir,
+      linkDir,
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
     expect(() => ensureWikiClone(linkDir, remote)).toThrow(/unsafe wiki cache/);
 
     if (typeof process.getuid === 'function') {
       fs.chmodSync(cacheDir, 0o777);
-      expect(() => ensureWikiClone(cacheDir, remote)).toThrow(/unsafe wiki cache/);
+      expect(() => ensureWikiClone(cacheDir, remote)).toThrow(
+        /unsafe wiki cache/,
+      );
     }
   });
 
@@ -1350,7 +1615,10 @@ describe('hardening checks', () => {
         scorecard({
           score: 70,
           grade: 'C',
-          blocks: {count: 1, open: [{id: 'A8', summary: 'bad issue', issue: 0}]},
+          blocks: {
+            count: 1,
+            open: [{id: 'A8', summary: 'bad issue', issue: 0}],
+          },
         }),
         {component: 'Button', pkg: 'core'},
       ),
@@ -1381,7 +1649,7 @@ describe('hardening checks', () => {
     );
 
     const r = cli(['--file-issues', 'Button', '--ledger', wiki.ledger], {
-      env: {...process.env, PATH: `${bin}:${process.env.PATH}`},
+      env: {PATH: `${bin}:${process.env.PATH}`},
     });
     expect(r.code).toBe(1);
     expect(r.out).toContain('invalid issue number on B2: 0');
