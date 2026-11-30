@@ -587,6 +587,46 @@ describe('Selector', () => {
     expect(screen.getByTestId('option-badge')).toHaveTextContent('Owner');
   });
 
+  it('keeps the option id when a SelectorOption row takes a caller id', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Role"
+        options={[
+          {value: 'admin', label: 'Admin'},
+          {value: 'viewer', label: 'Viewer'},
+        ]}
+        value={undefined}
+        onChange={() => {}}
+        renderOption={option => (
+          <SelectorOption
+            id={`caller-${option.value}`}
+            label={option.label}
+            {...({tabIndex: 0} as unknown as Record<string, never>)}
+          />
+        )}
+      />,
+    );
+
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    await user.keyboard('{ArrowDown}');
+    const options = screen.getAllByRole('option', h);
+    const active = trigger.getAttribute('aria-activedescendant');
+    // The active-descendant reference names the option element, whose id is
+    // the Selector's own; the caller's id sits on the content row inside it.
+    expect(active).not.toBeNull();
+    expect(options.map(option => option.id)).toContain(active);
+    expect(active?.startsWith('caller-')).toBe(false);
+    const row = document.getElementById('caller-admin');
+    expect(row).not.toBeNull();
+    expect(options[0]).toContainElement(row);
+    // A caller tabIndex adds no tab stop inside the listbox.
+    expect(
+      screen.getByRole('listbox', h).querySelectorAll('[tabindex="0"]'),
+    ).toHaveLength(0);
+  });
+
   it('exposes the popup as a listbox, not a modal dialog', () => {
     render(
       <Selector
