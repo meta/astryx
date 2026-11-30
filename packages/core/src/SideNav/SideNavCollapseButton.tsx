@@ -94,8 +94,9 @@ export interface SideNavCollapseButtonProps extends BaseProps<HTMLButtonElement>
 
   /**
    * Accessible name for the icon-only button, used in both states. When
-   * omitted, the button is named "Collapse sidebar" or "Expand sidebar" for
-   * the current state. The label is not shown as text.
+   * omitted, the button takes the translated default name for the current
+   * state ("Collapse sidebar" or "Expand sidebar" in English). The label is
+   * not shown as text.
    */
   label?: string;
 

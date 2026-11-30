@@ -961,8 +961,8 @@ export const SectionEndContent: Story = {
 
 /**
  * A collapse button outside the nav, at the start of the page content. It
- * holds the same controlled `collapsible` config as the SideNav, takes its own
- * `label`, and sets `size`, because no footer row cascades one.
+ * holds the same controlled `collapsible` config as the SideNav and takes its
+ * own `label`. With no footer row to cascade a size, it is `md`.
  */
 function CollapseButtonOutsideDemo() {
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -975,11 +975,7 @@ function CollapseButtonOutsideDemo() {
           <SideNavItem label="Projects" icon={FolderIcon} href="/projects" />
         </SideNavSection>
       </SideNav>
-      <SideNavCollapseButton
-        collapsible={collapsible}
-        label="Navigation"
-        size="md"
-      />
+      <SideNavCollapseButton collapsible={collapsible} label="Toggle sidebar" />
     </div>
   );
 }

@@ -60,7 +60,7 @@ function ControlledOutside({
 }
 
 describe('SideNavCollapseButton', () => {
-  describe('visibility (FR2)', () => {
+  describe('visibility', () => {
     it('renders nothing outside a SideNav when no collapsible config is given', () => {
       render(<SideNavCollapseButton />);
       expect(screen.queryByRole('button')).toBeNull();
@@ -87,7 +87,7 @@ describe('SideNavCollapseButton', () => {
     });
   });
 
-  describe('state source (FR1, ORD1)', () => {
+  describe('state source', () => {
     it('toggles the enclosing SideNav and renames itself for the new state', async () => {
       const user = userEvent.setup();
       render(
@@ -156,15 +156,15 @@ describe('SideNavCollapseButton', () => {
     });
   });
 
-  describe('name and props (FR3, ORD2, AR1)', () => {
+  describe('name and props', () => {
     it('is named by label in both states, and stays icon-only', async () => {
       const user = userEvent.setup();
-      render(<ControlledOutside label="Navigation" />);
-      const button = screen.getByRole('button', {name: 'Navigation'});
-      expect(button).not.toHaveTextContent('Navigation');
+      render(<ControlledOutside label="Toggle sidebar" />);
+      const button = screen.getByRole('button', {name: 'Toggle sidebar'});
+      expect(button).not.toHaveTextContent('Toggle sidebar');
       await user.click(button);
       expect(
-        screen.getByRole('button', {name: 'Navigation'}),
+        screen.getByRole('button', {name: 'Toggle sidebar'}),
       ).toBeInTheDocument();
     });
 
@@ -183,7 +183,7 @@ describe('SideNavCollapseButton', () => {
     });
   });
 
-  describe('click order (FR4)', () => {
+  describe('click order', () => {
     it('runs a caller onClick before the toggle', async () => {
       const user = userEvent.setup();
       const calls: string[] = [];
@@ -214,8 +214,8 @@ describe('SideNavCollapseButton', () => {
     });
   });
 
-  describe('icon (FR5, AV1)', () => {
-    it('draws a decorative chevron by default', () => {
+  describe('icon', () => {
+    it('draws a decorative default icon', () => {
       render(
         <SideNavCollapseButton
           collapsible={{isCollapsed: false, onCollapsedChange: () => {}}}

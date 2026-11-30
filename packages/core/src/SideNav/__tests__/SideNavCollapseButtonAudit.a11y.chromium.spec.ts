@@ -54,6 +54,8 @@ type AuditCase = {
   direction: Direction;
   viewport: Viewport;
   reducedMotion?: 'reduce' | 'no-preference';
+  /** False keeps the page's own transitions, for the motion cases. */
+  still?: boolean;
   forcedColors?: boolean;
   run: (page: Page, check: Check, frame: FrameSink) => Promise<void>;
 };
@@ -76,8 +78,10 @@ interface StorybookPreviewWindow extends Window {
   __STORYBOOK_PREVIEW__?: {currentRender?: {phase?: string}};
 }
 
-async function settle(page: Page) {
-  await holdMotionStill(page);
+async function settle(page: Page, still = true) {
+  if (still) {
+    await holdMotionStill(page);
+  }
   await page.evaluate(async () => document.fonts.ready);
   await page.evaluate(
     async () =>
@@ -142,9 +146,16 @@ async function readToggle(toggle: Locator) {
         width: rect.width,
         height: rect.height,
       },
-      inFooter:
-        button.closest('.astryx-side-nav') != null &&
-        button.closest('[class*="footer" i]') != null,
+      // Class names are hashed in the built Storybook, so the footer row is
+      // found by geometry: the toggle sits in the nav's bottom row.
+      inFooter: (() => {
+        const nav = button.closest('.astryx-side-nav');
+        if (nav == null) {
+          return false;
+        }
+        const navBottom = nav.getBoundingClientRect().bottom;
+        return navBottom - rect.bottom < rect.height * 2;
+      })(),
       iconHidden: icon?.closest('[aria-hidden="true"]') != null,
       mirror: wrapper == null ? null : getComputedStyle(wrapper).transform,
       turn: icon == null ? null : getComputedStyle(icon).transform,
@@ -192,6 +203,18 @@ function checkTarget(check: Check, toggle: Toggle, viewport: Viewport) {
   );
 }
 
+/** A computed transform with its matrix values rounded, so float noise is 0. */
+function rounded(transform: string | null) {
+  const match = /^matrix\((.*)\)$/.exec(transform ?? '');
+  if (match == null) {
+    return transform;
+  }
+  const values = match[1]
+    .split(',')
+    .map(value => Math.round(Number.parseFloat(value) * 1000) / 1000 || 0);
+  return `matrix(${values.join(', ')})`;
+}
+
 function checkChevron(
   check: Check,
   toggle: Toggle,
@@ -200,11 +223,11 @@ function checkChevron(
 ) {
   check(toggle.iconHidden, 'chevron is not decorative');
   check(
-    toggle.mirror === (direction === 'rtl' ? MIRRORED : IDENTITY),
+    rounded(toggle.mirror) === (direction === 'rtl' ? MIRRORED : IDENTITY),
     `mirror ${toggle.mirror} in ${direction}`,
   );
   check(
-    toggle.turn === (isCollapsed ? TURNED : IDENTITY),
+    rounded(toggle.turn) === (isCollapsed ? TURNED : IDENTITY),
     `turn ${toggle.turn} when ${isCollapsed ? 'collapsed' : 'expanded'}`,
   );
 }
@@ -318,7 +341,7 @@ for (const mode of ['light', 'dark'] as const) {
       direction,
       viewport: DESKTOP,
       run: async (page, check, frame) => {
-        const toggle = page.getByRole('button', {name: 'Navigation'});
+        const toggle = page.getByRole('button', {name: 'Toggle sidebar'});
         const rest = await readToggle(toggle);
         check(!rest.inFooter, 'outside toggle is in the nav footer');
         check(rest.text === '', `visible text "${rest.text}"`);
@@ -332,7 +355,7 @@ for (const mode of ['light', 'dark'] as const) {
         await toggle.click();
         await settle(page);
         const collapsed = await readToggle(
-          page.getByRole('button', {name: 'Navigation'}),
+          page.getByRole('button', {name: 'Toggle sidebar'}),
         );
         const widthAfter = await navWidth(page);
         check(
@@ -364,6 +387,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     direction: 'ltr',
     viewport: DESKTOP,
     reducedMotion,
+    still: false,
     run: async (page, check, frame) => {
       const toggle = await readToggle(
         page.getByRole('button', {name: 'Collapse sidebar'}),
@@ -522,7 +546,7 @@ async function runCase(page: Page, item: AuditCase) {
         (window as StorybookPreviewWindow).__STORYBOOK_PREVIEW__?.currentRender
           ?.phase === 'finished',
     );
-    await settle(page);
+    await settle(page, item.still ?? true);
     sensors = await pageSensors(page);
     check(!sensors.storybookError, 'storybook error display');
     check(sensors.mode === item.mode, `mode ${sensors.mode}`);
