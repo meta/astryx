@@ -17,49 +17,56 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import type * as SheetModule from '../Selector/SelectorBottomSheet';
+import type * as MultiSelectorModule from './MultiSelector';
 
-const frameModule = vi.hoisted(() => {
-  let release: () => void = () => {};
-  const released = new Promise<void>(resolve => {
-    release = resolve;
-  });
-  let markReady: () => void = () => {};
-  const ready = new Promise<void>(resolve => {
-    markReady = resolve;
-  });
-  return {
-    requests: 0,
-    released,
-    release: () => release(),
-    ready,
-    markReady: () => markReady(),
-  };
-});
+// Each test gets a frame that no test has loaded yet: `reset` makes a new
+// held load, and `beforeEach` registers the held frame and imports a new copy
+// of MultiSelector, whose loader requests the frame again.
+const frameModule = {
+  requests: 0,
+  released: Promise.resolve(),
+  release: () => {},
+  ready: Promise.resolve(),
+  markReady: () => {},
+  reset() {
+    frameModule.requests = 0;
+    frameModule.released = new Promise<void>(resolve => {
+      frameModule.release = resolve;
+    });
+    frameModule.ready = new Promise<void>(resolve => {
+      frameModule.markReady = resolve;
+    });
+  },
+};
 
-// Counts each load the trigger's intents start, whether or not the frame has
-// loaded already.
-vi.mock('../Selector/SelectorBottomSheet', async importOriginal => {
-  const actual = await importOriginal<typeof SheetModule>();
-  return {
-    ...actual,
-    loadSelectorBottomSheet: vi.fn(actual.loadSelectorBottomSheet),
-  };
-});
-
-vi.mock('../Selector/SelectorBottomSheetFrame', async importOriginal => {
-  frameModule.requests += 1;
-  await frameModule.released;
-  const module = await importOriginal();
-  frameModule.markReady();
-  return module;
-});
-
-import {loadSelectorBottomSheet} from '../Selector/SelectorBottomSheet';
-import {MultiSelector} from './MultiSelector';
+let loadSelectorBottomSheet: (typeof SheetModule)['loadSelectorBottomSheet'];
+let MultiSelector: typeof MultiSelectorModule.MultiSelector;
 
 await vi.importActual('../Selector/SelectorBottomSheetFrame');
 
-beforeEach(() => {
+beforeEach(async () => {
+  frameModule.reset();
+  vi.resetModules();
+  // Counts each load the trigger's intents start, whether or not the frame
+  // has loaded already.
+  vi.doMock('../Selector/SelectorBottomSheet', async importOriginal => {
+    const actual = await importOriginal<typeof SheetModule>();
+    return {
+      ...actual,
+      loadSelectorBottomSheet: vi.fn(actual.loadSelectorBottomSheet),
+    };
+  });
+  vi.doMock('../Selector/SelectorBottomSheetFrame', async importOriginal => {
+    // This case's hold: a load that ends late cannot mark a later case ready.
+    const {released, markReady} = frameModule;
+    frameModule.requests += 1;
+    await released;
+    const module = await importOriginal();
+    markReady();
+    return module;
+  });
+  ({loadSelectorBottomSheet} = await import('../Selector/SelectorBottomSheet'));
+  ({MultiSelector} = await import('./MultiSelector'));
   HTMLDialogElement.prototype.showModal = vi.fn(function (
     this: HTMLDialogElement,
   ) {
@@ -83,8 +90,12 @@ beforeEach(() => {
   );
 });
 
-afterEach(() => {
-  frameModule.release();
+afterEach(async () => {
+  // Settle this case's load, so it cannot end inside the next case.
+  await act(async () => {
+    frameModule.release();
+    await loadSelectorBottomSheet();
+  });
   vi.unstubAllGlobals();
 });
 
@@ -107,11 +118,6 @@ function renderWithTrigger() {
 }
 
 describe('MultiSelector bottom-sheet load', () => {
-  beforeEach(() => {
-    vi.mocked(loadSelectorBottomSheet).mockClear();
-  });
-
-  // First in the file: the frame is still held here, so the open waits for it.
   it('keeps a held open collapsed, naming nothing, until the sheet renders its listbox', async () => {
     const onChange = vi.fn();
     render(
