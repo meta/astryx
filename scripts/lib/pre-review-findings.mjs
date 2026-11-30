@@ -171,8 +171,9 @@ const REGEX_PREFIX_KEYWORD =
  * division: at the start of a line, after an opening/operator punctuation
  * token, or after a keyword that precedes an expression. A `/` after `<`
  * closes a JSX tag, and so does a `/>` after `}` or at the start of a line.
- * After `}`, a `>` other than `=>`, or a `!` written directly after an operand
- * (`size!`, `list[0]!`, `get()!`), a `/` divides or is JSX text.
+ * After `}`, a `>` other than `=>`, or a `!` right after an identifier
+ * character in the Basic Multilingual Plane, `$`, `)` or `]` (`size!`,
+ * `list[0]!`, `get()!`), a `/` divides or is JSX text.
  */
 function canStartRegex(source, index, lineStart) {
   let j = index - 1;
@@ -191,8 +192,8 @@ function canStartRegex(source, index, lineStart) {
   const prev = source[j];
   // `</` closes a JSX tag; a regex never follows a bare `<` in practice.
   if (prev === '<') return false;
-  // `!` written directly after an operand is a non-null assertion, so a `/`
-  // after it divides.
+  // `!` right after an identifier character, `$`, `)` or `]` is a non-null
+  // assertion, so a `/` after it divides.
   if (prev === '!') return !/[\p{ID_Continue}$)\]]/u.test(source[j - 1] ?? '');
   // After `}` a `/` divides, or is JSX text after an expression.
   if (prev === '}') return false;
