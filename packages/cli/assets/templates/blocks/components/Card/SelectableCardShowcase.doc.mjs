@@ -7,7 +7,7 @@ export const doc = {
   name: 'SelectableCard',
   displayName: 'Selectable Card',
   description:
-    'A plan picker with single-select radio behavior. Cards show an accent border when selected.',
+    'An add-on picker where several options can be on at once: each card is a checkbox that toggles on its own, and a selected card shows an accent ring.',
   isReady: true,
   isShowcase: true,
   aspectRatio: 2,

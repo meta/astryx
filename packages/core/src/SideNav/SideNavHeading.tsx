@@ -306,7 +306,10 @@ export interface SideNavHeadingProps extends BaseProps<HTMLDivElement> {
    */
   icon?: ReactNode;
   /**
-   * Custom component to render instead of `<a>`.
+   * Custom component to render instead of `<a>` for the icon link, the
+   * whole-heading link and, with `menu`, the heading link. The superheading
+   * and subheading links, and the heading line when each line is its own
+   * link, use the Link component and do not receive it.
    * Overrides the provider-level default set by LinkProvider.
    * Must accept href, className, style, and children props.
    */
@@ -336,8 +339,9 @@ export interface SideNavHeadingProps extends BaseProps<HTMLDivElement> {
    */
   subheadingHref?: string;
   /**
-   * Content rendered at the trailing edge of the heading row.
-   * Hidden in collapsed mode.
+   * Content rendered at the trailing edge of the heading, after the text
+   * and, with `menu`, after the chevron. With `headingHref` it sits beside
+   * the link, not inside it. Hidden in collapsed mode.
    */
   headerEndContent?: ReactNode;
   /**
