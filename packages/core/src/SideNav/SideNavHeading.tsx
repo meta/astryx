@@ -457,6 +457,7 @@ export function SideNavHeading({
     contentProps,
     menuRef,
     setTriggerEl,
+    onTriggerKeyDown,
     close: closeMenu,
   } = useMenuHover<HTMLDivElement>({
     show: popover.show,
@@ -844,6 +845,7 @@ export function SideNavHeading({
                 props.onClick as
                   React.MouseEventHandler<HTMLButtonElement> | undefined,
               )}
+              onKeyDown={onTriggerKeyDown}
               {...popover.triggerProps}
               {...focusOutlineProps.focusVisible(
                 styles.chevron,
@@ -936,6 +938,7 @@ export function SideNavHeading({
                   props.onClick as
                     React.MouseEventHandler<HTMLButtonElement> | undefined,
                 )}
+                onKeyDown={onTriggerKeyDown}
                 {...popover.triggerProps}
                 {...focusOutlineProps.focusVisible(
                   styles.chevron,
