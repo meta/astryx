@@ -120,8 +120,8 @@ function judge(from, project) {
             build: 'esbuild-wasm',
             version: versionOf(wasm),
             reason: closed
-              ? `the CLI\u2019s esbuild-wasm range ${range} is not one the lookup reads`
-              : 'the CLI\u2019s esbuild-wasm has no readable version, so no native esbuild can be checked',
+              ? `the CLI's esbuild-wasm range ${range} is not one the lookup reads`
+              : "the CLI's esbuild-wasm has no readable version, so no native esbuild can be checked",
           }
         : null,
       passed,
@@ -129,9 +129,11 @@ function judge(from, project) {
       closed,
     };
   }
+  // The reasons are plain ASCII, as the CLI's text answers are, so the text's
+  // esbuild line says exactly what the JSON's `esbuild.reason` says.
   const beside = {dir: from, label: 'the esbuild beside the CLI'};
   const places = project
-    ? [{dir: project, label: 'the project\u2019s esbuild'}, beside]
+    ? [{dir: project, label: "the project's esbuild"}, beside]
     : [beside];
   // The project's esbuild can also be the one beside the CLI (a hoisted
   // install); each folder is judged, and named, once.

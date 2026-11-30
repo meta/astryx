@@ -76,7 +76,7 @@ describe('chooseEsbuild', () => {
       entry: own,
       build: 'esbuild',
       version: '0.28.9',
-      reason: 'the project\u2019s esbuild satisfies ^0.28.2',
+      reason: "the project's esbuild satisfies ^0.28.2",
     });
   });
 
@@ -87,7 +87,7 @@ describe('chooseEsbuild', () => {
       entry: wasm,
       build: 'esbuild-wasm',
       version: '0.28.2',
-      reason: 'the project\u2019s esbuild 0.14.0 is outside ^0.28.2',
+      reason: "the project's esbuild 0.14.0 is outside ^0.28.2",
     });
   });
 
@@ -108,7 +108,7 @@ describe('chooseEsbuild', () => {
     const wasm = install(project, 'esbuild-wasm');
     expect(chooseEsbuild(nested, project)).toMatchObject({
       entry: wasm,
-      reason: 'the project\u2019s esbuild 0.25.12 is outside ^0.28.2',
+      reason: "the project's esbuild 0.25.12 is outside ^0.28.2",
     });
   });
 
@@ -117,7 +117,7 @@ describe('chooseEsbuild', () => {
     const wasm = install(cli, 'esbuild-wasm');
     expect(chooseEsbuild(cli, project)).toMatchObject({
       entry: wasm,
-      reason: 'the project\u2019s esbuild 0.28.1 is outside ^0.28.2',
+      reason: "the project's esbuild 0.28.1 is outside ^0.28.2",
     });
   });
 
@@ -127,7 +127,7 @@ describe('chooseEsbuild', () => {
     const own = install(project, 'esbuild', '0.28.9');
     expect(chooseEsbuild(cli, project)).toMatchObject({
       entry: own,
-      reason: 'the project\u2019s esbuild satisfies ^0.28.2',
+      reason: "the project's esbuild satisfies ^0.28.2",
     });
     install(project, 'esbuild', '0.28.1');
     expect(chooseEsbuild(cli, project)?.build).toBe('esbuild-wasm');
@@ -140,7 +140,7 @@ describe('chooseEsbuild', () => {
     expect(chooseEsbuild(cli, project)).toMatchObject({
       entry: wasm,
       reason:
-        'the CLI\u2019s esbuild-wasm range >=0.28 || 1.x is not one the lookup reads',
+        "the CLI's esbuild-wasm range >=0.28 || 1.x is not one the lookup reads",
     });
   });
 
@@ -149,7 +149,7 @@ describe('chooseEsbuild', () => {
     const wasm = install(cli, 'esbuild-wasm');
     expect(chooseEsbuild(cli, project)).toMatchObject({
       entry: wasm,
-      reason: 'the project\u2019s esbuild has no readable version',
+      reason: "the project's esbuild has no readable version",
     });
   });
 
@@ -187,7 +187,7 @@ describe('chooseEsbuild', () => {
       entry: own,
       build: 'esbuild',
       version: '0.28.5',
-      reason: 'the project\u2019s esbuild satisfies ^0.28.2',
+      reason: "the project's esbuild satisfies ^0.28.2",
     });
   });
 
@@ -206,5 +206,21 @@ describe('chooseEsbuild', () => {
   it("finds nothing when the CLI's install lost its esbuild-wasm and no native esbuild is installed", () => {
     expect(chooseEsbuild(cli, project)).toBeNull();
     expect(findEsbuild(cli, project)).toBeNull();
+  });
+
+  it('gives each reason in plain ASCII, as the text answer prints it', () => {
+    install(cli, 'esbuild-wasm');
+    const reasons = [];
+    for (const version of ['0.25.12', '0.28.9', null]) {
+      install(project, 'esbuild', version);
+      reasons.push(chooseEsbuild(cli, project)?.reason);
+    }
+    declare('>=0.28 || 1.x');
+    reasons.push(chooseEsbuild(cli, project)?.reason);
+    declare('catalog:');
+    install(cli, 'esbuild-wasm', null);
+    reasons.push(chooseEsbuild(cli, project)?.reason);
+    expect(reasons).toHaveLength(5);
+    for (const reason of reasons) expect(reason).toMatch(/^[\x20-\x7e]+$/);
   });
 });

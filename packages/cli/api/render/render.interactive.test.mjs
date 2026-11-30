@@ -1740,6 +1740,24 @@ import '@astryxdesign/core/astryx.css';
     expect(fs.existsSync(path.join(dir, 'later.html'))).toBe(false);
   }, 120_000);
 
+  it("prints one esbuild line in the text that says what the JSON's esbuild says", async () => {
+    const text = await runCli(
+      ['experimental', 'export', 'src/counter.tsx', '--out', 'esbuild-text.html'],
+      dir,
+    );
+    const json = await runCli(
+      ['--json', 'experimental', 'export', 'src/counter.tsx', '--out', 'esbuild-json.html'],
+      dir,
+    );
+    expect(text.status).toBe(0);
+    expect(json.status).toBe(0);
+    const {esbuild} = JSON.parse(json.stdout).data;
+    const lines = text.stdout.split('\n').filter(line => /^build:/.test(line));
+    expect(lines).toHaveLength(1);
+    const parts = /^build:\s+(\S+)(?: (\S+))? \((.*)\)$/.exec(lines[0]);
+    expect(parts && {build: parts[1], version: parts[2] ?? null, reason: parts[3]}).toEqual(esbuild);
+  }, 120_000);
+
   it('shows the script in the CLI output, and has no option to leave it out', async () => {
     const page = await runCli(
       ['experimental', 'export', 'src/counter.tsx', '--out', 'cli.html'],
