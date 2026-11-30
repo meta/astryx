@@ -70,9 +70,9 @@ interface SideNavHandleChannel {
 }
 
 // The key is the `handleRef` value that SideNav and the button share. A button
-// before its SideNav commits first, before the handle attaches. It listens on
-// the key, so it hears SideNav's first publish in the same commit. Every copy
-// of Core shares the map.
+// placed before its SideNav subscribes before the handle attaches. It listens
+// on the key, so it hears SideNav's first publish in the same commit. Every
+// copy of Core shares the map.
 const handleChannels = sharedWeakMap<object, SideNavHandleChannel>(
   'side-nav/side-nav-collapse-context/handle-channels',
   1,
