@@ -42,6 +42,7 @@ import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {useSideNavCollapse} from './SideNavCollapseContext';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {Text} from '../Text/Text';
 import type {LinkComponentType} from '../Link/types';
 import {mergeProps} from '../utils';
 import {useMergedRefs} from '../hooks/useMergedRefs';
@@ -190,6 +191,12 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     gap: spacingVars['--spacing-1'],
+  },
+  // The box a Link gives its label, for a line that repeats a link as text.
+  linkLineText: {
+    display: 'inline-flex',
+    maxWidth: '100%',
+    alignItems: 'center',
   },
   headingLink: {
     textDecoration: 'none',
@@ -646,24 +653,40 @@ export function SideNavHeading({
 
   // The lines with an href are links only in the block itself. The open
   // menu's heading button repeats them as text, because a button cannot hold
-  // interactive content.
+  // interactive content. That text keeps the links' type, so the heading
+  // button lines up with the block it covers.
   const renderTextContent = (
     inlineChevron?: ReactNode,
     {linksLines = true}: {linksLines?: boolean} = {},
   ) => {
-    const linesAreLinks = linksLines && hasAnyHref && !!menu;
+    const isLinked = (href: string | undefined) =>
+      hasAnyHref && !!menu && !!href;
+    const supportingLine = (
+      text: ReactNode,
+      href: string | undefined,
+      lineStyle: typeof styles.superheading,
+    ) => {
+      if (!isLinked(href)) {
+        return <span {...stylex.props(lineStyle)}>{text}</span>;
+      }
+      return linksLines ? (
+        <Link href={href} color="secondary" size="xsm">
+          {text}
+        </Link>
+      ) : (
+        <span {...stylex.props(styles.linkLineText)}>
+          <Text size="xsm" color="secondary">
+            {text}
+          </Text>
+        </span>
+      );
+    };
     return (
       <span {...stylex.props(styles.textContainer)}>
         {superheading &&
-          (linesAreLinks && superheadingHref ? (
-            <Link href={superheadingHref} color="secondary" size="xsm">
-              {superheading}
-            </Link>
-          ) : (
-            <span {...stylex.props(styles.superheading)}>{superheading}</span>
-          ))}
+          supportingLine(superheading, superheadingHref, styles.superheading)}
         <span {...stylex.props(styles.headingRow)}>
-          {linesAreLinks && headingHref ? (
+          {isLinked(headingHref) && linksLines ? (
             <LinkComponent
               href={headingHref}
               {...focusOutlineProps.focusVisible(
@@ -673,18 +696,18 @@ export function SideNavHeading({
               {heading}
             </LinkComponent>
           ) : (
-            <span {...stylex.props(styles.heading)}>{heading}</span>
+            <span
+              {...stylex.props(
+                styles.heading,
+                isLinked(headingHref) && styles.headingLink,
+              )}>
+              {heading}
+            </span>
           )}
           {inlineChevron}
         </span>
         {subheading &&
-          (linesAreLinks && subheadingHref ? (
-            <Link href={subheadingHref} color="secondary" size="xsm">
-              {subheading}
-            </Link>
-          ) : (
-            <span {...stylex.props(styles.subheading)}>{subheading}</span>
-          ))}
+          supportingLine(subheading, subheadingHref, styles.subheading)}
       </span>
     );
   };
