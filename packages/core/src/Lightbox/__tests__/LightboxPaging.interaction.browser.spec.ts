@@ -2751,6 +2751,10 @@ const FIT_CASES = [
     name: 'a caption ending in a block that clips its overflow',
     story: 'core-lightbox--gallery-with-clipped-block-caption-fixture',
   },
+  {
+    name: 'a caption ending in an inline-block that clips its overflow',
+    story: 'core-lightbox--gallery-with-clipped-inline-block-caption-fixture',
+  },
 ];
 
 for (const {name, story} of FIT_CASES) {
