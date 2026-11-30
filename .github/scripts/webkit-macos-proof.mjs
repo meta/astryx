@@ -88,7 +88,8 @@ export function specErrors(specs, exists) {
  * accessibility report's readers. A spec fails when a test failed, or when a
  * test did not run (the run stopped, a test was cut, or a serial file skipped
  * it after a failure). A spec with no test in the report did not run. A run
- * that stopped on an error, or left no results, passes no spec.
+ * that left no results passes no spec. After a run-level error, a spec whose
+ * tests all passed reads `run stopped`, because the run was not full.
  * @param {any} report Playwright's JSON report, or null when the run left none
  * @param {string[]} specs
  */
@@ -102,9 +103,10 @@ export function specResults(report, specs) {
       test =>
         !test.ran || (test.status === 'skipped' && !test.skippedOnPurpose),
     );
-    let result = /** @type {'passed' | 'failed' | 'flaky' | 'did not run'} */ (
-      'passed'
-    );
+    let result =
+      /** @type {'passed' | 'failed' | 'flaky' | 'did not run' | 'run stopped'} */ (
+        'passed'
+      );
     if (why || own.length === 0 || own.every(test => test.skippedOnPurpose)) {
       result = 'did not run';
     } else if (
@@ -114,6 +116,8 @@ export function specResults(report, specs) {
       result = 'failed';
     } else if (own.some(test => test.status === 'flaky')) {
       result = 'flaky';
+    } else if (errors.length > 0) {
+      result = 'run stopped';
     }
     return {spec, result, tests: own.length, notRun: notRun.length};
   });

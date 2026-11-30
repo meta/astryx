@@ -22,7 +22,7 @@ on:
         required: true
         type: string
       specs:
-        description: Spec paths under packages/ or apps/, separated by commas or new lines (at most 20)
+        description: Spec paths the desktop WebKit project runs (packages/*/src/**/*.a11y.browser.spec.ts), separated by commas or new lines (at most 20)
         required: true
         type: string
 

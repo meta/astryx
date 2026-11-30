@@ -299,6 +299,9 @@ describe('the WebKit macOS proof helper', () => {
     };
     const afterError = specResults(stopped, [A]);
     expect(afterError.errors).toEqual(['Error: webServer exited early']);
+    // The spec's one test passed, but the run stopped on an error: the row
+    // does not read passed.
+    expect(afterError.rows[0].result).toBe('run stopped');
     expect(proofPasses(afterError)).toBe(false);
     const none = specResults(null, [A]);
     expect(none.why).toBe('the specs did not run to the end');
