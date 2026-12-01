@@ -740,6 +740,18 @@ const layoutStyles = stylex.create({
     borderRadius: '8px',
     backgroundColor: '#d1d5db',
   },
+  truncatePair: {
+    display: 'grid',
+    gridTemplateColumns: '160px 160px',
+    gap: '24px',
+  },
+  truncate: {
+    padding: '8px',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    backgroundColor: '#f3f4f6',
+  },
 });
 
 const LAYOUTS = ['block', 'row', 'grid'] as const;
@@ -764,7 +776,7 @@ export const TouchTriggerLayouts: Story = {
     docs: {
       description: {
         story:
-          'The press grows only the trigger’s own visual, an inner box that lays the children out as the trigger would. Each trigger here sits beside a plain box with the same style, and both lay out the same, a set-height trigger with a full-height child too.',
+          'The press grows only the trigger’s own visual, an inner box that lays the children out as the trigger would. Each trigger here sits beside a plain box with the same style, and both lay out the same, a set-height trigger with a full-height child too. A trigger that cuts its own text with an ellipsis draws it as the plain box does.',
       },
     },
   },
@@ -804,6 +816,23 @@ export const TouchTriggerLayouts: Story = {
           data-testid="layout-tall-reference"
           {...stylex.props(layoutStyles.tall)}>
           <TallContent />
+        </div>
+      </div>
+      <div {...stylex.props(layoutStyles.truncatePair)}>
+        <ContextMenu
+          data-testid="layout-truncate"
+          label="Report actions"
+          triggerXstyle={layoutStyles.truncate}
+          items={[
+            {label: 'Copy', icon: ClipboardIcon, onClick: () => {}},
+            {label: 'Share', icon: ShareIcon, onClick: () => {}},
+          ]}>
+          Quarterly report for the whole design team
+        </ContextMenu>
+        <div
+          data-testid="layout-truncate-reference"
+          {...stylex.props(layoutStyles.truncate)}>
+          Quarterly report for the whole design team
         </div>
       </div>
     </div>
