@@ -675,6 +675,24 @@ regular dialog is the system's one look for a confirmation.
 Rejected: springing back to the detent under the dialog, because the sheet then
 rises again just as the person is asked whether to let it go.
 
+### DEC-6 — Hosts that render nothing at rest share one presence hook
+
+**Reference:** `component:BottomSheet/DEC-6`
+**Decider:** imdreamrunner, 2026-12-04
+
+A host that renders nothing while its sheet is closed keeps the BottomSheet
+mounted through the exit, so the exit plays out and focus returns to the
+trigger. It drops the sheet once the sheet's dialog has closed.
+`BottomSheet/useSheetPresence.ts` holds that rule inside Core; it is not public
+API. Usage: `const {isMounted, panelRef} = useSheetPresence(isOpen)`. The host
+renders nothing while `isMounted` is false and passes `panelRef` to
+BottomSheet's `ref`. MenuBottomSheet, for DropdownMenu and ContextMenu, and
+DateRangeInput's range sheet both need it, because each mounts its sheet only
+when it opens (`architecture:component-style-authoring` INV7). No existing
+BottomSheet export serves: BottomSheet stays mounted while closed, and the end
+of its exit reaches a host only as its dialog's `close` event. Rejected: a copy
+of the rule in each host, which lets the hosts' unmounts drift apart.
+
 ## Open questions
 
 - **OQ1 — Should Content area or Scrim gain a stable public theming target?** (`human-api`) Their current lack of reachability is an audit gap, not
