@@ -33,7 +33,14 @@ export default {
       name: 'pagination',
       type: "Omit<UseTablePaginationConfig, 'page' | 'onPageChange' | 'totalItems' | 'totalPages' | 'hasMore' | 'pageSize'>",
       description:
-        'Display options passed to useTablePagination, such as variant, position, label, pageSizeOptions and onPageSizeChange. The hook supplies the page and the row count.',
+        'Display options for the pagination controls, the same that useTablePagination takes, such as variant, position, label, pageSizeOptions and onPageSizeChange. The hook supplies the page and the row count, and draws the controls with Pagination.',
+    },
+    {
+      name: 'formatLoadingLabel',
+      type: '(page: number) => string',
+      description:
+        'Returns the words that screen readers hear, once and politely, when a page starts to load, such as page => `Loading page ${page}`. Translate them like your other labels.',
+      required: true,
     },
   ],
   returns: [
@@ -47,7 +54,7 @@ export default {
       name: 'plugin',
       type: 'TablePlugin<T>',
       description:
-        'Pass it to Table as plugins={{pagination: plugin}}. It draws the pagination controls and marks the table aria-busy while a page loads.',
+        'Pass it to Table as plugins={{pagination: plugin}}. It draws the pagination controls and the loading state: while a page loads, the table is aria-busy, the shown rows are dimmed and inert, and the controls are disabled beside a spinner. While the first page loads, placeholder rows show, up to five.',
     },
     {
       name: 'page',
@@ -79,7 +86,7 @@ export default {
   ],
   usage: {
     description:
-      'Experimental adapter for a Table whose server returns one numbered page and the total row count. The controls offer every page, and only the latest request can change the table. When rows were removed and the requested page is past the new last page, the hook loads the last page instead.',
+      'Experimental adapter for a Table whose server returns one numbered page and the total row count. The controls offer every page, and only the latest request can change the table. When rows were removed and the requested page is past the new last page, the hook loads the last page instead. While a page loads, the shown rows stay in place, dimmed and inert, the controls stay disabled beside a spinner, and screen readers hear the formatLoadingLabel words once.',
     bestPractices: [
       {
         guidance: true,

@@ -60,9 +60,10 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
 
 /**
  * A mock server that answers each page after 600 ms and reports the total
- * number of rows, so the controls show page numbers. Change the page size to
- * start again from page 1, and turn on "Fail the next request" to see the
- * error and Try again.
+ * number of rows, so the controls show page numbers. While a page loads, the
+ * rows dim and the controls show a spinner; the first load shows placeholder
+ * rows. Change the page size to start again from page 1, and turn on "Fail
+ * the next request" to see the error and Try again.
  */
 export const Default: StoryObj = {
   render: function ServerPaginationStory() {
@@ -90,7 +91,11 @@ export const Default: StoryObj = {
       [],
     );
 
-    const result = useTableServerPagination<Order>({loadPage, pageSize});
+    const result = useTableServerPagination<Order>({
+      loadPage,
+      pageSize,
+      formatLoadingLabel: page => `Loading page ${page}`,
+    });
 
     return (
       <VStack gap={3} width={560}>

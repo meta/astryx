@@ -11,6 +11,12 @@ import {
   type TableServerPageRequest,
 } from './useTableServerPagination';
 
+const {announce} = vi.hoisted(() => ({announce: vi.fn()}));
+vi.mock('@astryxdesign/core/hooks', async importOriginal => ({
+  ...(await importOriginal<object>()),
+  useAnnounce: () => announce,
+}));
+
 type Row = {id: string; name: string};
 type Request = {
   request: TableServerPageRequest;
@@ -49,6 +55,7 @@ function Fixture({
     resetKey,
     pageSize,
     pagination: {label: 'Order pages'},
+    formatLoadingLabel: number => `Loading page ${number}`,
   });
   return (
     <>
@@ -93,8 +100,21 @@ function goToPage(target: number) {
   );
 }
 
+function bodyRows() {
+  return within(screen.getByRole('table', {name: 'Orders'}))
+    .getAllByRole('row')
+    .filter(row => row.closest('tbody') != null);
+}
+
+// The placeholder rows render right after the table, in its scroll wrapper.
+function placeholderRows() {
+  const after = screen.getByRole('table', {name: 'Orders'}).nextElementSibling;
+  return after == null ? [] : [...after.children];
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
+  announce.mockClear();
 });
 
 describe('useTableServerPagination', () => {
@@ -145,7 +165,7 @@ describe('useTableServerPagination', () => {
     expect(status()).toBe('page 3 of 5 rows');
   });
 
-  it('commits only the latest request when pages change quickly', async () => {
+  it('ignores page changes while a page loads', async () => {
     const {loadPage, requests} = createLoader();
     render(<Fixture loadPage={loadPage} />);
     await settle(requests[0], page(['Ada', 'Ben'], 5));
@@ -153,14 +173,56 @@ describe('useTableServerPagination', () => {
     goToPage(3);
     goToPage(2);
 
+    expect(requests).toHaveLength(2);
     expect(requests[1].request.page).toBe(3);
-    expect(requests[1].request.signal.aborted).toBe(true);
-    expect(requests[2].request.page).toBe(2);
-    await settle(requests[2], page(['Cy', 'Di'], 5));
     await settle(requests[1], page(['Eve'], 5));
+    expect(names()).toEqual(['Eve']);
+    expect(status()).toBe('page 3 of 5 rows');
+  });
 
-    expect(names()).toEqual(['Cy', 'Di']);
-    expect(status()).toBe('page 2 of 5 rows');
+  it('dims the shown rows and disables the controls while a page loads', async () => {
+    const {loadPage, requests} = createLoader();
+    render(<Fixture loadPage={loadPage} />);
+    await settle(requests[0], page(['Ada', 'Ben'], 5));
+    const next = screen.getByRole('button', {name: 'Go to next page'});
+
+    goToPage(2);
+
+    expect(names()).toEqual(['Ada', 'Ben']);
+    expect(bodyRows().every(row => row.hasAttribute('inert'))).toBe(true);
+    expect(next).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('progressbar', {hidden: true})).toBeInTheDocument();
+
+    await settle(requests[1], page(['Cy', 'Di'], 5));
+
+    expect(bodyRows().some(row => row.hasAttribute('inert'))).toBe(false);
+    expect(next).not.toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByRole('progressbar', {hidden: true})).toBeNull();
+  });
+
+  it('announces the page that loads, once per load', async () => {
+    const {loadPage, requests} = createLoader();
+    render(<Fixture loadPage={loadPage} />);
+    expect(announce).toHaveBeenCalledWith('Loading page 1', 'polite');
+    await settle(requests[0], page(['Ada', 'Ben'], 5));
+    announce.mockClear();
+
+    goToPage(3);
+
+    expect(
+      announce.mock.calls.filter(([message]) => message === 'Loading page 3'),
+    ).toEqual([['Loading page 3', 'polite']]);
+  });
+
+  it('shows placeholder rows while the first page loads', async () => {
+    const {loadPage, requests} = createLoader();
+    render(<Fixture loadPage={loadPage} />);
+
+    expect(placeholderRows()).toHaveLength(2);
+
+    await settle(requests[0], page(['Ada', 'Ben'], 5));
+
+    expect(placeholderRows()).toHaveLength(0);
   });
 
   it('moves to the new last page when the total shrinks past the requested page', async () => {
