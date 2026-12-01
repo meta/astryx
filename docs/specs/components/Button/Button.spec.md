@@ -349,8 +349,7 @@ anatomy-theming map.
 
 A press does not scale a Button that an open popover names as its separate
 anchor (FR19), so the popover stays where the Button's box at rest puts it.
-Owner decision: keep and record. Other decisions come from the family and
-system records linked above.
+Other decisions come from the family and system records linked above.
 
 ## Open questions
 
