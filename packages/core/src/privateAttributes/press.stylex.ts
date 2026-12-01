@@ -396,9 +396,11 @@ export const controlPressLayerStyles = stylex.create({
 /**
  * Keeps a scale-on-press control promoted to a composited layer at rest on
  * fractional DPRs (e.g. 1.25 on Windows 125% scaling) unless reduced motion is
- * active, preventing 1px label snaps when Chromium promotes/demotes the layer
- * during `scale(1) <-> scale(0.98)`. Includes the coarse-pointer press arm
- * because StyleX merges `willChange` last-wins across composed styles.
+ * active, using `will-change: transform` alongside a near-1 resting scale
+ * (`--_astryx-rest-scale: 0.9999`) so Chromium keeps the same composited
+ * rasterization path across every frame of `scale(0.9999) <-> scale(0.98)`.
+ * Includes the coarse-pointer press arm because StyleX merges `willChange`
+ * last-wins across composed styles.
  */
 export const pressCompositedAtFractionalDpr = stylex.create({
   control: {
@@ -415,6 +417,20 @@ export const pressCompositedAtFractionalDpr = stylex.create({
           [REDUCED_MOTION]: 'auto',
         },
         [PRESSED_ANY]: 'transform',
+      },
+    },
+    '--_astryx-rest-scale': {
+      default: null,
+      [FRACTIONAL_DPR]: {
+        default: '0.9999',
+        [REDUCED_MOTION]: '1',
+      },
+      [COARSE]: {
+        default: null,
+        [FRACTIONAL_DPR]: {
+          default: '0.9999',
+          [REDUCED_MOTION]: '1',
+        },
       },
     },
   },

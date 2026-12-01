@@ -16,6 +16,8 @@
  */
 
 import {expect, test, type Browser} from '@astryxdesign/a11y-spec/playwright';
+// @ts-expect-error -- pngjs ships no declarations; runtime support is pinned.
+import {PNG} from 'pngjs';
 import {
   DEFAULT_STORYBOOK_DIR,
   serveStorybook,
@@ -39,6 +41,7 @@ const BUTTON_SELECTOR = '#storybook-root [data-astryx-pressable]';
 
 interface CompositingSample {
   willChange: string;
+  transform: string;
   compositedButtonLayers: number;
   compositingReasonIds: string[][];
 }
@@ -89,9 +92,10 @@ async function measureButtonCompositing(
         }),
     );
 
-    const willChange = await button.evaluate(
-      el => getComputedStyle(el).willChange,
-    );
+    const {willChange, transform} = await button.evaluate(el => {
+      const style = getComputedStyle(el);
+      return {willChange: style.willChange, transform: style.transform};
+    });
     const box = await button.boundingBox();
     if (box == null) {
       throw new Error('Button has no bounding box');
@@ -120,6 +124,7 @@ async function measureButtonCompositing(
 
     return {
       willChange,
+      transform,
       compositedButtonLayers: matchingLayers.length,
       compositingReasonIds,
     };
@@ -129,13 +134,14 @@ async function measureButtonCompositing(
 }
 
 for (const dpr of [1.125, 1.25, 1.375]) {
-  test(`fractional DPR (${dpr}) promotes Button with will-change: transform at rest`, async ({
+  test(`fractional DPR (${dpr}) promotes Button with will-change: transform and scale(0.9999) at rest`, async ({
     browser,
   }) => {
     const sample = await measureButtonCompositing(browser, {
       deviceScaleFactor: dpr,
     });
     expect(sample.willChange).toBe('transform');
+    expect(sample.transform).toBe('matrix(0.9999, 0, 0, 0.9999, 0, 0)');
     expect(sample.compositedButtonLayers).toBeGreaterThanOrEqual(1);
     expect(sample.compositingReasonIds.flat()).toContain('WillChangeTransform');
   });
@@ -149,6 +155,7 @@ for (const dpr of [1, 2]) {
       deviceScaleFactor: dpr,
     });
     expect(sample.willChange).toBe('auto');
+    expect(sample.transform).toBe('matrix(1, 0, 0, 1, 0, 0)');
     expect(sample.compositedButtonLayers).toBe(0);
   });
 }
@@ -161,6 +168,7 @@ test('prefers-reduced-motion: reduce disables rest compositing even at fractiona
     reducedMotion: 'reduce',
   });
   expect(sample.willChange).toBe('auto');
+  expect(sample.transform).toBe('matrix(1, 0, 0, 1, 0, 0)');
   expect(sample.compositedButtonLayers).toBe(0);
 });
 
@@ -192,6 +200,134 @@ test('coarse pointer at 1x still receives will-change: transform while pressed',
       return getComputedStyle(el).willChange;
     });
     expect(pressedWillChange).toBe('transform');
+  } finally {
+    await context.close();
+  }
+});
+
+interface LabelVerticalBounds {
+  minTy: number;
+  maxTy: number;
+  comY: number;
+}
+
+function measurePrimaryLabelRows(pngBuffer: Buffer): LabelVerticalBounds {
+  const png = PNG.sync.read(pngBuffer);
+  const {width, height, data} = png;
+
+  // Locate the blue primary button box against the light canvas.
+  let minBx = width;
+  let maxBx = -1;
+  let minBy = height;
+  let maxBy = -1;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const i = (y * width + x) * 4;
+      if (data[i] < 240 || data[i + 1] < 240 || data[i + 2] < 240) {
+        minBx = Math.min(minBx, x);
+        maxBx = Math.max(maxBx, x);
+        minBy = Math.min(minBy, y);
+        maxBy = Math.max(maxBy, y);
+      }
+    }
+  }
+
+  // Sample the solid button fill near the top padding, clear of glyph rows.
+  const bgSamples: number[] = [];
+  const bgY = minBy + 4;
+  for (let x = minBx + 8; x <= maxBx - 8; x += 1) {
+    bgSamples.push(data[(bgY * width + x) * 4]);
+  }
+  bgSamples.sort((a, b) => a - b);
+  const bg = bgSamples[Math.floor(bgSamples.length / 2)] ?? 0;
+
+  // Measure foreground glyph rows above the button fill so the dark neutral
+  // surface background (e.g. #1b1b1b) does not bias the vertical bounds.
+  let minTy = height;
+  let maxTy = -1;
+  let sumY = 0;
+  let weightSum = 0;
+  for (let y = minBy + 4; y <= maxBy - 4; y += 1) {
+    for (let x = minBx + 4; x <= maxBx - 4; x += 1) {
+      const fg = Math.max(0, data[(y * width + x) * 4] - bg);
+      if (fg > 20) {
+        const w = fg / 255;
+        sumY += y * w;
+        weightSum += w;
+        if (fg > 128) {
+          minTy = Math.min(minTy, y);
+          maxTy = Math.max(maxTy, y);
+        }
+      }
+    }
+  }
+
+  if (weightSum === 0) {
+    throw new Error('Could not locate white label pixels inside Button');
+  }
+  return {minTy, maxTy, comY: sumY / weightSum};
+}
+
+test('at DPR 1.25 with a 0.6 px offset, pressing and releasing Button keeps the label on the same device pixel row', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: {width: 800, height: 400},
+    deviceScaleFactor: 1.25,
+    isMobile: false,
+    hasTouch: false,
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto(
+      `${storybook.origin}/iframe.html?id=${STORY}&viewMode=story`,
+      {waitUntil: 'load'},
+    );
+    const button = page.locator(BUTTON_SELECTOR).first();
+    await expect(button).toBeVisible();
+
+    await button.evaluate(el => {
+      el.style.marginTop = '0.6px';
+      el.style.marginLeft = '0.6px';
+    });
+    await page.evaluate(
+      async () =>
+        new Promise<void>(resolve => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }),
+    );
+
+    const box = await button.boundingBox();
+    if (box == null) {
+      throw new Error('Button has no bounding box');
+    }
+    const clip = {
+      x: Math.max(0, Math.floor(box.x) - 4),
+      y: Math.max(0, Math.floor(box.y) - 4),
+      width: Math.ceil(box.width) + 8,
+      height: Math.ceil(box.height) + 8,
+    };
+
+    const rest = measurePrimaryLabelRows(await page.screenshot({clip}));
+    const frames: LabelVerticalBounds[] = [];
+
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    for (let i = 0; i < 12; i += 1) {
+      await page.waitForTimeout(16);
+      frames.push(measurePrimaryLabelRows(await page.screenshot({clip})));
+    }
+    await page.mouse.up();
+    for (let i = 0; i < 12; i += 1) {
+      await page.waitForTimeout(16);
+      frames.push(measurePrimaryLabelRows(await page.screenshot({clip})));
+    }
+
+    for (const frame of frames) {
+      expect(frame.minTy).toBe(rest.minTy);
+      expect(frame.maxTy).toBe(rest.maxTy);
+      expect(Math.abs(frame.comY - rest.comY)).toBeLessThan(0.4);
+    }
   } finally {
     await context.close();
   }

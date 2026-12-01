@@ -174,13 +174,13 @@ const styles = stylex.create({
     // here keeps the factor of a control around this Button out.
     '--_astryx-press-scale': 'initial',
     transform: {
-      default: 'scale(1)',
+      default: 'scale(var(--_astryx-rest-scale, 1))',
       // A mouse press. Under a coarse pointer `:active` is not a press (it
       // paints on the touch and outlives a scroll), so the touch press model
       // writes `data-astryx-press` instead; see interactionOverlay.stylex.ts.
       [`:active:where(:not(:disabled,[aria-disabled="true"],${POPUP_OPEN}))`]: {
         default: 'scale(var(--_astryx-press-scale, 0.98))',
-        '@media (pointer: coarse)': 'scale(1)',
+        '@media (pointer: coarse)': 'scale(var(--_astryx-rest-scale, 1))',
         // Under reduced motion a press never scales the button. The overlay
         // alone shows the press.
         '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
@@ -206,7 +206,7 @@ const styles = stylex.create({
   pressableTracked: {
     '--_astryx-press-scale': 'initial',
     transform: {
-      default: 'scale(1)',
+      default: 'scale(var(--_astryx-rest-scale, 1))',
       [`${PRESSED_ON}:not(${POPUP_OPEN})`]: {
         default: 'scale(var(--_astryx-press-scale, 0.98))',
         '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
