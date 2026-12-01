@@ -6,16 +6,16 @@
  * @file useTableCursorPagination.tsx
  * @input A loader that fetches one page of rows from an opaque cursor
  * @output The current page's rows, its request state, and a Table plugin
- *   that draws the core pagination controls
- * @position Lab data adapter over the core useTablePagination plugin
+ *   that draws the pagination controls and the loading state
+ * @position Lab data adapter over the core Pagination component
  */
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {
-  useTablePagination,
   type TablePlugin,
   type UseTablePaginationConfig,
 } from '@astryxdesign/core/Table';
-import {useBusyTablePlugin, useTableDataRequest} from './useTableDataRequest';
+import {useLoadingTablePlugin} from './useLoadingTablePlugin';
+import {useTableDataRequest} from './useTableDataRequest';
 
 /** One page that a cursor loader returns. */
 export interface TableCursorPage<T, C> {
@@ -52,7 +52,7 @@ export interface UseTableCursorPaginationConfig<
    */
   pageSize?: number;
   /**
-   * Display options for the core pagination controls. The hook draws the
+   * Display options for the pagination controls. The hook draws the
    * controls, so `position` cannot be `'none'`.
    */
   pagination?: Omit<
@@ -67,6 +67,11 @@ export interface UseTableCursorPaginationConfig<
   > & {
     position?: Exclude<UseTablePaginationConfig['position'], 'none'>;
   };
+  /**
+   * The words that screen readers hear, once, when a page starts to load,
+   * such as `page => \`Loading page ${page}\``.
+   */
+  formatLoadingLabel: (page: number) => string;
 }
 
 export interface UseTableCursorPaginationResult<
@@ -91,9 +96,9 @@ interface ShownPage<T> {
 }
 
 /**
- * Pages through rows with an opaque cursor and draws the core pagination
- * controls. Next requests the cursor that the shown page returned; earlier
- * pages reuse the cursors that loaded them.
+ * Pages through rows with an opaque cursor and draws the pagination controls
+ * and the loading state. Next requests the cursor that the shown page
+ * returned; earlier pages reuse the cursors that loaded them.
  *
  * @example
  * ```
@@ -101,6 +106,7 @@ interface ShownPage<T> {
  *   loadPage: ({cursor, pageSize, signal}) =>
  *     fetchOrders({after: cursor, first: pageSize, sort, signal}),
  *   resetKey: sort,
+ *   formatLoadingLabel: page => `Loading page ${page}`,
  * });
  * <Table data={orders.data} columns={columns} idKey="id" plugins={{pagination: orders.plugin}} />
  * ```
@@ -116,6 +122,7 @@ export function useTableCursorPagination<
     resetKey,
     pageSize: pageSizeConfig = 10,
     pagination,
+    formatLoadingLabel,
   } = config;
   const pageSize = Number.isFinite(pageSizeConfig)
     ? Math.max(1, Math.floor(pageSizeConfig))
@@ -135,6 +142,7 @@ export function useTableCursorPagination<
     retry,
     cancel,
     isLoading,
+    latest,
     error,
   } = useTableDataRequest(
     (page: number, signal) =>
@@ -176,14 +184,17 @@ export function useTableCursorPagination<
     return cancel;
   }, [requestPage, cancel, resetKey, pageSize]);
 
-  const paginationPlugin = useTablePagination<T>({
-    ...pagination,
+  const plugin = useLoadingTablePlugin<T>({
+    pagination,
     pageSize,
     page: shown.page,
     onPageChange: request,
     ...(lastPage != null ? {totalPages: lastPage} : {hasMore: shown.hasNext}),
+    isLoading,
+    loadingPage: latest ?? 1,
+    hasRows: shown.rows.length > 0,
+    formatLoadingLabel,
   });
-  const plugin = useBusyTablePlugin(paginationPlugin, isLoading);
 
   return {
     data: shown.rows,

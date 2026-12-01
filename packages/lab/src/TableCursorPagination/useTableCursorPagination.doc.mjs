@@ -33,7 +33,14 @@ export default {
       name: 'pagination',
       type: "Omit<UseTablePaginationConfig, 'page' | 'onPageChange' | 'totalItems' | 'totalPages' | 'hasMore' | 'pageSize' | 'position'> & {position?: 'below' | 'above' | 'both'}",
       description:
-        'Display options passed to useTablePagination, such as variant, position, label, pageSizeOptions and onPageSizeChange. The hook supplies the page, the page count and the next-page state, and draws the controls, so position cannot be none.',
+        'Display options for the pagination controls, the same that useTablePagination takes, such as variant, position, label, pageSizeOptions and onPageSizeChange. The hook supplies the page, the page count and the next-page state, and draws the controls with Pagination, so position cannot be none.',
+    },
+    {
+      name: 'formatLoadingLabel',
+      type: '(page: number) => string',
+      description:
+        'Returns the words that screen readers hear, once and politely, when a page starts to load, such as page => `Loading page ${page}`. Translate them like your other labels.',
+      required: true,
     },
   ],
   returns: [
@@ -47,7 +54,7 @@ export default {
       name: 'plugin',
       type: 'TablePlugin<T>',
       description:
-        'Pass it to Table as plugins={{pagination: plugin}}. It draws the pagination controls and marks the table aria-busy while a page loads.',
+        'Pass it to Table as plugins={{pagination: plugin}}. It draws the pagination controls and the loading state: while a page loads, the table is aria-busy, the shown rows are dimmed and inert, and the controls are disabled beside a spinner. While the first page loads, placeholder rows show, up to five.',
     },
     {
       name: 'page',
@@ -73,7 +80,7 @@ export default {
   ],
   usage: {
     description:
-      'Experimental adapter for a Table that pages through an API with opaque cursors instead of page numbers. Next requests the cursor that the shown page returned; Previous reuses the cursor that loaded the earlier page. Only the latest request can change the table. After the last page loads, the controls show page numbers, because each page then has a known cursor.',
+      'Experimental adapter for a Table that pages through an API with opaque cursors instead of page numbers. Next requests the cursor that the shown page returned; Previous reuses the cursor that loaded the earlier page. Only the latest request can change the table. After the last page loads, the controls show page numbers, because each page then has a known cursor. While a page loads, the shown rows stay in place, dimmed and inert, the controls stay disabled beside a spinner, and screen readers hear the formatLoadingLabel words once.',
     bestPractices: [
       {
         guidance: true,

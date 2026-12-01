@@ -2,37 +2,25 @@
 
 import {act, renderHook} from '@testing-library/react';
 import {describe, expect, it} from 'vitest';
-import type {TablePlugin, TableRenderProps} from '@astryxdesign/core/Table';
-import {useBusyTablePlugin, useTableDataRequest} from './useTableDataRequest';
-
-const props: TableRenderProps = {htmlProps: {}, xstyle: []};
-
-describe('useBusyTablePlugin', () => {
-  it('keeps the table transform of the plugin it wraps', () => {
-    const plugin: TablePlugin = {
-      transformTable: next => ({
-        ...next,
-        htmlProps: {...next.htmlProps, 'aria-describedby': 'hint'},
-      }),
-    };
-    const {result, rerender} = renderHook(
-      ({isLoading}) => useBusyTablePlugin(plugin, isLoading),
-      {initialProps: {isLoading: true}},
-    );
-
-    expect(result.current.transformTable?.(props).htmlProps).toEqual({
-      'aria-describedby': 'hint',
-      'aria-busy': true,
-    });
-
-    rerender({isLoading: false});
-    expect(result.current.transformTable?.(props).htmlProps).toEqual({
-      'aria-describedby': 'hint',
-    });
-  });
-});
+import {useTableDataRequest} from './useTableDataRequest';
 
 describe('useTableDataRequest', () => {
+  it('reports the parameters of the latest request', () => {
+    const {result} = renderHook(() =>
+      useTableDataRequest(
+        (_page: number) => new Promise<number>(() => {}),
+        () => {},
+        {isInitiallyLoading: false},
+      ),
+    );
+    expect(result.current.latest).toBeNull();
+
+    act(() => result.current.request(3));
+
+    expect(result.current.latest).toBe(3);
+    expect(result.current.isLoading).toBe(true);
+  });
+
   it('cancel aborts the request in flight and clears an earlier error', async () => {
     const signals: AbortSignal[] = [];
     const {result} = renderHook(() =>

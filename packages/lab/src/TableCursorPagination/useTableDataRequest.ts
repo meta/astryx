@@ -5,16 +5,11 @@
 /**
  * @file useTableDataRequest.ts
  * @input A page loader and a callback that commits its result
- * @output Latest-wins request state, and a plugin wrapper that marks a
- *   loading table busy
+ * @output Latest-wins request state
  * @position Private helper of one Lab Table data adapter
  */
-import {useCallback, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {useCallback, useRef, useState} from 'react';
 import {useCommittedRef} from '@astryxdesign/core/internal/committed-ref';
-import type {
-  TablePlugin,
-  TablePluginRenderState,
-} from '@astryxdesign/core/Table';
 
 export interface TableDataRequest<P> {
   /** Starts a request. It aborts the request in flight, if any. */
@@ -24,6 +19,8 @@ export interface TableDataRequest<P> {
   /** Aborts the request in flight, if any, and clears the error. */
   cancel: () => void;
   isLoading: boolean;
+  /** The parameters of the latest request, or null before the first one. */
+  latest: P | null;
   /** Why the latest request failed, or null. */
   error: Error | null;
 }
@@ -47,6 +44,7 @@ export function useTableDataRequest<P, R>(
 ): TableDataRequest<P> {
   const [isLoading, setIsLoading] = useState(isInitiallyLoading);
   const [error, setError] = useState<Error | null>(null);
+  const [latest, setLatest] = useState<P | null>(null);
   const loadRef = useCommittedRef(load);
   const commitRef = useCommittedRef(commit);
   const controllerRef = useRef<AbortController | null>(null);
@@ -58,6 +56,7 @@ export function useTableDataRequest<P, R>(
       const controller = new AbortController();
       controllerRef.current = controller;
       latestRef.current = {params};
+      setLatest(params);
       setIsLoading(true);
       setError(null);
       const isCurrent = () => controllerRef.current === controller;
@@ -102,64 +101,5 @@ export function useTableDataRequest<P, R>(
     setError(null);
   }, []);
 
-  return {request, retry, cancel, isLoading, error};
-}
-
-/**
- * Table subscribes to this source in every table. It hides the empty state
- * only in data mode, with flat rows and its own scroll wrapper.
- */
-function useLoadingSource(isLoading: boolean): TablePluginRenderState {
-  const [store] = useState(() => {
-    let snapshot = Object.freeze({isLoading});
-    const listeners = new Set<() => void>();
-    return {
-      set(next: boolean) {
-        if (snapshot.isLoading !== next) {
-          snapshot = Object.freeze({isLoading: next});
-          listeners.forEach(listener => listener());
-        }
-      },
-      source: {
-        subscribe(listener: () => void) {
-          listeners.add(listener);
-          return () => {
-            listeners.delete(listener);
-          };
-        },
-        getSnapshot: () => snapshot,
-        getServerSnapshot: () => snapshot,
-      },
-    };
-  });
-  // Publishes the request state to the loading store that Table subscribes to.
-  useLayoutEffect(() => store.set(isLoading), [store, isLoading]);
-  return store.source;
-}
-
-/**
- * Adds loading state to a stable plugin: the table is aria-busy while a
- * request is in flight. Table hides its empty state while it loads only in
- * data mode, with flat rows and its own scroll wrapper.
- */
-export function useBusyTablePlugin<T extends Record<string, unknown>>(
-  plugin: TablePlugin<T>,
-  isLoading: boolean,
-): TablePlugin<T> {
-  const loadingSource = useLoadingSource(isLoading);
-  return useMemo(
-    (): TablePlugin<T> => ({
-      ...plugin,
-      renderState: loadingSource,
-      transformTable: props => {
-        const next = plugin.transformTable?.(props) ?? props;
-        // Table subscribes to the source in every table, so aria-busy follows
-        // its snapshot.
-        return loadingSource.getSnapshot().isLoading
-          ? {...next, htmlProps: {...next.htmlProps, 'aria-busy': true}}
-          : next;
-      },
-    }),
-    [plugin, loadingSource],
-  );
+  return {request, retry, cancel, isLoading, latest, error};
 }
