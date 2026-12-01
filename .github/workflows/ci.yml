@@ -2765,8 +2765,18 @@ jobs:
 
       # The run that did the work settles any pending report of this check with
       # its own result, so a real failure still shows red (spec:AST-030 FR33).
+      # The root checkout removes .superseded-runs, so test then settles from it.
       - name: Settle a pending report of this check
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && env.CI_WAITING == '' && (steps.checkout.outcome == 'success' || steps.checkout_again.outcome == 'success')
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && env.CI_WAITING == '' && (steps.checkout_3.outcome == 'success' || steps.checkout_3_again.outcome == 'success')
+        uses: ./.github/actions/waiting-check
+        with:
+          mode: settle
+          name: test
+          job-status: ${{ job.status }}
+          head-sha: ${{ github.event.pull_request.head.sha }}
+
+      - name: Settle a pending report of this check
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && env.CI_WAITING == '' && !(steps.checkout_3.outcome == 'success' || steps.checkout_3_again.outcome == 'success') && (steps.checkout.outcome == 'success' || steps.checkout_again.outcome == 'success')
         uses: ./.superseded-runs/.github/actions/waiting-check
         with:
           mode: settle

@@ -166,6 +166,39 @@ describe('a required context that waits (spec:AST-030 FR33)', () => {
     }
   });
 
+  it("settles from an action the job still has: test's root checkout removes the sparse one", () => {
+    const settles = ci.jobs.test.steps.filter(item => item.name === SETTLE);
+    expect(settles.map(item => item.uses)).toEqual([
+      './.github/actions/waiting-check',
+      './.superseded-runs/.github/actions/waiting-check',
+    ]);
+    // The root checkout comes before both, and exactly one settle runs.
+    const names = ci.jobs.test.steps.map(item => item.name);
+    expect(names.indexOf('Check out the repository')).toBeLessThan(
+      names.indexOf(SETTLE),
+    );
+    expect(settles[0].if).toContain("steps.checkout_3.outcome == 'success'");
+    expect(settles[1].if).toContain(
+      "!(steps.checkout_3.outcome == 'success' || steps.checkout_3_again.outcome == 'success')",
+    );
+    for (const id of ['build', 'docsite-test']) {
+      const only = ci.jobs[id].steps.filter(item => item.name === SETTLE);
+      expect(
+        only.map(item => item.uses),
+        id,
+      ).toEqual(['./.superseded-runs/.github/actions/waiting-check']);
+      // Neither job checks the repository out at the workspace root.
+      expect(
+        ci.jobs[id].steps.some(
+          item =>
+            String(item.uses ?? '').startsWith('actions/checkout@') &&
+            !item.with?.path,
+        ),
+        id,
+      ).toBe(false);
+    }
+  });
+
   it('settles the pending run when the run does the work, with its own result', () => {
     for (const id of REQUIRED) {
       const result = run(id, {});
