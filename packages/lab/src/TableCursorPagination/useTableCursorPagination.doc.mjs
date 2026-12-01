@@ -54,7 +54,7 @@ export default {
       name: 'plugin',
       type: 'TablePlugin<T>',
       description:
-        'Pass it to Table as plugins={{pagination: plugin}}. It draws the pagination controls and the loading state: while a page loads, the table is aria-busy, the shown rows are dimmed and inert, and the controls are disabled beside a spinner. While the first page loads, placeholder rows show, up to five, in a table with flat rows.',
+        'Pass it to Table as plugins={{pagination: plugin}}. It draws the pagination controls and the loading state: while a page loads, the table is aria-busy, the shown rows are dimmed and inert, and the controls are disabled beside a spinner. While the first page loads, placeholder rows show, up to five, in data mode with flat rows.',
     },
     {
       name: 'page',
@@ -100,7 +100,7 @@ export default {
       {
         guidance: false,
         description:
-          'Do not rely on the hidden empty state with row expansion, tree data, grouped rows or a custom scroll wrapper. Table shows its empty state there while the first page loads; the table is still aria-busy.',
+          'Do not rely on the hidden empty state with row expansion, tree data, grouped rows or a custom scroll wrapper. Table shows its empty state there while the first page loads; the table is still aria-busy. A custom scroll wrapper that renders afterTable also shows the placeholder rows beside it.',
       },
     ],
   },
