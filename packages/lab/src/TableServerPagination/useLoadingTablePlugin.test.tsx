@@ -1,8 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {act, fireEvent, render, screen, within} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {Table, type TableColumn} from '@astryxdesign/core/Table';
+import {
+  Table,
+  type TableColumn,
+  type TablePlugin,
+} from '@astryxdesign/core/Table';
 import {
   useLoadingTablePlugin,
   type LoadingTablePluginConfig,
@@ -23,9 +28,12 @@ const rows: Row[] = [
 
 const columns: TableColumn<Row>[] = [{key: 'name', header: 'Name'}];
 
-type FixtureProps = Partial<LoadingTablePluginConfig> & {data?: Row[]};
+type FixtureProps = Partial<LoadingTablePluginConfig> & {
+  data?: Row[];
+  other?: TablePlugin<Row>;
+};
 
-function Fixture({data = rows, ...config}: FixtureProps) {
+function Fixture({data = rows, other, ...config}: FixtureProps) {
   const plugin = useLoadingTablePlugin<Row>({
     page: 2,
     onPageChange: () => {},
@@ -42,7 +50,7 @@ function Fixture({data = rows, ...config}: FixtureProps) {
       data={data}
       columns={columns}
       idKey="id"
-      plugins={{pagination: plugin}}
+      plugins={other ? {pagination: plugin, other} : {pagination: plugin}}
     />
   );
 }
@@ -107,6 +115,41 @@ describe('useLoadingTablePlugin', () => {
     expect(spinner()).toBeNull();
   });
 
+  it('keeps the spinner out of the flow, so the controls do not move', () => {
+    render(<Fixture isLoading />);
+
+    const holder = spinner()?.parentElement;
+    expect(holder).not.toBeNull();
+    expect(getComputedStyle(holder!).position).toBe('absolute');
+    expect(holder?.parentElement?.tagName).toBe('DIV');
+  });
+
+  it('reports a page-size pick as the new size only, without a page change', async () => {
+    const user = userEvent.setup();
+    const onPageChange = vi.fn();
+    const onPageSizeChange = vi.fn();
+    render(
+      <Fixture
+        onPageChange={onPageChange}
+        pagination={{pageSizeOptions: [2, 4], onPageSizeChange}}
+      />,
+    );
+
+    await user.click(screen.getByRole('combobox', {name: 'Items per page'}));
+    await user.click(
+      await screen.findByRole('option', {name: '4', hidden: true}),
+    );
+
+    expect(onPageSizeChange.mock.calls).toEqual([[4]]);
+    expect(onPageChange).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', {name: 'Go to previous page'}),
+      );
+    });
+    expect(onPageChange.mock.calls).toEqual([[1]]);
+  });
+
   it('ignores a page change while a page loads', () => {
     const onPageChange = vi.fn();
     render(<Fixture isLoading onPageChange={onPageChange} />);
@@ -126,7 +169,7 @@ describe('useLoadingTablePlugin', () => {
     expect(document.activeElement).toBe(next);
   });
 
-  it('announces the page that loads once per load, politely', () => {
+  it('announces the page that starts to load, politely, and does not repeat it', () => {
     const {rerender} = render(<Fixture isLoading />);
     rerender(<Fixture isLoading />);
 
@@ -155,6 +198,12 @@ describe('useLoadingTablePlugin', () => {
     expect(placeholderRows()).toHaveLength(0);
 
     rerender(<Fixture data={[]} />);
+
+    expect(placeholderRows()).toHaveLength(0);
+  });
+
+  it('shows no placeholder rows where Table does not admit its loading state', () => {
+    render(<Fixture data={[]} isLoading other={{rowModel: 'detail'}} />);
 
     expect(placeholderRows()).toHaveLength(0);
   });
