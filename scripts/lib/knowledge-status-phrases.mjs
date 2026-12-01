@@ -100,17 +100,24 @@ function proseLines(paragraph) {
 
 const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s/;
 const TABLE_ROW = /^\s*\|/;
+// A table's delimiter row, with or without the outer pipes: `--- | :---:`.
+const TABLE_DELIMITER = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
 
 /**
  * A paragraph's prose lines in runs that a phrase may wrap across. A list item
  * starts a new run, and a table row is a run of its own, so a phrase never
- * joins two items or two rows.
+ * joins two items or two rows. In a paragraph with a delimiter row, every line
+ * with a pipe is a row, as a table may leave out its outer pipes.
  */
 function wrapRuns(lines) {
+  const isTable = lines.some(
+    ({text}) =>
+      text.includes('-') && text.includes('|') && TABLE_DELIMITER.test(text),
+  );
   const runs = [];
   let run = null;
   lines.forEach(({line, text}) => {
-    const row = TABLE_ROW.test(text);
+    const row = TABLE_ROW.test(text) || (isTable && text.includes('|'));
     if (!run || row || run.row || LIST_ITEM.test(text)) {
       run = {row, lines: []};
       runs.push(run);
