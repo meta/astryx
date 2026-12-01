@@ -129,7 +129,8 @@ optional `calendar` argument that defaults to `gregory` (FR18). The public
   `buddhist`, `roc`, `japanese`, `persian`, `indian`, `hebrew`, `chinese`,
   `dangi`, `coptic`, `ethiopic`, `ethioaa`, `islamic-civil`, `islamic-tbla`, or
   `islamic-umalqura`: the calendars that ECMA-402 and Temporal require. Any
-  other identifier resolves to `gregory` and warns once in development. Each
+  other identifier, such as one a locale tag's calendar extension names,
+  resolves to `gregory` and warns once in development. Each
   calendar goes by its CLDR name (DEC-8).
 - **FR2 — The application selects the calendar.** A date component uses, in
   order: its own `calendar` prop; the `calendar` prop of its

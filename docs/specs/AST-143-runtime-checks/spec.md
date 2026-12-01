@@ -80,7 +80,7 @@ person sees or can do.
      parts that must match do not.
   3. **Ignored props** — a prop has no effect in the combination given, or
      another prop overrides it.
-  4. **Deprecation** — a deprecated prop is still in use, only where `spec:AST-017` FR29a and the record that deprecates the prop direct a runtime warning.
+  4. **Deprecation** — a deprecated prop is still in use, where the record that deprecates it requires a development warning.
   5. **Fallback** — a runtime value falls back: a date that does not parse, an
      unknown time zone, a missing translation, an unsupported calendar,
      windowing turned off.
@@ -115,9 +115,7 @@ person sees or can do.
 - The `useDevWarning` consumer doc says the hook is free in production.
 - Contributing guidance for API conventions names the FR2 reasons and the FR4
   diagnostic kinds.
-- Under FR1, `family:input-fields` FR10, `component:TextInput` FR13,
-  `component:Heading` FR1, `component:Theme`, `spec:AST-116` FR12 and
-  `module:Table/useTableRowStatus` FR7 keep their runtime fallbacks for values
+- Under FR1, `family:input-fields` FR10, `component:TextInput` FR13, `component:Heading` FR1, `component:Theme`, `component:Popover`'s Tab behavior, `component:Table`'s plugin collection, `spec:AST-116` FR12 and `module:Table/useTableRowStatus` FR7 keep their runtime fallbacks for values
   the types reject and carry no development warning for them.
 
 ## Verification
