@@ -77,7 +77,10 @@ import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import type {LinkComponentType} from '../Link/types';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
-import {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
+import {
+  focusTargetWithin,
+  useFocusAcrossSwap,
+} from '../utils/useFocusAcrossSwap';
 import {themeProps} from '../utils/themeProps';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
@@ -717,13 +720,7 @@ function addsNoName(node: ReactNode): boolean {
   return typeof label !== 'string' || label.trim() === '';
 }
 
-function getButtonFocusTarget(node: HTMLSpanElement): HTMLElement | null {
-  const root = node.closest('.astryx-button');
-  const control = node.closest<HTMLElement>(
-    'a,button,[role="link"],[role="button"],[tabindex]',
-  );
-  return control && root?.contains(control) ? control : null;
-}
+const getButtonFocusTarget = focusTargetWithin('.astryx-button');
 
 /**
  * A versatile button component with multiple variants.

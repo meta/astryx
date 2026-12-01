@@ -33,6 +33,7 @@ import {
   resolveDialogPositionOffsets,
 } from './Dialog';
 import {DialogHeader} from './DialogHeader';
+import {TextInput} from '../TextInput/TextInput';
 import {getFocusableElements, useFocusTrap} from '../hooks/useFocusTrap';
 import {useDialogContext} from './DialogContext';
 import {defineTheme, generateThemeCSS} from '../theme';
@@ -478,6 +479,123 @@ describe('Dialog', () => {
     // (now unmounted) title.
     harness.rerender(<Harness open={false} onOpenChange={setOpen} />);
     expect(document.activeElement).toBe(opener);
+  });
+
+  it('restores focus to the opener when a field in the open commit has autoFocus', () => {
+    function Harness({
+      open,
+      onOpenChange,
+    }: {
+      open: boolean;
+      onOpenChange: (v: boolean) => void;
+    }) {
+      return (
+        <>
+          <button type="button" onClick={() => onOpenChange(true)}>
+            Open
+          </button>
+          <Dialog isOpen={open} onOpenChange={onOpenChange}>
+            {open ? <input aria-label="Name" autoFocus /> : null}
+          </Dialog>
+        </>
+      );
+    }
+
+    let open = false;
+    const setOpen = (v: boolean) => {
+      open = v;
+    };
+    const harness = render(<Harness open={open} onOpenChange={setOpen} />);
+    const opener = screen.getByRole('button', {name: 'Open'});
+    opener.focus();
+
+    fireEvent.click(opener);
+    harness.rerender(<Harness open={open} onOpenChange={setOpen} />);
+    expect(document.activeElement).toBe(screen.getByLabelText('Name'));
+
+    // The field took focus while React committed it, before Dialog's layout
+    // effect ran. Closing still returns focus to the opener.
+    harness.rerender(<Harness open={false} onOpenChange={setOpen} />);
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('restores focus to the opener when a TextInput with hasAutoFocus mounts in the open commit', () => {
+    function Harness({open}: {open: boolean}) {
+      return (
+        <>
+          <button type="button">Open</button>
+          <Dialog isOpen={open} onOpenChange={() => {}}>
+            {open ? (
+              <TextInput
+                label="Name"
+                value=""
+                onChange={() => {}}
+                hasAutoFocus
+              />
+            ) : null}
+          </Dialog>
+        </>
+      );
+    }
+    const harness = render(<Harness open={false} />);
+    const opener = screen.getByRole('button', {name: 'Open'});
+    opener.focus();
+
+    harness.rerender(<Harness open />);
+    expect(document.activeElement).toBe(
+      screen.getByRole('textbox', {name: 'Name'}),
+    );
+
+    harness.rerender(<Harness open={false} />);
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('restores focus to the opener of a dialog first mounted open with an autoFocus field', async () => {
+    function Harness({open}: {open: boolean}) {
+      return (
+        <>
+          <button type="button">Open</button>
+          {open ? (
+            <Dialog isOpen onOpenChange={() => {}}>
+              <input aria-label="Name" autoFocus />
+            </Dialog>
+          ) : null}
+        </>
+      );
+    }
+    const harness = render(<Harness open={false} />);
+    const opener = screen.getByRole('button', {name: 'Open'});
+    opener.focus();
+
+    harness.rerender(<Harness open />);
+    expect(document.activeElement).toBe(
+      screen.getByRole('textbox', {name: 'Name'}),
+    );
+
+    // Unmounting while open returns focus once the removal settles.
+    harness.rerender(<Harness open={false} />);
+    await Promise.resolve();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('opens with focus on the field when nothing was focused before opening', () => {
+    function Harness({open}: {open: boolean}) {
+      return (
+        <Dialog isOpen={open} onOpenChange={() => {}}>
+          {open ? <input aria-label="Name" autoFocus /> : null}
+        </Dialog>
+      );
+    }
+    (document.activeElement as HTMLElement | null)?.blur();
+    const harness = render(<Harness open={false} />);
+
+    // The field's focus event has no relatedTarget, so the opener falls back
+    // to the focused element, as before.
+    harness.rerender(<Harness open />);
+    expect(document.activeElement).toBe(
+      screen.getByRole('textbox', {name: 'Name'}),
+    );
+    expect(() => harness.rerender(<Harness open={false} />)).not.toThrow();
   });
 
   it('keeps the opener when StrictMode re-runs the capture on a dialog first mounted open', () => {
@@ -1123,6 +1241,31 @@ describe('Dialog', () => {
 
         const continueButton = secondDocument.querySelector('button')!;
         expect(secondDocument.activeElement).toBe(continueButton);
+      });
+
+      it('keeps an opening-commit focus move inside the dialog from becoming the opener', () => {
+        function Harness({open}: {open: boolean}) {
+          return createPortal(
+            <Dialog isOpen={open} onOpenChange={() => {}} aria-label="Review">
+              {open ? (
+                <>
+                  <input aria-label="First" autoFocus />
+                  <input aria-label="Second" autoFocus />
+                </>
+              ) : null}
+            </Dialog>,
+            secondDocument.body,
+          );
+        }
+        (secondDocument.activeElement as HTMLElement | null)?.blur();
+        const harness = render(<Harness open={false} />);
+
+        harness.rerender(<Harness open />);
+        expect(secondDocument.activeElement).toBe(
+          secondDocument.querySelector('[aria-label="Second"]'),
+        );
+        expect(() => harness.rerender(<Harness open={false} />)).not.toThrow();
+        expect(secondDocument.querySelector('[aria-label="First"]')).toBeNull();
       });
 
       function SecondDocumentFieldDialog({isOpen}: {isOpen: boolean}) {
