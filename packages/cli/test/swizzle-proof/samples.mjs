@@ -643,6 +643,37 @@ export const samples = {
     }
     return React.createElement(Sample);
   },
+  lab__useTableTreeDataSource: ({React, mod, Core}) => {
+    const data = [
+      {id: 'documents', name: 'Documents', isFolder: true},
+      {id: 'readme', name: 'README.txt', isFolder: false},
+    ];
+    const columns = [{key: 'name', header: 'Name'}];
+    function Sample() {
+      const source = mod.useTableTreeDataSource({
+        data,
+        idKey: 'id',
+        isItemExpandable: item => item.isFolder === true,
+        loadChildren: async () => [],
+        treeColumnKey: 'name',
+        loadingLabel: 'Loading files',
+        errorLabel: 'Files did not load',
+        retryLabel: 'Try again',
+      });
+      const tree = Core.useTableTreeData({
+        ...source.treeConfig,
+        getRowLabel: item => item.name,
+      });
+      return React.createElement(Core.Table, {
+        data: source.visibleData,
+        columns,
+        idKey: 'id',
+        'aria-label': 'Files',
+        plugins: {tree, treeStatus: source.plugin},
+      });
+    }
+    return React.createElement(Sample);
+  },
   lab__MediaPlayer: ({C, React, mod, Pkg}) =>
     React.createElement(
       C,

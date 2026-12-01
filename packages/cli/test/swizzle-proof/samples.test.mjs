@@ -14,6 +14,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import * as React from 'react';
+import {renderToString} from 'react-dom/server';
 import {describe, expect, it} from 'vitest';
 import {listComponents} from '../../foundation/fs/paths.mjs';
 import {docOf, missingSample, workspacePackages} from './proof.mjs';
@@ -92,6 +94,59 @@ describe('swizzle proof samples', () => {
   it('render lab__ChatVirtualizer with rows', () => {
     expect(samples.lab__ChatVirtualizer).toBeTypeOf('function');
     expect(needsNoSample.lab__ChatVirtualizer).toBeUndefined();
+  });
+
+  it('render lab__useTableTreeDataSource inside its Table consumer', () => {
+    const visibleData = [{id: 'documents', name: 'Documents'}];
+    const sourcePlugin = {};
+    const treePlugin = {};
+    let sourceConfig;
+    let treeConfig;
+    let tableProps;
+    const element = samples.lab__useTableTreeDataSource({
+      React,
+      mod: {
+        useTableTreeDataSource: config => {
+          sourceConfig = config;
+          return {visibleData, treeConfig: {idKey: 'id'}, plugin: sourcePlugin};
+        },
+      },
+      Core: {
+        useTableTreeData: config => {
+          treeConfig = config;
+          return treePlugin;
+        },
+        Table: props => {
+          tableProps = props;
+          return React.createElement('div', null, props.data[0].name);
+        },
+      },
+    });
+
+    expect(renderToString(element)).toContain('Documents');
+    expect(sourceConfig).toMatchObject({
+      data: [
+        {id: 'documents', name: 'Documents', isFolder: true},
+        {id: 'readme', name: 'README.txt', isFolder: false},
+      ],
+      idKey: 'id',
+      loadingLabel: 'Loading files',
+      errorLabel: 'Files did not load',
+      retryLabel: 'Try again',
+    });
+    expect(sourceConfig.isItemExpandable).toBeTypeOf('function');
+    expect(sourceConfig.loadChildren).toBeTypeOf('function');
+    expect(treeConfig).toMatchObject({
+      idKey: 'id',
+      getRowLabel: expect.any(Function),
+    });
+    expect(tableProps).toMatchObject({
+      data: visibleData,
+      idKey: 'id',
+      'aria-label': 'Files',
+      plugins: {tree: treePlugin, treeStatus: sourcePlugin},
+    });
+    expect(needsNoSample.lab__useTableTreeDataSource).toBeUndefined();
   });
 
   it('keep a mark only for a target that has no sample', () => {
