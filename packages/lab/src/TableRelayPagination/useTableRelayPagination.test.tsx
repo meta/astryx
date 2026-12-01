@@ -1,6 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {act, fireEvent, render, screen, within} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {useState} from 'react';
 import {renderToString} from 'react-dom/server';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {Table, type TableColumn} from '@astryxdesign/core/Table';
@@ -234,6 +236,38 @@ describe('useTableRelayPagination', () => {
     rerender(<Fixture value={connection(2)} loadNext={loadNext} />);
 
     expect(placeholderRows()).toHaveLength(0);
+  });
+
+  it('asks for the missing edges once, at the new size, when a person picks a page size', async () => {
+    const user = userEvent.setup();
+    const {loadNext, calls} = createLoader();
+    function Sized() {
+      const [pageSize, setPageSize] = useState(2);
+      const pagination = useTableRelayPagination<Row>({
+        connection: connection(2),
+        loadNext,
+        pageSize,
+        pagination: {pageSizeOptions: [2, 4], onPageSizeChange: setPageSize},
+        formatLoadingLabel: number => `Loading page ${number}`,
+      });
+      return (
+        <Table
+          data={pagination.data}
+          columns={columns}
+          idKey="id"
+          aria-label="People"
+          plugins={{pagination: pagination.plugin}}
+        />
+      );
+    }
+    render(<Sized />);
+
+    await user.click(screen.getByRole('combobox', {name: 'Items per page'}));
+    await user.click(
+      await screen.findByRole('option', {name: '4', hidden: true}),
+    );
+
+    expect(calls.map(call => call.count)).toEqual([2]);
   });
 
   it('asks only for the edges that the next page still lacks', async () => {

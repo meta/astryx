@@ -45,7 +45,7 @@ export default {
       name: 'pagination',
       type: "Omit<UseTablePaginationConfig, 'page' | 'onPageChange' | 'totalItems' | 'totalPages' | 'hasMore' | 'pageSize' | 'position'> & {position?: 'below' | 'above' | 'both'}",
       description:
-        'Display options for the pagination controls, the same that useTablePagination takes, such as variant, position, label, pageSizeOptions and onPageSizeChange. The hook supplies the page, the page count and the next-page state, and draws the controls with Pagination, so position cannot be none.',
+        'Display options for the pagination controls, the same that useTablePagination takes, such as variant, position, label, pageSizeOptions and onPageSizeChange. The hook supplies the page, the page count and the next-page state, and draws the controls with Pagination, so position cannot be none. A pick in the pageSizeOptions selector calls onPageSizeChange; when pageSize changes, the table returns to page 1 and asks loadNext for the missing edges of that page, once.',
     },
     {
       name: 'formatLoadingLabel',
