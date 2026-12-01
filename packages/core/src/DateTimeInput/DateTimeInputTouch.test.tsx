@@ -209,8 +209,10 @@ afterEach(() => {
 
 // React entangles each pending async transition with the others, so an
 // Action that never settles holds back every later transition: a later case's
-// optimistic value never reverts and its field stays busy. A case that keeps
-// an Action pending takes it from pendingAction, which settles after the case.
+// optimistic value never reverts and its field stays busy. Each Action a case
+// leaves pending settles after the case: pendingAction makes one, and a case
+// that settles its own Action also adds its resolver here, in case an
+// assertion fails first.
 const pendingActionSettles = new Set<() => void>();
 function pendingAction() {
   return vi.fn(
@@ -630,6 +632,7 @@ describe('DateTimeInput touch surface', () => {
     const changeAction = vi.fn(async (value: string | undefined) => {
       calls.push(`changeAction ${value}`);
       return new Promise<void>(done => {
+        pendingActionSettles.add(done);
         resolve = done;
       });
     });
