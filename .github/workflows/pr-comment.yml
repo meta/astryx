@@ -452,6 +452,20 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
         continue-on-error: true
 
+      # build and docsite-test record it too, so a failed-jobs re-run that
+      # repeats only build still names the deferral.
+      - name: Download a required job's heavy-CI deferral from the CI run
+        id: deferral-download-jobs
+        if: steps.identity.outputs.valid == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          pattern: heavy-ci-deferred-${{ steps.identity.outputs.run_attempt }}-*
+          merge-multiple: true
+          path: heavy-ci-deferred
+          run-id: ${{ steps.identity.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+        continue-on-error: true
+
       - name: Cross-check artifact identity
         id: cross-check
         continue-on-error: true

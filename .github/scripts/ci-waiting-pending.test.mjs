@@ -15,8 +15,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import {createRequire} from 'node:module';
+
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
+
+const require = createRequire(import.meta.url);
 
 const ci = yaml.parse(
   fs.readFileSync(
@@ -236,8 +240,45 @@ describe('a required context that waits (spec:AST-030 FR33)', () => {
   });
 
   it('stops a run CI is full for without failing the stop itself', () => {
-    const [stop] = ci.jobs['ci-full'].steps;
+    const stop = step('ci-full', 'Stop, CI is full');
     expect(stop.run).toContain('gh run cancel "$GITHUB_RUN_ID"');
     expect(stop.run).not.toMatch(/\bexit 1\b/);
+  });
+
+  it('reports every required context pending before a full run cancels itself, so none ends cancelled', () => {
+    const job = ci.jobs['ci-full'];
+    expect(job.permissions).toEqual({actions: 'write', checks: 'write'});
+    const names = job.steps.map(item => item.name);
+    const report = step('ci-full', 'Report the required contexts pending');
+    expect(names.indexOf(report.name)).toBeLessThan(
+      names.indexOf('Stop, CI is full'),
+    );
+    // A fork's token cannot create check runs.
+    expect(report.if).toBe(
+      'github.event.pull_request.head.repo.full_name == github.repository',
+    );
+    // A failed report still lets the run stop: a cancelled context never passes.
+    expect(report['continue-on-error']).toBe(true);
+    for (const id of REQUIRED)
+      expect(report.with.script, id).toContain(`'${id}'`);
+    expect(report.with.script).toContain("status: 'in_progress'");
+    // The same marker the waiting-check lib settles by.
+    const {externalId} = require('./lib/waiting-check.cjs');
+    expect(externalId('build')).toBe('astryx-waiting:build');
+    expect(report.with.script).toContain(
+      'external_id: `astryx-waiting:${name}`',
+    );
+    expect(report.with.script).toContain(`'${WAITS.full}'`);
+  });
+
+  it('records the deferral in every required job, so a failed-jobs re-run of build keeps the PR report line', () => {
+    for (const id of REQUIRED) {
+      const record = step(id, 'Record the deferral for the PR report');
+      expect(record?.if, id).toBe("needs.heavy-ci.outputs.deferred == 'true'");
+      const names = ci.jobs[id].steps.map(item => item.name);
+      expect(names.indexOf(record.name), id).toBeLessThan(
+        names.indexOf('Heavy CI deferred'),
+      );
+    }
   });
 });

@@ -9,7 +9,7 @@ inputs:
     description: "`report` (create the pending run) or `settle` (complete this module's pending runs)."
     required: true
   name:
-    description: The required context's name, exactly as branch protection lists it (build, test, docsite-test, lint).
+    description: The required context's name, exactly as branch protection lists it (build, test or docsite-test).
     required: true
   reason:
     description: For `report`, the one-line wait the checks list shows.

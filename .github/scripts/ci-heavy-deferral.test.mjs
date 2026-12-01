@@ -442,7 +442,11 @@ describe('a deferred push', () => {
               'Record the deferral for the PR report',
               'Upload the deferral for the PR report',
             ]
-          : ['Not affected: no package or docsite changes'],
+          : [
+              'Not affected: no package or docsite changes',
+              'Record the deferral for the PR report',
+              'Upload the deferral for the PR report',
+            ],
       );
       expect(step.if).toBe(`env.CI_WAITING == '' && (${HEAVY_DEFERRED})`);
       expect(
@@ -711,10 +715,30 @@ describe('the PR report on a deferred push', () => {
     // A deferred run completes without failing (spec:AST-030 FR33), so the
     // report reads the record whatever the run's conclusion.
     expect(download.if).toBe("steps.identity.outputs.valid == 'true'");
+    // build and docsite-test record it too, under their own names; the report
+    // reads every record of the attempt.
+    const jobsDownload = comment.steps.find(
+      step => step.id === 'deferral-download-jobs',
+    );
+    expect(jobsDownload.with.pattern).toBe(
+      'heavy-ci-deferred-${{ steps.identity.outputs.run_attempt }}-*',
+    );
+    expect(jobsDownload.with['merge-multiple']).toBe(true);
+    expect(jobsDownload.with.path).toBe(download.with.path);
+    for (const id of ['build', 'docsite-test']) {
+      const upload = ci.jobs[id].steps.find(item =>
+        item.uses?.startsWith('actions/upload-artifact'),
+      );
+      expect(upload.if, id).toBe(HEAVY_DEFERRED);
+      expect(upload.with.name, id).toBe(
+        `heavy-ci-deferred-\${{ github.run_attempt }}-${id}`,
+      );
+    }
     expect(download['continue-on-error']).toBe(true);
-    // `test` records it: a failed-jobs re-run repeats `test` (it failed) and
-    // keeps heavy-ci's output, so that attempt has its own record; a full
-    // re-run is a later attempt, which never defers.
+    // Each required job records it: a failed-jobs re-run repeats only the jobs
+    // that failed (a waiting job no longer fails) and keeps heavy-ci's output,
+    // so that attempt has its own record; a full re-run is a later attempt,
+    // which never defers.
     const steps = ci.jobs.test.steps;
     const record = steps.find(
       step => step.name === 'Record the deferral for the PR report',

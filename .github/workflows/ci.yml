@@ -382,11 +382,35 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
-      # actions: write lets the run cancel itself.
+      # actions: write lets the run cancel itself; checks: write reports the
+      # required contexts pending first (spec:AST-030 FR33).
       actions: write
+      checks: write
     steps:
-      # Waiting, not a defect (spec:AST-030 FR33): the run stops to free its room,
-      # and each required context reports pending for CI full.
+      # CI full is a wait, not a defect (spec:AST-030 FR33). Before the run
+      # cancels itself, each required context gets its pending run here: a
+      # cancelled required job would otherwise end the context cancelled. A
+      # fork's token cannot create check runs, so a fork's run skips this.
+      - name: Report the required contexts pending
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        uses: actions/github-script@v9
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        with:
+          script: |
+            const title = 'CI is full: re-run all jobs or push later';
+            for (const name of ['build', 'test', 'docsite-test']) {
+              await github.rest.checks.create({
+                ...context.repo,
+                name,
+                head_sha: process.env.HEAD_SHA,
+                status: 'in_progress',
+                external_id: `astryx-waiting:${name}`,
+                output: {title, summary: `${title}. This check stays pending while it waits and turns red only for a defect (spec:AST-030 FR33).`},
+              });
+            }
+
       - name: Stop, CI is full
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1165,6 +1189,7 @@ jobs:
         run: |
           echo "::error::Waiting for a maintainer's ci:run label: an outside contributor's pull request runs CI once a maintainer adds it (spec:AST-030 FR17)."
           exit 1
+
       # CI is full: waiting, not a defect (spec:AST-030 FR33). This check reports
       # pending until a run finds room; it never passes as skipped.
 
@@ -1216,6 +1241,7 @@ jobs:
         id: head
         if: env.CI_WAITING == '' && (github.event_name == 'pull_request')
         uses: ./.superseded-runs/.github/actions/superseded-runs
+
       # A newer head's run reports this check: waiting, not a defect (FR33).
 
       - name: Stop for a superseded head
@@ -1232,6 +1258,23 @@ jobs:
         run: |
           echo "::notice title=Not affected::Not affected: no package or docsite changes: this change touches only documentation, records or release notes, so there is nothing to build or test."
           echo "Not affected: no package or docsite changes. This change touches only documentation, records or release notes, so there is nothing to build or test." >> "$GITHUB_STEP_SUMMARY"
+      # The PR report says why the heavy checks did not run. Each required job
+      # records it, so a failed-jobs re-run, which repeats only the jobs that
+      # failed, has the record in its attempt.
+      - name: Record the deferral for the PR report
+        if: needs.heavy-ci.outputs.deferred == 'true'
+        run: |
+          printf '{"headSha":"%s","runId":"%s","runAttempt":"%s"}\n' \
+            "${{ github.event.pull_request.head.sha }}" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > heavy-ci-deferred.json
+
+      - name: Upload the deferral for the PR report
+        if: needs.heavy-ci.outputs.deferred == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: heavy-ci-deferred-${{ github.run_attempt }}-docsite-test
+          path: heavy-ci-deferred.json
+          retention-days: 7
+
       # A push defers the heavy suites until review passes (spec:AST-030 FR20).
       # Waiting is not a defect (FR33): the check reports pending until the
       # heavy run reports it, and never passes as skipped.
@@ -2512,6 +2555,7 @@ jobs:
         run: |
           echo "::error::Waiting for a maintainer's ci:run label: an outside contributor's pull request runs CI once a maintainer adds it (spec:AST-030 FR17)."
           exit 1
+
       # CI is full: waiting, not a defect (spec:AST-030 FR33). This check reports
       # pending until a run finds room; it never passes as skipped.
       - name: Stop when CI is full
@@ -2562,6 +2606,7 @@ jobs:
         id: head
         if: env.CI_WAITING == '' && (github.event_name == 'pull_request')
         uses: ./.superseded-runs/.github/actions/superseded-runs
+
       # A newer head's run reports this check: waiting, not a defect (FR33).
 
       - name: Stop for a superseded head
@@ -2585,6 +2630,7 @@ jobs:
           name: heavy-ci-deferred-${{ github.run_attempt }}
           path: heavy-ci-deferred.json
           retention-days: 7
+
       # A push defers the heavy suites until review passes (spec:AST-030 FR20).
       # Waiting is not a defect (FR33): the check reports pending until the
       # heavy run reports it, and never passes as skipped.
@@ -3464,6 +3510,7 @@ jobs:
         run: |
           echo "::error::Waiting for a maintainer's ci:run label: an outside contributor's pull request runs CI once a maintainer adds it (spec:AST-030 FR17)."
           exit 1
+
       # CI is full: waiting, not a defect (spec:AST-030 FR33). This check reports
       # pending until a run finds room; it never passes as skipped.
       - name: Stop when CI is full
@@ -3514,6 +3561,7 @@ jobs:
         id: head
         if: env.CI_WAITING == '' && (github.event_name == 'pull_request')
         uses: ./.superseded-runs/.github/actions/superseded-runs
+
       # A newer head's run reports this check: waiting, not a defect (FR33).
 
       - name: Stop for a superseded head
@@ -3530,6 +3578,23 @@ jobs:
         run: |
           echo "::notice title=Not affected::Not affected: no package or docsite changes: this change touches only documentation, records or release notes, so there is nothing to build or test."
           echo "Not affected: no package or docsite changes. This change touches only documentation, records or release notes, so there is nothing to build or test." >> "$GITHUB_STEP_SUMMARY"
+      # The PR report says why the heavy checks did not run. Each required job
+      # records it, so a failed-jobs re-run, which repeats only the jobs that
+      # failed, has the record in its attempt.
+      - name: Record the deferral for the PR report
+        if: needs.heavy-ci.outputs.deferred == 'true'
+        run: |
+          printf '{"headSha":"%s","runId":"%s","runAttempt":"%s"}\n' \
+            "${{ github.event.pull_request.head.sha }}" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > heavy-ci-deferred.json
+
+      - name: Upload the deferral for the PR report
+        if: needs.heavy-ci.outputs.deferred == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: heavy-ci-deferred-${{ github.run_attempt }}-build
+          path: heavy-ci-deferred.json
+          retention-days: 7
+
       # A push defers the heavy suites until review passes (spec:AST-030 FR20).
       # Waiting is not a defect (FR33): the check reports pending until the
       # heavy run reports it, and never passes as skipped.

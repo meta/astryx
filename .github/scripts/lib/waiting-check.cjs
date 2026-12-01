@@ -7,9 +7,9 @@
  *   the job's own result (settleWaiting)
  * @output The id of the pending check run it created, or the ids it settled
  * @position Red means something needs fixing, not just waiting (spec:AST-030
- *   FR33). A required context that is only waiting (heavy CI deferred until
- *   review passes, CI full, a fork waiting for `ci:run`, a superseded head)
- *   reports PENDING: a check run of the context's own name, `in_progress`,
+ *   FR33). A required context of a pull request from this repository that is
+ *   only waiting (heavy CI deferred until review passes, CI full, a superseded
+ *   head) reports PENDING: a check run of the context's own name, `in_progress`,
  *   which keeps the merge gate shut because branch protection never reads an
  *   unfinished run as passing. A skipped or neutral result would open the gate,
  *   so the job itself ends without failing and this run carries the wait. The
