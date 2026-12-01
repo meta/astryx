@@ -56,8 +56,10 @@ export interface TypeaheadItemProps<
   description?: string;
 
   /**
-   * Whether this item is disabled. A disabled item is dimmed, its option is
-   * announced as disabled, and it is never picked. Arrow keys still reach it.
+   * Whether this item is disabled. In the default layout, a disabled item is
+   * dimmed, its option is announced as disabled, and it is never picked.
+   * Arrow keys still reach it. An item with `item.element` has no disabled
+   * state.
    * @default false
    */
   isDisabled?: boolean;

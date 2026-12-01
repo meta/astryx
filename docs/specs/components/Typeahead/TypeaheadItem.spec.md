@@ -49,8 +49,9 @@ label-and-supporting-content layout.
 ## Compatibility and migration
 
 - Released default preserved: yes.
-- Compatibility class: records shipped behavior; no public prop, default,
-  export, or DOM change.
+- Compatibility class: additive; a disabled item marks its option
+  `aria-disabled` and the option is never picked; no public prop, export, or
+  other DOM change.
 - Controlled/uncontrolled behavior: not applicable.
 - Migration decision: none.
 
@@ -76,14 +77,14 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Concept        | Closed values or states        | Meaning                                             | Availability   | Default        | Owner     | Stability | Invalid-value behavior |
 | -------------- | ------------------------------ | --------------------------------------------------- | -------------- | -------------- | --------- | --------- | ---------------------- |
 | Content source | default layout; `item.element` | Whether the item's own element replaces the layout. | Every result   | default layout | component | stable    | `item.element` wins.   |
-| Availability   | enabled; disabled              | Whether the content is dimmed.                      | Default layout | enabled        | component | stable    | Not applicable.        |
+| Availability   | enabled; disabled              | Dimmed, its option marked disabled, never picked.   | Default layout | enabled        | component | stable    | Not applicable.        |
 
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                            | Basis                                                                    |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
 | FR1 | Without `item.element`, the content renders `icon` before a column of the item's `label` and, when given, `description`; no description element renders without one.                                                                                                                 | Current source and tests                                                 |
-| FR2 | The root carries the `typeahead-item` target; `isDisabled` dims it to half opacity, marks its option `aria-disabled`, and the option is never picked; a custom `renderItem` that doesn't render TypeaheadItem has no disabled state.                                                 | `architecture:component-theming-surface`; current source and tests       |
+| FR2 | The root carries the `typeahead-item` target. Without `item.element`, `isDisabled` dims it to half opacity, marks its option `aria-disabled`, and the option is never picked; `item.element` and a custom `renderItem` without TypeaheadItem have no disabled state.                 | `architecture:component-theming-surface`; current source and tests       |
 | FR3 | Root inputs reach the root: `className` merges with the component's classes, `style` and `xstyle` compose, other props pass through, and the ref reaches the root element.                                                                                                           | `architecture:public-component-api`; current tests                       |
 | FR4 | With `item.element`, that element renders raw in place of the layout. Caller root inputs MUST still reach the rendered root (`architecture:public-component-api` INV5, INV6). Implementation gap: on this path the ref, `className`, `style`, `xstyle`, and other props are dropped. | `architecture:public-component-api` INV5, INV6; current source and tests |
 
@@ -98,7 +99,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | ------------------------- | ----------------------------------- | ----------------- |
 | Label only                | Label, no description element.      | Label text.       |
 | With icon and description | Icon, then label above description. | Content.          |
-| Disabled                  | Dimmed to half opacity.             | —                 |
+| Disabled                  | Dimmed; option disabled; unpicked.  | —                 |
 | `item.element`            | The element renders raw.            | Caller content.   |
 
 ### Transformation and precedence order

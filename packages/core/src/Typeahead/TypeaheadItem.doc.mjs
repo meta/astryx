@@ -37,7 +37,8 @@ export const docs = {
     {
       name: 'isDisabled',
       type: 'boolean',
-      description: 'Whether this item is visually disabled.',
+      description:
+        'Whether this item is disabled. In the default layout it is dimmed, its option is announced as disabled, and it is never picked; arrow keys still reach it. An item with `item.element` has no disabled state.',
       default: 'false',
     },
     {
@@ -74,7 +75,8 @@ export const docsZh = {
     {
       name: 'isDisabled',
       type: 'boolean',
-      description: '此项是否在视觉上被禁用。',
+      description:
+        '此项是否被禁用。在默认布局中，禁用项变暗，其选项被播报为已禁用，且永远不会被选中；方向键仍可到达它。带有 `item.element` 的项没有禁用状态。',
       default: 'false',
     },
     {
@@ -95,7 +97,8 @@ export const docsDense = {
     item: 'Search result item to render.',
     icon: 'Icon/avatar before label.',
     description: 'Text below label.',
-    isDisabled: 'Visually disabled.',
+    isDisabled:
+      'Disabled: dimmed, option announced disabled, never picked (default layout only; not with item.element).',
     group:
       'No effect. Group results via `item.auxiliaryData.group` in the search source.',
   },
