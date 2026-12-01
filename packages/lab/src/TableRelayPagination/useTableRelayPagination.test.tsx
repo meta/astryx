@@ -101,12 +101,18 @@ function navigation() {
   return screen.queryByRole('navigation', {name: 'Person pages'});
 }
 
-function clickNext() {
-  fireEvent.click(screen.getByRole('button', {name: 'Go to next page'}));
+// Pagination finishes its page change after the click, so the click runs in
+// an async act.
+async function clickNext() {
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', {name: 'Go to next page'}));
+  });
 }
 
-function clickPrevious() {
-  fireEvent.click(screen.getByRole('button', {name: 'Go to previous page'}));
+async function clickPrevious() {
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', {name: 'Go to previous page'}));
+  });
 }
 
 function table() {
@@ -141,11 +147,11 @@ describe('useTableRelayPagination', () => {
     expect(loadNext).not.toHaveBeenCalled();
   });
 
-  it('moves through edges that are already loaded without a request', () => {
+  it('moves through edges that are already loaded without a request', async () => {
     const {loadNext} = createLoader();
     render(<Fixture value={connection(4)} loadNext={loadNext} />);
 
-    clickNext();
+    await clickNext();
 
     expect(names()).toEqual(['Cy', 'Di']);
     expect(status()).toBe('page 2');
@@ -157,9 +163,9 @@ describe('useTableRelayPagination', () => {
     const {rerender} = render(
       <Fixture value={connection(4)} loadNext={loadNext} />,
     );
-    clickNext();
+    await clickNext();
 
-    clickNext();
+    await clickNext();
 
     expect(calls.map(call => call.count)).toEqual([2]);
     expect(names()).toEqual(['Cy', 'Di']);
@@ -182,10 +188,10 @@ describe('useTableRelayPagination', () => {
     const {rerender} = render(
       <Fixture value={connection(4)} loadNext={loadNext} />,
     );
-    clickNext();
+    await clickNext();
     const next = screen.getByRole('button', {name: 'Go to next page'});
 
-    clickNext();
+    await clickNext();
 
     expect(names()).toEqual(['Cy', 'Di']);
     expect(bodyRows().every(row => row.hasAttribute('inert'))).toBe(true);
@@ -198,15 +204,15 @@ describe('useTableRelayPagination', () => {
     expect(screen.queryByRole('progressbar', {hidden: true})).toBeNull();
   });
 
-  it('announces the page that loads, once per load', () => {
+  it('announces the page that loads, once per load', async () => {
     const {loadNext} = createLoader();
     const {rerender} = render(
       <Fixture value={connection(4)} loadNext={loadNext} />,
     );
-    clickNext();
+    await clickNext();
     announce.mockClear();
 
-    clickNext();
+    await clickNext();
     rerender(<Fixture value={connection(4)} loadNext={loadNext} />);
 
     expect(
@@ -230,11 +236,11 @@ describe('useTableRelayPagination', () => {
     expect(placeholderRows()).toHaveLength(0);
   });
 
-  it('asks only for the edges that the next page still lacks', () => {
+  it('asks only for the edges that the next page still lacks', async () => {
     const {loadNext, calls} = createLoader();
     render(<Fixture value={connection(3)} loadNext={loadNext} />);
 
-    clickNext();
+    await clickNext();
 
     expect(calls.map(call => call.count)).toEqual([1]);
     expect(names()).toEqual(['Ada', 'Ben']);
@@ -245,8 +251,8 @@ describe('useTableRelayPagination', () => {
     const {rerender} = render(
       <Fixture value={connection(4)} loadNext={loadNext} />,
     );
-    clickNext();
-    clickNext();
+    await clickNext();
+    await clickNext();
 
     await act(async () => {
       calls[0].resolve();
@@ -260,13 +266,13 @@ describe('useTableRelayPagination', () => {
     expect(status()).toBe('page 3');
   });
 
-  it('asks for no more edges while a request is in flight', () => {
+  it('asks for no more edges while a request is in flight', async () => {
     const {loadNext} = createLoader();
     render(<Fixture value={connection(4)} loadNext={loadNext} />);
-    clickNext();
-    clickNext();
+    await clickNext();
+    await clickNext();
 
-    clickNext();
+    await clickNext();
 
     expect(loadNext).toHaveBeenCalledTimes(1);
     expect(status()).toBe('page 2, loading');
@@ -277,12 +283,12 @@ describe('useTableRelayPagination', () => {
     const {rerender} = render(
       <Fixture value={connection(4)} loadNext={loadNext} />,
     );
-    clickNext();
-    clickNext();
+    await clickNext();
+    await clickNext();
     await act(async () => {});
 
-    clickPrevious();
-    clickNext();
+    await clickPrevious();
+    await clickNext();
 
     expect(loadNext).toHaveBeenCalledTimes(1);
     expect(names()).toEqual(['Cy', 'Di']);
@@ -299,8 +305,8 @@ describe('useTableRelayPagination', () => {
   it('starts no second loadNext when retry is pressed during a load', async () => {
     const {loadNext, calls} = createLoader();
     render(<Fixture value={connection(4)} loadNext={loadNext} />);
-    clickNext();
-    clickNext();
+    await clickNext();
+    await clickNext();
 
     fireEvent.click(screen.getByRole('button', {name: 'Retry'}));
     await act(async () => {
@@ -313,14 +319,14 @@ describe('useTableRelayPagination', () => {
   it('starts no second loadNext after back and forward when the call settles before its edges arrive', async () => {
     const {loadNext, calls} = createLoader();
     render(<Fixture value={connection(4)} loadNext={loadNext} />);
-    clickNext();
-    clickNext();
+    await clickNext();
+    await clickNext();
     await act(async () => {});
-    clickPrevious();
+    await clickPrevious();
     await act(async () => {});
-    clickNext();
+    await clickNext();
     await act(async () => {});
-    clickNext();
+    await clickNext();
 
     await act(async () => {
       calls[0].resolve();
@@ -349,12 +355,12 @@ describe('useTableRelayPagination', () => {
     expect(names()).toEqual(['Ada', 'Ben', 'Cy', 'Di']);
   });
 
-  it('asks for the missing edges when a refetch shortens the connection under the shown page', () => {
+  it('asks for the missing edges when a refetch shortens the connection under the shown page', async () => {
     const {loadNext, calls} = createLoader();
     const {rerender} = render(
       <Fixture value={connection(4)} loadNext={loadNext} />,
     );
-    clickNext();
+    await clickNext();
 
     rerender(<Fixture value={connection(2, true)} loadNext={loadNext} />);
 
@@ -367,13 +373,15 @@ describe('useTableRelayPagination', () => {
     expect(status()).toBe('page 2');
   });
 
-  it('lists every page once the connection has no next page', () => {
+  it('lists every page once the connection has no next page', async () => {
     const {loadNext} = createLoader();
     render(<Fixture value={connection(5, false)} loadNext={loadNext} />);
 
-    fireEvent.click(
-      within(navigation()!).getByRole('button', {name: 'Go to page 3'}),
-    );
+    await act(async () => {
+      fireEvent.click(
+        within(navigation()!).getByRole('button', {name: 'Go to page 3'}),
+      );
+    });
 
     expect(names()).toEqual(['Eve']);
     expect(loadNext).not.toHaveBeenCalled();
@@ -391,8 +399,8 @@ describe('useTableRelayPagination', () => {
     const {rerender} = render(
       <Fixture value={connection(4)} loadNext={loadNext} />,
     );
-    clickNext();
-    clickNext();
+    await clickNext();
+    await clickNext();
 
     await act(async () => {
       calls[0].reject(new Error('Network down'));
@@ -410,14 +418,16 @@ describe('useTableRelayPagination', () => {
     expect(status()).toBe('page 3');
   });
 
-  it('moves to the last page when the connection shrinks and has no next page', () => {
+  it('moves to the last page when the connection shrinks and has no next page', async () => {
     const {loadNext} = createLoader();
     const {rerender} = render(
       <Fixture value={connection(5, false)} loadNext={loadNext} />,
     );
-    fireEvent.click(
-      within(navigation()!).getByRole('button', {name: 'Go to page 3'}),
-    );
+    await act(async () => {
+      fireEvent.click(
+        within(navigation()!).getByRole('button', {name: 'Go to page 3'}),
+      );
+    });
 
     rerender(<Fixture value={connection(3, false)} loadNext={loadNext} />);
 
@@ -430,8 +440,8 @@ describe('useTableRelayPagination', () => {
     const {rerender} = render(
       <Fixture value={connection(4)} loadNext={loadNext} resetKey="name" />,
     );
-    clickNext();
-    clickNext();
+    await clickNext();
+    await clickNext();
 
     rerender(
       <Fixture value={connection(4)} loadNext={loadNext} resetKey="age" />,
@@ -440,19 +450,19 @@ describe('useTableRelayPagination', () => {
     expect(names()).toEqual(['Ada', 'Ben']);
     expect(status()).toBe('page 1');
     await act(async () => {});
-    clickNext();
+    await clickNext();
     await act(async () => {
       calls[0].reject(new Error('Network down'));
     });
     expect(status()).toBe('page 2');
   });
 
-  it('returns to the first page when resetKey changes back to an earlier value', () => {
+  it('returns to the first page when resetKey changes back to an earlier value', async () => {
     const {loadNext} = createLoader();
     const {rerender} = render(
       <Fixture value={connection(4)} loadNext={loadNext} resetKey="name" />,
     );
-    clickNext();
+    await clickNext();
 
     rerender(
       <Fixture value={connection(4)} loadNext={loadNext} resetKey="age" />,
@@ -470,8 +480,8 @@ describe('useTableRelayPagination', () => {
     const {rerender} = render(
       <Fixture value={connection(4)} loadNext={loadNext} resetKey="name" />,
     );
-    clickNext();
-    clickNext();
+    await clickNext();
+    await clickNext();
     await act(async () => {
       calls[0].reject(new Error('Network down'));
     });
@@ -491,8 +501,8 @@ describe('useTableRelayPagination', () => {
     const {rerender} = render(
       <Fixture value={connection(4)} loadNext={loadNext} resetKey="name" />,
     );
-    clickNext();
-    clickNext();
+    await clickNext();
+    await clickNext();
     rerender(
       <Fixture value={connection(4)} loadNext={loadNext} resetKey="age" />,
     );
@@ -512,8 +522,8 @@ describe('useTableRelayPagination', () => {
     const {rerender} = render(
       <Fixture value={connection(4)} loadNext={loadNext} resetKey="name" />,
     );
-    clickNext();
-    clickNext();
+    await clickNext();
+    await clickNext();
     await act(async () => {
       calls[0].reject(new Error('Network down'));
     });
@@ -530,8 +540,8 @@ describe('useTableRelayPagination', () => {
   it('reports a rejection that is not an Error as the cause of one', async () => {
     const {loadNext, calls} = createLoader();
     render(<Fixture value={connection(4)} loadNext={loadNext} />);
-    clickNext();
-    clickNext();
+    await clickNext();
+    await clickNext();
 
     await act(async () => {
       calls[0].reject('offline');
@@ -545,9 +555,9 @@ describe('useTableRelayPagination', () => {
       throw new Error('Client gone');
     });
     render(<Fixture value={connection(4)} loadNext={loadNext} />);
-    clickNext();
+    await clickNext();
 
-    clickNext();
+    await clickNext();
     await act(async () => {});
 
     expect(names()).toEqual(['Cy', 'Di']);
@@ -558,13 +568,13 @@ describe('useTableRelayPagination', () => {
   it('clears the error when a person moves to a loaded page', async () => {
     const {loadNext, calls} = createLoader();
     render(<Fixture value={connection(4)} loadNext={loadNext} />);
-    clickNext();
-    clickNext();
+    await clickNext();
+    await clickNext();
     await act(async () => {
       calls[0].reject(new Error('Network down'));
     });
 
-    clickPrevious();
+    await clickPrevious();
 
     expect(names()).toEqual(['Ada', 'Ben']);
     expect(status()).toBe('page 1');
@@ -603,8 +613,8 @@ describe('useTableRelayPagination', () => {
     const {rerender} = render(
       <Fixture value={connection(3)} loadNext={loadNext} />,
     );
-    clickNext();
-    clickNext();
+    await clickNext();
+    await clickNext();
     await act(async () => {
       calls[0].reject(new Error('Network down'));
     });
@@ -620,8 +630,8 @@ describe('useTableRelayPagination', () => {
     const {rerender} = render(
       <Fixture value={connection(4)} loadNext={loadNext} />,
     );
-    clickNext();
-    clickNext();
+    await clickNext();
+    await clickNext();
 
     rerender(
       <Fixture value={connection(4)} loadNext={loadNext} pageSize={5} />,
@@ -644,8 +654,8 @@ describe('useTableRelayPagination', () => {
     const {rerender} = render(
       <Fixture value={connection(4)} loadNext={loadNext} resetKey="name" />,
     );
-    clickNext();
-    clickNext();
+    await clickNext();
+    await clickNext();
 
     rerender(
       <Fixture
@@ -655,19 +665,19 @@ describe('useTableRelayPagination', () => {
       />,
     );
     await act(async () => {});
-    clickNext();
+    await clickNext();
 
     expect(calls.map(call => call.count)).toEqual([2, 2]);
     expect(status()).toBe('page 1, loading');
   });
 
-  it('forgets a call that a refetch shortening the connection drops, and asks again', () => {
+  it('forgets a call that a refetch shortening the connection drops, and asks again', async () => {
     const {loadNext, calls} = createLoader();
     const {rerender} = render(
       <Fixture value={connection(4)} loadNext={loadNext} />,
     );
-    clickNext();
-    clickNext();
+    await clickNext();
+    await clickNext();
 
     rerender(<Fixture value={connection(2, true)} loadNext={loadNext} />);
 
@@ -679,7 +689,7 @@ describe('useTableRelayPagination', () => {
     const {rerender} = render(
       <Fixture value={connection(2, true)} loadNext={loadNext} />,
     );
-    clickNext();
+    await clickNext();
     rerender(<Fixture value={connection(4)} loadNext={loadNext} />);
     await act(async () => {
       calls[0].resolve();
@@ -697,12 +707,12 @@ describe('useTableRelayPagination', () => {
     const {rerender} = render(
       <Fixture value={connection(2, true)} loadNext={loadNext} resetKey="a" />,
     );
-    clickNext();
+    await clickNext();
     rerender(
       <Fixture value={connection(2, true)} loadNext={loadNext} resetKey="b" />,
     );
     await act(async () => {});
-    clickNext();
+    await clickNext();
     expect(calls.map(call => call.count)).toEqual([2, 2]);
 
     await act(async () => {
@@ -718,8 +728,8 @@ describe('useTableRelayPagination', () => {
     const {rerender} = render(
       <Fixture value={connection(4)} loadNext={loadNext} />,
     );
-    clickNext();
-    clickNext();
+    await clickNext();
+    await clickNext();
     rerender(
       <Fixture value={connection(4)} loadNext={loadNext} pageSize={5} />,
     );
@@ -732,7 +742,7 @@ describe('useTableRelayPagination', () => {
     expect(status()).toBe('page 1, loading');
   });
 
-  it('asks again when the client flag reports that a refresh dropped the first call', () => {
+  it('asks again when the client flag reports that a refresh dropped the first call', async () => {
     const {loadNext, calls} = createLoader();
     const {rerender} = render(
       <Fixture
@@ -741,7 +751,7 @@ describe('useTableRelayPagination', () => {
         isLoadingNext={false}
       />,
     );
-    clickNext();
+    await clickNext();
     rerender(
       <Fixture value={connection(2, true)} loadNext={loadNext} isLoadingNext />,
     );
@@ -769,8 +779,8 @@ describe('useTableRelayPagination', () => {
         isLoadingNext={false}
       />,
     );
-    clickNext();
-    clickNext();
+    await clickNext();
+    await clickNext();
     rerender(
       <Fixture
         value={connection(4)}
@@ -789,7 +799,7 @@ describe('useTableRelayPagination', () => {
       />,
     );
     await act(async () => {});
-    clickNext();
+    await clickNext();
     expect(loadNext).toHaveBeenCalledTimes(1);
 
     rerender(
@@ -803,7 +813,7 @@ describe('useTableRelayPagination', () => {
     expect(calls.map(call => call.count)).toEqual([2, 2]);
   });
 
-  it('with the client flag, keeps a call whose connection gets shorter while the client runs it', () => {
+  it('with the client flag, keeps a call whose connection gets shorter while the client runs it', async () => {
     const {loadNext} = createLoader();
     const {rerender} = render(
       <Fixture
@@ -812,8 +822,8 @@ describe('useTableRelayPagination', () => {
         isLoadingNext={false}
       />,
     );
-    clickNext();
-    clickNext();
+    await clickNext();
+    await clickNext();
     rerender(
       <Fixture value={connection(4)} loadNext={loadNext} isLoadingNext />,
     );
@@ -830,8 +840,8 @@ describe('useTableRelayPagination', () => {
     const {rerender} = render(
       <Fixture value={connection(4)} loadNext={loadNext} />,
     );
-    clickNext();
-    clickNext();
+    await clickNext();
+    await clickNext();
     rerender(<Fixture value={connection(2, true)} loadNext={loadNext} />);
     expect(calls.map(call => call.count)).toEqual([2, 4]);
 
