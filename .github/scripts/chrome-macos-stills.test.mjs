@@ -21,6 +21,7 @@ import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
 import {
   CELL_KEY,
+  launchOptions,
   MAX_CELLS,
   TITLE,
   parseCells,
@@ -70,6 +71,16 @@ describe('the workflow', () => {
     expect(run).toContain('has no ci:run label');
     expect(run).toMatch(/same_repo=\$\(\[ "\$head_repo" = "\$REPO" \]/);
     expect(stills.outputs.same_repo).toBe('${{ steps.pr.outputs.same_repo }}');
+  });
+
+  it("launches Playwright's chrome channel for every capture", () => {
+    expect(launchOptions()).toEqual({channel: 'chrome'});
+    const source = fs.readFileSync(
+      path.join(root, '.github/scripts/chrome-macos-stills.mjs'),
+      'utf8',
+    );
+    expect(source).toContain('chromium.launch(launchOptions())');
+    expect(source.match(/chromium\.launch\(/g)).toHaveLength(1);
   });
 
   it('captures in branded Chrome at the head and the base', () => {

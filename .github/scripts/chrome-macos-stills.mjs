@@ -159,6 +159,11 @@ function serve(root) {
   );
 }
 
+/** Branded Chrome, not Playwright's bundled Chromium. */
+export function launchOptions() {
+  return {channel: 'chrome'};
+}
+
 /** Screenshots every cell from one built Storybook; returns per-cell results and the Chrome version. */
 async function capture({dist, cells, out}) {
   const {chromium} = createRequire(path.join(process.cwd(), 'package.json'))(
@@ -167,7 +172,7 @@ async function capture({dist, cells, out}) {
   fs.mkdirSync(out, {recursive: true});
   const server = await serve(dist);
   const origin = `http://127.0.0.1:${server.address().port}`;
-  const browser = await chromium.launch({channel: 'chrome'});
+  const browser = await chromium.launch(launchOptions());
   const results = [];
   try {
     for (const cell of cells) {
