@@ -133,11 +133,12 @@ afterEach(() => {
 
 function attach(
   options: Parameters<typeof createContextMenu>[1],
+  target: HTMLElement = element,
 ): ContextMenuController {
   // The factory renders its menu in a root of its own as it attaches.
   let controller: ContextMenuController | undefined;
   act(() => {
-    controller = createContextMenu(element, options);
+    controller = createContextMenu(target, options);
   });
   if (controller == null) {
     throw new Error('createContextMenu returned nothing');
@@ -435,6 +436,114 @@ describe('createContextMenu', () => {
     expect(cleanup).toHaveBeenCalledTimes(1);
     for (const row of others) {
       row.remove();
+    }
+  });
+
+  it('moves no node and writes no attribute as a menu in a list opens (architecture:react-component-runtime INV18)', () => {
+    // The theme attribute the menu's container mirrors from the page.
+    document.body.setAttribute('data-theme', 'dark');
+    try {
+      const second = document.createElement('div');
+      second.tabIndex = 0;
+      second.textContent = 'Sent';
+      document.body.append(second);
+      const controller = attach({items: [{label: 'Archive'}]});
+      attach({items: [{label: 'Archive'}]}, second);
+      const hosts = [...document.body.children].filter(
+        (node): node is HTMLElement =>
+          node instanceof HTMLElement && node.style.display === 'contents',
+      );
+      expect(hosts).toHaveLength(2);
+      // The first menu's container is not its parent's last child.
+      expect(document.body.lastElementChild).toBe(hosts[1]);
+      const observer = new MutationObserver(() => {});
+      observer.observe(document.body, {childList: true});
+      for (const host of hosts) {
+        observer.observe(host, {attributes: true});
+      }
+      act(() => {
+        controller.open();
+      });
+      const records = observer.takeRecords();
+      observer.disconnect();
+      expect(isOpen()).toBe(true);
+      const moved = records.flatMap(record =>
+        [...record.addedNodes, ...record.removedNodes].filter(node =>
+          hosts.includes(node as HTMLElement),
+        ),
+      );
+      expect(moved).toEqual([]);
+      expect(
+        records
+          .filter(record => record.type === 'attributes')
+          .map(record => record.attributeName),
+      ).toEqual([]);
+      second.remove();
+    } finally {
+      document.body.removeAttribute('data-theme');
+    }
+  });
+
+  it('fills a bottom sheet at each open and cleans up after each close, since the sheet mounts its content only while it shows', async () => {
+    const showModal = HTMLDialogElement.prototype.showModal;
+    const close = HTMLDialogElement.prototype.close;
+    HTMLDialogElement.prototype.showModal = vi.fn(function (
+      this: HTMLDialogElement,
+    ) {
+      this.setAttribute('open', '');
+    });
+    HTMLDialogElement.prototype.close = vi.fn(function (
+      this: HTMLDialogElement,
+    ) {
+      this.removeAttribute('open');
+      this.dispatchEvent(new Event('close'));
+    });
+    try {
+      // The sheet's module loads on first use; it loads here first, so the
+      // first open waits on no module load.
+      await import('../DropdownMenu/MenuBottomSheet');
+      let fills = 0;
+      const cleanup = vi.fn();
+      const controller = attach({
+        presentation: 'bottom-sheet',
+        label: 'Row actions',
+        render: container => {
+          fills += 1;
+          const button = document.createElement('button');
+          button.setAttribute('role', 'menuitem');
+          button.textContent = 'Custom';
+          container.append(button);
+          return cleanup;
+        },
+      });
+      expect(fills).toBe(0);
+      act(() => {
+        controller.open();
+      });
+      await waitFor(() => expect(fills).toBe(1));
+      act(() => {
+        controller.close();
+      });
+      // Closed, the sheet stays until its dialog has closed (its exit).
+      expect(cleanup).not.toHaveBeenCalled();
+      const dialog = document.querySelector('dialog');
+      expect(dialog).not.toBeNull();
+      act(() => {
+        dialog?.removeAttribute('open');
+        dialog?.dispatchEvent(new Event('close'));
+      });
+      expect(cleanup).toHaveBeenCalledTimes(1);
+      act(() => {
+        controller.open();
+      });
+      await waitFor(() => expect(fills).toBe(2));
+      act(() => {
+        controller.destroy();
+      });
+      expect(cleanup).toHaveBeenCalledTimes(2);
+    } finally {
+      HTMLDialogElement.prototype.showModal = showModal;
+      HTMLDialogElement.prototype.close = close;
     }
   });
 

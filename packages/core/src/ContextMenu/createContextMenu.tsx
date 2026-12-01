@@ -18,8 +18,8 @@
  * The options mean what ContextMenu's props of the same names mean, and the
  * menu is ContextMenu's: its rows, keys, typeahead, sub-menus, presentations,
  * dismissal and focus return. It lives in a container outside the element,
- * at the end of the element's nearest dialog or popover, or of its shadow
- * root or the body, and the container carries the theme attributes of the
+ * in the element's nearest dialog or popover, or its shadow root or the
+ * body, and the container carries the theme attributes of the
  * element's themed ancestor. So the element's own markup is untouched (a
  * `li` row keeps its list valid), an event inside the menu never passes
  * through the element, a modal dialog around the element leaves the menu
@@ -62,8 +62,11 @@ export interface ContextMenuPoint {
 }
 
 /**
- * Renders a menu's content into `container` without React; returns a cleanup
- * that runs when the menu is destroyed.
+ * Renders a menu's content into `container` without React, at the menu's
+ * first open; returns a cleanup that runs when the menu is destroyed. A
+ * bottom sheet mounts its content as it opens and unmounts it after it
+ * closes, so there it renders at each open, and its cleanup runs after each
+ * close.
  */
 export type ContextMenuContentRenderer = (
   container: HTMLElement,
@@ -229,8 +232,13 @@ function mirrorTheme(host: HTMLElement, element: Element): void {
   const themed = element.closest(
     THEME_ATTRIBUTES.map(attribute => `[${attribute}]`).join(','),
   );
+  // An attribute is written only when it changes: an open writes nothing
+  // before it reads where the element is.
   for (const attribute of THEME_ATTRIBUTES) {
-    const value = themed?.getAttribute(attribute);
+    const value = themed?.getAttribute(attribute) ?? null;
+    if (host.getAttribute(attribute) === value) {
+      continue;
+    }
     if (value == null) {
       host.removeAttribute(attribute);
     } else {
@@ -240,10 +248,10 @@ function mirrorTheme(host: HTMLElement, element: Element): void {
 }
 
 /**
- * Where the menu's container belongs, in the element's own tree: the end of
- * its nearest dialog or popover (a modal dialog leaves everything outside it
- * inert, and a menu outside an open popover would dismiss it), or of its
- * shadow root (whose styles reach the menu there), or of the body.
+ * Where the menu's container belongs, in the element's own tree: its nearest
+ * dialog or popover (a modal dialog leaves everything outside it inert, and a
+ * menu outside an open popover would dismiss it), or its shadow root (whose
+ * styles reach the menu there), or the body.
  */
 function containerParentFor(element: Element): ParentNode {
   const scope = element.parentElement?.closest('dialog, [popover]');
@@ -348,7 +356,9 @@ function AttachedMenu({
       {...shared}
       // `render` fills the menu's container once, at the menu's first open,
       // which mounts its layer, and its cleanup runs as it is destroyed: the
-      // rows stay in the closed menu, as ContextMenu's do.
+      // rows stay in the closed menu, as ContextMenu's do. A bottom sheet
+      // mounts its content as it opens and unmounts it after it closes, as
+      // ContextMenu's sheet does, so there `render` runs at each open.
       menuContent={<RenderedContent render={options.render} />}
     />
   );
@@ -391,13 +401,15 @@ export function createContextMenu(
   // No box of its own: the menu is in the top layer, and an empty block
   // beside an inline element would break its line.
   host.style.display = 'contents';
-  // Each open first moves the container to where the element is now: the
-  // end of its dialog or popover, or of its shadow root or the body. A shown
-  // menu stays put, since moving a node hides the popovers in it.
+  // Each open first moves the container to the end of the element's dialog
+  // or popover, shadow root or body, when the element is now in another one.
+  // Otherwise it stays: a move lays the page out again, and in a list with a
+  // menu on every row, most containers are not their parent's last child. A
+  // shown menu stays put, since moving a node hides the popovers in it.
   const placeHost = () => {
     mirrorTheme(host, element);
     const parent = containerParentFor(element);
-    if (parent.lastElementChild !== host) {
+    if (host.parentNode !== parent) {
       parent.append(host);
     }
   };
