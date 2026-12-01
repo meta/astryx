@@ -45,10 +45,18 @@ for (const story of [
 
     const action = page.locator('button', {hasText: 'Add project'});
     await expect(action).toHaveCount(1);
-    await expect(page.getByRole('button', {name: 'Add project'})).toHaveCount(
-      0,
-    );
     await expect(page.getByRole('group', {name: 'Projects'})).toHaveCount(1);
+
+    // Playwright's role queries ignore `inert`, so read Chromium's own
+    // accessibility tree.
+    const cdp = await page.context().newCDPSession(page);
+    const {nodes} = (await cdp.send('Accessibility.getFullAXTree')) as {
+      nodes: {ignored: boolean; name?: {value?: unknown}}[];
+    };
+    const exposed = nodes.filter(
+      node => !node.ignored && node.name?.value === 'Add project',
+    );
+    expect(exposed).toEqual([]);
 
     await alpha.focus();
     await page.keyboard.press('Tab');
