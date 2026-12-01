@@ -13,6 +13,7 @@
 
 import {describe, expect, it} from 'vitest';
 import status from './pr-status.js';
+import a11yBaselineLib from './a11y-baseline.js';
 
 const {
   baseJobName,
@@ -95,6 +96,54 @@ describe('checksCell', () => {
       '✓ · — · ✗',
     );
     expect(checksCell({visual: 'changed'})).toBe('✗ · — · —');
+  });
+});
+
+describe('the A11y mark against the accessibility baseline', () => {
+  const {buildBaseline} = a11yBaselineLib;
+  // A component whose Disabled story keeps a known contrast finding.
+  const known = {
+    id: 'color-contrast',
+    impact: 'serious',
+    stories: ['Disabled'],
+  };
+  const fresh = {id: 'button-name', impact: 'critical', stories: ['Default']};
+  const report = violations => ({components: {A: {violations}}});
+  const baseline = buildBaseline(report([known]));
+  const analysis = {
+    componentSizes: {'core/A': size(1000)},
+    baseComponentSizes: {'core/A': size(1000)},
+  };
+
+  it('marks a row whose only violations are baselined as passing, and says how many', () => {
+    const table = buildComponentTable({
+      analysis,
+      a11yReport: report([known]),
+      a11yBaseline: baseline,
+    });
+    expect(table).toContain('| — · ✓ (1 baselined) · — |');
+  });
+
+  it('still fails a row with one new violation beside a baselined one', () => {
+    const table = buildComponentTable({
+      analysis,
+      a11yReport: report([known, fresh]),
+      a11yBaseline: baseline,
+    });
+    expect(table).toContain('| — · ✗ · — |');
+  });
+
+  it('fails any violation when no baseline is given, as before', () => {
+    const table = buildComponentTable({analysis, a11yReport: report([known])});
+    expect(table).toContain('| — · ✗ · — |');
+  });
+
+  it('names the baselined count only beside a passing mark', () => {
+    expect(checksCell({a11y: 'pass'}, {a11yBaselined: 2})).toBe(
+      '— · ✓ (2 baselined) · —',
+    );
+    expect(checksCell({a11y: 'fail'}, {a11yBaselined: 2})).toBe('— · ✗ · —');
+    expect(checksCell({a11y: 'pass'})).toBe('— · ✓ · —');
   });
 });
 
@@ -299,6 +348,45 @@ describe('buildVisualDeltas', () => {
     theme: 'neutral',
     mode: 'light',
     diffPixels,
+  });
+
+  it('marks a change that came from main as inherited, keeps an unproven match apart from one not found, and counts the reports read', () => {
+    const verdict = {
+      status: 'changed',
+      changes: [
+        {...change('a', 30), inherited: {from: 'main'}},
+        {...change('b', 20), inherited: {found: false}},
+        {...change('d', 15), inherited: {found: true}},
+        change('c', 10),
+      ],
+      inheritedChecked: 11,
+    };
+    const section = buildVisualDeltas({verdict});
+    expect(section).toContain(
+      '| Card · a (neutral, light) · inherited from main |',
+    );
+    expect(section).toContain(
+      '| Card · b (neutral, light) · inheritance unknown: not found in the 11 newest reports of other pull requests |',
+    );
+    expect(section).toContain(
+      '| Card · d (neutral, light) · same image also changed on another pull request, not proven from main |',
+    );
+    expect(section).toContain('| Card · c (neutral, light) | changed');
+    expect(section).toContain(
+      'Inheritance checked against the 11 newest reports of other pull requests.',
+    );
+    expect(section).not.toMatch(/introduc/);
+  });
+
+  it('says when the inheritance lookup failed, so a broken lookup is never silent', () => {
+    const section = buildVisualDeltas({
+      verdict: {
+        status: 'changed',
+        changes: [change('a', 30)],
+        inheritedLookupFailed: 'HTTP 403',
+      },
+    });
+    expect(section).toContain('Inheritance lookup failed: HTTP 403.');
   });
 
   it('collapses the changed shots under their count, largest change first', () => {
@@ -594,7 +682,7 @@ describe('notRunLine', () => {
           {name: 'pr-a11y', conclusion: 'success'},
         ],
       }),
-    ).toBe('Not run on this PR: add `ci:run-rtl` to run it.\n\n');
+    ).toBe('Not run on this PR: add `ci:run-rtl` for RTL.\n\n');
   });
 
   it('names several suites in one line', () => {
@@ -609,7 +697,7 @@ describe('notRunLine', () => {
         ],
       }),
     ).toBe(
-      'Not run on this PR: add `ci:run-visual`, `ci:run-a11y` or `ci:run-rtl` to run them.\n\n',
+      'Not run on this PR: add `ci:run-visual` for Visual, `ci:run-a11y` for Accessibility, `ci:run-rtl` for RTL.\n\n',
     );
   });
 
@@ -625,7 +713,7 @@ describe('notRunLine', () => {
         touched: wide,
       }),
     ).toBe(
-      'Wide change (60 components): add `ci:run-visual` or `ci:run-rtl` to run them.\n\n',
+      'Wide change (60 components): add `ci:run-visual` for Visual, `ci:run-rtl` for RTL.\n\n',
     );
     expect(notRunLine({jobs: [], touched: wide})).toBe('');
   });
@@ -640,7 +728,7 @@ describe('notRunLine', () => {
           {name: 'pr-rtl', conclusion: 'success'},
         ],
       }),
-    ).toBe('Not run on this PR: add `ci:run-visual` to run it.\n\n');
+    ).toBe('Not run on this PR: add `ci:run-visual` for Visual.\n\n');
   });
 
   it('says the touched components were checked on a narrow change', () => {
@@ -663,7 +751,7 @@ describe('notRunLine', () => {
         },
       }),
     ).toBe(
-      'Touched components checked; add `ci:run-visual`, `ci:run-a11y` or `ci:run-rtl` to run the full suites.\n\n',
+      'Touched components checked; for the full suites, add `ci:run-visual` for Visual, `ci:run-a11y` for Accessibility, `ci:run-rtl` for RTL.\n\n',
     );
     // Every result not-run: never claim a check that did not happen.
     expect(
@@ -685,7 +773,7 @@ describe('notRunLine', () => {
         },
       }),
     ).toBe(
-      'Touched components identified; checks did not run. Add `ci:run-rtl` to run it.\n\n',
+      'Touched components identified; checks did not run. Add `ci:run-rtl` for RTL.\n\n',
     );
   });
 
@@ -705,7 +793,7 @@ describe('notRunLine', () => {
         },
       }),
     ).toBe(
-      'Wide change (shared styles: packages/core/src/theme/tokens.stylex.ts): add `ci:run-visual`, `ci:run-a11y` or `ci:run-rtl` to run them.\n\n',
+      'Wide change (shared styles: packages/core/src/theme/tokens.stylex.ts): add `ci:run-visual` for Visual, `ci:run-a11y` for Accessibility, `ci:run-rtl` for RTL.\n\n',
     );
   });
 
@@ -724,7 +812,7 @@ describe('notRunLine', () => {
   it('says nothing when every suite ran, and falls back to the reports without a job list', () => {
     expect(notRunLine({jobs: []})).toBe('');
     expect(notRunLine({jobs: null, a11yReport: {components: {}}})).toBe(
-      'Not run on this PR: add `ci:run-visual` to run it.\n\n',
+      'Not run on this PR: add `ci:run-visual` for Visual.\n\n',
     );
   });
 });

@@ -45,9 +45,12 @@ vi.mock('@astryxdesign/core/hooks', async importOriginal => {
 vi.mock('@astryxdesign/core/OverflowList', async () => {
   const React = await import('react');
   type Item = {
-    child: React.ReactElement<{'data-comment-action'?: string}>;
+    child: React.ReactElement;
     index: number;
   };
+  // Each action is keyed by its id; `Children.toArray` prefixes the key.
+  const actionOf = (item: Item) =>
+    String(item.child.key ?? '').replace(/^\.\$/, '');
   return {
     OverflowList: ({
       children,
@@ -68,13 +71,9 @@ vi.mock('@astryxdesign/core/OverflowList', async () => {
         index,
       }));
       const collapsed = items.filter(item =>
-        overflowControl.collapsed.has(
-          item.child.props['data-comment-action'] ?? '',
-        ),
+        overflowControl.collapsed.has(actionOf(item)),
       );
-      const collapsedKey = collapsed
-        .map(item => item.child.props['data-comment-action'])
-        .join(',');
+      const collapsedKey = collapsed.map(actionOf).join(',');
       React.useLayoutEffect(() => {
         if (collapsed.length > 0) {
           onOverflowChange?.(collapsed);
@@ -959,6 +958,67 @@ describe('Comments threads', () => {
     expect(
       screen.getByRole('button', {name: 'Comment link copied'}),
     ).toBeTruthy();
+  });
+
+  it('names, shows and announces a failed link copy', async () => {
+    writeText.mockRejectedValueOnce(new Error('clipboard denied'));
+    render(
+      <Sized>
+        <Comments
+          comments={[{...COMMENTS[0], replies: []}]}
+          currentUser={OTHER}
+        />
+      </Sized>,
+    );
+    await click(screen.getByRole('button', {name: 'Copy comment link'}));
+    await flush();
+    expect(
+      screen.getByRole('button', {name: 'Failed to copy value to clipboard.'}),
+    ).toBeTruthy();
+    // A failure is an error, so it goes to the assertive region.
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-astryx-live-region="assertive"]'),
+      ).toHaveTextContent('Failed to copy value to clipboard.'),
+    );
+  });
+
+  it('stops the failed-copy reset when the comment unmounts', async () => {
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+    const setTimer = vi.spyOn(globalThis, 'setTimeout');
+    const clearTimer = vi.spyOn(globalThis, 'clearTimeout');
+    try {
+      writeText.mockRejectedValueOnce(new Error('clipboard denied'));
+      const {unmount} = render(
+        <Sized>
+          <Comments
+            comments={[{...COMMENTS[0], replies: []}]}
+            currentUser={OTHER}
+          />
+        </Sized>,
+      );
+      await click(screen.getByRole('button', {name: 'Copy comment link'}));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(
+        screen.getByRole('button', {
+          name: 'Failed to copy value to clipboard.',
+        }),
+      ).toBeTruthy();
+      unmount();
+      // The failure shows for two seconds, as a copied link does. After the
+      // unmount, only the shared live region's own two-second clear may still
+      // be pending: the comment's reset is stopped.
+      const cleared = new Set(clearTimer.mock.calls.map(call => call[0]));
+      const pending = setTimer.mock.calls.flatMap((call, index) => {
+        const id = setTimer.mock.results[index]?.value;
+        return call[1] === 2000 && !cleared.has(id) ? [id] : [];
+      });
+      expect(pending.length).toBeLessThanOrEqual(1);
+    } finally {
+      setTimer.mockRestore();
+      clearTimer.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it('keeps the copied label for the full time after a second copy', async () => {

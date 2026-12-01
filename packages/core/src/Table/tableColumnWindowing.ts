@@ -1,30 +1,103 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+'use client';
+
 /**
  * @file tableColumnWindowing.ts
  * @input A `Table.virtualization` value
- * @output The rows capability, the columns capability with the column
- *   windowing it carries, or why the value cannot window
- * @position Table's base wiring for column windowing. The column hook puts
- *   its implementation in the capability value, so a Table that never
- *   imports the hook carries only this wiring, not the column planner,
- *   the inline window or the spacer cells.
+ * @output The rows capability with the row windowing it carries, the columns
+ *   capability with the column windowing it carries, or why the value cannot
+ *   window; the plan of a Table that does not window; the mapping between
+ *   mounted cells and full-table column positions
+ * @position Table's base wiring for windowing. Each virtualization hook puts
+ *   its implementation in the capability value, so a Table that never imports
+ *   a hook carries only this wiring, not the window controller, the shared
+ *   engine, the column planner or the spacer cells.
  */
-import type {
-  FocusEventHandler,
-  MouseEventHandler,
-  PointerEventHandler,
-  ReactElement,
-  ReactNode,
-  RefObject,
+import {
+  useMemo,
+  type FocusEventHandler,
+  type MouseEventHandler,
+  type PointerEventHandler,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
 } from 'react';
 import {sharedKey} from '../utils/sharedRealm';
 import type {InlineListWindowGeometrySource} from '../virtualization/useInlineListWindow';
 import type {TableColumn} from './types';
-import {
-  getTableVirtualizationConfig,
-  type TableVirtualizationCapability,
+import type {
+  TableVirtualizationCapability,
+  UseTableRowsVirtualizationConfig,
 } from './plugins/virtualization/useTableRowsVirtualization';
+import type {
+  TableWindowResult,
+  UseTableWindowOptions,
+} from './plugins/virtualization/useTableWindow';
+
+// Registered keys, so a swizzled Table reads a capability the package's hook
+// made, and the package reads a copy's.
+export const ROWS_CAPABILITY = sharedKey('table/virtualization-capability', 1);
+export const ROWS_WINDOWING = sharedKey('table/rows-windowing', 1);
+
+/** Private consumption seam. Parent validates geometry and all logical inputs. */
+export function getTableVirtualizationConfig(
+  capability: unknown,
+): Readonly<UseTableRowsVirtualizationConfig> | undefined {
+  if (
+    typeof capability !== 'object' ||
+    capability === null ||
+    !(ROWS_CAPABILITY in capability)
+  ) {
+    return undefined;
+  }
+  return (
+    capability as {
+      readonly [ROWS_CAPABILITY]: Readonly<UseTableRowsVirtualizationConfig>;
+    }
+  )[ROWS_CAPABILITY];
+}
+
+/** The row windowing a rows capability carries. */
+export interface TableRowsWindowing {
+  /**
+   * Plans the mounted rows. A Table calls it as a hook, so adding or
+   * removing the capability is a Table remount boundary.
+   */
+  useWindow: <T>(options: UseTableWindowOptions<T>) => TableWindowResult;
+}
+
+/** The row windowing a rows capability carries, or undefined. */
+export function getTableRowsWindowing(
+  capability: unknown,
+): TableRowsWindowing | undefined {
+  return typeof capability === 'object' &&
+    capability !== null &&
+    ROWS_WINDOWING in capability
+    ? (capability as Record<symbol, TableRowsWindowing>)[ROWS_WINDOWING]
+    : undefined;
+}
+
+const NO_POSITION_WIDTHS: ReadonlyMap<number, number> = new Map();
+function noRowFocus(): void {}
+
+/** The plan of a Table that does not window: every row mounts. */
+export function useUnwindowedTable<T>({
+  data,
+}: UseTableWindowOptions<T>): TableWindowResult {
+  const rowCount = data.length;
+  return useMemo(
+    () => ({
+      segments: rowCount === 0 ? [] : [{type: 'rows', start: 0, end: rowCount}],
+      logicalPositionWidths: NO_POSITION_WIDTHS,
+      isWindowed: false,
+      isFixedHeight: false,
+      onRowFocus: noRowFocus,
+      onRowBlur: noRowFocus,
+    }),
+    [rowCount],
+  );
+}
 
 // A registered key, so a swizzled Table reads a capability the package's hook
 // made, and the package reads a copy's. It differs from the rows key, so each
@@ -42,6 +115,8 @@ export type TableColumnSegment =
 export interface TableColumnLayout {
   /** Columns that mount and spacers between them, in full-table order. */
   segments: ReadonlyArray<TableColumnSegment>;
+  /** Cells in one mounted row: pinned and mounted cells, and spacers. */
+  cellCount: number;
   /** The header width style of the column at a full-table index. */
   widthOf: (columnIndex: number) => {width: string; minWidth: string};
   /** Builds the cells of one row: mounted cells and native spacers. */
@@ -57,7 +132,6 @@ export interface TableColumnWindowInput {
   fallbackReason: string | undefined;
   /** Whether every resolved column has single-line admission. */
   hasFixedHeightColumns: boolean;
-  isRowsWindowing: boolean;
   /** Columns with their widths resolved, in full-table order. */
   columns: ReadonlyArray<TableColumn<never>>;
   plugins: ReadonlyArray<object>;
@@ -151,4 +225,29 @@ export function resolveTableVirtualization(
     }
   }
   return resolved;
+}
+
+/**
+ * The full-table column index of a mounted cell. A windowed cell carries its
+ * position. An unwindowed row has no spacers, so there the cell index is the
+ * column index. A spacer has no column.
+ */
+export function getCellColumnIndex(
+  cell: HTMLTableCellElement,
+): number | undefined {
+  if (cell.getAttribute('aria-hidden') === 'true') {
+    return undefined;
+  }
+  const position = cell.getAttribute('aria-colindex');
+  return position == null ? cell.cellIndex : Number(position) - 1;
+}
+
+/** The cell of a mounted row at a full-table column index, if it is mounted. */
+export function getCellAtColumn(
+  row: HTMLTableRowElement,
+  columnIndex: number,
+): HTMLTableCellElement | undefined {
+  return Array.from(row.cells).find(
+    cell => getCellColumnIndex(cell) === columnIndex,
+  );
 }

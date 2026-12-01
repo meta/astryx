@@ -48,7 +48,7 @@ export const docs = {
           items: [
             "The command is the one for the package manager that installed your global install: `npm i -g`, `pnpm add -g`, `yarn global add`, `bun add -g`, or `volta install`. A global folder moved with the package manager's own setting (`BUN_INSTALL`, Yarn's `global-folder`, `PNPM_HOME`, or npm's prefix) counts while that setting names it; an app's own copy never runs the update check.",
             'When the newest version needs a newer Node than your computer runs, the second line says which Node to install first.',
-            "Inside a project, the notice is about the project's version, and names the project's install and `upgrade` commands. The install command always adds the CLI next to Core, so a project that installed only Core gets its own CLI too, as recommended.",
+            "Inside a project, the notice is about the project's version, and names the project's install and `upgrade` commands. The install command always adds the CLI next to Core, so a project that installed only Core gets its own CLI too, as recommended. It also moves every other Astryx package your app lists that is released with Core, such as its themes, to the same release, because each one names the exact Core release it works with. In a project that pins Core to one version, as a starter does, the install command saves the new versions exactly too, with the package manager's flag for it, such as `-E`.",
           ],
         },
       ],
@@ -70,7 +70,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'No notice prints with `--json`, after a failed command, when the `CI` environment variable is set, or when `NO_UPDATE_NOTIFIER` is set; with either variable set, the CLI does not check the registry either. Unlike some CLIs, a notice prints even when standard error is not a terminal, because agents run the CLI without one.',
+          text: 'No notice prints with `--json`, after a failed command, when the `CI` environment variable is set, or when `NO_UPDATE_NOTIFIER` is set; with either variable set, the CLI does not check for a newer version either. Only `CI` also stops a global install from downloading its own Core in the background when none is cached; that download never runs on Windows. Unlike some CLIs, a notice prints even when standard error is not a terminal, because agents run the CLI without one.',
         },
         {
           type: 'prose',
