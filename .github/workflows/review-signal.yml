@@ -376,7 +376,10 @@ jobs:
                   const reviews = await github.paginate(github.rest.pulls.listReviews, {
                     owner, repo, pull_number: pr.number, per_page: 100,
                   });
-                  passed = reviewDecision.trainerPassed({reviews, headSha: pr.head.sha, engOwners});
+                  const headPushedAt = await reviewDecision.readHeadPushedAt({
+                    github, owner, repo, sha: pr.head.sha,
+                  });
+                  passed = reviewDecision.trainerPassed({reviews, headSha: pr.head.sha, headPushedAt, engOwners});
                 } catch (e) {
                   core.warning(`Could not read exact-head reviews; the trainer pass stays pending: ${e.message}`);
                 }
@@ -394,10 +397,36 @@ jobs:
             }
 
 
-            // --- Changed files. ---
-            const allFiles = await github.paginate(github.rest.pulls.listFiles, {
-              owner, repo, pull_number: pr.number, per_page: 100,
-            });
+            // --- Changed files, at the event's head. ---
+            // The status and its diff always describe the event's head: the
+            // compare of the event's base and head SHAs names that head's
+            // files, while the pull request's own lists can already show a
+            // newer push. A compare names at most COMPARE_FILES files, so a
+            // larger pull request reads its file list and then confirms that
+            // the pull request still points at the event's head.
+            const COMPARE_FILES = 300;
+            const basehead = `${pr.base.sha}...${pr.head.sha}`;
+            let allFiles;
+            if (pr.changed_files <= COMPARE_FILES) {
+              const { data: compared } =
+                await github.rest.repos.compareCommitsWithBasehead({
+                  owner, repo, basehead,
+                });
+              allFiles = compared.files ?? [];
+            } else {
+              allFiles = await github.paginate(github.rest.pulls.listFiles, {
+                owner, repo, pull_number: pr.number, per_page: 100,
+              });
+              const { data: current } = await github.rest.pulls.get({
+                owner, repo, pull_number: pr.number,
+              });
+              if (current.head.sha !== pr.head.sha) {
+                core.info(
+                  `PR #${pr.number} moved from ${pr.head.sha} to ${current.head.sha} while its files were read; the run for the newer head decides.`,
+                );
+                return;
+              }
+            }
             if (allFiles.length !== pr.changed_files) {
               throw new Error(
                 `GitHub returned ${allFiles.length} of ${pr.changed_files} changed files; refusing to classify an incomplete PR.`,
@@ -498,8 +527,13 @@ jobs:
             // It and the diff both come from the API: trusted BASE-ref source,
             // inert PR diff text. Any fetch or parse failure keeps the exception
             // false, so Core runtime changes continue to require engineering.
+            // A diff of more files than a compare names is never classified,
+            // so the exception stays false.
             let visualClassification = null;
-            if (coreChange || designReasons.length === 0) {
+            if (
+              (coreChange || designReasons.length === 0) &&
+              pr.changed_files <= COMPARE_FILES
+            ) {
               try {
                 const { data: libFile } = await github.rest.repos.getContent({
                   owner, repo, ref: pr.base.sha,
@@ -512,8 +546,8 @@ jobs:
                   () => { throw new Error('classify-visual.js must stay dependency-free'); },
                 );
                 const { data: diff } = await github.request(
-                  'GET /repos/{owner}/{repo}/pulls/{pull_number}',
-                  { owner, repo, pull_number: pr.number,
+                  'GET /repos/{owner}/{repo}/compare/{basehead}',
+                  { owner, repo, basehead,
                     headers: { accept: 'application/vnd.github.diff' } },
                 );
                 const sources = {};
@@ -670,10 +704,14 @@ jobs:
               const reviews = await github.paginate(github.rest.pulls.listReviews, {
                 owner, repo, pull_number: pr.number, per_page: 100,
               });
+              const headPushedAt = await reviewDecision.readHeadPushedAt({
+                github, owner, repo, sha: pr.head.sha,
+              });
               ({codeApproved, codeApprovedBy, designApproved} =
                 reviewDecision.resolveReviewApprovals({
                   reviews,
                   headSha: pr.head.sha,
+                  headPushedAt,
                   engOwners,
                   designOwners,
                   reviewApp,
@@ -693,7 +731,59 @@ jobs:
             const current = pr.labels.map((l) => l.name);
             const toAdd = [];
             if (codeGated && !current.includes(CODE)) toAdd.push(CODE);
-            if (designGated && !current.includes(DESIGN)) toAdd.push(DESIGN);
+            if (designGated && !current.includes(DESIGN)) {
+              // An owner who removed the advisory design label after this exact
+              // head arrived has seen it: a later event at the same head (ready
+              // for review, a reopen) does not add it back. A newer head, or a
+              // timeline or status list that cannot be read, adds it as before.
+              // The run that brings a head to this pull request (opened,
+              // synchronize) adds the label as before: a commit status belongs
+              // to the commit, so a head another pull request already gated
+              // would read as arriving before an owner's removal made here at
+              // the old head. When this run reaches the add, the add is a later
+              // label event, which ends that removal for later events at the
+              // head. When a later event cancels this run (the per-pull-request
+              // cancel group) or the run fails first, that removal still holds
+              // the label off at this head until the next push.
+              const bringsHead =
+                context.eventName === 'pull_request_target' &&
+                ['opened', 'synchronize'].includes(context.payload.action);
+              let removedAtHead = false;
+              let removedBy = null;
+              if (!bringsHead) {
+                try {
+                  const events = await github.paginate(
+                    github.rest.issues.listEventsForTimeline,
+                    {owner, repo, issue_number: pr.number, per_page: 100},
+                  );
+                  const headStatuses = await github.paginate(
+                    github.rest.repos.listCommitStatusesForRef,
+                    {owner, repo, ref: pr.head.sha, per_page: 100},
+                  );
+                  ({removedAtHead, by: removedBy} =
+                    reviewDecision.ownerRemovedLabelAtHead({
+                      events,
+                      headStatuses,
+                      label: DESIGN,
+                      owners: [...engOwners, ...designOwners],
+                      headSha: pr.head.sha,
+                    }));
+                } catch (e) {
+                  core.warning(`Could not read the timeline or the head's statuses; ${DESIGN} is added: ${e.message}`);
+                }
+              }
+              if (removedAtHead) {
+                const why = `#${pr.number}: ${DESIGN} not added back: @${removedBy} removed it at this head (${pr.head.sha.slice(0, 8)}).`;
+                core.info(why);
+                try {
+                  if (core.summary) await core.summary.addRaw(`${why}\n`).write();
+                } catch (e) {
+                  core.warning(`Could not write the job summary: ${e.message}`);
+                }
+              } else {
+                toAdd.push(DESIGN);
+              }
+            }
             // A quiet "community" marker on PRs authored by someone who is not
             // on the eng or design team, so the contribution queue is filterable
             // (label:community) separately from the review gates. Absence = team.

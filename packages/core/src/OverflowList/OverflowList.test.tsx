@@ -18,7 +18,7 @@
 
 import {describe, it, expect, beforeAll, afterAll, vi} from 'vitest';
 import {render, screen, within, act, waitFor} from '@testing-library/react';
-import {useState, type ReactElement} from 'react';
+import {Fragment, useState, type ReactElement} from 'react';
 import {OverflowList} from './OverflowList';
 import type {OverflowItem} from './OverflowList';
 
@@ -470,6 +470,70 @@ describe('OverflowList', () => {
 
     it('exposes a displayName for devtools', () => {
       expect(OverflowList.displayName).toBe('OverflowList');
+    });
+  });
+
+  describe('gap', () => {
+    /**
+     * The gap the browser renders on the measurement copy. A theme with a
+     * larger spacing scale renders gap step 2 as 12px.
+     */
+    function renderGapAs(px: string) {
+      const readStyle = window.getComputedStyle;
+      return vi
+        .spyOn(window, 'getComputedStyle')
+        .mockImplementation((el, pseudo) =>
+          el.hasAttribute('inert')
+            ? ({columnGap: px} as CSSStyleDeclaration)
+            : readStyle(el, pseudo),
+        );
+    }
+
+    const threeItems = (gap: 0 | 2) => (
+      <OverflowList gap={gap} data-w="316" data-testid="ov">
+        <button type="button" data-w="100">
+          A
+        </button>
+        <button type="button" data-w="100">
+          B
+        </button>
+        <button type="button" data-w="100">
+          C
+        </button>
+      </OverflowList>
+    );
+
+    it('fits items with the gap the theme renders', async () => {
+      const spy = renderGapAs('12px');
+      try {
+        await renderMeasured(threeItems(2));
+        // 3 × 100 + 2 × 12 = 324 is wider than 316, so two items fit.
+        const vis = visibleContainer();
+        expect(within(vis).getByText('B')).toBeInTheDocument();
+        expect(within(vis).queryByText('C')).not.toBeInTheDocument();
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('fits again when the gap step changes', async () => {
+      const spy = renderGapAs('0px');
+      try {
+        const {rerender} = await renderMeasured(threeItems(0));
+        expect(within(visibleContainer()).getByText('C')).toBeInTheDocument();
+        spy.mockRestore();
+        const wider = renderGapAs('12px');
+        try {
+          await rerender(threeItems(2));
+          expect(
+            within(visibleContainer()).queryByText('C'),
+          ).not.toBeInTheDocument();
+        } finally {
+          wider.mockRestore();
+        }
+      } finally {
+        spy.mockRestore();
+      }
     });
   });
 
@@ -1088,5 +1152,37 @@ describe('OverflowList', () => {
       expect(indicesOf(onOverflowChange)).toEqual([1, 2]);
       expect(visibleContainer().textContent).toBe('Amore:1,2');
     });
+  });
+});
+
+describe('items that render more than one element', () => {
+  it('measures each child as one item, so a child with extra elements still collapses', async () => {
+    const onOverflowChange = vi.fn();
+    // Each child renders its control and two zero-width elements, as an
+    // IconButton with a tooltip does (its template and hidden layer).
+    const labels = ['A', 'B', 'C', 'D'];
+    await renderMeasured(
+      <OverflowList
+        data-testid="ov"
+        data-w="80"
+        gap={0}
+        collapseFrom="end"
+        overflowRenderer={indicator('+', 20)}
+        onOverflowChange={onOverflowChange}>
+        {labels.map(label => (
+          <Fragment key={label}>
+            <button type="button" data-w="28">
+              {label}
+            </button>
+            <template />
+            <div hidden />
+          </Fragment>
+        ))}
+      </OverflowList>,
+    );
+    expect(onOverflowChange).toHaveBeenCalled();
+    expect(indicesOf(onOverflowChange)).toEqual([2, 3]);
+    expect(within(visibleContainer()).getAllByRole('button')).toHaveLength(2);
+    expect(measureContainer().children).toHaveLength(labels.length + 1);
   });
 });
