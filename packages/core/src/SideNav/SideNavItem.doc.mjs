@@ -103,7 +103,8 @@ export const docs = {
     {
       name: 'collapsible',
       type: 'boolean | { defaultIsCollapsed?: boolean, isCollapsed?: boolean, onCollapsedChange?: (isCollapsed: boolean) => void }',
-      description: 'Enables collapse behavior for items with children. Pass true for uncontrolled (starts expanded), or an object for controlled mode.',
+      description:
+        'Whether nested children expand and collapse. An item with children is collapsible unless this is false, which keeps the children shown. Pass true for uncontrolled (starts expanded), or an object for controlled mode.',
       default: 'true',
     },
     {
@@ -183,7 +184,7 @@ export const docsZh = {
     {
       name: 'collapsible',
       type: 'boolean | { defaultIsCollapsed?: boolean, isCollapsed?: boolean, onCollapsedChange?: (isCollapsed: boolean) => void }',
-      description: '启用带子项的折叠行为。传 true 为非受控模式（默认展开），或传对象用于受控模式。',
+      description: '嵌套子项是否可以展开和折叠。带子项的项目默认可折叠；传 false 则始终显示子项。传 true 为非受控模式（默认展开），或传对象用于受控模式。',
       default: 'true',
     },
     {
@@ -214,7 +215,7 @@ export const docsDense = {
     actions:
       'Row-level secondary controls (icon buttons, menus) rendered as siblings of the primary element, after the expand/collapse toggle and before nested children in DOM/focus order. Inherit the row control size via SizeContext (explicit size wins). Hidden when rail collapsed. Passive content goes in endContent; interactive content goes here.',
     children: 'Sub-items for nesting. Nested rows stay full width; content indents one step per level.',
-    collapsible: 'Enables collapse for items w/ children. true=uncontrolled, object=controlled mode.',
+    collapsible: 'Expand/collapse nested children. Items w/ children are collapsible unless false. true=uncontrolled, object=controlled mode.',
     size: "Row size variant: 'sm' | 'md' | 'lg'.",
   },
 };
