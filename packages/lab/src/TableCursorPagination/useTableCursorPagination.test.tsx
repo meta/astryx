@@ -102,12 +102,18 @@ function navigation() {
   return screen.queryByRole('navigation', {name: 'Order pages'});
 }
 
-function clickNext() {
-  fireEvent.click(screen.getByRole('button', {name: 'Go to next page'}));
+// Pagination finishes its page change after the click, so the click runs in
+// an async act.
+async function clickNext() {
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', {name: 'Go to next page'}));
+  });
 }
 
-function clickPrevious() {
-  fireEvent.click(screen.getByRole('button', {name: 'Go to previous page'}));
+async function clickPrevious() {
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', {name: 'Go to previous page'}));
+  });
 }
 
 function bodyRows() {
@@ -162,7 +168,7 @@ describe('useTableCursorPagination', () => {
     render(<Fixture loadPage={loadPage} />);
     await settle(requests[0], page(['Ada', 'Ben'], 'c2'));
 
-    clickNext();
+    await clickNext();
     expect(requests[1].request.cursor).toBe('c2');
     expect(names()).toEqual(['Ada', 'Ben']);
     expect(status()).toBe('page 1, loading');
@@ -170,7 +176,7 @@ describe('useTableCursorPagination', () => {
     expect(names()).toEqual(['Cy', 'Di']);
     expect(status()).toBe('page 2');
 
-    clickPrevious();
+    await clickPrevious();
     expect(requests[2].request.cursor).toBeNull();
     await settle(requests[2], page(['Ada', 'Ben'], 'c2'));
     expect(names()).toEqual(['Ada', 'Ben']);
@@ -190,7 +196,7 @@ describe('useTableCursorPagination', () => {
     const {loadPage, requests} = createLoader();
     const {rerender} = render(<Fixture loadPage={loadPage} resetKey="name" />);
     await settle(requests[0], page(['Ada', 'Ben'], 'c2'));
-    clickNext();
+    await clickNext();
     await settle(requests[1], page(['Cy'], null));
     expect(
       within(navigation()!).getByRole('button', {name: 'Go to page 2'}),
@@ -224,9 +230,9 @@ describe('useTableCursorPagination', () => {
     expect(
       within(navigation()!).queryByRole('button', {name: 'Go to page 2'}),
     ).not.toBeInTheDocument();
-    clickNext();
+    await clickNext();
     await settle(requests[1], page(['Cy', 'Di'], 'c3'));
-    clickNext();
+    await clickNext();
     await settle(requests[2], page(['Eve'], null));
     expect(status()).toBe('page 3');
 
@@ -243,19 +249,19 @@ describe('useTableCursorPagination', () => {
     const {loadPage, requests} = createLoader();
     render(<Fixture loadPage={loadPage} />);
     await settle(requests[0], page(['Ada', 'Ben'], 'c2'));
-    clickNext();
+    await clickNext();
     await settle(requests[1], page(['Cy'], null));
     expect(
       within(navigation()!).getByRole('button', {name: 'Go to page 2'}),
     ).toBeInTheDocument();
 
-    clickPrevious();
+    await clickPrevious();
     await settle(requests[2], page(['Ada', 'Bo'], 'c2b'));
 
     expect(
       within(navigation()!).queryByRole('button', {name: 'Go to page 2'}),
     ).not.toBeInTheDocument();
-    clickNext();
+    await clickNext();
     expect(requests[3].request.cursor).toBe('c2b');
   });
 
@@ -263,12 +269,12 @@ describe('useTableCursorPagination', () => {
     const {loadPage, requests} = createLoader();
     render(<Fixture loadPage={loadPage} />);
     await settle(requests[0], page(['Ada', 'Ben'], 'c2'));
-    clickNext();
+    await clickNext();
     await settle(requests[1], page(['Cy', 'Di'], 'c3'));
 
-    clickNext();
-    clickPrevious();
-    clickNext();
+    await clickNext();
+    await clickPrevious();
+    await clickNext();
 
     expect(requests).toHaveLength(3);
     expect(requests[2].request.cursor).toBe('c3');
@@ -284,7 +290,7 @@ describe('useTableCursorPagination', () => {
     const next = screen.getByRole('button', {name: 'Go to next page'});
     expect(next).not.toHaveAttribute('aria-disabled', 'true');
 
-    clickNext();
+    await clickNext();
 
     expect(names()).toEqual(['Ada', 'Ben']);
     expect(bodyRows().every(row => row.hasAttribute('inert'))).toBe(true);
@@ -305,11 +311,12 @@ describe('useTableCursorPagination', () => {
     await settle(requests[0], page(['Ada', 'Ben'], 'c2'));
     announce.mockClear();
 
-    clickNext();
+    await clickNext();
 
     expect(
       announce.mock.calls.filter(([message]) => message === 'Loading page 2'),
     ).toEqual([['Loading page 2', 'polite']]);
+    await settle(requests[1], page(['Cy', 'Di'], 'c3'));
   });
 
   it('shows placeholder rows while the first page loads', async () => {
@@ -328,7 +335,7 @@ describe('useTableCursorPagination', () => {
     render(<Fixture loadPage={loadPage} />);
     await settle(requests[0], page(['Ada', 'Ben'], 'c2'));
 
-    clickNext();
+    await clickNext();
     await act(async () => {
       requests[1].reject(new Error('Network down'));
     });
@@ -359,7 +366,7 @@ describe('useTableCursorPagination', () => {
     await settle(requests[0], page(['Ada', 'Ben'], 'c2'));
 
     isBroken = true;
-    clickNext();
+    await clickNext();
     await act(async () => {});
 
     expect(names()).toEqual(['Ada', 'Ben']);
@@ -394,9 +401,9 @@ describe('useTableCursorPagination', () => {
     const {loadPage, requests} = createLoader();
     const {rerender} = render(<Fixture loadPage={loadPage} resetKey="name" />);
     await settle(requests[0], page(['Ada', 'Ben'], 'c2'));
-    clickNext();
+    await clickNext();
     await settle(requests[1], page(['Cy', 'Di'], 'c3'));
-    clickNext();
+    await clickNext();
 
     rerender(<Fixture loadPage={loadPage} resetKey="age" />);
 
@@ -415,7 +422,7 @@ describe('useTableCursorPagination', () => {
     await settle(requests[3], page(['Zoe', 'Yan'], 'z2'));
     expect(names()).toEqual(['Zoe', 'Yan']);
     expect(status()).toBe('page 1');
-    clickNext();
+    await clickNext();
     expect(requests[4].request.cursor).toBe('z2');
   });
 
@@ -440,7 +447,7 @@ describe('useTableCursorPagination', () => {
     expect(first.loadPage).toHaveBeenCalledTimes(1);
     expect(second.loadPage).not.toHaveBeenCalled();
 
-    clickNext();
+    await clickNext();
     expect(first.loadPage).toHaveBeenCalledTimes(1);
     expect(second.requests[0].request.cursor).toBe('c2');
   });
