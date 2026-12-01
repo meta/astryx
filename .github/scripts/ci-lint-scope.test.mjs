@@ -12,7 +12,8 @@
  * branch, so the classifier was never fed and every pull request ran full lint.
  * These cases run the real step script
  * and the real classifier with real git, checked out the way the workflow
- * checks out.
+ * checks out. They also pin the heap that the Lint job and the root lint
+ * scripts give ESLint.
  */
 
 import {execFileSync, spawnSync} from 'node:child_process';
@@ -211,6 +212,24 @@ describe('required lint routing', () => {
       steps.find(step => step.name === 'Check the comment-provenance baseline')
         .env.NODE_OPTIONS,
     ).toBe(eslint.env.NODE_OPTIONS);
+  });
+
+  it("gives the root lint scripts the Lint job's heap, as a node flag", () => {
+    // A local `pnpm lint` has no workflow env, so the script itself names the
+    // heap. A shell `NODE_OPTIONS=` prefix would not run on Windows.
+    const heap = steps
+      .find(step => step.name === 'Run ESLint')
+      .env.NODE_OPTIONS.match(/--max-old-space-size=(\d+)/)[1];
+    const {scripts} = JSON.parse(
+      fs.readFileSync(path.join(root, 'package.json'), 'utf8'),
+    );
+    for (const name of ['lint', 'lint:strict']) {
+      const script = scripts[name];
+      // The heap goes to the Node process that runs ESLint, as a flag.
+      expect(script).toMatch(/\bnode --max-old-space-size=\d+ \S*eslint\S*/);
+      expect(script.match(/--max-old-space-size=(\d+)/)?.[1]).toBe(heap);
+      expect(script).not.toContain('NODE_OPTIONS=');
+    }
   });
 
   it('checks the comment-provenance baseline in full lint, and a baseline-only change runs it', () => {
@@ -499,10 +518,14 @@ describe('formatting of changed files', () => {
         'utf8',
       ),
     );
-    // Only the spec lane skips setup, and setup installs unless the workflow
-    // turns `install` off. Without that install, the docs lane would fetch
-    // Prettier on every run, as the spec lane does.
-    expect(setup.if).toBe("steps.scope.outputs.spec_only != 'true'");
+    // Only a spec-only change skips setup, and setup installs unless the
+    // workflow turns `install` off. Without that install, the docs lane would
+    // fetch Prettier on every run, as a spec-only change does. A docs-only
+    // change (spec_only is true for it) also installs, for the repository
+    // guardrails.
+    expect(setup.if).toBe(
+      "steps.scope.outputs.spec_only != 'true' || (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.docs_only == 'true')",
+    );
     expect(setup.with?.install ?? action.inputs.install.default).toBe('true');
     expect(steps.indexOf(setup)).toBeLessThan(steps.indexOf(format));
   });
@@ -634,7 +657,11 @@ describe('ESLint on the docs lane', () => {
   });
 
   it('installs dependencies on the docs lane, and only the spec lane skips setup', () => {
-    expect(setup.if).toBe("steps.scope.outputs.spec_only != 'true'");
+    // A docs-only change (spec_only is true for it) also installs, for the
+    // repository guardrails.
+    expect(setup.if).toBe(
+      "steps.scope.outputs.spec_only != 'true' || (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.docs_only == 'true')",
+    );
   });
 
   it('lints on the docs lane after setup, with the heap of the full pass', () => {

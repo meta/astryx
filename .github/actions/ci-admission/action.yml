@@ -1,6 +1,6 @@
 # Copyright (c) Meta Platforms, Inc. and affiliates.
 
-# Admits a whole CI run under CI's ceiling of about ninety concurrent jobs
+# Admits a whole CI run under CI's ceiling of about 120 concurrent jobs
 # (spec:AST-030 FR16, DEC-16). GitHub has no repository-wide job limit to set
 # (a `concurrency` group serializes runs, it does not count jobs), so each run
 # waits for room before its jobs start:
@@ -206,7 +206,7 @@ runs:
           // wait in the last ten minutes, about the time one run takes, and
           // no run that has waited longer still waits; otherwise CI is full
           // for it. So runs that waited out the same burst start one at a
-          // time, and CI passes ninety by about one run's jobs at most
+          // time, and CI passes 120 by about one run's jobs at most
           // (spec:AST-030 DEC-16).
           const PHASE = process.env.PHASE || 'whole';
           let peak = Number(process.env.PEAK);

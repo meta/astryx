@@ -104,6 +104,13 @@ export {
 } from './ChatReasoning/ChatReasoning';
 export * from './Chat';
 
+// Table row expansion data source: load detail content when a row opens
+export {
+  useTableRowExpansionDataSource,
+  type UseTableRowExpansionDataSourceConfig,
+  type UseTableRowExpansionDataSourceResult,
+} from './TableRowExpansionDataSource/useTableRowExpansionDataSource';
+
 // DialogHeroHeader — hero-style Dialog header (meta/astryx#4182)
 export {
   DialogHeroHeader,
@@ -368,6 +375,13 @@ export {
   type DiffViewerSide,
 } from './DiffViewer';
 
+// Table tree data source: load the children of a tree row when it expands
+export {
+  useTableTreeDataSource,
+  type UseTableTreeDataSourceConfig,
+  type UseTableTreeDataSourceResult,
+} from './TableTreeDataSource/useTableTreeDataSource';
+
 // MediaPlayer — video and audio players with themed controls over the native media element
 export {
   AudioPlayer,
@@ -446,3 +460,12 @@ export {
   type UseRefreshControlOptions,
   type UseRefreshControlResult,
 } from './RefreshControl';
+
+// Table server pagination: load numbered pages and a total with core Pagination controls
+export {
+  useTableServerPagination,
+  type TableServerPage,
+  type TableServerPageRequest,
+  type UseTableServerPaginationConfig,
+  type UseTableServerPaginationResult,
+} from './TableServerPagination/useTableServerPagination';
