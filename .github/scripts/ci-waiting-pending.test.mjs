@@ -15,12 +15,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import {createRequire} from 'node:module';
-
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
-
-const require = createRequire(import.meta.url);
 
 const ci = yaml.parse(
   fs.readFileSync(
@@ -245,30 +241,51 @@ describe('a required context that waits (spec:AST-030 FR33)', () => {
     expect(stop.run).not.toMatch(/\bexit 1\b/);
   });
 
-  it('reports every required context pending before a full run cancels itself, so none ends cancelled', () => {
+  it('reports every required context pending through the waiting-check action before a full run cancels itself', () => {
     const job = ci.jobs['ci-full'];
-    expect(job.permissions).toEqual({actions: 'write', checks: 'write'});
+    expect(job.permissions).toEqual({
+      actions: 'write',
+      checks: 'write',
+      contents: 'read',
+    });
     const names = job.steps.map(item => item.name);
+    const checkout = step('ci-full', 'Check out the waiting-check action');
     const report = step('ci-full', 'Report the required contexts pending');
+    expect(names.indexOf(checkout.name)).toBeLessThan(
+      names.indexOf(report.name),
+    );
     expect(names.indexOf(report.name)).toBeLessThan(
       names.indexOf('Stop, CI is full'),
     );
     // A fork's token cannot create check runs.
-    expect(report.if).toBe(
+    expect(checkout.if).toBe(
       'github.event.pull_request.head.repo.full_name == github.repository',
     );
-    // A failed report still lets the run stop: a cancelled context never passes.
-    expect(report['continue-on-error']).toBe(true);
-    for (const id of REQUIRED)
-      expect(report.with.script, id).toContain(`'${id}'`);
-    expect(report.with.script).toContain("status: 'in_progress'");
-    // The same marker the waiting-check lib settles by.
-    const {externalId} = require('./lib/waiting-check.cjs');
-    expect(externalId('build')).toBe('astryx-waiting:build');
-    expect(report.with.script).toContain(
-      'external_id: `astryx-waiting:${name}`',
+    expect(checkout.with['sparse-checkout']).toContain(
+      '/.github/actions/waiting-check/',
     );
-    expect(report.with.script).toContain(`'${WAITS.full}'`);
+    expect(checkout.with['sparse-checkout']).toContain(
+      '/.github/scripts/lib/waiting-check.cjs',
+    );
+    // A failed report still lets the run stop: a cancelled context never passes.
+    expect(checkout['continue-on-error']).toBe(true);
+    expect(report['continue-on-error']).toBe(true);
+    expect(report.uses).toBe('./.waiting-check/.github/actions/waiting-check');
+    expect(report.with).toMatchObject({
+      mode: 'report',
+      name: REQUIRED.join(','),
+      reason: WAITS.full,
+    });
+  });
+
+  it('lets one waiting-check call report several contexts', () => {
+    const action = fs.readFileSync(
+      path.resolve(import.meta.dirname, '../actions/waiting-check/action.yml'),
+      'utf8',
+    );
+    expect(action).toContain(
+      "process.env.WAITING_NAME.split(',').map(name => name.trim()).filter(Boolean)",
+    );
   });
 
   it('records the deferral in every required job, so a failed-jobs re-run of build keeps the PR report line', () => {

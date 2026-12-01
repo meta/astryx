@@ -382,34 +382,40 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
-      # actions: write lets the run cancel itself; checks: write reports the
-      # required contexts pending first (spec:AST-030 FR33).
+      # actions: write lets the run cancel itself; checks: write and contents:
+      # read report the required contexts pending first (spec:AST-030 FR33).
       actions: write
       checks: write
+      contents: read
     steps:
       # CI full is a wait, not a defect (spec:AST-030 FR33). Before the run
-      # cancels itself, each required context gets its pending run here: a
-      # cancelled required job would otherwise end the context cancelled. A
-      # fork's token cannot create check runs, so a fork's run skips this.
-      - name: Report the required contexts pending
+      # cancels itself, each required context gets its pending run here, so a
+      # required job that has not started yet never ends its context cancelled.
+      # A fork's token cannot create check runs, so a fork's run skips this; a
+      # failed report still lets the run stop.
+      - name: Check out the waiting-check action
+        id: checkout
         if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/checkout@v7
+        timeout-minutes: 3
         continue-on-error: true
-        uses: actions/github-script@v9
-        env:
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         with:
-          script: |
-            const title = 'CI is full: re-run all jobs or push later';
-            for (const name of ['build', 'test', 'docsite-test']) {
-              await github.rest.checks.create({
-                ...context.repo,
-                name,
-                head_sha: process.env.HEAD_SHA,
-                status: 'in_progress',
-                external_id: `astryx-waiting:${name}`,
-                output: {title, summary: `${title}. This check stays pending while it waits and turns red only for a defect (spec:AST-030 FR33).`},
-              });
-            }
+          sparse-checkout: |
+            /.github/actions/waiting-check/
+            /.github/scripts/lib/waiting-check.cjs
+          sparse-checkout-cone-mode: false
+          path: .waiting-check
+          persist-credentials: false
+
+      - name: Report the required contexts pending
+        if: steps.checkout.outcome == 'success'
+        continue-on-error: true
+        uses: ./.waiting-check/.github/actions/waiting-check
+        with:
+          mode: report
+          name: build,test,docsite-test
+          reason: 'CI is full: re-run all jobs or push later'
+          head-sha: ${{ github.event.pull_request.head.sha }}
 
       - name: Stop, CI is full
         env:

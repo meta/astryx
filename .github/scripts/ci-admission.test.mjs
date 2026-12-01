@@ -160,9 +160,13 @@ describe('where runs wait', () => {
       "github.event_name == 'pull_request' && !cancelled() && (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true')",
     );
     expect(admission.outputs.full).toBe('${{ steps.rest.outputs.full }}');
-    // checks: write reports the required contexts pending before it cancels
-    // (spec:AST-030 FR33).
-    expect(job.permissions).toEqual({actions: 'write', checks: 'write'});
+    // checks: write and contents: read report the required contexts pending
+    // before it cancels (spec:AST-030 FR33).
+    expect(job.permissions).toEqual({
+      actions: 'write',
+      checks: 'write',
+      contents: 'read',
+    });
     const stop = job.steps.find(step => step.name === 'Stop, CI is full');
     expect(stop['continue-on-error']).toBeUndefined();
     expect(stop.run).toContain('CI is full: re-run all jobs or push later.');

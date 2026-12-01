@@ -9,7 +9,7 @@ inputs:
     description: "`report` (create the pending run) or `settle` (complete this module's pending runs)."
     required: true
   name:
-    description: The required context's name, exactly as branch protection lists it (build, test or docsite-test).
+    description: The required context's name, exactly as branch protection lists it (build, test or docsite-test), or several, comma-separated.
     required: true
   reason:
     description: For `report`, the one-line wait the checks list shows.
@@ -38,14 +38,20 @@ runs:
       with:
         script: |
           const waiting = require(process.env.WAITING_MODULE);
-          const base = {github, ...context.repo, headSha: process.env.WAITING_HEAD_SHA, name: process.env.WAITING_NAME};
-          if (process.env.WAITING_MODE === 'report') {
-            const id = await waiting.reportWaiting({...base, reason: process.env.WAITING_REASON});
-            core.notice(`${process.env.WAITING_NAME} is waiting, so it reports pending (check run ${id}): ${process.env.WAITING_REASON}`);
-          } else if (process.env.WAITING_MODE === 'settle') {
-            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            const ids = await waiting.settleWaiting({...base, jobStatus: process.env.WAITING_JOB_STATUS, runUrl});
-            if (ids.length) core.info(`Settled the pending ${process.env.WAITING_NAME} runs ${ids.join(', ')} as ${process.env.WAITING_JOB_STATUS}.`);
-          } else {
-            core.setFailed(`Unknown waiting-check mode: ${process.env.WAITING_MODE}`);
+          const names = process.env.WAITING_NAME.split(',').map(name => name.trim()).filter(Boolean);
+          const mode = process.env.WAITING_MODE;
+          if (mode !== 'report' && mode !== 'settle') {
+            core.setFailed(`Unknown waiting-check mode: ${mode}`);
+            return;
+          }
+          const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+          for (const name of names) {
+            const base = {github, ...context.repo, headSha: process.env.WAITING_HEAD_SHA, name};
+            if (mode === 'report') {
+              const id = await waiting.reportWaiting({...base, reason: process.env.WAITING_REASON});
+              core.notice(`${name} is waiting, so it reports pending (check run ${id}): ${process.env.WAITING_REASON}`);
+            } else {
+              const ids = await waiting.settleWaiting({...base, jobStatus: process.env.WAITING_JOB_STATUS, runUrl});
+              if (ids.length) core.info(`Settled the pending ${name} runs ${ids.join(', ')} as ${process.env.WAITING_JOB_STATUS}.`);
+            }
           }
