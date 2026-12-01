@@ -431,14 +431,16 @@ they are separately named.
   longest wait looks once more and starts only if no other pull-request run
   started at its longest wait in the last ten minutes and no run that waited
   longer still waits; otherwise it stops with "CI is full: re-run all jobs or
-  push later", and its required checks report the stopped run. A run stopped
+  push later", and its required contexts report pending with that reason
+  (FR33). A run stopped
   for no room fails its waiting job, so a re-run of its failed jobs waits again
   from the start. A pull request that may not run CI admits nothing, and
   waiting never fails a job, so every required context reports as before. A
   tool that grants CI capacity reads it through the same count admission uses
   (`.github/actions/ci-admission/count.mjs`), with no count of its own. The contributor class of FR29 is granted by the capacity tool before this admission; its runs are then admitted like any pull request run.
   A run for a head that is no longer its pull request's head passes no
-  required context. The newest run of a pull request wins, in the order its
+  required context: it reports them pending (FR33). The newest run of a pull
+  request wins, in the order its
   runs were created; a re-run keeps its run's place. A run is superseded only
   when the newest run of its pull request is for another head; a head read
   alone never makes a run stop itself. As it starts, before it waits for room,
@@ -505,8 +507,9 @@ they are separately named.
 - **FR20 — A push runs the fast checks; the heavy suites run when review
   passes and before merge.** A push to a pull request into `main`, from any author (the shared agent login, engineering owners and forks alike), runs only typecheck in the CI workflow in its run's first attempt; lint keeps its own workflow. This holds unless the push's trusted classification is spec-only or Lab-only (FR26). The path-filtered workflows (FR14) are unaffected. Its heavy jobs
   skip, and the required contexts `test`, `build` and `docsite-test` (FR7)
-  report failure with "Heavy CI deferred: runs when review passes and before
-  merge", never success, so nothing merges on that run; the PR report says the
+  report pending with "Waiting for review approval: heavy CI runs once the
+  review app approves this head" (FR33), never success, so nothing merges on
+  that run; the PR report says the
   same. When the review and spec gates (FR15) pass at a head, that event runs
   every suite at that head (the review-pass run). A fork head that a
   maintainer admitted with `ci:run` (FR17) also gets its review-pass run when
@@ -734,6 +737,24 @@ they are separately named.
   ids and pages on the served Storybook; it maps no sandbox path to a
   component folder.
 
+- **FR33 — Red means something needs fixing, not just waiting.** Red needs to
+  mean something needs fixing, not just waiting. A required context that only
+  waits reports pending, and only a defect reports failure. The waits are a
+  full CI (FR16), a run for a head that is no longer its pull request's head,
+  and heavy CI deferred until review passes (FR20). A waiting context reports
+  pending through an unfinished check run of its own name, created after the
+  job's own run: branch protection reads the newest run of a name, and an
+  unfinished run never passes, so the merge gate stays shut. The job itself
+  then ends without failing, because a skipped or neutral result passes a
+  required check. The run that does the work completes each such pending run
+  with its own result, so a real failure shows red. A fork's token cannot
+  create the pending run, so a fork's wait fails with its reason, and so does a
+  wait outside a pull request. FR33 gap: a fork waiting for a maintainer's
+  `ci:run` label (FR17) still fails its required contexts, and so do the
+  waiting jobs for a full CI (room, admission), the macOS Swift job when
+  admission turns its run away, and a heavy suite that the per-author limits
+  (FR16) hold.
+
 ### Platform support
 
 - Supported feature/engine floor: GitHub pull-request and merge-group workflows
@@ -832,6 +853,7 @@ The daily minimum-Node run and the daily platform-only run, which runs path-safe
 | FR31     | `playwright-legs.test.mjs` story-mapping cases and the Chromium selection                                                                                                                     | a story that imports a component; a package-root name no folder in its package holds; a whole-package import; a shared subpath; a removed story; a story whose meta names no id; a spec that opens a story id no story file makes; an inline meta and a data row's title; an unfilled template whose whole prefix could name the story; the `ChatVirtualizer` story; a `TextInput` story change and the spec in `Field` that opens it                                                                                                                                                                                                                                                                                                                                                                                                                                 | a changed story that runs the full suite when its scope resolves, misses its components' or openers' specs, or adds a shared subpath                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | FR31     | a replay of the `vjeux` lane's spike set: each selective plan against its full run's failures. FR31 gap: the replay validation has no committed record yet                                    | every failure a full run caught in that set                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | a failure that a full run caught is outside the selective plan                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | FR32     | workflow contract tests for the `release-specs (changed)` job                                                                                                                                 | an added, a changed, and an unchanged release spec; a changed module a release spec imports; a spec tagged `@pr-a11y release-only`; a changed component a spec visits by story id or sandbox path, and an unresolvable visit; a Lab-only pull request; merge-guard's required-when-triggered check with a missing, skipped, and stale-head result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | a changed release spec not run, a skipped or stale result that passes, or a timing miss retried automatically                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| FR33     | `ci-waiting-pending.test.mjs` over the required jobs; `waiting-check.test.mjs`; the deferral, admission, superseded-run and review-pass contracts                                             | a full CI, a superseded head, a deferred head; a fork's wait; a failed typecheck under a deferral; the settle after the heavy run                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 ## Decision log
 
@@ -1085,12 +1107,14 @@ Most pull-request runs come from the shared agent login, and an agent pushes
 many times while it works; each push ran every heavy suite on a head that was
 replaced minutes later. The heavy suites now run at the two heads that decide
 a merge: the one that becomes ready and the one re-run before merge. Between
-them lint and typecheck give fast feedback. A deferred required context fails
-with its reason rather than passing as skipped, because a skipped required
-check counts as passing (FR17's rule), so a deferred head cannot merge.
+them lint and typecheck give fast feedback. A deferred required context reports
+pending with its reason rather than passing as skipped, because a skipped
+required check counts as passing (FR17's rule), so a deferred head cannot merge
+(FR33).
 
-Rejected: leaving the required contexts pending (a commit status beside the
-job's check run of the same name is ambiguous to branch protection); deferring
+Rejected: a commit status beside the job's check run of the same name (branch
+protection reads it ambiguously; a check run of the same name, created after
+the job's own, is read as the newest, FR33); deferring
 spec-only changes (their heavy jobs already do nothing, and every push would
 then need a re-run to merge).
 

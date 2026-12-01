@@ -436,11 +436,12 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
         continue-on-error: true
 
-      # A failed run may be a deferred agent-lane push (spec:AST-030 FR20),
-      # whose report says so instead of an unavailable analysis.
+      # A run may be a deferred push (spec:AST-030 FR20), whose report says so
+      # instead of an unavailable analysis. A deferred run reports its required
+      # checks pending and can complete without failing (FR33).
       - name: Download the heavy-CI deferral from the CI run
         id: deferral-download
-        if: steps.identity.outputs.valid == 'true' && steps.identity.outputs.source_conclusion == 'failure'
+        if: steps.identity.outputs.valid == 'true'
         uses: actions/download-artifact@v8
         with:
           name: heavy-ci-deferred-${{ steps.identity.outputs.run_attempt }}

@@ -416,6 +416,10 @@ describe('the superseded-runs action', () => {
   });
 });
 
+// The wait a superseded run's required contexts report (spec:AST-030 FR33).
+const SUPERSEDED_WAIT =
+  "Superseded: this run's head is no longer the pull request's head; the run for the current head reports this check";
+
 /**
  * Evaluates a job or step condition as Actions would. `needs` maps a job id
  * to `{result, outputs}`; a condition with no status-check function also
@@ -423,7 +427,7 @@ describe('the superseded-runs action', () => {
  */
 function evaluate(
   condition,
-  {github, needs, steps = {}, jobNeeds = [], cancelled},
+  {github, needs, steps = {}, jobNeeds = [], cancelled, env = {}},
 ) {
   const expression = String(condition)
     .replace(/^\$\{\{\s*|\s*\}\}$/g, '')
@@ -442,6 +446,7 @@ function evaluate(
       'needs',
       'steps',
       'inputs',
+      'env',
       'always',
       'cancelled',
       'success',
@@ -455,6 +460,7 @@ function evaluate(
       all,
       new Proxy(steps, {get: (target, key) => target[key] ?? {outputs: {}}}),
       {},
+      new Proxy(env, {get: (target, key) => target[key] ?? ''}),
       () => true,
       () => cancelled,
       () => succeeded && !cancelled,
@@ -505,7 +511,9 @@ function conclusion(id, {fork, cancelled, rerunFailed, headNow = 'old'}) {
       outputs: {},
     };
   const steps = {};
-  const context = {github: github({fork}), needs, steps, cancelled};
+  const env = {};
+  let pending = null;
+  const context = {github: github({fork}), needs, steps, cancelled, env};
   if (!evaluate(job.if, {...context, jobNeeds: job.needs ?? []}))
     return cancelled ? 'cancelled' : 'skipped';
   for (const step of job.steps) {
@@ -522,8 +530,14 @@ function conclusion(id, {fork, cancelled, rerunFailed, headNow = 'old'}) {
         outputs: {superseded: headNow === 'old' ? 'true' : 'false'},
       };
     if (/\bexit 1\s*$/.test(step.run ?? '')) return `failure: ${step.name}`;
+    // A wait records its reason; the report step makes it a pending check run.
+    const wait = /echo "CI_WAITING=([^"]*)" >> "\$GITHUB_ENV"/.exec(
+      step.run ?? '',
+    );
+    if (wait) env.CI_WAITING = wait[1];
+    if (step.with?.mode === 'report') pending = env.CI_WAITING;
   }
-  return 'success';
+  return pending ? `pending: ${pending}` : 'success';
 }
 
 describe('a superseded run in ci.yml', () => {
@@ -596,22 +610,27 @@ describe('a superseded run in ci.yml', () => {
         const verdict = conclusion(id, state);
         expect(verdict, id).not.toBe('success');
         expect(verdict, id).not.toBe('skipped');
+        // A fork's token cannot report pending, so its wait still fails.
         if (!state.cancelled)
-          expect(verdict, id).toBe('failure: Stop for a superseded head');
+          expect(verdict, id).toBe(
+            'failure: Fail a wait outside a pull request from this repository',
+          );
       }
     },
   );
 
-  it("fails every required context when the head moved after room's look: a newer push mid-run, or a re-run of only the failed jobs", () => {
+  it("reports every required context pending when the head moved after room's look: a newer push mid-run, or a re-run of only the failed jobs", () => {
     for (const id of REQUIRED) {
+      // Waiting, not a defect (spec:AST-030 FR33): the pending run, newer
+      // than the job's own, keeps the gate shut.
       expect(conclusion(id, {rerunFailed: true}), id).toBe(
-        'failure: Stop for a superseded head',
+        `pending: ${SUPERSEDED_WAIT}`,
       );
       // The same re-run on the current head passes the check.
       expect(
         conclusion(id, {rerunFailed: true, headNow: 'current'}),
         id,
-      ).not.toBe('failure: Stop for a superseded head');
+      ).not.toBe(`pending: ${SUPERSEDED_WAIT}`);
       const check = ci.jobs[id].steps.find(step => step.id === 'head');
       expect(check.uses, id).toBe(
         './.superseded-runs/.github/actions/superseded-runs',

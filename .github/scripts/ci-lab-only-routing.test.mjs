@@ -61,17 +61,17 @@ describe('Lab-only lane (spec:AST-030 FR26)', () => {
     // docsite-test from the docsite build, which both run on a Lab-only change.
     for (const name of ['test']) {
       const notice = step(name, NOTICE);
-      expect(notice?.if, name).toBe(LAB_TRUE);
+      expect(notice?.if, name).toBe(`env.CI_WAITING == '' && (${LAB_TRUE})`);
       expect(notice.run, name).toContain(
         '::notice title=Lab-only::Lab-only: Lab tests + Storybook build',
       );
       expect(notice.run, name).not.toMatch(/exit [1-9]/);
     }
     expect(step('build', NOTICE).if).toBe(
-      "needs.build-storybook.outputs.lab_only == 'true'",
+      "env.CI_WAITING == '' && (needs.build-storybook.outputs.lab_only == 'true')",
     );
     expect(step('docsite-test', NOTICE).if).toBe(
-      "needs.docsite-build.outputs.lab_only == 'true'",
+      "env.CI_WAITING == '' && (needs.docsite-build.outputs.lab_only == 'true')",
     );
     expect(ci.jobs['docsite-build'].outputs.lab_only).toBe(
       '${{ steps.scope.outputs.lab_only }}',
