@@ -1,0 +1,381 @@
+From 4f750f7532f50ccdb75fc36470fd192d8aba2886 Mon Sep 17 00:00:00 2001
+From: TheAgencyMGE <ryanpanda78@gmail.com>
+Date: Tue, 1 Dec 2026 21:55:07 +0000
+Subject: [PATCH] feat(FileInput): add family-aligned size prop
+
+FileInput now exposes the input-field family's size concept (sm, md, lg, default md). In input mode the row height matches same-size single-line inputs; dropzone mode keeps its own geometry. Callsites that pass no size are unaffected.
+
+Part of #5941
+---
+ .changeset/fileinput-family-size.md           |   9 ++
+ packages/core/src/FileInput/FileInput.doc.mjs |  19 ++-
+ .../core/src/FileInput/FileInput.test.tsx     | 117 ++++++++++++++++++
+ packages/core/src/FileInput/FileInput.tsx     |  68 ++++++++--
+ packages/core/src/FileInput/index.ts          |   3 +-
+ 5 files changed, 203 insertions(+), 13 deletions(-)
+ create mode 100644 .changeset/fileinput-family-size.md
+
+diff --git a/.changeset/fileinput-family-size.md b/.changeset/fileinput-family-size.md
+new file mode 100644
+index 0000000..6614349
+--- /dev/null
++++ b/.changeset/fileinput-family-size.md
+@@ -0,0 +1,9 @@
++---
++'@astryxdesign/core': patch
++---
++
++[feat] FileInput: add family-aligned `size` prop (#5941)
++
++`FileInput` now exposes the input-field family's `size` concept (`sm`, `md`, `lg`, default `md`). In input mode the row height matches same-size single-line inputs; dropzone mode keeps its own geometry. Callsites that pass no `size` are unaffected.
++
++@TheAgencyMGE
+diff --git a/packages/core/src/FileInput/FileInput.doc.mjs b/packages/core/src/FileInput/FileInput.doc.mjs
+index 298b96e..9fefac7 100644
+--- a/packages/core/src/FileInput/FileInput.doc.mjs
++++ b/packages/core/src/FileInput/FileInput.doc.mjs
+@@ -126,6 +126,13 @@ export const docs = {
+         'How the status message is placed relative to the input. attached overlaps directly below the input (bordered treatment); detached floats below as a separate element with spacing; tooltip hides the message box and surfaces it in a tooltip on the status icon. Dropzone mode does not support attached, so a dropzone defaults to detached; an explicit attached keeps its released rendering until the next minor release, which resolves it to detached.',
+       default: "'attached' in input mode; 'detached' in dropzone mode",
+     },
++    {
++      name: 'size',
++      type: "'sm' | 'md' | 'lg'",
++      description:
++        "Size variant of the input. Applies to input mode, where the row height matches same-size single-line inputs; dropzone mode keeps its own geometry.",
++      default: "'md'",
++    },
+     {
+       name: 'labelTooltip',
+       type: 'string',
+@@ -173,7 +180,7 @@ export const docs = {
+   ],
+   theming: {
+     targets: [
+-      {className: 'astryx-file-input', visualProps: ['mode', 'status']},
++      {className: 'astryx-file-input', visualProps: ['mode', 'size', 'status']},
+       {className: 'astryx-file-input-icon', visualProps: ['mode']},
+     ],
+   },
+@@ -299,6 +306,13 @@ export const docsZh = {
+         '状态消息相对于输入框的放置方式。attached 直接叠加在输入框下方（带边框处理）；detached 作为独立元素浮于下方并留有间距；tooltip 隐藏消息框，并在状态图标上以提示气泡形式显示。dropzone 模式不支持 attached，因此 dropzone 默认使用 detached；显式传入的 attached 在下一个次版本之前保持原有渲染，届时会解析为 detached。',
+       default: "输入模式为 'attached'；dropzone 模式为 'detached'",
+     },
++    {
++      name: 'size',
++      type: "'sm' | 'md' | 'lg'",
++      description:
++        '输入框的尺寸变体。适用于 input 模式，行高与同尺寸单行输入一致；dropzone 模式保持自身布局。',
++      default: "'md'",
++    },
+     {
+       name: 'containerXstyle',
+       type: 'StyleXStyles',
+@@ -334,7 +348,7 @@ export const docsZh = {
+   ],
+   theming: {
+     targets: [
+-      {className: 'astryx-file-input', visualProps: ['mode', 'status']},
++      {className: 'astryx-file-input', visualProps: ['mode', 'size', 'status']},
+       {className: 'astryx-file-input-icon', visualProps: ['mode']},
+     ],
+   },
+@@ -409,6 +423,7 @@ export const docsDense = {
+     mode: "Visual mode: 'input' (compact) or 'dropzone' (drag-and-drop).",
+     status: 'Validation status; colored border. Message floats below.',
+     statusVariant: 'How status message is placed: attached overlaps below input; detached floats below w/ spacing; tooltip hides the box and shows it on the status icon. Dropzone: attached unsupported; defaults to detached (explicit attached kept until next minor).',
++    size: 'Size variant of the input.',
+     labelTooltip: 'Tooltip in info icon at label end.',
+   },
+ };
+diff --git a/packages/core/src/FileInput/FileInput.test.tsx b/packages/core/src/FileInput/FileInput.test.tsx
+index 3aab995..37b2910 100644
+--- a/packages/core/src/FileInput/FileInput.test.tsx
++++ b/packages/core/src/FileInput/FileInput.test.tsx
+@@ -22,11 +22,13 @@ import {
+ import userEvent from '@testing-library/user-event';
+ import {FileInput} from './FileInput';
+ import {FormLayout} from '../FormLayout';
++import {SizeProvider} from '../SizeContext/SizeContext';
+ import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
+ import {InternationalizationProvider} from '../i18n';
+ import {Theme} from '../theme/Theme';
+ import {defineTheme} from '../theme/defineTheme';
+ import {getTooltip} from '../__tests__/tooltipDescription';
++import {declaredValue} from '../__tests__/stylexDeclarations';
+ 
+ // The `=1` branch names the file; the `other` branch must not. Both come from
+ // this test, so neither can pass against a hardcoded English string.
+@@ -1744,3 +1746,118 @@ describe('FileInput status tooltip press', () => {
+     },
+   );
+ });
++
++// =============================================================================
++// Family-aligned size (input-field family: field size sm, md, lg)
++// =============================================================================
++
++describe('FileInput size', () => {
++  function fileInputSurface(): HTMLElement {
++    const surface = document.querySelector('.astryx-file-input');
++    if (!(surface instanceof HTMLElement)) {
++      throw new Error('file input surface not found');
++    }
++    return surface;
++  }
++
++  it.each(['sm', 'md', 'lg'] as const)(
++    'reflects size %s on the file-input theme target',
++    size => {
++      render(
++        <FileInput
++          label="Resume"
++          value={null}
++          onChange={() => {}}
++          size={size}
++        />,
++      );
++      expect(fileInputSurface()).toHaveAttribute('data-size', size);
++    },
++  );
++
++  it('defaults to md when no size is passed', () => {
++    render(<FileInput label="Resume" value={null} onChange={() => {}} />);
++    expect(fileInputSurface()).toHaveAttribute('data-size', 'md');
++  });
++
++  it('inherits size sm from a wrapping SizeProvider when no size is passed', () => {
++    render(
++      <SizeProvider value="sm">
++        <FileInput label="Resume" value={null} onChange={() => {}} />
++      </SizeProvider>,
++    );
++    const surface = fileInputSurface();
++    expect(surface).toHaveAttribute('data-size', 'sm');
++    expect(declaredValue(surface, 'min-height')).toBe(
++      'var(--size-element-sm)',
++    );
++  });
++
++  it('explicit size lg overrides a wrapping SizeProvider size sm', () => {
++    render(
++      <SizeProvider value="sm">
++        <FileInput
++          label="Resume"
++          value={null}
++          onChange={() => {}}
++          size="lg"
++        />
++      </SizeProvider>,
++    );
++    const surface = fileInputSurface();
++    expect(surface).toHaveAttribute('data-size', 'lg');
++    expect(declaredValue(surface, 'min-height')).toBe(
++      'var(--size-element-lg)',
++    );
++  });
++
++  it.each(['sm', 'md', 'lg'] as const)(
++    'sizes the compact row to the %s element token',
++    size => {
++      render(
++        <FileInput
++          label="Resume"
++          value={null}
++          onChange={() => {}}
++          size={size}
++        />,
++      );
++      expect(declaredValue(fileInputSurface(), 'min-height')).toBe(
++        `var(--size-element-${size})`,
++      );
++    },
++  );
++
++  it('keeps dropzone geometry while still reflecting size', () => {
++    render(
++      <FileInput
++        label="Resume"
++        value={null}
++        onChange={() => {}}
++        mode="dropzone"
++        size="lg"
++      />,
++    );
++    const surface = fileInputSurface();
++    expect(surface).toHaveAttribute('data-size', 'lg');
++    expect(surface).toHaveAttribute('data-mode', 'dropzone');
++    expect(declaredValue(surface, 'min-height')).toBeNull();
++  });
++
++  it('selects and clears a file at a non-default size', async () => {
++    const handleChange = vi.fn();
++    const user = userEvent.setup();
++    const file = createFile('report.pdf', 1024, 'application/pdf');
++    render(
++      <FileInput
++        label="Resume"
++        value={file}
++        onChange={handleChange}
++        size="sm"
++      />,
++    );
++    expect(screen.getByText('report.pdf')).toBeInTheDocument();
++    await user.click(screen.getByRole('button', {name: 'Clear Resume'}));
++    expect(handleChange).toHaveBeenCalledWith(null);
++  });
++});
+diff --git a/packages/core/src/FileInput/FileInput.tsx b/packages/core/src/FileInput/FileInput.tsx
+index 2724736..745b9eb 100644
+--- a/packages/core/src/FileInput/FileInput.tsx
++++ b/packages/core/src/FileInput/FileInput.tsx
+@@ -62,6 +62,7 @@ import {themeProps} from '../utils/themeProps';
+ import type {TranslatorFn} from '../i18n';
+ 
+ import {useMergedRefs} from '../hooks/useMergedRefs';
++import {useSize} from '../SizeContext/SizeContext';
+ import {useListFormatter} from '../i18n/useListFormatter';
+ import {useResolvedRequired} from '../hooks/useResolvedRequired';
+ import type {FieldStatusPlacement} from '../Field/fieldStatusPlacement';
+@@ -200,14 +201,6 @@ const styles = stylex.create({
+     display: 'flex',
+     alignItems: 'center',
+     gap: spacingVars['--spacing-2'],
+-    // The padding is what the row leaves after the prompt's line and the
+-    // borders. A larger or wrapped prompt grows the row from there.
+-    paddingBlock: {
+-      default: `max(0px, calc((${sizeVars['--size-element-md']} - ${typeScaleVars['--text-body-size']} * ${typeScaleVars['--text-body-leading']} - 2 * ${borderVars['--border-width']}) / 2))`,
+-      '@media (pointer: coarse)': {
+-        '@supports (-webkit-touch-callout: none)': `max(0px, calc((${sizeVars['--size-element-md']} - max(1rem, ${typeScaleVars['--text-body-size']}) * ${typeScaleVars['--text-body-leading']} - 2 * ${borderVars['--border-width']}) / 2))`,
+-      },
+-    },
+     paddingInline: spacingVars['--spacing-2'],
+     borderWidth: borderVars['--border-width'],
+     borderStyle: 'solid',
+@@ -234,7 +227,6 @@ const styles = stylex.create({
+       default: 'pointer',
+       ':is(:disabled,[aria-disabled="true"])': 'default',
+     },
+-    minHeight: sizeVars['--size-element-md'],
+     outline: 'none',
+   },
+   compactDisabled: {
+@@ -313,6 +305,43 @@ const styles = stylex.create({
+   },
+ });
+ 
++// The compact row height by size, matching same-size single-line inputs.
++// The padding is what the row leaves after the prompt's line and the
++// borders. A larger or wrapped prompt grows the row from there, so this
++// sets a minimum height rather than a fixed one. The `md` entry keeps the
++// released geometry exactly.
++const compactSizeStyles = stylex.create({
++  sm: {
++    minHeight: sizeVars['--size-element-sm'],
++    paddingBlock: {
++      default: `max(0px, calc((${sizeVars['--size-element-sm']} - ${typeScaleVars['--text-body-size']} * ${typeScaleVars['--text-body-leading']} - 2 * ${borderVars['--border-width']}) / 2))`,
++      '@media (pointer: coarse)': {
++        '@supports (-webkit-touch-callout: none)': `max(0px, calc((${sizeVars['--size-element-sm']} - max(1rem, ${typeScaleVars['--text-body-size']}) * ${typeScaleVars['--text-body-leading']} - 2 * ${borderVars['--border-width']}) / 2))`,
++      },
++    },
++  },
++  md: {
++    minHeight: sizeVars['--size-element-md'],
++    paddingBlock: {
++      default: `max(0px, calc((${sizeVars['--size-element-md']} - ${typeScaleVars['--text-body-size']} * ${typeScaleVars['--text-body-leading']} - 2 * ${borderVars['--border-width']}) / 2))`,
++      '@media (pointer: coarse)': {
++        '@supports (-webkit-touch-callout: none)': `max(0px, calc((${sizeVars['--size-element-md']} - max(1rem, ${typeScaleVars['--text-body-size']}) * ${typeScaleVars['--text-body-leading']} - 2 * ${borderVars['--border-width']}) / 2))`,
++      },
++    },
++  },
++  lg: {
++    minHeight: sizeVars['--size-element-lg'],
++    paddingBlock: {
++      default: `max(0px, calc((${sizeVars['--size-element-lg']} - ${typeScaleVars['--text-body-size']} * ${typeScaleVars['--text-body-leading']} - 2 * ${borderVars['--border-width']}) / 2))`,
++      '@media (pointer: coarse)': {
++        '@supports (-webkit-touch-callout: none)': `max(0px, calc((${sizeVars['--size-element-lg']} - max(1rem, ${typeScaleVars['--text-body-size']}) * ${typeScaleVars['--text-body-leading']} - 2 * ${borderVars['--border-width']}) / 2))`,
++      },
++    },
++  },
++});
++
++export type FileInputSize = keyof typeof compactSizeStyles;
++
+ const statusBorderStyles = stylex.create({
+   warning: {
+     borderColor: colorVars['--color-border-warning'],
+@@ -428,6 +457,17 @@ export interface FileInputProps extends Omit<
+    * @default 'attached' in input mode; 'detached' in dropzone mode
+    */
+   statusVariant?: FieldStatusPlacement;
++  /**
++   * The size of the input.
++   * - 'sm': Small size
++   * - 'md': Default size
++   * - 'lg': Large size
++   *
++   * Applies to input mode, where the row height matches same-size
++   * single-line inputs. Dropzone mode keeps its own geometry.
++   * @default 'md'
++   */
++  size?: FileInputSize;
+   /**
+    * Description text displayed below the label.
+    */
+@@ -488,6 +528,7 @@ export function FileInput({
+   description,
+   placeholder,
+   mode = 'input',
++  size: sizeProp,
+   isOptional = false,
+   labelTooltip,
+   width,
+@@ -506,6 +547,8 @@ export function FileInput({
+     containerClassName,
+     containerStyle,
+   });
++  // An explicit size wins; a wrapping SizeProvider supplies the fallback.
++  const size = useSize(sizeProp, 'md');
+   const t = useComponentTranslator();
+   const generatedID = useId();
+   const id = idProp ?? generatedID;
+@@ -964,9 +1007,14 @@ export function FileInput({
+         onMouseUp={!isSelectionDisabled ? onContainerMouseUp : undefined}
+         {...dragDropProps}
+         {...mergeProps(
+-          themeProps('file-input', {mode, status: status?.type ?? null}),
++          themeProps('file-input', {
++            mode,
++            size,
++            status: status?.type ?? null,
++          }),
+           stylex.props(
+             isDropzone ? styles.dropzone : styles.compact,
++            !isDropzone && compactSizeStyles[size],
+             isDropzone && !isSelectionDisabled && styles.dropzoneHover,
+             isDropzone &&
+               !isSelectionDisabled &&
+diff --git a/packages/core/src/FileInput/index.ts b/packages/core/src/FileInput/index.ts
+index 6a8b7c3..2727b9b 100644
+--- a/packages/core/src/FileInput/index.ts
++++ b/packages/core/src/FileInput/index.ts
+@@ -3,7 +3,7 @@
+ /**
+  * @file index.ts
+  * @input Imports FileInput component and types from FileInput.tsx
+- * @output Exports FileInput, FileInputProps, FileInputStatus, FileInputStatusType
++ * @output Exports FileInput, FileInputProps, FileInputSize, FileInputStatus, FileInputStatusType
+  * @position Component entry point; re-exported by /packages/core/src/index.ts
+  *
+  * SYNC: When modified, update this header and /packages/core/src/FileInput/FileInput.doc.mjs
+@@ -12,6 +12,7 @@
+ export {FileInput} from './FileInput';
+ export type {
+   FileInputProps,
++  FileInputSize,
+   FileInputStatus,
+   FileInputStatusType,
+ } from './FileInput';
+-- 
+2.43.0
+
