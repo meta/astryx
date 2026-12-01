@@ -40,8 +40,12 @@ const COLLAPSIBLE_STORY = 'core-sidenav--collapsible-sidebar';
 const COLLAPSED_MENU_STORY = 'core-sidenav--collapsed-header-menu';
 
 type Mode = 'light' | 'dark';
-/** Every case runs in the Storybook default theme. */
-type Theme = 'neutral';
+/**
+ * Every case runs in the Storybook default theme. The links-menu case also
+ * runs in butter, whose shorter `xs` line is the tightest for the suite
+ * link's 24 px target.
+ */
+type Theme = 'neutral' | 'butter';
 type Direction = 'ltr' | 'rtl';
 type Viewport = {width: number; height: number};
 type Check = (condition: boolean, message: string) => void;
@@ -114,6 +118,9 @@ async function pageSensors(page: Page) {
         document.documentElement.getAttribute('data-theme') ??
         document.documentElement.style.getPropertyValue('color-scheme'),
       direction: root == null ? null : getComputedStyle(root).direction,
+      theme: document
+        .querySelector('[data-astryx-theme]')
+        ?.getAttribute('data-astryx-theme'),
       viewport: {width: innerWidth, height: innerHeight},
       dpr: devicePixelRatio,
       fonts: document.fonts.status,
@@ -410,57 +417,65 @@ for (const mode of ['light', 'dark'] as const) {
       },
     });
 
-    cases.push({
-      ...base,
-      key: `links-menu__${mode}__${direction}`,
-      group: 'links-menu',
-      story: LINKS_MENU_STORY,
-      run: async (page, check, frame) => {
-        const heading = await readHeading(page);
-        checkOneTarget(check, heading);
-        check(
-          partNamed(heading, 'a', /^Suite Name$/).length === 1,
-          'suite link missing',
-        );
-        check(
-          partNamed(heading, 'a', /^Product Name$/).length === 2,
-          'icon link and heading link must both be named by the heading',
-        );
-        const chevrons = partNamed(heading, 'button', /Product Name/);
-        check(
-          chevrons.length === 1,
-          `chevron name must contain the heading: ${JSON.stringify(heading.parts)}`,
-        );
-        const axe = await checkAxe(page, check, LINKS_MENU_STORY);
-        const suiteTarget = await checkWholeTarget(
-          check,
-          page.locator(TARGET).getByRole('link', {name: 'Suite Name'}),
-          'suite link',
-        );
-        await frame('rest', {heading, axe, suiteTarget});
+    const linksMenuThemes: Theme[] =
+      mode === 'light' ? ['neutral', 'butter'] : ['neutral'];
+    for (const theme of linksMenuThemes) {
+      cases.push({
+        ...base,
+        theme,
+        key:
+          theme === 'neutral'
+            ? `links-menu__${mode}__${direction}`
+            : `links-menu__${theme}__${mode}__${direction}`,
+        group: 'links-menu',
+        story: LINKS_MENU_STORY,
+        run: async (page, check, frame) => {
+          const heading = await readHeading(page);
+          checkOneTarget(check, heading);
+          check(
+            partNamed(heading, 'a', /^Suite Name$/).length === 1,
+            'suite link missing',
+          );
+          check(
+            partNamed(heading, 'a', /^Product Name$/).length === 2,
+            'icon link and heading link must both be named by the heading',
+          );
+          const chevrons = partNamed(heading, 'button', /Product Name/);
+          check(
+            chevrons.length === 1,
+            `chevron name must contain the heading: ${JSON.stringify(heading.parts)}`,
+          );
+          const axe = await checkAxe(page, check, LINKS_MENU_STORY);
+          const suiteTarget = await checkWholeTarget(
+            check,
+            page.locator(TARGET).getByRole('link', {name: 'Suite Name'}),
+            'suite link',
+          );
+          await frame('rest', {heading, axe, suiteTarget});
 
-        const chevron = page
-          .locator(TARGET)
-          .getByRole('button', {name: /Product Name/});
-        const ring = await checkFocusRing(page, check, chevron, 'chevron');
-        await frame('chevron-focus-visible', {ring});
-        await page.keyboard.press('Enter');
-        await settle(page);
-        const menu = await readMenu(page);
-        check(menu.open, 'Enter on the chevron does not open the menu');
-        check(!menu.dialog, 'menu is wrapped in a dialog');
-        check(menu.menuName === 'Product Name', `menu name ${menu.menuName}`);
-        const openAxe = await checkAxe(page, check, LINKS_MENU_STORY);
-        await frame('open', {menu, axe: openAxe});
-        await page.keyboard.press('Escape');
-        await settle(page);
-        check(!(await readMenu(page)).open, 'Escape does not close the menu');
-        check(
-          await chevron.evaluate(node => node === document.activeElement),
-          'Escape does not return focus to the chevron',
-        );
-      },
-    });
+          const chevron = page
+            .locator(TARGET)
+            .getByRole('button', {name: /Product Name/});
+          const ring = await checkFocusRing(page, check, chevron, 'chevron');
+          await frame('chevron-focus-visible', {ring});
+          await page.keyboard.press('Enter');
+          await settle(page);
+          const menu = await readMenu(page);
+          check(menu.open, 'Enter on the chevron does not open the menu');
+          check(!menu.dialog, 'menu is wrapped in a dialog');
+          check(menu.menuName === 'Product Name', `menu name ${menu.menuName}`);
+          const openAxe = await checkAxe(page, check, LINKS_MENU_STORY);
+          await frame('open', {menu, axe: openAxe});
+          await page.keyboard.press('Escape');
+          await settle(page);
+          check(!(await readMenu(page)).open, 'Escape does not close the menu');
+          check(
+            await chevron.evaluate(node => node === document.activeElement),
+            'Escape does not return focus to the chevron',
+          );
+        },
+      });
+    }
 
     cases.push({
       ...base,
@@ -720,6 +735,7 @@ async function runCase(page: Page, item: AuditCase) {
     sensors = await pageSensors(page);
     check(!sensors.storybookError, 'storybook error display');
     check(sensors.mode === item.mode, `mode ${sensors.mode}`);
+    check(sensors.theme === item.theme, `theme ${sensors.theme}`);
     check(
       sensors.direction === item.direction,
       `direction ${sensors.direction}`,

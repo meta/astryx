@@ -28,6 +28,7 @@ import {
   spacingVars,
   fontWeightVars,
   radiusVars,
+  textSizeVars,
   typeScaleVars,
 } from '../theme/tokens.stylex';
 // TODO(#264): Lazy-load usePopover so the popover/layer bundle is not
@@ -81,6 +82,11 @@ registerEnglishFallback(english);
 /** The rows a press can act on in the heading's menu. */
 const HEADING_MENU_ITEM_SELECTOR =
   '[role="menuitem"]:not([aria-disabled="true"])';
+
+// The suite link's growth below its line. A theme with a short line (a 9 px
+// `xs` size) needs more than the default 2 px to reach 24 px. The line is the
+// `xs` size at body leading, and the quarter pixel covers layout rounding.
+const SUPERHEADING_LINK_BOTTOM_GROWTH = `max(${spacingVars['--spacing-0-5']}, calc(24.25px - ${spacingVars['--spacing-2']} - ${textSizeVars['--font-size-xs']} * ${typeScaleVars['--text-body-leading']}))`;
 
 const styles = stylex.create({
   root: {
@@ -202,15 +208,15 @@ const styles = stylex.create({
   // the padding, so the line does not move. The box reaches the rail's
   // clipping edge, so the ring sits inside it, clear of the text. The box
   // widens by the inline padding, so the text keeps the column's width.
-  // The heading row paints after the link and covers its bottom 2 px. The
-  // link sits above the row, so the whole box takes the pointer.
+  // The heading row paints after the link and covers the link's bottom
+  // padding. The link sits above the row, so the whole box takes the pointer.
   superheadingLink: {
     position: 'relative',
     zIndex: 1,
     paddingBlockStart: spacingVars['--spacing-2'],
-    paddingBlockEnd: spacingVars['--spacing-0-5'],
+    paddingBlockEnd: SUPERHEADING_LINK_BOTTOM_GROWTH,
     marginBlockStart: `calc(-1 * ${spacingVars['--spacing-2']})`,
-    marginBlockEnd: `calc(-1 * ${spacingVars['--spacing-0-5']})`,
+    marginBlockEnd: `calc(-1 * ${SUPERHEADING_LINK_BOTTOM_GROWTH})`,
     paddingInline: spacingVars['--spacing-1'],
     marginInline: `calc(-1 * ${spacingVars['--spacing-1']})`,
     maxWidth: `calc(100% + 2 * ${spacingVars['--spacing-1']})`,
