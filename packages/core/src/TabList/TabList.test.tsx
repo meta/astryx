@@ -455,6 +455,15 @@ describe('TabList edge', () => {
       cs.getPropertyValue('--_tab-host-inset-end'),
     ];
   };
+  const reach = (element: HTMLElement) => {
+    const cs = getComputedStyle(element);
+    return [
+      cs.getPropertyValue('--_tab-reach-start'),
+      cs.getPropertyValue('--_tab-reach-end'),
+    ];
+  };
+  const PAD_BACK_START =
+    'max(var(--_tab-host-inset-start,0px) - var(--spacing-3),0px)';
   const classes = (element: HTMLElement) =>
     new Set(element.className.split(/\s+/).filter(Boolean));
   const CONTAINER_INSET = [
@@ -465,21 +474,29 @@ describe('TabList edge', () => {
   it('reads no host inset and leaves the TabList box and the strip in place by default', () => {
     const {nav, strip} = renderEdge();
     expect(hostInset(nav)).toEqual(['0px', '0px']);
+    expect(reach(nav)).toEqual(['0px', '0px']);
     expect(getComputedStyle(nav).marginInlineStart).toBe('');
-    expect(getComputedStyle(strip).marginInlineStart).toBe('');
-    expect(getComputedStyle(strip).paddingInlineStart).toBe('');
+    // Both read zero here, so the strip keeps its place.
+    expect(getComputedStyle(strip).marginInlineStart).toContain(
+      'var(--_tab-reach-start,0px)',
+    );
+    expect(getComputedStyle(strip).paddingInlineStart).toContain(
+      PAD_BACK_START,
+    );
   });
 
   it('outset: the strip reaches the host padding and pads back, while the TabList box stays', () => {
     const {nav, strip} = renderEdge({edge: 'outset'});
     expect(hostInset(nav)).toEqual(CONTAINER_INSET);
+    expect(reach(nav)).toEqual([
+      'var(--_tab-host-inset-start)',
+      'var(--_tab-host-inset-end)',
+    ]);
     expect(getComputedStyle(nav).marginInlineStart).toBe('');
     const cs = getComputedStyle(strip);
-    expect(cs.marginInlineStart).toContain('var(--_tab-host-inset-start');
-    expect(cs.marginInlineEnd).toContain('var(--_tab-host-inset-end');
-    expect(cs.paddingInlineStart).toContain(
-      'max(var(--_tab-host-inset-start,0px) - var(--spacing-3),0px)',
-    );
+    expect(cs.marginInlineStart).toContain('var(--_tab-reach-start,0px)');
+    expect(cs.marginInlineEnd).toContain('var(--_tab-reach-end,0px)');
+    expect(cs.paddingInlineStart).toContain(PAD_BACK_START);
     expect(cs.paddingInlineEnd).toContain(
       'max(var(--_tab-host-inset-end,0px) - var(--spacing-3),0px)',
     );
@@ -488,12 +505,13 @@ describe('TabList edge', () => {
   it('bleed: the TabList box reaches the host padding and the strip pads back', () => {
     const {nav, strip} = renderEdge({edge: 'bleed'});
     expect(hostInset(nav)).toEqual(CONTAINER_INSET);
+    // The box reaches out, so the strip does not.
+    expect(reach(nav)).toEqual(['0px', '0px']);
     expect(getComputedStyle(nav).marginInlineStart).toBe(
       'calc(-1 * var(--container-padding-inline-start,0px))',
     );
-    expect(getComputedStyle(strip).marginInlineStart).toBe('');
     expect(getComputedStyle(strip).paddingInlineStart).toContain(
-      'max(var(--_tab-host-inset-start,0px) - var(--spacing-3),0px)',
+      PAD_BACK_START,
     );
   });
 
@@ -510,12 +528,13 @@ describe('TabList edge', () => {
 
   it('lets edge win over the deprecated isFullBleed and warns about the conflict', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const {nav, strip} = renderEdge({edge: 'padded', isFullBleed: true});
+    const {nav} = renderEdge({edge: 'padded', isFullBleed: true});
     expect(hostInset(nav)).toEqual(['0px', '0px']);
     expect(getComputedStyle(nav).marginInlineStart).toBe('');
-    expect(getComputedStyle(strip).paddingInlineStart).toBe('');
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(String(warn.mock.calls[0][0])).toContain('`edge` wins');
+    const message = String(warn.mock.calls[0][0]);
+    expect(message).toContain('`edge` wins');
+    expect(message).toContain('astryx upgrade');
     warn.mockRestore();
   });
 
@@ -526,6 +545,15 @@ describe('TabList edge', () => {
       </div>
     ));
     expect(hostInset(nav)).toEqual(['0px', '0px']);
+  });
+
+  it('outset: keeps the host inset in a dialog that a toolbar holds', () => {
+    const {nav} = renderEdge({edge: 'outset'}, node => (
+      <div role="toolbar" aria-label="Actions">
+        <dialog open>{node}</dialog>
+      </div>
+    ));
+    expect(hostInset(nav)).toEqual(CONTAINER_INSET);
   });
 
   it('outset: a fill strip renders as padded, since no label sits on the content line', () => {
@@ -1762,8 +1790,16 @@ describe('TabList overflow (scroll)', () => {
     const cs = getComputedStyle(strip);
 
     expect(cs.getPropertyValue('--_tab-strip-bleed')).toBe('0px');
-    expect(cs.paddingInline).toBe('var(--_tab-strip-bleed)');
-    expect(cs.marginInline).toBe('calc(-1 * (var(--_tab-strip-bleed)))');
+    // Each side carries the bleed in both its padding and its margin. The
+    // edge terms beside it read zero outside a padded container.
+    for (const side of [
+      cs.paddingInlineStart,
+      cs.paddingInlineEnd,
+      cs.marginInlineStart,
+      cs.marginInlineEnd,
+    ]) {
+      expect(side).toContain('var(--_tab-strip-bleed,0px)');
+    }
   });
 
   it('does not hand focus to an arrow, which is hidden from assistive tech', () => {

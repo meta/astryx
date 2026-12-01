@@ -197,7 +197,10 @@ edges, and each states its bounded geometry:
 - `outset`: paint reaches past the host content line by the smaller of the
   component's own inset and the host inset, and the component keeps its own
   inset inside that paint. Content reaches the host content line when the host
-  inset is at least the component's inset.
+  inset is at least the component's inset. A scroll viewport the component owns,
+  such as TabList's strip, may reach the full host inset, so content scrolled
+  toward an edge stays visible up to the host's padding edge; the resting edge
+  item's paint keeps the bound.
 - `bleed`: paint reaches the host's padding edge, consuming the full inherited
   inset. Content sits on the host content line, or at the component's own inset
   from its edge when the host inset is smaller.

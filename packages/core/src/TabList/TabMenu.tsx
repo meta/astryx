@@ -96,6 +96,15 @@ const styles = stylex.create({
     // below. A theme's `paddingInline` on `tab-menu` sets it too.
     '--_tab-inset-inline': spacingVars['--spacing-3'],
     paddingInline: 'var(--_tab-inset-inline)',
+    // The same edge correction as Tab (Tab.tsx).
+    marginInlineStart: {
+      default: null,
+      ':first-child': EDGE_STOP_START,
+    },
+    marginInlineEnd: {
+      default: null,
+      ':nth-last-child(1 of [data-tab-value], [data-tab-menu])': EDGE_STOP_END,
+    },
     backgroundColor: 'transparent',
     borderWidth: 0,
     borderStyle: 'none',
@@ -113,17 +122,6 @@ const styles = stylex.create({
     transitionProperty: 'color',
     transitionDuration: durationVars['--duration-fast'],
     transitionTimingFunction: easeVars['--ease-standard'],
-  },
-  // The same edge correction as Tab (Tab.tsx).
-  edgeStop: {
-    marginInlineStart: {
-      default: null,
-      ':first-child': EDGE_STOP_START,
-    },
-    marginInlineEnd: {
-      default: null,
-      ':nth-last-child(1 of [data-tab-value], [data-tab-menu])': EDGE_STOP_END,
-    },
   },
   triggerSelected: {
     color: colorVars['--color-text-primary'],
@@ -410,7 +408,6 @@ export function TabMenu({
           themeProps('tab-menu'),
           focusOutlineProps.focusVisible(
             styles.trigger,
-            styles.edgeStop,
             sizeStyles[size],
             hasSelectedOption && styles.triggerSelected,
             tabScope,

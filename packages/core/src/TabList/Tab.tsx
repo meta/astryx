@@ -127,6 +127,19 @@ const styles = stylex.create({
     // below. A theme's `paddingInline` on `tab` sets it too.
     '--_tab-inset-inline': spacingVars['--spacing-3'],
     paddingInline: 'var(--_tab-inset-inline)',
+    // The strip pads back by the host inset less the default inset
+    // (TabList.tsx). An edge stop with another inset corrects by the
+    // difference, so its label still lands on the content line. A TabMenu
+    // keeps its layer's template after its trigger, so the last stop is the
+    // last tab or menu trigger, not the last child.
+    marginInlineStart: {
+      default: null,
+      ':first-child': EDGE_STOP_START,
+    },
+    marginInlineEnd: {
+      default: null,
+      ':nth-last-child(1 of [data-tab-value], [data-tab-menu])': EDGE_STOP_END,
+    },
     backgroundColor: 'transparent',
     borderWidth: 0,
     borderStyle: 'none',
@@ -191,21 +204,6 @@ const styles = stylex.create({
     transitionProperty: 'background-color',
     transitionDuration: durationVars['--duration-fast'],
     transitionTimingFunction: easeVars['--ease-standard'],
-  },
-  // The strip pads back by the host inset less the default tab inset
-  // (TabList.tsx). An edge tab with another inset corrects by the difference,
-  // so its label still lands on the content line.
-  edgeStop: {
-    marginInlineStart: {
-      default: null,
-      ':first-child': EDGE_STOP_START,
-    },
-    // A TabMenu keeps its layer's template after its trigger, so the last
-    // stop is the last tab or menu trigger, not the last child.
-    marginInlineEnd: {
-      default: null,
-      ':nth-last-child(1 of [data-tab-value], [data-tab-menu])': EDGE_STOP_END,
-    },
   },
   selected: {
     color: colorVars['--color-text-primary'],
@@ -437,7 +435,6 @@ export function Tab({
       }),
       focusOutlineProps.focusVisible(
         styles.base,
-        styles.edgeStop,
         sizeStyles[size],
         isSelected && styles.selected,
         isFill ? layoutStyles.fill : layoutStyles.hug,

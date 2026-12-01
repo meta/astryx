@@ -163,10 +163,10 @@ export const FullBleedGeometry: Story = {
           data-full-bleed-fixture="alias"
           style={fullBleedFixtureStyle(FULL_BLEED_FIXTURE_PADDING)}>
           <TabList
+            isFullBleed
             value={value}
             onChange={setValue}
-            aria-label="Deprecated alias full-bleed geometry"
-            isFullBleed>
+            aria-label="Deprecated alias full-bleed geometry">
             <Tab value="home" label="Home" />
             <Tab value="projects" label="Projects" />
           </TabList>
@@ -675,6 +675,9 @@ const OUTSET_CLAMP_PADDING = 8;
 // Above the wide theme's 16px inset, so the label reaches the line.
 const OUTSET_THEME_PADDING = 24;
 const OUTSET_OVERFLOW_WIDTH = 320;
+// A tab's own inline inset in the default theme, the room `outset` asks for
+// beside other content.
+const OUTSET_ROW_GAP = 12;
 const OUTSET_OVERFLOW_TABS = [
   'Activity',
   'Members',
@@ -725,7 +728,9 @@ function EdgeTabs({
  * toolbar, the tabs sit where a plain TabList puts them. A theme that widens
  * the tab inset keeps the label on the line. An overflowing strip scrolled to
  * its end puts the last label on the end line, with either inset. Right to
- * left mirrors the start edge.
+ * left mirrors the start edge. Beside an action in a row, the TabList box ends
+ * at the last label, and a gap of one tab inset keeps the last tab's paint off
+ * the action.
  *
  * Enforced by `.github/scripts/story-play-guard.js` in the `pr-a11y` job.
  */
@@ -819,6 +824,17 @@ export const EdgeOutsetGeometry: Story = {
             hasOverflow
           />
         </div>
+        <div
+          data-edge-fixture="row"
+          style={{
+            ...fullBleedFixtureStyle(OUTSET_FIXTURE_PADDING),
+            display: 'flex',
+            alignItems: 'center',
+            gap: OUTSET_ROW_GAP,
+          }}>
+          <EdgeTabs label="Outset beside an action" edge="outset" />
+          <Button label="New" size="sm" />
+        </div>
       </div>
     );
   },
@@ -859,12 +875,15 @@ export const EdgeOutsetGeometry: Story = {
         throw new Error(`${name} fixture did not render as expected`);
       }
       return {
+        root,
         rect: root.getBoundingClientRect(),
         nav,
         strip,
         first,
         firstPad: px(getComputedStyle(first).paddingInlineStart),
         firstLabel,
+        last,
+        lastPad: px(getComputedStyle(last).paddingInlineEnd),
         lastLabel,
         indicator,
       };
@@ -981,6 +1000,40 @@ export const EdgeOutsetGeometry: Story = {
       'theme: first tab keeps its wider inset into the padding',
       left(themed.first),
       themed.rect.left + OUTSET_THEME_PADDING - themed.firstPad,
+    );
+
+    // Beside other content, the TabList box ends at the last label, and the
+    // last tab's paint reaches past it by the tab's inset. A gap of that
+    // inset keeps the paint off the next item.
+    const row = fixture('row');
+    const rowAction = row.root.lastElementChild;
+    if (!(rowAction instanceof HTMLElement) || rowAction === row.nav) {
+      throw new Error('row fixture did not render its action');
+    }
+    assertGeometry(
+      'row: first label on the content line',
+      left(row.firstLabel),
+      row.rect.left + OUTSET_FIXTURE_PADDING,
+    );
+    assertGeometry(
+      'row: TabList box starts on the content line',
+      left(row.nav),
+      row.rect.left + OUTSET_FIXTURE_PADDING,
+    );
+    assertGeometry(
+      'row: TabList box ends at the last label',
+      right(row.nav),
+      right(row.lastLabel),
+    );
+    assertGeometry(
+      'row: last tab reaches past the TabList box by its inset',
+      right(row.last),
+      right(row.nav) + row.lastPad,
+    );
+    assertGeometry(
+      'row: the gap keeps the last tab off the action',
+      left(rowAction),
+      right(row.last),
     );
 
     // Scrolled to its end, the last label lands on the end line, with the

@@ -59,7 +59,6 @@ import {EDGE_COMP_ATTR} from '../Layout/edgeCompensation.stylex';
 import {themeProps} from '../utils/themeProps';
 import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 import {createDevWarnings} from '../utils/devWarning';
-import {useDevWarning} from '../hooks/useDevWarning';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
@@ -106,7 +105,8 @@ export type TabListOverflow = 'auto' | 'scroll' | 'visible';
  * - `'padded'` — each tab keeps its own inline padding inside the TabList box.
  * - `'outset'` — the first and last label move to the container's content
  *   line. Their tabs' paint reaches past that line into the container's
- *   padding. The TabList box and its divider stay on the content line.
+ *   padding. The TabList box and its divider stay on the content line. Use
+ *   it for a tab bar that spans its container.
  * - `'bleed'` — the labels move as for `'outset'`. The TabList box and its
  *   divider also reach the container's padding edges.
  */
@@ -157,7 +157,7 @@ export interface TabListProps extends Omit<BaseProps<HTMLElement>, 'onChange'> {
    * wrappers without pulling a mid-content strip into its siblings.
    * @default false
    * @deprecated Use `edge="bleed"`, which this sets. It still works, and
-   *   `edge` wins when both are set.
+   *   `edge` wins when both are set. `astryx upgrade` rewrites existing usage.
    */
   isFullBleed?: boolean;
   /**
@@ -180,6 +180,10 @@ export interface TabListProps extends Omit<BaseProps<HTMLElement>, 'onChange'> {
    * padding is smaller than a tab's own, the label moves only as far as that
    * padding. In a `layout="fill"` strip and in a toolbar, `'outset'` places
    * the tabs as `'padded'` does. A toolbar aligns its own edge items.
+   *
+   * `'outset'` is for a tab bar that spans its container. Beside other content
+   * in a row, the edge tabs' paint reaches past the TabList box by up to a
+   * tab's padding. Leave at least that much space before the next item.
    * @default 'padded'
    */
   edge?: TabListEdge;
@@ -249,6 +253,20 @@ const HOST_INSET_START = `var(${HOST_INSET_START_VAR}, 0px)`;
 const HOST_INSET_END = `var(${HOST_INSET_END_VAR}, 0px)`;
 const CONTAINER_INSET_START = 'var(--container-padding-inline-start, 0px)';
 const CONTAINER_INSET_END = 'var(--container-padding-inline-end, 0px)';
+/**
+ * How far the strip and its scroll buttons reach into the host padding, per
+ * logical edge. It is the host inset under `outset` and 0 otherwise.
+ */
+const REACH_START_VAR = '--_tab-reach-start';
+const REACH_END_VAR = '--_tab-reach-end';
+const REACH_START = `var(${REACH_START_VAR}, 0px)`;
+const REACH_END = `var(${REACH_END_VAR}, 0px)`;
+/**
+ * A TabList in a toolbar, but not in a dialog or popover that the toolbar
+ * holds, which publishes its own padding.
+ */
+const IN_TOOLBAR =
+  ':is([role="toolbar"] *):not(:is([role="toolbar"] :is(dialog, [popover]) *))';
 
 /**
  * A stop's default inline padding, restated here because the import would be
@@ -292,6 +310,10 @@ const styles = stylex.create({
     maxWidth: '100%',
     minWidth: 0,
     position: 'relative',
+    [HOST_INSET_START_VAR]: '0px',
+    [HOST_INSET_END_VAR]: '0px',
+    [REACH_START_VAR]: '0px',
+    [REACH_END_VAR]: '0px',
   },
   fill: {
     width: '100%',
@@ -322,6 +344,17 @@ const styles = stylex.create({
     // strip's own height, and a stretched height would push the tabs out of
     // the scrollport.
     alignSelf: 'flex-start',
+    // Restore the part of the host inset that a stop's own padding does not
+    // supply. The first and last label then land on the container's content
+    // line, and their boxes still reach into its padding. Both sides carry the
+    // focus-ring bleed, so it cancels out.
+    paddingInlineStart: `calc(var(${BLEED_VAR}, 0px) + ${EDGE_PAD_START})`,
+    paddingInlineEnd: `calc(var(${BLEED_VAR}, 0px) + ${EDGE_PAD_END})`,
+    // Under `outset` the strip also reaches the host's padding edges, so its
+    // scroll clip does not cut the edge stops' paint. The TabList box and its
+    // divider stay on the content line.
+    marginInlineStart: `calc(-1 * (var(${BLEED_VAR}, 0px) + ${REACH_START}))`,
+    marginInlineEnd: `calc(-1 * (var(${BLEED_VAR}, 0px) + ${REACH_END}))`,
   },
   stripScroll: {
     overflowX: 'auto',
@@ -341,8 +374,6 @@ const styles = stylex.create({
     marginBlockStart: `calc(-1 * (${BLEED}))`,
     paddingBlockEnd: BLOCK_END_BLEED,
     marginBlockEnd: `calc(-1 * (${BLOCK_END_BLEED}))`,
-    paddingInline: BLEED,
-    marginInline: `calc(-1 * (${BLEED}))`,
     maskImage: 'none',
     transitionProperty: 'mask-image',
     transitionDuration: {
@@ -350,22 +381,6 @@ const styles = stylex.create({
       '@media (prefers-reduced-motion: reduce)': '0ms',
     },
     transitionTimingFunction: easeVars['--ease-standard'],
-  },
-  // Restore the part of the host inset that a stop's own padding does not
-  // supply. The first and last label then land on the container's content
-  // line, and their boxes still reach into its padding. This style comes after
-  // `stripScroll` because both write the strip's inline padding. It carries the
-  // ring bleed, so the negative margin of `stripScroll` still cancels it.
-  edgeStrip: {
-    paddingInlineStart: `calc(var(${BLEED_VAR}, 0px) + ${EDGE_PAD_START})`,
-    paddingInlineEnd: `calc(var(${BLEED_VAR}, 0px) + ${EDGE_PAD_END})`,
-  },
-  // Under `outset` only the strip reaches the host's padding edges. The
-  // TabList box and its divider stay on the content line. The strip's scroll
-  // clip moves out with it, so it does not cut the edge stops' paint.
-  outsetStrip: {
-    marginInlineStart: `calc(-1 * (var(${BLEED_VAR}, 0px) + ${HOST_INSET_START}))`,
-    marginInlineEnd: `calc(-1 * (var(${BLEED_VAR}, 0px) + ${HOST_INSET_END}))`,
   },
   fadeStart: {
     maskImage: {
@@ -412,18 +427,12 @@ const styles = stylex.create({
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
   },
+  // Under `outset` the scroll buttons cap the strip's own edges.
   arrowStart: {
-    insetInlineStart: 0,
+    insetInlineStart: `calc(-1 * ${REACH_START})`,
   },
   arrowEnd: {
-    insetInlineEnd: 0,
-  },
-  // Under `outset` the scroll buttons cap the strip's own edges.
-  arrowStartOutset: {
-    insetInlineStart: `calc(-1 * ${HOST_INSET_START})`,
-  },
-  arrowEndOutset: {
-    insetInlineEnd: `calc(-1 * ${HOST_INSET_END})`,
+    insetInlineEnd: `calc(-1 * ${REACH_END})`,
   },
   fullBleed: {
     // Cancel the container's inline padding so the strip's box reaches its
@@ -434,27 +443,23 @@ const styles = stylex.create({
     maxWidth: 'none',
     width:
       'calc(100% + var(--container-padding-inline-start, 0px) + var(--container-padding-inline-end, 0px))',
-  },
-  hostPadded: {
-    [HOST_INSET_START_VAR]: '0px',
-    [HOST_INSET_END_VAR]: '0px',
-  },
-  hostBleed: {
     [HOST_INSET_START_VAR]: CONTAINER_INSET_START,
     [HOST_INSET_END_VAR]: CONTAINER_INSET_END,
   },
   // A toolbar moves its own edge items to its edges, so an `outset` strip in
   // a toolbar takes no host inset. A second move would push the tabs past the
   // toolbar's padding.
-  hostOutset: {
+  outset: {
     [HOST_INSET_START_VAR]: {
       default: CONTAINER_INSET_START,
-      ':is([role="toolbar"] *)': '0px',
+      [IN_TOOLBAR]: '0px',
     },
     [HOST_INSET_END_VAR]: {
       default: CONTAINER_INSET_END,
-      ':is([role="toolbar"] *)': '0px',
+      [IN_TOOLBAR]: '0px',
     },
+    [REACH_START_VAR]: `var(${HOST_INSET_START_VAR})`,
+    [REACH_END_VAR]: `var(${HOST_INSET_END_VAR})`,
   },
 });
 
@@ -523,12 +528,6 @@ export function TabList({
   // sits on the content line, so `outset` has nothing to move.
   const edge: TabListEdge =
     requestedEdge === 'outset' && layout === 'fill' ? 'padded' : requestedEdge;
-  useDevWarning(
-    'TabList',
-    'isFullBleed is deprecated, and `edge` wins when both are set. Remove ' +
-      'isFullBleed.',
-    edgeProp != null && isFullBleed != null,
-  );
 
   const stripRef = useRef<HTMLDivElement | null>(null);
   // Only an asserted `role="tablist"` switches the pattern. Left unset the
@@ -758,9 +757,21 @@ export function TabList({
   // markup. Dev-only, and only under the asserted role — nothing else in the
   // component reads the rendered DOM.
   const [warn] = useState(createDevWarnings);
+  const hasBothEdgeProps = edgeProp != null && isFullBleed != null;
   useEffect(() => {
+    if (process.env.NODE_ENV === 'production') {
+      return;
+    }
+    if (hasBothEdgeProps) {
+      warn(
+        'TabList',
+        '`edge` and the deprecated `isFullBleed` are both set; `edge` wins. ' +
+          'Remove `isFullBleed`. `astryx upgrade` rewrites existing usage.',
+        'edge',
+      );
+    }
     const strip = stripRef.current;
-    if (process.env.NODE_ENV === 'production' || !isTabList || !strip) {
+    if (!isTabList || !strip) {
       return;
     }
     const stranger = Array.from(strip.children).find(
@@ -812,9 +823,7 @@ export function TabList({
             layout === 'fill' && styles.fill,
             hasDivider && styles.divider,
             edge === 'bleed' && styles.fullBleed,
-            edge === 'padded' && styles.hostPadded,
-            edge === 'outset' && styles.hostOutset,
-            edge === 'bleed' && styles.hostBleed,
+            edge === 'outset' && styles.outset,
             xstyle,
           ),
           className,
@@ -831,8 +840,6 @@ export function TabList({
             stylex.props(
               styles.strip,
               hasScroll && styles.stripScroll,
-              edge !== 'padded' && styles.edgeStrip,
-              edge === 'outset' && styles.outsetStrip,
               fadeStyle,
             ),
           )}>
@@ -852,7 +859,6 @@ export function TabList({
               focusOutlineProps.focusVisible(
                 styles.arrow,
                 styles.arrowStart,
-                edge === 'outset' && styles.arrowStartOutset,
                 arrowSizeStyles[size],
               ),
             )}>
@@ -876,7 +882,6 @@ export function TabList({
               focusOutlineProps.focusVisible(
                 styles.arrow,
                 styles.arrowEnd,
-                edge === 'outset' && styles.arrowEndOutset,
                 arrowSizeStyles[size],
               ),
             )}>
