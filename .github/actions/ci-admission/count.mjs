@@ -18,7 +18,7 @@ import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
-export const CI_CEILING = 90;
+export const CI_CEILING = 120;
 // Below this many API calls left this hour, a run starts rather than spend
 // the budget every job shares.
 export const BUDGET_FLOOR = 1500;
@@ -118,8 +118,8 @@ export function liveJobs(jobs) {
 // One line per workflow: ci-admission.test.mjs reads each estimate from it.
 // prettier-ignore
 const ESTIMATE = {
-  '.github/workflows/ci.yml': (run, jobs) => (run.event === 'workflow_dispatch' ? 47 : legWidth(jobs) === 'tight' ? 19 : 19 + widenOf(jobs)),
-  '.github/workflows/deploy.yml': run => (run.event === 'push' ? 4 : 20),
+  '.github/workflows/ci.yml': (run, jobs) => (run.event === 'workflow_dispatch' ? 48 : legWidth(jobs) === 'tight' ? 19 : 19 + widenOf(jobs)),
+  '.github/workflows/deploy.yml': run => (run.event === 'push' ? 4 : 23),
   '.github/workflows/review-signal.yml': () => 2,
   '.github/workflows/audits-at-head.yml': () => 10,
 };

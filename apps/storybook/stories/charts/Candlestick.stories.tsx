@@ -13,6 +13,7 @@ import {dailySharePriceData} from './_data';
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/Candlestick',
   component: Chart,
+  tags: ['autodocs'],
 };
 export default meta;
 
@@ -61,7 +62,6 @@ export const WithMovingAverage: StoryObj = {
       series={[
         candlestick({open: 'open', high: 'high', low: 'low', close: 'close'}),
         line('movingAverage5', {
-          color: '#f59e0b',
           strokeWidth: 1.5,
           label: '5-day moving average',
         }),
