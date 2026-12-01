@@ -11,6 +11,12 @@ import {
   type TableCursorPageRequest,
 } from './useTableCursorPagination';
 
+const {announce} = vi.hoisted(() => ({announce: vi.fn()}));
+vi.mock('@astryxdesign/core/hooks', async importOriginal => ({
+  ...(await importOriginal<object>()),
+  useAnnounce: () => announce,
+}));
+
 type Row = {id: string; name: string};
 type Request = {
   request: TableCursorPageRequest<string>;
@@ -54,6 +60,7 @@ function Fixture({
     resetKey,
     pageSize,
     pagination: {label: 'Order pages'},
+    formatLoadingLabel: number => `Loading page ${number}`,
   });
   return (
     <>
@@ -103,8 +110,21 @@ function clickPrevious() {
   fireEvent.click(screen.getByRole('button', {name: 'Go to previous page'}));
 }
 
+function bodyRows() {
+  return within(screen.getByRole('table', {name: 'Orders'}))
+    .getAllByRole('row')
+    .filter(row => row.closest('tbody') != null);
+}
+
+// The placeholder rows render right after the table, in its scroll wrapper.
+function placeholderRows() {
+  const after = screen.getByRole('table', {name: 'Orders'}).nextElementSibling;
+  return after == null ? [] : [...after.children];
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
+  announce.mockClear();
 });
 
 describe('useTableCursorPagination', () => {
@@ -239,7 +259,7 @@ describe('useTableCursorPagination', () => {
     expect(requests[3].request.cursor).toBe('c2b');
   });
 
-  it('commits only the latest request when pages change quickly', async () => {
+  it('ignores page changes while a page loads', async () => {
     const {loadPage, requests} = createLoader();
     render(<Fixture loadPage={loadPage} />);
     await settle(requests[0], page(['Ada', 'Ben'], 'c2'));
@@ -248,16 +268,59 @@ describe('useTableCursorPagination', () => {
 
     clickNext();
     clickPrevious();
+    clickNext();
+
+    expect(requests).toHaveLength(3);
     expect(requests[2].request.cursor).toBe('c3');
-    expect(requests[2].request.signal.aborted).toBe(true);
-    // Pagination counts Previous from the page it shows as pending (3).
-    expect(requests[3].request.cursor).toBe('c2');
-
-    await settle(requests[3], page(['Cy', 'Di'], 'c3'));
     await settle(requests[2], page(['Eve'], null));
+    expect(names()).toEqual(['Eve']);
+    expect(status()).toBe('page 3');
+  });
 
-    expect(names()).toEqual(['Cy', 'Di']);
-    expect(status()).toBe('page 2');
+  it('dims the shown rows and disables the controls while the next page loads', async () => {
+    const {loadPage, requests} = createLoader();
+    render(<Fixture loadPage={loadPage} />);
+    await settle(requests[0], page(['Ada', 'Ben'], 'c2'));
+    const next = screen.getByRole('button', {name: 'Go to next page'});
+    expect(next).not.toHaveAttribute('aria-disabled', 'true');
+
+    clickNext();
+
+    expect(names()).toEqual(['Ada', 'Ben']);
+    expect(bodyRows().every(row => row.hasAttribute('inert'))).toBe(true);
+    expect(next).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('progressbar', {hidden: true})).toBeInTheDocument();
+
+    await settle(requests[1], page(['Cy', 'Di'], 'c3'));
+
+    expect(bodyRows().some(row => row.hasAttribute('inert'))).toBe(false);
+    expect(next).not.toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByRole('progressbar', {hidden: true})).toBeNull();
+  });
+
+  it('announces the page that loads, once per load', async () => {
+    const {loadPage, requests} = createLoader();
+    render(<Fixture loadPage={loadPage} />);
+    expect(announce).toHaveBeenCalledWith('Loading page 1', 'polite');
+    await settle(requests[0], page(['Ada', 'Ben'], 'c2'));
+    announce.mockClear();
+
+    clickNext();
+
+    expect(
+      announce.mock.calls.filter(([message]) => message === 'Loading page 2'),
+    ).toEqual([['Loading page 2', 'polite']]);
+  });
+
+  it('shows placeholder rows while the first page loads', async () => {
+    const {loadPage, requests} = createLoader();
+    render(<Fixture loadPage={loadPage} />);
+
+    expect(placeholderRows()).toHaveLength(2);
+
+    await settle(requests[0], page(['Ada', 'Ben'], 'c2'));
+
+    expect(placeholderRows()).toHaveLength(0);
   });
 
   it('keeps the current page when a request fails and retries the same cursor', async () => {
@@ -313,7 +376,10 @@ describe('useTableCursorPagination', () => {
     }: {
       loadPage: () => Promise<TableCursorPage<Row, string>>;
     }) {
-      const pagination = useTableCursorPagination<Row, string>({loadPage});
+      const pagination = useTableCursorPagination<Row, string>({
+        loadPage,
+        formatLoadingLabel: number => `Loading page ${number}`,
+      });
       failure = pagination.error;
       return null;
     }

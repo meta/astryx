@@ -73,8 +73,10 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
 
 /**
  * A mock server that answers each page after 600 ms. The cursor is the index
- * of the first row of the page. Change the sort to start again from page 1, and
- * turn on "Fail the next request" to see the error and Try again.
+ * of the first row of the page. While a page loads, the rows dim and the
+ * controls show a spinner; the first load shows placeholder rows. Change the
+ * sort to start again from page 1, and turn on "Fail the next request" to see
+ * the error and Try again.
  */
 export const Default: StoryObj = {
   render: function CursorPaginationStory() {
@@ -107,6 +109,7 @@ export const Default: StoryObj = {
     const result = useTableCursorPagination<Person, number>({
       loadPage,
       resetKey: sort,
+      formatLoadingLabel: page => `Loading page ${page}`,
     });
 
     return (
