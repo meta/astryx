@@ -9,12 +9,12 @@ import {
 
 /**
  * A touch event the detector reads, with the lift's cancel recorded. `id`
- * names a finger; `ended` lists the fingers a lift ends.
+ * names a finger; `changed` lists the fingers a start adds or a lift ends.
  */
 function touch(
   timeStamp: number,
   points: ReadonlyArray<{x: number; y: number; id?: number}>,
-  ended?: ReadonlyArray<number>,
+  changed?: ReadonlyArray<number>,
 ): {event: LongPressTouchEvent; prevented: () => boolean} {
   let prevented = false;
   const event = {
@@ -28,9 +28,9 @@ function touch(
       clientY: point.y,
       identifier: point.id,
     })),
-    ...(ended == null
+    ...(changed == null
       ? {}
-      : {changedTouches: ended.map(identifier => ({identifier}))}),
+      : {changedTouches: changed.map(identifier => ({identifier}))}),
   };
   return {event, prevented: () => prevented};
 }
@@ -139,10 +139,10 @@ describe('createLongPressDetector: the lift of a press that fired', () => {
     vi.advanceTimersByTime(500);
     expect(onLongPress).toHaveBeenCalledTimes(1);
     // Finger 1's lift never reaches the detector. Then the detector is off,
-    // and its handlers are inert.
+    // and its handlers are inert. The next touch reuses identifier 1.
     detector.setOptions({onLongPress, disabled: true});
-    detector.touchStart(touch(1_000, [{x: 10, y: 10, id: 2}]).event);
-    const tap = touch(1_100, [], [2]);
+    detector.touchStart(touch(1_000, [{x: 10, y: 10, id: 1}], [1]).event);
+    const tap = touch(1_100, [], [1]);
     detector.touchEnd(tap.event);
     expect(tap.prevented()).toBe(false);
   });
@@ -164,5 +164,29 @@ describe('createLongPressDetector: the lift of a press that fired', () => {
     const lift = touch(800, [], [1]);
     detector.touchEnd(lift.event);
     expect(lift.prevented()).toBe(true);
+  });
+
+  it('leaves the lift of a new touch alone when it reuses the identifier of the touch that fired', () => {
+    const onLongPress = vi.fn();
+    const detector = createLongPressDetector({onLongPress});
+    detector.touchStart(touch(0, [{x: 10, y: 10, id: 0}], [0]).event);
+    vi.advanceTimersByTime(500);
+    expect(onLongPress).toHaveBeenCalledTimes(1);
+    // A second finger joins while the first is still down.
+    const both = [
+      {x: 10, y: 10, id: 0},
+      {x: 40, y: 40, id: 1},
+    ];
+    detector.touchStart(touch(600, both, [1]).event);
+    // Finger 0's lift never reaches the detector. A new touch then takes the
+    // free identifier 0 beside finger 1, and lifts.
+    const again = [
+      {x: 40, y: 40, id: 1},
+      {x: 10, y: 10, id: 0},
+    ];
+    detector.touchStart(touch(800, again, [0]).event);
+    const lift = touch(900, [{x: 40, y: 40, id: 1}], [0]);
+    detector.touchEnd(lift.event);
+    expect(lift.prevented()).toBe(false);
   });
 });

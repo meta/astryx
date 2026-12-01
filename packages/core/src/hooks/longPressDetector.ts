@@ -18,7 +18,7 @@ import {
   LONG_PRESS_DURATION_MS,
 } from '../motion/uikit/longPress';
 import {clockOf, timeOn, type EventClock} from '../utils/inputAge';
-import {armClickGuard} from '../utils/clickGuard';
+import {armClickGuard, endsTouch} from '../utils/clickGuard';
 import {isDocument} from '../utils/nodeType';
 import {claimPress} from '../utils/pressClaim';
 
@@ -65,7 +65,7 @@ export interface LongPressTouchEvent {
       readonly identifier?: number;
     };
   };
-  /** The touches this event ended, for a lift: they name the lift's finger. */
+  /** The touches this event started or ended: they name its fingers. */
   readonly changedTouches?: {
     readonly length: number;
     readonly [index: number]: {readonly identifier?: number};
@@ -90,9 +90,9 @@ export interface LongPressDetector {
   /** A touch moved: past the tolerance the press is off. */
   touchMove: (event: LongPressTouchEvent) => void;
   /**
-   * The lift or the cancel. A press it is stamped past reports first. When
-   * a touch press fired, the lift of that touch is cancelled; another
-   * finger's lift is not.
+   * The lift or the cancel. A press it is stamped past reports first. When a
+   * touch press fired, this cancels the lift of that touch, and no other
+   * finger's lift.
    */
   touchEnd: (event?: LongPressTouchEvent) => void;
   /**
@@ -106,26 +106,6 @@ export interface LongPressDetector {
   isPending: () => boolean;
   /** The options the next start, move and fire read. */
   setOptions: (options: LongPressDetectorOptions) => void;
-}
-
-/**
- * Whether `event` ends the touch `id`. An event that names no ended touches,
- * or a press whose touch had no identifier, cannot tell, so it counts.
- */
-function endsTouch(
-  event: LongPressTouchEvent | undefined,
-  id: number | null,
-): boolean {
-  const ended = event?.changedTouches;
-  if (id == null || ended == null) {
-    return true;
-  }
-  for (let index = 0; index < ended.length; index++) {
-    if (ended[index]?.identifier === id) {
-      return true;
-    }
-  }
-  return false;
 }
 
 /** @internal A long-press detector with no React (see LongPressDetector). */
@@ -143,7 +123,7 @@ export function createLongPressDetector(
   let touchPress = false;
   // The touch that began the pending press, when the events name touches.
   let pressTouchId: number | null = null;
-  // A touch press fired, so the lift of its touch is cancelled when it comes.
+  // A touch press fired: touchEnd cancels the lift of its touch.
   let liftClaimed = false;
   let liftTouchId: number | null = null;
 
@@ -253,6 +233,20 @@ export function createLongPressDetector(
         liftTouchId = null;
         return;
       }
+      // An identifier is unique only while its touch is down. A new touch
+      // that takes the claimed touch's identifier is a new finger, so drop
+      // the claim.
+      if (
+        liftClaimed &&
+        liftTouchId != null &&
+        event.changedTouches != null &&
+        Array.from(event.changedTouches).some(
+          started => started.identifier === liftTouchId,
+        )
+      ) {
+        liftClaimed = false;
+        liftTouchId = null;
+      }
       if (event.touches.length !== 1) {
         // A second finger ends the press, unless the press was already due.
         fireIfDue(event);
@@ -288,9 +282,12 @@ export function createLongPressDetector(
     touchEnd(event) {
       fireIfDue(event);
       cancel();
-      // Only the end of the touch that fired spends its claim. Another
-      // finger's lift is left alone.
-      if (!liftClaimed || !endsTouch(event, liftTouchId)) {
+      // Only the end of the touch that fired spends its claim. Leave another
+      // finger's lift alone.
+      if (
+        !liftClaimed ||
+        (liftTouchId != null && event != null && !endsTouch(event, liftTouchId))
+      ) {
         return;
       }
       liftClaimed = false;
