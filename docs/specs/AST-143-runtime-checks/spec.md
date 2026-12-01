@@ -39,7 +39,7 @@ person sees or can do.
   uses them and what they cost in production.
 - Turning prop combinations that a diagnostic reports into discriminated union
   types. That is a public API change for each component and its own decision.
-- Lab, Charts, Vega and React Native. They may adopt this contract later.
+- Lab, Charts, Vega and React Native.
 - Equivalent internal implementations remain valid when they satisfy this
   contract.
 
@@ -115,7 +115,7 @@ person sees or can do.
 - The `useDevWarning` consumer doc says the hook is free in production.
 - Contributing guidance for API conventions names the FR2 reasons and the FR4
   diagnostic kinds.
-- Under FR1, `family:input-fields` FR10, `component:TextInput` FR13, `component:Heading` FR1, `component:Theme`, `component:Popover`'s Tab behavior, `component:Table`'s plugin collection, `spec:AST-116` FR12 and `module:Table/useTableRowStatus` FR7 keep their runtime fallbacks for values
+- Under FR1, `spec:AST-111` FR1, `family:input-fields` FR10, `component:TextInput` FR13, `component:Heading` FR1, `component:Theme`, `component:Popover`'s Tab behavior, `component:Table`'s plugin collection, `spec:AST-116` FR12 and `module:Table/useTableRowStatus` FR7 keep their runtime fallbacks for values
   the types reject and carry no development warning for them.
 
 ## Verification
@@ -155,9 +155,9 @@ the product.
 **Reference:** `spec:AST-143/DEC-3`
 **Decider:** cixzhang, 2026-11-30
 
-The owner asked to avoid defensive code where possible, to quantify its cost,
-and to decide which patterns stay and which go. Runtime checks keep the five reasons of FR2, diagnostics keep the five
-kinds of FR4, and neither costs a product anything in production.
+Shipped code avoids defensive checks: a runtime check needs one of the five
+reasons of FR2, a diagnostic is one of the five kinds of FR4, and neither costs
+a product anything in production.
 
 ## Open questions
 
