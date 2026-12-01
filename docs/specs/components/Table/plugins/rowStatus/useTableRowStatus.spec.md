@@ -77,7 +77,7 @@ package-version Changeset.
   behavior, indicator DOM, and internal `icon | dot` variant resolution.
 - Mapping semantic row status to a shared semantic Icon name and tone before
   delegating glyph rendering.
-- Runtime precedence for untyped semantic/custom conflicts.
+- Runtime precedence and warning behavior for untyped semantic/custom conflicts.
 - Row-status accessibility, performance constraints, migration, and evidence.
 
 **Does not own / non-goals**
@@ -156,7 +156,7 @@ implementation lands.
 | FR4  | `TableSemanticRowStatus` accepts only `success`, `warning`, or `error` plus required `label`. Each status resolves to the matching shared semantic Icon name and semantic tone from the active theme. Caller `color` and `icon` are forbidden.                                                                                           | Owner direction, 2026-09-01; Icon resolution contract | Owner-directed; implementation and theme substitution pending.  |
 | FR5  | Internal variant resolves to `icon` for every semantic status, `dot` for custom color without icon, and `icon` for custom color with icon. Variant is internal/anatomy terminology only.                                                                                                                                                 | Owner direction, 2026-09-01                           | Owner-directed; no public or theme exposure approved.           |
 | FR6  | Only `getStatus` forms the exclusive callback union shown above, intersecting the custom interface with `status?: never`. Typed callers cannot provide a supported `status` together with `color` or `icon`; the standalone stable interface is not narrowed.                                                                            | Owner direction and AST-002 FR15-FR16                 | Type shape verified independently; repository fixtures pending. |
-| FR7  | For an untyped object with a supported `status` plus `color` and/or `icon`, semantic status wins and custom fields are ignored, in development and production alike.                                                                                                                                                                     | Owner direction, 2026-09-01                           | Owner-directed; runtime coverage pending.                       |
+| FR7  | For an untyped object with a supported `status` plus `color` and/or `icon`, semantic status wins, custom fields are ignored, and development emits at most one warning for the loaded row-status module instance. Production emits no warning and renders the same semantic result.                                                      | Owner direction, 2026-09-01                           | Owner-directed; runtime coverage pending.                       |
 | FR8  | `label` remains required on both interfaces. The outer indicator exposes one accessible image name; a nested Icon is decorative. Tooltip text is supplemental and not the sole communication path.                                                                                                                                       | Stable behavior and owner direction                   | Naming is owner-directed; browser and AT evidence pending.      |
 | FR9  | The semantic interface supplies a non-color cue through distinguishable themed glyphs. The custom dot makes no promise that caller-selected paint is a shared semantic outcome or an independently non-color cue.                                                                                                                        | Owner direction and accessibility boundary            | Owner-directed; theme and forced-colors evidence pending.       |
 | FR10 | The module composes through the parent `TablePlugin` protocol and does not redefine or depend on a private second transform order. It prepends to the columns received at its resolved position and remains valid with supported selection, expansion, grouping, empty-data, and custom-plugin combinations.                             | Parent protocol and owner direction                   | Composition matrix pending.                                     |
@@ -168,7 +168,10 @@ implementation lands.
 - **ORD2 — Semantic branch.** A supported `status` selects semantic outcome before
   custom-marker resolution, deriving matching tone and shared glyph together.
 - **ORD3 — Invalid semantic/custom mixture.** When untyped input also carries
-  `color` or `icon`, ignore those fields and render the semantic result.
+  `color` or `icon`, ignore those fields. In development, a module-level dedupe
+  emits only the first warning for the loaded module instance; repeated rows and
+  renders do not spam the console. Production renders the semantic result without
+  warning.
 - **ORD4 — Custom branch.** Without supported semantic status, custom `color`
   selects paint; `icon` presence selects caller glyph versus dot.
 - **ORD5 — Icon delegation.** The module selects a shared semantic Icon name, then
@@ -190,8 +193,8 @@ implementation lands.
 - **PR3 — Existing theme path.** Semantic glyph and tone resolution use existing
   synchronous Icon/theme paths rather than a parallel registry or per-row theme
   subscription.
-- **PR4 — No diagnostic state.** Invalid untyped input keeps no diagnostic state
-  and emits no warning (`spec:AST-143` FR1).
+- **PR4 — Warning bound.** Invalid-input diagnostics retain only one module-level
+  boolean-equivalent dedupe state and emit at most once per loaded module instance.
 
 Current measurements belong in audit evidence. Implementation verification must
 add semantic/custom cases to representative Table render and no-op update budgets.
@@ -256,7 +259,7 @@ own AST-002 review and synchronized consumer anatomy.
 | FR1, FR2, FR10           | Extend `useTableRowStatus.test.tsx` with fixed column metadata, `null`, empty data, grouped rows, selection/expansion combinations, and parent-order permutations.                                | Module alone and with supported first-party/custom plugins.                            | The column drops, duplicates, resizes, loses its header name, or assumes a second/private plugin order.                                                            |
 | FR3, FR4, FR6            | Add public-subpath compile fixtures for the unchanged interface, declaration merging and extension, semantic interface, callback union, missing labels, unknown statuses, and forbidden mixtures. | Stable custom annotations/extensions; all semantic statuses.                           | `TableRowStatus` changes or stops merging, semantic usage is inaccessible, or supported status mixes with custom fields.                                           |
 | FR3-FR5                  | Extend row-status runtime tests with semantic-looking custom colors, raw/palette dots, explicit custom icons, all semantic statuses, and active-theme substitution.                               | Custom dot, custom icon, and three semantic outcomes.                                  | Custom color selects an implicit glyph, semantic status bypasses shared resolution, or variant becomes caller/theme input.                                         |
-| FR7, ORD2-ORD4, PR4      | Runtime tests under development and production modes with repeated mixed objects, rows, and renders.                                                                                              | `status + color`, `status + icon`, and all three fields.                               | Custom input overrides supported status, forbidden fields affect output, or any build warns.                                                                       |
+| FR7, ORD2-ORD4, PR4      | Runtime tests under development and production modes with repeated mixed objects, rows, and renders.                                                                                              | `status + color`, `status + icon`, and all three fields.                               | Custom input overrides supported status, forbidden fields affect output, production warns, or development warns more than once per loaded module instance.         |
 | AR1-AR6                  | Existing role/name tests plus browser axe, forced-colors, tooltip modality, and accessibility-tree row-context evidence; VoiceOver table navigation is recommended follow-up.                     | Semantic glyphs, custom icon, custom dot, `null`, light/dark, and every shipped theme. | Header or indicator loses its name, nested glyph is announced twice, glyph distinctions disappear, tooltip becomes sole meaning, or row context duplicates status. |
 | PR1-PR3                  | Extend `Table.perf.test.tsx` with semantic/custom initial render and no-op update cases.                                                                                                          | Stable rerender, mixed rows, and theme substitution.                                   | Resolution adds measurement/resources, creates a parallel registry, or exceeds existing representative Table budgets.                                              |
 | Structural ownership     | `scripts/check-knowledge.mjs`.                                                                                                                                                                    | Colocated module, canonical filename/id, and parent backlink.                          | A missing, duplicate, orphaned, mis-parented, misnamed, or undiscovered record passes validation.                                                                  |
@@ -331,11 +334,12 @@ placement, theme-author need, and exact property guarantees are settled.
 **Direction owner:** cixzhang, 2026-09-01
 
 For untyped input containing a supported `status` plus `color` and/or `icon`, resolve
-the semantic branch and ignore custom fields. Every build renders the same semantic
-result and emits no warning, because the types already reject the mixture
-(`spec:AST-143` FR1).
+the semantic branch, ignore custom fields, and emit one development warning
+deduplicated for the loaded row-status module instance. Production renders the same
+semantic result without warning.
 
-Rejected: allowing custom fields to override semantic intent, or combining axes.
+Rejected: allowing custom fields to override semantic intent, combining axes, or
+warning once per row or render and flooding the console.
 
 ## Open questions
 

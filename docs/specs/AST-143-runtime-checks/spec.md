@@ -50,7 +50,7 @@ person sees or can do.
   TypeScript types already reject, such as a missing required prop or a value
   of the wrong declared type (DEC-2). How a component guards its own props at
   runtime, including whether it calls a callback only when present, is decided
-  for each component in its own record (DEC-1).
+  for each component in its own record (DEC-1). A value that caller code returns at runtime, such as a resolver's result, a plugin object or a callback's return value, is not a prop: it may be checked under FR2 reason 3, and a value that falls back is reported as an FR4 fallback.
 - **FR2 — A runtime check names one of five reasons.** Shipped code checks a
   value at runtime only when one of these holds:
   1. **Browser capability.** The API or CSS feature is outside Baseline in one
@@ -115,7 +115,7 @@ person sees or can do.
 - The `useDevWarning` consumer doc says the hook is free in production.
 - Contributing guidance for API conventions names the FR2 reasons and the FR4
   diagnostic kinds.
-- Under FR1, `spec:AST-111` FR1 and the calendar rows of `component:InternationalizationProvider`, `component:Calendar`, `component:DateInput`, `component:DateRangeInput` and `component:DateTimeInput`, `family:input-fields` FR10, `component:TextInput` FR13, `component:Heading` FR1, `component:Theme`, `component:Popover`'s Tab behavior, `component:Table`'s plugin collection, `spec:AST-116` FR12 and `module:Table/useTableRowStatus` FR7 keep their runtime fallbacks for values
+- Under FR1, `spec:AST-111` FR1 and the calendar rows of `component:InternationalizationProvider`, `component:Calendar`, `component:DateInput`, `component:DateRangeInput` and `component:DateTimeInput`, `family:input-fields` FR10, `component:TextInput` FR13, `component:Heading` FR1, `component:Theme`, `component:Popover`'s Tab behavior, `component:Icon` FR1 and `spec:AST-116` FR12 keep their runtime fallbacks for values
   the types reject and carry no development warning for them.
 
 ## Verification
