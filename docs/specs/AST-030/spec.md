@@ -773,8 +773,10 @@ they are separately named.
   `ci:run` label (FR17) still fails its required contexts, and so do the
   waiting jobs for a full CI (room, admission), the macOS Swift job when
   admission turns its run away, and a heavy suite that the per-author limits
-  (FR16) hold. A full CI can also leave `build` or `test` cancelled, never
-  failed, when that job starts after the run reports its contexts pending.
+  (FR16) hold. A full CI can also leave `build`, `test` or `docsite-test`
+  cancelled, never failed, when the run's cancel stops that job before it
+  reports pending; a job that the cancel stops before it starts concludes
+  cancelled, never skipped.
 
 ### Platform support
 

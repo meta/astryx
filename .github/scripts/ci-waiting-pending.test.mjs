@@ -321,6 +321,14 @@ describe('a required context that waits (spec:AST-030 FR33)', () => {
     );
   });
 
+  it('never runs a required job after its run is cancelled: each one carries !cancelled()', () => {
+    // A job whose condition is always() alone runs after the run's own cancel
+    // and can pass, newer than the pending run. A job that carries !cancelled()
+    // and has not started concludes cancelled, never skipped.
+    for (const id of REQUIRED)
+      expect(String(ci.jobs[id].if), id).toContain('!cancelled()');
+  });
+
   it('records the deferral in every required job, so a failed-jobs re-run of build keeps the PR report line', () => {
     for (const id of REQUIRED) {
       const record = step(id, 'Record the deferral for the PR report');
