@@ -148,7 +148,6 @@ const sortStyles = stylex.create({
   row: {
     display: 'flex',
     alignItems: 'center',
-    gap: spacingVars['--spacing-1'],
     // At least the cell's content width. A longer label may grow into the
     // header cell's end padding before it wraps or truncates.
     width: 'max-content',
@@ -163,11 +162,18 @@ const sortStyles = stylex.create({
     alignItems: 'center',
     gap: spacingVars['--spacing-1'],
     flexShrink: 0,
+    // The space beside the label. A button with nothing laid out (the theme
+    // hides the glyph and no priority shows) takes no space at all.
+    marginInlineStart: {
+      default: spacingVars['--spacing-1'],
+      ':not(:has(> :not(:empty)))': 0,
+    },
     backgroundColor: 'transparent',
     borderWidth: 0,
     borderStyle: 'none',
     padding: 0,
-    margin: 0,
+    marginBlock: 0,
+    marginInlineEnd: 0,
     cursor: {
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',

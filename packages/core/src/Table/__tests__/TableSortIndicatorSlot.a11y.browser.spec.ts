@@ -73,14 +73,25 @@ test('a hidden sort indicator leaves no gap beside the label', async ({
     .getByTestId('hidden-indicator')
     .getByRole('columnheader', {name: 'Name'})
     .getByRole('button', {name: 'Name'});
-  await expect(control).toBeVisible();
-  // The label is the control's only laid-out child: the empty indicator
-  // wrapper collapses, so the button's gap does not follow the label.
-  const laidOut = await control.evaluate(
-    button =>
-      [...button.children].filter(child => child.getClientRects().length > 0)
-        .length,
-  );
-  expect(laidOut).toBe(1);
+  // The Sort control stays, with nothing laid out in it: the empty indicator
+  // wrapper collapses, and the control takes no space beside the label.
+  await expect(control).toBeAttached();
+  const layout = await control.evaluate(button => {
+    const label = document.getElementById(
+      button.getAttribute('aria-labelledby') ?? '',
+    );
+    const buttonBox = button.getBoundingClientRect();
+    const labelBox = label?.getBoundingClientRect();
+    return {
+      laidOut: [...button.children].filter(
+        child => child.getClientRects().length > 0,
+      ).length,
+      width: buttonBox.width,
+      gap: labelBox == null ? null : buttonBox.left - labelBox.right,
+    };
+  });
+  expect(layout.laidOut).toBe(0);
+  expect(layout.width).toBe(0);
+  expect(Math.abs(layout.gap ?? Infinity)).toBeLessThan(0.5);
   await expect(control.locator('.astryx-icon')).toHaveCount(0);
 });
