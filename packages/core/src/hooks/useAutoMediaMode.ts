@@ -25,7 +25,7 @@ import type {RefObject} from 'react';
 import type {RGBA} from '../utils/color';
 import {parseColor, formatColor} from '../utils/color';
 import {compositeOver} from '../theme/contrast';
-import {ThemeContext} from '../theme/useTheme';
+import {ThemeContext, useResolvedScheme} from '../theme/useTheme';
 import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 import {
   pickMediaMode,
@@ -141,10 +141,16 @@ function useMeasuredMediaMode(
 ): DetectedMediaMode | null {
   const [detected, setDetected] = useState<DetectedMediaMode | null>(null);
   // The nearest Theme's value is a stable reference unless its theme or mode
-  // changes. A change of the page's scheme moves the painted backdrop, which
-  // the key below also holds.
-  const themeKey = use(ThemeContext);
-  const lastRef = useRef<{background: string; theme: unknown} | null>(null);
+  // changes. Under a `system` Theme the value stays the same when the reader
+  // switches scheme, so the resolved scheme is part of the key, and its
+  // change renders this hook again.
+  const themeContext = use(ThemeContext);
+  const scheme = useResolvedScheme(themeContext?.mode ?? 'system', true);
+  const lastRef = useRef<{
+    background: string;
+    theme: unknown;
+    scheme: 'light' | 'dark';
+  } | null>(null);
 
   // Syncs the media mode with the painted color behind the element.
   // No dependency array. A surface color is a painted value, and it changes
@@ -170,11 +176,12 @@ function useMeasuredMediaMode(
     if (
       last !== null &&
       last.background === backgroundKey &&
-      last.theme === themeKey
+      last.theme === themeContext &&
+      last.scheme === scheme
     ) {
       return;
     }
-    lastRef.current = {background: backgroundKey, theme: themeKey};
+    lastRef.current = {background: backgroundKey, theme: themeContext, scheme};
 
     const [ambient, onDark, onLight] = resolvePaintedColors(surface, [
       '--color-text-primary',

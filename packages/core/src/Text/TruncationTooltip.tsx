@@ -26,7 +26,7 @@ import {
   type RefObject,
 } from 'react';
 import type {LayerPlacement} from '../Layer';
-import {createModuleLoader} from '../utils/moduleLoader';
+import {createModuleLoader, useLoadedModule} from '../utils/moduleLoader';
 import type {UndescribedTooltip as UndescribedTooltipType} from '../Tooltip/Tooltip';
 import {holdMouseMoves, isMouseMove} from '../utils/inputStream';
 import {useTapRecognizer} from '../Layer/gestureCounter';
@@ -90,33 +90,19 @@ export function useTruncationTooltipInterest(
   elementRef?: RefObject<HTMLElement | null>,
 ): TruncationTooltipInterest {
   const [isWanted, setIsWanted] = useState(false);
-  const [tooltip, setTooltip] = useState<UndescribedTooltipComponent | null>(
-    () => tooltipModule.loaded()?.UndescribedTooltip ?? null,
-  );
-  // Syncs with the module loader: truncated text loads the Tooltip module, so
-  // the first interaction mounts the tooltip at once. Text that measures on
-  // interest has no answer yet. It joins the page's one after-paint preload,
-  // so the page shows first, and a hover never hurries the load.
-  useEffect(() => {
-    if ((!isEnabled && measure == null) || tooltip != null) {
-      return;
-    }
-    let isCurrent = true;
-    const show = (loaded: {
-      UndescribedTooltip: UndescribedTooltipComponent;
-    }) => {
-      if (isCurrent) {
-        setTooltip(() => loaded.UndescribedTooltip);
-      }
-    };
-    (measure == null ? tooltipModule.load() : loadAfterNextPaint()).then(
-      show,
-      () => {},
-    );
-    return () => {
-      isCurrent = false;
-    };
-  }, [isEnabled, measure, tooltip]);
+  // Truncated text loads the Tooltip module, so the first interaction mounts
+  // the tooltip at once. Text that measures on interest has no answer yet. It
+  // joins the page's one after-paint preload, so the page shows first, and a
+  // hover never hurries the load.
+  const tooltip =
+    useLoadedModule(
+      tooltipModule,
+      !isEnabled && measure == null
+        ? null
+        : measure == null
+          ? tooltipModule.load
+          : loadAfterNextPaint,
+    )?.UndescribedTooltip ?? null;
   const interestRef = useRef<TooltipPresentInterestState>({
     interest: null,
     tapEvent: null,

@@ -3,12 +3,12 @@
 'use client';
 
 /**
- * @file MediaTokens.tsx
- * @input A media side and the content
- * @output Exports `MediaTokens`: the content with that side's tokens
- * @position Internal to Core, not exported from the package. A surface whose
- *   own text color is a theme target, such as the tooltip, wraps content in
- *   it. It imports no theme resolver, so the wrapper adds little code.
+ * @file TooltipMediaTokens.tsx
+ * @input A media side and the tooltip's content
+ * @output Exports `TooltipMediaTokens`: the content with that side's tokens
+ * @position Internal to Tooltip. The tooltip's own text color is a theme
+ *   target, so its content takes a side's tokens but not MediaTheme's text
+ *   color. It imports no theme resolver, so the wrapper adds little code.
  */
 
 import type {ReactElement, ReactNode} from 'react';
@@ -26,7 +26,7 @@ const styles = stylex.create({
  * tokens, such as `Text`, take the side's values, and inherited text keeps
  * the color of the surface around it.
  */
-export function MediaTokens({
+export function TooltipMediaTokens({
   mode,
   children,
 }: {

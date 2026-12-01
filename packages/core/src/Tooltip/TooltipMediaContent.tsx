@@ -6,29 +6,36 @@
  * @file TooltipMediaContent.tsx
  * @input The tooltip's content, its surface element, and whether it shows
  * @output Exports `TooltipMediaContent`: the content with the tokens of the
- *   media side that reads on the tooltip surface
- * @position Internal to Tooltip. It reads no resolved theme tokens, and it
- *   loads its color measurement after the first paint, so a page that
- *   renders tooltips adds little code to its first load.
+ *   media side that reads on the tooltip surface; and
+ *   `preloadTooltipMediaSide`, the page's one after-paint load of that side
+ * @position Internal to Tooltip. It reads no resolved theme tokens. The side
+ *   module loads after the page's first paint, so a page that renders
+ *   tooltips adds little code to its first load.
  */
 
-import {
-  use,
-  useEffect,
-  useState,
-  type ComponentType,
-  type ReactNode,
-  type RefObject,
-} from 'react';
-import {MediaTokens} from '../theme/MediaTokens';
-import {ThemeContext} from '../theme/useTheme';
-import {createModuleLoader} from '../utils/moduleLoader';
-import type {DetectedMediaMode} from '../hooks/mediaSide';
-import type {TooltipSurfaceSide as TooltipSurfaceSideType} from './tooltipSurfaceSide';
+import {use, type ReactNode, type RefObject} from 'react';
+import {ThemeContext, useResolvedScheme} from '../theme/useTheme';
+import {createModuleLoader, useLoadedModule} from '../utils/moduleLoader';
+import {TooltipMediaTokens} from './TooltipMediaTokens';
 
-const surfaceSideModule = createModuleLoader(
+const mediaSideModule = createModuleLoader(
   async () => import('./tooltipSurfaceSide'),
 );
+
+// The page's tooltips share one preload. It waits a frame and a task for the
+// paint, then loads the module once. The shared loader keeps no failed load,
+// so a later tooltip tries again.
+const afterPaintModule = createModuleLoader(async () => {
+  await new Promise<void>(resolve => {
+    requestAnimationFrame(() => {
+      setTimeout(resolve, 0);
+    });
+  });
+  return mediaSideModule.load();
+});
+
+/** Loads the media side module after the page's next paint, once per page. */
+export const preloadTooltipMediaSide = afterPaintModule.load;
 
 /**
  * Content on the tooltip surface, with the tokens of the media side that
@@ -37,9 +44,9 @@ const surfaceSideModule = createModuleLoader(
  * text keeps the `tooltip` surface's color, and a MediaTheme inside the
  * content sets its own side for what it holds.
  *
- * The side is measured on the painted surface when the tooltip shows, before
- * that frame paints. Until a measurement, it is the side opposite the color
- * mode, as an inverted surface usually is.
+ * Until the side module loads, the side is the one opposite the scheme the
+ * page draws in, as an inverted surface usually is. A tooltip that shows
+ * before the page's after-paint preload lands starts the load itself.
  */
 export function TooltipMediaContent({
   surfaceRef,
@@ -50,45 +57,20 @@ export function TooltipMediaContent({
   isShown: boolean;
   children: ReactNode;
 }): ReactNode {
-  const theme = use(ThemeContext);
-  const [measured, setMeasured] = useState<DetectedMediaMode | null>(null);
-  const [SurfaceSide, setSurfaceSide] = useState<ComponentType<
-    Parameters<typeof TooltipSurfaceSideType>[0]
-  > | null>(() => surfaceSideModule.loaded()?.TooltipSurfaceSide ?? null);
-  // Syncs with the module loader: element content loads the measurement.
-  useEffect(() => {
-    if (SurfaceSide != null) {
-      return;
-    }
-    let isCurrent = true;
-    surfaceSideModule.load().then(
-      loaded => {
-        if (isCurrent) {
-          setSurfaceSide(() => loaded.TooltipSurfaceSide);
-        }
-      },
-      () => {},
-    );
-    return () => {
-      isCurrent = false;
-    };
-  }, [SurfaceSide]);
-  const mode =
-    measured === 'dark' || measured === 'light'
-      ? measured
-      : theme?.mode === 'dark'
-        ? 'light'
-        : 'dark';
+  const themeMode = use(ThemeContext)?.mode ?? 'system';
+  const scheme = useResolvedScheme(themeMode, true);
+  const fallback = scheme === 'dark' ? 'light' : 'dark';
+  const loaded = useLoadedModule(mediaSideModule, mediaSideModule.load);
+  if (loaded == null) {
+    return <TooltipMediaTokens mode={fallback}>{children}</TooltipMediaTokens>;
+  }
+  const {TooltipMediaSide} = loaded;
   return (
-    <>
-      {SurfaceSide != null && (
-        <SurfaceSide
-          surfaceRef={surfaceRef}
-          isShown={isShown}
-          onSide={setMeasured}
-        />
-      )}
-      <MediaTokens mode={mode}>{children}</MediaTokens>
-    </>
+    <TooltipMediaSide
+      surfaceRef={surfaceRef}
+      isShown={isShown}
+      fallback={fallback}>
+      {children}
+    </TooltipMediaSide>
   );
 }

@@ -59,7 +59,10 @@ import {registerLayerSurface} from '../Layer/layerSurfacePress';
 import {noteOutsideDismissal} from '../Layer/outsidePress';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
 import {themeProps} from '../utils/themeProps';
-import {TooltipMediaContent} from './TooltipMediaContent';
+import {
+  TooltipMediaContent,
+  preloadTooltipMediaSide,
+} from './TooltipMediaContent';
 import {
   colorVars,
   radiusVars,
@@ -1083,6 +1086,13 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       clearTimeouts();
     };
   }, [clearTimeouts]);
+
+  // Syncs with the module loader: the page's tooltips load their content's
+  // media side after the first paint, with no input starting it, so a first
+  // show reads the theme's side.
+  useEffect(() => {
+    preloadTooltipMediaSide().catch(() => {});
+  }, []);
 
   // Show on mount when isDefaultOpen is true
   useEffect(() => {
