@@ -17,6 +17,10 @@ applies_to:
     packages/richtext/src/,
     packages/vega/src/,
     internal/interaction-harness/,
+    packages/cli/,
+    apps/,
+    scripts/,
+    .github/scripts/,
   ]
 verified_by: [component verification maps and their linked test evidence]
 deciding_specs: []
@@ -40,7 +44,8 @@ deciding_specs: []
       "INV7",
       "INV10",
       "INV11",
-      "INV12"
+      "INV12",
+      "INV13"
     ]
   }
 }
@@ -170,6 +175,20 @@ rows, or inventory entries.
   container. Those physics are part of what the evidence shows (DEC-1). Other
   scroll evidence, such as a layout trace of a scroll inside a panel, and
   automated tests stay under INV1–INV11 and each record's verification map.
+- **INV13 — Only standing evidence lands.** A test committed to the
+  repository is standing evidence: it proves a current promise named by
+  applicable authority or an objective standard (INV1, INV2), a fixed defect
+  (INV3), or the contract of the repository tool or script it tests. Change
+  evidence stays in the pull request, in its description, its checks or a
+  linked report, and is not committed: the red/green trace (INV9), an audit
+  receipt (`spec:AST-029` FR5), a module-load, import or call count recorded to
+  show a performance change, a check of a private module, constant or file
+  layout, a word ban or source-text search, a check of bundle text or bytes,
+  and a placeholder test. A performance promise is proved by the shared size
+  and performance gates that own it, not by a count written for one change. A
+  case from the test-quality exclusions lands only inside a test that also
+  proves a standing promise. INV13 applies to every committed test in the
+  repository, including the CLI, apps and scripts.
 
 ## Rational partitioning
 
@@ -249,8 +268,8 @@ The following do not establish sufficiency by themselves:
 - tests added after a fix without evidence that the new case could detect the
   original defect.
 
-These tests may support debugging or optional hardening. They are not credited as
-the only evidence for a critical promise.
+These tests may support debugging while a change is under review. They are not
+credited as evidence for a promise, and under INV13 they do not land on their own.
 
 ## Missing authority versus missing coverage
 
@@ -331,7 +350,8 @@ Focused test-sufficiency review triggers when a change:
 - claims several inputs/states are equivalent;
 - adds a broad matrix, snapshot family, implementation-coupled test layer, or a
   new test for a docs/visual/private-implementation-only change; or
-- changes which objective standard or platform distinction applies.
+- changes which objective standard or platform distinction applies; or
+- adds a test file or a test case (INV13).
 
 Review evaluates the changed requirement and representative unchanged partitions;
 it does not require unrelated full-suite expansion.
@@ -364,17 +384,31 @@ document (INV12). A page embedded in a viewer's chrome or an inner scroller
 changes iOS bounce, momentum and URL-bar behavior, so it cannot show what a
 real app does.
 
+### DEC-2 — Change evidence stays in the pull request
+
+**Reference:** `architecture:component-test-sufficiency/DEC-2`
+**Decider:** `cixzhang`, `2026-11-30`
+
+The owner said that many tests are added because an agent checks its own work,
+and that those tests should not land in the repository. A committed test proves
+a standing promise; evidence that one change did what it set out to do stays
+with that change (INV13).
+
+Rejected: keeping such tests with reduced credit, because they still cost review,
+CI time and maintenance.
+
 ## Verification
 
-| Invariant         | Evidence                                                                                                                                                                                                                            | Mutation or failure expectation                                                                                                                                                                                                                                                                                                           |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| INV1, INV10–INV11 | Authority-vs-coverage, established-public-interface, and no-new-test decision fixtures                                                                                                                                              | Missing product authority is hidden, established public-interface evidence is denied a sufficiency result, optional hardening blocks acceptance, a docs/value-only-visual/private-only change receives a duplicate or non-observing component test, or a current public class/target change is excused as a private implementation detail |
-| INV2–INV3         | Critical-promise, behavior-defect, documentation-correction, and historical-regression fixtures                                                                                                                                     | A primary, accessibility, callback, compatibility, composition, or previously fixed behavior defect loses its only mutation-sensitive evidence and still passes, or an unchanged prose-only documentation correction is required to add a regression test                                                                                 |
-| INV4              | Rational-partition fixtures                                                                                                                                                                                                         | Proven-equivalent values require duplicate tests, private implementation identity is required to establish equivalence, or behaviorally different states collapse into one case                                                                                                                                                           |
-| INV5              | Public/runtime/compile-time seam replacement fixtures                                                                                                                                                                               | Incidental private assertions pass while the promised user or consumer outcome is broken, contractual DOM/type/class/target evidence is incorrectly rejected, a DOM/class assertion is credited for pixels it cannot observe, or selector/state behavior is misclassified as a value-only visual change                                   |
-| INV6              | Tautology, declaration-copy, snapshot-noise, and behavior mutations; a held set missing the named motion                                                                                                                            | An insensitive assertion receives credit, a meaningful behavior mutation leaves the credited test green, or a motion judgement passes on unrelated animations                                                                                                                                                                             |
-| INV7              | Same-partition duplicates, justified multi-layer evidence, exhaustive Cartesian, and broad defensive matrix fixtures                                                                                                                | Distinct required evidence layers are collapsed as duplicates, or volume without a named distinct risk is credited as sufficiency                                                                                                                                                                                                         |
-| INV8              | Verification-map relationship fixtures                                                                                                                                                                                              | Every audit row mechanically becomes a test, evidence cannot be traced to authority, or one test cannot satisfy inseparable requirements                                                                                                                                                                                                  |
-| INV9              | Pull-request and audit-run red/green trace fixtures                                                                                                                                                                                 | Audit-authored remediation lacks a failing pre-change case, production remediation precedes the new case, or horizontal test generation replaces one observable vertical slice                                                                                                                                                            |
-| INV12             | Review check: the recordings, measurements and preview links a pull request offers for rubber-band, momentum, keyboard reveal, browser chrome collapse, or pull or swipe gestures name an apps/sandbox route whose document scrolls | Evidence of those scroll physics comes from Storybook, an embedded viewer, or an inner overflow container while the component under test is not itself a scroll container, or INV12 is applied to other scroll evidence or to an automated test                                                                                           |
-| B1–B16 migration  | Rubric-version, section-ownership, and Behavior-slot migration fixture                                                                                                                                                              | Generic B rules remain product authority, B12 is reactivated or reused, test evidence is double-scored in Behavior and Testing, B16 remains a Behavior check, unrelated IDs are renumbered, the Behavior weight disappears, or scoring changes without a minor-version bump                                                               |
+| Invariant         | Evidence                                                                                                                                                                                                                                                                                                           | Mutation or failure expectation                                                                                                                                                                                                                                                                                                           |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| INV1, INV10–INV11 | Authority-vs-coverage, established-public-interface, and no-new-test decision fixtures                                                                                                                                                                                                                             | Missing product authority is hidden, established public-interface evidence is denied a sufficiency result, optional hardening blocks acceptance, a docs/value-only-visual/private-only change receives a duplicate or non-observing component test, or a current public class/target change is excused as a private implementation detail |
+| INV2–INV3         | Critical-promise, behavior-defect, documentation-correction, and historical-regression fixtures                                                                                                                                                                                                                    | A primary, accessibility, callback, compatibility, composition, or previously fixed behavior defect loses its only mutation-sensitive evidence and still passes, or an unchanged prose-only documentation correction is required to add a regression test                                                                                 |
+| INV4              | Rational-partition fixtures                                                                                                                                                                                                                                                                                        | Proven-equivalent values require duplicate tests, private implementation identity is required to establish equivalence, or behaviorally different states collapse into one case                                                                                                                                                           |
+| INV5              | Public/runtime/compile-time seam replacement fixtures                                                                                                                                                                                                                                                              | Incidental private assertions pass while the promised user or consumer outcome is broken, contractual DOM/type/class/target evidence is incorrectly rejected, a DOM/class assertion is credited for pixels it cannot observe, or selector/state behavior is misclassified as a value-only visual change                                   |
+| INV6              | Tautology, declaration-copy, snapshot-noise, and behavior mutations; a held set missing the named motion                                                                                                                                                                                                           | An insensitive assertion receives credit, a meaningful behavior mutation leaves the credited test green, or a motion judgement passes on unrelated animations                                                                                                                                                                             |
+| INV7              | Same-partition duplicates, justified multi-layer evidence, exhaustive Cartesian, and broad defensive matrix fixtures                                                                                                                                                                                               | Distinct required evidence layers are collapsed as duplicates, or volume without a named distinct risk is credited as sufficiency                                                                                                                                                                                                         |
+| INV8              | Verification-map relationship fixtures                                                                                                                                                                                                                                                                             | Every audit row mechanically becomes a test, evidence cannot be traced to authority, or one test cannot satisfy inseparable requirements                                                                                                                                                                                                  |
+| INV9              | Pull-request and audit-run red/green trace fixtures                                                                                                                                                                                                                                                                | Audit-authored remediation lacks a failing pre-change case, production remediation precedes the new case, or horizontal test generation replaces one observable vertical slice                                                                                                                                                            |
+| INV12             | Review check: the recordings, measurements and preview links a pull request offers for rubber-band, momentum, keyboard reveal, browser chrome collapse, or pull or swipe gestures name an apps/sandbox route whose document scrolls                                                                                | Evidence of those scroll physics comes from Storybook, an embedded viewer, or an inner overflow container while the component under test is not itself a scroll container, or INV12 is applied to other scroll evidence or to an automated test                                                                                           |
+| INV13             | CodeBunny test-landing review of every added test file and case, plus a repository check in CI that flags the mechanical kinds (a test that reads source files as text, a word list, an assertion on bundle text or bytes, a module-load or call counter, a placeholder test) with a baseline that may only shrink | A change-evidence test lands without a finding, a standing test is refused, or the baseline grows                                                                                                                                                                                                                                         |
+| B1–B16 migration  | Rubric-version, section-ownership, and Behavior-slot migration fixture                                                                                                                                                                                                                                             | Generic B rules remain product authority, B12 is reactivated or reused, test evidence is double-scored in Behavior and Testing, B16 remains a Behavior check, unrelated IDs are renumbered, the Behavior weight disappears, or scoring changes without a minor-version bump                                                               |
