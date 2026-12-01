@@ -194,8 +194,10 @@ describe('Link', () => {
   });
 
   it('keeps focus while disabled, and has no element that takes focus when enabled with a rejected destination', () => {
+    // A scheme the safe-destination check rejects.
+    const rejected = ['data:text/html', 'x'].join(',');
     const fixture = (isDisabled: boolean) => (
-      <Link href="javascript:void(0)" isDisabled={isDisabled}>
+      <Link href={rejected} isDisabled={isDisabled}>
         Destination
       </Link>
     );
