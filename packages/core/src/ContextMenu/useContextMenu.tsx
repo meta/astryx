@@ -12,11 +12,11 @@
  * @position Public hook over the public factory: it hands createContextMenu
  *   a `render` that portals `menuContent` into the menu's container, carries
  *   the caller's Core providers (theme, layer, link, i18n) into the menu, and
- *   passes later options through updateContextMenu. `menuContent` stays
- *   rendered, in a root the hook owns, into a host the menu's container
- *   adopts (contextMenuRows.tsx), so its first enabled row is there when
- *   focus starts; its rows read the menu's own row context, open state,
- *   layer and layer depth
+ *   passes later options through updateContextMenu. `menuContent` renders
+ *   at the menu's first open, as the factory fills the menu, in a root the
+ *   hook owns, into a host the menu's container adopts (contextMenuRows.tsx),
+ *   and stays rendered after; its rows read the menu's own row context, open
+ *   state, layer and layer depth
  */
 
 import {
@@ -74,11 +74,17 @@ export interface UseContextMenuResult {
   close: () => void;
 }
 
-/** `menuContent`, kept rendered in a root the hook owns, into its slot. */
+/**
+ * `menuContent`, rendered in a root the hook owns, into its slot, from the
+ * menu's first open on.
+ */
 interface MenuContentPortal {
-  /** The factory's `render`: the container adopts the slot's host. */
+  /**
+   * The factory's `render`, which runs at the menu's first open: the
+   * container adopts the slot's host, and the content renders there.
+   */
   readonly render: (container: HTMLElement) => () => void;
-  /** Renders `content` with the caller's providers. */
+  /** Keeps `content` with the caller's providers, and renders it once drawn. */
   draw(content: ReactNode, wrap: CoreBridge): void;
   unmount(): void;
 }
@@ -86,15 +92,35 @@ interface MenuContentPortal {
 function createMenuContentPortal(doc: Document): MenuContentPortal {
   const slot = createMenuRowsSlot(doc);
   const root = createRoot(doc.createElement('div'));
+  // A menu that never opens renders nothing: a list with a menu on every row
+  // draws one row's content only when that row's menu opens.
+  let latest: {content: ReactNode; wrap: CoreBridge} | null = null;
+  let isDrawn = false;
+  const paint = () => {
+    if (latest == null) {
+      return;
+    }
+    root.render(
+      createPortal(
+        latest.wrap(<MenuRows slot={slot}>{latest.content}</MenuRows>),
+        slot.host,
+      ),
+    );
+  };
   return {
-    render: slot.render,
+    render(container) {
+      const cleanup = slot.render(container);
+      if (!isDrawn) {
+        isDrawn = true;
+        paint();
+      }
+      return cleanup;
+    },
     draw(content, wrap) {
-      root.render(
-        createPortal(
-          wrap(<MenuRows slot={slot}>{content}</MenuRows>),
-          slot.host,
-        ),
-      );
+      latest = {content, wrap};
+      if (isDrawn) {
+        paint();
+      }
     },
     unmount() {
       slot.host.remove();

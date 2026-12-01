@@ -14,7 +14,7 @@
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {use, useRef, useState} from 'react';
+import {use, useLayoutEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {DropdownMenuItem} from '../DropdownMenu/DropdownMenuItem';
@@ -153,6 +153,43 @@ describe('useContextMenu', () => {
       screen.getByRole('menuitem', {name: 'Custom', hidden: true}),
     ).not.toBeNull();
     expect(screen.queryByTestId('bridged')).not.toBeNull();
+  });
+
+  it('renders menuContent at the first open, not at attach: a list of rows renders none until one opens, and a reopen renders it no more', () => {
+    let renders = 0;
+    function Content() {
+      useLayoutEffect(() => {
+        renders += 1;
+      }, []);
+      return <DropdownMenuItem label="Archive" />;
+    }
+    const menus: {close: () => void}[] = [];
+    function MenuRow({label}: {label: string}) {
+      const ref = useRef<HTMLLIElement>(null);
+      menus.push(useContextMenu(ref, {menuContent: <Content />}));
+      return (
+        <li ref={ref} tabIndex={0}>
+          {label}
+        </li>
+      );
+    }
+    render(
+      <ul>
+        {['Inbox', 'Sent', 'Drafts', 'Spam', 'Trash'].map(label => (
+          <MenuRow key={label} label={label} />
+        ))}
+      </ul>,
+    );
+    expect(renders).toBe(0);
+    rightClick(screen.getByText('Inbox'));
+    expect(isOpen()).toBe(true);
+    expect(renders).toBe(1);
+    act(() => {
+      menus[0].close();
+    });
+    rightClick(screen.getByText('Inbox'));
+    expect(isOpen()).toBe(true);
+    expect(renders).toBe(1);
   });
 
   it('hands the public createContextMenu a `render` for menuContent, and nothing else (spec:AST-107 FR8, FR6)', () => {

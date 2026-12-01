@@ -32,7 +32,7 @@ export const docs = {
       name: 'options.menuContent',
       type: 'ReactNode',
       description:
-        "Custom menu content as JSX, as ContextMenu's `menuContent`: ContextMenuItem and its siblings work inside it. It renders inside the menu with Astryx's own providers; an app's own contexts (a router, a store, a form) do not reach it.",
+        "Custom menu content as JSX, as ContextMenu's `menuContent`: ContextMenuItem and its siblings work inside it. It renders at the menu's first open, inside the menu, with Astryx's own providers; an app's own contexts (a router, a store, a form) do not reach it.",
     },
     {
       name: 'options.label',
@@ -119,7 +119,7 @@ export const docsDense = {
     ref: 'The element that owns the menu.',
     'options.items': "ContextMenu's rows. Give items or menuContent.",
     'options.menuContent':
-      "Custom content as JSX; an app's own contexts do not reach it.",
+      "Custom content as JSX, rendered at the first open; an app's own contexts do not reach it.",
     'options.label': 'Names the menu.',
     'options.isDisabled': 'Keeps it from opening.',
     'options.onOpenChange': '(isOpen) => void.',
