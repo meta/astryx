@@ -33,7 +33,7 @@ import {useEffect, useState} from 'react';
 import {subscribeInput} from '../utils/inputStream';
 import {sharedState} from '../utils/sharedRealm';
 import {clearTouchEndMark, isTouchEndCancelled} from '../utils/touchEndMark';
-import {UIKIT_TAP} from '../motion/uikit/gestures';
+import {TAP_ALLOWABLE_MOVEMENT_PX} from '../motion/uikit/tap';
 
 const state = sharedState('layer/gesture-counter/state', 1, () => ({
   gesture: 0,
@@ -350,7 +350,7 @@ export function isReleaseWithoutClick(): boolean {
     return false;
   }
   return (
-    state.releaseTravel > UIKIT_TAP.allowableMovement.value ||
+    state.releaseTravel > TAP_ALLOWABLE_MOVEMENT_PX ||
     (state.releasingPointerType === 'touch' && isTouchEndCancelled())
   );
 }

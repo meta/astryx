@@ -45,6 +45,7 @@ import {
   LONG_PRESS_ALLOWABLE_MOVEMENT_PX,
   LONG_PRESS_DURATION_MS,
 } from './longPress';
+import {TAP_ALLOWABLE_MOVEMENT_PX} from './tap';
 
 export type GestureConstantUnit =
   'px' | 'ms' | 'px/s' | 'rad' | 'ratio' | 'count';
@@ -67,7 +68,7 @@ export const UIKIT_TAP = {
    *   _allowableMovement 45; 44 pt taps, 46 pt fails, the same on the
    *   diagonal
    */
-  allowableMovement: {value: 45, unit: 'px'},
+  allowableMovement: {value: TAP_ALLOWABLE_MOVEMENT_PX, unit: 'px'},
   /**
    * Longest interval between one tap lifting and the next landing.
    * @source measured: UIKit lab, iOS 26.2 simulator, ivar reads confirmed
