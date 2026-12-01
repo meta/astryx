@@ -21,7 +21,10 @@ import {
   writeFixtureBaseTheme,
 } from '../../test-utils/base-theme-fixture.mjs';
 import {installRealBaseThemes} from '../../test-utils/real-base-themes.mjs';
-import {realRenders} from '../../test-utils/theme-render-stub.mjs';
+import {
+  needPictures,
+  realRenders,
+} from '../../test-utils/theme-render-stub.mjs';
 
 // (These cases read the drawn pages, their pictures or what a drawing
 // reports: drawn for real.)
@@ -57,26 +60,6 @@ const brokenNotes = r =>
   /** @type {string[]} */ (r.data.notes ?? []).filter(n =>
     /across lines inside the word/.test(n),
   );
-
-/**
- * Skip a case that needs pictures when its first picture result says no
- * picture was taken (no browser, one that cannot start here, or one that
- * failed or stopped on the page), and say why. Where
- * a picture was taken, the case runs. On CI it never skips: when a case's
- * first picture command takes no picture there, the case fails.
- * @param {any} r a result asked for with `png`
- * @param {import('vitest').TestContext} ctx
- */
-const needPictures = (r, ctx) => {
-  if (
-    process.env.CI ||
-    r.data.pictures.length ||
-    !/No picture was taken/.test(r.data.pictureProblem ?? '')
-  )
-    return;
-  console.warn(`skipped: ${r.data.pictureProblem}`);
-  ctx.skip();
-};
 
 describe('text the pictures draw cut short', () => {
   it(
