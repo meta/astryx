@@ -72,7 +72,7 @@ export interface UseTableRelayPaginationConfig<
     position?: Exclude<UseTablePaginationConfig['position'], 'none'>;
   };
   /**
-   * The words that screen readers hear, once, when a page starts to load,
+   * The words that screen readers hear, politely, when a page starts to load,
    * such as `page => \`Loading page ${page}\``.
    */
   formatLoadingLabel: (page: number) => string;
@@ -140,10 +140,11 @@ function toError(reason: unknown): Error {
 
 /**
  * Pages through the edges of a Relay-style connection and draws the
- * pagination controls and the loading state. Loaded pages show at once; a later page, or a page
- * that the loaded edges do not fill, calls loadNext for the missing edges
- * and shows when they arrive. With isLoadingNext, one loadNext call runs at
- * a time.
+ * pagination controls and the loading state. While no page loads, loaded
+ * pages show at once; a later page, or a page that the loaded edges do not
+ * fill, calls loadNext for the missing edges and shows when they arrive.
+ * During a load the controls stay disabled until it settles. With
+ * isLoadingNext, one loadNext call runs at a time.
  *
  * @example
  * ```
