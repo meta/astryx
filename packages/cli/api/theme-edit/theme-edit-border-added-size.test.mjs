@@ -20,7 +20,10 @@ import {
   FIXTURE_PACKAGES,
   writeFixtureBaseTheme,
 } from '../../test-utils/base-theme-fixture.mjs';
-import {realRenders} from '../../test-utils/theme-render-stub.mjs';
+import {
+  needPictures,
+  realRenders,
+} from '../../test-utils/theme-render-stub.mjs';
 
 // (These cases measure drawn pages: drawn for real.)
 realRenders(true);
@@ -54,11 +57,12 @@ const sizeNote = r =>
 describe('what the added border moves', () => {
   it(
     'names how much a part with no fixed size grows',
-    async () => {
+    async ctx => {
       const r = await themeEditSet('t', 'border-color', '#999999', {
         cwd,
         on: 'badge',
       });
+      needPictures(r, ctx);
       expect(sizeNote(r)).toBe(
         'badge grows by 2px in width (the added border; measured on the sheet)',
       );
