@@ -294,6 +294,33 @@ describe('SideNavHeading', () => {
     );
   });
 
+  describe('open menu heading button', () => {
+    it('repeats the links-plus-trigger lines as text, with no link inside the button', async () => {
+      __resetMenuPressForTest();
+      const user = userEvent.setup();
+      render(
+        <SideNavHeading
+          heading="Acme"
+          headingHref="/home"
+          superheading="Suite"
+          superheadingHref="/suite"
+          subheading="Account"
+          subheadingHref="/account"
+          icon={icon}
+          menu={menu}
+        />,
+      );
+      await user.click(screen.getByRole('button', {name: /Open menu/}));
+      const menuRegion = screen.getByRole('menu', {name: 'Acme', hidden: true});
+      const headingButton = menuRegion.previousElementSibling;
+      expect(headingButton?.tagName).toBe('BUTTON');
+      expect(headingButton?.querySelector('a, [href]')).toBeNull();
+      for (const line of ['Suite', 'Acme', 'Account']) {
+        expect(headingButton).toHaveTextContent(line);
+      }
+    });
+  });
+
   describe('DOM props', () => {
     it.each([
       ['collapsed link', {headingHref: '/'}, 'link'],
