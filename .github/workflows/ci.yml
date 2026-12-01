@@ -124,7 +124,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' || (inputs.recheck && github.triggering_actor == 'github-actions[bot]') }}
 
 jobs:
-  # Admit the whole run under CI's ceiling of about ninety concurrent jobs
+  # Admit the whole run under CI's ceiling of about 120 concurrent jobs
   # (spec:AST-030 FR16, DEC-16), in two jobs (slim on a pull request, standard
   # on a dispatch): `room` waits until the
   # Storybook build has room and starts it, and `admission` waits for the rest
@@ -2311,7 +2311,27 @@ jobs:
       # so a change to them runs on its own pull request.
       - name: Build and test each native Swift package
         if: needs.native-swift-runner.outputs.applies == 'true'
+        env:
+          ASTRYX_SCREENSHOT_DIR: ${{ runner.temp }}/native-screenshots
         run: bash .github/scripts/native-swift.sh
+
+      # Each component state the Swift packages draw on the iOS Simulator, in
+      # light and dark, as <package>/<Component>/<state>-<scheme>.png. Named
+      # with the head SHA so captures line up with the web screenshots of the
+      # same commit.
+      - name: Upload native component screenshots
+        # Also after a failed test, when the captures show what went wrong.
+        if: ${{ !cancelled() && needs.native-swift-runner.outputs.applies == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-screenshots-${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
+          path: ${{ runner.temp }}/native-screenshots
+          if-no-files-found: warn
+          # A re-run attempt of the same run uploads the same name again.
+          overwrite: true
+          # PNGs are compressed already, so the archive does not compress them.
+          compression-level: 0
+          retention-days: 7
 
   # The full shadcn registry install, preview and hidden production legs
   # (spec:AST-026 FR10, draft): every item through the pinned client. It runs
