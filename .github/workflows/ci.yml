@@ -1151,6 +1151,7 @@ jobs:
     runs-on: ubuntu-slim
     # contents and pull-requests read the pull request's head.
     permissions:
+      checks: write
       contents: read
       pull-requests: read
     steps:
@@ -1207,20 +1208,31 @@ jobs:
           echo "::error title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
           exit 1
 
-      # A push defers the heavy suites until review passes (spec:AST-030 FR20): the
-      # required check fails with the reason, never passes as skipped.
+      # Waiting is not a defect (spec:AST-030): while heavy CI is deferred, this
+      # required context reports PENDING through a check run of the same name,
+      # which keeps the merge gate shut, and this job ends without failing.
       - name: Heavy CI deferred
+        id: deferred
         if: needs.heavy-ci.outputs.deferred == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CHECK_NAME: docsite-test
         run: |
-          echo "::error::Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20)."
-          exit 1
+          body=$(printf '{"name":"%s","head_sha":"%s","status":"in_progress","output":{"title":"%s","summary":"%s"}}' \
+            "$CHECK_NAME" "$HEAD_SHA" 'Waiting for review approval: heavy CI runs once the review app approves this head' \
+            'Heavy CI is deferred until review passes (spec:AST-030 FR20). This check stays pending until the heavy run reports it.')
+          curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/check-runs" -d "$body" > /dev/null
+          echo "::notice title=Heavy CI deferred::Waiting for review approval: heavy CI runs once the review app approves this head."
 
       - name: 'Lab-only: Lab tests + Storybook build'
-        if: needs.docsite-build.outputs.lab_only == 'true'
+        if: needs.heavy-ci.outputs.deferred != 'true' && (needs.docsite-build.outputs.lab_only == 'true')
         run: |
           echo "::notice title=Lab-only::Lab-only: Lab tests + Storybook build. This job's work is not required for a change only to the Lab package (spec:AST-030 FR26)."
 
       - name: Require the docsite build and its browser contracts
+        if: needs.heavy-ci.outputs.deferred != 'true'
         env:
           BUILD_RESULT: ${{ needs.docsite-build.result }}
           BROWSER: ${{ needs.docsite-build.outputs.browser }}
@@ -2444,6 +2456,7 @@ jobs:
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' && always() && !cancelled()) }}
     runs-on: ubuntu-slim
     permissions:
+      checks: write
       contents: read
       pull-requests: read
     steps:
@@ -2518,15 +2531,26 @@ jobs:
           path: heavy-ci-deferred.json
           retention-days: 7
 
-      # A push defers the heavy suites until review passes (spec:AST-030 FR20): the
-      # required check fails with the reason, never passes as skipped.
+      # Waiting is not a defect (spec:AST-030): while heavy CI is deferred, this
+      # required context reports PENDING through a check run of the same name,
+      # which keeps the merge gate shut, and this job ends without failing.
       - name: Heavy CI deferred
+        id: deferred
         if: needs.heavy-ci.outputs.deferred == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CHECK_NAME: test
         run: |
-          echo "::error::Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20)."
-          exit 1
+          body=$(printf '{"name":"%s","head_sha":"%s","status":"in_progress","output":{"title":"%s","summary":"%s"}}' \
+            "$CHECK_NAME" "$HEAD_SHA" 'Waiting for review approval: heavy CI runs once the review app approves this head' \
+            'Heavy CI is deferred until review passes (spec:AST-030 FR20). This check stays pending until the heavy run reports it.')
+          curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/check-runs" -d "$body" > /dev/null
+          echo "::notice title=Heavy CI deferred::Waiting for review approval: heavy CI runs once the review app approves this head."
 
       - name: Check out the scope action
+        if: needs.heavy-ci.outputs.deferred != 'true'
         id: checkout_2
         uses: actions/checkout@v7
         timeout-minutes: 5
@@ -2538,7 +2562,7 @@ jobs:
 
       - name: Check out the scope action (second try)
         id: checkout_2_again
-        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        if: needs.heavy-ci.outputs.deferred != 'true' && (steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped')
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
@@ -2548,17 +2572,18 @@ jobs:
           persist-credentials: false
 
       - name: Stop when the checkout failed twice
-        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
+        if: needs.heavy-ci.outputs.deferred != 'true' && (steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success')
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Decide this job's scope
+        if: needs.heavy-ci.outputs.deferred != 'true'
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
 
       - name: 'Lab-only: Lab tests + Storybook build'
-        if: steps.scope.outputs.lab_only == 'true'
+        if: needs.heavy-ci.outputs.deferred != 'true' && (steps.scope.outputs.lab_only == 'true')
         run: |
           echo "::notice title=Lab-only::Lab-only: Lab tests + Storybook build. The test owners ran the Lab package's tests and the source-reading guard tests (spec:AST-030 FR26)."
 
@@ -2568,26 +2593,26 @@ jobs:
       # plan's check, which fails test-node, is the check that gates it.
       - name: Check out the repository
         id: checkout_3
-        if: steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true'
+        if: needs.heavy-ci.outputs.deferred != 'true' && (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true')
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
       - name: Check out the repository (second try)
         id: checkout_3_again
-        if: (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
+        if: needs.heavy-ci.outputs.deferred != 'true' && ((steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped')
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
-        if: (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
+        if: needs.heavy-ci.outputs.deferred != 'true' && ((steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success')
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Require expected test-owner outcomes
-        if: steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true'
+        if: needs.heavy-ci.outputs.deferred != 'true' && (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true')
         env:
           RELEASE_BUMP: ${{ steps.scope.outputs.release_bump }}
           RELEASE_BUMP_RESULT: ${{ needs.release-bump.result }}
@@ -3297,6 +3322,7 @@ jobs:
     runs-on: ubuntu-slim
     # contents and pull-requests read the pull request's head.
     permissions:
+      checks: write
       contents: read
       pull-requests: read
     steps:
@@ -3352,20 +3378,31 @@ jobs:
           echo "::error title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
           exit 1
 
-      # A push defers the heavy suites until review passes (spec:AST-030 FR20): the
-      # required check fails with the reason, never passes as skipped.
+      # Waiting is not a defect (spec:AST-030): while heavy CI is deferred, this
+      # required context reports PENDING through a check run of the same name,
+      # which keeps the merge gate shut, and this job ends without failing.
       - name: Heavy CI deferred
+        id: deferred
         if: needs.heavy-ci.outputs.deferred == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CHECK_NAME: build
         run: |
-          echo "::error::Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20)."
-          exit 1
+          body=$(printf '{"name":"%s","head_sha":"%s","status":"in_progress","output":{"title":"%s","summary":"%s"}}' \
+            "$CHECK_NAME" "$HEAD_SHA" 'Waiting for review approval: heavy CI runs once the review app approves this head' \
+            'Heavy CI is deferred until review passes (spec:AST-030 FR20). This check stays pending until the heavy run reports it.')
+          curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/check-runs" -d "$body" > /dev/null
+          echo "::notice title=Heavy CI deferred::Waiting for review approval: heavy CI runs once the review app approves this head."
 
       - name: 'Lab-only: Lab tests + Storybook build'
-        if: needs.build-storybook.outputs.lab_only == 'true'
+        if: needs.heavy-ci.outputs.deferred != 'true' && (needs.build-storybook.outputs.lab_only == 'true')
         run: |
           echo "::notice title=Lab-only::Lab-only: Lab tests + Storybook build. The Storybook build job built the packages and typechecked Lab and its stories (spec:AST-030 FR26)."
 
       - name: Assert parallel builds succeeded
+        if: needs.heavy-ci.outputs.deferred != 'true'
         run: |
           echo "build-storybook: ${{ needs.build-storybook.result }}"
           echo "typecheck:       ${{ needs.typecheck.result }}"

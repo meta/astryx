@@ -1,0 +1,62 @@
+# Scratch only (never merged): screenshots of this scratch PR's public checks page,
+# taken once every pull-request run on the pushed head has finished. Read-only token.
+name: Scratch checks screenshot
+on:
+  push:
+    branches: [scratch/pending-ci-checks]
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+  checks: read
+jobs:
+  shot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Wait for this head's pull-request runs to finish
+        id: wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          for i in $(seq 1 80); do
+            pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=meta:scratch/pending-ci-checks&state=open" --jq '.[0].number // empty')
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SHA&event=pull_request&per_page=50" --jq '[.workflow_runs[] | select(.name=="CI" or .name=="Lint")]')
+            n=$(jq length <<<"$runs"); open=$(jq '[.[] | select(.status!="completed")] | length' <<<"$runs")
+            echo "look $i: pr=${pr:-none} runs=$n unfinished=$open"
+            if [ -n "$pr" ] && [ "$n" -ge 2 ] && [ "$open" -eq 0 ]; then echo "pr=$pr" >> "$GITHUB_OUTPUT"; exit 0; fi
+            sleep 30
+          done
+          echo "::error::the pull-request runs did not finish in 40 minutes"; exit 1
+      - name: Record the merge state and the required contexts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.wait.outputs.pr }}
+          SHA: ${{ github.sha }}
+        run: |
+          sleep 20
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '{number, head: .head.sha, mergeable_state}' | tee state.json
+          for c in build test docsite-test lint; do
+            echo "== $c (filter=all)"; gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?check_name=$c&filter=all" --jq '.check_runs[] | {id, status, conclusion, started_at, title: .output.title}'
+            echo "== $c (filter=latest)"; gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?check_name=$c&filter=latest" --jq '.check_runs[] | {id, status, conclusion}'
+          done | tee checks.txt
+      - name: Screenshot the public checks pages
+        env:
+          PR: ${{ steps.wait.outputs.pr }}
+        run: |
+          set -eu
+          npx -y playwright@1.49.1 install --with-deps chromium > /dev/null
+          npx -y playwright@1.49.1 screenshot --browser chromium --viewport-size 1400,1800 --wait-for-timeout 6000 --full-page \
+            "https://github.com/$GITHUB_REPOSITORY/pull/$PR/checks" checks-page.png
+          npx -y playwright@1.49.1 screenshot --browser chromium --viewport-size 1400,2400 --wait-for-timeout 6000 --full-page \
+            "https://github.com/$GITHUB_REPOSITORY/pull/$PR" conversation-page.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scratch-checks-${{ github.sha }}
+          path: |
+            *.png
+            state.json
+            checks.txt
+          retention-days: 7
