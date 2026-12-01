@@ -28,8 +28,6 @@ const SHARED_TABLES = new Set([
   'motion/uikit/paging.ts',
   'motion/uikit/scroll.ts',
   'motion/uikit/springs.ts',
-  // The tap's allowable movement: the gesture counter reads it.
-  'motion/uikit/tap.ts',
   'motion/uikit/timing.ts',
 ]);
 

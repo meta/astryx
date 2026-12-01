@@ -33,7 +33,13 @@ import {useEffect, useState} from 'react';
 import {subscribeInput} from '../utils/inputStream';
 import {sharedState} from '../utils/sharedRealm';
 import {clearTouchEndMark, isTouchEndCancelled} from '../utils/touchEndMark';
-import {TAP_ALLOWABLE_MOVEMENT_PX} from '../motion/uikit/tap';
+
+// How far a touch or pen may lift from where it landed and still bring a
+// click: UIKit's tap allowable movement, 45 px, which the UIKit gestures
+// table records with its source. Kept here, not imported from that table,
+// so a component that counts gestures does not load the table.
+// gestureCounter.test.ts checks that the two agree.
+const TAP_ALLOWABLE_MOVEMENT_PX = 45;
 
 const state = sharedState('layer/gesture-counter/state', 1, () => ({
   gesture: 0,
