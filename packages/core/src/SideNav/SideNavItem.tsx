@@ -484,9 +484,9 @@ export interface SideNavItemProps extends BaseProps<HTMLElement> {
    *   - `defaultIsCollapsed` — start collapsed (default: false)
    *   - `isCollapsed` + `onCollapsedChange` — controlled mode
    *
-   * With `href` or `onClick`, the label navigates or runs `onClick`, and a
-   * separate chevron button expands and collapses the children. Without
-   * either, clicking the row toggles them.
+   * In an expanded rail, with `href` or `onClick`, the label navigates or
+   * runs `onClick`, and a separate chevron button expands and collapses the
+   * children. Without either, clicking the row toggles them.
    *
    * @default true
    */

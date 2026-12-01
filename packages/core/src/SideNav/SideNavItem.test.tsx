@@ -11,8 +11,8 @@
  */
 
 import React, {createRef, type ReactNode} from 'react';
-import {describe, it, expect, vi} from 'vitest';
-import {fireEvent, render, screen, within} from '@testing-library/react';
+import {describe, it, expect, vi, afterEach} from 'vitest';
+import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {SideNavItem} from './SideNavItem';
@@ -315,7 +315,26 @@ describe('SideNavItem theme states', () => {
   });
 });
 
+/** A hover-capable fine pointer, so the flyout's hover intent runs. */
+function stubFinePointer() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('hover: hover'),
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  }));
+}
+
 describe('SideNavItem collapsed flyout', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
   it('closes when a row inside it is clicked', async () => {
     const user = userEvent.setup();
     render(
@@ -353,5 +372,26 @@ describe('SideNavItem collapsed flyout', () => {
     fireEvent.mouseLeave(trigger);
     expect(onMouseEnter).toHaveBeenCalledTimes(1);
     expect(onMouseLeave).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens on hover even when the caller’s mouse enter handler cancels the event', () => {
+    stubFinePointer();
+    vi.useFakeTimers();
+    render(
+      <Rail isCollapsed>
+        <SideNavItem
+          label="Settings"
+          icon={Outline}
+          onMouseEnter={event => event.preventDefault()}>
+          {children}
+        </SideNavItem>
+      </Rail>,
+    );
+    const trigger = screen.getByRole('button', {name: 'Settings'});
+    fireEvent.mouseEnter(trigger);
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
   });
 });

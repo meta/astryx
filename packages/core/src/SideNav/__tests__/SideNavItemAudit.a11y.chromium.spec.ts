@@ -371,10 +371,12 @@ add('disabled', async (page, check, frame) => {
   await settle(page);
   const focus = await readControl(disabled);
   checkRing(check, focus, 'disabled row');
+  const url = page.url();
   await page.keyboard.press('Enter');
   await settle(page);
   const after = await readControl(disabled);
   check(after.focused, 'Enter on a disabled row moved focus');
+  check(page.url() === url, 'Enter on a disabled row navigated');
   await frame('focus-visible', {focus});
 });
 
