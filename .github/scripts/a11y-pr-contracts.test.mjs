@@ -45,6 +45,7 @@ import {
   parseRouting,
   IGNORED_RECORD_SEGMENTS,
   isKnowledgeRecord,
+  reachedFolders,
   selectSpecs,
   sharedModuleImporters,
   specOwners,
@@ -779,24 +780,39 @@ describe('the components that import a changed shared module', () => {
     ).toEqual(new Map());
   });
 
-  it("selects an importing component's scoped specs, and no release-only one", () => {
-    const sharedImporters = new Map([
-      ['core/TreeList', 'packages/core/src/hooks/useThing.ts'],
-    ]);
+  it('reaches the importers of a shared module and the components one step out, never two', () => {
+    const importers = graph({
+      'packages/core/src/hooks/useThing.ts': ['packages/core/src/Item/Item.tsx'],
+      'packages/core/src/Item/Item.tsx': ['packages/core/src/List/ListItem.tsx'],
+      'packages/core/src/List/ListItem.tsx': [
+        'packages/core/src/CheckboxList/CheckboxListItem.tsx',
+      ],
+    });
+    expect(
+      reachedFolders(importers, ['packages/core/src/hooks/useThing.ts']),
+    ).toEqual(
+      new Map([
+        ['core/Item', 'imports packages/core/src/hooks/useThing.ts'],
+        ['core/List', 'renders a component this change reaches'],
+      ]),
+    );
+    // A changed component reaches its direct renderers only.
+    expect(
+      reachedFolders(importers, ['packages/core/src/Item/Item.tsx']),
+    ).toEqual(
+      new Map([['core/List', 'renders a component this change reaches']]),
+    );
+  });
+
+  it("selects a reached component's scoped specs, and no release-only or audit one", () => {
     const specs = [
-      {
-        file: 'packages/core/src/TreeList/__tests__/TreeList.a11y.chromium.spec.ts',
-        routing: parseRouting(''),
-      },
-      {
-        file: 'packages/core/src/TreeList/__tests__/TreeListRelease.a11y.chromium.spec.ts',
-        routing: parseRouting('// @pr-a11y release-only'),
-      },
-      {
-        file: 'packages/core/src/Button/__tests__/Button.a11y.chromium.spec.ts',
-        routing: parseRouting(''),
-      },
-    ];
+      ['TreeList.a11y.chromium.spec.ts', ''],
+      ['TreeListRelease.a11y.chromium.spec.ts', '// @pr-a11y release-only'],
+      ['TreeListAudit.a11y.chromium.spec.ts', '// @pr-a11y audit TreeList'],
+    ].map(([name, header]) => ({
+      file: `packages/core/src/TreeList/__tests__/${name}`,
+      routing: parseRouting(header),
+    }));
     expect(
       selectSpecs({
         specs,
@@ -804,20 +820,49 @@ describe('the components that import a changed shared module', () => {
         changedPaths: ['packages/core/src/hooks/useThing.ts'],
         components: [],
         title: '',
-        sharedImporters,
+        reachedFolders: new Map([['core/TreeList', 'imports x']]),
       }),
     ).toEqual([
       {
         file: 'packages/core/src/TreeList/__tests__/TreeList.a11y.chromium.spec.ts',
-        reason: 'imports packages/core/src/hooks/useThing.ts',
+        reason: 'imports x',
       },
     ]);
   });
 
-  it("selects TreeList's specs for #14137's hooks/useClickableContainer.ts change, on the repository's graph", () => {
-    // #14137 changed the hook beside Item, SelectableCard and ClickableCard
-    // tests; its PR accessibility run selected no TreeList spec, although
-    // TreeListItem imports the hook.
+  // On the repository's graph: the scoped specs of TreeList (which imports
+  // the hook) and of CheckboxList and RadioList (which render Item and
+  // ListItem, which import it). Their audit and release-only specs stay out,
+  // as for a change in those folders.
+  const scopedSpecsOf = folders =>
+    folders.flatMap(folder =>
+      fs
+        .readdirSync(path.join(root, `packages/core/src/${folder}/__tests__`))
+        .filter(name => /\.a11y\.chromium\.spec\.ts$/.test(name))
+        .map(name => `packages/core/src/${folder}/__tests__/${name}`)
+        .map(file => ({
+          file,
+          routing: parseRouting(fs.readFileSync(path.join(root, file), 'utf8')),
+        })),
+    );
+  const selectedFor = (changed, specs) =>
+    selectSpecs({
+      specs,
+      isPullRequest: true,
+      changedPaths: changed,
+      components: [],
+      title: '',
+      reachedFolders: reachedFolders(importerGraph(root), changed),
+    })
+      .map(({file}) => file)
+      .sort();
+  const scoped = specs =>
+    specs
+      .filter(({routing}) => routing.mode === 'scoped')
+      .map(({file}) => file)
+      .sort();
+
+  it("selects TreeList's, CheckboxList's and RadioList's scoped specs for #14137's hooks/useClickableContainer.ts change", () => {
     const changed = [
       '.changeset/clickable-container-label-press.md',
       'packages/core/src/ClickableCard/ClickableCard.test.tsx',
@@ -826,27 +871,16 @@ describe('the components that import a changed shared module', () => {
       'packages/core/src/hooks/useClickableContainer.test.tsx',
       'packages/core/src/hooks/useClickableContainer.ts',
     ];
-    const sharedImporters = sharedModuleImporters(importerGraph(root), changed);
-    expect(sharedImporters.get('core/TreeList')).toBe(
-      'packages/core/src/hooks/useClickableContainer.ts',
+    const specs = scopedSpecsOf(['TreeList', 'CheckboxList', 'RadioList']);
+    expect(scoped(specs).length).toBeGreaterThanOrEqual(7);
+    expect(selectedFor(changed, specs)).toEqual(scoped(specs));
+  });
+
+  it("selects CheckboxList's and RadioList's scoped specs for an Item.tsx change", () => {
+    const specs = scopedSpecsOf(['CheckboxList', 'RadioList']);
+    expect(selectedFor(['packages/core/src/Item/Item.tsx'], specs)).toEqual(
+      scoped(specs),
     );
-    const treeSpecs = fs
-      .readdirSync(path.join(root, 'packages/core/src/TreeList/__tests__'))
-      .filter(name => /\.a11y\.chromium\.spec\.ts$/.test(name))
-      .map(name => `packages/core/src/TreeList/__tests__/${name}`);
-    expect(treeSpecs.length).toBeGreaterThan(0);
-    const selected = selectSpecs({
-      specs: treeSpecs.map(file => ({
-        file,
-        routing: parseRouting(fs.readFileSync(path.join(root, file), 'utf8')),
-      })),
-      isPullRequest: true,
-      changedPaths: changed,
-      components: [],
-      title: '',
-      sharedImporters,
-    }).map(({file}) => file);
-    expect(selected.sort()).toEqual(treeSpecs.sort());
   });
 });
 
