@@ -1279,6 +1279,29 @@ test('the trigger’s visual lays out its children as the trigger would: a block
   }
 });
 
+test('a trigger that cuts its own text with an ellipsis draws it as a plain box with the same style does', async ({
+  page,
+}) => {
+  await openStory(page, storybook(), 'core-contextmenu--touch-trigger-layouts');
+  const trigger = page.getByTestId('layout-truncate');
+  const reference = page.getByTestId('layout-truncate-reference');
+  // The text is wider than the box that holds it, in each, so both cut it.
+  for (const box of [trigger, reference]) {
+    const isWider = await box.evaluate(root => {
+      const holder = [root, ...root.querySelectorAll('*')].find(el =>
+        [...el.childNodes].some(
+          node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+        ),
+      );
+      return holder != null && holder.scrollWidth > holder.clientWidth;
+    });
+    expect(isWider).toBe(true);
+  }
+  const drawn = await trigger.screenshot();
+  const expected = await reference.screenshot();
+  expect(drawn.equals(expected)).toBe(true);
+});
+
 test('the menu’s anchor sits under the finger, on screen and as laid out, while the trigger is grown, and the menu stays put', async ({
   page,
 }) => {
