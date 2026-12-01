@@ -431,6 +431,20 @@ describe('per-component results', () => {
         },
       ]),
     ).toEqual({result: 'fail', detail: 'RTL coverage-gap'});
+    // A stale verified-N/A reason needs a new look: its own result, not a
+    // detector failure.
+    expect(
+      rtlResult(button, [
+        {
+          autoDiscovery: {
+            results: [{component: 'core/Button', verdict: 'N-A'}],
+          },
+          coverage: {
+            results: [{component: 'core/Button', status: 'stale-verified-na'}],
+          },
+        },
+      ]),
+    ).toEqual({result: 'reverify', detail: 'RTL stale-verified-na'});
     expect(rtlResult(button, [], 'failure').result).toBe('fail');
     expect(rtlResult(button, [], 'success').result).toBe('not-run');
     // A partial curated card (some dimensions hold, others do not) fails.
