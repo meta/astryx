@@ -450,7 +450,9 @@ describe('header with a filter button in a narrow column', () => {
     const sortButton = screen
       .getAllByRole('button')
       .find(b => b !== filterButton && b.closest('th') != null)!;
-    const label = sortButton.parentElement!;
+    // The Sort button follows the column label in the sort plugin's row.
+    const sortRow = sortButton.parentElement!;
+    const label = sortRow.parentElement!;
     const labelRow = label.parentElement!;
 
     expect(labelRow.contains(filterButton)).toBe(true);
@@ -476,11 +478,11 @@ describe('header with a filter button in a narrow column', () => {
       ]),
     );
 
-    const [sortLabel, sortIcon] = Array.from(sortButton.children);
+    const sortLabel = sortRow.querySelector(':scope > span:not([hidden])')!;
     expect(cssDeclarationsOf(sortLabel)).toEqual(
       expect.arrayContaining(['overflow: hidden', 'text-overflow: ellipsis']),
     );
-    expect(cssDeclarationsOf(sortIcon)).toContain('flex-shrink: 0');
+    expect(cssDeclarationsOf(sortButton)).toContain('flex-shrink: 0');
   });
 
   it('gives a Table nested in a last-column cell its own end room, not the outer cell end room', () => {

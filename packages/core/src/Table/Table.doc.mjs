@@ -30,7 +30,7 @@ const anatomy = [
     name: 'Sort control',
     required: false,
     description:
-      "Button that wraps a sortable column label and changes that column's sort direction.",
+      "Button beside a sortable column label that changes that column's sort direction. It is the header's one tab stop, and a click anywhere in the header cell presses it.",
   },
   {
     name: 'Sort indicator glyph',
@@ -338,9 +338,9 @@ export const docs = {
           'Compose rich cell content with Astryx components like Text, StatusDot, and Avatar via renderCell. Pair a StatusDot with Text, and keep a solid Badge for the rare cell that needs attention.',
       },
       {
-        guidance: false,
+        guidance: true,
         description:
-          'Do not put a control (a button, link, or input) in the header of a sortable column. The Sort control wraps the whole header, so the control nests inside it and assistive technology cannot operate it. Keep header controls on columns that are not sortable.',
+          'A sortable column header can hold its own control, such as a button, link, or input. The control sits beside the Sort control, not inside it, so assistive technology can operate it, and a click on it does not sort.',
       },
       {
         guidance: true,
@@ -564,9 +564,9 @@ export const docsDense = {
           'Phone-first page: below a breakpoint show the data as a List instead of the Table. Render both; switch w/ a StyleX `display` rule under `@media (not (min-width: 768px))` (theme `md` breakpoint; CSS: right layout at first paint, no script). Not `useMediaQuery` (only after script).',
       },
       {
-        guidance: false,
+        guidance: true,
         description:
-          'Put a control (button, link, input) in a sortable column header: the Sort control wraps the header, so the nested control is inoperable for assistive technology. Keep header controls on unsortable columns.',
+          'Sortable column header may hold own control (button, link, input): sits beside Sort control, not inside; operable by assistive tech; click on it does not sort.',
       },
       {
         guidance: false,
