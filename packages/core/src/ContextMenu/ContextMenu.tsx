@@ -176,6 +176,11 @@ const styles = stylex.create({
     minWidth: 0,
     height: '100%',
     borderRadius: 'inherit',
+    // The box takes the trigger's overflow and text-overflow as they are, so
+    // a trigger that cuts its own text keeps its ellipsis. A trigger that
+    // scrolls its own content scrolls this box instead.
+    overflow: 'inherit',
+    textOverflow: 'inherit',
   },
   // 1px anchor placed at the cursor point within the trigger. The menu is
   // anchored to this element, so it sits under the cursor yet is positioned
