@@ -643,6 +643,42 @@ export const samples = {
     }
     return React.createElement(Sample);
   },
+  // The hook needs root rows and a loadChildren that returns a Promise, so
+  // the sample gives both, as an app does. The rows and callbacks stay
+  // outside the component, so the tree is not flattened again on each render.
+  lab__useTableTreeDataSource: ({React, mod, Core}) => {
+    const roots = [
+      {id: 'docs', name: 'Docs', isFolder: true},
+      {id: 'readme', name: 'Readme'},
+    ];
+    const columns = [{key: 'name', header: 'Name'}];
+    const isFolder = row => row.isFolder === true;
+    const loadChildren = () => Promise.resolve([{id: 'guide', name: 'Guide'}]);
+    const rowLabel = row => row.name;
+    function Sample() {
+      const files = mod.useTableTreeDataSource({
+        data: roots,
+        idKey: 'id',
+        isItemExpandable: isFolder,
+        loadChildren,
+        loadingLabel: 'Loading files',
+        errorLabel: 'Files did not load',
+        retryLabel: 'Try again',
+      });
+      const tree = Core.useTableTreeData({
+        ...files.treeConfig,
+        getRowLabel: rowLabel,
+      });
+      return React.createElement(Core.Table, {
+        data: files.visibleData,
+        columns,
+        idKey: 'id',
+        'aria-label': 'Files',
+        plugins: {tree, treeStatus: files.plugin},
+      });
+    }
+    return React.createElement(Sample);
+  },
   lab__MediaPlayer: ({C, React, mod, Pkg}) =>
     React.createElement(
       C,
