@@ -6,18 +6,17 @@
  * @file useTableRelayPagination.tsx
  * @input A Relay-style connection (edges, pageInfo) and a loadNext callback
  * @output The current page's nodes, the load state, and a Table plugin that
- *   draws the core pagination controls
- * @position Lab data adapter over the core useTablePagination plugin
+ *   draws the pagination controls and the loading state
+ * @position Lab data adapter over the core Pagination component
  */
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {useCommittedRef} from '@astryxdesign/core/internal/committed-ref';
 import {
   paginateData,
-  useTablePagination,
   type TablePlugin,
   type UseTablePaginationConfig,
 } from '@astryxdesign/core/Table';
-import {useBusyTablePlugin} from './useBusyTablePlugin';
+import {useLoadingTablePlugin} from './useLoadingTablePlugin';
 
 /** The parts of a Relay-style connection that the hook reads. */
 export interface TableRelayConnection<N> {
@@ -57,7 +56,7 @@ export interface UseTableRelayPaginationConfig<
    */
   pageSize?: number;
   /**
-   * Display options for the core pagination controls. The hook draws the
+   * Display options for the pagination controls. The hook draws the
    * controls, so `position` cannot be `'none'`.
    */
   pagination?: Omit<
@@ -72,6 +71,11 @@ export interface UseTableRelayPaginationConfig<
   > & {
     position?: Exclude<UseTablePaginationConfig['position'], 'none'>;
   };
+  /**
+   * The words that screen readers hear, once, when a page starts to load,
+   * such as `page => \`Loading page ${page}\``.
+   */
+  formatLoadingLabel: (page: number) => string;
 }
 
 export interface UseTableRelayPaginationResult<
@@ -135,8 +139,8 @@ function toError(reason: unknown): Error {
 }
 
 /**
- * Pages through the edges of a Relay-style connection and draws the core
- * pagination controls. Loaded pages show at once; a later page, or a page
+ * Pages through the edges of a Relay-style connection and draws the
+ * pagination controls and the loading state. Loaded pages show at once; a later page, or a page
  * that the loaded edges do not fill, calls loadNext for the missing edges
  * and shows when they arrive. With isLoadingNext, one loadNext call runs at
  * a time.
@@ -151,6 +155,7 @@ function toError(reason: unknown): Error {
  *       loadNext(count, {onComplete: error => (error ? reject(error) : resolve(null))}),
  *     ),
  *   isLoadingNext,
+ *   formatLoadingLabel: page => `Loading page ${page}`,
  * });
  * <Table data={people.data} columns={columns} idKey="id" plugins={{pagination: people.plugin}} />
  * ```
@@ -165,6 +170,7 @@ export function useTableRelayPagination<T extends Record<string, unknown>>(
     resetKey,
     pageSize: pageSizeConfig = 10,
     pagination,
+    formatLoadingLabel,
   } = config;
   const pageSize = Number.isFinite(pageSizeConfig)
     ? Math.max(1, Math.floor(pageSizeConfig))
@@ -312,17 +318,21 @@ export function useTableRelayPagination<T extends Record<string, unknown>>(
   // The requested page waits while a call runs or is about to start.
   const isLoading =
     missing > 0 && error == null && (isCalling || startedAt !== nodes.length);
-  const paginationPlugin = useTablePagination<T>({
-    ...pagination,
+  const data = paginateData(nodes, page, pageSize);
+  const plugin = useLoadingTablePlugin<T>({
+    pagination,
     pageSize,
     page,
     onPageChange,
     ...(hasNextPage ? {hasMore: true} : {totalPages: lastLoadedPage}),
+    isLoading,
+    loadingPage: target,
+    hasRows: data.length > 0,
+    formatLoadingLabel,
   });
-  const plugin = useBusyTablePlugin(paginationPlugin, isLoading);
 
   return {
-    data: paginateData(nodes, page, pageSize),
+    data,
     plugin,
     page,
     isLoading,

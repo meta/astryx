@@ -45,7 +45,14 @@ export default {
       name: 'pagination',
       type: "Omit<UseTablePaginationConfig, 'page' | 'onPageChange' | 'totalItems' | 'totalPages' | 'hasMore' | 'pageSize' | 'position'> & {position?: 'below' | 'above' | 'both'}",
       description:
-        'Display options passed to useTablePagination, such as variant, position, label, pageSizeOptions and onPageSizeChange. The hook supplies the page, the page count and the next-page state, and draws the controls, so position cannot be none.',
+        'Display options for the pagination controls, the same that useTablePagination takes, such as variant, position, label, pageSizeOptions and onPageSizeChange. The hook supplies the page, the page count and the next-page state, and draws the controls with Pagination, so position cannot be none.',
+    },
+    {
+      name: 'formatLoadingLabel',
+      type: '(page: number) => string',
+      description:
+        'Returns the words that screen readers hear, once and politely, when a page starts to load, such as page => `Loading page ${page}`. Translate them like your other labels.',
+      required: true,
     },
   ],
   returns: [
@@ -59,7 +66,7 @@ export default {
       name: 'plugin',
       type: 'TablePlugin<T>',
       description:
-        'Pass it to Table as plugins={{pagination: plugin}}. It draws the pagination controls and marks the table aria-busy while the requested page waits for loadNext.',
+        'Pass it to Table as plugins={{pagination: plugin}}. It draws the pagination controls and the loading state: while the requested page waits for loadNext, the table is aria-busy, the shown rows are dimmed and inert, and the controls are disabled beside a spinner. While the first edges load, placeholder rows show, up to five.',
     },
     {
       name: 'page',
@@ -86,7 +93,7 @@ export default {
   ],
   usage: {
     description:
-      'Experimental adapter that pages a Table through a Relay-style connection without a GraphQL client dependency. Pages that are already loaded show at once. A later page calls loadNext for the missing edges, keeps the shown page in place while they load, and shows the new page when they reach the connection. A page that the loaded edges do not fill, for example after a page-size increase or a refetch that shortens the connection, asks for its missing edges too. With isLoadingNext, one loadNext call runs at a time: the hook starts a call only while the client runs none. A refetch drops the call in flight in a client such as Relay, and that call never settles; the flag tells the hook that the call ended, and the hook asks again. When the connection has no next page, the controls show page numbers.',
+      'Experimental adapter that pages a Table through a Relay-style connection without a GraphQL client dependency. Pages that are already loaded show at once. A later page calls loadNext for the missing edges, keeps the shown page in place while they load, and shows the new page when they reach the connection. A page that the loaded edges do not fill, for example after a page-size increase or a refetch that shortens the connection, asks for its missing edges too. With isLoadingNext, one loadNext call runs at a time: the hook starts a call only while the client runs none. A refetch drops the call in flight in a client such as Relay, and that call never settles; the flag tells the hook that the call ended, and the hook asks again. When the connection has no next page, the controls show page numbers. While a page loads, the shown rows stay in place, dimmed and inert, the controls stay disabled beside a spinner, and screen readers hear the formatLoadingLabel words once.',
     bestPractices: [
       {
         guidance: true,

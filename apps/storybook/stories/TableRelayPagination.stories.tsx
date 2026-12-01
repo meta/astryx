@@ -123,9 +123,10 @@ function useMockPaginationFragment() {
 }
 
 /**
- * Go to a later page to call loadNext; the table keeps the shown page while
- * isLoadingNext is true. Refetch with another team while a page loads to see
- * the hook ask again after the client drops the call. Null nodes are skipped.
+ * Go to a later page to call loadNext; while isLoadingNext is true, the shown
+ * page stays in place, dimmed, and the controls show a spinner. Refetch with
+ * another team while a page loads to see the hook ask again after the client
+ * drops the call. Null nodes are skipped.
  */
 export const Default: StoryObj = {
   render: function RelayPaginationStory() {
@@ -136,6 +137,7 @@ export const Default: StoryObj = {
       isLoadingNext: client.isLoadingNext,
       resetKey: client.team,
       pageSize: PAGE_SIZE,
+      formatLoadingLabel: page => `Loading page ${page}`,
     });
     const nextTeam = TEAMS[(TEAMS.indexOf(client.team) + 1) % TEAMS.length];
     const nullNodes = client.connection.edges.filter(
