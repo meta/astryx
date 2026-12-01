@@ -604,10 +604,12 @@ function onPointerDown(event: PointerEvent): void {
   if (event.pointerType === 'mouse') {
     // A mouse already has hover and keeps `:active` where the primary pointer
     // is fine; the touch treatment's CSS is inside `@media (pointer: coarse)`.
-    // Not tracking it there keeps desktop identical and costs the mouse path
-    // nothing, except on a surface that takes the fine-pointer press. Only
-    // the primary button paints, as `:active` does. On such a surface a
-    // macOS ctrl-click is a context click, so it paints nothing either.
+    // The controller does not follow it there, except on a surface that takes
+    // the fine-pointer press. A primary click on a placed control still holds
+    // where it starts (`holdMousePlace`), which reads that control's layers'
+    // containing block once. Only the primary button paints, as `:active`
+    // does. On a fine-pointer surface a macOS ctrl-click is a context click,
+    // so it paints nothing either.
     if (
       stylesheetDroppedActive()
         ? event.button === 0
@@ -632,24 +634,17 @@ function onPointerDown(event: PointerEvent): void {
     return;
   }
   armTouchCancel();
-  // A second finger or a new press ends the last box contact; its lift is not
-  // a still lift.
-  endContact(false);
-  if (finger.live != null) {
-    const fingerIsUp =
-      finger.live.gesture.phase === 'fading' ||
-      finger.live.gesture.phase === 'flash';
-    // A finger still down means a SECOND finger: a pinch or a two-finger
-    // scroll is not a press, so the first gesture ends and the second paints
-    // nothing.
-    if (!fingerIsUp) {
-      finish(finger);
-      return;
-    }
-    // A finger already up means the last tap is still fading. The new touch
-    // owns the surface from here; swallowing it would make the second of two
-    // quick taps answer with nothing.
+  // A finger still down means a SECOND finger: a pinch or a two-finger
+  // scroll is not a press, so the first gesture ends and the second paints
+  // nothing.
+  if (
+    finger.live != null &&
+    finger.live.gesture.phase !== 'fading' &&
+    finger.live.gesture.phase !== 'flash'
+  ) {
+    endContact(false);
     finish(finger);
+    return;
   }
   const element = surfaceAt(event.target);
   // On a surface that takes the fine-pointer press, a pen presses at once on
@@ -670,12 +665,29 @@ function onPointerDown(event: PointerEvent): void {
   // A group's tracker that follows this pointer paints its action, so two
   // writers would erase each other's paint. The touch still counts for the
   // brake above.
-  if (element == null || isTrackedByGroup(element, event.pointerType)) {
+  const pressable =
+    element != null && !isTrackedByGroup(element, event.pointerType);
+  // Every read the press needs happens here, before anything below writes:
+  // the end of the last box contact or of a tap that still fades writes too.
+  // So the press's start forces one layout at most, the placement's.
+  const delayed =
+    pressable && !braking && !presentsAtOnce && isInsideScrollView(element);
+  const place =
+    pressable && !braking
+      ? measurePlace(element, {x: event.clientX, y: event.clientY})
+      : null;
+  // A second finger or a new press ends the last box contact; its lift is not
+  // a still lift.
+  endContact(false);
+  // A finger already up means the last tap is still fading. The new touch
+  // owns the surface from here; swallowing it would make the second of two
+  // quick taps answer with nothing.
+  if (finger.live != null) {
+    finish(finger);
+  }
+  if (!pressable) {
     return;
   }
-  // Read whether the press waits out a scroll before anything below writes,
-  // so the press's start forces one layout at most (the placement's).
-  const delayed = !braking && !presentsAtOnce && isInsideScrollView(element);
   // A braking finger presses nothing, but a box hold still follows it.
   const end = boxHold?.start(element, event.target) ?? null;
   const live: LiveGesture | null = braking
@@ -694,7 +706,7 @@ function onPointerDown(event: PointerEvent): void {
   }
   takeOver(button, element);
   finger.live = live;
-  placePress(element, {x: event.clientX, y: event.clientY});
+  applyPlace(element, place);
   apply(
     finger,
     pressGestureStep(live.gesture, {
@@ -1091,25 +1103,36 @@ function placePress(
   element: HTMLElement,
   at: {x: number; y: number} | null,
 ): boolean {
-  unplacePress(element);
+  return applyPlace(element, measurePlace(element, at));
+}
+
+/**
+ * Where a press on `element` at `at` goes, read without writing anything:
+ * not placed (null), on the row, or at an inset in its layers' containing
+ * block. A finger's press reads it before an earlier press ends, so the
+ * earlier press's writes do not make this read lay the page out again.
+ */
+function measurePlace(
+  element: HTMLElement,
+  at: {x: number; y: number} | null,
+): {onRow: true} | {onRow: false; inset: string} | null {
   const style = getComputedStyle(element);
   if (
     style.getPropertyValue(PLACE_OPT_IN).trim() !== 'control' ||
     style.position !== 'static'
   ) {
-    return false;
+    return null;
   }
   const block = layerBlock(element);
   if (block == null) {
-    return false;
+    return null;
   }
   const {box, rect, width, height} = block;
   if (
     at != null &&
     (at.x < box.left || at.x > box.right || at.y < box.top || at.y > box.bottom)
   ) {
-    element.style.setProperty(PLACE.ownTint, 'none');
-    return true;
+    return {onRow: true};
   }
   // The rects are in the viewport. A scale on an ancestor scales them, so
   // each difference is turned back into the block's own CSS pixels.
@@ -1119,10 +1142,26 @@ function placePress(
   const left = (box.left - rect.left) * scaleX;
   const bottom = (rect.bottom - box.bottom) * scaleY;
   const right = (rect.right - box.right) * scaleX;
-  element.style.setProperty(
-    PLACE.inset,
-    `${top}px ${right}px ${bottom}px ${left}px`,
-  );
+  return {onRow: false, inset: `${top}px ${right}px ${bottom}px ${left}px`};
+}
+
+/**
+ * Writes a press's place from `measurePlace`, after clearing the last one.
+ * Returns whether the press is on the row.
+ */
+function applyPlace(
+  element: HTMLElement,
+  place: ReturnType<typeof measurePlace>,
+): boolean {
+  unplacePress(element);
+  if (place == null) {
+    return false;
+  }
+  if (place.onRow) {
+    element.style.setProperty(PLACE.ownTint, 'none');
+    return true;
+  }
+  element.style.setProperty(PLACE.inset, place.inset);
   return false;
 }
 
@@ -1135,8 +1174,8 @@ function placePress(
  * box. The control's own offset parent can stop short, at a table cell or a
  * table that holds no layers. The probe is out of flow and hidden, also from
  * assistive technology, so it moves no other box and takes no hit. It exists
- * only inside this call, at a press's start, so the control's DOM at rest and
- * during the press does not change.
+ * only inside this call, at a press's start, so the control's children at
+ * rest and during the press do not change.
  * For that one layout, the probe can change what `:empty` or `:last-child`
  * matches in the control, and a mutation observer records it twice.
  * Every read happens while the probe is in place, so they share one layout.

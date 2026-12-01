@@ -97,8 +97,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   and callers use them.
 - At the start of a press on a Button that a caller made static, the press
   controller places one hidden probe in it within the press-start call, to
-  measure the press layer's containing block. Button's DOM at rest and during
-  the press does not change.
+  measure the press layer's containing block. Button's children at rest and
+  during the press do not change.
 - Busy-only and disabled operability guards.
 - Link mode's rendering choice and its disabled fallback.
 - Standalone resting elevation and the `button` theme target.

@@ -16,8 +16,8 @@
  *   there does too (Chromium, which also clicks from a raw touch sequence),
  *   and so does a mouse click (both engines). A press leaves the Button's
  *   children as they were at rest. In Chromium, a finger press in a scroll
- *   view forces one layout at its start, and a press's release does no
- *   Layout or Paint per frame
+ *   view forces one layout at its start, a second tap while the first still
+ *   fades too, and a press's release does no Layout or Paint per frame
  * @position Interaction evidence for privateAttributes/press.stylex.ts
  *   (`control`, `rowTint`) and the press controller (utils/pressFeedback.ts)
  *   as Button uses them
@@ -536,6 +536,78 @@ for (const where of ['Button', 'row'] as const) {
       layoutSources(trace, trace.window.from, trace.window.to),
     );
     expect(downs.length, record).toBe(1);
+    expect(forced.length, record).toBe(1);
+  });
+
+  test(`in a scroll view, a finger's second tap on the ${where} while the first still fades forces one layout at its start (Chromium)`, async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'rendering traces are Chromium-only');
+    // The press state each pointerdown meets. The listener goes in before the
+    // page's scripts, so it runs before the press controller's own one.
+    await page.addInitScript(() => {
+      const seen: (string | null)[] = [];
+      window.addEventListener(
+        'pointerdown',
+        () =>
+          seen.push(
+            document
+              .querySelector('[data-astryx-press]')
+              ?.getAttribute('data-astryx-press') ?? null,
+          ),
+        {capture: true},
+      );
+      (window as unknown as {__downs: (string | null)[]}).__downs = seen;
+    });
+    const {driver, button, probes} = await openRow(page);
+    await intoScrollView(button);
+    const at = where === 'Button' ? await buttonCenter(button) : probes[0];
+    // A long release on the pressed surface (the Button or its row) keeps the
+    // first tap fading when the second one lands.
+    await button.evaluate(el => {
+      for (const surface of [el, el.parentElement]) {
+        surface?.style.setProperty('--duration-exit', '3000ms');
+      }
+    });
+    // One script holds both taps, so the second one lands 80 ms after the
+    // first one lifts.
+    const secondTap = tap(at, {holdMs: HOLD_MS}).map(step => ({
+      ...step,
+      t: step.t + HOLD_MS + 80,
+    }));
+    const trace = await traceRendering(
+      page,
+      async () => {
+        await driver.play([...tap(at, {holdMs: HOLD_MS}), ...secondTap]);
+      },
+      {keepEvents: true},
+    );
+    const met = await page.evaluate(
+      () => (window as unknown as {__downs: (string | null)[]}).__downs,
+    );
+    // The second tap lands while the first one's release still fades.
+    expect(met, JSON.stringify(met)).toEqual([null, 'fading']);
+    const main = trace.mainThread ?? [];
+    const downs = main.filter(
+      event =>
+        event.name === 'EventDispatch' &&
+        event.ph === 'X' &&
+        (event.args?.data as {type?: string} | undefined)?.type ===
+          'pointerdown',
+    );
+    const second = downs[1];
+    const forced = main.filter(
+      event =>
+        event.name === 'Layout' &&
+        second != null &&
+        event.ts >= second.ts &&
+        event.ts <= second.ts + (second.dur ?? 0),
+    );
+    const record = JSON.stringify(
+      layoutSources(trace, trace.window.from, trace.window.to),
+    );
+    expect(downs.length, record).toBe(2);
     expect(forced.length, record).toBe(1);
   });
 
