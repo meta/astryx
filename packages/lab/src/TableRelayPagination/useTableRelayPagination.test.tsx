@@ -9,6 +9,12 @@ import {
   type TableRelayConnection,
 } from './useTableRelayPagination';
 
+const {announce} = vi.hoisted(() => ({announce: vi.fn()}));
+vi.mock('@astryxdesign/core/hooks', async importOriginal => ({
+  ...(await importOriginal<object>()),
+  useAnnounce: () => announce,
+}));
+
 type Row = {id: string; name: string};
 
 const columns: TableColumn<Row>[] = [{key: 'name', header: 'Name'}];
@@ -59,6 +65,7 @@ function Fixture({
     resetKey,
     pageSize,
     pagination: {label: 'Person pages'},
+    formatLoadingLabel: number => `Loading page ${number}`,
   });
   return (
     <>
@@ -106,8 +113,21 @@ function table() {
   return screen.getByRole('table', {name: 'People'});
 }
 
+function bodyRows() {
+  return within(table())
+    .getAllByRole('row')
+    .filter(row => row.closest('tbody') != null);
+}
+
+// The placeholder rows render right after the table, in its scroll wrapper.
+function placeholderRows() {
+  const after = table().nextElementSibling;
+  return after == null ? [] : [...after.children];
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
+  announce.mockClear();
 });
 
 describe('useTableRelayPagination', () => {
@@ -157,6 +177,59 @@ describe('useTableRelayPagination', () => {
     expect(loadNext).toHaveBeenCalledTimes(1);
   });
 
+  it('dims the shown rows and disables the controls while edges load', async () => {
+    const {loadNext} = createLoader();
+    const {rerender} = render(
+      <Fixture value={connection(4)} loadNext={loadNext} />,
+    );
+    clickNext();
+    const next = screen.getByRole('button', {name: 'Go to next page'});
+
+    clickNext();
+
+    expect(names()).toEqual(['Cy', 'Di']);
+    expect(bodyRows().every(row => row.hasAttribute('inert'))).toBe(true);
+    expect(next).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('progressbar', {hidden: true})).toBeInTheDocument();
+
+    rerender(<Fixture value={connection(5)} loadNext={loadNext} />);
+
+    expect(bodyRows().some(row => row.hasAttribute('inert'))).toBe(false);
+    expect(screen.queryByRole('progressbar', {hidden: true})).toBeNull();
+  });
+
+  it('announces the page that loads, once per load', () => {
+    const {loadNext} = createLoader();
+    const {rerender} = render(
+      <Fixture value={connection(4)} loadNext={loadNext} />,
+    );
+    clickNext();
+    announce.mockClear();
+
+    clickNext();
+    rerender(<Fixture value={connection(4)} loadNext={loadNext} />);
+
+    expect(
+      announce.mock.calls.filter(([message]) => message === 'Loading page 3'),
+    ).toEqual([['Loading page 3', 'polite']]);
+  });
+
+  it('shows placeholder rows while the first edges load', () => {
+    const {loadNext} = createLoader();
+    const {rerender} = render(
+      <Fixture
+        value={{edges: [], pageInfo: {hasNextPage: true}}}
+        loadNext={loadNext}
+      />,
+    );
+
+    expect(placeholderRows()).toHaveLength(2);
+
+    rerender(<Fixture value={connection(2)} loadNext={loadNext} />);
+
+    expect(placeholderRows()).toHaveLength(0);
+  });
+
   it('asks only for the edges that the next page still lacks', () => {
     const {loadNext, calls} = createLoader();
     render(<Fixture value={connection(3)} loadNext={loadNext} />);
@@ -199,7 +272,7 @@ describe('useTableRelayPagination', () => {
     expect(status()).toBe('page 2, loading');
   });
 
-  it('starts no second loadNext when a person goes back and forward while one is in flight', async () => {
+  it('ignores Previous and Next while edges load', async () => {
     const {loadNext, calls} = createLoader();
     const {rerender} = render(
       <Fixture value={connection(4)} loadNext={loadNext} />,
@@ -209,19 +282,17 @@ describe('useTableRelayPagination', () => {
     await act(async () => {});
 
     clickPrevious();
-    expect(status()).toBe('page 1');
-    expect(table()).not.toHaveAttribute('aria-busy');
-    clickNext();
-    await act(async () => {});
     clickNext();
 
     expect(loadNext).toHaveBeenCalledTimes(1);
+    expect(names()).toEqual(['Cy', 'Di']);
     expect(status()).toBe('page 2, loading');
     rerender(<Fixture value={connection(5)} loadNext={loadNext} />);
     await act(async () => {
       calls[0].resolve();
     });
     expect(names()).toEqual(['Eve']);
+    expect(status()).toBe('page 3');
     expect(loadNext).toHaveBeenCalledTimes(1);
   });
 
@@ -294,28 +365,6 @@ describe('useTableRelayPagination', () => {
     rerender(<Fixture value={connection(4)} loadNext={loadNext} />);
     expect(names()).toEqual(['Cy', 'Di']);
     expect(status()).toBe('page 2');
-  });
-
-  it('shows a loaded page at once while edges load, and stays there when they arrive', async () => {
-    const {loadNext, calls} = createLoader();
-    const {rerender} = render(
-      <Fixture value={connection(4)} loadNext={loadNext} />,
-    );
-    clickNext();
-    clickNext();
-
-    await act(async () => {});
-
-    clickPrevious();
-    expect(names()).toEqual(['Ada', 'Ben']);
-    expect(status()).toBe('page 1');
-
-    rerender(<Fixture value={connection(5)} loadNext={loadNext} />);
-    await act(async () => {
-      calls[0].resolve();
-    });
-    expect(names()).toEqual(['Ada', 'Ben']);
-    expect(status()).toBe('page 1');
   });
 
   it('lists every page once the connection has no next page', () => {
