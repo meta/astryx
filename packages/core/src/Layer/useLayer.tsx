@@ -43,6 +43,7 @@ import {
   currentGestureHasClicked,
   isPressInFlight,
   isReleaseInFlight,
+  isReleaseWithoutClick,
   listenForGestures,
 } from './gestureCounter';
 import {resolveLayerPortalTarget} from './layerHost';
@@ -2359,11 +2360,10 @@ function useLayerImplementation(
     dismissedTriggerRef.current = triggerRef.current;
     const view = doc.defaultView;
     let forgetTimer: number | null = null;
-    let releaseTimer: number | null = null;
-    // A dismissing press that composes no click (a drag off the layer, a
-    // cancelled touch) never reaches scheduleForget. So its end also forgets
-    // the dismissal: a cancelled pointer at once, a release that brings no
-    // click at the next task, as for the release in gestureCounter.
+    // A dismissing press that composes no click (a cancelled touch, a touch
+    // that travels too far for a tap) never reaches scheduleForget. So its
+    // end forgets the dismissal. Any other release keeps it until its click,
+    // which can come later than the next task.
     const forgetWithoutClick = () => {
       if (
         forgetDismissalRef.current === forget &&
@@ -2373,21 +2373,11 @@ function useLayerImplementation(
         forget();
       }
     };
-    const forgetAfterRelease = () => {
-      if (view) {
-        releaseTimer = view.setTimeout(() => {
-          releaseTimer = null;
-          forgetWithoutClick();
-        }, 0);
-      }
-    };
     let stopPressEnd = () => {};
     const onPressEnd = (event: PointerEvent) => {
       stopPressEnd();
-      if (event.type === 'pointercancel') {
+      if (event.type === 'pointercancel' || isReleaseWithoutClick()) {
         forgetWithoutClick();
-      } else {
-        forgetAfterRelease();
       }
     };
     const forget = () => {
@@ -2395,10 +2385,6 @@ function useLayerImplementation(
       dismissedTriggerRef.current = null;
       doc.removeEventListener('click', scheduleForget, true);
       stopPressEnd();
-      if (releaseTimer !== null) {
-        view?.clearTimeout(releaseTimer);
-        releaseTimer = null;
-      }
       if (forgetTimer !== null) {
         view?.clearTimeout(forgetTimer);
         forgetTimer = null;
@@ -2422,8 +2408,10 @@ function useLayerImplementation(
       }
     };
     doc.addEventListener('click', scheduleForget, true);
+    forgetDismissalRef.current = forget;
     // A dismissal after the press ended, with its click not yet come (the
-    // engines that close before the click), stays until that click.
+    // engines that close before the click), stays until that click, unless
+    // the release brings none.
     if (isPressInFlight() && view) {
       const stops = [
         subscribeInput(view, 'pointerup', onPressEnd),
@@ -2434,10 +2422,9 @@ function useLayerImplementation(
           stop();
         }
       };
-    } else if (isReleaseInFlight()) {
-      forgetAfterRelease();
+    } else if (isReleaseInFlight() && isReleaseWithoutClick()) {
+      forgetWithoutClick();
     }
-    forgetDismissalRef.current = forget;
   }, []);
   // A press outside is absorbed as the browser's own light dismiss is: the
   // click of that press must not reopen the layer it closed.

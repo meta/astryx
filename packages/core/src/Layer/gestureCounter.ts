@@ -10,7 +10,8 @@
  * @output Exports the gesture identity, the element the input in hand landed
  *   on (currentInputTarget), whether its click has run, whether a
  *   press is down or being released (afterRelease runs a callback once that
- *   release is handled), the press claims (claimPress,
+ *   release is handled), whether that release brings no click
+ *   (isReleaseWithoutClick), the press claims (claimPress,
  *   claimContextMenuPress), counting in another document (listenForGestures),
  *   and the touch tap recognizer (useTapRecognizer, TOUCH_POINTER_TYPES)
  * @position Internal to the package, not exported. useLayer reads it to tell
@@ -32,6 +33,7 @@ import {useEffect, useState} from 'react';
 import {subscribeInput} from '../utils/inputStream';
 import {sharedState} from '../utils/sharedRealm';
 import {clearTouchEndMark, isTouchEndCancelled} from '../utils/touchEndMark';
+import {UIKIT_TAP} from '../motion/uikit/gestures';
 
 const state = sharedState('layer/gesture-counter/state', 1, () => ({
   gesture: 0,
@@ -46,6 +48,9 @@ const state = sharedState('layer/gesture-counter/state', 1, () => ({
   isDispatchingRelease: false,
   // The pointer type of the release in flight.
   releasingPointerType: '',
+  // Where the press in flight landed, and how far its release ended from it.
+  pressPoint: null as {x: number; y: number} | null,
+  releaseTravel: 0,
   claimedPress: null as {
     layer: HTMLElement;
     pointerId: number;
@@ -83,6 +88,12 @@ function ensureFields(): void {
   if (state.inputEvent === undefined) {
     state.inputEvent = null;
   }
+  if (state.pressPoint === undefined) {
+    state.pressPoint = null;
+  }
+  if (state.releaseTravel === undefined) {
+    state.releaseTravel = 0;
+  }
 }
 
 // The input in hand counts for as long as its own dispatch runs, which
@@ -110,6 +121,7 @@ function startPress(event: PointerEvent) {
   clearTouchEndMark();
   advance(event);
   state.pressPointerId = event.pointerId;
+  state.pressPoint = {x: event.clientX, y: event.clientY};
   const view = event.view ?? document.defaultView;
   if (state.unsubscribePress != null || view == null) {
     return;
@@ -132,6 +144,13 @@ function endPress(event: PointerEvent) {
     const gesture = state.gesture;
     state.releasingGesture = gesture;
     state.releasingPointerType = event.pointerType;
+    state.releaseTravel =
+      state.pressPoint == null
+        ? 0
+        : Math.hypot(
+            event.clientX - state.pressPoint.x,
+            event.clientY - state.pressPoint.y,
+          );
     state.isDispatchingRelease = true;
     // A release that brings no click (a touch whose touchend was cancelled)
     // ends at the next task.
@@ -301,6 +320,27 @@ export function afterRelease(doc: Document, callback: () => void): () => void {
     clearTimeout(timer);
   }
   return cancel;
+}
+
+/**
+ * Whether the release in flight brings no click: a touch or pen release that
+ * ended further from where it landed than a tap may travel, or a touch whose
+ * touchend the click guard cancels. Any other release can bring its click
+ * later than the next task, as a touch's click does in iOS Safari.
+ */
+export function isReleaseWithoutClick(): boolean {
+  listen();
+  if (
+    state.releasingGesture === null ||
+    state.releasingGesture !== state.gesture ||
+    !TOUCH_POINTER_TYPES.has(state.releasingPointerType)
+  ) {
+    return false;
+  }
+  return (
+    state.releaseTravel > UIKIT_TAP.allowableMovement.value ||
+    (state.releasingPointerType === 'touch' && isTouchEndCancelled())
+  );
 }
 
 /** Whether a press is down, its release not yet seen by the page. */
