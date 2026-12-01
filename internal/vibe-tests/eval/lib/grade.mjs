@@ -127,14 +127,6 @@ async function axeCounts(page) {
 const FONT_TIMEOUT_MS = 3000;
 
 /**
- * The failure of a run whose font did not load. It is a failure of the grading
- * environment, not of the generated UI, so its name carries an `(environment: …)`
- * note, which the report counts apart (report.mjs `isEnvironmentFailure`).
- */
-export const FONT_HOST_UNAVAILABLE =
-  'font (environment: font host unavailable)';
-
-/**
  * Playwright refuses to abort a route that another handler already answered.
  * That refusal is expected. Aborting, continuing or fulfilling a route whose
  * page, context or browser has closed resolves without an error, but a fetch
@@ -308,14 +300,14 @@ async function probeInBrowser({browser, url, task, outDir, routeLog}) {
 
 /**
  * Pass means: the type check and the build exit 0, Playwright continues,
- * fulfills or aborts every request as the grader routes it, the font host
- * answers every allowed font request, every probe step passes, and the page
- * throws no uncaught error. The arm's own commands decide the first two, so a
- * broken config cannot pass by printing nothing. A run whose font fetch failed
- * renders without that font, so its screenshots do not compare like with like.
- * It is an environment failure even when a probe step failed too, because the
- * missing font can cause that step to fail. An abort that Playwright refused
- * because the route was already answered is recorded and fails nothing.
+ * fulfills or aborts every request as the grader routes it, every probe step
+ * passes, and the page throws no uncaught error. The arm's own commands decide
+ * the first two, so a broken config cannot pass by printing nothing. A font
+ * request whose fetch failed is kept in `fontFailures` as evidence for the
+ * screenshots, and decides nothing: only a run that passes the build reaches
+ * the font host, so a verdict from it would lower the pass rate of the arm
+ * that loads web fonts. An abort that Playwright refused because the route was
+ * already answered is recorded and fails nothing.
  */
 export async function gradeWorkspace({workspace, arm, task, browser, outDir}) {
   fs.mkdirSync(outDir, {recursive: true});
@@ -362,14 +354,11 @@ export async function gradeWorkspace({workspace, arm, task, browser, outDir}) {
     await server.close();
   }
   // A route handler's error reaches no caller, so the grade reads the route
-  // log here, also after a probe that threw. A grade with both a route failure
-  // and a font failure fails as `route`, so it counts in the pass rates: the
-  // route failure is the grader's own, not the font host's.
+  // log here, also after a probe that threw.
   grade.fontFailures = routeLog.fontFailures;
   grade.routeFailures = routeLog.routeFailures;
   grade.alreadyHandledAborts = routeLog.alreadyHandledAborts;
   if (grade.routeFailures.length > 0) grade.failure ??= 'route';
-  if (grade.fontFailures.length > 0) grade.failure ??= FONT_HOST_UNAVAILABLE;
   if (thrown !== null) {
     grade.failure ??= 'browser';
     grade.browserError = String(safeFetchError(thrown.error));

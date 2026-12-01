@@ -2,7 +2,7 @@
 
 /**
  * @file Aggregates run records into pass rates with intervals and a report.
- *   Environment failures are counted apart and left out of the pass rates.
+ *   Runs whose fonts did not load are counted apart, and their grades stand.
  * @input run records written by the runner
  * @output summary.json, report.md, and report.html in the run directory
  * @position Last step of a run; also runs alone with --report-only
@@ -16,36 +16,23 @@ const percent = value => (value === null ? 'n/a' : `${(value * 100).toFixed(0)}%
 const interval = ({low, high}) => (low === null ? 'n/a' : `${percent(low)}–${percent(high)}`);
 const money = value => (value === null || value === undefined ? 'n/a' : `$${value.toFixed(2)}`);
 
-/** Whether a failure is the grading environment's, not the generated UI's: its name ends with an `(environment: …)` note. */
-export function isEnvironmentFailure(failure) {
-  return /\(environment: [^)]+\)$/.test(failure ?? '');
-}
-
 export function summarizeRecords(records, armIds, taskIds, spentUsd) {
   const graded = records.filter(record => record.status === 'graded');
-  // A run that failed because of its environment shows nothing about its arm, so the pass rates leave it out.
-  const comparable = graded.filter(record => !isEnvironmentFailure(record.failure));
   const arms = {};
   for (const armId of armIds) {
     const mine = graded.filter(record => record.arm === armId);
-    const compared = comparable.filter(record => record.arm === armId);
-    const passes = compared.filter(record => record.passed).length;
+    const passes = mine.filter(record => record.passed).length;
     const failures = {};
-    for (const record of compared) {
+    for (const record of mine) {
       if (!record.passed) failures[record.failure] = (failures[record.failure] ?? 0) + 1;
     }
-    const environmentFailures = {};
-    for (const record of mine) {
-      if (isEnvironmentFailure(record.failure)) {
-        environmentFailures[record.failure] = (environmentFailures[record.failure] ?? 0) + 1;
-      }
-    }
     arms[armId] = {
-      runs: compared.length,
+      runs: mine.length,
       passes,
-      ...wilsonInterval(passes, compared.length),
+      ...wilsonInterval(passes, mine.length),
       failures,
-      environmentFailures,
+      // Only a run that passes the build reaches the font host, so a run whose fonts did not load keeps its grade, and is counted apart.
+      fontLosses: mine.filter(record => (record.grade?.fontFailures?.length ?? 0) > 0).length,
       costUsd: summarize(mine.map(record => record.agent?.costUsd)),
       turns: summarize(mine.map(record => record.agent?.turns)),
       agentSeconds: summarize(mine.map(record => (record.agent?.durationMs ?? NaN) / 1000)),
@@ -63,7 +50,7 @@ export function summarizeRecords(records, armIds, taskIds, spentUsd) {
   for (const taskId of taskIds) {
     tasks[taskId] = {};
     for (const armId of armIds) {
-      const mine = comparable.filter(record => record.arm === armId && record.task === taskId);
+      const mine = graded.filter(record => record.arm === armId && record.task === taskId);
       tasks[taskId][armId] = {passes: mine.filter(record => record.passed).length, runs: mine.length};
     }
   }
@@ -114,12 +101,8 @@ export function renderMarkdown(meta, summary) {
   }
   const notGraded = Object.entries(summary.notGraded).map(([status, count]) => `${status} ${count}`);
   if (notGraded.length > 0) lines.push('', `Not graded and not in the pass rates: ${notGraded.join(', ')}. See records.`);
-  const environment = armIds.flatMap(armId =>
-    Object.entries(summary.arms[armId].environmentFailures ?? {}).map(([reason, count]) => `${armId} ${reason} ${count}`),
-  );
-  if (environment.length > 0) {
-    lines.push('', `Environment failures, not failures of the generated UI and not in the pass rates: ${environment.join(', ')}. See records.`);
-  }
+  const fontLosses = armIds.filter(armId => summary.arms[armId].fontLosses > 0).map(armId => `${armId} ${summary.arms[armId].fontLosses}`);
+  if (fontLosses.length > 0) lines.push('', `Runs whose fonts did not load, graded as they ran: ${fontLosses.join(', ')}. See records.`);
   // The audit cannot see every read, so a person reviews each run that named a path outside.
   if (summary.warned.length > 0) lines.push('', `Audit warnings to review (${summary.warned.length} runs): ${summary.warned.join(', ')}.`);
   // The agents that run at the same time share the system temp folder, so a file one agent puts there another can read.

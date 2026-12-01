@@ -100,10 +100,6 @@ and axe counts show them. A result passes only if all of these checks hold:
   own theme font.
 - Playwright continues, fulfills or aborts each request as the grader routes
   it. Otherwise the failure is `route`.
-- The font host answers each allowed font request. Otherwise the failure is
-  `font (environment: font host unavailable)`: the page renders without its
-  font, so its screenshots do not compare like with like. It is a failure of
-  the grading environment, not of the app.
 - The page throws no uncaught error, at desktop or phone size.
 
 Runs are graded while other runs build and other agents work, but their
@@ -112,10 +108,13 @@ Each step waits at most 5 seconds, so a step that waits on another run's probe
 would fail for a reason outside the app.
 
 The grader also records screenshots (desktop 1280×800 before and after the
-probe, phone 390×844), axe WCAG 2 A/AA counts, console errors, and each font
-abort that Playwright refused because the route was already answered. Those are
-evidence only and never change pass or fail. An error that the grade keeps has
-no Playwright call log, because a call log can list request headers.
+probe, phone 390×844), axe WCAG 2 A/AA counts, console errors, each font
+request whose fetch failed, and each font abort that Playwright refused because
+the route was already answered. Those are evidence only and never change pass
+or fail. Only a run that passes the build reaches the font host, so a verdict
+from a failed font would lower the pass rate of the arm that loads web fonts.
+A Playwright error that the grade keeps has no call log, because a call log can
+list request headers.
 
 ## Statistics and cost
 
@@ -124,8 +123,8 @@ pass rate with a 95% Wilson interval, the difference between the arms with a
 Newcombe interval, and passes per task. A difference whose interval contains 0
 is noise. The intervals treat every run as independent, but runs of one task are
 related, so with few tasks the true uncertainty is wider than the report shows.
-A run that failed because of its environment says nothing about its arm, so the
-pass rates leave it out, and the report counts those runs apart.
+Every graded run counts in the pass rates, and the report counts apart the runs
+whose fonts did not load.
 
 `--budget-usd` caps the total. A run starts only if the money spent, plus the
 per-run cap (`--run-budget-usd`) of every run in flight, plus its own cap, stays
