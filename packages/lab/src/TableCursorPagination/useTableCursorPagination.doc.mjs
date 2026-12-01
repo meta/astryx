@@ -20,7 +20,7 @@ export default {
       name: 'resetKey',
       type: 'unknown',
       description:
-        'Any value, compared with Object.is. When it changes, the hook forgets its cursors and loads the first page again. Until that page arrives, the controls show page 1 with Previous and Next disabled. Derive it from the sort and filter state that loadPage reads, as a string or a stable object rather than a new array on each render.',
+        'Any value, compared with Object.is. When it changes, the hook forgets its cursors and loads the first page again. Until that page arrives, the controls show page 1 with Previous and Next disabled. If that page fails, the earlier rows stay on screen beside error until retry loads it. Derive it from the sort and filter state that loadPage reads, as a string or a stable object rather than a new array on each render.',
     },
     {
       name: 'pageSize',
@@ -33,7 +33,7 @@ export default {
       name: 'pagination',
       type: "Omit<UseTablePaginationConfig, 'page' | 'onPageChange' | 'totalItems' | 'totalPages' | 'hasMore' | 'pageSize' | 'position'> & {position?: 'below' | 'above' | 'both'}",
       description:
-        'Display options for the pagination controls, the same that useTablePagination takes, such as variant, position, label, pageSizeOptions and onPageSizeChange. The hook supplies the page, the page count and the next-page state, and draws the controls with Pagination, so position cannot be none.',
+        'Display options for the pagination controls, the same that useTablePagination takes, such as variant, position, label, pageSizeOptions and onPageSizeChange. The hook supplies the page, the page count and the next-page state, and draws the controls with Pagination, so position cannot be none. A pick in the pageSizeOptions selector calls onPageSizeChange; when pageSize changes, the hook loads page 1 at the new size, once.',
     },
     {
       name: 'formatLoadingLabel',
