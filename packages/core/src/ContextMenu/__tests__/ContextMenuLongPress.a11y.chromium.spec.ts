@@ -6,8 +6,9 @@
  *   in a built Storybook, and CDP touch input.
  * @output Real-engine proof that the long press that opens a context menu
  *   does not close it as the finger lifts, and that a tap outside still does.
- *   Under the touch model the lift sends no click. Under today's long press
- *   (`presentation="popover"`) its click arrives and acts on nothing.
+ *   The lift sends no click, under the touch model and under today's long
+ *   press (`presentation="popover"`). The click that a finger held on the page
+ *   sends at its lift, which the same steps record, is the positive control.
  * @position Run with `pnpm test:a11y-contract`; jsdom cannot produce the
  *   compatibility mouse events a real browser sends after a touch.
  */
@@ -192,9 +193,8 @@ test('under the touch model, the long press that opens the menu leaves it open a
   expect(beforeOutsideTap(entries)).toEqual({clicks: 0, isMenuOpen: true});
 });
 
-// The positive control: the same steps see the click that follows today's
-// long press, so the check above can fail.
-test('with presentation="popover", the click that follows the long press arrives before the outside tap and leaves the menu open', async ({
+// Today's long press cancels its lift too, once it has opened the menu.
+test('with presentation="popover", today’s long press leaves the menu open as the finger lifts, and the lift sends no click', async ({
   page,
 }) => {
   const entries = await holdLiftThenTapOutside(
@@ -202,7 +202,43 @@ test('with presentation="popover", the click that follows the long press arrives
     POPOVER_STORY,
     'Hold for actions',
   );
-  expect(beforeOutsideTap(entries)).toEqual({clicks: 1, isMenuOpen: true});
+  expect(beforeOutsideTap(entries)).toEqual({clicks: 0, isMenuOpen: true});
+});
+
+// The positive control: the same steps record the click that a finger held as
+// long on the page sends at its lift, where no menu claims it, so the checks
+// above can fail.
+test('a finger held on the page away from the trigger sends its click at the lift, before the outside tap', async ({
+  page,
+}) => {
+  const cdp = await touchCdp(page);
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=${POPOVER_STORY}&viewMode=story`,
+  );
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{x: 4, y: 4, id: 1}],
+  });
+  // As long as the hold that opens the menu above, which opens nothing here.
+  await page.waitForTimeout(800);
+  await recordInput(page);
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchEnd',
+    touchPoints: [],
+  });
+  await nextFrame(page);
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{x: 5, y: 5, id: 2}],
+  });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchEnd',
+    touchPoints: [],
+  });
+  expect(beforeOutsideTap(await recordedInput(page))).toEqual({
+    clicks: 1,
+    isMenuOpen: false,
+  });
 });
 
 test('a mouse press outside closes a right-click menu', async ({page}) => {
