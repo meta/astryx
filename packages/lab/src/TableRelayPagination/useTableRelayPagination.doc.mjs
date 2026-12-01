@@ -101,7 +101,7 @@ export default {
       {
         guidance: false,
         description:
-          'Do not call loadNext yourself for this table. The hook asks for one page of edges at a time.',
+          'Do not call loadNext yourself for this table. The hook asks for the edges that the requested page lacks.',
       },
     ],
   },
