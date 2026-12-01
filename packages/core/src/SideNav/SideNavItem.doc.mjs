@@ -105,7 +105,7 @@ export const docs = {
       type: 'boolean | { defaultIsCollapsed?: boolean, isCollapsed?: boolean, onCollapsedChange?: (isCollapsed: boolean) => void }',
       description:
         'Whether nested children expand and collapse. An item with children is collapsible unless this is false, which keeps the children shown. Pass an object to start collapsed (defaultIsCollapsed) or to control the state (isCollapsed with onCollapsedChange). In an expanded rail, with href or onClick, the label navigates or runs onClick, and a separate chevron button expands and collapses the children; without either, clicking the row toggles them.',
-      default: 'true',
+      default: 'false',
     },
     {
       name: 'size',
@@ -186,7 +186,7 @@ export const docsZh = {
       type: 'boolean | { defaultIsCollapsed?: boolean, isCollapsed?: boolean, onCollapsedChange?: (isCollapsed: boolean) => void }',
       description:
         '嵌套子项是否可以展开和折叠。带子项的项目默认可折叠；传 false 则始终显示子项。传对象可设置初始折叠（defaultIsCollapsed）或受控状态（isCollapsed 配合 onCollapsedChange）。导航栏展开时，若设置了 href 或 onClick，标签负责导航或调用 onClick，由单独的箭头按钮展开和折叠子项；两者都没有时，点击整行即可切换。',
-      default: 'true',
+      default: 'false',
     },
     {
       name: 'size',

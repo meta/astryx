@@ -488,7 +488,7 @@ export interface SideNavItemProps extends BaseProps<HTMLElement> {
    * runs `onClick`, and a separate chevron button expands and collapses the
    * children. Without either, clicking the row toggles them.
    *
-   * @default true
+   * @default false
    */
   collapsible?:
     | boolean
