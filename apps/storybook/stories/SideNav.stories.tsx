@@ -13,7 +13,6 @@ import {
 import {Badge} from '@astryxdesign/core/Badge';
 import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
-import {ListItem} from '@astryxdesign/core/List';
 import {MoreMenu} from '@astryxdesign/core/MoreMenu';
 import {NavIcon} from '@astryxdesign/core/NavIcon';
 import {NavHeadingMenu, NavHeadingMenuItem} from '@astryxdesign/core/NavMenu';
@@ -168,12 +167,12 @@ export const WithHeaderMenu: Story = {
           heading="Product Name"
           subheading="Business Account"
           menu={
-            <>
-              <ListItem label="Personal Account" href="#" />
-              <ListItem label="Acme Corp" href="#" />
-              <ListItem label="Add account" href="#" />
-              <ListItem label="Sign out" href="#" />
-            </>
+            <NavHeadingMenu>
+              <NavHeadingMenuItem label="Personal Account" href="#" />
+              <NavHeadingMenuItem label="Acme Corp" href="#" />
+              <NavHeadingMenuItem label="Add account" href="#" />
+              <NavHeadingMenuItem label="Sign out" href="#" />
+            </NavHeadingMenu>
           }
         />
       }>
@@ -206,11 +205,11 @@ export const SuiteHeader: Story = {
           heading="Product Name"
           headingHref="/product"
           menu={
-            <>
-              <ListItem label="Analytics" href="#" />
-              <ListItem label="Commerce" href="#" />
-              <ListItem label="Team Hub" href="#" />
-            </>
+            <NavHeadingMenu>
+              <NavHeadingMenuItem label="Analytics" href="#" />
+              <NavHeadingMenuItem label="Commerce" href="#" />
+              <NavHeadingMenuItem label="Team Hub" href="#" />
+            </NavHeadingMenu>
           }
         />
       }>
@@ -624,10 +623,10 @@ export const HeaderEndContentWithMenu: Story = {
           subheading="Business Account"
           headerEndContent={<Badge label="New" variant="info" />}
           menu={
-            <>
-              <ListItem label="Switch Account" href="#" />
-              <ListItem label="Sign Out" href="#" />
-            </>
+            <NavHeadingMenu>
+              <NavHeadingMenuItem label="Switch Account" href="#" />
+              <NavHeadingMenuItem label="Sign Out" href="#" />
+            </NavHeadingMenu>
           }
         />
       }>
