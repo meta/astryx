@@ -18,7 +18,7 @@ import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
-export const CI_CEILING = 90;
+export const CI_CEILING = 120;
 // Below this many API calls left this hour, a run starts rather than spend
 // the budget every job shares.
 export const BUDGET_FLOOR = 1500;
