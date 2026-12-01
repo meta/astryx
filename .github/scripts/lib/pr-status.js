@@ -146,12 +146,15 @@ function locCell(head, base, baseMeasured = true) {
 
 /**
  * One mark per browser suite, always in the order Visual · A11y · RTL: ✓
- * passed, ✗ failed or changed (its shots are in the visual section), — did
- * not run for this component. A passing accessibility result whose only
- * violations are in the baseline says how many: `✓ (2 baselined)`.
+ * passed, ✗ failed (something needs a fix), Δ changed (its shots are in the
+ * visual section, for review), — did not run for this component. A passing
+ * accessibility result whose only violations are in the baseline says how
+ * many: `✓ (2 baselined)`.
  */
 const CHECK_SUITES = ['visual', 'a11y', 'rtl'];
-const MARK = {pass: '✓', fail: '✗', changed: '✗'};
+const MARK = {pass: '✓', fail: '✗', changed: 'Δ'};
+const CHECKS_LEGEND =
+  '✓ passed · ✗ needs a fix · Δ changed, for review in the shots below · — did not run';
 
 function checksCell(results, {a11yBaselined = 0} = {}) {
   return CHECK_SUITES.map(id => {
@@ -335,6 +338,7 @@ function buildComponentTable({
   const visible = rows.slice(0, VISIBLE_ROWS);
   const rest = rows.slice(VISIBLE_ROWS);
   let out = `### Modified components\n\n${header}${visible.map(line).join('\n')}\n\n`;
+  if (checks) out += `${CHECKS_LEGEND}\n\n`;
   if (rest.length > 0)
     out += `<details>\n<summary>${rest.length} more component${rest.length === 1 ? '' : 's'}</summary>\n\n${header}${rest.map(line).join('\n')}\n\n</details>\n\n`;
   return out;
