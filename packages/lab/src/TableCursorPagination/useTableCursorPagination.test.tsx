@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {act, fireEvent, render, screen, within} from '@testing-library/react';
-import {StrictMode} from 'react';
+import userEvent from '@testing-library/user-event';
+import {StrictMode, useState} from 'react';
 import {renderToString} from 'react-dom/server';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {Table, type TableColumn} from '@astryxdesign/core/Table';
@@ -424,6 +425,42 @@ describe('useTableCursorPagination', () => {
     expect(status()).toBe('page 1');
     await clickNext();
     expect(requests[4].request.cursor).toBe('z2');
+  });
+
+  it('loads page 1 once, at the new size, when a person picks a page size', async () => {
+    const user = userEvent.setup();
+    const {loadPage, requests} = createLoader();
+    function Sized() {
+      const [pageSize, setPageSize] = useState(2);
+      const pagination = useTableCursorPagination<Row, string>({
+        loadPage,
+        pageSize,
+        pagination: {pageSizeOptions: [2, 4], onPageSizeChange: setPageSize},
+        formatLoadingLabel: number => `Loading page ${number}`,
+      });
+      return (
+        <Table
+          data={pagination.data}
+          columns={columns}
+          idKey="id"
+          aria-label="Orders"
+          plugins={{pagination: pagination.plugin}}
+        />
+      );
+    }
+    render(<Sized />);
+    await settle(requests[0], page(['Ada', 'Ben'], 'c2'));
+
+    await user.click(screen.getByRole('combobox', {name: 'Items per page'}));
+    await user.click(
+      await screen.findByRole('option', {name: '4', hidden: true}),
+    );
+
+    expect(requests).toHaveLength(2);
+    expect(requests[1].request.pageSize).toBe(4);
+    expect(requests[1].request.cursor).toBeNull();
+    await settle(requests[1], page(['Ada', 'Ben', 'Cy', 'Di'], 'c5'));
+    expect(names()).toEqual(['Ada', 'Ben', 'Cy', 'Di']);
   });
 
   it('starts again from the first page when the page size changes', async () => {

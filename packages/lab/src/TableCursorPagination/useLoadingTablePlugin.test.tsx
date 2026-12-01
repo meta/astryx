@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {act, fireEvent, render, screen, within} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {
   Table,
@@ -121,6 +122,32 @@ describe('useLoadingTablePlugin', () => {
     expect(holder).not.toBeNull();
     expect(getComputedStyle(holder!).position).toBe('absolute');
     expect(holder?.parentElement?.tagName).toBe('DIV');
+  });
+
+  it('reports a page-size pick as the new size only, without a page change', async () => {
+    const user = userEvent.setup();
+    const onPageChange = vi.fn();
+    const onPageSizeChange = vi.fn();
+    render(
+      <Fixture
+        onPageChange={onPageChange}
+        pagination={{pageSizeOptions: [2, 4], onPageSizeChange}}
+      />,
+    );
+
+    await user.click(screen.getByRole('combobox', {name: 'Items per page'}));
+    await user.click(
+      await screen.findByRole('option', {name: '4', hidden: true}),
+    );
+
+    expect(onPageSizeChange.mock.calls).toEqual([[4]]);
+    expect(onPageChange).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', {name: 'Go to previous page'}),
+      );
+    });
+    expect(onPageChange.mock.calls).toEqual([[1]]);
   });
 
   it('ignores a page change while a page loads', () => {
