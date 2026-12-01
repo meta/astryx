@@ -939,6 +939,104 @@ test("past the maximum the zoom gives way by UIKit's law and settles about the l
   expect(await pageScale(page)).toBe(1);
 });
 
+for (const key of ['0', '-']) {
+  test(`the ${key} key pressed while a finger holds the zoomed photo returns it to the fitted size`, async ({
+    page,
+  }) => {
+    const {driver, photo, stage, state} = await openViewer(page);
+    const before = await state();
+    const centre = {
+      x: before.stage.x + before.stage.width / 2,
+      y: before.stage.y + before.stage.height / 2,
+    };
+    await driver.play(doubleTap(centre), DOUBLE_TAP);
+    await expect.poll(async () => (await state()).scale).toBeGreaterThan(1.5);
+    await waitForRest(photo);
+    await stage.focus();
+    // A finger holds a pan on the zoomed photo while the key is pressed.
+    const finger = await driver.press(centre);
+    for (const dx of [-8, -16, -24, -32]) {
+      await finger.move({x: centre.x + dx, y: centre.y});
+    }
+    await page.keyboard.press(key);
+    await finger.lift();
+    await waitForRest(photo);
+    const after = await state();
+    expect(after.scale).toBeCloseTo(1, 3);
+    expect(after.x).toBeCloseTo(0, 1);
+    expect(after.y).toBeCloseTo(0, 1);
+    await expect(stage).toHaveAttribute('aria-pressed', 'false');
+  });
+}
+
+test('the 0 key pressed during a pinch from the fitted size returns the photo to the fitted size', async ({
+  page,
+}) => {
+  const {driver, photo, stage, state} = await openViewer(page);
+  const before = await state();
+  const centre = {
+    x: before.stage.x + before.stage.width / 2,
+    y: before.stage.y + before.stage.height / 2,
+  };
+  await stage.focus();
+  // Two fingers spread about a still centre, rest, and lift together, so no
+  // finger is left down to pan after the pinch ends.
+  const played = driver.play(
+    pinch({
+      center: centre,
+      fromDistance: 80,
+      toDistance: 240,
+      durationMs: 300,
+      restMs: 1500,
+    }),
+  );
+  await expect.poll(async () => (await state()).scale).toBeGreaterThan(1.5);
+  await page.keyboard.press('0');
+  await played;
+  await waitForRest(photo);
+  const after = await state();
+  expect(after.scale).toBeCloseTo(1, 3);
+  expect(after.x).toBeCloseTo(0, 1);
+  expect(after.y).toBeCloseTo(0, 1);
+  await expect(stage).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('the 0 key pressed during a pinch past the maximum returns the photo to the fitted size as the fingers lift one by one', async ({
+  page,
+}) => {
+  // A 600 × 400 photo has a low maximum, so one pinch passes it.
+  const {driver, photo, stage, state} = await openViewer(page, {
+    width: 600,
+    height: 400,
+  });
+  const before = await state();
+  const centre = {x: 220, y: before.stage.y + before.stage.height / 2};
+  await stage.focus();
+  // The fingers spread past the maximum, and their centre moves, so a pan
+  // runs with the pinch.
+  const left = await driver.press({x: centre.x - 35, y: centre.y}, {id: 0});
+  const right = await driver.press({x: centre.x + 35, y: centre.y}, {id: 1});
+  for (const [d, shift] of [
+    [70, 8],
+    [110, 16],
+    [140, 24],
+    [165, 30],
+  ]) {
+    await left.move({x: centre.x - d + shift, y: centre.y});
+    await right.move({x: centre.x + d + shift, y: centre.y});
+  }
+  await page.keyboard.press('0');
+  await right.lift();
+  await left.move({x: centre.x - 165 + 34, y: centre.y});
+  await left.lift();
+  await waitForRest(photo);
+  const after = await state();
+  expect(after.scale).toBeCloseTo(1, 3);
+  expect(after.x).toBeCloseTo(0, 1);
+  expect(after.y).toBeCloseTo(0, 1);
+  await expect(stage).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('a double tap zooms until the photo fills the screen, about the tapped point', async ({
   page,
 }, testInfo) => {
