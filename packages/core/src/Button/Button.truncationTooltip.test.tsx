@@ -16,6 +16,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {Button} from './Button';
 import {useRef} from 'react';
 import {Tooltip} from '../Tooltip/Tooltip';
+import {useTooltip} from '../Tooltip/useTooltip';
 import {ToggleButton} from '../ToggleButton/ToggleButton';
 // Loaded up front, so the tooltip renders at once.
 
@@ -294,6 +295,45 @@ describe('Button label truncation tooltip', () => {
       expect(tooltips[0]).toHaveTextContent(LABEL);
     });
   }
+
+  it('lets a describing useTooltip attached through interactionRef take precedence', async () => {
+    restore = withOverflow(true);
+    const realMatches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+      this: Element,
+      selector: string,
+    ) {
+      return selector === ':focus-visible'
+        ? true
+        : realMatches.call(this, selector);
+    });
+    function Hooked() {
+      const tooltip = useTooltip({delay: 0});
+      return (
+        <>
+          <Button
+            ref={tooltip.interactionRef}
+            aria-describedby={tooltip.describedBy || undefined}
+            label={LABEL}
+          />
+          {tooltip.renderTooltip('Saves your draft')}
+        </>
+      );
+    }
+    render(<Hooked />);
+    const button = screen.getByRole('button', {name: LABEL});
+    act(() => {
+      button.focus();
+    });
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 600));
+    });
+    expect(
+      screen
+        .queryAllByRole('tooltip', {hidden: true})
+        .filter(el => el.textContent === LABEL),
+    ).toHaveLength(0);
+  });
 
   it("shows the cut label again after a caller's anchored Tooltip unmounts", async () => {
     restore = withOverflow(true);

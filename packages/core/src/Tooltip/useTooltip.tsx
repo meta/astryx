@@ -946,6 +946,12 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       }
       detachTriggerRef.current?.();
       const latest = () => handlersRef.current;
+      // A describing tooltip records its trigger. The cut-label check reads
+      // that record, because a tooltip that repeats the name sets no
+      // aria-describedby.
+      const unregisterTrigger = describes
+        ? registerTooltipTrigger(el, () => handlersRef.current.isEnabled)
+        : null;
       // `pointerenter` runs before the synthesized `mouseenter` a tap produces,
       // which is what lets the hover path know it is looking at a finger.
       const onPointerEnter = (e: PointerEvent) =>
@@ -1033,6 +1039,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         if (detachTriggerRef.current === detach) {
           detachTriggerRef.current = null;
         }
+        unregisterTrigger?.();
         el.removeEventListener('pointerenter', onPointerEnter);
         el.removeEventListener('mouseenter', onMouseEnter);
         el.removeEventListener('pointermove', onPointerMove);
@@ -1058,37 +1065,23 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       detachTriggerRef.current = detach;
       return detach;
     },
-    [handlersRef, settleDetach, syncMouseMoveHold],
+    [handlersRef, settleDetach, syncMouseMoveHold, describes],
   );
 
-  // Combined ref - shorthand for calling both positionRef and interactionRef.
-  // A describing tooltip records its trigger. The cut-label check reads that
-  // record, because a tooltip that repeats the name sets no aria-describedby.
-  const unregisterTriggerRef = useRef<(() => void) | null>(null);
+  // Combined ref - shorthand for calling both positionRef and interactionRef
   const ref = useCallback(
     (el: HTMLElement | null) => {
       layerRef(el);
       const detachInteraction = interactionRef(el);
-      // A caller that reports `null` by hand (Tooltip) drops the record too.
-      unregisterTriggerRef.current?.();
-      unregisterTriggerRef.current = null;
       if (el == null) {
         return;
       }
-      const unregister = describes
-        ? registerTooltipTrigger(el, () => handlersRef.current.isEnabled)
-        : null;
-      unregisterTriggerRef.current = unregister;
       return () => {
-        if (unregisterTriggerRef.current === unregister) {
-          unregister?.();
-          unregisterTriggerRef.current = null;
-        }
         detachInteraction?.();
         layerRef(null);
       };
     },
-    [layerRef, interactionRef, describes, handlersRef],
+    [layerRef, interactionRef],
   );
 
   // Cleanup on unmount
