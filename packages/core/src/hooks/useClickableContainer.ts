@@ -150,8 +150,16 @@ function belongsToSomethingElse(element: Element): boolean {
   );
 }
 
+// The label's own window can differ (a same-origin iframe, a Picture-in-Picture
+// window), so the check reads the node, not this window's HTMLLabelElement.
+function labelledControl(element: Element): HTMLElement | null {
+  return element.localName === 'label'
+    ? ((element as HTMLLabelElement).control ?? null)
+    : null;
+}
+
 function isControlLabel(element: Element): boolean {
-  return element instanceof HTMLLabelElement && element.control != null;
+  return labelledControl(element) != null;
 }
 
 /**
@@ -176,12 +184,26 @@ export function cancelNestedPress(
     target === event.currentTarget ||
     !hasInteractiveAncestor(target, container) ||
     // The container's own action, such as the control it delegates to: a
-    // press on it activates the container.
-    ownAction?.contains(target) === true
+    // press on it, or on a label that names it, activates the container.
+    ownAction?.contains(target) === true ||
+    isLabelOfOwnAction(target, container, ownAction)
   ) {
     return;
   }
   cancelPress(container);
+}
+
+function isLabelOfOwnAction(
+  target: Element,
+  container: Element,
+  ownAction: Element | null,
+): boolean {
+  if (ownAction == null) {
+    return false;
+  }
+  const label = innermostInteractive(target, container, isControlLabel);
+  const control = label == null ? null : labelledControl(label);
+  return control != null && ownAction.contains(control);
 }
 
 /**
