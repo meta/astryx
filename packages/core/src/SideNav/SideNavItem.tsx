@@ -476,8 +476,7 @@ export interface SideNavItemProps extends BaseProps<HTMLElement> {
    */
   children?: ReactNode;
   /**
-   * Whether nested children expand and collapse. An item with children is
-   * collapsible unless this is `false`, which keeps the children shown.
+   * Enables collapse behavior for items with children.
    *
    * - `true` — collapsible, starts expanded
    * - Object — configured:
