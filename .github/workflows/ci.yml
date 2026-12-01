@@ -219,7 +219,8 @@ jobs:
 
       # A run that a newer run for another head supersedes (a re-run of an
       # older head) stops before it takes room, and the required contexts
-      # fail with the reason, never pass. superseded-runs cancels it.
+      # report pending with the reason (spec:AST-030 FR33), never pass.
+      # superseded-runs cancels it.
       - name: Check the pull request's head
         id: head
         uses: ./.ci-admission/.github/actions/superseded-runs
@@ -390,10 +391,11 @@ jobs:
     steps:
       # CI full is a wait, not a defect (spec:AST-030 FR33). Before the run
       # cancels itself, each required context gets its pending run here. A
-      # required job already running keeps its context pending; one that the
-      # cancel stops before it starts ends cancelled, never skipped. A fork's
-      # token cannot create check runs, so a fork's run skips this; a failed
-      # report still lets the run stop.
+      # required job that started before this report keeps its context
+      # pending; one that the cancel stops before it reports pending, started
+      # or not, ends cancelled, never skipped. A fork's token cannot create
+      # check runs, so a fork's run skips this; a failed report still lets the
+      # run stop.
       - name: Check out the waiting-check action
         id: checkout
         if: github.event.pull_request.head.repo.full_name == github.repository
@@ -776,7 +778,8 @@ jobs:
   # pull request's run into main, from any author, in its first attempt, runs
   # only the fast checks (lint, typecheck): on a push, and when the pull
   # request is opened, reopened or marked ready. The heavy jobs skip, and the
-  # required checks fail with the reason until review passes: at the first
+  # required checks report pending with the reason until review passes
+  # (spec:AST-030 FR33): at the first
   # head whose review and spec gates pass, ci-review-pass.yml runs the run
   # again in full, and so does merge-guard before merge (any later attempt
   # runs everything). A spec-only, docs-only or Lab-only change is never deferred, nor a
@@ -2377,9 +2380,9 @@ jobs:
     permissions:
       contents: read
     steps:
-      # A run CI admission turned away decides no runner either; say so, so the
-      # required check fails with the true reason. Admission skips when the
-      # first wait (room) stopped the run.
+      # A run CI admission turned away decides no runner either; say so, so
+      # this job fails with the true reason, which test reads. Admission skips
+      # when the first wait (room) stopped the run.
       - name: Stop when CI admission refused the run
         if: needs.admission.result == 'failure' || needs.admission.result == 'skipped'
         run: |
