@@ -389,10 +389,11 @@ jobs:
       contents: read
     steps:
       # CI full is a wait, not a defect (spec:AST-030 FR33). Before the run
-      # cancels itself, each required context gets its pending run here, so a
-      # required job that has not started yet never ends its context cancelled.
-      # A fork's token cannot create check runs, so a fork's run skips this; a
-      # failed report still lets the run stop.
+      # cancels itself, each required context gets its pending run here. A
+      # required job already running keeps its context pending; one that the
+      # cancel stops before it starts ends cancelled, never skipped. A fork's
+      # token cannot create check runs, so a fork's run skips this; a failed
+      # report still lets the run stop.
       - name: Check out the waiting-check action
         id: checkout
         if: github.event.pull_request.head.repo.full_name == github.repository
