@@ -49,10 +49,9 @@ person sees or can do.
   runtime whether a typed prop, option or argument was passed or has its
   declared type: no presence check, `typeof`, `Array.isArray` or shape check of
   a typed value, and no stand-in for a missing required value. A typed value
-  that is wrong fails where the code first uses it. Callback props follow
-  `architecture:public-component-api` INV31: a required callback is typed
-  required and called directly, and an optional one is called only when
-  present (DEC-1).
+  that is wrong fails where the code first uses it (DEC-2). Whether a callback
+  prop is required, and so whether the component calls it only when present,
+  is decided for each component in its own record (DEC-1).
 - **FR2 — A runtime check names one of five reasons.** Shipped code checks a
   value at runtime only when one of these holds:
   1. **Browser capability.** The API or CSS feature is outside Baseline in one
@@ -132,14 +131,14 @@ person sees or can do.
 
 ## Decision log
 
-### DEC-1 — Required props are typed required; optional callbacks are skipped when absent
+### DEC-1 — Callback props are decided for each component
 
 **Reference:** `spec:AST-143/DEC-1`
 **Decider:** cixzhang, 2026-11-30
 
-The owner said: "If a prop is required it should be typed to be required; if
-it's actually optional we should skip trying to call it." Required props carry
-the guarantee in their type, and optional callbacks use optional call.
+The owner decided that Core has no shared rule for callback props: each
+component decides whether a callback is required, and its record says so. This
+spec does not add a Core-wide callback rule.
 
 ### DEC-2 — TypeScript is the supported way to build with Astryx
 
