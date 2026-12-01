@@ -167,7 +167,6 @@ export function SideNavSection({
         // screen reader can find (WCAG 2.4.7).
         <span
           inert={shouldHideHeader || undefined}
-          aria-hidden={shouldHideHeader || undefined}
           {...stylex.props(styles.endContent)}>
           {endContent}
         </span>

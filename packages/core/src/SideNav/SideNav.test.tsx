@@ -5002,10 +5002,9 @@ describe('SideNavSection end content while the header is hidden', () => {
       // Still rendered, so the hidden header keeps its layout and content.
       expect(action).toBeInTheDocument();
       expect(action?.closest('[inert]')).not.toBeNull();
-      expect(screen.queryByRole('button', {name: 'Add project'})).toBeNull();
       expect(screen.getByRole('group')).toHaveAccessibleName('Projects');
-      // jsdom ignores `inert` for Tab; SideNavSectionHiddenEndContent.a11y.chromium.spec.ts
-      // proves the tab order in Chromium.
+      // jsdom ignores `inert` for Tab and for roles. The Chromium spec
+      // SideNavSectionHiddenEndContent proves both.
     },
   );
 });
