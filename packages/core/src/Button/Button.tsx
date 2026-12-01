@@ -72,9 +72,12 @@ import {mergeProps} from '../utils/mergeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useTouchHitArea} from '../utils/touchHitArea';
 import {ButtonHitAreaContext} from './buttonHitArea';
+import {createSharedContext} from '../utils/sharedContext';
 import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import type {LinkComponentType} from '../Link/types';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
+import {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
 import {themeProps} from '../utils/themeProps';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
@@ -167,13 +170,17 @@ const styles = stylex.create({
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   pressable: {
+    // An open layer that names this Button as an anchor apart from its
+    // trigger sets the factor to 1 on it (Popover/usePopover.tsx). `initial`
+    // here keeps the factor of a control around this Button out.
+    '--_astryx-press-scale': 'initial',
     transform: {
       default: 'scale(1)',
       // A mouse press. Under a coarse pointer `:active` is not a press (it
       // paints on the touch and outlives a scroll), so the touch press model
       // writes `data-astryx-press` instead; see interactionOverlay.stylex.ts.
       [`:active:where(:not(:disabled,[aria-disabled="true"],${POPUP_OPEN}))`]: {
-        default: 'scale(0.98)',
+        default: 'scale(var(--_astryx-press-scale, 0.98))',
         '@media (pointer: coarse)': 'scale(1)',
         // Under reduced motion a press never scales the button. The overlay
         // alone shows the press.
@@ -183,7 +190,7 @@ const styles = stylex.create({
           'scale(1)',
       },
       [`${PRESSED_ON}:not(${POPUP_OPEN})`]: {
-        default: 'scale(0.98)',
+        default: 'scale(var(--_astryx-press-scale, 0.98))',
         '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
           'scale(1)',
         '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
@@ -198,10 +205,11 @@ const styles = stylex.create({
   },
   // A tracked action's press is painted by its group's tracker alone.
   pressableTracked: {
+    '--_astryx-press-scale': 'initial',
     transform: {
       default: 'scale(1)',
       [`${PRESSED_ON}:not(${POPUP_OPEN})`]: {
-        default: 'scale(0.98)',
+        default: 'scale(var(--_astryx-press-scale, 0.98))',
         '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
           'scale(1)',
         '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
@@ -363,6 +371,18 @@ const variants = stylex.create({
 });
 
 /**
+ * Internal to Core. True where a Core part's Button name already contains its
+ * tooltip text, such as Banner's dismiss button and the field clear button.
+ * The tooltip still shows but adds no description. The package does not
+ * export it.
+ */
+export const ButtonTooltipInNameContext = createSharedContext<boolean>(
+  'ButtonTooltipInNameContext',
+  1,
+  false,
+);
+
+/**
  * Button variant type derived from ButtonVariantMap.
  * Extensible via module augmentation of ButtonVariantMap.
  */
@@ -474,7 +494,9 @@ export interface ButtonProps extends BaseProps<HTMLButtonElement> {
    */
   endContent?: ReactNode;
   /**
-   * Tooltip text shown on hover.
+   * Tooltip text shown on hover, above the button. For another side, rich
+   * content, or control over when it shows, wrap the button in `Tooltip`
+   * instead, without this prop.
    */
   tooltip?: string;
   /**
@@ -695,6 +717,14 @@ function addsNoName(node: ReactNode): boolean {
   return typeof label !== 'string' || label.trim() === '';
 }
 
+function getButtonFocusTarget(node: HTMLSpanElement): HTMLElement | null {
+  const root = node.closest('.astryx-button');
+  const control = node.closest<HTMLElement>(
+    'a,button,[role="link"],[role="button"],[tabindex]',
+  );
+  return control && root?.contains(control) ? control : null;
+}
+
 /**
  * A versatile button component with multiple variants.
  *
@@ -825,6 +855,9 @@ export function Button({
   // When false (default), label is always rendered as visible text.
 
   const LinkComponent = useLinkComponent(as);
+  const contentRef = useFocusAcrossSwap<HTMLSpanElement>(undefined, {
+    getFocusTarget: getButtonFocusTarget,
+  });
 
   // Render as link when href is provided and the button is not TRULY
   // disabled. Disabled links are an accessibility anti-pattern, so a
@@ -996,6 +1029,7 @@ export function Button({
         </span>
       )}
       <span
+        ref={contentRef}
         {...stylex.props(
           styles.contentWrapper,
           // The content wrapper's `::after` carries the touch band, so the
@@ -1059,10 +1093,13 @@ export function Button({
           (addsNoName(icon) && addsNoName(endContent) ? label : undefined));
   // A tooltip that repeats the name adds nothing to the description, so a
   // screen reader does not read the same words twice.
+  const isTooltipInName = use(ButtonTooltipInNameContext);
   const isTooltipName =
     tooltip != null &&
     accessibleName != null &&
-    tooltip.trim() === accessibleName.trim();
+    (isTooltipInName
+      ? accessibleName.includes(tooltip.trim())
+      : tooltip.trim() === accessibleName.trim());
 
   // When a tooltip is attached via the hook, point aria-describedby at the
   // tooltip content (composing with any consumer-provided value).
@@ -1121,6 +1158,7 @@ export function Button({
       </LinkComponent>
     );
   } else {
+    const callerProps = withholdCallerHandlers(props, isTrueDisabled);
     element = (
       <button
         ref={mergedButtonRef}
@@ -1131,7 +1169,7 @@ export function Button({
         {...sharedMergedProps}
         {...pressFeedback}
         {...groupItemProps}
-        {...props}
+        {...callerProps}
         {...(isTrueDisabled ? {name: undefined} : null)}
         {...ariaLabelProp}
         {...describedByProp}
@@ -1141,7 +1179,7 @@ export function Button({
         aria-busy={isLoadingState || props['aria-busy'] || undefined}
         aria-disabled={buttonDisabled || props['aria-disabled'] || undefined}
         onPointerDown={composeEventHandlers(
-          props.onPointerDown,
+          callerProps.onPointerDown,
           cutLabel.onPointerDown,
         )}
         onFocus={composeEventHandlers(props.onFocus, cutLabel.onFocus)}
