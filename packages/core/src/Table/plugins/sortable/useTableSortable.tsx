@@ -261,19 +261,6 @@ function getNextDirection(
 // =============================================================================
 
 /**
- * Whether a press lands on the label of a form control inside the cell. The
- * browser forwards such a press to the control, so it is a press on that
- * control and does not sort.
- */
-function isPressOnControlLabel(target: EventTarget, cell: Element): boolean {
-  if (!(target instanceof Element)) {
-    return false;
-  }
-  const label = target.closest('label');
-  return label != null && cell.contains(label) && label.control != null;
-}
-
-/**
  * The label cuts its own text, so a plain-text label takes its text's
  * direction: a Latin label keeps its start on a right-to-left page.
  */
@@ -518,11 +505,7 @@ export function useTableSortable<
           event: React.MouseEvent<HTMLTableCellElement>,
         ) => {
           htmlProps.onClick?.(event);
-          if (
-            event.defaultPrevented ||
-            pressStartsOnHandleRef.current ||
-            isPressOnControlLabel(event.target, event.currentTarget)
-          ) {
+          if (event.defaultPrevented || pressStartsOnHandleRef.current) {
             return;
           }
           pressedCellRef.current = event.currentTarget;

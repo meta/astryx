@@ -274,6 +274,9 @@ Consumer data, columns, props, module signatures and usage remain documented in
   columns and leave the span stale. The current full-span test covers only the case
   where expansion captures the final column set. This contract records both gaps
   and does not correct them.
+- FR5 gap: a press on the label of a form control inside a sortable header also
+  sorts, as it does in every clickable container; the shared rule's label case
+  is open.
 - While rows glide, WebKit can draw a row's divider (FR14) one pixel higher or
   lower under a pinned cell than under the scrolling cells: at some fractional
   positions of the gliding row, the two parts round to different pixels. The step
