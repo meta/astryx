@@ -251,8 +251,9 @@ they are separately named.
   touched check, and it records each touched component's pass, fail, changed,
   reverify or not-run result per suite, or that the change was wide and how many
   components it touched, for the pull-request comment. `reverify` marks an RTL
-  verified-not-applicable entry whose component changed since it was verified;
-  a coverage gap stays `fail`. Beside the default check, one contract job runs, in Chromium, the
+  verified-not-applicable entry that an applicable RTL check now contradicts,
+  when every applicable check passes; a failing check and a coverage gap stay
+  `fail`. Beside the default check, one contract job runs, in Chromium, the
   browser accessibility contracts of the components the change touches. It
   needs only the pull request's Storybook build. First it runs the browser
   accessibility spec files the change adds or modifies, at most four, in path

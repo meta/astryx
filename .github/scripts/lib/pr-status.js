@@ -147,8 +147,9 @@ function locCell(head, base, baseMeasured = true) {
 /**
  * One mark per browser suite, always in the order Visual · A11y · RTL: ✓
  * passed, ✗ failed (something needs a fix), Δ changed (its shots are in the
- * visual section, for review), ↻ needs re-verify (an RTL verified-N/A reason
- * went stale), — did not run for this component. A passing
+ * visual section, for review), ↻ needs re-verify (an applicable RTL check
+ * contradicts a verified-N/A reason, and every applicable check passes), — did
+ * not run for this component. A passing
  * accessibility result whose only violations are in the baseline says how
  * many: `✓ (2 baselined)`.
  */
@@ -273,7 +274,7 @@ function componentRows({
   });
 }
 
-/** Failed or changed results first, then budget overruns, then the biggest growth. */
+/** Failed, changed or re-verify results first, then budget overruns, then the biggest growth. */
 function importance(row) {
   const attention = Object.values(row.results).some(
     value => value === 'fail' || value === 'changed' || value === 'reverify',
