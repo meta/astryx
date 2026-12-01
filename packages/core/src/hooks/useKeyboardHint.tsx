@@ -175,7 +175,6 @@ export function useKeyboardHint(
     isVisibleRef.current = false;
     setIsShowing(false);
     clearDismissTimeout();
-    layerAnchorRef.current(null);
   }, [clearDismissTimeout]);
 
   const layer = useLayerInternal({
@@ -192,7 +191,6 @@ export function useKeyboardHint(
     clearDismissTimeout();
     layer.hide();
     isVisibleRef.current = false;
-    layerAnchorRef.current(null);
   }, [clearDismissTimeout, layer]);
 
   // Effect: closes the hint's native popover when the widget becomes

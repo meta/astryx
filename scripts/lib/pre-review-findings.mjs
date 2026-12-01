@@ -162,10 +162,51 @@ const COMMITTED_REF_HOOKS = `\`useCommittedRef\` or \`useCommittedRefInto\` (\`$
 const DOM_STATE =
   /\buseState\s*<[^>]*(?<![\w$.])(?:(?:HTML|SVG)\w*Element|Element|Node|NodeList|HTMLCollection)\b/;
 
+// A keyword, not a property (`counts.new`) or an identifier part (`$in`).
+const REGEX_PREFIX_KEYWORD =
+  /(?<![\w$.#])(?:return|typeof|void|delete|in|instanceof|new|throw|case|yield|await|else|do)$/;
+
 /**
- * Yield each non-comment, non-string code index in `source` from `start`,
- * tracking template-literal `${...}` nesting. Recognizes strings, comments,
- * and template literals, and no other syntax (such as regex literals).
+ * True when a `/` at `index` starts a regular expression literal rather than
+ * division: at the start of a line, after an opening/operator punctuation
+ * token, or after a keyword that precedes an expression. A `/` after `<`
+ * closes a JSX tag, and so does a `/>` after `}` or at the start of a line.
+ * After `}`, a `>` other than `=>`, or a `!` right after an identifier
+ * character in the Basic Multilingual Plane, `$`, `)` or `]` (`size!`,
+ * `list[0]!`, `get()!`), a `/` divides or is JSX text.
+ */
+function canStartRegex(source, index, lineStart) {
+  let j = index - 1;
+  while (
+    j >= lineStart &&
+    (source[j] === ' ' || source[j] === '\t' || source[j] === '\r')
+  ) {
+    j -= 1;
+  }
+  // `/>` closes a self-closing JSX tag after an expression attribute or at the
+  // start of a line.
+  if (source[index + 1] === '>' && (j < lineStart || source[j] === '}')) {
+    return false;
+  }
+  if (j < lineStart) return true;
+  const prev = source[j];
+  // `</` closes a JSX tag; a regex never follows a bare `<` in practice.
+  if (prev === '<') return false;
+  // `!` right after an identifier character, `$`, `)` or `]` is a non-null
+  // assertion, so a `/` after it divides.
+  if (prev === '!') return !/[\p{ID_Continue}$)\]]/u.test(source[j - 1] ?? '');
+  // After `}` a `/` divides, or is JSX text after an expression.
+  if (prev === '}') return false;
+  // `>` precedes an expression only in `=>`; otherwise it ends a JSX tag.
+  if (prev === '>') return source[j - 1] === '=';
+  if ('(,=:[&|?{;~^%*'.includes(prev)) return true;
+  if (prev === '+' || prev === '-') return source[j - 1] !== prev;
+  return REGEX_PREFIX_KEYWORD.test(source.slice(lineStart, j + 1));
+}
+
+/**
+ * Yield each non-comment, non-string, non-regex code index in `source` from
+ * `start`, tracking template-literal `${...}` nesting.
  *
  * @param {string} source
  * @param {number} [start]
@@ -175,38 +216,78 @@ function* scanCode(source, start = 0) {
   const modes = ['code'];
   // One brace depth for each open `${…}`, so its own `}` ends it.
   const interpolationDepths = [];
+  let lineStart = start;
+  let inRegexClass = false;
   for (let i = start; i < source.length; i += 1) {
     const char = source[i];
     const next = source[i + 1];
     const mode = modes.at(-1);
     if (mode === 'line-comment') {
-      if (char === '\n') modes.pop();
+      if (char === '\n') {
+        modes.pop();
+        lineStart = i + 1;
+      }
       continue;
     }
     if (mode === 'block-comment') {
       if (char === '*' && next === '/') {
         modes.pop();
         i += 1;
+      } else if (char === '\n') {
+        lineStart = i + 1;
       }
       continue;
     }
     if (mode === "'" || mode === '"') {
-      if (char === '\\') i += 1;
-      else if (char === mode || char === '\n') modes.pop();
+      if (char === '\\') {
+        if (next === '\n') lineStart = i + 2;
+        i += 1;
+      } else if (char === mode || char === '\n') {
+        modes.pop();
+        if (char === '\n') lineStart = i + 1;
+      }
+      continue;
+    }
+    if (mode === 'regex') {
+      if (char === '\\') {
+        if (next === '\n') {
+          inRegexClass = false;
+          modes.pop();
+          lineStart = i + 2;
+        }
+        i += 1;
+      } else if (char === '\n') {
+        inRegexClass = false;
+        modes.pop();
+        lineStart = i + 1;
+      } else if (char === '[' && !inRegexClass) {
+        inRegexClass = true;
+      } else if (char === ']' && inRegexClass) {
+        inRegexClass = false;
+      } else if (char === '/' && !inRegexClass) {
+        modes.pop();
+      }
       continue;
     }
     if (mode === '`') {
-      if (char === '\\') i += 1;
-      else if (char === '`') modes.pop();
-      else if (char === '$' && next === '{') {
+      if (char === '\\') {
+        if (next === '\n') lineStart = i + 2;
+        i += 1;
+      } else if (char === '`') {
+        modes.pop();
+      } else if (char === '$' && next === '{') {
         modes.push('code');
         interpolationDepths.push(0);
         yield {index: i + 1, char: '{', templateOpened: true};
         i += 1;
+      } else if (char === '\n') {
+        lineStart = i + 1;
       }
       continue;
     }
-    if (char === '/' && next === '/') {
+    if (char === '\n') {
+      lineStart = i + 1;
+    } else if (char === '/' && next === '/') {
       modes.push('line-comment');
       i += 1;
     } else if (char === '/' && next === '*') {
@@ -214,6 +295,9 @@ function* scanCode(source, start = 0) {
       i += 1;
     } else if (char === "'" || char === '"' || char === '`') {
       modes.push(char);
+    } else if (char === '/' && canStartRegex(source, i, lineStart)) {
+      modes.push('regex');
+      inRegexClass = false;
     } else {
       const top = interpolationDepths.length - 1;
       if (modes.length > 1 && char === '{') interpolationDepths[top] += 1;
@@ -232,8 +316,8 @@ function* scanCode(source, start = 0) {
 /**
  * The body of the arrow function an Effect starts on line `index`, or null
  * when the Effect takes a named function or an expression body. The scan
- * reads text; it recognizes strings, comments, and template literals, and no
- * other syntax.
+ * reads text; it recognizes strings, comments, template literals, and regex
+ * literals.
  */
 export function effectBody(lines, index) {
   const source = lines.slice(index, index + 400).join('\n');
@@ -373,8 +457,8 @@ function guardsLazyInit(text, ref) {
  * or in an inline `useMemo`, `useState` or `useReducer` callback. A use in an
  * Effect, a handler or another nested function does not run during render.
  * With `lazyCounts`, lazy initialization (`if (ref.current == null) …`) does
- * not count either. The scan reads text. It recognizes strings, comments and
- * template literals, and no other syntax.
+ * not count either. The scan reads text. It recognizes strings, comments,
+ * template literals, and regex literals.
  */
 function renderUses(source, uses, {lazyCounts}) {
   const found = [];
@@ -429,8 +513,8 @@ function renderUses(source, uses, {lazyCounts}) {
  * or in an inline `useMemo`, `useState` or `useReducer` callback. A write in an
  * Effect, a handler or another nested function, and lazy initialization
  * (`if (ref.current == null) ref.current = …`), are not render writes. The scan
- * reads text. It recognizes strings, comments and template literals, and no
- * other syntax.
+ * reads text. It recognizes strings, comments, template literals, and regex
+ * literals.
  */
 export function renderRefWrites(source) {
   const writes = new Map();

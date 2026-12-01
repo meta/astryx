@@ -45,9 +45,12 @@ vi.mock('@astryxdesign/core/hooks', async importOriginal => {
 vi.mock('@astryxdesign/core/OverflowList', async () => {
   const React = await import('react');
   type Item = {
-    child: React.ReactElement<{'data-comment-action'?: string}>;
+    child: React.ReactElement;
     index: number;
   };
+  // Each action is keyed by its id; `Children.toArray` prefixes the key.
+  const actionOf = (item: Item) =>
+    String(item.child.key ?? '').replace(/^\.\$/, '');
   return {
     OverflowList: ({
       children,
@@ -68,13 +71,9 @@ vi.mock('@astryxdesign/core/OverflowList', async () => {
         index,
       }));
       const collapsed = items.filter(item =>
-        overflowControl.collapsed.has(
-          item.child.props['data-comment-action'] ?? '',
-        ),
+        overflowControl.collapsed.has(actionOf(item)),
       );
-      const collapsedKey = collapsed
-        .map(item => item.child.props['data-comment-action'])
-        .join(',');
+      const collapsedKey = collapsed.map(actionOf).join(',');
       React.useLayoutEffect(() => {
         if (collapsed.length > 0) {
           onOverflowChange?.(collapsed);
