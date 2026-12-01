@@ -46,6 +46,7 @@ import {
   IGNORED_RECORD_SEGMENTS,
   isKnowledgeRecord,
   selectSpecs,
+  sharedModuleImporters,
   specOwners,
   withinBudget,
 } from './a11y-pr-contracts.mjs';
@@ -736,6 +737,116 @@ describe('the folders that render a touched component (spec:AST-030 FR12)', () =
         rendering: [{folder: 'core/TextInput', depth: 1}],
       }),
     ).toContain('Folders that render a touched component: 1');
+  });
+});
+
+describe('the components that import a changed shared module', () => {
+  const graph = edges =>
+    new Map(Object.entries(edges).map(([file, set]) => [file, new Set(set)]));
+
+  it('finds each importing component folder, through shared files, and stops there', () => {
+    const importers = graph({
+      'packages/core/src/hooks/useThing.ts': [
+        'packages/core/src/hooks/index.ts',
+        'packages/core/src/Item/Item.tsx',
+      ],
+      'packages/core/src/hooks/index.ts': ['packages/core/src/Card/Card.tsx'],
+      'packages/core/src/Item/Item.tsx': ['packages/core/src/List/List.tsx'],
+    });
+    expect(
+      sharedModuleImporters(importers, ['packages/core/src/hooks/useThing.ts']),
+    ).toEqual(
+      new Map([
+        ['core/Item', 'packages/core/src/hooks/useThing.ts'],
+        ['core/Card', 'packages/core/src/hooks/useThing.ts'],
+      ]),
+    );
+  });
+
+  it('starts only from shared rendered source, never a component file, a test or a doc', () => {
+    const importers = graph({
+      'packages/core/src/Item/Item.tsx': ['packages/core/src/List/List.tsx'],
+      'packages/core/src/hooks/useThing.test.ts': [
+        'packages/core/src/Card/Card.tsx',
+      ],
+    });
+    expect(
+      sharedModuleImporters(importers, [
+        'packages/core/src/Item/Item.tsx',
+        'packages/core/src/hooks/useThing.test.ts',
+        'docs/README.md',
+      ]),
+    ).toEqual(new Map());
+  });
+
+  it("selects an importing component's scoped specs, and no release-only one", () => {
+    const sharedImporters = new Map([
+      ['core/TreeList', 'packages/core/src/hooks/useThing.ts'],
+    ]);
+    const specs = [
+      {
+        file: 'packages/core/src/TreeList/__tests__/TreeList.a11y.chromium.spec.ts',
+        routing: parseRouting(''),
+      },
+      {
+        file: 'packages/core/src/TreeList/__tests__/TreeListRelease.a11y.chromium.spec.ts',
+        routing: parseRouting('// @pr-a11y release-only'),
+      },
+      {
+        file: 'packages/core/src/Button/__tests__/Button.a11y.chromium.spec.ts',
+        routing: parseRouting(''),
+      },
+    ];
+    expect(
+      selectSpecs({
+        specs,
+        isPullRequest: true,
+        changedPaths: ['packages/core/src/hooks/useThing.ts'],
+        components: [],
+        title: '',
+        sharedImporters,
+      }),
+    ).toEqual([
+      {
+        file: 'packages/core/src/TreeList/__tests__/TreeList.a11y.chromium.spec.ts',
+        reason: 'imports packages/core/src/hooks/useThing.ts',
+      },
+    ]);
+  });
+
+  it("selects TreeList's specs for #14137's hooks/useClickableContainer.ts change, on the repository's graph", () => {
+    // #14137 changed the hook beside Item, SelectableCard and ClickableCard
+    // tests; its PR accessibility run selected no TreeList spec, although
+    // TreeListItem imports the hook.
+    const changed = [
+      '.changeset/clickable-container-label-press.md',
+      'packages/core/src/ClickableCard/ClickableCard.test.tsx',
+      'packages/core/src/Item/Item.test.tsx',
+      'packages/core/src/SelectableCard/SelectableCard.test.tsx',
+      'packages/core/src/hooks/useClickableContainer.test.tsx',
+      'packages/core/src/hooks/useClickableContainer.ts',
+    ];
+    const sharedImporters = sharedModuleImporters(importerGraph(root), changed);
+    expect(sharedImporters.get('core/TreeList')).toBe(
+      'packages/core/src/hooks/useClickableContainer.ts',
+    );
+    const treeSpecs = fs
+      .readdirSync(path.join(root, 'packages/core/src/TreeList/__tests__'))
+      .filter(name => /\.a11y\.chromium\.spec\.ts$/.test(name))
+      .map(name => `packages/core/src/TreeList/__tests__/${name}`);
+    expect(treeSpecs.length).toBeGreaterThan(0);
+    const selected = selectSpecs({
+      specs: treeSpecs.map(file => ({
+        file,
+        routing: parseRouting(fs.readFileSync(path.join(root, file), 'utf8')),
+      })),
+      isPullRequest: true,
+      changedPaths: changed,
+      components: [],
+      title: '',
+      sharedImporters,
+    }).map(({file}) => file);
+    expect(selected.sort()).toEqual(treeSpecs.sort());
   });
 });
 

@@ -260,6 +260,9 @@ export function auditArgs(plan) {
  * @param {string[] | null} options.changedPaths null when unknown
  * @param {string[]} options.components the PR's package-qualified components
  * @param {string} options.title the PR title
+ * @param {Map<string, string>} [options.sharedImporters] component folder
+ *   (`<package>/<Folder>`) to the changed shared module it imports
+ *   (`sharedModuleImporters`)
  * @returns {{file: string, reason: string}[]}
  */
 export function selectSpecs({
@@ -268,6 +271,7 @@ export function selectSpecs({
   changedPaths,
   components,
   title,
+  sharedImporters = new Map(),
 }) {
   const audited = auditedComponents(title);
   // A knowledge record (`<Name>.spec.md`) is Markdown no browser renders, so a
@@ -297,6 +301,14 @@ export function selectSpecs({
         if (components.includes(component)) return `component ${component}`;
       }
       if (routing.mode === 'release-only') return null;
+      // A changed shared module (a hook, a util) selects the scoped specs of
+      // each component folder that imports it, as a change in that folder
+      // would.
+      for (const prefix of owners.prefixes) {
+        const folder = componentFolderOf(prefix);
+        const via = folder && sharedImporters.get(folder);
+        if (via) return `imports ${via}`;
+      }
       for (const token of routing.scope) {
         if (token.startsWith('^')) {
           const pattern = new RegExp(token);
@@ -653,6 +665,42 @@ export function renderingFolders(importers, touched) {
   return [...folders]
     .map(([folder, d]) => ({folder, depth: d}))
     .sort((a, b) => a.depth - b.depth || a.folder.localeCompare(b.folder));
+}
+
+/**
+ * The component folders that import a changed shared module, each with the
+ * first changed module that reached it. A shared module is rendered source
+ * under a package's `src/` outside every component folder (`hooks/`,
+ * `utils/`, `internal/`). The walk goes through other shared files, such as
+ * a folder barrel, and stops at the first component folder on each path.
+ * @param {Map<string, Set<string>>} importers `importerGraph`
+ * @param {string[]} changedPaths
+ * @returns {Map<string, string>} `<package>/<Folder>` to the shared module
+ */
+export function sharedModuleImporters(importers, changedPaths) {
+  const shared = changedPaths
+    .filter(
+      file =>
+        /^packages\/[^/]+\/src\//.test(file) &&
+        componentFolderOf(file) == null &&
+        isRenderedSource(file),
+    )
+    .sort();
+  const found = new Map();
+  for (const start of shared) {
+    const seen = new Set([start]);
+    const queue = [start];
+    while (queue.length > 0) {
+      for (const importer of importers.get(queue.shift()) ?? []) {
+        if (seen.has(importer)) continue;
+        seen.add(importer);
+        const folder = componentFolderOf(importer);
+        if (folder == null) queue.push(importer);
+        else if (!found.has(folder)) found.set(folder, start);
+      }
+    }
+  }
+  return found;
 }
 
 /**
@@ -1281,6 +1329,19 @@ function main() {
     isPullRequest && changedOnlyFile == null
       ? (process.env.PR_TITLE ?? '')
       : '';
+  // A changed shared module selects the specs of the components that import
+  // it; the graph is read only when the pull request changes one.
+  const sharedImporters =
+    changedOnlyFile == null &&
+    isPullRequest &&
+    changedPaths?.some(
+      file =>
+        /^packages\/[^/]+\/src\//.test(file) &&
+        componentFolderOf(file) == null &&
+        isRenderedSource(file),
+    )
+      ? sharedModuleImporters(importerGraph(root), changedPaths)
+      : new Map();
   const routed = selectSpecs({
     specs,
     // The changed-only run is always a pull request's.
@@ -1288,6 +1349,7 @@ function main() {
     changedPaths,
     components,
     title,
+    sharedImporters,
   });
   const rendering =
     changedOnlyFile != null && dependentsOf.length > 0
