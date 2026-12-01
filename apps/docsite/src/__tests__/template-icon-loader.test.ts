@@ -21,6 +21,7 @@ import {
   previewIconSetList,
   rewriteTemplatePreview,
 } from '../../scripts/template-icon-loader.mjs';
+import {IconPreviewCacheWarning} from '../../scripts/icon-preview-cache-warning.mjs';
 import {writeIconSetProject} from '../../../../packages/cli/test-utils/icon-set-fixture.mjs';
 import {discoverIntegrationTemplatesForOne} from '../../../../packages/cli/foundation/discovery/template-adapter.mjs';
 
@@ -162,7 +163,7 @@ describe('next.config', () => {
     const config = {
       module: {rules: [] as Rule[]},
       resolve: {alias: {}, modules: ['node_modules']},
-      plugins: [],
+      plugins: [] as object[],
       cache: {type: 'filesystem', version: 'next'},
     };
     (
@@ -206,6 +207,15 @@ describe('next.config', () => {
       'node_modules',
       path.resolve(__dirname, '../../node_modules'),
     ]);
+  });
+
+  it('drops the accepted cache warning only when the setting adds the loaders', async () => {
+    const named = (config: {plugins: object[]}) =>
+      config.plugins.filter(
+        plugin => plugin.constructor.name === IconPreviewCacheWarning.name,
+      );
+    expect(named(await configWith(undefined))).toHaveLength(0);
+    expect(named(await configWith('glyphs'))).toHaveLength(1);
   });
 
   it('keys the build cache on the setting, and leaves it alone when unset', async () => {

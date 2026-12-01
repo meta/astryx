@@ -16,6 +16,7 @@
 
 import {existsSync, readFileSync, readdirSync} from 'node:fs';
 import {resolve} from 'node:path';
+import {IconPreviewCacheWarning} from './scripts/icon-preview-cache-warning.mjs';
 
 const playgroundCookieCompatibility = readFileSync(
   resolve(
@@ -264,6 +265,10 @@ const nextConfig = {
       if (typeof config.cache?.version === 'string') {
         config.cache.version += `|DOCSITE_ICON_SET=${previewIconSet}`;
       }
+      // The loaders below import icon sets and template docs through
+      // import(url), which the cache cannot track; the plugin explains why
+      // that warning is accepted and drops only it.
+      config.plugins.push(new IconPreviewCacheWarning());
       config.module.rules.push({
         test: templateSources,
         enforce: 'pre',
