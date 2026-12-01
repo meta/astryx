@@ -1,19 +1,29 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file Experimental isolation (spec:AST-017 FR27, spec:AST-084 FR0): in a
+ * @file Experimental isolation (spec:AST-017 FR27, spec:AST-084 FR0), the
+ *   suites with no icon set; experimental-isolation-icon-sets.test.mjs holds
+ *   the two icon-set suites, and test-utils/experimental-isolation-shared.mjs
+ *   the helpers both use. In a
  *   project with no icon set installed and no `experimental.iconSet`, every
- *   stable command answers exactly as it does without icon sets.
+ *   stable command answers exactly as it does without icon sets. An
+ *   installed icon-set package turns icon features on
+ *   (foundation/integrations/icon-features.mjs); search's results still
+ *   answer as they do without icon sets, and only an icon ask appends icons.
  *
  *   The goldens under `__golden__/no-icon-set/` were written by the CLI
  *   without the icon-set feature, so a result, field, section, count, or
  *   `stability` that an experimental surface adds to search, the docs, a
  *   template copy, doctor, or an integration's verify report fails here, as
- *   does any sentence that names an experimental surface. They hold no prose
+ *   does any sentence that names an experimental surface, apart from the
+ *   shareable-page guides spec:AST-017 FR27 lets search return. They hold no prose
  *   (titles, summaries, descriptions, snippets), so main's ordinary doc and
  *   command wording edits rewrite none of them. Help, the
  *   manifest, and the `astryx docs cli` listing gain only the experimental
- *   group or namespace, the one marked entry point FR27 allows.
+ *   group or namespace, the one marked entry point FR27 allows. The rows for
+ *   an installed icon-set package keep their goldens in the same folder: they
+ *   hold what the package's sets add, with prose removed in the same way, so
+ *   an icon definition's wording edit rewrites none of them.
  *
  * Updating the goldens has two phases.
  *
@@ -21,8 +31,9 @@
  * goldens are main's own output: regenerate them from a checkout of main
  * with `GOLDEN_CLI_BIN=<main>/packages/cli/clients/cli/bin/astryx.mjs
  * GOLDEN_CLI_ROOT=<main>/packages/cli vitest run
- * packages/cli/test/experimental-isolation.test.mjs --update`, run from this
- * checkout. Name the file before `--update`: vitest 4 reads `-u <file>` as
+ * packages/cli/test/experimental-isolation.test.mjs
+ * packages/cli/test/experimental-isolation-icon-sets.test.mjs --update`, run
+ * from this checkout. Name the files before `--update`: vitest 4 reads `-u <file>` as
  * the value of `-u` and updates every suite. That runs
  * main's CLI in test projects created inside main's checkout, so main's CLI
  * and Core answer: a project inside this checkout would hand the run over to
@@ -34,9 +45,11 @@
  *
  * Once the feature is on main, a branch with an intended change to stable
  * output runs `vitest run packages/cli/test/experimental-isolation.test.mjs
- * --update` in the branch itself, then reviews
+ * packages/cli/test/experimental-isolation-icon-sets.test.mjs --update` in
+ * the branch itself, then reviews
  * the diff of `__golden__/no-icon-set/`: a diff that names an icon set, an
- * icon definition, or `experimental` is the leak this test exists to catch.
+ * icon definition, or `experimental` (other than the two shareable-page
+ * guides) is the leak this test exists to catch.
  */
 
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
@@ -47,511 +60,62 @@ import * as path from 'node:path';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {CLI_ROOT} from '../foundation/fs/paths.mjs';
-import {runCli} from '../test-utils/run-cli.mjs';
-import {startCliSequence} from '../test-utils/run-cli-sequence.mjs';
 import {writeIconSetProject} from '../test-utils/icon-set-fixture.mjs';
+import {fillTemplatePlaceholders} from '../foundation/discovery/template-placeholders.mjs';
+import {
+  SHAREABLE_PAGE_GUIDES,
+  REPO_ROOT,
+  GOLDEN,
+  LEAK_WORDS,
+  withoutThemeEditor,
+  REGENERATING,
+  NUDGE_COMMANDS,
+  NUDGE_CALL,
+  NUDGE_CALLERS,
+  ICON_SET_READERS,
+  ICON_SET_READ,
+  PROJECTS_ROOT,
+  project,
+  astryx,
+  placeholders,
+  skeleton,
+  leakMentions,
+  asGolden,
+  textShape,
+  cliRun,
+  searchGolden,
+  numbersIn,
+} from '../test-utils/experimental-isolation-shared.mjs';
 
-const REPO_ROOT = path.resolve(CLI_ROOT, '..', '..');
-// Goldens come from the CLI without the feature: point these at a checkout of
-// main to rewrite them (`GOLDEN_CLI_BIN=<main>/packages/cli/clients/cli/bin/
-// astryx.mjs GOLDEN_CLI_ROOT=<main>/packages/cli vitest run
-// packages/cli/test/experimental-isolation.test.mjs --update`).
-const CLI_BIN =
-  process.env.GOLDEN_CLI_BIN ??
-  path.join(CLI_ROOT, 'clients', 'cli', 'bin', 'astryx.mjs');
-const GOLDEN_REPO = process.env.GOLDEN_CLI_ROOT
-  ? path.resolve(process.env.GOLDEN_CLI_ROOT, '..', '..')
-  : REPO_ROOT;
-const GOLDEN = path.join(CLI_ROOT, 'test', '__golden__', 'no-icon-set');
-/** Words an experimental surface's text uses; a stable doc that gains one leaks. */
-const LEAK_WORDS =
-  /\bexperimental\b|\bicon[- ]?sets?\b|\bicon[- ]definitions?\b/iu;
-/**
- * The one named exception (AST-017 FR27): stable theme help and docs may
- * point at the experimental theme editor (`experimental theme editor`,
- * `experimental theme preview`) as the way to make and change a theme, until
- * it graduates or is removed. Only those two entry points are taken out
- * before the leak check; every other experimental surface a stable text
- * names still fails it.
- * @param {string} text
- */
-const withoutThemeEditor = text =>
-  text.replace(/\bexperimental theme (?:editor|preview)\b/giu, 'theme-editor');
-/** Writing the goldens from main's CLI, not checking this branch's. */
-const REGENERATING = Boolean(process.env.GOLDEN_CLI_ROOT);
-/**
- * The release of the CLI that answers, read from its package.json: each exact
- * mention becomes `<version>`, so a release bump rewrites no golden.
- */
-const CLI_VERSION = JSON.parse(
-  fs.readFileSync(
-    path.join(process.env.GOLDEN_CLI_ROOT ?? CLI_ROOT, 'package.json'),
-    'utf8',
-  ),
-).version;
-/**
- * The version alone, bare or after `v`: no letter, digit, dot, or hyphen
- * around it, so `0.7.40`, `10.7.4`, and a prerelease never match.
- */
-const VERSION_PATTERN = new RegExp(
-  `(?<![\\w.-])(v?)${CLI_VERSION.replaceAll('.', '\\.')}(?![\\w-]|\\.\\w)`,
-  'gu',
-);
-/**
- * Every command that prints the integration-issue nudge to stderr (spec:AST-084
- * FR0), with an invocation that reaches it: in text mode, after the command
- * succeeds. Run in this order, in one project (the theme writers build on one
- * another; `upgrade` is a dry run).
- */
-const NUDGE_COMMANDS = [
-  {name: 'component', args: ['component', 'Button']},
-  {name: 'discover', args: ['discover']},
-  {name: 'search', args: ['search', 'close']},
-  {name: 'template', args: ['template', 'settings-dialog']},
-  {name: 'theme list', args: ['theme', 'list']},
-  {name: 'theme eject', args: ['theme', 'eject', 'stone']},
-  {name: 'theme add', args: ['theme', 'add', 'stone']},
-  {name: 'theme use', args: ['theme', 'use', 'stone']},
-  {name: 'theme remove', args: ['theme', 'remove', 'matcha']},
-  {name: 'upgrade', args: ['upgrade', '--from', '0.7.0']},
-];
-/** A call of the nudge or of a wrapper around it. */
-const NUDGE_CALL =
-  /(?<!function )\b(?:warnOnIntegrationIssues|warnOnThemeIntegrationIssues|warnIntegrationIssues)\(/gu;
-/**
- * Where NUDGE_CALL appears, by file, and how often: the commands above and
- * the two wrappers (theme.mjs and upgrade's adapter each call the nudge once).
- */
-const NUDGE_CALLERS = {
-  // component
-  'clients/cli/commands/component.mjs': 1,
-  // discover
-  'clients/cli/commands/discover.mjs': 1,
-  // search
-  'clients/cli/commands/search.mjs': 1,
-  // template
-  'clients/cli/commands/template.mjs': 1,
-  // the wrapper, then theme list, add, remove, use, eject
-  'clients/cli/commands/theme.mjs': 6,
-  // upgrade: the wrapper, and its one call
-  'api/upgrade/_adapter.mjs': 1,
-  'api/upgrade/run/run.mjs': 1,
-};
-/**
- * Every source file that reads an integration's icon-set root (`.iconSets`)
- * or runs icon-set discovery or checks, and why a project without
- * `experimental.iconSet` never sees what it reads (spec:AST-084 FR0, FR17).
- * A new reader fails the test below until it is listed with its gate.
- */
-const ICON_SET_READERS = {
-  // Readers that hold the gate.
-  'foundation/config/project.mjs':
-    'iconSets() reads no set without the opt-in; integration issues strip the root without it',
-  'api/integration/validate-integration.mjs':
-    'an installed package is checked only with the opt-in; the package being authored always',
-  'api/upgrade/run/run.mjs':
-    'passes the opt-in to the nudge, which strips the root without it',
-  'api/discover/_adapter.mjs':
-    'reads sets only with the opt-in, and strips the root before collecting identities',
-  // Readers behind a gated reader.
-  'api/doctor/doctor.mjs': 'project.iconSets()',
-  'api/template/_adapter.mjs': 'project.iconSets()',
-  'foundation/doc-compiler/inputs.mjs': 'project.iconSets()',
-  'foundation/discovery/icon-set-discovery.mjs':
-    'discovery itself: called by the gated readers',
-  'foundation/discovery/icon-set-checks.mjs':
-    'the checks: called by validate-integration',
-  'foundation/discovery/integration-doc-files.mjs':
-    'the loaded root validate-integration resolved, so only with its gate',
-  'foundation/integrations/contribution-inventory.mjs':
-    'the package being authored (verify, pack-check, writers), or the root a gated caller passes',
-  'foundation/integrations/validate-contributions.mjs':
-    'the root of the integration a gated caller passes',
-  'foundation/integrations/integrations.mjs':
-    'resolves the root on the loaded integration; every reader of it is listed here',
-  'foundation/integrations/manifest-writer.mjs':
-    'writes the root of the package being authored',
-  // The experimental commands and the authoring output.
-  'api/icon/_adapter.mjs': 'astryx experimental icon',
-  'api/icon/_authoring.mjs': 'astryx experimental icon new-set and friends',
-  'foundation/discovery/icon-set-writer.mjs':
-    'astryx experimental icon writers',
-  'clients/cli/commands/experimental/icon.mjs': 'astryx experimental icon',
-  'clients/cli/commands/integration.mjs':
-    'integration verify, for the package being authored',
-  'clients/cli/commands/doctor.mjs':
-    "prints validate's iconSets, which validate fills only with its gate",
-};
-/** A read of an icon-set root, or a run of icon-set discovery or checks. */
-const ICON_SET_READ =
-  /\.iconSets\b|\b(?:discoverIntegrationIconSets|discoverIconSetDirectory|iconSetIssues|iconSetCoverage)\(/u;
-/** Where test projects go: inside the checkout whose CLI answers. */
-const PROJECTS_ROOT = REGENERATING ? GOLDEN_REPO : REPO_ROOT;
-
-/** @type {string} */
-let project;
-
-/** The environment the CLI runs in. */
-const CLI_ENV = {
-  ...process.env,
-  NO_COLOR: '1',
-  FORCE_COLOR: '0',
-  COLUMNS: '100',
-};
-
-/**
- * Run the CLI in the project; machine paths and the CLI's release version
- * become placeholders.
- * @param {string[]} args
- */
-function astryx(args, cwd = project) {
-  const result = spawnSync(process.execPath, [CLI_BIN, ...args], {
-    cwd,
-    encoding: 'utf8',
-    env: CLI_ENV,
-  });
-  // A golden is main's own answer, never one main handed to this checkout.
-  if (REGENERATING && /handed over from CLI/u.test(result.stderr)) {
-    throw new Error(
-      `main's CLI handed \`astryx ${args.join(' ')}\` over to another CLI: ${result.stderr.trim()}`,
-    );
-  }
-  return {
-    status: result.status,
-    stdout: placeholders(result.stdout, cwd),
-    stderr: placeholders(result.stderr, cwd),
-  };
-}
-
-/**
- * CLI output with machine paths and the CLI's release version as placeholders.
- * @param {string} text
- * @param {string} cwd the folder the CLI ran in
- */
-function placeholders(text, cwd) {
-  return text
-    .split(cwd)
-    .join('<project>')
-    .split(REPO_ROOT)
-    .join('<repo>')
-    .split(GOLDEN_REPO)
-    .join('<repo>')
-    .replace(VERSION_PATTERN, '$1<version>');
-}
-
-/** Doctor checks that read the computer, not the project. */
-const COMPUTER_CHECKS = new Set([
-  'newest-release',
-  'cli-on-path',
-  'computer-integrations',
-]);
-
-/**
- * A doctor JSON report with the computer's checks reduced to their ids, and
- * the summary counting only the project's: those checks answer from this
- * machine's cache and search path, which no golden can hold.
- * @param {string} stdout
- */
-function withoutComputerChecks(stdout) {
-  const report = JSON.parse(stdout);
-  const summary = {pass: 0, warn: 0, fail: 0, info: 0};
-  report.data.checks = report.data.checks.map((/** @type {any} */ check) => {
-    if (COMPUTER_CHECKS.has(check.id)) return {id: check.id};
-    summary[/** @type {keyof typeof summary} */ (check.status)] += 1;
-    // A message is prose; its counts are what icon sets could change. The
-    // Node version is the machine's, not the project's.
-    return {
-      ...check,
-      message: numbersIn(
-        check.id === 'node-version'
-          ? check.message.replace(/v\d+\.\d+\.\d+/u, 'v<node>')
-          : check.message,
-      ),
-    };
-  });
-  report.data.summary = summary;
-  const shaped = skeleton(report);
-  report.data.checks.forEach(
-    (/** @type {any} */ check, /** @type {number} */ at) => {
-      if (check.message != null) shaped.data.checks[at].message = check.message;
-    },
-  );
-  return asGolden(shaped);
-}
-
-/*
- * The goldens hold what icon sets could change, not main's prose: an edit to a
- * stable doc's title, summary, description, or snippet, or to a command's
- * description, rewrites no golden. Each golden keeps identities (ids, routes,
- * names, kinds, packages, commands), structure (which fields, sections,
- * children, and results there are, in order), counts, and the leak fields:
- * every `stability`, and every sentence that names `experimental`, an icon
- * set, or an icon definition.
- */
-
-/** String fields kept as they are: identities, never prose. */
-const IDENTITY_KEYS = new Set([
-  'apiVersion',
-  'type',
-  'package',
-  'id',
-  'key',
-  'route',
-  'name',
-  'topic',
-  'kind',
-  'domain',
-  'import',
-  'command',
-  'parent',
-  'stability',
-  'slot',
-  'template',
-  'outputDir',
-  'fileName',
-  'status',
-  'code',
-  'flag',
-  'version',
-  'query',
-  'cli',
-  'core',
-  'copy',
-  'severity',
-  'file',
-  'installCommand',
-  'lang',
-]);
-/** Fields whose strings are a list of identities. */
-const IDENTITY_LIST_KEYS = new Set([
-  'components',
-  'missingPackages',
-  'jsonSupported',
-  'choices',
-  'iconSets',
-]);
-/** Numbers derived from prose (a match in a title scores higher). */
-const PROSE_NUMBER_KEYS = new Set(['score']);
-/** What a prose string becomes. */
-const TEXT = '<text>';
-
-/**
- * A JSON value with its prose replaced by {@link TEXT}: every string outside
- * {@link IDENTITY_KEYS} and {@link IDENTITY_LIST_KEYS}, and every number in
- * {@link PROSE_NUMBER_KEYS}. Keys, arrays, and their order stay.
- * @param {any} value
- * @param {string} [key]
- * @returns {any}
- */
-function skeleton(value, key) {
-  if (typeof value === 'string') {
-    return key != null && IDENTITY_KEYS.has(key) ? value : TEXT;
-  }
-  if (typeof value === 'number') {
-    return key != null && PROSE_NUMBER_KEYS.has(key) ? TEXT : value;
-  }
-  if (Array.isArray(value)) {
-    return value.map(each =>
-      typeof each === 'string' && key != null && IDENTITY_LIST_KEYS.has(key)
-        ? each
-        : skeleton(each, typeof each === 'string' ? undefined : key),
-    );
-  }
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value).map(([field, each]) => [
-        field,
-        skeleton(each, field),
-      ]),
-    );
-  }
-  return value;
-}
-
-/**
- * Every sentence in a value that names an experimental surface, sorted.
- * @param {any} value
- * @returns {string[]}
- */
-function leakMentions(value) {
-  /** @type {Set<string>} */
-  const found = new Set();
-  /** @param {any} each */
-  const visit = each => {
-    if (typeof each === 'string') {
-      for (const sentence of each.split(/(?<=[.!?])\s+/u)) {
-        if (LEAK_WORDS.test(withoutThemeEditor(sentence)))
-          found.add(sentence.trim());
-      }
-    } else if (Array.isArray(each)) {
-      each.forEach(visit);
-    } else if (each && typeof each === 'object') {
-      Object.values(each).forEach(visit);
-    }
-  };
-  visit(value);
-  return [...found].sort();
-}
-
-/** @param {any} value */
-const asGolden = value => `${JSON.stringify(value, null, 2)}\n`;
-
-/**
- * Text output with its prose dropped: a line matching one of `keep` stays;
- * a two-column row (`name   description`) keeps its first column and the
- * column it sets; a line that wraps a row's description is dropped; any
- * other run of lines becomes one {@link TEXT}.
- * @param {string} text
- * @param {RegExp[]} [keep]
- */
-function textShape(text, keep = []) {
-  /** @type {string[]} */
-  const out = [];
-  for (const line of text.split('\n')) {
-    if (line.trim() === '') {
-      out.push('');
-    } else if (keep.some(pattern => pattern.test(line))) {
-      out.push(line);
-    } else if (/^\s{8,}\S/u.test(line)) {
-      continue;
-    } else {
-      const row = /^(\s*\S(?:.*?\S)?)( {2,})\S/u.exec(line);
-      const shaped = row ? `${row[1]}${row[2]}${TEXT}` : TEXT;
-      // A paragraph's lines are one prose run, however it wraps.
-      if (shaped !== TEXT || out.at(-1) !== TEXT) out.push(shaped);
-    }
-  }
-  return out.join('\n');
-}
-
-/**
- * One CLI run for a golden. Outside regeneration it runs in this process, as
- * the docs topics do. So the runs share one read of the catalog, and no run
- * starts a new process.
- * @param {string[]} args
- * @param {string} cwd
- */
-async function cliRun(args, cwd) {
-  if (REGENERATING) return astryx(args, cwd);
-  const result = await runCli(args, cwd);
-  return {
-    status: result.status,
-    stdout: placeholders(result.stdout, cwd),
-    stderr: placeholders(result.stderr, cwd),
-  };
-}
-
-/**
- * The arguments of `astryx search <query>`, for JSON or for text.
- * @param {string} query
- * @param {boolean} json
- */
-function searchArgs(query, json) {
-  return ['search', ...query.split(' '), ...(json ? ['--json'] : [])];
-}
-
-/**
- * `astryx search` as a golden: the count, and each result's identity and
- * order, with the sentences that name an experimental surface (the stable
- * icons topic names "the icon set" a theme swaps). No result is experimental,
- * an icon, or an icon definition.
- * @param {string} query
- * @param {string} cwd
- * @param {typeof cliRun} [run] how the CLI runs: in this process by default
- */
-async function searchGolden(query, cwd, run = cliRun) {
-  const json = await run(searchArgs(query, true), cwd);
-  expect(json.status).toBe(0);
-  const body = JSON.parse(json.stdout);
-  // The one stable addition FR18 makes: the field reference's `stability`
-  // field, named by its value. Main has no such field; nothing else may be
-  // added.
-  const added = body.data.results.filter(isStableAddition);
-  body.data.results = body.data.results.filter(
-    (/** @type {any} */ result) => !isStableAddition(result),
-  );
-  body.data.matchCount -= added.length;
-  for (const result of body.data.results) {
-    expect(result).not.toHaveProperty('stability');
-    expect(['icon', 'icon-set', 'icon-definition']).not.toContain(
-      result.domain,
-    );
-    expect(
-      [result.name, result.command, result.route, result.parent].join(' '),
-    ).not.toMatch(/experimental|icon-definitions|icon-sets?\b/u);
-  }
-  body.data.results = body.data.results.map((/** @type {any} */ result) => ({
-    ...skeleton(result),
-    mentions: leakMentions(result),
-  }));
-  const text = await run(searchArgs(query, false), cwd);
-  // The same addition left out of the text: its block, and its count.
-  const blocks = text.stdout
-    .split('\n\n')
-    .filter(
-      block =>
-        !(
-          /^name: +authoring\/field-reference$/mu.test(block) &&
-          /^section: +authored-doc-graph-fields$/mu.test(block)
-        ),
-    );
-  return {
-    json: asGolden(body),
-    // Each result's identity lines and the count; descriptions are prose.
-    text: blocks
-      .join('\n\n')
-      .replace(
-        /^(Results for .*\()(\d+)((?: of (\d+))?\))$/mu,
-        (_, head, shown, tail, total) =>
-          total
-            ? `${head}${Number(shown)}${tail.replace(total, String(Number(total) - added.length))}`
-            : `${head}${Number(shown) - added.length}${tail}`,
+describe('searchable experimental docs (spec:AST-017 FR27)', () => {
+  it('only the shareable-page guides set searchable: true', async () => {
+    const files = spawnSync('git', ['ls-files', '*.doc.mjs'], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+    })
+      .stdout.split('\n')
+      .filter(Boolean);
+    expect(files.length).toBeGreaterThan(100);
+    /** @type {string[]} */
+    const marked = [];
+    for (const rel of files) {
+      if (
+        !/\bsearchable\b/u.test(
+          fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8'),
+        )
       )
-      .split('\n')
-      .filter(line =>
-        /^(?:Results for |(?:name|section|domain|package|import|command|parent|route):\s)/u.test(
-          line,
-        ),
-      )
-      .join('\n'),
-  };
-}
-
-/**
- * Is this search result FR18's one stable addition: the field reference's
- * section on the authored doc graph fields, which gains `stability`?
- * @param {any} result
- */
-function isStableAddition(result) {
-  return (
-    result.name === 'authoring/field-reference' &&
-    result.section === 'authored-doc-graph-fields' &&
-    !REGENERATING
-  );
-}
-
-/**
- * The numbers a message states, in order, standing for the message: the
- * counts icon sets could change, without the prose around them.
- * @param {string} message
- */
-function numbersIn(message) {
-  return `${TEXT} ${(message.match(/\d+(?:\.\d+)*/gu) ?? []).join(' ')}`.trim();
-}
-
-beforeAll(() => {
-  // Inside the checkout whose CLI answers, so it finds that checkout's Core.
-  project = fs.mkdtempSync(path.join(PROJECTS_ROOT, '.astryx-no-icon-set-'));
-  fs.writeFileSync(
-    path.join(project, 'package.json'),
-    JSON.stringify({name: 'no-icon-set', version: '1.0.0'}),
-  );
-  fs.mkdirSync(path.join(project, 'node_modules', '.bin'), {recursive: true});
-  fs.writeFileSync(path.join(project, 'node_modules', '.bin', 'astryx'), '');
-});
-
-afterAll(() => {
-  fs.rmSync(project, {recursive: true, force: true});
+        continue;
+      const mod = await import(pathToFileURL(path.join(REPO_ROOT, rel)).href);
+      for (const value of Object.values(mod))
+        if (value && typeof value === 'object' && value.searchable === true)
+          marked.push(
+            value.placement?.parent === 'namespace:experimental'
+              ? `cli/experimental/${value.name}`
+              : rel,
+          );
+    }
+    expect(new Set(marked)).toEqual(SHAREABLE_PAGE_GUIDES);
+  });
 });
 
 describe('with no icon set, stable output is unchanged', () => {
@@ -825,21 +389,27 @@ describe('with no icon set, stable output is unchanged', () => {
     ]);
   });
 
-  it('a template that declares icons prints and copies as it always has', async () => {
+  it('a template with icons prints and copies as it always has', async () => {
     // The template's own source, from the checkout whose CLI answers: printed
-    // and copied unchanged, icons included.
-    const page = fs.readFileSync(
-      path.join(
-        process.env.GOLDEN_CLI_ROOT ?? CLI_ROOT,
-        'assets',
-        'templates',
-        'pages',
-        'settings-dialog',
-        'page.tsx',
+    // and copied unchanged but for its icon placeholders, which become the
+    // library imports that draw them (AST-084 FR22).
+    const page = fillTemplatePlaceholders(
+      fs.readFileSync(
+        path.join(
+          process.env.GOLDEN_CLI_ROOT ?? CLI_ROOT,
+          'assets',
+          'templates',
+          'pages',
+          'settings-dialog',
+          'page.tsx',
+        ),
+        'utf-8',
       ),
-      'utf-8',
+    ).source;
+    const shown = await cliRun(
+      ['template', 'settings-dialog', '--json'],
+      project,
     );
-    const shown = astryx(['template', 'settings-dialog', '--json']);
     expect(shown.status).toBe(0);
     const shownBody = JSON.parse(shown.stdout);
     expect(shownBody.data).not.toHaveProperty('icons');
@@ -848,12 +418,10 @@ describe('with no icon set, stable output is unchanged', () => {
       path.join(GOLDEN, 'template-show.json'),
     );
 
-    const copied = astryx([
-      'template',
-      'settings-dialog',
-      'out/json',
-      '--json',
-    ]);
+    const copied = await cliRun(
+      ['template', 'settings-dialog', 'out/json', '--json'],
+      project,
+    );
     expect(copied.status).toBe(0);
     const copiedBody = JSON.parse(copied.stdout);
     expect(copiedBody.data).not.toHaveProperty('icons');
@@ -861,7 +429,10 @@ describe('with no icon set, stable output is unchanged', () => {
       path.join(GOLDEN, 'template-copy.json'),
     );
 
-    const text = astryx(['template', 'settings-dialog', 'out/text']);
+    const text = await cliRun(
+      ['template', 'settings-dialog', 'out/text'],
+      project,
+    );
     expect(text.status).toBe(0);
     expect(`${text.stdout}${text.stderr}`).not.toContain('icons:');
     await expect(
@@ -1037,186 +608,20 @@ export default {
   });
 });
 
-// Only while main lacks the feature: main's CLI refuses
-// `experimental.iconSet`, so regenerating from main skips these, which
-// compare with the goldens the project without icon sets wrote. Once the
-// feature is on main, `vitest run
-// packages/cli/test/experimental-isolation.test.mjs --update` in a branch
-// runs them too.
-describe.skipIf(REGENERATING)(
-  'with an icon set installed and configured, search is unchanged',
-  () => {
-    const queries = [
-      'delete',
-      'close',
-      'trash can',
-      'experimental',
-      'icon set',
-    ];
-    /** @type {string} */
-    let root;
-    /** @type {string} */
-    let withSet;
-    /**
-     * Each search's result from the process that runs them, by its arguments.
-     * @type {Map<string, Promise<import('../test-utils/run-cli-sequence.mjs').CliResult>>}
-     */
-    const searches = new Map();
-    let stopSearches = () => {};
-    beforeAll(() => {
-      root = fs.mkdtempSync(
-        path.join(PROJECTS_ROOT, '.astryx-icon-set-search-'),
-      );
-      withSet = writeIconSetProject(root, {
-        config: {experimental: {iconSet: 'glyphs'}},
-      });
-      fs.mkdirSync(path.join(withSet, 'node_modules', '.bin'), {
-        recursive: true,
-      });
-      fs.writeFileSync(
-        path.join(withSet, 'node_modules', '.bin', 'astryx'),
-        '',
-      );
-      // One new process runs every search here, so nothing this process read
-      // for the project without icon sets can answer for this one. The
-      // searches share that process, so the CLI reads the catalog once.
-      const invocations = queries.flatMap(query => [
-        searchArgs(query, true),
-        searchArgs(query, false),
-      ]);
-      const sequence = startCliSequence(withSet, invocations, CLI_ENV);
-      invocations.forEach((args, index) =>
-        searches.set(args.join(' '), sequence.results[index]),
-      );
-      stopSearches = sequence.stop;
-    });
-    afterAll(() => {
-      stopSearches();
-      fs.rmSync(root, {recursive: true, force: true});
-    });
-
-    /**
-     * A search's result from the process that runs the searches.
-     * @param {string[]} args
-     * @param {string} cwd
-     */
-    async function search(args, cwd) {
-      const result = await searches.get(args.join(' '));
-      if (!result) throw new Error(`No search runs \`${args.join(' ')}\`.`);
-      return {
-        status: result.status,
-        stdout: placeholders(result.stdout, cwd),
-        stderr: placeholders(result.stderr, cwd),
-      };
-    }
-
-    it('the set is loaded', () => {
-      const list = JSON.parse(
-        astryx(['experimental', 'icon', '--list', '--json'], withSet).stdout,
-      );
-      expect(list.data.projectSet).toBe('@acme/glyphs/glyphs');
-    });
-
-    // Icon words: icon lookup by meaning is only `astryx experimental icon`;
-    // `astryx search` joins it only at promotion (spec:AST-084 FR11).
-    it.each(queries)(
-      'search %s equals the output without icon sets, text and JSON',
-      async query => {
-        const slug = query.replace(/\s+/g, '-');
-        const {json, text} = await searchGolden(query, withSet, search);
-        await expect(json).toMatchFileSnapshot(
-          path.join(GOLDEN, `search-${slug}.json`),
-        );
-        await expect(text).toMatchFileSnapshot(
-          path.join(GOLDEN, `search-${slug}.txt`),
-        );
-      },
-    );
-
-    it('a search in that process prints what the bin prints', async () => {
-      const args = searchArgs('close', true);
-      const bin = astryx(args, withSet);
-      const inProcess = await search(args, withSet);
-      expect({status: inProcess.status, stdout: inProcess.stdout}).toEqual({
-        status: bin.status,
-        stdout: bin.stdout,
-      });
-    });
-
-    it('search --type icon stays an unknown type', () => {
-      const res = astryx(
-        ['search', 'trash', '--type', 'icon', '--json'],
-        withSet,
-      );
-      expect(res.status).toBe(1);
-      expect(JSON.parse(res.stdout).code).toBe('ERR_INVALID_ARGUMENT');
-    });
-  },
-);
-
-describe('with icon sets installed but no experimental.iconSet, stable output is unchanged', () => {
+// With no icon-set package installed and no `experimental.iconSet`, the
+// icon feature gate is off: a source's malformed icon-set entry is an
+// unknown kind, so the source still counts and discover answers as the CLI
+// without icon sets does.
+describe('with no icon-set package and no experimental.iconSet, discover reads no icon-set entry', () => {
   /** @type {string} */
   let root;
   beforeAll(() => {
-    root = fs.mkdtempSync(
-      path.join(PROJECTS_ROOT, '.astryx-icon-set-no-opt-in-'),
-    );
+    root = fs.mkdtempSync(path.join(PROJECTS_ROOT, '.astryx-icon-set-off-'));
   });
   afterAll(() => {
     fs.rmSync(root, {recursive: true, force: true});
   });
 
-  /**
-   * A project that loads an icon-set package, its set valid or not.
-   * @param {string} name
-   * @param {unknown} [data] the set's data file; omit for a valid one
-   */
-  function installed(name, data) {
-    const dir = writeIconSetProject(path.join(root, name), {
-      packages: [data === undefined ? {} : {data}],
-      config: {integrations: ['@acme/glyphs']},
-    });
-    fs.mkdirSync(path.join(dir, 'node_modules', '.bin'), {recursive: true});
-    fs.writeFileSync(path.join(dir, 'node_modules', '.bin', 'astryx'), '');
-    if (REGENERATING) {
-      // Main's CLI warns about the manifest key it does not know.
-      fs.writeFileSync(
-        path.join(
-          dir,
-          'node_modules',
-          '@acme',
-          'glyphs',
-          'astryx.integration.mjs',
-        ),
-        'export default {};\n',
-      );
-    }
-    return dir;
-  }
-
-  // The goldens were written by the CLI without icon sets, in the same
-  // project with the package's manifest emptied: that CLI warns about the
-  // manifest key `experimental` it does not know, which is the one line no
-  // CLI with this feature can print.
-  it('discover lists no icon set, and --type icon-set is an unknown type', async () => {
-    const cwd = installed('discover');
-    await expect(
-      astryx(['discover', '--json'], cwd).stdout,
-    ).toMatchFileSnapshot(path.join(GOLDEN, 'discover.json'));
-    const typed = astryx(['discover', '--type', 'icon-set', '--json'], cwd);
-    expect(typed.status).toBe(1);
-    await expect(typed.stdout).toMatchFileSnapshot(
-      path.join(GOLDEN, 'discover-type-icon-set.json'),
-    );
-    const unknown = astryx(['discover', '--type', 'bogus', '--json'], cwd);
-    await expect(unknown.stdout).toMatchFileSnapshot(
-      path.join(GOLDEN, 'discover-type-bogus.json'),
-    );
-  });
-
-  // A source that lists a malformed icon-set entry: without the opt-in its
-  // fields are unknown and the entry is an unknown kind, so the source still
-  // counts and discover answers as the CLI without icon sets does.
   it('a malformed icon-set entry in a source does not fail it', async () => {
     const cwd = writeIconSetProject(path.join(root, 'malformed-source'), {
       packages: [],
@@ -1249,81 +654,6 @@ describe('with icon sets installed but no experimental.iconSet, stable output is
     await expect(res.stdout).toMatchFileSnapshot(
       path.join(GOLDEN, 'discover-malformed-icon-set-source.json'),
     );
-  });
-
-  // The other difference FR0 names: every command that prints the
-  // integration-issue nudge to stderr (NUDGE_COMMANDS) prints one for the
-  // manifest key `experimental` in the CLI without icon sets; this CLI prints
-  // none, so its stderr equals what that CLI prints for the package with the
-  // key removed. The theme writers have no dry run and print the nudge only
-  // after they succeed, so they run in this block's own project: two themes
-  // are forked and their built files stubbed, then added, used, and removed.
-  // `upgrade` runs without `--apply`, a dry run, against the repo's Core.
-  // Each command is its own test, in this order, since the theme commands
-  // build on the ones before them; the last test compares what they printed.
-  describe('every command that prints the integration-issue nudge prints none', () => {
-    /** @type {string} */
-    let cwd;
-    /** @type {string[]} */
-    const printed = [];
-    beforeAll(() => {
-      cwd = installed('nudge');
-      const pkgFile = path.join(cwd, 'package.json');
-      const pkgJson = JSON.parse(fs.readFileSync(pkgFile, 'utf8'));
-      pkgJson.dependencies['@astryxdesign/core'] = '*';
-      fs.writeFileSync(pkgFile, JSON.stringify(pkgJson));
-      fs.mkdirSync(path.join(cwd, 'src'));
-      fs.mkdirSync(path.join(cwd, 'node_modules', '@astryxdesign'));
-      fs.symlinkSync(
-        path.join(PROJECTS_ROOT, 'packages', 'core'),
-        path.join(cwd, 'node_modules', '@astryxdesign', 'core'),
-        'dir',
-      );
-    });
-    /** @type {Record<string, () => void>} */
-    const setup = {
-      'theme add': () => {
-        // `theme eject` above forked stone; matcha is the second theme.
-        expect(astryx(['theme', 'eject', 'matcha', '--json'], cwd).status).toBe(
-          0,
-        );
-        for (const slug of ['stone', 'matcha']) {
-          const dir = path.join(cwd, 'src', 'themes', slug);
-          fs.writeFileSync(
-            path.join(dir, `${slug}.js`),
-            `export const ${slug}Theme = {};\n`,
-          );
-          fs.writeFileSync(path.join(dir, `${slug}.css`), '\n');
-        }
-      },
-      'theme use': () => {
-        expect(astryx(['theme', 'add', 'matcha', '--json'], cwd).status).toBe(
-          0,
-        );
-      },
-    };
-    for (const {name, args} of NUDGE_COMMANDS) {
-      it(`astryx ${args.join(' ')}`, () => {
-        setup[name]?.();
-        const res = astryx(args, cwd);
-        expect(res.status, `astryx ${args.join(' ')}: ${res.stderr}`).toBe(0);
-        if (!REGENERATING) {
-          expect(res.stderr).not.toMatch(/integration issue/u);
-        }
-        printed.push(
-          `$ astryx ${args.join(' ')}\n${textShape(res.stderr, [
-            /^(?:Warning|Error):/u,
-            /^package: /u,
-          ])}`,
-        );
-      });
-    }
-    it('prints what the CLI without icon sets prints for the package without the key', async () => {
-      expect(printed).toHaveLength(NUDGE_COMMANDS.length);
-      await expect(printed.join('\n')).toMatchFileSnapshot(
-        path.join(GOLDEN, 'installed-set-stderr.txt'),
-      );
-    });
   });
 
   // The list is every caller of the nudge: a new caller fails here until it
@@ -1373,37 +703,6 @@ describe('with icon sets installed but no experimental.iconSet, stable output is
     }
   });
 
-  // `doctor integration validate <installed package>` checks the package's
-  // icon sets only with the opt-in: here it reports what the CLI without
-  // icon sets reports for the package with the manifest key removed.
-  it('doctor integration validate of the installed package: text, JSON, and exit code', async () => {
-    const cwd = installed('validate');
-    const json = astryx(
-      ['doctor', 'integration', 'validate', '@acme/glyphs', '--json'],
-      cwd,
-    );
-    const text = astryx(
-      ['doctor', 'integration', 'validate', '@acme/glyphs'],
-      cwd,
-    );
-    if (!REGENERATING) {
-      expect(JSON.parse(json.stdout).data).not.toHaveProperty('iconSets');
-      expect(json.stdout).not.toMatch(/icon/iu);
-    }
-    // One exit code for both; the text golden holds it.
-    expect(json.status).toBe(text.status);
-    await expect(json.stdout).toMatchFileSnapshot(
-      path.join(GOLDEN, 'validate-installed-set.json'),
-    );
-    await expect(
-      `exit ${text.status}\n${textShape(`${text.stdout}${text.stderr}`, [
-        /^Validating integration: /u,
-        /^Summary: /u,
-        /^severity:|^code:/u,
-      ])}`,
-    ).toMatchFileSnapshot(path.join(GOLDEN, 'validate-installed-set.txt'));
-  });
-
   it('every reader of an icon-set root is listed with its gate', () => {
     /** @type {string[]} */
     const readers = [];
@@ -1428,33 +727,6 @@ describe('with icon sets installed but no experimental.iconSet, stable output is
       walk(path.join(CLI_ROOT, dir));
     }
     expect(readers.sort()).toEqual(Object.keys(ICON_SET_READERS).sort());
-  });
-
-  // Doctor looks for Core's peers in the node_modules of a fixed number of
-  // folders above the project, and that search can leave the checkout. In a
-  // checkout nested inside another checkout's folder, it finds the outer
-  // install. So the project installs each peer itself, from Core's own
-  // install, and the result does not depend on where the checkout is.
-  it('doctor reports nothing about an invalid installed set', async () => {
-    const cwd = installed('doctor', '{nope');
-    const core = path.join(PROJECTS_ROOT, 'packages', 'core');
-    const {peerDependencies} = JSON.parse(
-      fs.readFileSync(path.join(core, 'package.json'), 'utf8'),
-    );
-    for (const name of Object.keys(peerDependencies)) {
-      const link = path.join(cwd, 'node_modules', ...name.split('/'));
-      fs.mkdirSync(path.dirname(link), {recursive: true});
-      fs.symlinkSync(
-        fs.realpathSync(path.join(core, 'node_modules', ...name.split('/'))),
-        link,
-        'dir',
-      );
-    }
-    const res = astryx(['doctor', '--json'], cwd);
-    expect(res.stdout).not.toMatch(/icon/i);
-    await expect(withoutComputerChecks(res.stdout)).toMatchFileSnapshot(
-      path.join(GOLDEN, 'doctor-installed-set.json'),
-    );
   });
 });
 

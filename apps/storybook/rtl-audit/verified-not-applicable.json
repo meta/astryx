@@ -46,10 +46,6 @@
     "reason": "No direction-sensitive visual, layout, or behavior. The ring is a concentric SVG — two <circle> elements sharing one center, sized by diameter and stroke, with no physical inset, offset, or asymmetry to mirror. Its only layout is the optional label wrapper, which is flexDirection: column + alignItems: center, so the label stacks below the ring on both axes' terms rather than beside it. The rotation keyframe (0deg to 360deg) is deliberately absolute: a loading spinner turns the same way in every locale, and mirroring it would be a bug, not RTL support."
   },
   {
-    "component": "core/Table",
-    "reason": "Base Table and row-status indicators have no direction-sensitive glyph, physical positioning, order, or interaction; directional Table plugins are audited separately."
-  },
-  {
     "component": "core/Text",
     "reason": "Text sets typography — size, weight, colour, line-height, wrapping, truncation — and nothing else. Its one alignment prop is `justify`, which compiles to the logical `text-align: start | center | end` and defaults to `start`, so text hangs off the correct edge in either direction without a component-side branch. Truncation is `text-overflow: ellipsis` and `-webkit-line-clamp`, both of which put the ellipsis at the reading end on their own, and the tooltip that accompanies a clamped string is placed with the logical `above`/`below`/`start`/`end` vocabulary. Nothing is positioned, nothing is transformed, and the component renders no glyph, separator, or control."
   },
@@ -123,8 +119,8 @@
     "component": "core/SelectableCard",
     "reason": "SelectableCard renders content in normal flow inside a symmetric Card. Its hover overlay and selected ring cover all four edges equally, its source uses no physical left/right positioning or directional glyphs, and its checkbox interaction uses only pointer, Space, Enter, and Tab rather than inline-direction keys. Every current story therefore has no component-owned visual or behavioral RTL difference for the audit to measure.",
     "evidence": {
-      "apps/storybook/stories/SelectableCard.stories.tsx": "sha256:35704da575bb80fc580309a5d4182ab4569abbd1449c665f69f1f00767b5790b",
-      "packages/core/src/SelectableCard/SelectableCard.tsx": "sha256:5fa8fcf087296e33415a2696b91e478608b737506f26775715132a3a63e9218e",
+      "apps/storybook/stories/SelectableCard.stories.tsx": "sha256:f485a23c69f1838b273830babe8ccdc542ce214e22b4cedca99c114caea6ca6a",
+      "packages/core/src/SelectableCard/SelectableCard.tsx": "sha256:085741fdc33371c849e5edd9abf7c52acaefc93ee432eb02f70eae84d793754c",
       "packages/core/src/SelectableCard/index.ts": "sha256:9cf677856807a09ee444ce68b21118bca9729592485f892da7e0bb64ee1d7501"
     }
   },
@@ -155,7 +151,7 @@
   },
   {
     "component": "core/Code",
-    "reason": "Code is an inline typographic treatment with a monospace font, symmetric background/radius, and logical padding. The code string owns its own bidi content; the component adds no directional visual, positioning, ordering, interaction, or overlay."
+    "reason": "Code is an inline typographic treatment with a monospace font, symmetric background/radius, and logical padding. It isolates its content as left-to-right (dir=\"ltr\") so code reads in source order inside right-to-left text; the component adds no directional visual, positioning, ordering, interaction, or overlay."
   },
   {
     "component": "core/Divider",
@@ -167,11 +163,29 @@
   },
   {
     "component": "core/LayoutFooter",
-    "reason": "LayoutFooter is a block-axis band below the Layout's middle row. Its inner wrapper uses logical padding with the same value on both inline edges, its width is capped at the content width, and it centers inside the footer with marginInline auto. Its only line is on the block-start edge. It owns no directional glyph, physical inline offset or transform, inline ordering, scrolling, dragging, overlay, or keyboard behavior. Caller content follows the document direction."
+    "reason": "LayoutFooter is a block-axis band below the Layout's middle row. Its inner wrapper uses logical padding with the same value on both inline edges, its width is capped at the content width, and it centers inside the footer with marginInline auto. Its only line is on the block-start edge. It owns no directional glyph, physical inline offset or transform, inline ordering, scrolling, dragging, overlay, or keyboard behavior. Caller content follows the document direction.",
+    "evidence": {
+      "apps/storybook/stories/Layout.stories.tsx": "sha256:78f0b034fc42ffdc527e8263a0b3a71d4969a418e70faf71206cf902c70e2305",
+      "packages/core/src/Layout/LayoutFooter.tsx": "sha256:e75feba0174ca45db3ad1099d7979554c51cfb91d06d5bef34694ff2129dfda7",
+      "packages/core/src/Layout/LayoutDividerContext.ts": "sha256:cd00419235117ed95d6d9b4d3e58644b545f10a9844fe5157ffceaa0fa182fee",
+      "packages/core/src/Layout/padding.stylex.ts": "sha256:6b9cdef4c750de68207366461a16bd4ec0a40ab2df39e0a64b0cb5d7653042da",
+      "packages/core/src/Layout/layoutEdges.stylex.ts": "sha256:dedbaa62a25fffe4f44ed487613f5c52c5394c7b63d01f75d6dda062e6f90997",
+      "packages/core/src/Layout/containerBlockBleed.stylex.ts": "sha256:7847e4f2e4c12fe412da869a02700d61f868d45f5674611375a8d22203f0149a",
+      "packages/core/src/Layout/paddingStyles.stylex.ts": "sha256:f1a62d686cf6741869d88d3c2e6e84af35620ce91c39ccbc37823a80c71ca59a"
+    }
   },
   {
     "component": "core/LayoutHeader",
-    "reason": "LayoutHeader is a block-axis band above the Layout's middle row. Its inner wrapper uses logical padding with the same value on both inline edges; its width is capped at the content width, and it centers inside the header with marginInline auto. The only per-edge override, paddingBlockEnd, is on the block axis, and its only line is on the block-end edge. It owns no directional glyph, physical inline offset or transform, inline ordering, scrolling, dragging, overlay, or keyboard behavior. Caller content follows the document direction."
+    "reason": "LayoutHeader is a block-axis band above the Layout's middle row. Its inner wrapper uses logical padding with the same value on both inline edges; its width is capped at the content width, and it centers inside the header with marginInline auto. The only per-edge override, paddingBlockEnd, is on the block axis, and its only line is on the block-end edge. It owns no directional glyph, physical inline offset or transform, inline ordering, scrolling, dragging, overlay, or keyboard behavior. Caller content follows the document direction.",
+    "evidence": {
+      "apps/storybook/stories/Layout.stories.tsx": "sha256:78f0b034fc42ffdc527e8263a0b3a71d4969a418e70faf71206cf902c70e2305",
+      "packages/core/src/Layout/LayoutHeader.tsx": "sha256:25ccf3ec0a5b2c4508546c65b914b0902ef92339a9d1ec59bdea9a1fcdfa336a",
+      "packages/core/src/Layout/LayoutDividerContext.ts": "sha256:cd00419235117ed95d6d9b4d3e58644b545f10a9844fe5157ffceaa0fa182fee",
+      "packages/core/src/Layout/padding.stylex.ts": "sha256:6b9cdef4c750de68207366461a16bd4ec0a40ab2df39e0a64b0cb5d7653042da",
+      "packages/core/src/Layout/layoutEdges.stylex.ts": "sha256:dedbaa62a25fffe4f44ed487613f5c52c5394c7b63d01f75d6dda062e6f90997",
+      "packages/core/src/Layout/containerBlockBleed.stylex.ts": "sha256:7847e4f2e4c12fe412da869a02700d61f868d45f5674611375a8d22203f0149a",
+      "packages/core/src/Layout/paddingStyles.stylex.ts": "sha256:f1a62d686cf6741869d88d3c2e6e84af35620ce91c39ccbc37823a80c71ca59a"
+    }
   },
   {
     "component": "core/Item",
@@ -187,11 +201,7 @@
   },
   {
     "component": "core/Markdown",
-    "reason": "Markdown delegates bidi text, semantic list markers, links, and caller-authored content to browser semantics and shared components. Its own prose styling uses logical block/inline properties and it owns no directional control, physical placement, drag, scroll action, or overlay."
-  },
-  {
-    "component": "core/Section",
-    "reason": "Section is a block-flow surface with symmetric decoration and logical padding/insets. It owns no directional glyph, inline-axis ordering, physical transform, scrolling action, dragging, overlay, or keyboard behavior."
+    "reason": "Markdown sets each prose block's and table cell's dir from its own text, so a Hebrew paragraph in a left-to-right document starts at the right edge; its unit tests and a mixed-direction story cover that. Semantic list markers, links, and caller-authored content follow browser semantics and shared components. Its own prose styling uses logical block/inline properties, a table's sideways scroll belongs to the nested Table, and it owns no directional icon, control order, physical placement, drag, or overlay."
   },
   {
     "component": "core/TextInput",
@@ -238,47 +248,38 @@
     "reason": "ChatComposerTokenElement is a symmetric inline-flex serialization wrapper. Structured presentation is delegated to Badge and custom presentation is caller-owned; the wrapper owns no directional glyph, inline-axis placement, ordering, scrolling, dragging, overlay, or keyboard behavior.",
     "evidence": {
       "apps/storybook/stories/ChatComposerTokenElement.stories.tsx": "sha256:acb4f39a6a542d05ab32ab7173fb599b45d1ee44bd7a40a8b4005a13e00054a8",
-      "packages/core/src/Chat/ChatComposerInput.tsx": "sha256:c2d954b31de10589e6a2878624a6d9a28ad2470a439c384b12fae28cf07d4cd5",
-      "packages/core/src/Chat/index.ts": "sha256:0f4a9d3ee08b4fcd43698ad017460aad109c500d2411913f509506d2a27387bb"
-    }
-  },
-  {
-    "component": "core/ChatComposerInput",
-    "reason": "ChatComposerInput is a full-width block-flow editing surface whose placeholder uses logical inline insets and whose text and caret direction follow native bidirectional content. It owns no left/right glyph, physical inline positioning, inline reordering, horizontal scroll or drag behavior, side-placed overlay, or horizontal keyboard action; trigger-menu presentation is delegated to the Typeahead behavior owner.",
-    "evidence": {
-      "apps/storybook/stories/ChatComposerInput.stories.tsx": "sha256:241cbd2c6517eb59710ffe9ac5eeca15f025b6bb9aeaa89bca97238c407b1e8c",
-      "packages/core/src/Chat/ChatComposerInput.tsx": "sha256:19a9ed5be57e083a270f20d0348d2719c493d94fc270169ce91b43fe0bab13d4",
-      "packages/core/src/Chat/index.ts": "sha256:1e1883f9baa0b9661fefe855a7df6db2a0d0e69118734b3d309543a6c5518b46"
+      "packages/core/src/Chat/ChatComposerInput.tsx": "sha256:aae2cdbd57a365bf750bf8bdfeefb3c70c217af26c7d7d775fb61730679ad8f3",
+      "packages/core/src/Chat/index.ts": "sha256:8cb12e12ffc86807db83fb3ce78573a06b4d0166d0b6aad87ef7a74eb1ec5019"
     }
   },
   {
     "component": "core/ChatComposerDrawer",
     "reason": "ChatComposerDrawer uses normal block and flex flow with logical inline spacing and symmetric top corners. Its collapse handle is horizontal and centered, the disclosure action moves only on the block axis, and its count, attachment, vertical expand/collapse, and caller-owned child content add no component-owned left/right glyph, physical inline positioning, order, horizontal scrolling or dragging, overlay placement, or directional keyboard behavior.",
     "evidence": {
-      "apps/storybook/stories/ChatComposerDrawer.stories.tsx": "sha256:115ecc61625c065ffcb02d35c7aeb2a399c8ba1a30a8cd637bdd4adf58185b80",
-      "packages/core/src/Chat/ChatComposerDrawer.tsx": "sha256:a8d11adc40decad25688b33a16b562e168c831933ec4387084c00530fcb94600",
-      "packages/core/src/Chat/index.ts": "sha256:1e1883f9baa0b9661fefe855a7df6db2a0d0e69118734b3d309543a6c5518b46"
+      "apps/storybook/stories/ChatComposerDrawer.stories.tsx": "sha256:b1a8fed4ce16d43d7b300662cda6736069e1cf59ee9c7f6b85157ea175537aae",
+      "packages/core/src/Chat/ChatComposerDrawer.tsx": "sha256:387d820483a4a8387fe7923564d1784bd0f430928aae682ea39f79019181534d",
+      "packages/core/src/Chat/index.ts": "sha256:8cb12e12ffc86807db83fb3ce78573a06b4d0166d0b6aad87ef7a74eb1ec5019"
     }
   },
   {
     "component": "core/ChatComposer",
     "reason": "ChatComposer arranges caller-owned slots in normal flex and block flow using logical inline properties. Its owned send, stop, status, attachment, microphone, and mention glyphs are direction-neutral; it has no component-owned left/right glyph, physical inline positioning, horizontal scroll or drag behavior, overlay placement, or horizontal keyboard interaction to mirror. Text editing and bidirectional content remain native to the default contenteditable surface or the caller-supplied custom input.",
     "evidence": {
-      "apps/storybook/stories/ChatComposer.stories.tsx": "sha256:355778a847934f9af02adf3b42846089ade03ee37d935c2a30d32fba3e3cd291",
-      "packages/core/src/Chat/ChatComposer.tsx": "sha256:aa955ff0f59901285eadf7de209f78530d0f8deb0ef162f6baa4e9faa3661880",
-      "packages/core/src/Chat/ChatComposerInput.tsx": "sha256:19a9ed5be57e083a270f20d0348d2719c493d94fc270169ce91b43fe0bab13d4",
-      "packages/core/src/Chat/ChatSendButton.tsx": "sha256:e966e7fe3b0fc24678a0db4f230b903f47f66b133baf9cad8e3d0ccfa9517612",
-      "packages/core/src/Chat/index.ts": "sha256:1e1883f9baa0b9661fefe855a7df6db2a0d0e69118734b3d309543a6c5518b46"
+      "apps/storybook/stories/ChatComposer.stories.tsx": "sha256:9b84b6d31f3706a1a8b902f93640eadd1bc674709b472ba2d5297cc53384c9ba",
+      "packages/core/src/Chat/ChatComposer.tsx": "sha256:b1f4af19bd814e8b93df02392562c5ab96a2a4aab018ed23edbcec311cda0e7c",
+      "packages/core/src/Chat/ChatComposerInput.tsx": "sha256:aae2cdbd57a365bf750bf8bdfeefb3c70c217af26c7d7d775fb61730679ad8f3",
+      "packages/core/src/Chat/ChatSendButton.tsx": "sha256:22fd7456abaf42b82093b47be5f413394e43cd468603b0da206abb3bfe92bc16",
+      "packages/core/src/Chat/index.ts": "sha256:8cb12e12ffc86807db83fb3ce78573a06b4d0166d0b6aad87ef7a74eb1ec5019"
     }
   },
   {
     "component": "core/ChatSendButton",
     "reason": "ChatSendButton composes one centered square Button and adds no inline-axis layout or positioning. Its upward send arrow and stop mark both express block-axis actions and must remain unchanged in RTL; the shared Button uses logical padding and centered icon-only geometry. The component owns no left/right glyph, inline ordering, horizontal scrolling or dragging, side-placed overlay, or directional keyboard behavior. The dedicated small-size audit stories are excluded only from stable visual baselines: they remain routed to the ChatSendButton a11y owner, while this source-hashed N/A record and the browser evidence's LTR/RTL coarse-hit matrix cover their direction-neutral geometry.",
     "evidence": {
-      "apps/storybook/stories/ChatComposer.stories.tsx": "sha256:355778a847934f9af02adf3b42846089ade03ee37d935c2a30d32fba3e3cd291",
+      "apps/storybook/stories/ChatComposer.stories.tsx": "sha256:9b84b6d31f3706a1a8b902f93640eadd1bc674709b472ba2d5297cc53384c9ba",
       "apps/storybook/stories/ChatSendButtonAudit.stories.tsx": "sha256:8a72613f67ffebdb1e5624b3acc53ed5bb2a752457a312664ea5b8d834020862",
-      "packages/core/src/Chat/ChatSendButton.tsx": "sha256:e966e7fe3b0fc24678a0db4f230b903f47f66b133baf9cad8e3d0ccfa9517612",
-      "packages/core/src/Chat/index.ts": "sha256:0f4a9d3ee08b4fcd43698ad017460aad109c500d2411913f509506d2a27387bb"
+      "packages/core/src/Chat/ChatSendButton.tsx": "sha256:22fd7456abaf42b82093b47be5f413394e43cd468603b0da206abb3bfe92bc16",
+      "packages/core/src/Chat/index.ts": "sha256:8cb12e12ffc86807db83fb3ce78573a06b4d0166d0b6aad87ef7a74eb1ec5019"
     }
   },
   {
@@ -286,26 +287,26 @@
     "reason": "ChatDictationButton is a symmetric inline-flex icon control. Its microphone glyph and five centered equalizer bars are direction-neutral; the component owns no inline-axis placement, ordering, directional glyph, horizontal scrolling or dragging, overlay placement, or horizontal keyboard behavior.",
     "evidence": {
       "apps/storybook/stories/ChatDictation.stories.tsx": "sha256:64429848dec3034113095f53ac860be3dddcc4b1dc0e6318d380bffac994366e",
-      "packages/core/src/Chat/ChatDictationButton.tsx": "sha256:bad96c58a64ed9463c428ab7ef53a8c41794bb685eb34b4b333c6cad5c8993c2",
-      "packages/core/src/Chat/index.ts": "sha256:0f4a9d3ee08b4fcd43698ad017460aad109c500d2411913f509506d2a27387bb"
+      "packages/core/src/Chat/ChatDictationButton.tsx": "sha256:b757748f756fd0b482409df26d9f20986c6e5655d0be9298f3a7b8e5d29904bc",
+      "packages/core/src/Chat/index.ts": "sha256:8cb12e12ffc86807db83fb3ce78573a06b4d0166d0b6aad87ef7a74eb1ec5019"
     }
   },
   {
     "component": "core/ChatLayout",
     "reason": "ChatLayout is a block-flow shell: a flex column whose message area centers with marginInline auto and whose dock spans the full inline width using insetInlineStart/insetInlineEnd and logical padding. It scrolls on the block axis only (overflowY auto with overflowX hidden), owns no directional glyph, no physical inline offset or transform, no inline reordering, no horizontal scrolling or dragging, no side-placed overlay, and no horizontal keyboard behavior. Density selects block-axis blur height and symmetric inline padding. Message, composer, and scroll-affordance direction remain with their own owners.",
     "evidence": {
-      "apps/storybook/stories/ChatLayout.stories.tsx": "sha256:aa1ebf3f4c7d97d41e0029a0a25d7d40f45083fdbb90c2388f4da7bc21e050e8",
-      "packages/core/src/Chat/ChatLayout.tsx": "sha256:bc5fbef0379c622adaf46dc7119d327100eb40c2440664b3bc288bab758b116b",
-      "packages/core/src/Chat/index.ts": "sha256:0f4a9d3ee08b4fcd43698ad017460aad109c500d2411913f509506d2a27387bb"
+      "apps/storybook/stories/ChatLayout.stories.tsx": "sha256:14ce68998f9120d3f33ddec5632b772b3421df8713b7eaa5da014fac02c5b778",
+      "packages/core/src/Chat/ChatLayout.tsx": "sha256:f9ac56af9ae4478ccc3b414db907f8e48149cba382660e33dca0305a725c8d11",
+      "packages/core/src/Chat/index.ts": "sha256:8cb12e12ffc86807db83fb3ce78573a06b4d0166d0b6aad87ef7a74eb1ec5019"
     }
   },
   {
     "component": "core/ChatLayoutScrollButton",
     "reason": "ChatLayoutScrollButton is a centered pill on the block axis. Its only glyph is the block-axis chevronDown, which points along the axis RTL does not mirror, so mirroring it would be wrong rather than missing. The wrapper centers with justifyContent center, the pill sizes from logical maxWidth and the element-size token, and the labelled form uses logical paddingInline/paddingInlineEnd so the icon leads and the text trails in both directions. It owns no left/right glyph, physical inline positioning, inline ordering, horizontal scrolling or dragging, overlay placement, or horizontal keyboard behavior.",
     "evidence": {
-      "apps/storybook/stories/ChatLayout.stories.tsx": "sha256:aa1ebf3f4c7d97d41e0029a0a25d7d40f45083fdbb90c2388f4da7bc21e050e8",
-      "packages/core/src/Chat/ChatLayoutScrollButton.tsx": "sha256:cb604bf1b1df34dee472865372eb0bec876e6cb733029e3b10f6da97dd33fb2c",
-      "packages/core/src/Chat/index.ts": "sha256:0f4a9d3ee08b4fcd43698ad017460aad109c500d2411913f509506d2a27387bb"
+      "apps/storybook/stories/ChatLayout.stories.tsx": "sha256:14ce68998f9120d3f33ddec5632b772b3421df8713b7eaa5da014fac02c5b778",
+      "packages/core/src/Chat/ChatLayoutScrollButton.tsx": "sha256:33f5e23a1270bc560a035b90c262d9b6d4ed4cd042424955bfae029b53161411",
+      "packages/core/src/Chat/index.ts": "sha256:8cb12e12ffc86807db83fb3ce78573a06b4d0166d0b6aad87ef7a74eb1ec5019"
     }
   },
   {
@@ -313,8 +314,8 @@
     "reason": "ChatMessageList owns a vertical flex transcript, symmetric logical padding and gap, a block-axis top loading sentinel, and a block-axis spacer. It has no directional glyph, inline-side placement, reordered controls, horizontal scrolling or dragging, side-placed overlay, or horizontal keyboard behavior. Message sender alignment and content belong to its child components; the list only supplies density context. The five independently owned fixtures exercise list states without adding an inline-axis signal for the RTL detectors.",
     "evidence": {
       "apps/storybook/stories/ChatMessageList.stories.tsx": "sha256:a5c49da2307d820da0720c00d4780f22d4039579d649905b2b1039a8f2e12d35",
-      "packages/core/src/Chat/ChatMessageList.tsx": "sha256:9d7dc59f2fa33cc13175f1093b509aea4ff54a76b9ef83d576d55f6c4d0bc541",
-      "packages/core/src/Chat/index.ts": "sha256:0f4a9d3ee08b4fcd43698ad017460aad109c500d2411913f509506d2a27387bb"
+      "packages/core/src/Chat/ChatMessageList.tsx": "sha256:dd3c9effc5b496aef8efccb6446dedf76b57d291a0cac9b45ed9347e1cead072",
+      "packages/core/src/Chat/index.ts": "sha256:8cb12e12ffc86807db83fb3ce78573a06b4d0166d0b6aad87ef7a74eb1ec5019"
     }
   },
   {
@@ -322,21 +323,12 @@
     "reason": "The metadata row owns no directional glyph, contextual directional separator, physical inline positioning, prev/next control order, horizontal scrolling, dragging, overlay, or arrow-key behavior. Sender-dependent row reversal uses CSS flex direction relative to the surrounding writing direction and is verified separately by matched LTR/RTL Chromium receipts. The RTL audit's D1, D2, D3, D5, and D6 detectors therefore have no applicable target for this component."
   },
   {
-    "component": "core/ChatToolCalls",
-    "reason": "ChatToolCalls uses logical inline spacing and source order. Its only component-owned chevrons rotate on the block axis to disclose vertically stacked content; status and wrench icons are non-directional. It owns no left/right glyph, physical inline positioning, directional reordering, horizontal scrolling or dragging, side-placed overlay, or horizontal keyboard behavior. Caller-supplied target, stats, and result-detail content retain their own direction contract.",
-    "evidence": {
-      "apps/storybook/stories/ChatToolCalls.stories.tsx": "sha256:36088a9a88ca7b3c23f5b0a840eec5e77b12cdaf83ba5f6d371ec6296cf722e5",
-      "packages/core/src/Chat/ChatToolCalls.tsx": "sha256:43baec764e8a7d8f5d28b7ea6507c9e01d6e788436c2c34c904e6737a88e0a2b",
-      "packages/core/src/Chat/index.ts": "sha256:0f4a9d3ee08b4fcd43698ad017460aad109c500d2411913f509506d2a27387bb"
-    }
-  },
-  {
     "component": "core/ChatTokenizedText",
     "reason": "ChatTokenizedText projects caller-supplied text and inline token content in source reading order. Its root uses normal inline flow; its token wrapper is an inline flex box with no directional glyph, physical inline positioning, reordering, horizontal scrolling or dragging, side-placed overlay, or horizontal keyboard behavior. Structured token paint delegates to Badge and custom token content remains caller owned. The audit fixture covers plain, structured, custom, repeated, edge, empty-value, and narrow states without adding a component-owned RTL dimension.",
     "evidence": {
       "apps/storybook/stories/ChatTokenizedText.stories.tsx": "sha256:bc80df8aef59c05ca200129fd6709cd2f44e16f185003fe857afa90fdbfd9d9c",
-      "packages/core/src/Chat/ChatTokenizedText.tsx": "sha256:239f9cd5e836fb618702f226d9a5e267ffab087c9751fca8f10a0f401c6721ac",
-      "packages/core/src/Chat/index.ts": "sha256:0f4a9d3ee08b4fcd43698ad017460aad109c500d2411913f509506d2a27387bb"
+      "packages/core/src/Chat/ChatTokenizedText.tsx": "sha256:eb0fad1c9a91681046d40d2fdbfc319129cb57d034a7b2b2e9d69c5ef21b8686",
+      "packages/core/src/Chat/index.ts": "sha256:8cb12e12ffc86807db83fb3ce78573a06b4d0166d0b6aad87ef7a74eb1ec5019"
     }
   },
   {
@@ -345,18 +337,18 @@
     "evidence": {
       "apps/storybook/stories/ChatSystemMessage.stories.tsx": "sha256:ac979e4e63e32d5f6542f39c9f8cfeeab4636643db2513c987f84746bf79a4ee",
       "apps/storybook/stories/ChatSystemMessageAudit.stories.tsx": "sha256:54e81ad2fb8360c9d30ce8f6f33a8aa4fde8602d2ba2ab8774d03638ee8c0a82",
-      "packages/core/src/Chat/ChatSystemMessage.tsx": "sha256:11273238c02e6b48292cb2444b1229e5a06eb08494d32696e88143b5ad2e1ca3",
-      "packages/core/src/Chat/index.ts": "sha256:0f4a9d3ee08b4fcd43698ad017460aad109c500d2411913f509506d2a27387bb",
-      "packages/core/src/Divider/Divider.tsx": "sha256:f302b5c9eecde40b486c09d49c71cb7dab158e2fcedcb38c0145671c45d9cf8d"
+      "packages/core/src/Chat/ChatSystemMessage.tsx": "sha256:e5c3aeea59c060d0dc108707de1b90b2bc0d59ed88962b9c3c15b7ee0376907a",
+      "packages/core/src/Chat/index.ts": "sha256:8cb12e12ffc86807db83fb3ce78573a06b4d0166d0b6aad87ef7a74eb1ec5019",
+      "packages/core/src/Divider/Divider.tsx": "sha256:4c4146f543601bef5f628b545b98c3bdd1ba92aa0c144f3288c46c5aa0ea547d"
     }
   },
   {
     "component": "core/CommandPaletteItem",
     "reason": "CommandPaletteItem owns one inline flex option row with logical inline padding, logical start text alignment, and direction-neutral highlight, selection, disabled, and press paint. Its supported content is non-interactive text, icons, descriptions, and shortcut hints; it owns no directional glyph, side placement, reordering, horizontal scroll, drag, overlay, or horizontal keyboard behavior. The dedicated state fixture exercises every component-owned visual state without adding an RTL-specific dimension.",
     "evidence": {
-      "apps/storybook/stories/CommandPaletteItem.stories.tsx": "sha256:9d5c2229f89da3ac53347078560b9ad57cfff7b20a3c71ad3fab2c338161dbf1",
-      "packages/core/src/CommandPalette/CommandPaletteItem.tsx": "sha256:aee0fcaa7b9829e04317f1cab9708c045a1da0d9180e490d64c6a576c39d8f42",
-      "packages/core/src/CommandPalette/index.ts": "sha256:ba38845bbde6d73172df2c0791ca513c9f2b7baab17440e066e783ff6cfc7558"
+      "apps/storybook/stories/CommandPaletteItem.stories.tsx": "sha256:497bf985e545eb7350b1100d9d527fedeb96a35d4370195a52d44bea91135163",
+      "packages/core/src/CommandPalette/CommandPaletteItem.tsx": "sha256:20b679b944f8440b05fe052b44a1ae359e4ec1ac9a5321e5a7697c5c011b1609",
+      "packages/core/src/CommandPalette/index.ts": "sha256:aa71a575a47d1480a28f7943176aad5d8c3b2ac88a121e756a7de1b17918309e"
     }
   },
   {
@@ -365,7 +357,7 @@
     "evidence": {
       "apps/storybook/stories/CommandPaletteGroup.stories.tsx": "sha256:82d4d68c5cfd0b4f2d027fb62f2b381a9ff9669b72ccf195c1613e9a63e2cb6c",
       "packages/core/src/CommandPalette/CommandPaletteGroup.tsx": "sha256:7c9a33733d68a42ea57a928a4d6ed20caa2562f53cb2340fe8122071bcc95924",
-      "packages/core/src/CommandPalette/index.ts": "sha256:ba38845bbde6d73172df2c0791ca513c9f2b7baab17440e066e783ff6cfc7558"
+      "packages/core/src/CommandPalette/index.ts": "sha256:aa71a575a47d1480a28f7943176aad5d8c3b2ac88a121e756a7de1b17918309e"
     }
   },
   {
@@ -373,8 +365,8 @@
     "reason": "CommandPaletteEmpty owns one message container that centers caller content on both axes with symmetric logical inline padding, block padding, and centered text, and wraps an unbroken token inside the host. It renders no directional glyph, physical inline positioning, reordered controls, horizontal scrolling or dragging, side-placed overlay, or horizontal keyboard behavior; caller text follows the document direction. The content fixture and the CommandPalette audit matrix exercise translated, long, standalone, and in-palette content in RTL without adding a component-owned RTL dimension.",
     "evidence": {
       "apps/storybook/stories/CommandPaletteEmpty.stories.tsx": "sha256:35e5e5da27d4440fec7f45d62c9db503210f37c042afd01fd17365ca59c6b2e7",
-      "packages/core/src/CommandPalette/CommandPaletteEmpty.tsx": "sha256:721c495b144ca2e0ccc1f869a44d8be1350d880d17f9a08eb025e7941421bc0e",
-      "packages/core/src/CommandPalette/index.ts": "sha256:ba38845bbde6d73172df2c0791ca513c9f2b7baab17440e066e783ff6cfc7558"
+      "packages/core/src/CommandPalette/CommandPaletteEmpty.tsx": "sha256:312b85a8aae14b1273e61c1d366601a197dac04b7d5759f5bf2e1d49b61d5afb",
+      "packages/core/src/CommandPalette/index.ts": "sha256:aa71a575a47d1480a28f7943176aad5d8c3b2ac88a121e756a7de1b17918309e"
     }
   },
   {
@@ -382,8 +374,8 @@
     "reason": "CommandPaletteList owns one vertically stacked results container that scrolls on the block axis, with symmetric padding and block-axis gaps. It renders no directional glyph, physical inline positioning, reordered controls, horizontal scrolling or dragging, side-placed overlay, or horizontal keyboard behavior; item and group content follow normal document direction, and CommandPalette owns arrow-key navigation. The dedicated fixtures exercise the standalone listbox and the scrolling palette composition without adding a component-owned RTL dimension.",
     "evidence": {
       "apps/storybook/stories/CommandPaletteList.stories.tsx": "sha256:5311530b408d5888acd198e24672c351b6249f1eb950c33de3922c45457f68fc",
-      "packages/core/src/CommandPalette/CommandPaletteList.tsx": "sha256:bf8c2633c96f30f50863aec083dcaea689c00c4107c55ab58aa793d87a1ba65d",
-      "packages/core/src/CommandPalette/index.ts": "sha256:ba38845bbde6d73172df2c0791ca513c9f2b7baab17440e066e783ff6cfc7558"
+      "packages/core/src/CommandPalette/CommandPaletteList.tsx": "sha256:45eaa561ab73c87779511931421101d5fe707c1e34f9e0790c12140e12778297",
+      "packages/core/src/CommandPalette/index.ts": "sha256:aa71a575a47d1480a28f7943176aad5d8c3b2ac88a121e756a7de1b17918309e"
     }
   },
   {
@@ -420,8 +412,8 @@
     "reason": "DropdownMenuGroup owns a block-axis set of menu rows and an optional heading with symmetric logical inline padding. It renders no directional glyph, physical inline placement, reordered content, horizontal scrolling or dragging, side-placed overlay, or horizontal keyboard behavior of its own; DropdownMenu owns menu placement and row navigation. The exact-head audit still renders RTL frames to confirm inherited direction without adding a component-owned RTL dimension.",
     "evidence": {
       "apps/storybook/stories/DropdownMenuGroup.stories.tsx": "sha256:57927e1c41ededf5b0105c2eefab5bf79fc21ceca084f47251aac0057781aec5",
-      "packages/core/src/DropdownMenu/DropdownMenuGroup.tsx": "sha256:b0baa04f2440927fc38b3c73bab9c0c0a210341a60cc6b59e5450148736b3d20",
-      "packages/core/src/DropdownMenu/index.ts": "sha256:59bf02be4a577cbecf3ad7e981e2577602375892f74548593aa9b998cae733fa"
+      "packages/core/src/DropdownMenu/DropdownMenuGroup.tsx": "sha256:b2bfd929c4baf857939de1e5d4245189c90b4d0a471ae84be832dddeccf6e2f6",
+      "packages/core/src/DropdownMenu/index.ts": "sha256:c589f2c4c5d60e70f8846d21406ca063d804fc950edec1789a61d46d438e1f6f"
     }
   },
   {
@@ -430,8 +422,8 @@
     "evidence": {
       "apps/storybook/stories/DropdownMenuDivider.stories.tsx": "sha256:d734898c48c73a887e6bdd6485e8539600354c720ee292c326a93c760f470311",
       "packages/core/src/DropdownMenu/DropdownMenuDivider.tsx": "sha256:c172c36b3900ac83c76c8472a92bd5618184b3ff4fbfdc71ca89e6d3ca7cfdc7",
-      "packages/core/src/DropdownMenu/index.ts": "sha256:59bf02be4a577cbecf3ad7e981e2577602375892f74548593aa9b998cae733fa",
-      "packages/core/src/Divider/Divider.tsx": "sha256:37bfa57103fdc546226fe751844bb193490439bd990b6bc9bced8f6ced99618d"
+      "packages/core/src/DropdownMenu/index.ts": "sha256:c589f2c4c5d60e70f8846d21406ca063d804fc950edec1789a61d46d438e1f6f",
+      "packages/core/src/Divider/Divider.tsx": "sha256:4c4146f543601bef5f628b545b98c3bdd1ba92aa0c144f3288c46c5aa0ea547d"
     }
   },
   {
@@ -440,7 +432,7 @@
     "evidence": {
       "apps/storybook/stories/DropdownMenuRadioGroup.stories.tsx": "sha256:7548ad7bf7c06f438e243774a8f41d4043defc1a122467747c5ff955f202aee1",
       "packages/core/src/DropdownMenu/DropdownMenuRadioGroup.tsx": "sha256:3be897ab21dcc6a37fb7ab8a1b6d48254e406c544d95a3b939dfc6593ea99cf1",
-      "packages/core/src/DropdownMenu/index.ts": "sha256:59bf02be4a577cbecf3ad7e981e2577602375892f74548593aa9b998cae733fa"
+      "packages/core/src/DropdownMenu/index.ts": "sha256:c589f2c4c5d60e70f8846d21406ca063d804fc950edec1789a61d46d438e1f6f"
     }
   },
   {
@@ -459,6 +451,23 @@
       "apps/storybook/stories/Kbd.stories.tsx": "sha256:b6770be1b6481064d541e9e9f9a75c3e5e0225aed6da242329c64e8102e03440",
       "packages/core/src/Kbd/Kbd.tsx": "sha256:e64111634e63600c9a145f18b6e3e2a947bf3b39185ffbdffb0db3578d5e4f24",
       "packages/core/src/Kbd/index.ts": "sha256:9e1e3942034e17a48c67b4a46161e8c44af9c16360a8d42e5fbb570135a975c2"
+    }
+  },
+  {
+    "component": "core/MobileNavToggle",
+    "reason": "MobileNavToggle is one icon-only ghost Button. Its default `menu` glyph is three horizontal bars, symmetric about the block axis, so it has nothing to mirror; caller `children` replace that glyph and are the caller's content. It positions, orders, scrolls, drags and animates nothing along the inline axis, and its only keyboard behavior is the native button activation. Where it sits in a bar is the placing component's layout (AppShell's mobile top bar, TopNav's mobile bar, or the caller's own row)."
+  },
+  {
+    "component": "core/LayerProvider",
+    "reason": "LayerProvider renders no box of its own: it provides layer context and mounts the root ToastViewport. Its toast `position` (`topStart` to `bottomEnd`) and its `inset` (`inlineStart`, `inlineEnd` and the block edges) are logical values it passes through unchanged; the layer runtime and ToastViewport resolve them against the document direction and own that evidence (spec:AST-059 FR6). It owns no glyph, inline spacing, physical position, order, scroll, drag, overlay or keyboard behavior."
+  },
+  {
+    "component": "core/VisuallyHidden",
+    "reason": "VisuallyHidden renders one element clipped to a 1px box (`clip: rect(0, 0, 0, 0)`, `overflow: hidden`, `position: absolute`) and pinned with the logical `insetBlockStart` and `insetInlineStart`, so it paints nothing and its anchor follows the region's direction. It draws no glyph or decoration, takes no pointer input or text selection, and owns no order, scroll, drag, overlay or keyboard behavior; assistive technology reads its content in the document's direction. Its three stories render the hidden node beside visible caller content, which the caller lays out.",
+    "evidence": {
+      "apps/storybook/stories/VisuallyHidden.stories.tsx": "sha256:c163e87a911bc4d9413c86b24f9a6dc878a71fdab648bc4475a14b7305a9721e",
+      "packages/core/src/VisuallyHidden/VisuallyHidden.tsx": "sha256:28385fc054e66d4b10ef30cef41954342dce9363d97a283b94ebcd765ef7b992",
+      "packages/core/src/VisuallyHidden/index.ts": "sha256:e33d2b0f24e30a768df6b4347eddb0261157a57bb98018048ba60112f4134905"
     }
   }
 ]

@@ -18,6 +18,7 @@ import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
 
 import {ungated} from './ci-pr-gate.mjs';
+import {withoutCheckoutRetries} from './lib/checkout-retries.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const ci = yaml.parse(
@@ -28,6 +29,9 @@ const swift = ci.jobs['test-native-swift'];
 const step = (job, name) =>
   job.steps.find(candidate => candidate.name === name);
 const applies = "needs.native-swift-runner.outputs.applies == 'true'";
+// The two conditions a Swift work step may take: in scope, or in scope and
+// also after a failed step. Any other condition, such as always(), fails.
+const scoped = new Set([applies, '${{ !cancelled() && ' + applies + ' }}']);
 
 describe('native Swift routing', () => {
   it('runs the macOS build on a merge-queue entry, where there is no PR file list', () => {
@@ -78,7 +82,7 @@ describe('native Swift routing', () => {
     expect(step(swift, 'Require a decided Swift runner').if).toBe(
       "needs.admission.result != 'failure' && needs.admission.result != 'skipped' && needs.native-swift-runner.result != 'success'",
     );
-    for (const candidate of swift.steps) {
+    for (const candidate of withoutCheckoutRetries(swift.steps)) {
       if (
         [
           'Stop when CI admission refused the run',
@@ -88,7 +92,21 @@ describe('native Swift routing', () => {
       ) {
         continue;
       }
-      expect(candidate.if, candidate.name ?? candidate.uses).toBe(applies);
+      expect(
+        scoped.has(candidate.if),
+        `${candidate.name ?? candidate.uses}: ${candidate.if}`,
+      ).toBe(true);
+    }
+  });
+
+  it('accepts no other condition for a Swift work step', () => {
+    for (const other of [
+      '${{ always() && ' + applies + ' }}',
+      '${{ !cancelled() }}',
+      'always()',
+      undefined,
+    ]) {
+      expect(scoped.has(other), String(other)).toBe(false);
     }
   });
 
@@ -158,5 +176,24 @@ describe('native Swift routing', () => {
     ]) {
       expect(pattern.test(untouched), untouched).toBe(false);
     }
+  });
+
+  it('uploads the component screenshots named with the head SHA', () => {
+    const dir = '${{ runner.temp }}/native-screenshots';
+    expect(step(swift, 'Build and test each native Swift package').env).toEqual(
+      {ASTRYX_SCREENSHOT_DIR: dir},
+    );
+    const upload = step(swift, 'Upload native component screenshots');
+    // A failed test still uploads what it drew.
+    expect(upload.if).toBe('${{ !cancelled() && ' + applies + ' }}');
+    expect(upload.uses).toBe('actions/upload-artifact@v7');
+    expect(upload.with).toMatchObject({
+      name: 'native-screenshots-${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}',
+      path: dir,
+      // A re-run attempt reuses the name, so it must replace the artifact.
+      overwrite: true,
+      'compression-level': 0,
+      'retention-days': 7,
+    });
   });
 });

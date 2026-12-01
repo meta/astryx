@@ -5,6 +5,7 @@ import type {Meta, StoryObj} from '@storybook/react';
 import {AppShell} from '@astryxdesign/core/AppShell';
 import {
   SideNav,
+  SideNavCollapseButton,
   SideNavHeading,
   SideNavItem,
   SideNavSection,
@@ -254,6 +255,51 @@ export const NestedItems: Story = {
         </SideNavItem>
       </SideNavSection>
     </SideNav>
+  ),
+};
+
+/**
+ * Long nested labels with end content, in an AppShell. On a phone the
+ * SideNav opens as a drawer; on a wider screen it is an expanded rail that
+ * collapses to icons with flyouts. Each nested row spans the nav's width,
+ * truncates its label and keeps its end content inside the nav.
+ */
+export const NestedLongLabels: Story = {
+  name: 'Nested Long Labels',
+  render: () => (
+    <AppShell
+      sideNav={
+        <SideNav
+          collapsible
+          header={
+            <SideNavHeading
+              icon={
+                <NavIcon icon={<CubeIcon style={{width: 16, height: 16}} />} />
+              }
+              heading="My App"
+            />
+          }>
+          <SideNavSection title="Main">
+            <SideNavItem label="Dashboard" icon={HomeIcon} href="/dashboard" />
+            <SideNavItem label="Projects" icon={FolderIcon}>
+              <SideNavItem
+                label="Quarterly planning for the platform reliability program"
+                href="/projects/planning"
+                endContent={<Badge label={12} />}
+              />
+              <SideNavItem label="Infrastructure migrations and rollouts">
+                <SideNavItem
+                  label="Regional database failover rehearsal schedule"
+                  href="/projects/migrations/failover"
+                  endContent={<Badge label="New" />}
+                />
+              </SideNavItem>
+            </SideNavItem>
+          </SideNavSection>
+        </SideNav>
+      }>
+      <Text>Content</Text>
+    </AppShell>
   ),
 };
 
@@ -908,6 +954,64 @@ export const SectionEndContent: Story = {
       <SideNavSection title="Projects" endContent={<Badge label="12" />}>
         <SideNavItem label="Atlas" icon={FolderIcon} href="/atlas" />
         <SideNavItem label="Beacon" icon={FolderIcon} href="/beacon" />
+      </SideNavSection>
+    </SideNav>
+  ),
+};
+
+/**
+ * A collapse button outside the nav, at the start of the page content. It
+ * holds the same controlled `collapsible` config as the SideNav and takes its
+ * own `label`. With no footer row to cascade a size, it is `md`.
+ */
+function CollapseButtonOutsideDemo() {
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const collapsible = {isCollapsed, onCollapsedChange: setIsCollapsed};
+  return (
+    <div style={{display: 'flex', gap: 16, height: 360}}>
+      <SideNav collapsible={{...collapsible, hasButton: false}}>
+        <SideNavSection title="Main">
+          <SideNavItem label="Dashboard" icon={HomeIcon} href="/dashboard" />
+          <SideNavItem label="Projects" icon={FolderIcon} href="/projects" />
+        </SideNavSection>
+      </SideNav>
+      <SideNavCollapseButton collapsible={collapsible} label="Toggle sidebar" />
+    </div>
+  );
+}
+
+export const CollapseButtonOutside: Story = {
+  name: 'Collapse Button Outside',
+  render: () => <CollapseButtonOutsideDemo />,
+};
+
+/**
+ * A collapsed rail whose heading has a menu: the heading is an icon-only
+ * button named by its heading. It opens the menu below the button and shows
+ * the heading in a tooltip at the inline end.
+ */
+export const CollapsedHeaderMenu: Story = {
+  name: 'Collapsed Header with Menu',
+  render: () => (
+    <SideNav
+      collapsible={{defaultIsCollapsed: true}}
+      header={
+        <SideNavHeading
+          icon={<NavIcon icon={<CubeIcon style={{width: 16, height: 16}} />} />}
+          heading="Product Name"
+          subheading="Business Account"
+          menu={
+            <NavHeadingMenu>
+              <NavHeadingMenuItem label="Personal Account" onClick={() => {}} />
+              <NavHeadingMenuItem label="Acme Corp" onClick={() => {}} />
+              <NavHeadingMenuItem label="Sign out" onClick={() => {}} />
+            </NavHeadingMenu>
+          }
+        />
+      }>
+      <SideNavSection title="Navigation">
+        <SideNavItem label="Dashboard" icon={HomeIcon} isSelected />
+        <SideNavItem label="Settings" icon={Cog6ToothIcon} />
       </SideNavSection>
     </SideNav>
   ),

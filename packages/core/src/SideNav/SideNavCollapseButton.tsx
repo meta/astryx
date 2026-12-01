@@ -39,6 +39,7 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/SideNav/SideNavCollapseButton.generated';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 registerEnglishFallback(english);
 
@@ -60,7 +61,7 @@ const styles = stylex.create({
     alignItems: 'center',
     transitionProperty: 'transform',
     transitionDuration: {
-      default: durationVars['--duration-fast'],
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
       '@media (prefers-reduced-motion: reduce)': '0s',
     },
     transitionTimingFunction: easeVars['--ease-standard'],
@@ -92,8 +93,8 @@ export interface SideNavCollapseButtonProps extends BaseProps<HTMLButtonElement>
   handleRef?: React.RefObject<SideNavImperativeCollapseHandle | null>;
 
   /**
-   * Custom button label text. When provided, renders as a text button
-   * with the chevron icon. When omitted, renders as an icon-only button.
+   * Accessible name for the icon-only button, used in both states. The
+   * label is not shown as text.
    */
   label?: string;
 
@@ -105,7 +106,8 @@ export interface SideNavCollapseButtonProps extends BaseProps<HTMLButtonElement>
   size?: ElementSize;
 
   /**
-   * Custom button content. Overrides the default chevron icon and label.
+   * Replaces the chevron icon; the button stays icon-only and keeps its
+   * name.
    */
   children?: ReactNode;
 }
