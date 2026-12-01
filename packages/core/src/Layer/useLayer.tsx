@@ -37,13 +37,12 @@ import {LayerContentBoundary} from './layerScopedContext';
 import {layerClickBoundary} from './layerClickBoundary';
 import {addAnchorName, readAnchorNames, removeAnchorName} from './anchorName';
 import {
+  afterPressEnd,
   afterRelease,
   claimContextMenuPress,
   currentGesture,
   currentGestureHasClicked,
-  isPressInFlight,
   isReleaseInFlight,
-  isReleaseWithoutClick,
   listenForGestures,
 } from './gestureCounter';
 import {resolveLayerPortalTarget} from './layerHost';
@@ -2374,12 +2373,6 @@ function useLayerImplementation(
       }
     };
     let stopPressEnd = () => {};
-    const onPressEnd = (event: PointerEvent) => {
-      stopPressEnd();
-      if (event.type === 'pointercancel' || isReleaseWithoutClick()) {
-        forgetWithoutClick();
-      }
-    };
     const forget = () => {
       dismissedByGestureRef.current = null;
       dismissedTriggerRef.current = null;
@@ -2412,19 +2405,11 @@ function useLayerImplementation(
     // A dismissal after the press ended, with its click not yet come (the
     // engines that close before the click), stays until that click, unless
     // the release brings none.
-    if (isPressInFlight() && view) {
-      const stops = [
-        subscribeInput(view, 'pointerup', onPressEnd),
-        subscribeInput(view, 'pointercancel', onPressEnd),
-      ];
-      stopPressEnd = () => {
-        for (const stop of stops) {
-          stop();
-        }
-      };
-    } else if (isReleaseInFlight() && isReleaseWithoutClick()) {
-      forgetWithoutClick();
-    }
+    stopPressEnd = afterPressEnd(bringsNoClick => {
+      if (bringsNoClick) {
+        forgetWithoutClick();
+      }
+    });
   }, []);
   // A press outside is absorbed as the browser's own light dismiss is: the
   // click of that press must not reopen the layer it closed.

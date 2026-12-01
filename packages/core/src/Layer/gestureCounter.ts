@@ -11,7 +11,7 @@
  *   on (currentInputTarget), whether its click has run, whether a
  *   press is down or being released (afterRelease runs a callback once that
  *   release is handled), whether that release brings no click
- *   (isReleaseWithoutClick), the press claims (claimPress,
+ *   (isReleaseWithoutClick, afterPressEnd), the press claims (claimPress,
  *   claimContextMenuPress), counting in another document (listenForGestures),
  *   and the touch tap recognizer (useTapRecognizer, TOUCH_POINTER_TYPES)
  * @position Internal to the package, not exported. useLayer reads it to tell
@@ -51,6 +51,8 @@ const state = sharedState('layer/gesture-counter/state', 1, () => ({
   // Where the press in flight landed, and how far its release ended from it.
   pressPoint: null as {x: number; y: number} | null,
   releaseTravel: 0,
+  // Called once when the press in flight ends (see afterPressEnd).
+  pressEndWaiters: new Set<(bringsNoClick: boolean) => void>(),
   claimedPress: null as {
     layer: HTMLElement;
     pointerId: number;
@@ -93,6 +95,9 @@ function ensureFields(): void {
   }
   if (state.releaseTravel === undefined) {
     state.releaseTravel = 0;
+  }
+  if (state.pressEndWaiters === undefined) {
+    state.pressEndWaiters = new Set();
   }
 }
 
@@ -163,6 +168,13 @@ function endPress(event: PointerEvent) {
   state.pressPointerId = null;
   state.unsubscribePress?.();
   state.unsubscribePress = null;
+  const bringsNoClick =
+    event.type === 'pointercancel' || isReleaseWithoutClick();
+  const waiters = [...state.pressEndWaiters];
+  state.pressEndWaiters.clear();
+  for (const waiter of waiters) {
+    waiter(bringsNoClick);
+  }
 }
 
 function markContextMenu() {
@@ -341,6 +353,26 @@ export function isReleaseWithoutClick(): boolean {
     state.releaseTravel > UIKIT_TAP.allowableMovement.value ||
     (state.releasingPointerType === 'touch' && isTouchEndCancelled())
   );
+}
+
+/**
+ * Calls `callback` once, when the press in flight ends: `true` when its end
+ * brings no click (a cancel, or a release `isReleaseWithoutClick` reads so).
+ * With no press in flight, the callback runs at once with whether the release
+ * in flight brings no click. Returns the cancel.
+ */
+export function afterPressEnd(
+  callback: (bringsNoClick: boolean) => void,
+): () => void {
+  ensureFields();
+  if (!isPressInFlight()) {
+    callback(isReleaseInFlight() && isReleaseWithoutClick());
+    return () => {};
+  }
+  state.pressEndWaiters.add(callback);
+  return () => {
+    state.pressEndWaiters.delete(callback);
+  };
 }
 
 /** Whether a press is down, its release not yet seen by the page. */
