@@ -7,7 +7,7 @@ export const doc = {
   name: 'SelectableCard — Elevated',
   displayName: 'Selectable Card — Elevated',
   description:
-    'Raised selectable cards with `elevation="low"`. The inset selection ring composes on top of the shadow, so a selected card keeps its elevation.',
+    'Raised selectable cards with `elevation="low"`, each toggling on its own. The inset selection ring composes on top of the shadow, so a selected card keeps its elevation.',
   isReady: true,
   aspectRatio: 2,
   componentsUsed: ['SelectableCard', 'Layout', 'Text'],
