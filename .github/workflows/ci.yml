@@ -7296,6 +7296,8 @@ jobs:
           git show "$WORKFLOW_SHA:scripts/lib/duration-split.mjs" > "$RUNNER_TEMP/a11y/scripts/lib/duration-split.mjs"
           node "$runner" --changed-only "$SPECS_PATH" --changed-files "$FILES_PATH" --owned-by "$OWNERS" --dependents-of "$FOLDERS"
 
+      # The Schedule specs write each time-grid measurement to their receipts,
+      # not to the JSON report.
       - name: Upload contract evidence
         if: always() && (steps.contracts.outcome == 'success' || steps.contracts.outcome == 'failure')
         uses: actions/upload-artifact@v7
@@ -7304,6 +7306,7 @@ jobs:
           path: |
             pr-a11y-evidence/
             pr-a11y-output/
+            test-results/schedule-time-grid-evidence/
           if-no-files-found: ignore
           retention-days: 7
 
