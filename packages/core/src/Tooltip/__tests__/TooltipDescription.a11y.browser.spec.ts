@@ -8,7 +8,8 @@
  * @output Browser evidence for Tooltip AR1: the trigger's accessible
  *   description is the tooltip text, from a hidden copy present before the
  *   first show, still once after the tooltip shows; a tooltip that repeats
- *   the name (Button FR12) and a cut label (Button FR18) add no description
+ *   the name (Button FR12) and a cut label (Button FR18) add no description,
+ *   and a cut label inside a Tooltip that repeats it shows its full text
  * @position Regression proof for Tooltip AR1 in every engine the contract runs
  */
 
@@ -137,4 +138,24 @@ test('a cut label shows its full text on keyboard focus and adds no description'
   await expect(
     page.locator('[data-case="cut"] [hidden][id$="-description"]'),
   ).toHaveCount(0);
+});
+
+test('a cut label inside a Tooltip that repeats it shows its full text on keyboard focus and has no description', async ({
+  page,
+}) => {
+  await openPaths(page);
+  const label = 'Another long button label that overflows its box';
+  const cut = page.locator('[data-case="cut-repeats"] button');
+  await cut.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(cut).toBeFocused();
+  // The wrapping Tooltip repeats the label, so it adds no description and the
+  // cut-label tooltip shows the full label (component:Button FR18).
+  const tooltip = page
+    .getByRole('tooltip', {includeHidden: true})
+    .filter({hasText: label});
+  await expect(tooltip.first()).toBeVisible();
+  await expect(cut).toHaveAccessibleDescription('');
+  expect(await describedBy(page, 'cut-repeats')).toBeNull();
 });
