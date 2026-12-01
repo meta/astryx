@@ -38,6 +38,11 @@ import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {
+  MODULE_SPECIFIER as SPECIFIER,
+  literalPath,
+  resolveRelative as resolve,
+} from './lib/repo-paths.mjs';
 
 const TEST_FILE = /\.test\.(?:tsx?|mjs|cjs|js)$/;
 const FILE_MODULE = String.raw`(?:fs|fs\/promises|fs-extra|child_process|typescript|ts-morph|@babel\/core|esbuild|vite|rollup|eslint|prettier|glob|fast-glob|tinyglobby|globby|execa|cross-spawn)`;
@@ -53,29 +58,6 @@ const READS_FILES = new RegExp(
     String.raw`\bimport\(\s*[^'"\s)]`,
   ].join('|'),
 );
-/** Every module specifier: `from`, a bare `import '…'`, `import()`, `require()`, `vi.importActual()`, `vi.mock()`. */
-const SPECIFIER =
-  /(?:\bfrom|\bimport|\brequire|\bimportActual|\bmock)\s*\(?\s*['"]([^'"]+)['"]/g;
-const EXTENSIONS = ['', '.ts', '.tsx', '.mjs', '.js', '.cjs', '.mts', '.cts'];
-
-/** Resolves a relative specifier to a tracked file, or null. */
-function resolve(from, specifier, tracked) {
-  const base = path.posix.normalize(
-    path.posix.join(path.posix.dirname(from), specifier),
-  );
-  // TypeScript ESM imports name the emitted `.js`; the source is `.ts`.
-  const stems = [base, base.replace(/\.(?:m|c)?js$/, '')];
-  for (const stem of stems) {
-    for (const extension of EXTENSIONS) {
-      if (tracked.has(stem + extension)) return stem + extension;
-    }
-    for (const extension of EXTENSIONS.slice(1)) {
-      if (tracked.has(`${stem}/index${extension}`))
-        return `${stem}/index${extension}`;
-    }
-  }
-  return null;
-}
 
 /**
  * The tests whose import closure (relative imports followed) satisfies
@@ -204,16 +186,42 @@ const RECORD_ROOTS = [
   'docs/specs/',
   'docs/families/',
   'docs/design/',
+  // Every other document a docs-only change may touch (change-scope.cjs's
+  // docs surface): the rest of docs/, and below, Markdown at the root.
+  'docs/',
   'packages/themes/',
+  // Only the recorded test times: RECORD_LITERAL names no other path under
+  // scripts/ or .github/.
+  'scripts/',
+  '.github/',
 ];
 /** A path literal into a record root, relative (`../…/docs/specs/…`) or from the root. */
 const RECORD_LITERAL =
-  /(['"`])((?:\.\.?\/)*(?:docs\/(?:specs|families|design)|packages\/themes)(?:\/[^'"`\n]*)?)\1/g;
+  /(['"`])((?:\.\.?\/)*(?:docs(?=\/)|packages\/themes|scripts\/vitest-node-durations[^/'"`\n]*\.json|\.github\/playwright-leg-durations\.json)(?:\/[^'"`\n]*)?)\1/g;
+/**
+ * A Markdown file or the license at the repository root: a relative path
+ * (`'../../README.md'`, `new URL('../AGENTS.md', import.meta.url)`) or a name
+ * joined to some folder (`path.join(REPO, 'README.md')`,
+ * `path.join(CLI, '..', '..', 'AGENTS.md')`). The folder is not resolved, so
+ * a fixture's own README counts too: that runs one more test, never one fewer.
+ * A bare name alone (`'README.md'`) does not count.
+ */
+const ROOT_DOC_RELATIVE =
+  /(['"`])((?:\.\.\/)+(?:[A-Za-z][\w.-]*\.md|LICENSE))\1/g;
+const ROOT_DOC_JOINED = /,\s*(['"`])([A-Za-z][\w.-]*\.md|LICENSE)\1/g;
+/** The Changesets folder, by name or a path into it. */
+const CHANGESET_LITERAL = /(['"`])(?:\.\.\/)*\.changeset(?:\/[^'"`\n]*)?\1/;
+const ROOT_DOC = /^(?:[^/]+\.md|LICENSE)$/;
 /** `path.join(root, 'docs', 'specs', …)` and the like: the whole root. */
 const RECORD_SEGMENTS =
   /(['"])(docs|packages)\1\s*,\s*(['"])(specs|families|design|themes)\3/g;
+/** `path.join(root, 'docs', …)`, outside the record folders above: the whole docs/ tree. */
+const DOCS_SEGMENT =
+  /\b(?:root|ROOT|repoRoot|REPO_ROOT|repositoryRoot|REPOSITORY_ROOT)\s*,\s*(['"])docs\1(?!\s*,\s*(['"])(?:specs|families|design)\2)/;
+// A changed record: a spec record, or the recorded test times, whose readers
+// run for a change only to them (spec:AST-030 FR13).
 const RECORD_PATH =
-  /^(?:docs\/(?:specs|families|design)\/|packages\/themes\/[^/]+\/[^/]+\.spec\.md$)/;
+  /^(?:docs\/|\.changeset\/|packages\/themes\/[^/]+\/[^/]+\.spec\.md$|scripts\/vitest-node-durations[^/]*\.json$|\.github\/playwright-leg-durations\.json$|[^/]+\.md$|LICENSE$)/;
 
 /** The source without block comments and whole-line `//` comments, where prose names records. */
 function code(source) {
@@ -245,10 +253,7 @@ function recordPathsIn(file, source, isPath) {
   const counts = root => root !== 'packages/themes/' || namesSpecFile;
   for (const [, , literal] of body.matchAll(RECORD_LITERAL)) {
     // Code or a glob computes the rest: keep the fixed part.
-    const fixed = literal.split(/\$\{|[*?[{]/)[0];
-    const joined = fixed.startsWith('.')
-      ? path.posix.normalize(path.posix.join(path.posix.dirname(file), fixed))
-      : fixed;
+    const {joined} = literalPath(file, literal);
     const root = RECORD_ROOTS.find(
       prefix => joined === prefix.slice(0, -1) || joined.startsWith(prefix),
     );
@@ -258,14 +263,28 @@ function recordPathsIn(file, source, isPath) {
       continue;
     }
     const bare = joined.replace(/\/$/, '');
-    paths.add(
-      isPath(bare) ? joined : joined.slice(0, joined.lastIndexOf('/') + 1),
-    );
+    const named = isPath(bare)
+      ? joined
+      : joined.slice(0, joined.lastIndexOf('/') + 1);
+    // Outside the record folders, `docs/<topic>` is often a CLI docs topic,
+    // not a file: such a literal never names the whole docs/ tree.
+    if (root === 'docs/' && named === 'docs/' && !isPath(bare)) continue;
+    paths.add(named);
   }
   for (const [, , first, , second] of body.matchAll(RECORD_SEGMENTS)) {
     const root = `${first}/${second}/`;
     if (RECORD_ROOTS.includes(root) && counts(root)) paths.add(root);
   }
+  if (DOCS_SEGMENT.test(body)) paths.add('docs/');
+  for (const [, , literal] of body.matchAll(ROOT_DOC_RELATIVE)) {
+    const joined = path.posix.normalize(
+      path.posix.join(path.posix.dirname(file), literal),
+    );
+    if (ROOT_DOC.test(joined) && isPath(joined)) paths.add(joined);
+  }
+  for (const [, , name] of body.matchAll(ROOT_DOC_JOINED))
+    if (isPath(name)) paths.add(name);
+  if (CHANGESET_LITERAL.test(body)) paths.add('.changeset/');
   return paths;
 }
 

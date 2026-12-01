@@ -109,7 +109,9 @@ jobs:
             core.setOutput('run_id', String(identity.sourceRunId));
             core.setOutput('run_attempt', String(identity.sourceRunAttempt));
             core.setOutput('source_conclusion', identity.sourceConclusion);
-            core.setOutput('spec_only', String(changeScope.specOnly));
+            // CI's spec-only lane; a base classifier from before specLane
+            // reports specOnly alone.
+            core.setOutput('spec_only', String(changeScope.specLane ?? changeScope.specOnly));
             core.setOutput('tooling_only', String(changeScope.toolingOnly));
 
   spec-only-reconcile:
@@ -588,7 +590,7 @@ jobs:
                 sourceConclusion: process.env.SOURCE_CONCLUSION,
               },
               fallbackMessage: require('node:fs').existsSync('heavy-ci-deferred/heavy-ci-deferred.json')
-                ? 'Heavy CI deferred: runs when marked ready and before merge. Lint, typecheck and any path-filtered checks ran on this push.'
+                ? 'Heavy CI deferred: runs when review passes and before merge. Lint, typecheck and any path-filtered checks ran on this push.'
                 : undefined,
               visualFrames: {
                 imageBase: process.env.VISUAL_IMAGE_BASE,
