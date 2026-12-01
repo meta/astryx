@@ -45,7 +45,7 @@ system_specs: []
 | Behavior                | The product identity block at the top of SideNav. Which parts are links and which part opens the menu follows from the `*Href` props and `menu`; in a collapsed rail it is an icon-only link, menu button, or icon with a tooltip. |
 | End-user impact         | Users reach product, suite, and account destinations and a product menu, in both the expanded and the collapsed rail; screen-reader users hear named links, a named trigger, and a named menu.                                     |
 | Builder impact          | None.                                                                                                                                                                                                                              |
-| Compatibility/readiness | Shipping FR5 delays the first hover-open, and for now a hand-off, for mouse and pen users; no public API change. Two implementation gaps (see Current-state impact).                                                               |
+| Compatibility/readiness | Shipping FR5 delays the first hover-open for mouse and pen users, a hand-off included (see Current-state impact); no public API change. Two implementation gaps (see Current-state impact).                                        |
 | Review checks           | Reject a collapsed icon without a name, a menu popup wrapped in a modal dialog, a heading button inside `role="menu"`, or `headerEndContent` rendered inside the whole-heading link.                                               |
 | Governing rules         | `architecture:public-component-api` INV5; `architecture:interaction-modality`; `family:navigation-destinations`.                                                                                                                   |
 
@@ -62,9 +62,8 @@ usage lives in `SideNavHeading.doc.mjs`.
 
 - Released default preserved: `no`; shipping FR5 delays the first hover-open
   for mouse and pen users
-- Compatibility class: records shipped behavior except FR5's first-open delay,
-  which a hand-off from another open menu also waits until the shared hover
-  recognizer's group exists; no public API change
+- Compatibility class: records shipped behavior except FR5's first-open delay
+  and its hand-off gap (see Current-state impact); no public API change
 - Controlled/uncontrolled behavior: the menu's open state is internal
 - Migration decision: none
 
