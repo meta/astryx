@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {useState} from 'react';
+import React, {useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {
   SegmentedControl,
@@ -114,6 +114,52 @@ export const MinimumTarget: Story = {
       )}
     </div>
   ),
+};
+
+// Evidence only: three ways a control too wide for its 140 px container could
+// look on a phone. Six labelled segments at 24 CSS px each do not fit.
+export const OverflowOptions: Story = {
+  name: 'Overflow options at phone width (evidence)',
+  parameters: {layout: 'fullscreen'},
+  render: () => {
+    const control = (style?: React.CSSProperties) => (
+      <SegmentedControl
+        value="day"
+        onChange={() => {}}
+        label="Range"
+        size="sm"
+        style={style}>
+        <SegmentedControlItem value="day" label="Daily summary" />
+        <SegmentedControlItem value="week" label="Weekly summary" />
+        <SegmentedControlItem value="month" label="Monthly summary" />
+        <SegmentedControlItem value="quarter" label="Quarterly summary" />
+        <SegmentedControlItem value="year" label="Yearly summary" />
+        <SegmentedControlItem value="all" label="All time summary" />
+      </SegmentedControl>
+    );
+    const row = (id: string, title: string, style?: React.CSSProperties) => (
+      <section data-testid={id} style={{padding: 16}}>
+        <p style={{fontSize: 12, marginBottom: 8}}>{title}</p>
+        <div style={{width: 140, outline: '1px dashed var(--color-border)'}}>
+          {control(style)}
+        </div>
+      </section>
+    );
+    return (
+      <div style={{width: '100%', maxWidth: 390}}>
+        {row('option-a', 'A: grows past its container (as built)')}
+        {row('option-b', 'B: scrolls sideways inside the control', {
+          overflowX: 'auto',
+          maxWidth: '100%',
+        })}
+        {row('option-c', 'C: wraps to more rows', {
+          flexWrap: 'wrap',
+          width: 'auto',
+          maxWidth: '100%',
+        })}
+      </div>
+    );
+  },
 };
 
 export const InVerticalStack: Story = {
