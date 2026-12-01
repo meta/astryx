@@ -7649,11 +7649,11 @@ jobs:
           pnpm exec playwright test "${RUN[@]}" --config playwright.config.ts --project chromium --workers=1
 
       # The JSON reporter keeps each spec's attached accessibility report, and
-      # the Schedule specs write their receipts beside it. Every shard uploads
-      # them, whether its specs pass or fail.
-      # The specs run with the head's playwright.config.ts. A head whose config
-      # has no JSON reporter writes no report file, although its specs ran:
-      # the upload is skipped with a notice, and the job stays green.
+      # the Schedule specs write their receipts beside it. Every shard whose
+      # config writes the report uploads it, whether its specs pass or fail.
+      # The specs run with the head's playwright.config.ts: a head whose config
+      # has no JSON reporter writes no report file, although its specs ran, so
+      # the upload is skipped with a notice and the job stays green.
       - name: Check that the head's config writes the accessibility report
         id: report
         if: always() && steps.specs.outcome != 'skipped'
