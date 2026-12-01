@@ -346,9 +346,9 @@ function AttachedMenu({
   ) : (
     <ContextMenuAttached
       {...shared}
-      // `render` fills the menu's container once, as the menu is attached,
-      // and its cleanup runs as it is destroyed: the rows stay in the closed
-      // menu, as ContextMenu's do.
+      // `render` fills the menu's container once, at the menu's first open,
+      // which mounts its layer, and its cleanup runs as it is destroyed: the
+      // rows stay in the closed menu, as ContextMenu's do.
       menuContent={<RenderedContent render={options.render} />}
     />
   );

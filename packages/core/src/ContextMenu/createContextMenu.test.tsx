@@ -386,6 +386,58 @@ describe('createContextMenu', () => {
     expect(cleanup).toHaveBeenCalledTimes(1);
   });
 
+  it('builds no menu and runs no `render` before an open; the first open runs it once, a reopen does not, and destroy runs its cleanup once', () => {
+    const calls: HTMLElement[] = [];
+    const cleanup = vi.fn();
+    const render = (container: HTMLElement) => {
+      calls.push(container);
+      const button = document.createElement('button');
+      button.setAttribute('role', 'menuitem');
+      button.textContent = 'Custom';
+      container.append(button);
+      return cleanup;
+    };
+    const controller = attach({render});
+    // More rows, each with its own menu, as a list gives every row one.
+    const others = Array.from({length: 4}, (_, i) => {
+      const row = document.createElement('div');
+      row.tabIndex = 0;
+      row.textContent = `Row ${i}`;
+      document.body.append(row);
+      return row;
+    });
+    const menus: ContextMenuController[] = [];
+    act(() => {
+      for (const row of others) {
+        menus.push(createContextMenu(row, {render}));
+      }
+    });
+    expect(calls).toEqual([]);
+    expect(document.querySelectorAll('[role="menu"]')).toHaveLength(0);
+    rightClick(element);
+    expect(calls).toHaveLength(1);
+    expect(document.querySelectorAll('[role="menu"]')).toHaveLength(1);
+    act(() => {
+      controller.close();
+    });
+    rightClick(element);
+    expect(calls).toHaveLength(1);
+    // The menus that never opened have no cleanup to run.
+    act(() => {
+      for (const menu of menus) {
+        menu.destroy();
+      }
+    });
+    expect(cleanup).not.toHaveBeenCalled();
+    act(() => {
+      controller.destroy();
+    });
+    expect(cleanup).toHaveBeenCalledTimes(1);
+    for (const row of others) {
+      row.remove();
+    }
+  });
+
   it('registers nothing while disabled: the browser keeps its own menu', () => {
     attach({isDisabled: true, items: [{label: 'Archive'}]});
     const event = rightClick(element);
