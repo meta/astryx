@@ -18,7 +18,7 @@
 
 import {describe, it, expect, beforeAll, afterAll, vi} from 'vitest';
 import {render, screen, within, act, waitFor} from '@testing-library/react';
-import {useState, type ReactElement} from 'react';
+import {Fragment, useState, type ReactElement} from 'react';
 import {OverflowList} from './OverflowList';
 import type {OverflowItem} from './OverflowList';
 
@@ -1152,5 +1152,39 @@ describe('OverflowList', () => {
       expect(indicesOf(onOverflowChange)).toEqual([1, 2]);
       expect(visibleContainer().textContent).toBe('Amore:1,2');
     });
+  });
+});
+
+describe('items that render more than one element', () => {
+  it('measures each child as one item, so a child with extra elements still collapses', async () => {
+    const onOverflowChange = vi.fn();
+    // Each child renders its control and two zero-width elements, as an
+    // IconButton with a tooltip does (its template and hidden layer).
+    const items = ['A', 'B', 'C', 'D'].map(label => (
+      <>
+        <button type="button" data-w="28">
+          {label}
+        </button>
+        <template />
+        <div hidden />
+      </>
+    ));
+    await renderMeasured(
+      <OverflowList
+        data-testid="ov"
+        data-w="80"
+        gap={0}
+        collapseFrom="end"
+        overflowRenderer={indicator('+', 20)}
+        onOverflowChange={onOverflowChange}>
+        {items.map((item, index) => (
+          <Fragment key={index}>{item}</Fragment>
+        ))}
+      </OverflowList>,
+    );
+    expect(measureContainer().children).toHaveLength(items.length + 1);
+    expect(onOverflowChange).toHaveBeenCalled();
+    expect(indicesOf(onOverflowChange)).toEqual([2, 3]);
+    expect(within(visibleContainer()).getAllByRole('button')).toHaveLength(2);
   });
 });

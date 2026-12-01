@@ -65,6 +65,14 @@ const styles = stylex.create({
     whiteSpace: 'nowrap',
     pointerEvents: 'none',
   },
+  // One box per child, so a child that renders several elements, a
+  // portal, a template or a `display: contents` wrapper still counts as one
+  // item at the width it takes.
+  measureItem: {
+    display: 'flex',
+    alignItems: 'center',
+    flexShrink: 0,
+  },
   measureIndicator: {
     display: 'inline-flex',
   },
@@ -410,7 +418,11 @@ export function OverflowList({
         aria-hidden="true"
         inert
         {...stylex.props(styles.measureContainer, gapStyles[gap])}>
-        {childArray}
+        {childArray.map(child => (
+          <div key={child.key} {...stylex.props(styles.measureItem)}>
+            {child}
+          </div>
+        ))}
         {isRenderable(measureIndicator) && (
           <div {...stylex.props(styles.measureIndicator)}>
             {measureIndicator}
