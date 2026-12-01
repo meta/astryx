@@ -16,7 +16,7 @@ import {
   curveNatural,
   curveStep,
 } from 'd3-shape';
-import type {SeriesDef, ResolvedPoint} from '../types';
+import type {SeriesDef, ResolvedPoint, ChartValueFormat} from '../types';
 import {seriesFill} from '../markColor';
 import {xPixel} from '../utils';
 
@@ -39,6 +39,12 @@ export interface LineOptions {
   strokeWidth?: number;
   dots?: boolean;
   label?: string;
+  /**
+   * How this series' values read in the tooltip and the hidden data table.
+   * It receives each value, empty values included, with the provider locale
+   * and calendar. A `null` or `undefined` result reads "No data".
+   */
+  formatValue?: ChartValueFormat;
 }
 
 /** A point is drawable only when both of its plotted coordinates are finite. */
@@ -63,6 +69,7 @@ export function line(dataKey: string, options: LineOptions = {}): SeriesDef {
     dataKeys: [dataKey],
     color,
     label: options.label ?? dataKey,
+    formatValue: options.formatValue,
     layout: dots ? {xOverhang: dotRadius} : {},
 
     resolve(ctx) {

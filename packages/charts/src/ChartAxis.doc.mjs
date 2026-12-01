@@ -22,7 +22,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Use formatTick for product-specific units or locale formatting, and truncate for long category labels. Leave maxTicks unset: the axis thins its labels to fit its width.',
+          'Use formatTick for product-specific units or locale formatting, and truncate for long category labels. Leave maxTicks unset: the axis thins its labels to fit its width. formatTick sets tick text only: set formatValue on each series and formatXValue on Chart for the tooltip and data table text.',
       },
       {
         guidance: false,
