@@ -5,7 +5,7 @@
  * @input The source of Chart, the utility marks and follow()
  * @output Fails when Chart or a utility mark reaches the link code at run
  *   time, so a page that never calls follow() would bundle it, or when line()
- *   reaches any link module
+ *   or bar() reaches any link module
  * @position Source import-graph test; needs no build
  */
 
@@ -58,17 +58,20 @@ describe('the link code loads only with follow()', () => {
     expect(reached).toContain('marks/linkHook.ts');
   });
 
-  it('reaches no link module from line()', () => {
-    const reached = runtimeImports('marks/line.tsx');
-    expect(reached.size).toBeGreaterThan(1);
-    expect(
-      [...LINK_CODE, 'marks/linkHook.ts', 'sharedSlot.ts'].filter(file =>
-        reached.has(file),
-      ),
-    ).toEqual([]);
-  });
+  it.each(['marks/line.tsx', 'marks/bar.tsx'])(
+    'reaches no link module from %s',
+    entry => {
+      const reached = runtimeImports(entry);
+      expect(reached.size).toBeGreaterThan(1);
+      expect(
+        [...LINK_CODE, 'marks/linkHook.ts', 'sharedSlot.ts'].filter(file =>
+          reached.has(file),
+        ),
+      ).toEqual([]);
+    },
+  );
 
-  it.each(['Chart.tsx', 'marks/band.tsx'])(
+  it.each(['Chart.tsx', 'marks/band.tsx', 'marks/errorBar.tsx'])(
     'does not reach the link code from %s',
     entry => {
       const reached = runtimeImports(entry);

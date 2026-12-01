@@ -179,16 +179,20 @@ function observeChartAreaWidth(
 // without Node's types type-check this file.
 declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
-// One hook call for each kind of mark whose link is broken, so each kind warns
-// once per mount on its own. The choice is fixed for the whole build, so every
-// render of every chart calls the same hooks in the same order. The
-// development function sits in the branch that production builds drop, with
-// its hook calls and their text.
+// Each kind of mark gets one hook call, so each kind warns once per mount.
+// The build fixes which function runs, so every render calls the same hooks.
+// Production builds drop the development function and its text.
 const useLinkWarnings: (markLinks: MarkLinks | undefined) => void =
   process.env.NODE_ENV !== 'production'
     ? function useLinkWarningsInDevelopment(markLinks) {
         const bandLinkWarning = markLinks?.warnings.get('band');
         useDevWarning('Chart', bandLinkWarning ?? '', bandLinkWarning != null);
+        const errorBarLinkWarning = markLinks?.warnings.get('errorBar');
+        useDevWarning(
+          'Chart',
+          errorBarLinkWarning ?? '',
+          errorBarLinkWarning != null,
+        );
       }
     : function skipLinkWarnings() {};
 
