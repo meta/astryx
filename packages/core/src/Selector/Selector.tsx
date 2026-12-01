@@ -554,12 +554,6 @@ const styles = stylex.create({
       display: 'none',
     },
   },
-  itemCheckmark: {
-    flexShrink: 0,
-    width: 16,
-    height: 16,
-    color: colorVars['--color-icon-primary'],
-  },
   itemHighlighted: {
     backgroundColor: colorVars['--color-overlay-hover'],
   },
@@ -669,8 +663,10 @@ interface SelectorPropsBase<
   label: string;
 
   /**
-   * Ref to the trigger button: the element that carries the combobox role,
-   * the accessible name, and the value.
+   * Ref to the trigger button: the element that shows the value and carries
+   * the accessible name. It also carries the combobox role, except with
+   * `hasSearch` on a selector that is not read-only, where the search input
+   * in the open list is the combobox.
    */
   ref?: React.Ref<HTMLButtonElement>;
 
@@ -955,7 +951,8 @@ type SelectorPropsClearable<T extends SelectorOptionType = SelectorOptionType> =
   SelectorPropsBase<T> & {
     /**
      * Whether to show a clear button when a value is selected.
-     * When clicked, resets the value to `null` and returns focus to the trigger.
+     * Pressing it resets the value to `null`. A keyboard activation returns
+     * focus to the trigger; a pointer press leaves focus where it was.
      *
      * When enabled, `value` and `onChange` widen to include `null`.
      */
@@ -1762,7 +1759,10 @@ export function Selector<T extends SelectorOptionType>(
     onMatch: index => {
       const item = selectableItems[index];
       if (surface.isOpen) {
-        setHighlightedIndex(index);
+        // A held open shows no option yet, so it keeps its opening option.
+        if (surface.isListShown) {
+          setHighlightedIndex(index);
+        }
       } else if (item.value !== optimisticValue) {
         commitValue(item.value);
         announce(item.label ?? item.value);
@@ -1827,6 +1827,10 @@ export function Selector<T extends SelectorOptionType>(
       // With hasSearch the query input owns typing, so type-to-select is off.
       if (!hasSearch && typeahead.onKeyDown(e)) {
         e.preventDefault();
+        // A held open drops the letter, so it cannot extend a later search.
+        if (surface.isOpen && !surface.isListShown) {
+          typeahead.reset();
+        }
         return;
       }
       onKeyDown(e);
@@ -1835,6 +1839,8 @@ export function Selector<T extends SelectorOptionType>(
       isDisabled,
       isEffectivelyReadOnly,
       hasSearch,
+      surface.isOpen,
+      surface.isListShown,
       typeahead,
       onKeyDown,
       noteHighlightMove,

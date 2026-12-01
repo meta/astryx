@@ -70,7 +70,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'No notice prints with `--json`, after a failed command, when the `CI` environment variable is set, or when `NO_UPDATE_NOTIFIER` is set; with either variable set, the CLI does not check the registry either. Unlike some CLIs, a notice prints even when standard error is not a terminal, because agents run the CLI without one.',
+          text: 'No notice prints with `--json`, after a failed command, when the `CI` environment variable is set, or when `NO_UPDATE_NOTIFIER` is set; with either variable set, the CLI does not check for a newer version either. Only `CI` also stops a global install from downloading its own Core in the background when none is cached; that download never runs on Windows. Unlike some CLIs, a notice prints even when standard error is not a terminal, because agents run the CLI without one.',
         },
         {
           type: 'prose',
