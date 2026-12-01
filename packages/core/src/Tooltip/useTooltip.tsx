@@ -1062,21 +1062,28 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   );
 
   // Combined ref - shorthand for calling both positionRef and interactionRef.
-  // A describing tooltip also records its trigger, so a Button with a cut
-  // label leaves the full-label tooltip to it, also when its content repeats
-  // the Button's name and so adds no aria-describedby.
+  // A describing tooltip records its trigger. The cut-label check reads that
+  // record, because a tooltip that repeats the name sets no aria-describedby.
+  const unregisterTriggerRef = useRef<(() => void) | null>(null);
   const ref = useCallback(
     (el: HTMLElement | null) => {
       layerRef(el);
       const detachInteraction = interactionRef(el);
+      // A caller that reports `null` by hand (Tooltip) drops the record too.
+      unregisterTriggerRef.current?.();
+      unregisterTriggerRef.current = null;
       if (el == null) {
         return;
       }
       const unregister = describes
         ? registerTooltipTrigger(el, () => handlersRef.current.isEnabled)
-        : undefined;
+        : null;
+      unregisterTriggerRef.current = unregister;
       return () => {
-        unregister?.();
+        if (unregisterTriggerRef.current === unregister) {
+          unregister?.();
+          unregisterTriggerRef.current = null;
+        }
         detachInteraction?.();
         layerRef(null);
       };

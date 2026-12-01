@@ -21,6 +21,7 @@
 
 import type {RefObject} from 'react';
 import {createSharedContext} from '../utils/sharedContext';
+import {sharedWeakMap} from '../utils/sharedRealm';
 
 /**
  * The interaction on the anchor that mounted the tooltip: a hover from a
@@ -96,7 +97,10 @@ export function tooltipIdOf(describedBy: string): string {
  * is turned on now. A Core component's own tooltip of its text (one under
  * `TooltipDescribesContext` `false`) is not recorded.
  */
-const tooltipTriggers = new WeakMap<Element, Set<() => boolean>>();
+const tooltipTriggers = sharedWeakMap<Element, Set<() => boolean>>(
+  'tooltip/tooltip-present-interest/tooltip-triggers',
+  1,
+);
 
 /** Records `element` as a tooltip's trigger until the returned call. */
 export function registerTooltipTrigger(

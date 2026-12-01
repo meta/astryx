@@ -14,6 +14,7 @@
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {Button} from './Button';
+import {useRef} from 'react';
 import {Tooltip} from '../Tooltip/Tooltip';
 import {ToggleButton} from '../ToggleButton/ToggleButton';
 // Loaded up front, so the tooltip renders at once.
@@ -275,16 +276,46 @@ describe('Button label truncation tooltip', () => {
     expect(screen.getAllByRole('tooltip', {hidden: true})).toHaveLength(1);
   });
 
-  it("shows the cut label when a caller's Tooltip around the Button is turned off", async () => {
+  for (const [kind, content] of [
+    ['repeats the label', LABEL],
+    ['adds a description', 'Saves your draft'],
+  ] as const) {
+    it(`shows the cut label when a caller's Tooltip that ${kind} is turned off`, async () => {
+      restore = withOverflow(true);
+      render(
+        <Tooltip content={content} isEnabled={false}>
+          <Button label={LABEL} />
+        </Tooltip>,
+      );
+      const button = screen.getByRole('button', {name: LABEL});
+      await showByFocus(button);
+      const tooltips = screen.getAllByRole('tooltip', {hidden: true});
+      expect(tooltips).toHaveLength(1);
+      expect(tooltips[0]).toHaveTextContent(LABEL);
+    });
+  }
+
+  it("shows the cut label again after a caller's anchored Tooltip unmounts", async () => {
     restore = withOverflow(true);
-    render(
-      <Tooltip content={LABEL} isEnabled={false}>
-        <Button label={LABEL} />
-      </Tooltip>,
-    );
+    function Anchored({hasTooltip}: {hasTooltip: boolean}) {
+      const anchorRef = useRef<HTMLButtonElement>(null);
+      return (
+        <>
+          <Button ref={anchorRef} label={LABEL} />
+          {hasTooltip && <Tooltip anchorRef={anchorRef} content={LABEL} />}
+        </>
+      );
+    }
+    const {rerender} = render(<Anchored hasTooltip />);
+    rerender(<Anchored hasTooltip={false} />);
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
     const button = screen.getByRole('button', {name: LABEL});
     await showByFocus(button);
-    expect(screen.getAllByRole('tooltip', {hidden: true})).toHaveLength(1);
+    const tooltips = screen.getAllByRole('tooltip', {hidden: true});
+    expect(tooltips).toHaveLength(1);
+    expect(tooltips[0]).toHaveTextContent(LABEL);
   });
 
   it("lets a caller's Tooltip that has already mounted take precedence", async () => {
