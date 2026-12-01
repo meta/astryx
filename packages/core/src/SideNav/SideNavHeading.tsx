@@ -42,11 +42,18 @@ import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {useSideNavCollapse} from './SideNavCollapseContext';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {Text} from '../Text/Text';
 import type {LinkComponentType} from '../Link/types';
 import {mergeProps} from '../utils';
+import {chainEventHandlers} from '../utils/chainEventHandlers';
+import {isElement} from '../utils/nodeType';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import type {BaseProps} from '../BaseProps';
 import {useMenuHover} from '../hooks/useMenuHover';
+import {
+  innermostInteractive,
+  matchesInteractiveSelectors,
+} from '../hooks/useClickableContainer';
 import {useMenuPress} from '../hooks/useMenuPress';
 import {pressOnItemsOnly} from '../hooks/menuPressOnItems';
 import {menuTouchActionStyles} from '../DropdownMenu/menuTouchAction.stylex';
@@ -191,6 +198,16 @@ const styles = stylex.create({
     alignItems: 'center',
     gap: spacingVars['--spacing-1'],
   },
+  // The box a Link gives its label, for a line that repeats a link as text.
+  linkLineText: {
+    display: 'inline-flex',
+    maxWidth: '100%',
+    alignItems: 'center',
+  },
+  // A long token wraps here as it does in the link's label.
+  linkLineLabel: {
+    minWidth: 0,
+  },
   headingLink: {
     textDecoration: 'none',
     color: 'inherit',
@@ -306,7 +323,10 @@ export interface SideNavHeadingProps extends BaseProps<HTMLDivElement> {
    */
   icon?: ReactNode;
   /**
-   * Custom component to render instead of `<a>`.
+   * Custom component to render instead of `<a>` for the icon link, the
+   * whole-heading link and, with `menu`, the heading link. The superheading
+   * and subheading links, and the heading line when each line is its own
+   * link, use the Link component and do not receive it.
    * Overrides the provider-level default set by LinkProvider.
    * Must accept href, className, style, and children props.
    */
@@ -336,8 +356,9 @@ export interface SideNavHeadingProps extends BaseProps<HTMLDivElement> {
    */
   subheadingHref?: string;
   /**
-   * Content rendered at the trailing edge of the heading row.
-   * Hidden in collapsed mode.
+   * Content rendered at the trailing edge of the heading, after the text
+   * and, with `menu`, after the chevron. With `headingHref` it sits beside
+   * the link, not inside it. Hidden in collapsed mode.
    */
   headerEndContent?: ReactNode;
   /**
@@ -355,6 +376,31 @@ export interface SideNavHeadingProps extends BaseProps<HTMLDivElement> {
 // =============================================================================
 // Component
 // =============================================================================
+
+/**
+ * The component's own event handlers, each chained before the caller's handler
+ * for the same event, so a caller handler never replaces the menu's behavior.
+ */
+function ownHandlersFirst(
+  own: Record<string, unknown>,
+  caller: Record<string, unknown>,
+): Record<string, unknown> {
+  const chained: Record<string, unknown> = {...own};
+  for (const [name, handler] of Object.entries(own)) {
+    const callerHandler = caller[name];
+    if (
+      name.startsWith('on') &&
+      typeof handler === 'function' &&
+      typeof callerHandler === 'function'
+    ) {
+      chained[name] = chainEventHandlers(
+        handler as (event: React.SyntheticEvent) => void,
+        callerHandler as (event: React.SyntheticEvent) => void,
+      );
+    }
+  }
+  return chained;
+}
 
 /**
  * Product/suite/account heading for SideNav.
@@ -466,6 +512,57 @@ export function SideNavHeading({
 
   const closeMenuCtx = useMemo(() => ({closeMenu}), [closeMenu]);
 
+  // The trigger area excludes the block's links and end content. A link is
+  // its own destination. End content belongs to the caller.
+  const endContentRef = useRef<HTMLSpanElement>(null);
+  const chevronRef = useRef<HTMLButtonElement>(null);
+  const setChevronRef = useMergedRefs<HTMLButtonElement>(
+    chevronRef,
+    setTriggerEl,
+  );
+  const isHoveringTriggerAreaRef = useRef(false);
+  const isOutsideTriggerArea = (target: EventTarget | null): boolean => {
+    if (!isElement(target)) {
+      return false;
+    }
+    const nestedControl = innermostInteractive(
+      target,
+      rootRef.current,
+      element =>
+        element !== chevronRef.current && matchesInteractiveSelectors(element),
+    );
+    return (
+      nestedControl != null || endContentRef.current?.contains(target) === true
+    );
+  };
+  const triggerAreaProps = {
+    onClick: (event: React.MouseEvent) => {
+      if (!isOutsideTriggerArea(event.target)) {
+        triggerProps.onClick(event);
+      }
+    },
+    // The pointer can move between the trigger area and a link without
+    // leaving the block, so the hover follows `mouseover`, not `mouseenter`.
+    onMouseOver: (event: React.MouseEvent) => {
+      const isOverTriggerArea = !isOutsideTriggerArea(event.target);
+      if (isOverTriggerArea === isHoveringTriggerAreaRef.current) {
+        return;
+      }
+      isHoveringTriggerAreaRef.current = isOverTriggerArea;
+      if (isOverTriggerArea) {
+        triggerProps.onMouseEnter();
+      } else {
+        triggerProps.onMouseLeave(event);
+      }
+    },
+    onMouseLeave: (event: React.MouseEvent) => {
+      if (isHoveringTriggerAreaRef.current) {
+        isHoveringTriggerAreaRef.current = false;
+        triggerProps.onMouseLeave(event);
+      }
+    },
+  };
+
   // setTriggerEl belongs on the chevron button, not this root: it is the
   // focus-restore target and a <div> cannot take focus. triggerRef stays here
   // because the panel anchors to the whole heading.
@@ -496,8 +593,12 @@ export function SideNavHeading({
     if (headingHref) {
       collapsedElement = (
         <LinkComponent
+          {...(props as React.AnchorHTMLAttributes<HTMLAnchorElement>)}
           ref={collapsedSetRef as React.Ref<HTMLAnchorElement>}
           href={headingHref}
+          // The icon-only link keeps its role and is named by `heading` alone.
+          role={undefined}
+          aria-labelledby={undefined}
           aria-label={heading}
           {...pressable}
           data-testid={testId}
@@ -519,13 +620,20 @@ export function SideNavHeading({
       collapsedElement = (
         <>
           <button
+            {...(props as React.ButtonHTMLAttributes<HTMLButtonElement>)}
             ref={collapsedSetRef}
             type="button"
+            // The icon-only button keeps its role and is named by `heading`
+            // alone.
+            role={undefined}
+            aria-labelledby={undefined}
             aria-label={heading}
             {...pressable}
             data-testid={testId}
-            {...popover.triggerProps}
-            {...triggerProps}
+            {...ownHandlersFirst(
+              {...popover.triggerProps, ...triggerProps},
+              props,
+            )}
             {...mergeProps(
               themeProps('side-nav-heading'),
               focusOutlineProps.focusVisible(
@@ -640,42 +748,66 @@ export function SideNavHeading({
   const isWholeHeadingLink =
     !!headingHref && !menu && !superheadingHref && !subheadingHref;
 
-  // Render text content with optional inline chevron
-  const renderTextContent = (inlineChevron?: ReactNode) => (
-    <span {...stylex.props(styles.textContainer)}>
-      {superheading &&
-        (hasAnyHref && superheadingHref && menu ? (
-          <Link href={superheadingHref} color="secondary" size="xsm">
-            {superheading}
-          </Link>
-        ) : (
-          <span {...stylex.props(styles.superheading)}>{superheading}</span>
-        ))}
-      <span {...stylex.props(styles.headingRow)}>
-        {hasAnyHref && headingHref && menu ? (
-          <LinkComponent
-            href={headingHref}
-            {...focusOutlineProps.focusVisible(
-              styles.heading,
-              styles.headingLink,
-            )}>
-            {heading}
-          </LinkComponent>
-        ) : (
-          <span {...stylex.props(styles.heading)}>{heading}</span>
-        )}
-        {inlineChevron}
+  // The lines with an href are links only in the block itself. The open
+  // menu's heading button repeats them as text, because a button cannot hold
+  // interactive content. That text keeps the links' type, so the heading
+  // button lines up with the block it covers.
+  const renderTextContent = (
+    inlineChevron?: ReactNode,
+    {linksLines = true}: {linksLines?: boolean} = {},
+  ) => {
+    const isLinked = (href: string | undefined) =>
+      hasAnyHref && !!menu && !!href;
+    const supportingLine = (
+      text: ReactNode,
+      href: string | undefined,
+      lineStyle: typeof styles.superheading,
+    ) => {
+      if (!isLinked(href)) {
+        return <span {...stylex.props(lineStyle)}>{text}</span>;
+      }
+      return linksLines ? (
+        <Link href={href} color="secondary" size="xsm">
+          {text}
+        </Link>
+      ) : (
+        <span {...stylex.props(styles.linkLineText)}>
+          <Text size="xsm" color="secondary" xstyle={styles.linkLineLabel}>
+            {text}
+          </Text>
+        </span>
+      );
+    };
+    return (
+      <span {...stylex.props(styles.textContainer)}>
+        {superheading &&
+          supportingLine(superheading, superheadingHref, styles.superheading)}
+        <span {...stylex.props(styles.headingRow)}>
+          {isLinked(headingHref) && linksLines ? (
+            <LinkComponent
+              href={headingHref}
+              {...focusOutlineProps.focusVisible(
+                styles.heading,
+                styles.headingLink,
+              )}>
+              {heading}
+            </LinkComponent>
+          ) : (
+            <span
+              {...stylex.props(
+                styles.heading,
+                isLinked(headingHref) && styles.headingLink,
+              )}>
+              {heading}
+            </span>
+          )}
+          {inlineChevron}
+        </span>
+        {subheading &&
+          supportingLine(subheading, subheadingHref, styles.subheading)}
       </span>
-      {subheading &&
-        (hasAnyHref && subheadingHref && menu ? (
-          <Link href={subheadingHref} color="secondary" size="xsm">
-            {subheading}
-          </Link>
-        ) : (
-          <span {...stylex.props(styles.subheading)}>{subheading}</span>
-        ))}
-    </span>
-  );
+    );
+  };
 
   const chevronElement = showChevron && (
     <Icon
@@ -687,11 +819,11 @@ export function SideNavHeading({
   );
 
   const headerEndContentElement = isRenderable(headerEndContent) && (
-    <span {...stylex.props(styles.headerEndContent)}>{headerEndContent}</span>
+    <span ref={endContentRef} {...stylex.props(styles.headerEndContent)}>
+      {headerEndContent}
+    </span>
   );
 
-  // Shared popover heading content — uses renderTextContent for consistent
-  // sizing, with flipped chevron inline after the title. Always static (no links).
   const popoverHeadingContent = (
     <button
       type="button"
@@ -706,6 +838,7 @@ export function SideNavHeading({
           color="secondary"
           xstyle={styles.popoverChevron}
         />,
+        {linksLines: false},
       )}
     </button>
   );
@@ -775,9 +908,10 @@ export function SideNavHeading({
     return (
       <>
         <div
+          {...props}
           ref={setRef}
           data-testid={testId}
-          {...triggerProps}
+          {...ownHandlersFirst(triggerAreaProps, props)}
           {...mergeProps(
             themeProps('side-nav-heading'),
             stylex.props(styles.root, styles.menuTrigger, xstyle),
@@ -789,13 +923,19 @@ export function SideNavHeading({
           )}
           {renderTextContent(
             <button
-              ref={setTriggerEl}
+              ref={setChevronRef}
               type="button"
               aria-label={t('@astryx.sideNav.heading.openMenu', {heading})}
-              onClick={e => {
-                e.stopPropagation();
-                triggerProps.onClick();
-              }}
+              onClick={chainEventHandlers(
+                (e: React.MouseEvent<HTMLButtonElement>) => {
+                  e.stopPropagation();
+                  triggerProps.onClick();
+                },
+                // The press stops here, so the caller's click on the
+                // heading gets it from this button.
+                props.onClick as
+                  React.MouseEventHandler<HTMLButtonElement> | undefined,
+              )}
               {...popover.triggerProps}
               {...focusOutlineProps.focusVisible(
                 styles.chevron,
@@ -851,9 +991,10 @@ export function SideNavHeading({
     return (
       <>
         <div
+          {...props}
           ref={setRef}
           data-testid={testId}
-          {...triggerProps}
+          {...ownHandlersFirst(triggerAreaProps, props)}
           {...mergeProps(
             themeProps('side-nav-heading'),
             stylex.props(styles.root, xstyle),
@@ -874,13 +1015,19 @@ export function SideNavHeading({
           {renderTextContent(
             showChevron ? (
               <button
-                ref={setTriggerEl}
+                ref={setChevronRef}
                 type="button"
                 aria-label={t('@astryx.sideNav.heading.openMenu', {heading})}
-                onClick={e => {
-                  e.stopPropagation();
-                  triggerProps.onClick();
-                }}
+                onClick={chainEventHandlers(
+                  (e: React.MouseEvent<HTMLButtonElement>) => {
+                    e.stopPropagation();
+                    triggerProps.onClick();
+                  },
+                  // The press stops here, so the caller's click on the
+                  // heading gets it from this button.
+                  props.onClick as
+                    React.MouseEventHandler<HTMLButtonElement> | undefined,
+                )}
                 {...popover.triggerProps}
                 {...focusOutlineProps.focusVisible(
                   styles.chevron,

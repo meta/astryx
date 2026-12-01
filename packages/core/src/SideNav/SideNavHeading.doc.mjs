@@ -73,9 +73,14 @@ export const docs = {
       ],
     },
     {
+      name: 'as',
+      type: 'LinkComponentType',
+      description: 'Custom link component for the icon link, the whole-heading link and, with `menu`, the heading link. It takes precedence over the link component set by LinkProvider. The superheading and subheading links, and the heading line when each line is its own link, use the Link component and do not receive it.',
+    },
+    {
       name: 'headerEndContent',
       type: 'ReactNode',
-      description: 'Content rendered at the trailing edge of the heading row, between text and chevron. Useful for badges, status indicators, or compact action buttons. Hidden when collapsed.',
+      description: 'Content at the trailing edge of the heading, after the text and, with `menu`, after the chevron. With `headingHref` it sits beside the link, not inside it. Useful for badges, status indicators, or compact action buttons. Hidden when collapsed.',
       slotElements: [
         {
           __element: 'Button',
@@ -138,9 +143,14 @@ export const docsZh = {
       description: '在弹出框内渲染的菜单内容。',
     },
     {
+      name: 'as',
+      type: 'LinkComponentType',
+      description: '用于图标链接、整体标题链接以及（设置 `menu` 时）标题链接的自定义链接组件。优先于 LinkProvider 设置的链接组件。上方标题和下方标题链接，以及每行各自为链接时的标题行，使用 Link 组件，不接收此组件。',
+    },
+    {
       name: 'headerEndContent',
       type: 'ReactNode',
-      description: '在标题行尾部渲染的内容，位于文本和箭头之间。适用于徽章、状态指示器或紧凑操作按钮。折叠时隐藏。',
+      description: '在标题尾部渲染的内容，位于文本之后；设置 `menu` 时位于箭头之后。设置 `headingHref` 时，它位于链接旁边，而不在链接内部。适用于徽章、状态指示器或紧凑操作按钮。折叠时隐藏。',
     },
   ],
 };
@@ -159,6 +169,7 @@ export const docsDense = {
     subheading: 'Text below heading.',
     subheadingHref: 'Link for subheading.',
     menu: 'Menu content rendered inside popover.',
-    headerEndContent: 'Content at trailing edge of heading row. For badges, status indicators, action buttons. Hidden when collapsed.',
+    as: 'Custom link component for icon link, whole-heading link, and heading link with menu. Super/subheading links, and the heading line when each line is its own link, use Link, not as.',
+    headerEndContent: 'Content at trailing edge, after text (and chevron with menu); beside, not inside, a headingHref link. For badges, status, compact actions. Hidden when collapsed.',
   },
 };
