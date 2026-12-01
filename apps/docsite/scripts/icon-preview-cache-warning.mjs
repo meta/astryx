@@ -10,10 +10,11 @@
  * Webpack's persistent cache tracks each loader and the modules it imports.
  * These loaders import the icon sets and the template docs at build time
  * through `packages/cli/foundation/fs/import-url.mjs`. Webpack cannot follow
- * its `import(url)`, so it warns on each compile. The warning is accurate:
- * the cache does not track those modules. The loaders add each template doc
- * as a dependency of its preview, so a doc change still rebuilds the preview.
- * Any other build-dependency warning still shows.
+ * its `import(url)`, so it warns whenever the cache captures its build
+ * dependencies (a cold or invalidated cache). The warning is accurate: the
+ * cache does not track those modules. The template loader adds each template
+ * doc as a dependency of its preview, so a doc change still rebuilds the
+ * preview. Any other build-dependency warning still shows.
  *
  * @input Webpack's infrastructure log
  * @output The log without the warning for `fs/import-url.mjs`
