@@ -368,6 +368,13 @@ export {
   type DiffViewerSide,
 } from './DiffViewer';
 
+// Table tree data source: load the children of a tree row when it expands
+export {
+  useTableTreeDataSource,
+  type UseTableTreeDataSourceConfig,
+  type UseTableTreeDataSourceResult,
+} from './TableTreeDataSource/useTableTreeDataSource';
+
 // MediaPlayer — video and audio players with themed controls over the native media element
 export {
   AudioPlayer,
