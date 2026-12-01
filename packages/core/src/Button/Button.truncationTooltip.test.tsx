@@ -335,6 +335,20 @@ describe('Button label truncation tooltip', () => {
     ).toHaveLength(0);
   });
 
+  it("shows the cut label when a caller's Tooltip never opens on focus", async () => {
+    restore = withOverflow(true);
+    render(
+      <Tooltip content={LABEL} focusTrigger="never">
+        <Button label={LABEL} />
+      </Tooltip>,
+    );
+    const button = screen.getByRole('button', {name: LABEL});
+    await showByFocus(button);
+    const tooltips = screen.getAllByRole('tooltip', {hidden: true});
+    expect(tooltips).toHaveLength(1);
+    expect(tooltips[0]).toHaveTextContent(LABEL);
+  });
+
   it("shows the cut label again after a caller's anchored Tooltip unmounts", async () => {
     restore = withOverflow(true);
     function Anchored({hasTooltip}: {hasTooltip: boolean}) {

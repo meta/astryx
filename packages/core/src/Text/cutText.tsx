@@ -84,9 +84,9 @@ function visibleText(root: HTMLElement): string {
  * The text keyboard focus on `target` should show for the anchor: the
  * measured element's text (the anchor's own without `measureRef`) when a box
  * cuts it short and focus is inside the anchor; otherwise `null`. With
- * `yieldsToCallerTooltip` (a Button), a caller's tooltip that opens from the
- * anchor (its `tooltip` prop or a wrapping Tooltip) also gives `null`, so one
- * tooltip shows at one spot.
+ * `yieldsToCallerTooltip` (a Button), a caller tooltip that opens from the
+ * anchor on keyboard focus also gives `null`, so one tooltip shows at one
+ * spot.
  */
 export function cutTextFor(
   anchorRef: RefObject<HTMLElement | null>,

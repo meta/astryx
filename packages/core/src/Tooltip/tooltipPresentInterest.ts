@@ -4,19 +4,14 @@
 
 /**
  * @file tooltipPresentInterest.ts
- * @input createSharedContext
- * @output Exports `TooltipPresentInterestContext` and its value types: the
- *   interaction on a tooltip's anchor that mounted the tooltip; and
- *   `TooltipDescribesContext`: whether the tooltip describes its anchor; and
- *   `TooltipDescriptionIdContext`: the id that description takes;
- *   `tooltipIdOf`, which reads those ids; and `registerTooltipTrigger` and
- *   `hasTooltipTrigger`, which record the elements a caller's tooltip opens
- *   from
+ * @input createSharedContext and sharedWeakMap
+ * @output The shared contexts a Core tooltip reads (the interaction that
+ *   mounted it, whether it describes its anchor, its description id),
+ *   `tooltipIdOf`, and the trigger record (`registerTooltipTrigger`,
+ *   `hasTooltipTrigger`)
  * @position Internal to Core, not exported from the Tooltip entry. A
- *   truncated Text or Heading mounts its tooltip on the first hover, tap or
- *   focus, and provides that interaction here, so the tooltip answers it when
- *   its trigger attaches, as its own listeners would have. A tooltip whose
- *   text is its anchor's own content (a cut label) describes nothing.
+ *   truncated Text or Heading mounts its tooltip on first interaction; a cut
+ *   Button label yields to a caller tooltip recorded here.
  */
 
 import type {RefObject} from 'react';
@@ -94,7 +89,8 @@ export function tooltipIdOf(describedBy: string): string {
 
 /**
  * The elements a caller's tooltip opens from, each with whether that tooltip
- * is turned on now. A Core component's own tooltip of its text (one under
+ * can open on keyboard focus now (turned on, and its focus trigger is not
+ * `never`). A Core component's own tooltip of its text (one under
  * `TooltipDescribesContext` `false`) is not recorded.
  */
 const tooltipTriggers = sharedWeakMap<Element, Set<() => boolean>>(
@@ -119,8 +115,9 @@ export function registerTooltipTrigger(
 }
 
 /**
- * Whether a caller's tooltip that is turned on opens from `element`, also
- * one that repeats the element's name and so adds no `aria-describedby`.
+ * Whether a caller's tooltip that can open on keyboard focus opens from
+ * `element`, also one that repeats the element's name and so adds no
+ * `aria-describedby`.
  */
 export function hasTooltipTrigger(element: Element): boolean {
   const entries = tooltipTriggers.get(element);
