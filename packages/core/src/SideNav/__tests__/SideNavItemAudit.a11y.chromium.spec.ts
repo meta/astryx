@@ -425,7 +425,10 @@ add('collapsible', async (page, check, frame) => {
   check(shut.expanded === 'false', `Enter left aria-expanded ${shut.expanded}`);
   check(shut.focused, 'focus left the whole row after Enter');
   const shutGroup = await groupState(page, shut.controls);
-  check(shutGroup?.inert === true, 'collapsed group is not inert');
+  check(
+    shutGroup?.inert === true && shutGroup.hidden === 'true',
+    'a collapsed group stays reachable',
+  );
   checkRing(check, shut, 'whole row');
   await frame('whole-row-collapsed', {shut, shutGroup});
 

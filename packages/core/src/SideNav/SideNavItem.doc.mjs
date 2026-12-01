@@ -217,7 +217,7 @@ export const docsDense = {
       'Row-level secondary controls (icon buttons, menus) rendered as siblings of the primary element, after the expand/collapse toggle and before nested children in DOM/focus order. Inherit the row control size via SizeContext (explicit size wins). Hidden when rail collapsed. Passive content goes in endContent; interactive content goes here.',
     children: 'Sub-items for nesting. Nested rows stay full width; content indents one step per level.',
     collapsible:
-      'Expand/collapse nested children. Items w/ children are collapsible unless false. Object: defaultIsCollapsed, or isCollapsed+onCollapsedChange (controlled). Expanded rail w/ href/onClick: a separate chevron toggles; label navigates.',
+      'Expand/collapse nested children. Items w/ children are collapsible unless false. Object: defaultIsCollapsed, or isCollapsed+onCollapsedChange (controlled). Expanded rail w/ href/onClick: a separate chevron toggles; label navigates (href) or runs onClick.',
     size: "Row size variant: 'sm' | 'md' | 'lg'.",
   },
 };
