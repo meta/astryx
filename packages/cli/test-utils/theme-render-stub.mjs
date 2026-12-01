@@ -69,11 +69,20 @@ export function realRenders(on) {
 }
 
 /**
- * Skip a case that needs pictures when its result says that no picture was
- * taken (no browser, one that cannot start here, or one that failed or
- * stopped on the page) or that no browser was found to measure one, and say
- * why. Where a picture was taken, the case runs. On CI it never skips: a
- * case that gets no picture there fails, with the reason.
+ * What a picture command says when no usable browser took the picture: none
+ * was found, one could not start or take it, one did not finish in time, the
+ * run was stopped, or a browser had no temp folder to start in.
+ */
+const NO_USABLE_BROWSER =
+  /No picture was taken|No browser was found to take the picture|could not take it:|did not finish within \d+ seconds, so it was stopped|no browser was started|the pictures were stopped/;
+
+/**
+ * Skip a case that needs pictures when its result says that no usable
+ * browser took a picture, in its picture problem or in a note (such as the
+ * size an added border makes, which a browser measures), and say why. A
+ * note about a picture that a second browser took does not count. Where a
+ * picture was taken, the case runs. On CI it never skips: a case that gets
+ * no picture there fails, with the reason.
  * @param {any} r a theme editor result
  * @param {import('vitest').TestContext} ctx
  */
@@ -81,9 +90,8 @@ export function needPictures(r, ctx) {
   if (r.data.pictures?.length) return;
   const why = [r.data.pictureProblem, ...(r.data.notes ?? [])].find(
     (/** @type {string | null | undefined} */ text) =>
-      /No picture was taken|No browser was found to take the picture/.test(
-        text ?? '',
-      ),
+      NO_USABLE_BROWSER.test(text ?? '') &&
+      !/^the picture was taken with /.test(text ?? ''),
   );
   if (!why) return;
   if (process.env.CI)
