@@ -36,6 +36,7 @@ import {
   TooltipDescribesContext,
   TooltipDescriptionIdContext,
   TooltipPresentInterestContext,
+  registerTooltipTrigger,
 } from './tooltipPresentInterest';
 import {createTriggerFocusGate, isFocusOnTrigger} from '../utils/triggerFocus';
 import {getInteractionModality} from '../utils/interactionModality';
@@ -1060,7 +1061,10 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     [handlersRef, settleDetach, syncMouseMoveHold],
   );
 
-  // Combined ref - shorthand for calling both positionRef and interactionRef
+  // Combined ref - shorthand for calling both positionRef and interactionRef.
+  // A describing tooltip also records its trigger, so a Button with a cut
+  // label leaves the full-label tooltip to it, also when its content repeats
+  // the Button's name and so adds no aria-describedby.
   const ref = useCallback(
     (el: HTMLElement | null) => {
       layerRef(el);
@@ -1068,12 +1072,16 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       if (el == null) {
         return;
       }
+      const unregister = describes
+        ? registerTooltipTrigger(el, () => handlersRef.current.isEnabled)
+        : undefined;
       return () => {
+        unregister?.();
         detachInteraction?.();
         layerRef(null);
       };
     },
-    [layerRef, interactionRef],
+    [layerRef, interactionRef, describes, handlersRef],
   );
 
   // Cleanup on unmount

@@ -8,8 +8,10 @@
  * @output Exports `TooltipPresentInterestContext` and its value types: the
  *   interaction on a tooltip's anchor that mounted the tooltip; and
  *   `TooltipDescribesContext`: whether the tooltip describes its anchor; and
- *   `TooltipDescriptionIdContext`: the id that description takes; and
- *   `tooltipIdOf`, which reads those ids
+ *   `TooltipDescriptionIdContext`: the id that description takes;
+ *   `tooltipIdOf`, which reads those ids; and `registerTooltipTrigger` and
+ *   `hasTooltipTrigger`, which record the elements a caller's tooltip opens
+ *   from
  * @position Internal to Core, not exported from the Tooltip entry. A
  *   truncated Text or Heading mounts its tooltip on the first hover, tap or
  *   focus, and provides that interaction here, so the tooltip answers it when
@@ -87,4 +89,36 @@ export function tooltipIdOf(describedBy: string): string {
   return describedBy.endsWith(DESCRIPTION_SUFFIX)
     ? describedBy.slice(0, -DESCRIPTION_SUFFIX.length)
     : describedBy;
+}
+
+/**
+ * The elements a caller's tooltip opens from, each with whether that tooltip
+ * is turned on now. A Core component's own tooltip of its text (one under
+ * `TooltipDescribesContext` `false`) is not recorded.
+ */
+const tooltipTriggers = new WeakMap<Element, Set<() => boolean>>();
+
+/** Records `element` as a tooltip's trigger until the returned call. */
+export function registerTooltipTrigger(
+  element: Element,
+  isEnabled: () => boolean,
+): () => void {
+  let entries = tooltipTriggers.get(element);
+  if (entries == null) {
+    entries = new Set();
+    tooltipTriggers.set(element, entries);
+  }
+  entries.add(isEnabled);
+  return () => {
+    entries.delete(isEnabled);
+  };
+}
+
+/**
+ * Whether a caller's tooltip that is turned on opens from `element`, also
+ * one that repeats the element's name and so adds no `aria-describedby`.
+ */
+export function hasTooltipTrigger(element: Element): boolean {
+  const entries = tooltipTriggers.get(element);
+  return entries != null && [...entries].some(isEnabled => isEnabled());
 }

@@ -240,6 +240,53 @@ describe('Button label truncation tooltip', () => {
     ).toHaveLength(0);
   });
 
+  it("lets a caller's Tooltip that repeats the label take precedence, so one tooltip shows", async () => {
+    restore = withOverflow(true);
+    const realMatches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+      this: Element,
+      selector: string,
+    ) {
+      return selector === ':focus-visible'
+        ? true
+        : realMatches.call(this, selector);
+    });
+    // A tooltip that repeats the name describes nothing, so the Button has no
+    // aria-describedby to find it by.
+    render(
+      <Tooltip content={LABEL} delay={0}>
+        <Button label={LABEL} />
+      </Tooltip>,
+    );
+    const button = screen.getByRole('button', {name: LABEL});
+    expect(button).not.toHaveAttribute('aria-describedby');
+    act(() => {
+      button.focus();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
+        LABEL,
+      );
+    });
+    // The Button's own tooltip loads after focus; give it time to appear.
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 600));
+    });
+    expect(screen.getAllByRole('tooltip', {hidden: true})).toHaveLength(1);
+  });
+
+  it("shows the cut label when a caller's Tooltip around the Button is turned off", async () => {
+    restore = withOverflow(true);
+    render(
+      <Tooltip content={LABEL} isEnabled={false}>
+        <Button label={LABEL} />
+      </Tooltip>,
+    );
+    const button = screen.getByRole('button', {name: LABEL});
+    await showByFocus(button);
+    expect(screen.getAllByRole('tooltip', {hidden: true})).toHaveLength(1);
+  });
+
   it("lets a caller's Tooltip that has already mounted take precedence", async () => {
     restore = withOverflow(true);
     const realMatches = Element.prototype.matches;
