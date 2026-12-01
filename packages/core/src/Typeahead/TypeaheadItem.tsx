@@ -13,7 +13,7 @@
  * - /packages/cli/assets/templates/blocks/components/Typeahead/ (showcase blocks)
  */
 
-import React, {useCallback, type ReactNode} from 'react';
+import React, {use, useCallback, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {
   colorVars,
@@ -26,6 +26,7 @@ import type {BaseProps} from '../BaseProps';
 import {mergeProps} from '../utils';
 import {themeProps} from '../utils/themeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {TypeaheadOptionContext} from './TypeaheadOptionContext';
 import {devPropError} from '../utils/devWarning';
 
 // Bundlers replace this value at build time. The declaration lets a product
@@ -56,10 +57,10 @@ export interface TypeaheadItemProps<
   description?: string;
 
   /**
-   * Whether this item is disabled. In the default layout, a disabled item is
-   * dimmed, its option is announced as disabled, and it is never picked.
-   * Arrow keys still reach it. An item with `item.element` has no disabled
-   * state.
+   * Whether this item is disabled. A disabled item is dimmed. As a Typeahead
+   * result in the default layout, its option is also announced as disabled
+   * and is never picked; arrow keys still reach it. An item with
+   * `item.element`, or one in another component's option, is only dimmed.
    * @default false
    */
   isDisabled?: boolean;
@@ -151,17 +152,19 @@ export function TypeaheadItem<T extends SearchableItem>({
   ...rest
 }: TypeaheadItemProps<T>) {
   // A disabled item marks the option that holds it, so the option is
-  // announced as disabled and a pick reads the mark when it happens.
+  // announced as disabled and a pick reads the mark when it happens. Only a
+  // Typeahead result option reads the mark, so only that option gets it.
+  const marksOption = use(TypeaheadOptionContext) && isDisabled;
   const markOption = useCallback(
     (node: HTMLDivElement | null) => {
-      const option = isDisabled ? node?.closest('[role="option"]') : null;
+      const option = marksOption ? node?.closest('[role="option"]') : null;
       if (option == null) {
         return;
       }
       option.setAttribute('aria-disabled', 'true');
       return () => option.removeAttribute('aria-disabled');
     },
-    [isDisabled],
+    [marksOption],
   );
   const mergedRef = useMergedRefs(ref, markOption);
 

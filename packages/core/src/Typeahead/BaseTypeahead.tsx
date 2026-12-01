@@ -35,6 +35,7 @@ import React, {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {BaseTypeaheadFocusContext} from './BaseTypeaheadFocusContext';
+import {TypeaheadOptionContext} from './TypeaheadOptionContext';
 import {useBusyIndicatorLane} from './busyIndicatorLane';
 import {useTrailingKeyDown} from './trailingKeyDown';
 import {
@@ -2383,11 +2384,13 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
                   ),
                 )}>
                 <span {...stylex.props(styles.itemContent)}>
-                  {renderItem ? (
-                    renderItem(item)
-                  ) : (
-                    <TypeaheadItem item={item} xstyle={styles.defaultItem} />
-                  )}
+                  <TypeaheadOptionContext value={true}>
+                    {renderItem ? (
+                      renderItem(item)
+                    ) : (
+                      <TypeaheadItem item={item} xstyle={styles.defaultItem} />
+                    )}
+                  </TypeaheadOptionContext>
                 </span>
                 {isSelected && <Icon icon="check" size="sm" color="primary" />}
               </div>

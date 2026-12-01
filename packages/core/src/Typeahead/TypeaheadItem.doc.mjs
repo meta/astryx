@@ -38,7 +38,7 @@ export const docs = {
       name: 'isDisabled',
       type: 'boolean',
       description:
-        'Whether this item is disabled. In the default layout it is dimmed, its option is announced as disabled, and it is never picked; arrow keys still reach it. An item with `item.element` has no disabled state.',
+        'Whether this item is disabled. It is dimmed. As a Typeahead result in the default layout, its option is also announced as disabled and is never picked; arrow keys still reach it. An item with `item.element`, or one in another component\'s option, is only dimmed.',
       default: 'false',
     },
     {
@@ -76,7 +76,7 @@ export const docsZh = {
       name: 'isDisabled',
       type: 'boolean',
       description:
-        '此项是否被禁用。在默认布局中，禁用项变暗，其选项被播报为已禁用，且永远不会被选中；方向键仍可到达它。带有 `item.element` 的项没有禁用状态。',
+        '此项是否被禁用。禁用项会变暗。作为默认布局的 Typeahead 结果时，其选项还会被播报为已禁用，且永远不会被选中；方向键仍可到达它。带有 `item.element` 的项，或位于其他组件选项中的项，只会变暗。',
       default: 'false',
     },
     {
@@ -98,7 +98,7 @@ export const docsDense = {
     icon: 'Icon/avatar before label.',
     description: 'Text below label.',
     isDisabled:
-      'Disabled: dimmed, option announced disabled, never picked (default layout only; not with item.element).',
+      'Disabled: dimmed; as a Typeahead result (default layout) also announced disabled and never picked. With item.element or in another component\'s option: dimmed only.',
     group:
       'No effect. Group results via `item.auxiliaryData.group` in the search source.',
   },
