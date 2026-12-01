@@ -2,5 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] Keep keyboard focus on a Link that becomes disabled, preserving tab order while blocking disabled navigation.
+[fix] A focused `Link` keeps keyboard focus when it becomes disabled and when it is enabled again, instead of focus falling to the page. The Link swaps between an anchor, a plain disabled anchor and a button as it changes, and focus now follows to the element it renders next. A caller's `tabIndex` keeps its place in the tab order while disabled.
+
 @korkt-kim

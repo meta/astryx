@@ -392,7 +392,6 @@ export function Link({
   const role = useInteractiveRole({href, onClick, isDisabled});
   const contentRef = useFocusAcrossSwap<HTMLElement>(undefined, {
     getFocusTarget: getLinkFocusTarget,
-    isDisabled,
   });
   // Determine target and rel based on isExternalLink
   const {target, rel} = computeTargetAndRel(

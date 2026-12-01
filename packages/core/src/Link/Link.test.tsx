@@ -170,7 +170,7 @@ describe('Link', () => {
     expect(screen.getByRole('link')).toBeInTheDocument();
   });
 
-  it('keeps a native link focused when disabled without restoring focus on re-enable', () => {
+  it('keeps a native link focused when it becomes disabled and when it is enabled again', () => {
     const fixture = (isDisabled: boolean) => (
       <Link href="/test" isDisabled={isDisabled} tabIndex={undefined}>
         Disabled Link
@@ -187,24 +187,22 @@ describe('Link', () => {
     expect(link?.className).toContain('astryx-link');
     expect(link).toHaveFocus();
     rerender(fixture(false));
-    expect(screen.getByRole('link')).not.toHaveFocus();
+    const enabled = screen.getByRole('link', {name: 'Disabled Link'});
+    expect(enabled).toHaveAttribute('href', '/test');
+    expect(enabled).toHaveFocus();
+    expect(document.body).not.toHaveFocus();
   });
 
-  it('does not hand off focus when the element changes without a change in availability', () => {
-    const fixture = (isDisabled: boolean, href?: string) => (
-      <Link href={href} isDisabled={isDisabled}>
+  it('keeps focus on the element it renders next when a focused button-form link gains a destination', () => {
+    const fixture = (href?: string) => (
+      <Link href={href} onClick={() => {}}>
         Destination
       </Link>
     );
-    const {rerender} = render(fixture(false));
-    screen.getByRole('button').focus();
-    rerender(fixture(false, '/test'));
-    expect(screen.getByRole('link')).not.toHaveFocus();
-
-    rerender(fixture(true, '/test'));
-    screen.getByRole('link').focus();
-    rerender(fixture(true));
-    expect(screen.getByRole('button')).not.toHaveFocus();
+    const {rerender} = render(fixture());
+    screen.getByRole('button', {name: 'Destination'}).focus();
+    rerender(fixture('/test'));
+    expect(screen.getByRole('link', {name: 'Destination'})).toHaveFocus();
   });
 
   it('disabled link has no href attribute', () => {
