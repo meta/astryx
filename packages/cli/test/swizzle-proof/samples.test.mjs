@@ -89,6 +89,36 @@ describe('swizzle proof samples', () => {
     ).toBeNull();
   });
 
+  it("read a hook doc's required arguments, which it lists as params", async () => {
+    const doc = {
+      name: 'useExample',
+      params: [
+        {name: 'data', required: true},
+        {name: 'loadingLabel', required: true},
+        {name: 'resetKey'},
+      ],
+    };
+    expect(
+      missingSample({key: 'lab__useExample'}, doc, {samples: {}}),
+    ).toContain('required prop(s) data, loadingLabel');
+    expect(
+      missingSample({key: 'lab__useExample'}, doc, {
+        samples: {lab__useExample: () => null},
+      }),
+    ).toBeNull();
+    // A real hook doc: without its sample, its seven required arguments are
+    // named.
+    const target = {
+      name: 'useTableTreeDataSource',
+      pkg: '@astryxdesign/lab',
+      key: 'lab__useTableTreeDataSource',
+    };
+    const real = await docOf(workspacePackages(), target);
+    expect(missingSample(target, real, {samples: {}})).toContain(
+      'required prop(s) data, idKey, isItemExpandable, loadChildren, loadingLabel, errorLabel, retryLabel',
+    );
+  });
+
   it('render lab__ChatVirtualizer with rows', () => {
     expect(samples.lab__ChatVirtualizer).toBeTypeOf('function');
     expect(needsNoSample.lab__ChatVirtualizer).toBeUndefined();
