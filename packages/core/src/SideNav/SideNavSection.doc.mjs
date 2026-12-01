@@ -46,7 +46,8 @@ export const docs = {
     {
       name: 'endContent',
       type: 'ReactNode',
-      description: 'Right-side content in the section header.',
+      description:
+        'Content at the inline end of the section header, after the title: on the right in a left-to-right layout, on the left in a right-to-left one.',
       slotElements: [
         {
           __element: 'Icon',
@@ -102,7 +103,7 @@ export const docsZh = {
     {
       name: 'endContent',
       type: 'ReactNode',
-      description: '分组头部的右侧内容。',
+      description: '分组头部行尾的内容，位于标题之后：从左到右的布局中在右侧，从右到左的布局中在左侧。',
     },
     {
       name: 'isHeaderHidden',
@@ -122,7 +123,7 @@ export const docsDense = {
     title: 'Section title.',
     subtitle: 'Section subtitle.',
     children: 'Section items.',
-    endContent: 'Right-side content in section header.',
+    endContent: 'Content at inline end of section header, after title (right in LTR, left in RTL).',
     isHeaderHidden: 'Visually hides section header while keeping accessible to screen readers.',
     xstyle: 'StyleX styles for layout customization.',
   },
