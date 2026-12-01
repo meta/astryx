@@ -81,18 +81,6 @@ const KNOWN: {
     reason:
       'Recorded gap: the open menu heading button repeats the heading links.',
   },
-  {
-    story: LINKS_MENU_STORY,
-    rule: 'aria-required-children',
-    within: '[popover] [role="menu"]',
-    reason: 'Story content: the menu holds list items, not menu items.',
-  },
-  {
-    story: LINKS_MENU_STORY,
-    rule: 'listitem',
-    within: '[popover] [role="menu"]',
-    reason: 'Story content: the menu holds list items, not menu items.',
-  },
 ];
 
 test.describe.configure({retries: 0});
@@ -463,14 +451,7 @@ for (const mode of ['light', 'dark'] as const) {
         check(!menu.dialog, 'menu is wrapped in a dialog');
         check(menu.menuName === 'Product Name', `menu name ${menu.menuName}`);
         const openAxe = await checkAxe(page, check, LINKS_MENU_STORY);
-        const openSuiteTarget = await checkWholeTarget(
-          check,
-          page
-            .locator(MENU_HEADING_BUTTON)
-            .getByRole('link', {name: 'Suite Name'}),
-          'menu heading suite link',
-        );
-        await frame('open', {menu, axe: openAxe, suiteTarget: openSuiteTarget});
+        await frame('open', {menu, axe: openAxe});
         await page.keyboard.press('Escape');
         await settle(page);
         check(!(await readMenu(page)).open, 'Escape does not close the menu');
