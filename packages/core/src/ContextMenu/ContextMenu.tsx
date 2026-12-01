@@ -269,28 +269,35 @@ function keepAnchorInside(offset: number, size: number): number {
   return offset > size - 1 && offset <= size ? Math.max(size - 1, 0) : offset;
 }
 
+/** The client point of an element's bottom-left corner, where a request without a point opens. */
+function bottomLeftOf(element: HTMLElement): {x: number; y: number} {
+  const box = element.getBoundingClientRect();
+  return {x: box.left, y: box.bottom};
+}
+
 /**
  * The `left` and `top` that put a fixed box's corner at a client point. A
  * fixed box's containing block is the viewport unless an ancestor sets one
  * up (a transform, a filter, `contain: paint`), as a Drawer's dialog does
- * while it is open: the box is placed at two offsets, where it lands is
- * measured, and the point is mapped through that block's offset and scale.
+ * while it is open. The box's drawn rect at its current inline offsets, which
+ * its render always sets, gives the block's origin, and its drawn size
+ * against its layout size gives the block's scale. It only reads, so the
+ * caller's one measurement pass comes before its one write.
  */
 function fixedOffsetOfClientPoint(
   box: HTMLElement,
   point: {x: number; y: number},
 ): {x: number; y: number} {
-  box.style.left = '0px';
-  box.style.top = '0px';
-  const origin = box.getBoundingClientRect();
-  box.style.left = '100px';
-  box.style.top = '100px';
-  const shifted = box.getBoundingClientRect();
-  const scaleX = (shifted.left - origin.left) / 100 || 1;
-  const scaleY = (shifted.top - origin.top) / 100 || 1;
+  const drawn = box.getBoundingClientRect();
+  const width = box.offsetWidth;
+  const height = box.offsetHeight;
+  const scaleX = width > 0 ? drawn.width / width || 1 : 1;
+  const scaleY = height > 0 ? drawn.height / height || 1 : 1;
+  const left = Number.parseFloat(box.style.left) || 0;
+  const top = Number.parseFloat(box.style.top) || 0;
   return {
-    x: (point.x - origin.left) / scaleX,
-    y: (point.y - origin.top) / scaleY,
+    x: left + (point.x - drawn.left) / scaleX,
+    y: top + (point.y - drawn.top) / scaleY,
   };
 }
 
@@ -791,9 +798,10 @@ function ContextMenuRoot({
         return;
       }
       const {element} = attachment;
-      const box = element.getBoundingClientRect();
-      const point = request.point ?? {x: box.left, y: box.bottom};
       const anchorEl = cursorAnchorRef.current;
+      // One measurement pass per open, before the one write: the element's
+      // box, then the anchor's drawn box where it is now.
+      const point = request.point ?? bottomLeftOf(element);
       const offset =
         anchorEl != null ? fixedOffsetOfClientPoint(anchorEl, point) : point;
       positionRef.current = offset;

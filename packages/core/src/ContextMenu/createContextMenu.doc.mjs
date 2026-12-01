@@ -135,7 +135,7 @@ export const docsDense = {
     element: 'The element that owns the menu; its markup is untouched.',
     'options.items': "ContextMenu's rows. Give items or render.",
     'options.render':
-      '(container) => cleanup; fills the menu in plain DOM when it opens.',
+      '(container) => cleanup; fills the menu in plain DOM once, as it attaches; the cleanup runs on destroy.',
     'options.label': 'Names the menu.',
     'options.isDisabled': 'Keeps it from opening.',
     'options.onOpenChange': '(isOpen) => void.',

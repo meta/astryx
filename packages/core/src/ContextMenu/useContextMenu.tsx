@@ -31,6 +31,7 @@ import {
 import {createPortal} from 'react-dom';
 import {createRoot} from 'react-dom/client';
 import type {AdaptivePresentation} from '../hooks/useAdaptivePresentation';
+import {useCommittedRef} from '../hooks/useCommittedRef';
 import type {ContextMenuOption} from './ContextMenu';
 import {
   createMenuRowsSlot,
@@ -139,18 +140,20 @@ export function useContextMenu(
 ): UseContextMenuResult {
   const wrap = useCoreBridge();
   const hasContent = options.menuContent !== undefined;
-  const latestRef = useRef({options, wrap});
+  const latestRef = useCommittedRef({options, wrap});
   const controllerRef = useRef<ContextMenuController | null>(null);
   const portalRef = useRef<MenuContentPortal | null>(null);
   const attachedRef = useRef<Attached | null>(null);
-  const handleOpenChange = useCallback((isOpen: boolean) => {
-    latestRef.current.options.onOpenChange?.(isOpen);
-  }, []);
+  const handleOpenChange = useCallback(
+    (isOpen: boolean) => {
+      latestRef.current.options.onOpenChange?.(isOpen);
+    },
+    [latestRef],
+  );
 
   // Syncs the factory's menu with this render's options, the caller's
   // providers and `menuContent`.
   useLayoutEffect(() => {
-    latestRef.current = {options, wrap};
     const controller = controllerRef.current;
     if (controller == null) {
       return;

@@ -31,7 +31,7 @@
  * - /packages/core/src/ContextMenu/useContextMenu.tsx
  */
 
-import {use, useLayoutEffect, useRef, useState, type ReactNode} from 'react';
+import {use, useLayoutEffect, useRef, type ReactNode} from 'react';
 import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
 import {
@@ -296,8 +296,16 @@ interface Forwarded {
   readonly request: ContextMenuForwarded;
 }
 
+/**
+ * The element and its menu's handle, built once by the factory and handed
+ * to the menu as a prop: a DOM node stays out of React state.
+ */
+interface Attachment extends ContextMenuAttachment {
+  readonly handleRef: {current: ContextMenuAttachedHandle | null};
+}
+
 interface AttachedMenuProps {
-  element: HTMLElement;
+  attachment: Attachment;
   options: CreateContextMenuOptions;
   forwarded: Forwarded | null;
   onOpenChange: (isOpen: boolean) => void;
@@ -308,16 +316,11 @@ interface AttachedMenuProps {
  * the controller's open() and close() reach it as forwarded requests.
  */
 function AttachedMenu({
-  element,
+  attachment,
   options,
   forwarded,
   onOpenChange,
 }: AttachedMenuProps) {
-  const handleRef = useRef<ContextMenuAttachedHandle | null>(null);
-  const [attachment] = useState<ContextMenuAttachment>(() => ({
-    element,
-    handleRef,
-  }));
   // Synchronizes the menu with requests from outside React: each forwarded
   // request reaches the menu's handle once the menu has rendered; the menu
   // reports `onOpenChange` from its own show and hide.
@@ -326,11 +329,11 @@ function AttachedMenu({
       return;
     }
     if (forwarded.request === 'close') {
-      handleRef.current?.close();
+      attachment.handleRef.current?.close();
     } else {
-      handleRef.current?.open(forwarded.request);
+      attachment.handleRef.current?.open(forwarded.request);
     }
-  }, [forwarded]);
+  }, [attachment, forwarded]);
   const shared = {
     attachment,
     label: options.label,
@@ -400,6 +403,7 @@ export function createContextMenu(
   };
   placeHost();
   const root = createRoot(host);
+  const attachment: Attachment = {element, handleRef: {current: null}};
 
   const onOpenChange = (next: boolean) => {
     if (next === isOpen) {
@@ -415,7 +419,7 @@ export function createContextMenu(
     }
     const menu = (
       <AttachedMenu
-        element={element}
+        attachment={attachment}
         options={options}
         forwarded={forwarded}
         onOpenChange={onOpenChange}
