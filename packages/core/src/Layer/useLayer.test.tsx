@@ -3606,7 +3606,9 @@ describe('light dismiss vs. the trigger click', () => {
     fireEvent.pointerUp(trigger);
     // A touch's click can come in a later task than its release, as iOS
     // Safari delivers a tap's click about 17 ms after pointerup.
-    await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 20));
+    });
     fireEvent.click(trigger);
 
     expect(getByTestId('state')).toHaveTextContent('closed');
@@ -3638,7 +3640,9 @@ describe('light dismiss vs. the trigger click', () => {
       fireEvent.pointerDown(trigger, down);
       lightDismiss(container);
       fireEvent.pointerUp(trigger, up);
-      await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 20));
+      });
       fireEvent.click(trigger);
 
       expect(getByTestId('state')).toHaveTextContent('closed');
