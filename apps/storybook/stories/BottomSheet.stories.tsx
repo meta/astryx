@@ -996,6 +996,45 @@ export const ModalAutofocus: Story = {
   },
 };
 
+export const OpenCommitAutoFocusProbe: Story = {
+  name: 'Probe: autoFocus field mounted as the sheet opens',
+  render: () => {
+    const [isOpen, setIsOpen] = useState(false);
+    const [value, setValue] = useState('');
+    const params = new URLSearchParams(window.location.search);
+    const kind = params.get('probe') ?? 'raw';
+    return (
+      <>
+        <Button label="Open sheet" onClick={() => setIsOpen(true)} />
+        <BottomSheet
+          isOpen={isOpen}
+          onOpenChange={setIsOpen}
+          label="Probe sheet"
+          height="hug">
+          {isOpen && (
+            <Section padding={4}>
+              <VStack gap={3}>
+                {kind === 'raw' ? (
+                  // eslint-disable-next-line jsx-a11y/no-autofocus
+                  <input aria-label="Search" autoFocus />
+                ) : (
+                  <TextInput
+                    label="Search"
+                    value={value}
+                    onChange={setValue}
+                    hasAutoFocus
+                  />
+                )}
+                <Button label="Done" onClick={() => setIsOpen(false)} />
+              </VStack>
+            </Section>
+          )}
+        </BottomSheet>
+      </>
+    );
+  },
+};
+
 type ExitFocusChange = 'remove' | 'disable';
 
 function ExitFocusChangeFixture({change}: {change: ExitFocusChange}) {
