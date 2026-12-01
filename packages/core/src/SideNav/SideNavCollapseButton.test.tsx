@@ -8,7 +8,7 @@
  * @position Colocated tests for SideNavCollapseButton
  */
 
-import React, {createRef, useState} from 'react';
+import React, {Profiler, createRef, memo, useRef, useState} from 'react';
 import {describe, it, expect, vi} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -57,6 +57,47 @@ function ControlledOutside({
       </SideNav>
     </>
   );
+}
+
+// The deprecated handleRef path with an uncontrolled SideNav: nothing above
+// the button re-renders when the rail changes.
+function UncontrolledWithHandle({
+  defaultIsCollapsed,
+}: {
+  defaultIsCollapsed?: boolean;
+}) {
+  const handleRef = useRef<SideNavImperativeCollapseHandle>(null);
+  return (
+    <>
+      <SideNavCollapseButton handleRef={handleRef} />
+      <SideNav
+        handleRef={handleRef}
+        collapsible={{defaultIsCollapsed, hasButton: false}}>
+        <SideNavItem label="Home" icon={StubIcon} href="/home" />
+      </SideNav>
+    </>
+  );
+}
+
+function chevronOf(button: HTMLElement): Element {
+  const icon = button.querySelector('.astryx-icon');
+  if (icon == null) {
+    throw new Error('The button draws no chevron.');
+  }
+  return icon;
+}
+
+/** The chevron's class for a state, from a button given that state as props. */
+function chevronClassName(isCollapsed: boolean): string {
+  const {unmount} = render(
+    <SideNavCollapseButton
+      data-testid="reference"
+      collapsible={{isCollapsed, onCollapsedChange: () => {}}}
+    />,
+  );
+  const className = chevronOf(screen.getByTestId('reference')).className;
+  unmount();
+  return className;
 }
 
 describe('SideNavCollapseButton', () => {
@@ -159,6 +200,145 @@ describe('SideNavCollapseButton', () => {
       );
       await user.click(screen.getByRole('button', {name: 'Expand sidebar'}));
       expect(onOwnChange).toHaveBeenCalledExactlyOnceWith(false);
+    });
+
+    it('follows an uncontrolled SideNav it reaches through handleRef', async () => {
+      const user = userEvent.setup();
+      const collapsedChevron = chevronClassName(true);
+      const expandedChevron = chevronClassName(false);
+      render(<UncontrolledWithHandle />);
+
+      const button = screen.getByRole('button', {name: 'Collapse sidebar'});
+      expect(chevronOf(button).className).toBe(expandedChevron);
+
+      await user.click(button);
+      const collapsed = screen.getByRole('button', {name: 'Expand sidebar'});
+      expect(chevronOf(collapsed).className).toBe(collapsedChevron);
+
+      await user.click(collapsed);
+      const expanded = screen.getByRole('button', {name: 'Collapse sidebar'});
+      expect(chevronOf(expanded).className).toBe(expandedChevron);
+    });
+
+    it('does not re-render through handleRef when SideNav re-renders with the same state', async () => {
+      const user = userEvent.setup();
+      const onRender = vi.fn();
+      // The Profiler sits inside the memo, so it reports only renders of the
+      // button itself, not of the parent.
+      const ProfiledButton = memo(function ProfiledButton({
+        handleRef,
+      }: {
+        handleRef: React.RefObject<SideNavImperativeCollapseHandle | null>;
+      }) {
+        return (
+          <Profiler id="toggle" onRender={onRender}>
+            <SideNavCollapseButton handleRef={handleRef} />
+          </Profiler>
+        );
+      });
+      function Harness() {
+        const handleRef = useRef<SideNavImperativeCollapseHandle>(null);
+        const [count, setCount] = useState(0);
+        return (
+          <>
+            <ProfiledButton handleRef={handleRef} />
+            <button type="button" onClick={() => setCount(count + 1)}>
+              Re-render
+            </button>
+            <SideNav handleRef={handleRef} collapsible={{hasButton: false}}>
+              <SideNavItem
+                label={`Home ${count}`}
+                icon={StubIcon}
+                href="/home"
+              />
+            </SideNav>
+          </>
+        );
+      }
+      render(<Harness />);
+      const rendersAfterMount = onRender.mock.calls.length;
+
+      await user.click(screen.getByRole('button', {name: 'Re-render'}));
+      await user.click(screen.getByRole('button', {name: 'Re-render'}));
+      expect(screen.getByRole('link', {name: 'Home 2'})).toBeInTheDocument();
+      expect(onRender).toHaveBeenCalledTimes(rendersAfterMount);
+    });
+
+    it('reads a SideNav that starts collapsed through handleRef', () => {
+      render(<UncontrolledWithHandle defaultIsCollapsed />);
+      const button = screen.getByRole('button', {name: 'Expand sidebar'});
+      expect(chevronOf(button).className).toBe(chevronClassName(true));
+    });
+  });
+
+  describe('disclosure state', () => {
+    it('reports the rail state with aria-expanded inside a SideNav', async () => {
+      const user = userEvent.setup();
+      render(
+        <SideNav
+          collapsible={{hasButton: false}}
+          footerIcons={<SideNavCollapseButton />}>
+          <SideNavItem label="Home" icon={StubIcon} href="/home" />
+        </SideNav>,
+      );
+      const button = screen.getByRole('button', {name: 'Collapse sidebar'});
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      await user.click(button);
+      expect(
+        screen.getByRole('button', {name: 'Expand sidebar'}),
+      ).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('reports the rail state with aria-expanded through handleRef', async () => {
+      const user = userEvent.setup();
+      render(<UncontrolledWithHandle />);
+      const button = screen.getByRole('button', {name: 'Collapse sidebar'});
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      await user.click(button);
+      expect(
+        screen.getByRole('button', {name: 'Expand sidebar'}),
+      ).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('reports the rail state with aria-expanded under its own collapsible config and a label', async () => {
+      const user = userEvent.setup();
+      render(<ControlledOutside label="Toggle sidebar" />);
+      const button = screen.getByRole('button', {name: 'Toggle sidebar'});
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      await user.click(button);
+      expect(
+        screen.getByRole('button', {name: 'Toggle sidebar'}),
+      ).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('points aria-controls at the rail inside a SideNav', () => {
+      render(
+        <SideNav
+          id="primary-nav"
+          collapsible={{hasButton: false}}
+          footerIcons={<SideNavCollapseButton />}>
+          <SideNavItem label="Home" icon={StubIcon} href="/home" />
+        </SideNav>,
+      );
+      expect(
+        screen.getByRole('button', {name: 'Collapse sidebar'}),
+      ).toHaveAttribute('aria-controls', 'primary-nav');
+    });
+
+    it('points aria-controls at the generated rail id through handleRef', () => {
+      render(<UncontrolledWithHandle />);
+      const nav = screen.getByRole('navigation');
+      expect(nav.id).not.toBe('');
+      expect(
+        screen.getByRole('button', {name: 'Collapse sidebar'}),
+      ).toHaveAttribute('aria-controls', nav.id);
+    });
+
+    it('names no controlled element under its own collapsible config', () => {
+      render(<ControlledOutside />);
+      expect(
+        screen.getByRole('button', {name: 'Collapse sidebar'}),
+      ).not.toHaveAttribute('aria-controls');
     });
   });
 
