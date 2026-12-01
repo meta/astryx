@@ -454,11 +454,11 @@ export function useTableSortable<
   const configRef = useRef(config);
   configRef.current = config;
 
-  // Each sortable header cell is a clickable container for its Sort button,
-  // through the shared click rule: a press on the cell sorts, and a press on a
-  // control inside the cell (the header's own control, a filter trigger)
-  // belongs to that control. A plugin cannot hold a ref to the <th>, so the
-  // pressed cell and its button are read when the press arrives.
+  // Each sortable header cell is a clickable container for its Sort button.
+  // The shared click rule decides: a press on the cell sorts. A press on a
+  // control inside the cell, such as the header's own control or a filter
+  // trigger, belongs to that control. A plugin cannot hold a ref to the <th>,
+  // so the code reads the pressed cell and its button when the press arrives.
   const idBase = useId();
   const labelIds = useRef(new Map<string, string>()).current;
   const sortButtons = useRef(new Map<string, HTMLButtonElement>()).current;
