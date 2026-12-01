@@ -41,7 +41,10 @@ import type {
   TextDisplay,
 } from '../theme/types';
 import {useLinkComponent} from './useLinkComponent';
-import {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
+import {
+  focusTargetWithin,
+  useFocusAcrossSwap,
+} from '../utils/useFocusAcrossSwap';
 import type {LinkComponentType} from './types';
 import {mergeProps} from '../utils';
 import {computeTargetAndRel} from './computeTargetAndRel';
@@ -321,13 +324,7 @@ function disabledAnchorProps(onKeyDown?: LinkKeyDownHandler) {
   } as const;
 }
 
-function getLinkFocusTarget(node: HTMLElement): HTMLElement | null {
-  const root = node.closest('.astryx-link');
-  const control = node.closest<HTMLElement>(
-    'a,button,[role="link"],[role="button"],[tabindex]',
-  );
-  return control && root?.contains(control) ? control : null;
-}
+const getLinkFocusTarget = focusTargetWithin('.astryx-link');
 
 // The native button keeps its own role.
 function disabledButtonProps(onKeyDown?: LinkKeyDownHandler) {

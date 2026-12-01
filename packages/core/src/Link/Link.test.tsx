@@ -193,6 +193,24 @@ describe('Link', () => {
     expect(document.body).not.toHaveFocus();
   });
 
+  it('keeps focus while disabled, and has no element that takes focus when enabled with a rejected destination', () => {
+    const fixture = (isDisabled: boolean) => (
+      <Link href="javascript:void(0)" isDisabled={isDisabled}>
+        Destination
+      </Link>
+    );
+    const {rerender, container} = render(fixture(true));
+    const disabled = screen.getByRole('link', {name: 'Destination'});
+    disabled.focus();
+    expect(disabled).toHaveFocus();
+    rerender(fixture(false));
+    // The enabled form of a rejected destination is an anchor with no href
+    // and no tab stop, so focus has nowhere to stay.
+    const anchor = container.querySelector('a');
+    expect(anchor).not.toHaveAttribute('href');
+    expect(anchor).not.toHaveAttribute('tabindex');
+  });
+
   it('keeps focus on the element it renders next when a focused button-form link gains a destination', () => {
     const fixture = (href?: string) => (
       <Link href={href} onClick={() => {}}>
