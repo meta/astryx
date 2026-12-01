@@ -1,6 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {act, fireEvent, render, screen, within} from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {
@@ -142,10 +149,15 @@ describe('useLoadingTablePlugin', () => {
 
     expect(onPageSizeChange.mock.calls).toEqual([[4]]);
     expect(onPageChange).not.toHaveBeenCalled();
+    // Pagination shows page 1 until its page change settles, so Previous
+    // stays disabled until the table is back on page 2.
+    const previous = screen.getByRole('button', {name: 'Go to previous page'});
+    await waitFor(() => {
+      expect(previous).not.toBeDisabled();
+      expect(previous).not.toHaveAttribute('aria-disabled', 'true');
+    });
     await act(async () => {
-      fireEvent.click(
-        screen.getByRole('button', {name: 'Go to previous page'}),
-      );
+      fireEvent.click(previous);
     });
     expect(onPageChange.mock.calls).toEqual([[1]]);
   });
@@ -203,7 +215,13 @@ describe('useLoadingTablePlugin', () => {
   });
 
   it('shows no placeholder rows where Table does not admit its loading state', () => {
-    render(<Fixture data={[]} isLoading other={{rowModel: 'detail'}} />);
+    render(
+      <Fixture
+        data={[]}
+        isLoading
+        other={{rowModel: 'detail', transformTable: props => props}}
+      />,
+    );
 
     expect(placeholderRows()).toHaveLength(0);
   });
