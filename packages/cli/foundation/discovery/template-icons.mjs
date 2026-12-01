@@ -70,7 +70,7 @@ import {
   astryxDefinitionsByName,
   currentDefinitionName,
 } from './icon-definition-discovery.mjs';
-import {generatedOrigins} from './icon-set-writer.mjs';
+import {generatedOrigins} from './icon-set-origins.mjs';
 import {compareText} from '../text/compare-text.mjs';
 import {
   fillTemplatePlaceholders,

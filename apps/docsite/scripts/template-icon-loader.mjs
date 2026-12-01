@@ -22,14 +22,16 @@
  */
 
 import * as path from 'node:path';
-import {Project} from '../../../packages/cli/foundation/config/project.mjs';
 import {
   chooseProjectIconSet,
   orderIconSets,
 } from '../../../packages/cli/foundation/discovery/icon-set-discovery.mjs';
 import {mapTemplateIcons} from '../../../packages/cli/foundation/discovery/template-icons.mjs';
 import {PLACEHOLDER_MODULE} from '../../../packages/cli/foundation/discovery/template-placeholders.mjs';
-import {discoverCoreTemplates} from '../../../packages/cli/foundation/discovery/template-adapter.mjs';
+import {
+  discoverCoreTemplateIcons,
+  discoverProjectIconSets,
+} from '../../../packages/cli/foundation/discovery/core-template-icons.mjs';
 
 /** The build setting that chooses the preview icon set. */
 export const ICON_SET_SETTING = 'DOCSITE_ICON_SET';
@@ -89,8 +91,7 @@ export function previewIconSets(projectDir, list) {
   let found = iconSetsByKey.get(key);
   if (!found) {
     found = (async () => {
-      const project = await Project.load(projectDir);
-      const {sets, withdrawn} = await project.iconSets({experimental: true});
+      const {sets, withdrawn} = await discoverProjectIconSets(projectDir);
       const choice = chooseProjectIconSet(sets, list, withdrawn);
       if (choice.status !== 'selected') {
         throw new Error(`${ICON_SET_SETTING}: ${choice.reason}`);
@@ -115,7 +116,7 @@ export function previewIconSets(projectDir, list) {
 export async function rewriteTemplatePreview(source, file, options) {
   if (options.list.length === 0) return source;
   const templates = await templatesFor(
-    options.discover ?? discoverCoreTemplates,
+    options.discover ?? discoverCoreTemplateIcons,
   );
   const template = templates.get(path.resolve(file));
   if (!template) return source;

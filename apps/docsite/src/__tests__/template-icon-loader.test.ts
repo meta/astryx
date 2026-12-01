@@ -14,6 +14,7 @@
  */
 
 import * as fs from 'node:fs';
+import {createRequire} from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
@@ -146,6 +147,116 @@ describe('rewriteTemplatePreview', () => {
       }),
     ).rejects.toThrow(/DOCSITE_ICON_SET: .*"nope"/u);
   });
+
+  it('ignores undeclared node_modules packages and iconSets roots escaping their package', async () => {
+    const projectDir = writeIconSetProject(tmp, {packages: []});
+    // Undeclared package under node_modules must not be picked up.
+    const undeclaredDir = path.join(projectDir, 'node_modules', '@acme/hidden');
+    fs.mkdirSync(path.join(undeclaredDir, 'icon-sets', 'hidden'), {
+      recursive: true,
+    });
+    fs.writeFileSync(
+      path.join(undeclaredDir, 'package.json'),
+      JSON.stringify({name: '@acme/hidden', version: '1.0.0'}),
+    );
+    fs.writeFileSync(
+      path.join(undeclaredDir, 'astryx.integration.mjs'),
+      "export default {experimental: {iconSets: './icon-sets'}};\n",
+    );
+    fs.writeFileSync(
+      path.join(undeclaredDir, 'icon-sets', 'hidden', 'hidden.doc.mjs'),
+      "/** @type {import('@astryxdesign/cli/authoring').IconSetDoc} */\nexport default {type: 'icon-set', name: 'hidden', displayName: 'Hidden', description: 'Hidden', maintained: true, license: 'MIT'};\n",
+    );
+    fs.writeFileSync(
+      path.join(undeclaredDir, 'icon-sets', 'hidden', 'hidden.icons.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        module: '@acme/hidden',
+        variants: ['outline'],
+        default: {variant: 'outline'},
+        map: {},
+        icons: [],
+      }),
+    );
+
+    await expect(
+      rewriteTemplatePreview(SOURCE, writeTemplate(), {
+        projectDir,
+        list: ['hidden'],
+        discover: discoverer(),
+      }),
+    ).rejects.toThrow(/DOCSITE_ICON_SET: .*"hidden"/u);
+
+    // Declared package whose iconSets root escapes its package dir must be rejected.
+    const escapingDir = path.join(projectDir, 'node_modules', '@acme/escape');
+    const sharedSet = path.join(
+      projectDir,
+      'node_modules',
+      '@acme/shared',
+      'escaped',
+    );
+    fs.mkdirSync(sharedSet, {recursive: true});
+    fs.mkdirSync(escapingDir, {recursive: true});
+    fs.writeFileSync(
+      path.join(projectDir, 'package.json'),
+      JSON.stringify({
+        name: 'app',
+        private: true,
+        dependencies: {'@acme/escape': '1.0.0'},
+      }),
+    );
+    fs.writeFileSync(
+      path.join(escapingDir, 'package.json'),
+      JSON.stringify({name: '@acme/escape', version: '1.0.0'}),
+    );
+    fs.writeFileSync(
+      path.join(escapingDir, 'astryx.integration.mjs'),
+      "export default {experimental: {iconSets: '../shared'}};\n",
+    );
+    fs.writeFileSync(
+      path.join(sharedSet, 'escaped.doc.mjs'),
+      "/** @type {import('@astryxdesign/cli/authoring').IconSetDoc} */\nexport default {type: 'icon-set', name: 'escaped', displayName: 'Escaped', description: 'Escaped', maintained: true, license: 'MIT'};\n",
+    );
+    fs.writeFileSync(
+      path.join(sharedSet, 'escaped.icons.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        module: '@acme/escape',
+        variants: ['outline'],
+        default: {variant: 'outline'},
+        map: {},
+        icons: [],
+      }),
+    );
+
+    await expect(
+      rewriteTemplatePreview(SOURCE, writeTemplate(), {
+        projectDir,
+        list: ['escaped'],
+        discover: discoverer(),
+      }),
+    ).rejects.toThrow(/DOCSITE_ICON_SET: .*"escaped"/u);
+  });
+
+  it('uses default core template discovery when no custom discoverer is passed', async () => {
+    const projectDir = writeIconSetProject(tmp);
+    const corePage = path.resolve(
+      __dirname,
+      '../../../../packages/cli/assets/templates/pages/ai-chat/page.tsx',
+    );
+    const docs: string[] = [];
+    const out = await rewriteTemplatePreview(
+      fs.readFileSync(corePage, 'utf8'),
+      corePage,
+      {
+        projectDir,
+        list: ['glyphs'],
+        onDoc: file => docs.push(file),
+      },
+    );
+    expect(typeof out).toBe('string');
+    expect(docs).toHaveLength(1);
+  });
 });
 
 describe('next.config', () => {
@@ -217,4 +328,113 @@ describe('next.config', () => {
       'next|DOCSITE_ICON_SET=lines,glyphs',
     );
   });
+
+  it('registers icon loaders whose imports Webpack can follow, so its cache tracks them', async () => {
+    const rules = await rulesWith('glyphs');
+    const loaders = rules.flatMap(each =>
+      (each.use ?? []).map(use => use.loader),
+    );
+    expect(loaders).toHaveLength(2);
+    const {warnings, files} = await inspectBuildDependencies(loaders);
+    expect(warnings).toEqual([]);
+    expect(files).toContain(
+      path.resolve(
+        __dirname,
+        '../../../../packages/cli/foundation/discovery/template-icons.mjs',
+      ),
+    );
+  });
 });
+
+/**
+ * What Webpack's persistent cache warns while it reads `files` as build
+ * dependencies, and the resolved file dependencies it tracks. A docsite build
+ * with `DOCSITE_ICON_SET` reads both icon loaders this way, with Next's own
+ * Webpack.
+ */
+function inspectBuildDependencies(
+  files: string[],
+): Promise<{warnings: string[]; files: string[]}> {
+  const {webpack} = createRequire(__filename)(
+    'next/dist/compiled/webpack/webpack',
+  );
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'docsite-icon-deps-'));
+  fs.writeFileSync(path.join(dir, 'entry.js'), 'export default 1;\n');
+  const warnings: string[] = [];
+  const ignore = () => {};
+  const console = new Proxy(
+    {},
+    {
+      get: (_, level) =>
+        level === 'warn' || level === 'error'
+          ? (...args: unknown[]) => warnings.push(args.join(' '))
+          : ignore,
+    },
+  );
+  const compiler = webpack({
+    context: dir,
+    entry: './entry.js',
+    mode: 'none',
+    output: {path: path.join(dir, 'out')},
+    cache: {
+      type: 'filesystem',
+      cacheDirectory: path.join(dir, 'cache'),
+      buildDependencies: {loaders: files},
+    },
+    infrastructureLogging: {level: 'warn', console},
+  });
+  return new Promise((resolve, reject) => {
+    compiler.run(
+      (
+        error: Error | null,
+        stats?: {
+          compilation: {
+            fileSystemInfo: {
+              resolveBuildDependencies: (
+                context: string,
+                deps: Set<string>,
+                cb: (
+                  err: Error | null,
+                  result?: {files?: Iterable<string>},
+                ) => void,
+              ) => void;
+            };
+          };
+        },
+      ) => {
+        if (error) {
+          reject(error);
+          return;
+        }
+        const fsi = stats?.compilation.fileSystemInfo;
+        const resolveTracked = (done: (tracked: string[]) => void) => {
+          if (!fsi) {
+            done([]);
+            return;
+          }
+          fsi.resolveBuildDependencies(
+            dir,
+            new Set(files),
+            (resolveError, result) => {
+              if (resolveError) {
+                reject(resolveError);
+                return;
+              }
+              done([...(result?.files ?? [])]);
+            },
+          );
+        };
+        resolveTracked(tracked => {
+          compiler.close((closeError: Error | null) => {
+            fs.rmSync(dir, {recursive: true, force: true});
+            if (closeError) {
+              reject(closeError);
+            } else {
+              resolve({warnings, files: tracked});
+            }
+          });
+        });
+      },
+    );
+  });
+}
