@@ -149,13 +149,15 @@ describe('test-build scope', () => {
   });
 
   it.each([
-    ['a Charts change', ['packages/charts/src/Bar/Bar.tsx'], []],
+    // The Turbopack contract builds a fixture app that imports Charts and
+    // Rich Text from source.
+    ['a Charts change', ['packages/charts/src/Bar/Bar.tsx'], ['contracts']],
     [
       'a CLI change (the data-token check builds through the CLI)',
       ['packages/cli/api/init/init.mjs'],
       ['contracts', 'fixtures'],
     ],
-    ['a Rich Text change', ['packages/richtext/src/Editor.tsx'], []],
+    ['a Rich Text change', ['packages/richtext/src/Editor.tsx'], ['contracts']],
     // Build and theme sources are shared theme-build inputs: every part runs.
     [
       'a Build change',

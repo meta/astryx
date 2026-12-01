@@ -5611,7 +5611,7 @@ jobs:
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
         with:
-          paths: ${{ matrix.part == 'contracts' && '^(?:packages/build/|packages/core/|packages/lab/|packages/cli/|\.github/scripts/theme-layer-cascade\.js$|scripts/build-css\.data-tokens\.browser\.test\.mjs$|scripts/stylex-module-resolution\.browser\.test\.mjs$|scripts/stylex-size-boundary\.browser\.test\.mjs$)' || '^(?:internal/vibe-tests/|packages/cli/|packages/core/|packages/themes/|scripts/lib/workspace-globs\.mjs$)' }}
+          paths: ${{ matrix.part == 'contracts' && '^(?:packages/build/|packages/core/|packages/lab/|packages/charts/|packages/richtext/|packages/cli/|\.github/scripts/theme-layer-cascade\.js$|scripts/build-css\.data-tokens\.browser\.test\.mjs$|scripts/stylex-module-resolution\.browser\.test\.mjs$|scripts/stylex-size-boundary\.browser\.test\.mjs$)' || '^(?:internal/vibe-tests/|packages/cli/|packages/core/|packages/themes/|scripts/lib/workspace-globs\.mjs$)' }}
 
       - name: Decide whether this part's inputs changed
         id: part

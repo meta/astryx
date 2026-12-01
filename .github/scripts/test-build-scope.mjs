@@ -11,7 +11,7 @@
  *   runs both parts whatever these lists say.
  */
 
-import path from 'node:path';
+import {literalPath, resolveRelative} from './lib/repo-paths.mjs';
 
 export const TEST_BUILD_PARTS = Object.freeze({
   // `pnpm test:build`: the packed consumer, the Build package's build, the
@@ -29,6 +29,10 @@ export const TEST_BUILD_PARTS = Object.freeze({
       'packages/build/',
       'packages/core/',
       'packages/lab/',
+      // The Turbopack contract installs these from source and builds a
+      // fixture app that imports them.
+      'packages/charts/',
+      'packages/richtext/',
       // The data-token check the cascade runs builds through the CLI.
       'packages/cli/',
       '.github/scripts/theme-layer-cascade.js',
@@ -72,26 +76,15 @@ const LITERAL =
   /(['"`])((?:\.\.?\/)+[^'"`\n]*|(?:packages|internal|apps|scripts|docs|\.github)\/[^'"`\n]*)\1/g;
 const SEGMENTS =
   /(['"])(packages|internal|apps|scripts)\1\s*,\s*(['"])([\w.@-]+)\3/g;
-const EXTENSIONS = ['', '.mjs', '.js', '.cjs', '.ts', '.tsx', '.mts'];
-
-function resolveFile(from, specifier, tracked) {
-  const base = path.posix.normalize(
-    path.posix.join(path.posix.dirname(from), specifier),
-  );
-  for (const extension of EXTENSIONS)
-    if (tracked.has(base + extension)) return base + extension;
-  for (const extension of EXTENSIONS.slice(1))
-    if (tracked.has(`${base}/index${extension}`))
-      return `${base}/index${extension}`;
-  return null;
-}
 
 /**
  * Every repository path the entries name: the files their relative imports
  * reach, followed through; scripts they run by path, followed the same way;
- * workspace packages they import by name, as the package folder; and other
+ * workspace packages they import by name, as the package folder; other
  * path literals, relative or from the repository root, cut where code
- * computes the rest.
+ * computes the rest; and a folder of an entry's own package that a literal
+ * names (a fixture app the test copies), whose sources are followed too, so
+ * the packages a fixture imports count.
  *
  * @param {string[]} files tracked repository paths
  * @param {(file: string) => string} read
@@ -139,7 +132,7 @@ export function namedPaths(files, read, entries, packageDirs) {
     }
     for (const [, , specifier] of source.matchAll(SPECIFIER)) {
       if (specifier.startsWith('.')) {
-        const target = resolveFile(file, specifier, tracked);
+        const target = resolveRelative(file, specifier, tracked);
         if (target == null) continue;
         reach(target);
         continue;
@@ -152,14 +145,11 @@ export function namedPaths(files, read, entries, packageDirs) {
     for (const [, , literal] of source.matchAll(LITERAL)) {
       // Only dots (`'../..'`) compute a root from some base, not a file.
       if (/^(?:\.\.?\/?)+$/.test(literal)) continue;
-      const fixed = literal.split(/\$\{|[*?[{]/)[0];
+      const {fixed, joined} = literalPath(file, literal);
       // A workspace glob (`'packages/*'`) lists the folders; the package the
       // code then reads is named on its own.
       if (fixed !== literal && /^(?:packages|apps|internal)\/?$/.test(fixed))
         continue;
-      const joined = fixed.startsWith('.')
-        ? path.posix.normalize(path.posix.join(path.posix.dirname(file), fixed))
-        : fixed;
       if (joined.startsWith('..')) continue;
       const bare = joined.replace(/\/$/, '');
       if (!exists(bare)) continue;
@@ -167,6 +157,13 @@ export function namedPaths(files, read, entries, packageDirs) {
       named.add(entry);
       // A script the code runs by its path is read like an import.
       if (tracked.has(bare) && /\.[cm]?[jt]sx?$/.test(bare)) reach(bare);
+      // A folder of the file's own package (a fixture app it copies): its
+      // sources are read like imports.
+      const own = packageOf(file);
+      if (directories.has(bare) && own != null && bare.startsWith(`${own}/`))
+        for (const inside of files)
+          if (inside.startsWith(`${bare}/`) && /\.[cm]?[jt]sx?$/.test(inside))
+            reach(inside);
     }
     for (const [, , first, , second] of source.matchAll(SEGMENTS)) {
       const folder = `${first}/${second}`;

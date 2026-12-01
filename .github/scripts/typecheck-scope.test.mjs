@@ -24,7 +24,11 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 // The workspace's manifests, from the tracked files (pnpm-workspace.yaml's
 // packages: apps, packages, packages/themes and internal).
 const manifests = Object.fromEntries(
-  execFileSync('git', ['ls-files', '-z'], {cwd: root, encoding: 'utf8'})
+  execFileSync('git', ['ls-files', '-z'], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  })
     .split('\0')
     .filter(file =>
       /^(?:apps\/(?!example-)[^/]+|packages\/[^/]+|packages\/themes\/[^/]+|internal\/[^/]+)\/package\.json$/.test(
