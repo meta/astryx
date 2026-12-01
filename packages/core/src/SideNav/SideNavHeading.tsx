@@ -45,9 +45,14 @@ import {useLinkComponent} from '../Link/useLinkComponent';
 import type {LinkComponentType} from '../Link/types';
 import {mergeProps} from '../utils';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
+import {isElement} from '../utils/nodeType';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import type {BaseProps} from '../BaseProps';
 import {useMenuHover} from '../hooks/useMenuHover';
+import {
+  innermostInteractive,
+  matchesInteractiveSelectors,
+} from '../hooks/useClickableContainer';
 import {useMenuPress} from '../hooks/useMenuPress';
 import {pressOnItemsOnly} from '../hooks/menuPressOnItems';
 import {menuTouchActionStyles} from '../DropdownMenu/menuTouchAction.stylex';
@@ -496,6 +501,57 @@ export function SideNavHeading({
 
   const closeMenuCtx = useMemo(() => ({closeMenu}), [closeMenu]);
 
+  // The trigger area excludes the block's links and end content. A link is
+  // its own destination. End content belongs to the caller.
+  const endContentRef = useRef<HTMLSpanElement>(null);
+  const chevronRef = useRef<HTMLButtonElement>(null);
+  const setChevronRef = useMergedRefs<HTMLButtonElement>(
+    chevronRef,
+    setTriggerEl,
+  );
+  const isHoveringTriggerAreaRef = useRef(false);
+  const isOutsideTriggerArea = (target: EventTarget | null): boolean => {
+    if (!isElement(target)) {
+      return false;
+    }
+    const nestedControl = innermostInteractive(
+      target,
+      rootRef.current,
+      element =>
+        element !== chevronRef.current && matchesInteractiveSelectors(element),
+    );
+    return (
+      nestedControl != null || endContentRef.current?.contains(target) === true
+    );
+  };
+  const triggerAreaProps = {
+    onClick: (event: React.MouseEvent) => {
+      if (!isOutsideTriggerArea(event.target)) {
+        triggerProps.onClick(event);
+      }
+    },
+    // The pointer can move between the trigger area and a link without
+    // leaving the block, so the hover follows `mouseover`, not `mouseenter`.
+    onMouseOver: (event: React.MouseEvent) => {
+      const isOverTriggerArea = !isOutsideTriggerArea(event.target);
+      if (isOverTriggerArea === isHoveringTriggerAreaRef.current) {
+        return;
+      }
+      isHoveringTriggerAreaRef.current = isOverTriggerArea;
+      if (isOverTriggerArea) {
+        triggerProps.onMouseEnter();
+      } else {
+        triggerProps.onMouseLeave(event);
+      }
+    },
+    onMouseLeave: (event: React.MouseEvent) => {
+      if (isHoveringTriggerAreaRef.current) {
+        isHoveringTriggerAreaRef.current = false;
+        triggerProps.onMouseLeave(event);
+      }
+    },
+  };
+
   // setTriggerEl belongs on the chevron button, not this root: it is the
   // focus-restore target and a <div> cannot take focus. triggerRef stays here
   // because the panel anchors to the whole heading.
@@ -728,7 +784,9 @@ export function SideNavHeading({
   );
 
   const headerEndContentElement = isRenderable(headerEndContent) && (
-    <span {...stylex.props(styles.headerEndContent)}>{headerEndContent}</span>
+    <span ref={endContentRef} {...stylex.props(styles.headerEndContent)}>
+      {headerEndContent}
+    </span>
   );
 
   // Shared popover heading content — uses renderTextContent for consistent
@@ -819,7 +877,7 @@ export function SideNavHeading({
           {...props}
           ref={setRef}
           data-testid={testId}
-          {...ownHandlersFirst(triggerProps, props)}
+          {...ownHandlersFirst(triggerAreaProps, props)}
           {...mergeProps(
             themeProps('side-nav-heading'),
             stylex.props(styles.root, styles.menuTrigger, xstyle),
@@ -831,7 +889,7 @@ export function SideNavHeading({
           )}
           {renderTextContent(
             <button
-              ref={setTriggerEl}
+              ref={setChevronRef}
               type="button"
               aria-label={t('@astryx.sideNav.heading.openMenu', {heading})}
               onClick={chainEventHandlers(
@@ -902,7 +960,7 @@ export function SideNavHeading({
           {...props}
           ref={setRef}
           data-testid={testId}
-          {...ownHandlersFirst(triggerProps, props)}
+          {...ownHandlersFirst(triggerAreaProps, props)}
           {...mergeProps(
             themeProps('side-nav-heading'),
             stylex.props(styles.root, xstyle),
@@ -923,7 +981,7 @@ export function SideNavHeading({
           {renderTextContent(
             showChevron ? (
               <button
-                ref={setTriggerEl}
+                ref={setChevronRef}
                 type="button"
                 aria-label={t('@astryx.sideNav.heading.openMenu', {heading})}
                 onClick={chainEventHandlers(
