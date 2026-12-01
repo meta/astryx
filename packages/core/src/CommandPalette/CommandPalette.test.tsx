@@ -718,7 +718,7 @@ describe('CommandPalette', () => {
     );
   });
 
-  it('ends a search that never answers when the app closes it, so it reopens with no query and no spinner', async () => {
+  it('ends a search that never answers when the app closes it, so the reopened palette shows no query or spinner from that search', async () => {
     const source: SearchSource = {
       bootstrap: () => [],
       async search(): Promise<SearchableItem[]> {

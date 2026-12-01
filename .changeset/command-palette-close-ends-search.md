@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] A `CommandPalette` closed while its search still waits for an answer reopens with an empty query and no spinner. Before, the typed query and the spinner stayed until the abandoned request answered, so a reopened palette could show the old query. The answer still never reaches the closed palette. A palette that unmounts also ends the searches that still wait.
+[fix] Closing a `CommandPalette` by any route now ends a search that still waits for an answer. The reopened palette shows no query, results or spinner from that search; before, they stayed until the abandoned request answered. A palette that unmounts also ends its waiting searches, so later palettes do not stay busy. A query that has already settled is kept on an app close (`isOpen={false}`), as before.
 
 @vjeux

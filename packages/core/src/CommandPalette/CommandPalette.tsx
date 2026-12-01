@@ -369,6 +369,12 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
   // its transition settles. Without this, the typed query and the busy state
   // stay until the old request answers.
   const abandonSearchesRef = useRef(new Set<() => void>());
+  // Ends every search that still waits: no answer from one commits, and
+  // their transitions settle. A close by any route and an unmount call it.
+  const endPendingSearches = useCallback(() => {
+    searchVersionRef.current++;
+    abandonSearches(abandonSearchesRef.current);
+  }, []);
   const emptyStateRef = useRef<HTMLDivElement>(null);
   const settleBusyAnnouncementRef = useRef<(() => void) | null>(null);
   const registerBusyAnnouncementSettle = useCallback(
@@ -414,8 +420,7 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
     // and a response that resolves after close would still pass runSearch's
     // version check and re-commit the stale query/results into the closed
     // palette (visible as a ghost query on reopen while bootstrap is pending).
-    searchVersionRef.current++;
-    abandonSearches(abandonSearchesRef.current);
+    endPendingSearches();
     // Reset both committed and optimistic search on close
     setSearch('');
     setSearchResults([]);
@@ -428,7 +433,13 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
     // (matching Selector's onHide).
     announce('');
     onOpenChange(false);
-  }, [onOpenChange, searchSource, controlledValue, announce]);
+  }, [
+    onOpenChange,
+    searchSource,
+    controlledValue,
+    announce,
+    endPendingSearches,
+  ]);
 
   const selectItem = useCallback(
     (itemValue: string) => {
@@ -571,10 +582,7 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
 
   // Ends the searches still waiting when the palette unmounts, so no
   // transition it started stays pending.
-  useEffect(() => {
-    const abandons = abandonSearchesRef.current;
-    return () => abandonSearches(abandons);
-  }, []);
+  useEffect(() => endPendingSearches, [endPendingSearches]);
 
   // Syncs the caller's search source with the open palette. Opening runs the
   // bootstrap; a new source while open runs the shown query again. Cleanup
@@ -585,8 +593,7 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
       openSourceRef.current = null;
       // A close the app makes ends the waiting searches too, as handleClose
       // does for the palette's own closes.
-      searchVersionRef.current++;
-      abandonSearches(abandonSearchesRef.current);
+      endPendingSearches();
       return;
     }
     const isNewSourceWhileOpen =
@@ -594,7 +601,7 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
     openSourceRef.current = searchSource;
     runSearchRef.current(isNewSourceWhileOpen ? currentQueryRef.current : '');
     return () => searchSource.cancel?.();
-  }, [isOpen, searchSource]);
+  }, [isOpen, searchSource, endPendingSearches]);
 
   // Wrap combobox's onKeyDown to preserve inline-preview Escape handling and
   // select + close on Enter. Modal Escape stays unclaimed here so Dialog's
