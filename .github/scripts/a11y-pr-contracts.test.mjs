@@ -782,8 +782,12 @@ describe('the components that import a changed shared module', () => {
 
   it('reaches the importers of a shared module and the components one step out, never two', () => {
     const importers = graph({
-      'packages/core/src/hooks/useThing.ts': ['packages/core/src/Item/Item.tsx'],
-      'packages/core/src/Item/Item.tsx': ['packages/core/src/List/ListItem.tsx'],
+      'packages/core/src/hooks/useThing.ts': [
+        'packages/core/src/Item/Item.tsx',
+      ],
+      'packages/core/src/Item/Item.tsx': [
+        'packages/core/src/List/ListItem.tsx',
+      ],
       'packages/core/src/List/ListItem.tsx': [
         'packages/core/src/CheckboxList/CheckboxListItem.tsx',
       ],
