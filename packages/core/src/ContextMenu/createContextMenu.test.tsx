@@ -8,8 +8,9 @@
  *   opens ContextMenu's own menu on the element's context request (a right
  *   click, Shift+F10) or open(at), focuses its first row as ContextMenu does,
  *   closes on Escape, a choice or close(), returns focus, renders a plain-JS
- *   `render` callback's content, registers nothing while disabled, and
- *   destroy removes it all
+ *   `render` callback's content, registers nothing while disabled, reads
+ *   layout in one pass per open, and destroy removes it all, every listener
+ *   included
  * @position Testing for createContextMenu.tsx
  */
 
@@ -25,6 +26,83 @@ import {
 
 let element: HTMLElement;
 let controllers: ContextMenuController[] = [];
+const restoreListeners: (() => void)[] = [];
+
+const listenerIds = new WeakMap<object, number>();
+let nextListenerId = 0;
+function listenerId(listener: unknown): number {
+  if (
+    listener == null ||
+    (typeof listener !== 'object' && typeof listener !== 'function')
+  ) {
+    return -1;
+  }
+  let id = listenerIds.get(listener);
+  if (id == null) {
+    id = nextListenerId++;
+    listenerIds.set(listener, id);
+  }
+  return id;
+}
+
+/**
+ * Counts the listeners added to the document, the window and `target` from
+ * now on, net of their removals. Each case puts the methods back after it.
+ */
+function trackListeners(target: EventTarget): () => number {
+  const live = new Set<string>();
+  for (const on of [document, window, target]) {
+    const ownAdd = Object.prototype.hasOwnProperty.call(on, 'addEventListener');
+    const ownRemove = Object.prototype.hasOwnProperty.call(
+      on,
+      'removeEventListener',
+    );
+    const add = on.addEventListener;
+    const remove = on.removeEventListener;
+    const name =
+      on === document ? 'document' : on === window ? 'window' : 'element';
+    const key = (
+      type: string,
+      listener: unknown,
+      options?: boolean | EventListenerOptions,
+    ) => {
+      const capture =
+        typeof options === 'boolean' ? options : options?.capture === true;
+      return `${name}:${type}:${capture}:${listenerId(listener)}`;
+    };
+    on.addEventListener = function (
+      this: EventTarget,
+      type: string,
+      listener: EventListenerOrEventListenerObject | null,
+      options?: boolean | AddEventListenerOptions,
+    ) {
+      live.add(key(type, listener, options));
+      add.call(this, type, listener, options);
+    };
+    on.removeEventListener = function (
+      this: EventTarget,
+      type: string,
+      listener: EventListenerOrEventListenerObject | null,
+      options?: boolean | EventListenerOptions,
+    ) {
+      live.delete(key(type, listener, options));
+      remove.call(this, type, listener, options);
+    };
+    restoreListeners.push(() => {
+      if (ownAdd) {
+        on.addEventListener = add;
+      } else {
+        Reflect.deleteProperty(on, 'addEventListener');
+      }
+      if (ownRemove) {
+        on.removeEventListener = remove;
+      } else {
+        Reflect.deleteProperty(on, 'removeEventListener');
+      }
+    });
+  }
+  return () => live.size;
+}
 
 beforeEach(() => {
   HTMLElement.prototype.showPopover = vi.fn(function (this: HTMLElement) {
@@ -46,6 +124,9 @@ afterEach(() => {
     }
   });
   controllers = [];
+  for (const restore of restoreListeners.splice(0)) {
+    restore();
+  }
   element.remove();
   vi.restoreAllMocks();
 });
@@ -325,6 +406,100 @@ describe('createContextMenu', () => {
     expect(event.defaultPrevented).toBe(false);
     expect(isOpen()).toBe(false);
   });
+
+  it('destroy removes every listener it added, the keys and the document press while open included (spec:AST-107 FR8)', () => {
+    // A first menu adds what the document keeps for every menu after it.
+    act(() => {
+      attach({items: [{label: 'First'}]}).destroy();
+    });
+    const live = trackListeners(element);
+    const controller = attach({items: [{label: 'Archive'}]});
+    rightClick(element);
+    expect(isOpen()).toBe(true);
+    act(() => {
+      controller.destroy();
+    });
+    expect(live()).toBe(0);
+    const key = press(element, 'F10', {shiftKey: true});
+    expect(key.defaultPrevented).toBe(false);
+    expect(isOpen()).toBe(false);
+  });
+
+  it('forces at most one layout per open, and maps the point through a scaled containing block (architecture:react-component-runtime INV18)', () => {
+    const controller = attach({items: [{label: 'Archive'}]});
+    // The cursor anchor: its render sets its offsets.
+    const anchor = [
+      ...document.querySelectorAll<HTMLElement>('span[aria-hidden="true"]'),
+    ].find(node => node.style.left !== '');
+    expect(anchor).toBeDefined();
+    // The anchor's containing block starts at (100, 200) and draws at half
+    // size, as a transformed dialog does. A changed anchor offset leaves
+    // layout to do, and the next layout read does it: a forced layout.
+    const scale = 0.5;
+    let isDirty = false;
+    let forced = 0;
+    const read = () => {
+      if (isDirty) {
+        forced += 1;
+        isDirty = false;
+      }
+    };
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: HTMLElement) {
+        read();
+        if (this === element) {
+          return new DOMRect(10, 20, 30, 40);
+        }
+        const left = Number.parseFloat(this.style.left) || 0;
+        const top = Number.parseFloat(this.style.top) || 0;
+        return new DOMRect(100 + left * scale, 200 + top * scale, scale, scale);
+      },
+    );
+    for (const size of ['offsetWidth', 'offsetHeight'] as const) {
+      vi.spyOn(HTMLElement.prototype, size, 'get').mockImplementation(() => {
+        read();
+        return 1;
+      });
+    }
+    for (const side of ['left', 'top'] as const) {
+      const descriptor = Object.getOwnPropertyDescriptor(
+        CSSStyleDeclaration.prototype,
+        side,
+      );
+      vi.spyOn(CSSStyleDeclaration.prototype, side, 'set').mockImplementation(
+        function (this: CSSStyleDeclaration, value: string) {
+          const before: unknown = descriptor?.get?.call(this);
+          descriptor?.set?.call(this, value);
+          if (
+            this === anchor?.style &&
+            descriptor?.get?.call(this) !== before
+          ) {
+            isDirty = true;
+          }
+        },
+      );
+    }
+
+    act(() => {
+      controller.open({x: 140, y: 250});
+    });
+    expect(isOpen()).toBe(true);
+    expect([anchor?.style.left, anchor?.style.top]).toEqual(['80px', '100px']);
+    // The one forced layout is the layer's own read of where the anchor is now.
+    expect(forced).toBeLessThanOrEqual(1);
+
+    act(() => {
+      controller.close();
+    });
+    isDirty = false;
+    forced = 0;
+    act(() => {
+      controller.open({x: 160, y: 300});
+    });
+    expect(isOpen()).toBe(true);
+    expect([anchor?.style.left, anchor?.style.top]).toEqual(['120px', '200px']);
+    expect(forced).toBeLessThanOrEqual(1);
+  });
 });
 
 // The gesture host lives as long as the document and remembers the latest
@@ -438,6 +613,46 @@ describe('createContextMenu under a finger', () => {
       vi.advanceTimersByTime(1_000);
       vi.unstubAllGlobals();
     }
+  });
+
+  it('after destroy, a held finger opens nothing, and the long press leaves no listener (spec:AST-107 FR8)', () => {
+    stubPointer(true);
+    // A first menu adds what the document keeps for every menu after it.
+    act(() => {
+      attach({items: [{label: 'First'}]}).destroy();
+    });
+    const live = trackListeners(element);
+    const controller = attach({items: [{label: 'Archive'}]});
+    act(() => {
+      controller.destroy();
+    });
+    expect(live()).toBe(0);
+    act(() => {
+      fingerDown(element);
+    });
+    act(() => {
+      vi.advanceTimersByTime(LONG_PRESS_DURATION_MS + 10);
+    });
+    expect(isOpen()).toBe(false);
+    // The finger lifts before the next case.
+    const up = new PointerEvent('pointerup', {
+      bubbles: true,
+      pointerId: 1,
+      pointerType: 'touch',
+      isPrimary: true,
+    });
+    Object.defineProperty(up, 'timeStamp', {value: performance.now()});
+    element.dispatchEvent(up);
+    const end = new Event('touchend', {bubbles: true});
+    Object.defineProperties(end, {
+      touches: {value: []},
+      changedTouches: {
+        value: [{identifier: 1, target: element, clientX: 20, clientY: 20}],
+      },
+      timeStamp: {value: performance.now()},
+    });
+    element.dispatchEvent(end);
+    vi.advanceTimersByTime(1_000);
   });
 });
 
