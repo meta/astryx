@@ -2,11 +2,24 @@
 
 import type {Meta, StoryObj} from '@storybook/react';
 import {ChartLegend} from '@astryxdesign/charts';
+import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 
 const sampleItems = [
-  {label: 'Revenue', color: '#3b82f6', type: 'bar'},
-  {label: 'Costs', color: '#ef4444', type: 'bar'},
-  {label: 'Trend', color: '#f59e0b', type: 'line'},
+  {
+    label: 'Revenue',
+    color: dataVars['--color-data-categorical-blue'],
+    type: 'bar',
+  },
+  {
+    label: 'Costs',
+    color: dataVars['--color-data-categorical-red'],
+    type: 'bar',
+  },
+  {
+    label: 'Trend',
+    color: dataVars['--color-data-categorical-orange'],
+    type: 'line',
+  },
 ];
 
 const meta: Meta<typeof ChartLegend> = {
