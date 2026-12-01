@@ -294,6 +294,33 @@ describe('SideNavHeading', () => {
     );
   });
 
+  describe('open menu heading button', () => {
+    it('repeats the links-plus-trigger lines as text, with no link inside the button', async () => {
+      __resetMenuPressForTest();
+      const user = userEvent.setup();
+      render(
+        <SideNavHeading
+          heading="Acme"
+          headingHref="/home"
+          superheading="Suite"
+          superheadingHref="/suite"
+          subheading="Account"
+          subheadingHref="/account"
+          icon={icon}
+          menu={menu}
+        />,
+      );
+      await user.click(screen.getByRole('button', {name: /Open menu/}));
+      const menuRegion = screen.getByRole('menu', {name: 'Acme', hidden: true});
+      const headingButton = menuRegion.previousElementSibling;
+      expect(headingButton?.tagName).toBe('BUTTON');
+      expect(headingButton?.querySelector('a, [href]')).toBeNull();
+      for (const line of ['Suite', 'Acme', 'Account']) {
+        expect(headingButton).toHaveTextContent(line);
+      }
+    });
+  });
+
   describe('DOM props', () => {
     it.each([
       ['collapsed link', {headingHref: '/'}, 'link'],
@@ -496,6 +523,128 @@ describe('SideNavHeading', () => {
         }
       },
     );
+  });
+
+  describe('menu trigger area', () => {
+    function openMenuButton() {
+      return screen.getByRole('button', {name: /Open menu/});
+    }
+
+    it('follows a heading link with a click, touch or keyboard and leaves the menu closed', async () => {
+      __resetMenuPressForTest();
+      const user = userEvent.setup();
+      render(
+        <SideNavHeading
+          heading="Acme"
+          headingHref="#home"
+          superheading="Suite"
+          superheadingHref="#suite"
+          icon={icon}
+          menu={menu}
+        />,
+      );
+      const links = screen.getAllByRole('link');
+      expect(links.length).toBeGreaterThan(1);
+      for (const link of links) {
+        await user.click(link);
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+        link.focus();
+        await user.keyboard('{Enter}');
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+      }
+    });
+
+    it.each([
+      ['whole trigger', {}],
+      ['links plus trigger', {headingHref: '#home'}],
+    ] as [string, Partial<SideNavHeadingProps>][])(
+      'runs an end content control alone and leaves the menu closed: %s',
+      async (_name, props) => {
+        __resetMenuPressForTest();
+        const user = userEvent.setup();
+        let pressed = 0;
+        render(
+          <SideNavHeading
+            heading="Acme"
+            icon={icon}
+            menu={menu}
+            {...props}
+            headerEndContent={
+              <button
+                type="button"
+                onClick={() => {
+                  pressed += 1;
+                }}>
+                Switch org
+              </button>
+            }
+          />,
+        );
+        const control = screen.getByRole('button', {name: 'Switch org'});
+        await user.click(control);
+        expect(pressed).toBe(1);
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+        control.focus();
+        await user.keyboard('{Enter}');
+        expect(pressed).toBe(2);
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+      },
+    );
+
+    it('opens the menu on a hover over the block, not over a link or end content', async () => {
+      __resetMenuPressForTest();
+      const user = userEvent.setup();
+      const {container} = render(
+        <SideNavHeading
+          heading="Acme"
+          headingHref="#home"
+          subheading="Account"
+          icon={icon}
+          menu={menu}
+          headerEndContent={<button type="button">Switch org</button>}
+        />,
+      );
+      for (const link of screen.getAllByRole('link', {name: 'Acme'})) {
+        await user.hover(link);
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+      }
+      await user.hover(screen.getByRole('button', {name: 'Switch org'}));
+      expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+      const root = container.querySelector(`.${TARGET}`) as HTMLElement;
+      await user.hover(within(root).getByText('Account'));
+      expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('treats a heading line whose destination is rejected as a link, not as the trigger area', async () => {
+      __resetMenuPressForTest();
+      const user = userEvent.setup();
+      const {container} = render(
+        <SideNavHeading
+          heading="Acme"
+          headingHref="#home"
+          icon={icon}
+          menu={menu}
+        />,
+      );
+      const root = container.querySelector(`.${TARGET}`) as HTMLElement;
+      const anchor = within(root).getAllByText('Acme')[0].closest('a');
+      expect(anchor).not.toBeNull();
+      anchor?.removeAttribute('href');
+      await user.click(anchor as HTMLElement);
+      expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+      await user.hover(anchor as HTMLElement);
+      expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('still opens the whole-trigger menu with a click on the block', async () => {
+      __resetMenuPressForTest();
+      const user = userEvent.setup();
+      const {container} = render(
+        <SideNavHeading heading="Acme" icon={icon} menu={menu} />,
+      );
+      await user.click(container.querySelector(`.${TARGET}`) as HTMLElement);
+      expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
+    });
   });
 
   describe('focus ring', () => {

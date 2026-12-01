@@ -9,8 +9,8 @@ import {
   SideNavItem,
   SideNavSection,
 } from '@astryxdesign/core/SideNav';
-import {ListItem} from '@astryxdesign/core/List';
 import {NavIcon} from '@astryxdesign/core/NavIcon';
+import {NavHeadingMenu, NavHeadingMenuItem} from '@astryxdesign/core/NavMenu';
 
 function HomeIcon(props: ComponentProps<'svg'>) {
   return (
@@ -77,12 +77,12 @@ export default function SideNavWithHeaderMenu() {
           heading="Product Name"
           subheading="Business Account"
           menu={
-            <>
-              <ListItem label="Personal Account" href="#" />
-              <ListItem label="Acme Corp" href="#" />
-              <ListItem label="Add account" href="#" />
-              <ListItem label="Sign out" href="#" />
-            </>
+            <NavHeadingMenu>
+              <NavHeadingMenuItem label="Personal Account" href="#" />
+              <NavHeadingMenuItem label="Acme Corp" href="#" />
+              <NavHeadingMenuItem label="Add account" href="#" />
+              <NavHeadingMenuItem label="Sign out" href="#" />
+            </NavHeadingMenu>
           }
         />
       }>
