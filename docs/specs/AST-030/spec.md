@@ -527,9 +527,9 @@ they are separately named.
 - **FR20 — A push runs the fast checks; the heavy suites run when review
   passes and before merge.** A push to a pull request into `main`, from any author (the shared agent login, engineering owners and forks alike), runs only typecheck in the CI workflow in its run's first attempt; lint keeps its own workflow. This holds unless the push's trusted classification is spec-only, docs-only (FR2) or Lab-only (FR26). The path-filtered workflows (FR14) are unaffected. Its heavy jobs
   skip, and the required contexts `test`, `build` and `docsite-test` (FR7)
-  report pending with "Waiting for review approval: heavy CI runs once the
-  review app approves this head" (FR33), never success, so nothing merges on
-  that run; the PR report says the
+  report pending with "Waiting for review: heavy CI runs once the review app
+  or an engineering owner approves this head and the spec gate passes" (FR33),
+  never success, so nothing merges on that run; the PR report says the
   same. When the review and spec gates (FR15) pass at a head, that event runs
   every suite at that head (the review-pass run). A fork head that a
   maintainer admitted with `ci:run` (FR17) also gets its review-pass run when

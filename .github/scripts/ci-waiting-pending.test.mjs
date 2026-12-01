@@ -33,7 +33,7 @@ const WAITS = {
   superseded:
     "Superseded: this run's head is no longer the pull request's head; the run for the current head reports this check",
   deferred:
-    'Waiting for review approval: heavy CI runs once the review app approves this head',
+    'Waiting for review: heavy CI runs once the review app or an engineering owner approves this head and the spec gate passes',
 };
 
 const REPORT = 'Report the wait as pending';
@@ -178,9 +178,8 @@ describe('a required context that waits (spec:AST-030 FR33)', () => {
       names.indexOf(SETTLE),
     );
     expect(settles[0].if).toContain("steps.checkout_3.outcome == 'success'");
-    expect(settles[1].if).toContain(
-      "!(steps.checkout_3.outcome == 'success' || steps.checkout_3_again.outcome == 'success')",
-    );
+    // The sparse copy is there only when the root checkout never ran.
+    expect(settles[1].if).toContain("steps.checkout_3.outcome == 'skipped'");
     for (const id of ['build', 'docsite-test']) {
       const only = ci.jobs[id].steps.filter(item => item.name === SETTLE);
       expect(

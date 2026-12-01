@@ -32,7 +32,7 @@ import {
 
 // The wait a deferred required context reports (spec:AST-030 FR33).
 const WAITING_FOR_REVIEW =
-  'Waiting for review approval: heavy CI runs once the review app approves this head';
+  'Waiting for review: heavy CI runs once the review app or an engineering owner approves this head and the spec gate passes';
 import {withoutCheckoutRetries} from './lib/checkout-retries.mjs';
 
 const read = name =>

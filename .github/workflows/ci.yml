@@ -1288,8 +1288,8 @@ jobs:
       - name: Heavy CI deferred
         if: env.CI_WAITING == '' && (needs.heavy-ci.outputs.deferred == 'true')
         run: |
-          echo "::notice title=Waiting::Waiting for review approval: heavy CI runs once the review app approves this head."
-          echo "CI_WAITING=Waiting for review approval: heavy CI runs once the review app approves this head" >> "$GITHUB_ENV"
+          echo "::notice title=Waiting::Waiting for review: heavy CI runs once the review app or an engineering owner approves this head and the spec gate passes."
+          echo "CI_WAITING=Waiting for review: heavy CI runs once the review app or an engineering owner approves this head and the spec gate passes" >> "$GITHUB_ENV"
 
       # Red means something needs fixing, not just waiting (spec:AST-030 FR33):
       # a wait reports PENDING through a check run of this job's own name, newer
@@ -2644,8 +2644,8 @@ jobs:
       - name: Heavy CI deferred
         if: env.CI_WAITING == '' && (needs.heavy-ci.outputs.deferred == 'true')
         run: |
-          echo "::notice title=Waiting::Waiting for review approval: heavy CI runs once the review app approves this head."
-          echo "CI_WAITING=Waiting for review approval: heavy CI runs once the review app approves this head" >> "$GITHUB_ENV"
+          echo "::notice title=Waiting::Waiting for review: heavy CI runs once the review app or an engineering owner approves this head and the spec gate passes."
+          echo "CI_WAITING=Waiting for review: heavy CI runs once the review app or an engineering owner approves this head and the spec gate passes" >> "$GITHUB_ENV"
 
       # Red means something needs fixing, not just waiting (spec:AST-030 FR33):
       # a wait reports PENDING through a check run of this job's own name, newer
@@ -2766,6 +2766,7 @@ jobs:
       # The run that did the work settles any pending report of this check with
       # its own result, so a real failure still shows red (spec:AST-030 FR33).
       # The root checkout removes .superseded-runs, so test then settles from it.
+      # A root checkout that failed twice leaves neither copy: the next run settles.
       - name: Settle a pending report of this check
         if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && env.CI_WAITING == '' && (steps.checkout_3.outcome == 'success' || steps.checkout_3_again.outcome == 'success')
         uses: ./.github/actions/waiting-check
@@ -2776,7 +2777,7 @@ jobs:
           head-sha: ${{ github.event.pull_request.head.sha }}
 
       - name: Settle a pending report of this check
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && env.CI_WAITING == '' && !(steps.checkout_3.outcome == 'success' || steps.checkout_3_again.outcome == 'success') && (steps.checkout.outcome == 'success' || steps.checkout_again.outcome == 'success')
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && env.CI_WAITING == '' && steps.checkout_3.outcome == 'skipped' && (steps.checkout.outcome == 'success' || steps.checkout_again.outcome == 'success')
         uses: ./.superseded-runs/.github/actions/waiting-check
         with:
           mode: settle
@@ -3623,8 +3624,8 @@ jobs:
             echo "::error::Typecheck failed. Heavy CI is deferred until review passes, but this needs fixing first."
             exit 1
           fi
-          echo "::notice title=Waiting::Waiting for review approval: heavy CI runs once the review app approves this head."
-          echo "CI_WAITING=Waiting for review approval: heavy CI runs once the review app approves this head" >> "$GITHUB_ENV"
+          echo "::notice title=Waiting::Waiting for review: heavy CI runs once the review app or an engineering owner approves this head and the spec gate passes."
+          echo "CI_WAITING=Waiting for review: heavy CI runs once the review app or an engineering owner approves this head and the spec gate passes" >> "$GITHUB_ENV"
 
       # Red means something needs fixing, not just waiting (spec:AST-030 FR33):
       # a wait reports PENDING through a check run of this job's own name, newer
