@@ -101,16 +101,16 @@ describe('a picture never waits on a network', () => {
           if (v == null) delete process.env[k];
           else process.env[k] = v;
       }
-      needPictures(r, ctx);
-      // A request the page waited on would hold the load until the
-      // browser's time bound stops the run, and the picture is not ok.
-      expect(r.ok).toBe(true);
-      expect(fs.existsSync(png)).toBe(true);
       // No connection at all: neither the page's nor the browser's own.
       // A request either reaches the silent server and is counted here, or
       // fails at once. A wall clock is no proof: a busy machine slows the
-      // browser's start, not its network.
+      // browser's start, not its network. The count comes first: a request
+      // the page waits on also stops the run at its time bound, which
+      // needPictures reads as a browser that did not finish.
       expect(connections).toBe(0);
+      needPictures(r, ctx);
+      expect(r.ok).toBe(true);
+      expect(fs.existsSync(png)).toBe(true);
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});
     }
