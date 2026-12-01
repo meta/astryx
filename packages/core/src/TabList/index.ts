@@ -10,7 +10,7 @@
  */
 
 export {TabList} from './TabList';
-export type {TabListProps, TabListOverflow} from './TabList';
+export type {TabListProps, TabListOverflow, TabListEdge} from './TabList';
 
 export {Tab} from './Tab';
 export type {TabProps} from './Tab';

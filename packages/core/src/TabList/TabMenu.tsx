@@ -75,6 +75,11 @@ export interface TabMenuProps extends Omit<
 // Styles
 // =============================================================================
 
+const HOST_INSET_START = 'var(--_tab-host-inset-start, 0px)';
+const HOST_INSET_END = 'var(--_tab-host-inset-end, 0px)';
+const EDGE_STOP_START = `calc(max(${HOST_INSET_START} - var(--_tab-inset-inline), 0px) - max(${HOST_INSET_START} - ${spacingVars['--spacing-3']}, 0px))`;
+const EDGE_STOP_END = `calc(max(${HOST_INSET_END} - var(--_tab-inset-inline), 0px) - max(${HOST_INSET_END} - ${spacingVars['--spacing-3']}, 0px))`;
+
 const styles = stylex.create({
   trigger: {
     position: 'relative',
@@ -87,7 +92,10 @@ const styles = stylex.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacingVars['--spacing-1'],
-    paddingInline: spacingVars['--spacing-3'],
+    // The inline inset, as one value for the padding and the edge correction
+    // below. A theme's `paddingInline` on `tab-menu` sets it too.
+    '--_tab-inset-inline': spacingVars['--spacing-3'],
+    paddingInline: 'var(--_tab-inset-inline)',
     backgroundColor: 'transparent',
     borderWidth: 0,
     borderStyle: 'none',
@@ -105,6 +113,17 @@ const styles = stylex.create({
     transitionProperty: 'color',
     transitionDuration: durationVars['--duration-fast'],
     transitionTimingFunction: easeVars['--ease-standard'],
+  },
+  // The same edge correction as Tab (Tab.tsx).
+  edgeStop: {
+    marginInlineStart: {
+      default: null,
+      ':first-child': EDGE_STOP_START,
+    },
+    marginInlineEnd: {
+      default: null,
+      ':nth-last-child(1 of [data-tab-value], [data-tab-menu])': EDGE_STOP_END,
+    },
   },
   triggerSelected: {
     color: colorVars['--color-text-primary'],
@@ -391,6 +410,7 @@ export function TabMenu({
           themeProps('tab-menu'),
           focusOutlineProps.focusVisible(
             styles.trigger,
+            styles.edgeStop,
             sizeStyles[size],
             hasSelectedOption && styles.triggerSelected,
             tabScope,

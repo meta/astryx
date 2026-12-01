@@ -108,6 +108,11 @@ export interface TabProps extends BaseProps<HTMLButtonElement> {
 // that paints it. See interactionOverlay.stylex.ts.
 const pressedOverlayImage = 'var(--_press-paint-image)';
 
+const HOST_INSET_START = 'var(--_tab-host-inset-start, 0px)';
+const HOST_INSET_END = 'var(--_tab-host-inset-end, 0px)';
+const EDGE_STOP_START = `calc(max(${HOST_INSET_START} - var(--_tab-inset-inline), 0px) - max(${HOST_INSET_START} - ${spacingVars['--spacing-3']}, 0px))`;
+const EDGE_STOP_END = `calc(max(${HOST_INSET_END} - var(--_tab-inset-inline), 0px) - max(${HOST_INSET_END} - ${spacingVars['--spacing-3']}, 0px))`;
+
 const styles = stylex.create({
   base: {
     position: 'relative',
@@ -118,7 +123,10 @@ const styles = stylex.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacingVars['--spacing-1'],
-    paddingInline: spacingVars['--spacing-3'],
+    // The inline inset, as one value for the padding and the edge correction
+    // below. A theme's `paddingInline` on `tab` sets it too.
+    '--_tab-inset-inline': spacingVars['--spacing-3'],
+    paddingInline: 'var(--_tab-inset-inline)',
     backgroundColor: 'transparent',
     borderWidth: 0,
     borderStyle: 'none',
@@ -183,6 +191,21 @@ const styles = stylex.create({
     transitionProperty: 'background-color',
     transitionDuration: durationVars['--duration-fast'],
     transitionTimingFunction: easeVars['--ease-standard'],
+  },
+  // The strip pads back by the host inset less the default tab inset
+  // (TabList.tsx). An edge tab with another inset corrects by the difference,
+  // so its label still lands on the content line.
+  edgeStop: {
+    marginInlineStart: {
+      default: null,
+      ':first-child': EDGE_STOP_START,
+    },
+    // A TabMenu keeps its layer's template after its trigger, so the last
+    // stop is the last tab or menu trigger, not the last child.
+    marginInlineEnd: {
+      default: null,
+      ':nth-last-child(1 of [data-tab-value], [data-tab-menu])': EDGE_STOP_END,
+    },
   },
   selected: {
     color: colorVars['--color-text-primary'],
@@ -414,6 +437,7 @@ export function Tab({
       }),
       focusOutlineProps.focusVisible(
         styles.base,
+        styles.edgeStop,
         sizeStyles[size],
         isSelected && styles.selected,
         isFill ? layoutStyles.fill : layoutStyles.hug,

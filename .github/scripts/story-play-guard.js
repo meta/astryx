@@ -423,8 +423,18 @@ const TARGETS = [
     component: 'TabList',
     story: 'core-tablist--full-bleed-geometry',
     guards:
-      'isFullBleed strip/label geometry incl. clamp far side, and the real ' +
-      'LayoutHeader paddingBlockEnd -> TabList isFullBleed dock (#2622)',
+      'edge="bleed" strip/label geometry incl. clamp far side and the ' +
+      'isFullBleed alias, and the real LayoutHeader paddingBlockEnd -> ' +
+      'TabList edge="bleed" dock (#2622)',
+  },
+  {
+    component: 'TabList',
+    story: 'core-tablist--edge-outset-geometry',
+    guards:
+      'edge="outset" puts the first label and indicator on the content ' +
+      'line while the TabList box and divider stay there, keeps the tab ' +
+      'inset below it, matches padded outside a container, in fill and in a ' +
+      'toolbar, follows a theme tab inset, the end edge and RTL',
   },
   {
     component: 'Typeahead',

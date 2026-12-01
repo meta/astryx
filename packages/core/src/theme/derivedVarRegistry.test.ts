@@ -315,6 +315,7 @@ const DIR_TO_REGISTRY_KEY: Record<string, string | string[]> = {
   Section: 'section',
   SegmentedControl: 'segmented-control',
   Switch: ['switch-field', 'switch-thumb'],
+  TabList: ['tab', 'tab-menu'],
   Table: 'table-row',
   TextArea: 'text-area',
 };
@@ -388,6 +389,10 @@ const PRIVATE_SYSTEM_VARS = new Set([
   // clear band at the edge and the fade length on its viewport.
   '--_scroll-fade-inset',
   '--_scroll-fade-length',
+  // TabList FR7 and the container-padding record's edge vocabulary: a TabList
+  // names the host inset its edge tabs move into for each edge treatment.
+  '--_tab-host-inset-start',
+  '--_tab-host-inset-end',
 ]);
 
 const CROSS_COMPONENT_VARS: Record<string, string[]> = {
