@@ -155,7 +155,7 @@ where it is.
     FR14). A tooltip and the keyboard hint take no
     invoker place, so neither takes the popover's. From the popover's last
     control, Tab moves to whatever follows that element. `isModal: true`
-    with `'pageOrder'` is a type error and warns in development; with
+    with `'pageOrder'` is a type error; with
     `isModal` unset, a `'pageOrder'` popover is not modal.
 - **FR13 — A Tab from outside is never captured.** Whatever `isModal` and
   `tabBehavior` say, a Tab pressed while focus is outside the popover moves

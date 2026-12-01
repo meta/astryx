@@ -54,8 +54,7 @@ person sees or can do.
 - **FR2 — A runtime check names one of five reasons.** Shipped code checks a
   value at runtime only when one of these holds:
   1. **Browser capability.** The API or CSS feature is outside Baseline in one
-     of the support tiers of `spec:AST-013` (FR1, FR6). The check detects the
-     capability, never the browser.
+     of the support tiers of `spec:AST-013` (FR1, FR6). The check detects the capability, except for a narrow engine workaround that `spec:AST-013` FR6 allows.
   2. **Server rendering.** The code can run where `window` or `document` does
      not exist (`spec:AST-013` FR9).
   3. **Code and systems Astryx does not own.** A caller's callback, plugin or
@@ -81,8 +80,7 @@ person sees or can do.
      parts that must match do not.
   3. **Ignored props** — a prop has no effect in the combination given, or
      another prop overrides it.
-  4. **Deprecation** — a deprecated prop is still in use, at the stage
-     `spec:AST-017` and the record that deprecates it require.
+  4. **Deprecation** — a deprecated prop is still in use, only where `spec:AST-017` FR29a and the record that deprecates the prop direct a runtime warning.
   5. **Fallback** — a runtime value falls back: a date that does not parse, an
      unknown time zone, a missing translation, an unsupported calendar,
      windowing turned off.
@@ -95,8 +93,7 @@ person sees or can do.
   product drops every diagnostic: its message, the work that builds the
   message and decides whether to show it, and any hook or effect that exists
   only to show it. The public `useDevWarning` hook does no work in production.
-  A report of a real runtime failure, such as a caller's plugin that threw, is
-  not a diagnostic: it stays in production through `devError`.
+  A report of a real runtime failure, such as a caller's plugin that threw, is not a diagnostic. It follows the record of the component that reports it, as Markdown plugin failures follow `spec:AST-036` FR29; where no record decides, `devError` reports it in production.
 - **FR6 — A runtime check that a type makes impossible is a defect.** A
   condition, optional chain or nullish default that the declared types make
   always true, always false or never used is removed, unless FR2 names its
@@ -118,6 +115,10 @@ person sees or can do.
 - The `useDevWarning` consumer doc says the hook is free in production.
 - Contributing guidance for API conventions names the FR2 reasons and the FR4
   diagnostic kinds.
+- Under FR1, `family:input-fields` FR10, `component:TextInput` FR13,
+  `component:Heading` FR1, `component:Theme`, `spec:AST-116` FR12 and
+  `module:Table/useTableRowStatus` FR7 keep their runtime fallbacks for values
+  the types reject and carry no development warning for them.
 
 ## Verification
 

@@ -245,8 +245,8 @@ another implementation helper.
      (`role="radiogroup"` or `role="group"`); per-option props stay on the option
      API.
   2. The component's props type MUST NOT accept root `xstyle`, `className`, or
-     `style`; passing one is a type error. A development build warns when an
-     untyped caller passes one at runtime, and the value is not applied.
+     `style`; passing one is a type error, and a value an untyped caller passes at
+     runtime is not applied.
   3. `containerXstyle`, `containerClassName`, and `containerStyle` MUST reach the
      Field box when one renders. Where none renders (inside InputGroup, and in
      horizontal-label FormLayout, where Field lays out its children directly in
