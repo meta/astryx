@@ -216,12 +216,12 @@ record is updated alongside that implementation.
 
 ### Invalid configuration behavior
 
-| Input                                   | Accepted values                                                                                                 | Invalid fallback                | Development behavior              | Production behavior               |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------- | --------------------------------- | --------------------------------- |
-| `defaultSize`                           | released `SizeValue` plus `PixelWidth` or `ResizablePercentSize`; structured default resolves once              | 250px, then normal bounds clamp | warn and use fallback             | use same fallback without warning |
-| `minSize`                               | `ResizableSize`; full-match atomic strings; valid `pixel(value)` or `percent(value, {min XOR max: PixelWidth})` | 50px                            | warn and use fallback             | use same fallback without warning |
-| `maxSize`                               | `ResizableSize`; full-match atomic strings; valid structured values; explicit `Infinity` remains unbounded      | unbounded `Infinity`            | warn and use fallback             | use same fallback without warning |
-| resolved minimum above resolved maximum | both values are individually valid                                                                              | maximum wins                    | warn and use released clamp order | use same ordering without warning |
+| Input                                   | Accepted values                                                                                                 | Invalid fallback                | Development behavior                                    | Production behavior               |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------- | --------------------------------- |
+| `defaultSize`                           | released `SizeValue` plus `PixelWidth` or `ResizablePercentSize`; structured default resolves once              | 250px, then normal bounds clamp | warn when the types accept the value, then use fallback | use same fallback without warning |
+| `minSize`                               | `ResizableSize`; full-match atomic strings; valid `pixel(value)` or `percent(value, {min XOR max: PixelWidth})` | 50px                            | warn when the types accept the value, then use fallback | use same fallback without warning |
+| `maxSize`                               | `ResizableSize`; full-match atomic strings; valid structured values; explicit `Infinity` remains unbounded      | unbounded `Infinity`            | warn when the types accept the value, then use fallback | use same fallback without warning |
+| resolved minimum above resolved maximum | both values are individually valid                                                                              | maximum wins                    | warn and use released clamp order                       | use same ordering without warning |
 
 A fallback repairs configuration; it is not a new user selection. After
 initialization, an invalid raw value never directly replaces persisted or otherwise
@@ -306,7 +306,8 @@ never write a percentage descriptor or relative intent.
    `window.innerWidth` on the client and 1200px when `window` is unavailable.
 2. Parse complete atomic strings and validate the complete `percent()` descriptor,
    including its XOR bound shape. Apply FR12's 250px/50px/`Infinity` fallbacks
-   before clamping and warn only in development. Preserve explicit
+   before clamping, and warn only in development and only for a value the types
+   accept. Preserve explicit
    `maxSize: Infinity` as valid unbounded input.
 3. Export `percent`, `ResizablePercentSize`, and `ResizableSize` from Resizable;
    expose `percent`, the same Table `pixel` binding, `PixelWidth`, and the
@@ -437,7 +438,8 @@ configurations. Dynamically assembled configuration must rename the keys.
 
 Invalid inputs use deterministic role-specific fallbacks in every build: 250px for
 `defaultSize`, 50px for `minSize`, and unbounded `Infinity` for `maxSize`.
-Development additionally warns. Explicit `maxSize: Infinity` remains valid. If a
+Development additionally warns when the types accept the invalid value, such as
+a non-finite number. Explicit `maxSize: Infinity` remains valid. If a
 resolved minimum exceeds its maximum, development warns and the maximum wins under
 the released clamp order. These rules keep malformed input and inverted bounds
 from producing `NaN` or replacing persisted/legal selected state.
