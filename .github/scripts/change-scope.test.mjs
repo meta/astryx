@@ -148,12 +148,14 @@ describe('spec-only change scope', () => {
     },
   );
 
-  it('owner-gates architecture records without granting the spec-only fast path', () => {
+  it('owner-gates architecture records, which take the docs-only lane, not the spec-only fast path', () => {
     const result = classifyChanges([
       {filename: 'docs/architecture/knowledge-contracts.md'},
     ]);
     expect(result.touchesKnowledgeRecords).toBe(true);
     expect(result.specOnly).toBe(false);
+    expect(result.docsOnly).toBe(true);
+    expect(result.specLane).toBe(true);
   });
 
   it('owner-gates normative design assets without granting the spec-only fast path', () => {
@@ -260,18 +262,29 @@ describe('spec-only change scope', () => {
     'packages/core/src/Table/__fixtures__/fake.spec.md',
     'packages/core/src/Table/generated/fake.spec.md',
     'packages/core/src/Table/plugins/fake.generated.spec.md',
-    'docs/architecture/layers.md',
     'docs/templates/knowledge/component-spec.md',
     'docs/templates/knowledge/theme-spec.md',
     'docs/schemas/knowledge/v2.json',
-    'docs/themes/neutral.md',
     'packages/themes/neutral/Theme.spec.md',
+    'docs/architecture/component-import-boundaries.md',
+    '.github/workflows/ci.yml',
+  ])('keeps %s out of the spec-only lane', filename => {
+    const result = classifyChanges([{filename}]);
+    expect(result.specOnly).toBe(false);
+    expect(result.specLane).toBe(false);
+  });
+
+  it.each([
+    'docs/architecture/layers.md',
+    'docs/themes/neutral.md',
     'docs/themes/README.md',
     'docs/README.md',
     'docs/specs/README.md',
-    '.github/workflows/ci.yml',
-  ])('rejects %s', filename => {
-    expect(classifyChanges([{filename}]).specOnly).toBe(false);
+  ])('sends %s to the docs-only lane, not the spec-only fast path', filename => {
+    const result = classifyChanges([{filename}]);
+    expect(result.specOnly).toBe(false);
+    expect(result.docsOnly).toBe(true);
+    expect(result.specLane).toBe(true);
   });
 
   it.each([
