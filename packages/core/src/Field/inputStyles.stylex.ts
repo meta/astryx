@@ -328,9 +328,9 @@ export const inputStatusFocusStyles = stylex.create({
 // 1.5em of the trigger's own font, so large label text keeps room. The padding
 // is what is left of the token, so a one-line trigger is the token and its
 // line box is centred.
-// Keep these calculations inline. A consumer's Babel preset can lower a
-// module-scope helper to a function expression before StyleX evaluates this
-// object, and StyleX cannot evaluate that helper as a constant.
+// Keep these calculations inline. A consumer's Babel preset can turn a
+// module-scope helper into a function expression. StyleX cannot evaluate that
+// function as a constant.
 // The Field index is a public entry point, so it does not re-export these.
 export const selectorTriggerLineBoxStyles = stylex.create({
   sm: {
@@ -348,7 +348,7 @@ export const selectorTriggerLineBoxStyles = stylex.create({
 });
 
 // The line box of a trigger with no border (ghost, secondary) or inside an
-// InputGroup, where the group sets the row. The size token does not cap it.
+// InputGroup. The size token does not cap it.
 export const selectorTriggerUncappedLineBoxStyles = stylex.create({
   base: {
     lineHeight: `max(${spacingVars['--spacing-5']}, 20px, 1rem)`,

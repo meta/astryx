@@ -56,6 +56,8 @@ import {PanelSearchInput} from '../Field/PanelSearchInput';
 import {CheckboxInput} from '../CheckboxInput';
 import type {IndicatorPosition} from '../Indicator';
 import {Badge} from '../Badge';
+import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
+import {observeResize} from '../utils/sharedResizeObserver';
 import {
   colorVars,
   focusVars,
@@ -208,8 +210,8 @@ const styles = stylex.create({
   triggerPlaceholder: {
     color: colorVars['--color-text-secondary'],
   },
-  // Inside an InputGroup the group's row is the height (`groupStyles.inGroup`),
-  // so the trigger drops its padding.
+  // An input or secondary trigger takes the group's row height from
+  // `groupStyles.inGroup`.
   triggerInGroup: {
     paddingBlock: 0,
   },
@@ -229,10 +231,27 @@ const styles = stylex.create({
     whiteSpace: 'nowrap',
   },
   triggerBadges: {
+    // A folded badge is placed against the row, so it measures as in the row.
+    position: 'relative',
     display: 'flex',
-    flexWrap: 'wrap',
-    gap: spacingVars['--spacing-1'],
     alignItems: 'center',
+    gap: spacingVars['--spacing-1'],
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    minWidth: 0,
+    overflow: 'hidden',
+    whiteSpace: 'nowrap',
+  },
+  // A row badge keeps its own width, so the row measures what fits.
+  triggerBadge: {
+    flexShrink: 0,
+  },
+  // A folded badge leaves the row's flow, hidden, so the row can still
+  // measure it.
+  triggerBadgeFolded: {
+    position: 'absolute',
+    visibility: 'hidden',
   },
   triggerOverflow: {
     flexShrink: 0,
@@ -1122,6 +1141,90 @@ function filterOptionsByQuery(
     return items;
   }
   return items.filter(item => optionMatchesQuery(item, query));
+}
+
+interface TriggerBadgesProps {
+  labels: ReadonlyArray<string>;
+  maxBadges: number;
+  countText: (count: number) => string;
+}
+
+/**
+ * The selected values as one row of badges. At most `maxBadges` show, and
+ * fewer when the trigger is too narrow. The count names every value that
+ * does not show. Before the row is measured, as in a server render, it shows
+ * `maxBadges` badges and the count. Assistive technology reads `maxBadges`
+ * values and the count at every width, so a narrow row loses no value.
+ */
+function TriggerBadges({labels, maxBadges, countText}: TriggerBadgesProps) {
+  const rowRef = useRef<HTMLSpanElement>(null);
+  const [fitCount, setFitCount] = useState(maxBadges);
+  const badgeCount = Math.min(labels.length, maxBadges);
+  const shownCount = Math.min(fitCount, badgeCount);
+  const countLabel = countText(labels.length - shownCount || labels.length);
+  // Syncs the shown count with the row's laid-out width, in one pass that
+  // reads every width before it writes. A badge that does not fit stays in
+  // the row, hidden and out of its flow, so its width is known. The row
+  // measures again only when the rendered count text changes, because that
+  // text can be wider. It converges, because the count only widens.
+  useIsomorphicLayoutEffect(() => {
+    // A layout effect runs after the row is attached.
+    const row = rowRef.current as HTMLSpanElement;
+    const fit = () => {
+      const badges = Array.from(row.children) as HTMLElement[];
+      const count = badges.pop() as HTMLElement;
+      const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+      const room = row.clientWidth;
+      let width = 0;
+      let fits = 0;
+      for (const badge of badges) {
+        width += badge.offsetWidth + (fits > 0 ? gap : 0);
+        if (
+          width + (fits + 1 < labels.length ? gap + count.offsetWidth : 0) >
+          room
+        ) {
+          break;
+        }
+        fits += 1;
+      }
+      setFitCount(fits);
+    };
+    return observeResize(row, fit);
+  }, [labels, maxBadges, countLabel]);
+  const shown = labels.slice(0, badgeCount);
+  return (
+    <>
+      <VisuallyHidden>
+        {shown.map(label => (
+          <Badge key={label} label={label} variant="neutral" />
+        ))}
+        {labels.length > badgeCount && countText(labels.length - badgeCount)}
+      </VisuallyHidden>
+      <span
+        ref={rowRef}
+        aria-hidden="true"
+        {...stylex.props(styles.triggerBadges)}>
+        {shown.map((label, index) => (
+          <Badge
+            key={label}
+            label={label}
+            variant="neutral"
+            xstyle={[
+              styles.triggerBadge,
+              index >= shownCount && styles.triggerBadgeFolded,
+            ]}
+          />
+        ))}
+        <span
+          {...stylex.props(
+            styles.triggerOverflow,
+            shownCount === labels.length && styles.triggerBadgeFolded,
+          )}>
+          {countLabel}
+        </span>
+      </span>
+    </>
+  );
 }
 
 /**
@@ -2040,22 +2143,16 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
         );
       }
 
-      case 'badges': {
-        const displayed = selectedLabels.slice(0, maxBadges);
-        const remaining = selectedLabels.length - displayed.length;
+      case 'badges':
         return (
-          <span {...stylex.props(styles.triggerBadges)}>
-            {displayed.map(label => (
-              <Badge key={label} label={label} variant="neutral" />
-            ))}
-            {remaining > 0 && (
-              <span {...stylex.props(styles.triggerOverflow)}>
-                {t('@astryx.multiSelector.overflowCount', {count: remaining})}
-              </span>
-            )}
-          </span>
+          <TriggerBadges
+            labels={selectedLabels}
+            maxBadges={maxBadges}
+            countText={count =>
+              t('@astryx.multiSelector.overflowCount', {count})
+            }
+          />
         );
-      }
     }
   }, [
     optimisticValue,

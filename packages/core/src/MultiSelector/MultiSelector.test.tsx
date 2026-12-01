@@ -43,6 +43,7 @@ import {
   type ComponentProps,
 } from 'react';
 import {createPortal} from 'react-dom';
+import {renderToString} from 'react-dom/server';
 import {Dialog} from '../Dialog/Dialog';
 import {Icon} from '../Icon';
 import {InternationalizationProvider} from '../i18n';
@@ -89,6 +90,43 @@ function generateThemeTestCSS(theme: Parameters<typeof generateThemeCSS>[0]) {
 // Module-level constants to satisfy @eslint-react/no-unstable-default-props.
 const ANNOUNCE_OPTIONS = ['Apple', 'Banana', 'Orange'] as const;
 const EMPTY_VALUE: string[] = [];
+
+/** The text assistive technology reads in an element: no aria-hidden part. */
+function spokenText(element: HTMLElement): string {
+  const copy = element.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll('[aria-hidden="true"]').forEach(node => node.remove());
+  return copy.textContent ?? '';
+}
+
+/**
+ * The painted badge row of a badges trigger: aria-hidden, because a visually
+ * hidden copy speaks for it.
+ */
+function paintedRow(trigger: HTMLElement): HTMLElement {
+  const row = trigger.querySelector<HTMLElement>('[aria-hidden="true"]');
+  if (row == null) {
+    throw new Error('no painted badge row');
+  }
+  return row;
+}
+
+/** Whether a badge or count in the painted row is folded out of view. */
+function isFolded(node: Element): boolean {
+  return node.className.includes('triggerBadgeFolded');
+}
+
+/** The labels of the badges a trigger paints. */
+function shownBadgeText(trigger: HTMLElement): string[] {
+  return [...paintedRow(trigger).querySelectorAll<HTMLElement>('.astryx-badge')]
+    .filter(badge => !isFolded(badge))
+    .map(badge => badge.textContent ?? '');
+}
+
+/** The count a trigger paints after its badges, or null when none shows. */
+function shownCountText(trigger: HTMLElement): string | null {
+  const count = paintedRow(trigger).lastElementChild;
+  return count == null || isFolded(count) ? null : count.textContent;
+}
 
 function politeRegion(): HTMLElement | null {
   return document.querySelector('[data-astryx-live-region="polite"]');
@@ -586,7 +624,181 @@ describe('MultiSelector', () => {
         />
       </InternationalizationProvider>,
     );
-    expect(screen.getByText('3 weitere')).toBeInTheDocument();
+    const trigger = screen.getByRole('combobox');
+    expect(spokenText(trigger)).toContain('3 weitere');
+    expect(shownCountText(trigger)).toBe('3 weitere');
+  });
+
+  describe('badges that do not fit', () => {
+    const FIVE = ['Apple', 'Banana', 'Orange', 'Pear', 'Plum'];
+
+    /** Counts the fit passes: each reads the badge row's gap once. */
+    function countFitPasses() {
+      const real = window.getComputedStyle.bind(window);
+      let passes = 0;
+      const spy = vi
+        .spyOn(window, 'getComputedStyle')
+        .mockImplementation((element, pseudo) => {
+          if (
+            element instanceof HTMLElement &&
+            element.getAttribute('aria-hidden') === 'true' &&
+            element.querySelector('.astryx-badge') != null
+          ) {
+            passes += 1;
+          }
+          return real(element, pseudo);
+        });
+      return {passes: () => passes, restore: () => spy.mockRestore()};
+    }
+
+    it('measures once when every badge fits', async () => {
+      const fitPasses = countFitPasses();
+      const widths = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.classList.contains('astryx-badge') ? 50 : 20;
+        });
+      const rowWidth = vi
+        .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.getAttribute('aria-hidden') === 'true' ? 400 : 0;
+        });
+      try {
+        render(
+          <MultiSelector
+            label="Fruit"
+            options={FIVE}
+            value={FIVE.slice(0, 3)}
+            onChange={() => {}}
+            triggerDisplay="badges"
+            maxBadges={3}
+          />,
+        );
+        await act(async () => {});
+        expect(shownBadgeText(screen.getByRole('combobox'))).toEqual(
+          FIVE.slice(0, 3),
+        );
+        expect(fitPasses.passes()).toBe(1);
+      } finally {
+        fitPasses.restore();
+        widths.mockRestore();
+        rowWidth.mockRestore();
+      }
+    });
+
+    it('folds again when the count it shows gains a digit', async () => {
+      const fitPasses = countFitPasses();
+      const TWELVE = Array.from({length: 12}, (_, index) => `Item ${index}`);
+      // Each badge is 50px and each count character 10px, so "+9" is 20px
+      // and "+10" 30px. The 125px row holds two badges beside "+9" but not
+      // beside "+10", so the fold must measure again and keep one badge.
+      const widths = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          if (this.classList.contains('astryx-badge')) {
+            return 50;
+          }
+          const text = (this.textContent ?? '').trim();
+          return /^\+\d+$/.test(text) ? text.length * 10 : 0;
+        });
+      const rowWidth = vi
+        .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.getAttribute('aria-hidden') === 'true' ? 125 : 0;
+        });
+      try {
+        render(
+          <MultiSelector
+            label="Items"
+            options={TWELVE}
+            value={TWELVE}
+            onChange={() => {}}
+            triggerDisplay="badges"
+            maxBadges={3}
+          />,
+        );
+        const trigger = screen.getByRole('combobox');
+        await act(async () => {});
+        expect(shownBadgeText(trigger)).toEqual(['Item 0']);
+        expect(shownCountText(trigger)).toBe('+11');
+        // One pass per change of the rendered count text: "+9" shows "+10",
+        // "+10" shows "+11", and "+11" confirms it. At most maxBadges + 1.
+        expect(fitPasses.passes()).toBe(3);
+      } finally {
+        fitPasses.restore();
+        widths.mockRestore();
+        rowWidth.mockRestore();
+      }
+    });
+
+    it('server-renders maxBadges badges and the count of the rest', () => {
+      const host = document.createElement('div');
+      host.innerHTML = renderToString(
+        <MultiSelector
+          label="Fruit"
+          options={FIVE}
+          value={FIVE}
+          onChange={() => {}}
+          triggerDisplay="badges"
+          maxBadges={2}
+        />,
+      );
+      const trigger = host.querySelector<HTMLElement>('[role="combobox"]');
+      expect(trigger).not.toBeNull();
+      expect(shownBadgeText(trigger!)).toEqual(['Apple', 'Banana']);
+      expect(shownCountText(trigger!)).toBe('+3');
+      expect(spokenText(trigger!)).toBe('AppleBanana+3');
+    });
+
+    it('folds the badges past the trigger width into the count, which names every hidden value', async () => {
+      // jsdom has no layout: each badge is 50px, the count 20px, and the row
+      // 75px, so one badge and the count fit.
+      const isRow = (node: HTMLElement) =>
+        node.getAttribute('aria-hidden') === 'true';
+      const widths = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          if (this.classList.contains('astryx-badge')) {
+            return 50;
+          }
+          if (/^\+\d/.test((this.textContent ?? '').trim())) {
+            return 20;
+          }
+          return 0;
+        });
+      const rowWidth = vi
+        .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return isRow(this) ? 75 : 0;
+        });
+      try {
+        render(
+          <MultiSelector
+            label="Fruit"
+            options={FIVE}
+            value={FIVE}
+            onChange={() => {}}
+            triggerDisplay="badges"
+            maxBadges={3}
+          />,
+        );
+        const trigger = screen.getByRole('combobox');
+        await act(async () => {});
+        expect(shownBadgeText(trigger)).toEqual(['Apple']);
+        expect(shownCountText(trigger)).toBe('+4');
+        // Assistive technology still reads maxBadges values and the count.
+        expect(spokenText(trigger)).toBe('AppleBananaOrange+2');
+        // The painted row is aria-hidden, so it must hold no tab stop.
+        expect(
+          paintedRow(trigger).querySelectorAll(
+            'a[href], button, input, select, textarea, [tabindex], [contenteditable]',
+          ),
+        ).toHaveLength(0);
+      } finally {
+        widths.mockRestore();
+        rowWidth.mockRestore();
+      }
+    });
   });
 
   it('formats the labels display with formatValue', () => {
@@ -615,9 +827,10 @@ describe('MultiSelector', () => {
       />,
     );
     expect(screen.queryByText('formatted')).not.toBeInTheDocument();
-    const trigger = within(screen.getByRole('combobox'));
-    expect(trigger.getByText('Apple')).toBeInTheDocument();
-    expect(trigger.getByText('Banana')).toBeInTheDocument();
+    expect(shownBadgeText(screen.getByRole('combobox'))).toEqual([
+      'Apple',
+      'Banana',
+    ]);
   });
 
   it('shows the placeholder rather than calling formatValue when empty', () => {

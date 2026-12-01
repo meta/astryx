@@ -226,10 +226,9 @@ const styles = stylex.create({
   // trigger stops asserting a floor of its own — otherwise a control sized
   // above its group (`<InputGroup size="md"><Selector size="lg">`) grows the
   // row it was supposed to sit in. The padding goes with it: the row is
-  // already the size token, and the value box is centred in it. The line box
-  // likewise stops reading the control's own size token (the shared line box
-  // caps it there), so grouped triggers keep one uncapped line box whatever
-  // their `size`.
+  // already the size token, and the value box is centred in it. The shared
+  // line box caps itself at the control's size token. Grouped triggers take
+  // the uncapped line box instead, whatever their `size`.
   triggerInGroup: {
     minHeight: 0,
     paddingBlock: 0,
