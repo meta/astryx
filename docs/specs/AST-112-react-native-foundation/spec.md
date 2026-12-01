@@ -205,8 +205,9 @@ shared icon names under FR17.
   - The platform derives from the shared contracts: a private workspace
     package in this repository, `packages/contracts`, never published
     (DEC-19). Core's types and React Native's types build them in; the Swift
-    and Kotlin generated from them are committed, and a CI check fails when
-    they drift. No published package depends on the contracts package, and
+    generated from them is committed, and a CI check fails when it drifts.
+    Kotlin is generated and committed once an Android package exists
+    (`spec:AST-082` DEC-7). No published package depends on the contracts package, and
     web pages gain 0 bytes from it. `@astryxdesign/native` is deprecated: the
     shared contracts replace it (DEC-19).
 
@@ -690,6 +691,11 @@ never published: Core's and React Native's types build them in, and the
 generated Swift and Kotlin are committed with a CI drift check, so no published
 package depends on it and web pages gain 0 bytes. `@astryxdesign/native` is
 deprecated, since the shared contracts replace it.
+
+Amended 2026-12-01 (**Decider:** `cixzhang`): contracts are generated only for
+consumers that exist today, so only the Swift is generated and committed now.
+Kotlin generation and its drift check wait for an Android package
+(`spec:AST-082` DEC-7).
 
 ### DEC-20 — NavigationStack starts in the React Native lab
 
