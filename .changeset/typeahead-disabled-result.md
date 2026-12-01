@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] Typeahead: a result rendered with `TypeaheadItem` and `isDisabled` is now announced as disabled, and Enter, click or tap on it picks nothing and leaves the list open. Arrow keys still reach it.
+[fix] Typeahead: a result rendered with `TypeaheadItem` and `isDisabled` is now announced as disabled, and Enter, click or tap on it picks nothing and leaves the list open, also inside a shadow root. The pointer does not highlight it; arrow keys still reach it.
 
 @cixzhang

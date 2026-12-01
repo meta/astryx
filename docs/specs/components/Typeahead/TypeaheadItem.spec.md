@@ -32,11 +32,11 @@ system_specs: []
 | Area                    | Contract                                                                                                                                                                                     |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Public contract         | The default Typeahead result content: `item` (required), `icon`, `description`, `isDisabled`, `group`, root inputs, and a ref.                                                               |
-| Behavior                | Renders an optional icon, the item's label, and an optional description under the `typeahead-item` target; dims when disabled; renders `item.element` raw instead when the item carries one. |
+| Behavior                | Renders an icon, the item's label, and a description under the `typeahead-item` target; dims when disabled and marks its option disabled; renders `item.element` raw when the item sets one. |
 | End-user impact         | People see each result's label, icon, and supporting text in one consistent row layout.                                                                                                      |
 | Builder impact          | Builders reuse it inside a custom `renderItem` to keep the default layout and target.                                                                                                        |
-| Compatibility/readiness | Records shipped behavior; no API, default, or DOM change. Root inputs dropped on the `item.element` path are listed under Current-state impact.                                              |
-| Review checks           | Reject a lost `typeahead-item` target, a description element when none is given, or option semantics added to this content.                                                                  |
+| Compatibility/readiness | A disabled item marks its option `aria-disabled` and is never picked; no API or other DOM change. Root inputs dropped on the `item.element` path are listed under Current-state impact.      |
+| Review checks           | Reject a lost `typeahead-item` target, a description element when none is given, or option semantics added to this content beyond the disabled mark.                                         |
 | Governing rules         | `architecture:public-component-api` INV5, INV6; `architecture:component-theming-surface`; `component:BaseTypeahead` for the option row around it.                                            |
 
 This table is a review projection; the body below is authoritative.
@@ -112,8 +112,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Accessibility contract
 
-- **AR1 — Content only.** TypeaheadItem adds no role or state; the option row
-  around it owns them.
+- **AR1 — Content, plus the disabled mark.** TypeaheadItem adds no role; the
+  option row around it owns its role and state. The one exception is
+  `isDisabled`: it marks that option `aria-disabled`, so the option is
+  announced as disabled, and the host reads the mark at pick time.
 
 ## Design relationships
 
@@ -141,7 +143,7 @@ carries no anatomy-theming map.
 | FR2                | `TypeaheadItem.test.tsx` "dims the row when isDisabled is set" and "does not dim the row by default"; `BaseTypeahead.test.tsx` "a disabled TypeaheadItem result" cases                                          | Enabled and disabled                                       | Missing or default dimming fails. Evidence gap: no test asserts the `typeahead-item` class.                               | `audit:TypeaheadItem/theming`  |
 | FR3                | `TypeaheadItem.test.tsx` "forwards pass-through props to the item element", "merges a caller className with its own classes", "forwards ref to the row element"                                                 | Pass-through, className, ref                               | A dropped prop, class, or ref fails. Evidence gap: no test asserts `style` or `xstyle`.                                   | `audit:TypeaheadItem/api`      |
 | FR4, ORD1          | `TypeaheadItem.test.tsx` "renders item.element raw in place of the label layout"                                                                                                                                | `item.element`                                             | An element that keeps the default layout fails. Evidence gap: no test asserts the root inputs on this path (the FR4 gap). | `audit:TypeaheadItem/api`      |
-| PR1, AR1           | Evidence gap: no test asserts the absence of lifecycle resources or roles                                                                                                                                       | —                                                          | —                                                                                                                         | `audit:TypeaheadItem/behavior` |
+| PR1, AR1           | PR1: evidence gap, no test of lifecycle resources. AR1: the FR2 row's `BaseTypeahead.test.tsx` cases                                                                                                            | —                                                          | —                                                                                                                         | `audit:TypeaheadItem/behavior` |
 | RTL relation (FR1) | RTL audit curated D2 target (`apps/storybook/rtl-audit/targets.json`) on `Typeahead / Parts / TypeaheadItem with icon` (results opened)                                                                         | Icon, label and description in an open result; LTR and RTL | A result icon that is not at the inline start of its content fails D2.                                                    | `audit:TypeaheadItem/i18n-rtl` |
 
 ## Current-state impact
