@@ -271,7 +271,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          "These Markdown helpers parse no HTML and create no DOM. If your own code parses untrusted HTML with @lexical/headless/dom (withDOM), which runs on happy-dom, override happy-dom to 21.0.4 or later in your app's dependencies, because earlier versions have security advisories for untrusted HTML.",
+          "These Markdown helpers parse no HTML and create no DOM. If your own code parses untrusted HTML with withDOM from @lexical/headless/dom, which creates a happy-dom window when it runs outside the browser with no global window, override happy-dom to 21.0.4 or later in your app's dependencies, because earlier versions have security advisories for untrusted HTML.",
       },
       {
         guidance: true,
