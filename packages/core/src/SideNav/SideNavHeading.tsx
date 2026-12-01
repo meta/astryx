@@ -161,6 +161,9 @@ const styles = stylex.create({
     flexDirection: 'column',
     flex: 1,
     minWidth: 0,
+    // The suite link's z-index orders it above the heading row only. This
+    // keeps it from outranking page content around the heading.
+    isolation: 'isolate',
   },
   superheading: {
     fontSize: typeScaleVars['--text-supporting-size'],
@@ -198,9 +201,9 @@ const styles = stylex.create({
   // grows its box into the space around the line. The negative margin cancels
   // the padding, so the line does not move. The box reaches the rail's
   // clipping edge, so the ring sits inside it, clear of the text. The box
-  // widens by the inline padding, so the text keeps the column's width. Its
-  // bottom reaches into the heading row, so the link is lifted above the row
-  // to take the pointer there.
+  // widens by the inline padding, so the text keeps the column's width.
+  // The heading row paints after the link and covers its bottom 2 px. The
+  // link sits above the row, so the whole box takes the pointer.
   superheadingLink: {
     position: 'relative',
     zIndex: 1,
