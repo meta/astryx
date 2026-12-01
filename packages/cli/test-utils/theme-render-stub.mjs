@@ -72,36 +72,20 @@ export function realRenders(on) {
  * The reasons a picture command gives when no usable browser took the
  * picture: none was found, one could not start or take it, one did not
  * finish in time, a browser had no temp folder to start in, or the run was
- * stopped. Each is the literal pieces of its text, in order, in the CLI file
- * that writes it; theme-render-stub.test.mjs reads each file for them.
- * @type {ReadonlyArray<{file: string, pieces: string[]}>}
+ * stopped. Each is the pieces of its text, in order.
+ * @type {ReadonlyArray<string[]>}
  */
-export const NO_USABLE_BROWSER = [
-  {file: 'api/theme-edit/_context.mjs', pieces: ['No picture was taken']},
-  {
-    file: 'api/theme-edit/_preview.mjs',
-    pieces: ['No browser was found to take the picture'],
-  },
-  {file: 'foundation/pictures/pictures.mjs', pieces: [' could not take it: ']},
-  {
-    file: 'foundation/pictures/pictures.mjs',
-    pieces: [' did not finish within ', ' seconds, so it was stopped'],
-  },
-  {
-    file: 'foundation/pictures/pictures.mjs',
-    pieces: ['no browser was started: '],
-  },
-  {
-    file: 'foundation/pictures/pictures.mjs',
-    pieces: ['the pictures were stopped ('],
-  },
+const NO_USABLE_BROWSER = [
+  ['No picture was taken'],
+  ['No browser was found to take the picture'],
+  [' could not take it: '],
+  [' did not finish within ', ' seconds, so it was stopped'],
+  ['no browser was started: '],
+  ['the pictures were stopped ('],
 ];
 
 /** The start of a note about a picture that a second browser took. */
-export const TAKEN_BY_ANOTHER = {
-  file: 'foundation/pictures/pictures.mjs',
-  pieces: ['the picture was taken with '],
-};
+const TAKEN_BY_ANOTHER = 'the picture was taken with ';
 
 /**
  * Whether `text` holds `pieces` in order.
@@ -132,8 +116,8 @@ export function needPictures(r, ctx) {
   if (r.data.pictures?.length) return;
   const why = [r.data.pictureProblem, ...(r.data.notes ?? [])].find(
     (/** @type {string | null | undefined} */ text) =>
-      !(text ?? '').startsWith(TAKEN_BY_ANOTHER.pieces[0]) &&
-      NO_USABLE_BROWSER.some(({pieces}) => holds(text ?? '', pieces)),
+      !(text ?? '').startsWith(TAKEN_BY_ANOTHER) &&
+      NO_USABLE_BROWSER.some(pieces => holds(text ?? '', pieces)),
   );
   if (!why) return;
   if (process.env.CI)

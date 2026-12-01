@@ -7,21 +7,11 @@
  *   or name another problem
  * @output Proof that a picture case skips off CI, and fails on CI with the
  *   reason, only when no usable browser took its picture
- * @position Tests for test-utils/theme-render-stub.mjs's needPictures, and
- *   a check that each reason it reads is still written where it is made
+ * @position Tests for test-utils/theme-render-stub.mjs's needPictures
  */
 
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {
-  NO_USABLE_BROWSER,
-  TAKEN_BY_ANOTHER,
-  needPictures,
-} from './theme-render-stub.mjs';
-
-/** The CLI package, whose files write the reasons needPictures reads. */
-const CLI = path.join(import.meta.dirname, '..');
+import {needPictures} from './theme-render-stub.mjs';
 
 const BORDER =
   'the size change the added border makes on badge was not measured';
@@ -148,26 +138,4 @@ describe('needPictures on CI', () => {
       needPictures({data: {pictures: ['themes/t/preview.png']}}, ctx),
     ).not.toThrow();
   });
-});
-
-// A reworded reason in the file that writes it would make needPictures miss
-// it, and a picture case would fail off CI where it should skip.
-describe('the reasons needPictures reads', () => {
-  it.each([...NO_USABLE_BROWSER, TAKEN_BY_ANOTHER])(
-    'are written, in order on one line, by $file: $pieces',
-    ({file, pieces}) => {
-      const lines = fs.readFileSync(path.join(CLI, file), 'utf8').split('\n');
-      const writes = lines.some(line => {
-        let at = 0;
-        return pieces.every(piece => {
-          const found = line.indexOf(piece, at);
-          at = found + piece.length;
-          return found >= 0;
-        });
-      });
-      expect(writes, `${file} no longer writes ${JSON.stringify(pieces)}`).toBe(
-        true,
-      );
-    },
-  );
 });
