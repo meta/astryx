@@ -540,7 +540,7 @@ they are separately named.
 - **FR22 — Main's full unit run finishes in minutes.** The Main workflow runs
   every Vitest leg of `main`'s full unit run at once, with no `max-parallel`
   hold: six UI legs and as many Node legs as shorten the slowest one, at most
-  twelve, beside the build-and-typecheck lane, each inside the fifteen-minute
+  fifteen, beside the build-and-typecheck lane, each inside the fifteen-minute
   job budget (DEC-17). Node legs, here and on a pull
   request, split the files by their recorded test time rather than by count, so
   the slowest files spread over the legs and the slowest single file sets the
@@ -571,7 +571,7 @@ they are separately named.
   `sha`, cancels the running unit run, because the re-check validates that
   commit in full itself. Pull-request legs never grow to finish sooner: a pull
   request runs as many Node legs as the recorded times need for every leg to
-  end inside its job budget, at most twelve (the most Main's unit run starts),
+  end inside its job budget, at most fifteen (the most Main's unit run starts),
   at the widths admission picks (FR16); a suite that needs more fails every
   Node leg with the reason. A Main
   run whose Node plan is past its budget runs its legs and warns with the

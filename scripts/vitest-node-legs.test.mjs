@@ -164,6 +164,15 @@ describe('the Node leg plan', () => {
     expect(mainNearLimitNotice(mainPlan)).toBeNull();
   });
 
+  it("keeps Main's slowest Node leg under twelve minutes with one more test file that has no recorded time", () => {
+    // A new test file is booked at the record's 90th percentile until the
+    // record refresh measures it, so Main's plan needs that much room.
+    const mainFiles = nodeLegFiles(ROOT, {swizzleProofOwnJob: false});
+    const withNew = [...mainFiles, 'packages/cli/test/new-file.test.mjs'];
+    const mainPlan = planMainNodeLegs(withNew, seconds);
+    expect(projectedLegMinutes(mainPlan.longest)).toBeLessThan(12);
+  });
+
   it("warns on main's validation, never failing, when Main's slowest leg nears its limit", () => {
     // The test seconds at which a leg reaches the warning line.
     const line =
