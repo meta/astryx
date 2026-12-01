@@ -1100,6 +1100,30 @@ describe('useTableSortable — the Sort button and its clickable header', () => 
     expect(cell).toHaveAttribute('aria-sort', 'ascending');
   });
 
+  it('does not sort on a click on the label of a form control in the header', async () => {
+    const user = userEvent.setup();
+    const onSortChange = vi.fn();
+    render(
+      <SortableTable
+        nameHeader={
+          <span>
+            Name{' '}
+            <label>
+              <input type="checkbox" /> Show all
+            </label>
+          </span>
+        }
+        onSortChange={onSortChange}
+      />,
+    );
+    const checkbox = screen.getByRole('checkbox', {name: 'Show all'});
+    await user.click(screen.getByText('Show all'));
+    expect(checkbox).toBeChecked();
+    expect(onSortChange).not.toHaveBeenCalled();
+    await user.click(screen.getByText('Name'));
+    expect(onSortChange).toHaveBeenCalledTimes(1);
+  });
+
   it('does not warn for a header that holds its own control', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     render(<SortableTable nameHeader={legendHeader} />);
