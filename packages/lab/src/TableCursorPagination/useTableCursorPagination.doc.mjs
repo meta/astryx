@@ -39,7 +39,7 @@ export default {
       name: 'formatLoadingLabel',
       type: '(page: number) => string',
       description:
-        'Returns the words that screen readers hear, once and politely, when a page starts to load, such as page => `Loading page ${page}`. Translate them like your other labels.',
+        'Returns the words that screen readers hear, politely, when a page starts to load, such as page => `Loading page ${page}`. A request that replaces one for the same page says nothing new. Translate them like your other labels.',
       required: true,
     },
   ],
@@ -54,7 +54,7 @@ export default {
       name: 'plugin',
       type: 'TablePlugin<T>',
       description:
-        'Pass it to Table as plugins={{pagination: plugin}}. It draws the pagination controls and the loading state: while a page loads, the table is aria-busy, the shown rows are dimmed and inert, and the controls are disabled beside a spinner. While the first page loads, placeholder rows show, up to five.',
+        'Pass it to Table as plugins={{pagination: plugin}}. It draws the pagination controls and the loading state: while a page loads, the table is aria-busy, the shown rows are dimmed and inert, and the controls are disabled beside a spinner. While the first page loads, placeholder rows show, up to five, in a table with flat rows.',
     },
     {
       name: 'page',
@@ -80,12 +80,17 @@ export default {
   ],
   usage: {
     description:
-      'Experimental adapter for a Table that pages through an API with opaque cursors instead of page numbers. Next requests the cursor that the shown page returned; Previous reuses the cursor that loaded the earlier page. Only the latest request can change the table. After the last page loads, the controls show page numbers, because each page then has a known cursor. While a page loads, the shown rows stay in place, dimmed and inert, the controls stay disabled beside a spinner, and screen readers hear the formatLoadingLabel words once.',
+      'Experimental adapter for a Table that pages through an API with opaque cursors instead of page numbers. Next requests the cursor that the shown page returned; Previous reuses the cursor that loaded the earlier page. Only the latest request can change the table. After the last page loads, the controls show page numbers, because each page then has a known cursor. While a page loads, the shown rows stay in place, dimmed and inert, the controls stay disabled beside a spinner, so a page press is ignored, and screen readers hear the formatLoadingLabel words when the page starts to load.',
     bestPractices: [
       {
         guidance: true,
         description:
           'Show error with a retry action near the table. The hook keeps the shown rows when a request fails.',
+      },
+      {
+        guidance: true,
+        description:
+          "Pass Table an emptyState only while isLoading is false. Table keeps a caller's empty state during the first load, beside the placeholder rows.",
       },
       {
         guidance: false,
