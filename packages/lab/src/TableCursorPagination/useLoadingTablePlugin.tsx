@@ -150,12 +150,12 @@ function PlaceholderRows({count}: {count: number}) {
 
 /**
  * Draws the pagination controls of a paged table and its loading state.
- * While a page loads, the table is aria-busy, the shown rows are dimmed and
- * inert, and the controls are disabled beside a spinner, so a page press is
- * ignored. Screen readers hear `formatLoadingLabel(loadingPage)` politely
- * when a page starts to load; a request that replaces one for the same page
- * says nothing new. A first load with no rows shows placeholder rows, up to
- * five, where Table admits its loading state: data mode with flat rows.
+ * While a page loads, the table is busy, and its rows are dimmed and inert.
+ * The controls are disabled beside a spinner and ignore presses. Screen
+ * readers hear `formatLoadingLabel(loadingPage)` politely when a page starts
+ * to load. A request that replaces one for the same page says nothing new.
+ * A first load with no rows shows placeholder rows, up to five, in data mode
+ * with flat rows.
  */
 export function useLoadingTablePlugin<T extends Record<string, unknown>>(
   config: LoadingTablePluginConfig,
@@ -206,7 +206,7 @@ export function useLoadingTablePlugin<T extends Record<string, unknown>>(
           side === 'above' ? styles.above : styles.below,
           styles[align],
         )}>
-        <span {...stylex.props(styles.anchor)}>
+        <div {...stylex.props(styles.anchor)}>
           <Pagination
             page={page}
             onChange={onPageChange}
@@ -230,7 +230,7 @@ export function useLoadingTablePlugin<T extends Record<string, unknown>>(
               <Spinner size="sm" aria-hidden="true" />
             </span>
           )}
-        </span>
+        </div>
       </div>
     );
     const isSinglePage = resolvedTotalPages === 1 && hasMore !== true;
@@ -251,6 +251,9 @@ export function useLoadingTablePlugin<T extends Record<string, unknown>>(
               xstyle: [...props.xstyle, styles.dimmed],
             }
           : props,
+      // Table also admits its loading state only with its own scroll wrapper.
+      // It reads that from a context that Lab cannot import, so a caller's
+      // scroll wrapper shows Table's empty state beside these rows.
       transformScrollWrapper: (props, context) =>
         isLoading &&
         !hasRows &&
