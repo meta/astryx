@@ -616,11 +616,16 @@ describe('CommandPalette', () => {
     function Harness() {
       const [isOpen, setIsOpen] = useState(true);
       return (
-        <CommandPalette
-          isOpen={isOpen}
-          onOpenChange={setIsOpen}
-          searchSource={source}
-        />
+        <>
+          <button type="button" onClick={() => setIsOpen(true)}>
+            Reopen
+          </button>
+          <CommandPalette
+            isOpen={isOpen}
+            onOpenChange={setIsOpen}
+            searchSource={source}
+          />
+        </>
       );
     }
     render(<Harness />);
@@ -651,6 +656,136 @@ describe('CommandPalette', () => {
 
     expect(screen.getByRole('combobox', {hidden: true})).toHaveValue('');
     expect(screen.queryByText('Stale item')).not.toBeInTheDocument();
+
+    // What a person sees: the reopened palette shows neither.
+    fireEvent.click(screen.getByRole('button', {name: 'Reopen'}));
+    await waitFor(() =>
+      expect(screen.getByRole('dialog')).toHaveAttribute('open'),
+    );
+    expect(screen.getByRole('combobox')).toHaveValue('');
+    expect(screen.queryByText('Stale item')).not.toBeInTheDocument();
+  });
+
+  it('ends a search that never answers when it closes, so it reopens with no query and no spinner', async () => {
+    // The source never answers, so only the close can end the search.
+    const source: SearchSource = {
+      bootstrap: () => [],
+      async search(): Promise<SearchableItem[]> {
+        return new Promise<SearchableItem[]>(() => {});
+      },
+    };
+    function Harness() {
+      const [isOpen, setIsOpen] = useState(true);
+      return (
+        <>
+          <button type="button" onClick={() => setIsOpen(true)}>
+            Reopen
+          </button>
+          <CommandPalette
+            isOpen={isOpen}
+            onOpenChange={setIsOpen}
+            searchSource={source}
+          />
+        </>
+      );
+    }
+    render(<Harness />);
+    fireEvent.change(screen.getByRole('combobox'), {target: {value: 'a'}});
+    await waitFor(() =>
+      expect(document.querySelector('.astryx-spinner')).not.toBeNull(),
+    );
+
+    screen.getByRole('dialog').dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('dialog', {hidden: true})).not.toHaveAttribute(
+        'open',
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', {name: 'Reopen'}));
+    await waitFor(() =>
+      expect(screen.getByRole('dialog')).toHaveAttribute('open'),
+    );
+
+    expect(screen.getByRole('combobox')).toHaveValue('');
+    await waitFor(() =>
+      expect(document.querySelector('.astryx-spinner')).toBeNull(),
+    );
+  });
+
+  it('ends a search that never answers when the app closes it, so it reopens with no query and no spinner', async () => {
+    const source: SearchSource = {
+      bootstrap: () => [],
+      async search(): Promise<SearchableItem[]> {
+        return new Promise<SearchableItem[]>(() => {});
+      },
+    };
+    const {rerender} = render(
+      <CommandPalette isOpen onOpenChange={() => {}} searchSource={source} />,
+    );
+    fireEvent.change(screen.getByRole('combobox'), {target: {value: 'a'}});
+    await waitFor(() =>
+      expect(document.querySelector('.astryx-spinner')).not.toBeNull(),
+    );
+
+    rerender(
+      <CommandPalette
+        isOpen={false}
+        onOpenChange={() => {}}
+        searchSource={source}
+      />,
+    );
+    rerender(
+      <CommandPalette isOpen onOpenChange={() => {}} searchSource={source} />,
+    );
+
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveValue(''));
+    await waitFor(() =>
+      expect(document.querySelector('.astryx-spinner')).toBeNull(),
+    );
+  });
+
+  it('ends its waiting searches when it unmounts, so a later palette still settles its own', async () => {
+    // React holds a transition's updates while an earlier async transition
+    // is in flight, so a search left waiting would keep the next palette busy.
+    const waiting: SearchSource = {
+      bootstrap: () => [],
+      async search(): Promise<SearchableItem[]> {
+        return new Promise<SearchableItem[]>(() => {});
+      },
+    };
+    const first = render(
+      <CommandPalette
+        isOpen={true}
+        onOpenChange={() => {}}
+        searchSource={waiting}
+      />,
+    );
+    fireEvent.change(screen.getByRole('combobox'), {target: {value: 'a'}});
+    await waitFor(() =>
+      expect(document.querySelector('.astryx-spinner')).not.toBeNull(),
+    );
+    first.unmount();
+
+    render(
+      <CommandPalette
+        isOpen={true}
+        onOpenChange={() => {}}
+        searchSource={createStaticSource([{id: 'git-add', label: 'git add'}])}
+      />,
+    );
+    fireEvent.change(screen.getByRole('combobox'), {target: {value: 'git'}});
+    expect(
+      await screen.findByRole('option', {name: 'git add'}),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(document.querySelector('.astryx-spinner')).toBeNull(),
+    );
   });
 
   it('does not move the highlight while typing in the search input', async () => {

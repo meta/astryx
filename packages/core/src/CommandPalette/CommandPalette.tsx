@@ -203,6 +203,42 @@ function createValueLookup<T extends {value: string}>(
   return value => indexByValue.get(value);
 }
 
+/** What `answerUnlessAbandoned` settles to when the palette ends a search. */
+const ABANDONED = Symbol('abandoned');
+
+/**
+ * The source's answer, or `ABANDONED` if the palette ends the search first.
+ * Either one settles the search's transition. A source can take any time to
+ * answer, or never answer.
+ */
+async function answerUnlessAbandoned<T>(
+  result: T[] | Promise<T[]>,
+  abandons: Set<() => void>,
+): Promise<T[] | typeof ABANDONED> {
+  return new Promise<T[] | typeof ABANDONED>((resolve, reject) => {
+    const abandon = () => resolve(ABANDONED);
+    abandons.add(abandon);
+    Promise.resolve(result).then(
+      answer => {
+        abandons.delete(abandon);
+        resolve(answer);
+      },
+      (error: unknown) => {
+        abandons.delete(abandon);
+        reject(error);
+      },
+    );
+  });
+}
+
+/** Ends every search that still waits for its source. */
+function abandonSearches(abandons: Set<() => void>): void {
+  for (const abandon of abandons) {
+    abandon();
+  }
+  abandons.clear();
+}
+
 interface RendererProps<T extends SearchableItem> {
   items: T[];
   value: string;
@@ -328,6 +364,11 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
   currentQueryRef.current = optimisticSearch;
   const isBusy = isPending;
   const searchVersionRef = useRef(0);
+  // How to end each search that still waits for its source. A palette that
+  // closes or unmounts ends them all. React keeps an optimistic value until
+  // its transition settles. Without this, the typed query and the busy state
+  // stay until the old request answers.
+  const abandonSearchesRef = useRef(new Set<() => void>());
   const emptyStateRef = useRef<HTMLDivElement>(null);
   const settleBusyAnnouncementRef = useRef<(() => void) | null>(null);
   const registerBusyAnnouncementSettle = useCallback(
@@ -374,6 +415,7 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
     // version check and re-commit the stale query/results into the closed
     // palette (visible as a ghost query on reopen while bootstrap is pending).
     searchVersionRef.current++;
+    abandonSearches(abandonSearchesRef.current);
     // Reset both committed and optimistic search on close
     setSearch('');
     setSearchResults([]);
@@ -445,7 +487,14 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
             ? searchSource.bootstrap()
             : searchSource.search(query);
 
-          items = await Promise.resolve(result);
+          const answer = await answerUnlessAbandoned(
+            result,
+            abandonSearchesRef.current,
+          );
+          if (answer === ABANDONED) {
+            return;
+          }
+          items = answer;
         } catch {
           // A failed request settles as an empty answer. React sends an
           // uncaught error from this transition to the nearest error boundary.
@@ -520,6 +569,13 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
   const runSearchRef = useRef(runSearch);
   runSearchRef.current = runSearch;
 
+  // Ends the searches still waiting when the palette unmounts, so no
+  // transition it started stays pending.
+  useEffect(() => {
+    const abandons = abandonSearchesRef.current;
+    return () => abandonSearches(abandons);
+  }, []);
+
   // Syncs the caller's search source with the open palette. Opening runs the
   // bootstrap; a new source while open runs the shown query again. Cleanup
   // cancels the source's pending request when it is replaced or closed.
@@ -527,6 +583,10 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
   useEffect(() => {
     if (!isOpen) {
       openSourceRef.current = null;
+      // A close the app makes ends the waiting searches too, as handleClose
+      // does for the palette's own closes.
+      searchVersionRef.current++;
+      abandonSearches(abandonSearchesRef.current);
       return;
     }
     const isNewSourceWhileOpen =
