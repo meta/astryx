@@ -55,8 +55,7 @@ describe('SideNavSection', () => {
         </SideNavSection>
       </>,
     );
-    const group = screen.getByRole('group', {name: 'Main'});
-    expect(group).not.toHaveAttribute('role', 'list');
+    expect(screen.getByRole('group', {name: 'Main'})).toBeInTheDocument();
   });
 
   it('carries the theme target beside the caller className and xstyle', () => {

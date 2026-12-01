@@ -188,6 +188,8 @@ function checkVisibleHeader(check: Check, section: Section, what: string) {
       section.titleBox.bottom <= section.firstItemBox.top + 1,
       `${what} header is not above its items`,
     );
+  } else {
+    check(false, `${what} has no title box or no item`);
   }
 }
 
