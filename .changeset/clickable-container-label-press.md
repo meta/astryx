@@ -1,0 +1,7 @@
+---
+'@astryxdesign/core': patch
+---
+
+[fix] A click on the label of a form control inside a clickable card, selectable card or list row now toggles only that control. Before, the card or row also ran its own action, because the browser sends a label click to its control and the container did not count the label as part of it.
+
+@cixzhang
