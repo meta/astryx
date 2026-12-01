@@ -81,6 +81,41 @@ export const TruncatedLabels: Story = {
   },
 };
 
+export const MinimumTarget: Story = {
+  name: 'Minimum target in a narrow container',
+  render: () => (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 24}}>
+      {(['sm', 'md', 'lg'] as const).map(size =>
+        [160, 64].map(width => (
+          <div key={`${size}-${width}`}>
+            <p
+              style={{
+                fontSize: 12,
+                color: 'var(--color-text-secondary)',
+                marginBottom: 8,
+              }}>
+              {size}, {width}px container
+            </p>
+            <div
+              data-testid={`min-target-${size}-${width}`}
+              style={{width, outline: '1px dashed var(--color-border)'}}>
+              <SegmentedControl
+                value="day"
+                onChange={() => {}}
+                label={`Range, ${size}`}
+                size={size}>
+                <SegmentedControlItem value="day" label="Daily summary" />
+                <SegmentedControlItem value="week" label="Weekly summary" />
+                <SegmentedControlItem value="month" label="Monthly summary" />
+              </SegmentedControl>
+            </div>
+          </div>
+        )),
+      )}
+    </div>
+  ),
+};
+
 export const InVerticalStack: Story = {
   name: 'Inside a vertical stack',
   render: () => {
