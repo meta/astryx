@@ -1139,7 +1139,7 @@ minutes.
 ### DEC-16 — CI holds itself to about 120 jobs, and main fits first
 
 **Reference:** `spec:AST-030/DEC-16`
-**Decider:** `cixzhang`, `2026-10-31`; ceiling raised to 120 `2026-11-30`
+**Decider:** `cixzhang`, `2026-10-31`
 
 GitHub offers no repository-wide limit on concurrent jobs: a `concurrency` group
 serializes runs and does not count jobs. So every run of the CI and Main
