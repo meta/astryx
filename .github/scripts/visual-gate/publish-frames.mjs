@@ -83,38 +83,11 @@ async function api(request, method, route, body) {
 }
 
 /**
- * One commit on `assets/pr-<pr>` holding the frames, on top of the branch when
- * it exists. Returns the raw URL prefix of the published frames and each
- * published frame's `<kind>/<key>.png`, or null when none was published.
+ * One commit of `files` ({path, bytes}) on `assets/pr-<pr>`, on top of the
+ * branch when it exists, marking a branch it creates with MARKER. The ref is
+ * built only from the validated PR number. Returns the branch name.
  */
-export async function publishFrames({
-  input,
-  pr,
-  headSha,
-  repository,
-  limit,
-  request,
-}) {
-  const verdict = JSON.parse(
-    fs.readFileSync(path.join(input, 'verdict.json'), 'utf8'),
-  );
-  const files = [];
-  for (const shot of framesToPublish(verdict, limit)) {
-    for (const kind of shot.kinds) {
-      const file = path.join(input, kind, `${shot.key}.png`);
-      if (!fs.existsSync(file)) continue;
-      const bytes = fs.readFileSync(file);
-      if (!isPublishableImage(bytes)) continue;
-      files.push({
-        frame: `${kind}/${shot.key}.png`,
-        path: `visual/${headSha}/${kind}/${shot.key}.png`,
-        bytes,
-      });
-    }
-  }
-  if (files.length === 0) return null;
-  if (!/^[0-9a-f]{40}$/.test(String(headSha)))
-    throw new Error('not a head SHA');
+export async function commitAssets({files, pr, repository, request, message}) {
   const branch = assetsBranch(pr);
   const ref = await api(
     request,
@@ -156,7 +129,7 @@ export async function publishFrames({
     'POST',
     `/repos/${repository}/git/commits`,
     {
-      message: `Visual frames for #${pr} at ${headSha.slice(0, 7)}`,
+      message,
       tree: newTree.sha,
       parents: parent ? [parent] : [],
     },
@@ -175,6 +148,49 @@ export async function publishFrames({
       ref: `refs/heads/${branch}`,
       sha: commit.sha,
     });
+  return branch;
+}
+
+/**
+ * One commit on `assets/pr-<pr>` holding the frames, on top of the branch when
+ * it exists. Returns the raw URL prefix of the published frames and each
+ * published frame's `<kind>/<key>.png`, or null when none was published.
+ */
+export async function publishFrames({
+  input,
+  pr,
+  headSha,
+  repository,
+  limit,
+  request,
+}) {
+  const verdict = JSON.parse(
+    fs.readFileSync(path.join(input, 'verdict.json'), 'utf8'),
+  );
+  const files = [];
+  for (const shot of framesToPublish(verdict, limit)) {
+    for (const kind of shot.kinds) {
+      const file = path.join(input, kind, `${shot.key}.png`);
+      if (!fs.existsSync(file)) continue;
+      const bytes = fs.readFileSync(file);
+      if (!isPublishableImage(bytes)) continue;
+      files.push({
+        frame: `${kind}/${shot.key}.png`,
+        path: `visual/${headSha}/${kind}/${shot.key}.png`,
+        bytes,
+      });
+    }
+  }
+  if (files.length === 0) return null;
+  if (!/^[0-9a-f]{40}$/.test(String(headSha)))
+    throw new Error('not a head SHA');
+  const branch = await commitAssets({
+    files,
+    pr,
+    repository,
+    request,
+    message: `Visual frames for #${pr} at ${headSha.slice(0, 7)}`,
+  });
   return {
     imageBase: `https://raw.githubusercontent.com/${repository}/${branch}/visual/${headSha}/`,
     published: files.map(entry => entry.frame),
