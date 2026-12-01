@@ -1,0 +1,71 @@
+# Scratch only (never merged; CI&R ask 12/01 00:24Z, probe approved 01:14Z): does branch
+# protection read the NEWEST same-name check run, or does any not-passing one block?
+# After this head's CI and Lint finish (deferred: each required context has the job's own
+# success run plus a pending run), create newer SUCCESS runs for build, test and docsite-test,
+# read mergeStateStatus (a few quick reads, stopping at the first CLEAN), then re-create
+# PENDING runs at once and confirm BLOCKED. Logs the window's length.
+name: Scratch duplicate-name probe
+on:
+  push:
+    branches: [scratch/pending-ci-checks]
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+  checks: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Wait for this head's pull-request runs to finish
+        id: wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          for i in $(seq 1 80); do
+            pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=meta:scratch/pending-ci-checks&state=open" --jq '.[0].number // empty')
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SHA&event=pull_request&per_page=50" --jq '[.workflow_runs[] | select(.name=="CI" or .name=="Lint")]')
+            n=$(jq length <<<"$runs"); open=$(jq '[.[] | select(.status!="completed")] | length' <<<"$runs")
+            echo "look $i: pr=${pr:-none} runs=$n unfinished=$open"
+            if [ "${pr:-}" = 14104 ] && [ "$n" -ge 2 ] && [ "$open" -eq 0 ]; then exit 0; fi
+            sleep 30
+          done
+          echo "::error::the pull-request runs did not finish in 40 minutes"; exit 1
+      - name: Probe newest-wins vs any-blocks, then restore pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -u
+          state() { gh api graphql -f query='query{repository(owner:"meta",name:"astryx"){pullRequest(number:14104){mergeStateStatus commits(last:1){nodes{commit{oid statusCheckRollup{state}}}}}}}' --jq '.data.repository.pullRequest | "\(.mergeStateStatus) rollup=\(.commits.nodes[0].commit.statusCheckRollup.state) head=\(.commits.nodes[0].commit.oid[0:10])"'; }
+          mk() { gh api -X POST "repos/$GITHUB_REPOSITORY/check-runs" -f name="$1" -f head_sha="$SHA" "${@:2}" --jq '.id'; }
+          sleep 30
+          echo "before: $(state)" | tee probe.log
+          t0=$(date +%s.%N)
+          for c in build test docsite-test; do mk "$c" -f status=completed -f conclusion=success -f 'output[title]=Scratch probe: a newer success run' -f 'output[summary]=probe'; done | tee -a probe.log
+          seen=BLOCKED
+          for k in 1 2 3 4 5; do s=$(state); echo "read $k at +$(echo "$(date +%s.%N) - $t0" | bc)s: $s" | tee -a probe.log; case "$s" in CLEAN*|UNSTABLE*|HAS_HOOKS*) seen=$s; break;; esac; sleep 2; done
+          for c in build test docsite-test; do mk "$c" -f status=in_progress -f 'output[title]=Waiting for review approval: heavy CI runs once the review app approves this head' -f 'output[summary]=probe restore'; done | tee -a probe.log
+          t1=$(date +%s.%N)
+          echo "window (first success created -> pending restored): $(echo "$t1 - $t0" | bc)s; state seen: $seen" | tee -a probe.log
+          for k in 1 2 3; do sleep 5; echo "after restore read $k: $(state)" | tee -a probe.log; done
+      - name: Screenshot the deliberate-failure head's checks (evidence point 2)
+        if: always()
+        run: |
+          set -eu
+          npx -y playwright@1.49.1 install --with-deps chromium > /dev/null
+          npx -y playwright@1.49.1 screenshot --browser chromium --viewport-size 1400,1800 --wait-for-timeout 6000 --full-page \
+            "https://github.com/$GITHUB_REPOSITORY/pull/14104/checks?check_run_id=142317243894" failure-lint-checks.png
+          npx -y playwright@1.49.1 screenshot --browser chromium --viewport-size 1400,1800 --wait-for-timeout 6000 --full-page \
+            "https://github.com/$GITHUB_REPOSITORY/pull/14104/checks?check_run_id=142321033757" failure-head-pending-build.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scratch-probe-${{ github.sha }}
+          path: |
+            probe.log
+            *.png
+          retention-days: 7
