@@ -272,9 +272,10 @@ describe('SegmentedControl', () => {
       'A very long segment label that should truncate',
     );
 
-    // The button (flex child) must allow shrinking below content size
+    // The button (flex child) shrinks below its content size, down to the
+    // 24 CSS px minimum target.
     const buttonStyle = getComputedStyle(button);
-    expect(buttonStyle.minWidth).toBe('0');
+    expect(buttonStyle.minWidth).toBe('24px');
 
     // The label span must set up text truncation
     const labelStyle = getComputedStyle(label);
@@ -305,13 +306,44 @@ describe('SegmentedControl', () => {
     expect(group.minWidth).toBe('0');
 
     const segment = screen.getByRole('radio', {name: /very long/});
-    expect(getComputedStyle(segment).minWidth).toBe('0');
+    expect(getComputedStyle(segment).minWidth).toBe('24px');
     expect(getComputedStyle(segment).flexShrink).not.toBe('0');
 
     // Icon-only segments have nothing to truncate and keep their size.
     const iconOnly = screen.getByRole('radio', {name: 'Icon'});
     expect(getComputedStyle(iconOnly).flexShrink).toBe('0');
   });
+
+  for (const size of ['sm', 'md', 'lg'] as const) {
+    for (const layout of ['hug', 'fill'] as const) {
+      it(`keeps a labelled ${size} segment at least 24 CSS px wide in the ${layout} layout (AR2)`, () => {
+        render(
+          <SegmentedControl
+            value="grid"
+            onChange={() => {}}
+            label="View mode"
+            size={size}
+            layout={layout}>
+            <SegmentedControlItem
+              value="grid"
+              label="A very long segment label that should truncate"
+            />
+            <SegmentedControlItem
+              value="icon"
+              label="Icon"
+              icon={<span>*</span>}
+              isLabelHidden
+            />
+          </SegmentedControl>,
+        );
+        const labelled = screen.getByRole('radio', {name: /very long/});
+        expect(getComputedStyle(labelled).minWidth).toBe('24px');
+        // An icon-only segment keeps its own size.
+        const iconOnly = screen.getByRole('radio', {name: 'Icon'});
+        expect(getComputedStyle(iconOnly).minWidth).toBe('0');
+      });
+    }
+  }
 
   it('keeps the content-sized hug layout from #6643 while adding the cap', () => {
     // #6643 stops a stretching column from widening hug; the cap must not
@@ -360,7 +392,7 @@ describe('SegmentedControl', () => {
       </SegmentedControl>,
     );
     const segment = screen.getByRole('radio', {name: /Grid with/});
-    expect(getComputedStyle(segment).minWidth).toBe('0');
+    expect(getComputedStyle(segment).minWidth).toBe('24px');
     // Icon + label is not icon-only: the segment itself still shrinks.
     expect(getComputedStyle(segment).flexShrink).not.toBe('0');
     const iconWrapper = screen.getByTestId('grid-icon').parentElement!;

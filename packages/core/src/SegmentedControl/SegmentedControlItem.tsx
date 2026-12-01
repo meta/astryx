@@ -140,6 +140,12 @@ const styles = stylex.create({
     minWidth: 0,
     justifyContent: 'center',
   },
+  // A labelled segment shrinks to truncate its label, but not below the
+  // 24 CSS px minimum target (WCAG 2.5.8). Where the segments cannot fit at
+  // that width, the control grows past its container.
+  minimumTarget: {
+    minWidth: 24,
+  },
   // An icon-only segment has no label to truncate, so it keeps its size.
   iconOnly: {
     flexShrink: 0,
@@ -277,7 +283,7 @@ export function SegmentedControlItem({
           styles.base,
           sizeStyles[size],
           isFill && styles.fill,
-          isLabelHidden && styles.iconOnly,
+          isLabelHidden ? styles.iconOnly : styles.minimumTarget,
           isSelected && styles.selected,
           // The shared hover and pressed overlay, on the segments a press can
           // change: the selected segment keeps its raised surface as it is.
