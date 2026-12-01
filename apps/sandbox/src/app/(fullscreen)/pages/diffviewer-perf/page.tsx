@@ -11,8 +11,8 @@
  *   cost of collapse, expand, and view switches; files mount on screen by
  *   default, or all at once
 
- * @position Fullscreen sandbox tool for evaluating the Lab DiffViewer on large
- *   change sets
+ * @position Fullscreen sandbox tool for evaluating DiffViewer on large change
+ *   sets
  */
 
 import {
