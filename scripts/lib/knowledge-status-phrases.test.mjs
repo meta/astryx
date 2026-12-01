@@ -83,6 +83,14 @@ describe('status phrases', () => {
     ).toEqual([]);
   });
 
+  it('does not join two rows of a table written without outer pipes', () => {
+    expect(
+      phrases(
+        record('Part | Note', '--- | ---', 'Label | not', 'built | here'),
+      ),
+    ).toEqual([]);
+  });
+
   it('joins the wrapped lines of one list item', () => {
     expect(
       findStatusPhrases(
