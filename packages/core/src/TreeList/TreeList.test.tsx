@@ -440,6 +440,10 @@ describe('TreeList', () => {
     fireEvent.keyDown(document.body, {key: 'Tab'});
     screen.getByText('First').closest('li')!.focus();
     fireEvent.keyDown(document.activeElement!, {key: 'ArrowDown'});
+    // A browser fires the keyup on the row that took focus. jsdom's
+    // :focus-visible check reads that keyup; without it, the result depends on
+    // the element an earlier case left as the last focus-visible one.
+    fireEvent.keyUp(document.activeElement!, {key: 'ArrowDown'});
     expect(second).toHaveFocus();
 
     expect(
