@@ -117,7 +117,8 @@ export function innermostInteractive(
  *
  * A press inside an open Tooltip or HoverCard surface also answers true: it
  * belongs to that surface, not the container around its trigger. So does a
- * press on the label of a form control, which the browser forwards to it.
+ * press on the label of a form control: the browser sends the label's click
+ * to that control.
  */
 export function hasInteractiveAncestor(el: Element, rootEl: Element): boolean {
   return innermostInteractive(el, rootEl, belongsToSomethingElse) != null;
@@ -140,7 +141,7 @@ export function pressBelongsToControl(target: Element, row: Element): boolean {
 // hasInteractiveAncestor documents this answer until the next minor.
 // A layer root stops such a press before any bubble-phase React handler.
 // A native listener or a capture-phase handler still sees it.
-// The browser forwards a press on a form control's label to that control, so
+// The browser sends a click on a form control's label to that control, so
 // the press belongs to the control too.
 function belongsToSomethingElse(element: Element): boolean {
   return (
@@ -201,8 +202,10 @@ function isLabelOfOwnAction(
   if (ownAction == null) {
     return false;
   }
-  const label = innermostInteractive(target, container, isControlLabel);
-  const control = label == null ? null : labelledControl(label);
+  // Only when the press's innermost owner is that label: a link or button
+  // inside the label owns its own press.
+  const owner = innermostInteractive(target, container, belongsToSomethingElse);
+  const control = owner == null ? null : labelledControl(owner);
   return control != null && ownAction.contains(control);
 }
 

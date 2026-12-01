@@ -119,3 +119,27 @@ it('paints no press on the row for a finger on the label of another control insi
   expect(rowOf(label).hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
   fireEvent.pointerUp(label, {pointerType: 'touch', pointerId: 1});
 });
+
+function RowWithLinkInOwnLabel() {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <Item
+      label="Row"
+      interactiveRef={ref}
+      startContent={
+        <label>
+          <input ref={ref} type="checkbox" /> Accept the{' '}
+          <a href="#terms">terms</a>
+        </label>
+      }
+    />
+  );
+}
+
+it('paints no press on the row for a finger on a link inside the label of the control it delegates to', () => {
+  render(<RowWithLinkInOwnLabel />);
+  const link = screen.getByRole('link', {name: 'terms'});
+  fingerOn(link);
+  expect(rowOf(link).hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+  fireEvent.pointerUp(link, {pointerType: 'touch', pointerId: 1});
+});
