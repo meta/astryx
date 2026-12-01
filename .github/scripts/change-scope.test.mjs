@@ -280,12 +280,15 @@ describe('spec-only change scope', () => {
     'docs/themes/README.md',
     'docs/README.md',
     'docs/specs/README.md',
-  ])('sends %s to the docs-only lane, not the spec-only fast path', filename => {
-    const result = classifyChanges([{filename}]);
-    expect(result.specOnly).toBe(false);
-    expect(result.docsOnly).toBe(true);
-    expect(result.specLane).toBe(true);
-  });
+  ])(
+    'sends %s to the docs-only lane, not the spec-only fast path',
+    filename => {
+      const result = classifyChanges([{filename}]);
+      expect(result.specOnly).toBe(false);
+      expect(result.docsOnly).toBe(true);
+      expect(result.specLane).toBe(true);
+    },
+  );
 
   it.each([
     'docs/themes/neutral.md',
