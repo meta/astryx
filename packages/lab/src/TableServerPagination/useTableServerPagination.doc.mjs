@@ -91,6 +91,11 @@ export default {
         description:
           'Do not slice data again or combine this plugin with another pagination plugin. Each page already holds only its own rows.',
       },
+      {
+        guidance: false,
+        description:
+          'Do not rely on the hidden empty state with row expansion, tree data, grouped rows or a custom scroll wrapper. Table shows its empty state there while the first page loads; the table is still aria-busy.',
+      },
     ],
   },
 };

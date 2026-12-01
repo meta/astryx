@@ -105,7 +105,10 @@ export function useTableDataRequest<P, R>(
   return {request, retry, cancel, isLoading, error};
 }
 
-/** Table reads this source, so an empty table that is loading shows no empty state. */
+/**
+ * Table subscribes to this source in every table. It hides the empty state
+ * only in data mode, with flat rows and its own scroll wrapper.
+ */
 function useLoadingSource(isLoading: boolean): TablePluginRenderState {
   const [store] = useState(() => {
     let snapshot = Object.freeze({isLoading});
@@ -136,7 +139,8 @@ function useLoadingSource(isLoading: boolean): TablePluginRenderState {
 
 /**
  * Adds loading state to a stable plugin: the table is aria-busy while a
- * request is in flight, and shows no empty state while it loads.
+ * request is in flight. Table hides its empty state while it loads only in
+ * data mode, with flat rows and its own scroll wrapper.
  */
 export function useBusyTablePlugin<T extends Record<string, unknown>>(
   plugin: TablePlugin<T>,
