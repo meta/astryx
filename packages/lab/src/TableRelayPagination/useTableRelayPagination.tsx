@@ -141,9 +141,9 @@ function toError(reason: unknown): Error {
 /**
  * Pages through the edges of a Relay-style connection and draws the
  * pagination controls and the loading state. While no page loads, loaded
- * pages show at once; a later page, or a page that the loaded edges do not
- * fill, calls loadNext for the missing edges and shows when they arrive.
- * During a load the controls stay disabled until it settles. With
+ * pages show at once. A later page, or a page that the loaded edges do not
+ * fill, calls loadNext for its missing edges and shows when they arrive.
+ * During a load, the controls stay disabled until it settles. With
  * isLoadingNext, one loadNext call runs at a time.
  *
  * @example

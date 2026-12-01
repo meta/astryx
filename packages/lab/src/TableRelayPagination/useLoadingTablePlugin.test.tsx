@@ -120,6 +120,7 @@ describe('useLoadingTablePlugin', () => {
     const holder = spinner()?.parentElement;
     expect(holder).not.toBeNull();
     expect(getComputedStyle(holder!).position).toBe('absolute');
+    expect(holder?.parentElement?.tagName).toBe('DIV');
   });
 
   it('ignores a page change while a page loads', () => {
