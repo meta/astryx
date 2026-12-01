@@ -242,135 +242,158 @@ describe('Button label truncation tooltip', () => {
     ).toHaveLength(0);
   });
 
-  it("lets a caller's Tooltip that repeats the label take precedence, so one tooltip shows", async () => {
-    restore = withOverflow(true);
-    const realMatches = Element.prototype.matches;
-    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
-      this: Element,
-      selector: string,
-    ) {
-      return selector === ':focus-visible'
-        ? true
-        : realMatches.call(this, selector);
-    });
-    // A tooltip that repeats the name describes nothing, so the Button has no
-    // aria-describedby to find it by.
-    render(
-      <Tooltip content={LABEL} delay={0}>
-        <Button label={LABEL} />
-      </Tooltip>,
+  // Every way a caller tooltip can attach to a Button with a cut label. Keyboard
+  // focus shows the cut label only when no caller tooltip opens on that focus.
+  const OTHER = 'Saves your draft';
+  function Anchored({content, mounted}: {content: string; mounted: boolean}) {
+    const anchorRef = useRef<HTMLButtonElement>(null);
+    return (
+      <>
+        <Button ref={anchorRef} label={LABEL} />
+        {mounted && (
+          <Tooltip anchorRef={anchorRef} content={content} delay={0} />
+        )}
+      </>
     );
-    const button = screen.getByRole('button', {name: LABEL});
-    expect(button).not.toHaveAttribute('aria-describedby');
-    act(() => {
-      button.focus();
-    });
-    await waitFor(() => {
-      expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
-        LABEL,
-      );
-    });
-    // The Button's own tooltip loads after focus; give it time to appear.
-    await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 600));
-    });
-    expect(screen.getAllByRole('tooltip', {hidden: true})).toHaveLength(1);
-  });
+  }
+  function Hooked({content}: {content: string}) {
+    const tooltip = useTooltip({delay: 0});
+    return (
+      <>
+        <Button
+          ref={tooltip.interactionRef}
+          aria-describedby={tooltip.describedBy || undefined}
+          label={LABEL}
+        />
+        {tooltip.renderTooltip(content)}
+      </>
+    );
+  }
+  const callerCases: ReadonlyArray<{
+    name: string;
+    content: string;
+    setup: () => void;
+    cutShows: boolean;
+    callerOpens: boolean;
+  }> = [
+    ...[OTHER, LABEL].flatMap(content => {
+      const kind =
+        content === LABEL ? 'repeating the label' : 'with other text';
+      return [
+        {
+          name: `a wrapping Tooltip ${kind}`,
+          content,
+          setup: () =>
+            render(
+              <Tooltip content={content} delay={0}>
+                <Button label={LABEL} />
+              </Tooltip>,
+            ),
+          cutShows: false,
+          callerOpens: true,
+        },
+        {
+          name: `a turned-off wrapping Tooltip ${kind}`,
+          content,
+          setup: () =>
+            render(
+              <Tooltip content={content} isEnabled={false}>
+                <Button label={LABEL} />
+              </Tooltip>,
+            ),
+          cutShows: true,
+          callerOpens: false,
+        },
+        {
+          name: `a wrapping Tooltip ${kind} that never opens on focus`,
+          content,
+          setup: () =>
+            render(
+              <Tooltip content={content} focusTrigger="never">
+                <Button label={LABEL} />
+              </Tooltip>,
+            ),
+          cutShows: true,
+          callerOpens: false,
+        },
+        {
+          name: `a wrapping Tooltip ${kind} around a disabled Button`,
+          content,
+          setup: () =>
+            render(
+              <Tooltip content={content} delay={0}>
+                <Button label={LABEL} isDisabled />
+              </Tooltip>,
+            ),
+          cutShows: false,
+          callerOpens: true,
+        },
+        {
+          name: `an anchored Tooltip ${kind}`,
+          content,
+          setup: () => render(<Anchored content={content} mounted />),
+          cutShows: false,
+          callerOpens: true,
+        },
+        {
+          name: `an anchored Tooltip ${kind} that unmounted`,
+          content,
+          setup: () => {
+            const {rerender} = render(<Anchored content={content} mounted />);
+            rerender(<Anchored content={content} mounted={false} />);
+          },
+          cutShows: true,
+          callerOpens: false,
+        },
+        {
+          name: `a useTooltip ${kind} attached through interactionRef`,
+          content,
+          setup: () => render(<Hooked content={content} />),
+          cutShows: false,
+          callerOpens: true,
+        },
+      ];
+    }),
+    {
+      name: "the Button's own tooltip prop",
+      content: OTHER,
+      setup: () => render(<Button label={LABEL} tooltip={OTHER} />),
+      cutShows: false,
+      callerOpens: true,
+    },
+  ];
 
-  for (const [kind, content] of [
-    ['repeats the label', LABEL],
-    ['adds a description', 'Saves your draft'],
-  ] as const) {
-    it(`shows the cut label when a caller's Tooltip that ${kind} is turned off`, async () => {
+  for (const {name, content, setup, cutShows, callerOpens} of callerCases) {
+    it(`with ${name}, keyboard focus ${cutShows ? 'shows' : 'does not show'} the cut label`, async () => {
       restore = withOverflow(true);
-      render(
-        <Tooltip content={content} isEnabled={false}>
-          <Button label={LABEL} />
-        </Tooltip>,
-      );
-      const button = screen.getByRole('button', {name: LABEL});
-      await showByFocus(button);
-      const tooltips = screen.getAllByRole('tooltip', {hidden: true});
-      expect(tooltips).toHaveLength(1);
-      expect(tooltips[0]).toHaveTextContent(LABEL);
+      const realMatches = Element.prototype.matches;
+      vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+        this: Element,
+        selector: string,
+      ) {
+        return selector === ':focus-visible'
+          ? true
+          : realMatches.call(this, selector);
+      });
+      setup();
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+      act(() => {
+        screen.getByRole('button', {name: LABEL}).focus();
+      });
+      // The cut-label tooltip loads after focus; give both time to appear.
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 600));
+      });
+      const tooltips = screen.queryAllByRole('tooltip', {hidden: true});
+      const showingLabel = tooltips.filter(el => el.textContent === LABEL);
+      const expectedLabel =
+        (cutShows ? 1 : 0) + (callerOpens && content === LABEL ? 1 : 0);
+      expect(showingLabel).toHaveLength(expectedLabel);
+      expect(tooltips).toHaveLength((cutShows ? 1 : 0) + (callerOpens ? 1 : 0));
     });
   }
-
-  it('lets a describing useTooltip attached through interactionRef take precedence', async () => {
-    restore = withOverflow(true);
-    const realMatches = Element.prototype.matches;
-    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
-      this: Element,
-      selector: string,
-    ) {
-      return selector === ':focus-visible'
-        ? true
-        : realMatches.call(this, selector);
-    });
-    function Hooked() {
-      const tooltip = useTooltip({delay: 0});
-      return (
-        <>
-          <Button
-            ref={tooltip.interactionRef}
-            aria-describedby={tooltip.describedBy || undefined}
-            label={LABEL}
-          />
-          {tooltip.renderTooltip('Saves your draft')}
-        </>
-      );
-    }
-    render(<Hooked />);
-    const button = screen.getByRole('button', {name: LABEL});
-    act(() => {
-      button.focus();
-    });
-    await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 600));
-    });
-    expect(
-      screen
-        .queryAllByRole('tooltip', {hidden: true})
-        .filter(el => el.textContent === LABEL),
-    ).toHaveLength(0);
-  });
-
-  it("shows the cut label when a caller's Tooltip never opens on focus", async () => {
-    restore = withOverflow(true);
-    render(
-      <Tooltip content={LABEL} focusTrigger="never">
-        <Button label={LABEL} />
-      </Tooltip>,
-    );
-    const button = screen.getByRole('button', {name: LABEL});
-    await showByFocus(button);
-    const tooltips = screen.getAllByRole('tooltip', {hidden: true});
-    expect(tooltips).toHaveLength(1);
-    expect(tooltips[0]).toHaveTextContent(LABEL);
-  });
-
-  it("shows the cut label again after a caller's anchored Tooltip unmounts", async () => {
-    restore = withOverflow(true);
-    function Anchored({hasTooltip}: {hasTooltip: boolean}) {
-      const anchorRef = useRef<HTMLButtonElement>(null);
-      return (
-        <>
-          <Button ref={anchorRef} label={LABEL} />
-          {hasTooltip && <Tooltip anchorRef={anchorRef} content={LABEL} />}
-        </>
-      );
-    }
-    const {rerender} = render(<Anchored hasTooltip />);
-    rerender(<Anchored hasTooltip={false} />);
-    await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 0));
-    });
-    const button = screen.getByRole('button', {name: LABEL});
-    await showByFocus(button);
-    const tooltips = screen.getAllByRole('tooltip', {hidden: true});
-    expect(tooltips).toHaveLength(1);
-    expect(tooltips[0]).toHaveTextContent(LABEL);
-  });
 
   it("lets a caller's Tooltip that has already mounted take precedence", async () => {
     restore = withOverflow(true);
