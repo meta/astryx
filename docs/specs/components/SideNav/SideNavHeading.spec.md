@@ -45,7 +45,7 @@ system_specs: []
 | Behavior                | The product identity block at the top of SideNav. Which parts are links and which part opens the menu follows from the `*Href` props and `menu`; in a collapsed rail it is an icon-only link, menu button, or icon with a tooltip. |
 | End-user impact         | Users reach product, suite, and account destinations and a product menu, in both the expanded and the collapsed rail; screen-reader users hear named links, a named trigger, and a named menu.                                     |
 | Builder impact          | None.                                                                                                                                                                                                                              |
-| Compatibility/readiness | Shipping FR5 delays the first hover-open for mouse and pen users; no public API change. Four implementation gaps (see Current-state impact).                                                                                       |
+| Compatibility/readiness | Shipping FR5 delays the first hover-open for mouse and pen users; no public API change. Two implementation gaps (see Current-state impact).                                                                                        |
 | Review checks           | Reject a collapsed icon without a name, a menu popup wrapped in a modal dialog, a heading button inside `role="menu"`, or `headerEndContent` rendered inside the whole-heading link.                                               |
 | Governing rules         | `architecture:public-component-api` INV5; `architecture:interaction-modality`; `family:navigation-destinations`.                                                                                                                   |
 
@@ -79,20 +79,6 @@ Consumer migration instructions belong in consumer docs and release notes.
   heading button repeats the icon and text that stay mounted in the rail's block,
   so that content renders twice. `architecture:component-style-authoring` INV7
   has content render once.
-- **Links in the links-plus-trigger form also open the menu.** The block that
-  holds the links carries the menu's trigger handlers. With touch or the
-  keyboard, activating the heading or suite link both navigates and opens the
-  menu, moving focus to its first item. With a mouse, moving the pointer onto
-  the block opens the menu at once over it, so a click lands on the menu's heading button, with its repeated lines, rather than on the link underneath. Both break FR2's split between
-  the links and the menu trigger.
-- **End content also opens the menu.** In both menu configurations
-  `headerEndContent` renders inside the block that carries the menu's trigger
-  handlers. With touch or the keyboard, activating a control there runs that
-  control and also opens the menu, moving focus to its first item. With a mouse,
-  moving the pointer onto the links or end content opens the menu at once over
-  the whole block, so a click on end content lands on the menu's heading button
-  and the menu reopens under the pointer. A control in end content is the
-  caller's, outside FR2's trigger area.
 
 ## Ownership boundary
 
@@ -186,7 +172,7 @@ map is recorded.
 
 | Contract     | Verification                                                                                                                                                                                                                                                           | Representative states                                                            | Mutation or failure expectation                                                                                                      | Audit section                        |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
-| FR1–FR4, AR1 | `SideNav.test.tsx` SideNavHeading and headerEndContent suites                                                                                                                                                                                                          | Each configuration                                                               | Wrong element, unnamed link, or misplaced end content fails.                                                                         | `audit:SideNavHeading/behavior`      |
+| FR1–FR4, AR1 | `SideNav.test.tsx` SideNavHeading and headerEndContent suites; `SideNavHeading.test.tsx` "menu trigger area"                                                                                                                                                           | Each configuration                                                               | Wrong element, unnamed link, or misplaced end content fails.                                                                         | `audit:SideNavHeading/behavior`      |
 | INV5         | `SideNavHeading.test.tsx` "DOM props"                                                                                                                                                                                                                                  | Each form, expanded and collapsed; the chevron button                            | A prop that misses the root (the link beside end content), or a caller handler that replaces or misses the menu's, fails.            | `audit:SideNavHeading/api`           |
 | FR5          | `SideNav.test.tsx` SideNavHeading hover/click guard suite. Evidence gap: no test of the first-open delay or the hand-off                                                                                                                                               | Hover, click, late click, Escape                                                 | Lost guard or focus return fails.                                                                                                    | `audit:SideNavHeading/behavior`      |
 | FR6, AR2     | `SideNav.test.tsx` menu popover semantics suite; `SideNavHeading.test.tsx` "open menu heading button"                                                                                                                                                                  | Whole trigger; mixed; collapsed                                                  | A dialog wrapper or misplaced menu role fails.                                                                                       | `audit:SideNavHeading/accessibility` |
