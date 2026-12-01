@@ -88,10 +88,9 @@ export function tooltipIdOf(describedBy: string): string {
 }
 
 /**
- * The elements a caller's tooltip opens from, each with whether that tooltip
- * can open on keyboard focus now (turned on, and its focus trigger is not
- * `never`). A Core component's own tooltip of its text (one under
- * `TooltipDescribesContext` `false`) is not recorded.
+ * The elements a caller's tooltip opens from. Each entry says whether that
+ * tooltip can open on keyboard focus now. A Core component's own tooltip of
+ * its text (under `TooltipDescribesContext` `false`) is not recorded.
  */
 const tooltipTriggers = sharedWeakMap<Element, Set<() => boolean>>(
   'tooltip/tooltip-present-interest/tooltip-triggers',
@@ -101,16 +100,16 @@ const tooltipTriggers = sharedWeakMap<Element, Set<() => boolean>>(
 /** Records `element` as a tooltip's trigger until the returned call. */
 export function registerTooltipTrigger(
   element: Element,
-  isEnabled: () => boolean,
+  opensOnFocus: () => boolean,
 ): () => void {
   let entries = tooltipTriggers.get(element);
   if (entries == null) {
     entries = new Set();
     tooltipTriggers.set(element, entries);
   }
-  entries.add(isEnabled);
+  entries.add(opensOnFocus);
   return () => {
-    entries.delete(isEnabled);
+    entries.delete(opensOnFocus);
   };
 }
 
@@ -121,5 +120,5 @@ export function registerTooltipTrigger(
  */
 export function hasTooltipTrigger(element: Element): boolean {
   const entries = tooltipTriggers.get(element);
-  return entries != null && [...entries].some(isEnabled => isEnabled());
+  return entries != null && [...entries].some(opensOnFocus => opensOnFocus());
 }

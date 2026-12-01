@@ -355,9 +355,16 @@ describe('Button label truncation tooltip', () => {
       ];
     }),
     {
-      name: "the Button's own tooltip prop",
+      name: "the Button's own tooltip prop with other text",
       content: OTHER,
       setup: () => render(<Button label={LABEL} tooltip={OTHER} />),
+      cutShows: false,
+      callerOpens: true,
+    },
+    {
+      name: "the Button's own tooltip prop repeating the label",
+      content: LABEL,
+      setup: () => render(<Button label={LABEL} tooltip={LABEL} />),
       cutShows: false,
       callerOpens: true,
     },
