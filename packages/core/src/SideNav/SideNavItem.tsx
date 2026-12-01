@@ -483,7 +483,7 @@ export interface SideNavItemProps extends BaseProps<HTMLElement> {
    *   - `defaultIsCollapsed` — start collapsed (default: false)
    *   - `isCollapsed` + `onCollapsedChange` — controlled mode
    *
-   * @default false
+   * @default true
    */
   collapsible?:
     | boolean

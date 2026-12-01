@@ -104,7 +104,7 @@ export const docs = {
       name: 'collapsible',
       type: 'boolean | { defaultIsCollapsed?: boolean, isCollapsed?: boolean, onCollapsedChange?: (isCollapsed: boolean) => void }',
       description: 'Enables collapse behavior for items with children. Pass true for uncontrolled (starts expanded), or an object for controlled mode.',
-      default: 'false',
+      default: 'true',
     },
     {
       name: 'size',
@@ -184,7 +184,7 @@ export const docsZh = {
       name: 'collapsible',
       type: 'boolean | { defaultIsCollapsed?: boolean, isCollapsed?: boolean, onCollapsedChange?: (isCollapsed: boolean) => void }',
       description: '启用带子项的折叠行为。传 true 为非受控模式（默认展开），或传对象用于受控模式。',
-      default: 'false',
+      default: 'true',
     },
     {
       name: 'size',
