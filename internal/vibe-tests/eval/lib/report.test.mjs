@@ -59,9 +59,7 @@ describe('summarizeRecords', () => {
       summary,
     );
     expect(markdown).toContain('| astryx | 50% |');
-    expect(markdown).toContain(
-      'Environment failures, not failures of the generated UI and not in the pass rates: astryx font (environment: font host unavailable) 1. See records.',
-    );
+    expect(markdown).toContain(FONT_HOST_UNAVAILABLE);
   });
 
   it('gives no pass rate to an arm whose every run failed because of its environment', () => {
@@ -81,8 +79,6 @@ describe('summarizeRecords', () => {
       summary,
     );
     expect(markdown).toContain('| astryx | n/a | n/a | 0/0 |');
-    expect(markdown).toContain(
-      'not in the pass rates: astryx font (environment: font host unavailable) 2. See records.',
-    );
+    expect(markdown).toContain(FONT_HOST_UNAVAILABLE);
   });
 });
