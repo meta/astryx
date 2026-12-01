@@ -42,6 +42,7 @@ import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {useSideNavCollapse} from './SideNavCollapseContext';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {Text} from '../Text/Text';
 import type {LinkComponentType} from '../Link/types';
 import {mergeProps} from '../utils';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
@@ -196,6 +197,16 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     gap: spacingVars['--spacing-1'],
+  },
+  // The box a Link gives its label, for a line that repeats a link as text.
+  linkLineText: {
+    display: 'inline-flex',
+    maxWidth: '100%',
+    alignItems: 'center',
+  },
+  // A long token wraps here as it does in the link's label.
+  linkLineLabel: {
+    minWidth: 0,
   },
   headingLink: {
     textDecoration: 'none',
@@ -737,42 +748,66 @@ export function SideNavHeading({
   const isWholeHeadingLink =
     !!headingHref && !menu && !superheadingHref && !subheadingHref;
 
-  // Render text content with optional inline chevron
-  const renderTextContent = (inlineChevron?: ReactNode) => (
-    <span {...stylex.props(styles.textContainer)}>
-      {superheading &&
-        (hasAnyHref && superheadingHref && menu ? (
-          <Link href={superheadingHref} color="secondary" size="xsm">
-            {superheading}
-          </Link>
-        ) : (
-          <span {...stylex.props(styles.superheading)}>{superheading}</span>
-        ))}
-      <span {...stylex.props(styles.headingRow)}>
-        {hasAnyHref && headingHref && menu ? (
-          <LinkComponent
-            href={headingHref}
-            {...focusOutlineProps.focusVisible(
-              styles.heading,
-              styles.headingLink,
-            )}>
-            {heading}
-          </LinkComponent>
-        ) : (
-          <span {...stylex.props(styles.heading)}>{heading}</span>
-        )}
-        {inlineChevron}
+  // The lines with an href are links only in the block itself. The open
+  // menu's heading button repeats them as text, because a button cannot hold
+  // interactive content. That text keeps the links' type, so the heading
+  // button lines up with the block it covers.
+  const renderTextContent = (
+    inlineChevron?: ReactNode,
+    {linksLines = true}: {linksLines?: boolean} = {},
+  ) => {
+    const isLinked = (href: string | undefined) =>
+      hasAnyHref && !!menu && !!href;
+    const supportingLine = (
+      text: ReactNode,
+      href: string | undefined,
+      lineStyle: typeof styles.superheading,
+    ) => {
+      if (!isLinked(href)) {
+        return <span {...stylex.props(lineStyle)}>{text}</span>;
+      }
+      return linksLines ? (
+        <Link href={href} color="secondary" size="xsm">
+          {text}
+        </Link>
+      ) : (
+        <span {...stylex.props(styles.linkLineText)}>
+          <Text size="xsm" color="secondary" xstyle={styles.linkLineLabel}>
+            {text}
+          </Text>
+        </span>
+      );
+    };
+    return (
+      <span {...stylex.props(styles.textContainer)}>
+        {superheading &&
+          supportingLine(superheading, superheadingHref, styles.superheading)}
+        <span {...stylex.props(styles.headingRow)}>
+          {isLinked(headingHref) && linksLines ? (
+            <LinkComponent
+              href={headingHref}
+              {...focusOutlineProps.focusVisible(
+                styles.heading,
+                styles.headingLink,
+              )}>
+              {heading}
+            </LinkComponent>
+          ) : (
+            <span
+              {...stylex.props(
+                styles.heading,
+                isLinked(headingHref) && styles.headingLink,
+              )}>
+              {heading}
+            </span>
+          )}
+          {inlineChevron}
+        </span>
+        {subheading &&
+          supportingLine(subheading, subheadingHref, styles.subheading)}
       </span>
-      {subheading &&
-        (hasAnyHref && subheadingHref && menu ? (
-          <Link href={subheadingHref} color="secondary" size="xsm">
-            {subheading}
-          </Link>
-        ) : (
-          <span {...stylex.props(styles.subheading)}>{subheading}</span>
-        ))}
-    </span>
-  );
+    );
+  };
 
   const chevronElement = showChevron && (
     <Icon
@@ -789,8 +824,6 @@ export function SideNavHeading({
     </span>
   );
 
-  // Shared popover heading content — uses renderTextContent for consistent
-  // sizing, with flipped chevron inline after the title. Always static (no links).
   const popoverHeadingContent = (
     <button
       type="button"
@@ -805,6 +838,7 @@ export function SideNavHeading({
           color="secondary"
           xstyle={styles.popoverChevron}
         />,
+        {linksLines: false},
       )}
     </button>
   );
