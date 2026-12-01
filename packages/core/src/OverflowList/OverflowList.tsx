@@ -65,9 +65,9 @@ const styles = stylex.create({
     whiteSpace: 'nowrap',
     pointerEvents: 'none',
   },
-  // One box per child, so a child that renders several elements, a
-  // portal, a template or a `display: contents` wrapper still counts as one
-  // item at the width it takes.
+  // Each child gets one box. A child can render several elements, a
+  // portal, a template or a `display: contents` wrapper. The box keeps it
+  // one item at its real width.
   measureItem: {
     display: 'flex',
     alignItems: 'center',
@@ -145,7 +145,7 @@ export interface OverflowListProps extends BaseProps<HTMLDivElement> {
   ref?: React.Ref<HTMLDivElement>;
 
   /**
-   * The items to render. Each child should be a single element.
+   * The items to render. Each child is one item, whatever it renders.
    */
   children: ReactNode;
 
