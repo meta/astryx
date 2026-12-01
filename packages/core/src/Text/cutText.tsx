@@ -15,7 +15,7 @@
 
 import type {RefObject} from 'react';
 import {UndescribedTooltip} from '../Tooltip/Tooltip';
-import {isTooltipDescription} from '../privateAttributes/tooltipDescription.stylex';
+import {hasTooltipTrigger} from '../Tooltip/tooltipPresentInterest';
 
 /** Whether a box clips its content. */
 function overflows(element: Element): boolean {
@@ -81,31 +81,12 @@ function visibleText(root: HTMLElement): string {
 }
 
 /**
- * Whether a caller's tooltip already describes the anchor (a Button's
- * `tooltip` prop or a wrapping Tooltip). Its tooltip replaces this one, so one
- * tooltip shows at one spot.
- */
-function hasCallerTooltip(anchor: HTMLElement): boolean {
-  const ids = anchor.getAttribute('aria-describedby')?.split(/\s+/) ?? [];
-  return ids.some(id => {
-    const described =
-      id === '' ? null : anchor.ownerDocument.getElementById(id);
-    // A tooltip's description is a hidden copy of its text after the
-    // trigger until its layer mounts, then the content inside the layer.
-    return (
-      described != null &&
-      (described.closest('[role="tooltip"]') != null ||
-        isTooltipDescription(described))
-    );
-  });
-}
-
-/**
  * The text keyboard focus on `target` should show for the anchor: the
  * measured element's text (the anchor's own without `measureRef`) when a box
  * cuts it short and focus is inside the anchor; otherwise `null`. With
- * `yieldsToCallerTooltip` (a Button), a caller tooltip that describes the
- * anchor also gives `null`.
+ * `yieldsToCallerTooltip` (a Button), a caller tooltip that opens from the
+ * anchor on keyboard focus also gives `null`, so one tooltip shows at one
+ * spot.
  */
 export function cutTextFor(
   anchorRef: RefObject<HTMLElement | null>,
@@ -121,7 +102,7 @@ export function cutTextFor(
     anchor == null ||
     measured == null ||
     !anchor.contains(target) ||
-    (yieldsToCallerTooltip && hasCallerTooltip(anchor))
+    (yieldsToCallerTooltip && hasTooltipTrigger(anchor))
   ) {
     return null;
   }
