@@ -115,21 +115,17 @@ test('an LTR Popover flips its inline alignment at the edge without flipping abo
   expect(box.top - anchor.bottom).toBeCloseTo(4, 0);
 });
 
-test('a tall Popover fits inside the viewport gutters from its first frame', async ({
+test('a tall Popover shifts only as far as the overflowing edge needs from its first frame', async ({
   page,
 }) => {
-  const viewport = {width: 800, height: 320};
+  const viewport = {width: 800, height: 200};
   await page.setViewportSize(viewport);
-  // There is not enough room above or below this trigger at the inline edge.
-  const {trigger, popover} = await visitPopover(
-    page,
-    'rtl',
-    'alignment:start',
-    {
-      textAlign: 'left',
-      paddingBlockStart: '130px',
-    },
-  );
+  // The aligned box crosses the right gutter, but a centered box would fit.
+  const {trigger, popover} = await visitPopover(page, 'rtl', 'alignment:end', {
+    textAlign: 'left',
+    paddingInlineEnd: '550px',
+    paddingBlockStart: '80px',
+  });
   const anchor = await trigger.evaluate(bounds);
   // Arm the frame read before the click so auto-wait cannot hide a late move.
   const firstFrame = await page.evaluateHandle(() => ({
@@ -164,11 +160,15 @@ test('a tall Popover fits inside the viewport gutters from its first frame', asy
   expect(settled.height).toBeGreaterThan(
     Math.max(anchor.top - gutter, viewport.height - gutter - anchor.bottom),
   );
+  const farEdge = viewport.width - gutter;
+  expect(anchor.left + settled.width).toBeGreaterThan(farEdge);
+  expect((anchor.left + anchor.right + settled.width) / 2).toBeLessThan(
+    farEdge,
+  );
   for (const box of [first, settled]) {
-    expect(box.left).toBeGreaterThanOrEqual(gutter - 0.5);
-    expect(box.right).toBeLessThanOrEqual(viewport.width - gutter + 0.5);
-    expect(box.top).toBeGreaterThanOrEqual(gutter - 0.5);
-    expect(box.bottom).toBeLessThanOrEqual(viewport.height - gutter + 0.5);
+    expect(box.right).toBeCloseTo(farEdge, 0);
+    expect(box.top).toBeCloseTo(gutter, 0);
+    expect(box.bottom).toBeCloseTo(viewport.height - gutter, 0);
     expect(box.width).toBeCloseTo(280, 0);
   }
   expect(first.left).toBeCloseTo(settled.left, 0);

@@ -229,16 +229,19 @@ export function getAnchorClearFallbacks(placement: LayerPlacement): string {
 
 type BlockPlacement = 'above' | 'below';
 
-// Only Firefox's fallback list names these options. A tall layer first fits
-// on the block axis and keeps its inline alignment. It slides on the inline
-// axis only when the aligned box would leave the viewport.
+// A tall layer keeps its anchor alignment if it fits on the inline axis.
+// Otherwise its far edge meets the gutter, not the center of the anchor.
+// The end-aligned option uses flip-inline to mirror the inset and margins.
 function viewportRule(placement: BlockPlacement, shiftInline: boolean): string {
   const block =
     placement === 'below'
       ? `inset-block-start:calc(0px - ${LIFT});align-self:self-end;`
       : `inset-block-end:${LIFT};align-self:self-start;`;
   const name = viewportRuleNames[placement][shiftInline ? 1 : 0];
-  return `@position-try ${name}{${block}${shiftInline ? spanGeometry(placement) : ''}}`;
+  const inline = shiftInline
+    ? `inset-inline-start:auto;inset-inline-end:0;justify-self:self-end;margin-inline-start:0;${inlineGutter('margin-inline-end')}`
+    : '';
+  return `@position-try ${name}{${block}${inline}}`;
 }
 
 /** The slide, beside, fit and viewport rules. */
