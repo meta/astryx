@@ -50,7 +50,7 @@ person sees or can do.
   TypeScript types already reject, such as a missing required prop or a value
   of the wrong declared type (DEC-2). How a component guards its own props at
   runtime, including whether it calls a callback only when present, is decided
-  for each component in its own record (DEC-1). A value that caller code returns at runtime, such as a resolver's result, a plugin object or a callback's return value, is not a prop: it may be checked under FR2 reason 3, and a value that falls back is reported as an FR4 fallback.
+  for each component in its own record (DEC-1). A value that caller code returns at runtime, such as a resolver's result, a plugin object or a callback's return value, is not a prop: it may be checked under FR2 reason 3 and reported under FR4 item 6.
 - **FR2 — A runtime check names one of five reasons.** Shipped code checks a
   value at runtime only when one of these holds:
   1. **Browser capability.** The API or CSS feature is outside Baseline in one
@@ -73,7 +73,7 @@ person sees or can do.
   check for a test environment.
 - **FR4 — Diagnostics report what compiles but harms a person.** A
   development diagnostic exists only for a builder mistake that type checking
-  cannot catch and that changes what a person sees or can do:
+  of the props cannot catch and that changes what a person sees or can do:
   1. **Accessibility** — the values passed leave a control, dialog or image
      without an accessible name, or leave a control out of keyboard reach.
   2. **Composition** — a part is rendered outside the owner it needs, or two
@@ -84,6 +84,10 @@ person sees or can do.
   5. **Fallback** — a runtime value falls back: a date that does not parse, an
      unknown time zone, a missing translation, an unsupported calendar,
      windowing turned off.
+  6. **Caller code output** — a value that caller code returns at runtime,
+     such as a resolver's result, a plugin object or a callback's return
+     value, is outside its contract, and the component ignores or replaces
+     it (FR2 reason 3).
 
   A diagnostic names the component, the prop or value, and the fix, in the
   `Component: message` form, and repeats at most once for each mounted
@@ -125,7 +129,7 @@ person sees or can do.
 | FR1      | A lint ban on development checks of typed props (`devPropError`-style throws, missing-value stand-ins)                                                                                    | a missing required prop, a wrong-typed value                                    | adding such a check fails lint                                         |
 | FR6      | Type-aware lint `@typescript-eslint/no-unnecessary-condition` over Core and RichText source, with a baseline that may only shrink; prop guards that a component record decides are exempt | an optional chain on a non-nullable value, a nullish default that never applies | adding such a condition outside a record-decided prop guard fails lint |
 | FR2, FR3 | Lint of `typeof <api> === 'function'` checks against the list of APIs Baseline in both tiers, generated with the Browser Support rows                                                     | a check of `getAnimations`, `matchMedia`, `requestAnimationFrame`               | a check of a both-tier API fails lint; a check of a newer API passes   |
-| FR4      | Review: a new diagnostic names its FR4 kind in the pull request; CodeBunny flags a diagnostic that repeats a type                                                                         | a missing-name warning, a required-prop warning                                 | a diagnostic for a typed required prop is a review finding             |
+| FR4      | Review: a new diagnostic names its FR4 kind in the pull request; CodeBunny flags a diagnostic that repeats a type                                                                         | a missing-name warning, a malformed resolver result, a required-prop warning    | a diagnostic for a typed required prop is a review finding             |
 | FR5      | A production-build test over every Core component in each supported bundler that searches the bundle for diagnostic messages                                                              | Vite, webpack, esbuild and Next production builds                               | any surviving diagnostic message fails the test                        |
 | FR5      | A unit test that `useDevWarning` schedules no effect when built for production                                                                                                            | production and development builds                                               | an effect in production fails                                          |
 
@@ -156,7 +160,7 @@ the product.
 **Decider:** cixzhang, 2026-11-30
 
 Shipped code avoids defensive checks: a runtime check needs one of the five
-reasons of FR2, a diagnostic is one of the five kinds of FR4, and neither costs
+reasons of FR2, a diagnostic is one of the six kinds of FR4, and neither costs
 a product anything in production.
 
 ## Open questions

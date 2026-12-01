@@ -133,8 +133,10 @@ record is updated alongside that implementation.
   invalid. An invalid `defaultSize` MUST use 250px before normal bounds clamping;
   an invalid `minSize` MUST use 50px; and an invalid `maxSize` MUST use unbounded
   `Infinity`. Explicit `maxSize: Infinity` remains valid.
-  Development MUST warn for every fallback; production MUST use the same fallback
-  without warning. After initialization, an invalid raw value MUST NOT directly
+  Development MUST warn for every fallback from a value the types accept, such
+  as a non-finite or negative number or an out-of-range percentage; a value the
+  types reject falls back without a warning (`spec:AST-143` FR1). Production
+  MUST use the same fallback without warning. After initialization, an invalid raw value MUST NOT directly
   replace a persisted or otherwise legal selected pixel size; a fallback-normalized
   bound may affect that size only through normal clamping.
 
@@ -208,8 +210,8 @@ record is updated alongside that implementation.
   though the callback reported the requested transition.
 - **API6 — Programmatic resize remains pixels.** `resize(size: number)` retains
   its released signature and selects a clamped pixel size. Percentage strings are
-  unsupported and MUST remain a type error; runtime-invalid, negative, or
-  non-finite values warn in development and do not replace the last legal pixel
+  unsupported and MUST remain a type error; a negative or non-finite value warns
+  in development, and no invalid value replaces the last legal pixel
   selection.
 
 ### Invalid configuration behavior
