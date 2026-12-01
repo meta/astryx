@@ -709,6 +709,10 @@ Known verification gaps:
   another keeps its name until a minor renames it under INV9. Outline's
   `offset` is the distance below the top of its scroll root
   (`component:Outline` FR4), not a gap from an anchor.
+- INV3, INV16: DateRangeInput `presentation` defaults to its touch default,
+  `adaptive-bottom-sheet`, not the shipped Popover, and its one adaptive value
+  keeps the `spec:AST-043` family name, not `'adaptive'`
+  (`component:DateRangeInput` DEC-2).
 - INV3: Carousel `hasSnap` takes `boolean | SnapPaging`. Omitted or `false` does
   not snap, `true` is native scroll snap, and a value from `useSnapPaging` is
   snap paging. It is a known deviation from three rules: an `is…` or `has…`
