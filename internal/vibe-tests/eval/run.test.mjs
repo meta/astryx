@@ -112,7 +112,7 @@ describe('sensitiveRootsFor', () => {
 
 describe('recordHarnessError', () => {
   it('keeps the error without its call log, in the record and in the log line', () => {
-    const callLog = '\nCall log:\n  - → GET https://docs.example.com/data?key=FAKE-KEY\n  - cookie: FAKE-COOKIE=fake-value';
+    const callLog = '\nCall log:\n  - → GET https://docs.example.com/data?key=FAKE-KEY\n  - cookie: FAKE-COOKIE=fake-value\n  - authorization: Bearer FAKE-TOKEN';
     const record = {status: 'started'};
     const line = recordHarnessError(record, new Error(`apiRequestContext.get: socket hang up${callLog}`), 'task/arm/r1');
     const text = 'Error: apiRequestContext.get: socket hang up (GET https://docs.example.com/data)';

@@ -10,6 +10,7 @@ import {
   isAllowedRequest,
   isAlreadyHandled,
 } from './grade.mjs';
+import {summarizeRecords} from './report.mjs';
 
 describe('isAllowedRequest', () => {
   const origin = 'http://127.0.0.1:4173/';
@@ -138,7 +139,6 @@ describe('isAlreadyHandled', () => {
 });
 
 const FONT_URL = 'https://fonts.gstatic.com/s/figtree/v1/a.woff2';
-const FONT_HOST_UNAVAILABLE = 'font (environment: font host unavailable)';
 
 // A Playwright call log that lists request headers. No part of it may reach the grade.
 const CALL_LOG =
@@ -454,13 +454,13 @@ describe('gradeWorkspace when Playwright refuses to abort a failed font request'
 });
 
 describe('gradeWorkspace keeps no call log from a request error', () => {
-  it('records each failed font request in the grade and fails it as an environment failure', async () => {
+  it('records each failed font request in the grade as evidence, and the grade keeps its own verdict', async () => {
     const browser = failingFontBrowser(null, {
       fetchError: new Error(`route.fetch: connect ECONNREFUSED${CALL_LOG}`),
     });
     const grade = await gradeWorkspace({...fakeRun(), browser});
-    expect(grade.passed).toBe(false);
-    expect(grade.failure).toBe(FONT_HOST_UNAVAILABLE);
+    expect(grade.passed).toBe(true);
+    expect(grade.failure).toBe(null);
     const failure = {
       url: FONT_URL,
       message:
@@ -567,5 +567,54 @@ describe('gradeWorkspace keeps no call log from a request error', () => {
       },
     ]);
     expectNoCallLog(grade);
+  });
+});
+
+describe('pass rates when the font host is slow', () => {
+  it("leave an arm's pass rate as its runs earned it when half of its pages lose their font", async () => {
+    const failingProbe =
+      "export default () => [['clicks', () => { throw new Error('the button does not answer'); }]];\n";
+    const healthy = () => routingBrowser();
+    const slowFonts = () => failingFontBrowser(null);
+    // Ten runs: two builds fail, and four of the eight pages lose their font.
+    const plans = [
+      {buildFails: true},
+      {buildFails: true},
+      {browser: healthy},
+      {browser: healthy},
+      {browser: healthy},
+      {browser: healthy, probe: failingProbe},
+      {browser: slowFonts},
+      {browser: slowFonts},
+      {browser: slowFonts},
+      {browser: slowFonts, probe: failingProbe},
+    ];
+    const records = [];
+    for (const [rep, plan] of plans.entries()) {
+      const run = fakeRun({probe: plan.probe});
+      if (plan.buildFails) {
+        run.arm.build = [process.execPath, '-e', 'process.exit(1)'];
+      }
+      const grade = await gradeWorkspace({
+        ...run,
+        browser: (plan.browser ?? healthy)(),
+      });
+      records.push({
+        task: 'waits',
+        arm: 'astryx',
+        rep,
+        status: 'graded',
+        passed: grade.passed,
+        failure: grade.failure,
+        grade,
+      });
+    }
+    const summary = summarizeRecords(records, ['astryx'], ['waits'], 0);
+    expect(summary.arms.astryx).toMatchObject({
+      runs: 10,
+      passes: 6,
+      rate: 0.6,
+      fontLosses: 4,
+    });
   });
 });
