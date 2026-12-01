@@ -164,11 +164,14 @@ describe('the Node leg plan', () => {
     expect(mainNearLimitNotice(mainPlan)).toBeNull();
   });
 
-  it("keeps Main's slowest Node leg under twelve minutes with one more test file that has no recorded time", () => {
+  it("keeps Main's slowest Node leg under twelve minutes when a pull request adds three test files with no recorded time", () => {
     // A new test file is booked at the record's 90th percentile until the
     // record refresh measures it, so Main's plan needs that much room.
     const mainFiles = nodeLegFiles(ROOT, {swizzleProofOwnJob: false});
-    const withNew = [...mainFiles, 'packages/cli/test/new-file.test.mjs'];
+    const withNew = [
+      ...mainFiles,
+      ...[1, 2, 3].map(n => `packages/cli/test/new-${n}.test.mjs`),
+    ];
     const mainPlan = planMainNodeLegs(withNew, seconds);
     expect(projectedLegMinutes(mainPlan.longest)).toBeLessThan(12);
   });
@@ -185,9 +188,13 @@ describe('the Node leg plan', () => {
   });
 
   it('gives Main fewer legs only where the slowest file already sets the floor', () => {
-    // Many even files: every leg more shortens the slowest, so the most legs.
+    // Many even files, eight a leg at the most legs: every leg more shortens
+    // the slowest, so the most legs.
     const even = Object.fromEntries(
-      Array.from({length: 96}, (_, i) => [`even${i}.test.mjs`, 100]),
+      Array.from({length: 8 * MAX_MAIN_NODE_LEGS}, (_, i) => [
+        `even${i}.test.mjs`,
+        100,
+      ]),
     );
     expect(planMainNodeLegs(Object.keys(even), even).legs).toBe(
       MAX_MAIN_NODE_LEGS,

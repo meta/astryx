@@ -166,7 +166,7 @@ jobs:
           # A push runs only the fast checks (main-commit, sync-exports,
           # typecheck, test); a dispatched unit run holds every leg: six UI
           # legs and at most twelve Node legs beside the other lanes.
-          peak: ${{ github.event_name == 'push' && 4 || 20 }}
+          peak: ${{ github.event_name == 'push' && 4 || 23 }}
           main: true
           # It waits for room, up to its own job's limit, looking about every
           # four minutes, and never yields to a pull-request run.
