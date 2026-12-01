@@ -25,7 +25,8 @@
  *      dependency to the source entry its Vite alias uses, so `tsc` does not
  *      read missing `dist/` types. Every path it maps must exist. Each
  *      `@astryxdesign/*` import that the app compiles resolves to workspace
- *      source, file subpaths and imports inside package sources included.
+ *      source, file and JSON subpaths and imports inside package sources
+ *      included.
  */
 
 import {afterAll, beforeAll, describe, it, expect, vi} from 'vitest';
@@ -284,8 +285,10 @@ describe('storybook tsconfig.json source paths', () => {
   it('resolves each @astryxdesign import that the app compiles to workspace source, never to dist/', () => {
     // CI builds every package before it type-checks, so a mapping that works
     // only through a package's dist/ passes there. Resolve each import with
-    // the app's own compiler options instead: file subpaths, dependencies the
-    // stories import, and imports inside the package sources the app compiles.
+    // the app's own compiler options instead: file subpaths, JSON subpaths
+    // (the app resolves JSON modules), dependencies the stories import, and
+    // imports inside the package sources the app compiles. The program holds
+    // every file the app compiles, `.cts` and `.mts` files included.
     const parsed = ts.parseJsonConfigFileContent(
       tsconfig.config,
       ts.sys,
@@ -310,7 +313,7 @@ describe('storybook tsconfig.json source paths', () => {
       ).importedFiles) {
         if (
           !specifier.startsWith('@astryxdesign/') ||
-          /\.(css|svg|png|jpe?g|gif|woff2?|json)$/.test(specifier)
+          /\.(css|svg|png|jpe?g|gif|woff2?)$/.test(specifier)
         ) {
           continue;
         }
