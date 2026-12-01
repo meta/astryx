@@ -213,7 +213,8 @@ carries no anatomy-theming map.
   (FR3).
 - **Focused link with no usable destination.** When a focused Link becomes
   enabled with a destination the destination rule rejects, or inside an
-  inherited link role with no `href`, it renders an anchor without `href`. That
+  inherited link role with no `href` and no custom link component, it renders
+  an anchor without `href`. That
   anchor takes focus only when the caller sets `tabIndex`; otherwise focus falls
   to the page (FR5).
 

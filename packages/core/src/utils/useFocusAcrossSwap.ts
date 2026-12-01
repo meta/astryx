@@ -12,12 +12,8 @@
  *   replaces the element, so focus would fall to the page; spec:AST-085 FR4
  *   keeps it on the row.
  *
- * The ref cleanup runs before the old node is removed, so `activeElement` is
- * still readable there. Only a different node replacing a removed one takes
- * focus, and only if focus has fallen to the page: React also detaches and
- * re-attaches the same node (for example when an <Activity> boundary hides and
- * reveals it), and neither case may pull focus back after the person has moved
- * elsewhere.
+ * React can detach and re-attach the same node, as an Activity boundary does.
+ * Focus moves only to a different node, and only when focus fell to the page.
  */
 
 import {useCallback, useEffect, useRef, type Ref} from 'react';

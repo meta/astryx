@@ -821,6 +821,22 @@ describe('Link inherited interactive role', () => {
     expect(link).toHaveAttribute('aria-disabled', 'true');
   });
 
+  it('keeps focus while disabled, and renders an anchor that takes no focus when enabled inside a link-role owner with no href', () => {
+    const fixture = (isDisabled: boolean) => (
+      <InteractiveRoleContext value="link">
+        <Link isDisabled={isDisabled}>Profile</Link>
+      </InteractiveRoleContext>
+    );
+    const {rerender, container} = render(fixture(true));
+    const disabled = screen.getByRole('link', {name: 'Profile'});
+    disabled.focus();
+    expect(disabled).toHaveFocus();
+    rerender(fixture(false));
+    const anchor = container.querySelector('a');
+    expect(anchor).not.toHaveAttribute('href');
+    expect(anchor).not.toHaveAttribute('tabindex');
+  });
+
   it('renders a disabled button for a disabled Link with href inside a button-role owner', () => {
     render(
       <InteractiveRoleContext value="button">
