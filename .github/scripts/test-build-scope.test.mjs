@@ -87,6 +87,21 @@ describe('test-build scope', () => {
     },
   );
 
+  it('reaches the packages the Turbopack contract builds from its own test file', () => {
+    // The contract copies its fixture app by a path from the package root
+    // (path.join(packageDir, '__fixtures__/next-turbopack')); the app imports
+    // Charts and Rich Text.
+    const named = namedPaths(
+      files,
+      read,
+      ['packages/build/src/next.turbopack.test.mjs'],
+      packageDirs,
+    );
+    expect(named).toContain('packages/build/__fixtures__/next-turbopack/');
+    expect(named).toContain('packages/charts/');
+    expect(named).toContain('packages/richtext/');
+  });
+
   it('follows every file the part runs, read from the commands themselves', () => {
     // contracts: the root test:build script.
     const rootScripts = JSON.parse(read('package.json')).scripts;

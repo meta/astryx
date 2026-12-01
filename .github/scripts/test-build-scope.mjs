@@ -11,7 +11,11 @@
  *   runs both parts whatever these lists say.
  */
 
-import {literalPath, resolveRelative} from './lib/repo-paths.mjs';
+import {
+  MODULE_SPECIFIER,
+  literalPath,
+  resolveRelative,
+} from './lib/repo-paths.mjs';
 
 export const TEST_BUILD_PARTS = Object.freeze({
   // `pnpm test:build`: the packed consumer, the Build package's build, the
@@ -70,10 +74,12 @@ export function scopeRegex(part) {
     .join('|')})`;
 }
 
-const SPECIFIER =
-  /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|^\s*import\s+)(['"])([^'"\n]+)\1/gm;
 const LITERAL =
   /(['"`])((?:\.\.?\/)+[^'"`\n]*|(?:packages|internal|apps|scripts|docs|\.github)\/[^'"`\n]*)\1/g;
+// A bare path with a folder (`'__fixtures__/app'`), not one from the
+// repository root, which LITERAL reads.
+const PACKAGE_FOLDER =
+  /(['"`])((?!(?:packages|internal|apps|scripts|docs|\.github)\/)[\w@-][\w@.-]*\/[\w@.\/-]*)\1/g;
 const SEGMENTS =
   /(['"])(packages|internal|apps|scripts)\1\s*,\s*(['"])([\w.@-]+)\3/g;
 
@@ -118,19 +124,28 @@ export function namedPaths(files, read, entries, packageDirs) {
     }
     named.add(`${folder}/`);
   };
+  // A folder of the file's own package (a fixture app the code copies): its
+  // sources are read like imports.
+  const followFolder = folder => {
+    named.add(`${folder}/`);
+    for (const inside of files)
+      if (inside.startsWith(`${folder}/`) && /\.[cm]?[jt]sx?$/.test(inside))
+        reach(inside);
+  };
   const queue = [...entries];
   while (queue.length > 0) {
     const file = queue.shift();
     if (seen.has(file)) continue;
     seen.add(file);
     named.add(file);
+    const own = packageOf(file);
     let source = '';
     try {
       source = read(file);
     } catch {
       continue;
     }
-    for (const [, , specifier] of source.matchAll(SPECIFIER)) {
+    for (const [, specifier] of source.matchAll(MODULE_SPECIFIER)) {
       if (specifier.startsWith('.')) {
         const target = resolveRelative(file, specifier, tracked);
         if (target == null) continue;
@@ -157,14 +172,16 @@ export function namedPaths(files, read, entries, packageDirs) {
       named.add(entry);
       // A script the code runs by its path is read like an import.
       if (tracked.has(bare) && /\.[cm]?[jt]sx?$/.test(bare)) reach(bare);
-      // A folder of the file's own package (a fixture app it copies): its
-      // sources are read like imports.
-      const own = packageOf(file);
       if (directories.has(bare) && own != null && bare.startsWith(`${own}/`))
-        for (const inside of files)
-          if (inside.startsWith(`${bare}/`) && /\.[cm]?[jt]sx?$/.test(inside))
-            reach(inside);
+        followFolder(bare);
     }
+    // A literal that names a folder of the file's own package from the
+    // package root (`path.join(packageDir, '__fixtures__/app')`).
+    if (own != null)
+      for (const [, , literal] of source.matchAll(PACKAGE_FOLDER)) {
+        const folder = `${own}/${literal.replace(/\/$/, '')}`;
+        if (directories.has(folder)) followFolder(folder);
+      }
     for (const [, , first, , second] of source.matchAll(SEGMENTS)) {
       const folder = `${first}/${second}`;
       if (directories.has(folder)) named.add(`${folder}/`);

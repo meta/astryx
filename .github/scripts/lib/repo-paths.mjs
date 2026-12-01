@@ -6,7 +6,7 @@
  *   where code computes the rest.
  * @input A file's repository path, a specifier or literal in it, and the set
  *   of tracked paths.
- * @output resolveRelative() and literalPath().
+ * @output MODULE_SPECIFIER, resolveRelative() and literalPath().
  * @position Shared by fs-guard-tests.mjs (the Vitest change scope) and
  *   test-build-scope.mjs (the test-build parts' completeness test), so both
  *   read imports and literals the same way.
@@ -15,6 +15,13 @@
 import path from 'node:path';
 
 const EXTENSIONS = ['', '.ts', '.tsx', '.mjs', '.js', '.cjs', '.mts', '.cts'];
+
+/**
+ * Every module specifier in source, as group 1: `from`, a bare `import '…'`,
+ * `import()`, `require()`, `vi.importActual()` and `vi.mock()`.
+ */
+export const MODULE_SPECIFIER =
+  /(?:\bfrom|\bimport|\brequire|\bimportActual|\bmock)\s*\(?\s*['"]([^'"]+)['"]/g;
 
 /**
  * The tracked file a relative specifier names, or null. A TypeScript ESM

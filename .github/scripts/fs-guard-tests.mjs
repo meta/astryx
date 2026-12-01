@@ -38,7 +38,11 @@ import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {literalPath, resolveRelative as resolve} from './lib/repo-paths.mjs';
+import {
+  MODULE_SPECIFIER as SPECIFIER,
+  literalPath,
+  resolveRelative as resolve,
+} from './lib/repo-paths.mjs';
 
 const TEST_FILE = /\.test\.(?:tsx?|mjs|cjs|js)$/;
 const FILE_MODULE = String.raw`(?:fs|fs\/promises|fs-extra|child_process|typescript|ts-morph|@babel\/core|esbuild|vite|rollup|eslint|prettier|glob|fast-glob|tinyglobby|globby|execa|cross-spawn)`;
@@ -54,9 +58,6 @@ const READS_FILES = new RegExp(
     String.raw`\bimport\(\s*[^'"\s)]`,
   ].join('|'),
 );
-/** Every module specifier: `from`, a bare `import '…'`, `import()`, `require()`, `vi.importActual()`, `vi.mock()`. */
-const SPECIFIER =
-  /(?:\bfrom|\bimport|\brequire|\bimportActual|\bmock)\s*\(?\s*['"]([^'"]+)['"]/g;
 
 /**
  * The tests whose import closure (relative imports followed) satisfies
