@@ -21,6 +21,7 @@ import {
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/Bar',
   component: Chart,
+  tags: ['autodocs'],
 };
 export default meta;
 
@@ -29,7 +30,7 @@ function CurrencyAxes() {
   return (
     <>
       <ChartAxis position="bottom" />
-      <ChartAxis position="left" tickFormat={currency('$', locale)} />
+      <ChartAxis position="left" formatTick={currency('$', locale)} />
     </>
   );
 }
@@ -41,7 +42,7 @@ function CompactAxes() {
       <ChartAxis position="bottom" />
       <ChartAxis
         position="left"
-        tickFormat={value => compactNumber(value, locale)}
+        formatTick={value => compactNumber(value, locale)}
       />
     </>
   );

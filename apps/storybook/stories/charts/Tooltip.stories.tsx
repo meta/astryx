@@ -50,6 +50,7 @@ const modalLayeringTheme = defineTheme({
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Chrome/Tooltip',
   component: Chart,
+  tags: ['autodocs'],
 };
 export default meta;
 
@@ -73,7 +74,7 @@ function TooltipChart({showLineDots = false}: {showLineDots?: boolean}) {
       axes={
         <>
           <ChartAxis position="bottom" />
-          <ChartAxis position="left" tickFormat={currency('$', locale)} />
+          <ChartAxis position="left" formatTick={currency('$', locale)} />
         </>
       }
       height={320}
@@ -327,6 +328,9 @@ function ModalLayeringFixture() {
  * portal hidden behind the dialog.
  */
 export const ModalLayering: StoryObj = {
+  // The fixture opens a native modal on mount. On the Docs page that modal
+  // would cover the page and make the other stories inert.
+  tags: ['!autodocs'],
   render: () => <ModalLayeringFixture />,
   play: async ({canvasElement}) => {
     const dialog = canvasElement.querySelector('dialog');

@@ -15,6 +15,7 @@ import {subscriberGrowthData, visitsByDeviceData} from './_data';
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/Area',
   component: Chart,
+  tags: ['autodocs'],
 };
 export default meta;
 
@@ -25,7 +26,7 @@ function CompactAxes() {
       <ChartAxis position="bottom" />
       <ChartAxis
         position="left"
-        tickFormat={value => compactNumber(value, locale)}
+        formatTick={value => compactNumber(value, locale)}
       />
     </>
   );
