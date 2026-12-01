@@ -157,29 +157,6 @@ export const focusOutlineStyles = stylex.create({
     },
   },
   /**
-   * Like {@link focusOutlineStyles.focusWithinFirstChild}, but for the
-   * element's LAST child: for a wrapper whose primary control follows its
-   * label, as a sortable Table header's Sort button follows the column label.
-   */
-  focusWithinLastChild: {
-    outlineWidth: {
-      default: '0',
-      ':has(> :last-child:focus-visible)': focusOutlineLonghands.outlineWidth,
-    },
-    outlineStyle: {
-      default: 'none',
-      ':has(> :last-child:focus-visible)': focusOutlineLonghands.outlineStyle,
-    },
-    outlineColor: {
-      default: null,
-      ':has(> :last-child:focus-visible)': focusOutlineLonghands.outlineColor,
-    },
-    outlineOffset: {
-      default: '0',
-      ':has(> :last-child:focus-visible)': FOCUS_OUTLINE_OFFSET,
-    },
-  },
-  /**
    * Like {@link focusOutlineStyles.focusWithin}, but only for a direct child
    * with `role="combobox"`: for a control box that paints the ring for its
    * combobox trigger while sibling controls inside it (a status info-tip, a
@@ -266,9 +243,6 @@ export const focusOutlineProps = {
   focusWithin: makeFocusOutlineProps(focusOutlineStyles.focusWithin),
   focusWithinFirstChild: makeFocusOutlineProps(
     focusOutlineStyles.focusWithinFirstChild,
-  ),
-  focusWithinLastChild: makeFocusOutlineProps(
-    focusOutlineStyles.focusWithinLastChild,
   ),
   suppressed: makeFocusOutlineProps(focusOutlineStyles.suppressed),
   publishFocusVisibleVars: makeFocusOutlineProps(

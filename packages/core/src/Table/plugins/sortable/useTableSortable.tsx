@@ -19,6 +19,10 @@ import {useId, useRef, useMemo, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars, spacingVars, radiusVars} from '../../../theme/tokens.stylex';
 import {focusOutlineProps} from '../../../utils/focusOutline.stylex';
+import {
+  focusOwnerProps,
+  focusWithinOwner,
+} from '../../../privateAttributes/focusOwner.stylex';
 import {Icon} from '../../../Icon';
 import {ComponentIcon} from '../../../Icon/ComponentIcon';
 import {resolveContextActions} from '../../tableContextMenu';
@@ -139,8 +143,8 @@ const sortStyles = stylex.create({
     },
   },
   // The label and the Sort button, side by side. The row draws the Sort
-  // button's focus ring, so the ring takes the whole label. The button is the
-  // row's last child for that ring.
+  // button's focus ring (the private focus-owner ring), so the ring takes the
+  // whole label.
   row: {
     display: 'flex',
     alignItems: 'center',
@@ -360,7 +364,8 @@ function SortHeaderButton<T extends Record<string, unknown>>({
 
   return (
     <div
-      {...focusOutlineProps.focusWithinLastChild(
+      {...stylex.props(
+        focusWithinOwner,
         sortStyles.row,
         column.align === 'end'
           ? sortStyles.rowAlignEnd
@@ -382,6 +387,7 @@ function SortHeaderButton<T extends Record<string, unknown>>({
       <button
         ref={buttonRef}
         type="button"
+        {...focusOwnerProps}
         {...focusOutlineProps.suppressed(sortStyles.button)}
         aria-labelledby={labelId}
         aria-describedby={rank != null ? `${actionId} ${priorityId}` : actionId}
