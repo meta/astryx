@@ -38,6 +38,11 @@ import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {
+  MODULE_SPECIFIER as SPECIFIER,
+  literalPath,
+  resolveRelative as resolve,
+} from './lib/repo-paths.mjs';
 
 const TEST_FILE = /\.test\.(?:tsx?|mjs|cjs|js)$/;
 const FILE_MODULE = String.raw`(?:fs|fs\/promises|fs-extra|child_process|typescript|ts-morph|@babel\/core|esbuild|vite|rollup|eslint|prettier|glob|fast-glob|tinyglobby|globby|execa|cross-spawn)`;
@@ -53,29 +58,6 @@ const READS_FILES = new RegExp(
     String.raw`\bimport\(\s*[^'"\s)]`,
   ].join('|'),
 );
-/** Every module specifier: `from`, a bare `import '…'`, `import()`, `require()`, `vi.importActual()`, `vi.mock()`. */
-const SPECIFIER =
-  /(?:\bfrom|\bimport|\brequire|\bimportActual|\bmock)\s*\(?\s*['"]([^'"]+)['"]/g;
-const EXTENSIONS = ['', '.ts', '.tsx', '.mjs', '.js', '.cjs', '.mts', '.cts'];
-
-/** Resolves a relative specifier to a tracked file, or null. */
-function resolve(from, specifier, tracked) {
-  const base = path.posix.normalize(
-    path.posix.join(path.posix.dirname(from), specifier),
-  );
-  // TypeScript ESM imports name the emitted `.js`; the source is `.ts`.
-  const stems = [base, base.replace(/\.(?:m|c)?js$/, '')];
-  for (const stem of stems) {
-    for (const extension of EXTENSIONS) {
-      if (tracked.has(stem + extension)) return stem + extension;
-    }
-    for (const extension of EXTENSIONS.slice(1)) {
-      if (tracked.has(`${stem}/index${extension}`))
-        return `${stem}/index${extension}`;
-    }
-  }
-  return null;
-}
 
 /**
  * The tests whose import closure (relative imports followed) satisfies
@@ -271,11 +253,7 @@ function recordPathsIn(file, source, isPath) {
   const counts = root => root !== 'packages/themes/' || namesSpecFile;
   for (const [, , literal] of body.matchAll(RECORD_LITERAL)) {
     // Code or a glob computes the rest: keep the fixed part.
-    const fixed = literal.split(/\$\{|[*?[{]/)[0];
-    // A relative literal starts with ./ or ../; `.github/…` is not one.
-    const joined = /^\.\.?\//.test(fixed)
-      ? path.posix.normalize(path.posix.join(path.posix.dirname(file), fixed))
-      : fixed;
+    const {joined} = literalPath(file, literal);
     const root = RECORD_ROOTS.find(
       prefix => joined === prefix.slice(0, -1) || joined.startsWith(prefix),
     );
