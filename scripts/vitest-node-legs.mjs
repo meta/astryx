@@ -76,9 +76,10 @@ export const LEG_BUDGET_SECONDS =
 // The most Node legs Main's unit run starts (spec:AST-030 FR22, DEC-17). Main
 // runs about once an hour, so it may hold more of the ceiling to finish inside
 // its legs' limit: on the recorded suite with the swizzle proof's slices,
-// twelve legs keep the slowest under about eleven minutes on a runner 1.28
-// times slower than measured, where eight legs reach the fifteen-minute limit.
-export const MAX_MAIN_NODE_LEGS = 12;
+// fifteen legs keep the slowest at about ten minutes on a runner 1.28 times
+// slower than measured, where twelve legs reach twelve minutes and leave no
+// room for a new test file with no recorded time.
+export const MAX_MAIN_NODE_LEGS = 15;
 
 // The most Node legs a pull request's run starts: as many as Main's, so a
 // suite that grows past one count of legs takes more legs instead of failing

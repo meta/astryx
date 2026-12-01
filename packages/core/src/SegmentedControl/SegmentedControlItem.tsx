@@ -13,6 +13,7 @@
  * - /packages/core/src/SegmentedControl/SegmentedControl.doc.mjs
  * - /packages/core/src/SegmentedControl/index.ts
  * - /packages/core/src/SegmentedControl/SegmentedControl.test.tsx
+ * - /packages/core/src/SegmentedControl/SegmentedControlItem.test.tsx
  * - /packages/cli/assets/templates/blocks/components/SegmentedControl/ (showcase blocks)
  */
 
@@ -41,6 +42,7 @@ import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {isRenderable} from '../utils/isRenderable';
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {useTouchHitArea} from '../utils/touchHitArea';
 import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {cutTextDirection, truncatedTextStyles} from '../utils/textDirection';
@@ -192,7 +194,7 @@ const iconSizeStyles = stylex.create({
 });
 
 /**
- * Individual segment item within an SegmentedControl.
+ * Individual segment item within a SegmentedControl.
  * Renders as a radio button with visual segment styling.
  *
  * @example
@@ -209,6 +211,8 @@ export function SegmentedControlItem({
   isDisabled = false,
   onClick: onClickProp,
   xstyle,
+  className,
+  style,
   'aria-describedby': ariaDescribedByProp,
   ...rest
 }: SegmentedControlItemProps) {
@@ -245,7 +249,7 @@ export function SegmentedControlItem({
   return (
     <button
       ref={segmentRef}
-      {...rest}
+      {...withholdCallerHandlers(rest, isItemDisabled)}
       type="button"
       role="radio"
       aria-checked={isSelected}
@@ -285,6 +289,8 @@ export function SegmentedControlItem({
           ctx.isTouchPresentation === true && styles.touchPresentation,
           xstyle,
         ),
+        className,
+        style,
       )}>
       {iconElement}
       {!isLabelHidden && (

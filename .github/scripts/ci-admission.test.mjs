@@ -61,6 +61,11 @@ const WIDEN_MARKER =
 // The Node leg plan room makes, from the record and files at this commit.
 const nodePlan = planNodeLegs(nodeLegFiles(), readDurations());
 const CEILING = Number(/const CI_CEILING = (\d+);/.exec(counter)[1]);
+// The ceiling the incident replays below were recorded and calibrated at
+// (the 11/01 ceiling). Each replay's load just fits or just misses it, so the
+// action script runs those replays against it; the tests that name
+// `ceiling: CEILING` run against the shipped ceiling.
+const REPLAY_CEILING = 90;
 const needsOf = job => [job.needs ?? []].flat();
 const stepOf = job => job.steps.find(step => step.name === STEP);
 const estimateOf = workflow =>
@@ -876,6 +881,7 @@ describe('ci admission', () => {
     wide = '',
     labelers = {},
     permissions = {},
+    ceiling = REPLAY_CEILING,
   } = {}) {
     vi.useFakeTimers({now: NOW});
     vi.spyOn(Math, 'random').mockReturnValue(random);
@@ -988,9 +994,11 @@ describe('ci admission', () => {
       script.replaceAll('await import(', 'await importModule('),
     )(github, context, core, async specifier => {
       if (specifier === 'node:url') return preloaded['node:url'];
-      return specifier.includes('run-labels')
-        ? preloaded.runLabels
-        : preloaded.count;
+      if (specifier.includes('run-labels')) return preloaded.runLabels;
+      // Incident replays calibrated at the 11/01 ceiling run at it.
+      return ceiling === CEILING
+        ? preloaded.count
+        : {...preloaded.count, CI_CEILING: ceiling};
     });
     // Observed here; `await done` below still rethrows a failure.
     done.catch(() => {});
@@ -999,10 +1007,35 @@ describe('ci admission', () => {
     return {...logs, looks, calls, lookTimes, outputs};
   }
 
+  it('holds CI to 120 concurrent jobs', async () => {
+    expect(CEILING).toBe(120);
+    expect(preloaded.count.CI_CEILING).toBe(120);
+    // Small workflows at their floor (18) and 82 live jobs: 100 other jobs.
+    // A run of 20 fits exactly at the ceiling.
+    const fits = await admit({
+      active: [admittedRun(10, 82)],
+      peak: 20,
+      ceiling: CEILING,
+    });
+    expect(fits.looks).toBe(1);
+    expect(fits.info.at(-2)).toContain('about 100 other jobs + 20 <= 120');
+    // One more job leaves no room: 101 + 20 = 121 waits.
+    const over = await admit({
+      active: [admittedRun(10, 83)],
+      peak: 20,
+      ceiling: CEILING,
+      maxWait: 12,
+      maxLooks: 2,
+    });
+    expect(over.looks).toBeGreaterThan(1);
+    expect(over.info).toContain('Waiting for room: about 101 other jobs + 20.');
+  });
+
   it('agrees with a capacity tool on a full queue: the same count, and no room for either', async () => {
-    // Six pull-request runs at 12 live jobs, one waiting, and small
-    // workflows: 72 + 1 + 18 = 91 other jobs, no room for a run of 16.
-    const active = [...prs(6, 12), waitingRun(40), ...slims(3)];
+    // Six pull-request runs at 15 live jobs, one waiting, and small
+    // workflows: 90 + 1 + 18 = 109 other jobs, no room for a run of 16 under
+    // the shipped ceiling, which both readings use.
+    const active = [...prs(6, 15), waitingRun(40), ...slims(3)];
     // The tool's reading: the shared count as a command, through a stub `gh`
     // that answers from the same runs.
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-agree-'));
@@ -1044,7 +1077,13 @@ describe('ci admission', () => {
       expect(tool.status, tool.stderr).toBe(0);
       const reading = JSON.parse(tool.stdout);
       // Admission's first look on the same runs.
-      const result = await admit({active, peak: 16, maxWait: 12, maxLooks: 2});
+      const result = await admit({
+        active,
+        peak: 16,
+        maxWait: 12,
+        maxLooks: 2,
+        ceiling: CEILING,
+      });
       const look = result.info.find(line =>
         line.startsWith('Waiting for room: about '),
       );
