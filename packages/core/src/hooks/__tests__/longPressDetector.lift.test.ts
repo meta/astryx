@@ -7,10 +7,14 @@ import {
   type LongPressTouchEvent,
 } from '../longPressDetector';
 
-/** A touch event the detector reads, with the lift's cancel recorded. */
+/**
+ * A touch event the detector reads, with the lift's cancel recorded. `id`
+ * names a finger; `ended` lists the fingers a lift ends.
+ */
 function touch(
   timeStamp: number,
-  points: ReadonlyArray<{x: number; y: number}>,
+  points: ReadonlyArray<{x: number; y: number; id?: number}>,
+  ended?: ReadonlyArray<number>,
 ): {event: LongPressTouchEvent; prevented: () => boolean} {
   let prevented = false;
   const event = {
@@ -19,7 +23,14 @@ function touch(
       prevented = true;
     },
     timeStamp,
-    touches: points.map(point => ({clientX: point.x, clientY: point.y})),
+    touches: points.map(point => ({
+      clientX: point.x,
+      clientY: point.y,
+      identifier: point.id,
+    })),
+    ...(ended == null
+      ? {}
+      : {changedTouches: ended.map(identifier => ({identifier}))}),
   };
   return {event, prevented: () => prevented};
 }
@@ -119,5 +130,39 @@ describe('createLongPressDetector: the lift of a press that fired', () => {
     };
     detector.touchEnd(cancel);
     expect(cancel.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it("leaves a disabled detector's tap alone after a fired press whose lift it never saw", () => {
+    const onLongPress = vi.fn();
+    const detector = createLongPressDetector({onLongPress});
+    detector.touchStart(touch(0, [{x: 10, y: 10, id: 1}]).event);
+    vi.advanceTimersByTime(500);
+    expect(onLongPress).toHaveBeenCalledTimes(1);
+    // Finger 1's lift never reaches the detector. Then the detector is off,
+    // and its handlers are inert.
+    detector.setOptions({onLongPress, disabled: true});
+    detector.touchStart(touch(1_000, [{x: 10, y: 10, id: 2}]).event);
+    const tap = touch(1_100, [], [2]);
+    detector.touchEnd(tap.event);
+    expect(tap.prevented()).toBe(false);
+  });
+
+  it('leaves the lift of a second finger alone, and cancels the lift of the finger that fired', () => {
+    const onLongPress = vi.fn();
+    const detector = createLongPressDetector({onLongPress});
+    detector.touchStart(touch(0, [{x: 10, y: 10, id: 1}]).event);
+    vi.advanceTimersByTime(500);
+    expect(onLongPress).toHaveBeenCalledTimes(1);
+    const both = [
+      {x: 10, y: 10, id: 1},
+      {x: 40, y: 40, id: 2},
+    ];
+    detector.touchStart(touch(600, both).event);
+    const second = touch(700, [{x: 10, y: 10, id: 1}], [2]);
+    detector.touchEnd(second.event);
+    expect(second.prevented()).toBe(false);
+    const lift = touch(800, [], [1]);
+    detector.touchEnd(lift.event);
+    expect(lift.prevented()).toBe(true);
   });
 });
