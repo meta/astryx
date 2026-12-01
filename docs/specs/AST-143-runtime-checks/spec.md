@@ -22,9 +22,9 @@ affects_consumer_docs: [useDevWarning, browser-support]
 
 ## Intent
 
-People build with Astryx in TypeScript. Astryx Core and RichText trust their
-type contract: shipped code does not re-check at runtime what the types already
-guarantee, and a production build carries no development diagnostics. Runtime
+People build with Astryx in TypeScript. Astryx Core and RichText add no
+development check for a mistake their types already reject, and a production
+build carries no development diagnostics. Runtime
 checks stay only where a type cannot speak: a browser that lacks a feature,
 server rendering, code and systems Astryx does not own, data a person types or
 a server sends, and the few builder mistakes that compile but change what a
@@ -32,8 +32,8 @@ person sees or can do.
 
 ## Non-goals
 
-- JavaScript callers that bypass the type contract. They get no runtime
-  guarantees (DEC-2).
+- JavaScript callers that bypass the type contract. They get no development
+  checks for that misuse (DEC-2).
 - The public exports `devWarn`, `devError`, `warnOnce`, `formatDevMessage` and
   `useDevWarning` keep their names and signatures; this spec changes where Core
   uses them and what they cost in production.
@@ -45,13 +45,12 @@ person sees or can do.
 
 ## Requirements
 
-- **FR1 — The type is the contract.** Core and RichText do not test at
-  runtime whether a typed prop, option or argument was passed or has its
-  declared type: no presence check, `typeof`, `Array.isArray` or shape check of
-  a typed value, and no stand-in for a missing required value. A typed value
-  that is wrong fails where the code first uses it (DEC-2). Whether a callback
-  prop is required, and so whether the component calls it only when present,
-  is decided for each component in its own record (DEC-1).
+- **FR1 — No development check repeats a type.** Core and RichText add no
+  development-only check, warning, throw or stand-in for misuse that their
+  TypeScript types already reject, such as a missing required prop or a value
+  of the wrong declared type (DEC-2). How a component guards its own props at
+  runtime, including whether it calls a callback only when present, is decided
+  for each component in its own record (DEC-1).
 - **FR2 — A runtime check names one of five reasons.** Shipped code checks a
   value at runtime only when one of these holds:
   1. **Browser capability.** The API or CSS feature is outside Baseline in one
@@ -101,7 +100,8 @@ person sees or can do.
 - **FR6 — A runtime check that a type makes impossible is a defect.** A
   condition, optional chain or nullish default that the declared types make
   always true, always false or never used is removed, unless FR2 names its
-  reason.
+  reason. A component's guards on its own props follow its record instead
+  (DEC-1).
 
 ### Platform support
 
@@ -121,13 +121,14 @@ person sees or can do.
 
 ## Verification
 
-| Contract | Verification                                                                                                                                                                   | Representative states                                                                                | Mutation or failure expectation                                      |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| FR1, FR6 | Type-aware lint `@typescript-eslint/no-unnecessary-condition` over Core and RichText source, with a baseline that may only shrink; a lint ban on runtime checks of typed props | a guarded required callback, a `typeof` check of a typed prop, an optional chain on a required value | adding such a check fails lint                                       |
-| FR2, FR3 | Lint of `typeof <api> === 'function'` checks against the list of APIs Baseline in both tiers, generated with the Browser Support rows                                          | a check of `getAnimations`, `matchMedia`, `requestAnimationFrame`                                    | a check of a both-tier API fails lint; a check of a newer API passes |
-| FR4      | Review: a new diagnostic names its FR4 kind in the pull request; CodeBunny flags a diagnostic that repeats a type                                                              | a missing-name warning, a required-prop warning                                                      | a diagnostic for a typed required prop is a review finding           |
-| FR5      | A production-build test over every Core component in each supported bundler that searches the bundle for diagnostic messages                                                   | Vite, webpack, esbuild and Next production builds                                                    | any surviving diagnostic message fails the test                      |
-| FR5      | A unit test that `useDevWarning` schedules no effect when built for production                                                                                                 | production and development builds                                                                    | an effect in production fails                                        |
+| Contract | Verification                                                                                                                                                                              | Representative states                                                           | Mutation or failure expectation                                        |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| FR1      | A lint ban on development checks of typed props (`devPropError`-style throws, missing-value stand-ins)                                                                                    | a missing required prop, a wrong-typed value                                    | adding such a check fails lint                                         |
+| FR6      | Type-aware lint `@typescript-eslint/no-unnecessary-condition` over Core and RichText source, with a baseline that may only shrink; prop guards that a component record decides are exempt | an optional chain on a non-nullable value, a nullish default that never applies | adding such a condition outside a record-decided prop guard fails lint |
+| FR2, FR3 | Lint of `typeof <api> === 'function'` checks against the list of APIs Baseline in both tiers, generated with the Browser Support rows                                                     | a check of `getAnimations`, `matchMedia`, `requestAnimationFrame`               | a check of a both-tier API fails lint; a check of a newer API passes   |
+| FR4      | Review: a new diagnostic names its FR4 kind in the pull request; CodeBunny flags a diagnostic that repeats a type                                                                         | a missing-name warning, a required-prop warning                                 | a diagnostic for a typed required prop is a review finding             |
+| FR5      | A production-build test over every Core component in each supported bundler that searches the bundle for diagnostic messages                                                              | Vite, webpack, esbuild and Next production builds                               | any surviving diagnostic message fails the test                        |
+| FR5      | A unit test that `useDevWarning` schedules no effect when built for production                                                                                                            | production and development builds                                               | an effect in production fails                                          |
 
 ## Decision log
 
@@ -146,8 +147,9 @@ spec does not add a Core-wide callback rule.
 **Decider:** cixzhang, 2026-11-30
 
 The owner said: "If it's an agent thing it should be using typescript and
-there's no expectations for js." Runtime checks for JavaScript callers who skip
-the type contract are not part of the product.
+there's no expectations for js." Development checks for misuse that the types
+already reject, written for JavaScript callers who skip them, are not part of
+the product.
 
 ### DEC-3 — Runtime checks need a named reason, and diagnostics stay out of production
 
