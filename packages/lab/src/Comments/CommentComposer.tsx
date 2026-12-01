@@ -604,8 +604,9 @@ export function CommentComposerBase({
       )}
       onClick={event => {
         onRootClick?.(event);
-        // In a thread, a press on the composer's empty space would otherwise
-        // reach the thread and collapse it.
+        // Inside a thread, the click stays in the composer. A press on a
+        // reply composer's empty space would otherwise reach the thread and
+        // collapse it.
         if (isInThread) {
           event.stopPropagation();
         }
