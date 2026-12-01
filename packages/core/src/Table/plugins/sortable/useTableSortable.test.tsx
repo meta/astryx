@@ -1061,6 +1061,27 @@ describe('useTableSortable — the Sort button and its clickable header', () => 
     expect(cell).not.toHaveAttribute('aria-sort');
   });
 
+  it('names each Sort button by its own column when two columns share a sort key', async () => {
+    function SharedKeyTable() {
+      const [sort, setSort] = useState<TableSortState>([]);
+      const sortable = useTableSortable<Row>({sort, onSortChange: setSort});
+      const columns: TableColumn<Row>[] = [
+        {key: 'name', header: 'Name', sortable: {sortKey: 'person'}},
+        {key: 'age', header: 'Age', sortable: {sortKey: 'person'}},
+      ];
+      return <Table data={rows} columns={columns} plugins={{sortable}} />;
+    }
+    const user = userEvent.setup();
+    render(<SharedKeyTable />);
+    expect(screen.getByRole('button', {name: 'Name'})).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'Age'})).toBeInTheDocument();
+    expect(headerCell('Age')).toBeInTheDocument();
+    // A click in the second column's cell presses that column's button.
+    fireEvent.pointerDown(headerCell('Age'));
+    await user.click(screen.getByText('Age'));
+    expect(headerCell('Age')).toHaveAttribute('aria-sort', 'ascending');
+  });
+
   it('does not warn for a header that holds its own control', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     render(<SortableTable nameHeader={legendHeader} />);

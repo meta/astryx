@@ -483,10 +483,11 @@ export function useTableSortable<
 
         const cfg = configRef.current;
         const entry = cfg.sort.find(e => e.sortKey === sortKey);
-        let labelId = labelIds.get(sortKey);
+        // Keyed by column: two columns may share a sort key.
+        let labelId = labelIds.get(column.key);
         if (labelId == null) {
           labelId = `${idBase}-label-${labelIds.size}`;
-          labelIds.set(sortKey, labelId);
+          labelIds.set(column.key, labelId);
         }
         const htmlProps = props.htmlProps;
         // A resize drag that ends inside the cell clicks the cell. It is not a
@@ -508,14 +509,14 @@ export function useTableSortable<
             return;
           }
           pressedCellRef.current = event.currentTarget;
-          pressedButtonRef.current = sortButtons.get(sortKey) ?? null;
+          pressedButtonRef.current = sortButtons.get(column.key) ?? null;
           cellClick(event);
         };
         const setSortButton = (button: HTMLButtonElement | null) => {
           if (button == null) {
-            sortButtons.delete(sortKey);
+            sortButtons.delete(column.key);
           } else {
-            sortButtons.set(sortKey, button);
+            sortButtons.set(column.key, button);
           }
         };
 
