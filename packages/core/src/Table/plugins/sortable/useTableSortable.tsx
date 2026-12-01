@@ -499,7 +499,7 @@ export function useTableSortable<
           htmlProps.onPointerDownCapture?.(event);
           pressStartsOnHandleRef.current =
             event.target instanceof Element &&
-            event.target.closest('[role="separator"]') != null;
+            event.target.closest('[data-resize-handle]') != null;
         };
         const handleCellClick = (
           event: React.MouseEvent<HTMLTableCellElement>,

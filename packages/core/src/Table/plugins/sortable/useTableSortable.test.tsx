@@ -16,6 +16,7 @@ import {InternationalizationProvider} from '../../../i18n';
 import type {TableColumn} from '../../types';
 import {useTableSortable, type TableSortState} from './useTableSortable';
 import {useTableColumnResize} from '../columnResize/useTableColumnResize';
+import {Divider} from '../../../Divider/Divider';
 import type {ComponentIconMap} from '../../../Icon/index';
 import {defineTheme} from '../../../theme/defineTheme';
 import {Theme} from '../../../theme/Theme';
@@ -1080,6 +1081,23 @@ describe('useTableSortable — the Sort button and its clickable header', () => 
     fireEvent.pointerDown(headerCell('Age'));
     await user.click(screen.getByText('Age'));
     expect(headerCell('Age')).toHaveAttribute('aria-sort', 'ascending');
+  });
+
+  it('sorts on a press that starts on a divider inside the header', () => {
+    render(
+      <SortableTable
+        nameHeader={
+          <span>
+            Name <Divider orientation="vertical" />
+          </span>
+        }
+      />,
+    );
+    const cell = headerCell('Name');
+    const divider = within(cell).getByRole('separator');
+    fireEvent.pointerDown(divider);
+    fireEvent.click(divider);
+    expect(cell).toHaveAttribute('aria-sort', 'ascending');
   });
 
   it('does not warn for a header that holds its own control', () => {
