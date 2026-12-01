@@ -1160,15 +1160,7 @@ describe('items that render more than one element', () => {
     const onOverflowChange = vi.fn();
     // Each child renders its control and two zero-width elements, as an
     // IconButton with a tooltip does (its template and hidden layer).
-    const items = ['A', 'B', 'C', 'D'].map(label => (
-      <>
-        <button type="button" data-w="28">
-          {label}
-        </button>
-        <template />
-        <div hidden />
-      </>
-    ));
+    const labels = ['A', 'B', 'C', 'D'];
     await renderMeasured(
       <OverflowList
         data-testid="ov"
@@ -1177,14 +1169,20 @@ describe('items that render more than one element', () => {
         collapseFrom="end"
         overflowRenderer={indicator('+', 20)}
         onOverflowChange={onOverflowChange}>
-        {items.map((item, index) => (
-          <Fragment key={index}>{item}</Fragment>
+        {labels.map(label => (
+          <Fragment key={label}>
+            <button type="button" data-w="28">
+              {label}
+            </button>
+            <template />
+            <div hidden />
+          </Fragment>
         ))}
       </OverflowList>,
     );
-    expect(measureContainer().children).toHaveLength(items.length + 1);
     expect(onOverflowChange).toHaveBeenCalled();
     expect(indicesOf(onOverflowChange)).toEqual([2, 3]);
     expect(within(visibleContainer()).getAllByRole('button')).toHaveLength(2);
+    expect(measureContainer().children).toHaveLength(labels.length + 1);
   });
 });
