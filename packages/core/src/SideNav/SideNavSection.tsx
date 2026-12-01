@@ -152,6 +152,7 @@ export function SideNavSection({
   const {isCollapsed} = useSideNavCollapse();
   const id = useId();
   const titleId = `${id}-title`;
+  const shouldHideHeader = isHeaderHidden || isCollapsed;
 
   const headerContent = (
     <>
@@ -162,12 +163,17 @@ export function SideNavSection({
         {subtitle && <span {...stylex.props(styles.subtitle)}>{subtitle}</span>}
       </span>
       {isRenderable(endContent) && (
-        <span {...stylex.props(styles.endContent)}>{endContent}</span>
+        // A clipped header must not hold a control that Tab can reach or a
+        // screen reader can find (WCAG 2.4.7).
+        <span
+          inert={shouldHideHeader || undefined}
+          aria-hidden={shouldHideHeader || undefined}
+          {...stylex.props(styles.endContent)}>
+          {endContent}
+        </span>
       )}
     </>
   );
-
-  const shouldHideHeader = isHeaderHidden || isCollapsed;
 
   return (
     <div

@@ -4957,3 +4957,55 @@ describe('SideNav keeps its items mounted across a collapse (FR6)', () => {
     },
   );
 });
+
+describe('SideNavSection end content while the header is hidden', () => {
+  function Sections({
+    isHeaderHidden = false,
+    isCollapsed = false,
+  }: {
+    isHeaderHidden?: boolean;
+    isCollapsed?: boolean;
+  }) {
+    return (
+      <SideNav
+        collapsible={{
+          isCollapsed,
+          onCollapsedChange: () => {},
+          hasButton: false,
+        }}>
+        <SideNavSection
+          title="Projects"
+          isHeaderHidden={isHeaderHidden}
+          endContent={<Button label="Add project" />}>
+          <SideNavItem label="Alpha" href="/alpha" />
+        </SideNavSection>
+      </SideNav>
+    );
+  }
+
+  it('keeps end content reachable by Tab while the header shows', async () => {
+    const user = userEvent.setup();
+    render(<Sections />);
+    await user.tab();
+    expect(screen.getByRole('button', {name: 'Add project'})).toHaveFocus();
+  });
+
+  it.each([
+    ['isHeaderHidden', {isHeaderHidden: true}],
+    ['a collapsed rail', {isCollapsed: true}],
+  ])(
+    'renders end content inert, out of the tab order and the accessibility tree, with %s',
+    (_case, props) => {
+      render(<Sections {...props} />);
+      const action = screen.getByText('Add project').closest('button');
+      expect(action).not.toBeNull();
+      // Still rendered, so the hidden header keeps its layout and content.
+      expect(action).toBeInTheDocument();
+      expect(action?.closest('[inert]')).not.toBeNull();
+      expect(screen.queryByRole('button', {name: 'Add project'})).toBeNull();
+      expect(screen.getByRole('group')).toHaveAccessibleName('Projects');
+      // jsdom ignores `inert` for Tab; SideNavSectionHiddenEndContent.a11y.chromium.spec.ts
+      // proves the tab order in Chromium.
+    },
+  );
+});
