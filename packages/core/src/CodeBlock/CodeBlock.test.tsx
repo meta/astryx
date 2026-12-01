@@ -53,7 +53,7 @@ describe('CodeBlock', () => {
   beforeEach(() => {
     // jsdom does not implement the async Clipboard API. Define the stub, not
     // assign it: an earlier user-event test leaves a getter-only clipboard,
-    // and a failing-write case leaves a read-only one.
+    // and the "copy icon slot" suite defines a read-only one.
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: {writeText: vi.fn().mockResolvedValue(undefined)},
