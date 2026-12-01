@@ -194,8 +194,8 @@ export function useLoadingTablePlugin<T extends Record<string, unknown>>(
 
   const loadingSource = useLoadingSource(isLoading);
   // True between a page-size pick and the page-1 change that Pagination
-  // reports right after it. The adapter loads page 1 at the new size when its
-  // page size changes, so that page change would load page 1 at the old size.
+  // reports right after it. A page-size change already returns the table to
+  // page 1.
   const isPageSizeChangingRef = useRef(false);
   useStatusAnnouncement(
     isLoading ? formatLoadingLabel(loadingPage) : null,
