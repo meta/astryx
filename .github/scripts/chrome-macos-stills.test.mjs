@@ -230,7 +230,7 @@ describe('publish-stills', () => {
     return dir;
   };
 
-  it('builds paths only from safe cell keys and publishes only valid images', () => {
+  it('builds paths only from safe cell keys and publishes only files with a PNG or WebP signature', () => {
     const files = stillsToPublish(fixture(), SHA);
     expect(files.map(f => f.path)).toEqual([
       `stills/${SHA}/head/core-button--primary__1280x800.png`,

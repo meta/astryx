@@ -6,9 +6,10 @@
 # dispatch starts it. The stills job reads the repository and nothing more and
 # uses no secret; a fork's head runs only when its pull request has the ci:run
 # label. The optional publish job, for a same-repository pull request only,
-# runs main's code over the stills artifact and writes the validated images to
-# that pull request's assets/pr-<n> branch. The helpers come from this
-# workflow's own ref, so a head that predates them still runs.
+# runs main's code over the stills artifact and writes the images that pass its
+# signature and size check to that pull request's assets/pr-<n> branch. The
+# helpers come from this workflow's own ref, so a head that predates them still
+# runs.
 name: Chrome macOS stills
 
 on:

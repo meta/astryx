@@ -6,7 +6,7 @@
  * @input `--input <dir>` (the stills artifact: `head/<key>.png`,
  *   `base/<key>.png`), `--pr <number>`, `--head-sha <sha>`,
  *   `--repository <owner/repo>`, and a token in GITHUB_TOKEN
- * @output One commit of the stills, each a validated PNG or WebP of at most
+ * @output One commit of the stills, each a file with a PNG or WebP signature of at most
  *   500 KB, to the pull request's `assets/pr-<number>` branch under
  *   `stills/<head sha>/{head,base}/<key>.png`; writes `image_base` (their raw
  *   URL prefix) and `published` to GITHUB_OUTPUT
@@ -25,7 +25,7 @@ import {commitAssets, isPublishableImage} from './lib/assets-branch.mjs';
 
 const SIDES = ['head', 'base'];
 
-/** The stills to publish: {path, bytes, still} for each safe key's valid image, head and base. */
+/** The stills to publish: {path, bytes, still} for each safe key's file with a PNG or WebP signature, head and base. */
 export function stillsToPublish(input, headSha) {
   if (!/^[0-9a-f]{40}$/.test(String(headSha)))
     throw new Error('not a head SHA');
