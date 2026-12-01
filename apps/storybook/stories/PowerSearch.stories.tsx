@@ -1670,6 +1670,115 @@ export const WithContentSearchFieldKey: Story = {
   name: 'Content Search Field Key',
 };
 
+// Operators that set isValueOnlyMatchAllowed answer a typed value with no
+// field label: "in" suggests `Status is In Progress`, `Status is In Review`
+// and `Tags has any of Infrastructure`, and "al" suggests `Assignee is any of
+// Alice Johnson` once the slow people source answers. A field shows at most
+// three rows. A field with more ends with a "More" row that opens the field's
+// editor; an editor that searches opens on the typed text.
+const valueOnlySlowUserSource: SearchSource = {
+  search: async (query: string) => {
+    await new Promise(resolve => setTimeout(resolve, 400));
+    return users.filter(u =>
+      u.label.toLowerCase().includes(query.toLowerCase()),
+    );
+  },
+  bootstrap: () => users,
+};
+
+const valueOnlyConfig: PowerSearchConfig = {
+  name: 'ValueOnlyMatches',
+  contentSearchFieldKey: 'title',
+  fields: [
+    {
+      key: 'title',
+      label: 'Title',
+      defaultOperator: 'contains',
+      operators: [
+        {key: 'contains', label: 'contains', value: {type: 'string'}},
+      ],
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      defaultOperator: 'is',
+      operators: [
+        {
+          key: 'is',
+          label: 'is',
+          value: {type: 'enum', values: statusValues},
+          isValueOnlyMatchAllowed: true,
+        },
+        {
+          key: 'is_not',
+          label: 'is not',
+          value: {type: 'enum', values: statusValues},
+        },
+      ],
+    },
+    {
+      key: 'tags',
+      label: 'Tags',
+      defaultOperator: 'has_any',
+      operators: [
+        {
+          key: 'has_any',
+          label: 'has any of',
+          value: {type: 'enum_list', values: tagValues},
+          isValueOnlyMatchAllowed: true,
+        },
+      ],
+    },
+    {
+      key: 'assignee',
+      label: 'Assignee',
+      defaultOperator: 'is_any_of',
+      operators: [
+        {
+          key: 'is_any_of',
+          label: 'is any of',
+          value: {type: 'entity_list', searchSource: valueOnlySlowUserSource},
+          isValueOnlyMatchAllowed: true,
+        },
+      ],
+    },
+  ],
+};
+
+export const ValueOnlyMatches: Story = {
+  render: args => {
+    const [filters, setFilters] = useState<PowerSearchFilter[]>([]);
+    return (
+      <div>
+        <PowerSearch
+          {...args}
+          config={valueOnlyConfig}
+          filters={filters}
+          onChange={newFilters => setFilters([...newFilters])}
+        />
+        {filters.length > 0 && (
+          <pre
+            style={{
+              marginTop: 16,
+              padding: 12,
+              backgroundColor: '#f5f5f5',
+              borderRadius: 8,
+              fontSize: 12,
+              overflow: 'auto',
+            }}>
+            {JSON.stringify(filters, null, 2)}
+          </pre>
+        )}
+      </div>
+    );
+  },
+  args: {
+    placeholder: 'Type a value, like "in" or "al"...',
+    presentation: 'popover',
+  },
+  name: 'Value-only matches',
+};
+
 export const SizeVariants: Story = {
   render: () => {
     const [smFilters, setSmFilters] = useState<PowerSearchFilter[]>([

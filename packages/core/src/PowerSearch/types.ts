@@ -287,6 +287,16 @@ export interface RelativeDateFilterPreset {
 export interface PowerSearchOperatorBase {
   readonly key: string;
   readonly value: OperatorValue;
+  /**
+   * Suggest this operator's complete filters for a typed value alone, with no
+   * field label before it: typing "fiction" offers `Genre is Fiction`. A
+   * `string` or `string_list` operator without a `searchSource` offers the
+   * typed text, an `enum` or `enum_list` operator the values with a word that
+   * starts with it, and an operator with a `searchSource` the items that
+   * source returns for it. The field's `isValueMatchAllowed: false` turns
+   * these off too. @default false
+   */
+  readonly isValueOnlyMatchAllowed?: boolean;
 }
 
 /**
@@ -391,6 +401,8 @@ export interface PowerSearchAuxData {
   readonly filterIndex?: number;
   /** Section heading for field-browser entries. */
   readonly group?: string;
+  /** The text a value-only "More" row opens its value editor on. */
+  readonly openingQuery?: string;
 }
 
 export type PowerSearchItem = SearchableItem<PowerSearchAuxData>;

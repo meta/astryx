@@ -7,7 +7,15 @@
  * @position Testing; validates usePowerSearchSource.ts
  */
 
-import {describe, it, expect} from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {renderHook} from '@testing-library/react';
 import {usePowerSearchSource} from './usePowerSearchSource';
 import {useInternalConfig} from './useInternalConfig';
@@ -16,6 +24,8 @@ import type {
   PowerSearchAuxData,
   PowerSearchItem,
 } from './types';
+import type {SearchSource, SearchableItem} from '../Typeahead/types';
+import {loadValueOnlyMatches} from './valueOnlyMatchLoader';
 
 // =============================================================================
 // Helpers
@@ -617,5 +627,596 @@ describe('typed-result cap', () => {
     const source = createSource(manyFields, 10);
     expect(syncBootstrap(source)).toHaveLength(25);
     expect(source.search('')).toHaveLength(25);
+  });
+});
+
+// =============================================================================
+// Value-only matches (component:PowerSearch FR27–FR29)
+// =============================================================================
+
+describe('value-only matches', () => {
+  // The module loads on first intent; most cases start after that.
+  beforeAll(async () => {
+    await loadValueOnlyMatches();
+  });
+
+  function createValueOnlySource(
+    config: PowerSearchConfig,
+    maxTypedResults: number = Number.POSITIVE_INFINITY,
+    maxSourceItems = 10,
+  ) {
+    const {result} = renderHook(() => {
+      const internal = useInternalConfig(config);
+      return usePowerSearchSource(internal, maxTypedResults, {maxSourceItems});
+    });
+    return result.current;
+  }
+  const labels = (items: ReadonlyArray<PowerSearchItem>) =>
+    items.map(item => item.label);
+  const aux = (item: PowerSearchItem | undefined) =>
+    item?.auxiliaryData as PowerSearchAuxData;
+  // The value-only rows of a list, by the id prefix the source gives them.
+  const valueOnly = (items: ReadonlyArray<PowerSearchItem>) =>
+    labels(items.filter(item => item.id.startsWith('__value_only__')));
+
+  /** A source whose answers the test releases, query by query. */
+  function deferredSource(name: string) {
+    const calls: {
+      query: string;
+      resolve: (items: SearchableItem[]) => void;
+      reject: () => void;
+    }[] = [];
+    const cancel = vi.fn();
+    const search = vi.fn(
+      async (query: string) =>
+        new Promise<SearchableItem[]>((resolve, reject) => {
+          calls.push({query, resolve, reject: () => reject(new Error(name))});
+        }),
+    );
+    const source: SearchSource = {search, bootstrap: () => [], cancel};
+    return {source, search, cancel, calls};
+  }
+
+  const genreValues = [
+    {value: 'scifi', label: 'Science Fiction'},
+    {value: 'fiction', label: 'Fiction'},
+    {value: 'nonfiction', label: 'Nonfiction'},
+    {value: 'fictional', label: 'Fictional Worlds'},
+    {value: 'poetry', label: 'Poetry'},
+  ];
+
+  const booksConfig: PowerSearchConfig = {
+    name: 'books',
+    fields: [
+      {
+        key: 'title',
+        label: 'Title',
+        operators: [
+          {
+            key: 'contains',
+            label: 'contains',
+            value: {type: 'string'},
+            isValueOnlyMatchAllowed: true,
+          },
+        ],
+      },
+      {
+        key: 'genre',
+        label: 'Genre',
+        operators: [
+          {
+            key: 'is',
+            label: 'is',
+            value: {type: 'enum', values: genreValues},
+            isValueOnlyMatchAllowed: true,
+          },
+          {
+            key: 'is_not',
+            label: 'is not',
+            value: {type: 'enum', values: genreValues},
+          },
+        ],
+      },
+      {
+        key: 'tags',
+        label: 'Tags',
+        operators: [
+          {
+            key: 'any',
+            label: 'has any of',
+            value: {
+              type: 'enum_list',
+              values: [
+                {value: 'cafe', label: 'Café'},
+                {value: 'lodz', label: 'Łódź trip'},
+                {value: 'istanbul', label: 'İstanbul'},
+              ],
+            },
+            isValueOnlyMatchAllowed: true,
+          },
+        ],
+      },
+    ],
+  };
+
+  describe('before the module loads', () => {
+    // A fresh module registry gives each case a value-only module that has
+    // not loaded yet.
+    let fresh: {
+      usePowerSearchSource: typeof usePowerSearchSource;
+      getLoadedValueOnlyMatches: () => object | null;
+    };
+    beforeEach(async () => {
+      vi.resetModules();
+      const [hook, loader] = await Promise.all([
+        import('./usePowerSearchSource'),
+        import('./valueOnlyMatchLoader'),
+      ]);
+      fresh = {
+        usePowerSearchSource: hook.usePowerSearchSource,
+        getLoadedValueOnlyMatches: loader.getLoadedValueOnlyMatches,
+      };
+    });
+    function createValueOnlySource(config: PowerSearchConfig) {
+      const {result} = renderHook(() =>
+        fresh.usePowerSearchSource(
+          useInternalConfig(config),
+          Number.POSITIVE_INFINITY,
+          {maxSourceItems: 10},
+        ),
+      );
+      return result.current;
+    }
+    const getLoadedValueOnlyMatches = () => fresh.getLoadedValueOnlyMatches();
+
+    it('loads nothing for a config that opts no operator in', () => {
+      const source = createValueOnlySource(baseConfig);
+      void source.bootstrap();
+      expect(labels(syncSearch(source, 'title'))).toContain('Title');
+      expect(getLoadedValueOnlyMatches()).toBeNull();
+    });
+
+    it('starts the load on focus, the bootstrap', async () => {
+      const source = createValueOnlySource(booksConfig);
+      void source.bootstrap();
+      await vi.waitFor(() =>
+        expect(getLoadedValueOnlyMatches()).not.toBeNull(),
+      );
+    });
+
+    it('lists the other rows at once and the value-only matches once the module lands', async () => {
+      const source = createValueOnlySource({
+        ...booksConfig,
+        contentSearchFieldKey: 'title',
+      });
+      const update = vi.fn();
+      const pending = source.search('fiction', {update});
+      expect(pending).toBeInstanceOf(Promise);
+      expect(labels(update.mock.lastCall![0])).toEqual(['"fiction"']);
+      expect(labels(await pending)).toEqual([
+        '"fiction"',
+        'Genre is Fiction',
+        'Genre is Fictional Worlds',
+        'Genre is Science Fiction',
+      ]);
+    });
+
+    it('drops a query superseded while the module loads', async () => {
+      const source = createValueOnlySource(booksConfig);
+      const first = source.search('fic', {update: vi.fn()});
+      source.cancel?.();
+      await expect(first).rejects.toThrow();
+    });
+  });
+
+  it('lists nothing more for an operator that does not opt in', () => {
+    const source = createValueOnlySource(baseConfig);
+    expect(valueOnly(syncSearch(source, 'open'))).toEqual([]);
+  });
+
+  it('lists a free-text row and enum rows by word start, whole label first, after the other rows', () => {
+    const source = createValueOnlySource(booksConfig);
+    const items = syncSearch(source, 'fiction');
+    expect(labels(items)).toEqual([
+      'Title contains "fiction"',
+      'Genre is Fiction',
+      'Genre is Fictional Worlds',
+      'Genre is Science Fiction',
+    ]);
+    expect(aux(items[0])).toMatchObject({
+      fieldKey: 'title',
+      operatorKey: 'contains',
+      filterValue: {type: 'string', value: 'fiction'},
+    });
+    expect(aux(items[1]).filterValue).toEqual({type: 'enum', value: 'fiction'});
+    // "Nonfiction" matches mid-word only, and "is not" does not opt in.
+    expect(labels(items).join()).not.toMatch(/Nonfiction|is not/);
+  });
+
+  it('keeps the field and field-and-operator rows first', () => {
+    const source = createValueOnlySource(booksConfig);
+    expect(labels(syncSearch(source, 'ge')).slice(0, 2)).toEqual([
+      'Genre',
+      'Genre is',
+    ]);
+  });
+
+  it('folds case, accents, stroked letters and Turkish İ when matching', () => {
+    const source = createValueOnlySource(booksConfig);
+    expect(labels(syncSearch(source, 'CAFE'))).toContain(
+      'Tags has any of Café',
+    );
+    expect(labels(syncSearch(source, 'lodz'))).toContain(
+      'Tags has any of Łódź trip',
+    );
+    expect(labels(syncSearch(source, 'istan'))).toContain(
+      'Tags has any of İstanbul',
+    );
+    const trip = syncSearch(source, 'trip').find(item =>
+      item.label.endsWith('trip'),
+    );
+    expect(aux(trip).filterValue).toEqual({type: 'enum_list', value: ['lodz']});
+  });
+
+  it('answers no label-led query, in any case', () => {
+    const source = createValueOnlySource(booksConfig);
+    for (const query of ['genre', 'Genre fic', 'GENRE fiction', 'title x']) {
+      expect(valueOnly(syncSearch(source, query))).toEqual([]);
+    }
+  });
+
+  it('needs two characters, or the field typeaheadMinQueryLength', () => {
+    const source = createValueOnlySource(booksConfig);
+    expect(valueOnly(syncSearch(source, 'f'))).toEqual([]);
+    const strict = createValueOnlySource({
+      ...booksConfig,
+      fields: booksConfig.fields.map(f =>
+        f.key === 'genre' ? {...f, typeaheadMinQueryLength: 4} : f,
+      ),
+    });
+    expect(valueOnly(syncSearch(strict, 'fic'))).toEqual([
+      'Title contains "fic"',
+    ]);
+    expect(labels(syncSearch(strict, 'fict'))).toContain('Genre is Fiction');
+    const loose = createValueOnlySource({
+      ...booksConfig,
+      fields: booksConfig.fields.map(f =>
+        f.key === 'genre' ? {...f, typeaheadMinQueryLength: 1} : f,
+      ),
+    });
+    expect(valueOnly(syncSearch(loose, 'p'))).toEqual(['Genre is Poetry']);
+  });
+
+  it('adds nothing, and asks no source, under a field with isValueMatchAllowed false', async () => {
+    const people = deferredSource('people');
+    const source = createValueOnlySource({
+      name: 'off',
+      fields: [
+        {
+          key: 'owner',
+          label: 'Owner',
+          isValueMatchAllowed: false,
+          operators: [
+            {
+              key: 'is',
+              label: 'is',
+              value: {type: 'entity_list', searchSource: people.source},
+              isValueOnlyMatchAllowed: true,
+            },
+          ],
+        },
+      ],
+    });
+    expect(syncSearch(source, 'jane')).toEqual([]);
+    await new Promise(resolve => setTimeout(resolve, 200));
+    expect(people.search).not.toHaveBeenCalled();
+  });
+
+  it("shows at most three rows per field, then a More row that opens the first hidden row's operator on the text", () => {
+    const source = createValueOnlySource({
+      name: 'many',
+      fields: [
+        {
+          key: 'genre',
+          label: 'Genre',
+          operators: [
+            {
+              key: 'is',
+              label: 'is',
+              value: {
+                type: 'enum',
+                values: ['Alpha', 'Alps', 'Altai', 'Alto'].map(label => ({
+                  value: label.toLowerCase(),
+                  label,
+                })),
+              },
+              isValueOnlyMatchAllowed: true,
+            },
+          ],
+        },
+      ],
+    });
+    const items = syncSearch(source, ' al ');
+    expect(labels(items)).toEqual([
+      'Genre is Alpha',
+      'Genre is Alps',
+      'Genre is Altai',
+      "More Genre matching 'al'",
+    ]);
+    expect(aux(items[3])).toEqual({
+      fieldKey: 'genre',
+      operatorKey: 'is',
+      openingQuery: 'al',
+    });
+    expect(aux(items[3]).filterValue).toBeUndefined();
+  });
+
+  it('does not count value-only rows toward maxSearchResults', () => {
+    const source = createValueOnlySource(
+      {
+        ...booksConfig,
+        fields: [
+          ...booksConfig.fields,
+          {
+            key: 'format',
+            label: 'Format',
+            operators: [
+              {
+                key: 'is',
+                label: 'is',
+                value: {type: 'enum', values: [{value: 'film', label: 'Film'}]},
+                isValueOnlyMatchAllowed: true,
+              },
+            ],
+          },
+        ],
+      },
+      2,
+    );
+    // Three fields contribute; the cap of two bounds none of their rows.
+    expect(valueOnly(syncSearch(source, 'fi'))).toEqual([
+      'Title contains "fi"',
+      'Genre is Fiction',
+      'Genre is Fictional Worlds',
+      'Genre is Science Fiction',
+      'Format is Film',
+    ]);
+  });
+
+  it('gives a string search-source operator only source rows, even with isArbitraryStringAllowed', async () => {
+    const source = createValueOnlySource({
+      name: 'reviewer',
+      fields: [
+        {
+          key: 'reviewer',
+          label: 'Reviewer',
+          operators: [
+            {
+              key: 'is',
+              label: 'is',
+              value: {
+                type: 'string',
+                searchSource: {search: () => [], bootstrap: () => []},
+                isArbitraryStringAllowed: true,
+              },
+              isValueOnlyMatchAllowed: true,
+            },
+          ],
+        },
+      ],
+    });
+    const update = vi.fn();
+    const pending = source.search('al', {update});
+    expect(pending).toBeInstanceOf(Promise);
+    expect(update.mock.lastCall![0]).toEqual([]);
+    source.cancel?.();
+    await expect(pending).rejects.toThrow();
+  });
+
+  it('keeps the content-search row first and drops the content field default operator', () => {
+    const source = createValueOnlySource({
+      ...booksConfig,
+      contentSearchFieldKey: 'title',
+    });
+    const items = syncSearch(source, 'fiction');
+    expect(labels(items)[0]).toBe('"fiction"');
+    expect(labels(items)).not.toContain('Title contains "fiction"');
+    expect(labels(items)).toContain('Genre is Fiction');
+  });
+
+  describe('search sources', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function peopleConfig(
+      people: SearchSource,
+      reviewers: SearchSource = people,
+    ): PowerSearchConfig {
+      return {
+        name: 'people',
+        fields: [
+          {
+            key: 'genre',
+            label: 'Genre',
+            operators: [
+              {
+                key: 'is',
+                label: 'is',
+                value: {type: 'enum', values: genreValues},
+                isValueOnlyMatchAllowed: true,
+              },
+            ],
+          },
+          {
+            key: 'owner',
+            label: 'Owner',
+            operators: [
+              {
+                key: 'is',
+                label: 'is',
+                value: {type: 'entity_list', searchSource: people},
+                isValueOnlyMatchAllowed: true,
+              },
+            ],
+          },
+          {
+            key: 'reviewer',
+            label: 'Reviewer',
+            operators: [
+              {
+                key: 'is',
+                label: 'is',
+                value: {type: 'string', searchSource: reviewers},
+                isValueOnlyMatchAllowed: true,
+              },
+              {
+                key: 'any',
+                label: 'is any of',
+                value: {
+                  type: 'string_list',
+                  searchSource: reviewers,
+                  isArbitraryStringAllowed: true,
+                },
+                isValueOnlyMatchAllowed: true,
+              },
+            ],
+          },
+        ],
+      };
+    }
+
+    it('shows the rows that need no source at once and asks each source once after 150 ms', async () => {
+      const people = deferredSource('people');
+      const source = createValueOnlySource(peopleConfig(people.source));
+      const update = vi.fn();
+      const pending = source.search('fic', {update});
+      expect(pending).toBeInstanceOf(Promise);
+      expect(labels(update.mock.lastCall![0])).toEqual([
+        'Genre is Fiction',
+        'Genre is Fictional Worlds',
+        'Genre is Science Fiction',
+      ]);
+      vi.advanceTimersByTime(149);
+      expect(people.search).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      // One source shared by three operators is asked once.
+      expect(people.search).toHaveBeenCalledTimes(1);
+      expect(people.search).toHaveBeenCalledWith('fic');
+      people.calls[0].resolve([
+        {id: 'u1', label: 'Fico Diaz', auxiliaryData: {photo: 'f.png'}},
+      ]);
+      const items = await pending;
+      expect(labels(items)).toEqual([
+        'Genre is Fiction',
+        'Genre is Fictional Worlds',
+        'Genre is Science Fiction',
+        'Owner is Fico Diaz',
+        'Reviewer is Fico Diaz',
+        'Reviewer is any of "fic"',
+        'Reviewer is any of Fico Diaz',
+      ]);
+      expect(aux(items[3]).filterValue).toEqual({
+        type: 'entity_list',
+        value: [{id: 'u1', label: 'Fico Diaz', photo: 'f.png'}],
+      });
+      expect(aux(items[4]).filterValue).toEqual({
+        type: 'string',
+        value: 'Fico Diaz',
+      });
+      expect(aux(items[6]).filterValue).toEqual({
+        type: 'string_list',
+        value: ['Fico Diaz'],
+      });
+      expect(people.cancel).not.toHaveBeenCalled();
+    });
+
+    it('appends source fields in config order whatever order they answer in', async () => {
+      const people = deferredSource('people');
+      const reviewers = deferredSource('reviewers');
+      const source = createValueOnlySource(
+        peopleConfig(people.source, reviewers.source),
+      );
+      const update = vi.fn();
+      const pending = source.search('al', {update});
+      vi.advanceTimersByTime(150);
+      reviewers.calls[0].resolve([{id: 'r1', label: 'Al Reviewer'}]);
+      await vi.advanceTimersByTimeAsync(0);
+      // Owner's source has not answered, so Reviewer waits behind it.
+      expect(update).toHaveBeenCalledTimes(1);
+      people.calls[0].resolve([{id: 'u1', label: 'Alma Owner'}]);
+      expect(labels(await pending)).toEqual([
+        'Owner is Alma Owner',
+        'Reviewer is Al Reviewer',
+        'Reviewer is any of "al"',
+        'Reviewer is any of Al Reviewer',
+      ]);
+    });
+
+    it("lists a rejecting source field's other rows alone", async () => {
+      const people = deferredSource('people');
+      const source = createValueOnlySource(peopleConfig(people.source));
+      const pending = source.search('al', {update: vi.fn()});
+      vi.advanceTimersByTime(150);
+      people.calls[0].reject();
+      expect(labels(await pending)).toEqual(['Reviewer is any of "al"']);
+    });
+
+    it('drops a superseded query: no source call before the hold, a working source cancelled', async () => {
+      const people = deferredSource('people');
+      const source = createValueOnlySource(peopleConfig(people.source));
+      const first = source.search('ja', {update: vi.fn()});
+      vi.advanceTimersByTime(100);
+      source.cancel?.();
+      await expect(first).rejects.toThrow();
+      vi.advanceTimersByTime(200);
+      expect(people.search).not.toHaveBeenCalled();
+
+      const second = source.search('jan', {update: vi.fn()});
+      vi.advanceTimersByTime(150);
+      expect(people.search).toHaveBeenCalledTimes(1);
+      source.cancel?.();
+      expect(people.cancel).toHaveBeenCalledTimes(1);
+      await expect(second).rejects.toThrow();
+      people.calls[0].resolve([{id: 'u1', label: 'Jane'}]);
+    });
+
+    it("bounds each operator's source rows by maxOperatorMenuItems", async () => {
+      const people = deferredSource('people');
+      const source = createValueOnlySource(
+        {
+          name: 'bound',
+          fields: [
+            {
+              key: 'owner',
+              label: 'Owner',
+              operators: [
+                {
+                  key: 'is',
+                  label: 'is',
+                  value: {type: 'entity_list', searchSource: people.source},
+                  isValueOnlyMatchAllowed: true,
+                },
+              ],
+            },
+          ],
+        },
+        Number.POSITIVE_INFINITY,
+        2,
+      );
+      const pending = source.search('a', {update: vi.fn()});
+      expect(Array.isArray(pending)).toBe(true);
+      const typed = source.search('an', {update: vi.fn()});
+      vi.advanceTimersByTime(150);
+      people.calls[0].resolve([
+        {id: '1', label: 'Ann'},
+        {id: '2', label: 'Andy'},
+        {id: '3', label: 'Anya'},
+      ]);
+      expect(labels(await typed)).toEqual(['Owner is Ann', 'Owner is Andy']);
+    });
   });
 });
