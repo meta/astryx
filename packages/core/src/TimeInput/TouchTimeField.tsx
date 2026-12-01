@@ -71,6 +71,7 @@ import {
   type ISOTimeString,
 } from '../utils';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import type {TimeInputProps} from './TimeInput';
 import {TimeWheels} from '../DateInput/datePickerTouch';
 import {
@@ -208,7 +209,7 @@ export function TouchTimeField({
     'aria-labelledby': ariaLabelledByProp,
     onClick: onClickProp,
     ...controlProps
-  } = rest;
+  } = withholdCallerHandlers(rest, isDisabled);
   const t = useComponentTranslator();
   const locale = useLocale();
   const textDirection = getLocaleDirection(locale);
