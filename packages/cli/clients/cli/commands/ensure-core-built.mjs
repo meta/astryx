@@ -5,12 +5,10 @@
  * @input Core's sources, translations and build scripts; this checkout's lock
  *   and run leases in its node_modules/.cache folder.
  * @output A packages/core/dist whose last output is newer than every source.
- * @position Called by the node global setup, the build-theme suites and
- *   scripts/core-build-if-stale.mjs (the theme-family contract's first step).
+ * @position Called by the node global setup and the build-theme suites.
  *
- * A Core build deletes dist first. Only the global setup and
- * core-build-if-stale.mjs rebuild a stale build, and only after earlier runs
- * end.
+ * A Core build deletes dist first. Only the global setup rebuilds a stale
+ * build, before the workers start, and only after earlier runs end.
  */
 
 import {execFileSync} from 'node:child_process';
