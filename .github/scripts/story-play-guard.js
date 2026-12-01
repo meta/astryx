@@ -434,8 +434,8 @@ const TARGETS = [
       'edge="outset" puts the first label and indicator on the content ' +
       'line while the TabList box and divider stay there, keeps the tab ' +
       'inset below it, matches padded outside a container, in fill and in a ' +
-      'toolbar, follows a theme tab inset, the end edge, RTL and a TabList ' +
-      'beside an action',
+      'toolbar but not in a dialog the toolbar holds, follows a theme tab ' +
+      'inset, the end edge, RTL and a TabList beside an action',
   },
   {
     component: 'Typeahead',

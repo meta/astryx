@@ -725,12 +725,13 @@ function EdgeTabs({
  * reaches the padding edge. The TabList box and its divider stay on the
  * content line. Where the padding is smaller than the tab's inset, the tab
  * keeps its inset. Outside a padded container, in a fill strip, and in a
- * toolbar, the tabs sit where a plain TabList puts them. A theme that widens
- * the tab inset keeps the label on the line. An overflowing strip scrolled to
- * its end puts the last label on the end line, with either inset. Right to
- * left mirrors the start edge. Beside an action in a row, the TabList box ends
- * at the last label, and a gap of one tab inset keeps the last tab's paint off
- * the action.
+ * toolbar, the tabs sit where a plain TabList puts them. A dialog that a
+ * toolbar holds is a container of its own, so its tabs move again. A theme
+ * that widens the tab inset keeps the label on the line. An overflowing strip
+ * scrolled to its end puts the last label on the end line, with either inset.
+ * Right to left mirrors the start edge. Beside an action in a row, the
+ * TabList box ends at the last label, and a gap of one tab inset keeps the
+ * last tab's paint off the action.
  *
  * Enforced by `.github/scripts/story-play-guard.js` in the `pr-a11y` job.
  */
@@ -785,6 +786,23 @@ export const EdgeOutsetGeometry: Story = {
           <Toolbar
             label="Padded toolbar"
             startContent={<EdgeTabs label="Padded in a toolbar" />}
+          />
+        </div>
+        <div style={{boxSizing: 'border-box', width: 560}}>
+          <Toolbar
+            label="Toolbar that holds a dialog"
+            startContent={
+              <dialog
+                open
+                aria-label="Dialog inside a toolbar"
+                style={{position: 'static', margin: 0, padding: 0, border: 0}}>
+                <div
+                  data-edge-fixture="toolbar-dialog"
+                  style={fullBleedFixtureStyle(OUTSET_FIXTURE_PADDING)}>
+                  <EdgeTabs label="Outset in a dialog" edge="outset" />
+                </div>
+              </dialog>
+            }
           />
         </div>
         <div
@@ -972,6 +990,15 @@ export const EdgeOutsetGeometry: Story = {
         left(b.firstLabel) - b.rect.left,
       );
     }
+
+    // A dialog that a toolbar holds publishes its own padding, so the tabs in
+    // it take that inset, as in any other container.
+    const inDialog = fixture('toolbar-dialog');
+    assertGeometry(
+      'toolbar-dialog: first label on the content line',
+      left(inDialog.firstLabel),
+      inDialog.rect.left + OUTSET_FIXTURE_PADDING,
+    );
 
     const rtl = fixture('rtl');
     assertGeometry(
