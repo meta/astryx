@@ -23,6 +23,7 @@
     ".github/scripts/ci-admission.test.mjs": 0.6,
     ".github/scripts/ci-browser-gated-tests.test.mjs": 0.2,
     ".github/scripts/ci-checkout-timeout.test.mjs": 0,
+    ".github/scripts/ci-docs-only-lane.test.mjs": 0,
     ".github/scripts/ci-docsite-browser.test.mjs": 0.1,
     ".github/scripts/ci-duration-guard.test.mjs": 0,
     ".github/scripts/ci-firefox-hover.test.mjs": 0,
