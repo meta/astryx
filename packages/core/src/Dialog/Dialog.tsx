@@ -721,14 +721,31 @@ export function Dialog({
       // only as the iframe element, or not at all. A control in the page that
       // opens such a dialog leaves focus in the page.
       const dialogDocument = dialogRef.current?.ownerDocument ?? document;
-      const doc = dialogDocument.hasFocus() ? dialogDocument : document;
+      let doc = dialogDocument.hasFocus() ? dialogDocument : document;
       const focused = doc.activeElement as HTMLElement | null;
       const movedIn =
         focused != null && dialogRef.current?.contains(focused) === true;
+      // A dialog portalled into another document whose field took focus on open:
+      // the field's focus event names no opener there, so the element seen is the
+      // field itself. The page that hosts the frame holds the frame as its active
+      // element, and closing returns focus to it.
+      const host =
+        movedIn && !isHTMLElement(autoFocusOpenerRef.current)
+          ? (dialogDocument.defaultView?.frameElement?.ownerDocument ?? null)
+          : null;
+      const hostActive = host?.activeElement;
+      const outside =
+        isHTMLElement(hostActive) &&
+        dialogRef.current?.contains(hostActive) !== true
+          ? hostActive
+          : null;
+      if (outside != null) {
+        doc = outside.ownerDocument;
+      }
       triggerElementRef.current =
         movedIn && isHTMLElement(autoFocusOpenerRef.current)
           ? autoFocusOpenerRef.current
-          : focused;
+          : (outside ?? focused);
       if (focusRecordRef.current != null) {
         cancelLayerFocus(focusRecordRef.current);
       }

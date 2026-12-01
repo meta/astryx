@@ -1331,6 +1331,52 @@ describe('Dialog', () => {
         expect(opener).toHaveFocus();
       });
 
+      function PageOpensSecondDocumentFieldDialog({isOpen}: {isOpen: boolean}) {
+        return (
+          <>
+            <button type="button">Open from the page</button>
+            {createPortal(
+              <Dialog
+                isOpen={isOpen}
+                onOpenChange={() => {}}
+                aria-label="Review">
+                {isOpen ? (
+                  <input aria-label="Search" autoFocus />
+                ) : (
+                  <button type="button">Inside</button>
+                )}
+              </Dialog>,
+              secondDocument.body,
+            )}
+          </>
+        );
+      }
+
+      it('returns focus to the page that opened a dialog whose field took focus', () => {
+        const {rerender} = render(
+          <PageOpensSecondDocumentFieldDialog isOpen={false} />,
+        );
+        const opener = screen.getByRole('button', {name: 'Open from the page'});
+        opener.focus();
+
+        rerender(<PageOpensSecondDocumentFieldDialog isOpen={true} />);
+        expect(secondDocument.activeElement).toBe(
+          secondDocument.querySelector('input'),
+        );
+
+        // The frame is what the page holds as its active element, so that is
+        // what closing has to return focus to. A focus call on the field left
+        // behind in the dialog would leave the page focused nowhere.
+        const focus = vi.spyOn(
+          frame.ownerDocument.defaultView!.HTMLElement.prototype,
+          'focus',
+        );
+        rerender(<PageOpensSecondDocumentFieldDialog isOpen={false} />);
+        expect(focus.mock.contexts).toContain(frame);
+        expect(document.activeElement).toBe(frame);
+        focus.mockRestore();
+      });
+
       it('takes the ring from the last input in its own document', () => {
         __resetInteractionModalityForTest();
         const {rerender} = render(<SecondDocumentDialog isOpen={false} />);
