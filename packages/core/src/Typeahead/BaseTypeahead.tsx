@@ -90,6 +90,7 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Typeahead/BaseTypeahead.generated';
 import {textEntryTraitAttributes} from '../Field/textEntryTraits';
+import {isDisabledControl} from '../utils/pressDisabled';
 
 registerEnglishFallback(english);
 // =============================================================================
@@ -582,14 +583,6 @@ function preventOptionFocus(event: React.MouseEvent) {
   event.preventDefault();
 }
 
-/**
- * Whether a result option is disabled. A disabled TypeaheadItem marks its
- * option, so a pick reads the mark when it happens.
- */
-function isOptionDisabled(option: Element | null): boolean {
-  return option?.getAttribute('aria-disabled') === 'true';
-}
-
 function isBelowMinQueryLength(query: string, minQueryLength: number): boolean {
   const length = characterCount(query);
   return length > 0 && length < minQueryLength;
@@ -678,6 +671,9 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // screen-reader user something the sighted user is not reading
   // (`spec:AST-056` AR1).
   const emptyStateRef = useRef<HTMLDivElement>(null);
+  // The rendered result options by row. A disabled TypeaheadItem marks its
+  // option, and a pick reads the mark from the row it acts on.
+  const optionElementsRef = useRef<(HTMLElement | null)[]>([]);
   const generatedId = useId();
   // Keep the released input-specific aliases authoritative when a caller uses
   // them, but do not let an omitted alias erase the equivalent native BaseProp.
@@ -1692,7 +1688,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
 
   // Handle item selection
   const handleSelect = useCallback(
-    (item: T) => {
+    (item: T, index: number) => {
       // A disabled field changes nothing, also from a list that was open
       // before it became disabled (spec:AST-085 FR2).
       if (isDisabled) {
@@ -1706,15 +1702,8 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       const pickedIndex = displayedResults.findIndex(
         other => other.id === item.id,
       );
-      // A disabled TypeaheadItem marks its option; read it when the pick
-      // happens.
-      if (
-        isOptionDisabled(
-          dropdownRef.current?.ownerDocument.getElementById(
-            `${listboxId}-option-${encodeURIComponent(item.id)}`,
-          ) ?? null,
-        )
-      ) {
+      const option = optionElementsRef.current[index];
+      if (option != null && isDisabledControl(option)) {
         return;
       }
       const nextIndex =
@@ -1797,7 +1786,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       searchSource,
       setLoading,
       replaceResults,
-      listboxId,
     ],
   );
 
@@ -2094,7 +2082,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
             break;
           }
           if (highlightedIndex >= 0 && highlightedIndex < results.length) {
-            handleSelect(displayedResults[highlightedIndex]);
+            handleSelect(displayedResults[highlightedIndex], highlightedIndex);
           }
           break;
         case 'Escape':
@@ -2350,6 +2338,9 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
             return (
               <div
                 key={itemKey}
+                ref={node => {
+                  optionElementsRef.current[index] = node;
+                }}
                 id={getItemId(index)}
                 role="option"
                 aria-selected={isSelected}
@@ -2359,18 +2350,24 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
                   // so the list stays open.
                   if (
                     canKeepFocusList ||
-                    isOptionDisabled(event.currentTarget)
+                    isDisabledControl(event.currentTarget)
                   ) {
                     preventOptionFocus(event);
                   }
                 }}
-                onClick={() => handleSelect(item)}
+                onClick={() => handleSelect(item, index)}
                 // Highlight follows pointer movement, not pointer
                 // presence: a menu that opens or reflows under a resting
                 // pointer keeps its keyboard highlight, so Enter acts on
                 // the option the user was shown, not the one that
                 // happened to appear under the cursor.
-                onMouseMove={() => highlightOnHover(index)}
+                onMouseMove={event => {
+                  // A disabled option takes no hover highlight: it cannot
+                  // be picked.
+                  if (!isDisabledControl(event.currentTarget)) {
+                    highlightOnHover(index);
+                  }
+                }}
                 {...mergeProps(
                   themeProps('typeahead-option', {
                     size,
