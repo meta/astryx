@@ -191,8 +191,12 @@ const styles = stylex.create({
   // box into the space around the line. The negative margin cancels the
   // padding, so the line does not move. The box reaches the rail's clipping
   // edge, so the ring sits inside it, clear of the text. The box widens by
-  // the inline padding, so the text keeps the column's width.
+  // the inline padding, so the text keeps the column's width. Its bottom
+  // reaches into the heading row, whose flipped chevron paints on a layer of
+  // its own, so the link is lifted above the row to take the pointer there.
   superheadingLink: {
+    position: 'relative',
+    zIndex: 1,
     paddingBlockStart: spacingVars['--spacing-2'],
     paddingBlockEnd: spacingVars['--spacing-0-5'],
     marginBlockStart: `calc(-1 * ${spacingVars['--spacing-2']})`,

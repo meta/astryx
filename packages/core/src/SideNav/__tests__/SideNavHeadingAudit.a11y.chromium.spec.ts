@@ -314,6 +314,43 @@ async function checkFocusRing(
   return ring;
 }
 
+/**
+ * A target's whole box takes the pointer: it is at least 24 px on each axis
+ * (WCAG 2.2 SC 2.5.8), and a point sampled every 2 px across it lands on the
+ * target. axe's target-size rule counts only focusable neighbours, so a
+ * non-focusable row painted over the box would pass it.
+ */
+async function checkWholeTarget(check: Check, target: Locator, label: string) {
+  const result = await target.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    const misses: string[] = [];
+    for (let y = box.top + 0.5; y < box.bottom; y += 2) {
+      for (let x = box.left + 0.5; x < box.right; x += 2) {
+        const hit = document.elementFromPoint(x, y);
+        if (!hit || !element.contains(hit)) {
+          misses.push(
+            `(${Math.round(x - box.left)}, ${Math.round(y - box.top)}) ${
+              hit?.tagName.toLowerCase() ?? 'nothing'
+            }`,
+          );
+        }
+      }
+    }
+    return {width: box.width, height: box.height, misses};
+  });
+  check(
+    result.width >= 24 && result.height >= 24,
+    `${label} box ${result.width} x ${result.height} px is under 24 px`,
+  );
+  check(
+    result.misses.length === 0,
+    `${label} box loses ${result.misses.length} points: ${result.misses
+      .slice(0, 5)
+      .join('; ')}`,
+  );
+  return result;
+}
+
 /** Start edge of a box in the given direction. */
 function startEdge(
   box: {left: number; right: number},
@@ -407,7 +444,12 @@ for (const mode of ['light', 'dark'] as const) {
           `chevron name must contain the heading: ${JSON.stringify(heading.parts)}`,
         );
         const axe = await checkAxe(page, check, LINKS_MENU_STORY);
-        await frame('rest', {heading, axe});
+        const suiteTarget = await checkWholeTarget(
+          check,
+          page.locator(TARGET).getByRole('link', {name: 'Suite Name'}),
+          'suite link',
+        );
+        await frame('rest', {heading, axe, suiteTarget});
 
         const chevron = page
           .locator(TARGET)
@@ -421,7 +463,14 @@ for (const mode of ['light', 'dark'] as const) {
         check(!menu.dialog, 'menu is wrapped in a dialog');
         check(menu.menuName === 'Product Name', `menu name ${menu.menuName}`);
         const openAxe = await checkAxe(page, check, LINKS_MENU_STORY);
-        await frame('open', {menu, axe: openAxe});
+        const openSuiteTarget = await checkWholeTarget(
+          check,
+          page
+            .locator(MENU_HEADING_BUTTON)
+            .getByRole('link', {name: 'Suite Name'}),
+          'menu heading suite link',
+        );
+        await frame('open', {menu, axe: openAxe, suiteTarget: openSuiteTarget});
         await page.keyboard.press('Escape');
         await settle(page);
         check(!(await readMenu(page)).open, 'Escape does not close the menu');
