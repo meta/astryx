@@ -1395,6 +1395,7 @@ test('a tap beside the photo closes the viewer; a tap on it does not', async ({
 
 test('the double-tap zoom keeps advancing every frame while the main thread is blocked', async ({
   page,
+  browserName,
 }, testInfo) => {
   const {driver, photo, state} = await openViewer(page);
   const before = await state();
@@ -1498,7 +1499,7 @@ test('the double-tap zoom keeps advancing every frame while the main thread is b
   try {
     proof = busyWindowProof(tracked, block, {
       axis: ZOOM_AXIS,
-      settledWithin: ZOOM_SETTLED_PX,
+      settledWithin: zoomSettledPx(browserName),
       control,
       ahead,
       controlStarts: [busyControl.start, aheadControl.start],
@@ -1554,14 +1555,20 @@ const ZOOM_AXIS = 'y';
 
 /**
  * Where the busy zoom proof stops judging, in px of the top edge from its
- * end. There the edge's move between two cast frames falls under one cast
- * step. Near the end, each 60 Hz frame moves the spring about 0.042 of what
- * remains (2π / 2.5 s, critically damped). Chromium casts every frame in 1 px
- * steps, so its moves fall under a step 23.9 px from the end. Blocked, WebKit
- * casts a frame only every 116 ms or more, seven 60 Hz frames, in 2 px steps.
- * Its moves stay over a step until about 8 px from the end, inside 24 px.
+ * end. There the edge's move between two frames falls under the step the
+ * screen shows the edge in. Near the end, each 60 Hz frame moves the spring
+ * about 0.042 of what remains (2π / 2.5 s, critically damped). Chromium
+ * shows the edge in 1 px steps, so its moves fall under a step 23.9 px from
+ * the end. WebKit's cast reads 1 px steps, but WebKit shows the zoomed
+ * photo's edge in 2 px steps: blocked, on a machine that casts every frame,
+ * its top edge reads 46, 46, 44, 42, 42, 40, while the control moves on every
+ * frame. So its moves fall under a step 47.6 px from the end. Judged further
+ * out, each held frame is too little to judge (`BusyFrameUnjudgedError`). A
+ * slower cast moves further between frames, so the bound holds there too.
  */
-const ZOOM_SETTLED_PX = 24;
+function zoomSettledPx(browserName: string): number {
+  return browserName === 'webkit' ? 48 : 24;
+}
 
 /** Each animated property's curve length, and whether it still runs. */
 function curvesByProperty(runs: ReadonlyArray<ActiveAnimation>) {
@@ -1616,6 +1623,7 @@ async function breakZoom(
 for (const pace of ['main-thread', 'frozen'] as const) {
   test(`the busy proof fails a slowed double-tap zoom that ${pace === 'frozen' ? 'freezes' : 'the main thread drives'}`, async ({
     page,
+    browserName,
   }) => {
     const {driver, photo, state} = await openViewer(page);
     const before = await state();
@@ -1639,7 +1647,7 @@ for (const pace of ['main-thread', 'frozen'] as const) {
     try {
       failures = busyWindowProof(tracked, block, {
         axis: ZOOM_AXIS,
-        settledWithin: ZOOM_SETTLED_PX,
+        settledWithin: zoomSettledPx(browserName),
         control,
       }).verdict.failures;
     } catch (error) {
