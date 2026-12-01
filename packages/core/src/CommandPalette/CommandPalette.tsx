@@ -40,6 +40,7 @@ import {CommandPaletteEmpty} from './CommandPaletteEmpty';
 import type {BaseProps} from '../BaseProps';
 import {useAnnounce} from '../hooks/useAnnounce';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
+import {sharedKey} from '../utils/sharedRealm';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -204,7 +205,12 @@ function createValueLookup<T extends {value: string}>(
 }
 
 /** What `answerUnlessAbandoned` settles to when the palette ends a search. */
-const ABANDONED = Symbol('abandoned');
+const ABANDONED = sharedKey('command-palette/abandoned', 1);
+
+/** Whether the palette ended the search first. A source answers an array. */
+function isAbandoned<T>(answer: T[] | symbol): answer is symbol {
+  return answer === ABANDONED;
+}
 
 /**
  * The source's answer, or `ABANDONED` if the palette ends the search first.
@@ -502,7 +508,7 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
             result,
             abandonSearchesRef.current,
           );
-          if (answer === ABANDONED) {
+          if (isAbandoned(answer)) {
             return;
           }
           items = answer;
