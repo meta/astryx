@@ -211,6 +211,9 @@ carries no anatomy-theming map.
 - **Consumer docs.** `Link.doc.mjs` anatomy lists Left icon and Right icon
   parts; Link renders no icon slots, only caller content and the external icon
   (FR3).
+- **Focused link with a rejected destination.** When a focused Link becomes
+  enabled with a destination the destination rule rejects, it renders an anchor
+  that takes no focus, and focus falls to the page (FR5).
 
 ## Decision log
 
