@@ -3872,7 +3872,7 @@ describe('SideNavHeading hover/click guard', () => {
 
     await user.hover(trigger);
     act(() => {
-      vi.advanceTimersByTime(50);
+      vi.advanceTimersByTime(150);
     });
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
@@ -3890,7 +3890,7 @@ describe('SideNavHeading hover/click guard', () => {
 
     await user.hover(trigger);
     act(() => {
-      vi.advanceTimersByTime(50);
+      vi.advanceTimersByTime(150);
     });
     act(() => {
       vi.advanceTimersByTime(1200);

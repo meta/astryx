@@ -479,7 +479,6 @@ export function SideNavHeading({
     hide: popover.hide,
     isOpen: popover.isOpen,
     isEnabled: !!menu,
-    showDelay: 0,
     // Collapsed, the flyout opens beside the icon button, so a press on the
     // button lands outside the auto popover and the browser would light-dismiss
     // a hover-open before the click guard can confirm it. Expanded, the panel
