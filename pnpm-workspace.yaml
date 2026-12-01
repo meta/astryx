@@ -89,9 +89,11 @@ overrides:
   # patched only in 0.35 — out of reach of its own ^0.34 range. Drop when next
   # depends on 0.35 itself.
   sharp: ^0.35.3
-  # Security floors for transitive copies a deep update cannot move: a peer
-  # resolution keeps the old version beside the fixed one.
+  # minimizer-webpack-plugin 5.14 and vite's terser peer keep terser 5.51.2.
+  # Drop when a lockfile refresh resolves them to 5.51.3 or later on its own.
   terser: ^5.51.3
+  # postcss 8.5.25 keeps source-map-js 1.2.1. Drop when postcss resolves 1.2.2
+  # or later on its own.
   source-map-js: ^1.2.2
 
 # pnpm 11 replaced the onlyBuiltDependencies allowlist with an allowBuilds map
