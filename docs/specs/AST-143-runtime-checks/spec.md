@@ -115,7 +115,7 @@ person sees or can do.
 - The `useDevWarning` consumer doc says the hook is free in production.
 - Contributing guidance for API conventions names the FR2 reasons and the FR4
   diagnostic kinds.
-- Under FR1, `spec:AST-111` FR1, `family:input-fields` FR10, `component:TextInput` FR13, `component:Heading` FR1, `component:Theme`, `component:Popover`'s Tab behavior, `component:Table`'s plugin collection, `spec:AST-116` FR12 and `module:Table/useTableRowStatus` FR7 keep their runtime fallbacks for values
+- Under FR1, `spec:AST-111` FR1 and the calendar rows of `component:InternationalizationProvider`, `component:Calendar`, `component:DateInput`, `component:DateRangeInput` and `component:DateTimeInput`, `family:input-fields` FR10, `component:TextInput` FR13, `component:Heading` FR1, `component:Theme`, `component:Popover`'s Tab behavior, `component:Table`'s plugin collection, `spec:AST-116` FR12 and `module:Table/useTableRowStatus` FR7 keep their runtime fallbacks for values
   the types reject and carry no development warning for them.
 
 ## Verification
