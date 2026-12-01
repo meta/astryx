@@ -187,7 +187,10 @@ rows, or inventory entries.
   and a placeholder test. A performance promise is proved by the shared size
   and performance gates that own it, not by a count written for one change. A
   case from the test-quality exclusions lands only inside a test that also
-  proves a standing promise. INV13 applies to every committed test in the
+  proves a standing promise. A test at another evidence layer is standing
+  evidence when that layer observes the promise and the existing layer cannot
+  (INV7): a real-browser Tab walk proves tab order that a DOM test can only
+  infer from attributes. INV13 applies to every committed test in the
   repository, including the CLI, apps and scripts.
 
 ## Rational partitioning
