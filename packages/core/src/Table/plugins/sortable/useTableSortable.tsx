@@ -214,7 +214,7 @@ const sortStyles = stylex.create({
     opacity: {
       default: 0.35,
       ':is(th:hover *)': 1,
-      ':is(button:focus-visible *)': 1,
+      ':focus-visible': 1,
     },
   },
   rank: {
