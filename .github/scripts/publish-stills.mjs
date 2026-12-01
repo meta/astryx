@@ -21,10 +21,7 @@ import path from 'node:path';
 import process from 'node:process';
 import {fileURLToPath} from 'node:url';
 import {CELL_KEY, MAX_CELLS} from './chrome-macos-stills.mjs';
-import {
-  commitAssets,
-  isPublishableImage,
-} from './visual-gate/publish-frames.mjs';
+import {commitAssets, isPublishableImage} from './lib/assets-branch.mjs';
 
 const SIDES = ['head', 'base'];
 

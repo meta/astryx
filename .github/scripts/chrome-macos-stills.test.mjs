@@ -13,6 +13,7 @@
  * @position Node coverage for the dispatch-only branded-Chrome stills workflow
  */
 
+import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -104,6 +105,40 @@ describe('the workflow', () => {
     expect(
       publish.steps.filter(s => s.uses?.startsWith('actions/checkout')),
     ).toHaveLength(1);
+  });
+
+  it('loads the publisher from only the files its sparse checkout takes', () => {
+    const files = step(publish, 'Checkout trusted default-branch code')
+      .with['sparse-checkout'].trim()
+      .split('\n');
+    expect(files).toEqual([
+      '.github/scripts/publish-stills.mjs',
+      '.github/scripts/chrome-macos-stills.mjs',
+      '.github/scripts/lib/assets-branch.mjs',
+    ]);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stills-sparse-'));
+    for (const file of files) {
+      fs.mkdirSync(path.dirname(path.join(dir, file)), {recursive: true});
+      fs.copyFileSync(path.join(root, file), path.join(dir, file));
+    }
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        "await import('./.github/scripts/publish-stills.mjs')",
+      ],
+      {cwd: dir, encoding: 'utf8'},
+    );
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+
+  it("shows only the first check's reason when it stops the run", () => {
+    for (const name of ['Write the stills report', 'Upload the stills'])
+      expect(step(stills, name).if).toBe(
+        "always() && steps.pr.outcome == 'success'",
+      );
   });
 });
 

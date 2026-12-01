@@ -168,16 +168,17 @@ jobs:
         timeout-minutes: 20
         run: node .stills-tools/.github/scripts/chrome-macos-stills.mjs capture --dist .base/apps/storybook/dist --cells "$RUNNER_TEMP/cells.json" --out chrome-macos-stills/base
 
-      # The report fails the job unless every head cell was captured.
+      # The report fails the job unless every head cell was captured. After a
+      # stop at the first check nothing is checked out, so only that reason shows.
       - name: Write the stills report
-        if: always()
+        if: always() && steps.pr.outcome == 'success'
         env:
           HEAD_SHA: ${{ inputs.head_sha }}
           BASE_SHA: ${{ steps.pr.outputs.base_sha }}
         run: node .stills-tools/.github/scripts/chrome-macos-stills.mjs report --head chrome-macos-stills/head --base chrome-macos-stills/base --out chrome-macos-stills
 
       - name: Upload the stills
-        if: always()
+        if: always() && steps.pr.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: chrome-macos-stills-${{ inputs.pr }}-${{ inputs.head_sha }}
@@ -200,11 +201,11 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+          # These three import nothing outside themselves and Node's own modules.
           sparse-checkout: |
             .github/scripts/publish-stills.mjs
             .github/scripts/chrome-macos-stills.mjs
-            .github/scripts/visual-gate/publish-frames.mjs
-            .github/scripts/lib/pr-status.js
+            .github/scripts/lib/assets-branch.mjs
           sparse-checkout-cone-mode: false
 
       # Again from the API, at the moment of writing: same repository, same head.
