@@ -22,19 +22,19 @@ deciding_specs: [spec:AST-112/DEC-19, spec:AST-082/DEC-7, spec:AST-017/FR2]
 
 <!-- Describe the system, not the project: present tense, what it does. No proposals, history, pull requests, research, or project status (what is built so far, what goes first) in the record. A requirement gap reads `<FR or INV id> gap: <observable mismatch>`; one line such as `Status: in progress` may say the record is still in progress. See docs/contributing/spec-writing.md and report its rubric results in the pull request. -->
 
-Status: in progress. Each invariant names its basis: **decided** (an owner decision, dated, with the record that holds it) or **proposed** (awaiting the owner).
+Status: in progress. Each invariant names its basis: **decided** (a dated owner decision with the record that holds it, or a current record) or **proposed** (awaiting the owner).
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                                       |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Governing contract      | `spec:AST-112` DEC-19: the contracts are a private workspace package, built into each package, and `@astryxdesign/native` is deprecated. `spec:AST-082` DEC-7: every public prop has one definition, the contracts leave `@astryxdesign/native`, and generation serves only existing consumers.                                                                                                |
-| System behavior         | One private package, `packages/contracts`, holds every component's API shape. It generates Core's contract types, React Native's types, and the Swift for `packages/native/apple`. Each published package builds in what it uses; none depends on or names the contracts (INV1–INV6).                                                                                                          |
-| End-user impact         | None for people using an app. Web pages gain 0 bytes (INV3).                                                                                                                                                                                                                                                                                                                                   |
-| Builder impact          | A web app installs `@astryxdesign/core` as today and nothing more. A React Native app installs only its platform package. A Swift build needs no JavaScript toolchain (INV5). A current `@astryxdesign/native` user follows the migration steps.                                                                                                                                               |
-| Compatibility/readiness | Private package, outside the published compatibility promise (`spec:AST-017` FR2). A contract change is classified by the published surface it changes (INV7). Gaps today: no `packages/contracts` workspace package exists (INV1); Core's declarations carry no contract types (INV3); no React Native package exists (INV4); the contract model reads Core's component documentation (INV8). |
-| Review checks           | Reject a published manifest, declaration, module, or binding that names the contracts package; a contracts import of an Astryx package; committed Swift that differs from regenerated Swift; a generator for a consumer that does not exist.                                                                                                                                                   |
-| Governing rules         | `spec:AST-112/DEC-19`; `spec:AST-082/DEC-7`, FR3, FR5, FR14; `spec:AST-017` FR1, FR2, FR4, FR5.                                                                                                                                                                                                                                                                                                |
+| Area                    | Contract                                                                                                                                                                                                                                                                                                                                     |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Governing contract      | `spec:AST-112` DEC-19: the contracts are a private workspace package, built into each package, and `@astryxdesign/native` is deprecated. `spec:AST-082` DEC-7: every public prop has one definition, the contracts leave `@astryxdesign/native`, and generation serves only existing consumers.                                              |
+| System behavior         | One private package, `packages/contracts`, holds every component's API shape. It generates Core's contract types, React Native's types, and the Swift for `packages/native/apple`. Each published package builds in what it uses; none depends on or names the contracts (INV1–INV6).                                                        |
+| End-user impact         | None for people using an app. Web pages gain 0 bytes (INV3).                                                                                                                                                                                                                                                                                 |
+| Builder impact          | A web app installs `@astryxdesign/core` as today and nothing more. A React Native app installs only its platform package. A Swift build needs no JavaScript toolchain (INV5). A current `@astryxdesign/native` user follows the migration steps.                                                                                             |
+| Compatibility/readiness | Private package, outside the published compatibility promise (`spec:AST-017` FR2). A contract change is classified by the published surface it changes (INV7). Current-state impact lists the INV1, INV3, INV4 and INV8 gaps.                                                                                                                |
+| Review checks           | Reject a published package that lists the contracts package as a dependency, peer dependency, or optional dependency, or a published declaration, module, or binding that imports or names it; a contracts import of an Astryx package; committed Swift that differs from regenerated Swift; a generator for a consumer that does not exist. |
+| Governing rules         | `spec:AST-112/DEC-19`; `spec:AST-082/DEC-7`, FR3, FR5, FR14, FR16; `spec:AST-017` FR1, FR2, FR4, FR5, FR7.                                                                                                                                                                                                                                   |
 
 This table is a review projection; the body below is authoritative.
 
@@ -62,13 +62,14 @@ Generation serves only the consumers that exist (`spec:AST-082` DEC-7):
 | Swift (`packages/native/apple`)                                 | Generated Swift source, committed to the Swift package          | The Swift package's source. Its build runs no JavaScript.                 |
 
 A contract change reaches every consumer the next time that consumer builds or
-its Swift is regenerated. The flow is one way: the contracts read no Astryx
-package, and no consumer reads another consumer's contracts.
+its Swift is regenerated. No consumer reads another consumer's contracts, and
+the contracts read no Astryx package (INV8, proposed).
 
 ## Boundaries and invariants
 
 - **INV1 — The contracts package is private and never published.** Decided by the owner, 2026-11-18 (`spec:AST-112` DEC-19). `packages/contracts` has `"private": true`, is
-  outside every release group, and no release publishes it. Its workspace name
+  outside every release group, is not marked `astryx.canaryOnly`, and no
+  release or canary publishes it. Its workspace name
   is `@astryxdesign/contracts` (proposed); because it never publishes, the
   name is internal.
 - **INV2 — No published package depends on or names the contracts.** No
@@ -110,7 +111,7 @@ package, and no consumer reads another consumer's contracts.
   package imports no Astryx package, so a contract change reaches every
   consumer the same way and none waits on another. A package-boundary check
   refuses a contracts import of an Astryx package and a Core import of a native
-  platform package (`spec:AST-082` FR14).
+  platform package (`spec:AST-082` FR14, FR16).
 
 ## Migration from `@astryxdesign/native`
 
@@ -162,7 +163,7 @@ target is a change to this record (INV6).
 - `spec:AST-082/DEC-7` — the contracts do not live in `@astryxdesign/native`, which is deprecated; every public prop has one definition that each surface builds in; contracts are generated only for consumers that exist.
 - `spec:AST-017/FR2` — private packages are outside the published
   compatibility promise; FR1, FR4 and FR5 classify a change to a published
-  package.
+  package, and FR7 sets its Changeset tag and bump.
 
 ## Open questions
 
@@ -176,13 +177,13 @@ target is a change to this record (INV6).
 
 ## Verification
 
-| Invariant | Evidence                                                                                                          | Failure signal                                                                                     |
-| --------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| INV1      | Release-group configuration and the contracts package manifest                                                    | The contracts package lacks `"private": true` or appears in a release group                        |
-| INV2      | `npm pack` file, manifest, and declaration scan of every published package                                        | A published manifest, declaration, module, or binding names the contracts package                  |
-| INV3      | Core's packed declarations type-check with the contracts package absent; first-load size of the reference pages   | A Core declaration imports the contracts package; a reference page gains bytes from contract types |
-| INV4      | The React Native package's packed declarations type-check with the contracts package absent                       | A React Native declaration imports the contracts package                                           |
-| INV5      | `packages/native/src/contract/contracts.test.ts` ("keeps the committed Swift binding in sync with the contracts") | A committed Swift file differs from its regenerated form                                           |
-| INV6      | Review of the generators against the consumer table                                                               | A generator writes a target no package in the repository consumes                                  |
-| INV7      | The Changeset classification review (`spec:AST-017`) of a change to Core's generated types                        | A removed, renamed, or narrowed prop in Core's types ships as a patch without an alias             |
-| INV8      | Package-boundary check                                                                                            | The contracts import an Astryx package; Core imports a native platform package                     |
+| Invariant | Evidence                                                                                                          | Failure signal                                                                                                                                                            |
+| --------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| INV1      | Release-group configuration, the canary publish set, and the contracts package manifest                           | The contracts package lacks `"private": true`, appears in a release group, or is marked `astryx.canaryOnly`                                                               |
+| INV2      | `npm pack` file, manifest, and declaration scan of every published package                                        | A published package lists the contracts package as a dependency, peer dependency, or optional dependency; a published declaration, module, or binding imports or names it |
+| INV3      | Core's packed declarations type-check with the contracts package absent; first-load size of the reference pages   | A Core declaration imports the contracts package; a reference page gains bytes from contract types                                                                        |
+| INV4      | The React Native package's packed declarations type-check with the contracts package absent                       | A React Native declaration imports the contracts package                                                                                                                  |
+| INV5      | `packages/native/src/contract/contracts.test.ts` ("keeps the committed Swift binding in sync with the contracts") | A committed Swift file differs from its regenerated form                                                                                                                  |
+| INV6      | Review of the generators against the consumer table                                                               | A generator writes a target no package in the repository consumes                                                                                                         |
+| INV7      | The Changeset classification review (`spec:AST-017`) of a change to Core's generated types                        | A removed, renamed, or narrowed prop in Core's types ships as a patch without an alias                                                                                    |
+| INV8      | Package-boundary check                                                                                            | The contracts import an Astryx package; Core imports a native platform package                                                                                            |
