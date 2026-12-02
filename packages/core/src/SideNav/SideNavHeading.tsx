@@ -475,6 +475,7 @@ export function SideNavHeading({
     setTriggerEl,
     close: closeMenu,
     confirmHoverOpen,
+    focusMenu,
   } = useMenuHover<HTMLDivElement>({
     show: popover.show,
     hide: popover.hide,
@@ -832,7 +833,9 @@ export function SideNavHeading({
       // heading, so the click that confirms a hover-open lands here and keeps
       // the menu open.
       onClick={() => {
-        if (!confirmHoverOpen()) {
+        if (confirmHoverOpen()) {
+          focusMenu();
+        } else {
           closeMenu();
         }
       }}>

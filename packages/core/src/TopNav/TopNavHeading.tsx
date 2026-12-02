@@ -409,6 +409,7 @@ export function TopNavHeading({
     menuRef,
     setTriggerEl,
     confirmHoverOpen,
+    focusMenu,
     close: closeMenu,
   } = useMenuHover<HTMLDivElement>({
     show: popover.show,
@@ -538,7 +539,9 @@ export function TopNavHeading({
       // the click that confirms a hover-open lands here and keeps the menu
       // open.
       onClick={() => {
-        if (!confirmHoverOpen()) {
+        if (confirmHoverOpen()) {
+          focusMenu();
+        } else {
           closeMenu();
         }
       }}>

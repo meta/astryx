@@ -1532,10 +1532,14 @@ describe('TopNavHeading hover/click guard', () => {
       // hover-open lands on the panel's heading button.
       const panelHeading = screen.getByRole('menu', {hidden: true})
         .previousElementSibling as HTMLElement;
-      fireEvent.click(panelHeading);
+      await user.click(panelHeading);
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getAllByRole('menuitem', {hidden: true})[0]).toHaveFocus();
       // A later click on it closes the menu, as before.
-      fireEvent.click(panelHeading);
+      act(() => {
+        vi.advanceTimersByTime(600);
+      });
+      await user.click(panelHeading);
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
     } finally {
       vi.useRealTimers();

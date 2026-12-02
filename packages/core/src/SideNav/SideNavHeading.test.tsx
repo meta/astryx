@@ -789,6 +789,9 @@ describe('first hover-open delay', () => {
         });
         fireEvent.click(headingRow);
         expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
+        expect(
+          screen.getAllByRole('menuitem', {hidden: true})[0],
+        ).toHaveFocus();
         // A later click on the row closes it, as before.
         fireEvent.click(headingRow);
         expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
