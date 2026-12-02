@@ -1163,27 +1163,90 @@ test('the trigger’s visual lays out its children as the trigger would: a block
   }
 });
 
-test('a trigger that cuts its own text with an ellipsis draws it as a plain box with the same style does', async ({
+/** The trigger-layouts story's triggers that clip, cut, scroll or overflow. */
+const CUT_CASES = ['truncate', 'clip', 'ring', 'lines', 'badge', 'scroll'];
+
+/**
+ * Each cut case's trigger beside a plain box with the same style: the names
+ * whose pixels differ, and the display of the trigger's own visual. The
+ * truncating pair's text is wider than the box that holds it, and each
+ * scrolling box scrolls 30 px first.
+ */
+async function readCutCases(page: Page) {
+  const differing: string[] = [];
+  for (const name of CUT_CASES) {
+    const trigger = page.getByTestId(`layout-${name}`);
+    const reference = page.getByTestId(`layout-${name}-reference`);
+    for (const box of [trigger, reference]) {
+      if (name === 'truncate') {
+        const isWider = await box.evaluate(root => {
+          let holder: Element | null | undefined = [
+            root,
+            ...root.querySelectorAll('*'),
+          ].find(el =>
+            [...el.childNodes].some(
+              node =>
+                node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+            ),
+          );
+          // An element with no box of its own leaves its text to the box
+          // around it.
+          while (
+            holder != null &&
+            holder !== root &&
+            getComputedStyle(holder).display === 'contents'
+          ) {
+            holder = holder.parentElement;
+          }
+          return holder != null && holder.scrollWidth > holder.clientWidth;
+        });
+        expect(isWider, name).toBe(true);
+      }
+      if (name === 'scroll') {
+        await box.evaluate(el => {
+          el.scrollTop = 30;
+        });
+      }
+    }
+    const drawn = await trigger.screenshot();
+    const expected = await reference.screenshot();
+    if (!drawn.equals(expected)) {
+      differing.push(name);
+    }
+  }
+  const visualDisplay = await page
+    .getByTestId('layout-clip')
+    .evaluate(el => getComputedStyle(el.firstElementChild as Element).display);
+  return {differing, visualDisplay};
+}
+
+test('once the touch layer loads, a block trigger’s visual is a box, and triggers that clip, cut, scroll or overflow their content draw it as a plain box with the same style does', async ({
   page,
 }) => {
+  const touchLayerChunk = watchTouchLayer(page);
   await openStory(page, storybook(), 'core-contextmenu--touch-trigger-layouts');
-  const trigger = page.getByTestId('layout-truncate');
-  const reference = page.getByTestId('layout-truncate-reference');
-  // The text is wider than the box that holds it, in each, so both cut it.
-  for (const box of [trigger, reference]) {
-    const isWider = await box.evaluate(root => {
-      const holder = [root, ...root.querySelectorAll('*')].find(el =>
-        [...el.childNodes].some(
-          node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
-        ),
-      );
-      return holder != null && holder.scrollWidth > holder.clientWidth;
+  await waitForTouchLayer(page, touchLayerChunk);
+  const {differing, visualDisplay} = await readCutCases(page);
+  expect(visualDisplay).not.toBe('contents');
+  expect(differing).toEqual([]);
+});
+
+test.describe('with a mouse', () => {
+  test.use({hasTouch: false, isMobile: false});
+
+  test('a block trigger’s visual is no box where the hold cannot grow it, so triggers that clip, cut, scroll or overflow their content draw it as a plain box does', async ({
+    page,
+  }) => {
+    await openStory(
+      page,
+      storybook(),
+      'core-contextmenu--touch-trigger-layouts',
+    );
+    expect(await readCutCases(page)).toEqual({
+      differing: [],
+      visualDisplay: 'contents',
     });
-    expect(isWider).toBe(true);
-  }
-  const drawn = await trigger.screenshot();
-  const expected = await reference.screenshot();
-  expect(drawn.equals(expected)).toBe(true);
+  });
 });
 
 test('the menu’s anchor sits under the finger, on screen and as laid out, while the trigger is grown, and the menu stays put', async ({

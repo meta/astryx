@@ -740,7 +740,7 @@ const layoutStyles = stylex.create({
     borderRadius: '8px',
     backgroundColor: '#d1d5db',
   },
-  truncatePair: {
+  cutPair: {
     display: 'grid',
     gridTemplateColumns: '160px 160px',
     gap: '24px',
@@ -752,7 +752,91 @@ const layoutStyles = stylex.create({
     whiteSpace: 'nowrap',
     backgroundColor: '#f3f4f6',
   },
+  clip: {
+    padding: '12px',
+    overflow: 'hidden',
+    borderRadius: '12px',
+    backgroundColor: '#f3f4f6',
+  },
+  bleed: {
+    height: '24px',
+    margin: '-12px -12px 8px',
+    backgroundColor: '#6b7280',
+  },
+  nowrap: {
+    display: 'block',
+    whiteSpace: 'nowrap',
+  },
+  ring: {
+    padding: '12px',
+    overflow: 'hidden',
+    backgroundColor: '#f3f4f6',
+  },
+  ringed: {
+    width: '64px',
+    height: '24px',
+    borderRadius: '6px',
+    backgroundColor: '#d1d5db',
+    boxShadow: '0 0 0 8px #6366f1',
+  },
+  lines: {
+    height: '52px',
+    padding: '8px',
+    overflow: 'hidden',
+    backgroundColor: '#f3f4f6',
+  },
+  badge: {
+    position: 'relative',
+    padding: '12px',
+    backgroundColor: '#f3f4f6',
+  },
+  badgeDot: {
+    position: 'absolute',
+    top: '-6px',
+    insetInlineEnd: '-6px',
+    width: '16px',
+    height: '16px',
+    borderRadius: '8px',
+    backgroundColor: '#ef4444',
+  },
+  scroll: {
+    height: '48px',
+    padding: '8px',
+    overflow: 'auto',
+    scrollbarWidth: 'none',
+    backgroundColor: '#f3f4f6',
+  },
+  scrollContent: {
+    height: '120px',
+    backgroundImage: 'linear-gradient(#d1d5db, #374151)',
+  },
 });
+
+/** Triggers that clip, cut, scroll or overflow their content, by name. */
+const CUT_CASES = {
+  truncate: () => <>Quarterly report for the whole design team</>,
+  clip: () => (
+    <>
+      <div {...stylex.props(layoutStyles.bleed)} />
+      <span {...stylex.props(layoutStyles.nowrap)}>
+        Quarterly report for the team
+      </span>
+    </>
+  ),
+  ring: () => <div {...stylex.props(layoutStyles.ringed)} />,
+  lines: () => (
+    <>
+      Quarterly report for the whole design team, edited today by three people
+    </>
+  ),
+  badge: () => (
+    <>
+      Inbox
+      <span {...stylex.props(layoutStyles.badgeDot)} />
+    </>
+  ),
+  scroll: () => <div {...stylex.props(layoutStyles.scrollContent)} />,
+} as const;
 
 const LAYOUTS = ['block', 'row', 'grid'] as const;
 
@@ -776,7 +860,7 @@ export const TouchTriggerLayouts: Story = {
     docs: {
       description: {
         story:
-          'The press grows only the trigger’s own visual, an inner box that lays the children out as the trigger would. Each trigger here sits beside a plain box with the same style, and both lay out the same, a set-height trigger with a full-height child too. A trigger that cuts its own text with an ellipsis draws it as the plain box does.',
+          'The press grows only the trigger’s own visual, an inner box that lays the children out as the trigger would. Each trigger here sits beside a plain box with the same style, and both lay out the same, a set-height trigger with a full-height child too. Below them, triggers that cut their text, clip a header pulled into their padding, clip a child’s ring, cut a multi-line label, let a badge overflow, or scroll draw their content as the plain box does.',
       },
     },
   },
@@ -818,23 +902,28 @@ export const TouchTriggerLayouts: Story = {
           <TallContent />
         </div>
       </div>
-      <div {...stylex.props(layoutStyles.truncatePair)}>
-        <ContextMenu
-          data-testid="layout-truncate"
-          label="Report actions"
-          triggerXstyle={layoutStyles.truncate}
-          items={[
-            {label: 'Copy', icon: ClipboardIcon, onClick: () => {}},
-            {label: 'Share', icon: ShareIcon, onClick: () => {}},
-          ]}>
-          Quarterly report for the whole design team
-        </ContextMenu>
-        <div
-          data-testid="layout-truncate-reference"
-          {...stylex.props(layoutStyles.truncate)}>
-          Quarterly report for the whole design team
-        </div>
-      </div>
+      {(Object.keys(CUT_CASES) as (keyof typeof CUT_CASES)[]).map(name => {
+        const Content = CUT_CASES[name];
+        return (
+          <div key={name} {...stylex.props(layoutStyles.cutPair)}>
+            <ContextMenu
+              data-testid={`layout-${name}`}
+              label="Report actions"
+              triggerXstyle={layoutStyles[name]}
+              items={[
+                {label: 'Copy', icon: ClipboardIcon, onClick: () => {}},
+                {label: 'Share', icon: ShareIcon, onClick: () => {}},
+              ]}>
+              <Content />
+            </ContextMenu>
+            <div
+              data-testid={`layout-${name}-reference`}
+              {...stylex.props(layoutStyles[name])}>
+              <Content />
+            </div>
+          </div>
+        );
+      })}
     </div>
   ),
 };
