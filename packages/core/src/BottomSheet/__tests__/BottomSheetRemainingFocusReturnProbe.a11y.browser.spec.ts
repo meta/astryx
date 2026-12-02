@@ -51,7 +51,7 @@ for (const how of ['keyboard', 'pointer']) {
       } else {
         await opener.click();
       }
-      const dialog = page.getByRole('dialog', {name: 'Step one'});
+      const dialog = page.getByRole('dialog', {name: 'Probe flow'});
       await expect(dialog).toBeVisible();
       await expect(dialog.getByRole('textbox', {name: 'Search'})).toBeFocused();
       if (close === 'Escape') {
