@@ -22,19 +22,19 @@ deciding_specs: [spec:AST-112/DEC-19, spec:AST-082/DEC-7, spec:AST-017/FR2]
 
 <!-- Describe the system, not the project: present tense, what it does. No proposals, history, pull requests, research, or project status (what is built so far, what goes first) in the record. A requirement gap reads `<FR or INV id> gap: <observable mismatch>`; one line such as `Status: in progress` may say the record is still in progress. See docs/contributing/spec-writing.md and report its rubric results in the pull request. -->
 
-Status: in progress. Each invariant names its basis: **decided** (an owner decision this record cites) or **proposed** (awaiting the owner).
+Status: in progress. Each invariant names its basis: **decided** (an owner decision, dated, with the record that holds it) or **proposed** (awaiting the owner).
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                                                                                                        |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Governing contract      | `spec:AST-112` DEC-19: the contracts are a private workspace package, built into each package, and `@astryxdesign/native` is deprecated. `spec:AST-082` DEC-7: every public prop has one definition, the contracts leave `@astryxdesign/native`, and generation serves only existing consumers. |
-| System behavior         | One private package, `packages/contracts`, holds every component's API shape. It generates Core's contract types, React Native's types, and the Swift for `packages/native/apple`. Each published package builds in what it uses; none depends on or names the contracts (INV1–INV6).           |
-| End-user impact         | None for people using an app. Web pages gain 0 bytes (INV3).                                                                                                                                                                                                                                    |
-| Builder impact          | A web app installs `@astryxdesign/core` as today and nothing more. A React Native app installs only its platform package. A Swift build needs no JavaScript toolchain (INV5). A current `@astryxdesign/native` user follows the migration steps.                                                |
-| Compatibility/readiness | Private package, outside the published compatibility promise (`spec:AST-017` FR2). A contract change is classified by the published surface it changes (INV7). INV1, INV3, INV4 and INV8 have requirement gaps (Current-state impact).                                                          |
-| Review checks           | Reject a published manifest, declaration, module, or binding that names the contracts package; a contracts import of an Astryx package; committed Swift that differs from regenerated Swift; a generator for a consumer that does not exist.                                                    |
-| Governing rules         | `spec:AST-112/DEC-19`; `spec:AST-082/DEC-7`, FR3, FR5, FR14; `spec:AST-017` FR1, FR2, FR4, FR5.                                                                                                                                                                                                 |
+| Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Governing contract      | `spec:AST-112` DEC-19: the contracts are a private workspace package, built into each package, and `@astryxdesign/native` is deprecated. `spec:AST-082` DEC-7: every public prop has one definition, the contracts leave `@astryxdesign/native`, and generation serves only existing consumers.                                                                                                |
+| System behavior         | One private package, `packages/contracts`, holds every component's API shape. It generates Core's contract types, React Native's types, and the Swift for `packages/native/apple`. Each published package builds in what it uses; none depends on or names the contracts (INV1–INV6).                                                                                                          |
+| End-user impact         | None for people using an app. Web pages gain 0 bytes (INV3).                                                                                                                                                                                                                                                                                                                                   |
+| Builder impact          | A web app installs `@astryxdesign/core` as today and nothing more. A React Native app installs only its platform package. A Swift build needs no JavaScript toolchain (INV5). A current `@astryxdesign/native` user follows the migration steps.                                                                                                                                               |
+| Compatibility/readiness | Private package, outside the published compatibility promise (`spec:AST-017` FR2). A contract change is classified by the published surface it changes (INV7). Gaps today: no `packages/contracts` workspace package exists (INV1); Core's declarations carry no contract types (INV3); no React Native package exists (INV4); the contract model reads Core's component documentation (INV8). |
+| Review checks           | Reject a published manifest, declaration, module, or binding that names the contracts package; a contracts import of an Astryx package; committed Swift that differs from regenerated Swift; a generator for a consumer that does not exist.                                                                                                                                                   |
+| Governing rules         | `spec:AST-112/DEC-19`; `spec:AST-082/DEC-7`, FR3, FR5, FR14; `spec:AST-017` FR1, FR2, FR4, FR5.                                                                                                                                                                                                                                                                                                |
 
 This table is a review projection; the body below is authoritative.
 
@@ -68,36 +68,32 @@ package, and no consumer reads another consumer's contracts.
 
 ## Boundaries and invariants
 
-- **INV1 — The contracts package is private and never published.** Decided
-  (`spec:AST-112/DEC-19`). `packages/contracts` has `"private": true`, is
+- **INV1 — The contracts package is private and never published.** Decided by the owner, 2026-11-18 (`spec:AST-112` DEC-19). `packages/contracts` has `"private": true`, is
   outside every release group, and no release publishes it. Its workspace name
   is `@astryxdesign/contracts` (proposed); because it never publishes, the
   name is internal.
-- **INV2 — No published package depends on or names the contracts.** Decided
-  (`spec:AST-112/DEC-19`). No published manifest lists the contracts package as
+- **INV2 — No published package depends on or names the contracts.** Decided by the owner, 2026-11-18 (`spec:AST-112` DEC-19). No published manifest lists the contracts package as
   a dependency, peer dependency, or optional dependency, and no published
   declaration, module, or binding imports or names it.
 - **INV3 — Core's declarations build in the contract types; web gains 0 bytes.**
-  Decided (`spec:AST-112/DEC-19`). Core's build inlines the contract types its
+  Decided by the owner, 2026-11-18 (`spec:AST-112` DEC-19). Core's build inlines the contract types its
   public types use, so its published declarations are self-contained. The
   contract types add no JavaScript to any Core entry
   (`architecture:component-import-boundaries` INV10).
-- **INV4 — React Native's types build in their own contracts.** Decided
-  (`spec:AST-112/DEC-19`). The React Native package generates its platform
+- **INV4 — React Native's types build in their own contracts.** Decided by the owner, 2026-11-18 (`spec:AST-112` DEC-19). The React Native package generates its platform
   contracts when it builds and publishes them inside its own declarations
   (`spec:AST-082` FR5).
-- **INV5 — Generated Swift is committed and checked for drift.** Decided
-  (`spec:AST-112/DEC-19`, `spec:AST-082/DEC-7`). The Swift for `packages/native/apple` is
+- **INV5 — Generated Swift is committed and checked for drift.** Decided by the owner, 2026-11-18 and 2026-12-01 (`spec:AST-112` DEC-19, `spec:AST-082` DEC-7). The Swift for `packages/native/apple` is
   committed source. A CI check regenerates it from the contracts and fails when
   the committed files differ, naming the stale file and the command that
   regenerates it.
-- **INV6 — Generation serves only existing consumers.** Decided
-  (`spec:AST-082/DEC-7`). The
+- **INV6 — Generation serves only existing consumers.** Decided by the owner,
+  2026-12-01 (`spec:AST-082` DEC-7). The
   contracts package generates Core's types, React Native's types, and the Swift
   for `packages/native/apple`, and no other target. A generator for a new
   target arrives with the package that consumes it.
 - **INV7 — A contract change is classified by the published surface it
-  changes.** Decided (`spec:AST-017` FR1, FR2, FR4, FR5). The contracts package
+  changes.** Decided (`spec:AST-017` FR1, FR2, FR4, FR5, a current record). The contracts package
   itself carries no compatibility promise. Each change is classified by its
   effect on each published package that builds it in:
   - a new optional prop, event, or slot, or a broader accepted value in Core's
