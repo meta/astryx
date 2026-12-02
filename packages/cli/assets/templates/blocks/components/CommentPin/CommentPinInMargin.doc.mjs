@@ -6,9 +6,16 @@ export const doc = {
   name: 'Host-owned placement',
   displayName: 'Comment pin in a document margin',
   description:
-    'A caller-positioned CommentPin in a document margin. The host maps its anchor to the pin’s logical bottom-start corner and owns the surrounding layout; the pin owns its compact interactive surface. Activating the pin toggles its own selected state.',
+    'A margin comment marker beside a document passage: a reader opens the discussion from a compact avatar button in the trailing margin. The host lays out the margin and keeps the pin level with the passage it annotates, and the pin keeps its own selection when the host does not control it. Also called a side comment, margin note, or annotation anchor.',
   exampleFor: 'CommentPin',
   isReady: true,
   aspectRatio: 16 / 9,
-  componentsUsed: ['Card', 'CommentPin', 'Text', 'VStack'],
+  componentsUsed: [
+    'Card',
+    'CommentPin',
+    'HStack',
+    'StackItem',
+    'Text',
+    'VStack',
+  ],
 };

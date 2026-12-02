@@ -4,10 +4,8 @@
 
 /**
  * @file CommentPin.tsx
- * @input Ordered participants (grouped pins show at most three circles),
- *   total and unread represented thread counts (unread shows as a dot), a
- *   size on the element-size scale, controlled or uncontrolled selection,
- *   disabled state, and button DOM props
+ * @input Participants, thread counts, size, selection, disabled state, and
+ *   button props
  * @output Exports the avatar-first CommentPin button, its props type, and
  *   the CommentUser person record its participants share with Comments
  * @position Core collaboration primitive for annotation anchors over content

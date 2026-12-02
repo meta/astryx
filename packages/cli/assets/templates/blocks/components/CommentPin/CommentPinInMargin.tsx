@@ -1,72 +1,40 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-'use client';
-
 /**
- * @input A host-positioned CommentPin and its lead commenter
- * @output A document passage with one comment pin in its margin; activating
- *   the pin toggles its own selection and aria-pressed state
+ * @input One comment pin and its lead commenter
+ * @output A document passage with a comment pin in its trailing margin;
+ *   activating the pin toggles its own selection and aria-pressed state
  * @position Copyable CommentPin placement example
  */
 
-import * as stylex from '@stylexjs/stylex';
 import {Card} from '@astryxdesign/core/Card';
-import {Text} from '@astryxdesign/core/Text';
-import {VStack} from '@astryxdesign/core/Stack';
-import {colorVars, spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {CommentPin} from '@astryxdesign/core/CommentPin';
-
-const styles = stylex.create({
-  document: {
-    display: 'grid',
-    gridTemplateColumns: 'minmax(0, 1fr) 64px',
-    minHeight: 220,
-  },
-  content: {
-    padding: spacingVars['--spacing-5'],
-  },
-  margin: {
-    position: 'relative',
-    borderInlineStartWidth: 1,
-    borderInlineStartStyle: 'solid',
-    borderInlineStartColor: colorVars['--color-border'],
-    backgroundColor: colorVars['--color-background-muted'],
-  },
-  // Inset far enough from the clipped Card edges that the selected ring and
-  // the farther-out keyboard focus outline stay fully visible.
-  pin: {
-    position: 'absolute',
-    insetInlineStart: spacingVars['--spacing-3'],
-    insetBlockStart: spacingVars['--spacing-10'],
-    transform: 'translateY(-100%)',
-  },
-});
+import {HStack, StackItem, VStack} from '@astryxdesign/core/Layout';
+import {Text} from '@astryxdesign/core/Text';
 
 export default function CommentPinInMargin() {
   return (
-    <Card padding={0} width={520}>
-      <div {...stylex.props(styles.document)}>
-        <VStack gap={3} xstyle={styles.content}>
-          <Text as="h2" type="display-3" weight="bold">
-            Review notes
-          </Text>
-          <Text type="body">
-            The host owns the document anchor and margin layout. The pin stays a
-            compact action that identifies the lead commenter.
-          </Text>
-          <Text type="supporting" color="secondary">
-            Selecting the pin can open a thread beside this passage or in a
-            shared comments panel.
-          </Text>
-        </VStack>
-        <div aria-label="Comment margin" {...stylex.props(styles.margin)}>
+    <Card padding={5} width={520}>
+      <VStack gap={3}>
+        <Text as="h2" type="display-3" weight="bold">
+          Launch checklist
+        </Text>
+        <HStack gap={5} align="start">
+          <StackItem size="fill">
+            <Text type="body">
+              Move the pricing page to the new plans before Thursday, and keep
+              the old plans available to customers who are mid-renewal.
+            </Text>
+          </StackItem>
           <CommentPin
-            label="Open comment from Maya"
+            label="Open comment from Maya Chen"
             participants={[{id: 'maya', name: 'Maya Chen'}]}
-            xstyle={styles.pin}
           />
-        </div>
-      </div>
+        </HStack>
+        <Text type="supporting" color="secondary">
+          Last edited by Maya Chen on November 30
+        </Text>
+      </VStack>
     </Card>
   );
 }

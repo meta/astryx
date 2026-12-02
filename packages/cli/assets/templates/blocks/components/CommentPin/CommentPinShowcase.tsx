@@ -3,180 +3,89 @@
 'use client';
 
 /**
- * @input Three caller-positioned comment pins, logical bottom-start anchors,
- *   participant/thread/unread counts, and one controlled selection that may
- *   be empty
- * @output A grouped pin with a three-circle participant cap and an unread
- *   dot, a single pin, and an unread margin pin; selecting a pin clears the
- *   others, and activating the selected pin clears the selection
+ * @input Two caller-positioned comment pins over an image and one controlled
+ *   selection that may be empty
+ * @output A grouped pin with a three-circle participant cap, its total and an
+ *   unread dot, and a single pin; selecting a pin clears the other, and
+ *   activating the selected pin clears the selection
  * @position CommentPin docsite showcase and copyable CLI block
  */
 
 import {useState} from 'react';
-import * as stylex from '@stylexjs/stylex';
+import {AspectRatio} from '@astryxdesign/core/AspectRatio';
+import {Card} from '@astryxdesign/core/Card';
 import {CommentPin} from '@astryxdesign/core/CommentPin';
+import {VStack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
-import {VStack} from '@astryxdesign/core/Stack';
-import {
-  colorVars,
-  radiusVars,
-  shadowVars,
-  spacingVars,
-} from '@astryxdesign/core/theme/tokens.stylex';
 
-const PEOPLE = {
-  ada: {
-    id: 'ada',
-    name: 'Ada Lovelace',
-    src: 'https://i.pravatar.cc/80?img=47',
-  },
-  lin: {
-    id: 'lin',
-    name: 'Lin Chen',
-    src: 'https://i.pravatar.cc/80?img=32',
-  },
-  mira: {
-    id: 'mira',
-    name: 'Mira Patel',
-    src: 'https://i.pravatar.cc/80?img=5',
-  },
-  noah: {
-    id: 'noah',
-    name: 'Noah Williams',
-    src: 'https://i.pravatar.cc/80?img=12',
-  },
-  sam: {
-    id: 'sam',
-    name: 'Sam Rivera',
-    src: 'https://i.pravatar.cc/80?img=15',
-  },
+const AMI = {
+  id: 'ami',
+  name: 'Ami Pena',
+  src: '/template-assets/DATA-Ami-Pena.png',
+};
+const DREW = {
+  id: 'drew',
+  name: 'Drew Young',
+  src: '/template-assets/DATA-Drew-Young.png',
+};
+const NAM = {
+  id: 'nam',
+  name: 'Nam Tran',
+  src: '/template-assets/DATA-Nam-Tran.png',
+};
+const JIHOO = {
+  id: 'jihoo',
+  name: 'Jihoo Song',
+  src: '/template-assets/DATA-Jihoo-Song.png',
 };
 
-const styles = stylex.create({
-  root: {
-    width: '100%',
-    maxWidth: 720,
-  },
-  canvas: {
-    display: 'grid',
-    gridTemplateColumns: 'minmax(0, 1fr) 72px',
-    minHeight: 360,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: colorVars['--color-border'],
-    borderRadius: radiusVars['--radius-container'],
-    backgroundColor: colorVars['--color-background-surface'],
-    boxShadow: shadowVars['--shadow-med'],
-  },
-  media: {
-    position: 'relative',
-    minWidth: 0,
-    minHeight: 360,
-  },
-  image: {
-    display: 'block',
-    width: '100%',
-    height: 360,
-    objectFit: 'cover',
-  },
-  groupedMarker: {
+// The host maps each anchor point to the pin's bottom-start corner.
+const pinAt = (x: string, y: string) =>
+  ({
     position: 'absolute',
-    insetInlineStart: '38%',
-    insetBlockStart: '30%',
+    insetInlineStart: x,
+    insetBlockStart: y,
     transform: 'translateY(-100%)',
-  },
-  singleMarker: {
-    position: 'absolute',
-    insetInlineStart: '66%',
-    insetBlockStart: '69%',
-    transform: 'translateY(-100%)',
-  },
-  margin: {
-    position: 'relative',
-    minHeight: 360,
-    borderInlineStartWidth: 1,
-    borderInlineStartStyle: 'solid',
-    borderInlineStartColor: colorVars['--color-border'],
-    backgroundColor: colorVars['--color-background-muted'],
-  },
-  marginRule: {
-    position: 'absolute',
-    insetInlineStart: '50%',
-    insetBlock: spacingVars['--spacing-5'],
-    width: 1,
-    backgroundColor: colorVars['--color-border'],
-  },
-  marginMarker: {
-    position: 'absolute',
-    insetInlineStart: '50%',
-    insetBlockStart: '48%',
-    transform: 'translateY(-100%)',
-  },
-});
+  }) as const;
 
-type PinId = 'grouped' | 'margin' | 'single';
+type PinId = 'group' | 'single';
 
 export default function CommentPinShowcase() {
-  const [selected, setSelected] = useState<PinId | null>('grouped');
+  const [selected, setSelected] = useState<PinId | null>('group');
   const select = (id: PinId) => (isSelected: boolean) =>
     setSelected(isSelected ? id : null);
 
   return (
-    <VStack gap={4} xstyle={styles.root}>
-      <VStack gap={1}>
-        <Text as="h3" type="display-3" weight="bold">
-          Annotations keep identity at the anchor
-        </Text>
-        <Text type="supporting" color="secondary">
-          The host positions and groups markers; each marker owns only its
-          compact interactive surface.
-        </Text>
-      </VStack>
-
-      <div {...stylex.props(styles.canvas)}>
-        <div {...stylex.props(styles.media)}>
-          <img
-            src="https://images.unsplash.com/photo-1558655146-d09347e92766?w=1296&h=720&fit=crop&auto=format"
-            alt="Design materials arranged on a desk"
-            {...stylex.props(styles.image)}
-          />
+    <VStack gap={3} width="100%">
+      <Text as="h3" type="display-3" weight="bold">
+        Spring campaign photo
+      </Text>
+      <Card padding={0}>
+        <VStack style={{position: 'relative'}}>
+          <AspectRatio ratio={16 / 9} fit="cover">
+            <img
+              src="/template-assets/light-working-horizontal-1.png"
+              alt="A person writing on a tablet at a wooden table"
+            />
+          </AspectRatio>
           <CommentPin
-            label="Open 6 grouped annotations from Ada, Lin, and 3 others, 2 unread"
-            participants={[
-              PEOPLE.ada,
-              PEOPLE.lin,
-              PEOPLE.mira,
-              PEOPLE.noah,
-              PEOPLE.sam,
-            ]}
-            threadCount={6}
+            label="Open 5 comments from Ami, Drew, and 2 others, 2 unread"
+            participants={[AMI, DREW, NAM, JIHOO]}
+            threadCount={5}
             unreadCount={2}
-            isSelected={selected === 'grouped'}
-            onSelectedChange={select('grouped')}
-            xstyle={styles.groupedMarker}
+            isSelected={selected === 'group'}
+            onSelectedChange={select('group')}
+            style={pinAt('34%', '38%')}
           />
           <CommentPin
-            label="Open annotation from Mira"
-            participants={[PEOPLE.mira]}
+            label="Open comment from Nam"
+            participants={[NAM]}
             isSelected={selected === 'single'}
             onSelectedChange={select('single')}
-            xstyle={styles.singleMarker}
+            style={pinAt('68%', '70%')}
           />
-        </div>
-
-        <div aria-label="Annotation margin" {...stylex.props(styles.margin)}>
-          <span aria-hidden="true" {...stylex.props(styles.marginRule)} />
-          <CommentPin
-            label="Open unread margin annotation from Mira"
-            participants={[PEOPLE.mira]}
-            unreadCount={1}
-            isSelected={selected === 'margin'}
-            onSelectedChange={select('margin')}
-            xstyle={styles.marginMarker}
-          />
-        </div>
-      </div>
+        </VStack>
+      </Card>
     </VStack>
   );
 }
