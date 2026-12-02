@@ -390,9 +390,12 @@ const PRIVATE_SYSTEM_VARS = new Set([
   '--_scroll-fade-inset',
   '--_scroll-fade-length',
   // TabList FR7 and the container-padding record's edge vocabulary: a TabList
-  // names the host inset its edge tabs move into for each edge treatment.
+  // names the host inset its edge tabs move into for each edge treatment, and
+  // how far its strip reaches into it.
   '--_tab-host-inset-start',
   '--_tab-host-inset-end',
+  '--_tab-reach-start',
+  '--_tab-reach-end',
 ]);
 
 const CROSS_COMPONENT_VARS: Record<string, string[]> = {

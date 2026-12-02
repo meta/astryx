@@ -246,42 +246,14 @@ const BLEED_VAR = '--_tab-strip-bleed';
 const BLEED = `var(${BLEED_VAR})`;
 
 /**
- * The host inset that the edge stops move into, per logical edge. The root
- * sets it for each edge treatment, so a strip in another TabList never reads
- * the outer one's value.
- */
-const HOST_INSET_START_VAR = '--_tab-host-inset-start';
-const HOST_INSET_END_VAR = '--_tab-host-inset-end';
-// The root sets every one of these vars, so a nested TabList never reads an
-// outer one's value.
-const HOST_INSET_START = `var(${HOST_INSET_START_VAR})`;
-const HOST_INSET_END = `var(${HOST_INSET_END_VAR})`;
-const CONTAINER_INSET_START = 'var(--container-padding-inline-start, 0px)';
-const CONTAINER_INSET_END = 'var(--container-padding-inline-end, 0px)';
-/**
- * How far the strip and its scroll buttons reach into the host padding, per
- * logical edge. It is the host inset under `outset` and 0 otherwise.
- */
-const REACH_START_VAR = '--_tab-reach-start';
-const REACH_END_VAR = '--_tab-reach-end';
-const REACH_START = `var(${REACH_START_VAR})`;
-const REACH_END = `var(${REACH_END_VAR})`;
-/**
- * A TabList in a toolbar, but not in a dialog or popover that the toolbar
- * holds, which publishes its own padding.
- */
-const IN_TOOLBAR =
-  ':is([role="toolbar"] *):not(:is([role="toolbar"] :is(dialog, [popover]) *))';
-
-/**
  * A stop's default inline padding, restated here because the import would be
  * circular. The strip pads back by the part of the host inset that this
  * padding does not supply. Tab and TabMenu correct for a theme that gives them
  * another inset, so each edge label still lands on the content line.
  */
 const STOP_INLINE_PADDING = spacingVars['--spacing-3'];
-const EDGE_PAD_START = `max(${HOST_INSET_START} - ${STOP_INLINE_PADDING}, 0px)`;
-const EDGE_PAD_END = `max(${HOST_INSET_END} - ${STOP_INLINE_PADDING}, 0px)`;
+const EDGE_PAD_START = `max(var(--_tab-host-inset-start) - ${STOP_INLINE_PADDING}, 0px)`;
+const EDGE_PAD_END = `max(var(--_tab-host-inset-end) - ${STOP_INLINE_PADDING}, 0px)`;
 const INDICATOR_BLEED = 'calc(-1 * var(--_tab-indicator-bottom, -1px))';
 const BLOCK_END_BLEED = `max(${BLEED}, ${INDICATOR_BLEED})`;
 
@@ -315,10 +287,14 @@ const styles = stylex.create({
     maxWidth: '100%',
     minWidth: 0,
     position: 'relative',
-    [HOST_INSET_START_VAR]: '0px',
-    [HOST_INSET_END_VAR]: '0px',
-    [REACH_START_VAR]: '0px',
-    [REACH_END_VAR]: '0px',
+    // The host inset that the edge stops move into, per logical edge, and how
+    // far the strip reaches into it. The root sets both for every edge
+    // treatment, so a strip in another TabList never reads the outer one's
+    // value. The names stay literal, so a bundle keeps no constant for them.
+    '--_tab-host-inset-start': '0px',
+    '--_tab-host-inset-end': '0px',
+    '--_tab-reach-start': '0px',
+    '--_tab-reach-end': '0px',
   },
   fill: {
     width: '100%',
@@ -358,8 +334,8 @@ const styles = stylex.create({
     // Under `outset` the strip also reaches the host's padding edges, so its
     // scroll clip does not cut the edge stops' paint. The TabList box and its
     // divider stay on the content line.
-    marginInlineStart: `calc(-1 * (var(${BLEED_VAR}, 0px) + ${REACH_START}))`,
-    marginInlineEnd: `calc(-1 * (var(${BLEED_VAR}, 0px) + ${REACH_END}))`,
+    marginInlineStart: `calc(-1 * (var(${BLEED_VAR}, 0px) + var(--_tab-reach-start)))`,
+    marginInlineEnd: `calc(-1 * (var(${BLEED_VAR}, 0px) + var(--_tab-reach-end)))`,
   },
   stripScroll: {
     overflowX: 'auto',
@@ -434,10 +410,10 @@ const styles = stylex.create({
   },
   // Under `outset` the scroll buttons cap the strip's own edges.
   arrowStart: {
-    insetInlineStart: `calc(-1 * ${REACH_START})`,
+    insetInlineStart: 'calc(-1 * var(--_tab-reach-start))',
   },
   arrowEnd: {
-    insetInlineEnd: `calc(-1 * ${REACH_END})`,
+    insetInlineEnd: 'calc(-1 * var(--_tab-reach-end))',
   },
   fullBleed: {
     // Cancel the container's inline padding so the strip's box reaches its
@@ -448,23 +424,26 @@ const styles = stylex.create({
     maxWidth: 'none',
     width:
       'calc(100% + var(--container-padding-inline-start, 0px) + var(--container-padding-inline-end, 0px))',
-    [HOST_INSET_START_VAR]: CONTAINER_INSET_START,
-    [HOST_INSET_END_VAR]: CONTAINER_INSET_END,
+    '--_tab-host-inset-start': 'var(--container-padding-inline-start, 0px)',
+    '--_tab-host-inset-end': 'var(--container-padding-inline-end, 0px)',
   },
   // A toolbar moves its own edge items to its edges, so an `outset` strip in
   // a toolbar takes no host inset. A second move would push the tabs past the
-  // toolbar's padding.
+  // toolbar's padding. A dialog or popover that the toolbar holds publishes
+  // its own padding, so the rule stops there.
   outset: {
-    [HOST_INSET_START_VAR]: {
-      default: CONTAINER_INSET_START,
-      [IN_TOOLBAR]: '0px',
+    '--_tab-host-inset-start': {
+      default: 'var(--container-padding-inline-start, 0px)',
+      ':is([role="toolbar"] *):not(:is([role="toolbar"] :is(dialog, [popover]) *))':
+        '0px',
     },
-    [HOST_INSET_END_VAR]: {
-      default: CONTAINER_INSET_END,
-      [IN_TOOLBAR]: '0px',
+    '--_tab-host-inset-end': {
+      default: 'var(--container-padding-inline-end, 0px)',
+      ':is([role="toolbar"] *):not(:is([role="toolbar"] :is(dialog, [popover]) *))':
+        '0px',
     },
-    [REACH_START_VAR]: `var(${HOST_INSET_START_VAR})`,
-    [REACH_END_VAR]: `var(${HOST_INSET_END_VAR})`,
+    '--_tab-reach-start': 'var(--_tab-host-inset-start)',
+    '--_tab-reach-end': 'var(--_tab-host-inset-end)',
   },
 });
 

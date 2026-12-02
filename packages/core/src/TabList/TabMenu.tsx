@@ -77,22 +77,19 @@ export interface TabMenuProps extends Omit<
 // Styles
 // =============================================================================
 
-// The TabList root always sets these.
-const HOST_INSET_START = 'var(--_tab-host-inset-start)';
-const HOST_INSET_END = 'var(--_tab-host-inset-end)';
-const EDGE_STOP_START = `calc(max(${HOST_INSET_START} - var(--_tab-inset-inline), 0px) - max(${HOST_INSET_START} - ${spacingVars['--spacing-3']}, 0px))`;
-const EDGE_STOP_END = `calc(max(${HOST_INSET_END} - var(--_tab-inset-inline), 0px) - max(${HOST_INSET_END} - ${spacingVars['--spacing-3']}, 0px))`;
-// How far the strip reaches into the host padding: the host inset under
-// `outset`, and 0 otherwise (TabList.tsx).
-const REACH_START = 'var(--_tab-reach-start)';
-const REACH_END = 'var(--_tab-reach-end)';
+// The inline margin that corrects an edge stop for its own inset. The strip
+// pads back by the host inset less the default inset (TabList.tsx), so a stop
+// with another inset moves by the difference. The values are functions, so a
+// bundle drops them once StyleX has compiled the styles.
+const edgeStop = (side: 'start' | 'end') =>
+  `calc(max(var(--_tab-host-inset-${side}) - var(--_tab-inset-inline), 0px) - max(var(--_tab-host-inset-${side}) - ${spacingVars['--spacing-3']}, 0px))`;
 // Under `outset`, an edge stop's ring stays inside the host's padding edge.
 // It gets the room before that edge, less the ring width and one border
 // width. A host such as Card counts its border in its padding and clips
 // inside it. With no reach, the last term keeps the default offset, so
 // `padded` and `bleed` keep their ring.
-const ringOffset = (reach: string) =>
-  `min(${focusVars['--focus-outline-offset']}, calc(max(${reach} - var(--_tab-inset-inline), 0px) - ${focusVars['--focus-outline-width']} - ${borderVars['--border-width']} + max(0px, 1px - ${reach}) * 1e3))`;
+const ringOffset = (side: 'start' | 'end') =>
+  `min(${focusVars['--focus-outline-offset']}, calc(max(var(--_tab-reach-${side}) - var(--_tab-inset-inline), 0px) - ${focusVars['--focus-outline-width']} - ${borderVars['--border-width']} + max(0px, 1px - var(--_tab-reach-${side})) * 1e3))`;
 
 const styles = stylex.create({
   trigger: {
@@ -113,18 +110,19 @@ const styles = stylex.create({
     // The same edge correction as Tab (Tab.tsx).
     marginInlineStart: {
       default: null,
-      ':first-child': EDGE_STOP_START,
+      ':first-child': edgeStop('start'),
     },
     marginInlineEnd: {
       default: null,
-      ':nth-last-child(1 of [data-tab-value], [data-tab-menu])': EDGE_STOP_END,
+      ':nth-last-child(1 of [data-tab-value], [data-tab-menu])':
+        edgeStop('end'),
     },
     outlineOffset: {
       default: '0',
       ':focus-visible': focusVars['--focus-outline-offset'],
-      ':first-child:focus-visible': ringOffset(REACH_START),
+      ':first-child:focus-visible': ringOffset('start'),
       ':nth-last-child(1 of [data-tab-value], [data-tab-menu]):focus-visible':
-        ringOffset(REACH_END),
+        ringOffset('end'),
     },
     backgroundColor: 'transparent',
     borderWidth: 0,
