@@ -32,9 +32,11 @@ export interface UseAnimatedLayoutOptions {
 /**
  * Returns a handle to pass to a component whose size changes, such as
  * TreeList or Collapsible. When that component changes size, it and the
- * content after it inside `containerRef` animate together on one shared
- * motion role. Fixed and stuck sticky elements stay put, the glide never
- * scrolls the area, and Reduce Motion is respected.
+ * content before and after it inside `containerRef` animate together on one
+ * shared motion role. Inside an absolutely positioned, fixed, stuck sticky or
+ * top-layer ancestor of the component, only the content after it moves. Fixed
+ * and stuck sticky elements stay put, the glide never scrolls the area, and
+ * Reduce Motion is respected.
  *
  * `containerRef` names the area: an app passes the ref it already gives its
  * scroll container or panel (a ScrollableArea's ref reaches its native scroll

@@ -35,6 +35,7 @@ import {
   projectFiles,
   refusal,
 } from '../../test-utils/theme-edit-fixture.mjs';
+import {UNASSIGNABLE_PID} from '../../test-utils/unassignable-pid.mjs';
 
 // The page renders cost seconds and these tests read settings, builds and
 // files: a stand-in renders unless a test asks for the real thing.
@@ -130,7 +131,7 @@ describe('preview add', () => {
     );
     expect(made.message).toContain('has no root layout');
     expect(fs.existsSync(path.join(cwd, 'app'))).toBe(false);
-    // A workspace root names the Next app below it, with a --path into it.
+    // A project root names the Next app below it, reached with --path.
     const web = path.join(cwd, 'apps/web');
     fs.mkdirSync(path.join(web, 'src/app'), {recursive: true});
     fs.writeFileSync(
@@ -338,7 +339,10 @@ describe('preview add', () => {
     fs.writeFileSync(path.join(pkgDir, 'index.css'), '');
     try {
       const show = await themeEditShow('brand', {cwd});
-      expect(show.data.notes.join(' ')).toContain("import '@fontsource/inter'");
+      // A package with no stylesheet per weight loads through its index.
+      expect(show.data.notes.join(' ')).toContain(
+        "import '@fontsource/inter/index.css'",
+      );
       expect(read(route)).toContain('import "@fontsource/inter/index.css";');
     } finally {
       fs.rmSync(path.join(cwd, 'node_modules', '@fontsource'), {
@@ -722,7 +726,10 @@ describe('preview app', () => {
     );
     // A temp file a stopped command left in the theme folder stays behind.
     fs.writeFileSync(
-      path.join(cwd, 'themes/brand/.brand.css.astryx-999999-abc123.tmp'),
+      path.join(
+        cwd,
+        `themes/brand/.brand.css.astryx-${UNASSIGNABLE_PID}-abc123.tmp`,
+      ),
       'half\n',
     );
     const r = await themeEditPreviewApp('themed', {cwd, theme: 'brand'});
@@ -784,12 +791,15 @@ describe('preview app', () => {
       fs.existsSync(
         path.join(
           cwd,
-          'themed/themes/brand/.brand.css.astryx-999999-abc123.tmp',
+          `themed/themes/brand/.brand.css.astryx-${UNASSIGNABLE_PID}-abc123.tmp`,
         ),
       ),
     ).toBe(false);
     fs.rmSync(
-      path.join(cwd, 'themes/brand/.brand.css.astryx-999999-abc123.tmp'),
+      path.join(
+        cwd,
+        `themes/brand/.brand.css.astryx-${UNASSIGNABLE_PID}-abc123.tmp`,
+      ),
       {
         force: true,
       },

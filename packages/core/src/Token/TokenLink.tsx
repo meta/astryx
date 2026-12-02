@@ -39,6 +39,8 @@ import {composeEventHandlers} from '../utils';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {disabledInteractionProps} from '../utils/disabledInteraction';
+import {isSafeDestination} from '../utils/safeUrl';
+import type {focusOwnerProps} from '../privateAttributes/focusOwner.stylex';
 export interface TokenLinkProps extends HTMLAttributes<HTMLElement> {
   /** Ref forwarded to the container element. */
   ref?: Ref<HTMLElement>;
@@ -56,7 +58,9 @@ export interface TokenLinkProps extends HTMLAttributes<HTMLElement> {
   /** Resolved link component (native `<a>` or a router link). */
   LinkComponent: LinkComponentType;
   /** `stylex.props()` output applied to the invisible inner link. */
-  linkStyleProps: {className?: string; style?: CSSProperties};
+  linkStyleProps: {className?: string; style?: CSSProperties} & Partial<
+    typeof focusOwnerProps
+  >;
   /** Visible (or visually hidden) label node rendered inside the link. */
   labelContent: ReactNode;
   /** Optional leading icon. */
@@ -128,7 +132,10 @@ export function TokenLink({
           ref={linkRef as Ref<HTMLAnchorElement>}
           role="link"
           aria-disabled={true}
-          tabIndex={0}
+          // Disabling keeps the tab order. A destination the shared link
+          // component rejects has no tab stop, so the anchor stays focusable
+          // but out of the tab order.
+          tabIndex={isSafeDestination(href) ? 0 : -1}
           {...linkStyleProps}
           {...disabledInteractionProps()}>
           {labelContent}
