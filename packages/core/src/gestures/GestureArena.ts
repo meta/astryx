@@ -187,8 +187,8 @@ export class GestureArena {
   /** The latest input that reached the page late: its own time, and when. */
   private lateInput: {time: number; arrivedAt: number} | null = null;
   /**
-   * Whether the latest contact is a finger or a pen. Only then does a late
-   * deadline wait for queued input; a mouse keeps the one-task yield.
+   * A late deadline waits for queued input only while this is true. A mouse
+   * keeps the one-task yield.
    */
   private isLatestContactFingerOrPen = false;
   /**
