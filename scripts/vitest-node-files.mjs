@@ -30,6 +30,8 @@ export const NODE_TEST_INCLUDE = [
   'apps/sandbox/src/**/*.test.{ts,tsx,mjs}',
   // The docs site's MCP-folder install pins (a pure module, no DOM).
   'apps/docsite/scripts/lockfile-overrides.test.mjs',
+  // The docs site's template gallery bundle check, over fixture build folders.
+  'apps/docsite/scripts/check-template-gallery-bundle.test.mjs',
 ];
 
 // Beside Vitest's own default excludes.

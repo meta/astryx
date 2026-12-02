@@ -89,6 +89,7 @@ Named test oracles:
 
 - `packages/charts/src/formatters.test.ts`
 - `packages/charts/src/ChartAxis.test.tsx`
+- `packages/charts/src/valueFormat.test.tsx`
 - `packages/core/src/Calendar/Calendar.test.tsx`
 - `packages/core/src/NumberInput/NumberInput.test.tsx`
 - `packages/core/src/NumberInput/numberParser.test.ts`
