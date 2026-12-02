@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] When a step of a modal `BottomSheetSwitcher` flow mounts a field with the `autoFocus` attribute as the flow opens, closing the flow now returns focus to the control that opened it instead of leaving it on the page body, when that control is an HTML element that had focus. A control that a click or tap left unfocused and a non-HTML control such as a focusable SVG element are not covered.
+[fix] BottomSheetSwitcher: a modal flow opened and closed on its own (not stacked with, or closed together with, other sheets), whose step mounts a field with the `autoFocus` attribute as the flow opens, now returns focus on close to the control that opened it instead of leaving it on the page body, when that control is an HTML element in the page's own document, outside any shadow root, that had focus.
 
 @cixzhang
