@@ -7,6 +7,7 @@ import {monthlyData} from './_data';
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/Combo',
   component: Chart,
+  tags: ['autodocs'],
 };
 export default meta;
 
@@ -28,8 +29,8 @@ export const BarsAndLine: StoryObj = {
       title="Revenue vs trend"
       subtitle="Bars with a trendline overlay"
       series={[
-        bar('revenue', {color: '#3b82f6', label: 'Revenue'}),
-        line('trend', {color: '#f59e0b', label: 'Trend'}),
+        bar('revenue', {label: 'Revenue'}),
+        line('trend', {label: 'Trend'}),
       ]}
       tooltip
       legend
