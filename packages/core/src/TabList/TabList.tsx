@@ -737,16 +737,16 @@ export function TabList({
     [onBlurProp, onHintBlur],
   );
 
-  // `role="tablist"` owns only tabs, so anything else in the strip is invalid
-  // markup. Dev-only, and only under the asserted role — nothing else in the
-  // component reads the rendered DOM.
+  // Development-only checks. `role="tablist"` owns only tabs, so anything
+  // else in the strip is invalid markup; only this check reads the rendered
+  // DOM. The edge check reads the props after the production return, so a
+  // production build keeps no part of it.
   const [warn] = useState(createDevWarnings);
-  const hasBothEdgeProps = edgeProp != null && isFullBleed != null;
   useEffect(() => {
     if (process.env.NODE_ENV === 'production') {
       return;
     }
-    if (hasBothEdgeProps) {
+    if (edgeProp != null && isFullBleed != null) {
       warn(
         'TabList',
         '`edge` and the deprecated `isFullBleed` are both set; `edge` wins. ' +
