@@ -19,7 +19,8 @@
 import {useCallback, useEffect, useRef, type Ref} from 'react';
 import {isFocusUnclaimed, ownsFocus} from './focusReturn';
 import {mergeRefs} from './mergeRefs';
-import {isHTMLElement, isModalDialog} from './nodeType';
+import {isHTMLElement} from './nodeType';
+import {isInMeasureCopy} from '../privateAttributes/measureCopy.stylex';
 
 function isNativeTarget(value: unknown): value is HTMLElement {
   // A router ref can hold an instance instead of an HTML element.
@@ -30,24 +31,11 @@ function isNativeTarget(value: unknown): value is HTMLElement {
   );
 }
 
-// An element under an `inert` attribute, such as the copy OverflowList renders
-// to measure its items, cannot hold focus. It records and takes no handoff.
-// An open modal dialog escapes an inert ancestor, so its content still can.
-// Inertness is read at each handoff: a region can stop being inert later.
-function isUnderInertAttribute(value: unknown): boolean {
-  if (!isHTMLElement(value)) {
-    return false;
-  }
-  const inertRoot = value.closest('[inert]');
-  if (inertRoot == null) {
-    return false;
-  }
-  const dialog = value.closest('dialog[open]');
-  return !(
-    dialog != null &&
-    isModalDialog(dialog) &&
-    inertRoot.contains(dialog)
-  );
+// A measuring copy, such as the one OverflowList renders, is never focused.
+// It records and takes no handoff, so the visible control keeps it. The mark
+// is read at each handoff, not once when the element attaches.
+function isMeasuringCopy(value: unknown): boolean {
+  return isHTMLElement(value) && isInMeasureCopy(value);
 }
 
 function wasHidden(node: HTMLElement): boolean {
@@ -107,7 +95,7 @@ export function useFocusAcrossSwap<T extends HTMLElement>(
       }
       const resolved = getFocusTarget ? getFocusTarget(node) : node;
       const target = isNativeTarget(resolved) ? resolved : null;
-      if (!isUnderInertAttribute(node)) {
+      if (!isMeasuringCopy(node)) {
         const outgoing = focusedNodeRef.current;
         focusedNodeRef.current = null;
         if (
@@ -123,7 +111,7 @@ export function useFocusAcrossSwap<T extends HTMLElement>(
       }
       const release = mergeRefs<T>(ref)(node);
       return () => {
-        if (!isUnderInertAttribute(node)) {
+        if (!isMeasuringCopy(node)) {
           const outgoing =
             target && ownsFocus(target) ? {target, source: node} : null;
           focusedNodeRef.current = outgoing;

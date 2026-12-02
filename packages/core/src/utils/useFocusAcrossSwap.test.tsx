@@ -18,6 +18,7 @@ import {
 import {act, render, renderHook, screen, within} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
 import {useFocusAcrossSwap} from './useFocusAcrossSwap';
+import {measureCopyProps} from '../privateAttributes/measureCopy.stylex';
 
 function getContentOwner(node: HTMLSpanElement) {
   return node.parentElement;
@@ -86,7 +87,7 @@ function MeasuredExample({isDisabled}: {isDisabled: boolean}) {
   // As OverflowList does: an inert copy to measure, then the visible one.
   return (
     <>
-      <div inert data-testid="measure">
+      <div inert {...measureCopyProps} data-testid="measure">
         {control}
       </div>
       <div data-testid="visible">{control}</div>
@@ -301,37 +302,21 @@ describe('useFocusAcrossSwap', () => {
     ).toHaveFocus();
   });
 
-  it('carries focus inside a modal dialog that an inert wrapper holds', () => {
+  it('treats a control in an inert region without the measuring mark as main does', () => {
     const forwardedRef = createRef<HTMLElement>();
-    const originalMatches = Element.prototype.matches;
-    // jsdom has no top layer; an open dialog here stands for one shown with
-    // showModal(), which escapes the inert wrapper.
-    const matches = vi
-      .spyOn(Element.prototype, 'matches')
-      .mockImplementation(function (this: Element, selector: string) {
-        if (selector === ':modal') {
-          return this.tagName === 'DIALOG' && this.hasAttribute('open');
-        }
-        return originalMatches.call(this, selector);
-      });
-    try {
-      const fixture = (isDisabled: boolean) => (
-        <div inert>
-          <dialog open>
-            <DirectExample
-              isDisabled={isDisabled}
-              forwardedRef={forwardedRef}
-            />
-          </dialog>
-        </div>
-      );
-      const {rerender} = render(fixture(false));
-      screen.getByRole('button', {hidden: true}).focus();
-      rerender(fixture(true));
-      expect(screen.getByRole('button', {hidden: true})).toHaveFocus();
-    } finally {
-      matches.mockRestore();
-    }
+    // An open modal dialog escapes an inert wrapper, so its control can hold
+    // focus. jsdom has no top layer, so the test focuses it directly.
+    const fixture = (isDisabled: boolean) => (
+      <div inert>
+        <dialog open>
+          <DirectExample isDisabled={isDisabled} forwardedRef={forwardedRef} />
+        </dialog>
+      </div>
+    );
+    const {rerender} = render(fixture(false));
+    screen.getByRole('button', {hidden: true}).focus();
+    rerender(fixture(true));
+    expect(screen.getByRole('button', {hidden: true})).toHaveFocus();
   });
 
   it('keeps the handoff for a control first mounted inside an inert region', () => {
