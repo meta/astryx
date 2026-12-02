@@ -10,14 +10,13 @@
  */
 
 import {describe, it, expect, vi} from 'vitest';
-import {act, render, screen, fireEvent} from '@testing-library/react';
+import {render, screen, fireEvent} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {createRef, type ComponentPropsWithRef} from 'react';
 import {Token} from './Token';
 import {LinkProvider} from '../Link/LinkProvider';
 import {InteractiveRoleContext} from '../InteractiveRoleContext/InteractiveRoleContext';
-import {PRESSABLE_ATTRIBUTE, PRESSED_ATTRIBUTE} from '../utils/pressFeedback';
-import {PRESS_ONSET_MS} from '../utils/pressGesture';
+import {PRESSABLE_ATTRIBUTE} from '../utils/pressFeedback';
 import type {TokenColor} from './Token';
 
 describe('Token', () => {
@@ -538,54 +537,6 @@ describe('Token accessibility', () => {
 
     expect(handleRemove).toHaveBeenCalledTimes(1);
     expect(handleClick).not.toHaveBeenCalled();
-  });
-
-  it("leaves a click on a form control's label in end content to that control", () => {
-    const handleClick = vi.fn();
-    render(
-      <Token
-        label="Token"
-        onClick={handleClick}
-        endContent={
-          <label>
-            <input type="checkbox" /> Mute
-          </label>
-        }
-      />,
-    );
-
-    fireEvent.click(screen.getByText('Mute'));
-
-    expect(screen.getByRole('checkbox')).toBeChecked();
-    expect(handleClick).not.toHaveBeenCalled();
-  });
-
-  it("paints no press for a finger on a form control's label in end content", () => {
-    render(
-      <Token
-        label="Token"
-        onClick={() => {}}
-        endContent={
-          <label>
-            <input type="checkbox" /> Mute
-          </label>
-        }
-      />,
-    );
-    const label = screen.getByText('Mute');
-    const token = label.closest(`[${PRESSABLE_ATTRIBUTE}]`) as HTMLElement;
-    vi.useFakeTimers();
-    try {
-      fireEvent.pointerDown(label, {pointerType: 'touch', pointerId: 1});
-      act(() => {
-        vi.advanceTimersByTime(PRESS_ONSET_MS * 2);
-      });
-
-      expect(token.hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
-      fireEvent.pointerUp(label, {pointerType: 'touch', pointerId: 1});
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   it('hidden label is accessible to screen readers', () => {
