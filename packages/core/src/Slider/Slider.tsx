@@ -165,14 +165,10 @@ export interface SliderSingleProps extends SliderBaseProps {
    */
   onChange?: (value: number) => void;
   /**
-   * Callback fired once when an interaction ends: a pointer release or a
-   * cancelled drag (after a finger's coast or a track tap's spring settles,
-   * or at a press that stops it), or a completed keyboard step. A finger's or
-   * a pen's touch on the track that sets no value (a tap on the thumb's own
-   * value or during a coast, or a swipe) reports nothing, and so do a press
-   * on a thumb that the browser cancels before the value moves, a finger's or
-   * a pen's press on the track that it cancels, and a drag that disabling the
-   * slider cancels before the value moves.
+   * Callback fired at most once when an interaction ends, usually at a
+   * pointer release (after a finger's coast or a track tap's spring settles)
+   * or a completed keyboard step. An interaction that ends without setting a
+   * value, or that a prop change interrupts, may report nothing.
    */
   onChangeEnd?: (value: number) => void;
 }
@@ -187,14 +183,10 @@ export interface SliderRangeProps extends SliderBaseProps {
    */
   onChange?: (value: [number, number]) => void;
   /**
-   * Callback fired once when an interaction ends: a pointer release or a
-   * cancelled drag (after a finger's coast or a track tap's spring settles,
-   * or at a press that stops it), or a completed keyboard step. A finger's or
-   * a pen's touch on the track that sets no value (a tap on the thumb's own
-   * value or during a coast, or a swipe) reports nothing, and so do a press
-   * on a thumb that the browser cancels before the value moves, a finger's or
-   * a pen's press on the track that it cancels, and a drag that disabling the
-   * slider cancels before the value moves.
+   * Callback fired at most once when an interaction ends, usually at a
+   * pointer release (after a finger's coast or a track tap's spring settles)
+   * or a completed keyboard step. An interaction that ends without setting a
+   * value, or that a prop change interrupts, may report nothing.
    */
   onChangeEnd?: (value: [number, number]) => void;
   /** Minimum number of steps between thumbs. */

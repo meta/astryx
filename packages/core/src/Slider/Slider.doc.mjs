@@ -121,7 +121,7 @@ export const docs = {
       name: 'onChangeEnd',
       type: '(value: number) => void | (value: [number, number]) => void',
       description:
-        'Callback fired once when an interaction ends: a pointer release or a cancelled drag (after a finger’s coast or a track tap’s spring settles, or at a press that stops it), or a completed keyboard step. A finger’s or a pen’s touch on the track that sets no value (a tap on the thumb’s own value or during a coast, or a swipe) reports nothing, and so do a press on a thumb that the browser cancels before the value moves, a finger’s or a pen’s press on the track that it cancels, and a drag that disabling the slider cancels before the value moves.',
+        'Callback fired at most once when an interaction ends, usually at a pointer release (after a finger’s coast or a track tap’s spring settles) or a completed keyboard step. An interaction that ends without setting a value, or that a prop change interrupts, may report nothing.',
     },
     {
       name: 'min',
@@ -358,7 +358,7 @@ export const docsZh = {
       name: 'onChangeEnd',
       type: '(value: number) => void | (value: [number, number]) => void',
       description:
-        '交互结束时触发一次的回调：指针释放或拖拽被取消时（在手指的惯性滑动或轻点轨道后的弹簧动画停止之后，或在一次按压使其停止时），或一次键盘步进完成时。手指或触控笔在轨道上未设置值的触摸（轻点滑块当前值的位置、在惯性滑动期间轻点，或滑扫）不会触发它；在值改变之前被浏览器取消的滑块按压、被取消的手指或触控笔轨道按压，以及在值改变之前因禁用滑块而被取消的拖拽，也不会触发它。',
+        '交互结束时最多触发一次的回调，通常在指针释放时（手指的惯性滑动或轻点轨道后的弹簧动画停止之后）或一次键盘步进完成时触发。未设置值就结束的交互，或被属性变化打断的交互，可能不会触发它。',
     },
     {
       name: 'min',
@@ -600,7 +600,7 @@ export const docsDense = {
     onChange:
       'Fired on each value step: drag and finger coast, mouse track press at once, finger or pen track tap on lift, key step.',
     onChangeEnd:
-      'Fired once when an interaction ends: release or cancelled drag (after a coast or tap spring settles, or a press stops it), or a key step. A track touch that sets no value, a thumb press cancelled before the value moves, a cancelled finger or pen track press, or a drag disabled before its value moves reports nothing.',
+      'Fired at most once when an interaction ends, usually at a release (after any coast or tap spring) or a key step; an interaction that sets no value or that a prop change interrupts may report nothing.',
     min: 'Minimum value.',
     max: 'Maximum value.',
     step: 'Step increment.',
