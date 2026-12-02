@@ -1927,4 +1927,33 @@ describe('a disabled TypeaheadItem result', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange.mock.calls[0][0]).toMatchObject({id: 'ben'});
   });
+
+  it('marks a result whose element is false, which TypeaheadItem lays out as usual', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const source: SearchSource<SearchableItem> = {
+      search: () => [
+        {id: 'ana', label: 'Ana'},
+        {id: 'ben', label: 'Ben', element: false},
+      ],
+      bootstrap: () => [],
+    };
+    render(
+      <Typeahead
+        label="Add people"
+        searchSource={source}
+        value={null}
+        onChange={onChange}
+        debounceMs={0}
+        renderItem={item => (
+          <TypeaheadItem item={item} isDisabled={item.id === 'ben'} />
+        )}
+      />,
+    );
+    await user.type(screen.getByRole('combobox'), 'a');
+    const ben = await screen.findByRole('option', {name: 'Ben', hidden: true});
+    expect(ben).toHaveAttribute('aria-disabled', 'true');
+    await user.click(ben);
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });

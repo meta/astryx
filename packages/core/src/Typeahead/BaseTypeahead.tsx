@@ -594,6 +594,20 @@ function isBelowMinQueryLength(query: string, minQueryLength: number): boolean {
 // =============================================================================
 
 /**
+ * Whether a result's rendered content is a disabled TypeaheadItem in its
+ * usual layout. TypeaheadItem renders a truthy `item.element` as is, with no
+ * disabled state, so only a falsy one counts.
+ */
+function isDisabledTypeaheadItem(content: ReactNode): boolean {
+  return (
+    isValidElement<TypeaheadItemProps<SearchableItem>>(content) &&
+    content.type === TypeaheadItem &&
+    content.props.isDisabled === true &&
+    !content.props.item?.element
+  );
+}
+
+/**
  * Combobox engine: input, search, keyboard navigation, and dropdown.
  *
  * Renders only the `<input>` and the dropdown popover. No wrapper div,
@@ -613,20 +627,6 @@ function isBelowMinQueryLength(query: string, minQueryLength: number): boolean {
  * />
  * ```
  */
-/**
- * Whether a result's rendered content is a disabled TypeaheadItem in its
- * usual layout. An item with `item.element` renders that element as is, with
- * no disabled state.
- */
-function isDisabledTypeaheadItem(content: ReactNode): boolean {
-  return (
-    isValidElement<TypeaheadItemProps<SearchableItem>>(content) &&
-    content.type === TypeaheadItem &&
-    content.props.isDisabled === true &&
-    content.props.item?.element == null
-  );
-}
-
 export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   searchSource,
   value,
@@ -686,9 +686,8 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // screen-reader user something the sighted user is not reading
   // (`spec:AST-056` AR1).
   const emptyStateRef = useRef<HTMLDivElement>(null);
-  // The rendered result options by row. An option whose result renders as a
-  // disabled TypeaheadItem is marked disabled, and a pick reads the mark from
-  // the row it acts on.
+  // A pick reads the disabled mark from the row it acts on, not from the
+  // item, so two results with the same id stay apart.
   const optionElementsRef = useRef<(HTMLElement | null)[]>([]);
   const generatedId = useId();
   // Keep the released input-specific aliases authoritative when a caller uses
