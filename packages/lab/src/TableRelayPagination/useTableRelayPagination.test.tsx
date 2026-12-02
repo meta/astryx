@@ -140,6 +140,19 @@ afterEach(() => {
   announce.mockClear();
 });
 
+// The loading plugin keeps hidden small spinners beside the controls; this
+// lists the ones that show.
+function shownSpinners() {
+  return screen.queryAllByRole('progressbar', {hidden: true}).filter(ring => {
+    for (let node: Element | null = ring; node; node = node.parentElement) {
+      if (getComputedStyle(node).visibility === 'hidden') {
+        return false;
+      }
+    }
+    return true;
+  });
+}
+
 describe('useTableRelayPagination', () => {
   it('shows the first page of the loaded edges without a request', () => {
     const {loadNext} = createLoader();
@@ -200,12 +213,12 @@ describe('useTableRelayPagination', () => {
     expect(names()).toEqual(['Cy', 'Di']);
     expect(bodyRows().every(row => row.hasAttribute('inert'))).toBe(true);
     expect(next).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('progressbar', {hidden: true})).toBeInTheDocument();
+    expect(shownSpinners()).toHaveLength(1);
 
     rerender(<Fixture value={connection(5)} loadNext={loadNext} />);
 
     expect(bodyRows().some(row => row.hasAttribute('inert'))).toBe(false);
-    expect(screen.queryByRole('progressbar', {hidden: true})).toBeNull();
+    expect(shownSpinners()).toHaveLength(0);
   });
 
   it('announces the page that loads, once per load', async () => {
