@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {act, render, screen} from '@testing-library/react';
+import {act, render, screen, within} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {
   Table,
@@ -247,6 +247,55 @@ describe('useTablePrefetch', () => {
       expect(onPrefetch).toHaveBeenCalledWith(request('a', 'press'));
     } finally {
       Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
+  it('reports no touch that lifts off every element', () => {
+    const onPrefetch = vi.fn();
+    render(<Fixture onPrefetch={onPrefetch} />);
+    Object.defineProperty(document, 'elementFromPoint', {
+      value: () => null,
+      configurable: true,
+    });
+    try {
+      pointer('pointerdown', cell('Open'), {pointerType: 'touch'});
+      pointer('pointerup', cell('Open'), {pointerType: 'touch'});
+      expect(onPrefetch).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
+  it('hit-tests a touch lift inside the shadow root that holds the table', () => {
+    const onPrefetch = vi.fn();
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadow = host.attachShadow({mode: 'open'});
+    const container = document.createElement('div');
+    shadow.append(container);
+    const {unmount} = render(<Fixture onPrefetch={onPrefetch} />, {
+      container,
+    });
+    const open = within(container).getByText('Open').closest('td');
+    if (open == null) {
+      throw new Error('no cell holds "Open"');
+    }
+    Object.defineProperty(document, 'elementFromPoint', {
+      value: () => host,
+      configurable: true,
+    });
+    Object.defineProperty(shadow, 'elementFromPoint', {
+      value: () => open,
+      configurable: true,
+    });
+    try {
+      pointer('pointerdown', open, {pointerType: 'touch'});
+      pointer('pointerup', open, {pointerType: 'touch'});
+      expect(onPrefetch).toHaveBeenCalledWith(request('a', 'press'));
+    } finally {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+      unmount();
+      host.remove();
     }
   });
 

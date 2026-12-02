@@ -100,6 +100,22 @@ function prefersReducedData(element: Element): boolean {
   return view.matchMedia?.('(prefers-reduced-data: reduce)').matches === true;
 }
 
+// Inside a shadow root the document answers with the shadow host, so hit-test
+// in the table's own tree. Returns null where the browser has no hit test.
+function hitTestScope(
+  table: Element,
+): Pick<Document, 'elementFromPoint'> | null {
+  const tree = table.getRootNode();
+  if (
+    tree !== table.ownerDocument &&
+    typeof (tree as ShadowRoot).elementFromPoint === 'function'
+  ) {
+    return tree as ShadowRoot;
+  }
+  const doc = table.ownerDocument;
+  return typeof doc.elementFromPoint === 'function' ? doc : null;
+}
+
 /**
  * A Table plugin that reports when a person shows intent to open a row or a
  * cell, so that the app can prefetch its details. A mouse or pen pointer that
@@ -329,13 +345,14 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
         tap = null;
         // A touch stays captured by the element it landed on, so the event
         // target does not move with the finger. Read the row under the
-        // finger at the lift.
-        const doc = event.currentTarget.ownerDocument;
+        // finger at the lift. A lift off every element is off the row.
+        const table = event.currentTarget;
+        const scope = hitTestScope(table);
         const under =
-          typeof doc.elementFromPoint === 'function'
-            ? doc.elementFromPoint(event.clientX, event.clientY)
-            : null;
-        const target = resolve(under ?? event.target, event.currentTarget);
+          scope == null
+            ? event.target
+            : scope.elementFromPoint(event.clientX, event.clientY);
+        const target = resolve(under, table);
         if (target?.id === start.id) {
           press(target);
         }
