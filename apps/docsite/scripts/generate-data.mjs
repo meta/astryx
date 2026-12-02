@@ -1213,6 +1213,8 @@ export interface DerivedVar {
   replaces?: boolean;
   /** Also write each corner of a radius to its own corner variable. */
   corners?: boolean;
+  /** Write each inline side of a padding to its own variable. */
+  inlineSides?: boolean;
 }
 
 export interface ComponentIconSlotState {

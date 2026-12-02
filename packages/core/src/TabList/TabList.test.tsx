@@ -568,13 +568,17 @@ describe('TabList edge', () => {
     const {firstTab, menu} = renderEdge({edge: 'outset'});
     for (const stop of [firstTab, menu]) {
       const cs = getComputedStyle(stop);
-      expect(cs.getPropertyValue('--_tab-inset-inline')).toBe(
-        'var(--spacing-3)',
+      for (const side of ['start', 'end']) {
+        expect(cs.getPropertyValue(`--_tab-inset-inline-${side}`)).toBe(
+          'var(--spacing-3)',
+        );
+      }
+      expect(cs.paddingInline).toBe(
+        'var(--_tab-inset-inline-start) var(--_tab-inset-inline-end)',
       );
-      expect(cs.paddingInline).toBe('var(--_tab-inset-inline)');
     }
     expect(getComputedStyle(firstTab).marginInlineStart).toBe(
-      'calc(max(var(--_tab-host-inset-start) - var(--_tab-inset-inline),0px) - max(var(--_tab-host-inset-start) - var(--spacing-3),0px))',
+      'calc(max(var(--_tab-host-inset-start) - var(--_tab-inset-inline-start),0px) - max(var(--_tab-host-inset-start) - var(--spacing-3),0px))',
     );
   });
 
@@ -594,10 +598,10 @@ describe('TabList edge', () => {
     for (const indicator of indicators) {
       const cs = getComputedStyle(indicator);
       expect(cs.getPropertyValue('inset-inline-start')).toBe(
-        'var(--_tab-inset-inline)',
+        'var(--_tab-inset-inline-start)',
       );
       expect(cs.getPropertyValue('inset-inline-end')).toBe(
-        'var(--_tab-inset-inline)',
+        'var(--_tab-inset-inline-end)',
       );
     }
   });

@@ -41,6 +41,14 @@ export interface DerivedVarEntry {
    * such as a full-bleed child of a Card.
    */
   corners?: boolean;
+  /**
+   * A `paddingInline` entry whose component reads each inline side on its
+   * own. Its two `vars` take the start side and the end side: one value
+   * sets both, two values set each, and `paddingInlineStart` or
+   * `paddingInlineEnd` sets its own side. No variable takes the value as
+   * written, so a two-value padding never reaches a length calculation.
+   */
+  inlineSides?: boolean;
 }
 
 /** The physical corners of a radius, top-left first and clockwise. */
@@ -144,9 +152,21 @@ export const derivedVarRegistry: Record<string, DerivedVarEntry[]> = {
     {property: 'height', vars: ['--_switch-thumb-height'], replaces: true},
   ],
   // A tab's inline padding, its selected line and the correction an edge tab
-  // makes under TabList's `edge` read its inset.
-  tab: [{property: 'paddingInline', vars: ['--_tab-inset-inline']}],
-  'tab-menu': [{property: 'paddingInline', vars: ['--_tab-inset-inline']}],
+  // makes under TabList's `edge` read the inset of each side.
+  tab: [
+    {
+      property: 'paddingInline',
+      vars: ['--_tab-inset-inline-start', '--_tab-inset-inline-end'],
+      inlineSides: true,
+    },
+  ],
+  'tab-menu': [
+    {
+      property: 'paddingInline',
+      vars: ['--_tab-inset-inline-start', '--_tab-inset-inline-end'],
+      inlineSides: true,
+    },
+  ],
   // A pinned column replays its row's fill from --table-row-overlay: a
   // theme's row background reaches it through the same variable.
   'table-row': [{property: 'backgroundColor', vars: ['--table-row-overlay']}],

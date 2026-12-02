@@ -30,11 +30,12 @@ export const docs = {
     ],
     vars: [
       {name: '--_tab-indicator-bottom', description: 'Vertical offset of the selected-tab indicator from the tab bottom edge. A host that draws its own bottom divider (Toolbar) sets this so the indicator sits on the divider instead of above it.', default: '-1px', private: true},
-      {name: '--_tab-inset-inline', description: 'The inline inset of a Tab or TabMenu trigger. Their inline padding and the inline inset of their selected indicator read it, and an edge tab reads it to keep its label on the content line under `edge="outset"` or `edge="bleed"`. A theme sets it by setting `paddingInline` on `tab` or `tab-menu`.', default: 'var(--spacing-3)', private: true},
+      {name: '--_tab-inset-inline-start', description: 'The start inline inset of a Tab or TabMenu trigger. Its start padding, the start inset of its selected indicator and its start edge correction under `edge="outset"` or `edge="bleed"` read it. A theme sets it with `paddingInline` (its first value) or `paddingInlineStart` on `tab` or `tab-menu`.', default: 'var(--spacing-3)', private: true},
+      {name: '--_tab-inset-inline-end', description: 'The end inline inset of a Tab or TabMenu trigger. Its end padding, the end inset of its selected indicator and its end edge correction under `edge="outset"` or `edge="bleed"` read it. A theme sets it with `paddingInline` (its last value) or `paddingInlineEnd` on `tab` or `tab-menu`.', default: 'var(--spacing-3)', private: true},
     ],
     derived: [
-      {property: 'paddingInline', vars: ['--_tab-inset-inline']},
-      {property: 'paddingInline', vars: ['--_tab-inset-inline']},
+      {property: 'paddingInline', vars: ['--_tab-inset-inline-start', '--_tab-inset-inline-end'], inlineSides: true},
+      {property: 'paddingInline', vars: ['--_tab-inset-inline-start', '--_tab-inset-inline-end'], inlineSides: true},
     ],
   },
   description: 'Tab strip that provides TabListContext (value, onChange, size) to Tab and TabMenu children; a nav landmark, or the WAI-ARIA tabs pattern where role="tablist" asks for it.',

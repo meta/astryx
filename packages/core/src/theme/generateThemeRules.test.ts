@@ -16,7 +16,7 @@ import {
   generateThemeRules,
   type DefinedTheme,
 } from './index';
-import {radiusCorners} from './generateThemeRules';
+import {inlinePaddingSides, radiusCorners} from './generateThemeRules';
 
 /**
  * Inverted surfaces that keep one side in both page modes, so a test about
@@ -1492,6 +1492,72 @@ describe('derived var expansion', () => {
       expect(css).toContain('--_button-radius: 4px 4px 0 0');
       expect(css).not.toContain('--_button-radius-top-left');
     });
+  });
+
+  describe('each inline side of a tab padding', () => {
+    const rule = (name: string, tab: Record<string, string>) =>
+      generateThemeRules(
+        defineTheme({name, components: {tab: {base: tab}}}),
+      ).find(r => r.includes('.astryx-tab')) ?? '';
+
+    it('writes one value to both sides', () => {
+      const css = rule('test-tab-sides-one', {paddingInline: '16px'});
+      expect(css).toContain('padding-inline: 16px');
+      expect(css).toContain('--_tab-inset-inline-start: 16px');
+      expect(css).toContain('--_tab-inset-inline-end: 16px');
+    });
+
+    it('writes each of two values to its own side, and the pair to neither', () => {
+      const css = rule('test-tab-sides-two', {paddingInline: '8px 16px'});
+      expect(css).toContain('padding-inline: 8px 16px');
+      expect(css).toContain('--_tab-inset-inline-start: 8px;');
+      expect(css).toContain('--_tab-inset-inline-end: 16px');
+      expect(css).not.toMatch(/--_tab-inset-inline[^:]*: 8px 16px/);
+    });
+
+    it('keeps a calculation as one side', () => {
+      const css = rule('test-tab-sides-calc', {
+        paddingInline: 'calc(4px + 4px) 16px',
+      });
+      expect(css).toContain('--_tab-inset-inline-start: calc(4px + 4px)');
+      expect(css).toContain('--_tab-inset-inline-end: 16px');
+    });
+
+    it('writes a side longhand to its own side, after the padding it follows', () => {
+      const css = rule('test-tab-sides-longhand', {
+        paddingInline: '12px',
+        paddingInlineStart: '20px',
+      });
+      expect(css).toContain('--_tab-inset-inline-start: 20px');
+      expect(css).not.toContain('--_tab-inset-inline-start: 12px');
+      expect(css).toContain('--_tab-inset-inline-end: 12px');
+    });
+
+    it('gives a TabMenu trigger the same sides', () => {
+      const css =
+        generateThemeRules(
+          defineTheme({
+            name: 'test-tab-menu-sides',
+            components: {'tab-menu': {base: {paddingInline: '8px 16px'}}},
+          }),
+        ).find(r => r.includes('.astryx-tab-menu')) ?? '';
+      expect(css).toContain('--_tab-inset-inline-start: 8px');
+      expect(css).toContain('--_tab-inset-inline-end: 16px');
+    });
+  });
+
+  it('reads the inline sides of a padding declaration', () => {
+    expect(inlinePaddingSides('paddingInline', '8px 16px')).toEqual({
+      start: '8px',
+      end: '16px',
+    });
+    expect(inlinePaddingSides('paddingInline', '4px')).toEqual({
+      start: '4px',
+      end: '4px',
+    });
+    expect(inlinePaddingSides('paddingInlineEnd', '2px')).toEqual({end: '2px'});
+    expect(inlinePaddingSides('paddingInline', '1px 2px 3px')).toBeNull();
+    expect(inlinePaddingSides('padding', '4px 8px')).toBeNull();
   });
 
   it('reads the corners of a radius as its longhands take them', () => {

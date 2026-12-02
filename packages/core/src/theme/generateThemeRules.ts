@@ -408,6 +408,39 @@ export function radiusCorners(value: string): string[] | null {
   return h.map((x, i) => (v && v[i] !== x ? `${x} ${v[i]}` : x));
 }
 
+/**
+ * The inline sides that a padding declaration gives, for a derived entry that
+ * reads each side on its own (`inlineSides`). A `paddingInline` of one value
+ * gives both sides, and one of two values gives each. `paddingInlineStart`
+ * and `paddingInlineEnd` give their own side. Any other declaration gives
+ * none, and so does a `paddingInline` of more than two values.
+ *
+ * @example inlinePaddingSides('paddingInline', '8px 16px') -> {start: '8px', end: '16px'}
+ * @example inlinePaddingSides('paddingInlineEnd', '4px') -> {end: '4px'}
+ */
+export function inlinePaddingSides(
+  prop: string,
+  value: string,
+): {start?: string; end?: string} | null {
+  if (prop === 'paddingInlineStart') {
+    return {start: value};
+  }
+  if (prop === 'paddingInlineEnd') {
+    return {end: value};
+  }
+  if (prop !== 'paddingInline') {
+    return null;
+  }
+  const parts = splitTopLevelWhitespace(value.trim());
+  if (parts.length === 1) {
+    return {start: parts[0], end: parts[0]};
+  }
+  if (parts.length === 2) {
+    return {start: parts[0], end: parts[1]};
+  }
+  return null;
+}
+
 interface ParsedPadding {
   blockStart?: string;
   blockEnd?: string;
@@ -1533,6 +1566,14 @@ function expandComponentDeclarations(
     .filter(entry => entry.corners)
     .flatMap(entry => entry.vars ?? []);
 
+  // Each inline side of a padding, written to the start and end variables
+  // of an `inlineSides` entry. A later declaration in the block replaces
+  // what an earlier one gave a side, as the cascade does on the element.
+  const sideProps = new Map<string, string>();
+  const sideVarPairs = getDerivedVars(component, 'paddingInline')
+    .filter(entry => entry.inlineSides && entry.vars?.length === 2)
+    .map(entry => entry.vars as string[]);
+
   for (const [prop, value] of props) {
     if (cornerVarRoots.length > 0) {
       if (prop === 'borderRadius') {
@@ -1562,6 +1603,20 @@ function expandComponentDeclarations(
         }
       }
     }
+    const sides =
+      sideVarPairs.length > 0 ? inlinePaddingSides(prop, value) : null;
+    if (sides) {
+      for (const [startVar, endVar] of sideVarPairs) {
+        if (sides.start !== undefined) {
+          sideProps.delete(startVar);
+          sideProps.set(startVar, sides.start);
+        }
+        if (sides.end !== undefined) {
+          sideProps.delete(endVar);
+          sideProps.set(endVar, sides.end);
+        }
+      }
+    }
     const derived = getDerivedVars(component, prop);
     // Padding longhands (paddingBlock, paddingInline, etc.) also
     // match the 'padding' derived entry for container expansion.
@@ -1576,7 +1631,9 @@ function expandComponentDeclarations(
       if (entry.replaces) {
         replacedProps.add(prop);
       }
-      if (entry.vars) {
+      // An `inlineSides` entry takes each side above, never the value as
+      // written.
+      if (entry.vars && !entry.inlineSides) {
         for (const varName of entry.vars) {
           derivedProps.push([varName, value]);
         }
@@ -1615,7 +1672,7 @@ function expandComponentDeclarations(
     finalProps = finalProps.filter(([p]) => !replacedProps.has(p));
   }
 
-  derivedProps.push(...cornerProps);
+  derivedProps.push(...cornerProps, ...sideProps);
   if (derivedProps.length > 0) {
     finalProps = [...finalProps, ...derivedProps];
   }

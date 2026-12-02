@@ -697,6 +697,15 @@ const wideTabTheme = defineTheme({
   },
 });
 
+// A theme whose tabs take another inset on each side.
+const sidedTabTheme = defineTheme({
+  name: 'sided-tab-inset',
+  extends: neutralTheme,
+  components: {
+    tab: {base: {paddingInline: '8px 16px'}},
+  },
+});
+
 const OUTSET_FIXTURE_PADDING = 16;
 // Below a tab's own 12px inset, so the tab keeps its inset.
 const OUTSET_CLAMP_PADDING = 8;
@@ -770,7 +779,7 @@ function EdgeTabs({
  * toolbar, the tabs sit where a plain TabList puts them. A dialog that a
  * toolbar holds is a container of its own, so its tabs move again. A theme
  * that widens the tab inset keeps the label, and the selected line, on the
- * line. An overflowing strip
+ * line, with one inset or another on each side. An overflowing strip
  * scrolled to its end puts the last label on the end line, with either inset.
  * Right to left mirrors the start edge. Beside an action in a row, the
  * TabList box ends at the last label, and a gap of the container's padding
@@ -872,6 +881,16 @@ export const EdgeOutsetGeometry: Story = {
               label="Outset overflow with a wide tab inset"
               edge="outset"
               hasOverflow
+            />
+          </div>
+        </Theme>
+        <Theme theme={sidedTabTheme} mode={mode}>
+          <div
+            data-edge-fixture="theme-sides"
+            style={fullBleedFixtureStyle(OUTSET_THEME_PADDING)}>
+            <EdgeTabs
+              label="Outset with another inset on each side"
+              edge="outset"
             />
           </div>
         </Theme>
@@ -1102,6 +1121,30 @@ export const EdgeOutsetGeometry: Story = {
       'theme: the selected line starts with the label, at the wider inset',
       left(themed.indicator),
       left(themed.firstLabel),
+    );
+
+    // A theme that sets each inline side: the label lands on the content line
+    // by its start inset, and the selected line spans the label.
+    const sided = fixture('theme-sides');
+    if (Math.abs(sided.firstPad - 8) > 0.5) {
+      throw new Error(
+        `theme-sides fixture did not set the start inset: measured ${sided.firstPad}px`,
+      );
+    }
+    assertGeometry(
+      'theme-sides: first label on the content line',
+      left(sided.firstLabel),
+      sided.rect.left + OUTSET_THEME_PADDING,
+    );
+    assertGeometry(
+      'theme-sides: the selected line starts with the label',
+      left(sided.indicator),
+      left(sided.firstLabel),
+    );
+    assertGeometry(
+      'theme-sides: the selected line ends with the label',
+      right(sided.indicator),
+      right(sided.firstLabel),
     );
 
     // Beside other content, the TabList box ends at the last label, and the

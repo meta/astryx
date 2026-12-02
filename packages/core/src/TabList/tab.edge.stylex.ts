@@ -17,7 +17,7 @@ import {borderVars, focusVars, spacingVars} from '../theme/tokens.stylex';
 // with another inset moves by the difference. The values are functions, so a
 // bundle drops them once StyleX has compiled the styles.
 const edgeStop = (side: 'start' | 'end') =>
-  `calc(max(var(--_tab-host-inset-${side}) - var(--_tab-inset-inline), 0px) - max(var(--_tab-host-inset-${side}) - ${spacingVars['--spacing-3']}, 0px))`;
+  `calc(max(var(--_tab-host-inset-${side}) - var(--_tab-inset-inline-${side}), 0px) - max(var(--_tab-host-inset-${side}) - ${spacingVars['--spacing-3']}, 0px))`;
 
 // Under `outset`, an edge stop's ring stays inside the host's padding edge.
 // It gets the room before that edge, less the ring width and one border
@@ -25,7 +25,7 @@ const edgeStop = (side: 'start' | 'end') =>
 // inside it. With no reach, the last term keeps the default offset, so
 // `padded` and `bleed` keep their ring.
 const ringOffset = (side: 'start' | 'end') =>
-  `min(${focusVars['--focus-outline-offset']}, calc(max(var(--_tab-reach-${side}) - var(--_tab-inset-inline), 0px) - ${focusVars['--focus-outline-width']} - ${borderVars['--border-width']} + max(0px, 1px - var(--_tab-reach-${side})) * 1e3))`;
+  `min(${focusVars['--focus-outline-offset']}, calc(max(var(--_tab-reach-${side}) - var(--_tab-inset-inline-${side}), 0px) - ${focusVars['--focus-outline-width']} - ${borderVars['--border-width']} + max(0px, 1px - var(--_tab-reach-${side})) * 1e3))`;
 
 export const tabEdgeStyles = stylex.create({
   // A TabMenu keeps its layer's template after its trigger, so the last stop
