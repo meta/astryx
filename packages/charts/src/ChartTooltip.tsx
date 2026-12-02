@@ -30,6 +30,7 @@
 
 import {
   memo,
+  useContext,
   useState,
   useEffect,
   useMemo,
@@ -45,14 +46,8 @@ import {
   shadowVars,
   spacingVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
-import {
-  HStack,
-  Text,
-  useLayer,
-  useTranslator,
-  VStack,
-} from '@astryxdesign/core';
-import {useChart} from './ChartContext';
+import {HStack, Text, useLayer, VStack} from '@astryxdesign/core';
+import {ChartValueTextContext, useChart} from './ChartContext';
 import {ChartSwatch, swatchVariantForType} from './ChartSwatch';
 import {
   deriveTooltipSeriesValues,
@@ -62,7 +57,7 @@ import {
 } from './tooltip';
 import type {SeriesDef, ChartPointerEvent} from './types';
 import {isBandScale, xPixel} from './utils';
-import {resolveValueText} from './valueText';
+import {formatValueText} from './valueText';
 
 export type ChartTooltipPlacement = 'auto' | 'right' | 'left' | 'top';
 
@@ -74,8 +69,10 @@ export interface ChartTooltipProps {
    */
   series?: readonly SeriesDef[];
   /**
-   * Custom render function. Receives the x-value and one row per visible series.
-   * Returning `null` hides the card while still rendering the band highlight + dots.
+   * Custom render function. Receives the raw x-value and one row per visible
+   * series. Each row carries its raw `value` and the `formattedValue` that the
+   * default card shows. Returning `null` hides the card while still rendering
+   * the band highlight + dots.
    */
   render?: (xValue: unknown, seriesValues: TooltipSeriesValue[]) => ReactNode;
   /**
@@ -127,25 +124,21 @@ const styles = stylex.create({
 
 /** Default tooltip body — used when `render` is not provided. */
 const DefaultTooltipContent = memo(function DefaultTooltipContent({
-  xValue,
+  xText,
   rows,
   labelRows,
 }: {
-  xValue: unknown;
+  xText: string;
   rows: TooltipSeriesValue[];
   labelRows: boolean;
 }) {
-  const t = useTranslator();
-  const noDataText = t('@astryx.chart.noData');
   return (
     <VStack gap={1}>
       <Text type="body" weight="semibold">
-        {resolveValueText(xValue, noDataText)}
+        {xText}
       </Text>
       {rows.length === 1 && !labelRows ? (
-        <Text type="supporting">
-          {resolveValueText(rows[0].value, noDataText)}
-        </Text>
+        <Text type="supporting">{rows[0].formattedValue}</Text>
       ) : (
         <VStack gap={1}>
           {rows.map((row, i) => (
@@ -156,7 +149,7 @@ const DefaultTooltipContent = memo(function DefaultTooltipContent({
               />
               <Text type="supporting">{row.label}</Text>
               <Text type="supporting" weight="semibold">
-                {resolveValueText(row.value, noDataText)}
+                {row.formattedValue}
               </Text>
             </HStack>
           ))}
@@ -190,7 +183,14 @@ export function ChartTooltip({
     xScale,
     width,
     height,
+    formatXValue,
   } = useChart();
+  // The chart's own formatting context, so this tooltip and the chart's data
+  // table agree under a nested provider.
+  const textContext = useContext(ChartValueTextContext);
+  if (textContext == null) {
+    throw new Error('Must be used inside <Chart>');
+  }
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [cardPosition, setCardPosition] = useState({x: 0, y: 0});
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
@@ -316,8 +316,16 @@ export function ChartTooltip({
   const xValue = datum?.[xKey];
 
   const seriesValues = useMemo(
-    () => deriveTooltipSeriesValues(series, datum, resolvedKeys),
-    [series, datum, resolvedKeys],
+    () => deriveTooltipSeriesValues(series, datum, resolvedKeys, textContext),
+    [series, datum, resolvedKeys, textContext],
+  );
+  // A custom render shows its own heading, so the x format does not run.
+  const xText = useMemo(
+    () =>
+      datum == null || render != null
+        ? ''
+        : formatValueText(xValue, formatXValue, textContext),
+    [datum, render, xValue, formatXValue, textContext],
   );
   const labelRows = useMemo(() => hasMultiplePrimarySeries(series), [series]);
 
@@ -434,7 +442,7 @@ export function ChartTooltip({
       render(xValue, seriesValues)
     ) : (
       <DefaultTooltipContent
-        xValue={xValue}
+        xText={xText}
         rows={seriesValues}
         labelRows={labelRows}
       />
@@ -467,6 +475,7 @@ export function ChartTooltip({
     isCardHidden,
     hoveredIndex,
     xValue,
+    xText,
     seriesValues,
     render,
     hideLayer,
