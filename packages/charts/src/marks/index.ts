@@ -8,6 +8,7 @@ export {band, type BandOptions} from './band';
 export {candlestick, type CandlestickOptions} from './candlestick';
 export {errorBar, type ErrorBarOptions} from './errorBar';
 export {referenceLine, type ReferenceLineOptions} from './referenceLine';
+export {trendLine, type TrendLineOptions} from './trendLine';
 export {dotGL, type DotGLOptions} from './dotGL';
 export {
   dotGLInteractive,
