@@ -577,6 +577,30 @@ describe('TabList edge', () => {
       'calc(max(var(--_tab-host-inset-start) - var(--_tab-inset-inline),0px) - max(var(--_tab-host-inset-start) - var(--spacing-3),0px))',
     );
   });
+
+  it('insets each selected indicator by its own stop inset, so the line spans the label', () => {
+    const {container} = render(
+      <TabList value="c" onChange={() => {}}>
+        <Tab value="a" label="Alpha" />
+        <TabMenu label="More" options={[{value: 'c', label: 'Gamma'}]} />
+      </TabList>,
+    );
+    // The Tab keeps its indicator while unselected, and the TabMenu trigger
+    // shows one for its selected option.
+    const indicators = container.querySelectorAll<HTMLElement>(
+      '.astryx-tab-indicator',
+    );
+    expect(indicators).toHaveLength(2);
+    for (const indicator of indicators) {
+      const cs = getComputedStyle(indicator);
+      expect(cs.getPropertyValue('inset-inline-start')).toBe(
+        'var(--_tab-inset-inline)',
+      );
+      expect(cs.getPropertyValue('inset-inline-end')).toBe(
+        'var(--_tab-inset-inline)',
+      );
+    }
+  });
 });
 
 describe('TabList keyboard navigation (roving tabindex)', () => {

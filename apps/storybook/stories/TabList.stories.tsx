@@ -754,7 +754,8 @@ function EdgeTabs({
  * keeps its inset. Outside a padded container, in a fill strip, and in a
  * toolbar, the tabs sit where a plain TabList puts them. A dialog that a
  * toolbar holds is a container of its own, so its tabs move again. A theme
- * that widens the tab inset keeps the label on the line. An overflowing strip
+ * that widens the tab inset keeps the label, and the selected line, on the
+ * line. An overflowing strip
  * scrolled to its end puts the last label on the end line, with either inset.
  * Right to left mirrors the start edge. Beside an action in a row, the
  * TabList box ends at the last label, and a gap of the container's padding
@@ -1071,6 +1072,11 @@ export const EdgeOutsetGeometry: Story = {
       'theme: first tab keeps its wider inset into the padding',
       left(themed.first),
       themed.rect.left + OUTSET_THEME_PADDING - themed.firstPad,
+    );
+    assertGeometry(
+      'theme: the selected line starts with the label, at the wider inset',
+      left(themed.indicator),
+      left(themed.firstLabel),
     );
 
     // Beside other content, the TabList box ends at the last label, and the

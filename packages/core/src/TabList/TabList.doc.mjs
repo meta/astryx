@@ -30,7 +30,7 @@ export const docs = {
     ],
     vars: [
       {name: '--_tab-indicator-bottom', description: 'Vertical offset of the selected-tab indicator from the tab bottom edge. A host that draws its own bottom divider (Toolbar) sets this so the indicator sits on the divider instead of above it.', default: '-1px', private: true},
-      {name: '--_tab-inset-inline', description: 'The inline inset of a Tab or TabMenu trigger. Their inline padding reads it, and an edge tab reads it to keep its label on the content line under `edge="outset"` or `edge="bleed"`. A theme sets it by setting `paddingInline` on `tab` or `tab-menu`.', default: 'var(--spacing-3)', private: true},
+      {name: '--_tab-inset-inline', description: 'The inline inset of a Tab or TabMenu trigger. Their inline padding and the inline inset of their selected indicator read it, and an edge tab reads it to keep its label on the content line under `edge="outset"` or `edge="bleed"`. A theme sets it by setting `paddingInline` on `tab` or `tab-menu`.', default: 'var(--spacing-3)', private: true},
     ],
     derived: [
       {property: 'paddingInline', vars: ['--_tab-inset-inline']},

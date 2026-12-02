@@ -88,8 +88,9 @@ const styles = stylex.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacingVars['--spacing-1'],
-    // The inline inset, as one value for the padding and the edge correction
-    // (tab.edge.stylex.ts). A theme's `paddingInline` on `tab-menu` sets it too.
+    // The inline inset, as one value for the padding, the indicator inset and
+    // the edge correction (tab.edge.stylex.ts). A theme's `paddingInline` on
+    // `tab-menu` sets it too.
     '--_tab-inset-inline': spacingVars['--spacing-3'],
     paddingInline: 'var(--_tab-inset-inline)',
     backgroundColor: 'transparent',
@@ -133,12 +134,13 @@ const styles = stylex.create({
   },
   indicator: {
     position: 'absolute',
-    // Mirrors Tab's indicator: sits on the bottom edge by default (-1px), or
-    // drops onto the divider rail when an ancestor (TabList `hasDivider` or a
-    // Toolbar with a bottom divider) sets `--_tab-indicator-bottom`.
+    // Mirrors Tab's indicator: inset by the trigger's own inline inset, on the
+    // bottom edge by default (-1px), or on the divider rail when an ancestor
+    // (TabList `hasDivider` or a Toolbar with a bottom divider) sets
+    // `--_tab-indicator-bottom`.
     bottom: 'var(--_tab-indicator-bottom, -1px)',
-    insetInlineStart: spacingVars['--spacing-3'],
-    insetInlineEnd: spacingVars['--spacing-3'],
+    insetInlineStart: 'var(--_tab-inset-inline)',
+    insetInlineEnd: 'var(--_tab-inset-inline)',
     height: '2px',
     borderRadius: radiusVars['--radius-full'],
     pointerEvents: 'none',

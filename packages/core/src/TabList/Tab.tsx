@@ -119,8 +119,9 @@ const styles = stylex.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacingVars['--spacing-1'],
-    // The inline inset, as one value for the padding and the edge correction
-    // (tab.edge.stylex.ts). A theme's `paddingInline` on `tab` sets it too.
+    // The inline inset, as one value for the padding, the indicator inset and
+    // the edge correction (tab.edge.stylex.ts). A theme's `paddingInline` on
+    // `tab` sets it too.
     '--_tab-inset-inline': spacingVars['--spacing-3'],
     paddingInline: 'var(--_tab-inset-inline)',
     backgroundColor: 'transparent',
@@ -199,8 +200,10 @@ const styles = stylex.create({
     // with a bottom divider — that ancestor sets `--_tab-indicator-bottom`
     // to drop the indicator onto the rail beneath the reserved gap.
     bottom: 'var(--_tab-indicator-bottom, -1px)',
-    insetInlineStart: spacingVars['--spacing-3'],
-    insetInlineEnd: spacingVars['--spacing-3'],
+    // The line spans the tab less its own inline inset, so it matches the
+    // label under any theme padding.
+    insetInlineStart: 'var(--_tab-inset-inline)',
+    insetInlineEnd: 'var(--_tab-inset-inline)',
     height: '2px',
     borderRadius: radiusVars['--radius-full'],
     pointerEvents: 'none',
