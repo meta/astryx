@@ -145,7 +145,8 @@ const styles = stylex.create({
     insetBlockStart: 'anchor(inside)',
     inlineSize: 'anchor-size(inline, 0px)',
     blockSize: 'anchor-size(block, 0px)',
-    visibility: 'hidden',
+    // A visibility-hidden anchor hides its layer in Chromium.
+    opacity: 0,
     pointerEvents: 'none',
   },
   // Fixed positioning mode

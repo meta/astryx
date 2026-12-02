@@ -120,7 +120,6 @@ test.describe('horizontal wheel', () => {
     const hint = page
       .locator(':popover-open')
       .filter({has: page.locator('kbd')});
-    await expect(hint.locator('kbd')).toHaveText(['←', '→']);
     const hintLeft = async () =>
       hint.evaluate(el => el.getBoundingClientRect().left);
     const before = await hintLeft();
@@ -132,6 +131,20 @@ test.describe('horizontal wheel', () => {
       .toBeLessThan(0);
     await expect.poll(hintLeft).toBe(16);
     await expect(tab).toBeFocused();
+    const keys = hint.locator('kbd');
+    await expect(keys).toHaveText(['←', '→']);
+    for (const key of await keys.all()) {
+      const clip = await key.boundingBox();
+      if (!clip) {
+        throw new Error('A hint key has no box');
+      }
+      const painted = await page.screenshot({clip});
+      const withoutArrow = await page.screenshot({
+        clip,
+        style: 'kbd { color: transparent !important; }',
+      });
+      expect(painted.equals(withoutArrow), 'the arrow must paint').toBe(false);
+    }
 
     await page.mouse.wheel(-45, 0);
     await expect.poll(hintLeft).toBe(before);
