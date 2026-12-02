@@ -1683,6 +1683,17 @@ decision (`architecture:knowledge-contracts` DEC-22).
 
 Rejected: a measured, page-wide watch of every control's neighbors.
 
+**Amended:** `cixzhang`, `2026-12-02` (decision card 29213709384958907, option
+A: "Accept both as built"): two qualifications hold as built. A group of
+buttons measures its members when the press begins, not at its click, so the
+button that takes the tap shows the press from the start and the press paint
+does not move on release. A tap that the band hands to a neighbor is a click
+on that neighbor: it cannot place the text cursor where the finger landed, and
+it cannot start a text selection or the long-press menu. A clickable area that
+is not a control (an element with only a click handler) is not a target, so a
+neighbor's band can take a tap there. The rule above holds in every other
+respect.
+
 ## Open questions
 
 - **OQ1 — Scroll view bounce-back curve.** What curve brings a scroll view
