@@ -1,0 +1,18 @@
+pr 14156
+browser 158.0.8127.37
+base selected-focused-light: tab reached toggle: true
+base selected-focused-light: button "Thread by Maya Chen" outline=3px none
+base selected-focused-dark: tab reached toggle: true
+base selected-focused-dark: button "Thread by Maya Chen" outline=3px none
+base highlighted-focused-light: tab reached toggle: true
+base highlighted-focused-light: button "Thread by Maya Chen" outline=3px none
+base highlighted-focused-dark: tab reached toggle: true
+base highlighted-focused-dark: button "Thread by Maya Chen" outline=3px none
+head selected-focused-light: tab reached toggle: true
+head selected-focused-light: button "Thread by Maya Chen" outline=2px solid
+head selected-focused-dark: tab reached toggle: true
+head selected-focused-dark: button "Thread by Maya Chen" outline=2px solid
+head highlighted-focused-light: tab reached toggle: true
+head highlighted-focused-light: button "Thread by Maya Chen" outline=2px solid
+head highlighted-focused-dark: tab reached toggle: true
+head highlighted-focused-dark: button "Thread by Maya Chen" outline=2px solid
