@@ -2853,6 +2853,21 @@ describe('BottomSheet', () => {
     });
 
     describe('on Gboard\u2019s slides in Chrome on Android (spec:AST-099 FR8)', () => {
+      // One clock for event times and the reads of the guide, the ride and
+      // the animator, as in a browser. jsdom stamps events with `Date.now()`,
+      // so each slide then lasts its own time.
+      let restoreNow: (() => void) | null = null;
+      beforeEach(() => {
+        const now = vi
+          .spyOn(window.performance, 'now')
+          .mockImplementation(() => Date.now());
+        restoreNow = () => now.mockRestore();
+      });
+      afterEach(() => {
+        restoreNow?.();
+        restoreNow = null;
+      });
+
       // A Tall sheet in Chrome on Android. Its body, from top 100 to bottom
       // 800, holds 800 px of content and the room after it. So the last
       // field's reveal scrolls into the room. The body's scroll stays within
@@ -3070,19 +3085,6 @@ describe('BottomSheet', () => {
       });
 
       describe('on a slow phone, whose reports of the hide come after Gboard\u2019s slide', () => {
-        // One clock for event times and the guide's own reads, as in a
-        // browser, so the guide's check after the slide runs on time.
-        let restoreNow: (() => void) | null = null;
-        beforeEach(() => {
-          const now = vi
-            .spyOn(window.performance, 'now')
-            .mockImplementation(() => Date.now());
-          restoreNow = () => now.mockRestore();
-        });
-        afterEach(() => {
-          restoreNow?.();
-          restoreNow = null;
-        });
         const wait = async (ms: number) =>
           act(async () => {
             await new Promise(resolve => setTimeout(resolve, ms));
