@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import {createRequire} from 'node:module';
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 
 /** The report's first line: what the stills are, and what they are not. */
 export const TITLE = 'Branded Chrome on macOS (Playwright chrome channel)';
@@ -296,7 +296,8 @@ async function main(argv) {
 
 if (
   process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   main(process.argv.slice(2)).then(
     code => process.exit(code),
