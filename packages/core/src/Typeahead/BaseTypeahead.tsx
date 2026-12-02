@@ -21,6 +21,7 @@
  */
 
 import React, {
+  isValidElement,
   use,
   useCallback,
   useEffect,
@@ -35,7 +36,6 @@ import React, {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {BaseTypeaheadFocusContext} from './BaseTypeaheadFocusContext';
-import {TypeaheadOptionContext} from './TypeaheadOptionContext';
 import {useBusyIndicatorLane} from './busyIndicatorLane';
 import {useTrailingKeyDown} from './trailingKeyDown';
 import {
@@ -55,7 +55,7 @@ import {
   useOutsidePress,
 } from '../Layer/outsidePress';
 import {isImeKeyEvent} from '../utils/ime';
-import {TypeaheadItem} from './TypeaheadItem';
+import {TypeaheadItem, type TypeaheadItemProps} from './TypeaheadItem';
 import {Icon} from '../Icon';
 import {Spinner} from '../Spinner';
 import {SpinnerOwnerContext} from '../Spinner/SpinnerOwnerContext';
@@ -613,6 +613,20 @@ function isBelowMinQueryLength(query: string, minQueryLength: number): boolean {
  * />
  * ```
  */
+/**
+ * Whether a result's rendered content is a disabled TypeaheadItem in its
+ * usual layout. An item with `item.element` renders that element as is, with
+ * no disabled state.
+ */
+function isDisabledTypeaheadItem(content: ReactNode): boolean {
+  return (
+    isValidElement<TypeaheadItemProps<SearchableItem>>(content) &&
+    content.type === TypeaheadItem &&
+    content.props.isDisabled === true &&
+    content.props.item?.element == null
+  );
+}
+
 export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   searchSource,
   value,
@@ -672,8 +686,9 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // screen-reader user something the sighted user is not reading
   // (`spec:AST-056` AR1).
   const emptyStateRef = useRef<HTMLDivElement>(null);
-  // The rendered result options by row. A disabled TypeaheadItem marks its
-  // option, and a pick reads the mark from the row it acts on.
+  // The rendered result options by row. An option whose result renders as a
+  // disabled TypeaheadItem is marked disabled, and a pick reads the mark from
+  // the row it acts on.
   const optionElementsRef = useRef<(HTMLElement | null)[]>([]);
   const generatedId = useId();
   // Keep the released input-specific aliases authoritative when a caller uses
@@ -2336,6 +2351,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
             const index = flatIndex++;
             const itemKey = getKey(item.id, index);
             const isSelected = itemKey === selectedKey;
+            const content = renderItem ? (
+              renderItem(item)
+            ) : (
+              <TypeaheadItem item={item} xstyle={styles.defaultItem} />
+            );
             return (
               <div
                 key={itemKey}
@@ -2345,6 +2365,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
                 id={getItemId(index)}
                 role="option"
                 aria-selected={isSelected}
+                aria-disabled={isDisabledTypeaheadItem(content) || undefined}
                 tabIndex={-1}
                 onMouseDown={event => {
                   // A press on a disabled option keeps focus in the input,
@@ -2383,15 +2404,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
                     isSelected && styles.itemSelected,
                   ),
                 )}>
-                <span {...stylex.props(styles.itemContent)}>
-                  <TypeaheadOptionContext value={true}>
-                    {renderItem ? (
-                      renderItem(item)
-                    ) : (
-                      <TypeaheadItem item={item} xstyle={styles.defaultItem} />
-                    )}
-                  </TypeaheadOptionContext>
-                </span>
+                <span {...stylex.props(styles.itemContent)}>{content}</span>
                 {isSelected && <Icon icon="check" size="sm" color="primary" />}
               </div>
             );

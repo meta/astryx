@@ -1,7 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-'use client';
-
 /**
  * @file TypeaheadItem.tsx
  * @input Uses React, StyleX, SearchableItem
@@ -13,7 +11,7 @@
  * - /packages/cli/assets/templates/blocks/components/Typeahead/ (showcase blocks)
  */
 
-import React, {use, useCallback, type ReactNode} from 'react';
+import React, {type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {
   colorVars,
@@ -25,8 +23,6 @@ import type {SearchableItem} from './types';
 import type {BaseProps} from '../BaseProps';
 import {mergeProps} from '../utils';
 import {themeProps} from '../utils/themeProps';
-import {useMergedRefs} from '../hooks/useMergedRefs';
-import {TypeaheadOptionContext} from './TypeaheadOptionContext';
 import {devPropError} from '../utils/devWarning';
 
 // Bundlers replace this value at build time. The declaration lets a product
@@ -57,11 +53,12 @@ export interface TypeaheadItemProps<
   description?: string;
 
   /**
-   * Whether this item is disabled. A disabled item is dimmed. As a Typeahead
-   * result, its option is also announced as disabled and is never picked;
-   * arrow keys still reach it. In another component's option, it is only
-   * dimmed. An item with `item.element` renders that element as is, with no
-   * disabled state.
+   * Whether this item is disabled. A disabled item is dimmed. When a
+   * Typeahead result renders as this item (`renderItem` returns it, or the
+   * default rendering), its option is also announced as disabled and is never
+   * picked; arrow keys still reach it. Elsewhere, including inside other
+   * markup that `renderItem` returns, it is only dimmed. An item with
+   * `item.element` renders that element as is, with no disabled state.
    * @default false
    */
   isDisabled?: boolean;
@@ -152,23 +149,6 @@ export function TypeaheadItem<T extends SearchableItem>({
   style,
   ...rest
 }: TypeaheadItemProps<T>) {
-  // A disabled item marks the option that holds it, so the option is
-  // announced as disabled and a pick reads the mark when it happens. Only a
-  // Typeahead result option reads the mark, so only that option gets it.
-  const marksOption = use(TypeaheadOptionContext) && isDisabled;
-  const markOption = useCallback(
-    (node: HTMLDivElement | null) => {
-      const option = marksOption ? node?.closest('[role="option"]') : null;
-      if (option == null) {
-        return;
-      }
-      option.setAttribute('aria-disabled', 'true');
-      return () => option.removeAttribute('aria-disabled');
-    },
-    [marksOption],
-  );
-  const mergedRef = useMergedRefs(ref, markOption);
-
   if (process.env.NODE_ENV !== 'production' && item == null) {
     throw devPropError(
       'TypeaheadItem',
@@ -183,7 +163,7 @@ export function TypeaheadItem<T extends SearchableItem>({
 
   return (
     <div
-      ref={mergedRef}
+      ref={ref}
       {...mergeProps(
         themeProps('typeahead-item'),
         stylex.props(styles.container, isDisabled && styles.disabled, xstyle),

@@ -38,7 +38,7 @@ export const docs = {
       name: 'isDisabled',
       type: 'boolean',
       description:
-        'Whether this item is disabled. It is dimmed. As a Typeahead result, its option is also announced as disabled and is never picked; arrow keys still reach it. In another component\'s option, it is only dimmed. An item with `item.element` renders that element as is, with no disabled state.',
+        'Whether this item is disabled. It is dimmed. When a Typeahead result renders as this item (renderItem returns it, or the default rendering), its option is also announced as disabled and is never picked; arrow keys still reach it. Elsewhere, including inside other markup that renderItem returns, it is only dimmed. An item with `item.element` renders that element as is, with no disabled state.',
       default: 'false',
     },
     {
@@ -76,7 +76,7 @@ export const docsZh = {
       name: 'isDisabled',
       type: 'boolean',
       description:
-        '此项是否被禁用。禁用项会变暗。作为 Typeahead 结果时，其选项还会被播报为已禁用，且永远不会被选中；方向键仍可到达它。位于其他组件的选项中时，它只会变暗。带有 `item.element` 的项按原样渲染该元素，没有禁用状态。',
+        '此项是否被禁用。禁用项会变暗。当 Typeahead 结果渲染为此项时（renderItem 直接返回它，或使用默认渲染），其选项还会被播报为已禁用，且永远不会被选中；方向键仍可到达它。在其他位置，包括 renderItem 返回的其他标记内部，它只会变暗。带有 `item.element` 的项按原样渲染该元素，没有禁用状态。',
       default: 'false',
     },
     {
@@ -98,7 +98,7 @@ export const docsDense = {
     icon: 'Icon/avatar before label.',
     description: 'Text below label.',
     isDisabled:
-      'Disabled: dimmed; as a Typeahead result also announced disabled and never picked. In another component\'s option: dimmed only. With item.element: no disabled state.',
+      'Disabled: dimmed; as a Typeahead result renderItem returns directly (or the default), also announced disabled and never picked. Elsewhere, including wrapped in other markup: dimmed only. With item.element: no disabled state.',
     group:
       'No effect. Group results via `item.auxiliaryData.group` in the search source.',
   },

@@ -29,15 +29,15 @@ system_specs: []
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                     |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | The default Typeahead result content: `item` (required), `icon`, `description`, `isDisabled`, `group`, root inputs, and a ref.                                                               |
-| Behavior                | Renders an icon, the item's label, and a description under the `typeahead-item` target; dims when disabled and marks its option disabled; renders `item.element` raw when the item sets one. |
-| End-user impact         | People see each result's label, icon, and supporting text in one consistent row layout.                                                                                                      |
-| Builder impact          | Builders reuse it inside a custom `renderItem` to keep the default layout and target.                                                                                                        |
-| Compatibility/readiness | A disabled item marks its option `aria-disabled` and is never picked; no API or other DOM change. Root inputs dropped on the `item.element` path are listed under Current-state impact.      |
-| Review checks           | Reject a lost `typeahead-item` target, a description element when none is given, or option semantics added to this content beyond the disabled mark.                                         |
-| Governing rules         | `architecture:public-component-api` INV5, INV6; `architecture:component-theming-surface`; `component:BaseTypeahead` for the option row around it.                                            |
+| Area                    | Contract                                                                                                                                                                                                                |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | The default Typeahead result content: `item` (required), `icon`, `description`, `isDisabled`, `group`, root inputs, and a ref.                                                                                          |
+| Behavior                | Renders an icon, the item's label, and a description under the `typeahead-item` target; dims when disabled, and as a Typeahead result its option is marked disabled; renders `item.element` raw when the item sets one. |
+| End-user impact         | People see each result's label, icon, and supporting text in one consistent row layout.                                                                                                                                 |
+| Builder impact          | Builders reuse it inside a custom `renderItem` to keep the default layout and target.                                                                                                                                   |
+| Compatibility/readiness | A disabled Typeahead result's option is marked `aria-disabled` and is never picked; no API or other DOM change. Root inputs dropped on the `item.element` path are listed under Current-state impact.                   |
+| Review checks           | Reject a lost `typeahead-item` target, a description element when none is given, or option semantics added to this content beyond the disabled mark.                                                                    |
+| Governing rules         | `architecture:public-component-api` INV5, INV6; `architecture:component-theming-surface`; `component:BaseTypeahead` for the option row around it.                                                                       |
 
 This table is a review projection; the body below is authoritative.
 
@@ -49,8 +49,8 @@ label-and-supporting-content layout.
 ## Compatibility and migration
 
 - Released default preserved: yes.
-- Compatibility class: additive; a disabled item marks its option
-  `aria-disabled` and the option is never picked; no public prop, export, or
+- Compatibility class: additive; a disabled Typeahead result's option is
+  marked `aria-disabled` and is never picked; no public prop, export, or
   other DOM change.
 - Controlled/uncontrolled behavior: not applicable.
 - Migration decision: none.
@@ -81,12 +81,12 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Behavioral and layout contract
 
-| ID  | Invariant                                                                                                                                                                                                                                                                            | Basis                                                                    |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| FR1 | Without `item.element`, the content renders `icon` before a column of the item's `label` and, when given, `description`; no description element renders without one.                                                                                                                 | Current source and tests                                                 |
-| FR2 | The root carries the `typeahead-item` target; `isDisabled` dims it. In a Typeahead result option, without `item.element`, it marks that option `aria-disabled` and the option is never picked. In another host's option, or with `item.element`, it marks nothing.                   | `architecture:component-theming-surface`; current source and tests       |
-| FR3 | Root inputs reach the root: `className` merges with the component's classes, `style` and `xstyle` compose, other props pass through, and the ref reaches the root element.                                                                                                           | `architecture:public-component-api`; current tests                       |
-| FR4 | With `item.element`, that element renders raw in place of the layout. Caller root inputs MUST still reach the rendered root (`architecture:public-component-api` INV5, INV6). Implementation gap: on this path the ref, `className`, `style`, `xstyle`, and other props are dropped. | `architecture:public-component-api` INV5, INV6; current source and tests |
+| ID  | Invariant                                                                                                                                                                                                                                                                                                                                               | Basis                                                                    |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| FR1 | Without `item.element`, the content renders `icon` before a column of the item's `label` and, when given, `description`; no description element renders without one.                                                                                                                                                                                    | Current source and tests                                                 |
+| FR2 | The root carries the `typeahead-item` target; `isDisabled` dims it. When a Typeahead result renders as a disabled TypeaheadItem, without `item.element`, BaseTypeahead marks that option `aria-disabled` and the option is never picked. Elsewhere, including inside other markup that `renderItem` returns, or with `item.element`, nothing is marked. | `architecture:component-theming-surface`; current source and tests       |
+| FR3 | Root inputs reach the root: `className` merges with the component's classes, `style` and `xstyle` compose, other props pass through, and the ref reaches the root element.                                                                                                                                                                              | `architecture:public-component-api`; current tests                       |
+| FR4 | With `item.element`, that element renders raw in place of the layout. Caller root inputs MUST still reach the rendered root (`architecture:public-component-api` INV5, INV6). Implementation gap: on this path the ref, `className`, `style`, `xstyle`, and other props are dropped.                                                                    | `architecture:public-component-api` INV5, INV6; current source and tests |
 
 ### Allowed variation
 
@@ -115,10 +115,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - **AR1 — Content, plus the disabled mark.** TypeaheadItem adds no role; the
   option row around it owns its role and state. The one exception is
-  `isDisabled` inside a Typeahead result option: it marks that option
-  `aria-disabled`, so the option is announced as disabled, and BaseTypeahead
-  reads the mark at pick time. Another host's option gets no mark, because
-  that host does not refuse the pick.
+  a Typeahead result that renders as a disabled TypeaheadItem: BaseTypeahead
+  marks that option `aria-disabled`, so the option is announced as disabled,
+  and reads the mark at pick time. Another host's option gets no mark,
+  because that host does not refuse the pick.
 
 ## Design relationships
 
