@@ -859,8 +859,9 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   Mobile size increases belong to theme adaptations (DEC-20). Implementation
   gap: a tap that the press check hands to another target gets that target's
   activation, focus, keyboard and picker, but not caret placement at the tap
-  point, native text selection, the long-press callout, or a value that the
-  tap point sets, such as a range input's value or a listbox select's option.
+  point, native text selection, the long-press callout, or a result that the
+  tap point decides, such as a range input's value, a listbox select's option
+  or the media player control under the finger.
   Implementation gap: an element that takes clicks but is not a control (it
   has only a click handler) is not a press-check target, so a neighbor's band
   can take a tap that lands on it.

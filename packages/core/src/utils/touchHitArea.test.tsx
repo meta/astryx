@@ -616,6 +616,33 @@ describe('at a tap', () => {
     expect(onFrame).toHaveBeenCalledTimes(1);
   });
 
+  describe.each([
+    ['a media player with controls', <video id="b" controls />],
+    ['a plain-text editor', <div id="b" contentEditable="plaintext-only" />],
+    ['a grid cell', <div id="b" role="gridcell" />],
+    ['a scrollbar', <div id="b" role="scrollbar" aria-valuenow={0} />],
+  ])('a tap on %s under the band', (_name, neighbour) => {
+    it("goes to that target, not to the band's control", () => {
+      const onA = vi.fn();
+      render(
+        <div data-testid="container">
+          <Host id="a" onClick={onA} />
+          {neighbour}
+        </div>,
+      );
+      const a = document.getElementById('a') as HTMLElement;
+      const b = document.getElementById('b') as HTMLElement;
+      a.getBoundingClientRect = () => rect(100, 100, 24, 24);
+      b.getBoundingClientRect = () => rect(128, 100, 60, 24);
+      const onB = vi.fn();
+      b.addEventListener('click', onB);
+      elementsAtPoint = [a, b, screen.getByTestId('container'), document.body];
+      expect(tap(a, 130)).toBe(true);
+      expect(onA).not.toHaveBeenCalled();
+      expect(onB).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('beside a neighbour that no tap can reach', () => {
     /**
      * Renders the control and `neighbour` (id `b`) 4 px after it, then taps
