@@ -301,6 +301,39 @@ describe('useFocusAcrossSwap', () => {
     ).toHaveFocus();
   });
 
+  it('carries focus inside a modal dialog that an inert wrapper holds', () => {
+    const forwardedRef = createRef<HTMLElement>();
+    const originalMatches = Element.prototype.matches;
+    // jsdom has no top layer; an open dialog here stands for one shown with
+    // showModal(), which escapes the inert wrapper.
+    const matches = vi
+      .spyOn(Element.prototype, 'matches')
+      .mockImplementation(function (this: Element, selector: string) {
+        if (selector === ':modal') {
+          return this.tagName === 'DIALOG' && this.hasAttribute('open');
+        }
+        return originalMatches.call(this, selector);
+      });
+    try {
+      const fixture = (isDisabled: boolean) => (
+        <div inert>
+          <dialog open>
+            <DirectExample
+              isDisabled={isDisabled}
+              forwardedRef={forwardedRef}
+            />
+          </dialog>
+        </div>
+      );
+      const {rerender} = render(fixture(false));
+      screen.getByRole('button', {hidden: true}).focus();
+      rerender(fixture(true));
+      expect(screen.getByRole('button', {hidden: true})).toHaveFocus();
+    } finally {
+      matches.mockRestore();
+    }
+  });
+
   it('keeps the handoff for a control first mounted inside an inert region', () => {
     const forwardedRef = createRef<HTMLElement>();
     const fixture = (isCovered: boolean, isDisabled: boolean) => (

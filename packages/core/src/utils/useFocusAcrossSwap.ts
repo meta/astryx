@@ -14,16 +14,12 @@
  *
  * React can detach and re-attach the same node, as an Activity boundary does.
  * Focus moves only to a different node, and only when focus fell to the page.
- * An element inside an inert region, such as the copy OverflowList renders to
- * measure its items, can hold no focus, so it neither leaves nor takes a
- * handoff. Inertness is read when a handoff is recorded or taken, not when the
- * node attaches: a region can stop being inert later.
  */
 
 import {useCallback, useEffect, useRef, type Ref} from 'react';
 import {isFocusUnclaimed, ownsFocus} from './focusReturn';
 import {mergeRefs} from './mergeRefs';
-import {isHTMLElement} from './nodeType';
+import {isHTMLElement, isModalDialog} from './nodeType';
 
 function isNativeTarget(value: unknown): value is HTMLElement {
   // A router ref can hold an instance instead of an HTML element.
@@ -34,8 +30,24 @@ function isNativeTarget(value: unknown): value is HTMLElement {
   );
 }
 
-function isInertCopy(value: unknown): boolean {
-  return isHTMLElement(value) && value.closest('[inert]') != null;
+// An element under an `inert` attribute, such as the copy OverflowList renders
+// to measure its items, cannot hold focus. It records and takes no handoff.
+// An open modal dialog escapes an inert ancestor, so its content still can.
+// Inertness is read at each handoff: a region can stop being inert later.
+function isUnderInertAttribute(value: unknown): boolean {
+  if (!isHTMLElement(value)) {
+    return false;
+  }
+  const inertRoot = value.closest('[inert]');
+  if (inertRoot == null) {
+    return false;
+  }
+  const dialog = value.closest('dialog[open]');
+  return !(
+    dialog != null &&
+    isModalDialog(dialog) &&
+    inertRoot.contains(dialog)
+  );
 }
 
 function wasHidden(node: HTMLElement): boolean {
@@ -95,7 +107,7 @@ export function useFocusAcrossSwap<T extends HTMLElement>(
       }
       const resolved = getFocusTarget ? getFocusTarget(node) : node;
       const target = isNativeTarget(resolved) ? resolved : null;
-      if (!isInertCopy(node)) {
+      if (!isUnderInertAttribute(node)) {
         const outgoing = focusedNodeRef.current;
         focusedNodeRef.current = null;
         if (
@@ -111,7 +123,7 @@ export function useFocusAcrossSwap<T extends HTMLElement>(
       }
       const release = mergeRefs<T>(ref)(node);
       return () => {
-        if (!isInertCopy(node)) {
+        if (!isUnderInertAttribute(node)) {
           const outgoing =
             target && ownsFocus(target) ? {target, source: node} : null;
           focusedNodeRef.current = outgoing;
