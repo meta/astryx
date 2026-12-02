@@ -16,7 +16,10 @@ import {
 } from '../../test-utils/linked-fixture.mjs';
 import {FIXTURE_PACKAGES} from '../../test-utils/base-theme-fixture.mjs';
 import {installRealBaseThemes} from '../../test-utils/real-base-themes.mjs';
-import {realRenders} from '../../test-utils/theme-render-stub.mjs';
+import {
+  needPictures,
+  realRenders,
+} from '../../test-utils/theme-render-stub.mjs';
 
 // Its assertions read what the browser measures on the drawn sheets.
 realRenders(true);
@@ -37,14 +40,16 @@ afterAll(() => {
 describe('text the pictures draw over the text beside it', () => {
   it(
     'top nav labels that run into each other are a note and a problem',
-    async () => {
+    async ctx => {
       if (unbuilt) return;
       await themeEditNew('h', {cwd, like: 'neutral'});
       await themeEditSet('h', 'mode', 'light-only', {cwd});
       await themeEditSet('h', 'width', '32px', {cwd, on: 'top-nav-item'});
-      const r = /** @type {any} */ (
+      const shown = /** @type {any} */ (
         await themeEditShow('h', {cwd, section: 'navigation', png: true})
-      ).data;
+      );
+      needPictures(shown, ctx);
+      const r = shown.data;
       expect(r.pictures).toContain('themes/h/sheet-navigation-1.png');
       expect(
         /** @type {Array<{problem: string}>} */ (r.openProblems).some(p =>
@@ -64,11 +69,13 @@ describe('text the pictures draw over the text beside it', () => {
 
   it(
     'names each picture that draws it, the sample page and the sheet apart',
-    async () => {
+    async ctx => {
       if (unbuilt) return;
-      const r = /** @type {any} */ (
+      const shown = /** @type {any} */ (
         await themeEditShow('h', {cwd, section: 'navigation', png: true})
-      ).data;
+      );
+      needPictures(shown, ctx);
+      const r = shown.data;
       const over = /** @type {string[]} */ (r.notes).filter(n =>
         /over the text beside/.test(n),
       );

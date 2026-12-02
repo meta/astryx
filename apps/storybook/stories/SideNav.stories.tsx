@@ -13,7 +13,6 @@ import {
 import {Badge} from '@astryxdesign/core/Badge';
 import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
-import {ListItem} from '@astryxdesign/core/List';
 import {MoreMenu} from '@astryxdesign/core/MoreMenu';
 import {NavIcon} from '@astryxdesign/core/NavIcon';
 import {NavHeadingMenu, NavHeadingMenuItem} from '@astryxdesign/core/NavMenu';
@@ -168,12 +167,12 @@ export const WithHeaderMenu: Story = {
           heading="Product Name"
           subheading="Business Account"
           menu={
-            <>
-              <ListItem label="Personal Account" href="#" />
-              <ListItem label="Acme Corp" href="#" />
-              <ListItem label="Add account" href="#" />
-              <ListItem label="Sign out" href="#" />
-            </>
+            <NavHeadingMenu>
+              <NavHeadingMenuItem label="Personal Account" href="#" />
+              <NavHeadingMenuItem label="Acme Corp" href="#" />
+              <NavHeadingMenuItem label="Add account" href="#" />
+              <NavHeadingMenuItem label="Sign out" href="#" />
+            </NavHeadingMenu>
           }
         />
       }>
@@ -206,11 +205,11 @@ export const SuiteHeader: Story = {
           heading="Product Name"
           headingHref="/product"
           menu={
-            <>
-              <ListItem label="Analytics" href="#" />
-              <ListItem label="Commerce" href="#" />
-              <ListItem label="Team Hub" href="#" />
-            </>
+            <NavHeadingMenu>
+              <NavHeadingMenuItem label="Analytics" href="#" />
+              <NavHeadingMenuItem label="Commerce" href="#" />
+              <NavHeadingMenuItem label="Team Hub" href="#" />
+            </NavHeadingMenu>
           }
         />
       }>
@@ -624,10 +623,10 @@ export const HeaderEndContentWithMenu: Story = {
           subheading="Business Account"
           headerEndContent={<Badge label="New" variant="info" />}
           menu={
-            <>
-              <ListItem label="Switch Account" href="#" />
-              <ListItem label="Sign Out" href="#" />
-            </>
+            <NavHeadingMenu>
+              <NavHeadingMenuItem label="Switch Account" href="#" />
+              <NavHeadingMenuItem label="Sign Out" href="#" />
+            </NavHeadingMenu>
           }
         />
       }>
@@ -960,6 +959,25 @@ export const SectionEndContent: Story = {
 };
 
 /**
+ * A section header with every part: the title, a subtitle below it, and end
+ * content at the inline end.
+ */
+export const SectionSubtitle: Story = {
+  name: 'Section / Subtitle',
+  render: () => (
+    <SideNav>
+      <SideNavSection
+        title="Recent"
+        subtitle="Last 7 days"
+        endContent={<Badge label="3" />}>
+        <SideNavItem label="Atlas" icon={FolderIcon} href="/atlas" />
+        <SideNavItem label="Beacon" icon={FolderIcon} href="/beacon" />
+      </SideNavSection>
+    </SideNav>
+  ),
+};
+
+/**
  * A collapse button outside the nav, at the start of the page content. It
  * holds the same controlled `collapsible` config as the SideNav and takes its
  * own `label`. With no footer row to cascade a size, it is `md`.
@@ -1012,6 +1030,44 @@ export const CollapsedHeaderMenu: Story = {
       <SideNavSection title="Navigation">
         <SideNavItem label="Dashboard" icon={HomeIcon} isSelected />
         <SideNavItem label="Settings" icon={Cog6ToothIcon} />
+      </SideNavSection>
+    </SideNav>
+  ),
+};
+
+/**
+ * The three row sizes side by side: `sm`, `md` and `lg` change a row's
+ * minimum height and its padding.
+ */
+export const ItemSizes: Story = {
+  name: 'Item Sizes',
+  render: () => (
+    <SideNav
+      header={
+        <SideNavHeading
+          icon={<NavIcon icon={<CubeIcon style={{width: 16, height: 16}} />} />}
+          heading="My App"
+        />
+      }>
+      <SideNavSection title="Sizes">
+        <SideNavItem
+          label="Small row"
+          icon={HomeIcon}
+          href="/small"
+          size="sm"
+        />
+        <SideNavItem
+          label="Medium row"
+          icon={FolderIcon}
+          href="/medium"
+          size="md"
+        />
+        <SideNavItem
+          label="Large row"
+          icon={ChartBarIcon}
+          href="/large"
+          size="lg"
+        />
       </SideNavSection>
     </SideNav>
   ),

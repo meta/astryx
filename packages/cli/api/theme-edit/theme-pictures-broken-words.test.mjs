@@ -19,7 +19,10 @@ import {
   writeFixtureBaseTheme,
 } from '../../test-utils/base-theme-fixture.mjs';
 import {installRealBaseThemes} from '../../test-utils/real-base-themes.mjs';
-import {realRenders} from '../../test-utils/theme-render-stub.mjs';
+import {
+  needPictures,
+  realRenders,
+} from '../../test-utils/theme-render-stub.mjs';
 
 // (These cases read the drawn pages, their pictures or what a drawing
 // reports: drawn for real.)
@@ -42,12 +45,14 @@ afterAll(() => {
 describe('words the pictures break inside the word', () => {
   it(
     'a larger text size that breaks a table word is a note and a problem',
-    async () => {
+    async ctx => {
       if (unbuilt) return;
       await themeEditNew('b', {cwd, like: 'butter'});
-      const r = /** @type {any} */ (
+      const set = /** @type {any} */ (
         await themeEditSet('b', 'text-size', '24', {cwd, png: true})
-      ).data;
+      );
+      needPictures(set, ctx);
+      const r = set.data;
       expect(r.pictures).toContain('themes/b/preview.png');
       const p = r.newProblems.find((/** @type {any} */ x) =>
         /^words broken across lines inside the word/.test(x.problem),

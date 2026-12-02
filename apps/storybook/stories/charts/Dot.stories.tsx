@@ -33,7 +33,6 @@ export const Scatter: StoryObj = {
       subtitle="Load time (ms) against page weight (KB), 60 pages of one site"
       series={[
         dot('loadTimeMs', {
-          color: '#3b82f6',
           radius: 4,
           opacity: 0.7,
           label: 'Load time',
