@@ -66,8 +66,21 @@ function bodyRows() {
   return screen.getAllByRole('row').filter(row => row.closest('tbody') != null);
 }
 
+function isShown(element: Element) {
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    if (getComputedStyle(node).visibility === 'hidden') {
+      return false;
+    }
+  }
+  return true;
+}
+
+// The places beside the controls hold hidden small spinners; this finds the
+// one that shows.
 function spinner() {
-  return screen.queryByRole('progressbar', {hidden: true});
+  return (
+    screen.queryAllByRole('progressbar', {hidden: true}).find(isShown) ?? null
+  );
 }
 
 // The placeholder rows render right after the table, in its scroll wrapper.
@@ -122,30 +135,36 @@ describe('useLoadingTablePlugin', () => {
     expect(spinner()).toBeNull();
   });
 
-  it('keeps a place for the spinner in the row while idle, so the controls do not move', () => {
+  it('sizes each place beside the controls from a hidden small spinner, so they do not move', () => {
     const {rerender} = render(<Fixture />);
 
     const anchor = screen.getByRole('navigation').parentElement!;
     expect(anchor.tagName).toBe('DIV');
     // Centred controls get a place on each side, so they stay centred.
     expect(anchor.children).toHaveLength(3);
-    const place = anchor.lastElementChild as HTMLElement;
-    expect(place).toBeEmptyDOMElement();
-    expect(getComputedStyle(place).minWidth).toBe('14px');
-    expect(getComputedStyle(place).position).not.toBe('absolute');
-    expect(getComputedStyle(anchor.firstElementChild!).minWidth).toBe('14px');
+    const [before, , after] = [...anchor.children];
+    const rings = [before, after].map(place =>
+      within(place as HTMLElement).getByRole('progressbar', {hidden: true}),
+    );
+    for (const ring of rings) {
+      expect(ring).toHaveAttribute('aria-hidden', 'true');
+      expect(isShown(ring)).toBe(false);
+    }
+    expect(getComputedStyle(after).position).not.toBe('absolute');
 
     rerender(<Fixture isLoading />);
 
-    expect(spinner()?.parentElement).toBe(place);
+    // The spinner that sized the place is the one that shows.
+    expect(spinner()).toBe(rings[1]);
+    expect(isShown(rings[0])).toBe(false);
   });
 
-  it('puts the spinner before end-aligned controls', () => {
+  it('shows the spinner before end-aligned controls', () => {
     render(<Fixture isLoading pagination={{align: 'end'}} />);
 
     const anchor = screen.getByRole('navigation').parentElement!;
     expect(anchor.children).toHaveLength(2);
-    expect(spinner()?.parentElement).toBe(anchor.firstElementChild);
+    expect(anchor.firstElementChild?.contains(spinner())).toBe(true);
   });
 
   it('reports a page-size pick as the new size only, without a page change', async () => {

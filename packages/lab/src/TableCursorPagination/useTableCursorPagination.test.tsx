@@ -134,6 +134,19 @@ afterEach(() => {
   announce.mockClear();
 });
 
+// The loading plugin keeps hidden small spinners beside the controls; this
+// lists the ones that show.
+function shownSpinners() {
+  return screen.queryAllByRole('progressbar', {hidden: true}).filter(ring => {
+    for (let node: Element | null = ring; node; node = node.parentElement) {
+      if (getComputedStyle(node).visibility === 'hidden') {
+        return false;
+      }
+    }
+    return true;
+  });
+}
+
 describe('useTableCursorPagination', () => {
   it('loads the first page from a null cursor and marks the table busy', async () => {
     const {loadPage, requests} = createLoader();
@@ -296,13 +309,13 @@ describe('useTableCursorPagination', () => {
     expect(names()).toEqual(['Ada', 'Ben']);
     expect(bodyRows().every(row => row.hasAttribute('inert'))).toBe(true);
     expect(next).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('progressbar', {hidden: true})).toBeInTheDocument();
+    expect(shownSpinners()).toHaveLength(1);
 
     await settle(requests[1], page(['Cy', 'Di'], 'c3'));
 
     expect(bodyRows().some(row => row.hasAttribute('inert'))).toBe(false);
     expect(next).not.toHaveAttribute('aria-disabled', 'true');
-    expect(screen.queryByRole('progressbar', {hidden: true})).toBeNull();
+    expect(shownSpinners()).toHaveLength(0);
   });
 
   it('announces the page that loads, once per load', async () => {
