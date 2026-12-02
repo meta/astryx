@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 import type {Meta, StoryObj} from '@storybook/react';
 import {useEffect, useRef, useState} from 'react';
+import {createRoot} from 'react-dom/client';
 import {
   ContextMenu,
   ContextMenuItem,
@@ -762,6 +763,64 @@ export const TouchShadowChild: Story = {
       <ShadowLabel />
     </ContextMenu>
   ),
+};
+
+/**
+ * A web component whose open shadow root renders a ContextMenu card around a
+ * `<slot>`: the card's label is the component's own child, slotted into the
+ * trigger. The page's StyleX sheet does not reach into the shadow root, so the
+ * card's size is inline.
+ */
+function SlottedCard() {
+  const hostRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const host = hostRef.current;
+    if (host == null) {
+      return;
+    }
+    const shadow = host.shadowRoot ?? host.attachShadow({mode: 'open'});
+    const container = host.ownerDocument.createElement('div');
+    shadow.replaceChildren(container);
+    const root = createRoot(container);
+    root.render(
+      <ContextMenu
+        data-testid="touch-context-menu"
+        label="Photo actions"
+        items={[
+          {label: 'Copy', icon: ClipboardIcon, onClick: () => {}},
+          {label: 'Share', icon: ShareIcon, onClick: () => {}},
+        ]}>
+        <div style={{display: 'grid', width: 200, height: 120}}>
+          <slot />
+        </div>
+      </ContextMenu>,
+    );
+    return () => {
+      root.unmount();
+    };
+  }, []);
+  return (
+    <div ref={hostRef}>
+      <div
+        data-testid="slotted-label"
+        style={{display: 'grid', placeItems: 'center', height: '100%'}}>
+        Hold for actions
+      </div>
+    </div>
+  );
+}
+
+export const TouchSlottedChild: Story = {
+  name: 'Touch / child slotted into a shadow root',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A web component renders the card inside its open shadow root, around a slot. Its own child, the label, is slotted into the card. Where the primary pointer is coarse, a finger held on the label grows the card, as on any other child.',
+      },
+    },
+  },
+  render: () => <SlottedCard />,
 };
 
 const layoutStyles = stylex.create({
