@@ -13,9 +13,10 @@
  *   tooltips adds little code to its first load.
  */
 
-import {use, type ReactNode, type RefObject} from 'react';
-import {ThemeContext, useResolvedScheme} from '../theme/useTheme';
-import {createModuleLoader, useLoadedModule} from '../utils/moduleLoader';
+import {use, useEffect, useState, type ReactNode, type RefObject} from 'react';
+import {useMediaQuery} from '../hooks/useMediaQuery';
+import {ThemeContext} from '../theme/useTheme';
+import {createModuleLoader} from '../utils/moduleLoader';
 import {TooltipMediaTokens} from './TooltipMediaTokens';
 
 const mediaSideModule = createModuleLoader(
@@ -37,6 +38,34 @@ const afterPaintModule = createModuleLoader(async () => {
 /** Loads the media side module after the page's next paint, once per page. */
 export const preloadTooltipMediaSide = afterPaintModule.load;
 
+type MediaSideModule = Awaited<ReturnType<typeof mediaSideModule.load>>;
+
+/** The side module once it has loaded; the first render starts its load. */
+function useMediaSideModule(): MediaSideModule | null {
+  const [loaded, setLoaded] = useState<MediaSideModule | null>(() =>
+    mediaSideModule.loaded(),
+  );
+  // Syncs with the module loader: renders the side once its module lands.
+  useEffect(() => {
+    if (loaded != null) {
+      return;
+    }
+    let isCurrent = true;
+    mediaSideModule.load().then(
+      module => {
+        if (isCurrent) {
+          setLoaded(module);
+        }
+      },
+      () => {},
+    );
+    return () => {
+      isCurrent = false;
+    };
+  }, [loaded]);
+  return loaded;
+}
+
 /**
  * Content on the tooltip surface, with the tokens of the media side that
  * reads on it. Token-colored content, such as `Text`, otherwise resolves
@@ -44,9 +73,10 @@ export const preloadTooltipMediaSide = afterPaintModule.load;
  * text keeps the `tooltip` surface's color, and a MediaTheme inside the
  * content sets its own side for what it holds.
  *
- * Until the side module loads, the side is the one opposite the scheme the
- * page draws in, as an inverted surface usually is. A tooltip that shows
- * before the page's after-paint preload lands starts the load itself.
+ * Until the side module loads, the side is the one opposite the Theme's
+ * forced mode, else the reader's preferred scheme, as an inverted surface
+ * usually is. A tooltip that shows before the page's after-paint preload
+ * lands starts the load itself.
  */
 export function TooltipMediaContent({
   surfaceRef,
@@ -57,19 +87,26 @@ export function TooltipMediaContent({
   isShown: boolean;
   children: ReactNode;
 }): ReactNode {
+  // The scheme before the side module loads: a forced mode, else the
+  // reader's preference. The side module reads the page's own scheme too.
+  // Reading it here would add the root-scheme watcher to every page's first
+  // load.
   const themeMode = use(ThemeContext)?.mode ?? 'system';
-  const scheme = useResolvedScheme(themeMode, true);
+  const prefersDark = useMediaQuery('(prefers-color-scheme: dark)');
+  const scheme =
+    themeMode === 'light' || themeMode === 'dark'
+      ? themeMode
+      : prefersDark
+        ? 'dark'
+        : 'light';
   const fallback = scheme === 'dark' ? 'light' : 'dark';
-  const loaded = useLoadedModule(mediaSideModule, mediaSideModule.load);
+  const loaded = useMediaSideModule();
   if (loaded == null) {
     return <TooltipMediaTokens mode={fallback}>{children}</TooltipMediaTokens>;
   }
   const {TooltipMediaSide} = loaded;
   return (
-    <TooltipMediaSide
-      surfaceRef={surfaceRef}
-      isShown={isShown}
-      fallback={fallback}>
+    <TooltipMediaSide surfaceRef={surfaceRef} isShown={isShown} scheme={scheme}>
       {children}
     </TooltipMediaSide>
   );

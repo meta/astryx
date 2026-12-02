@@ -25,7 +25,8 @@ import type {RefObject} from 'react';
 import type {RGBA} from '../utils/color';
 import {parseColor, formatColor} from '../utils/color';
 import {compositeOver} from '../theme/contrast';
-import {ThemeContext, useResolvedScheme} from '../theme/useTheme';
+import {ThemeContext} from '../theme/useTheme';
+import {useMediaQuery} from './useMediaQuery';
 import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 import {
   pickMediaMode,
@@ -142,14 +143,14 @@ function useMeasuredMediaMode(
   const [detected, setDetected] = useState<DetectedMediaMode | null>(null);
   // The nearest Theme's value is a stable reference unless its theme or mode
   // changes. Under a `system` Theme the value stays the same when the reader
-  // switches scheme, so the resolved scheme is part of the key, and its
+  // switches scheme, so the reader's preference is part of the key, and its
   // change renders this hook again.
   const themeContext = use(ThemeContext);
-  const scheme = useResolvedScheme(themeContext?.mode ?? 'system', true);
+  const prefersDark = useMediaQuery('(prefers-color-scheme: dark)');
   const lastRef = useRef<{
     background: string;
     theme: unknown;
-    scheme: 'light' | 'dark';
+    prefersDark: boolean;
   } | null>(null);
 
   // Syncs the media mode with the painted color behind the element.
@@ -177,11 +178,15 @@ function useMeasuredMediaMode(
       last !== null &&
       last.background === backgroundKey &&
       last.theme === themeContext &&
-      last.scheme === scheme
+      last.prefersDark === prefersDark
     ) {
       return;
     }
-    lastRef.current = {background: backgroundKey, theme: themeContext, scheme};
+    lastRef.current = {
+      background: backgroundKey,
+      theme: themeContext,
+      prefersDark,
+    };
 
     const [ambient, onDark, onLight] = resolvePaintedColors(surface, [
       '--color-text-primary',

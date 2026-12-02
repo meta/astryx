@@ -6,9 +6,9 @@
  *   dark or light, in either color mode
  * @output Proves that the supplied content renders with a media side, so
  *   token-colored content such as `Text` does not take the surface's own
- *   color. jsdom paints no surface, so these cases read the side the theme's
- *   inverted surface gives once the side module has loaded; the Chromium
- *   contrast spec measures every shipped theme
+ *   color. jsdom paints no surface, so these cases read the side before a
+ *   measurement, with the side module loaded; the Chromium contrast spec
+ *   measures every shipped theme
  * @position Unit test for the tooltip content's media context
  */
 
@@ -110,18 +110,14 @@ describe('Tooltip content media context', () => {
     );
   });
 
-  it('a light inverted surface in a light page gives Text content dark text', () => {
-    expect(mediaOfContent(withSurface('#e8f1f6'), 'light')).toBe('light');
-  });
-
-  it('a system Theme on a dark scheme takes the side of its dark-page surface', () => {
+  it('a system Theme on a dark scheme gives Text content light text', () => {
     preferDark();
     expect(mediaOfContent(withSurfaces('#0a1317', '#f4f0e8'), 'system')).toBe(
       'light',
     );
   });
 
-  it('with no Theme on a dark preference, Text content takes the side of the dark-page surface', () => {
+  it('with no Theme on a dark preference, Text content takes light text', () => {
     preferDark();
     expect(mediaOfContent(null, 'system')).toBe('light');
   });

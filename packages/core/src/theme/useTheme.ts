@@ -457,7 +457,7 @@ export function useRootScheme(watch: boolean): 'light' | 'dark' | null {
  * the reader's preference. With `watchRoot` false it reads the preference
  * alone and subscribes to no document change.
  */
-export function useResolvedScheme(
+function useResolvedScheme(
   mode: ThemeMode,
   watchRoot: boolean,
 ): 'light' | 'dark' {
