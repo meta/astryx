@@ -413,25 +413,30 @@ export function radiusCorners(value: string): string[] | null {
  * reads each side on its own (`inlineSides`). A `paddingInline` of one value
  * gives both sides, and one of two values gives each. `paddingInlineStart`
  * and `paddingInlineEnd` give their own side. Any other declaration gives
- * none, and so does a `paddingInline` of more than two values.
+ * none, and so does a `paddingInline` of more than two values. A side
+ * reaches a length calculation, where a unitless zero is a number and not
+ * a length, so a zero side is written as `0px`.
  *
  * @example inlinePaddingSides('paddingInline', '8px 16px') -> {start: '8px', end: '16px'}
+ * @example inlinePaddingSides('paddingInline', '0 16px') -> {start: '0px', end: '16px'}
  * @example inlinePaddingSides('paddingInlineEnd', '4px') -> {end: '4px'}
  */
 export function inlinePaddingSides(
   prop: string,
   value: string,
 ): {start?: string; end?: string} | null {
+  const length = (side: string) =>
+    /^[+-]?(0+(\.0*)?|\.0+)$/.test(side.trim()) ? '0px' : side;
   if (prop === 'paddingInlineStart') {
-    return {start: value};
+    return {start: length(value)};
   }
   if (prop === 'paddingInlineEnd') {
-    return {end: value};
+    return {end: length(value)};
   }
   if (prop !== 'paddingInline') {
     return null;
   }
-  const parts = splitTopLevelWhitespace(value.trim());
+  const parts = splitTopLevelWhitespace(value.trim()).map(length);
   if (parts.length === 1) {
     return {start: parts[0], end: parts[0]};
   }

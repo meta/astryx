@@ -1515,6 +1515,19 @@ describe('derived var expansion', () => {
       expect(css).not.toMatch(/--_tab-inset-inline[^:]*: 8px 16px/);
     });
 
+    it('writes a unitless zero side as a length, which a calculation can read', () => {
+      const css = rule('test-tab-sides-zero', {paddingInline: '0'});
+      expect(css).toContain('padding-inline: 0');
+      expect(css).toContain('--_tab-inset-inline-start: 0px');
+      expect(css).toContain('--_tab-inset-inline-end: 0px');
+      const sided = rule('test-tab-sides-zero-start', {
+        paddingInline: '0 16px',
+        paddingInlineEnd: '0',
+      });
+      expect(sided).toContain('--_tab-inset-inline-start: 0px');
+      expect(sided).toContain('--_tab-inset-inline-end: 0px');
+    });
+
     it('keeps a calculation as one side', () => {
       const css = rule('test-tab-sides-calc', {
         paddingInline: 'calc(4px + 4px) 16px',
@@ -1556,6 +1569,17 @@ describe('derived var expansion', () => {
       end: '4px',
     });
     expect(inlinePaddingSides('paddingInlineEnd', '2px')).toEqual({end: '2px'});
+    expect(inlinePaddingSides('paddingInline', '0 16px')).toEqual({
+      start: '0px',
+      end: '16px',
+    });
+    expect(inlinePaddingSides('paddingInlineStart', '-0.0')).toEqual({
+      start: '0px',
+    });
+    expect(inlinePaddingSides('paddingInline', '0.5px')).toEqual({
+      start: '0.5px',
+      end: '0.5px',
+    });
     expect(inlinePaddingSides('paddingInline', '1px 2px 3px')).toBeNull();
     expect(inlinePaddingSides('padding', '4px 8px')).toBeNull();
   });
