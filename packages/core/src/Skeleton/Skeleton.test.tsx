@@ -266,13 +266,17 @@ describe('media conditions', () => {
     return out;
   }
 
-  it('reads the pulse duration from --duration-medium-max', () => {
+  it('reads the pulse duration from --duration-medium-max before tempo', () => {
     render(<Skeleton width={200} height={20} data-testid="sk" />);
     const duration = declarationsOf(
       screen.getByTestId('sk'),
       getAllInjectedCss(),
     ).find(d => d.startsWith('animation-duration:'));
-    expect(duration).toMatch(/var\(--duration-medium-max\)/);
+    // A theme's tempo must not scale the loop, so it reads the duration
+    // before tempo, falling back to the token.
+    expect(duration?.replace(/\s+/g, '')).toBe(
+      'animation-duration:var(--_astryx-pre-tempo-duration-medium-max,var(--duration-medium-max))',
+    );
   });
 
   it('removes the pulse under reduced motion', () => {

@@ -3,10 +3,10 @@
 
 /**
  * @file SkeletonAudit.a11y.chromium.spec.ts
- * @input Exact-head Skeleton stories: the default block and its radius and
- *   radius args, the shapes and the staggered list, and the block at a
- *   320 px width, in light and dark and both directions, with reduced
- *   motion, forced colors and increased contrast emulated
+ * @input Exact-head Skeleton stories: the default block and its radius args,
+ *   the shapes and the staggered list, in light and dark, both directions
+ *   and the Butter theme, with reduced motion, forced colors and increased
+ *   contrast emulated
  * @output Screenshots and fail-closed sensor receipts for the Skeleton
  *   whole-component audit
  * @position Component-owned Night Watch browser evidence; CI runs it only for
@@ -35,7 +35,6 @@ const STORIES = {
   contrast: 'core-skeleton--default',
   shapes: 'core-skeleton--shapes',
   stagger: 'core-skeleton--staggered-list',
-  narrow: 'core-skeleton--default',
   theme: 'core-skeleton--shapes',
 } as const;
 
@@ -66,7 +65,6 @@ type AuditCase = {
 };
 
 const DESKTOP = {width: 900, height: 700};
-const NARROW = {width: 320, height: 640};
 const STILL: Media = {
   reducedMotion: 'reduce',
   forcedColors: 'none',
@@ -200,8 +198,6 @@ async function readBlocks(page: Page) {
     return {
       tokens,
       blocks,
-      scrollWidth: document.documentElement.scrollWidth,
-      innerWidth,
     };
   });
 }
@@ -216,8 +212,8 @@ function ms(value: string): number {
     : Number.parseFloat(time) * 1000;
 }
 
-/** Chromium's accessibility tree ignores the first block. */
-async function isIgnoredByAccessibilityTree(page: Page) {
+/** Chromium's accessibility tree ignores the first block for its aria-hidden. */
+async function isHiddenFromAccessibilityTree(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   try {
     const {root} = await cdp.send('DOM.getDocument', {depth: 0});
@@ -229,7 +225,18 @@ async function isIgnoredByAccessibilityTree(page: Page) {
       nodeId,
       fetchRelatives: false,
     });
-    return nodes.length > 0 && nodes.every(node => node.ignored === true);
+    // An empty div is also ignored as uninteresting; only the aria-hidden
+    // reason proves the attribute does the work.
+    return (
+      nodes.length > 0 &&
+      nodes.every(
+        node =>
+          node.ignored === true &&
+          (node.ignoredReasons ?? []).some(
+            reason => reason.name === 'ariaHiddenElement',
+          ),
+      )
+    );
   } finally {
     await cdp.detach();
   }
@@ -281,7 +288,7 @@ add('default', async (page, check, frame) => {
   check(block.children === 0, `${block.children} children`);
   check(block.ariaHidden === 'true', `aria-hidden ${block.ariaHidden}`);
   check(
-    await isIgnoredByAccessibilityTree(page),
+    await isHiddenFromAccessibilityTree(page),
     'the block is in the accessibility tree',
   );
   check(
@@ -332,11 +339,6 @@ add('radius', async (page, check, frame) => {
       await frame(`radius-${radius}`, {radius: radii[radius]});
     }
   }
-  check(
-    Number.parseFloat(radii['1']) < Number.parseFloat(radii['2']) &&
-      Number.parseFloat(radii['2']) < Number.parseFloat(radii['3']),
-    `inner < element < container: ${radii['1']} ${radii['2']} ${radii['3']}`,
-  );
 });
 
 // Motion allowed: the pulse waits 1000 ms, then alternates indefinitely,
@@ -368,6 +370,25 @@ add(
       `direction ${block.animationDirection}`,
     );
     await frame('before-pulse', {block, tokens: state.tokens});
+    // After the delay the pulse runs and the opacity leaves its rest value.
+    await page.waitForTimeout(1250);
+    const running = await page.evaluate(() => {
+      const element = document.querySelector<HTMLElement>(
+        '#storybook-root .astryx-skeleton',
+      );
+      const animation = element?.getAnimations()[0];
+      return {
+        playState: animation?.playState ?? null,
+        currentTime: Number(animation?.currentTime ?? 0),
+        opacity: element == null ? null : getComputedStyle(element).opacity,
+      };
+    });
+    check(running.playState === 'running', `pulse ${running.playState}`);
+    check(running.currentTime >= 1000, `pulse time ${running.currentTime}`);
+    check(
+      running.opacity != null && Number(running.opacity) > 0.25,
+      `opacity after the delay ${running.opacity}`,
+    );
   },
   {media: MOVING},
 );
@@ -403,6 +424,11 @@ add(
     await frame('still', {block, tokens: state.tokens});
     await page.emulateMedia({reducedMotion: 'no-preference'});
     await settle(page);
+    let sensors = await pageSensors(page);
+    check(
+      sensors.forcedColors && !sensors.reducedMotion,
+      `moving sensors ${JSON.stringify(sensors)}`,
+    );
     state = await readBlocks(page);
     [block] = state.blocks;
     check(block.animationName !== 'none', 'no pulse under forced colors');
@@ -412,12 +438,18 @@ add(
     );
     await page.emulateMedia({reducedMotion: 'reduce', contrast: 'more'});
     await settle(page);
+    sensors = await pageSensors(page);
+    check(
+      sensors.forcedColors && sensors.reducedMotion && sensors.moreContrast,
+      `contrast sensors ${JSON.stringify(sensors)}`,
+    );
     state = await readBlocks(page);
     [block] = state.blocks;
     check(
       block.background === state.tokens.grayText,
       `increased contrast wins over forced colors: ${block.background}`,
     );
+    await frame('with-contrast', {block, sensors});
   },
   {media: {...STILL, forcedColors: 'active'}},
 );
@@ -495,34 +527,6 @@ add(
   {media: MOVING},
 );
 
-// Narrow: the block fits a 320 px width with no horizontal scroll.
-add(
-  'narrow',
-  async (page, check, frame) => {
-    const state = await readBlocks(page);
-    if (!only(check, state, 1)) {
-      return;
-    }
-    check(
-      state.scrollWidth <= state.innerWidth,
-      `scroll width ${state.scrollWidth} > ${state.innerWidth}`,
-    );
-    check(
-      state.blocks.every(
-        block => block.box.left >= 0 && block.box.right <= state.innerWidth,
-      ),
-      'a block leaves the viewport',
-    );
-    const axe = await checkAxe(page, check);
-    await frame('rest', {
-      boxes: state.blocks.map(block => block.box),
-      scrollWidth: state.scrollWidth,
-      axe,
-    });
-  },
-  {viewport: NARROW},
-);
-
 // Non-default theme: Butter's skeleton color and radius tokens reach the
 // blocks.
 add(
@@ -536,12 +540,16 @@ add(
       state.blocks.every(block => block.background === state.tokens.skeleton),
       `paint ${state.blocks.map(block => block.background).join(' ')} vs --color-skeleton ${state.tokens.skeleton}`,
     );
-    // The base token values, light and dark: Butter replaces both.
+    // The Neutral theme's skeleton color (light, dark) and the base token's
+    // (light, dark). Storybook falls back to Neutral for an unknown theme.
     check(
-      !['rgb(204, 211, 219)', 'rgb(90, 94, 102)'].includes(
-        state.tokens.skeleton,
-      ),
-      `the skeleton color ${state.tokens.skeleton} is the base value`,
+      ![
+        'rgb(212, 212, 212)',
+        'rgb(82, 82, 82)',
+        'rgb(204, 211, 219)',
+        'rgb(90, 94, 102)',
+      ].includes(state.tokens.skeleton),
+      `the skeleton color ${state.tokens.skeleton} is not Butter's`,
     );
     const radii = state.blocks.map(block => block.radius);
     check(

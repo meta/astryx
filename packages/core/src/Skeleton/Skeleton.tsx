@@ -97,7 +97,8 @@ const styles = stylex.create({
   },
   animate: {
     animationDirection: 'alternate',
-    // The loop reads the duration before a theme's tempo scales it.
+    // The loop reads the duration before a theme's tempo scales it
+    // (spec:AST-108 FR4).
     animationDuration: `var(--_astryx-pre-tempo-duration-medium-max, ${durationVars['--duration-medium-max']})`,
     animationIterationCount: 'infinite',
     // Reduced motion removes the pulse. The static block still shows that
