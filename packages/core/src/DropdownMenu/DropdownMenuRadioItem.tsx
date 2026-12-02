@@ -18,7 +18,7 @@
  * The round radio visual is the shared radio indicator, decorative
  * (aria-hidden) — the row owns the checked state, and menu radios pick up the
  * same `radio` theming (and any theme replacement) as RadioList. The marker
- * stays at the `sm` (20px) control size at every menu size so choice rows match
+ * stays at the `sm` control size at every menu size so choice rows match
  * action row height, and swaps to the inline-end on coarse-pointer (touch)
  * devices via CSS `order`.
  */
@@ -198,8 +198,8 @@ export function DropdownMenuRadioItem({
       tabIndex={-1}
       onPointerMove={composeEventHandlers(handlePointerMove, onPointerMove)}
       marker={
-        // Keep the marker at sm (20px) so it stays within the label line and
-        // choice rows match action row height at every menu size.
+        // The `sm` marker fits the label line.
+        // Choice rows then match action rows.
         <RadioControl
           state={isChecked ? 'checked' : 'unchecked'}
           size="sm"

@@ -173,7 +173,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Anatomy or state | Design requirement                                        | Representation authority         | Hierarchy role | Component contract |
 | ---------------- | --------------------------------------------------------- | -------------------------------- | -------------- | ------------------ |
 | Row              | Menu row paint and radius; focus paint is AR4.            | Current source and menu tokens   | structural     | FR7, AR4           |
-| Radio marker     | Shared radio Indicator at the menu's control size.        | Shared radio Indicator           | prominent      | FR1, FR6           |
+| Radio marker     | Shared radio Indicator at the `sm` size in every menu.    | Shared radio Indicator           | prominent      | FR1, FR6           |
 | Disabled         | Half-opacity row with a default cursor.                   | Current source                   | supporting     | FR4                |
 | Direction/touch  | Logical marker placement that mirrors and moves on touch. | Bidirectionality and current CSS | structural     | FR6                |
 

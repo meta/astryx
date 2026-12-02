@@ -19,8 +19,8 @@
  * (aria-hidden) — the row owns the role, checked state, and accessible name, so
  * there is no nested native <input> to shim out of the accessibility tree. It
  * picks up the same `checkbox` theming (and any theme replacement) as
- * CheckboxInput. The marker stays at the `sm` (20px) control size at every menu
- * size so it fits within the label line and choice rows match action row height.
+ * CheckboxInput. The marker stays at the `sm` control size at every menu size so
+ * it fits within the label line and choice rows match action row height.
  * On coarse-pointer (touch) devices the marker moves to the inline-end via CSS
  * `order`.
  */
@@ -212,8 +212,8 @@ export function DropdownMenuCheckboxItem({
       tabIndex={-1}
       onPointerMove={composeEventHandlers(handlePointerMove, onPointerMove)}
       marker={
-        // Keep the marker at sm (20px) so it stays within the label line and
-        // choice rows match action row height at every menu size.
+        // The `sm` marker fits the label line.
+        // Choice rows then match action rows.
         <CheckboxControl
           state={value ? 'checked' : 'unchecked'}
           size="sm"
