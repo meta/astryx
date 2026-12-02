@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import type {Meta, StoryObj} from '@storybook/react';
+import {expect, waitFor} from 'storybook/test';
 import * as stylex from '@stylexjs/stylex';
 import {
   Chart,
@@ -435,7 +436,7 @@ function CompactAxes() {
       <ChartAxis position="bottom" />
       <ChartAxis
         position="left"
-        tickFormat={value => compactNumber(value, locale)}
+        formatTick={value => compactNumber(value, locale)}
       />
     </>
   );
@@ -662,16 +663,13 @@ const styles = stylex.create({
 
 /**
  * Both charts are at most 358 px wide: a 390 px phone screen less the page
- * padding. A legend at the top or bottom wraps and keeps the full plot.
+ * padding. A legend at the top or bottom wraps and keeps the full plot. A
+ * legend at the start or end takes its own width beside the chart, and the
+ * plot fills the width that is left.
  *
- * Current behavior: with the legend at the start or end, the chart sizes the
- * plot for its full width, as if there were no legend. The legend then takes
- * part of that width, so the end of the plot is cut off. This happens at
- * every width. On a narrow chart it hides whole months.
- *
- * To check: the bottom-legend chart shows all 12 months, January to December.
- * The end-legend chart shows the legend beside the plot. November, December
- * and part of October are cut off at the legend.
+ * To check: both charts draw bars for all 12 months, January to December. The
+ * end-legend chart shows the legend beside a narrower plot, its December bars
+ * end inside the chart, and its axis shows fewer month labels.
  */
 export const NarrowSideLegend: Story = {
   name: 'Narrow width: side legend',
@@ -681,6 +679,7 @@ export const NarrowSideLegend: Story = {
       {(['bottom', 'end'] as const).map(position => (
         <Chart
           key={position}
+          data-testid={`legend-${position}`}
           data={visitsByDeviceData}
           xKey="month"
           title={`Legend: ${position}`}
@@ -698,4 +697,122 @@ export const NarrowSideLegend: Story = {
       ))}
     </VStack>
   ),
+  play: async ({canvasElement}) => {
+    // The default margins: 48 px at the start and 24 px at the end.
+    const horizontalMargin = 48 + 24;
+    const tolerance = 0.5;
+    const positions = ['bottom', 'end'] as const;
+    const fixture = (position: (typeof positions)[number]) => {
+      const root = canvasElement.querySelector<HTMLElement>(
+        `[data-testid="legend-${position}"]`,
+      );
+      const svg = root?.querySelector<SVGSVGElement>('svg[role="img"]');
+      const legend = root?.querySelector<HTMLElement>('[role="list"]');
+      const legendRow = legend?.parentElement;
+      const plot = svg?.querySelector<SVGRectElement>(
+        ':scope > g > rect[fill="transparent"]',
+      );
+      if (!root || !svg || !legend || !legendRow || !plot) {
+        throw new Error(`Legend: ${position} is not rendered yet`);
+      }
+      return {root, svg, legend, legendRow, plot};
+    };
+    const plotWidths = () =>
+      positions.map(
+        position => fixture(position).plot.getBoundingClientRect().width,
+      );
+    const nextFrame = () =>
+      new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+
+    // Each chart area reports its width after layout. Wait for the fonts and
+    // for both plots to keep one width across frames.
+    await document.fonts.ready;
+    await waitFor(async () => {
+      const before = plotWidths();
+      await nextFrame();
+      expect(before.every(width => width > 0)).toBe(true);
+      expect(plotWidths()).toEqual(before);
+    });
+
+    for (const position of positions) {
+      const {root, svg, legend, legendRow, plot} = fixture(position);
+      const label = `Legend: ${position}`;
+      const rootBox = root.getBoundingClientRect();
+      const legendBox = legend.getBoundingClientRect();
+      const svgBox = svg.getBoundingClientRect();
+      const plotBox = plot.getBoundingClientRect();
+
+      // The story is left to right: the end legend is to the right of the
+      // chart, beside it; the bottom legend is below it.
+      if (position === 'end') {
+        expect(
+          legendBox.left,
+          `${label}: legend after chart`,
+        ).toBeGreaterThanOrEqual(svgBox.right - tolerance);
+        expect(legendBox.top, `${label}: legend beside chart`).toBeLessThan(
+          svgBox.bottom,
+        );
+        expect(
+          legendBox.bottom,
+          `${label}: legend beside chart`,
+        ).toBeGreaterThan(svgBox.top);
+      } else {
+        expect(
+          legendBox.top,
+          `${label}: legend below chart`,
+        ).toBeGreaterThanOrEqual(svgBox.bottom - tolerance);
+      }
+
+      const availableWidth =
+        position === 'end'
+          ? rootBox.width -
+            legendBox.width -
+            Number.parseFloat(getComputedStyle(legendRow).columnGap)
+          : rootBox.width;
+      expect(
+        Math.abs(plotBox.width - (availableWidth - horizontalMargin)),
+        `${label}: plot width`,
+      ).toBeLessThan(tolerance);
+      expect(plotBox.left, `${label}: plot start`).toBeGreaterThanOrEqual(
+        svgBox.left - tolerance,
+      );
+      expect(plotBox.right, `${label}: plot end`).toBeLessThanOrEqual(
+        svgBox.right + tolerance,
+      );
+
+      const barBoxes = Array.from(
+        svg.querySelectorAll('g[clip-path] path'),
+        barPath => barPath.getBoundingClientRect(),
+      );
+      expect(barBoxes, `${label}: bars`).toHaveLength(
+        visitsByDeviceData.length * 2,
+      );
+      const firstBarStart = Math.min(...barBoxes.map(box => box.left));
+      const lastBarEnd = Math.max(...barBoxes.map(box => box.right));
+      expect(firstBarStart, `${label}: first bar`).toBeGreaterThanOrEqual(
+        plotBox.left - tolerance,
+      );
+      expect(lastBarEnd, `${label}: last bar`).toBeLessThanOrEqual(
+        plotBox.right + tolerance,
+      );
+
+      const glyphs = Array.from(svg.querySelectorAll('text'));
+      expect(glyphs.length, `${label}: axis labels`).toBeGreaterThan(0);
+      for (const glyph of glyphs) {
+        const glyphBox = glyph.getBoundingClientRect();
+        const text = glyph.textContent;
+        expect(
+          glyphBox.left,
+          `${label}: "${text}" start`,
+        ).toBeGreaterThanOrEqual(svgBox.left - tolerance);
+        expect(glyphBox.right, `${label}: "${text}" end`).toBeLessThanOrEqual(
+          svgBox.right + tolerance,
+        );
+      }
+      const lastMonth = glyphs.find(glyph => glyph.textContent === 'Dec');
+      expect(lastMonth, `${label}: December label`).toBeDefined();
+    }
+  },
 };
