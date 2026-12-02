@@ -197,8 +197,8 @@ export default function UseLongPressHookUsage() {
               />
             </HStack>
             <Text type="body" color="secondary">
-              Touch press-and-hold or right-click anywhere on this card to open
-              actions under your finger or cursor.
+              Touch press-and-hold or right-click anywhere else on this card to
+              open actions under your finger or cursor.
             </Text>
           </VStack>
         </Card>
