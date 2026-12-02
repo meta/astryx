@@ -217,7 +217,7 @@ function snapshot(sheet: HTMLElement) {
   return {
     height: sheet.style.height,
     transform: sheet.style.transform,
-    transition: sheet.style.transition,
+    transitionProperty: sheet.style.transitionProperty,
     reserve: sheet.style.getPropertyValue('--_sheet-reserve'),
     // What shows above the screen's edge: the pinned box less the reserve.
     visible: sheet.style.height

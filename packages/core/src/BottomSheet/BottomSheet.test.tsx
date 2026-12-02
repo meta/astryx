@@ -1490,11 +1490,11 @@ describe('BottomSheet', () => {
       // would lurch away from the detent before coming back to it.
       expect(sheet.style.height).toBe('448px');
       expect(sheet.style.transform).toBe('');
-      expect(sheet.style.transition).toBe('none');
+      expect(sheet.style.transitionProperty).toBe('none');
 
       // Transitions come back for the next gesture.
       act(() => reconciliationFrames.splice(0).forEach(frame => frame(0)));
-      expect(sheet.style.transition).toBe('');
+      expect(sheet.style.transitionProperty).toBe('');
     });
 
     it('restores the layout height in the same task as the transform when a drag crosses its detent, without a synchronous render', async () => {
@@ -1809,14 +1809,14 @@ describe('BottomSheet', () => {
 
       expect(sheet.style.transform).toBe('translateY(240px)');
       expect(sheet.style.height).toBe('784px');
-      expect(sheet.style.transition).toBe('none');
+      expect(sheet.style.transitionProperty).toBe('none');
 
       fireTimedPointer(getHandle(), 'pointerup', {time: 2000, y: 240});
       // Release remains transform-only until the snap finishes.
       // p50 is a visible 400px sheet: 784 - 48 - 400 = 336px offset.
       expect(sheet.style.transform).toBe('translateY(336px)');
       expect(sheet.style.height).toBe('784px');
-      expect(sheet.style.transition).toBe('');
+      expect(sheet.style.transitionProperty).toBe('');
       const reconciliationFrames: FrameRequestCallback[] = [];
       vi.mocked(requestAnimationFrame).mockImplementation(callback => {
         reconciliationFrames.push(callback);
@@ -1827,10 +1827,10 @@ describe('BottomSheet', () => {
       expect(sheet.style.height).toBe('448px');
       // The transform reset is transition-free so it cannot produce a second
       // fly-in animation after the snap has already reached its destination.
-      expect(sheet.style.transition).toBe('none');
+      expect(sheet.style.transitionProperty).toBe('none');
       expect(reconciliationFrames.length).toBeGreaterThan(0);
       act(() => reconciliationFrames.splice(0).forEach(frame => frame(0)));
-      expect(sheet.style.transition).toBe('');
+      expect(sheet.style.transitionProperty).toBe('');
 
       // Ignore ResizeObserver frames from the height reconciliation. The
       // next drag must still use the original 784px border-box height.
@@ -2056,9 +2056,9 @@ describe('BottomSheet', () => {
       expect(sheet.style.height).toBe('348px');
       expect(sheet.style.transform).toBe('');
       // Re-anchoring is not a gesture, so it does not animate.
-      expect(sheet.style.transition).toBe('none');
+      expect(sheet.style.transitionProperty).toBe('none');
       act(() => reconciliationFrames.splice(0).forEach(frame => frame(0)));
-      expect(sheet.style.transition).toBe('');
+      expect(sheet.style.transitionProperty).toBe('');
     });
 
     it('keeps its detents when the keyboard shrinks the visual viewport', () => {
