@@ -249,7 +249,10 @@ at any time, for something that appears while the keyboard moves.
   browser has panned to the field after a report (`watchRevealPan`), it
   lands the field with its own scroller, leaving a smooth reveal under way to
   land it, and only then scrolls the dialog's top back into view; a field it
-  cannot bring up keeps the browser's reveal. Every later reveal lands at
+  cannot bring up keeps the browser's reveal. Firefox can stop that smooth
+  reveal as it pans. A smooth reveal that then makes no progress for 200 ms
+  lands at once at its own destination, and the dialog's top scrolls back
+  into view. Every later reveal lands at
   once in the report's frame. Until a browser pans once, the sheet keeps the
   smooth reveal.
 - Chrome on Android (Gboard) animates its own pan to a focused field the

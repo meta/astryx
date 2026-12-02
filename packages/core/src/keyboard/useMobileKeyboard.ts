@@ -128,6 +128,12 @@ export function __resetRevealsAtReportForTest(): void {
   reveals.atReport = new WeakSet<Window>();
 }
 
+// How long a smooth reveal may make no progress after the browser's own pan
+// before the hook lands the rest at once. Firefox for Android can stop a
+// smooth scroll as it pans to the field, and the body then never scrolls
+// further. A slow device's frames came up to 136 ms apart.
+const STALLED_REVEAL_MS = 200;
+
 // How far the body runs under the keyboard's top, CSS px. The keyboard's top
 // comes from `innerHeight`, a whole number of CSS px, but the visual viewport
 // and element rects are fractional. On the Android emulator, Chrome's visual
@@ -956,6 +962,57 @@ export function useMobileKeyboard(
             },
           })
         : null;
+      // The hook puts the pan back only if the sheet holds the field above the
+      // keyboard with its own scroller. Rects are in layout-viewport
+      // coordinates, which the pan does not move. A ride still draws the field
+      // lower than its layout, so its offset does not count. A field the sheet
+      // cannot bring up keeps the browser's reveal. `distanceLeft` is what a
+      // smooth reveal under way has still to scroll.
+      const putBackPanIfHeld = (distanceLeft: number) => {
+        const activeElement = document.activeElement;
+        const dialog = sheet.closest('dialog');
+        if (
+          dialog != null &&
+          activeElement instanceof HTMLElement &&
+          activeElement.getBoundingClientRect().bottom -
+            rideOffset() -
+            distanceLeft <=
+            getObstructionTop()
+        ) {
+          // The full-viewport dialog is fixed at the layout viewport's top.
+          revealPan?.putBack(dialog);
+        }
+      };
+      // After the browser's pan, a smooth reveal that makes no progress for
+      // STALLED_REVEAL_MS has stopped short. The rest lands at once, at the
+      // smooth reveal's own destination: an absolute scroll, so a smooth scroll
+      // that resumes has nowhere further to go. Then the pan goes back.
+      let stalledRevealTimer: ReturnType<typeof setTimeout> | null = null;
+      const stopStallWatch = () => {
+        if (stalledRevealTimer != null) {
+          clearTimeout(stalledRevealTimer);
+          stalledRevealTimer = null;
+        }
+      };
+      const landStalledReveal = () => {
+        stalledRevealTimer = null;
+        const distanceLeft = smoothDistanceLeft();
+        if (distanceLeft === 0) {
+          return;
+        }
+        const top = body.scrollTop + distanceLeft;
+        smoothTarget = null;
+        if (typeof body.scrollTo === 'function') {
+          body.scrollTo({top, behavior: 'instant'});
+        } else {
+          body.scrollTop = top;
+        }
+        putBackPanIfHeld(0);
+      };
+      const watchStall = () => {
+        stopStallWatch();
+        stalledRevealTimer = setTimeout(landStalledReveal, STALLED_REVEAL_MS);
+      };
       // Every keyboard report reaches the reveal through the keyboard module's
       // one set of listeners.
       const unsubscribe = subscribeKeyboardHeight(window, event => {
@@ -964,6 +1021,7 @@ export function useMobileKeyboard(
         }
         if (event.height !== lastHeight) {
           lastHeight = event.height;
+          stopStallWatch();
           revealPan?.report();
           cancelAnimationFrame(animationFrame);
           revealFocusedControl(true);
@@ -980,25 +1038,10 @@ export function useMobileKeyboard(
           const distanceLeft = smoothDistanceLeft();
           if (distanceLeft === 0) {
             revealFocusedControl();
+          } else {
+            watchStall();
           }
-          // The hook puts the pan back only if the sheet holds the field above
-          // the keyboard with its own scroller. Rects are in layout-viewport
-          // coordinates, which the pan does not move. A ride still draws the
-          // field lower than its layout, so its offset does not count. A field
-          // the sheet cannot bring up keeps the browser's reveal.
-          const activeElement = document.activeElement;
-          const dialog = sheet.closest('dialog');
-          if (
-            dialog != null &&
-            activeElement instanceof HTMLElement &&
-            activeElement.getBoundingClientRect().bottom -
-              rideOffset() -
-              distanceLeft <=
-              getObstructionTop()
-          ) {
-            // The full-viewport dialog is fixed at the layout viewport's top.
-            revealPan?.putBack(dialog);
-          }
+          putBackPanIfHeld(distanceLeft);
           return;
         }
         scheduleReveal();
@@ -1007,11 +1050,14 @@ export function useMobileKeyboard(
       body.addEventListener('focusout', handleFocusOut);
       sheet.addEventListener('transitionend', handleSheetTransitionEnd);
       // The window's capture phase hears every element's scroll too, and only
-      // the page's own scroll moves the document.
+      // the page's own scroll moves the document. A scroll of the body while
+      // the stall watch runs is the smooth reveal moving.
       const stopDocumentScroll = subscribeInput(window, 'scroll', event => {
         const target = event.target;
         if (!isNode(target) || isDocument(target)) {
           handleDocumentScroll();
+        } else if (target === body && stalledRevealTimer != null) {
+          watchStall();
         }
       });
       mutationObserver?.observe(body, {
@@ -1028,6 +1074,7 @@ export function useMobileKeyboard(
       return () => {
         unregister();
         cancelAnimationFrame(animationFrame);
+        stopStallWatch();
         stopClaiming?.();
         unsubscribe();
         unsubscribeGuide?.();

@@ -10,7 +10,7 @@
  *   pointer, the field rides Gboard's show. Through the hide the room stays
  *   while the content rides down, and both clear in one commit at rest.
  *   Under Reduce Motion nothing travels. Under a fine pointer nothing of the
- *   ride attaches.
+ *   ride attaches. A reveal the browser's pan stops short still lands.
  * @position Browser tests for BottomSheet's use of the keyboard module
  */
 
@@ -180,6 +180,53 @@ test('the last field scrolls above the keyboard where the content box keeps the 
   // The room comes after the content's own fields, so the body can scroll the
   // last of them above the keyboard.
   const keyboardTop = await page.evaluate(c => window.innerHeight - c, COVER);
+  await expect
+    .poll(async () => (await readBody(field)).fieldBottom, {timeout: 2000})
+    .toBeLessThanOrEqual(keyboardTop);
+});
+
+test('the last field lands above the keyboard when the browser\u2019s pan stops the smooth reveal short, as in Firefox', async ({
+  page,
+}) => {
+  await installKeyboard(page);
+  await openStory(page, storybook(), 'core-bottomsheet--mobile-keyboard');
+  await page.getByRole('button', {name: 'Add a comment'}).click();
+  const dialog = page.getByRole('dialog', {name: 'Add a comment'});
+  await expect(dialog).toBeVisible();
+  await page.waitForTimeout(800);
+  const field = dialog.getByRole('textbox').last();
+  await keepContentBoxAtBodyHeight(field);
+  await field.focus();
+  await report(page, COVER);
+  // A frame into the smooth reveal, Firefox pans the visual viewport to the
+  // field and its smooth scroll stops: an instant scroll to where the body is
+  // stops it here. The pan moves the visual viewport down 35 px.
+  const stoppedAt = await field.evaluate(
+    async element =>
+      new Promise<number>(resolve => {
+        requestAnimationFrame(() => {
+          let body = element.parentElement;
+          while (body != null && getComputedStyle(body).overflowY !== 'auto') {
+            body = body.parentElement;
+          }
+          if (body == null) {
+            throw new Error('no scrolling body');
+          }
+          body.scrollTo({top: body.scrollTop, behavior: 'instant'});
+          const viewport = window.visualViewport as unknown as EventTarget & {
+            offsetTop: number;
+            pageTop: number;
+          };
+          viewport.offsetTop = 35;
+          viewport.pageTop = 35;
+          viewport.dispatchEvent(new Event('scroll'));
+          resolve(element.getBoundingClientRect().bottom);
+        });
+      }),
+  );
+  const keyboardTop = await page.evaluate(c => window.innerHeight - c, COVER);
+  // The reveal had stopped with the field under the keyboard.
+  expect(stoppedAt).toBeGreaterThan(keyboardTop);
   await expect
     .poll(async () => (await readBody(field)).fieldBottom, {timeout: 2000})
     .toBeLessThanOrEqual(keyboardTop);

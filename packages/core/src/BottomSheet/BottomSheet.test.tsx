@@ -3463,6 +3463,87 @@ describe('BottomSheet', () => {
         expect(scrollIntoView).not.toHaveBeenCalled();
       });
 
+      it('lands the field when the browser\u2019s pan stops a smooth reveal short', () => {
+        const {body, input, scrollBy, scrollIntoView, report, pan} =
+          renderLowField();
+        // The body can scroll far enough.
+        Object.defineProperty(body, 'scrollHeight', {
+          configurable: true,
+          value: 2000,
+        });
+        Object.defineProperty(body, 'clientHeight', {
+          configurable: true,
+          value: 700,
+        });
+        // Firefox for Android: the smooth reveal moves 16 px. Then the
+        // browser's own pan to the field stops it, and it moves no further.
+        scrollBy.mockImplementation((options: ScrollToOptions) => {
+          body.scrollTop +=
+            options.behavior === 'smooth' ? 16 : (options.top ?? 0);
+        });
+        input.focus();
+        report(500);
+        expect(scrollBy).toHaveBeenLastCalledWith({
+          top: 248,
+          behavior: 'smooth',
+        });
+        vi.useFakeTimers();
+        try {
+          pan(256);
+          scrollIntoView.mockClear();
+          // Time passes, and the stopped scroll leaves the body where it is.
+          act(() => {
+            vi.advanceTimersByTime(1000);
+          });
+        } finally {
+          vi.useRealTimers();
+        }
+        // The field rests 48 px above the keyboard's top at 500, and the pan
+        // goes back again.
+        expect(input.getBoundingClientRect().bottom).toBe(452);
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      });
+
+      it('leaves a smooth reveal that keeps moving after the browser\u2019s pan to land on its own', () => {
+        const {body, input, scrollBy, report, pan} = renderLowField();
+        Object.defineProperty(body, 'scrollHeight', {
+          configurable: true,
+          value: 2000,
+        });
+        Object.defineProperty(body, 'clientHeight', {
+          configurable: true,
+          value: 700,
+        });
+        // The smooth reveal is under way; the steps below move it.
+        scrollBy.mockImplementation((options: ScrollToOptions) => {
+          if (options.behavior !== 'smooth') {
+            body.scrollTop += options.top ?? 0;
+          }
+        });
+        input.focus();
+        report(500);
+        vi.useFakeTimers();
+        try {
+          pan(256);
+          // A slow device: a step every 150 ms, 8 steps of 31 px.
+          for (let step = 1; step <= 8; step += 1) {
+            act(() => {
+              vi.advanceTimersByTime(150);
+              body.scrollTop += 31;
+              body.dispatchEvent(new Event('scroll'));
+            });
+          }
+          act(() => {
+            vi.advanceTimersByTime(1000);
+          });
+        } finally {
+          vi.useRealTimers();
+        }
+        // No early landing: the field ends where the smooth reveal took it.
+        expect(body.scrollTop).toBe(248);
+        expect(input.getBoundingClientRect().bottom).toBe(452);
+      });
+
       it('leaves a pan the reader makes', () => {
         const {input, scrollBy, scrollIntoView, report, pan} = renderLowField();
         input.focus();
