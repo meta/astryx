@@ -304,7 +304,11 @@ interface Fixture {
   x(): number;
 }
 
-function setup(options: Partial<PagerOptions> = {}, rtl = false): Fixture {
+function setup(
+  options: Partial<PagerOptions> = {},
+  rtl = false,
+  create: typeof createPager = createPager,
+): Fixture {
   const clock = new ManualClock();
   clock.time = now;
   const host = new GestureHost(document, {clock});
@@ -328,7 +332,7 @@ function setup(options: Partial<PagerOptions> = {}, rtl = false): Fixture {
     },
   });
   const calls: string[] = [];
-  const pager = createPager(
+  const pager = create(
     {
       count: 5,
       onIndexChange: (index, reason) => calls.push(`index:${index}:${reason}`),
@@ -1100,6 +1104,9 @@ describe('createPager', () => {
     expect(f.pager.index).toBe(0);
   });
 
+  // The shared resize observer is one per module, and an earlier case can
+  // make it. So this case loads a fresh pager module after it installs its
+  // ResizeObserver.
   it('a resize mid-settle lands on the target page at its new offset', async () => {
     let onResize: ResizeObserverCallback | null = null;
     vi.stubGlobal(
@@ -1113,7 +1120,9 @@ describe('createPager', () => {
         disconnect() {}
       },
     );
-    const f = setup({defaultIndex: 0});
+    vi.resetModules();
+    const fresh = await import('./usePager');
+    const f = setup({defaultIndex: 0}, false, fresh.createPager);
     f.pager.goTo(2);
     await advance(0, f.clock);
     await advance(100, f.clock);

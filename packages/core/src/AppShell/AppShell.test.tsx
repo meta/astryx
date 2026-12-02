@@ -270,6 +270,9 @@ describe('AppShell', () => {
   });
 
   it('leaves the URL alone when the skip link is activated, so a hash router stays on its page', async () => {
+    // A link that an earlier test followed changes the URL a task after its
+    // click. Wait for that task, so it does not land during this test.
+    await new Promise(resolve => setTimeout(resolve, 20));
     window.history.replaceState(null, '', '#/orders/46');
     try {
       render(
