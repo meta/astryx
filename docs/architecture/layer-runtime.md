@@ -713,7 +713,12 @@ layers use Layer rendering without joining Escape/platform dismissal.
   FR7) and a closing BottomSheetSwitcher step (`component:BottomSheet` FR9)
   are for their dismissal. A blur hold leaves a nested layer, its path, and a
   child live region live, such as a toast viewport that a leaving alert
-  hosts. The component
+  hosts. A `'content'` hold keeps presses, pulls and new focus from a layer's
+  own content, outside frames and closed shadow roots, while the layer stays
+  where it is: it adds no shield, makes nothing inert, and keeps
+  focus where it is, and a layer in the top layer inside it, outside any
+  closed shadow root, keeps its own input. A standalone BottomSheet that waits at its peek takes it
+  (`component:BottomSheet` FR22), and its work loads with that wait. The component
   still decides where focus returns. DropdownMenu and the menus built on it
   (MoreMenu) take the hold's `'outside'` scope while they are open under the
   touch presentation (`spec:AST-094` FR32). Once the menu has entered, a
@@ -946,6 +951,15 @@ it on the surface inside the layer and run no layout while it plays.
   the layer-root owner (`architecture:public-component-api` INV23). The
   owner's other readers test an element or its ancestors, and the hold asks
   whether a subtree holds a layer root.
+- `Layer/inputHoldContent.ts` owns the work of the input hold's `'content'`
+  scope (INV16): `createContentHold` builds it, and a `'content'` hold hands it
+  to `holdInput`, which keeps the first one in the shared hold state. It is
+  a module of its own because only a waiting BottomSheet takes that hold
+  (`component:BottomSheet` FR22): the sheet's wait loads it on demand, so a
+  page that never holds a layer this way carries none of it
+  (`architecture:component-import-boundaries` INV10). It imports nothing at
+  run time; its creator hands it Core's flat-tree walk, shared input stream
+  and shared mutation observer.
 - `Layer/layerStack.ts`, `Layer/useLayerDismissal.ts`, and
   `Layer/LayerDepthContext.tsx` own current registration, presence, ordering, and
   Escape/platform routing. The stack, the modal outlet registry, the gesture

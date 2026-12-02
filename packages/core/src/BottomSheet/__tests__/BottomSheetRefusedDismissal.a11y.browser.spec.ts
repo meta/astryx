@@ -8,8 +8,9 @@
  *   interaction harness.
  * @output Real-engine proof that a sheet whose dismissal its host refuses — a
  *   swipe, a scrim tap or Escape on a changed draft opens the discard
- *   confirmation — keeps its scrim while the confirmation is open, keeps it
- *   after Keep editing, and leaves with it on Discard.
+ *   confirmation — keeps its scrim while the confirmation is open and it
+ *   waits at its peek, keeps it after Keep editing returns it to rest, and
+ *   leaves with it on Discard.
  * @position Chromium and WebKit. The scrim is the sheet dialog's `::backdrop`,
  *   whose opacity the drag thins on the compositor and the host restores; only
  *   a shipping engine computes the pseudo-element's style.
@@ -89,6 +90,8 @@ interface ScrimReading {
   readonly opacity: number;
   /** The panel's transform at rest is the identity. */
   readonly panelAtRest: boolean;
+  /** The panel waits below its detent, on its own `translate`. */
+  readonly waits: boolean;
 }
 
 function sheetDialog(page: Page, fixture: SheetFixture) {
@@ -104,12 +107,15 @@ async function readScrim(
     const panel = dialog.querySelector<HTMLElement>('[tabindex="-1"]');
     const transform =
       panel == null ? 'none' : getComputedStyle(panel).transform;
+    const translate =
+      panel == null ? 'none' : getComputedStyle(panel).translate;
     return {
       open: dialog.open,
       modal: dialog.matches(':modal'),
       opacity: Number(getComputedStyle(dialog, '::backdrop').opacity),
       panelAtRest:
         transform === 'none' || transform === 'matrix(1, 0, 0, 1, 0, 0)',
+      waits: /^\S+ [1-9]/.test(translate),
     };
   });
 }
@@ -150,6 +156,7 @@ async function openDirtySheet(page: Page, fixture: SheetFixture) {
     modal: true,
     opacity: 1,
     panelAtRest: true,
+    waits: false,
   });
 }
 
@@ -200,15 +207,22 @@ for (const fixture of FIXTURES) {
         page.getByRole('button', {name: 'Keep editing'}),
       ).toBeFocused();
 
-      // The sheet stayed presented and modal, with its backdrop painting.
-      // After a swipe the panel returns to rest and the scrim with it, over
-      // the sheet's own motion, so the reading waits for that rest.
+      // The sheet stayed presented and modal, with its backdrop painting,
+      // and waits at its peek below the detent it left. After a swipe the
+      // scrim returns to its resting opacity over the sheet's own motion, so
+      // the reading waits for that rest.
       await waitForSheetRest(page, fixture);
       await expect
         .poll(async () => readScrim(page, fixture), {
           message: `the ${fixture.name} sheet's scrim while the confirmation is open`,
         })
-        .toEqual({open: true, modal: true, opacity: 1, panelAtRest: true});
+        .toEqual({
+          open: true,
+          modal: true,
+          opacity: 1,
+          panelAtRest: true,
+          waits: true,
+        });
 
       await page.getByRole('button', {name: 'Keep editing'}).tap();
       await expect(confirmation(page)).toHaveCount(0);
@@ -220,12 +234,14 @@ for (const fixture of FIXTURES) {
           name: fixture.focusAfterKeepEditing,
         }),
       ).toBeFocused();
-      // Keep editing changes nothing of the sheet's own presentation.
+      // Keep editing returns the sheet to its detent with its scrim.
+      await waitForSheetRest(page, fixture);
       expect(await readScrim(page, fixture)).toEqual({
         open: true,
         modal: true,
         opacity: 1,
         panelAtRest: true,
+        waits: false,
       });
     });
   }

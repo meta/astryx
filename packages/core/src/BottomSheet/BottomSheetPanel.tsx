@@ -629,6 +629,11 @@ interface BottomSheetPanelProps extends BaseProps<HTMLDivElement> {
    * panel and carries no other ref.
    */
   handleRef?: Ref<HTMLDivElement>;
+  /**
+   * A standalone sheet's `isClosePending`, false while another sheet covers
+   * it (useSheetGestures).
+   */
+  isClosePending?: boolean;
   onMotionStart?: (motion: BottomSheetPanelMotion) => void;
   onMotionComplete?: (motion: BottomSheetPanelMotion) => void;
 }
@@ -808,6 +813,7 @@ export function BottomSheetPanel({
   onScrimFade,
   onElementChange,
   handleRef,
+  isClosePending,
   onMotionStart,
   onMotionComplete,
   ...props
@@ -939,6 +945,7 @@ export function BottomSheetPanel({
     },
     onScrimOpacity,
     hasFixedHeight: consumerHeight != null,
+    isClosePending,
   });
 
   const {getViewportProps, getContentProps} = useScrollableArea({

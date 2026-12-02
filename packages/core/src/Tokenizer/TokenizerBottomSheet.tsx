@@ -278,6 +278,18 @@ export function TokenizerBottomSheet<T extends SearchableItem>({
   const clearQueryRef = useRef<(() => void) | null>(null);
   // Set by the content: a dismissal asks first while the draft is changed.
   const requestDismissRef = useRef<(() => void) | null>(null);
+  // The discard confirmation, here and not in the content, because the
+  // sheet keeps the close pending (`isClosePending`) while it asks, and waits
+  // at its peek. Each open starts with it closed.
+  const [isDiscardConfirmationOpen, setIsDiscardConfirmationOpen] =
+    useState(false);
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) {
+      setIsDiscardConfirmationOpen(false);
+    }
+  }
   const closeSheet = () => {
     clearQueryRef.current?.();
     onOpenChange(false);
@@ -297,7 +309,8 @@ export function TokenizerBottomSheet<T extends SearchableItem>({
       finalFocusRef={finalFocusRef}
       label={label}
       height="tall"
-      padding={0}>
+      padding={0}
+      isClosePending={isDiscardConfirmationOpen}>
       <TokenizerSheetContent
         {...content}
         isOpen={isOpen}
@@ -305,6 +318,8 @@ export function TokenizerBottomSheet<T extends SearchableItem>({
         clearQueryRef={clearQueryRef}
         requestDismissRef={requestDismissRef}
         onCloseSheet={closeSheet}
+        isDiscardConfirmationOpen={isDiscardConfirmationOpen}
+        onDiscardConfirmationOpenChange={setIsDiscardConfirmationOpen}
       />
     </BottomSheet>
   );
@@ -322,6 +337,9 @@ type TokenizerSheetContentProps<T extends SearchableItem> = Omit<
   requestDismissRef: RefObject<(() => void) | null>;
   /** Close the sheet as the person's own act. */
   onCloseSheet: () => void;
+  /** Whether the discard confirmation asks, kept by the outer part. */
+  isDiscardConfirmationOpen: boolean;
+  onDiscardConfirmationOpenChange: (isOpen: boolean) => void;
 };
 
 function TokenizerSheetContent<T extends SearchableItem>({
@@ -330,6 +348,8 @@ function TokenizerSheetContent<T extends SearchableItem>({
   clearQueryRef,
   requestDismissRef,
   onCloseSheet,
+  isDiscardConfirmationOpen,
+  onDiscardConfirmationOpenChange: setIsDiscardConfirmationOpen,
   label,
   searchSource,
   value,
@@ -367,8 +387,6 @@ function TokenizerSheetContent<T extends SearchableItem>({
   // sheet makes goes through `useAnnounce`, called inside the sheet's
   // dialog, so FR14 routes the words into it while the sheet is open.
   const [isClearConfirmationOpen, setIsClearConfirmationOpen] = useState(false);
-  const [isDiscardConfirmationOpen, setIsDiscardConfirmationOpen] =
-    useState(false);
   const clearAllRef = useRef<HTMLButtonElement>(null);
   const announce = useAnnounce();
   const closeClearConfirmation = (confirmed: boolean) => {
@@ -476,7 +494,6 @@ function TokenizerSheetContent<T extends SearchableItem>({
       setDraftValue([...value]);
       setRenderedItemCount(LIST_RENDER_BATCH_SIZE);
       setIsClearConfirmationOpen(false);
-      setIsDiscardConfirmationOpen(false);
       // An open lists the bootstrap set, or searches a query kept across a
       // close the field forced (FR18), and that load is pending; a kept
       // query below the threshold leaves nothing pending, since no search
@@ -729,7 +746,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
         onCloseSheet();
       }
     },
-    [isDraftDirty, onCloseSheet],
+    [isDraftDirty, onCloseSheet, setIsDiscardConfirmationOpen],
   );
 
   const handleSave = () => {

@@ -12,6 +12,7 @@
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import {act, renderHook} from '@testing-library/react';
 import {useState} from 'react';
+import type * as InputStreamModule from '../utils/inputStream';
 import {rubberBand} from '../motion/rubberBand';
 import {
   leavesNoPan,
@@ -19,6 +20,31 @@ import {
   useSheetGestures,
   type UseSheetGesturesOptions,
 } from './useSheetGestures';
+
+// The live window subscriptions to a pointer's or a finger's release. The
+// calls still run on the real input stream.
+const liveReleaseSubscriptions = vi.hoisted(() => ({count: 0}));
+vi.mock('../utils/inputStream', async importOriginal => {
+  const actual = await importOriginal<typeof InputStreamModule>();
+  return {
+    ...actual,
+    subscribeInput: ((...args: Parameters<typeof actual.subscribeInput>) => {
+      const stop = actual.subscribeInput(...args);
+      if (args[1] !== 'pointerup' && args[1] !== 'touchend') {
+        return stop;
+      }
+      liveReleaseSubscriptions.count += 1;
+      let isStopped = false;
+      return () => {
+        if (!isStopped) {
+          isStopped = true;
+          liveReleaseSubscriptions.count -= 1;
+        }
+        stop();
+      };
+    }) as typeof actual.subscribeInput,
+  };
+});
 
 const SHEET_HEIGHT = 400;
 // A touch device's reserve below the screen, deeper than the whole band over
@@ -3014,5 +3040,57 @@ describe('useSheetGestures', () => {
 
       expect(hook.result.current.sheetHeight).toBe(876);
     });
+  });
+});
+
+describe('useSheetGestures: the wait at the peek it loads', () => {
+  it('keeps no window subscription when the sheet unmounts before the wait loads', async () => {
+    const before = liveReleaseSubscriptions.count;
+    const hook = renderHook(() =>
+      useSheetGestures({
+        isOpen: true,
+        onDismiss: vi.fn(),
+        isClosePending: false,
+      }),
+    );
+    // The sheet unmounts while the wait's module is still on its way.
+    hook.unmount();
+    await act(async () => {
+      await import('./sheetCloseWait');
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(liveReleaseSubscriptions.count).toBe(before);
+  });
+
+  it('loads the wait for a sheet that takes the flag, and lets it go on unmount', async () => {
+    const before = liveReleaseSubscriptions.count;
+    const hook = renderHook(() =>
+      useSheetGestures({
+        isOpen: true,
+        onDismiss: vi.fn(),
+        isClosePending: false,
+      }),
+    );
+    act(() => hook.result.current.sheetRef(document.createElement('div')));
+    await act(async () => {
+      await import('./sheetCloseWait');
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    // The open sheet notes a swipe's release for the wait.
+    expect(liveReleaseSubscriptions.count).toBe(before + 2);
+    hook.unmount();
+    expect(liveReleaseSubscriptions.count).toBe(before);
+  });
+
+  it('loads nothing for a sheet that does not take the flag', async () => {
+    const before = liveReleaseSubscriptions.count;
+    const hook = renderHook(() =>
+      useSheetGestures({isOpen: true, onDismiss: vi.fn()}),
+    );
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(liveReleaseSubscriptions.count).toBe(before);
+    hook.unmount();
   });
 });

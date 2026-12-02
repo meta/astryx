@@ -6,7 +6,8 @@
  * @file useSheetGestures.ts
  * @input React hooks
  * @output useSheetGestures hook, its option/result types, and the height and
- *   end-inset formats a host renders for the layout split
+ *   end-inset formats a host renders for the layout split; with
+ *   `isClosePending`, it loads the wait at the peek (sheetCloseWait.ts)
  * @position Internal to BottomSheet; not exported from the core entry point.
  *   A dismiss edge and detents on a bottom-anchored surface are sheet
  *   concepts, so this is not a general primitive.
@@ -48,6 +49,12 @@
 // 1.4.4). The surfaces declare `pinch-zoom` in `touch-action`, and a second
 // finger ends any drag (yieldToPinch). There is no module-scope DOM access,
 // so the hook is SSR-safe. Reduced motion skips the settle transition.
+//
+// While its owner keeps a refused close pending (`isClosePending`), the sheet
+// waits at its peek. That wait loads with import() once a sheet that takes
+// the flag opens, so a page whose sheets never set it carries only the wiring
+// below. The hook hands it its own refs and the Core modules it uses, in one
+// list (SheetWaitParts).
 
 import {
   useCallback,
@@ -79,6 +86,18 @@ import {
   scrimOpacityForOffset,
 } from './snapOffsets';
 import {reducesMotion} from '../privateAttributes/reducedMotion.stylex';
+import {holdInput} from '../Layer/inputHold';
+import {animatorFor} from '../motion/animator';
+import {springs} from '../motion/uikit/springs';
+import {parentAcrossShadow} from '../utils/flatTree';
+import {subscribeInput} from '../utils/inputStream';
+import {observeMutations} from '../utils/sharedMutationObserver';
+import {observeResize} from '../utils/sharedResizeObserver';
+import type * as SheetCloseWaitModule from './sheetCloseWait';
+import type {SheetCloseWait} from './sheetCloseWait';
+
+let closeWaitLoad: Promise<typeof SheetCloseWaitModule> | undefined;
+const noop = () => {};
 
 /**
  * The stops a sheet of a given height rests at: offsets from fully-open in px,
@@ -434,6 +453,12 @@ export interface UseSheetGesturesOptions {
    * @default false
    */
   hasFixedHeight?: boolean;
+  /**
+   * A standalone sheet's `isClosePending`, false while another sheet covers
+   * it: while it is true and the sheet is open, the sheet waits at its peek.
+   * Undefined for a sheet that does not take it, which loads nothing.
+   */
+  isClosePending?: boolean;
 }
 
 /** A drag's close: the distance left to the closed position and the speed. */
@@ -581,6 +606,7 @@ export function useSheetGestures({
   onTravelStart,
   onScrimOpacity,
   hasFixedHeight = false,
+  isClosePending,
 }: UseSheetGesturesOptions): UseSheetGesturesResult {
   const [dragOffset, setDragOffset] = useState(0);
   const [settledOffset, setSettledOffset] = useState(0);
@@ -831,8 +857,17 @@ export function useSheetGestures({
       previousHeight === renderedHeight ? previousHeight : renderedHeight,
     );
   }, []);
+  const closeWaitRef = useRef<SheetCloseWait | null>(null);
+  // The state the wait last synced to, null once the hook has unmounted: a
+  // load that lands later syncs to the latest state, and not after an
+  // unmount.
+  const closeWaitStateRef = useRef<[boolean, boolean] | null>(null);
   const sheetRef = useCallback(
     (node: HTMLElement | null) => {
+      // A sheet that is hidden or unmounted keeps no wait.
+      if (node == null) {
+        closeWaitRef.current?.clear();
+      }
       observerRef.current?.disconnect();
       observerRef.current = null;
       sheetElRef.current = node;
@@ -863,7 +898,14 @@ export function useSheetGestures({
     [recordSheetHeight],
   );
   // Releases the height observer on unmount.
-  useEffect(() => () => observerRef.current?.disconnect(), []);
+  useEffect(
+    () => () => {
+      observerRef.current?.disconnect();
+      closeWaitStateRef.current = null;
+      closeWaitRef.current?.clear();
+    },
+    [],
+  );
 
   // Reset to the tallest detent each time the sheet re-opens.
   useEffect(() => {
@@ -2112,6 +2154,52 @@ export function useSheetGestures({
       handleLostPointerCapture,
     ],
   );
+
+  // Syncs the wait at the peek with `isClosePending` after each commit that
+  // can move it. A refused close's commit is one: the wait spends its
+  // release. The end of a drag is one: a flag set during the drag waits for
+  // it. The first open of a sheet that takes the flag loads the wait. Once
+  // the load lands, the wait syncs to the latest commit.
+  useLayoutEffect(() => {
+    const state = (closeWaitStateRef.current = [
+      isOpenRequested,
+      isOpen && !!isClosePending,
+    ]);
+    if (closeWaitRef.current) {
+      closeWaitRef.current.sync(...state);
+    } else if (isOpenRequested && isClosePending != null) {
+      (closeWaitLoad ??= import('./sheetCloseWait')).then(module => {
+        const latest = closeWaitStateRef.current;
+        if (latest) {
+          (closeWaitRef.current ??= module.default([
+            sheetElRef,
+            measureHeight,
+            resolveDetents,
+            offscreenBlockEndInsetRef,
+            activeOffsetRef,
+            dragStateRef,
+            animatorFor,
+            holdInput,
+            springs,
+            sheet,
+            subscribeInput,
+            observeResize,
+            parentAcrossShadow,
+            observeMutations,
+          ])).sync(...latest);
+        }
+      }, noop);
+    }
+  }, [
+    isClosePending,
+    isDragging,
+    isOpen,
+    isOpenRequested,
+    measureHeight,
+    refusedDismissalCount,
+    resolveDetents,
+    snapHeights,
+  ]);
 
   return {
     sheetRef,

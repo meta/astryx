@@ -3,16 +3,17 @@
 /**
  * @file BottomSheet.stories.tsx
  * @input BottomSheet, content primitives, and controlled story state
- * @output BottomSheet examples plus keyboard delegation, nested-layer
- *   Escape, and exit-focus browser fixtures
+ * @output BottomSheet examples, including a discard confirmation, plus
+ *   keyboard delegation, nested-layer Escape, and exit-focus browser fixtures
  * @position Storybook coverage for BottomSheet presentation and interaction
  */
 
 import type {Meta, StoryObj} from '@storybook/react';
 import * as stylex from '@stylexjs/stylex';
 import {expect, waitFor, within} from 'storybook/test';
-import {useState, type ComponentProps} from 'react';
+import {useRef, useState, type ComponentProps} from 'react';
 import {BottomSheet} from '@astryxdesign/core/BottomSheet';
+import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
 import {useAnnounce} from '@astryxdesign/core/hooks';
 import {ScrollableArea} from '@astryxdesign/core/ScrollableArea';
@@ -398,6 +399,129 @@ export const FormPurpose: Story = {
       </>
     );
   },
+};
+
+/** How a discard-confirmation fixture's owner answers a refused dismissal. */
+type DiscardAnswer = 'alert' | 'async' | 'native' | 'unflagged';
+
+/**
+ * A sheet that edits a note. A dismissal of a changed note asks first: the
+ * owner keeps the sheet open, opens a confirmation and keeps the close
+ * pending (`isClosePending`) while it asks. `answer` varies how it asks, for
+ * the browser proofs: an AlertDialog in the same update, one after an
+ * `await`, a native modal dialog, or an AlertDialog without the flag.
+ */
+function DiscardConfirmationFixture({answer}: {answer: DiscardAnswer}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const nativeRef = useRef<HTMLDialogElement>(null);
+  const close = () => {
+    setIsOpen(false);
+    setNote('');
+  };
+  const confirm = () => {
+    if (answer === 'native' && nativeRef.current?.open === false) {
+      nativeRef.current.showModal();
+    }
+    setIsConfirmOpen(true);
+  };
+  const keepEditing = () => {
+    nativeRef.current?.close();
+    setIsConfirmOpen(false);
+  };
+  const discard = () => {
+    keepEditing();
+    close();
+  };
+  return (
+    <>
+      <Button label="Write a note" onClick={() => setIsOpen(true)} />
+      <BottomSheet
+        isOpen={isOpen}
+        onOpenChange={next => {
+          if (next) {
+            setIsOpen(true);
+          } else if (note === '') {
+            close();
+          } else if (answer === 'async') {
+            void Promise.resolve().then(confirm);
+          } else {
+            confirm();
+          }
+        }}
+        isClosePending={answer !== 'unflagged' && isConfirmOpen}
+        label="New note"
+        height="tall">
+        <Section padding={4}>
+          <VStack gap={4}>
+            <Heading level={3}>New note</Heading>
+            <TextArea label="Note" rows={4} value={note} onChange={setNote} />
+            <Button label="Save" variant="primary" onClick={close} />
+          </VStack>
+        </Section>
+        {answer !== 'native' && (
+          <AlertDialog
+            isOpen={isConfirmOpen}
+            onOpenChange={next => {
+              if (!next) {
+                keepEditing();
+              }
+            }}
+            title="Discard changes?"
+            description="Your note hasn't been saved."
+            cancelLabel="Keep editing"
+            actionLabel="Discard changes"
+            onAction={discard}
+          />
+        )}
+      </BottomSheet>
+      {answer === 'native' && (
+        <dialog
+          ref={nativeRef}
+          role="alertdialog"
+          aria-label="Discard changes?"
+          onCancel={event => {
+            event.preventDefault();
+            keepEditing();
+          }}>
+          <VStack gap={2}>
+            <Button label="Keep editing" onClick={keepEditing} />
+            <Button label="Discard changes" onClick={discard} />
+          </VStack>
+        </dialog>
+      )}
+    </>
+  );
+}
+
+/**
+ * A sheet that edits a draft asks before a dismissal discards it. Its owner
+ * keeps the sheet open, opens the confirmation and sets `isClosePending`
+ * while it asks, so the sheet waits low, at its peek. Keep editing brings it
+ * back; Discard changes lets it leave from there.
+ */
+export const DiscardConfirmation: Story = {
+  name: 'Discard confirmation',
+  render: () => <DiscardConfirmationFixture answer="alert" />,
+};
+
+/** Browser fixture: the owner asks after an `await`, so the flag comes later. */
+export const DiscardConfirmationAsync: Story = {
+  tags: ['!autodocs'],
+  render: () => <DiscardConfirmationFixture answer="async" />,
+};
+
+/** Browser fixture: a native modal dialog asks, with `isClosePending`. */
+export const DiscardConfirmationNativeDialog: Story = {
+  tags: ['!autodocs'],
+  render: () => <DiscardConfirmationFixture answer="native" />,
+};
+
+/** Browser fixture: an AlertDialog asks, but `isClosePending` stays unset. */
+export const DiscardConfirmationWithoutFlag: Story = {
+  tags: ['!autodocs'],
+  render: () => <DiscardConfirmationFixture answer="unflagged" />,
 };
 
 export const TallSheet: Story = {

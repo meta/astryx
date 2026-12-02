@@ -2325,6 +2325,9 @@ export function PowerSearchBottomSheet({
       <BottomSheet
         isOpen={isManageSheetOpen}
         onOpenChange={handleManageOpenChange}
+        // The discard confirmation keeps the bottom step's close pending, so
+        // that sheet waits at its peek while it asks.
+        isClosePending={isDiscardConfirmationOpen && step === 'manage'}
         finalFocusRef={finalFocusRef}
         label={t('@astryx.powersearch.sheet.filtersTitle')}
         height="tall"
@@ -2485,6 +2488,7 @@ export function PowerSearchBottomSheet({
       <BottomSheet
         isOpen={isFieldsSheetOpen}
         onOpenChange={handleFieldsOpenChange}
+        isClosePending={isDiscardConfirmationOpen && step === 'fields'}
         finalFocusRef={stepFinalFocusRef}
         label={t('@astryx.powersearch.sheet.addFilter')}
         height="tall"
