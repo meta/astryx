@@ -516,30 +516,48 @@ describe('scripted steps', () => {
 });
 
 describe('waiting for the story', () => {
-  const launch = async () => {
+  // A real browser: Playwright's Chrome channel, its bundled Chromium, or a system Chromium (for example
+  // /usr/bin/chromium-browser, or STILLS_TEST_CHROMIUM) where the Playwright download is unavailable.
+  async function launch() {
     let chromium;
     try {
       ({chromium} = await import('playwright'));
-      return await chromium.launch();
     } catch {
       return null;
     }
-  };
+    const systemPaths = [
+      process.env.STILLS_TEST_CHROMIUM,
+      '/usr/bin/chromium-browser',
+      '/usr/bin/chromium',
+    ].filter(p => p && fs.existsSync(p));
+    for (const options of [
+      launchOptions(),
+      {},
+      ...systemPaths.map(executablePath => ({executablePath})),
+    ]) {
+      try {
+        return await chromium.launch(options);
+      } catch {
+        // Try the next browser.
+      }
+    }
+    return null;
+  }
 
-  it('waits through a display: contents theme wrapper to the story box, and the still is the whole viewport', async () => {
+  it('blocks while the story is empty and passes through a display: contents theme wrapper once the story renders a box; the still is the whole viewport', async ctx => {
     const browser = await launch();
-    if (!browser) return; // No local browser: the CI run of the workflow covers it.
+    // Reported as skipped, loudly, never as passed, where no browser can start.
+    if (!browser) {
+      console.warn('skipped: no browser (story readiness test)');
+      return ctx.skip('skipped: no browser');
+    }
     try {
       const page = await browser.newPage({viewport: {width: 400, height: 300}});
       await page.setContent(
         '<div id="storybook-root"><div class="theme" style="display: contents"></div></div>',
       );
-      // Only the zero-size wrapper exists: no box yet.
+      // Only the empty, box-less wrapper exists: the story has not rendered.
       await expect(waitForStoryBox(page, {timeout: 300})).rejects.toThrow();
-      // Playwright's own visibility wait fails on the same wrapper, which is what broke element screenshots.
-      await expect(
-        page.waitForSelector('#storybook-root > *', {timeout: 300}),
-      ).rejects.toThrow();
       await page.evaluate(() => {
         const button = document.createElement('button');
         button.textContent = 'Story';
@@ -554,12 +572,20 @@ describe('waiting for the story', () => {
     }
   });
 
-  it('the capture waits with waitForStoryBox, not for the root child to be visible', () => {
+  it('the capture waits with waitForStoryBox before its steps and its still', () => {
     const source = fs.readFileSync(
       path.join(root, '.github/scripts/chrome-macos-stills.mjs'),
       'utf8',
     );
-    expect(source).toContain('await waitForStoryBox(page);');
-    expect(source).not.toContain("waitForSelector('#storybook-root > *'");
+    const wait = source.indexOf('await waitForStoryBox(page);');
+    expect(wait).toBeGreaterThan(-1);
+    expect(wait).toBeLessThan(
+      source.indexOf('if (cell.steps) await runSteps(page, cell);'),
+    );
+  });
+
+  it('caps each capture step at 10 minutes so a stuck capture fails fast', () => {
+    for (const name of ['Capture the head', 'Capture the base'])
+      expect(step(stills, name)['timeout-minutes']).toBe(10);
   });
 });

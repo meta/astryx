@@ -387,9 +387,9 @@ function serve(root) {
 }
 
 /**
- * Waits until the story has rendered a box. Storybook's theme wrapper under #storybook-root can be `display: contents`,
- * which has no box of its own, so this waits for the first element below the root that has a non-empty bounding box,
- * not for the root's first child. The still is the whole viewport, so no element's box decides what is captured.
+ * Waits until the story has rendered something with a box: the first element below #storybook-root with a non-empty
+ * bounding box. Storybook's theme wrapper under the root can be `display: contents`, which has no box of its own, so
+ * the check does not depend on the wrapper. The still is the whole viewport, so no element's box decides what is captured.
  */
 export async function waitForStoryBox(page, {timeout = 30_000} = {}) {
   await page.waitForFunction(

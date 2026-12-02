@@ -142,7 +142,7 @@ jobs:
         run: npx playwright install chrome
 
       - name: Capture the head
-        timeout-minutes: 20
+        timeout-minutes: 10
         run: node .stills-tools/.github/scripts/chrome-macos-stills.mjs capture --dist "$RUNNER_TEMP/storybook-head" --cells "$RUNNER_TEMP/cells.json" --out chrome-macos-stills/head
 
       - name: Check out the base
@@ -166,7 +166,7 @@ jobs:
       - name: Capture the base
         if: steps.base.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 10
         run: node .stills-tools/.github/scripts/chrome-macos-stills.mjs capture --dist .base/apps/storybook/dist --cells "$RUNNER_TEMP/cells.json" --out chrome-macos-stills/base
 
       # The report fails the job unless every head cell was captured. After a
