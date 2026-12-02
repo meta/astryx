@@ -46,6 +46,9 @@ export const tabEdgeStyles = stylex.create({
       ':first-child:focus-visible': ringOffset('start'),
       ':nth-last-child(1 of [data-tab-value], [data-tab-menu]):focus-visible':
         ringOffset('end'),
+      // A lone stop is both first and last. One offset applies on every side,
+      // so it takes the smaller one.
+      ':first-child:nth-last-child(1 of [data-tab-value], [data-tab-menu]):focus-visible': `min(${ringOffset('start')}, ${ringOffset('end')})`,
     },
   },
 });

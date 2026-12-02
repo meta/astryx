@@ -435,8 +435,8 @@ const TARGETS = [
       'line while the TabList box and divider stay there, keeps the tab ' +
       'inset below it, matches padded outside a container, in fill and in a ' +
       'toolbar but not in a dialog the toolbar holds, follows a theme tab ' +
-      'inset, the end edge, RTL, an action on either side, and a focused ' +
-      'first tab in a Card',
+      'inset, the end edge, RTL, an action on either side, a focused ' +
+      'first tab in a Card, and a focused lone tab in an unevenly padded host',
   },
   {
     component: 'Typeahead',

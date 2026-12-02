@@ -705,6 +705,21 @@ const OUTSET_THEME_PADDING = 24;
 const OUTSET_OVERFLOW_WIDTH = 320;
 // The room `outset` asks for beside other content: the container's padding.
 const OUTSET_ROW_GAP = OUTSET_FIXTURE_PADDING;
+// A host with less padding at the start than at the end, for a lone tab.
+const OUTSET_LONE_START = 12;
+const OUTSET_LONE_END = 24;
+const OUTSET_LONE_HOST_STYLE: CSSProperties & {
+  '--container-padding-inline-start': string;
+  '--container-padding-inline-end': string;
+} = {
+  boxSizing: 'border-box',
+  width: 480,
+  overflow: 'clip',
+  paddingInlineStart: OUTSET_LONE_START,
+  paddingInlineEnd: OUTSET_LONE_END,
+  '--container-padding-inline-start': `${OUTSET_LONE_START}px`,
+  '--container-padding-inline-end': `${OUTSET_LONE_END}px`,
+};
 const OUTSET_OVERFLOW_TABS = [
   'Activity',
   'Members',
@@ -760,7 +775,8 @@ function EdgeTabs({
  * Right to left mirrors the start edge. Beside an action in a row, the
  * TabList box ends at the last label, and a gap of the container's padding
  * keeps an action on either side reachable. In a Card, which clips at its
- * padding edge, a focused first tab keeps its whole ring visible.
+ * padding edge, a focused first tab keeps its whole ring visible. So does a
+ * lone tab in a host that clips with less padding at the start than the end.
  *
  * Enforced by `.github/scripts/story-play-guard.js` in the `pr-a11y` job.
  */
@@ -897,6 +913,15 @@ export const EdgeOutsetGeometry: Story = {
           <Card>
             <EdgeTabs label="Outset in a card" edge="outset" />
           </Card>
+        </div>
+        <div data-edge-fixture="lone" style={OUTSET_LONE_HOST_STYLE}>
+          <TabList
+            value="home"
+            onChange={() => {}}
+            aria-label="Outset with one tab"
+            edge="outset">
+            <Tab value="home" label="Home" />
+          </TabList>
         </div>
       </div>
     );
@@ -1150,6 +1175,26 @@ export const EdgeOutsetGeometry: Story = {
       );
     }
     card.first.blur();
+
+    // A lone tab is both first and last. In a host that clips with less
+    // padding at the start, its ring takes the start's smaller offset.
+    const lone = fixture('lone');
+    lone.first.focus();
+    await nextFrame();
+    if (!lone.first.matches(':focus-visible')) {
+      throw new Error('lone: the tab did not take visible focus');
+    }
+    const loneRing = getComputedStyle(lone.first);
+    const loneReach = px(loneRing.outlineOffset) + px(loneRing.outlineWidth);
+    if (left(lone.first) - loneReach < lone.rect.left - 0.5) {
+      throw new Error(
+        `lone: the focus ring starts ${lone.rect.left - (left(lone.first) - loneReach)}px outside the host's clip`,
+      );
+    }
+    if (right(lone.first) + loneReach > lone.rect.right + 0.5) {
+      throw new Error("lone: the focus ring ends outside the host's clip");
+    }
+    lone.first.blur();
 
     // Scrolled to its end, the last label lands on the end line, with the
     // default tab inset and with a wider one.
