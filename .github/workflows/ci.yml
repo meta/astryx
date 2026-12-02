@@ -6840,7 +6840,7 @@ jobs:
   # FR12). It never widens to reverse dependents or a full suite: those run
   # behind the ci:run-<suite> labels and in the release check. It writes
   # touched-components.json, one row per component with each suite's
-  # pass/fail/changed/not-run result, or the wide flag and count, for the
+  # pass/fail/changed/reverify/not-run result, or the wide flag and count, for the
   # pull-request comment. No required context depends on it.
   pr-touched-components:
     name: Touched components (visual, accessibility, RTL)
@@ -7649,10 +7649,24 @@ jobs:
           pnpm exec playwright test "${RUN[@]}" --config playwright.config.ts --project chromium --workers=1
 
       # The JSON reporter keeps each spec's attached accessibility report, and
-      # the Schedule specs write their receipts beside it. Every shard uploads
-      # them, whether its specs pass or fail.
-      - name: Upload the accessibility reports
+      # the Schedule specs write their receipts beside it. Every shard whose
+      # config writes the report uploads it, whether its specs pass or fail.
+      # The specs run with the head's playwright.config.ts: a head whose config
+      # has no JSON reporter writes no report file, although its specs ran, so
+      # the upload is skipped with a notice and the job stays green.
+      - name: Check that the head's config writes the accessibility report
+        id: report
         if: always() && steps.specs.outcome != 'skipped'
+        run: |
+          if grep -q 'test-results/a11y-report.json' playwright.config.ts; then
+            echo "writes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "writes=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=No accessibility report on this branch::This branch's playwright.config.ts predates the accessibility JSON report (#13888), so there is no report to upload. Merge main to include it."
+          fi
+
+      - name: Upload the accessibility reports
+        if: always() && steps.specs.outcome != 'skipped' && steps.report.outputs.writes == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: a11y-reports-release-specs-${{ matrix.shard }}-${{ github.run_attempt }}
