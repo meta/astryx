@@ -97,6 +97,7 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Button/Button.generated';
 import {isRenderable} from '../utils/isRenderable';
+import {isApplePlatform} from '../utils/isApplePlatform';
 import {cutTextDirection, truncatedTextStyles} from '../utils/textDirection';
 
 registerEnglishFallback(english);
@@ -890,6 +891,13 @@ export function Button({
     // The ref guard dedupes fire-once actions. Interruptible callers skip it so
     // a re-click while pending starts a fresh action that interrupts the prior.
     if (buttonDisabled || (actionInFlightRef.current && !isInterruptible)) {
+      // A busy link blocks only activation. The platform's new-tab click keeps
+      // its browser default. The caller and the ancestors do not get the click.
+      const opensNewTab = isApplePlatform() ? e.metaKey : e.ctrlKey;
+      if (renderAsLink && opensNewTab) {
+        e.stopPropagation();
+        return;
+      }
       e.preventDefault();
       // An aria-disabled button still receives clicks. preventDefault cancels
       // only its own default action, such as a form submit. Stop propagation
