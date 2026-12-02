@@ -92,7 +92,7 @@ package, and no consumer reads another consumer's contracts.
   other target. A generator for a new target, such as Kotlin for Android,
   arrives with the package that consumes it.
 - **INV7 — A contract change is classified by the published surface it
-  changes.** Decided by `imdreamrunner`, 2026-10-29 (`spec:AST-017` FR1, FR2, FR4, FR5, FR7). The contracts package
+  changes.** Decided (`spec:AST-017` FR1, FR2, FR4, FR5, FR7, a current record). The contracts package
   itself carries no compatibility promise. Each change is classified by its
   effect on each published package that builds it in:
   - a new optional prop, event, or slot, or a broader accepted value in Core's
