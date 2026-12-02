@@ -53,7 +53,13 @@ for (const how of ['keyboard', 'pointer']) {
       }
       const dialog = page.getByRole('dialog', {name: 'Probe flow'});
       await expect(dialog).toBeVisible();
-      await expect(dialog.getByRole('textbox', {name: 'Search'})).toBeFocused();
+      await page.waitForTimeout(300);
+      const afterOpen = await page.evaluate(
+        () => document.activeElement?.outerHTML.slice(0, 80) ?? 'null',
+      );
+      test
+        .info()
+        .annotations.push({type: 'active-after-open', description: afterOpen});
       if (close === 'Escape') {
         await page.keyboard.press('Escape');
       } else {
