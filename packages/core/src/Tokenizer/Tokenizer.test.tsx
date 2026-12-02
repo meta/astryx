@@ -25,6 +25,7 @@ import userEvent from '@testing-library/user-event';
 import {Tokenizer, type TokenizerHandle} from './Tokenizer';
 import {Typeahead} from '../Typeahead/Typeahead';
 import {TokenizerItemRemovableContext} from './TokenizerItemRemovableContext';
+import {OpeningQueryContext} from '../Typeahead/OpeningQueryContext';
 import {InputGroup} from '../InputGroup/InputGroup';
 import {InputGroupText} from '../InputGroup/InputGroupText';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
@@ -4717,5 +4718,39 @@ describe('Tokenizer locked tokens (internal removable context)', () => {
     await user.click(screen.getByRole('combobox'));
     await user.keyboard('{Backspace}');
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('Tokenizer opening query (component:Tokenizer FR31)', () => {
+  const tags: SearchableItem[] = [
+    {id: 'design', label: 'Design'},
+    {id: 'eng', label: 'Eng'},
+    {id: 'energy', label: 'Energy'},
+  ];
+
+  it('mounts the inline input holding the opening query and searches it once focused', async () => {
+    const search = vi.fn((query: string) =>
+      tags.filter(item =>
+        item.label.toLowerCase().includes(query.toLowerCase()),
+      ),
+    );
+    render(
+      <OpeningQueryContext value="en">
+        <Tokenizer
+          label="Tags"
+          searchSource={{search, bootstrap: () => tags}}
+          value={[]}
+          onChange={() => {}}
+          debounceMs={0}
+          presentation="popover"
+        />
+      </OpeningQueryContext>,
+    );
+    const input = screen.getByRole('combobox');
+    expect(input).toHaveValue('en');
+    expect(search).not.toHaveBeenCalled();
+    act(() => input.focus());
+    await screen.findByRole('option', {name: 'Eng', hidden: true});
+    expect(search).toHaveBeenLastCalledWith('en', expect.anything());
   });
 });
