@@ -1,0 +1,7 @@
+browser 158.0.8127.37
+base-rest-0ms.png aria-expanded=true
+base-rest-60ms.png aria-expanded=true
+base-rest-160ms.png aria-expanded=true
+head-rest-0ms.png aria-expanded=false
+head-rest-60ms.png aria-expanded=false
+head-rest-160ms.png aria-expanded=true
