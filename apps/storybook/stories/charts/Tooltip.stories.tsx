@@ -27,6 +27,7 @@ import {
   radiusVars,
   spacingVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
+import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 import {monthlyData} from './_data';
 
 const styles = stylex.create({
@@ -61,10 +62,18 @@ function TooltipChart({showLineDots = false}: {showLineDots?: boolean}) {
       data={monthlyData}
       xKey="month"
       series={[
-        bar('revenue', {color: '#3b82f6', label: 'Revenue', stack: 'x'}),
-        bar('costs', {color: '#ef4444', label: 'Costs', stack: 'x'}),
+        bar('revenue', {
+          color: dataVars['--color-data-categorical-blue'],
+          label: 'Revenue',
+          stack: 'x',
+        }),
+        bar('costs', {
+          color: dataVars['--color-data-categorical-red'],
+          label: 'Costs',
+          stack: 'x',
+        }),
         line('trend', {
-          color: '#f59e0b',
+          color: dataVars['--color-data-categorical-orange'],
           label: 'Trend',
           dots: showLineDots,
         }),
@@ -74,7 +83,7 @@ function TooltipChart({showLineDots = false}: {showLineDots?: boolean}) {
       axes={
         <>
           <ChartAxis position="bottom" />
-          <ChartAxis position="left" tickFormat={currency('$', locale)} />
+          <ChartAxis position="left" formatTick={currency('$', locale)} />
         </>
       }
       height={320}

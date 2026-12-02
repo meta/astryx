@@ -107,7 +107,8 @@ export interface SideNavSectionProps extends BaseProps<HTMLDivElement> {
    */
   children: ReactNode;
   /**
-   * Right-side content in the section header.
+   * Content at the inline end of the section header, after the title (on the
+   * right in a left-to-right layout, on the left in a right-to-left one).
    */
   endContent?: ReactNode;
   /**
