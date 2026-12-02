@@ -550,7 +550,7 @@ export function SideNavHeading({
       }
       isHoveringTriggerAreaRef.current = isOverTriggerArea;
       if (isOverTriggerArea) {
-        triggerProps.onMouseEnter();
+        triggerProps.onMouseEnter(event);
       } else {
         triggerProps.onMouseLeave(event);
       }

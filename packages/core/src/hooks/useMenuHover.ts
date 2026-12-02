@@ -152,7 +152,7 @@ export interface UseMenuHoverOptions {
 export interface UseMenuHoverReturn<T extends HTMLElement = HTMLElement> {
   triggerProps: {
     onClick: (event?: React.MouseEvent) => void;
-    onMouseEnter: () => void;
+    onMouseEnter: (event?: React.MouseEvent) => void;
     /**
      * Pass the event through: the pointer's position when it leaves the
      * trigger is the apex of the safe triangle toward the flyout.
@@ -219,6 +219,8 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
   /** When the current open began as a hover-open; 0 once confirmed or closed. */
   const hoverOpenedAtRef = useRef(0);
   const prevIsOpenRef = useRef(isOpen);
+  // The element that carries the trigger's hover props.
+  const hoverRootRef = useRef<Element | null>(null);
 
   const clearTimeouts = useCallback(() => {
     if (showTimerRef.current) {
@@ -399,35 +401,41 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
     ],
   );
 
-  const handleMouseEnter = useCallback(() => {
-    if (!hasHover) {
-      return;
-    }
-    if (
-      closedAtRef.current > 0 &&
-      Date.now() - closedAtRef.current < REOPEN_SUPPRESS_MS
-    ) {
-      return;
-    }
-    // Re-entering an open menu's trigger must not un-pin it or re-arm the
-    // guard, which would make the next deliberate click another "confirm" and
-    // leave the menu undismissable.
-    if (isOpen) {
+  const handleMouseEnter = useCallback(
+    (event?: React.MouseEvent) => {
+      if (event?.currentTarget instanceof Element) {
+        hoverRootRef.current = event.currentTarget;
+      }
+      if (!hasHover) {
+        return;
+      }
+      if (
+        closedAtRef.current > 0 &&
+        Date.now() - closedAtRef.current < REOPEN_SUPPRESS_MS
+      ) {
+        return;
+      }
+      // Re-entering an open menu's trigger must not un-pin it or re-arm the
+      // guard, which would make the next deliberate click another "confirm" and
+      // leave the menu undismissable.
+      if (isOpen) {
+        clearTimeouts();
+        return;
+      }
+      hoverModeRef.current = true;
       clearTimeouts();
-      return;
-    }
-    hoverModeRef.current = true;
-    clearTimeouts();
-    const openByHover = () => {
-      hoverOpenedAtRef.current = Date.now();
-      show({skipAutoFocus: true});
-    };
-    if (showDelay > 0) {
-      showTimerRef.current = setTimeout(openByHover, showDelay);
-    } else {
-      openByHover();
-    }
-  }, [hasHover, isOpen, clearTimeouts, show, showDelay]);
+      const openByHover = () => {
+        hoverOpenedAtRef.current = Date.now();
+        show({skipAutoFocus: true});
+      };
+      if (showDelay > 0) {
+        showTimerRef.current = setTimeout(openByHover, showDelay);
+      } else {
+        openByHover();
+      }
+    },
+    [hasHover, isOpen, clearTimeouts, show, showDelay],
+  );
 
   const handleMouseLeave = useCallback(
     (event?: React.MouseEvent) => {
@@ -497,12 +505,19 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
     [clearTimeouts, hide, hideDelay, isOpen, menuRef, flyoutRef],
   );
 
-  // A panel that hides under a still pointer fires its own leave. That is not
-  // a real leave: the pointer did not move, so the suppression window stays
-  // and the heading under it does not reopen the menu.
+  // A panel that covers its trigger and hides under a still pointer fires a
+  // leave onto the trigger. The pointer did not move, so the suppression
+  // window stays. Any other leave ends it.
   const handleContentMouseLeave = useCallback(
     (event?: React.MouseEvent) => {
-      if (!prevIsOpenRef.current) {
+      const hoverRoot = hoverRootRef.current;
+      const landsOn = event?.relatedTarget;
+      if (
+        !prevIsOpenRef.current &&
+        hoverRoot != null &&
+        landsOn instanceof Node &&
+        hoverRoot.contains(landsOn)
+      ) {
         return;
       }
       handleMouseLeave(event);
