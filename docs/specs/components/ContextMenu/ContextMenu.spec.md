@@ -292,8 +292,8 @@ anchor is positioning infrastructure rather than consumer anatomy.
 ## Current-state impact
 
 - **No headless factory (FR10).** No headless context menu ships, so ContextMenu
-  owns its invocation, open state, and outside-press listener itself, against
-  `spec:AST-107` FR8.
+  owns its invocation and open state itself, and it closes on an outside press
+  through the shared outside-press watch, against `spec:AST-107` FR8.
 - **Touch grow, handoff, and lift (FR5).** A touch-opened menu keeps the
   layer's own entrance and exit instead of growing from the finger, the held
   finger that opened it cannot slide to a row, and a block trigger is not
