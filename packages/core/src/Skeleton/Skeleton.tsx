@@ -97,12 +97,11 @@ const styles = stylex.create({
   },
   animate: {
     animationDirection: 'alternate',
-    // The loop reads the duration before a theme's tempo scales it
-    // (spec:AST-108 FR4).
+    // The loop reads the duration before a theme's tempo scales it.
     animationDuration: `var(--_astryx-pre-tempo-duration-medium-max, ${durationVars['--duration-medium-max']})`,
     animationIterationCount: 'infinite',
-    // Disable the pulse under reduced-motion; the static placeholder still
-    // reads as loading (complex-20).
+    // Reduced motion removes the pulse. The static block still shows that
+    // content is loading.
     animationName: {
       default: skeletonFade,
       '@media (prefers-reduced-motion: reduce)': 'none',
@@ -173,21 +172,21 @@ export interface SkeletonProps extends BaseProps<HTMLDivElement> {
    */
   height?: number | string;
   /**
-   * Border radius of the skeleton, using design token scale.
-   * - 'none': No border radius (sharp corners)
-   * - 0: radius-0 token (0px)
-   * - 1: radius-1 token (4px)
-   * - 2: radius-2 token (8px)
-   * - 3: radius-3 token (12px, default)
-   * - 4: radius-container token (12px), the same as 3
-   * - 'rounded': Fully rounded (for avatars, pills)
+   * Border radius of the skeleton, from the radius tokens.
+   * - 'none': no border radius (sharp corners)
+   * - 0: the `--radius-none` token
+   * - 1: the `--radius-inner` token
+   * - 2: the `--radius-element` token
+   * - 3: the `--radius-container` token (default)
+   * - 4: the `--radius-container` token, the same as 3
+   * - 'rounded': the `--radius-full` token, fully rounded (for avatars, pills)
    * @default 3
    */
   radius?: SkeletonRadius;
   /**
-   * Index for staggered animation timing.
-   * Use sequential indices (0, 1, 2, ...) for multiple skeletons
-   * to create a wave effect.
+   * Index for staggered animation timing. The pulse starts 1000 ms after
+   * mount, plus 100 ms for each index step. Use sequential indices
+   * (0, 1, 2, ...) for multiple skeletons to create a wave effect.
    * @default 0
    */
   index?: number;
@@ -225,10 +224,9 @@ export function Skeleton({
   return (
     <div
       ref={ref}
-      // Purely decorative loading placeholder — hide from assistive tech so it
-      // isn't announced as empty content. The surrounding region should convey
-      // the loading/busy state (e.g. aria-busy) (complex-20). Consumers can
-      // override via props if a specific skeleton must be exposed.
+      // The placeholder is decorative, so assistive technology does not
+      // announce it as empty content. The surrounding region shows the busy
+      // state, for example with aria-busy. A caller prop can override this.
       aria-hidden="true"
       data-testid={testId}
       {...mergeProps(
