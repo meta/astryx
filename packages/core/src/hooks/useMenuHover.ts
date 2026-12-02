@@ -497,6 +497,19 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
     [clearTimeouts, hide, hideDelay, isOpen, menuRef, flyoutRef],
   );
 
+  // A panel that hides under a still pointer fires its own leave. That is not
+  // a real leave: the pointer did not move, so the suppression window stays
+  // and the heading under it does not reopen the menu.
+  const handleContentMouseLeave = useCallback(
+    (event?: React.MouseEvent) => {
+      if (!prevIsOpenRef.current) {
+        return;
+      }
+      handleMouseLeave(event);
+    },
+    [handleMouseLeave],
+  );
+
   const handleContentMouseEnter = useCallback(() => {
     clearTimeouts();
   }, [clearTimeouts]);
@@ -535,7 +548,7 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
     },
     contentProps: {
       onMouseEnter: handleContentMouseEnter,
-      onMouseLeave: handleMouseLeave,
+      onMouseLeave: handleContentMouseLeave,
       onKeyDown: handleContentKeyDown,
     },
     menuRef,
