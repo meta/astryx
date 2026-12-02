@@ -1,0 +1,5 @@
+browser 158.0.8127.37
+base hidden-header: after Tab from Alpha, focus is on button "Add project"
+base collapsed-rail: after Tab from Alpha, focus is on button "Add project"
+head hidden-header: after Tab from Alpha, focus is on a "Beacon"
+head collapsed-rail: after Tab from Alpha, focus is on a "Beacon"
