@@ -329,8 +329,10 @@ function ToastRow({
   // Each move between modal outlets renders the row and its card again. Their
   // starting styles must not apply then.
   const [hasEntryStarted, setHasEntryStarted] = useState(false);
+  const rowRef = useRef<HTMLDivElement | null>(null);
   // React's transition run and cancel events have no propertyName field.
   const watchEntry = useCallback((row: HTMLDivElement | null) => {
+    rowRef.current = row;
     if (row == null) {
       return;
     }
@@ -350,8 +352,28 @@ function ToastRow({
     return () => {
       row.removeEventListener('transitionrun', onTransition);
       row.removeEventListener('transitioncancel', onTransition);
+      rowRef.current = null;
     };
   }, []);
+  // Syncs the exit with the browser's CSS transitions. A dismissal before the
+  // entrance starts finds the row collapsed. The browser then starts no
+  // transition, so no transitionend event comes.
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    if (!isExiting || row == null || typeof row.getAnimations !== 'function') {
+      return;
+    }
+    const collapses = row
+      .getAnimations()
+      .some(
+        animation =>
+          'transitionProperty' in animation &&
+          animation.transitionProperty === 'grid-template-rows',
+      );
+    if (!collapses) {
+      onExited(entry.id);
+    }
+  }, [entry.id, isExiting, onExited]);
 
   return (
     <div
@@ -984,7 +1006,9 @@ export function ToastViewport({
   // F6 jumps focus into the toast viewport — the standard "go to
   // notifications" affordance. Focus the first control in the newest toast,
   // or the viewport container if none. Toasts are non-modal, so this only
-  // moves focus in; Shift+Tab / Escape let focus leave naturally.
+  // moves focus in. Tab and Shift+Tab move focus out. A toast does not handle
+  // Escape. The layer stack sends it to the topmost present layer, such as a
+  // Dialog that holds the viewport.
   const hasToasts = toasts.length > 0;
   useEffect(() => {
     if (!hasToasts) {

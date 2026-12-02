@@ -406,11 +406,6 @@ describe('the allowlist', () => {
         to: 'Layer/gestureCounter',
         entries: ['Table'],
       },
-      {
-        from: 'Table/BaseTable',
-        to: 'Table/plugins/virtualization/useTableWindow',
-        entries: ['Table'],
-      },
     ]);
   });
 

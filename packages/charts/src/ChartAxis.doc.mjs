@@ -22,7 +22,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Use tickFormat for product-specific units or locale formatting, and truncate for long category labels. Leave maxTicks unset: the axis thins its labels to fit its width.',
+          'Use formatTick for product-specific units or locale formatting, and truncate for long category labels. Leave maxTicks unset: the axis thins its labels to fit its width. formatTick sets tick text only: set formatValue on each series and formatXValue on Chart for the tooltip and data table text.',
       },
       {
         guidance: false,
@@ -103,10 +103,10 @@ export const docs = {
         'Leave unset to thin labels to fit the axis width. A set value wins over that fit, so its labels can overlap on a narrow chart. Labels are thinned to at most this many; the first and last labels stay.',
     },
     {
-      name: 'tickFormat',
-      type: '(value: unknown) => string | null | undefined',
+      name: 'formatTick',
+      type: 'ChartValueFormat',
       description:
-        'Formats each retained tick. When omitted, or when it returns null or undefined, continuous scales use d3 formatting and band scales use their category strings.',
+        'Formats each retained tick. It receives the tick value, the provider locale, and the calendar the provider resolves, so a built-in formatter such as compactNumber needs no wrapper. When omitted, or when it returns null or undefined, a continuous tick shows String(value), the same default text as the tooltip and the data table, and a band tick shows its category string. truncate applies to the returned text.',
     },
     {
       name: 'truncate',
@@ -139,7 +139,13 @@ export const docs = {
   examples: [
     {
       label: 'Bottom and left axes',
-      code: `import {Chart, ChartAxis, ChartGrid, bar} from '@astryxdesign/charts';
+      code: `import {
+  Chart,
+  ChartAxis,
+  ChartGrid,
+  bar,
+  compactNumber,
+} from '@astryxdesign/charts';
 
 <Chart
   data={monthlyRevenue}
@@ -149,7 +155,7 @@ export const docs = {
   axes={
     <>
       <ChartAxis position="bottom" />
-      <ChartAxis position="left" tickFormat={value => String(value)} />
+      <ChartAxis position="left" formatTick={compactNumber} />
     </>
   }
 />;`,

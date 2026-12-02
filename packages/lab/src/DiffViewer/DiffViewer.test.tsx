@@ -4,6 +4,8 @@ import {describe, it, expect, vi} from 'vitest';
 import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {createRef} from 'react';
+import * as stylex from '@stylexjs/stylex';
+import {rtlStyles} from '@astryxdesign/core/utils';
 import {DiffViewer} from './DiffViewer';
 import {parseUnifiedDiff} from './parseUnifiedDiff';
 import type {DiffViewerFile, DiffViewerLineRef} from './diffTypes';
@@ -196,9 +198,9 @@ describe('DiffViewer', () => {
 
   it('collapses and expands from the header', async () => {
     const user = userEvent.setup();
-    const onCollapsedChange = vi.fn();
+    const onOpenChange = vi.fn();
     const {container} = render(
-      <DiffViewer file={FILE} onCollapsedChange={onCollapsedChange} />,
+      <DiffViewer file={FILE} collapsible={{onOpenChange}} />,
     );
     const toggle = screen.getByRole('button', {name: 'src/greet.ts'});
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
@@ -207,37 +209,75 @@ describe('DiffViewer', () => {
     expect(container.querySelector(`[id="${regionId}"]`)).not.toBeNull();
 
     await user.click(toggle);
-    expect(onCollapsedChange).toHaveBeenLastCalledWith(true);
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(container.querySelector('table')).toBeNull();
 
     await user.click(toggle);
-    expect(onCollapsedChange).toHaveBeenLastCalledWith(false);
+    expect(onOpenChange).toHaveBeenLastCalledWith(true);
     expect(container.querySelector('table')).not.toBeNull();
   });
 
-  it('follows a controlled collapsed state', async () => {
+  it('starts collapsed with defaultIsOpen false', async () => {
     const user = userEvent.setup();
-    const onCollapsedChange = vi.fn();
     const {container} = render(
-      <DiffViewer
-        file={FILE}
-        isCollapsed
-        onCollapsedChange={onCollapsedChange}
-      />,
+      <DiffViewer file={FILE} collapsible={{defaultIsOpen: false}} />,
+    );
+    const toggle = screen.getByRole('button', {name: 'src/greet.ts'});
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(container.querySelector('table')).toBeNull();
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(container.querySelector('table')).not.toBeNull();
+  });
+
+  it('rotates the chevron glyph itself, inside one mirroring box', async () => {
+    const user = userEvent.setup();
+    render(<DiffViewer file={FILE} />);
+    const toggle = screen.getByRole('button', {name: 'src/greet.ts'});
+    const box = toggle.firstElementChild as HTMLElement;
+    const glyph = box.firstElementChild as Element;
+    expect(box.children).toHaveLength(1);
+    const mirror = (stylex.props(rtlStyles.mirror).className ?? '')
+      .split(' ')
+      .filter(Boolean);
+    expect(mirror.length).toBeGreaterThan(0);
+    const mirrorsOnBoxOnly = () => {
+      for (const className of mirror) {
+        expect(box).toHaveClass(className);
+        expect(glyph).not.toHaveClass(className);
+      }
+    };
+    mirrorsOnBoxOnly();
+    const expanded = {box: box.className, glyph: glyph.getAttribute('class')};
+
+    await user.click(toggle);
+    // The glyph turns. The box mirrors in RTL, in either state.
+    mirrorsOnBoxOnly();
+    expect(box.className).toBe(expanded.box);
+    expect(glyph.getAttribute('class')).not.toBe(expanded.glyph);
+  });
+
+  it('follows a controlled open state', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    const {container} = render(
+      <DiffViewer file={FILE} collapsible={{isOpen: false, onOpenChange}} />,
     );
     await user.click(screen.getByRole('button', {name: 'src/greet.ts'}));
-    expect(onCollapsedChange).toHaveBeenCalledWith(false);
+    expect(onOpenChange).toHaveBeenCalledWith(true);
     // Still collapsed: the caller owns the state.
     expect(container.querySelector('table')).toBeNull();
   });
 
   it('renders the path as plain text when not collapsible', () => {
-    render(<DiffViewer file={FILE} isCollapsible={false} />);
+    const {container} = render(<DiffViewer file={FILE} collapsible={false} />);
     expect(
       screen.queryByRole('button', {name: 'src/greet.ts'}),
     ).not.toBeInTheDocument();
     expect(screen.getByText('src/greet.ts')).toBeInTheDocument();
+    expect(container.querySelector('table')).not.toBeNull();
   });
 
   it('renders annotation rows under the lines they belong to', () => {
@@ -580,6 +620,29 @@ describe('DiffViewer', () => {
       expect(screen.getAllByText('Removed')).toHaveLength(1);
       unmount();
     }
+  });
+
+  it('gives a tint-only change a bar that shows only in forced colors', () => {
+    const forcedOnly = (container: HTMLElement) =>
+      Array.from(
+        container.querySelectorAll('span[aria-hidden="true"]:empty'),
+      ).filter(span => !span.hasAttribute('data-diff-bar'));
+    const {container, rerender} = render(
+      <DiffViewer file={FILE} changeIndicator="none" />,
+    );
+    // One per changed line, hidden until forced colors drop the tint.
+    expect(forcedOnly(container)).toHaveLength(3);
+    // Without the tint, nothing marks the change on screen in any mode.
+    rerender(
+      <DiffViewer
+        file={FILE}
+        changeIndicator="none"
+        hasChangeBackground={false}
+      />,
+    );
+    expect(forcedOnly(container)).toHaveLength(0);
+    rerender(<DiffViewer file={FILE} changeIndicator="classic" />);
+    expect(forcedOnly(container)).toHaveLength(0);
   });
 
   it('drops the row tint when hasChangeBackground is false', () => {
