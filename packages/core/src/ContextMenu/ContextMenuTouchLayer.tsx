@@ -15,6 +15,7 @@
  */
 
 import {
+  useCallback,
   useEffect,
   useImperativeHandle,
   useRef,
@@ -29,7 +30,9 @@ import {useGestureRecognizer} from '../gestures/useGestureRecognizer';
 import {useCommittedRef, useCommittedRefInto} from '../hooks/useCommittedRef';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {contextMenu} from '../motion/uikit/contextMenu';
-import {isElement} from '../utils/nodeType';
+import {subscribeInput} from '../utils/inputStream';
+import {isElement, isNode} from '../utils/nodeType';
+import {observeResize} from '../utils/sharedResizeObserver';
 import {ContextMenuPressRecognizer} from './contextMenuPress';
 import {useContextMenuPressFeedback} from './contextMenuPressFeedback';
 
@@ -56,8 +59,8 @@ export interface ContextMenuTouchLayerProps {
   isShown: boolean;
   /**
    * Receives whether the trigger cuts its own text (`text-overflow`), where
-   * its visual is a box: as the layer mounts, and when the trigger's class
-   * changes.
+   * its visual is a box: at each commit, and when the trigger or the viewport
+   * resizes.
    */
   onTextCut?: (cuts: boolean) => void;
   /** Receives the layer's handle as it mounts, and null as it unmounts. */
@@ -113,26 +116,46 @@ export function ContextMenuTouchLayer({
     isFollowedRef,
   );
   const feedbackRef = useCommittedRef(feedback);
-  // The trigger's class at the last read of its text-overflow.
-  const textCutClassRef = useRef<string | null>(null);
-  // Syncs with the trigger's computed style: whether it cuts its own text,
-  // which decides whether its visual clips that text. It reads again only
-  // when the trigger's class changes.
-  useIsomorphicLayoutEffect(() => {
+  // Whether the trigger cuts its own text decides whether its visual clips
+  // that text.
+  const onTextCutRef = useCommittedRef(onTextCut);
+  const readTextCut = useCallback(() => {
     const trigger = triggerRef.current;
-    if (
-      !isShown ||
-      trigger == null ||
-      onTextCut == null ||
-      trigger.className === textCutClassRef.current
-    ) {
+    if (trigger == null) {
       return;
     }
-    textCutClassRef.current = trigger.className;
     const cut =
       trigger.ownerDocument.defaultView?.getComputedStyle(trigger).textOverflow;
-    onTextCut(cut != null && cut !== '' && cut !== 'clip');
+    onTextCutRef.current?.(cut != null && cut !== '' && cut !== 'clip');
+  }, [triggerRef, onTextCutRef]);
+  // Syncs with the trigger's computed style at each commit: a class or a
+  // dynamic style can start or stop the cut.
+  useIsomorphicLayoutEffect(() => {
+    if (isShown) {
+      readTextCut();
+    }
   });
+  // Syncs with the trigger's size and the viewport: a container or media
+  // query can start or stop the cut with no commit.
+  useEffect(() => {
+    const trigger = triggerRef.current;
+    const view = trigger?.ownerDocument.defaultView;
+    if (!isShown || trigger == null || view == null) {
+      return;
+    }
+    const unobserve = observeResize(trigger, readTextCut);
+    // Only the window's own resize: a window's own event has no node as its
+    // target.
+    const unsubscribe = subscribeInput(view, 'resize', event => {
+      if (!isNode(event.target)) {
+        readTextCut();
+      }
+    });
+    return () => {
+      unobserve();
+      unsubscribe();
+    };
+  }, [isShown, triggerRef, readTextCut]);
   const onCancelRef = useCommittedRef(onCancel);
   const hasPressOpenedRef = useRef(false);
 

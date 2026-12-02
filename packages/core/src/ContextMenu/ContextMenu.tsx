@@ -149,8 +149,9 @@ const styles = stylex.create({
     userSelect: 'none',
   },
   // The trigger's own visual, which the press feedback grows. It is a box
-  // only where the hold can grow it. Elsewhere it is no box, so the trigger
-  // lays out, clips and cuts its children itself.
+  // once the touch layer has loaded, for a block trigger whose menu opens at
+  // the finger. Elsewhere it is no box, so the trigger lays out, clips and
+  // cuts its children itself.
   triggerVisualNone: {
     display: 'contents',
   },
@@ -1202,8 +1203,8 @@ export function ContextMenu({
   // An inline trigger (`span`) lets prose own a context menu without
   // breaking its flow.
   const TriggerElement = triggerAs === 'div' ? 'div' : 'span';
-  // The hold grows a block trigger whose menu opens at the finger, once the
-  // touch layer has loaded.
+  // A block trigger whose menu opens at the finger has a box for its visual
+  // once the touch layer has loaded, so the hold can grow it.
   const growsVisual =
     TouchLayer != null && triggerAs === 'div' && !usesBottomSheet;
   const SheetForContent = usesSheetActionList
