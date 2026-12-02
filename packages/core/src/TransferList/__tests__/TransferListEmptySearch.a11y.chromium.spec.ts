@@ -41,11 +41,25 @@ declare global {
 test.beforeEach(async ({page}) => {
   await page.addInitScript(region => {
     window.__politeTexts = [];
-    new MutationObserver(() => {
-      const text = document.querySelector(region)?.textContent?.trim() ?? '';
-      const texts = window.__politeTexts ?? [];
-      if (text !== '' && texts.at(-1) !== text) {
-        texts.push(text);
+    new MutationObserver(records => {
+      for (const record of records) {
+        const host =
+          record.target instanceof Element
+            ? record.target
+            : record.target.parentElement;
+        if (host == null || !host.matches(region)) {
+          continue;
+        }
+        const text =
+          record.type === 'characterData'
+            ? (record.target.textContent ?? '')
+            : Array.from(
+                record.addedNodes,
+                node => node.textContent ?? '',
+              ).join('');
+        if (text.trim() !== '') {
+          window.__politeTexts?.push(text.trim());
+        }
       }
     }).observe(document, {subtree: true, childList: true, characterData: true});
   }, politeRegion);

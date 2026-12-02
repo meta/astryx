@@ -62,8 +62,8 @@ TransferList owns the panels and their actions. Consumer usage lives in
 
 ## Compatibility and migration
 
-- Released default preserved: not yet released in Core; the Lab component's
-  props keep their meaning and defaults
+- Released default preserved: `yes`; the Lab component's props keep their
+  meaning and defaults
 - Compatibility class: additive Core export; the Lab exports re-export the Core
   ones (FR7)
 - Controlled/uncontrolled behavior: the value is controlled; the open state and

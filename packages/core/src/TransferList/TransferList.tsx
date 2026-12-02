@@ -4,11 +4,8 @@
 
 /**
  * @file TransferList.tsx
- * @input Controlled option data, local action glyphs, core's reorder (List
- *   `reorderable` and ListItem `itemKey`), the component translator, and the
- *   busy state a TransferListSelector provides. The owner's createReorderable
- *   object is adapted through Core's internal reorder entry, which loads no
- *   reorder code of its own
+ * @input Option data, Core List's reorder entry, the translator, and the
+ *   selector's busy state
  * @output Exports TransferList with immediate transfers, vertical reordering, and responsive scroll ownership
  * @position Core collection input; consumed by index.ts, TransferListSelector, docs, and tests
  *

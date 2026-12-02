@@ -72,8 +72,8 @@ a selector popover (`component:TransferListSelector`). Consumer usage lives in
 
 ## Compatibility and migration
 
-- Released default preserved: not yet released in Core; the Lab component's
-  props keep their meaning and defaults
+- Released default preserved: `yes`; the Lab component's props keep their
+  meaning and defaults
 - Compatibility class: additive Core export; the Lab exports re-export the Core
   ones (FR11)
 - Controlled/uncontrolled behavior: controlled only; the list holds only its

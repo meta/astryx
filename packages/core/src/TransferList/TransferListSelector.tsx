@@ -4,10 +4,8 @@
 
 /**
  * @file TransferListSelector.tsx
- * @input Controlled option data, uncontrolled ComplexSelector state, action
- *   controls and the component translator. Also TransferList with the owner's
- *   reorderable object, adapted through Core's internal reorder entry and
- *   aimed at the draft when staged, and told while a change is pending
+ * @input Option data, ComplexSelector, TransferList, the owner's reorderable
+ *   object, and the translator
  * @output Exports the immediate-or-staged TransferListSelector composition with draft cleanup after dismissal
  * @position Core collection input shell; consumed by the TransferList entry point, docs, and tests
  *
