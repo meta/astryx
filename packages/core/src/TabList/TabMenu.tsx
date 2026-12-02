@@ -82,12 +82,17 @@ const HOST_INSET_START = 'var(--_tab-host-inset-start)';
 const HOST_INSET_END = 'var(--_tab-host-inset-end)';
 const EDGE_STOP_START = `calc(max(${HOST_INSET_START} - var(--_tab-inset-inline), 0px) - max(${HOST_INSET_START} - ${spacingVars['--spacing-3']}, 0px))`;
 const EDGE_STOP_END = `calc(max(${HOST_INSET_END} - var(--_tab-inset-inline), 0px) - max(${HOST_INSET_END} - ${spacingVars['--spacing-3']}, 0px))`;
-// The room an edge stop leaves before the host's padding edge, less the ring
-// width and a border width. A host such as Card clips inside its border, so
-// the ring moves inside the stop when the room is short. Without a host inset nothing moves, and the last
-// term keeps the default offset.
-const ringOffset = (host: string) =>
-  `min(${focusVars['--focus-outline-offset']}, calc(max(${host} - var(--_tab-inset-inline), 0px) - ${focusVars['--focus-outline-width']} - ${borderVars['--border-width']} + max(0px, 1px - ${host}) * 1e3))`;
+// How far the strip reaches into the host padding: the host inset under
+// `outset`, and 0 otherwise (TabList.tsx).
+const REACH_START = 'var(--_tab-reach-start)';
+const REACH_END = 'var(--_tab-reach-end)';
+// Under `outset`, an edge stop's ring stays inside the host's padding edge.
+// It gets the room before that edge, less the ring width and one border
+// width. A host such as Card counts its border in its padding and clips
+// inside it. With no reach, the last term keeps the default offset, so
+// `padded` and `bleed` keep their ring.
+const ringOffset = (reach: string) =>
+  `min(${focusVars['--focus-outline-offset']}, calc(max(${reach} - var(--_tab-inset-inline), 0px) - ${focusVars['--focus-outline-width']} - ${borderVars['--border-width']} + max(0px, 1px - ${reach}) * 1e3))`;
 
 const styles = stylex.create({
   trigger: {
@@ -117,9 +122,9 @@ const styles = stylex.create({
     outlineOffset: {
       default: '0',
       ':focus-visible': focusVars['--focus-outline-offset'],
-      ':first-child:focus-visible': ringOffset(HOST_INSET_START),
+      ':first-child:focus-visible': ringOffset(REACH_START),
       ':nth-last-child(1 of [data-tab-value], [data-tab-menu]):focus-visible':
-        ringOffset(HOST_INSET_END),
+        ringOffset(REACH_END),
     },
     backgroundColor: 'transparent',
     borderWidth: 0,

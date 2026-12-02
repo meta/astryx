@@ -183,9 +183,10 @@ export interface TabListProps extends Omit<BaseProps<HTMLElement>, 'onChange'> {
    *
    * `'outset'` is for a tab bar that spans its container. Beside other content
    * in a row, the strip reaches past the TabList box by the container's
-   * padding, so leave that much space on both sides. In a host that leaves an
-   * edge tab less room than its focus ring needs, such as a Card with its
-   * default padding, that tab draws its ring inside itself.
+   * padding, so leave that much space on both sides. Under `'outset'`, an edge
+   * tab's focus ring stays one border width inside the container's padding
+   * edge. Where the tab leaves less room than that, the ring moves inward, as
+   * far as inside the tab. `'padded'` and `'bleed'` keep their ring.
    * @default 'padded'
    */
   edge?: TabListEdge;

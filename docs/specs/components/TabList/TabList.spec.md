@@ -171,9 +171,12 @@ notes.
   movement, tab stop, focus target, or controlled value behavior.
 - **AR2 — Overflow remains reachable.** `outset` and `bleed` geometry MUST NOT
   clip or hide a focus ring, selected indicator, visible tab content, or an
-  overflow control required to reach offscreen tabs. An edge tab whose host
-  leaves less room than its focus ring needs draws the ring inside itself, so a
-  host that clips at its padding edge does not cut it.
+  overflow control required to reach offscreen tabs. Under `outset`, an edge
+  tab's focus ring stays one border width inside the host's padding edge, so a
+  host that clips at that edge does not cut it; where the tab leaves less room,
+  the ring moves inward, as far as inside the tab.
+- **AR2 gap:** under `bleed`, a host that clips at its padding edge, such as a
+  Card with its default padding, cuts an edge tab's focus ring.
 
 ## Design relationships
 

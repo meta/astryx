@@ -655,6 +655,33 @@ export const FullBleedGeometry: Story = {
       fillMenu.getBoundingClientRect().right - fillMenuPadEnd,
       fill.headerRect.right - fill.padEnd,
     );
+
+    // `bleed` keeps the default focus ring in a padded host: only `outset`
+    // keeps an edge tab's ring inside the host's padding edge. The no-op
+    // fixture has no host inset, so its ring is the default.
+    const focusedRingOffset = async (name: string) => {
+      const tab = canvasElement.querySelector<HTMLElement>(
+        `[data-full-bleed-fixture="${name}"] [data-tab-value="home"]`,
+      );
+      if (!tab) {
+        throw new Error(`${name}: first tab did not render`);
+      }
+      tab.focus();
+      await new Promise<void>(resolve =>
+        requestAnimationFrame(() => resolve()),
+      );
+      if (!tab.matches(':focus-visible')) {
+        throw new Error(`${name}: the first tab did not take visible focus`);
+      }
+      const offset = px(getComputedStyle(tab).outlineOffset);
+      tab.blur();
+      return offset;
+    };
+    assertGeometry(
+      'header-dock: the focus ring keeps its default offset',
+      await focusedRingOffset('header-dock'),
+      await focusedRingOffset('noop'),
+    );
   },
 };
 
