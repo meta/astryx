@@ -34,6 +34,7 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/hooks/useKeyboardHint.generated';
+import {sharedWeakSet} from '../utils/sharedRealm';
 import {anchoredHintStyles, renderAnchoredHint} from './anchoredHint';
 
 registerEnglishFallback(english);
@@ -82,8 +83,10 @@ export interface UseKeyboardHintReturn {
   hintElement: ReactNode;
 
   /**
-   * Attach to the composite container's `onFocus`. Shows the hint on the first
-   * keyboard-focus (`:focus-visible`) entry from outside.
+   * Attach to the composite container's `onFocus`. The hint can appear once
+   * when keyboard focus (`:focus-visible`) enters the group's own controls
+   * from outside or from a nested group with an enabled hint. When that group
+   * handles focus, this hint stays hidden or closes if open.
    */
   onFocus: (e: React.FocusEvent) => void;
 
@@ -120,7 +123,10 @@ const ARROW_HINT_KEYS: Record<
 // Hook
 // ---------------------------------------------------------------------------
 
-const claimedFocusEvents = new WeakSet<FocusEvent>();
+const claimedFocusEvents = sharedWeakSet<FocusEvent>(
+  'hooks/keyboard-hint/claimed-focus',
+  1,
+);
 
 /**
  * Shows an ephemeral visual hint ("← → to navigate") anchored to the focused
