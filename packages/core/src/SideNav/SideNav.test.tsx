@@ -11,6 +11,7 @@
 
 import React from 'react';
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
+import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import {
   render,
   screen,
@@ -4372,6 +4373,12 @@ describe('SideNavItem collapsed-from-mount rail tooltip', () => {
 
   let showPopover: ReturnType<typeof vi.spyOn> | undefined;
 
+  // The modality tracker is document-wide: a pointer press in an earlier test
+  // reads as a pointer focus here, which opens no tooltip.
+  beforeEach(() => {
+    __resetInteractionModalityForTest();
+  });
+
   afterEach(() => {
     showPopover?.mockRestore();
     showPopover = undefined;
@@ -4460,6 +4467,12 @@ describe('SideNavItem collapsed-from-mount rail tooltip', () => {
     const button = screen.getByRole('button', {
       name: 'Analytics (Coming Soon)',
     });
+    // jsdom decides `:focus-visible` from the focus and key events of earlier
+    // tests in the file; stand in for a keyboard focus.
+    const realMatches = button.matches.bind(button);
+    vi.spyOn(button, 'matches').mockImplementation((selector: string) =>
+      selector === ':focus-visible' ? true : realMatches(selector),
+    );
 
     await user.tab();
     expect(button).toHaveFocus();

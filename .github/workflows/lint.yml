@@ -384,7 +384,9 @@ jobs:
       # The full pass, type-aware rules over packages/core/src included, ran
       # out of a 4 GB heap on main after a cache wipe (about 3.9 GB in use when
       # it stopped). 6 GB leaves room on this 16 GB runner and spends less time
-      # in GC. It bounds memory only and loosens no rule.
+      # in GC. It bounds memory only and loosens no rule. The root `lint` and
+      # `lint:strict` scripts give ESLint the same heap, and
+      # `ci-lint-scope.test.mjs` keeps the two values equal.
       - name: Run ESLint
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
         env:

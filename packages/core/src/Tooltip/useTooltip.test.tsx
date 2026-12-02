@@ -1068,8 +1068,16 @@ describe('useTooltip — teardown', () => {
 });
 
 describe('useTooltip — focus returning from a popover the keyboard closed', () => {
-  const shimmedShowPopover = HTMLElement.prototype.showPopover;
-  const shimmedHidePopover = HTMLElement.prototype.hidePopover;
+  // Read when each case starts, not when the file is collected: the file's
+  // beforeAll installs its popover shims after collection, so restoring the
+  // collected methods would leave every later case without them.
+  let shimmedShowPopover: typeof HTMLElement.prototype.showPopover;
+  let shimmedHidePopover: typeof HTMLElement.prototype.hidePopover;
+
+  beforeEach(() => {
+    shimmedShowPopover = HTMLElement.prototype.showPopover;
+    shimmedHidePopover = HTMLElement.prototype.hidePopover;
+  });
 
   afterEach(() => {
     HTMLElement.prototype.showPopover = shimmedShowPopover;
