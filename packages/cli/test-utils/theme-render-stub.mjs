@@ -104,17 +104,23 @@ const holds = (text, pieces) => {
 
 /**
  * Skip a case that needs pictures when its result says that no usable
- * browser took a picture, in its picture problem or in a note (such as the
- * size an added border makes, which a browser measures), and say why. A
- * note about a picture that a second browser took does not count. Where a
- * picture was taken, the case runs. On CI it never skips: a case that gets
- * no picture there fails, with the reason.
- * @param {any} r a theme editor result
+ * browser took a picture, and say why. A theme editor result says so in its
+ * picture problem or in a note (such as the size an added border makes,
+ * which a browser measures). A picture result from `screenshot` or
+ * `screenshots` says so in its reason. A note about a picture that a second
+ * browser took does not count. Where a picture was taken, the case runs. On
+ * CI it never skips: a case that gets no picture there fails, with the
+ * reason.
+ * @param {any} r a theme editor result, or a picture result
  * @param {import('vitest').TestContext} ctx
  */
 export function needPictures(r, ctx) {
-  if (r.data.pictures?.length) return;
-  const why = [r.data.pictureProblem, ...(r.data.notes ?? [])].find(
+  const fromEditor = 'data' in r;
+  if (fromEditor ? r.data.pictures?.length : r.ok) return;
+  const texts = fromEditor
+    ? [r.data.pictureProblem, ...(r.data.notes ?? [])]
+    : [r.reason];
+  const why = texts.find(
     (/** @type {string | null | undefined} */ text) =>
       !(text ?? '').startsWith(TAKEN_BY_ANOTHER) &&
       NO_USABLE_BROWSER.some(pieces => holds(text ?? '', pieces)),

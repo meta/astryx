@@ -24,8 +24,7 @@
     /* Monorepo: resolve @astryxdesign packages to source */
     "paths": {
       "@astryxdesign/core/*": ["../../packages/core/src/*"],
-      "@astryxdesign/core": ["../../packages/core/src"],
-      "@astryxdesign/theme/*": ["../../packages/theme/src/*"]
+      "@astryxdesign/core": ["../../packages/core/src"]
     }
   },
   "include": ["src"]

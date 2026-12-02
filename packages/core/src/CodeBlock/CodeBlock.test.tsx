@@ -51,9 +51,12 @@ const rootContractStyles = stylex.create({
 
 describe('CodeBlock', () => {
   beforeEach(() => {
-    // jsdom does not implement the async Clipboard API.
-    Object.assign(navigator, {
-      clipboard: {writeText: vi.fn().mockResolvedValue(undefined)},
+    // jsdom does not implement the async Clipboard API. Define the stub, not
+    // assign it: an earlier user-event test leaves a getter-only clipboard,
+    // and the "copy icon slot" suite defines a read-only one.
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {writeText: vi.fn().mockResolvedValue(undefined)},
     });
   });
 
