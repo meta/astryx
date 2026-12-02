@@ -167,8 +167,8 @@ export interface SliderSingleProps extends SliderBaseProps {
   /**
    * Callback fired once when an interaction ends: a pointer release or a
    * cancelled drag (after a finger's coast or a track tap's spring settles),
-   * or a completed keyboard step. A press cancelled before it moves reports
-   * nothing.
+   * or a completed keyboard step. A finger's or a pen's press that the
+   * browser cancels before it moves reports nothing.
    */
   onChangeEnd?: (value: number) => void;
 }
@@ -185,8 +185,8 @@ export interface SliderRangeProps extends SliderBaseProps {
   /**
    * Callback fired once when an interaction ends: a pointer release or a
    * cancelled drag (after a finger's coast or a track tap's spring settles),
-   * or a completed keyboard step. A press cancelled before it moves reports
-   * nothing.
+   * or a completed keyboard step. A finger's or a pen's press that the
+   * browser cancels before it moves reports nothing.
    */
   onChangeEnd?: (value: [number, number]) => void;
   /** Minimum number of steps between thumbs. */

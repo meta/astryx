@@ -121,7 +121,7 @@ export const docs = {
       name: 'onChangeEnd',
       type: '(value: number) => void | (value: [number, number]) => void',
       description:
-        'Callback fired once when an interaction ends: a pointer release or a cancelled drag (after a finger’s coast or a track tap’s spring settles), or a completed keyboard step. A press cancelled before it moves reports nothing.',
+        'Callback fired once when an interaction ends: a pointer release or a cancelled drag (after a finger’s coast or a track tap’s spring settles), or a completed keyboard step. A finger’s or a pen’s press that the browser cancels before it moves reports nothing.',
     },
     {
       name: 'min',
@@ -358,7 +358,7 @@ export const docsZh = {
       name: 'onChangeEnd',
       type: '(value: number) => void | (value: [number, number]) => void',
       description:
-        '交互结束时触发一次的回调：指针释放或拖拽被取消时（在手指的惯性滑动或轻点轨道后的弹簧动画停止之后），或一次键盘步进完成时。在移动之前就被取消的按压不会触发它。',
+        '交互结束时触发一次的回调：指针释放或拖拽被取消时（在手指的惯性滑动或轻点轨道后的弹簧动画停止之后），或一次键盘步进完成时。手指或触控笔的按压若在移动之前被浏览器取消，则不会触发它。',
     },
     {
       name: 'min',
@@ -600,7 +600,7 @@ export const docsDense = {
     onChange:
       'Fired on each value step: drag and finger coast, mouse track press at once, finger or pen track tap on lift, key step.',
     onChangeEnd:
-      'Fired once when an interaction ends: release or cancelled drag (after a coast or tap spring settles), or a key step. A press cancelled before moving reports nothing.',
+      'Fired once when an interaction ends: release or cancelled drag (after a coast or tap spring settles), or a key step. A finger or pen press the browser cancels before moving reports nothing.',
     min: 'Minimum value.',
     max: 'Maximum value.',
     step: 'Step increment.',
