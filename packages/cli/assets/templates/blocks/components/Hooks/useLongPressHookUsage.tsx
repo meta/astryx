@@ -64,6 +64,7 @@ export default function UseLongPressHookUsage() {
   const actionsButtonRef = useRef<HTMLButtonElement>(null);
   const hasLongPressFiredRef = useRef(false);
   const [menu, setMenu] = useState<MenuPosition | null>(null);
+  const [isActionsOpen, setIsActionsOpen] = useState(false);
   const [isPinned, setIsPinned] = useState(false);
   const [lastAction, setLastAction] = useState(
     'Hold on touch, right-click, or use Actions.',
@@ -74,6 +75,8 @@ export default function UseLongPressHookUsage() {
     if (!surface) {
       return;
     }
+    // One action list at a time: the panel replaces an open Actions menu.
+    setIsActionsOpen(false);
     const rect = surface.getBoundingClientRect();
     const x = Math.max(0, Math.round(point.x - rect.left));
     const y = Math.max(0, Math.round(point.y - rect.top));
@@ -169,7 +172,9 @@ export default function UseLongPressHookUsage() {
               {/* Every action without a hold. Core places the menu below the
                   button when there is room, above it otherwise. */}
               <DropdownMenu
+                isMenuOpen={isActionsOpen}
                 onOpenChange={isOpen => {
+                  setIsActionsOpen(isOpen);
                   if (isOpen) {
                     setMenu(null);
                   }

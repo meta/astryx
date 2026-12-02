@@ -367,6 +367,32 @@ describe('useLongPressHookUsage example', () => {
     expect(container.querySelector('[role="group"]')).toBeNull();
   });
 
+  it('closes the Actions menu when the at-point panel opens', () => {
+    renderExample();
+    const surface = getSurface();
+    const actionsButton = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button'),
+    ).find(button => button.textContent?.trim() === 'Actions');
+    act(() => {
+      actionsButton?.click();
+    });
+    expect(actionsButton?.getAttribute('aria-expanded')).toBe('true');
+
+    act(() => {
+      surface.dispatchEvent(
+        new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          clientX: 40,
+          clientY: 40,
+        }),
+      );
+    });
+    expect(container.querySelector('[role="group"]')).not.toBeNull();
+    expect(actionsButton?.getAttribute('aria-expanded')).toBe('false');
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+  });
+
   it('returns focus to Actions when the at-point panel closes', () => {
     renderExample();
     const surface = getSurface();
