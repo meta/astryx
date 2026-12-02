@@ -940,7 +940,7 @@ function childOnPath(element: Element, ancestor: Element): Element {
   return child;
 }
 
-/** The positive hit bands that the watched elements inside `node` draw on `side`. */
+/** Each inset is the larger of the drawn value and the last measured value. */
 function bandsIn(
   node: Element,
   side: keyof HitInsets,
@@ -965,7 +965,7 @@ function bandsIn(
   return bands;
 }
 
-/** The scroll content edges in layout px for one axis. */
+/** In layout px. */
 function contentEdges(
   padStart: number,
   padEnd: number,
