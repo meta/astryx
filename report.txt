@@ -1,0 +1,7 @@
+browser 158.0.8127.89
+main dir:/Users/runner/work/_temp/sb-main
+head dir:/Users/runner/work/_temp/sb-head
+pr14188-late-echo-typing__main.png focus=div[Message input] outline=none 3px
+pr14188-late-echo-typing__head.png focus=div[Message input] outline=none 3px
+pr14188-late-clear-after-enter__main.png focus=div[Message input] outline=none 3px
+pr14188-late-clear-after-enter__head.png focus=div[Message input] outline=none 3px
