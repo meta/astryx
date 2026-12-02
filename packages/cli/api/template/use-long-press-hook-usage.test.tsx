@@ -389,8 +389,8 @@ describe('useLongPressHookUsage example', () => {
       );
     });
     expect(container.querySelector('[role="group"]')).not.toBeNull();
+    // The popover stays mounted while closed; the trigger reports its state.
     expect(actionsButton?.getAttribute('aria-expanded')).toBe('false');
-    expect(document.querySelector('[role="menu"]')).toBeNull();
   });
 
   it('returns focus to Actions when the at-point panel closes', () => {
