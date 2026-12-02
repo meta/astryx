@@ -832,6 +832,16 @@ const layoutStyles = stylex.create({
     height: '120px',
     backgroundImage: 'linear-gradient(#d1d5db, #374151)',
   },
+  narrowCut: {
+    padding: '8px',
+    overflow: 'hidden',
+    textOverflow: {
+      default: 'clip',
+      '@media (max-width: 480px)': 'ellipsis',
+    },
+    whiteSpace: 'nowrap',
+    backgroundColor: '#f3f4f6',
+  },
 });
 
 /** Triggers that clip, cut, scroll or overflow their content, by name. */
@@ -858,6 +868,7 @@ const CUT_CASES = {
     </>
   ),
   scroll: () => <div {...stylex.props(layoutStyles.scrollContent)} />,
+  narrowCut: () => <>Quarterly report for the whole design team</>,
 } as const;
 
 const LAYOUTS = ['block', 'row', 'grid'] as const;
@@ -882,7 +893,7 @@ export const TouchTriggerLayouts: Story = {
     docs: {
       description: {
         story:
-          'The press grows only the trigger’s own visual, an inner box that lays the children out as the trigger would. Each trigger here sits beside a plain box with the same style, and both lay out the same, a set-height trigger with a full-height child too. Below them, triggers that cut their text, clip a header pulled into their padding, clip a child’s ring, cut a multi-line label, let a badge overflow, or scroll draw their content as the plain box does.',
+          'The press grows only the trigger’s own visual, an inner box that lays the children out as the trigger would. Each trigger here sits beside a plain box with the same style, and both lay out the same, a set-height trigger with a full-height child too. Below them, triggers that cut their text, clip a header pulled into their padding, clip a child’s ring, cut a multi-line label, let a badge overflow, or scroll draw their content as the plain box does. The last one cuts its text only in a narrow viewport.',
       },
     },
   },

@@ -1347,6 +1347,34 @@ test('once the touch layer loads, a block trigger’s visual is a box, and trigg
   expect(differing).toEqual([]);
 });
 
+test('a trigger that a narrower viewport starts to cut, after the touch layer loads, draws its text as a plain box with the same style does', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 800, height: 900});
+  const touchLayerChunk = watchTouchLayer(page);
+  await openStory(page, storybook(), 'core-contextmenu--touch-trigger-layouts');
+  await waitForTouchLayer(page, touchLayerChunk);
+  const trigger = page.getByTestId('layout-narrowCut');
+  const reference = page.getByTestId('layout-narrowCut-reference');
+  await page.setViewportSize({width: 360, height: 900});
+  expect(
+    await reference.evaluate(el => getComputedStyle(el).textOverflow),
+  ).toBe('ellipsis');
+  // The layer reads the cut after the resize, and React commits it.
+  await expect
+    .poll(
+      async () =>
+        trigger.evaluate(
+          el => getComputedStyle(el.firstElementChild as Element).textOverflow,
+        ),
+      {timeout: 2000},
+    )
+    .toBe('ellipsis');
+  expect(
+    (await trigger.screenshot()).equals(await reference.screenshot()),
+  ).toBe(true);
+});
+
 test.describe('with a mouse', () => {
   test.use({hasTouch: false, isMobile: false});
 
