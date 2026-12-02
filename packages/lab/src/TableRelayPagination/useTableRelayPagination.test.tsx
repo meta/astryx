@@ -422,6 +422,87 @@ describe('useTableRelayPagination', () => {
     expect(status()).toBe('page 2');
   });
 
+  it('asks again when the edges that a call brings hold only null nodes', async () => {
+    const {loadNext, calls} = createLoader();
+    // Relay leaves an edge with a null node for a record it cannot read.
+    const edges = (
+      ...names: Array<string | null>
+    ): TableRelayConnection<Row> => ({
+      edges: names.map(name => ({
+        node: name == null ? null : {id: name, name},
+      })),
+      pageInfo: {hasNextPage: true},
+    });
+    const {rerender} = render(
+      <Fixture value={edges('Ada', 'Ben', 'Cy')} loadNext={loadNext} />,
+    );
+
+    await clickNext();
+    expect(calls.map(call => call.count)).toEqual([1]);
+
+    rerender(
+      <Fixture value={edges('Ada', 'Ben', 'Cy', null)} loadNext={loadNext} />,
+    );
+    await act(async () => {
+      calls[0].resolve();
+    });
+
+    // Page 2 still lacks a row, so the hook asks for it again.
+    expect(calls.map(call => call.count)).toEqual([1, 1]);
+    expect(status()).toBe('page 1, loading');
+
+    rerender(
+      <Fixture
+        value={edges('Ada', 'Ben', 'Cy', null, 'Di')}
+        loadNext={loadNext}
+      />,
+    );
+    await act(async () => {
+      calls[1].resolve();
+    });
+
+    expect(names()).toEqual(['Cy', 'Di']);
+    expect(status()).toBe('page 2');
+  });
+
+  it('counts edges, not nodes, for a call in flight when a null edge is already loaded', async () => {
+    const {loadNext, calls} = createLoader();
+    const value: TableRelayConnection<Row> = {
+      edges: ['Ada', 'Ben', null, 'Cy'].map(name => ({
+        node: name == null ? null : {id: name, name},
+      })),
+      pageInfo: {hasNextPage: true},
+    };
+    const {rerender} = render(<Fixture value={value} loadNext={loadNext} />);
+
+    await clickNext();
+    rerender(<Fixture value={{...value}} loadNext={loadNext} />);
+
+    // The same four edges do not drop the call.
+    expect(calls.map(call => call.count)).toEqual([1]);
+
+    await act(async () => {
+      calls[0].resolve();
+    });
+
+    // The call settled before its edge arrived: no second call, not busy.
+    expect(calls.map(call => call.count)).toEqual([1]);
+    expect(status()).toBe('page 1');
+
+    rerender(
+      <Fixture
+        value={{
+          ...value,
+          edges: [...(value.edges ?? []), {node: {id: 'Di', name: 'Di'}}],
+        }}
+        loadNext={loadNext}
+      />,
+    );
+
+    expect(names()).toEqual(['Cy', 'Di']);
+    expect(status()).toBe('page 2');
+  });
+
   it('shows the item range in the count variant once the connection has no next page', () => {
     const {loadNext} = createLoader();
     render(
