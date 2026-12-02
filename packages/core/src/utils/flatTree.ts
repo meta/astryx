@@ -8,8 +8,9 @@
  *   shadowRootsOutward
  * @position The flat-tree parent the browser scrolls and dispatches
  *   through. The gesture host's native-scroll probe, the outside-press watch,
- *   the selection lock and the Layer module's input hold share it. The press
- *   feedback controller uses the selection lock without the gesture system
+ *   the selection lock, the Layer module's input hold and ContextMenu's
+ *   trigger lookup share it. The press feedback controller uses the selection
+ *   lock without the gesture system
  */
 
 import {isShadowRoot} from './nodeType';
