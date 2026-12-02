@@ -15,8 +15,31 @@ import {render, screen, fireEvent, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {DropdownMenu} from './DropdownMenu';
 import {DropdownMenuCheckboxItem} from './DropdownMenuCheckboxItem';
+import {DropdownMenuItem} from './DropdownMenuItem';
 import {DropdownMenuRadioGroup} from './DropdownMenuRadioGroup';
 import {DropdownMenuRadioItem} from './DropdownMenuRadioItem';
+import {DropdownMenuSubMenu} from './DropdownMenuSubMenu';
+import {getAllInjectedCss} from '../__tests__/forcedColors';
+
+function rowPaddingBlockDeclarations(row: HTMLElement): string[] {
+  const css = getAllInjectedCss();
+  const values: string[] = [];
+  for (const className of Array.from(row.classList)) {
+    const escaped = className.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(
+      `\\.${escaped}(?::not\\(#\\\\#\\))*\\s*\\{([^}]*)\\}`,
+      'g',
+    );
+    for (const match of css.matchAll(pattern)) {
+      const decl = match[1] ?? '';
+      const propMatch = decl.match(/padding-block\s*:\s*([^;]+)/);
+      if (propMatch?.[1]) {
+        values.push(propMatch[1].trim());
+      }
+    }
+  }
+  return values;
+}
 
 beforeEach(() => {
   HTMLElement.prototype.showPopover = vi.fn(function (this: HTMLElement) {
@@ -192,24 +215,51 @@ describe('DropdownMenuCheckboxItem', () => {
     expect(HTMLElement.prototype.hidePopover).toHaveBeenCalledOnce();
   });
 
-  it('maps a small menu to the small shared checkbox marker', async () => {
-    const user = userEvent.setup();
-    render(
-      <DropdownMenu button={{label: 'View', size: 'sm'}}>
-        <DropdownMenuCheckboxItem label="Show archived" value={true} />
-      </DropdownMenu>,
-    );
-    await user.click(screen.getByRole('button', {name: /View/}));
-    const row = screen.getByRole('menuitemcheckbox', {
-      name: /Show archived/,
-      hidden: true,
-    });
-    expect(row).toHaveAttribute('aria-checked', 'true');
-    expect(row.querySelector('.astryx-checkbox-indicator')).toHaveAttribute(
-      'data-size',
-      'sm',
-    );
-  });
+  it.each([
+    ['sm', '--spacing-1'],
+    ['md', '--spacing-1-5'],
+    ['lg', '--spacing-2'],
+  ] as const)(
+    'uses the small shared checkbox marker and matching row padding at every menu size (%s)',
+    async (size, expectedToken) => {
+      const user = userEvent.setup();
+      render(
+        <DropdownMenu button={{label: 'View', size}}>
+          <DropdownMenuItem label="Action" />
+          <DropdownMenuCheckboxItem label="Show archived" value={true} />
+          <DropdownMenuSubMenu label="More">
+            <DropdownMenuItem label="Nested" />
+          </DropdownMenuSubMenu>
+        </DropdownMenu>,
+      );
+      await user.click(screen.getByRole('button', {name: /View/}));
+      const actionRow = screen.getByRole('menuitem', {
+        name: 'Action',
+        hidden: true,
+      });
+      const checkboxRow = screen.getByRole('menuitemcheckbox', {
+        name: /Show archived/,
+        hidden: true,
+      });
+      const submenuRow = screen.getByRole('menuitem', {
+        name: 'More',
+        hidden: true,
+      });
+      expect(checkboxRow).toHaveAttribute('aria-checked', 'true');
+      expect(checkboxRow).toHaveClass('astryx-dropdown-menu-item');
+      expect(checkboxRow).toHaveAttribute('data-size', size);
+      expect(
+        checkboxRow.querySelector('.astryx-checkbox-indicator'),
+      ).toHaveAttribute('data-size', 'sm');
+
+      const actionPadding = rowPaddingBlockDeclarations(actionRow);
+      const checkboxPadding = rowPaddingBlockDeclarations(checkboxRow);
+      const submenuPadding = rowPaddingBlockDeclarations(submenuRow);
+      expect(actionPadding).toEqual([`var(${expectedToken})`]);
+      expect(checkboxPadding).toEqual(actionPadding);
+      expect(submenuPadding).toEqual(actionPadding);
+    },
+  );
 
   it('keeps the checkbox indicator decorative (row is the only announced control)', async () => {
     const user = userEvent.setup();
@@ -289,7 +339,7 @@ describe('DropdownMenuRadioGroup / RadioItem', () => {
     // never has to reach through a wrapper.
     const box = checked.querySelector('.astryx-dropdown-menu-radio');
     expect(box).toHaveClass('astryx-radio-indicator');
-    expect(box).toHaveAttribute('data-size', 'md');
+    expect(box).toHaveAttribute('data-size', 'sm');
     expect(box).toHaveAttribute('data-checked', 'checked');
     expect(
       box?.querySelector('.astryx-radio-indicator-dot'),
@@ -309,6 +359,48 @@ describe('DropdownMenuRadioGroup / RadioItem', () => {
       uncheckedIndicator?.querySelector('.astryx-radio-indicator-dot'),
     ).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['sm', '--spacing-1'],
+    ['md', '--spacing-1-5'],
+    ['lg', '--spacing-2'],
+  ] as const)(
+    'uses the small shared radio marker and matching row padding at every menu size (%s)',
+    async (size, expectedToken) => {
+      const user = userEvent.setup();
+      render(
+        <DropdownMenu button={{label: 'Sort', size}}>
+          <DropdownMenuItem label="Reset" />
+          <DropdownMenuRadioGroup
+            value="newest"
+            onChange={() => {}}
+            label="Sort by">
+            <DropdownMenuRadioItem value="newest" label="Newest" />
+          </DropdownMenuRadioGroup>
+        </DropdownMenu>,
+      );
+      await user.click(screen.getByRole('button', {name: /Sort/}));
+      const actionRow = screen.getByRole('menuitem', {
+        name: 'Reset',
+        hidden: true,
+      });
+      const radioRow = screen.getByRole('menuitemradio', {
+        name: 'Newest',
+        hidden: true,
+      });
+      expect(radioRow).toHaveClass('astryx-dropdown-menu-item');
+      expect(radioRow).toHaveAttribute('data-size', size);
+
+      const marker = radioRow.querySelector('.astryx-dropdown-menu-radio');
+      expect(marker).toHaveClass('astryx-radio-indicator');
+      expect(marker).toHaveAttribute('data-size', 'sm');
+
+      const actionPadding = rowPaddingBlockDeclarations(actionRow);
+      const radioPadding = rowPaddingBlockDeclarations(radioRow);
+      expect(actionPadding).toEqual([`var(${expectedToken})`]);
+      expect(radioPadding).toEqual(actionPadding);
+    },
+  );
 
   it('calls onChange with the selected value', async () => {
     const user = userEvent.setup();

@@ -19,11 +19,10 @@
  * (aria-hidden) — the row owns the role, checked state, and accessible name, so
  * there is no nested native <input> to shim out of the accessibility tree. It
  * picks up the same `checkbox` theming (and any theme replacement) as
- * CheckboxInput. The control size is derived from the menu's item size (a `sm`
- * menu gets the compact control; `md`/`lg` get the standard one) and the marker
- * box swaps to the inline-end of the row on coarse-pointer (touch) devices via
- * CSS `order`, so it lands where selection toggles are conventionally placed on
- * mobile.
+ * CheckboxInput. The marker stays at the `sm` (20px) control size at every menu
+ * size so it fits within the label line and choice rows match action row height.
+ * On coarse-pointer (touch) devices the marker moves to the inline-end via CSS
+ * `order`.
  */
 
 import {
@@ -34,6 +33,7 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {menuRowCornerStyles} from './menuRowCorners.stylex';
+import {menuRowSizeStyles} from './menuRowSize.stylex';
 import {renderIconSlot, type IconType} from '../Icon';
 import {useIndicator} from '../Indicator';
 import {Item} from '../Item';
@@ -90,8 +90,6 @@ const styles = stylex.create({
   },
 });
 
-// Matches the control sizes CheckboxInput uses, so a checkbox reads the same in
-// a menu row as it does in a form.
 export interface DropdownMenuCheckboxItemProps extends Omit<
   BaseProps,
   'onChange' | 'role' | 'aria-checked' | 'tabIndex'
@@ -180,7 +178,6 @@ export function DropdownMenuCheckboxItem({
 }: DropdownMenuCheckboxItemProps) {
   const ctx = useDropdownMenuContext();
   const menuSize = ctx?.menuSize ?? 'md';
-  const controlSize = menuSize === 'sm' ? 'sm' : 'md';
   const CheckboxControl = useIndicator('checkbox');
 
   const handleClick = useCallback(
@@ -215,14 +212,11 @@ export function DropdownMenuCheckboxItem({
       tabIndex={-1}
       onPointerMove={composeEventHandlers(handlePointerMove, onPointerMove)}
       marker={
-        // No wrapper, and no menu-specific theme target: the shared
-        // `astryx-checkbox-indicator` target is already on this element (main
-        // reached the menu checkbox through it too), so the menu adds only its own
-        // placement rules. A wrapper here would have duplicated the
-        // indicator's control size and moved nothing themeable.
+        // Keep the marker at sm (20px) so it stays within the label line and
+        // choice rows match action row height at every menu size.
         <CheckboxControl
           state={value ? 'checked' : 'unchecked'}
-          size={controlSize}
+          size="sm"
           isDisabled={isDisabled}
           xstyle={styles.marker}
         />
@@ -242,6 +236,7 @@ export function DropdownMenuCheckboxItem({
         styles.root,
         menuRowCornerStyles.root,
         menuPressLitRowStyle,
+        menuRowSizeStyles[menuSize],
         isDisabled && styles.disabled,
         xstyle,
       ]}
