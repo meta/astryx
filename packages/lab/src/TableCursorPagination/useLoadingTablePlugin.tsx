@@ -32,25 +32,22 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'center',
   },
-  // The spinner sits outside the flow, so the controls do not move when it
-  // shows.
   anchor: {
-    position: 'relative',
     display: 'inline-flex',
     alignItems: 'center',
   },
-  spinner: {
-    position: 'absolute',
-    insetBlockStart: '50%',
-    transform: 'translateY(-50%)',
+  // The spinner's place stays in the row while idle, so the controls do not
+  // move when it shows and a narrow row holds it. 14px is Spinner's sm box: a
+  // 10px ring with a 2px stroke on each side.
+  spinnerPlace: {
     display: 'inline-flex',
+    alignItems: 'center',
+    minWidth: 14,
   },
-  spinnerAfter: {
-    insetInlineStart: '100%',
+  placeAfter: {
     marginInlineStart: spacingVars['--spacing-2'],
   },
-  spinnerBefore: {
-    insetInlineEnd: '100%',
+  placeBefore: {
     marginInlineEnd: spacingVars['--spacing-2'],
   },
   above: {
@@ -215,6 +212,7 @@ export function useLoadingTablePlugin<T extends Record<string, unknown>>(
         onPageChange(next);
       }
     };
+    const spinner = isLoading ? <Spinner size="sm" aria-hidden="true" /> : null;
     const controls = (side: 'above' | 'below', name: string) => (
       <div
         {...stylex.props(
@@ -223,6 +221,13 @@ export function useLoadingTablePlugin<T extends Record<string, unknown>>(
           styles[align],
         )}>
         <div {...stylex.props(styles.anchor)}>
+          {align !== 'start' && (
+            // Before end-aligned controls it holds the spinner; before
+            // centred ones it stays empty, so they stay centred.
+            <span {...stylex.props(styles.spinnerPlace, styles.placeBefore)}>
+              {align === 'end' && spinner}
+            </span>
+          )}
           <Pagination
             page={page}
             onChange={changePage}
@@ -237,13 +242,9 @@ export function useLoadingTablePlugin<T extends Record<string, unknown>>(
             label={name}
             isDisabled={isLoading}
           />
-          {isLoading && (
-            <span
-              {...stylex.props(
-                styles.spinner,
-                align === 'end' ? styles.spinnerBefore : styles.spinnerAfter,
-              )}>
-              <Spinner size="sm" aria-hidden="true" />
+          {align !== 'end' && (
+            <span {...stylex.props(styles.spinnerPlace, styles.placeAfter)}>
+              {spinner}
             </span>
           )}
         </div>
