@@ -19,7 +19,7 @@ import {
   rulesDeclaredFor,
 } from '../__tests__/pressState';
 import * as stylex from '@stylexjs/stylex';
-import {Slider, type SliderRangeProps, type SliderSingleProps} from './Slider';
+import {Slider} from './Slider';
 import {FormLayout} from '../FormLayout';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
@@ -62,39 +62,6 @@ beforeEach(() => {
 });
 
 /** A thumb's control (the track container), where the pointer handlers live. */
-/**
- * An owner that renders each value Slider reports, so a keyboard step's
- * onChangeEnd sees that value rendered.
- */
-function OwnedSlider(props: SliderSingleProps) {
-  const [value, setValue] = useState(props.value);
-  return (
-    <Slider
-      {...props}
-      value={value}
-      onChange={next => {
-        setValue(next);
-        props.onChange?.(next);
-      }}
-    />
-  );
-}
-
-/** OwnedSlider for a range. */
-function OwnedRangeSlider(props: SliderRangeProps) {
-  const [value, setValue] = useState(props.value);
-  return (
-    <Slider
-      {...props}
-      value={value}
-      onChange={next => {
-        setValue(next);
-        props.onChange?.(next);
-      }}
-    />
-  );
-}
-
 function controlOf(thumb: HTMLElement): HTMLElement {
   const control = thumb.closest<HTMLElement>('.astryx-slider-control');
   if (control == null) {
@@ -644,7 +611,7 @@ describe('Slider', () => {
     const handleChange = vi.fn();
     const handleChangeEnd = vi.fn();
     render(
-      <OwnedSlider
+      <Slider
         label="Volume"
         value={50}
         step={5}
@@ -668,7 +635,7 @@ describe('Slider', () => {
     const handleChange = vi.fn();
     const handleChangeEnd = vi.fn();
     render(
-      <OwnedSlider
+      <Slider
         label="Opacity"
         value={0.2}
         min={0}
@@ -693,7 +660,7 @@ describe('Slider', () => {
     const handleChange = vi.fn();
     const handleChangeEnd = vi.fn();
     render(
-      <OwnedRangeSlider
+      <Slider
         label="Range"
         value={[0.2, 0.6] as [number, number]}
         min={0}
@@ -719,7 +686,7 @@ describe('Slider', () => {
     const onChangeEnd = vi.fn();
     // From min 1 with step 3 the grid is 1, 4, …, 100; max 101 is off it.
     render(
-      <OwnedSlider
+      <Slider
         label="Zoom"
         min={1}
         max={101}
@@ -780,7 +747,7 @@ describe('Slider', () => {
     const user = userEvent.setup();
     const handleChangeEnd = vi.fn();
     render(
-      <OwnedSlider
+      <Slider
         label="Volume"
         value={50}
         min={0}
@@ -801,7 +768,7 @@ describe('Slider', () => {
     const user = userEvent.setup();
     const handleChangeEnd = vi.fn();
     render(
-      <OwnedRangeSlider
+      <Slider
         label="Range"
         value={[20, 80] as [number, number]}
         min={0}
@@ -2422,26 +2389,7 @@ describe('Slider text value', () => {
   });
 });
 
-describe('onChangeEnd reports the value the owner renders', () => {
-  function ClampingSlider({
-    keep,
-    onChangeEnd,
-  }: {
-    keep: (value: number) => number;
-    onChangeEnd: (value: number) => void;
-  }) {
-    const [value, setValue] = useState(50);
-    return (
-      <Slider
-        label="Volume"
-        value={value}
-        valueDisplay="none"
-        onChange={next => setValue(keep(next))}
-        onChangeEnd={onChangeEnd}
-      />
-    );
-  }
-
+describe('onChangeEnd after a pointer release', () => {
   /** The control, measured as 200 px wide: value = (x - 10) / 1.8. */
   function measuredTrack(thumb: HTMLElement): HTMLElement {
     const track = controlOf(thumb);
@@ -2459,34 +2407,21 @@ describe('onChangeEnd reports the value the owner renders', () => {
     return track;
   }
 
-  it('reports the clamped value after a keyboard step', async () => {
-    const user = userEvent.setup();
+  it('reports the value the owner renders when it clamps the drag', () => {
     const onChangeEnd = vi.fn();
-    render(
-      <ClampingSlider keep={v => Math.min(v, 50)} onChangeEnd={onChangeEnd} />,
-    );
-    screen.getByRole('slider').focus();
-    await user.keyboard('{ArrowRight}');
-    expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '50');
-    expect(onChangeEnd).toHaveBeenCalledOnce();
-    expect(onChangeEnd).toHaveBeenCalledWith(50);
-  });
-
-  it('reports the kept value when the owner rejects a keyboard step', async () => {
-    const user = userEvent.setup();
-    const onChangeEnd = vi.fn();
-    render(<ClampingSlider keep={() => 50} onChangeEnd={onChangeEnd} />);
-    screen.getByRole('slider').focus();
-    await user.keyboard('{End}');
-    expect(onChangeEnd).toHaveBeenCalledOnce();
-    expect(onChangeEnd).toHaveBeenCalledWith(50);
-  });
-
-  it('reports the clamped value once when a pointer drag is released', () => {
-    const onChangeEnd = vi.fn();
-    render(
-      <ClampingSlider keep={v => Math.min(v, 60)} onChangeEnd={onChangeEnd} />,
-    );
+    function ClampingSlider() {
+      const [value, setValue] = useState(50);
+      return (
+        <Slider
+          label="Volume"
+          value={value}
+          valueDisplay="none"
+          onChange={next => setValue(Math.min(next, 60))}
+          onChangeEnd={onChangeEnd}
+        />
+      );
+    }
+    render(<ClampingSlider />);
     const thumb = screen.getByRole('slider');
     const track = measuredTrack(thumb);
     fireEvent.pointerDown(track, {clientX: 100, clientY: 10, pointerId: 1});
@@ -2496,28 +2431,6 @@ describe('onChangeEnd reports the value the owner renders', () => {
     expect(thumb).toHaveAttribute('aria-valuenow', '60');
     expect(onChangeEnd).toHaveBeenCalledOnce();
     expect(onChangeEnd).toHaveBeenCalledWith(60);
-  });
-
-  it('reports both rendered values of a range', async () => {
-    const user = userEvent.setup();
-    const onChangeEnd = vi.fn();
-    function ClampingRange() {
-      const [value, setValue] = useState<[number, number]>([20, 70]);
-      return (
-        <Slider
-          label="Price"
-          value={value}
-          valueDisplay="none"
-          onChange={([low, high]) => setValue([low, Math.min(high, 80)])}
-          onChangeEnd={onChangeEnd}
-        />
-      );
-    }
-    render(<ClampingRange />);
-    screen.getAllByRole('slider')[1].focus();
-    await user.keyboard('{End}');
-    expect(onChangeEnd).toHaveBeenCalledOnce();
-    expect(onChangeEnd).toHaveBeenCalledWith([20, 80]);
   });
 });
 

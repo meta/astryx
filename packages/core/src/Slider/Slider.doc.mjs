@@ -115,13 +115,13 @@ export const docs = {
       name: 'onChange',
       type: '(value: number) => void | (value: [number, number]) => void',
       description:
-        'Callback fired as the value changes: through a pointer drag and a finger’s coast, on a track press, and on each keyboard step.',
+        'Callback fired on each value step: through a pointer drag and a finger’s coast, on a track press, and on each keyboard step.',
     },
     {
       name: 'onChangeEnd',
       type: '(value: number) => void | (value: [number, number]) => void',
       description:
-        'Callback fired once when an interaction ends: a pointer release or cancel (after a finger’s coast settles) or a completed keyboard step. It carries the value the slider renders after your `onChange` response, so a value you clamp or reject is not reported.',
+        'Callback fired once when an interaction ends: a pointer release or cancel (after a finger’s coast settles) or a completed keyboard step.',
     },
     {
       name: 'min',
@@ -352,13 +352,13 @@ export const docsZh = {
       name: 'onChange',
       type: '(value: number) => void | (value: [number, number]) => void',
       description:
-        '值变化时触发的回调：在指针拖拽和手指惯性滑动过程中、按下轨道时，以及每次键盘步进时。',
+        '每次值步进时触发的回调：在指针拖拽和手指惯性滑动过程中、按下轨道时，以及每次键盘步进时。',
     },
     {
       name: 'onChangeEnd',
       type: '(value: number) => void | (value: [number, number]) => void',
       description:
-        '交互结束时触发一次的回调：指针释放或取消时（手指的惯性滑动停止之后），或一次键盘步进完成时。它携带滑块在你的 `onChange` 响应之后渲染的值，因此你限制或拒绝的值不会被报告。',
+        '交互结束时触发一次的回调：指针释放或取消时（手指的惯性滑动停止之后），或一次键盘步进完成时。',
     },
     {
       name: 'min',
@@ -423,7 +423,7 @@ export const docsZh = {
       name: 'disabledMessage',
       type: 'string',
       description:
-        '说明滑块被禁用的原因。与 isDisabled 一起使用时，在悬停和键盘聚焦时以提示显示该文本，并用它描述滑块。无论是否设置，禁用的滑块都通过 aria-disabled 保持可聚焦，值的更改仍被阻止。请使用此属性，而不要用 Tooltip 包裹禁用的 Slider：禁用的控件会吞掉外部 Tooltip 所需的悬停事件。',
+        '说明滑块被禁用的原因。与 isDisabled 一起使用时，在悬停和键盘聚焦时以提示显示该文本，并用它描述滑块。无论是否设置 disabledMessage，禁用的滑块都通过 aria-disabled 保持可聚焦，值的更改仍被阻止。请使用此属性，而不要用 Tooltip 包裹禁用的 Slider：禁用的控件会吞掉外部 Tooltip 所需的悬停事件。',
     },
     {
       name: 'isOptional',
@@ -598,9 +598,9 @@ export const docsDense = {
     value:
       'Current value; number for single thumb, [number, number] for range.',
     onChange:
-      'Fired as the value changes: drag, finger coast, track press, each key step.',
+      'Fired on each value step: drag, finger coast, track press, key step.',
     onChangeEnd:
-      'Fired once when an interaction ends (release after any finger coast, or a key step), with the value rendered after your onChange.',
+      'Fired once when an interaction ends: release (after any finger coast) or a key step.',
     min: 'Minimum value.',
     max: 'Maximum value.',
     step: 'Step increment.',

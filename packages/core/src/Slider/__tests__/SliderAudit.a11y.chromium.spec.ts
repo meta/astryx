@@ -126,7 +126,10 @@ async function checkAxe(page: Page, check: Check) {
   return {violations, passes: results.passes.length};
 }
 
-/** A thumb's ARIA, box, focus state, paint and the contrast it relies on. */
+/**
+ * A thumb's ARIA, box, focus state, paint, and its contrast against the
+ * unfilled track and the surface behind the slider.
+ */
 async function readThumb(thumb: Locator) {
   return thumb.evaluate(element => {
     const parse = (value: string) => {
@@ -246,8 +249,15 @@ function checkContrast(check: Check, thumb: Thumb, what: string) {
   );
 }
 
+/** Moves focus off whatever holds it, so Tab starts at the document. */
+async function blurActive(page: Page) {
+  await page.evaluate(() =>
+    (document.activeElement as HTMLElement | null)?.blur(),
+  );
+}
+
 async function tabTo(page: Page, target: Locator) {
-  await page.locator('body').focus();
+  await blurActive(page);
   for (let step = 0; step < 20; step++) {
     await page.keyboard.press('Tab');
     if (await target.evaluate(node => node === document.activeElement)) {
@@ -273,6 +283,18 @@ async function visibleTooltip(page: Page) {
       ? null
       : {id: tooltip.id, text: (tooltip.textContent ?? '').trim()};
   });
+}
+
+/** The first visible tooltip within two seconds, or null. */
+async function waitForTooltip(page: Page) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const tip = await visibleTooltip(page);
+    if (tip != null) {
+      return tip;
+    }
+    await page.waitForTimeout(100);
+  }
+  return null;
 }
 
 const cases: AuditCase[] = [];
@@ -312,6 +334,7 @@ add('single', async (page, check, frame) => {
   await frame('rest', {thumb: rest, axe});
 
   const box = await thumb.boundingBox();
+  check(box != null, 'no thumb box');
   if (box != null) {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await settle(page);
@@ -332,7 +355,7 @@ add('single', async (page, check, frame) => {
       Number.parseFloat(focus.outline.width) >= 2,
     `focus outline ${focus.outline.style} ${focus.outline.width}`,
   );
-  const tip = await visibleTooltip(page);
+  const tip = await waitForTooltip(page);
   check(tip?.text === '50', `value tooltip ${JSON.stringify(tip)}`);
   await frame('focus', {thumb: focus, tooltip: tip});
 });
@@ -472,8 +495,9 @@ add('disabled', async (page, check, frame) => {
   await page.keyboard.press('End');
   const keyed = await readThumb(thumb);
   check(keyed.valueNow === '50', `a key moved the value ${keyed.valueNow}`);
-  await page.locator('body').focus();
+  await blurActive(page);
   const box = await thumb.boundingBox();
+  check(box != null, 'no thumb box');
   if (box != null) {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await settle(page);
@@ -492,7 +516,7 @@ add('reason', async (page, check, frame) => {
   const thumb = page.getByRole('slider', {name: 'Volume'});
   check(await tabTo(page, thumb), 'Tab never reached the disabled thumb');
   await settle(page);
-  const tip = await visibleTooltip(page);
+  const tip = await waitForTooltip(page);
   const focus = await readThumb(thumb);
   check(
     tip?.text === 'Volume is locked while sharing your screen',
@@ -585,6 +609,12 @@ add(
     const rest = await readThumb(thumb);
     checkThumb(check, rest, 'thumb');
     checkContrast(check, rest, 'Butter rest');
+    // The Neutral theme's accent thumb (light, dark). Storybook falls back to
+    // Neutral for an unknown theme.
+    check(
+      !['rgb(27, 27, 27)', 'rgb(241, 241, 241)'].includes(rest.background),
+      `the thumb paints ${rest.background}, not Butter's accent`,
+    );
     const targets = await page.evaluate(() =>
       [
         'astryx-slider',

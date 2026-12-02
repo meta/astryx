@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] Slider: after a keyboard step, `onChangeEnd` now reports the value the slider renders after your `onChange` response, as a pointer release already did, so a value you clamp or reject is no longer reported. The `onChange`, `onChangeEnd` and `disabledMessage` docs now say when each callback fires and that a disabled thumb stays focusable with or without a reason, and the Chinese docs list `width`.
+[docs] Slider: the `onChange` and `onChangeEnd` docs say when each callback fires, including keyboard steps and track presses; the `disabledMessage` docs say a disabled thumb stays focusable with or without a reason; the Chinese docs list `width` and translate `disabledMessage`, and the dense docs describe both.
 
 @cixzhang
