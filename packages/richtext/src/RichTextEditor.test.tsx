@@ -79,15 +79,15 @@ const h = {hidden: true} as const;
 
 // jsdom's Range does not implement getBoundingClientRect, which Lexical
 // calls (via scroll-into-view) whenever it reconciles a selection while the
-// editor is focused. Guarded stub shared by every describe that focuses the
-// editor (Tab escape, imperative ref toggles).
-function stubRangeRects() {
-  beforeAll(() => {
-    if (typeof Range.prototype.getBoundingClientRect !== 'function') {
-      Range.prototype.getBoundingClientRect = () => new DOMRect();
-    }
-  });
-}
+// editor is focused. Many cases focus the editor, some only through a
+// dialog that returns focus on close, so the stub covers the whole file.
+// The file's jsdom environment ends with the file, so the stub does not
+// leak.
+beforeAll(() => {
+  if (typeof Range.prototype.getBoundingClientRect !== 'function') {
+    Range.prototype.getBoundingClientRect = () => new DOMRect();
+  }
+});
 
 // Small plugin that captures the editor instance so tests can drive real
 // Lexical updates (jsdom does not implement contenteditable editing).
@@ -918,8 +918,6 @@ describe('RichTextEditor', () => {
 
 describe('RichTextEditor Tab keyboard trap escape (WCAG 2.1.2)', () => {
   const DEFAULT_HINT = 'Press Escape then Tab to move focus out of the editor.';
-
-  stubRangeRects();
 
   /**
    * Renders the editor followed by a button, focuses the contenteditable and
@@ -2382,8 +2380,6 @@ describe('isReadOnly + isDisabled combined', () => {
 });
 
 describe('imperative ref across editable prop toggles', () => {
-  stubRangeRects();
-
   it('unlocks focus() once isDisabled is removed', async () => {
     const ref = createRef<RichTextEditorRef>();
     const {rerender} = render(
