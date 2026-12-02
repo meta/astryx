@@ -3,9 +3,12 @@
 /**
  * @file Small assertion kit for task probes.
  * @input a Playwright page
- * @output named steps; the first failed step ends the probe
+ * @output named steps; the first failed step ends the probe, and its error is
+ *   kept without Playwright's call log
  * @position Imported by eval/tasks/<set>/<id>.probe.mjs and lib/grade.mjs
  */
+
+import {safeFetchError} from '../../../../.github/scripts/lib/fetch-error.js';
 
 const STEP_TIMEOUT_MS = 5000;
 const KEY_HOLD_MS = 80;
@@ -116,7 +119,7 @@ export async function runSteps(steps) {
       results.push({
         name,
         passed: false,
-        error: error instanceof Error ? error.message : String(error),
+        error: safeFetchError(error).message,
       });
       return {passed: false, steps: results};
     }

@@ -17,7 +17,9 @@
  * A file whose assertions read drawn components or pictures calls
  * `realRenders(true)` at its top (the setup file sets every file back to
  * the default before it starts). `THEME_EDIT_REAL_RENDERS=1` (or
- * `THEME_EDIT_SLOW=1`) draws for real everywhere.
+ * `THEME_EDIT_SLOW=1`) draws for real everywhere. Its picture cases call
+ * {@link needPictures}: a machine with no browser skips them, and CI fails
+ * them.
  *
  * @position test-utils — used by vitest.setup.node.mjs and the theme-edit
  *   test files
@@ -64,6 +66,70 @@ export function resetRenders() {
  */
 export function realRenders(on) {
   state().real = on || REAL_EVERYWHERE;
+}
+
+/**
+ * The reasons a picture command gives when no usable browser took the
+ * picture: none was found, one could not start or take it, one did not
+ * finish in time, a browser had no temp folder to start in, or the run was
+ * stopped. Each is the pieces of its text, in order.
+ * @type {ReadonlyArray<string[]>}
+ */
+const NO_USABLE_BROWSER = [
+  ['No picture was taken'],
+  ['No browser was found to take the picture'],
+  [' could not take it: '],
+  [' did not finish within ', ' seconds, so it was stopped'],
+  ['no browser was started: '],
+  ['the pictures were stopped ('],
+];
+
+/** The start of a note about a picture that a second browser took. */
+const TAKEN_BY_ANOTHER = 'the picture was taken with ';
+
+/**
+ * Whether `text` holds `pieces` in order.
+ * @param {string} text
+ * @param {string[]} pieces
+ */
+const holds = (text, pieces) => {
+  let at = 0;
+  for (const piece of pieces) {
+    const found = text.indexOf(piece, at);
+    if (found < 0) return false;
+    at = found + piece.length;
+  }
+  return true;
+};
+
+/**
+ * Skip a case that needs pictures when its result says that no usable
+ * browser took a picture, and say why. A theme editor result says so in its
+ * picture problem or in a note (such as the size an added border makes,
+ * which a browser measures). A picture result from `screenshot` or
+ * `screenshots` says so in its reason. A note about a picture that a second
+ * browser took does not count. Where a picture was taken, the case runs. On
+ * CI it never skips: a case that gets no picture there fails, with the
+ * reason.
+ * @param {any} r a theme editor result, or a picture result
+ * @param {import('vitest').TestContext} ctx
+ */
+export function needPictures(r, ctx) {
+  const fromEditor = 'data' in r;
+  if (fromEditor ? r.data.pictures?.length : r.ok) return;
+  const texts = fromEditor
+    ? [r.data.pictureProblem, ...(r.data.notes ?? [])]
+    : [r.reason];
+  const why = texts.find(
+    (/** @type {string | null | undefined} */ text) =>
+      !(text ?? '').startsWith(TAKEN_BY_ANOTHER) &&
+      NO_USABLE_BROWSER.some(pieces => holds(text ?? '', pieces)),
+  );
+  if (!why) return;
+  if (process.env.CI)
+    throw new Error(`No picture on CI, where picture cases run: ${why}`);
+  console.warn(`skipped: ${why}`);
+  ctx.skip();
 }
 
 /**
