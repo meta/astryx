@@ -30,7 +30,7 @@ has a story. (Not full stable/a11y bar — that's later.)
 | `referenceLine`    | Annotation line/band at fixed x or y                  | Minor polish   | Label clamp fixed; needs solo stories; `x` only on linear scale                                             |
 | `dotGL`            | WebGL scatter (large N)                               | Minor polish   | Works; hex-only color (not palette/token integrated)                                                        |
 | `streamGL`         | WebGL streaming line (imperative push)                | Minor polish   | Renders now with a domain window; niche; needs a documented usage pattern                                   |
-| `dotGLInteractive` | WebGL scatter + GPU-picking hover                     | **Needs work** | Hover interaction never exercised by a story / unverified                                                   |
+| `dotGLInteractive` | WebGL scatter; hover through `ChartTooltip`           | **Needs work** | No hover of its own; its story plays point-mode hover in `ChartTooltip`                                     |
 | `heatmapGL`        | WebGL 2D heatmap                                      | **Needs work** | Builds its own categorical y-scale (breaks the shared-scale rule); top-row clip; hex ramp isn't token-aware |
 
 ## Chrome (6)
@@ -80,7 +80,7 @@ To actually ship this slice, the remaining work is small:
 ## Fast-follows (after the first slice)
 
 - `heatmapGL` categorical-y shared-scale fix (the architectural exception).
-- `dotGLInteractive` hover story + verification.
+- `dotGLInteractive` point-mode hover verification beyond its story.
 - Mode-aware translucent fills so bands/error bars read in dark mode.
 - Tooltip value semantics for candlestick (OHLC) / streamGL / GL marks.
 - `dotGL` palette/token color integration.
