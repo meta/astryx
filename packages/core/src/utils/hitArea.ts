@@ -192,9 +192,7 @@ export const INTERACTIVE_SELECTOR = [
   'label[for]',
   'audio[controls]',
   'video[controls]',
-  '[contenteditable=""]',
-  '[contenteditable="true"]',
-  '[contenteditable="plaintext-only"]',
+  '[contenteditable]:not([contenteditable="false"])',
   '[role="button"]',
   '[role="link"]',
   '[role="checkbox"]',
@@ -216,6 +214,15 @@ export const INTERACTIVE_SELECTOR = [
   '[role="columnheader"]',
   '[role="rowheader"]',
   '[role="scrollbar"]',
+  // The composite widget roles. One that holds the band's control is its own.
+  '[role="grid"]',
+  '[role="listbox"]',
+  '[role="menu"]',
+  '[role="menubar"]',
+  '[role="radiogroup"]',
+  '[role="tablist"]',
+  '[role="tree"]',
+  '[role="treegrid"]',
   // Any tabindex, so a roving item outside the tab order (-1) matches.
   '[tabindex]',
   // A pressable surface, such as a List row with a click handler.

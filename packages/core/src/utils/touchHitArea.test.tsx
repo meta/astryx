@@ -628,6 +628,11 @@ describe('at a tap', () => {
     ['a column header', <div id="b" role="columnheader" />],
     ['a row header', <div id="b" role="rowheader" />],
     ['a focusable separator', <div id="b" role="separator" tabIndex={-1} />],
+    ['a listbox', <div id="b" role="listbox" />],
+    [
+      'an editor whose contenteditable is in capitals',
+      <div id="b" contentEditable={'TRUE' as 'true'} />,
+    ],
   ])('a tap on %s under the band', (_name, neighbour) => {
     it("goes to that target, not to the band's control", () => {
       const onA = vi.fn();
