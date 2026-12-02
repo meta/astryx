@@ -621,6 +621,13 @@ describe('at a tap', () => {
     ['a plain-text editor', <div id="b" contentEditable="plaintext-only" />],
     ['a grid cell', <div id="b" role="gridcell" />],
     ['a scrollbar', <div id="b" role="scrollbar" aria-valuenow={0} />],
+    [
+      'a treegrid row out of the tab order',
+      <div id="b" role="row" tabIndex={-1} />,
+    ],
+    ['a column header', <div id="b" role="columnheader" />],
+    ['a row header', <div id="b" role="rowheader" />],
+    ['a focusable separator', <div id="b" role="separator" tabIndex={-1} />],
   ])('a tap on %s under the band', (_name, neighbour) => {
     it("goes to that target, not to the band's control", () => {
       const onA = vi.fn();
@@ -708,6 +715,26 @@ describe('at a tap', () => {
       expect(isGivenAway).toBe(true);
       expect(onA).not.toHaveBeenCalled();
       expect(onB).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives the tap to an SVG link that has only xlink:href', () => {
+      const onB = vi.fn();
+      const {isGivenAway, onA} = tapBeside(
+        <svg
+          dangerouslySetInnerHTML={{
+            __html: '<a id="b" xlink:href="#b"><text>Details</text></a>',
+          }}
+        />,
+        b => b.addEventListener('click', onB),
+      );
+      expect(isGivenAway).toBe(true);
+      expect(onA).not.toHaveBeenCalled();
+      expect(onB).toHaveBeenCalledTimes(1);
+    });
+
+    it('focuses a target that is out of the tab order when it gives it the tap', () => {
+      tapBeside(<div id="b" role="tab" tabIndex={-1} />);
+      expect(document.activeElement?.id).toBe('b');
     });
 
     it('lets the control act beside a neighbour in an inert subtree', () => {

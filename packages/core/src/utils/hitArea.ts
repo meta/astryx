@@ -181,7 +181,8 @@ export function resolveHitTarget(
 
 /** What a touch can land on: the neighbours a hit area must not take from. */
 export const INTERACTIVE_SELECTOR = [
-  'a[href]',
+  // Any namespace, so an SVG link with only `xlink:href` matches.
+  'a[*|href]',
   'area[href]',
   'button',
   'input:not([type="hidden"])',
@@ -211,8 +212,12 @@ export const INTERACTIVE_SELECTOR = [
   '[role="option"]',
   '[role="slider"]',
   '[role="gridcell"]',
+  '[role="row"]',
+  '[role="columnheader"]',
+  '[role="rowheader"]',
   '[role="scrollbar"]',
-  '[tabindex]:not([tabindex="-1"])',
+  // Any tabindex, so a roving item outside the tab order (-1) matches.
+  '[tabindex]',
   // A pressable surface, such as a List row with a click handler.
   '[data-astryx-pressable]',
 ].join(',');

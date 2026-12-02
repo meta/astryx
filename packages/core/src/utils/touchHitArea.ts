@@ -85,10 +85,11 @@ function entryOf(frame: Element, x: number, y: number): Element {
 }
 
 /**
- * Whether a tap can reach `element`. A tap on a target that no tap reaches,
- * such as a disabled or inert neighbour, stays with the band's control, so the
- * band never swallows it. Opacity does not count: a control drawn at opacity
- * 0, such as a native input over its own drawn box, takes the tap.
+ * Whether a tap can reach `element`. A target that no tap reaches, such as a
+ * disabled or inert neighbour, never takes the band's tap, so the band does
+ * not swallow a tap in empty space beside it. Opacity does not count: a
+ * control drawn at opacity 0, such as a native input over its own drawn box,
+ * takes the tap.
  */
 function takesTaps(element: Element): boolean {
   if (element.matches(':disabled') || element.closest('[inert]') != null) {
@@ -128,8 +129,9 @@ function takesTaps(element: Element): boolean {
  * Where a tap on `host`'s band at (x, y) goes, or null for the host: a visible
  * box under the finger, else the nearest box in empty space, of a target that
  * takes taps. False when the finger is on the visible box of a natively
- * disabled control: that tap does nothing, as it does without the band. It sees only what the browser hit-tests, so a control
- * with `pointer-events: none` is not seen. It reads boxes
+ * disabled control: that tap does nothing, as it does without the band. It
+ * sees only what the browser hit-tests, so a control with
+ * `pointer-events: none` is not seen. It reads boxes
  * only when the finger is outside the host's, up to the host's own container
  * (what paints below, such as the page under a layer, is not beside it), in
  * one layout flush. A group that takes its members' presses asks it first.
@@ -196,7 +198,11 @@ const PICKER =
  * none, and a picker opens.
  */
 function activate(target: HTMLElement | SVGElement): void {
-  if (target.tabIndex >= 0 || (target as HTMLElement).isContentEditable) {
+  if (
+    target.tabIndex >= 0 ||
+    target.hasAttribute('tabindex') ||
+    (target as HTMLElement).isContentEditable
+  ) {
     target.focus({preventScroll: true});
   }
   if (typeof (target as HTMLElement).click === 'function') {
