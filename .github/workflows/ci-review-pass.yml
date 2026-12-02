@@ -15,11 +15,11 @@
 # ends after a review, and every quarter hour for a start it missed. A fork's
 # review event gets a read-only token that cannot start a run; Review signal's
 # end gives this workflow a write token for that review, so a fork's review
-# event does not run the job. A comment or a change request approves nothing, so
-# it does not run the job either; a gate that settles at that moment is seen when
-# Review signal or the next CI run ends. A draft has no run to start: its first
-# run after it is marked ready ends, and this workflow looks then. Its helper
-# comes from main, never from the pull
+# event does not run the job. A comment, a change request or a review of a draft
+# does not run the job either; this workflow looks again when Review signal ends
+# after that review, when the next CI run ends (a draft's first run after it is
+# marked ready), and on the quarter-hour sweep. Its helper comes from main, never
+# from the pull
 # request; on a review event GitHub takes this script from the pull request's
 # own copy of this file.
 name: CI review pass

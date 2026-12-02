@@ -720,9 +720,9 @@ describe('the workflow', () => {
     expect(runsFor(reviewEvent())).toBe(true);
     // An approval of an older commit still runs: another approval may already pass at the head.
     expect(runsFor(reviewEvent({commit: 'older1'}))).toBe(true);
-    // A draft has no run to start; the run after it is marked ready ends, and the job runs then.
+    // A draft's review is seen again when Review signal ends after it, and when its run after it is marked ready ends.
     expect(runsFor(reviewEvent({draft: true}))).toBe(false);
-    // A comment or a change request approves nothing; Review signal's end sees a gate that settles then.
+    // A comment or a change request is seen again when Review signal ends after it, or the next run ends.
     expect(runsFor(reviewEvent({state: 'commented'}))).toBe(false);
     expect(runsFor(reviewEvent({state: 'dismissed'}))).toBe(false);
     expect(runsFor(reviewEvent({state: 'changes_requested'}))).toBe(false);
