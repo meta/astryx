@@ -2,11 +2,14 @@
 
 'use client';
 
-import {createContext, useContext} from 'react';
-import type {ChartContext} from './types';
+import {useContext} from 'react';
+import {createSharedContext} from '@astryxdesign/core/internal/shared-context';
+import type {ChartContext, SeriesDef} from './types';
 import type {ValueTextContext} from './valueText';
 
-const Ctx = createContext<ChartContext | null>(null);
+// Each context is registered under a versioned name, so a swizzled copy of
+// Chart or ChartTooltip and the package reach each other's providers.
+const Ctx = createSharedContext<ChartContext | null>('ChartContext', 1, null);
 Ctx.displayName = 'ChartContext';
 export const ChartProvider = Ctx.Provider;
 
@@ -23,7 +26,37 @@ export function useChart(): ChartContext {
  * text. ChartTooltip reads it, so the tooltip and the hidden data table of
  * one chart format with the same context. Package-private.
  */
-export const ChartValueTextContext = createContext<ValueTextContext | null>(
-  null,
-);
+export const ChartValueTextContext =
+  createSharedContext<ValueTextContext | null>(
+    'ChartValueTextContext',
+    1,
+    null,
+  );
 ChartValueTextContext.displayName = 'ChartValueTextContext';
+
+/** The input behind the pointer move Chart is dispatching. */
+export interface ChartPointerInput {
+  readonly pointerType: string;
+  readonly buttons: number;
+  /** 0 while a pen hovers; above 0 while its tip touches the surface. */
+  readonly pressure: number;
+}
+
+export interface ChartPointModeValue {
+  /** The chart's own series, which decide whether the tooltip picks one dot. */
+  readonly series: readonly SeriesDef[];
+  /** Written by Chart before each dispatch; read by ChartTooltip's handler. */
+  readonly inputRef: {current: ChartPointerInput | null};
+}
+
+/**
+ * What point mode needs from Chart beyond the public context: the chart's own
+ * series and the input type of each move. Package-private.
+ */
+export const ChartPointModeContext =
+  createSharedContext<ChartPointModeValue | null>(
+    'ChartPointModeContext',
+    1,
+    null,
+  );
+ChartPointModeContext.displayName = 'ChartPointModeContext';

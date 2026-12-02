@@ -128,13 +128,22 @@ describe('cross-module identity in module scope (spec:AST-110 FR3)', () => {
     expect(repeated, 'shared slots named twice').toEqual([]);
   });
 
-  it('lists the slots Charts names through its own helpers', () => {
+  it('lists the slots Charts names', () => {
     const charts = sharedSlots().filter(slot =>
       slot.file.startsWith('packages/charts/'),
     );
     expect(charts.map(slot => [slot.file, slot.slot])).toEqual(
       expect.arrayContaining([
         ['packages/charts/src/pointPick.ts', 'charts/point-pick/registry/v1'],
+        ['packages/charts/src/ChartContext.ts', 'context/ChartContext/v1'],
+        [
+          'packages/charts/src/ChartContext.ts',
+          'context/ChartValueTextContext/v1',
+        ],
+        [
+          'packages/charts/src/ChartContext.ts',
+          'context/ChartPointModeContext/v1',
+        ],
       ]),
     );
   });

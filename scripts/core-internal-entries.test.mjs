@@ -6,7 +6,8 @@
  * @output Pins who may import Core's internal entries
  *   (`@astryxdesign/core/internal/*`, spec:AST-017 FR21,
  *   architecture:react-component-runtime INV13): Core and Lab, and Charts
- *   only its calendar entry, through the shared
+ *   only its calendar, shared-context and committed-ref entries, through the
+ *   shared
  *   `@astryx/no-core-internal-import` rule
  * @position Node test over the lint config, so it needs no build; the rule's
  *   own cases live beside it in internal/eslint-plugin-astryx
@@ -25,6 +26,8 @@ const tseslint = require('typescript-eslint');
 const eslint = new ESLint({cwd: REPO});
 const RULE = '@astryx/no-core-internal-import';
 const CALENDAR = '@astryxdesign/core/internal/calendar-system';
+const SHARED_CONTEXT = '@astryxdesign/core/internal/shared-context';
+const COMMITTED_REF = '@astryxdesign/core/internal/committed-ref';
 
 /** The rule's setting as the repository's config resolves it for `file`. */
 async function settingAt(file) {
@@ -65,13 +68,18 @@ describe('core internal entries in lint', () => {
     expect(await settingAt('apps/docsite/src/Example.tsx')).toEqual([2]);
   });
 
-  it('are refused in Charts, except the calendar entry', async () => {
+  it('are refused in Charts, except its calendar, shared-context and committed-ref entries', async () => {
     const file = 'packages/charts/src/Example.tsx';
-    expect(await settingAt(file)).toEqual([2, {allow: [CALENDAR]}]);
+    expect(await settingAt(file)).toEqual([
+      2,
+      {allow: [CALENDAR, SHARED_CONTEXT, COMMITTED_REF]},
+    ]);
     const reported = await reportedAt(
       file,
       [
         `import {useCalendarSystem} from '${CALENDAR}';`,
+        `import {createSharedContext} from '${SHARED_CONTEXT}';`,
+        `import {useCommittedRef} from '${COMMITTED_REF}';`,
         `import {useReorderSession} from '@astryxdesign/core/internal/reorder';`,
         `import {touch} from '@astryxdesign/core/internal/touch';`,
         `import {spring} from '@astryxdesign/core/motion';`,

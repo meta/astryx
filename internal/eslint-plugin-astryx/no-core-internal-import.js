@@ -8,7 +8,9 @@
  * ignores still leave some scripts unlinted), so only Core and Lab may import
  * them, apart from the subpaths an `allow` option names. Each `allow` entry
  * is one exact internal subpath; the repo config gives packages/charts
- * `@astryxdesign/core/internal/calendar-system` and no other.
+ * `@astryxdesign/core/internal/calendar-system`,
+ * `@astryxdesign/core/internal/shared-context` and
+ * `@astryxdesign/core/internal/committed-ref`, and no other.
  *
  * Reported, by `import`, `export … from`, `import()`, `require()` and
  * `typeof import()` (a dynamic import or require named by a string or by a
