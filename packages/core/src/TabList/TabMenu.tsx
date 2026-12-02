@@ -29,8 +29,6 @@ import {
   easeVars,
   fontWeightVars,
   typeScaleVars,
-  focusVars,
-  borderVars,
 } from '../theme/tokens.stylex';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
@@ -42,6 +40,7 @@ import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
 import {useTabListContext} from './TabListContext';
 import type {TabListSize} from './TabListContext';
 import {tabScope} from './tab.markers.stylex';
+import {tabEdgeStyles} from './tab.edge.stylex';
 import {composeEventHandlers, mergeProps} from '../utils';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import type {BaseProps} from '../BaseProps';
@@ -77,20 +76,6 @@ export interface TabMenuProps extends Omit<
 // Styles
 // =============================================================================
 
-// The inline margin that corrects an edge stop for its own inset. The strip
-// pads back by the host inset less the default inset (TabList.tsx), so a stop
-// with another inset moves by the difference. The values are functions, so a
-// bundle drops them once StyleX has compiled the styles.
-const edgeStop = (side: 'start' | 'end') =>
-  `calc(max(var(--_tab-host-inset-${side}) - var(--_tab-inset-inline), 0px) - max(var(--_tab-host-inset-${side}) - ${spacingVars['--spacing-3']}, 0px))`;
-// Under `outset`, an edge stop's ring stays inside the host's padding edge.
-// It gets the room before that edge, less the ring width and one border
-// width. A host such as Card counts its border in its padding and clips
-// inside it. With no reach, the last term keeps the default offset, so
-// `padded` and `bleed` keep their ring.
-const ringOffset = (side: 'start' | 'end') =>
-  `min(${focusVars['--focus-outline-offset']}, calc(max(var(--_tab-reach-${side}) - var(--_tab-inset-inline), 0px) - ${focusVars['--focus-outline-width']} - ${borderVars['--border-width']} + max(0px, 1px - var(--_tab-reach-${side})) * 1e3))`;
-
 const styles = stylex.create({
   trigger: {
     position: 'relative',
@@ -104,26 +89,9 @@ const styles = stylex.create({
     justifyContent: 'center',
     gap: spacingVars['--spacing-1'],
     // The inline inset, as one value for the padding and the edge correction
-    // below. A theme's `paddingInline` on `tab-menu` sets it too.
+    // (tab.edge.stylex.ts). A theme's `paddingInline` on `tab-menu` sets it too.
     '--_tab-inset-inline': spacingVars['--spacing-3'],
     paddingInline: 'var(--_tab-inset-inline)',
-    // The same edge correction as Tab (Tab.tsx).
-    marginInlineStart: {
-      default: null,
-      ':first-child': edgeStop('start'),
-    },
-    marginInlineEnd: {
-      default: null,
-      ':nth-last-child(1 of [data-tab-value], [data-tab-menu])':
-        edgeStop('end'),
-    },
-    outlineOffset: {
-      default: '0',
-      ':focus-visible': focusVars['--focus-outline-offset'],
-      ':first-child:focus-visible': ringOffset('start'),
-      ':nth-last-child(1 of [data-tab-value], [data-tab-menu]):focus-visible':
-        ringOffset('end'),
-    },
     backgroundColor: 'transparent',
     borderWidth: 0,
     borderStyle: 'none',
@@ -427,6 +395,7 @@ export function TabMenu({
           themeProps('tab-menu'),
           focusOutlineProps.focusVisible(
             styles.trigger,
+            tabEdgeStyles.stop,
             sizeStyles[size],
             hasSelectedOption && styles.triggerSelected,
             tabScope,
