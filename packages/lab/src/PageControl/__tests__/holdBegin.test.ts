@@ -98,6 +98,17 @@ describe('holdBegin', () => {
     expect(result.holdTimer).toBe(deadline);
   });
 
+  it('takes no input dated before the deadline as the one that ends a pending wait', () => {
+    const deadline = timer(1, 551, 144, 695);
+    const wait = timer(2, 695, 50, null, 1);
+    const result = holdBegin(
+      clockOf(540, 551, [deadline, wait]),
+      flipAt(720, null, {type: 'pointermove', timeStamp: 650}),
+    );
+    expect(result.holdTimer).toBeUndefined();
+    expect(result.isLateInput).toBe(false);
+  });
+
   it('takes no other 50 ms timer for the hold', () => {
     const other = timer(1, 600, 50, 650);
     const result = holdBegin(clockOf(540, 551, [other]), flipAt(651, other));

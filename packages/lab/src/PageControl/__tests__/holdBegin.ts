@@ -99,8 +99,9 @@ export function holdBegin(clock: HeldClock, flip: HeldFlip): HoldBegin {
     return at != null && isDeadline(at) ? at : undefined;
   };
   // An input that ends a wait commits the look while that wait is pending.
+  // Only an input dated at or after the deadline ends it.
   const pendingWait =
-    flip.input == null
+    flip.input == null || flip.input.timeStamp < earliest - CLOCK_SLOP_MS
       ? undefined
       : clock.timers.find(
           timer =>
