@@ -18,6 +18,7 @@ import {
   apiErrorRateData,
   conversionTestData,
   cpuUtilizationData,
+  dailyVisitorsWithGapData,
   latencyByConcurrencyData,
   pageWeightLoadTimeData,
   salesData,
@@ -30,8 +31,9 @@ import {
  * `trendLine()`, the same factories you pass in `series`. They get no legend
  * entry and no tooltip row.
  *
- * `referenceLine({x})` takes a numeric `x`. It draws only on a numeric x axis;
- * on a categorical x axis it draws nothing.
+ * `referenceLine({x})` takes a number on a numeric x axis, or a category name
+ * on a categorical x axis. A number on a categorical axis, or a name on a
+ * numeric axis, draws nothing.
  */
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Annotations',
@@ -118,6 +120,40 @@ export const VerticalReferenceLine: StoryObj = {
           label: 'p95 latency',
         }),
         referenceLine({x: 800, label: 'Capacity', color: '#6b1efd'}),
+      ]}
+      grid={<ChartGrid />}
+      axes={axes}
+      height={300}
+    />
+  ),
+};
+
+/**
+ * A vertical reference range (`x` + `x2`) shades a window on the x axis, here
+ * a two-day tracking outage. On a categorical axis, `x` and `x2` name
+ * categories, and the range covers both days whole. The shading tells the
+ * reader why the line has a gap: visitor counts for those days are
+ * unavailable. Check: the shading starts halfway between Jun 9 and Jun 10 and
+ * ends halfway between Jun 11 and Jun 12, and the line has no points inside
+ * it.
+ */
+export const VerticalReferenceRange: StoryObj = {
+  name: 'Vertical reference range',
+  parameters: {controls: {disable: true}},
+  render: () => (
+    <Chart
+      data={dailyVisitorsWithGapData}
+      xKey="day"
+      title="Daily website visitors"
+      subtitle="Unique visitors per day, Jun 2–15. Shaded: tracking outage, Jun 10–11; visitor counts unavailable"
+      series={[
+        referenceLine({
+          x: 'Jun 10',
+          x2: 'Jun 11',
+          label: 'Tracking outage',
+          color: 'var(--color-text-secondary)',
+        }),
+        line('visitors', {dots: true, label: 'Visitors'}),
       ]}
       grid={<ChartGrid />}
       axes={axes}
