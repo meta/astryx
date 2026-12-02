@@ -1378,6 +1378,29 @@ test('the stays-put check sees a menu that a transform moves after its show', as
   expect((after?.y ?? NaN) - (before?.y ?? NaN)).toBeCloseTo(8, 0);
 });
 
+test('a finger held on a child inside a shadow root grows the trigger, as on any other child', async ({
+  page,
+}) => {
+  const {driver, trigger, center} = await openTouchStory(
+    page,
+    'core-contextmenu--touch-shadow-child',
+  );
+  // The finger lands inside the shadow root, not on its host.
+  const landsInside = await page.evaluate(({x, y}) => {
+    const host = document.querySelector('[data-testid="shadow-label"]');
+    const hit = host?.shadowRoot?.elementFromPoint(x, y);
+    return hit != null && hit !== host && host?.shadowRoot?.contains(hit);
+  }, center);
+  expect(landsInside).toBe(true);
+  const menu = page.getByRole('menu', {name: 'Photo actions'});
+  const playing = driver.play(hold(center, menuDisplayMs + 1500));
+  await expect(menu).toBeVisible();
+  await untilMenuSettled(page);
+  const grown = await grownScale(trigger);
+  await playing;
+  expect(grown).toBeGreaterThan(1);
+});
+
 test('a drag past the tolerance after the commit opens nothing', async ({
   page,
 }) => {

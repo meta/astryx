@@ -103,6 +103,30 @@ function TriggerWithControl() {
   );
 }
 
+/**
+ * A trigger whose content renders inside an open shadow root, with a control
+ * there, as a web component's does.
+ */
+function TriggerWithShadowControl() {
+  const ref = useRef<HTMLDivElement>(null);
+  feedback = useContextMenuPressFeedback(ref, ref, true);
+  return (
+    <div ref={ref} data-testid="trigger">
+      <div
+        data-testid="shadow-host"
+        ref={host => {
+          if (host != null && host.shadowRoot == null) {
+            const control = host.ownerDocument.createElement('button');
+            control.type = 'button';
+            control.textContent = 'Open';
+            host.attachShadow({mode: 'open'}).append(control);
+          }
+        }}
+      />
+    </div>
+  );
+}
+
 const nested: {
   outer: ContextMenuPressFeedback | null;
   inner: ContextMenuPressFeedback | null;
@@ -185,6 +209,18 @@ describe('useContextMenuPressFeedback', () => {
   it('grows for a landing on a control inside the trigger', async () => {
     const {getByTestId} = render(<TriggerWithControl />);
     landNow(getByTestId('control'));
+    await flush();
+    expect(animator.animate).toHaveBeenCalledOnce();
+  });
+
+  it('grows for a landing on a control inside a shadow root in the trigger', async () => {
+    const {getByTestId} = render(<TriggerWithShadowControl />);
+    const control =
+      getByTestId('shadow-host').shadowRoot?.querySelector('button');
+    if (control == null) {
+      throw new Error('no control in the shadow root');
+    }
+    landNow(control);
     await flush();
     expect(animator.animate).toHaveBeenCalledOnce();
   });

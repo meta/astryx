@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 import type {Meta, StoryObj} from '@storybook/react';
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {
   ContextMenu,
   ContextMenuItem,
@@ -688,6 +688,56 @@ export const TouchLongPress: Story = {
         },
       ]}>
       <div {...stylex.props(touchStyles.card)}>Hold for actions</div>
+    </ContextMenu>
+  ),
+};
+
+/**
+ * A label that renders inside an open shadow root, as a web component's does.
+ * The shadow content fills the host, so a finger on the host lands inside it.
+ */
+function ShadowLabel() {
+  const hostRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const host = hostRef.current;
+    if (host == null) {
+      return;
+    }
+    const shadow = host.shadowRoot ?? host.attachShadow({mode: 'open'});
+    const label = host.ownerDocument.createElement('div');
+    label.style.cssText =
+      'display: grid; place-items: center; width: 100%; height: 100%;';
+    label.textContent = 'Hold for actions';
+    shadow.replaceChildren(label);
+  }, []);
+  return (
+    <div
+      ref={hostRef}
+      data-testid="shadow-label"
+      {...stylex.props(touchStyles.card)}
+    />
+  );
+}
+
+export const TouchShadowChild: Story = {
+  name: 'Touch / child in a shadow root',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The card’s label renders inside an open shadow root, as a web component’s does. Where the primary pointer is coarse, a finger held on the label grows the card, as on any other child.',
+      },
+    },
+  },
+  render: () => (
+    <ContextMenu
+      data-testid="touch-context-menu"
+      label="Photo actions"
+      items={[
+        {label: 'Copy', icon: ClipboardIcon, onClick: () => {}},
+        {label: 'Share', icon: ShareIcon, onClick: () => {}},
+      ]}>
+      <ShadowLabel />
     </ContextMenu>
   ),
 };
