@@ -600,7 +600,7 @@ export const docsDense = {
     onChange:
       'Fired on each value step: drag and finger coast, mouse track press at once, finger or pen track tap on lift, key step.',
     onChangeEnd:
-      'Fired once when an interaction ends: release or cancelled drag (after a coast or tap spring settles, or a press stops it), or a key step. A touch that sets no value, a finger or pen press cancelled before moving, or a drag cancelled by disabling reports nothing.',
+      'Fired once when an interaction ends: release or cancelled drag (after a coast or tap spring settles, or a press stops it), or a key step. A track touch that sets no value, a finger or pen press cancelled before moving, or a drag disabled before its value moves reports nothing.',
     min: 'Minimum value.',
     max: 'Maximum value.',
     step: 'Step increment.',
