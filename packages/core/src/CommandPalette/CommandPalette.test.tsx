@@ -675,11 +675,11 @@ describe('CommandPalette', () => {
       },
     };
     function Harness() {
-      const [isOpen, setIsOpen] = useState(true);
+      const [isOpen, setIsOpen] = useState(false);
       return (
         <>
           <button type="button" onClick={() => setIsOpen(true)}>
-            Reopen
+            Open
           </button>
           <CommandPalette
             isOpen={isOpen}
@@ -690,24 +690,22 @@ describe('CommandPalette', () => {
       );
     }
     render(<Harness />);
+    // The opener takes back focus when the palette closes.
+    const opener = screen.getByRole('button', {name: 'Open'});
+    opener.focus();
+    fireEvent.click(opener);
     fireEvent.change(screen.getByRole('combobox'), {target: {value: 'a'}});
     await waitFor(() =>
       expect(document.querySelector('.astryx-spinner')).not.toBeNull(),
     );
 
-    screen.getByRole('dialog').dispatchEvent(
-      new KeyboardEvent('keydown', {
-        key: 'Escape',
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
+    fireEvent.keyDown(screen.getByRole('dialog'), {key: 'Escape'});
     await waitFor(() =>
       expect(screen.getByRole('dialog', {hidden: true})).not.toHaveAttribute(
         'open',
       ),
     );
-    fireEvent.click(screen.getByRole('button', {name: 'Reopen'}));
+    fireEvent.click(opener);
     await waitFor(() =>
       expect(screen.getByRole('dialog')).toHaveAttribute('open'),
     );
@@ -725,24 +723,29 @@ describe('CommandPalette', () => {
         return new Promise<SearchableItem[]>(() => {});
       },
     };
-    const {rerender} = render(
-      <CommandPalette isOpen onOpenChange={() => {}} searchSource={source} />,
-    );
+    // The opener takes back focus when the app closes the palette.
+    function Harness({isOpen}: {isOpen: boolean}) {
+      return (
+        <>
+          <button type="button">Open</button>
+          <CommandPalette
+            isOpen={isOpen}
+            onOpenChange={() => {}}
+            searchSource={source}
+          />
+        </>
+      );
+    }
+    const {rerender} = render(<Harness isOpen={false} />);
+    screen.getByRole('button', {name: 'Open'}).focus();
+    rerender(<Harness isOpen />);
     fireEvent.change(screen.getByRole('combobox'), {target: {value: 'a'}});
     await waitFor(() =>
       expect(document.querySelector('.astryx-spinner')).not.toBeNull(),
     );
 
-    rerender(
-      <CommandPalette
-        isOpen={false}
-        onOpenChange={() => {}}
-        searchSource={source}
-      />,
-    );
-    rerender(
-      <CommandPalette isOpen onOpenChange={() => {}} searchSource={source} />,
-    );
+    rerender(<Harness isOpen={false} />);
+    rerender(<Harness isOpen />);
 
     await waitFor(() => expect(screen.getByRole('combobox')).toHaveValue(''));
     await waitFor(() =>
@@ -1398,7 +1401,7 @@ describe('CommandPalette', () => {
           return new Promise<SearchableItem[]>(() => {});
         },
       };
-      render(
+      const {unmount} = render(
         <CommandPalette
           isOpen={true}
           onOpenChange={() => {}}
@@ -1408,6 +1411,10 @@ describe('CommandPalette', () => {
       fireEvent.change(screen.getByRole('combobox'), {target: {value: 'z'}});
       await waitFor(() => {
         expect(politeRegion()).toHaveTextContent('Loading');
+      });
+      // The unmount ends the waiting search; React settles it inside act.
+      await act(async () => {
+        unmount();
       });
     });
 
@@ -1450,7 +1457,7 @@ function expectTabWrapsInside(modal: HTMLElement) {
 }
 
 describe('CommandPalette focus region (Dialog DEC-2)', () => {
-  it('keeps Tab inside the open palette', () => {
+  it('keeps Tab inside the open palette', async () => {
     render(
       <CommandPalette
         isOpen
@@ -1458,6 +1465,8 @@ describe('CommandPalette focus region (Dialog DEC-2)', () => {
         searchSource={simpleSource}
       />,
     );
+    // The bootstrap settles first, so no search waits when the test ends.
+    await screen.findByText('Home');
     expectTabWrapsInside(document.querySelector('dialog') as HTMLElement);
   });
 });
