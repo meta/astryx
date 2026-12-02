@@ -170,7 +170,7 @@ export default function UseLongPressHookUsage() {
                 {isPinned && <Badge variant="success" label="Pinned" />}
               </HStack>
               {/* Every action without a hold. Core places the menu below the
-                  button when there is room, above it otherwise. */}
+                  button when there is room, above it when only that fits. */}
               <DropdownMenu
                 isMenuOpen={isActionsOpen}
                 onOpenChange={isOpen => {
