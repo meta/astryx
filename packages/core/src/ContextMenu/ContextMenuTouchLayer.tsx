@@ -27,6 +27,7 @@ import {isTerminal} from '../gestures/GestureRecognizer';
 import {playHaptic} from '../gestures/haptics';
 import {useGestureRecognizer} from '../gestures/useGestureRecognizer';
 import {useCommittedRef, useCommittedRefInto} from '../hooks/useCommittedRef';
+import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {contextMenu} from '../motion/uikit/contextMenu';
 import {isElement} from '../utils/nodeType';
 import {ContextMenuPressRecognizer} from './contextMenuPress';
@@ -59,6 +60,12 @@ export interface ContextMenuTouchLayerProps {
   visualRef: RefObject<HTMLElement | null>;
   /** False for an inline trigger, which does not grow. */
   isShown: boolean;
+  /**
+   * Receives whether the trigger cuts its own text (`text-overflow`), where
+   * its visual is a box: as the layer mounts, and when the trigger's class
+   * changes.
+   */
+  onTextCut?: (cuts: boolean) => void;
   /** Receives the layer's handle as it mounts, and null as it unmounts. */
   ref?: Ref<ContextMenuTouchHandle>;
   /**
@@ -119,6 +126,7 @@ export function ContextMenuTouchLayer({
   triggerRef,
   visualRef,
   isShown,
+  onTextCut,
   ref,
   onOpen,
   onCommit,
@@ -135,6 +143,26 @@ export function ContextMenuTouchLayer({
     isFollowedRef,
   );
   const feedbackRef = useCommittedRef(feedback);
+  // The trigger's class at the last read of its text-overflow.
+  const textCutClassRef = useRef<string | null>(null);
+  // Syncs with the trigger's computed style: whether it cuts its own text,
+  // which decides whether its visual clips that text. It reads again only
+  // when the trigger's class changes.
+  useIsomorphicLayoutEffect(() => {
+    const trigger = triggerRef.current;
+    if (
+      !isShown ||
+      trigger == null ||
+      onTextCut == null ||
+      trigger.className === textCutClassRef.current
+    ) {
+      return;
+    }
+    textCutClassRef.current = trigger.className;
+    const cut =
+      trigger.ownerDocument.defaultView?.getComputedStyle(trigger).textOverflow;
+    onTextCut(cut != null && cut !== '' && cut !== 'clip');
+  });
   const onCancelRef = useCommittedRef(onCancel);
   const hasPressOpenedRef = useRef(false);
 

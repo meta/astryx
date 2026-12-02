@@ -152,11 +152,16 @@ const styles = stylex.create({
     WebkitUserSelect: 'none',
     userSelect: 'none',
   },
-  // The trigger's own visual, which the press feedback grows. It lays its
-  // children out as the trigger would, and fills the trigger in block, flex
-  // and grid layout. A full-height child then keeps a set-height trigger's
-  // height. The cursor anchor stays outside it, so a layer never takes the
-  // press's scale.
+  // The trigger's own visual, which the press feedback grows. It is a box
+  // only where the hold can grow it. Elsewhere it is no box, so the trigger
+  // lays out, clips and cuts its children itself.
+  triggerVisualNone: {
+    display: 'contents',
+  },
+  // As a box it lays its children out as the trigger would, and fills the
+  // trigger in block, flex and grid layout. A full-height child then keeps a
+  // set-height trigger's height. The cursor anchor stays outside it, so a
+  // layer never takes the press's scale.
   triggerVisual: {
     display: 'inherit',
     flexDirection: 'inherit',
@@ -180,9 +185,11 @@ const styles = stylex.create({
     minWidth: 0,
     height: '100%',
     borderRadius: 'inherit',
-    // The box takes the trigger's overflow and text-overflow as they are, so
-    // a trigger that cuts its own text keeps its ellipsis. A trigger that
-    // scrolls its own content scrolls this box instead.
+  },
+  // The text of a trigger that cuts its own text sits in the box, so the box
+  // clips and cuts it as the trigger would. Any other trigger keeps its own
+  // clip, its children's rings and its own scrolling.
+  triggerVisualCut: {
     overflow: 'inherit',
     textOverflow: 'inherit',
   },
@@ -506,6 +513,9 @@ export function ContextMenu({
   const cursorAnchorRef = useRef<HTMLSpanElement>(null);
   // The trigger's own visual: what the press feedback grows.
   const visualRef = useRef<HTMLDivElement>(null);
+  // Whether the trigger cuts its own text (`text-overflow`). The touch layer
+  // reads it where the trigger's visual is a box.
+  const [cutsText, setCutsText] = useState(false);
   const triggerRef = useRef<HTMLElement>(null);
   // Element focused before the menu opened, restored when it closes so focus
   // does not fall to <body> after Escape or outside-click dismissal.
@@ -1197,6 +1207,10 @@ export function ContextMenu({
   // An inline trigger (`span`) lets prose own a context menu without
   // breaking its flow.
   const TriggerElement = triggerAs === 'div' ? 'div' : 'span';
+  // The hold grows a block trigger whose menu opens at the finger, once the
+  // touch layer has loaded.
+  const growsVisual =
+    TouchLayer != null && triggerAs === 'div' && !usesBottomSheet;
   const SheetForContent = usesSheetActionList
     ? MenuBottomSheet
     : MenuBottomSheetWithoutActionList;
@@ -1227,7 +1241,12 @@ export function ContextMenu({
             : []),
         )}>
         {triggerAs === 'div' ? (
-          <div ref={visualRef} {...stylex.props(styles.triggerVisual)}>
+          <div
+            ref={visualRef}
+            {...stylex.props(
+              growsVisual ? styles.triggerVisual : styles.triggerVisualNone,
+              growsVisual && cutsText && styles.triggerVisualCut,
+            )}>
             {children}
           </div>
         ) : (
@@ -1250,6 +1269,7 @@ export function ContextMenu({
           triggerRef={triggerRef}
           visualRef={visualRef}
           isShown={triggerAs !== 'span' && !usesBottomSheet}
+          onTextCut={setCutsText}
           onOpen={openFromFinger}
           onCommit={prepareMenu}
           onCancel={layer.releasePrepared}
