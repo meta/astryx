@@ -5007,6 +5007,25 @@ describe('SideNavSection end content while the header is hidden', () => {
     ['isHeaderHidden', {isHeaderHidden: true}],
     ['a collapsed rail', {isCollapsed: true}],
   ])(
+    'restores end content to the tab order when the header shows again after %s',
+    async (_case, props) => {
+      const user = userEvent.setup();
+      const {rerender} = render(<Sections {...props} />);
+      const action = screen.getByText('Add project').closest('button');
+      expect(action?.closest('[inert]')).not.toBeNull();
+      rerender(<Sections />);
+      // The header changes wrapper, so React renders a new button.
+      const shown = screen.getByText('Add project').closest('button');
+      expect(shown?.closest('[inert]')).toBeNull();
+      await user.tab();
+      expect(screen.getByRole('button', {name: 'Add project'})).toHaveFocus();
+    },
+  );
+
+  it.each([
+    ['isHeaderHidden', {isHeaderHidden: true}],
+    ['a collapsed rail', {isCollapsed: true}],
+  ])(
     'renders end content inert, out of the tab order and the accessibility tree, with %s',
     (_case, props) => {
       render(<Sections {...props} />);
