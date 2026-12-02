@@ -168,7 +168,7 @@ export const LiveState: Story = {
         }}
         currentUser={VIEWER}
         isSelected
-        typingIndicator={({users}) => (
+        renderTypingIndicator={({users}) => (
           <ChatTypingIndicator names={users.map(user => user.name)} />
         )}
         onSubmit={() => {}}

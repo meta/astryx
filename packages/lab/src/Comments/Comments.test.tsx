@@ -575,8 +575,8 @@ describe('Comments rendering', () => {
 });
 
 describe('Comments live collaboration seams', () => {
-  it('renders typingIndicator once the thread opens, with each typist once and without the viewer', async () => {
-    const typingIndicator = vi.fn(
+  it('renders renderTypingIndicator once the thread opens, with each typist once and without the viewer', async () => {
+    const renderIndicator = vi.fn(
       ({users}: {users: readonly CommentUser[]}) => (
         <span data-testid="typing">
           {users.map(user => user.name).join(', ')}
@@ -594,7 +594,7 @@ describe('Comments live collaboration seams', () => {
             },
           ]}
           currentUser={VIEWER}
-          typingIndicator={typingIndicator}
+          renderTypingIndicator={renderIndicator}
         />
       </Sized>,
     );
@@ -605,10 +605,41 @@ describe('Comments live collaboration seams', () => {
     expect(screen.getByTestId('typing').textContent).toBe(
       'Maya Chen, Release Assistant',
     );
-    expect(typingIndicator).toHaveBeenLastCalledWith({users: [OTHER, AGENT]});
+    expect(renderIndicator).toHaveBeenLastCalledWith({users: [OTHER, AGENT]});
   });
 
-  it('shows no typing row without typingIndicator', async () => {
+  it('renders an indicator component that calls hooks as typing starts and stops', async () => {
+    function HookIndicator({users}: {users: readonly CommentUser[]}) {
+      const [suffix] = useState('is typing');
+      return (
+        <span data-testid="typing">
+          {`${users.map(user => user.name).join(', ')} ${suffix}`}
+        </span>
+      );
+    }
+    function Host({typingUsers}: {typingUsers: readonly CommentUser[]}) {
+      return (
+        <Sized>
+          <Comments
+            comments={[{...COMMENTS[0], replies: [], typingUsers}]}
+            currentUser={VIEWER}
+            renderTypingIndicator={HookIndicator}
+          />
+        </Sized>
+      );
+    }
+    const {rerender} = render(<Host typingUsers={[]} />);
+    await click(screen.getByRole('button', {name: 'Thread by Avery Kim'}));
+    expect(screen.queryByTestId('typing')).toBeNull();
+    rerender(<Host typingUsers={[OTHER]} />);
+    expect(screen.getByTestId('typing').textContent).toBe(
+      'Maya Chen is typing',
+    );
+    rerender(<Host typingUsers={[]} />);
+    expect(screen.queryByTestId('typing')).toBeNull();
+  });
+
+  it('shows no typing row without renderTypingIndicator', async () => {
     render(
       <Sized>
         <Comments

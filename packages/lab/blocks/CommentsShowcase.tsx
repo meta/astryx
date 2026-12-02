@@ -317,7 +317,7 @@ export default function CommentsShowcase() {
         onSelectedThreadChange={setSelectedThreadId}
         density="compact"
         renderEmojiPicker={({onSelect}) => <EmojiPicker onSelect={onSelect} />}
-        typingIndicator={({users}) => (
+        renderTypingIndicator={({users}) => (
           <ChatTypingIndicator names={users.map(user => user.name)} />
         )}
         hasOlderComments={hasOlderComments}

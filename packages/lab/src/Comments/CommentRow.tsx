@@ -73,10 +73,22 @@ import {
 import type {
   CommentComposerContext,
   CommentThreadData,
+  CommentTypingIndicatorRenderProps,
   CommentUser,
 } from './types';
 
 export type ThreadDivider = 'top' | 'bottom';
+
+/* Its own component, so the hooks of an indicator component run in their own
+   fiber, not in the row's render. */
+function TypingIndicatorSlot({
+  render,
+  users,
+}: CommentTypingIndicatorRenderProps & {
+  render: (props: CommentTypingIndicatorRenderProps) => ReactNode;
+}) {
+  return render({users});
+}
 
 /** The 28px avatar column (StyleX resolves only same-file constants). */
 const AVATAR_SIZE = `calc(${spacingVars['--spacing-6']} + ${spacingVars['--spacing-1']})`;
@@ -336,7 +348,7 @@ export function CommentRow({
     replyError,
     replyTarget,
     selectedThreadId,
-    typingIndicator,
+    renderTypingIndicator,
   } = scope;
   const [isMetadataMenuOpen, setIsMetadataMenuOpen] = useState(false);
   const {getContainerProps, getContentRevealProps} = useContainerReveal();
@@ -801,10 +813,13 @@ export function CommentRow({
         )}
         {depth === 0 &&
           isThreadSelected &&
-          typingIndicator != null &&
+          renderTypingIndicator != null &&
           typingUsers.length > 0 && (
             <HStack width="100%" data-thread-typing-indicator="true">
-              {typingIndicator({users: typingUsers})}
+              <TypingIndicatorSlot
+                render={renderTypingIndicator}
+                users={typingUsers}
+              />
             </HStack>
           )}
       </VStack>

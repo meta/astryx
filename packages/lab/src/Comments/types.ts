@@ -168,7 +168,7 @@ export interface CommentThreadData extends CommentData {
   /**
    * Other people currently composing in this thread. Controlled, transient
    * state: update it from your collaboration layer and expire stale entries
-   * there. While this thread is open, `typingIndicator` shows them, without
+   * there. While this thread is open, `renderTypingIndicator` shows them, without
    * the current viewer.
    */
   typingUsers?: readonly CommentUser[];
@@ -250,7 +250,7 @@ export interface CommentEmojiPickerRenderProps {
   onSelect: (emoji: string) => void;
 }
 
-/** What a `typingIndicator` render function receives. */
+/** What a `renderTypingIndicator` function receives. */
 export interface CommentTypingIndicatorRenderProps {
   /** The people typing in the open thread, each once, without the viewer. */
   users: readonly CommentUser[];
@@ -319,7 +319,9 @@ export interface CommentThreadSharedProps {
    * `typingUsers` name someone besides the viewer. Without it, typing shows
    * nothing.
    */
-  typingIndicator?: (props: CommentTypingIndicatorRenderProps) => ReactNode;
+  renderTypingIndicator?: (
+    props: CommentTypingIndicatorRenderProps,
+  ) => ReactNode;
   /** Host-controlled pending state for a post or reply. */
   isSubmitting?: boolean;
   /**

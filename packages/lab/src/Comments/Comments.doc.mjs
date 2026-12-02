@@ -74,7 +74,7 @@ export const docs = {
         name: 'Live state',
         required: false,
         description:
-          'With `typingIndicator`, controlled typing state appears at the end of an open thread: Comments passes the people typing, each once and without the viewer, and places what the function returns.',
+          'With `renderTypingIndicator`, controlled typing state appears at the end of an open thread: Comments passes the people typing, each once and without the viewer, and places what the function returns.',
       },
       {
         name: 'Activity event',
@@ -108,7 +108,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Keep live state controlled and transport-neutral: map your collaboration layer to `typingUsers`, show it with `typingIndicator`, and use `onComposerDraftChange` to publish local activity. Keep other per-comment metadata, such as who has seen a comment, beside your own records and look it up by comment id in a render callback. Debounce and expire transient activity in your app.',
+          'Keep live state controlled and transport-neutral: map your collaboration layer to `typingUsers`, show it with `renderTypingIndicator`, and use `onComposerDraftChange` to publish local activity. Keep other per-comment metadata, such as who has seen a comment, beside your own records and look it up by comment id in a render callback. Debounce and expire transient activity in your app.',
       },
       {
         guidance: false,
@@ -446,7 +446,7 @@ export const docs = {
             'Renders the emoji picker that composers open from their Add emoji button; pass `onSelect` to it. Without it, composers show no emoji button. The picker fills a fixed-width panel with no padding, so it brings its own.',
         },
         {
-          name: 'typingIndicator',
+          name: 'renderTypingIndicator',
           type: '(props: {users: readonly CommentUser[]}) => ReactNode',
           description:
             'Renders the typing indicator at the end of an open thread while its `typingUsers` name someone besides the viewer. `users` lists each person once, without the viewer. Without it, typing shows nothing.',
@@ -628,7 +628,7 @@ import {Comments} from '@astryxdesign/lab';
     typingUsers: typingUsersByThread[thread.id] ?? [],
   }))}
   currentUser={viewer}
-  typingIndicator={({users}) => (
+  renderTypingIndicator={({users}) => (
     <ChatTypingIndicator names={users.map(user => user.name)} />
   )}
   onSubmit={post}
