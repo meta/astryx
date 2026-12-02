@@ -286,7 +286,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Auto-linking: render RichTextEditorAutoLinkPlugin in the plugins slot to turn typed/pasted URLs and emails into links automatically. Created links open in a new tab by default (target=_blank, rel=noopener noreferrer, baked into the node). Pass matchers to recognize other patterns (build them with createLinkMatcherWithRegExp); the array replaces the URL and email defaults, so spread DEFAULT_LINK_MATCHERS into it to keep them.',
+          'Auto-linking: render RichTextEditorAutoLinkPlugin in the plugins slot to turn typed/pasted URLs and emails into links automatically. Created links open in a new tab by default (target=_blank, rel=noopener noreferrer, baked into the node). Pass matchers to recognize other patterns (build them with createLinkMatcherWithRegExp); the array replaces the URL and email defaults, so spread DEFAULT_LINK_MATCHERS into it to keep them. A custom matcher's links open in the same tab unless the matcher returns its own target, for example NEW_TAB_LINK_ATTRIBUTES.',
       },
       {
         guidance: true,
