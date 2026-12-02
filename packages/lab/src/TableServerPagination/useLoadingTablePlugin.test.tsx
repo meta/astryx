@@ -122,13 +122,30 @@ describe('useLoadingTablePlugin', () => {
     expect(spinner()).toBeNull();
   });
 
-  it('keeps the spinner out of the flow, so the controls do not move', () => {
-    render(<Fixture isLoading />);
+  it('keeps a place for the spinner in the row while idle, so the controls do not move', () => {
+    const {rerender} = render(<Fixture />);
 
-    const holder = spinner()?.parentElement;
-    expect(holder).not.toBeNull();
-    expect(getComputedStyle(holder!).position).toBe('absolute');
-    expect(holder?.parentElement?.tagName).toBe('DIV');
+    const anchor = screen.getByRole('navigation').parentElement!;
+    expect(anchor.tagName).toBe('DIV');
+    // Centred controls get a place on each side, so they stay centred.
+    expect(anchor.children).toHaveLength(3);
+    const place = anchor.lastElementChild as HTMLElement;
+    expect(place).toBeEmptyDOMElement();
+    expect(getComputedStyle(place).minWidth).toBe('14px');
+    expect(getComputedStyle(place).position).not.toBe('absolute');
+    expect(getComputedStyle(anchor.firstElementChild!).minWidth).toBe('14px');
+
+    rerender(<Fixture isLoading />);
+
+    expect(spinner()?.parentElement).toBe(place);
+  });
+
+  it('puts the spinner before end-aligned controls', () => {
+    render(<Fixture isLoading pagination={{align: 'end'}} />);
+
+    const anchor = screen.getByRole('navigation').parentElement!;
+    expect(anchor.children).toHaveLength(2);
+    expect(spinner()?.parentElement).toBe(anchor.firstElementChild);
   });
 
   it('reports a page-size pick as the new size only, without a page change', async () => {
