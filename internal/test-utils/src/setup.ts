@@ -7,7 +7,7 @@
  *   jsdom polyfills, and keeps the group last-member rule out of jsdom's
  *   stylesheet. Waits for each file's pending `import()` calls before its
  *   environment closes
- * @position Test setup; loaded by vitest.config.ts before all tests
+ * @position Test setup; loaded by vitest.config.mts before all tests
  *
  * SYNC: When modified, update this header and /internal/test-utils/src/README.md
  */

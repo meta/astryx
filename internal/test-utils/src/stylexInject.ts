@@ -3,7 +3,7 @@
 /**
  * @file stylexInject.ts
  * @input Each CSS rule the StyleX babel plugin injects at runtime in tests
- * @output The `inject` that vitest.config.ts names as the plugin's
+ * @output The `inject` that vitest.config.mts names as the plugin's
  *   `runtimeInjection`: StyleX's own, plus every rule StyleX's dev runtime
  *   drops because it keys the rule by an at-rule's prelude alone, inserted
  *   into a sheet of its own
@@ -32,7 +32,7 @@
  * `@starting-style` rules still share one key there. Remove this module once
  * StyleX keys every rule by its own selector.
  *
- * SYNC: When modified, update this header, /vitest.config.ts and
+ * SYNC: When modified, update this header, /vitest.config.mts and
  * /internal/test-utils/src/README.md
  */
 
