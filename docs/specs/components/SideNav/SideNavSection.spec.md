@@ -33,11 +33,11 @@ system_specs: []
 | Area                    | Contract                                                                                                                                                                |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Public contract         | `SideNavSection` with `title`, `subtitle`, `endContent`, `isHeaderHidden`, and `children`; target `side-nav-section`.                                                   |
-| Behavior                | A labeled group of SideNav items. Its header is visible in an expanded rail and visually hidden, but still read, when `isHeaderHidden` is set or the rail is collapsed. |
+| Behavior                | A labeled group of SideNav items. When `isHeaderHidden` is set or the rail collapses, the header is visually hidden: its title is still read and its end content inert. |
 | End-user impact         | Screen-reader users hear each group's title in every rail state; sighted users see section titles only in the expanded rail.                                            |
 | Builder impact          | None.                                                                                                                                                                   |
 | Compatibility/readiness | No public API change. A hidden header's end content is inert (FR3).                                                                                                     |
-| Review checks           | Reject a section without `role="group"` named by its title, or a hidden header removed from the accessibility tree.                                                     |
+| Review checks           | Reject a section without `role="group"` named by its title, a hidden title removed from the tree, or reachable hidden end content.                                      |
 | Governing rules         | `architecture:public-component-api` INV5–INV6; `architecture:component-theming-surface`.                                                                                |
 
 This table is a review projection; the body below is authoritative.

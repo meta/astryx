@@ -113,7 +113,8 @@ export interface SideNavSectionProps extends BaseProps<HTMLDivElement> {
   endContent?: ReactNode;
   /**
    * Whether the section header is visually hidden.
-   * The section title is still accessible to screen readers.
+   * The section title is still accessible to screen readers; end content is
+   * inert while the header is hidden.
    * @default false
    */
   isHeaderHidden?: boolean;
