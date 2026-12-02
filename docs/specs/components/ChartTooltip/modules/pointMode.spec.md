@@ -1,0 +1,312 @@
+---
+schema_version: 3
+template_version: 4
+kind: module
+id: module:ChartTooltip/pointMode
+authority: draft
+archive_reason: null
+superseded_by: null
+approved_by: null
+approved_at: null
+owners: [marie-lucas, cixzhang]
+review_triggers: [public-api, behavior, interaction, layout, react-runtime]
+verified_by:
+  [
+    packages/charts/src/ChartTooltip.test.tsx,
+    apps/storybook/stories/charts/Tooltip.stories.tsx,
+    apps/storybook/stories/charts/WebGL.stories.tsx,
+  ]
+parent_component: component:ChartTooltip
+references:
+  [
+    spec:AST-027,
+    spec:AST-110,
+    spec:AST-115,
+    architecture:public-component-api,
+    architecture:react-component-runtime,
+    architecture:chart-point-pick,
+    design:bidirectionality,
+    architecture:rtl-audit-evidence,
+  ]
+---
+
+# pointMode module contract
+
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": [
+    "packages/charts/src/ChartTooltip.tsx",
+    "packages/charts/src/Chart.tsx",
+    "packages/charts/src/tooltip.ts",
+    "packages/charts/src/marks/dot.tsx",
+    "packages/charts/src/marks/dotGL.tsx",
+    "packages/charts/src/marks/dotGLInteractive.tsx"
+  ]
+}
+```
+
+## Contract at a glance
+
+| Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | No new prop or field. `dotGLInteractive` takes no `renderTooltip`; custom point content uses `ChartTooltip`'s `render(xValue, rows)`. Chart's public `nearest` and `onPointer` are unchanged. No public field exposes dot geometry.                                                                                                                                                                                                                             |
+| Behavior                | For mouse moves and pen moves without contact on a chart whose primary series are all dot-family marks, `ChartTooltip` describes the one eligible dot nearest the pointer in x and y, within that dot's reach (painted radius + 8 CSS px); a tie goes to the dot actually drawn on top, and the card closes beyond reach. Touch input, pen moves in contact and every other chart keep x-group selection. For built-in marks, only `ChartTooltip` draws a card. |
+| End-user impact         | People who hover a scatter see the dot under the pointer, not every row at that x, with the same card chrome and default-body treatment as other charts. A scatter with neither `tooltip` nor a composed `ChartTooltip` shows no card.                                                                                                                                                                                                                          |
+| Builder impact          | A `dotGLInteractive` `renderTooltip` moves to `tooltip={{render: (x, rows) => …}}`, which receives the raw x value and the picked point's row, not the whole datum or its index.                                                                                                                                                                                                                                                                                |
+| Compatibility/readiness | A disclosed break of `dotGLInteractive`'s `renderTooltip` on the canary package (DEC-4); a changed default for dot-only charts with a tooltip (DEC-3). FR1 and FR2 gap: on dot-only charts, `ChartTooltip` selects the row nearest the pointer in x. FR8 gap: `dotGLInteractive` registers its own hit target and accepts `renderTooltip`.                                                                                                                      |
+| Review checks           | Reject a built-in mark that renders a card, halo or hit target; a public field or prop for the pick; pick work on a chart without a point-mode tooltip; a pick other than the nearest eligible dot by FR2 and FR3; a row or highlight for a series a composed tooltip omits; a placement read on a same-hit move; a mechanism requirement that belongs to `architecture:chart-point-pick`.                                                                      |
+| Governing rules         | `spec:AST-027` FR7 and FR8 (the card is a Layer in the top layer); `spec:AST-110` FR3 (copies share coordinating state); `spec:AST-115` (row value text); `architecture:react-component-runtime` INV18; `architecture:chart-point-pick` holds the mechanism.                                                                                                                                                                                                    |
+
+This table is a review projection; the body below is authoritative.
+
+## Intent
+
+A scatter answers "which dot is this?", so its tooltip describes one dot: the
+dot nearest the pointer. This module owns that point mode of `ChartTooltip`:
+when it applies, how the dot is picked, which dots may be picked, what the card
+shows and where it sits, and the observable guarantees of the pick. `ChartTooltip` stays the only card renderer for built-in
+marks, so the card chrome and default-body treatment match every other chart.
+
+This record contracts the dot slice only. Cell picking on `heatmapGL`, value
+formats on WebGL marks and the highlight's appearance stay uncontracted.
+
+## Compatibility and migration
+
+- Released default preserved: no for dot-only charts with a tooltip, for mouse
+  moves and pen moves without contact (DEC-3); yes for every other chart and for
+  touch and pen moves in contact
+- Compatibility class: a disclosed break of `dotGLInteractive`'s
+  `renderTooltip` on the canary package (DEC-4); no other API change
+- Migration decision: DEC-4
+
+Consumer migration instructions belong in consumer docs and release notes.
+
+## Ownership boundary
+
+**Owns**
+
+- Mode selection between point mode and x-group mode (FR1).
+- The point pick, its reach, ties, identity and eligibility (FR2, FR3).
+- Point-mode content, composition with a `series` subset, closure, highlight
+  and placement (FR4–FR7).
+- The rule that only `ChartTooltip` renders a card for built-in marks (FR8).
+- The pick's guarantees across package copies, rendering resources and pick
+  accelerators (FR9, FR10).
+
+**Does not own / non-goals**
+
+- x-group selection, rows, indicator and placement — owned by
+  `component:ChartTooltip`.
+- The pointer stream, its coordinates and the public `nearest` — owned by
+  `component:Chart`.
+- The internal seam, registry, index and accelerator that serve the pick —
+  owned by `architecture:chart-point-pick`.
+- Card host, top-layer promotion and portal scope — owned by
+  `component:ChartTooltip` FR6, `spec:AST-027` and `architecture:layer-runtime`.
+- Row value text and formats — owned by `spec:AST-115`.
+- The highlight's appearance (ring, outline, color) — unsettled; Design owns
+  the choice.
+- Cell picking on `heatmapGL`, hover on `streamGL`, custom series and
+  caller-added interactions — uncontracted.
+- Keyboard and assistive-technology access to individual points — uncontracted;
+  `component:Chart` and `component:ChartTooltip` hold the open questions.
+
+## Public API and concepts
+
+| Concept           | Closed values or states                                                                                                                                                                                                                                                                                                                                                                     | Meaning                                                                                                                   | Default            | Owner                           | Stability    |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------- | ------------ |
+| mode              | `point`, `x-group`                                                                                                                                                                                                                                                                                                                                                                          | how `ChartTooltip` selects what it describes; derived from the move's input and the chart's series, never set by a prop   | derived (FR1)      | `module:ChartTooltip/pointMode` | experimental |
+| dot-family series | series from the built-in `dot`, `dotGL` and `dotGLInteractive` factories                                                                                                                                                                                                                                                                                                                    | a series that one of those factories produced, in the package or in a copy of it; the `type` string alone never qualifies | none               | `module:ChartTooltip/pointMode` | internal     |
+| reach             | CSS px                                                                                                                                                                                                                                                                                                                                                                                      | the distance from a dot's painted center within which the pointer can pick it                                             | painted radius + 8 | `module:ChartTooltip/pointMode` | experimental |
+| hover-capable pen | a pen pointer move with no tip contact. The tip-contact bit (`buttons & 1`) decides; when no button is pressed, a pressure above 0 also counts as contact. A barrel button alone is not contact, whatever pressure the hardware reports with it: hardware without pressure support reports 0.5 while any button is pressed. The classification is only as good as what the hardware reports | a pen hovering over the chart; a pen move in contact is treated as touch, whatever the device                             | none               | `module:ChartTooltip/pointMode` | experimental |
+| picked point      | a series identity and a datum index, or none                                                                                                                                                                                                                                                                                                                                                | the one dot the card and highlight describe                                                                               | none               | `module:ChartTooltip/pointMode` | internal     |
+
+## Behavioral contract
+
+| ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Basis        | Draft review state |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------------ |
+| FR1  | For mouse moves and pen moves without contact (hover), `ChartTooltip` MUST use point mode when the chart has at least one primary series and every primary series is a dot-family series, and x-group mode otherwise: when any primary series is another mark, an unknown or custom series definition, `heatmapGL` or `streamGL`, or when there is no primary series. A pen move with tip contact, as the hover-capable pen concept defines it, is treated as touch. Touch keeps the existing x-group path on every chart whenever the current input path delivers a touch event, and point mode adds no tap or drag activation. Utility annotations do not change the mode and are never pick candidates; they are `referenceLine`, `errorBar` and `band`, and a utility annotation added later states that it is one. The mode reads the chart's own series, not the `series` passed to a composed `ChartTooltip`. No prop selects the mode. | DEC-3        | settled            |
+| FR2  | In point mode, the picked point MUST be the eligible dot (FR3) whose painted center is nearest the pointer by Euclidean distance in plot CSS pixels, among dots whose reach, painted radius + 8 CSS px, contains the pointer. At equal distance, the dot actually drawn on top wins: in one series, the later datum, and a dot on the chart's WebGL overlay (`dotGL`) over a dot drawn in the chart's SVG (`dot`, `dotGLInteractive`). Between series on one paint surface, the tie follows their actual stacking, which need not follow series order. When no eligible dot's reach contains the pointer, nothing is picked. A picked point is identified by its series identity and datum index, never by the datum index alone.                                                                                                                                                                                                              | DEC-3        | settled            |
+| FR3  | A dot MUST be eligible exactly when all of these hold: its x maps to a finite position on the x scale (a number on a continuous scale, a category on a band scale); its raw y is a finite number; its projected center is finite; its painted radius is greater than 0; and its painted disc intersects the plot clip, so a partly visible dot is eligible and a wholly clipped one is not. In particular, `dotGL` and `dotGLInteractive` paint a missing or non-numeric y as a dot at y = 0; that dot is not eligible. Eligibility does not change how a mark paints and never reads a missing value as 0.                                                                                                                                                                                                                                                                                                                                    | DEC-6        | settled            |
+| FR4  | In point mode, the default body MUST show the picked point's x text, then one row for the picked point, with the same value context as x-group mode: the chart's `formatXValue` for the x text and the series' value text under `spec:AST-115`, which gives `dotGL` and `dotGLInteractive` rows the chart's default text. With one primary series the row is unlabeled; with several, it carries the picked series' label and swatch. A custom `render(xValue, rows)` MUST receive the picked point's raw x value and that one row, carrying the picked point's raw value.                                                                                                                                                                                                                                                                                                                                                                     | DEC-1        | settled            |
+| FR5  | When a composed `ChartTooltip`'s `series` do not include the picked point's series, that pick MUST show no card and no highlight. No other dot is picked in its place, and no row from outside the composition appears.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | DEC-6        | settled            |
+| FR6  | In point mode, a miss, leaving the plot, a pick that a data or layout change leaves no longer eligible (FR3) or no longer present, and a custom `render` that returns `null` MUST keep the card closed or close an open card, and a later valid pick MUST be able to open it again, as `component:ChartTooltip` FR2 requires in x-group mode. `ChartTooltip` MUST draw at most one highlight, at the picked point, and no crosshair or band highlight; `showHoverDots` turns the highlight off, and `hoverIndicator` draws nothing. The highlight follows the pick when a custom `render` returns `null`, as in x-group mode. The highlight never intercepts the pointer.                                                                                                                                                                                                                                                                      | DEC-1        | settled            |
+| FR7  | In point mode, the card MUST take `ChartTooltip`'s side semantics (parent FR5) relative to the picked point instead of the plot top: `auto` starts on the end side of the plot's inline direction and flips to its start side on overflow (DEC-7). A chart's plot lays out left to right in every page direction, so `auto` starts on the right, in a right-to-left region too; a plot that lays out right to left starts on the left. `left` and `right` are physical sides, as in parent FR5, and `top` is above the point. Beside the point, the card is vertically centered on it. When the card fits on its side, it keeps an 8px gap beyond the point's highlight, or beyond its painted radius when the highlight is off, and stays inside the viewport. When it does not fit, it is clamped toward the viewport and may cover the point. Custom-rendered content keeps its caller-owned size.                                          | DEC-1, DEC-7 | settled            |
+| FR8  | For the built-in chart marks, `ChartTooltip` MUST be the only renderer of a tooltip card or hover highlight. The built-in dot-family marks draw no card, halo or hit target of their own, and `dotGLInteractive` does not accept `renderTooltip`. A chart with neither `tooltip` nor a composed `ChartTooltip` shows no card.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | DEC-1, DEC-4 | settled            |
+| FR9  | The pick MUST be the same when `ChartTooltip`, Chart and the dot factories come from different copies of the package on the same protocol version as when they come from the package alone, in either combination. A series definition that no built-in dot factory produced MUST NOT be treated as dot-family, whatever its `type` string. An optional resource that only serves the pick, such as a GPU pick buffer, MUST NOT change the pick when it is absent, stale or lost. No public field, prop or public global exposes dot geometry.                                                                                                                                                                                                                                                                                                                                                                                                 | DEC-1        | settled            |
+| FR10 | For every pointer position, the picked point MUST equal FR2's nearest eligible dot computed from the dots' geometry, whatever accelerates the pick; a GPU readback alone never decides it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | DEC-2        | settled            |
+
+### Transformation and precedence order
+
+- **ORD1 — Point pick.** Mode (FR1), then eligibility (FR3), then the nearest
+  dot within reach with the drawn-on-top tie (FR2), then the composition check
+  (FR5), then closure, content, highlight and placement (FR6, FR4, FR7). A step
+  that yields nothing leaves the card closed.
+
+### Performance and resources
+
+- **PR1 — Pick work is demand-driven.** Pick data and the index exist only while a `ChartTooltip` is mounted on a chart that meets FR1's series condition (every primary series is a dot-family series). Queries run only on hover moves that FR1 puts in point mode: mouse moves and pen moves without tip contact. A touch move or a pen move in contact neither queries nor releases them. This is about work, not bundle size. A pointer move does not repeat the preparation
+  that a layout or data change requires.
+- **PR2 — Hover cost.** For a pointer move that changes the picked point, the
+  time from the page's `pointermove` dispatch, which Chrome aligns to the next
+  animation frame, to the first paint of the updated card MUST have a p95 under
+  16 ms at 10,000 dots in Chrome under a phone emulation profile: a phone
+  viewport with 4× CPU throttling. The profile is a reproducible stand-in, not a
+  measurement of a real phone. Every driver move to a position where the oracle
+  expects a different pick from the previous move is a sample. Two kinds of
+  deadline miss count above the bound, each reported as its own count and given
+  no duration: a move that Chrome coalesced, so the page never received it, and
+  a move the page received whose correct card never painted. The full latency
+  from the input event to that paint, which includes the wait to the frame
+  boundary, is reported beside it and does not gate. Both come from one run: an external driver sends synthetic pointer moves at a fixed interval of at least one display frame of the profile (50 ms in the reference run), each to a position whose expected pick differs from the previous one. Only a move where
+  the oracle expects no dot or the same dot is not a sample; a wrong pick is
+  never excluded. The same measurements at 200 and 100,000 dots, on desktop and
+  under the profile, are recorded; only the 10,000-dot profile bound gates. Each
+  measurement names its hardware, GPU, browser version, profile, viewport,
+  device pixel ratio, move interval and number of coalesced moves.
+- **PR3 — No new per-move layout reads.** Point mode reuses Chart's plot
+  coordinates; Chart's existing pointer coordinate transform is not a placement
+  read. A move that keeps the same picked point, with unchanged content and
+  geometry, neither reads layout for placement nor commits. A page scroll, a window resize or a re-layout that leaves the same pick valid only makes the card's placement stale: the next move re-places it once and the card stays open. A pick that the change makes invalid closes the card (FR6).
+
+## Accessibility contract
+
+- **AR1 — Supplemental pointer detail.** Point mode is pointer-only detail for
+  mouse moves and pen moves without contact (FR1). Touch keeps its existing behavior,
+  and point mode does not replace the chart's existing accessible surfaces.
+  Keyboard and assistive-technology access to individual points stays
+  uncontracted.
+
+## Design relationships
+
+| Anatomy or state             | Design requirement                 | Representation authority                                                                                                                 | Module contract |
+| ---------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| Picked-point highlight       | none                               | unsettled; Design selects the ring or outline treatment                                                                                  | FR6             |
+| Card chrome and default body | none                               | prescribed by `component:ChartTooltip`; the same chrome and body treatment in both modes                                                 | FR4, FR8        |
+| Card side under `auto`       | `design:bidirectionality` DR5, DR7 | the end side of the plot's inline direction, then its start side; the right on a plot that lays out left to right, in any page direction | FR7, DEC-7      |
+
+## Parent and system relationships
+
+- `component:ChartTooltip` owns the card host, x-group behavior, closure (FR2)
+  and side semantics (FR5); in point mode, this record governs selection,
+  content, highlight and placement relative to the picked point.
+- `component:Chart` owns pointer dispatch and the public `nearest`, which point
+  mode leaves unchanged.
+- `spec:AST-115` owns row value text; FR14 keeps series without a value key out
+  of rows, and no dot-family series lacks one.
+- `architecture:chart-point-pick` owns the seam, registry, index and accelerator
+  rules that serve FR9, FR10 and PR1; `spec:AST-110` FR3 governs the state that
+  package copies share.
+
+## Verification map
+
+| Contract | Verification                                                                                                                                                                                                                                                                                                                                                                                                           | Representative states                                                                                                                                                                                                                                                             | Mutation or failure expectation                                                                                                                                                                                                            |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| FR1      | `ChartTooltip` tests over the mode table and input types                                                                                                                                                                                                                                                                                                                                                               | dot only, `dotGL` only, mixed dot and line, dot with `referenceLine`, custom `SeriesDef` typed `dot`, no primary series, `heatmapGL`, `streamGL`; mouse, hovering pen, pen in contact only, touch; a switch from hover to touch on one chart                                      | a mixed, custom or empty chart in point mode, a dot-only chart in x-group mode for a mouse or hovering pen, point mode for a pen in contact or for touch, or a point-mode card left open after a switch to touch, fails                    |
+| FR2, FR3 | a brute-force oracle over the original eligible dots, against the production query; a real-Chrome tie check                                                                                                                                                                                                                                                                                                            | randomized and fixed sets; exact ties within a series, between `dot` and `dotGL`, and between two `dotGL` series before and after reordering the series; duplicate points; mixed sizes; band and continuous x; partly and wholly clipped dots; missing and non-finite y; radius 0 | any pick that differs from the oracle, a pick beyond reach, or a tie won by a dot actually drawn underneath, fails                                                                                                                         |
+| FR4      | `ChartTooltip` content tests                                                                                                                                                                                                                                                                                                                                                                                           | one and several primary series; `formatXValue` set; custom `render`; `dotGL` row text                                                                                                                                                                                             | a second row, a missing label or swatch with several series, a formatted value passed to `render`, or a format on a WebGL row, fails                                                                                                       |
+| FR5      | composed `ChartTooltip` test                                                                                                                                                                                                                                                                                                                                                                                           | picked series omitted; picked series included                                                                                                                                                                                                                                     | a card, a highlight or another dot's row for an omitted series fails                                                                                                                                                                       |
+| FR6      | `ChartTooltip` closure and highlight tests                                                                                                                                                                                                                                                                                                                                                                             | miss; leave; a pick made ineligible by a data or layout change; custom `null`; the same row in a different series; highlight on and off                                                                                                                                           | an open card after a miss, leave, ineligible pick or custom `null`, no reopening on a later valid pick, a missing highlight under custom `null`, or a crosshair, fails                                                                     |
+| FR7      | real-Chrome placement checks                                                                                                                                                                                                                                                                                                                                                                                           | `auto` near both inline edges, on a left-to-right and a right-to-left page with a plot that lays out left to right; `left`, `right`, `top`; highlight on and off; oversized custom content; light and dark; desktop and phone                                                     | a card covering the picked dot when it fits beside it, a card outside the viewport when it fits, or an `auto` card that starts on the left of a left-to-right plot in a right-to-left page, fails                                          |
+| FR8      | mark tests; WebGL Storybook play                                                                                                                                                                                                                                                                                                                                                                                       | `dotGLInteractive` with `tooltip`, with a composed `ChartTooltip`, and with neither                                                                                                                                                                                               | a mark-drawn card, halo or hit target, or a card with neither, fails                                                                                                                                                                       |
+| FR9      | copy and resource tests                                                                                                                                                                                                                                                                                                                                                                                                | package and copied components combined both ways; React StrictMode; rebuild and unmount mid-hover; two charts on one page; a def with only a `type`; a lost optional pick resource                                                                                                | a pick that differs between combinations, a `type`-only def treated as dot-family, or a pick changed by a lost or stale optional pick resource, fails                                                                                      |
+| FR10     | oracle comparison over every tested pointer position; a real-Chrome comparison when an accelerator serves the pick                                                                                                                                                                                                                                                                                                     | obscured centers; exact ties; device pixel ratio changes                                                                                                                                                                                                                          | any pick that differs from FR2's exact result fails                                                                                                                                                                                        |
+| PR1      | demand test                                                                                                                                                                                                                                                                                                                                                                                                            | a chart without `tooltip`; an x-group chart; a point-mode chart mounted and unmounted; repeated moves without a layout change                                                                                                                                                     | pick work or pick data without a mounted point-mode tooltip, or preparation repeated per move, fails                                                                                                                                       |
+| PR2      | fixed-cadence external driver in Chrome (synthetic pointer moves at a fixed interval of at least one display frame of the profile), desktop and the phone emulation profile, with a trace that marks each move's input, its `pointermove` dispatch, the card commit and the first paint, and a receipt naming hardware, GPU, browser version, profile, viewport, device pixel ratio, move interval and coalesced moves | 200, 10,000 and 100,000 dots; moves across known changing picks                                                                                                                                                                                                                   | a dispatch-to-paint p95 of 16 ms or more at 10,000 dots under the profile, a coalesced or unpainted changing move or a wrong pick left out of the samples or given a duration, or a run that omits the input-to-paint latency, fails       |
+| PR3      | layout-read and commit counting test; real-Chrome scroll check                                                                                                                                                                                                                                                                                                                                                         | same clean hit; point changes; scroll, resize and re-layout with the same valid pick and with a pick they make ineligible; leave; custom `null`; the same row in a different series                                                                                               | a placement read or commit on a same clean hit, a missing re-placement or a closed card after a scroll, resize or re-layout that keeps the pick valid, an open card after one that makes it ineligible, or a stale card after leave, fails |
+| AR1      | pointer-type tests                                                                                                                                                                                                                                                                                                                                                                                                     | mouse, hovering pen, a hovering pen holding its barrel button, pen in contact, touch tap and drag                                                                                                                                                                                 | a change to existing touch behavior, or a new tap or drag activation, fails                                                                                                                                                                |
+
+## Decision log
+
+### DEC-1 — ChartTooltip is the only card renderer
+
+**Reference:** `module:ChartTooltip/pointMode/DEC-1`
+**Decider:** `marie-lucas`, `2026-12-01`
+
+One component draws every tooltip card and highlight for the built-in marks, so
+card chrome, default-body treatment and hover behavior match across charts.
+Marks draw no card; `ChartTooltip` reads their geometry.
+
+Rejected: a mark-local card that a mounted `ChartTooltip` suppresses.
+
+### DEC-2 — The pick is exact
+
+**Reference:** `module:ChartTooltip/pointMode/DEC-2`
+**Decider:** `marie-lucas`, `2026-12-01`
+
+The pick must describe the dot nearest the pointer, so it is computed exactly
+from the dots' geometry. A GPU color pick returns the last disc drawn at a pixel,
+not the nearest center, so a GPU readback alone never decides the pick.
+
+### DEC-3 — Dot-only charts default to point mode
+
+**Reference:** `module:ChartTooltip/pointMode/DEC-3`
+**Decider:** `marie-lucas`, `2026-12-01`
+
+A chart drawn only with dots describes the one dot nearest the pointer, within
+the dot's painted radius + 8 CSS px. A tie goes to the dot drawn on top, which
+the reader sees. Charts that mix marks keep comparing values at one x.
+
+Rejected: a prop that selects the mode.
+
+### DEC-4 — `dotGLInteractive` takes no `renderTooltip`
+
+**Reference:** `module:ChartTooltip/pointMode/DEC-4`
+**Decider:** `marie-lucas`, `2026-12-01`
+
+Custom tooltip content has one place, `ChartTooltip`'s `render`, which receives
+the raw x value and the picked point's row. `dotGLInteractive` has no
+`renderTooltip`, a disclosed break on the canary package; content that needs
+datum fields beyond x and the value is not expressible.
+
+### DEC-5 — Hover work is gated at 10,000 dots under a phone profile
+
+**Reference:** `module:ChartTooltip/pointMode/DEC-5`
+**Decider:** `marie-lucas`, `2026-12-02`
+
+The time from the frame-aligned pointer dispatch to the first paint of the
+updated card stays under 16 ms at p95 at 10,000 dots under a throttled phone
+emulation profile. The wait from
+the input to the frame boundary is outside the chart's control, so the full
+input-to-paint latency is reported, not gated. 100,000 dots are measured and
+recorded, not gated.
+
+### DEC-6 — Partly visible dots are eligible; an omitted series shows nothing
+
+**Reference:** `module:ChartTooltip/pointMode/DEC-6`
+**Decider:** `marie-lucas`, `2026-12-01`
+
+A dot the reader can see in part can be picked; a dot clipped out of view
+cannot, and neither can a dot a mark paints for a missing value. A composed tooltip that leaves out the picked dot's series shows no card
+and no highlight, so the tooltip never describes a different dot than the one
+under the pointer.
+
+### DEC-7 — Point-mode `auto` opens at the end of the plot's direction
+
+**Reference:** `module:ChartTooltip/pointMode/DEC-7`
+**Decider:** `marie-lucas`, `2026-12-02`
+
+The card opens at the end, not the start, of the point it highlights, measured
+in the plot's inline direction, not the page's. A plot that lays out left to
+right opens it on the right; a plot whose axes and points are mirrored opens it
+on the left. A plot that stays physical in a right-to-left page keeps the card
+on the right, as `design:bidirectionality` DR5 and
+`architecture:rtl-audit-evidence` D5 expect for chart overlays, and the card
+keeps its relation to its point, as DR7 requires. On a plot that lays out left
+to right this is the side parent FR5's `auto` starts on.
+
+Rejected: the page's direction, which mirrors the card of a physical plot
+(DR5); always the physical right, which puts the card at the start of a
+mirrored plot's point.
+
+## Open questions
+
+None.
+
+## Content boundary
+
+This record does not duplicate consumer signatures or examples, `ChartTooltip`'s
+x-group behavior, Chart's pointer dispatch, value-format rules, implementation
+steps, or audit results. It links to their canonical owners.
