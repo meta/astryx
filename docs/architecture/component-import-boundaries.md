@@ -286,7 +286,7 @@ an allowlist row does.
   `Popover`, and `ContextMenu` are not in INV9's entry list, and
   `DropdownMenu` is an entry whose crossings are not checked.
 - INV1 gap: Button's and IconButton's imports reach the tooltip hook and the
-  layer runtime, 18.3 KB gzip, with or without a `tooltip` prop. Through
+  layer runtime, 19.5 KB gzip, with or without a `tooltip` prop. Through
   Button, Link, or their own code, 32 of Core's 95 component imports that are
   not surfaces carry 17–24 KB of tooltip code, and 52 carry at least 1 KB.
 - INV1 gap: Link's import reaches the Tooltip component and the layer

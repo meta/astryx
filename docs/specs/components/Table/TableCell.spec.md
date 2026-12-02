@@ -81,6 +81,10 @@ Consumer migration instructions belong in consumer docs and release notes.
   stays on the `td` while the context menu trigger carries its own density
   padding, so a secondary click on that strip opens the browser's menu and the
   content sits one density padding inside the inset.
+- **Long press right after load on a touch screen (`spec:AST-094` FR21).** A
+  long press on a cell with actions whose finger lifts before the cell menu's
+  code arrives can also activate what is under the finger, such as a row's
+  expand toggle or a link in the cell (Safari sends a tap at the lift).
 
 ## Ownership boundary
 
