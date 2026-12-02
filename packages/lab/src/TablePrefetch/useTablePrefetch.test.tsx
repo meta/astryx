@@ -4,6 +4,7 @@ import {act, render, screen} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {
   Table,
+  useTableGroupedRows,
   type BodyRowRenderProps,
   type TableColumn,
   type TablePlugin,
@@ -225,6 +226,74 @@ describe('useTablePrefetch', () => {
     expect(onPrefetch).not.toHaveBeenCalled();
   });
 
+  it('reports a touch only for the row under the finger when it lifts', () => {
+    const onPrefetch = vi.fn();
+    render(<Fixture onPrefetch={onPrefetch} />);
+    // A touch stays captured by the element it landed on, so the lift fires
+    // on the first cell wherever the finger is.
+    const under = vi.fn((): Element => cell('Closed'));
+    Object.defineProperty(document, 'elementFromPoint', {
+      value: under,
+      configurable: true,
+    });
+    try {
+      pointer('pointerdown', cell('Open'), {pointerType: 'touch'});
+      pointer('pointerup', cell('Open'), {pointerType: 'touch'});
+      expect(onPrefetch).not.toHaveBeenCalled();
+
+      under.mockReturnValue(cell('Open'));
+      pointer('pointerdown', cell('Open'), {pointerType: 'touch'});
+      pointer('pointerup', cell('Open'), {pointerType: 'touch'});
+      expect(onPrefetch).toHaveBeenCalledWith(request('a', 'press'));
+    } finally {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
+  it('reports no row beside a body plugin that does not declare a flat row model', () => {
+    const onPrefetch = vi.fn();
+    const undeclared: TablePlugin<Row> = {
+      transformBodyCell: props => props,
+    };
+    render(<Fixture onPrefetch={onPrefetch} extraPlugins={{undeclared}} />);
+
+    pointer('pointerdown', cell('Open'));
+    expect(onPrefetch).not.toHaveBeenCalled();
+  });
+
+  it('reports no row when Table cannot tell data rows from its own rows', () => {
+    const onPrefetch = vi.fn();
+    function Grouped() {
+      const prefetch = useTablePrefetch<Row>({onPrefetch});
+      const grouped = useTableGroupedRows<Row>({
+        data: rows,
+        groupBy: row => row.status,
+        collapsedGroups: new Set(),
+        onToggleGroup: () => {},
+        renderGroupHeader: groupKey => `Group ${groupKey}`,
+      });
+      return (
+        <Table
+          data={grouped.data}
+          columns={columns}
+          idKey={grouped.idKey}
+          plugins={{grouped: grouped.plugin, prefetch}}
+        />
+      );
+    }
+    render(<Grouped />);
+
+    const header = screen.getByText('Group Open').closest('td');
+    if (header == null) {
+      throw new Error('the group header has no cell');
+    }
+    pointer('pointerdown', header);
+    pointer('pointerover', header);
+    pointer('pointerdown', screen.getByRole('button', {name: 'Ana'}));
+    advance(1000);
+    expect(onPrefetch).not.toHaveBeenCalled();
+  });
+
   it('reports a row when keyboard focus rests in it, and cancels on blur', () => {
     const onPrefetch = vi.fn();
     render(<Fixture onPrefetch={onPrefetch} delay={100} />);
@@ -349,6 +418,7 @@ describe('useTablePrefetch', () => {
   it('finds the column by aria-colindex when the header has other cells', () => {
     const onPrefetch = vi.fn();
     const positions: TablePlugin<Row> = {
+      rowModel: 'flat',
       transformHeaderRow: props => ({
         ...props,
         children: (

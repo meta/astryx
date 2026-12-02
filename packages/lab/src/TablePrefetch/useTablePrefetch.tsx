@@ -108,9 +108,10 @@ function prefersReducedData(element: Element): boolean {
  * when it lifts on the same row; a touch that turns into a scroll does not.
  * Leaving the row before `delay` cancels the report. When the person asks for
  * reduced data, only a press reports. Each data item reports once until its
- * prefetch fails. The plugin listens on the table element only, after the
- * handlers that earlier plugins set there: a handler that prevents the
- * default skips the report. A pointer or focus handler passed to Table itself
+ * prefetch fails. Only rows of a flat dataset report: under another row
+ * model, such as grouped rows, no row reports. The plugin listens on the
+ * table element only, after the handlers that earlier plugins set there: a
+ * handler that prevents the default skips the report. A pointer or focus handler passed to Table itself
  * can replace the plugin's handler for that event, so set such a handler in
  * another plugin's `transformTable`. The plugin changes no markup, focus or
  * activation.
@@ -326,7 +327,15 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
           return;
         }
         tap = null;
-        const target = resolve(event.target, event.currentTarget);
+        // A touch stays captured by the element it landed on, so the event
+        // target does not move with the finger. Read the row under the
+        // finger at the lift.
+        const doc = event.currentTarget.ownerDocument;
+        const under =
+          typeof doc.elementFromPoint === 'function'
+            ? doc.elementFromPoint(event.clientX, event.clientY)
+            : null;
+        const target = resolve(under ?? event.target, event.currentTarget);
         if (target?.id === start.id) {
           press(target);
         }
@@ -382,6 +391,12 @@ export function useTablePrefetch<T extends Record<string, unknown>>({
         },
       }),
       transformBodyRow: (props, item, index, context) => {
+        // Under another row model, such as grouped rows, Table cannot tell
+        // data rows from rows it adds, so no row reports. A body plugin that
+        // does not declare rowModel 'flat' also sets another row model.
+        if (context != null && context.kind !== 'product') {
+          return props;
+        }
         const entry: RowEntry<T> = {item, rowKey: context?.key ?? index};
         const register = (node: HTMLTableRowElement | null) => {
           if (node != null) {

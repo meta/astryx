@@ -20,7 +20,7 @@ export default {
       name: 'plugin',
       type: 'TablePlugin<T>',
       description:
-        "Pass it in Table.plugins under any name. It listens on the table element only, adds no handler to rows or cells, and changes no markup, focus or activation. It reports body rows in data mode, not header cells or rows you compose as children. A pointer or focus handler passed to Table itself (onPointerOver, onPointerOut, onPointerDown, onPointerUp, onPointerCancel, onFocus or onBlur) can replace the plugin's handler for that event. Set such a handler in another plugin's transformTable instead.",
+        "Pass it in Table.plugins under any name. It listens on the table element only, adds no handler to rows or cells, and changes no markup, focus or activation. It reports body rows of a flat dataset in data mode, not header cells or rows you compose as children. Under another row model, such as grouped rows, Table cannot tell data rows from the rows it adds, so the plugin reports no row. A plugin of your own that transforms body rows or cells sets another row model unless it declares rowModel: 'flat', as row windowing also asks. A pointer or focus handler passed to Table itself (onPointerOver, onPointerOut, onPointerDown, onPointerUp, onPointerCancel, onFocus or onBlur) can replace the plugin's handler for that event. Set such a handler in another plugin's transformTable instead.",
     },
   ],
   usage: {
