@@ -249,6 +249,45 @@ describe('CommentThread', () => {
     },
   );
 
+  it('drops the focus ring when a focused toggle unmounts and comes back', async () => {
+    const user = userEvent.setup();
+    const focusRing = stylex.create({
+      ring: {
+        outlineStyle: focusVars['--focus-outline-style'],
+        outlineWidth: focusVars['--focus-outline-width'],
+      },
+    });
+    const ringAtoms = stylex
+      .props(focusRing.ring)
+      .className!.split(' ')
+      .filter(name => name.includes('x') && !name.includes('__'));
+    const thread = (isSubmitting: boolean) => (
+      <CommentThread
+        comment={THREAD}
+        currentUser={VIEWER}
+        onSubmit={vi.fn()}
+        isSelected
+        isSubmitting={isSubmitting}
+      />
+    );
+    const {rerender, container} = render(thread(false));
+    await settle();
+    await user.tab();
+    expect(
+      screen.getByRole('button', {name: 'Thread by Maya Chen'}),
+    ).toHaveFocus();
+    rerender(thread(true));
+    await settle();
+    rerender(thread(false));
+    await settle();
+    const toggle = screen.getByRole('button', {name: 'Thread by Maya Chen'});
+    expect(toggle).not.toHaveFocus();
+    const surface = container.querySelector('[data-thread-surface]');
+    for (const name of ringAtoms) {
+      expect(surface).not.toHaveClass(name);
+    }
+  });
+
   it('forwards the reply draft lifecycle through a standalone thread', async () => {
     const onComposerDraftChange = vi.fn();
     const onSubmit = vi.fn().mockResolvedValue(undefined);
