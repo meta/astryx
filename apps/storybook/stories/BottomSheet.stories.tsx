@@ -12,7 +12,7 @@ import type {Meta, StoryObj} from '@storybook/react';
 import * as stylex from '@stylexjs/stylex';
 import {expect, waitFor, within} from 'storybook/test';
 import {useState, type ComponentProps} from 'react';
-import {BottomSheet} from '@astryxdesign/core/BottomSheet';
+import {BottomSheet, BottomSheetSwitcher} from '@astryxdesign/core/BottomSheet';
 import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
 import {useAnnounce} from '@astryxdesign/core/hooks';
 import {ScrollableArea} from '@astryxdesign/core/ScrollableArea';
@@ -1076,6 +1076,60 @@ export const RenderedWhileOpen: Story = {
           </BottomSheet>
         )}
       </VStack>
+    );
+  },
+};
+
+/** Evidence probe, not for merge: focus return in a switcher step and a non-modal sheet. */
+export const RemainingFocusReturnProbe: Story = {
+  name: 'Probe: remaining focus return cases',
+  render: () => {
+    const [step, setStep] = useState<string | null>(null);
+    const [isOpen, setIsOpen] = useState(false);
+    const kind =
+      new URLSearchParams(window.location.search).get('probe') ?? 'switcher';
+    if (kind === 'switcher') {
+      return (
+        <>
+          <Button label="Open flow" onClick={() => setStep('one')} />
+          <BottomSheetSwitcher
+            activeSheet={step}
+            onActiveSheetChange={setStep}
+            aria-label="Probe flow">
+            <BottomSheet sheetId="one" label="Step one" height="hug">
+              {step === 'one' && (
+                <Section padding={4}>
+                  <VStack gap={3}>
+                    {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
+                    <input aria-label="Search" autoFocus />
+                    <Button label="Done" onClick={() => setStep(null)} />
+                  </VStack>
+                </Section>
+              )}
+            </BottomSheet>
+          </BottomSheetSwitcher>
+        </>
+      );
+    }
+    return (
+      <>
+        <Button label="Open sheet" onClick={() => setIsOpen(true)} />
+        <BottomSheet
+          isOpen={isOpen}
+          onOpenChange={setIsOpen}
+          label="Non-modal sheet"
+          hasScrim={false}
+          height="hug">
+          {isOpen && (
+            <Section padding={4}>
+              <VStack gap={3}>
+                <input aria-label="Search" />
+                <Button label="Done" onClick={() => setIsOpen(false)} />
+              </VStack>
+            </Section>
+          )}
+        </BottomSheet>
+      </>
     );
   },
 };
