@@ -20,7 +20,7 @@ export default {
       name: 'resetKey',
       type: 'unknown',
       description:
-        'Any value, compared with Object.is. When it changes, the hook loads the first page again. If that page fails, the earlier rows stay on screen beside error until retry loads it. Derive it from the sort and filter state that loadPage reads, as a string or a stable object rather than a new array on each render.',
+        'Any value, compared with Object.is. When it changes, the hook loads the first page again. If that page fails, the earlier rows stay on screen beside error until a later request succeeds, such as retry. Derive it from the sort and filter state that loadPage reads, as a string or a stable object rather than a new array on each render.',
     },
     {
       name: 'pageSize',
