@@ -578,9 +578,9 @@ export function BottomSheetSwitcher({
         )),
     [],
   );
-  // Records the flow's opener once, as the flow first presents. When a step's
-  // autoFocus field has already taken focus, the opener is the element that
-  // focus left.
+  // Records a modal flow's opener once, as the flow first presents. When a
+  // step's autoFocus field has already taken focus, the opener is the element
+  // that focus left.
   const captureOpener = useCallback(() => {
     if (triggerRef.current == null) {
       const focused = document.activeElement as HTMLElement | null;
@@ -623,8 +623,10 @@ export function BottomSheetSwitcher({
     }
   }, [activeSheet, holdsFocus]);
   const onBeforeSheetShow = useCallback(() => {
-    captureOpener();
-  }, [captureOpener]);
+    if (triggerRef.current == null) {
+      triggerRef.current = document.activeElement as HTMLElement | null;
+    }
+  }, []);
   // Syncs document focus with the flow's visibility. When the flow hides, focus
   // goes to the opener, to the sheet now on top, or to the target of the
   // registry.
