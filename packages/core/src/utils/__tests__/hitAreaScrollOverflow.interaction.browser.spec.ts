@@ -9,7 +9,9 @@
  *   clamps at the scroll content edge in vertical, horizontal, RTL, padded,
  *   fitting and already scrolling containers, stays stable when a stale band
  *   first inflates the extent, drops a band when content after a wrapped
- *   control collapses, and reads no layout after a write in any frame
+ *   control collapses, clamps a fixed control at each containing-block
+ *   trigger, keeps the reach of a control in an open popover, and reads no
+ *   layout after a write in any frame
  * @position Browser regression for hitArea.ts, run by test:interaction; the
  *   pure model is hitArea.test.ts
  */
@@ -389,6 +391,69 @@ test('a wrapped control at the content end drops its band when content after it 
       ),
     )
     .toBe(200);
+});
+
+test('a fixed control clamps at a fitting scroller that is its containing block through any trigger', async ({
+  page,
+}) => {
+  const triggers = [
+    'will-change: transform',
+    'will-change: translate',
+    'will-change: scale',
+    'will-change: rotate',
+    'will-change: contain',
+    'will-change: offset-path',
+    'transform-style: preserve-3d',
+    'content-visibility: auto',
+  ];
+  await openPage(
+    page,
+    `<div id="grid">${triggers
+      .map(
+        (trigger, index) =>
+          `<div class="scroller" style="${trigger}"><div class="spacer"></div><button id="fixed-${index}">Tap</button></div>`,
+      )
+      .join('')}</div>`,
+    `#grid { display: grid; grid-template-columns: repeat(4, 80px);
+       gap: 8px; }
+     .scroller { width: 80px; height: 80px; overflow-y: auto; }
+     .scroller .spacer { height: 48px; }
+     .scroller button { position: fixed; top: 48px; left: 0; }`,
+  );
+  await watchButtons(page);
+  for (const index of triggers.keys()) {
+    await expect(page.locator(`#fixed-${index}`)).toHaveCSS(
+      '--astryx-hit-inset-bottom',
+      '0px',
+    );
+  }
+  const heights = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.scroller')].map(
+      element => `${element.scrollHeight} / ${element.clientHeight}`,
+    ),
+  );
+  expect(heights).toEqual(triggers.map(() => '80 / 80'));
+});
+
+test('a control in an open popover keeps its reach past a transformed scroller around it', async ({
+  page,
+}) => {
+  await openPage(
+    page,
+    `<div id="scroller"><div id="layer" popover="manual"><button id="control">Tap</button></div></div>`,
+    `#scroller { width: 200px; height: 100px; overflow-y: auto;
+       transform: translateZ(0); }
+     #layer { margin: 0; padding: 0; border: 0; inset: 68px auto auto 0;
+       overflow: visible; }`,
+  );
+  await page.evaluate(() => {
+    (document.getElementById('layer') as HTMLElement).showPopover();
+  });
+  await watchButtons(page);
+  await expect(page.locator('#control')).toHaveCSS(
+    '--astryx-hit-inset-bottom',
+    '6px',
+  );
 });
 
 test('a resize pass on a list scrolled to its end reads no layout after a write in any frame', async ({

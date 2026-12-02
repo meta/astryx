@@ -1662,6 +1662,14 @@ describe('watchHitArea', () => {
       return {scroller, control, state};
     }
 
+    // jsdom has no top layer, so the element matches its state selector only.
+    function openInTopLayer(element: HTMLElement, state: string): void {
+      Object.defineProperty(element, 'matches', {
+        configurable: true,
+        value: (selector: string) => selector === state,
+      });
+    }
+
     function start(control: HTMLElement): {
       heard: HitInsets[];
       stop: () => void;
@@ -1986,6 +1994,96 @@ describe('watchHitArea', () => {
       control.style.position = 'fixed';
       const {heard, stop} = start(control);
       expect(heard.at(-1)?.bottom).toBe(6);
+      stop();
+    });
+
+    it.each([
+      ['transform', 'translateZ(0)'],
+      ['will-change', 'transform'],
+      ['will-change', 'translate'],
+      ['will-change', 'scale'],
+      ['will-change', 'rotate'],
+      ['will-change', 'contain'],
+      ['will-change', 'transform-style'],
+      ['will-change', 'offset-path'],
+      ['transform-style', 'preserve-3d'],
+      ['content-visibility', 'auto'],
+    ])(
+      'clamps a fixed-position control when %s: %s makes the scroll container its containing block',
+      (property, value) => {
+        const {scroller, control} = scrollPage();
+        scroller.style.setProperty(property, value);
+        control.style.position = 'fixed';
+        const {heard, stop} = start(control);
+        expect(heard.at(-1)?.bottom).toBe(0);
+        stop();
+      },
+    );
+
+    it.each([
+      ['will-change', 'opacity'],
+      ['will-change', 'container-type'],
+      ['container-type', 'inline-size'],
+      ['content-visibility', 'visible'],
+    ])(
+      'does not clamp a fixed-position control by a scroll container with only %s: %s',
+      (property, value) => {
+        const {scroller, control} = scrollPage();
+        scroller.style.setProperty(property, value);
+        control.style.position = 'fixed';
+        const {heard, stop} = start(control);
+        expect(heard.at(-1)?.bottom).toBe(6);
+        stop();
+      },
+    );
+
+    it.each([':popover-open', ':modal'])(
+      'does not clamp a control in a %s top-layer element by a transformed scroll container around it',
+      topLayer => {
+        document.body.innerHTML =
+          '<div id="scroller"><div id="layer"><button id="control">Tap</button></div></div>';
+        const scroller = byId('scroller');
+        const layer = byId('layer');
+        const control = byId('control');
+        scroller.style.overflowY = 'auto';
+        scroller.style.transform = 'translateZ(0)';
+        layer.style.position = 'fixed';
+        openInTopLayer(layer, topLayer);
+        place(scroller, rect(0, 0, 200, 100));
+        place(layer, rect(0, 68, 32, 32));
+        place(control, rect(0, 68, 32, 32));
+        geometry(scroller, {
+          clientWidth: 200,
+          clientHeight: 100,
+          scrollWidth: 200,
+          scrollHeight: 100,
+        });
+        layOut(control, 32, 32);
+        const {heard, stop} = start(control);
+        expect(heard.at(-1)?.bottom).toBe(6);
+        stop();
+      },
+    );
+
+    it('still clamps a control at the end of a scrolling top-layer element', () => {
+      document.body.innerHTML =
+        '<div id="layer"><button id="control">Tap</button></div>';
+      const layer = byId('layer');
+      const control = byId('control');
+      layer.style.position = 'fixed';
+      layer.style.overflowY = 'auto';
+      openInTopLayer(layer, ':popover-open');
+      place(layer, rect(0, 0, 200, 200));
+      place(control, rect(0, 168, 32, 32));
+      geometry(layer, {
+        clientWidth: 200,
+        clientHeight: 200,
+        scrollWidth: 200,
+        scrollHeight: 200,
+      });
+      layOut(control, 32, 32);
+      const {heard, stop} = start(control);
+      expect(heard.at(-1)?.bottom).toBe(0);
       stop();
     });
 

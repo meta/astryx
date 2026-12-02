@@ -900,7 +900,8 @@ function isFixedContainingBlock(style: CSSStyleDeclaration): boolean {
     isActiveCssValue(style.rotate) ||
     isActiveCssValue(style.filter) ||
     isActiveCssValue(backdropFilter) ||
-    isActiveCssValue(style.perspective)
+    isActiveCssValue(style.perspective) ||
+    style.transformStyle === 'preserve-3d'
   ) {
     return true;
   }
@@ -910,11 +911,31 @@ function isFixedContainingBlock(style: CSSStyleDeclaration): boolean {
   ) {
     return true;
   }
+  const contentVisibility = style.getPropertyValue('content-visibility');
+  if (contentVisibility !== '' && contentVisibility !== 'visible') {
+    return true;
+  }
   return (
     style.willChange !== '' &&
     style.willChange !== 'auto' &&
-    /\b(transform|filter|backdrop-filter|perspective)\b/.test(style.willChange)
+    /\b(transform|translate|scale|rotate|filter|backdrop-filter|perspective|contain|offset-path)\b/.test(
+      style.willChange,
+    )
   );
+}
+
+const TOP_LAYER_SELECTORS = [':popover-open', ':modal', ':fullscreen'];
+
+// An engine that does not know a selector throws, and an element it cannot
+// match is not in its top layer.
+function isInTopLayer(node: Element): boolean {
+  return TOP_LAYER_SELECTORS.some(selector => {
+    try {
+      return node.matches(selector);
+    } catch {
+      return false;
+    }
+  });
 }
 
 function isAbsoluteContainingBlock(style: CSSStyleDeclaration): boolean {
@@ -1115,13 +1136,15 @@ function clampToScrollContainers(
         : 'none';
   let hasClampedX = false;
   let hasClampedY = false;
+  // The viewport is the containing block of a top-layer element, so no DOM
+  // ancestor of one clamps it.
   for (
-    let node = element.parentElement;
+    let node = isInTopLayer(element) ? null : element.parentElement;
     node != null &&
     node !== doc.body &&
     node !== doc.documentElement &&
     (!hasClampedX || !hasClampedY);
-    node = node.parentElement
+    node = isInTopLayer(node) ? null : node.parentElement
   ) {
     const style = getStyle(cache, node);
     if (escaping === 'fixed') {
