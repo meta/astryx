@@ -451,9 +451,9 @@ export interface SideNavItemProps extends BaseProps<HTMLElement> {
    */
   onClick?: (e: React.MouseEvent) => void;
   /**
-   * Passive content only (badges, counts), at the inline end of the row,
-   * after the label: on the right in a left-to-right layout, on the left in a
-   * right-to-left one. Interactive controls (icon buttons, menus) go in
+   * Passive content only (badges, counts), after the label and before any
+   * chevron, expand toggle or actions: on the right of the label in a
+   * left-to-right layout, on the left in a right-to-left one. Interactive controls (icon buttons, menus) go in
    * `actions`. `endContent` renders inside the primary link or button.
    */
   endContent?: ReactNode;
