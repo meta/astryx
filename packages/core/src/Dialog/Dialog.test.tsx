@@ -1352,7 +1352,7 @@ describe('Dialog', () => {
         );
       }
 
-      it('returns focus to the page that opened a dialog whose field took focus', () => {
+      it('returns focus to the control in the page that opened a dialog whose field took focus', () => {
         const {rerender} = render(
           <PageOpensSecondDocumentFieldDialog isOpen={false} />,
         );
@@ -1364,17 +1364,39 @@ describe('Dialog', () => {
           secondDocument.querySelector('input'),
         );
 
-        // The frame is what the page holds as its active element, so that is
-        // what closing has to return focus to. A focus call on the field left
-        // behind in the dialog would leave the page focused nowhere.
-        const focus = vi.spyOn(
-          frame.ownerDocument.defaultView!.HTMLElement.prototype,
-          'focus',
-        );
         rerender(<PageOpensSecondDocumentFieldDialog isOpen={false} />);
-        expect(focus.mock.contexts).toContain(frame);
-        expect(document.activeElement).toBe(frame);
-        focus.mockRestore();
+        expect(opener).toHaveFocus();
+      });
+
+      it('returns focus to the control in the page when the dialog mounts open with a field that took focus', async () => {
+        function Harness({open}: {open: boolean}) {
+          return (
+            <>
+              <button type="button">Open from the page</button>
+              {open
+                ? createPortal(
+                    <Dialog isOpen onOpenChange={() => {}} aria-label="Review">
+                      <input aria-label="Search" autoFocus />
+                    </Dialog>,
+                    secondDocument.body,
+                  )
+                : null}
+            </>
+          );
+        }
+        const harness = render(<Harness open={false} />);
+        const opener = screen.getByRole('button', {name: 'Open from the page'});
+        opener.focus();
+
+        harness.rerender(<Harness open />);
+        expect(secondDocument.activeElement).toBe(
+          secondDocument.querySelector('input'),
+        );
+
+        // Unmounting while open returns focus once the removal settles.
+        harness.rerender(<Harness open={false} />);
+        await Promise.resolve();
+        expect(opener).toHaveFocus();
       });
 
       it('takes the ring from the last input in its own document', () => {

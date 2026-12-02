@@ -39,6 +39,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useInsertionEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -709,8 +710,21 @@ export function Dialog({
   const wasOpenRef = useRef(false);
   // A field with `autoFocus` takes focus while React commits it, before the
   // layout effect below runs. The focus event it fires names the element that
-  // lost focus, which is the opener.
+  // lost focus, which is the opener. In a frame it names no opener.
   const autoFocusOpenerRef = useRef<Element | null>(null);
+  // The page's focused element, noted before autoFocus moves focus into a
+  // frame, where the page then reports only the frame as its active element.
+  // A dialog mounted open has no node yet, so this reads the root's document.
+  const frameOpenerRef = useRef<HTMLElement | null>(null);
+  useInsertionEffect(() => {
+    if (!isInline && isOpen && !wasOpenRef.current) {
+      const active = document.activeElement;
+      frameOpenerRef.current =
+        isHTMLElement(active) && active !== active.ownerDocument.body
+          ? active
+          : null;
+    }
+  }, [isOpen, isInline]);
   useLayoutEffect(() => {
     const isOpenNow = !isInline && isOpen;
     if (isOpenNow && !wasOpenRef.current) {
@@ -725,27 +739,26 @@ export function Dialog({
       const focused = doc.activeElement as HTMLElement | null;
       const movedIn =
         focused != null && dialogRef.current?.contains(focused) === true;
-      // A dialog portalled into another document whose field took focus on open:
-      // the field's focus event names no opener there, so the element seen is the
-      // field itself. The page that hosts the frame holds the frame as its active
-      // element, and closing returns focus to it.
-      const host =
-        movedIn && !isHTMLElement(autoFocusOpenerRef.current)
-          ? (dialogDocument.defaultView?.frameElement?.ownerDocument ?? null)
+      // autoFocus ran inside a frame, so the control was noted above, before
+      // focus left the page that hosts the frame. The frame itself is not it.
+      const frame = dialogDocument.defaultView?.frameElement;
+      const noted = frameOpenerRef.current;
+      const frameOpener =
+        movedIn &&
+        !isHTMLElement(autoFocusOpenerRef.current) &&
+        frame != null &&
+        noted != null &&
+        noted !== frame &&
+        noted.ownerDocument === frame.ownerDocument
+          ? noted
           : null;
-      const hostActive = host?.activeElement;
-      const outside =
-        isHTMLElement(hostActive) &&
-        dialogRef.current?.contains(hostActive) !== true
-          ? hostActive
-          : null;
-      if (outside != null) {
-        doc = outside.ownerDocument;
+      if (frameOpener != null) {
+        doc = frameOpener.ownerDocument;
       }
       triggerElementRef.current =
         movedIn && isHTMLElement(autoFocusOpenerRef.current)
           ? autoFocusOpenerRef.current
-          : (outside ?? focused);
+          : (frameOpener ?? focused);
       if (focusRecordRef.current != null) {
         cancelLayerFocus(focusRecordRef.current);
       }
@@ -763,6 +776,7 @@ export function Dialog({
       });
     }
     autoFocusOpenerRef.current = null;
+    frameOpenerRef.current = null;
     wasOpenRef.current = isOpenNow;
   }, [isOpen, isInline]);
 
