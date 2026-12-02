@@ -118,6 +118,11 @@ Consumer migration instructions belong in consumer docs and release notes.
   its own show and hide timers, without the recognizer's intent group that
   shows the next trigger at once. `architecture:interaction-modality` INV11 has
   `useTooltip` take its hover timing from the shared hover recognizer.
+- **Content contrast before the side module loads.** A tooltip already open
+  when the page loads, in a theme whose inverted surface matches the scheme,
+  can show its content on the unmeasured side until the after-paint module
+  arrives. Token-colored content such as `Text` then takes the surface's own
+  color, below `spec:AST-020` FR1.
 - **A changed trigger loses its wiring.** The Tooltip wires its element
   child or `anchorRef` target when it mounts. A replaced element child or
   `anchorRef` target gets no `aria-describedby` and no hover or focus opening
