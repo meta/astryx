@@ -58,8 +58,8 @@ review_triggers: [public-api, accessibility, behavior]
     "packages/core/src/Swipe/**",
     "packages/core/src/privateAttributes/pressHeld.stylex.ts",
     "packages/core/src/motion/uikit/swipeActions.ts",
-    "packages/cli/assets/codemods/transforms/next/migrate-item-swipe-actions-to-swipe.mjs",
-    "packages/cli/assets/codemods/transforms/next/__tests__/migrate-item-swipe-actions-to-swipe.test.mjs",
+    "packages/cli/assets/codemods/transforms/*/migrate-item-swipe-actions-to-swipe.mjs",
+    "packages/cli/assets/codemods/transforms/*/__tests__/migrate-item-swipe-actions-to-swipe.test.mjs",
     "packages/core/src/List/ListItem.swipeKey.test.tsx"
   ]
 }
@@ -166,8 +166,8 @@ and its panels stay put, so no element is added to any row.
 - **Vertical swipes**, and a swipe whose only
   meaning is dismissal (Toast already has that in `useToastGesture`).
 - **Public out-of-flow slots on `Item`.** Deliberately not admitted: the
-  panel positions are internal, rendered from `swipe`. A second
-  consumer — an accent bar, a slide-in checkbox, a drag handle — is a
+  panel positions are internal, rendered from `swipe`. Any other out-of-flow
+  part — an accent bar, a slide-in checkbox, a drag handle — needs its own
   `component:Item` anatomy record with its own admission argument.
 - **Swipe actions on an element that is not an `Item`.** `createSwipe`
   configures `Item`; attaching its result to any other element is not

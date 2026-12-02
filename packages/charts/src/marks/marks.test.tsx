@@ -4,27 +4,40 @@
  * @file marks/marks.test.tsx
  * @input Uses vitest, @testing-library/react, Chart, all mark factories
  * @output Functional tests for the mark renderers — SVG shape output per mark
- *         type, missing-value gap handling, and GL marks degrading safely when
+ *         type, the formatValue option, missing-value gap handling, and GL
+ *         marks degrading safely when
  *         WebGL is unavailable (jsdom has no canvas contexts)
  * @position Colocated test for the marks/ directory (issue #4295 viz coverage)
  */
 
-import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
+import {createRef} from 'react';
+import {
+  describe,
+  it,
+  expect,
+  expectTypeOf,
+  vi,
+  beforeEach,
+  afterEach,
+} from 'vitest';
 import {render, act, screen} from '@testing-library/react';
 import {Chart} from '../Chart';
-import {bar} from './bar';
-import {line} from './line';
-import {dot} from './dot';
-import {area} from './area';
-import {band} from './band';
-import {candlestick} from './candlestick';
-import {errorBar} from './errorBar';
-import {referenceLine} from './referenceLine';
-import {dotGL} from './dotGL';
-import {dotGLInteractive} from './dotGLInteractive';
-import {heatmapGL} from './heatmapGL';
-import {streamGL, type StreamGLHandle} from './streamGL';
-import type {SeriesDef} from '../types';
+import {bar, type BarOptions} from './bar';
+import {line, type LineOptions} from './line';
+import {dot, type DotOptions} from './dot';
+import {area, type AreaOptions} from './area';
+import {band, type BandOptions} from './band';
+import {candlestick, type CandlestickOptions} from './candlestick';
+import {errorBar, type ErrorBarOptions} from './errorBar';
+import {referenceLine, type ReferenceLineOptions} from './referenceLine';
+import {dotGL, type DotGLOptions} from './dotGL';
+import {
+  dotGLInteractive,
+  type DotGLInteractiveOptions,
+} from './dotGLInteractive';
+import {heatmapGL, type HeatmapGLOptions} from './heatmapGL';
+import {streamGL, type StreamGLHandle, type StreamGLOptions} from './streamGL';
+import type {ChartValueFormat, SeriesDef} from '../types';
 
 const DATA = [
   {m: 'A', v: 4},
@@ -90,6 +103,63 @@ function renderMarks(
   const plot = utils.container.querySelector('g[clip-path]')!;
   return {...utils, plot};
 }
+
+describe('formatValue option', () => {
+  const format: ChartValueFormat = value => `#${String(value)}`;
+
+  it.each([
+    ['bar', () => bar('v', {formatValue: format}), () => bar('v')],
+    ['line', () => line('v', {formatValue: format}), () => line('v')],
+    ['area', () => area('v', {formatValue: format}), () => area('v')],
+    ['dot', () => dot('v', {formatValue: format}), () => dot('v')],
+    [
+      'candlestick',
+      () =>
+        candlestick({
+          open: 'o',
+          high: 'h',
+          low: 'l',
+          close: 'c',
+          formatValue: format,
+        }),
+      () => candlestick({open: 'o', high: 'h', low: 'l', close: 'c'}),
+    ],
+  ])(
+    '%s carries the format on its series definition',
+    (_name, withFormat, without) => {
+      expect(withFormat().formatValue).toBe(format);
+      expect(without().formatValue).toBeUndefined();
+    },
+  );
+
+  it('types the option on the primary SVG marks and on SeriesDef only', () => {
+    expectTypeOf<BarOptions['formatValue']>().toEqualTypeOf<
+      ChartValueFormat | undefined
+    >();
+    expectTypeOf<LineOptions['formatValue']>().toEqualTypeOf<
+      ChartValueFormat | undefined
+    >();
+    expectTypeOf<AreaOptions['formatValue']>().toEqualTypeOf<
+      ChartValueFormat | undefined
+    >();
+    expectTypeOf<DotOptions['formatValue']>().toEqualTypeOf<
+      ChartValueFormat | undefined
+    >();
+    expectTypeOf<CandlestickOptions['formatValue']>().toEqualTypeOf<
+      ChartValueFormat | undefined
+    >();
+    expectTypeOf<SeriesDef['formatValue']>().toEqualTypeOf<
+      ChartValueFormat | undefined
+    >();
+    expectTypeOf<BandOptions>().not.toHaveProperty('formatValue');
+    expectTypeOf<ErrorBarOptions>().not.toHaveProperty('formatValue');
+    expectTypeOf<ReferenceLineOptions>().not.toHaveProperty('formatValue');
+    expectTypeOf<DotGLOptions>().not.toHaveProperty('formatValue');
+    expectTypeOf<DotGLInteractiveOptions>().not.toHaveProperty('formatValue');
+    expectTypeOf<HeatmapGLOptions>().not.toHaveProperty('formatValue');
+    expectTypeOf<StreamGLOptions>().not.toHaveProperty('formatValue');
+  });
+});
 
 describe('bar', () => {
   it('renders one top-rounded path per datum in the configured color', () => {
@@ -172,6 +242,40 @@ describe('line', () => {
   });
 });
 
+describe('default curve', () => {
+  // Straight segments by default; a page asks for a smooth curve. A cubic
+  // segment shows up as a `C` command.
+  it('joins line points with straight segments', () => {
+    const {plot} = renderMarks([line('v')]);
+    const d = plot.querySelector('path')?.getAttribute('d') ?? '';
+    expect(d).toMatch(/^M/);
+    expect(d).not.toMatch(/C/);
+  });
+
+  it('joins area points with straight segments', () => {
+    const {plot} = renderMarks([area('v')]);
+    const paths = [...plot.querySelectorAll('path')];
+    expect(paths.length).toBeGreaterThan(0);
+    for (const path of paths) {
+      const d = path.getAttribute('d') ?? '';
+      expect(d).toMatch(/^M/);
+      expect(d).not.toMatch(/C/);
+    }
+  });
+
+  it('joins band bounds with straight segments', () => {
+    const {plot} = renderMarks([band({upper: 'hi', lower: 'lo'})], BOUNDS);
+    const d = plot.querySelector('path')?.getAttribute('d') ?? '';
+    expect(d).toMatch(/^M/);
+    expect(d).not.toMatch(/C/);
+  });
+
+  it('still smooths a line when a page asks for it', () => {
+    const {plot} = renderMarks([line('v', {curve: 'monotone'})]);
+    expect(plot.querySelector('path')?.getAttribute('d') ?? '').toMatch(/C/);
+  });
+});
+
 describe('dot', () => {
   it('renders one circle per datum with the configured radius', () => {
     const {plot} = renderMarks([dot('v', {radius: 5})]);
@@ -232,6 +336,24 @@ describe('area', () => {
     expect(gradient.querySelectorAll('stop')).toHaveLength(2);
     const fillPath = plot.querySelector('path')!;
     expect(fillPath.getAttribute('fill')).toBe(`url(#${gradient.id})`);
+  });
+
+  it("gives each chart on a page its own gradient, so a fill never takes another chart's", () => {
+    // Same series index and key in both charts: the id must still differ.
+    const first = renderMarks([area('v', {gradient: true})]);
+    const second = renderMarks([area('v', {gradient: true})]);
+    const ids = [first.plot, second.plot].map(
+      plot => plot.querySelector('linearGradient')!.id,
+    );
+    expect(ids[0]).not.toBe(ids[1]);
+    for (const [index, plot] of [first.plot, second.plot].entries()) {
+      expect(plot.querySelector('path')!.getAttribute('fill')).toBe(
+        `url(#${ids[index]})`,
+      );
+      // A url(#id) reference cannot hold a colon.
+      expect(ids[index]).toMatch(/^[a-zA-Z0-9_-]+$/);
+    }
+    expect(document.querySelectorAll(`[id="${ids[1]}"]`)).toHaveLength(1);
   });
 });
 
@@ -427,6 +549,42 @@ describe('GL marks without WebGL', () => {
       handleRef.current!.clear();
     });
     unmount();
+  });
+
+  it('streamGL takes an object ref or a callback ref as handleRef', () => {
+    const objectRef = createRef<StreamGLHandle>();
+    const callbackRef = vi.fn<(handle: StreamGLHandle | null) => void>();
+    expectTypeOf(streamGL).toBeCallableWith({
+      color: '#10b981',
+      handleRef: objectRef,
+    });
+    expectTypeOf(streamGL).toBeCallableWith({
+      color: '#10b981',
+      handleRef: callbackRef,
+    });
+  });
+
+  it('streamGL passes its handle to a callback ref when the series mounts, and null on unmount', () => {
+    const handleRef = vi.fn<(handle: StreamGLHandle | null) => void>();
+    const {unmount} = renderMarks(
+      [streamGL({color: '#10b981', handleRef})],
+      [],
+      'x',
+      {xDomain: [0, 10]},
+    );
+    expect(handleRef).toHaveBeenCalledTimes(1);
+    const handle = handleRef.mock.calls[0][0];
+    expect(handle).toEqual({
+      push: expect.any(Function),
+      clear: expect.any(Function),
+    });
+    act(() => {
+      handle!.push(1, 2);
+      handle!.clear();
+    });
+    unmount();
+    expect(handleRef).toHaveBeenCalledTimes(2);
+    expect(handleRef).toHaveBeenLastCalledWith(null);
   });
 
   it('dotGLInteractive renders its two canvases and hover hit area without crashing', () => {

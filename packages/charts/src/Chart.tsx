@@ -28,10 +28,10 @@ import {
   useCallback,
   useLayoutEffect,
 } from 'react';
-import type {SeriesDef, YBaseline} from './types';
+import type {ChartValueFormat, SeriesDef, YBaseline} from './types';
 import type {ChartContext, ChartMargin, ChartPointerEvent} from './types';
 import {computeLayout} from './layout';
-import {ChartProvider} from './ChartContext';
+import {ChartProvider, ChartValueTextContext} from './ChartContext';
 import {
   Text,
   VStack,
@@ -42,6 +42,7 @@ import {
   type BaseProps,
 } from '@astryxdesign/core';
 import {useMergedRefs} from '@astryxdesign/core/hooks';
+import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
 import {mergeProps} from '@astryxdesign/core/utils';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
@@ -51,6 +52,7 @@ import {ChartTooltip, type ChartTooltipProps} from './ChartTooltip';
 import {useChartColors} from './useChartColors';
 import {formatList} from './formatters';
 import {isUtilityMarkType} from './types';
+import {formatValueText, type ValueTextContext} from './valueText';
 
 export interface ChartProps extends BaseProps<HTMLDivElement> {
   /** Ref forwarded to the root chart container. */
@@ -59,6 +61,14 @@ export interface ChartProps extends BaseProps<HTMLDivElement> {
   data: Record<string, unknown>[];
   /** Field name read from each data row for the shared x scale. */
   xKey: string;
+  /**
+   * How the value under `xKey` reads in the tooltip heading and the hidden
+   * data table's row headers. It receives each x value, empty values
+   * included, with the provider locale and calendar. A `null` or `undefined`
+   * result reads "No data". Without it, a present x value reads
+   * `String(value)`.
+   */
+  formatXValue?: ChartValueFormat;
   /** Mark definitions rendered against the chart's shared scales. */
   series: SeriesDef[];
   /** Chart height in CSS pixels. Non-finite and negative values resolve to 0. @default 300 */
@@ -101,11 +111,6 @@ const DEFAULT_MARGIN: ChartMargin = {top: 24, right: 24, bottom: 32, left: 48};
  */
 const MAX_TABLE_POINTS = 100;
 
-/** Stringify a cell value for the hidden data table. */
-function tableCell(value: unknown): string {
-  return value == null ? '' : String(value);
-}
-
 const styles = stylex.create({
   container: {
     width: '100%',
@@ -140,6 +145,7 @@ const styles = stylex.create({
 export function Chart({
   data,
   xKey,
+  formatXValue,
   series,
   height = 300,
   margin: marginOverride,
@@ -169,6 +175,12 @@ export function Chart({
   const svgRef = useRef<SVGSVGElement>(null);
   const t = useTranslator();
   const locale = useLocale();
+  const calendar = useCalendarSystem(undefined, 'Chart');
+  const noDataText = t('@astryx.chart.noData');
+  const textContext = useMemo<ValueTextContext>(
+    () => ({noDataText, locale, calendar}),
+    [noDataText, locale, calendar],
+  );
   const [containerWidth, setContainerWidth] = useState(0);
   const pointerHandlers = useRef<Set<(e: ChartPointerEvent) => void>>(
     new Set(),
@@ -313,10 +325,20 @@ export function Chart({
       yScale: layout.yScale,
       yBandScale: layout.yBandScale,
       resolved: layout.resolved,
+      formatXValue,
       onPointer,
       svgRef,
     }),
-    [innerWidth, innerHeight, margin, data, xKey, layout, onPointer],
+    [
+      innerWidth,
+      innerHeight,
+      margin,
+      data,
+      xKey,
+      layout,
+      formatXValue,
+      onPointer,
+    ],
   );
 
   // ─── Accessibility ─────────────────────────────────────────────────────
@@ -334,7 +356,17 @@ export function Chart({
           xKey,
         })
       : t('@astryx.chart.label'));
-  const tableKeys = Array.from(new Set(primarySeries.flatMap(s => s.dataKeys)));
+  // Two series can read one key. The column takes the first series' format,
+  // so a later series' tooltip row can differ.
+  const tableColumnFormats = new Map<string, ChartValueFormat | undefined>();
+  for (const s of primarySeries) {
+    for (const key of s.dataKeys) {
+      if (!tableColumnFormats.has(key)) {
+        tableColumnFormats.set(key, s.formatValue);
+      }
+    }
+  }
+  const tableKeys = Array.from(tableColumnFormats.keys());
   const showDataTable =
     data.length > 0 &&
     tableKeys.length > 0 &&
@@ -391,21 +423,23 @@ export function Chart({
         </div>
       )}
       <ChartProvider value={ctx}>
-        {legendConfig == null ? (
-          renderSvg()
-        ) : isLegendHorizontal ? (
-          <HStack gap={4}>
-            {legendPosition === 'start' && legendElement}
-            <div {...stylex.props(styles.chartArea)}>{renderSvg()}</div>
-            {legendPosition === 'end' && legendElement}
-          </HStack>
-        ) : (
-          <VStack gap={4}>
-            {legendPosition === 'top' && legendElement}
-            {renderSvg()}
-            {legendPosition === 'bottom' && legendElement}
-          </VStack>
-        )}
+        <ChartValueTextContext.Provider value={textContext}>
+          {legendConfig == null ? (
+            renderSvg()
+          ) : isLegendHorizontal ? (
+            <HStack gap={4}>
+              {legendPosition === 'start' && legendElement}
+              <div {...stylex.props(styles.chartArea)}>{renderSvg()}</div>
+              {legendPosition === 'end' && legendElement}
+            </HStack>
+          ) : (
+            <VStack gap={4}>
+              {legendPosition === 'top' && legendElement}
+              {renderSvg()}
+              {legendPosition === 'bottom' && legendElement}
+            </VStack>
+          )}
+        </ChartValueTextContext.Provider>
       </ChartProvider>
       {renderDataTable()}
     </div>
@@ -497,9 +531,17 @@ export function Chart({
           <tbody>
             {data.map((d, i) => (
               <tr key={i}>
-                <th scope="row">{tableCell(d[xKey])}</th>
+                <th scope="row">
+                  {formatValueText(d[xKey], formatXValue, textContext)}
+                </th>
                 {tableKeys.map(key => (
-                  <td key={key}>{tableCell(d[key])}</td>
+                  <td key={key}>
+                    {formatValueText(
+                      d[key],
+                      tableColumnFormats.get(key),
+                      textContext,
+                    )}
+                  </td>
                 ))}
               </tr>
             ))}

@@ -73,7 +73,7 @@ export const docs = {
         name: 'Tooltip card',
         required: true,
         description:
-          'Non-interactive surface containing the current x value and series values.',
+          'Non-interactive surface containing the current x text as its heading and each series\' value text in its rows. The text comes from Chart formatXValue and each series\' formatValue, with the locale and calendar the Chart resolves, so it matches the hidden data table. The one exception is a data key that two series read: each tooltip row follows its own series, and the table column follows the first. A null or undefined value without a format, or a format result of null or undefined, reads as the translated message "No data". A present value without a format reads as String(value).',
       },
       {
         name: 'Series row',
@@ -108,7 +108,7 @@ export const docs = {
       name: 'render',
       type: '(xValue: unknown, seriesValues: TooltipSeriesValue[]) => ReactNode',
       description:
-        'Replaces the default card body. Return null to hide the card while preserving enabled hover indicators and dots.',
+        'Replaces the default card body. It receives the raw x value and one row per series. Each row carries its raw value and formattedValue, the text the default body shows. Return null to hide the card while preserving enabled hover indicators and dots.',
       default: 'Default grouped value content',
     },
     {

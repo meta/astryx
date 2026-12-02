@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
+import {safeFetchError} from '../../../.github/scripts/lib/fetch-error.js';
 import {killAllAgents, runClaudeCode} from './lib/agent-claude-code.mjs';
 import {resolveArms} from './lib/arms.mjs';
 import {gradeWorkspace, launchBrowser} from './lib/grade.mjs';
@@ -24,6 +25,7 @@ import {
   assertOutsideRepo,
   createWorkspace,
   defaultRunDir,
+  givenAndRealPaths,
   prepareArmBase,
 } from './lib/workspace.mjs';
 
@@ -226,7 +228,7 @@ export function modelMismatch(agent, model) {
 
 /** Audits the transcript, grades the workspace, and sets the record's verdict. */
 async function judge({record, lines, workspace, runRoot, arm, task, browser, model, sensitiveRoots, agent}) {
-  record.audit = auditTranscript(lines, workspace, sensitiveRoots);
+  record.audit = auditTranscript(lines, workspace, sensitiveRoots, undefined, {ownTemp: path.join(runRoot, 'tmp')});
   const outDir = path.join(runRoot, 'grade');
   fs.rmSync(outDir, {recursive: true, force: true});
   record.grade = await gradeWorkspace({workspace, arm, task, browser, outDir});
@@ -244,12 +246,21 @@ async function judge({record, lines, workspace, runRoot, arm, task, browser, mod
  * (for example the macOS temp folder) gives one folder two names.
  */
 export function sensitiveRootsFor(runDir) {
-  const roots = [runDir, path.dirname(defaultRunDir()), REPO_ROOT, os.homedir()];
-  const realOrSame = root => (fs.existsSync(root) ? fs.realpathSync(root) : root);
-  return [...new Set(roots.flatMap(root => [path.resolve(root), realOrSame(root)]))];
+  return givenAndRealPaths([runDir, path.dirname(defaultRunDir()), REPO_ROOT, os.homedir()]);
 }
 
 /** The agent facts a regrade needs, from a saved record. A run that timed out has no result. */
+/**
+ * Marks `record` as a harness error and returns the log line for it. Both keep
+ * the error without Playwright's call log, which can list request headers.
+ */
+export function recordHarnessError(record, error, label) {
+  const text = String(safeFetchError(error));
+  record.status = 'harness-error';
+  record.error = text;
+  return `${label}: harness error ${text}`;
+}
+
 export function agentFromRecord(record) {
   const agent = record.agent ?? {};
   return {initModel: agent.initModel ?? null, result: Array.isArray(agent.models) ? {models: agent.models} : null};
@@ -377,6 +388,7 @@ async function evaluate(options) {
         maxBudgetUsd: options.runBudgetUsd,
         timeoutMs: options.timeoutMs,
         transcriptPath: path.join(runRoot, 'transcript.jsonl'),
+        tempDir: path.join(runRoot, 'tmp'),
       });
       record.agent = {
         exitCode: agent.exitCode,
@@ -398,6 +410,7 @@ async function evaluate(options) {
       fs.rmSync(path.join(workspace, 'node_modules'), {recursive: true, force: true});
       log(`${name}: ${record.passed ? 'pass' : `fail (${record.failure})`} $${record.agent.costUsd?.toFixed(2) ?? '?'} · spent $${budget.spentUsd.toFixed(2)}`);
     } finally {
+      fs.rmSync(path.join(runRoot, 'tmp'), {recursive: true, force: true});
       // A run that never started an agent spent nothing.
       budget.settle(agent ? agent.result?.costUsd : 0);
     }
@@ -410,9 +423,7 @@ async function evaluate(options) {
         try {
           await work(job, record);
         } catch (error) {
-          log(`${job.task.id}/${job.arm.id}/r${job.rep}: harness error ${error}`);
-          record.status = 'harness-error';
-          record.error = String(error);
+          log(recordHarnessError(record, error, `${job.task.id}/${job.arm.id}/r${job.rep}`));
         }
         const recordPath = path.join(runDir, 'records', `${job.task.id}__${job.arm.id}__r${job.rep}.json`);
         fs.writeFileSync(recordPath, `${JSON.stringify(record, null, 2)}\n`);
