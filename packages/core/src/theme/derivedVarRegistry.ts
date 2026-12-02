@@ -143,8 +143,8 @@ export const derivedVarRegistry: Record<string, DerivedVarEntry[]> = {
     {property: 'width', vars: ['--_switch-thumb-width'], replaces: true},
     {property: 'height', vars: ['--_switch-thumb-height'], replaces: true},
   ],
-  // A tab's inline padding reads its inset, and so does the correction an
-  // edge tab makes under TabList's `edge`.
+  // A tab's inline padding, its selected line and the correction an edge tab
+  // makes under TabList's `edge` read its inset.
   tab: [{property: 'paddingInline', vars: ['--_tab-inset-inline']}],
   'tab-menu': [{property: 'paddingInline', vars: ['--_tab-inset-inline']}],
   // A pinned column replays its row's fill from --table-row-overlay: a

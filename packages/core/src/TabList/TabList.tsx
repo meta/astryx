@@ -103,10 +103,11 @@ export type TabListOverflow = 'auto' | 'scroll' | 'visible';
  * container around the TabList.
  *
  * - `'padded'` — each tab keeps its own inline padding inside the TabList box.
- * - `'outset'` — the first and last label move to the container's content
- *   line. Their tabs' paint reaches past that line into the container's
- *   padding. The TabList box and its divider stay on the content line. Use
- *   it for a tab bar that spans its container.
+ * - `'outset'` — the first label moves to the container's content line, and
+ *   the last one too when the tabs reach the end of the row. Their tabs'
+ *   paint reaches past that line into the container's padding. The TabList
+ *   box and its divider stay on the content line. Use it for a tab bar that
+ *   spans its container.
  * - `'bleed'` — the labels move as for `'outset'`. The TabList box and its
  *   divider also reach the container's padding edges.
  */
@@ -165,13 +166,14 @@ export interface TabListProps extends Omit<BaseProps<HTMLElement>, 'onChange'> {
    * line. That is the line where a heading above the strip and the content
    * below it start.
    *
-   * `'outset'` moves the first and last label to that line. The edge tabs
-   * keep their padding, so their hover, press, and focus paint reaches past
-   * the line into the container's padding. The TabList box and its
-   * `hasDivider` divider stay on the content line. `'bleed'` moves the labels
-   * in the same way. It also stretches the TabList box and its divider to the
-   * container's padding edges. `'padded'` keeps each tab's own padding, so the
-   * first label starts that padding in from the line.
+   * `'outset'` moves the first label to that line, and the last one too when
+   * the tabs reach the end of the row. The edge tabs keep their padding, so
+   * their hover, press, and focus paint reaches past the line into the
+   * container's padding. The TabList box and its `hasDivider` divider stay on
+   * the content line. `'bleed'` moves the labels in the same way. It also
+   * stretches the TabList box and its divider to the container's padding
+   * edges. `'padded'` keeps each tab's own padding, so the first label starts
+   * that padding in from the line.
    *
    * `'outset'` and `'bleed'` read the padding of the nearest container that
    * publishes it. Those containers are a Card, Section, Dialog, BottomSheet,

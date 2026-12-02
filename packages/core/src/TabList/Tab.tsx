@@ -201,7 +201,7 @@ const styles = stylex.create({
     // to drop the indicator onto the rail beneath the reserved gap.
     bottom: 'var(--_tab-indicator-bottom, -1px)',
     // The line spans the tab less its own inline inset, so it matches the
-    // label under any theme padding.
+    // label under any `paddingInline` a theme sets.
     insetInlineStart: 'var(--_tab-inset-inline)',
     insetInlineEnd: 'var(--_tab-inset-inline)',
     height: '2px',
