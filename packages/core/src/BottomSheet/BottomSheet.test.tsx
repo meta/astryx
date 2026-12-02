@@ -2223,8 +2223,12 @@ describe('BottomSheet', () => {
         });
       });
 
-      // The committed stop is still half the window: 336px of travel.
-      dragHandleTo(336);
+      // The committed stop is still half the window: 336px of travel. The
+      // drag's own update commits when React's work for it is done, as a
+      // browser runs it after the events.
+      await act(async () => {
+        dragHandleTo(336);
+      });
 
       expect(sheet.style.height).toBe('448px');
       expect(sheet.style.transform).toBe('');
