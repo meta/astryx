@@ -114,12 +114,14 @@ export const docs = {
     {
       name: 'onChange',
       type: '(value: number) => void | (value: [number, number]) => void',
-      description: 'Callback fired on value change during drag.',
+      description:
+        'Callback fired as the value changes: through a pointer drag and a finger’s coast, on a track press, and on each keyboard step.',
     },
     {
       name: 'onChangeEnd',
       type: '(value: number) => void | (value: [number, number]) => void',
-      description: 'Callback fired when drag ends.',
+      description:
+        'Callback fired once when an interaction ends: a pointer release or cancel (after a finger’s coast settles) or a completed keyboard step. It carries the value the slider renders after your `onChange` response, so a value you clamp or reject is not reported.',
     },
     {
       name: 'min',
@@ -186,7 +188,7 @@ export const docs = {
       name: 'disabledMessage',
       type: 'string',
       description:
-        'Explains why the slider is disabled. With isDisabled, shows a tooltip on hover/keyboard focus and keeps the thumb focusable via aria-disabled (value changes stay blocked). Use this instead of wrapping a disabled Slider in Tooltip. Disabled controls swallow the hover events an external Tooltip needs.',
+        'Explains why the slider is disabled. With isDisabled, shows a tooltip on hover and keyboard focus and describes the thumb with it. A disabled thumb stays focusable with aria-disabled either way, and value changes stay blocked. Use this instead of wrapping a disabled Slider in Tooltip. Disabled controls swallow the hover events an external Tooltip needs.',
     },
     {
       name: 'isOptional',
@@ -349,12 +351,14 @@ export const docsZh = {
     {
       name: 'onChange',
       type: '(value: number) => void | (value: [number, number]) => void',
-      description: '拖拽过程中值变更时触发的回调。',
+      description:
+        '值变化时触发的回调：在指针拖拽和手指惯性滑动过程中、按下轨道时，以及每次键盘步进时。',
     },
     {
       name: 'onChangeEnd',
       type: '(value: number) => void | (value: [number, number]) => void',
-      description: '拖拽结束时触发的回调。',
+      description:
+        '交互结束时触发一次的回调：指针释放或取消时（手指的惯性滑动停止之后），或一次键盘步进完成时。它携带滑块在你的 `onChange` 响应之后渲染的值，因此你限制或拒绝的值不会被报告。',
     },
     {
       name: 'min',
@@ -419,7 +423,7 @@ export const docsZh = {
       name: 'disabledMessage',
       type: 'string',
       description:
-        'Explains why the slider is disabled. With isDisabled, shows a tooltip on hover/keyboard focus and keeps the thumb focusable via aria-disabled (value changes stay blocked). Use this instead of wrapping a disabled Slider in Tooltip. Disabled controls swallow the hover events an external Tooltip needs.',
+        '说明滑块被禁用的原因。与 isDisabled 一起使用时，在悬停和键盘聚焦时以提示显示该文本，并用它描述滑块。无论是否设置，禁用的滑块都通过 aria-disabled 保持可聚焦，值的更改仍被阻止。请使用此属性，而不要用 Tooltip 包裹禁用的 Slider：禁用的控件会吞掉外部 Tooltip 所需的悬停事件。',
     },
     {
       name: 'isOptional',
@@ -453,6 +457,12 @@ export const docsZh = {
       name: 'labelTooltip',
       type: 'string',
       description: '标签旁信息图标的提示文本。',
+    },
+    {
+      name: 'width',
+      type: 'SizeValue',
+      description:
+        '字段宽度（数字表示像素，字符串按原样使用，例如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使它们保持对齐。',
     },
     {
       name: 'containerXstyle',
@@ -587,8 +597,10 @@ export const docsDense = {
     label: 'Label text (always rendered for a11y).',
     value:
       'Current value; number for single thumb, [number, number] for range.',
-    onChange: 'Fired on value change during drag.',
-    onChangeEnd: 'Fired when drag ends.',
+    onChange:
+      'Fired as the value changes: drag, finger coast, track press, each key step.',
+    onChangeEnd:
+      'Fired once when an interaction ends (release after any finger coast, or a key step), with the value rendered after your onChange.',
     min: 'Minimum value.',
     max: 'Maximum value.',
     step: 'Step increment.',
@@ -608,5 +620,9 @@ export const docsDense = {
     description: 'Description text below label.',
     status: 'Status indicator ({type, message}) for validation feedback.',
     labelTooltip: 'Tooltip text for info icon next to label.',
+    width:
+      'Field width (number = px, string as-is); sizes label, control and status.',
+    disabledMessage:
+      'Why it is disabled: tooltip on hover/focus, describes the thumb. A disabled thumb stays focusable either way.',
   },
 };

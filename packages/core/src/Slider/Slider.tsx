@@ -99,9 +99,9 @@ export interface SliderBaseProps extends Omit<
   /**
    * Explains why the slider is disabled. When set together with `isDisabled`,
    * the slider shows a tooltip with this text on hover and keyboard focus, and
-   * the thumb stays focusable (via `aria-disabled`) so the reason is
-   * discoverable by keyboard and assistive technology. Value changes stay
-   * blocked.
+   * the thumb is described by it, so the reason is discoverable by keyboard
+   * and assistive technology. A disabled thumb stays focusable with
+   * `aria-disabled` either way. Value changes stay blocked.
    *
    * Use this instead of wrapping a disabled slider in `Tooltip` — disabled
    * controls don't emit the pointer events an external tooltip needs.
@@ -158,18 +158,34 @@ export interface SliderBaseProps extends Omit<
 export interface SliderSingleProps extends SliderBaseProps {
   /** Current value (single thumb mode). */
   value: number;
-  /** Callback fired on value change during drag. */
+  /**
+   * Callback fired as the value changes: through a pointer drag and a
+   * finger's coast, on a track press, and on each keyboard step.
+   */
   onChange?: (value: number) => void;
-  /** Callback fired when drag ends (on pointer up or keyboard). */
+  /**
+   * Callback fired once when an interaction ends: a pointer release or
+   * cancel (after a finger's coast settles) or a completed keyboard step.
+   * It carries the value the slider renders after your `onChange` response,
+   * so a value you clamp or reject is not reported.
+   */
   onChangeEnd?: (value: number) => void;
 }
 
 export interface SliderRangeProps extends SliderBaseProps {
   /** Current value (range mode: [min, max]). */
   value: [number, number];
-  /** Callback fired on value change during drag. */
+  /**
+   * Callback fired as the value changes: through a pointer drag and a
+   * finger's coast, on a track press, and on each keyboard step.
+   */
   onChange?: (value: [number, number]) => void;
-  /** Callback fired when drag ends (on pointer up or keyboard). */
+  /**
+   * Callback fired once when an interaction ends: a pointer release or
+   * cancel (after a finger's coast settles) or a completed keyboard step.
+   * It carries the value the slider renders after your `onChange` response,
+   * so a value you clamp or reject is not reported.
+   */
   onChangeEnd?: (value: [number, number]) => void;
   /** Minimum number of steps between thumbs. */
   minStepsBetweenThumbs?: number;
@@ -1477,40 +1493,19 @@ export function Slider({ref, ...props}: SliderProps) {
 
       e.preventDefault();
       const toBound = e.key === 'Home' || e.key === 'End';
-      const clamped = clamp(
-        toBound ? newVal : snapToStep(newVal, min, step),
-        min,
-        max,
-      );
-      updateValue(thumbIndex, newVal, !toBound);
-
-      // Compute exact post-update values so onChangeEnd reports the correct
-      // value even before React batches the state update.
-      if (isRange) {
-        const newValues = [...values] as [number, number];
-        newValues[thumbIndex] = clamped;
-        const minGap = minStepsBetweenThumbs * step;
-        if (thumbIndex === 0) {
-          newValues[0] = Math.min(newValues[0], newValues[1] - minGap);
-        } else {
-          newValues[1] = Math.max(newValues[1], newValues[0] + minGap);
-        }
-        newValues[0] = clamp(newValues[0], min, max);
-        newValues[1] = clamp(newValues[1], min, max);
-        fireChangeEnd(newValues);
-      } else {
-        fireChangeEnd([clamped]);
-      }
+      // The owner renders this step before onChangeEnd reads the value, so a
+      // value the owner clamps or rejects is not reported.
+      // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the owner must render the step before onChangeEnd reads the rendered value
+      flushSync(() => updateValue(thumbIndex, newVal, !toBound));
+      fireChangeEnd();
     },
     [
       isDisabled,
       isHorizontal,
-      isRange,
       values,
       step,
       min,
       max,
-      minStepsBetweenThumbs,
       updateValue,
       fireChangeEnd,
       readModality,
