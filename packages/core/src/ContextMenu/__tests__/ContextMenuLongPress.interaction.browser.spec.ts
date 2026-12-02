@@ -1401,6 +1401,35 @@ test('a finger held on a child inside a shadow root grows the trigger, as on any
   expect(grown).toBeGreaterThan(1);
 });
 
+test('a finger held on content slotted into a trigger grows the trigger, as on any other child', async ({
+  page,
+}) => {
+  const {driver, trigger, center} = await openTouchStory(
+    page,
+    'core-contextmenu--touch-slotted-child',
+  );
+  // The finger lands on the slotted label, which the trigger shows through its
+  // slot inside the web component's shadow root.
+  const landsOnLabel = await page.evaluate(({x, y}) => {
+    const label = document.querySelector('[data-testid="slotted-label"]');
+    const hit = document.elementFromPoint(x, y);
+    return (
+      hit != null &&
+      label != null &&
+      label.contains(hit) &&
+      label.assignedSlot != null
+    );
+  }, center);
+  expect(landsOnLabel).toBe(true);
+  const menu = page.getByRole('menu', {name: 'Photo actions'});
+  const playing = driver.play(hold(center, menuDisplayMs + 1500));
+  await expect(menu).toBeVisible();
+  await untilMenuSettled(page);
+  const grown = await grownScale(trigger);
+  await playing;
+  expect(grown).toBeGreaterThan(1);
+});
+
 test('a drag past the tolerance after the commit opens nothing', async ({
   page,
 }) => {

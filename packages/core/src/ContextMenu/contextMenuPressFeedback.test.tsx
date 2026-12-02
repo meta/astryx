@@ -127,6 +127,20 @@ function TriggerWithShadowControl() {
   );
 }
 
+/**
+ * A trigger around a `<slot>`, as a web component renders one in its shadow
+ * root: the component's own children are slotted into the trigger.
+ */
+function SlottedTrigger() {
+  const ref = useRef<HTMLDivElement>(null);
+  feedback = useContextMenuPressFeedback(ref, ref, true);
+  return (
+    <div ref={ref} data-testid="trigger">
+      <slot />
+    </div>
+  );
+}
+
 const nested: {
   outer: ContextMenuPressFeedback | null;
   inner: ContextMenuPressFeedback | null;
@@ -223,6 +237,27 @@ describe('useContextMenuPressFeedback', () => {
     landNow(control);
     await flush();
     expect(animator.animate).toHaveBeenCalledOnce();
+  });
+
+  it('grows for a landing on a control slotted into the trigger from outside its shadow root', async () => {
+    const host = document.createElement('div');
+    const control = document.createElement('button');
+    control.type = 'button';
+    control.textContent = 'Open';
+    host.append(control);
+    document.body.append(host);
+    const container = document.createElement('div');
+    host.attachShadow({mode: 'open'}).append(container);
+    const {unmount} = render(<SlottedTrigger />, {container});
+    try {
+      expect(control.assignedSlot).not.toBeNull();
+      landNow(control);
+      await flush();
+      expect(animator.animate).toHaveBeenCalledOnce();
+    } finally {
+      unmount();
+      host.remove();
+    }
   });
 
   it('grows only the outer trigger for a landing on its own control beside a nested trigger', async () => {
