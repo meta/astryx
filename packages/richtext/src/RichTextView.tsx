@@ -65,9 +65,9 @@ const styles = stylex.create({
     // Holds the code block headers and task checkboxes drawn over the
     // content.
     position: 'relative',
-    // The document's body text, as core Markdown and the editor set it.
-    // Without it, blocks the theme leaves unsized — list items, quotes,
-    // table cells — take the host page's font.
+    // The document's body text, as core Markdown and the editor set it
+    // (spec:AST-061 FR2). Without it, blocks the theme leaves unsized — list
+    // items, quotes, table cells — take the host page's font.
     fontFamily: typographyVars['--font-family-body'],
     fontSize: typeScaleVars['--text-body-size'],
     lineHeight: typeScaleVars['--text-body-leading'],
