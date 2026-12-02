@@ -776,6 +776,18 @@ describe('value-only matches', () => {
       expect(getLoadedValueOnlyMatches()).toBeNull();
     });
 
+    it("starts no load from the sheet's bootstrap, which the sheet reads during render", () => {
+      const {result} = renderHook(() =>
+        fresh.usePowerSearchSource(
+          useInternalConfig(booksConfig),
+          Number.POSITIVE_INFINITY,
+          {maxSourceItems: 10, presentation: 'sheet'},
+        ),
+      );
+      void result.current.bootstrap();
+      expect(getLoadedValueOnlyMatches()).toBeNull();
+    });
+
     it('starts the load on focus, the bootstrap', async () => {
       const source = createValueOnlySource(booksConfig);
       void source.bootstrap();
