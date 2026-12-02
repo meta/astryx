@@ -860,6 +860,9 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   gap: a tap that the press check hands to another target gets that target's
   activation, focus, keyboard and picker, but not caret placement at the tap
   point, native text selection, or the long-press callout.
+  Implementation gap: an element that takes clicks but is not a control (it
+  has only a click handler) is not a press-check target, so a neighbor's band
+  can take a tap that lands on it.
 - **FR43 — Gestures work on the web.** Gestures attach for every pointer, a
   mouse, a pen, and a finger, not only a coarse primary pointer. A part that
   follows a pointer's drag, such as a switch's or a slider's thumb, a sheet, a
@@ -1683,15 +1686,13 @@ decision (`architecture:knowledge-contracts` DEC-22).
 
 Rejected: a measured, page-wide watch of every control's neighbors.
 
-**Amended:** `cixzhang`, `2026-12-02` (decision card 29213709384958907, option
-A: "Accept both as built"): two qualifications hold as built. A group of
-buttons measures its members when the press begins, not at its click, so the
-button that takes the tap shows the press from the start and the press paint
-does not move on release. A tap that the band hands to a neighbor is a click
-on that neighbor: it cannot place the text cursor where the finger landed, and
-it cannot start a text selection or the long-press menu. A clickable area that
-is not a control (an element with only a click handler) is not a target, so a
-neighbor's band can take a tap there. The rule above holds in every other
+**Amended:** `cixzhang`, `2026-12-02` (option A, "Accept both as built"):
+two qualifications hold as built. A group of buttons measures its members
+when the press begins, not at its click, so the button that takes the tap
+shows the press from the start and the press paint does not move on release.
+A tap that the band hands to a neighbor is a click on that neighbor: it
+cannot place the text cursor where the finger landed, and it cannot start a
+text selection or the long-press menu. The rule above holds in every other
 respect.
 
 ## Open questions
