@@ -186,6 +186,9 @@ export function useTableRelayPagination<T extends Record<string, unknown>>(
       ),
     [connection],
   );
+  // A call's start count and the dropped-call check use edges, not nodes:
+  // a call can bring edges whose node is null, and the page then asks again.
+  const edgeCount = connection?.edges?.length ?? 0;
   const hasNextPage = connection?.pageInfo.hasNextPage ?? false;
   const lastLoadedPage = Math.max(1, Math.ceil(nodes.length / pageSize));
   const isPageLoaded = (target: number) =>
@@ -196,7 +199,7 @@ export function useTableRelayPagination<T extends Record<string, unknown>>(
   // edges have moved off no longer holds the next call back.
   const [scope, setScope] = useState<Scope>(() => createScope(query));
   let current = isQuery(scope, query) ? scope : createScope(query);
-  if (current.startedAt != null && current.startedAt !== nodes.length) {
+  if (current.startedAt != null && current.startedAt !== edgeCount) {
     current = {...current, startedAt: null};
   }
   if (current !== scope) {
@@ -234,7 +237,7 @@ export function useTableRelayPagination<T extends Record<string, unknown>>(
       const isDropped =
         isLoadingNext == null
           ? !Object.is(inFlight.resetKey, resetKey) ||
-            nodes.length < inFlight.count
+            edgeCount < inFlight.count
           : isLoadingNext === false && inFlight.hasRun;
       if (isDropped) {
         callRef.current = null;
@@ -249,7 +252,7 @@ export function useTableRelayPagination<T extends Record<string, unknown>>(
     if (
       missing === 0 ||
       error != null ||
-      startedAt === nodes.length ||
+      startedAt === edgeCount ||
       callRef.current != null ||
       isLoadingNext === true
     ) {
@@ -261,7 +264,7 @@ export function useTableRelayPagination<T extends Record<string, unknown>>(
     } catch (reason) {
       call = Promise.reject(reason);
     }
-    const count = nodes.length;
+    const count = edgeCount;
     const info = {resetKey, count, token, hasRun: false};
     callRef.current = info;
     setIsCalling(true);
@@ -290,7 +293,7 @@ export function useTableRelayPagination<T extends Record<string, unknown>>(
     missing,
     error,
     startedAt,
-    nodes.length,
+    edgeCount,
     isCalling,
     token,
     resetKey,
@@ -318,7 +321,7 @@ export function useTableRelayPagination<T extends Record<string, unknown>>(
 
   // The requested page waits while a call runs or is about to start.
   const isLoading =
-    missing > 0 && error == null && (isCalling || startedAt !== nodes.length);
+    missing > 0 && error == null && (isCalling || startedAt !== edgeCount);
   const data = paginateData(nodes, page, pageSize);
   const plugin = useLoadingTablePlugin<T>({
     pagination,
