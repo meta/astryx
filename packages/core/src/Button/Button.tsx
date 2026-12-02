@@ -891,10 +891,9 @@ export function Button({
     // The ref guard dedupes fire-once actions. Interruptible callers skip it so
     // a re-click while pending starts a fresh action that interrupts the prior.
     if (buttonDisabled || (actionInFlightRef.current && !isInterruptible)) {
-      // A busy link blocks only activation. A click that opens the link
-      // elsewhere keeps its browser default: the platform's new-tab click and
-      // the Shift-click that opens a new window. The caller and the ancestors
-      // do not get the click.
+      // A busy link blocks only activation. The platform's new-tab click and
+      // a Shift-click keep their browser default. The caller and the
+      // ancestors do not get the click.
       const opensNewTab = isApplePlatform() ? e.metaKey : e.ctrlKey;
       if (renderAsLink && (opensNewTab || e.shiftKey)) {
         e.stopPropagation();
