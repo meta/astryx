@@ -85,9 +85,22 @@ registerEnglishFallback(english);
 const COUNTER_WARNING_THRESHOLD = 0.8;
 
 const styles = stylex.create({
+  // The counter anchor is a bare positioning context at Field level. It wraps
+  // the dimmed input wrapper and the character counter, so the counter stays
+  // outside the wrapper's disabled opacity (0.5) and keeps full-contrast text
+  // while remaining anchored to the input's bottom-right corner.
+  counterAnchor: {
+    position: 'relative',
+    // Internal inline padding for the textarea's text. Defined here so the
+    // wrapper, textarea, icons, and counter all inherit the same value and
+    // the counter stays aligned with the text edge. Kept as an internal var
+    // so it can later be driven by a theme "padding" translation without
+    // touching either child.
+    '--_textarea-inline-padding': spacingVars['--spacing-2'],
+  },
   // The wrapper is a bare positioning context. The <textarea> spans the full
-  // container and carries its own internal padding; icons, status/spinner, and
-  // the character counter are absolutely-positioned overlays anchored to the
+  // container and carries its own internal padding; icons and the
+  // status/spinner are absolutely-positioned overlays anchored to the
   // container corners. This keeps the native resize grip in the true
   // bottom-right corner and lets the scrollbar represent the full input area.
   wrapper: {
@@ -101,11 +114,6 @@ const styles = stylex.create({
     // pushing the native resize grip in from the corner.
     paddingBlock: 0,
     paddingInline: 0,
-    // Internal inline padding for the textarea's text. Defined on the wrapper
-    // so the counter (a sibling overlay) inherits the same value and stays
-    // aligned with the text edge. Kept as an internal var so it can later be
-    // driven by a theme "padding" translation without touching either child.
-    '--_textarea-inline-padding': spacingVars['--spacing-2'],
   },
   textarea: {
     display: 'block',
@@ -174,10 +182,16 @@ const styles = stylex.create({
     alignItems: 'center',
     gap: spacingVars['--spacing-2'],
   },
-  // Character counter lives inside the input container, anchored bottom-right
-  // underneath the textarea, aligned to the same inline inset as the text.
+  // Character counter lives outside the dimmed input wrapper, anchored
+  // bottom-right underneath the textarea by the Field-level counter anchor,
+  // aligned to the same inline inset as the text. It must stay outside the
+  // wrapper: the wrapper dims to opacity 0.5 when disabled, and a counter
+  // inside it would fade below WCAG AA contrast.
   counter: {
     position: 'absolute',
+    // The wrapper paints at z-index 1, so the counter needs a higher index
+    // to stay visible where it overlaps the wrapper's bottom-right corner.
+    zIndex: 2,
     bottom: spacingVars['--spacing-1'],
     insetInlineEnd: 'var(--_textarea-inline-padding)',
     pointerEvents: 'none',
@@ -631,113 +645,118 @@ export function TextArea({
       statusVariant={statusVariant}
       labelTooltip={labelTooltip}
       width={width}>
-      <div
-        ref={el => {
-          containerRef.current = el;
-          // Anchor + hover/focus listeners for the disabled-message tooltip.
-          // Handlers are gated internally by isEnabled, and anchor names
-          // compose, so attaching unconditionally is safe.
-          disabledMessageTooltip.ref(el);
-        }}
-        onClick={handleWrapperClick}
-        onMouseUp={handleWrapperMouseUp}
-        {...mergeProps(
-          themeProps('text-area', {
-            size,
-            status: status?.type ?? null,
-            disabled: isDisabled ? 'disabled' : null,
-            readonly: isReadOnly ? 'readonly' : null,
-          }),
-          stylex.props(
-            inputWrapperStyles.base,
-            inputWrapperStyles.textField,
-            styles.wrapper,
-            isDisabled && inputWrapperStyles.disabled,
-            isDisabled && inputDisabledFocusStyles.ring,
-            status && inputStatusBorderStyles[status.type],
-            status && !isDisabled && inputStatusHoverShadowStyles[status.type],
-            status && inputStatusFocusWithinStyles[status.type],
-            controlXstyle,
-          ),
-          controlClassName,
-          controlStyle,
-        )}>
-        {hasStartIcon && (
-          <span {...stylex.props(styles.startIcon)}>
-            {renderIconSlot(startIcon, {size: 'sm', color: 'secondary'})}
-          </span>
-        )}
-        <textarea
-          {...fieldProps}
-          ref={useMergedRefs(ref, textareaRef)}
-          id={id}
-          name={isDisabled ? undefined : htmlName}
-          value={optimisticValue}
-          onChange={handleChange}
-          onPaste={isDisabled ? undefined : onPaste}
-          onFocus={onFocus}
-          onBlur={onBlur}
-          placeholder={placeholder}
-          rows={rows}
-          maxLength={htmlMaxLength}
-          {...textEntryTraitAttributes({
-            enterKeyHint,
-            inputMode,
-            autoCapitalize,
-            hasAutoCorrect,
-          })}
-          // A disabled textarea keeps its place in the tab order
-          // (spec:AST-085): aria-disabled instead of the native attribute,
-          // with readOnly + the handleChange guard keeping the value from
-          // changing.
-          aria-disabled={isDisabled ? 'true' : undefined}
-          readOnly={isReadOnly || isDisabled || undefined}
-          spellCheck={hasSpellCheck}
-          autoFocus={hasAutoFocus}
-          data-autofocus={hasAutoFocus || undefined}
-          // A caller aria-labelledby names the textarea together with the
-          // field's own label, which it would otherwise replace.
-          aria-labelledby={
-            ariaLabelledByProp != null
-              ? joinAriaIDs(fieldLabelID, ariaLabelledByProp)
-              : undefined
-          }
-          aria-describedby={
-            [ariaDescribedByProp, ariaDescribedBy].filter(Boolean).join(' ') ||
-            undefined
-          }
-          aria-required={isEffectivelyRequired ? 'true' : undefined}
-          aria-invalid={
-            status?.type === 'error' ||
-            (maxLength != null && valueLength > maxLength)
-              ? 'true'
-              : undefined
-          }
-          aria-busy={isBusy || undefined}
+      <div {...stylex.props(styles.counterAnchor)}>
+        <div
+          ref={el => {
+            containerRef.current = el;
+            // Anchor + hover/focus listeners for the disabled-message tooltip.
+            // Handlers are gated internally by isEnabled, and anchor names
+            // compose, so attaching unconditionally is safe.
+            disabledMessageTooltip.ref(el);
+          }}
+          onClick={handleWrapperClick}
+          onMouseUp={handleWrapperMouseUp}
           {...mergeProps(
-            themeProps('text-area-control'),
+            themeProps('text-area', {
+              size,
+              status: status?.type ?? null,
+              disabled: isDisabled ? 'disabled' : null,
+              readonly: isReadOnly ? 'readonly' : null,
+            }),
             stylex.props(
-              styles.textarea,
-              textareaSizeStyles[size],
-              isDisabled && styles.textareaDisabled,
-              hasStartIcon && styles.textareaWithStartIcon,
-              // Reserve trailing space only when the end slot actually renders
-              // something (spinner or on-field status icon). The `detached`
-              // status variant suppresses the on-field icon — its glyph lives
-              // in the message box below — so reserving here would inset the
-              // text for an icon that never appears.
-              (isBusy || statusIcon != null) && styles.textareaWithStatus,
-              isBusy && statusIcon != null && styles.textareaWithBusyStatus,
-              maxLength != null && styles.textareaWithCounter,
+              inputWrapperStyles.base,
+              inputWrapperStyles.textField,
+              styles.wrapper,
+              isDisabled && inputWrapperStyles.disabled,
+              isDisabled && inputDisabledFocusStyles.ring,
+              status && inputStatusBorderStyles[status.type],
+              status &&
+                !isDisabled &&
+                inputStatusHoverShadowStyles[status.type],
+              status && inputStatusFocusWithinStyles[status.type],
+              controlXstyle,
             ),
+            controlClassName,
+            controlStyle,
+          )}>
+          {hasStartIcon && (
+            <span {...stylex.props(styles.startIcon)}>
+              {renderIconSlot(startIcon, {size: 'sm', color: 'secondary'})}
+            </span>
           )}
-        />
-        {(isBusy || statusIcon) && (
-          <span {...stylex.props(styles.endSlot)}>
-            {isBusy && <Spinner size="sm" aria-hidden="true" />}
-            {statusIcon}
-          </span>
-        )}
+          <textarea
+            {...fieldProps}
+            ref={useMergedRefs(ref, textareaRef)}
+            id={id}
+            name={isDisabled ? undefined : htmlName}
+            value={optimisticValue}
+            onChange={handleChange}
+            onPaste={isDisabled ? undefined : onPaste}
+            onFocus={onFocus}
+            onBlur={onBlur}
+            placeholder={placeholder}
+            rows={rows}
+            maxLength={htmlMaxLength}
+            {...textEntryTraitAttributes({
+              enterKeyHint,
+              inputMode,
+              autoCapitalize,
+              hasAutoCorrect,
+            })}
+            // A disabled textarea keeps its place in the tab order
+            // (spec:AST-085): aria-disabled instead of the native attribute,
+            // with readOnly + the handleChange guard keeping the value from
+            // changing.
+            aria-disabled={isDisabled ? 'true' : undefined}
+            readOnly={isReadOnly || isDisabled || undefined}
+            spellCheck={hasSpellCheck}
+            autoFocus={hasAutoFocus}
+            data-autofocus={hasAutoFocus || undefined}
+            // A caller aria-labelledby names the textarea together with the
+            // field's own label, which it would otherwise replace.
+            aria-labelledby={
+              ariaLabelledByProp != null
+                ? joinAriaIDs(fieldLabelID, ariaLabelledByProp)
+                : undefined
+            }
+            aria-describedby={
+              [ariaDescribedByProp, ariaDescribedBy]
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
+            aria-required={isEffectivelyRequired ? 'true' : undefined}
+            aria-invalid={
+              status?.type === 'error' ||
+              (maxLength != null && valueLength > maxLength)
+                ? 'true'
+                : undefined
+            }
+            aria-busy={isBusy || undefined}
+            {...mergeProps(
+              themeProps('text-area-control'),
+              stylex.props(
+                styles.textarea,
+                textareaSizeStyles[size],
+                isDisabled && styles.textareaDisabled,
+                hasStartIcon && styles.textareaWithStartIcon,
+                // Reserve trailing space only when the end slot actually renders
+                // something (spinner or on-field status icon). The `detached`
+                // status variant suppresses the on-field icon — its glyph lives
+                // in the message box below — so reserving here would inset the
+                // text for an icon that never appears.
+                (isBusy || statusIcon != null) && styles.textareaWithStatus,
+                isBusy && statusIcon != null && styles.textareaWithBusyStatus,
+                maxLength != null && styles.textareaWithCounter,
+              ),
+            )}
+          />
+          {(isBusy || statusIcon) && (
+            <span {...stylex.props(styles.endSlot)}>
+              {isBusy && <Spinner size="sm" aria-hidden="true" />}
+              {statusIcon}
+            </span>
+          )}
+        </div>
         {/* eslint-disable-next-line @astryx/no-nullish-jsx-guard -- `maxLength` is a number; 0 still shows its counter */}
         {maxLength != null && (
           <div

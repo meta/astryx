@@ -18,6 +18,7 @@ import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../theme/tokens.stylex';
 import {TestIcon} from '../__tests__/TestIcon';
 import {TextArea} from './TextArea';
+import {inputWrapperStyles} from '../Field/inputStyles.stylex';
 import {InternationalizationProvider} from '../i18n';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
 import {getTooltip} from '../__tests__/tooltipDescription';
@@ -34,6 +35,13 @@ const RING = stylex
       },
     }).ring,
   )
+  .className!.split(' ')
+  .pop()!;
+
+// The shared disabled wrapper dims to opacity 0.5: compare its StyleX class
+// hash to catch the counter fading with the field (astryx#14187).
+const DISABLED_WRAPPER_CLASS = stylex
+  .props(inputWrapperStyles.disabled)
   .className!.split(' ')
   .pop()!;
 
@@ -837,7 +845,7 @@ describe('TextArea', () => {
       expect(describedBy).toContain(counter.id);
     });
 
-    it('renders the counter inside the input container (same wrapper as textarea)', () => {
+    it('renders the counter outside the dimmed input wrapper (anchored to the field)', () => {
       render(
         <TextArea
           label="Description"
@@ -848,9 +856,39 @@ describe('TextArea', () => {
       );
       const textarea = screen.getByRole('textbox');
       const counter = screen.getByText('5/50');
-      // The counter now lives inside the bordered input container as a sibling
-      // overlay of the textarea, not below it as an out-of-container element.
-      expect(textarea.parentElement).toBe(counter.parentElement);
+      // The counter overlays the input's bottom-right corner but lives
+      // outside the bordered wrapper — the wrapper dims to opacity 0.5 when
+      // disabled, and a counter inside it would fade with the field.
+      expect(textarea.parentElement).not.toBe(counter.parentElement);
+      expect(textarea.parentElement?.parentElement).toBe(counter.parentElement);
+      expect(textarea.parentElement?.contains(counter)).toBe(false);
+    });
+
+    it('counter is not faded when the field is disabled', () => {
+      render(
+        <TextArea
+          isDisabled
+          label="Notes"
+          maxLength={40000}
+          value=""
+          onChange={() => {}}
+        />,
+      );
+      const counter = screen.getByText(/40,000/);
+      // The counter must sit outside the disabled wrapper: that wrapper dims
+      // to opacity 0.5, which would fade the counter below WCAG AA contrast.
+      let el: HTMLElement | null = counter;
+      const fadedAncestors: string[] = [];
+      while (el) {
+        if (
+          typeof el.className === 'string' &&
+          el.className.split(' ').includes(DISABLED_WRAPPER_CLASS)
+        ) {
+          fadedAncestors.push(el.tagName);
+        }
+        el = el.parentElement;
+      }
+      expect(fadedAncestors).toEqual([]);
     });
   });
 

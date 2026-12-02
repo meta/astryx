@@ -53,7 +53,7 @@ const anatomy = [
     name: 'Character counter',
     required: false,
     description:
-      'Current and maximum character counts shown inside the input container.',
+      'Current and maximum character counts shown over the input, anchored to its bottom-right corner.',
   },
   {
     name: 'Field status message',
@@ -185,7 +185,7 @@ export const docs = {
       name: 'maxLength',
       type: 'number',
       description:
-        'Maximum number of characters allowed, counted as user-perceived characters: an emoji or flag sequence counts as one. When set, a character counter (current/max) is displayed inside the input container, anchored to the bottom-right beneath the text. Does not enforce the limit natively; when exceeded the counter turns red and shows a warning icon (a non-color cue), and screen-reader users hear the remaining/over-limit count announced. Consumers validating the limit should count with characterCount (exported from the package) so enforcement matches the displayed count.',
+        'Maximum number of characters allowed, counted as user-perceived characters: an emoji or flag sequence counts as one. When set, a character counter (current/max) is displayed over the input, anchored to the bottom-right beneath the text. It sits outside the input wrapper, so it stays at full opacity when the field is disabled. Does not enforce the limit natively; when exceeded the counter turns red and shows a warning icon (a non-color cue), and screen-reader users hear the remaining/over-limit count announced. Consumers validating the limit should count with characterCount (exported from the package) so enforcement matches the displayed count.',
     },
     {
       name: 'htmlMaxLength',
@@ -796,7 +796,7 @@ export const docsDense = {
     placeholder: 'Placeholder when textarea empty.',
     rows: 'Visible text rows.',
     maxLength:
-      'Max chars allowed. Shows counter (current/max) inside the container, bottom-right beneath the text. No native enforcement; over-limit shows red + a warning icon and is announced to screen readers.',
+      'Max chars allowed. Shows counter (current/max) over the input, bottom-right beneath the text, outside the disabled dimming. No native enforcement; over-limit shows red + a warning icon and is announced to screen readers.',
     status:
       'Colored border+icon status. Optional floating message below textarea.',
     statusVariant:
