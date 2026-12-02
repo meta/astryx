@@ -1233,18 +1233,16 @@ function ContextLayerSlot({
     mountStore.get,
     readNoMount,
   );
+  const isViewportAnchor =
+    anchorsThroughMarker && mount !== null && !mount.portalTarget;
   // Keep the marker mounted after resolving the layer. Apart from giving
   // us the real JSX parent on first show, this lets its ref report when a
   // persistent hook's render call moves to a different host.
   const sentinel = (
     <template
       ref={sentinelRef}
-      {...stylex.props(
-        anchorsThroughMarker &&
-          mount &&
-          !mount.portalTarget &&
-          styles.viewportAnchor,
-      )}
+      inert={isViewportAnchor}
+      {...stylex.props(isViewportAnchor && styles.viewportAnchor)}
     />
   );
   // The stand-in and the layer share this render, so the commit that mounts
