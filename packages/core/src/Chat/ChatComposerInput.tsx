@@ -432,16 +432,15 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
   const historyRef = useRef<string[]>([]);
   const historyIndexRef = useRef(-1);
   const currentDraftRef = useRef('');
-  // One-shot marker: when set, holds the value we expect the parent
-  // to echo back as `controlledValue` after our latest `onChange`
-  // emission. We use it to skip a single `useEffect` resync, because
-  // resyncing would (a) collapse the caret to offset 0 and (b)
-  // discard any characters the user typed between the emit and the
-  // resulting commit. Cleared on consumption — either when the echo
-  // arrives or when a non-echoing external update overwrites it — so
-  // a later external set back to the same string is never
-  // incorrectly skipped.
-  const pendingEchoValueRef = useRef<string | undefined>(undefined);
+  // The values this input emitted through `onChange` since the last
+  // external value. A `controlledValue` among them is an echo, also when
+  // a parent whose state lags commits an older one after a newer
+  // keystroke: the DOM is authoritative, so the input does not resync,
+  // which would move the caret, drop the newer text and turn typed text
+  // into tokens (FR4). An external value clears them, so a later
+  // external set back to one of those strings is applied.
+  const emittedValuesRef = useRef<Set<string>>(new Set());
+  const lastEmittedValueRef = useRef<string | undefined>(undefined);
   // Trigger identity changes must not resync the DOM before a controlled echo.
   const restoreValueRef = useRef<(value: string) => void>(() => {});
 
@@ -548,20 +547,19 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     if (controlledValue === undefined || !editableRef.current) {
       return;
     }
-    // Skip exactly one echo of our most recent `onChange` emission:
-    // the DOM is already authoritative for that value, and the user
-    // may have typed more characters between the emit and this
-    // effect running. Consume the marker so a later external set to
-    // the same string is still applied.
-    if (controlledValue === pendingEchoValueRef.current) {
-      pendingEchoValueRef.current = undefined;
+    const emittedValues = emittedValuesRef.current;
+    if (emittedValues.has(controlledValue)) {
+      // The echo of the latest emission supersedes the older ones.
+      if (controlledValue === lastEmittedValueRef.current) {
+        emittedValues.clear();
+      } else {
+        emittedValues.delete(controlledValue);
+      }
       return;
     }
     const editable = editableRef.current;
     if (serialize(editable) !== controlledValue) {
-      // Genuine external override — invalidate any stale pending
-      // echo before we rewrite the DOM.
-      pendingEchoValueRef.current = undefined;
+      emittedValues.clear();
       const wasFocused = document.activeElement === editable;
       restoreValueRef.current(controlledValue);
       // Replacing the children moves any caret in the editable to offset 0.
@@ -572,7 +570,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
       }
       setIsEmpty(controlledValue.length === 0);
     } else {
-      pendingEchoValueRef.current = undefined;
+      emittedValues.clear();
     }
   }, [controlledValue]);
 
@@ -592,7 +590,8 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
       ) != null;
     const trimmedEmpty = text.trim().length === 0 && !hasTokens;
     const nextValue = trimmedEmpty ? '' : text;
-    pendingEchoValueRef.current = nextValue;
+    emittedValuesRef.current.add(nextValue);
+    lastEmittedValueRef.current = nextValue;
     setIsEmpty(trimmedEmpty);
     emitChangeVersionRef.current += 1;
     onChange?.(nextValue);

@@ -735,6 +735,55 @@ describe('ChatComposerInput', () => {
       expect(onSubmit).toHaveBeenCalledWith('Hello\u00a0@c');
     });
 
+    it('keeps the typed draft when a lagging parent re-applies an older emitted value', () => {
+      const onChange = vi.fn();
+      const view = (value: string) => (
+        <ChatComposerInput
+          value={value}
+          triggers={[mentionTrigger]}
+          onChange={onChange}
+        />
+      );
+      const {rerender} = render(view(''));
+      const editor = screen.getByRole('combobox');
+      editor.focus();
+      // The user types `@cindy`, then ` x`: two emissions.
+      editor.textContent = '@cindy';
+      fireEvent.input(editor);
+      editor.textContent = '@cindy x';
+      fireEvent.input(editor);
+      expect(onChange).toHaveBeenLastCalledWith('@cindy x');
+      const textNodeBefore = editor.firstChild;
+
+      // The parent's state lags: it commits the older emission last.
+      rerender(view('@cindy'));
+
+      expect(editor.firstChild).toBe(textNodeBefore);
+      expect(editor.textContent).toBe('@cindy x');
+      expect(editor.querySelectorAll('[data-astryx-token]')).toHaveLength(0);
+    });
+
+    it('still restores a new value the parent sets after the user typed', () => {
+      const view = (value: string) => (
+        <ChatComposerInput
+          value={value}
+          triggers={[mentionTrigger]}
+          onChange={() => {}}
+        />
+      );
+      const {rerender} = render(view(''));
+      const editor = screen.getByRole('combobox');
+      editor.focus();
+      editor.textContent = 'draft';
+      fireEvent.input(editor);
+
+      // A value this input never emitted is the parent's own.
+      rerender(view('Hi @cindy'));
+
+      expect(editor.textContent).toBe('Hi Cindy Zhang');
+      expect(editor.querySelectorAll('[data-astryx-token]')).toHaveLength(1);
+    });
+
     it('lets a user select, send, recall, and resend a mention', async () => {
       const user = userEvent.setup();
       const onSubmit = vi.fn();
