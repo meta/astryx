@@ -953,9 +953,9 @@ export function useMobileKeyboard(
         }
         if (revealPan?.isRevealPan(event.height) === true) {
           cancelAnimationFrame(animationFrame);
-          // A smooth reveal still under way, as on iOS, lands the field where
-          // it is going: a second scroll on top of it can overshoot, as Firefox
-          // keeps adding a smooth scrollBy's distance after an instant scroll.
+          // A smooth reveal still under way (iOS) lands the field itself.
+          // A second scroll on top can overshoot: Firefox keeps adding a smooth
+          // scrollBy's distance after an instant scroll.
           // With none under way, the field lands at once.
           const distanceLeft = smoothDistanceLeft();
           if (distanceLeft === 0) {
