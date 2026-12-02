@@ -755,6 +755,49 @@ describe('first hover-open delay', () => {
     },
   );
 
+  it.each([
+    ['whole trigger', {}],
+    ['links plus trigger', {headingHref: '#home'}],
+  ] as [string, Partial<SideNavHeadingProps>][])(
+    'keeps a hover-opened menu open when a click lands on its heading row within the click guard: %s',
+    (_name, props) => {
+      __resetMenuPressForTest();
+      vi.useFakeTimers();
+      try {
+        const {container} = render(
+          <SideNavHeading
+            heading="Acme"
+            subheading="Account"
+            menu={menu}
+            {...props}
+          />,
+        );
+        const root = container.querySelector(`.${TARGET}`) as HTMLElement;
+        fireEvent.mouseOver(within(root).getByText('Account'));
+        act(() => {
+          vi.advanceTimersByTime(MENU_HOVER_DELAY_MS);
+        });
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
+        // The open panel covers the heading, so the click that confirms a
+        // hover-open lands on the panel's heading row.
+        const headingRow = screen.getByRole('menu', {
+          name: 'Acme',
+          hidden: true,
+        }).previousElementSibling as HTMLElement;
+        act(() => {
+          vi.advanceTimersByTime(100);
+        });
+        fireEvent.click(headingRow);
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
+        // A later click on the row closes it, as before.
+        fireEvent.click(headingRow);
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it('opens at once on a click, with no hover delay', async () => {
     __resetMenuPressForTest();
     const user = userEvent.setup();
