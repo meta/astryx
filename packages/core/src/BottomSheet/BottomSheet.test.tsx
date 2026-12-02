@@ -35,9 +35,9 @@ import {BottomSheetSwitcher} from './BottomSheetSwitcher';
 import {getFocusableElements} from '../hooks/useFocusTrap';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import {__focusTakeoverCallersForTest} from '../keyboard/keyboardHeight';
-import {__resetRevealsAtReportForTest} from '../keyboard/useMobileKeyboard';
 import {getKeyboardLayoutGuide} from '../keyboard/keyboardLayoutGuide';
 import {animatorFor} from '../motion/animator';
+import {IOS_SUPPORTS_QUERY} from '../utils/touchQueries';
 
 // A press that starts and ends on the scrim: the browser targets the dialog
 // element with the pointer events and with the click.
@@ -106,7 +106,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  __resetRevealsAtReportForTest();
 });
 
 function getSheet(): HTMLElement {
@@ -195,6 +194,18 @@ function mockIOSWebKit() {
   });
   vi.stubGlobal('navigator', navigatorMock);
   mockPrimaryPointer('coarse');
+}
+
+// The iOS WebKit engine query (`isIosWebKit` reads `CSS.supports` for the
+// CSS feature only that engine implements). mockIOSWebKit above stubs the
+// user agent and pointer instead. On iOS a field rises on the browser's
+// smooth scroll beside the keyboard's slide; elsewhere it lands in the frame
+// the keyboard's size is reported.
+function mockIosEngineQuery() {
+  vi.stubGlobal('CSS', {
+    ...globalThis.CSS,
+    supports: (condition: string) => condition === IOS_SUPPORTS_QUERY,
+  });
 }
 
 // The primary pointer `matchMedia` reports: a touch screen's coarse finger,
@@ -3278,7 +3289,8 @@ describe('BottomSheet', () => {
       }
     });
 
-    it('smoothly scrolls a focused Tall control above the keyboard', () => {
+    // A Tall sheet with the keyboard already up, its field focused low.
+    function focusLowFieldWithKeyboardUp() {
       mockVisualViewport(500);
       render(
         <BottomSheet
@@ -3309,8 +3321,22 @@ describe('BottomSheet', () => {
       );
 
       input.focus();
+      return scrollBy;
+    }
 
-      expect(scrollBy).toHaveBeenCalledWith({top: 248, behavior: 'smooth'});
+    it('smoothly scrolls a focused Tall control above the keyboard on iOS', () => {
+      mockIosEngineQuery();
+      expect(focusLowFieldWithKeyboardUp()).toHaveBeenCalledWith({
+        top: 248,
+        behavior: 'smooth',
+      });
+    });
+
+    it('scrolls a focused Tall control above the keyboard at once outside iOS', () => {
+      expect(focusLowFieldWithKeyboardUp()).toHaveBeenCalledWith({
+        top: 248,
+        behavior: 'instant',
+      });
     });
 
     describe('the reveal at the keyboard\u2019s report (spec:AST-099 FR4)', () => {
@@ -3380,7 +3406,23 @@ describe('BottomSheet', () => {
         expect(keyboardInsetOf(body)).toBe(348);
       });
 
-      it('keeps the smooth reveal where the browser does not pan to the field', () => {
+      it('places the field in the report\u2019s own frame, with no smooth scroll, outside iOS', () => {
+        const {input, scrollBy, scrollIntoView, report} = renderLowField();
+        input.focus();
+        report(500);
+        // Firefox pans to the field 54 to 143 ms later, and that pan can stop
+        // a smooth scroll short.
+        expect(scrollBy).toHaveBeenCalledTimes(1);
+        expect(scrollBy).toHaveBeenLastCalledWith({
+          top: 248,
+          behavior: 'instant',
+        });
+        expect(input.getBoundingClientRect().bottom).toBe(452);
+        expect(scrollIntoView).not.toHaveBeenCalled();
+      });
+
+      it('rises on the browser\u2019s smooth scroll on iOS', () => {
+        mockIosEngineQuery();
         const {input, scrollBy, scrollIntoView, report} = renderLowField();
         input.focus();
         report(500);
@@ -3391,7 +3433,7 @@ describe('BottomSheet', () => {
         expect(scrollIntoView).not.toHaveBeenCalled();
       });
 
-      it('puts back the browser\u2019s own pan to the field and reveals at once from then on', () => {
+      it('puts back the browser\u2019s own pan to the field, and moves the field only once', () => {
         const {body, input, scrollBy, scrollIntoView, report, pan} =
           renderLowField();
         input.focus();
@@ -3402,10 +3444,13 @@ describe('BottomSheet', () => {
           inline: 'nearest',
           behavior: 'instant',
         });
+        // The field landed in the report's frame: the pan moves it no further.
+        expect(scrollBy).toHaveBeenCalledTimes(1);
         expect(scrollBy).toHaveBeenLastCalledWith({
           top: 248,
           behavior: 'instant',
         });
+        expect(input.getBoundingClientRect().bottom).toBe(452);
 
         // The next keyboard lands the field in the report's frame, at once.
         report(800);
@@ -3419,7 +3464,8 @@ describe('BottomSheet', () => {
         });
       });
 
-      it('puts the pan back without a second scroll while the smooth reveal is still on its way', () => {
+      it('puts the pan back without a second scroll while the smooth reveal is still on its way, on iOS', () => {
+        mockIosEngineQuery();
         const {body, input, scrollBy, scrollIntoView, report, pan} =
           renderLowField();
         // The body can scroll far enough; the smooth reveal is under way.
@@ -3439,8 +3485,8 @@ describe('BottomSheet', () => {
         });
         scrollBy.mockClear();
         pan(256);
-        // Firefox keeps adding a smooth scrollBy's distance after an instant
-        // scroll, so a second scroll here would overshoot.
+        // A browser can keep adding a smooth scrollBy's distance after an
+        // instant scroll, as Firefox does, so a second scroll would overshoot.
         expect(scrollBy).not.toHaveBeenCalled();
         expect(scrollIntoView).toHaveBeenCalledWith({
           block: 'start',
@@ -3463,97 +3509,15 @@ describe('BottomSheet', () => {
         expect(scrollIntoView).not.toHaveBeenCalled();
       });
 
-      it('lands the field when the browser\u2019s pan stops a smooth reveal short', () => {
-        const {body, input, scrollBy, scrollIntoView, report, pan} =
-          renderLowField();
-        // The body can scroll far enough.
-        Object.defineProperty(body, 'scrollHeight', {
-          configurable: true,
-          value: 2000,
-        });
-        Object.defineProperty(body, 'clientHeight', {
-          configurable: true,
-          value: 700,
-        });
-        // Firefox for Android: the smooth reveal moves 16 px. Then the
-        // browser's own pan to the field stops it, and it moves no further.
-        scrollBy.mockImplementation((options: ScrollToOptions) => {
-          body.scrollTop +=
-            options.behavior === 'smooth' ? 16 : (options.top ?? 0);
-        });
-        input.focus();
-        report(500);
-        expect(scrollBy).toHaveBeenLastCalledWith({
-          top: 248,
-          behavior: 'smooth',
-        });
-        vi.useFakeTimers();
-        try {
-          pan(256);
-          scrollIntoView.mockClear();
-          // Time passes, and the stopped scroll leaves the body where it is.
-          act(() => {
-            vi.advanceTimersByTime(1000);
-          });
-        } finally {
-          vi.useRealTimers();
-        }
-        // The field rests 48 px above the keyboard's top at 500, and the pan
-        // goes back again.
-        expect(input.getBoundingClientRect().bottom).toBe(452);
-        expect(scrollIntoView).toHaveBeenCalledTimes(1);
-      });
-
-      it('leaves a smooth reveal that keeps moving after the browser\u2019s pan to land on its own', () => {
-        const {body, input, scrollBy, report, pan} = renderLowField();
-        Object.defineProperty(body, 'scrollHeight', {
-          configurable: true,
-          value: 2000,
-        });
-        Object.defineProperty(body, 'clientHeight', {
-          configurable: true,
-          value: 700,
-        });
-        // The smooth reveal is under way; the steps below move it.
-        scrollBy.mockImplementation((options: ScrollToOptions) => {
-          if (options.behavior !== 'smooth') {
-            body.scrollTop += options.top ?? 0;
-          }
-        });
-        input.focus();
-        report(500);
-        vi.useFakeTimers();
-        try {
-          pan(256);
-          // A slow device: a step every 150 ms, 8 steps of 31 px.
-          for (let step = 1; step <= 8; step += 1) {
-            act(() => {
-              vi.advanceTimersByTime(150);
-              body.scrollTop += 31;
-              body.dispatchEvent(new Event('scroll'));
-            });
-          }
-          act(() => {
-            vi.advanceTimersByTime(1000);
-          });
-        } finally {
-          vi.useRealTimers();
-        }
-        // No early landing: the field ends where the smooth reveal took it.
-        expect(body.scrollTop).toBe(248);
-        expect(input.getBoundingClientRect().bottom).toBe(452);
-      });
-
       it('leaves a pan the reader makes', () => {
         const {input, scrollBy, scrollIntoView, report, pan} = renderLowField();
         input.focus();
         report(500);
+        scrollBy.mockClear();
         fireEvent.touchStart(document.body);
         pan(256);
         expect(scrollIntoView).not.toHaveBeenCalled();
-        expect(scrollBy).not.toHaveBeenCalledWith(
-          expect.objectContaining({behavior: 'instant'}),
-        );
+        expect(scrollBy).not.toHaveBeenCalled();
       });
 
       it('leaves a document scroll, which is not the browser revealing the field', () => {
@@ -4429,6 +4393,7 @@ describe('BottomSheet', () => {
 
     it('delivers a browser-driven transition itself, then reveals the field', () => {
       mockIOSWebKit();
+      mockIosEngineQuery();
       mockVisualViewport(500);
       render(
         <BottomSheet

@@ -245,16 +245,14 @@ at any time, for something that appears while the keyboard moves.
   `preventScroll` (`refuseFocusReveal`).
 - Firefox for Android reports the keyboard once it is up, and 54 to 143 ms
   later pans the visual viewport to a focused field the keyboard still
-  covers. So BottomSheet reveals in the report's own event, and where a
-  browser has panned to the field after a report (`watchRevealPan`), it
-  lands the field with its own scroller, leaving a smooth reveal under way to
-  land it, and only then scrolls the dialog's top back into view; a field it
-  cannot bring up keeps the browser's reveal. Firefox can stop that smooth
-  reveal as it pans. A smooth reveal that then makes no progress for 200 ms
-  lands at once at its own destination, and the dialog's top scrolls back
-  into view. Every later reveal lands at
-  once in the report's frame. Until a browser pans once, the sheet keeps the
-  smooth reveal.
+  covers. So BottomSheet reveals in the report's own event. Outside iOS the
+  field lands in that frame, with no smooth scroll, so the browser's pan cannot
+  stop it short; on iOS it rises on the browser's smooth scroll, as fields do
+  there. Where a browser still pans to the field after a report
+  (`watchRevealPan`), the sheet lands the field with its own scroller, leaving
+  a smooth reveal under way to land it. Once the field clears the keyboard,
+  the dialog's top scrolls back into view; a field the sheet cannot bring up
+  keeps the browser's reveal.
 - Chrome on Android (Gboard) animates its own pan to a focused field the
   keyboard still covers, by the keyboard's whole height. It starts about
   150 ms after the report in Chrome 124, and 100 to 170 ms after it in

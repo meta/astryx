@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] A focused field in a Tall BottomSheet lands above the on-screen keyboard in Firefox for Android when the browser's own pan to the field stops the sheet's smooth reveal short. A smooth reveal that makes no progress for 200 ms after that pan now lands at once at its own destination, and the pan goes back.
+[fix] Outside iOS, a Tall BottomSheet places a focused field above the on-screen keyboard in the frame the keyboard is reported, with no smooth scroll. In Firefox for Android, the browser's own pan to the field could stop the sheet's smooth reveal and leave the field under the keyboard. On iOS the field still rises on the browser's smooth scroll beside the keyboard's slide.
 
 @vjeux
