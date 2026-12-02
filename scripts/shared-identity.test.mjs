@@ -128,6 +128,17 @@ describe('cross-module identity in module scope (spec:AST-110 FR3)', () => {
     expect(repeated, 'shared slots named twice').toEqual([]);
   });
 
+  it('lists the slots Charts names through its own helpers', () => {
+    const charts = sharedSlots().filter(slot =>
+      slot.file.startsWith('packages/charts/'),
+    );
+    expect(charts.map(slot => [slot.file, slot.slot])).toEqual(
+      expect.arrayContaining([
+        ['packages/charts/src/pointPick.ts', 'charts/point-pick/registry/v1'],
+      ]),
+    );
+  });
+
   it('gives every allowed entry a reason and every open entry a fix group', () => {
     const baseline = JSON.parse(fs.readFileSync(BASELINE, 'utf8')).entries;
     for (const [key, entry] of Object.entries(baseline)) {
