@@ -169,8 +169,10 @@ jobs:
         timeout-minutes: 10
         run: node .stills-tools/.github/scripts/chrome-macos-stills.mjs capture --dist .base/apps/storybook/dist --cells "$RUNNER_TEMP/cells.json" --out chrome-macos-stills/base
 
-      # The report fails the job unless every head cell was captured. After a
-      # stop at the first check nothing is checked out, so only that reason shows.
+      # The report fails the job unless every head cell was captured (and, with
+      # steps, reached its expected focus), naming each failed cell and its reason
+      # in the job summary; the upload below still runs. After a stop at the first
+      # check nothing is checked out, so only that reason shows.
       - name: Write the stills report
         if: always() && steps.pr.outcome == 'success'
         env:

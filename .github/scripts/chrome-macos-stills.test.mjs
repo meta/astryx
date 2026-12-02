@@ -28,6 +28,7 @@ import {
   waitForStoryBox,
   TITLE,
   parseCells,
+  headFailures,
   renderReport,
   storyPath,
 } from './chrome-macos-stills.mjs';
@@ -587,5 +588,75 @@ describe('waiting for the story', () => {
   it('caps each capture step at 10 minutes so a stuck capture fails fast', () => {
     for (const name of ['Capture the head', 'Capture the base'])
       expect(step(stills, name)['timeout-minutes']).toBe(10);
+  });
+});
+
+describe('a failed cell fails the run', () => {
+  const script = path.join(root, '.github/scripts/chrome-macos-stills.mjs');
+  function report(headResults) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stills-report-'));
+    fs.mkdirSync(path.join(dir, 'head'));
+    if (headResults)
+      fs.writeFileSync(
+        path.join(dir, 'head', 'capture.json'),
+        JSON.stringify({chrome: '158', results: headResults}),
+      );
+    const run = spawnSync(
+      process.execPath,
+      [
+        script,
+        'report',
+        '--head',
+        path.join(dir, 'head'),
+        '--base',
+        path.join(dir, 'base'),
+        '--out',
+        path.join(dir, 'out'),
+      ],
+      {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          GITHUB_STEP_SUMMARY: '',
+          HEAD_SHA: SHA,
+          BASE_SHA: SHA,
+        },
+      },
+    );
+    return {status: run.status, out: run.stdout};
+  }
+  const open = {
+    key: 'core-dropdownmenu--default__1280x800__open',
+    result: 'captured',
+  };
+  const wrong = {
+    key: 'core-dropdownmenu--default__1280x800__wrongfocus',
+    result: 'failed',
+    reason:
+      'expected focus on menuitem "Delete", but focus is on li role=menuitem "Edit"',
+  };
+
+  it('exits 1 when one head cell failed, naming it and its reason', () => {
+    const {status, out} = report([open, wrong]);
+    expect(status).toBe(1);
+    expect(out).toContain('1 head cell failed, so this run fails');
+    expect(out).toContain(`\`${wrong.key}\`: ${wrong.reason}`);
+  });
+
+  it('exits 0 only when every head cell was captured', () => {
+    const {status, out} = report([open]);
+    expect(status).toBe(0);
+    expect(out).not.toContain('failed, so this run fails');
+  });
+
+  it('exits 1 when no head capture ran at all', () => {
+    expect(report(null).status).toBe(1);
+    expect(headFailures([])).toEqual([
+      {key: 'every cell', reason: 'no head capture ran'},
+    ]);
+  });
+
+  it('never fails on a base cell, which a new story may lack', () => {
+    expect(headFailures([open])).toEqual([]);
   });
 });

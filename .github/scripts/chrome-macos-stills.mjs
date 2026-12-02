@@ -456,7 +456,31 @@ async function capture({dist, cells, out}) {
   }
 }
 
+/**
+ * The head cells that fail the job: every head cell must be captured (and, with steps, reach its expected focus). No
+ * head result at all counts as a failure, so a green run always means every cell was captured. A base cell may be
+ * missing (a story the pull request adds), so base results never fail the job.
+ */
+export function headFailures(head) {
+  if (!head?.length)
+    return [{key: 'every cell', reason: 'no head capture ran'}];
+  return head
+    .filter(r => r.result !== 'captured')
+    .map(r => ({key: r.key, reason: r.reason ?? r.result}));
+}
+
 /** Markdown for the job summary and the artifact. */
+function failureLines(head) {
+  const failed = headFailures(head);
+  if (!failed.length) return [];
+  return [
+    `**${failed.length} head cell${failed.length === 1 ? '' : 's'} failed, so this run fails:**`,
+    '',
+    ...failed.map(f => `- \`${f.key}\`: ${f.reason}`),
+    '',
+  ];
+}
+
 export function renderReport({headSha, baseSha, macos, chrome, head, base}) {
   const rows = head.map(h => {
     const b = base.find(x => x.key === h.key);
@@ -474,6 +498,7 @@ export function renderReport({headSha, baseSha, macos, chrome, head, base}) {
     '|---|---|---|',
     ...rows,
     '',
+    ...failureLines(head),
   ].join('\n');
 }
 
@@ -514,9 +539,14 @@ async function main(argv) {
     };
     const head = read(flag('head'));
     const base = read(flag('base'));
-    const macos = execFileSync('sw_vers', ['-productVersion'], {
-      encoding: 'utf8',
-    }).trim();
+    let macos = 'unknown';
+    try {
+      macos = execFileSync('sw_vers', ['-productVersion'], {
+        encoding: 'utf8',
+      }).trim();
+    } catch {
+      // Not macOS (a test run): the report still records every cell.
+    }
     const report = {
       headSha: process.env.HEAD_SHA,
       baseSha: process.env.BASE_SHA,
@@ -536,8 +566,7 @@ async function main(argv) {
     if (process.env.GITHUB_STEP_SUMMARY)
       fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
     console.log(md);
-    // Every head cell must be captured; a base cell may be missing (a new story).
-    return head.results.every(r => r.result === 'captured') ? 0 : 1;
+    return headFailures(head.results).length ? 1 : 0;
   }
   console.error('usage: chrome-macos-stills.mjs cells|capture|report ...');
   return 2;
