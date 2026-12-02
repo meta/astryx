@@ -575,9 +575,17 @@ export function Token({
   }
 
   if (effectiveOnClick != null) {
-    const handleContainerClick = (e: React.MouseEvent) => {
+    // The browser sends a click on a form control's label to that control,
+    // so the click is not the token's; the press below agrees.
+    const handleContainerClick = (e: React.MouseEvent<HTMLSpanElement>) => {
       const target = e.target as HTMLElement;
-      if (target.closest('button, a')) {
+      const label = target.closest('label');
+      if (
+        target.closest('button, a') ||
+        (label != null &&
+          e.currentTarget.contains(label) &&
+          label.control != null)
+      ) {
         return;
       }
       effectiveOnClick(e);
