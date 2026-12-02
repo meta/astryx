@@ -9,9 +9,10 @@
  *   clamps at the scroll content edge in vertical, horizontal, RTL, padded,
  *   fitting and already scrolling containers, stays stable when a stale band
  *   first inflates the extent, drops a band when content after a wrapped
- *   control collapses, clamps a fixed control at each containing-block
- *   trigger, keeps the reach of a control in an open popover, and reads no
- *   layout after a write in any frame
+ *   control collapses, clamps a fixed or absolute control at each
+ *   containing-block trigger and not at a near name, clamps a control in a
+ *   shadow tree or a slot, keeps the reach of a control in an open popover,
+ *   and reads no layout after a write in any frame
  * @position Browser regression for hitArea.ts, run by test:interaction; the
  *   pure model is hitArea.test.ts
  */
@@ -393,36 +394,44 @@ test('a wrapped control at the content end drops its band when content after it 
     .toBe(200);
 });
 
-test('a fixed control clamps at a fitting scroller that is its containing block through any trigger', async ({
+test('a fixed or absolute control clamps at a fitting scroller that is its containing block through any trigger', async ({
   page,
 }) => {
   const triggers = [
-    'will-change: transform',
-    'will-change: translate',
-    'will-change: scale',
-    'will-change: rotate',
-    'will-change: contain',
-    'will-change: offset-path',
-    'transform-style: preserve-3d',
-    'content-visibility: auto',
+    ['fixed', 'will-change: transform'],
+    ['fixed', 'will-change: translate'],
+    ['fixed', 'will-change: scale'],
+    ['fixed', 'will-change: rotate'],
+    ['fixed', 'will-change: contain'],
+    ['fixed', 'will-change: offset'],
+    ['fixed', 'will-change: offset-path'],
+    ['fixed', 'will-change: offset-position'],
+    ['fixed', 'will-change: opacity, rotate'],
+    ['fixed', 'transform-style: preserve-3d'],
+    ['fixed', 'content-visibility: auto'],
+    ['fixed', 'offset-path: ray(0deg); offset-rotate: 0deg'],
+    ['fixed', 'offset-position: 10px 10px'],
+    ['absolute', 'will-change: position'],
   ];
   await openPage(
     page,
     `<div id="grid">${triggers
       .map(
-        (trigger, index) =>
-          `<div class="scroller" style="${trigger}"><div class="spacer"></div><button id="fixed-${index}">Tap</button></div>`,
+        ([position, trigger], index) =>
+          `<div class="scroller" style="${trigger}"><div class="spacer"></div><button id="escape-${index}" class="${position}">Tap</button></div>`,
       )
       .join('')}</div>`,
-    `#grid { display: grid; grid-template-columns: repeat(4, 80px);
+    `#grid { display: grid; grid-template-columns: repeat(5, 80px);
        gap: 8px; }
      .scroller { width: 80px; height: 80px; overflow-y: auto; }
      .scroller .spacer { height: 48px; }
-     .scroller button { position: fixed; top: 48px; left: 0; }`,
+     .scroller button { top: 48px; left: 0; }
+     .scroller button.fixed { position: fixed; }
+     .scroller button.absolute { position: absolute; }`,
   );
   await watchButtons(page);
   for (const index of triggers.keys()) {
-    await expect(page.locator(`#fixed-${index}`)).toHaveCSS(
+    await expect(page.locator(`#escape-${index}`)).toHaveCSS(
       '--astryx-hit-inset-bottom',
       '0px',
     );
@@ -433,6 +442,71 @@ test('a fixed control clamps at a fitting scroller that is its containing block 
     ),
   );
   expect(heights).toEqual(triggers.map(() => '80 / 80'));
+});
+
+test('a fixed control keeps its reach past a scroller whose will-change names no containing-block trigger', async ({
+  page,
+}) => {
+  await openPage(
+    page,
+    `<div id="scroller"><div class="spacer"></div><button id="control">Tap</button></div>`,
+    `#scroller { width: 200px; height: 100px; overflow-y: auto;
+       will-change: transform-origin, transform-box, perspective-origin,
+         offset-rotate, contain-intrinsic-size; }
+     #scroller .spacer { height: 68px; }
+     #control { position: fixed; top: 68px; left: 0; }`,
+  );
+  await watchButtons(page);
+  await expect(page.locator('#control')).toHaveCSS(
+    '--astryx-hit-inset-bottom',
+    '6px',
+  );
+});
+
+test('a control in a shadow tree clamps at the fitting scroller around its host or its slot', async ({
+  page,
+}) => {
+  await openPage(
+    page,
+    `<div id="outer" class="scroller"><div id="inner-host"></div></div>
+     <div id="slot-host"><div class="spacer"></div><button id="slotted">Tap</button></div>`,
+    `.scroller { width: 200px; height: 200px; overflow-y: auto; }
+     .spacer { height: 168px; }`,
+  );
+  await page.evaluate(hitBandCss => {
+    const inner = (
+      document.getElementById('inner-host') as HTMLElement
+    ).attachShadow({mode: 'open'});
+    inner.innerHTML = `<style>${hitBandCss} .spacer { height: 168px; margin: 0; }</style><div class="spacer"></div><button id="shadowed">Tap</button>`;
+    const slotHost = (
+      document.getElementById('slot-host') as HTMLElement
+    ).attachShadow({mode: 'open'});
+    slotHost.innerHTML = `<style>#slot-scroller { width: 200px; height: 200px; overflow-y: auto; }</style><div id="slot-scroller"><slot></slot></div>`;
+    const {watchHitArea, writeHitInsets} = window.hitAreaProof;
+    for (const control of [
+      inner.getElementById('shadowed'),
+      document.getElementById('slotted'),
+    ] as HTMLElement[]) {
+      watchHitArea(control, insets => writeHitInsets(control, insets));
+    }
+  }, HIT_BAND_CSS);
+  await expect(page.locator('#shadowed')).toHaveCSS(
+    '--astryx-hit-inset-bottom',
+    '0px',
+  );
+  await expect(page.locator('#slotted')).toHaveCSS(
+    '--astryx-hit-inset-bottom',
+    '0px',
+  );
+  const heights = await page.evaluate(() =>
+    [
+      document.getElementById('outer') as HTMLElement,
+      document
+        .getElementById('slot-host')
+        ?.shadowRoot?.getElementById('slot-scroller') as HTMLElement,
+    ].map(element => `${element.scrollHeight} / ${element.clientHeight}`),
+  );
+  expect(heights).toEqual(['200 / 200', '200 / 200']);
 });
 
 test('a control in an open popover keeps its reach past a transformed scroller around it', async ({

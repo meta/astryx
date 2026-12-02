@@ -2005,9 +2005,14 @@ describe('watchHitArea', () => {
       ['will-change', 'rotate'],
       ['will-change', 'contain'],
       ['will-change', 'transform-style'],
+      ['will-change', 'offset'],
       ['will-change', 'offset-path'],
+      ['will-change', 'offset-position'],
+      ['will-change', 'opacity, rotate'],
       ['transform-style', 'preserve-3d'],
       ['content-visibility', 'auto'],
+      ['offset-path', 'ray(0deg)'],
+      ['offset-position', '10px 10px'],
     ])(
       'clamps a fixed-position control when %s: %s makes the scroll container its containing block',
       (property, value) => {
@@ -2023,8 +2028,16 @@ describe('watchHitArea', () => {
     it.each([
       ['will-change', 'opacity'],
       ['will-change', 'container-type'],
+      ['will-change', 'position'],
+      ['will-change', 'offset-rotate'],
+      ['will-change', 'contain-intrinsic-size'],
+      ['will-change', 'transform-origin'],
+      ['will-change', 'transform-box'],
+      ['will-change', 'perspective-origin'],
       ['container-type', 'inline-size'],
       ['content-visibility', 'visible'],
+      ['offset-position', 'normal'],
+      ['offset-position', 'auto'],
     ])(
       'does not clamp a fixed-position control by a scroll container with only %s: %s',
       (property, value) => {
@@ -2101,6 +2114,78 @@ describe('watchHitArea', () => {
       control.style.position = 'absolute';
       const {heard, stop} = start(control);
       expect(heard.at(-1)?.bottom).toBe(0);
+      stop();
+    });
+
+    it('clamps an absolute control when will-change: position makes a static scroll container its containing block', () => {
+      const {scroller, control} = scrollPage();
+      scroller.style.willChange = 'position';
+      control.style.position = 'absolute';
+      const {heard, stop} = start(control);
+      expect(heard.at(-1)?.bottom).toBe(0);
+      stop();
+    });
+
+    it('clamps a control in an open shadow root at the scroll container around its host', () => {
+      document.body.innerHTML =
+        '<div id="scroller"><div id="host"></div></div>';
+      const scroller = byId('scroller');
+      const root = byId('host').attachShadow({mode: 'open'});
+      root.innerHTML = '<button id="control">Tap</button>';
+      const control = root.getElementById('control') as HTMLElement;
+      scroller.style.overflowY = 'auto';
+      place(scroller, rect(0, 0, 200, 200));
+      geometry(scroller, {
+        clientWidth: 200,
+        clientHeight: 200,
+        scrollWidth: 200,
+        scrollHeight: 200,
+      });
+      place(control, rect(0, 168, 32, 32));
+      layOut(control, 32, 32);
+      const {heard, stop} = start(control);
+      expect(heard.at(-1)?.bottom).toBe(0);
+      stop();
+    });
+
+    it('clamps a slotted control at the scroll container in its shadow tree, and observes the box below the slot', () => {
+      const observed = new Set<Element>();
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          observe(element: Element) {
+            observed.add(element);
+          }
+          unobserve(element: Element) {
+            observed.delete(element);
+          }
+          disconnect() {
+            observed.clear();
+          }
+        },
+      );
+      document.body.innerHTML =
+        '<div id="host"><div id="wrapper"><div id="row">' +
+        '<button id="control">Tap</button></div></div></div>';
+      const root = byId('host').attachShadow({mode: 'open'});
+      root.innerHTML = '<div id="scroller"><slot></slot></div>';
+      const scroller = root.getElementById('scroller') as HTMLElement;
+      const wrapper = byId('wrapper');
+      const control = byId('control');
+      scroller.style.overflowY = 'auto';
+      place(scroller, rect(0, 0, 200, 200));
+      geometry(scroller, {
+        clientWidth: 200,
+        clientHeight: 200,
+        scrollWidth: 200,
+        scrollHeight: 200,
+      });
+      place(control, rect(0, 168, 32, 32));
+      layOut(control, 32, 32);
+      const {heard, stop} = start(control);
+      expect(heard.at(-1)?.bottom).toBe(0);
+      expect(observed.has(scroller)).toBe(true);
+      expect(observed.has(wrapper)).toBe(true);
       stop();
     });
 

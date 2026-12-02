@@ -41,6 +41,7 @@ import {
   SCROLL_OVERFLOW_TOLERANCE,
 } from '../hooks/scrollGeometry';
 import {stableClassName} from '../naming';
+import {containsAlongFlatTree, parentAcrossShadow} from './flatTree';
 import {subscribeInput} from './inputStream';
 import {isElement} from './nodeType';
 import {sharedState} from './sharedRealm';
@@ -874,9 +875,9 @@ function getScrollExtent(
  */
 function hasSizedAncestor(element: Element, doc: Document): boolean {
   for (
-    let node = element.parentElement;
+    let node = flatParentElement(element);
     node != null && node !== doc.body && node !== doc.documentElement;
-    node = node.parentElement
+    node = flatParentElement(node)
   ) {
     if (node.clientWidth > 0 || node.clientHeight > 0) {
       return true;
@@ -885,8 +886,38 @@ function hasSizedAncestor(element: Element, doc: Document): boolean {
   return false;
 }
 
+/** Layout follows the flat tree: a slotted node is laid out in its slot. */
+function flatParentElement(node: Element): Element | null {
+  const parent = parentAcrossShadow(node);
+  return isElement(parent) ? parent : null;
+}
+
 function isActiveCssValue(value: string | null | undefined): boolean {
   return value != null && value !== '' && value !== 'none';
+}
+
+const FIXED_CONTAINING_BLOCK_WILL_CHANGE: ReadonlySet<string> = new Set([
+  'transform',
+  'translate',
+  'scale',
+  'rotate',
+  'perspective',
+  'transform-style',
+  'filter',
+  'backdrop-filter',
+  'contain',
+  'offset',
+  'offset-path',
+  'offset-position',
+]);
+
+function willChanges(
+  style: CSSStyleDeclaration,
+  names: ReadonlySet<string>,
+): boolean {
+  return (style.willChange || '')
+    .split(',')
+    .some(name => names.has(name.trim()));
 }
 
 function isFixedContainingBlock(style: CSSStyleDeclaration): boolean {
@@ -901,7 +932,16 @@ function isFixedContainingBlock(style: CSSStyleDeclaration): boolean {
     isActiveCssValue(style.filter) ||
     isActiveCssValue(backdropFilter) ||
     isActiveCssValue(style.perspective) ||
-    style.transformStyle === 'preserve-3d'
+    style.transformStyle === 'preserve-3d' ||
+    isActiveCssValue(style.getPropertyValue('offset-path'))
+  ) {
+    return true;
+  }
+  const offsetPosition = style.getPropertyValue('offset-position');
+  if (
+    offsetPosition !== '' &&
+    offsetPosition !== 'normal' &&
+    offsetPosition !== 'auto'
   ) {
     return true;
   }
@@ -915,14 +955,10 @@ function isFixedContainingBlock(style: CSSStyleDeclaration): boolean {
   if (contentVisibility !== '' && contentVisibility !== 'visible') {
     return true;
   }
-  return (
-    style.willChange !== '' &&
-    style.willChange !== 'auto' &&
-    /\b(transform|translate|scale|rotate|filter|backdrop-filter|perspective|contain|offset-path)\b/.test(
-      style.willChange,
-    )
-  );
+  return willChanges(style, FIXED_CONTAINING_BLOCK_WILL_CHANGE);
 }
+
+const POSITION_WILL_CHANGE: ReadonlySet<string> = new Set(['position']);
 
 const TOP_LAYER_SELECTORS = [':popover-open', ':modal', ':fullscreen'];
 
@@ -941,24 +977,36 @@ function isInTopLayer(node: Element): boolean {
 function isAbsoluteContainingBlock(style: CSSStyleDeclaration): boolean {
   return (
     (style.position !== '' && style.position !== 'static') ||
+    willChanges(style, POSITION_WILL_CHANGE) ||
     isFixedContainingBlock(style)
   );
 }
 
 /**
- * The child of `ancestor` that holds `element`. Content that collapses
- * around a wrapped control resizes this child, not the control's parent.
+ * The highest box below `ancestor` that holds `element`. Content that
+ * collapses around a wrapped control resizes this box, not the control's
+ * parent. A `display: contents` element, such as a slot, has no box to
+ * observe, so the box below it holds the control.
  */
-function childOnPath(element: Element, ancestor: Element): Element {
-  let child = element;
+function childOnPath(
+  element: Element,
+  ancestor: Element,
+  cache: PassCache,
+): Element {
+  const path: Element[] = [];
   for (
-    let parent = child.parentElement;
-    parent != null && parent !== ancestor;
-    parent = parent.parentElement
+    let node: Element | null = element;
+    node != null && node !== ancestor;
+    node = flatParentElement(node)
   ) {
-    child = parent;
+    path.push(node);
   }
-  return child;
+  for (let index = path.length - 1; index > 0; index--) {
+    if (getStyle(cache, path[index]).display !== 'contents') {
+      return path[index];
+    }
+  }
+  return element;
 }
 
 /** Each inset is the larger of the drawn value and the last measured value. */
@@ -968,7 +1016,7 @@ function bandsIn(
 ): {element: Element; inset: number}[] {
   const bands: {element: Element; inset: number}[] = [];
   for (const [element, entry] of watched) {
-    if (!node.contains(element)) {
+    if (!containsAlongFlatTree(node, element)) {
       continue;
     }
     // The drawn value can lag `last` while an owner waits out an animation.
@@ -1139,12 +1187,12 @@ function clampToScrollContainers(
   // The viewport is the containing block of a top-layer element, so no DOM
   // ancestor of one clamps it.
   for (
-    let node = isInTopLayer(element) ? null : element.parentElement;
+    let node = isInTopLayer(element) ? null : flatParentElement(element);
     node != null &&
     node !== doc.body &&
     node !== doc.documentElement &&
     (!hasClampedX || !hasClampedY);
-    node = isInTopLayer(node) ? null : node.parentElement
+    node = isInTopLayer(node) ? null : flatParentElement(node)
   ) {
     const style = getStyle(cache, node);
     if (escaping === 'fixed') {
@@ -1171,7 +1219,7 @@ function clampToScrollContainers(
         node.clientHeight > 0;
       if (clampsX || clampsY) {
         clampBoxes.add(node);
-        const child = childOnPath(element, node);
+        const child = childOnPath(element, node, cache);
         if (child !== element) {
           clampBoxes.add(child);
         }
