@@ -3,10 +3,12 @@
 /**
  * @file ChartAxis.test.tsx
  * @input Uses vitest, @testing-library/react, InternationalizationProvider,
- *        the full Temporal polyfill, Chart, ChartAxis, the built-in
- *        formatters, bar mark; platform Intl gives the expected tick text
+ *        the full Temporal polyfill, Chart, ChartAxis, ChartTooltip and its
+ *        value-text context, the built-in formatters, bar and line marks;
+ *        platform Intl and d3-scale ticks give the expected tick text
  * @output Functional tests for axis rendering — group semantics, band/linear
- *         tick labels, physical edge placement, default edge-line rules,
+ *         tick labels, the default tick text shared with the tooltip and the
+ *         data table, physical edge placement, default edge-line rules,
  *         custom formatting with the provider locale and calendar,
  *         grapheme-safe truncation and density, and label capping
  * @position Colocated test for ChartAxis.tsx (issue #4295 viz coverage)
@@ -24,8 +26,11 @@ import {
 import {render, screen, act, within} from '@testing-library/react';
 import {InternationalizationProvider} from '@astryxdesign/core';
 import {Temporal as TemporalPolyfill} from 'temporal-polyfill/full';
+import {scaleLinear} from 'd3-scale';
 import {Chart} from './Chart';
 import {ChartAxis, type ChartAxisProps} from './ChartAxis';
+import {ChartProvider, ChartValueTextContext} from './ChartContext';
+import {ChartTooltip} from './ChartTooltip';
 import {
   compactNumber,
   currency,
@@ -34,7 +39,13 @@ import {
   shortDate,
 } from './formatters';
 import {bar} from './marks/bar';
-import type {ChartValueFormat} from './types';
+import {line} from './marks/line';
+import type {
+  ChartContext,
+  ChartPointerEvent,
+  ChartValueFormat,
+  ResolvedPoint,
+} from './types';
 
 const DATA = [
   {month: 'Jan', sales: 4},
@@ -210,7 +221,7 @@ describe('ChartAxis bottom (band scale)', () => {
 });
 
 describe('ChartAxis left (linear scale)', () => {
-  it('renders d3-formatted value ticks without an edge line by default', () => {
+  it('renders value ticks without an edge line by default', () => {
     renderChart(<ChartAxis position="left" />);
     const axis = screen.getByRole('group', {name: 'left axis'});
     // Bar series pins a zero baseline → domain [0, 10] → ticks 0,2,...,10.
@@ -241,8 +252,7 @@ describe('ChartAxis left (linear scale)', () => {
 
     renderChart(<ChartAxis position="left" formatTick={() => null} />, data);
     expect(tickLabels('left axis')).toEqual(defaults);
-    // d3's default groups digits; String(1000000) would not.
-    expect(defaults).toContain('1,000,000');
+    expect(defaults).toContain(String(1_000_000));
   });
 
   it('accepts a currency() format as formatTick', () => {
@@ -578,5 +588,194 @@ describe('ChartAxis formatTick calendar', () => {
       />,
     );
     expect(new Set(calendars)).toEqual(new Set(['gregory']));
+  });
+});
+
+describe('ChartAxis default tick text', () => {
+  type Domain = [number, number];
+
+  /** The ticks d3 gives a linear scale over `domain`, the axis's tick source. */
+  const d3Ticks = (domain: Domain) => scaleLinear().domain(domain).ticks(5);
+  /** d3's own tick format, which the default text must not use. */
+  const d3TickText = (domain: Domain) => {
+    const scale = scaleLinear().domain(domain);
+    return scale.ticks(5).map(scale.tickFormat(5));
+  };
+
+  const YEARS = [2019, 2020, 2021, 2022, 2023, 2024, 2025].map(year => ({
+    year,
+    sales: year - 2018,
+  }));
+
+  function renderDomain(position: 'bottom' | 'left', domain: Domain) {
+    const axes = <ChartAxis position={position} />;
+    const utils =
+      position === 'bottom'
+        ? render(
+            <Chart
+              data={YEARS}
+              xKey="year"
+              xDomain={domain}
+              series={[line('sales')]}
+              axes={axes}
+            />,
+          )
+        : render(
+            <Chart
+              data={DATA}
+              xKey="month"
+              yDomain={domain}
+              series={[bar('sales')]}
+              axes={axes}
+            />,
+          );
+    reportWidth(600);
+    return utils;
+  }
+
+  it.each([
+    {name: 'a year domain', position: 'bottom', domain: [2019, 2025]},
+    {name: 'a large domain', position: 'left', domain: [0, 1_500_000]},
+    {name: 'a negative domain', position: 'left', domain: [-20_000, 20_000]},
+    {name: 'a small-decimal domain', position: 'left', domain: [0, 0.7]},
+  ] as const)(
+    'shows String(tick) for each continuous tick on $name',
+    ({position, domain}) => {
+      const ticks = d3Ticks([...domain]);
+      const expected = ticks.map(String);
+      expect(expected).not.toEqual(d3TickText([...domain]));
+      renderDomain(position, [...domain]);
+      expect(tickLabels(`${position} axis`)).toEqual(expected);
+    },
+  );
+
+  it('keeps band labels as their category strings', () => {
+    const categories = ['1,000', '−20', '0.0'];
+    renderChart(
+      <ChartAxis position="bottom" />,
+      categories.map((month, i) => ({month, sales: i + 1})),
+    );
+    expect(tickLabels('bottom axis')).toEqual(categories);
+  });
+
+  it('lets an explicit formatTick win over the default on a continuous axis', () => {
+    const domain: Domain = [0, 1_500_000];
+    render(
+      <Chart
+        data={DATA}
+        xKey="month"
+        yDomain={domain}
+        series={[bar('sales')]}
+        axes={<ChartAxis position="left" formatTick={v => `#${String(v)}`} />}
+      />,
+    );
+    reportWidth(600);
+    expect(tickLabels('left axis')).toEqual(
+      d3Ticks(domain).map(v => `#${String(v)}`),
+    );
+  });
+
+  const SIGNED = [2019, 2020, 2021, 2022, 2023].map((year, i) => ({
+    year,
+    sales: -20_000 + i * 10_000,
+  }));
+  const X_DOMAIN: Domain = [2019, 2023];
+  const Y_DOMAIN: Domain = [-20_000, 20_000];
+
+  it('reads each tick like the data table reads the same value', () => {
+    expect(d3Ticks(X_DOMAIN)).toEqual(SIGNED.map(d => d.year));
+    expect(d3Ticks(Y_DOMAIN)).toEqual(SIGNED.map(d => d.sales));
+    render(
+      <Chart
+        data={SIGNED}
+        xKey="year"
+        xDomain={X_DOMAIN}
+        yDomain={Y_DOMAIN}
+        series={[line('sales')]}
+        axes={
+          <>
+            <ChartAxis position="bottom" />
+            <ChartAxis position="left" />
+          </>
+        }
+      />,
+    );
+    reportWidth(600);
+    const table = screen.getByRole('table');
+    const rowHeaders = within(table)
+      .getAllByRole('rowheader')
+      .map(el => el.textContent);
+    const cells = within(table)
+      .getAllByRole('cell')
+      .map(el => el.textContent);
+
+    expect(tickLabels('bottom axis')).toEqual(rowHeaders);
+    expect(tickLabels('left axis')).toEqual(cells);
+  });
+
+  it('reads each tick like the default tooltip reads the same value', () => {
+    const xScale = scaleLinear().domain(X_DOMAIN).range([0, 500]);
+    const yScale = scaleLinear().domain(Y_DOMAIN).range([200, 0]);
+    const points: ResolvedPoint[] = SIGNED.map((d, dataIndex) => ({
+      px: xScale(d.year),
+      py: yScale(d.sales),
+      py0: 200,
+      dataIndex,
+    }));
+    const handlers = new Set<(e: ChartPointerEvent) => void>();
+    const ctx: ChartContext = {
+      width: 500,
+      height: 200,
+      margin: {top: 24, right: 24, bottom: 32, left: 48},
+      data: SIGNED,
+      xKey: 'year',
+      xScale,
+      yScale,
+      resolved: new Map([['0:sales', points]]),
+      onPointer: handler => {
+        handlers.add(handler);
+        return () => {
+          handlers.delete(handler);
+        };
+      },
+      svgRef: {current: null},
+    };
+    const series = [{...line('sales'), _uid: '0:sales'}];
+    render(
+      <ChartProvider value={ctx}>
+        <ChartValueTextContext.Provider
+          value={{noDataText: 'No data', locale: 'en', calendar: 'gregory'}}>
+          <svg ref={ctx.svgRef}>
+            <ChartAxis position="bottom" animated={false} />
+            <ChartAxis position="left" animated={false} />
+            <g>
+              <ChartTooltip series={series} />
+            </g>
+          </svg>
+        </ChartValueTextContext.Provider>
+      </ChartProvider>,
+    );
+    const xTicks = tickLabels('bottom axis');
+    const yTicks = tickLabels('left axis');
+
+    const tooltipTexts = points.map(point => {
+      act(() => {
+        for (const handler of handlers) {
+          handler({
+            x: point.px,
+            y: point.py,
+            nearest: {...point, seriesKey: 'sales'},
+            active: false,
+          });
+        }
+      });
+      const card = document.querySelector('[role="tooltip"]') as HTMLElement;
+      return Array.from(card.querySelectorAll('*'))
+        .filter(el => el.children.length === 0 && el.textContent)
+        .map(el => el.textContent);
+    });
+
+    expect(tooltipTexts.map(([heading]) => heading)).toEqual(xTicks);
+    expect(tooltipTexts.map(([, value]) => value)).toEqual(yTicks);
   });
 });

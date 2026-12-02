@@ -85,10 +85,6 @@ overrides:
   # consumer in the graph already resolves inside ^4 on its own.
   read-yaml-file: ^2.1.0
   read-yaml-file>js-yaml: ^4.3.1
-  # next's optional sharp stays on 0.34.5, inheriting four libvips advisories
-  # patched only in 0.35 — out of reach of its own ^0.34 range. Drop when next
-  # depends on 0.35 itself.
-  sharp: ^0.35.3
   # minimizer-webpack-plugin 5.14 and vite's terser peer keep terser 5.51.2.
   # Drop when a lockfile refresh resolves them to 5.51.3 or later on its own.
   terser: ^5.51.3
