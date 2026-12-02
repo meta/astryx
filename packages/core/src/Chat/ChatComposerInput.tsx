@@ -432,16 +432,30 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
   const historyRef = useRef<string[]>([]);
   const historyIndexRef = useRef(-1);
   const currentDraftRef = useRef('');
-  // The values this input emitted through `onChange` that the parent has
-  // not committed yet, oldest first. A parent commits them in order, so a
-  // `controlledValue` equal to the oldest one is an echo, also when it
-  // comes after newer keystrokes: the DOM is authoritative, so the input
-  // does not resync, which would move the caret, drop the newer text and
-  // turn typed text into tokens (FR4). Only the oldest one matches: a
-  // parent that does not commit each emission can set a value equal to a
-  // later one on purpose, such as an empty draft for another thread.
+  // Emitted values that the parent has not committed yet, oldest first.
+  // A parent commits them in order, so a value equal to the oldest one is
+  // its echo, also after newer keystrokes. A resync then would move the
+  // caret and drop the newer text. Only the oldest one matches, because a
+  // parent can also set a later one on purpose, such as an empty draft.
   const pendingEchoesRef = useRef<string[]>([]);
-  const isControlledRef = useRef(false);
+  const controlledValueRef = useRef<string | undefined>(undefined);
+  const queueEcho = useCallback((value: string) => {
+    const committedValue = controlledValueRef.current;
+    // Only a controlled parent echoes; an uncontrolled input keeps no queue.
+    if (committedValue === undefined) {
+      return;
+    }
+    const pendingEchoes = pendingEchoesRef.current;
+    // A value equal to the one before it brings the parent no new render,
+    // so it brings no echo.
+    const valueBefore =
+      pendingEchoes.length > 0
+        ? pendingEchoes[pendingEchoes.length - 1]
+        : committedValue;
+    if (value !== valueBefore) {
+      pendingEchoes.push(value);
+    }
+  }, []);
   // Trigger identity changes must not resync the DOM before a controlled echo.
   const restoreValueRef = useRef<(value: string) => void>(() => {});
 
@@ -586,15 +600,12 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
       ) != null;
     const trimmedEmpty = text.trim().length === 0 && !hasTokens;
     const nextValue = trimmedEmpty ? '' : text;
-    // Only a controlled parent echoes; an uncontrolled input keeps no queue.
-    if (isControlledRef.current) {
-      pendingEchoesRef.current.push(nextValue);
-    }
+    queueEcho(nextValue);
     setIsEmpty(trimmedEmpty);
     emitChangeVersionRef.current += 1;
     onChange?.(nextValue);
     cleanupPortalsRef.current?.();
-  }, [isDisabled, onChange]);
+  }, [isDisabled, onChange, queueEcho]);
 
   // --- Token management (via hook) ---
   const tokens = useChatComposerTokensInternal({
@@ -603,7 +614,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
   });
   cleanupPortalsRef.current = tokens.cleanupPortals;
   const handleTokenKeyDown = tokens.handleKeyDown;
-  useCommittedRefInto(isControlledRef, controlledValue !== undefined);
+  useCommittedRefInto(controlledValueRef, controlledValue);
   useCommittedRefInto(restoreValueRef, (value: string) =>
     tokens.restoreValue(value, triggers),
   );
@@ -748,6 +759,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         onSubmit?.(text);
         restoreValueRef.current('');
         setIsEmpty(true);
+        queueEcho('');
         onChange?.('');
         return;
       }
@@ -825,6 +837,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
       onSubmit,
       onChange,
       emitChange,
+      queueEcho,
       triggerMenu,
       onKeyDownProp,
       handleTokenKeyDown,

@@ -763,6 +763,47 @@ describe('ChatComposerInput', () => {
       expect(editor.querySelectorAll('[data-astryx-token]')).toHaveLength(0);
     });
 
+    it('keeps the next message when a parent commits the clear after a send late', async () => {
+      const user = userEvent.setup();
+      const view = (value: string) => (
+        <ChatComposerInput
+          value={value}
+          onChange={() => {}}
+          onSubmit={() => {}}
+        />
+      );
+      const {rerender} = render(view('hi'));
+      const editor = screen.getByRole('textbox');
+      await user.click(editor);
+      await user.keyboard('{Enter}');
+      expect(editor.textContent).toBe('');
+      // The user starts the next message before the parent commits the clear.
+      editor.textContent = 'n';
+      fireEvent.input(editor);
+
+      rerender(view(''));
+
+      expect(editor.textContent).toBe('n');
+    });
+
+    it('keeps the draft when the first emission equals the value the parent already holds', () => {
+      const view = (value: string) => (
+        <ChatComposerInput value={value} onChange={() => {}} />
+      );
+      const {rerender} = render(view(''));
+      const editor = screen.getByRole('textbox');
+      editor.focus();
+      // Whitespace alone emits '', the value the parent already holds.
+      for (const typed of [' ', ' a', ' ab']) {
+        editor.textContent = typed;
+        fireEvent.input(editor);
+      }
+
+      rerender(view(' a'));
+
+      expect(editor.textContent).toBe(' ab');
+    });
+
     it('applies an empty value the parent sets after it skipped the emissions, even one the user once emptied to', () => {
       // A parent that commits only some emissions switches threads.
       const view = (value: string) => (
