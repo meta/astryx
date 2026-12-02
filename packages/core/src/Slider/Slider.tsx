@@ -160,12 +160,15 @@ export interface SliderSingleProps extends SliderBaseProps {
   value: number;
   /**
    * Callback fired on each value step: through a pointer drag and a finger's
-   * coast, on a track press, and on each keyboard step.
+   * coast, at once on a mouse press on the track, from the lift of a finger's
+   * or a pen's tap on the track, and on each keyboard step.
    */
   onChange?: (value: number) => void;
   /**
-   * Callback fired once when an interaction ends: a pointer release or
-   * cancel (after a finger's coast settles) or a completed keyboard step.
+   * Callback fired once when an interaction ends: a pointer release or a
+   * cancelled drag (after a finger's coast or a track tap's spring settles),
+   * or a completed keyboard step. A press cancelled before it moves reports
+   * nothing.
    */
   onChangeEnd?: (value: number) => void;
 }
@@ -175,12 +178,15 @@ export interface SliderRangeProps extends SliderBaseProps {
   value: [number, number];
   /**
    * Callback fired on each value step: through a pointer drag and a finger's
-   * coast, on a track press, and on each keyboard step.
+   * coast, at once on a mouse press on the track, from the lift of a finger's
+   * or a pen's tap on the track, and on each keyboard step.
    */
   onChange?: (value: [number, number]) => void;
   /**
-   * Callback fired once when an interaction ends: a pointer release or
-   * cancel (after a finger's coast settles) or a completed keyboard step.
+   * Callback fired once when an interaction ends: a pointer release or a
+   * cancelled drag (after a finger's coast or a track tap's spring settles),
+   * or a completed keyboard step. A press cancelled before it moves reports
+   * nothing.
    */
   onChangeEnd?: (value: [number, number]) => void;
   /** Minimum number of steps between thumbs. */

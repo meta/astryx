@@ -115,13 +115,13 @@ export const docs = {
       name: 'onChange',
       type: '(value: number) => void | (value: [number, number]) => void',
       description:
-        'Callback fired on each value step: through a pointer drag and a finger’s coast, on a track press, and on each keyboard step.',
+        'Callback fired on each value step: through a pointer drag and a finger’s coast, at once on a mouse press on the track, from the lift of a finger’s or a pen’s tap on the track, and on each keyboard step.',
     },
     {
       name: 'onChangeEnd',
       type: '(value: number) => void | (value: [number, number]) => void',
       description:
-        'Callback fired once when an interaction ends: a pointer release or cancel (after a finger’s coast settles) or a completed keyboard step.',
+        'Callback fired once when an interaction ends: a pointer release or a cancelled drag (after a finger’s coast or a track tap’s spring settles), or a completed keyboard step. A press cancelled before it moves reports nothing.',
     },
     {
       name: 'min',
@@ -352,13 +352,13 @@ export const docsZh = {
       name: 'onChange',
       type: '(value: number) => void | (value: [number, number]) => void',
       description:
-        '每次值步进时触发的回调：在指针拖拽和手指惯性滑动过程中、按下轨道时，以及每次键盘步进时。',
+        '值变化时触发的回调：在指针拖拽和手指惯性滑动过程中，鼠标按下轨道时立即触发，手指或触控笔轻点轨道时在抬起后触发，以及每次键盘步进时触发。',
     },
     {
       name: 'onChangeEnd',
       type: '(value: number) => void | (value: [number, number]) => void',
       description:
-        '交互结束时触发一次的回调：指针释放或取消时（手指的惯性滑动停止之后），或一次键盘步进完成时。',
+        '交互结束时触发一次的回调：指针释放或拖拽被取消时（在手指的惯性滑动或轻点轨道后的弹簧动画停止之后），或一次键盘步进完成时。在移动之前就被取消的按压不会触发它。',
     },
     {
       name: 'min',
@@ -598,9 +598,9 @@ export const docsDense = {
     value:
       'Current value; number for single thumb, [number, number] for range.',
     onChange:
-      'Fired on each value step: drag, finger coast, track press, key step.',
+      'Fired on each value step: drag and finger coast, mouse track press at once, finger or pen track tap on lift, key step.',
     onChangeEnd:
-      'Fired once when an interaction ends: release (after any finger coast) or a key step.',
+      'Fired once when an interaction ends: release or cancelled drag (after a coast or tap spring settles), or a key step. A press cancelled before moving reports nothing.',
     min: 'Minimum value.',
     max: 'Maximum value.',
     step: 'Step increment.',
@@ -623,6 +623,6 @@ export const docsDense = {
     width:
       'Field width (number = px, string as-is); sizes label, control and status.',
     disabledMessage:
-      'Why it is disabled: tooltip on hover/focus, describes the thumb. A disabled thumb stays focusable either way.',
+      'A disabled thumb stays focusable with or without this message; the message shows on hover and focus and describes the thumb.',
   },
 };

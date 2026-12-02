@@ -2416,7 +2416,7 @@ describe('onChangeEnd after a pointer release', () => {
           label="Volume"
           value={value}
           valueDisplay="none"
-          onChange={next => setValue(Math.min(next, 60))}
+          onChange={(next: number) => setValue(Math.min(next, 60))}
           onChangeEnd={onChangeEnd}
         />
       );
