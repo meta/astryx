@@ -1,0 +1,14 @@
+pr 14155
+browser 158.0.8127.89
+base resolve-light: before: button "Mark as resolved" outline=3px none
+base resolve-light: after Enter on Mark as resolved: body (no element focused)
+base resolve-light: after Enter again: body (no element focused)
+base resolve-dark: before: button "Mark as resolved" outline=3px none
+base resolve-dark: after Enter on Mark as resolved: body (no element focused)
+base resolve-dark: after Enter again: body (no element focused)
+head resolve-light: before: button "Mark as resolved" outline=3px none
+head resolve-light: after Enter on Mark as resolved: button "Reopen" outline=3px none
+head resolve-light: after Enter again: button "Mark as resolved" outline=3px none
+head resolve-dark: before: button "Mark as resolved" outline=3px none
+head resolve-dark: after Enter on Mark as resolved: button "Reopen" outline=3px none
+head resolve-dark: after Enter again: button "Mark as resolved" outline=3px none
