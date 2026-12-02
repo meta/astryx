@@ -23,6 +23,8 @@ import {
   CELL_KEY,
   launchOptions,
   MAX_CELLS,
+  MAX_STEPS,
+  runSteps,
   TITLE,
   parseCells,
   renderReport,
@@ -288,5 +290,226 @@ describe('publish-stills', () => {
         request,
       }),
     ).rejects.toThrow('not a PR number');
+  });
+});
+
+describe('scripted steps', () => {
+  const base = {story: 'core-menu--default', viewport: '1280x800'};
+  const open = {
+    ...base,
+    state: 'open',
+    steps: [
+      {focus: {role: 'button', name: 'Options'}},
+      {press: 'Enter'},
+      {waitForFocus: {role: 'menuitem', name: 'Copy'}},
+    ],
+    expectFocus: {role: 'menuitem', name: 'Copy'},
+  };
+  const parse = cells => parseCells(JSON.stringify(cells));
+
+  it('checks the steps and names the state in the key', () => {
+    const [cell] = parse([open]);
+    expect(cell.key).toBe('core-menu--default__1280x800__open');
+    expect(CELL_KEY.test(cell.key)).toBe(true);
+    expect(cell.steps).toEqual([
+      {kind: 'focus', target: {role: 'button', name: 'Options'}, modifiers: []},
+      {kind: 'press', key: 'Enter', modifiers: []},
+      {
+        kind: 'waitForFocus',
+        target: {role: 'menuitem', name: 'Copy'},
+        modifiers: [],
+      },
+    ]);
+    expect(cell.expectFocus).toEqual({role: 'menuitem', name: 'Copy'});
+  });
+
+  it('lets two states of one story sit side by side', () => {
+    const closed = {
+      ...open,
+      state: 'closed',
+      steps: [{focus: {testId: 'trigger'}}],
+      expectFocus: {testId: 'trigger'},
+    };
+    expect(parse([base, open, closed]).map(c => c.key)).toEqual([
+      'core-menu--default__1280x800',
+      'core-menu--default__1280x800__open',
+      'core-menu--default__1280x800__closed',
+    ]);
+  });
+
+  it('takes press with modifiers, click with modifiers, hover and a label target', () => {
+    const [cell] = parse([
+      {
+        ...base,
+        state: 'range',
+        steps: [
+          {press: 'Tab', modifiers: ['Shift']},
+          {click: {role: 'row', name: 'Row 3'}, modifiers: ['Shift']},
+          {hover: {label: 'Delete row'}},
+        ],
+        expectFocus: {role: 'row', name: 'Row 3'},
+      },
+    ]);
+    expect(
+      cell.steps.map(s => [s.kind, s.key ?? s.target, s.modifiers]),
+    ).toEqual([
+      ['press', 'Tab', ['Shift']],
+      ['click', {role: 'row', name: 'Row 3'}, ['Shift']],
+      ['hover', {label: 'Delete row'}, []],
+    ]);
+  });
+
+  it.each([
+    ['steps without a state', {...open, state: undefined}, 'need a state name'],
+    [
+      'steps without expectFocus',
+      {...open, expectFocus: undefined},
+      'need a state name',
+    ],
+    ['a state with capitals', {...open, state: 'Open'}, 'state must be'],
+    ['an unknown step', {...open, steps: [{type: 'x'}]}, 'exactly one of'],
+    [
+      'two kinds in one step',
+      {...open, steps: [{press: 'Tab', focus: {testId: 'a'}}]},
+      'exactly one of',
+    ],
+    ['an unknown key', {...open, steps: [{press: 'F12'}]}, 'press must be'],
+    [
+      'a key chord as text',
+      {...open, steps: [{press: 'Shift+Tab'}]},
+      'press must be',
+    ],
+    [
+      'an unknown modifier',
+      {...open, steps: [{press: 'Tab', modifiers: ['Hyper']}]},
+      'modifiers must be',
+    ],
+    [
+      'modifiers on hover',
+      {...open, steps: [{hover: {testId: 'a'}, modifiers: ['Shift']}]},
+      'unknown field: modifiers',
+    ],
+    [
+      'an unknown role',
+      {...open, steps: [{focus: {role: 'blink'}}]},
+      'role must be',
+    ],
+    [
+      'a CSS selector target',
+      {...open, steps: [{click: {selector: '#x'}}]},
+      'target must be',
+    ],
+    [
+      'a script string as a target',
+      {...open, steps: [{click: 'document.body.click()'}]},
+      'target must be an object',
+    ],
+    [
+      'a test id with a space',
+      {...open, steps: [{focus: {testId: 'a b'}}]},
+      'testId must be',
+    ],
+    [
+      'a name with a newline',
+      {...open, expectFocus: {role: 'button', name: 'a\nb'}},
+      'name must be',
+    ],
+    [
+      'a name over 80 characters',
+      {...open, expectFocus: {label: 'x'.repeat(81)}},
+      'label must be',
+    ],
+    [
+      'too many steps',
+      {...open, steps: Array(MAX_STEPS + 1).fill({press: 'Tab'})},
+      `at most ${MAX_STEPS}`,
+    ],
+  ])('refuses %s', (_name, cell, message) => {
+    expect(() => parse([cell])).toThrow(message);
+  });
+
+  /** A stub page that records the Playwright calls a cell's steps make. */
+  function stubPage({
+    focusedIs = () => true,
+    activeIs = 'button role=button "Options"',
+  } = {}) {
+    const calls = [];
+    const locator = desc => {
+      const l = {
+        first: () => l,
+        click: async opts => calls.push(['click', desc, opts.modifiers]),
+        hover: async () => calls.push(['hover', desc]),
+        focus: async () => calls.push(['focus', desc]),
+        elementHandle: async () => {
+          calls.push(['handle', desc]);
+          return desc;
+        },
+        evaluate: async () => focusedIs(desc),
+      };
+      return l;
+    };
+    const page = {
+      getByRole: (role, opts) =>
+        locator(
+          `role:${role}${opts.name ? `:${opts.name}` : ''}${opts.exact ? ':exact' : ''}`,
+        ),
+      getByTestId: id => locator(`testId:${id}`),
+      getByLabel: (label, opts) =>
+        locator(`label:${label}${opts.exact ? ':exact' : ''}`),
+      keyboard: {press: async key => calls.push(['press', key])},
+      waitForFunction: async (_fn, handle) =>
+        calls.push(['waitForFocus', handle]),
+      evaluate: async () => activeIs,
+    };
+    return {page, calls};
+  }
+
+  it('turns each step into the matching Playwright call, by exact role name, test id or label', async () => {
+    const [cell] = parse([
+      {
+        ...base,
+        state: 'mixed',
+        steps: [
+          {focus: {role: 'button', name: 'Options'}},
+          {press: 'Tab', modifiers: ['Shift']},
+          {click: {testId: 'row-3'}, modifiers: ['Shift']},
+          {hover: {label: 'Delete'}},
+          {waitForFocus: {role: 'menuitem', name: 'Copy'}},
+        ],
+        expectFocus: {role: 'menuitem', name: 'Copy'},
+      },
+    ]);
+    const {page, calls} = stubPage();
+    await runSteps(page, cell);
+    expect(calls).toEqual([
+      ['focus', 'role:button:Options:exact'],
+      ['press', 'Shift+Tab'],
+      ['click', 'testId:row-3', ['Shift']],
+      ['hover', 'label:Delete:exact'],
+      ['handle', 'role:menuitem:Copy:exact'],
+      ['waitForFocus', 'role:menuitem:Copy:exact'],
+    ]);
+  });
+
+  it('fails the cell, naming both elements, when focus is not on the expected element', async () => {
+    const [cell] = parse([open]);
+    const {page} = stubPage({
+      focusedIs: () => false,
+      activeIs: 'button role=button "Options"',
+    });
+    await expect(runSteps(page, cell)).rejects.toThrow(
+      'expected focus on menuitem "Copy", but focus is on button role=button "Options"',
+    );
+  });
+
+  it('names the step that failed', async () => {
+    const [cell] = parse([open]);
+    const {page} = stubPage();
+    page.keyboard.press = async () => {
+      throw new Error('Target closed\nmore detail');
+    };
+    await expect(runSteps(page, cell)).rejects.toThrow(
+      'step 2 (press Enter) failed: Target closed',
+    );
   });
 });
