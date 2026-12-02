@@ -226,11 +226,17 @@ describe('the browser-specs job', () => {
     expect(third.stdout).toMatch(/^Accessibility legs: \d for \d+ spec files/m);
     // A plan that cannot list the pull request's files takes the whole
     // selection as the only leg, so no planned file is left out; a selection
-    // that one leg cannot finish fails by name instead of at the cap.
+    // that one leg cannot finish fails by name instead of at the cap. With
+    // GITHUB_ACTIONS set, pnpm takes its CI defaults, so a dependency check
+    // before the spec listing would install; here the check refuses instead.
     const lost = count(
       3,
       2,
-      {GITHUB_EVENT_NAME: 'pull_request', GITHUB_ACTIONS: 'true'},
+      {
+        GITHUB_EVENT_NAME: 'pull_request',
+        GITHUB_ACTIONS: 'true',
+        pnpm_config_verify_deps_before_run: 'error',
+      },
       1,
     );
     expect(lost.stdout).toContain(
