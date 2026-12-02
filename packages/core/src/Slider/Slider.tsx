@@ -169,9 +169,10 @@ export interface SliderSingleProps extends SliderBaseProps {
    * cancelled drag (after a finger's coast or a track tap's spring settles,
    * or at a press that stops it), or a completed keyboard step. A finger's or
    * a pen's touch on the track that sets no value (a tap on the thumb's own
-   * value or during a coast, or a swipe) reports nothing, and so do a
-   * finger's or a pen's press that the browser cancels before it moves and a
-   * drag that disabling the slider cancels before the value moves.
+   * value or during a coast, or a swipe) reports nothing, and so do a press
+   * on a thumb that the browser cancels before the value moves, a finger's or
+   * a pen's press on the track that it cancels, and a drag that disabling the
+   * slider cancels before the value moves.
    */
   onChangeEnd?: (value: number) => void;
 }
@@ -190,9 +191,10 @@ export interface SliderRangeProps extends SliderBaseProps {
    * cancelled drag (after a finger's coast or a track tap's spring settles,
    * or at a press that stops it), or a completed keyboard step. A finger's or
    * a pen's touch on the track that sets no value (a tap on the thumb's own
-   * value or during a coast, or a swipe) reports nothing, and so do a
-   * finger's or a pen's press that the browser cancels before it moves and a
-   * drag that disabling the slider cancels before the value moves.
+   * value or during a coast, or a swipe) reports nothing, and so do a press
+   * on a thumb that the browser cancels before the value moves, a finger's or
+   * a pen's press on the track that it cancels, and a drag that disabling the
+   * slider cancels before the value moves.
    */
   onChangeEnd?: (value: [number, number]) => void;
   /** Minimum number of steps between thumbs. */
