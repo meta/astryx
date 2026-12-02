@@ -36,13 +36,15 @@ const styles = stylex.create({
     display: 'inline-flex',
     alignItems: 'center',
   },
-  // The spinner's place stays in the row while idle, so the controls do not
-  // move when it shows and a narrow row holds it. 14px is Spinner's sm box: a
-  // 10px ring with a 2px stroke on each side.
+  // Each place beside the controls holds a small spinner, hidden while idle,
+  // so the spinner sizes its place at any themed size. The places stay in the
+  // row, so the controls do not move when it shows and a narrow row holds it.
   spinnerPlace: {
     display: 'inline-flex',
     alignItems: 'center',
-    minWidth: 14,
+  },
+  hidden: {
+    visibility: 'hidden',
   },
   placeAfter: {
     marginInlineStart: spacingVars['--spacing-2'],
@@ -212,7 +214,7 @@ export function useLoadingTablePlugin<T extends Record<string, unknown>>(
         onPageChange(next);
       }
     };
-    const spinner = isLoading ? <Spinner size="sm" aria-hidden="true" /> : null;
+    const spinner = <Spinner size="sm" aria-hidden="true" />;
     const controls = (side: 'above' | 'below', name: string) => (
       <div
         {...stylex.props(
@@ -222,10 +224,16 @@ export function useLoadingTablePlugin<T extends Record<string, unknown>>(
         )}>
         <div {...stylex.props(styles.anchor)}>
           {align !== 'start' && (
-            // Before end-aligned controls it holds the spinner; before
-            // centred ones it stays empty, so they stay centred.
-            <span {...stylex.props(styles.spinnerPlace, styles.placeBefore)}>
-              {align === 'end' && spinner}
+            // Before end-aligned controls it shows the spinner while a page
+            // loads; before centred ones it stays hidden, so they stay
+            // centred.
+            <span
+              {...stylex.props(
+                styles.spinnerPlace,
+                styles.placeBefore,
+                (align !== 'end' || !isLoading) && styles.hidden,
+              )}>
+              {spinner}
             </span>
           )}
           <Pagination
@@ -243,7 +251,12 @@ export function useLoadingTablePlugin<T extends Record<string, unknown>>(
             isDisabled={isLoading}
           />
           {align !== 'end' && (
-            <span {...stylex.props(styles.spinnerPlace, styles.placeAfter)}>
+            <span
+              {...stylex.props(
+                styles.spinnerPlace,
+                styles.placeAfter,
+                !isLoading && styles.hidden,
+              )}>
               {spinner}
             </span>
           )}
