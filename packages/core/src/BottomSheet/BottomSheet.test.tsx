@@ -2431,7 +2431,9 @@ describe('BottomSheet', () => {
       );
       const title = screen.getByRole('textbox', {name: 'Title'});
       const comment = screen.getByRole('textbox', {name: 'Comment'});
-      title.focus();
+      act(() => {
+        title.focus();
+      });
       const focus = vi.spyOn(comment, 'focus');
 
       // The keyboard's Next, Tab, and a programmatic focus() all arrive as this
@@ -2456,7 +2458,9 @@ describe('BottomSheet', () => {
       const {rerender} = render(content(true));
       const sheet = getSheet();
       const input = screen.getByRole('textbox', {name: 'Comment'});
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       const sheetFocus = vi.spyOn(sheet, 'focus');
 
       // Closing blurs the field as well, and that blur names no destination —
@@ -2505,7 +2509,9 @@ describe('BottomSheet', () => {
       );
       const sheet = getSheet();
       const input = screen.getByRole('textbox', {name: 'Comment'});
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       const sheetFocus = vi.spyOn(sheet, 'focus');
 
       // Done dismisses the keyboard and drops focus on the body. Left there,
@@ -2535,7 +2541,9 @@ describe('BottomSheet', () => {
       const sheet = getSheet();
       const title = screen.getByRole('textbox', {name: 'Title'});
       const comment = screen.getByRole('textbox', {name: 'Comment'});
-      title.focus();
+      act(() => {
+        title.focus();
+      });
       const commentFocus = vi.spyOn(comment, 'focus');
       const sheetFocus = vi.spyOn(sheet, 'focus');
 
@@ -2566,7 +2574,9 @@ describe('BottomSheet', () => {
       const input = screen.getByRole('textbox', {name: 'Comment'});
       const focus = vi.spyOn(input, 'focus');
 
-      input.focus();
+      act(() => {
+        input.focus();
+      });
 
       expect(focus).not.toHaveBeenCalledWith({preventScroll: true});
       expect(onFocus).toHaveBeenCalledTimes(1);
@@ -2597,7 +2607,9 @@ describe('BottomSheet', () => {
         rect({top: 700, bottom: 740}),
       );
 
-      input.focus();
+      act(() => {
+        input.focus();
+      });
 
       expect(keyboardInsetOf(body)).toBe(0);
     });
@@ -2632,7 +2644,9 @@ describe('BottomSheet', () => {
         value: scrollBy,
       });
 
-      input.focus();
+      act(() => {
+        input.focus();
+      });
 
       expect(scrollBy).not.toHaveBeenCalled();
       expect(body.scrollTop).toBe(0);
@@ -2669,7 +2683,9 @@ describe('BottomSheet', () => {
 
       const initialRect = sheet.getBoundingClientRect();
 
-      input.focus();
+      act(() => {
+        input.focus();
+      });
 
       expect(sheet.getBoundingClientRect()).toEqual(initialRect);
       expect(sheet.style.height).toBe('');
@@ -2710,7 +2726,9 @@ describe('BottomSheet', () => {
         rect({top: 150 - body.scrollTop, bottom: 190 - body.scrollTop}),
       );
 
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       expect(keyboardInsetOf(body)).toBe(348);
       expect(body.scrollTop).toBe(0);
 
@@ -2766,7 +2784,9 @@ describe('BottomSheet', () => {
         rect({top: 860 - body.scrollTop, bottom: 900 - body.scrollTop}),
       );
 
-      first.focus();
+      act(() => {
+        first.focus();
+      });
       expect(body.scrollTop).toBe(0);
       later.focus();
       expect(body.scrollTop).toBe(448);
@@ -2806,7 +2826,9 @@ describe('BottomSheet', () => {
         rect({top: 660 - body.scrollTop, bottom: 700 - body.scrollTop}),
       );
 
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       expect(body.scrollTop).toBe(248);
       input.blur();
       viewport.height = 720;
@@ -2846,7 +2868,9 @@ describe('BottomSheet', () => {
         rect({top: 300, bottom: 340}),
       );
 
-      input.focus();
+      act(() => {
+        input.focus();
+      });
 
       expect(keyboardInsetOf(body)).toBe(348);
     });
@@ -3228,7 +3252,9 @@ describe('BottomSheet', () => {
         vi.spyOn(input, 'getBoundingClientRect').mockReturnValue(
           rect({top: 300, bottom: 340}),
         );
-        input.focus();
+        act(() => {
+          input.focus();
+        });
         expect(keyboardInsetOf(body)).toBe(348);
 
         vi.stubGlobal('innerHeight', 400);
@@ -3270,7 +3296,9 @@ describe('BottomSheet', () => {
         vi.spyOn(input, 'getBoundingClientRect').mockReturnValue(
           rect({top: 700, bottom: 740}),
         );
-        input.focus();
+        act(() => {
+          input.focus();
+        });
         expect(keyboardInsetOf(body)).toBe(0);
       } finally {
         Reflect.deleteProperty(document.documentElement, 'clientWidth');
@@ -3308,7 +3336,9 @@ describe('BottomSheet', () => {
         }),
       );
 
-      input.focus();
+      act(() => {
+        input.focus();
+      });
 
       expect(scrollBy).toHaveBeenCalledWith({top: 248, behavior: 'smooth'});
     });
@@ -3375,14 +3405,18 @@ describe('BottomSheet', () => {
           'requestAnimationFrame',
           vi.fn(() => 1),
         );
-        input.focus();
+        act(() => {
+          input.focus();
+        });
         report(500);
         expect(keyboardInsetOf(body)).toBe(348);
       });
 
       it('keeps the smooth reveal where the browser does not pan to the field', () => {
         const {input, scrollBy, scrollIntoView, report} = renderLowField();
-        input.focus();
+        act(() => {
+          input.focus();
+        });
         report(500);
         expect(scrollBy).toHaveBeenLastCalledWith({
           top: 248,
@@ -3394,7 +3428,9 @@ describe('BottomSheet', () => {
       it('puts back the browser\u2019s own pan to the field and reveals at once from then on', () => {
         const {body, input, scrollBy, scrollIntoView, report, pan} =
           renderLowField();
-        input.focus();
+        act(() => {
+          input.focus();
+        });
         report(500);
         pan(256);
         expect(scrollIntoView).toHaveBeenCalledWith({
@@ -3431,7 +3467,9 @@ describe('BottomSheet', () => {
           configurable: true,
           value: 700,
         });
-        input.focus();
+        act(() => {
+          input.focus();
+        });
         report(500);
         expect(scrollBy).toHaveBeenLastCalledWith({
           top: 248,
@@ -3457,7 +3495,9 @@ describe('BottomSheet', () => {
         const {input, scrollBy, scrollIntoView, report, pan} = renderLowField();
         // The body cannot scroll further: the field stays under the keyboard.
         scrollBy.mockImplementation(() => {});
-        input.focus();
+        act(() => {
+          input.focus();
+        });
         report(500);
         pan(256);
         expect(scrollIntoView).not.toHaveBeenCalled();
@@ -3465,7 +3505,9 @@ describe('BottomSheet', () => {
 
       it('leaves a pan the reader makes', () => {
         const {input, scrollBy, scrollIntoView, report, pan} = renderLowField();
-        input.focus();
+        act(() => {
+          input.focus();
+        });
         report(500);
         fireEvent.touchStart(document.body);
         pan(256);
@@ -3477,7 +3519,9 @@ describe('BottomSheet', () => {
 
       it('leaves a document scroll, which is not the browser revealing the field', () => {
         const {input, scrollIntoView, report, pan} = renderLowField();
-        input.focus();
+        act(() => {
+          input.focus();
+        });
         report(500);
         vi.stubGlobal('scrollY', 120);
         pan(120);
@@ -3506,7 +3550,9 @@ describe('BottomSheet', () => {
         rect({top: 760, bottom: 790}),
       );
 
-      input.focus();
+      act(() => {
+        input.focus();
+      });
 
       expect(keyboardInsetOf(body)).toBe(0);
       expect(body.scrollTop).toBe(0);
@@ -3564,7 +3610,9 @@ describe('BottomSheet', () => {
       expect(focus).not.toHaveBeenCalled();
 
       focus.mockRestore();
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       void act(() => viewport.dispatchEvent(new Event('resize')));
 
       expect(keyboardInsetOf(body)).toBe(0);
@@ -3672,7 +3720,9 @@ describe('BottomSheet', () => {
           }),
         );
 
-        input.focus();
+        act(() => {
+          input.focus();
+        });
 
         expect(keyboardInsetOf(body)).toBe(348);
         expect(body.scrollTop).toBe(248);
@@ -3705,7 +3755,9 @@ describe('BottomSheet', () => {
         }),
       );
 
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       expect(body.scrollTop).toBe(248);
 
       layoutShift = 200;
@@ -4091,7 +4143,9 @@ describe('BottomSheet', () => {
         }),
       );
 
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       expect(body.scrollTop).toBe(248);
       expect(keyboardInsetOf(body)).toBe(348);
 
@@ -4140,7 +4194,9 @@ describe('BottomSheet', () => {
           bottom: 700 - body.scrollTop,
         }),
       );
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       expect(keyboardInsetOf(body)).toBe(348);
 
       input.blur();
@@ -4176,7 +4232,9 @@ describe('BottomSheet', () => {
           bottom: 700 - body.scrollTop,
         }),
       );
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       expect(keyboardInsetOf(body)).toBe(348);
 
       rerender(content(false));
@@ -4215,7 +4273,9 @@ describe('BottomSheet', () => {
           bottom: 700 - body.scrollTop,
         }),
       );
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       expect(keyboardInsetOf(body)).toBe(348);
 
       rerender(content('confirmation'));
@@ -4247,7 +4307,9 @@ describe('BottomSheet', () => {
       vi.spyOn(input, 'getBoundingClientRect').mockImplementation(() =>
         rect({top: 600 - body.scrollTop, bottom: 640 - body.scrollTop}),
       );
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       const scrollTo = vi.mocked(window.scrollTo);
       scrollTo.mockClear();
       const scrolledBy = body.scrollTop;
@@ -4291,7 +4353,9 @@ describe('BottomSheet', () => {
       vi.spyOn(input, 'getBoundingClientRect').mockImplementation(() =>
         rect({top: 600 - body.scrollTop, bottom: 640 - body.scrollTop}),
       );
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       const scrollTo = vi.mocked(window.scrollTo);
       scrollTo.mockClear();
       Object.defineProperty(window, 'scrollY', {
@@ -4330,7 +4394,9 @@ describe('BottomSheet', () => {
       vi.spyOn(input, 'getBoundingClientRect').mockReturnValue(
         rect({top: 600, bottom: 640}),
       );
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       const scrollTo = vi.mocked(window.scrollTo);
       scrollTo.mockClear();
 
@@ -4390,7 +4456,9 @@ describe('BottomSheet', () => {
 
       // The first field opens the keyboard and is already inside the safe
       // area, so nothing has to move for it.
-      title.focus();
+      act(() => {
+        title.focus();
+      });
       expect(keyboardInsetOf(body)).toBe(348);
       expect(scrolls).toEqual([]);
 
@@ -4446,7 +4514,9 @@ describe('BottomSheet', () => {
         rect({top: 860 - body.scrollTop, bottom: 900 - body.scrollTop}),
       );
 
-      title.focus();
+      act(() => {
+        title.focus();
+      });
       scrolls.length = 0;
       const scrollTo = vi.mocked(window.scrollTo);
       scrollTo.mockClear();
@@ -4480,7 +4550,9 @@ describe('BottomSheet', () => {
       vi.spyOn(input, 'getBoundingClientRect').mockImplementation(() =>
         rect({top: 600 - body.scrollTop, bottom: 640 - body.scrollTop}),
       );
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       const scrollTo = vi.mocked(window.scrollTo);
       scrollTo.mockClear();
 
@@ -4521,7 +4593,9 @@ describe('BottomSheet', () => {
       vi.spyOn(input, 'getBoundingClientRect').mockImplementation(() =>
         rect({top: 660 - body.scrollTop, bottom: 700 - body.scrollTop}),
       );
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       const inset = keyboardInsetOf(body);
       expect(inset).toBe(layoutBottom - (500 - 48));
 
@@ -4578,7 +4652,9 @@ describe('BottomSheet', () => {
         rect({top: 700 - body.scrollTop, bottom: 740 - body.scrollTop}),
       );
 
-      title.focus();
+      act(() => {
+        title.focus();
+      });
       const inset = keyboardInsetOf(body);
       expect(inset).toBe(layoutBottom - (500 - 48));
 
