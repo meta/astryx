@@ -16,7 +16,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import {fileURLToPath, pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 import * as prettier from 'prettier';
 import ts from 'typescript';
 
@@ -342,7 +342,11 @@ export async function syncCliPaletteEngine({check = false} = {}) {
   return changed;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   const check = process.argv.includes('--check');
   const changed = await syncCliPaletteEngine({check});
   if (check && changed.length) {

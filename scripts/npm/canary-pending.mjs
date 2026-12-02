@@ -19,7 +19,7 @@
  */
 
 import fs from 'node:fs';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 
 import {packageExists, registryHas} from './publish-package.mjs';
 import {publishedPackages} from './published-manifests.mjs';
@@ -86,7 +86,8 @@ async function main() {
 
 if (
   process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   main().catch(error => {
     console.error(error.message);

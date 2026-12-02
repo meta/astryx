@@ -7,9 +7,9 @@
  * @position Vercel install cache recovery; pnpm recreates the directories next.
  */
 
-import {existsSync, readdirSync, rmSync} from 'node:fs';
+import {existsSync, readdirSync, rmSync, realpathSync} from 'node:fs';
 import path from 'node:path';
-import {fileURLToPath, pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 
 const WORKSPACE_PARENTS = ['apps', 'packages', 'packages/themes', 'internal'];
 
@@ -34,6 +34,10 @@ export function cleanWorkspaceNodeModules(root = process.cwd()) {
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+if (
+  process.argv[1] &&
+  existsSync(process.argv[1]) &&
+  realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   cleanWorkspaceNodeModules();
 }

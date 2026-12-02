@@ -12,7 +12,8 @@
  * @position Repository maintenance command and Neutral build drift guard.
  */
 
-import {pathToFileURL} from 'node:url';
+import {realpathSync, existsSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
 import {
   defineThemePaletteRefs,
   countSelectedRefs,
@@ -36,6 +37,10 @@ export {countSelectedRefs, syncOutputs};
 
 export const generateNeutralPaletteRefs = theme.generate;
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+if (
+  process.argv[1] &&
+  existsSync(process.argv[1]) &&
+  realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   process.exit(theme.main());
 }

@@ -18,7 +18,6 @@
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 /** The jobs whose environment each marker key stands for. */
@@ -70,7 +69,8 @@ function option(args, name) {
 
 if (
   process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   const [command, ...args] = process.argv.slice(2);
   const lane = option(args, '--lane');

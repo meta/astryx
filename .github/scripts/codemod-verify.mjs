@@ -23,7 +23,7 @@ import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import {createRequire} from 'node:module';
 import * as path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 import {getTransformsBetween} from '../../packages/cli/assets/codemods/registry.mjs';
 import {runCodemods} from '../../packages/cli/assets/codemods/runner.mjs';
 
@@ -455,7 +455,8 @@ export function report({matches, mismatchDetails, allowed, log = console.log}) {
 
 if (
   process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   main().then(
     code => process.exit(code),

@@ -59,7 +59,11 @@ export function emitCommonJsDeclarations(root, entries) {
   return written.sort();
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   const entries = process.argv.slice(2);
   if (entries.length === 0) {
     console.error('Usage: emit-commonjs-declarations.mjs <entry.d.ts>...');

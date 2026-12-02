@@ -277,7 +277,8 @@ export default class DurationShardSequencer extends BaseSequencer {
 
 if (
   process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   const [command, ...logs] = process.argv.slice(2);
   if (command !== 'record' || logs.length === 0) {
