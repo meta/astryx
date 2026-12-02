@@ -463,7 +463,7 @@ describe('TabList edge', () => {
     ];
   };
   const PAD_BACK_START =
-    'max(var(--_tab-host-inset-start,0px) - var(--spacing-3),0px)';
+    'max(var(--_tab-host-inset-start) - var(--spacing-3),0px)';
   const classes = (element: HTMLElement) =>
     new Set(element.className.split(/\s+/).filter(Boolean));
   const CONTAINER_INSET = [
@@ -478,7 +478,7 @@ describe('TabList edge', () => {
     expect(getComputedStyle(nav).marginInlineStart).toBe('');
     // Both read zero here, so the strip keeps its place.
     expect(getComputedStyle(strip).marginInlineStart).toContain(
-      'var(--_tab-reach-start,0px)',
+      'var(--_tab-reach-start)',
     );
     expect(getComputedStyle(strip).paddingInlineStart).toContain(
       PAD_BACK_START,
@@ -494,11 +494,11 @@ describe('TabList edge', () => {
     ]);
     expect(getComputedStyle(nav).marginInlineStart).toBe('');
     const cs = getComputedStyle(strip);
-    expect(cs.marginInlineStart).toContain('var(--_tab-reach-start,0px)');
-    expect(cs.marginInlineEnd).toContain('var(--_tab-reach-end,0px)');
+    expect(cs.marginInlineStart).toContain('var(--_tab-reach-start)');
+    expect(cs.marginInlineEnd).toContain('var(--_tab-reach-end)');
     expect(cs.paddingInlineStart).toContain(PAD_BACK_START);
     expect(cs.paddingInlineEnd).toContain(
-      'max(var(--_tab-host-inset-end,0px) - var(--spacing-3),0px)',
+      'max(var(--_tab-host-inset-end) - var(--spacing-3),0px)',
     );
   });
 
@@ -574,7 +574,7 @@ describe('TabList edge', () => {
       expect(cs.paddingInline).toBe('var(--_tab-inset-inline)');
     }
     expect(getComputedStyle(firstTab).marginInlineStart).toBe(
-      'calc(max(var(--_tab-host-inset-start,0px) - var(--_tab-inset-inline),0px) - max(var(--_tab-host-inset-start,0px) - var(--spacing-3),0px))',
+      'calc(max(var(--_tab-host-inset-start) - var(--_tab-inset-inline),0px) - max(var(--_tab-host-inset-start) - var(--spacing-3),0px))',
     );
   });
 });

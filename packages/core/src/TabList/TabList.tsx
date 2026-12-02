@@ -182,8 +182,10 @@ export interface TabListProps extends Omit<BaseProps<HTMLElement>, 'onChange'> {
    * the tabs as `'padded'` does. A toolbar aligns its own edge items.
    *
    * `'outset'` is for a tab bar that spans its container. Beside other content
-   * in a row, the edge tabs' paint reaches past the TabList box by up to a
-   * tab's padding. Leave at least that much space before the next item.
+   * in a row, the strip reaches past the TabList box by the container's
+   * padding, so leave that much space on both sides. In a host that leaves an
+   * edge tab less room than its focus ring needs, such as a Card with its
+   * default padding, that tab draws its ring inside itself.
    * @default 'padded'
    */
   edge?: TabListEdge;
@@ -249,8 +251,10 @@ const BLEED = `var(${BLEED_VAR})`;
  */
 const HOST_INSET_START_VAR = '--_tab-host-inset-start';
 const HOST_INSET_END_VAR = '--_tab-host-inset-end';
-const HOST_INSET_START = `var(${HOST_INSET_START_VAR}, 0px)`;
-const HOST_INSET_END = `var(${HOST_INSET_END_VAR}, 0px)`;
+// The root sets every one of these vars, so a nested TabList never reads an
+// outer one's value.
+const HOST_INSET_START = `var(${HOST_INSET_START_VAR})`;
+const HOST_INSET_END = `var(${HOST_INSET_END_VAR})`;
 const CONTAINER_INSET_START = 'var(--container-padding-inline-start, 0px)';
 const CONTAINER_INSET_END = 'var(--container-padding-inline-end, 0px)';
 /**
@@ -259,8 +263,8 @@ const CONTAINER_INSET_END = 'var(--container-padding-inline-end, 0px)';
  */
 const REACH_START_VAR = '--_tab-reach-start';
 const REACH_END_VAR = '--_tab-reach-end';
-const REACH_START = `var(${REACH_START_VAR}, 0px)`;
-const REACH_END = `var(${REACH_END_VAR}, 0px)`;
+const REACH_START = `var(${REACH_START_VAR})`;
+const REACH_END = `var(${REACH_END_VAR})`;
 /**
  * A TabList in a toolbar, but not in a dialog or popover that the toolbar
  * holds, which publishes its own padding.

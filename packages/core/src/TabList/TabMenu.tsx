@@ -29,6 +29,8 @@ import {
   easeVars,
   fontWeightVars,
   typeScaleVars,
+  focusVars,
+  borderVars,
 } from '../theme/tokens.stylex';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
@@ -75,10 +77,17 @@ export interface TabMenuProps extends Omit<
 // Styles
 // =============================================================================
 
-const HOST_INSET_START = 'var(--_tab-host-inset-start, 0px)';
-const HOST_INSET_END = 'var(--_tab-host-inset-end, 0px)';
+// The TabList root always sets these.
+const HOST_INSET_START = 'var(--_tab-host-inset-start)';
+const HOST_INSET_END = 'var(--_tab-host-inset-end)';
 const EDGE_STOP_START = `calc(max(${HOST_INSET_START} - var(--_tab-inset-inline), 0px) - max(${HOST_INSET_START} - ${spacingVars['--spacing-3']}, 0px))`;
 const EDGE_STOP_END = `calc(max(${HOST_INSET_END} - var(--_tab-inset-inline), 0px) - max(${HOST_INSET_END} - ${spacingVars['--spacing-3']}, 0px))`;
+// The room an edge stop leaves before the host's padding edge, less the ring
+// width and a border width. A host such as Card clips inside its border, so
+// the ring moves inside the stop when the room is short. Without a host inset nothing moves, and the last
+// term keeps the default offset.
+const ringOffset = (host: string) =>
+  `min(${focusVars['--focus-outline-offset']}, calc(max(${host} - var(--_tab-inset-inline), 0px) - ${focusVars['--focus-outline-width']} - ${borderVars['--border-width']} + max(0px, 1px - ${host}) * 1e3))`;
 
 const styles = stylex.create({
   trigger: {
@@ -104,6 +113,13 @@ const styles = stylex.create({
     marginInlineEnd: {
       default: null,
       ':nth-last-child(1 of [data-tab-value], [data-tab-menu])': EDGE_STOP_END,
+    },
+    outlineOffset: {
+      default: '0',
+      ':focus-visible': focusVars['--focus-outline-offset'],
+      ':first-child:focus-visible': ringOffset(HOST_INSET_START),
+      ':nth-last-child(1 of [data-tab-value], [data-tab-menu]):focus-visible':
+        ringOffset(HOST_INSET_END),
     },
     backgroundColor: 'transparent',
     borderWidth: 0,

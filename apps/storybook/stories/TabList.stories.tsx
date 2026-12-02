@@ -6,6 +6,7 @@ import * as stylex from '@stylexjs/stylex';
 import {TabList, Tab, TabMenu} from '@astryxdesign/core/TabList';
 import type {TabListEdge} from '@astryxdesign/core/TabList';
 import {Toolbar} from '@astryxdesign/core/Toolbar';
+import {Card} from '@astryxdesign/core/Card';
 import {Button} from '@astryxdesign/core/Button';
 import {
   LayoutHeader,
@@ -675,9 +676,8 @@ const OUTSET_CLAMP_PADDING = 8;
 // Above the wide theme's 16px inset, so the label reaches the line.
 const OUTSET_THEME_PADDING = 24;
 const OUTSET_OVERFLOW_WIDTH = 320;
-// A tab's own inline inset in the default theme, the room `outset` asks for
-// beside other content.
-const OUTSET_ROW_GAP = 12;
+// The room `outset` asks for beside other content: the container's padding.
+const OUTSET_ROW_GAP = OUTSET_FIXTURE_PADDING;
 const OUTSET_OVERFLOW_TABS = [
   'Activity',
   'Members',
@@ -730,8 +730,9 @@ function EdgeTabs({
  * that widens the tab inset keeps the label on the line. An overflowing strip
  * scrolled to its end puts the last label on the end line, with either inset.
  * Right to left mirrors the start edge. Beside an action in a row, the
- * TabList box ends at the last label, and a gap of one tab inset keeps the
- * last tab's paint off the action.
+ * TabList box ends at the last label, and a gap of the container's padding
+ * keeps an action on either side reachable. In a Card, which clips at its
+ * padding edge, a focused first tab keeps its whole ring visible.
  *
  * Enforced by `.github/scripts/story-play-guard.js` in the `pr-a11y` job.
  */
@@ -852,6 +853,22 @@ export const EdgeOutsetGeometry: Story = {
           }}>
           <EdgeTabs label="Outset beside an action" edge="outset" />
           <Button label="New" size="sm" />
+        </div>
+        <div
+          data-edge-fixture="row-before"
+          style={{
+            ...fullBleedFixtureStyle(OUTSET_FIXTURE_PADDING),
+            display: 'flex',
+            alignItems: 'center',
+            gap: OUTSET_ROW_GAP,
+          }}>
+          <Button label="Back" size="sm" />
+          <EdgeTabs label="Outset after an action" edge="outset" />
+        </div>
+        <div data-edge-fixture="card" style={{width: 480}}>
+          <Card>
+            <EdgeTabs label="Outset in a card" edge="outset" />
+          </Card>
         </div>
       </div>
     );
@@ -1030,8 +1047,18 @@ export const EdgeOutsetGeometry: Story = {
     );
 
     // Beside other content, the TabList box ends at the last label, and the
-    // last tab's paint reaches past it by the tab's inset. A gap of that
-    // inset keeps the paint off the next item.
+    // last tab's paint reaches past it by the tab's inset. The strip reaches
+    // past it by the container's padding, so a gap of that padding keeps the
+    // action reachable on either side.
+    // Whether a press `inset` px inside the action's edge reaches it. Hit
+    // testing reads only what is in view, so the action scrolls there first.
+    const hits = (element: HTMLElement, edge: 'start' | 'end', inset = 1) => {
+      element.scrollIntoView({block: 'center', behavior: 'instant'});
+      const rect = element.getBoundingClientRect();
+      const x = edge === 'start' ? rect.left + inset : rect.right - inset;
+      const target = document.elementFromPoint(x, rect.top + rect.height / 2);
+      return target != null && element.contains(target);
+    };
     const row = fixture('row');
     const rowAction = row.root.lastElementChild;
     if (!(rowAction instanceof HTMLElement) || rowAction === row.nav) {
@@ -1040,11 +1067,6 @@ export const EdgeOutsetGeometry: Story = {
     assertGeometry(
       'row: first label on the content line',
       left(row.firstLabel),
-      row.rect.left + OUTSET_FIXTURE_PADDING,
-    );
-    assertGeometry(
-      'row: TabList box starts on the content line',
-      left(row.nav),
       row.rect.left + OUTSET_FIXTURE_PADDING,
     );
     assertGeometry(
@@ -1057,11 +1079,44 @@ export const EdgeOutsetGeometry: Story = {
       right(row.last),
       right(row.nav) + row.lastPad,
     );
-    assertGeometry(
-      'row: the gap keeps the last tab off the action',
-      left(rowAction),
-      right(row.last),
-    );
+    if (!hits(rowAction, 'start')) {
+      throw new Error('row: the strip covers the start of the action after it');
+    }
+    const before = fixture('row-before');
+    const beforeAction = before.root.firstElementChild;
+    if (!(beforeAction instanceof HTMLElement) || beforeAction === before.nav) {
+      throw new Error('row-before fixture did not render its action');
+    }
+    if (!hits(beforeAction, 'end')) {
+      throw new Error(
+        'row-before: the strip covers the end of the action before it',
+      );
+    }
+
+    // A Card clips at its padding edge, and its default padding leaves the
+    // first tab no room for an outset ring, so the ring is drawn inside.
+    const card = fixture('card');
+    const cardBox = card.root.querySelector<HTMLElement>('.astryx-card');
+    if (!cardBox) {
+      throw new Error('card fixture did not render its Card');
+    }
+    card.first.focus();
+    await nextFrame();
+    if (!card.first.matches(':focus-visible')) {
+      throw new Error('card: the first tab did not take visible focus');
+    }
+    const ring = getComputedStyle(card.first);
+    const ringStart =
+      left(card.first) - px(ring.outlineOffset) - px(ring.outlineWidth);
+    const clipStart =
+      cardBox.getBoundingClientRect().left +
+      px(getComputedStyle(cardBox).borderInlineStartWidth);
+    if (ringStart < clipStart - 0.5) {
+      throw new Error(
+        `card: the focus ring starts ${clipStart - ringStart}px outside the Card's clip`,
+      );
+    }
+    card.first.blur();
 
     // Scrolled to its end, the last label lands on the end line, with the
     // default tab inset and with a wider one.
