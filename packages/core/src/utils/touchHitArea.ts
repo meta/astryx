@@ -138,12 +138,12 @@ export function targetUnderFinger(
   host: Element,
   x: number,
   y: number,
-): HTMLElement | false | null {
+): HTMLElement | SVGElement | false | null {
   let nearestDistance = distanceTo(host.getBoundingClientRect(), x, y);
   if (nearestDistance === 0) {
     return null;
   }
-  let nearest: HTMLElement | null = null;
+  let nearest: HTMLElement | SVGElement | null = null;
   for (const element of host.ownerDocument.elementsFromPoint?.(x, y) ?? []) {
     if (host.contains(element)) {
       continue;
@@ -173,10 +173,10 @@ export function targetUnderFinger(
     }
     const distance = distanceTo(shown.getBoundingClientRect(), x, y);
     if (distance === 0) {
-      return target as HTMLElement;
+      return target as HTMLElement | SVGElement;
     }
     if (distance < nearestDistance) {
-      nearest = target as HTMLElement;
+      nearest = target as HTMLElement | SVGElement;
       nearestDistance = distance;
     }
   }
@@ -190,15 +190,26 @@ const PICKER =
 /**
  * Gives a tap to `target` as a native tap does, inside the same click, so the
  * user gesture holds. `click()` runs a button's, link's, label's, checkbox's
- * or submit's activation. A focusable target also takes the focus, so a text
- * field raises the keyboard and the band's control keeps none, and a picker
- * opens.
+ * or submit's activation. An SVG element has no `click()`, so it gets a click
+ * event, which runs an SVG link's activation. A focusable target also takes
+ * the focus, so a text field raises the keyboard and the band's control keeps
+ * none, and a picker opens.
  */
-function activate(target: HTMLElement): void {
-  if (target.tabIndex >= 0 || target.isContentEditable) {
+function activate(target: HTMLElement | SVGElement): void {
+  if (target.tabIndex >= 0 || (target as HTMLElement).isContentEditable) {
     target.focus({preventScroll: true});
   }
-  target.click();
+  if (typeof (target as HTMLElement).click === 'function') {
+    (target as HTMLElement).click();
+  } else {
+    target.dispatchEvent(
+      new MouseEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      }),
+    );
+  }
   if (PICKER.test((target as HTMLInputElement).type ?? '')) {
     try {
       (target as HTMLInputElement).showPicker();

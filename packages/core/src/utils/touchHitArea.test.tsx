@@ -669,6 +669,20 @@ describe('at a tap', () => {
       expect(onA).toHaveBeenCalledTimes(1);
     });
 
+    it('gives the tap to an SVG link neighbour, which has no click()', () => {
+      const onB = vi.fn();
+      const {isGivenAway, onA} = tapBeside(
+        <svg>
+          <a href="#b" id="b" onClick={onB}>
+            <text>Details</text>
+          </a>
+        </svg>,
+      );
+      expect(isGivenAway).toBe(true);
+      expect(onA).not.toHaveBeenCalled();
+      expect(onB).toHaveBeenCalledTimes(1);
+    });
+
     it('lets the control act beside a neighbour in an inert subtree', () => {
       const {isGivenAway, onA} = tapBeside(<div inert>{link}</div>);
       expect(isGivenAway).toBe(false);
