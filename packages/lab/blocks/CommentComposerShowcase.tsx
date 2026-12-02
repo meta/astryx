@@ -33,7 +33,7 @@ export default function CommentComposerShowcase() {
       <CommentComposer
         value={draft}
         onChange={setDraft}
-        emojiPicker={({onSelect}) => <EmojiPicker onSelect={onSelect} />}
+        renderEmojiPicker={({onSelect}) => <EmojiPicker onSelect={onSelect} />}
         onSubmit={body => {
           setPosted(current => [...current, body]);
           setDraft('');

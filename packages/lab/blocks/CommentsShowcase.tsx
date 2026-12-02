@@ -316,7 +316,7 @@ export default function CommentsShowcase() {
         selectedThreadId={selectedThreadId}
         onSelectedThreadChange={setSelectedThreadId}
         density="compact"
-        emojiPicker={({onSelect}) => <EmojiPicker onSelect={onSelect} />}
+        renderEmojiPicker={({onSelect}) => <EmojiPicker onSelect={onSelect} />}
         typingIndicator={({users}) => (
           <ChatTypingIndicator names={users.map(user => user.name)} />
         )}

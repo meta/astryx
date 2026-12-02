@@ -59,7 +59,9 @@ export default function CommentThreadInPopover() {
               comment={thread}
               currentUser={VIEWER}
               container="card"
-              emojiPicker={({onSelect}) => <EmojiPicker onSelect={onSelect} />}
+              renderEmojiPicker={({onSelect}) => (
+                <EmojiPicker onSelect={onSelect} />
+              )}
               onDismiss={() => setIsOpen(false)}
               onSubmit={body =>
                 setThread(current => ({

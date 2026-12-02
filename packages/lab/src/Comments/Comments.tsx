@@ -216,7 +216,7 @@ export function Comments({
   markdownPlugins,
   markdownInlinePlugins,
   getReplyMention,
-  emojiPicker,
+  renderEmojiPicker,
   typingIndicator,
   isSubmitting,
   onComposerDraftChange,
@@ -319,7 +319,7 @@ export function Comments({
     markdownPlugins,
     markdownInlinePlugins,
     getReplyMention,
-    emojiPicker,
+    renderEmojiPicker,
     typingIndicator,
     isSubmitting,
     onComposerDraftChange,
@@ -453,7 +453,7 @@ export function Comments({
       highlightColor={highlightColor}
       triggers={composerTriggers ?? []}
       agentCommands={value.agentCommands}
-      emojiPicker={emojiPicker}
+      renderEmojiPicker={renderEmojiPicker}
       controls={composerControls}
       onActionPendingChange={value.composerActionPendingChange}
       onUploadImages={
@@ -468,7 +468,7 @@ export function Comments({
     isLoading && mode !== 'read-only' && composerPosition !== 'none' ? (
       <CommentComposerLoadingSkeleton
         actionCount={
-          (onUploadImages == null ? 0 : 1) + (emojiPicker == null ? 0 : 1)
+          (onUploadImages == null ? 0 : 1) + (renderEmojiPicker == null ? 0 : 1)
         }
       />
     ) : null;

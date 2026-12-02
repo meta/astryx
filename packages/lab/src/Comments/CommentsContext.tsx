@@ -139,7 +139,7 @@ export interface CommentsContextValue {
   composerTriggers?: readonly ChatComposerTrigger[];
   markdownPlugins?: readonly MarkdownPluginEntry[];
   markdownInlinePlugins?: readonly MarkdownInlinePlugin[];
-  emojiPicker?: CommentThreadSharedProps['emojiPicker'];
+  renderEmojiPicker?: CommentThreadSharedProps['renderEmojiPicker'];
   typingIndicator?: CommentThreadSharedProps['typingIndicator'];
   onUploadImages?: CommentImageUploader;
   renderAnchor?: CommentThreadSharedProps['renderAnchor'];
@@ -236,7 +236,7 @@ export function useCommentsController({
   markdownPlugins,
   markdownInlinePlugins,
   getReplyMention,
-  emojiPicker,
+  renderEmojiPicker,
   typingIndicator,
   isSubmitting = false,
   onComposerDraftChange,
@@ -569,7 +569,7 @@ export function useCommentsController({
     composerTriggers,
     markdownPlugins,
     markdownInlinePlugins,
-    emojiPicker,
+    renderEmojiPicker,
     typingIndicator,
     onUploadImages,
     renderAnchor,

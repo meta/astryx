@@ -318,7 +318,7 @@ export function CommentRow({
     container,
     currentUser,
     editTarget,
-    emojiPicker,
+    renderEmojiPicker,
     highlightColor,
     isComposerActionPending,
     isSubmitting,
@@ -704,7 +704,7 @@ export function CommentRow({
                     highlightColor={highlightColor}
                     triggers={composerTriggers ?? []}
                     agentCommands={agentCommands}
-                    emojiPicker={emojiPicker}
+                    renderEmojiPicker={renderEmojiPicker}
                     onActionPendingChange={scope.composerActionPendingChange}
                     onUploadImages={uploaderFor({
                       kind: 'edit',
@@ -857,7 +857,7 @@ export function CommentRow({
                 highlightColor={highlightColor}
                 triggers={composerTriggers ?? []}
                 agentCommands={agentCommands}
-                emojiPicker={emojiPicker}
+                renderEmojiPicker={renderEmojiPicker}
                 onActionPendingChange={scope.composerActionPendingChange}
                 onUploadImages={uploaderFor({
                   kind: 'reply',

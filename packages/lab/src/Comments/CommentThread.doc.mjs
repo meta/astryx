@@ -278,7 +278,7 @@ export const docs = {
       description: 'Seeds a reply to a reply with a mention of its author.',
     },
     {
-      name: 'emojiPicker',
+      name: 'renderEmojiPicker',
       type: '(props: {onSelect: (emoji: string) => void}) => ReactNode',
       description:
         'Renders the emoji picker the reply composer opens; pass `onSelect` to it. Without it, there is no emoji button. The picker fills a fixed-width panel with no padding, so it brings its own.',
@@ -482,7 +482,7 @@ export const docsZh = {
     markdownPlugins: '评论正文的块级 Markdown 插件。',
     markdownInlinePlugins: '评论正文的行内 Markdown 插件，例如提及。',
     getReplyMention: '回复某条回复时，用提及其作者的内容预填。',
-    emojiPicker:
+    renderEmojiPicker:
       '渲染回复输入框打开的表情选择器，并将 `onSelect` 传给它；省略时没有表情按钮。选择器填满一个固定宽度、无内边距的面板，需自带内边距。',
     typingIndicator:
       '线程展开且 `typingUsers` 中有查看者以外的人时，在线程末尾渲染输入状态指示；省略时不显示输入状态。',
@@ -603,7 +603,7 @@ export const docsDense = {
     markdownPlugins: 'Block Markdown plugins for bodies.',
     markdownInlinePlugins: 'Inline Markdown plugins for bodies, e.g. mentions.',
     getReplyMention: 'Seeds a reply-to-reply with an author mention.',
-    emojiPicker:
+    renderEmojiPicker:
       '({onSelect}) => picker for the reply composer (fixed width, no padding: bring your own); none = no emoji button.',
     typingIndicator:
       '({users}) => typing row at the end of the open thread; none = no typing row.',

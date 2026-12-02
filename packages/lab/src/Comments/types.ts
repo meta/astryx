@@ -244,7 +244,7 @@ export interface CommentAgentCommand {
   logoUrl?: string;
 }
 
-/** What an `emojiPicker` render function receives. */
+/** What a `renderEmojiPicker` function receives. */
 export interface CommentEmojiPickerRenderProps {
   /** Inserts the emoji in the draft and closes the picker. */
   onSelect: (emoji: string) => void;
@@ -313,7 +313,7 @@ export interface CommentThreadSharedProps {
    * `onSelect` to the picker. Without it, composers show no emoji button. The
    * picker fills a fixed-width panel with no padding, so it brings its own.
    */
-  emojiPicker?: (props: CommentEmojiPickerRenderProps) => ReactNode;
+  renderEmojiPicker?: (props: CommentEmojiPickerRenderProps) => ReactNode;
   /**
    * Renders the typing indicator at the end of an open thread while its
    * `typingUsers` name someone besides the viewer. Without it, typing shows

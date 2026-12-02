@@ -42,7 +42,7 @@ export default function CommentThreadShowcase() {
         comment={thread}
         currentUser={VIEWER}
         container="card"
-        emojiPicker={({onSelect}) => <EmojiPicker onSelect={onSelect} />}
+        renderEmojiPicker={({onSelect}) => <EmojiPicker onSelect={onSelect} />}
         onSubmit={body =>
           setThread(current => ({
             ...current,
