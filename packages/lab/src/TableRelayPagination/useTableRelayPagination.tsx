@@ -325,7 +325,11 @@ export function useTableRelayPagination<T extends Record<string, unknown>>(
     pageSize,
     page,
     onPageChange,
-    ...(hasNextPage ? {hasMore: true} : {totalPages: lastLoadedPage}),
+    // A complete connection knows its row count, so the count variant can
+    // show the range.
+    ...(hasNextPage
+      ? {hasMore: true}
+      : {totalPages: lastLoadedPage, totalItems: nodes.length}),
     isLoading,
     loadingPage: target,
     hasRows: data.length > 0,

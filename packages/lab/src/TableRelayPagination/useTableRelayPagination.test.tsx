@@ -53,12 +53,14 @@ function Fixture({
   resetKey,
   pageSize = 2,
   isLoadingNext,
+  variant,
 }: {
   value: TableRelayConnection<Row> | null;
   loadNext: (count: number) => Promise<void>;
   resetKey?: unknown;
   pageSize?: number;
   isLoadingNext?: boolean;
+  variant?: 'pages' | 'compact' | 'dots' | 'count';
 }) {
   const pagination = useTableRelayPagination<Row>({
     connection: value,
@@ -66,7 +68,7 @@ function Fixture({
     isLoadingNext,
     resetKey,
     pageSize,
-    pagination: {label: 'Person pages'},
+    pagination: {label: 'Person pages', ...(variant ? {variant} : {})},
     formatLoadingLabel: number => `Loading page ${number}`,
   });
   return (
@@ -405,6 +407,19 @@ describe('useTableRelayPagination', () => {
     rerender(<Fixture value={connection(4)} loadNext={loadNext} />);
     expect(names()).toEqual(['Cy', 'Di']);
     expect(status()).toBe('page 2');
+  });
+
+  it('shows the item range in the count variant once the connection has no next page', () => {
+    const {loadNext} = createLoader();
+    render(
+      <Fixture
+        value={connection(5, false)}
+        loadNext={loadNext}
+        variant="count"
+      />,
+    );
+
+    expect(navigation()).toHaveTextContent(/1\D2\D+5/);
   });
 
   it('lists every page once the connection has no next page', async () => {
