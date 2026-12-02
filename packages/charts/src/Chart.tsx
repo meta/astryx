@@ -43,7 +43,7 @@ import {
 } from '@astryxdesign/core';
 import {useMergedRefs} from '@astryxdesign/core/hooks';
 import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
-import {mergeProps} from '@astryxdesign/core/utils';
+import {mergeProps, observeResize} from '@astryxdesign/core/utils';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import {ChartLegend, type ChartLegendProps} from './ChartLegend';
@@ -123,7 +123,55 @@ const styles = stylex.create({
     minWidth: 0,
     overflow: 'clip',
   },
+  reservedHeight: (height: number) => ({
+    height,
+  }),
 });
+
+type MeasureTarget = 'root' | 'chartArea';
+
+interface MeasuredWidth {
+  target: MeasureTarget;
+  width: number;
+}
+
+/**
+ * Reports the content-box width of the chart root on each resize. The root
+ * has its own observer: an app can observe the root through the forwarded
+ * ref with the shared resize observer, and the shared observer gives no first
+ * notification to a second subscriber of an element it already observes. On
+ * the shared observer, the plot would then wait for the next resize.
+ */
+function observeRootWidth(
+  element: Element,
+  onWidth: (width: number) => void,
+): () => void {
+  const observer = new ResizeObserver(entries => {
+    const entry = entries[0];
+    if (entry) {
+      onWidth(entry.contentRect.width);
+    }
+  });
+  observer.observe(element);
+  return () => observer.disconnect();
+}
+
+/**
+ * Reports the content-box width of the chart area on each resize, through the
+ * shared resize observer. Only Chart observes this element.
+ */
+function observeChartAreaWidth(
+  element: Element,
+  onWidth: (width: number) => void,
+): () => void {
+  return observeResize(element, entry => {
+    // The call made on registration carries no size. The browser's first
+    // notification after layout brings the first width.
+    if (entry.contentRect) {
+      onWidth(entry.contentRect.width);
+    }
+  });
+}
 
 /**
  * Renders several series against one responsive x/y coordinate system.
@@ -181,24 +229,63 @@ export function Chart({
     () => ({noDataText, locale, calendar}),
     [noDataText, locale, calendar],
   );
-  const [containerWidth, setContainerWidth] = useState(0);
   const pointerHandlers = useRef<Set<(e: ChartPointerEvent) => void>>(
     new Set(),
   );
 
+  const legendConfig = legend === true ? {} : legend || null;
+  const legendPosition = legendConfig?.position ?? 'bottom';
+  const isLegendHorizontal =
+    legendPosition === 'start' || legendPosition === 'end';
+  const hasSideLegend = legendConfig != null && isLegendHorizontal;
+
+  // The plot takes the width of the element that holds the svg. That is the
+  // root, or the chart area beside a start or end legend, which takes part of
+  // the root's width. When the legend
+  // moves between a side and the top or bottom, the observed element changes,
+  // and the render that moves it drops the old width. The plot then waits for
+  // the new observer's first width, so it never uses a width from an earlier
+  // observer, of either element.
+  const measureTarget: MeasureTarget = hasSideLegend ? 'chartArea' : 'root';
+  const [measured, setMeasured] = useState<MeasuredWidth>({
+    target: measureTarget,
+    width: 0,
+  });
+  if (measured.target !== measureTarget) {
+    setMeasured({target: measureTarget, width: 0});
+  }
+  const plotAreaWidth = measured.target === measureTarget ? measured.width : 0;
+
+  const recordWidth = useCallback(
+    (target: MeasureTarget, width: number) =>
+      setMeasured(previous =>
+        previous.target === target && previous.width === width
+          ? previous
+          : {target, width},
+      ),
+    [],
+  );
+
   useLayoutEffect(() => {
-    if (!containerRef.current) {
+    if (hasSideLegend || !containerRef.current) {
       return;
     }
-    const observer = new ResizeObserver(entries => {
-      const entry = entries[0];
-      if (entry) {
-        setContainerWidth(entry.contentRect.width);
+    return observeRootWidth(containerRef.current, width =>
+      recordWidth('root', width),
+    );
+  }, [hasSideLegend, recordWidth]);
+
+  const chartAreaRef = useCallback(
+    (element: HTMLDivElement | null) => {
+      if (!element) {
+        return;
       }
-    });
-    observer.observe(containerRef.current);
-    return () => observer.disconnect();
-  }, []);
+      return observeChartAreaWidth(element, width =>
+        recordWidth('chartArea', width),
+      );
+    },
+    [recordWidth],
+  );
 
   const margin = useMemo(
     () => ({...DEFAULT_MARGIN, ...marginOverride}),
@@ -207,9 +294,9 @@ export function Chart({
   // Clamp plot dimensions to finite, non-negative values. layout.ts hardens
   // against NaN in the *data*, but a non-finite `height` prop or margin override
   // would still collapse every scale range — and the clipPath/event-rect
-  // geometry — into NaN. `containerWidth` is always finite (from ResizeObserver).
+  // geometry — into NaN. Measured widths are always finite (from ResizeObserver).
   const safeHeight = Number.isFinite(height) ? Math.max(0, height) : 0;
-  const rawInnerWidth = containerWidth - margin.left - margin.right;
+  const rawInnerWidth = plotAreaWidth - margin.left - margin.right;
   const rawInnerHeight = safeHeight - margin.top - margin.bottom;
   const innerWidth = Number.isFinite(rawInnerWidth)
     ? Math.max(0, rawInnerWidth)
@@ -373,8 +460,6 @@ export function Chart({
     data.length * tableKeys.length <= MAX_TABLE_POINTS;
 
   // ─── Legend ────────────────────────────────────────────────────────────
-  const legendConfig = legend === true ? {} : legend || null;
-
   const legendElement = legendConfig ? (
     <ChartLegend
       items={legendConfig.items ?? deriveLegendItems(series)}
@@ -383,12 +468,8 @@ export function Chart({
     />
   ) : null;
 
-  const legendPosition = legendConfig?.position ?? 'bottom';
-  const isLegendHorizontal =
-    legendPosition === 'start' || legendPosition === 'end';
-
   // ─── Render ───────────────────────────────────────────────────────────
-  if (containerWidth === 0) {
+  if (plotAreaWidth === 0 && !hasSideLegend) {
     return (
       <div
         ref={mergedContainerRef}
@@ -429,7 +510,13 @@ export function Chart({
           ) : isLegendHorizontal ? (
             <HStack gap={4}>
               {legendPosition === 'start' && legendElement}
-              <div {...stylex.props(styles.chartArea)}>{renderSvg()}</div>
+              <div ref={chartAreaRef} {...stylex.props(styles.chartArea)}>
+                {plotAreaWidth > 0 ? (
+                  renderSvg()
+                ) : (
+                  <div {...stylex.props(styles.reservedHeight(safeHeight))} />
+                )}
+              </div>
               {legendPosition === 'end' && legendElement}
             </HStack>
           ) : (
