@@ -1,0 +1,6 @@
+pr 11833
+browser 158.0.8127.37
+base typeahead: pointer on Ben: aria-disabled=null active=_r_a_-option-ben
+base typeahead: arrow keys on Ben: active=_r_a_-option-ben
+head typeahead: pointer on Ben: aria-disabled=true active=_r_a_-option-ada
+head typeahead: arrow keys on Ben: active=_r_a_-option-ben
