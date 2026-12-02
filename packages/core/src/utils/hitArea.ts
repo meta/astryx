@@ -10,9 +10,11 @@
  *   side without taking a tap that is nearer a neighbour. `centeredGrowth` is
  *   the unclamped growth toward 44 px. `clampedHitInsets`
  *   and `resolveHitTarget` answer from rects. `watchHitArea` keeps a control's
- *   insets live where the primary pointer is coarse. `groupGrowth` sizes a
- *   group's box from its edge members, and shrinks a side the members do not
- *   reach. `INTERACTIVE_SELECTOR` names what a touch can land on.
+ *   insets live where the primary pointer is coarse, clamped at the nearest
+ *   scroll container's content edge so the hit band adds no scrollable
+ *   overflow. `groupGrowth` sizes a group's box from its edge members, and
+ *   shrinks a side the members do not reach. `INTERACTIVE_SELECTOR` names what
+ *   a touch can land on.
  *   `screenScale` reads how far transforms scale a box, and `layoutSize` a
  *   box's untransformed size (hooks/useOverflow.ts uses both)
  * @position Core-internal utility, not exported from `@astryxdesign/core/utils`.
@@ -373,11 +375,14 @@ interface Watched {
   release: (() => void) | null;
   /** The armed one-shot click swallower, if a touch was nearer a neighbour. */
   disarm: (() => void) | null;
+  /** The scroll containers whose resize can move this element's content edge. */
+  scrollers: Set<Element>;
 }
 
 const watched = new Map<Element, Watched>();
 const pending = new Set<Watch>();
 const observedSizes = new WeakMap<Element, string>();
+const observedScrollers = new Map<Element, number>();
 const scopeTimers = new Map<Element, ReturnType<typeof setTimeout>>();
 let frame: number | null = null;
 let view: Window | null = null;
@@ -776,11 +781,437 @@ function takesTaps(element: Element): boolean {
   return true;
 }
 
+/** The overflow values whose box clips or scrolls its content on that axis. */
+const CONSTRAINING_OVERFLOW = new Set([
+  'auto',
+  'scroll',
+  'overlay',
+  'hidden',
+  'clip',
+]);
+
+/** The reads shared by every control in one measuring pass. */
+interface PassCache {
+  readonly view: Window;
+  readonly styles: Map<Element, CSSStyleDeclaration>;
+  readonly scrollWidth: Map<Element, number>;
+  readonly scrollHeight: Map<Element, number>;
+}
+
+type MutableHitInsets = {
+  -readonly [side in keyof HitInsets]: number;
+};
+
+interface ScrollClamp {
+  readonly insets: HitInsets;
+  readonly scrollers: Set<Element>;
+  readonly scrollShifted: boolean;
+}
+
+function createPassCache(view: Window): PassCache {
+  return {
+    view,
+    styles: new Map(),
+    scrollWidth: new Map(),
+    scrollHeight: new Map(),
+  };
+}
+
+function getStyle(cache: PassCache, element: Element): CSSStyleDeclaration {
+  let style = cache.styles.get(element);
+  if (style == null) {
+    style = cache.view.getComputedStyle(element);
+    cache.styles.set(element, style);
+  }
+  return style;
+}
+
+/**
+ * Whether any ancestor below the document root has a layout box. In a test
+ * DOM with no layout none does, so the clamp reads no computed style.
+ */
+function hasSizedAncestor(element: Element, doc: Document): boolean {
+  for (
+    let node = element.parentElement;
+    node != null && node !== doc.body && node !== doc.documentElement;
+    node = node.parentElement
+  ) {
+    if (node.clientWidth > 0 || node.clientHeight > 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isActiveCssValue(value: string | null | undefined): boolean {
+  return value != null && value !== '' && value !== 'none';
+}
+
+/** Whether a box makes fixed-position descendants fixed to it. */
+function isFixedContainingBlock(style: CSSStyleDeclaration): boolean {
+  const backdropFilter = (
+    style as CSSStyleDeclaration & {backdropFilter?: string}
+  ).backdropFilter;
+  if (
+    isActiveCssValue(style.transform) ||
+    isActiveCssValue(style.translate) ||
+    isActiveCssValue(style.scale) ||
+    isActiveCssValue(style.rotate) ||
+    isActiveCssValue(style.filter) ||
+    isActiveCssValue(backdropFilter) ||
+    isActiveCssValue(style.perspective)
+  ) {
+    return true;
+  }
+  if (
+    isActiveCssValue(style.contain) &&
+    /\b(paint|layout|strict|content)\b/.test(style.contain)
+  ) {
+    return true;
+  }
+  return (
+    style.willChange !== '' &&
+    style.willChange !== 'auto' &&
+    /\b(transform|filter|backdrop-filter|perspective)\b/.test(style.willChange)
+  );
+}
+
+/** Whether a box is the containing block of absolute-positioned descendants. */
+function isAbsoluteContainingBlock(style: CSSStyleDeclaration): boolean {
+  return (
+    (style.position !== '' && style.position !== 'static') ||
+    isFixedContainingBlock(style)
+  );
+}
+
+/** Whether each physical scroll axis runs toward its start in the reverse direction. */
+function reversedScrollAxes(style: CSSStyleDeclaration): {
+  x: boolean;
+  y: boolean;
+} {
+  const mode = (style.writingMode || '').toLowerCase();
+  const isVertical = mode.startsWith('vertical') || mode.startsWith('sideways');
+  const isRtl = style.direction === 'rtl';
+  return {
+    x: isVertical ? mode.endsWith('-rl') : isRtl,
+    y: isVertical ? (mode === 'sideways-lr' ? !isRtl : isRtl) : false,
+  };
+}
+
+/** The largest positive inset a watched descendant currently has on `side`. */
+function maxWatchedInsetIn(node: Element, side: keyof HitInsets): number {
+  let maximum = 0;
+  for (const [element, entry] of watched) {
+    if (!node.contains(element)) {
+      continue;
+    }
+    for (const watch of entry.watches) {
+      maximum = Math.max(maximum, watch.last[side]);
+    }
+    const inline = (element as HTMLElement).style?.getPropertyValue(
+      HIT_INSET_PROPERTIES[side],
+    );
+    maximum = Math.max(maximum, Number.parseFloat(inline || '') || 0);
+  }
+  return maximum;
+}
+
+/**
+ * The scroll content extent without the hit bands that watched descendants
+ * draw past it. The bands are custom-property driven, so zeroing them takes
+ * their overflow out of the read. A band that made the browser clamp the
+ * scroll offset reports that shift; the pass reads the page again after it.
+ */
+function readUnpollutedScrollExtent(
+  node: Element,
+  axis: 'x' | 'y',
+  endSide: keyof HitInsets,
+  cache: PassCache,
+): {extent: number; scrollShifted: boolean} {
+  const cacheMap = axis === 'x' ? cache.scrollWidth : cache.scrollHeight;
+  const cached = cacheMap.get(node);
+  if (cached != null) {
+    return {extent: cached, scrollShifted: false};
+  }
+  const extentProperty = axis === 'x' ? 'scrollWidth' : 'scrollHeight';
+  const offsetProperty = axis === 'x' ? 'scrollLeft' : 'scrollTop';
+  const rawExtent = node[extentProperty];
+  const property = HIT_INSET_PROPERTIES[endSide];
+  const contributors: {element: HTMLElement; value: string}[] = [];
+  for (const element of watched.keys()) {
+    if (!node.contains(element)) {
+      continue;
+    }
+    const style = (element as HTMLElement).style;
+    const value = style?.getPropertyValue(property) ?? '';
+    if ((Number.parseFloat(value || '') || 0) > 0) {
+      contributors.push({element: element as HTMLElement, value});
+    }
+  }
+  if (contributors.length === 0) {
+    cacheMap.set(node, rawExtent);
+    return {extent: rawExtent, scrollShifted: false};
+  }
+  const savedScroll = node[offsetProperty];
+  let extent: number;
+  try {
+    for (const {element} of contributors) {
+      element.style.setProperty(property, '0px');
+    }
+    extent = node[extentProperty];
+  } finally {
+    for (const {element, value} of contributors) {
+      element.style.setProperty(property, value);
+    }
+  }
+  const scrollShifted = node[offsetProperty] !== savedScroll;
+  cacheMap.set(node, extent);
+  return {extent, scrollShifted};
+}
+
+/** The scroll content edges in layout px for one axis. */
+function contentEdges(
+  padStart: number,
+  padEnd: number,
+  scrollBefore: number,
+  extent: number,
+  reversed: boolean,
+): {start: number; end: number} {
+  if (reversed) {
+    const end = padEnd - scrollBefore;
+    return {start: end - extent, end};
+  }
+  const start = padStart - scrollBefore;
+  return {start, end: start + extent};
+}
+
+/**
+ * Clamps one axis at the content end of the scroll container. A hit band is
+ * itself absolutely positioned overflow, so a stale positive band can inflate
+ * the raw extent. The probe removes that circular answer only when the room
+ * ahead can be tight enough to matter.
+ */
+function clampScrollAxis(
+  node: Element,
+  axis: 'x' | 'y',
+  reversed: boolean,
+  padStart: number,
+  padEnd: number,
+  scrollBefore: number,
+  targetLayout: HitRect,
+  insets: MutableHitInsets,
+  cache: PassCache,
+): boolean {
+  const endSide: keyof HitInsets =
+    axis === 'y' ? (reversed ? 'top' : 'bottom') : reversed ? 'left' : 'right';
+  const cacheMap = axis === 'x' ? cache.scrollWidth : cache.scrollHeight;
+  const extentProperty = axis === 'x' ? 'scrollWidth' : 'scrollHeight';
+  const clientProperty = axis === 'x' ? 'clientWidth' : 'clientHeight';
+  let extent = cacheMap.get(node);
+  let scrollShifted = false;
+  if (extent == null) {
+    const rawExtent = node[extentProperty];
+    const clientExtent = node[clientProperty];
+    if (rawExtent <= clientExtent) {
+      extent = rawExtent;
+      cacheMap.set(node, extent);
+    } else if (insets[endSide] <= 0) {
+      extent = rawExtent;
+    } else {
+      const maxEnd = maxWatchedInsetIn(node, endSide);
+      if (maxEnd <= 0) {
+        extent = rawExtent;
+        cacheMap.set(node, extent);
+      } else {
+        const raw = contentEdges(
+          padStart,
+          padEnd,
+          scrollBefore,
+          rawExtent,
+          reversed,
+        );
+        const targetStart = axis === 'x' ? targetLayout.left : targetLayout.top;
+        const targetEnd =
+          axis === 'x' ? targetLayout.right : targetLayout.bottom;
+        const rawEndRoom = reversed
+          ? targetStart - raw.start
+          : raw.end - targetEnd;
+        if (rawEndRoom >= insets[endSide] + maxEnd) {
+          extent = rawExtent;
+        } else {
+          const read = readUnpollutedScrollExtent(node, axis, endSide, cache);
+          extent = read.extent;
+          scrollShifted = read.scrollShifted;
+        }
+      }
+    }
+  }
+  const content = contentEdges(
+    padStart,
+    padEnd,
+    scrollBefore,
+    extent,
+    reversed,
+  );
+  if (axis === 'y') {
+    insets.top = Math.min(
+      insets.top,
+      Math.max(0, targetLayout.top - content.start),
+    );
+    insets.bottom = Math.min(
+      insets.bottom,
+      Math.max(0, content.end - targetLayout.bottom),
+    );
+  } else {
+    insets.left = Math.min(
+      insets.left,
+      Math.max(0, targetLayout.left - content.start),
+    );
+    insets.right = Math.min(
+      insets.right,
+      Math.max(0, content.end - targetLayout.right),
+    );
+  }
+  return scrollShifted;
+}
+
+/**
+ * Clamps positive growth at the nearest scroll container's content edge on
+ * each axis. Unclamped growth adds scrollable overflow to a fitting
+ * container. The nearest container alone decides each axis because it clips
+ * outer edges.
+ */
+function clampToScrollContainers(
+  element: Element,
+  target: HitRect,
+  targetLayout: HitRect,
+  insets: HitInsets,
+  scale: {x: number; y: number},
+  cache: PassCache,
+): ScrollClamp {
+  const mutable: MutableHitInsets = {...insets};
+  const empty = {
+    insets: mutable,
+    scrollers: new Set<Element>(),
+    scrollShifted: false,
+  };
+  if (
+    mutable.top <= 0 &&
+    mutable.right <= 0 &&
+    mutable.bottom <= 0 &&
+    mutable.left <= 0
+  ) {
+    return empty;
+  }
+  const doc = element.ownerDocument;
+  if (!hasSizedAncestor(element, doc)) {
+    return empty;
+  }
+  const elementStyle = getStyle(cache, element);
+  let escaping: 'none' | 'absolute' | 'fixed' =
+    elementStyle.position === 'fixed'
+      ? 'fixed'
+      : elementStyle.position === 'absolute'
+        ? 'absolute'
+        : 'none';
+  let hasClampedX = false;
+  let hasClampedY = false;
+  let scrollShifted = false;
+  const scrollers = new Set<Element>();
+  for (
+    let node = element.parentElement;
+    node != null &&
+    node !== doc.body &&
+    node !== doc.documentElement &&
+    (!hasClampedX || !hasClampedY);
+    node = node.parentElement
+  ) {
+    const style = getStyle(cache, node);
+    if (escaping === 'fixed') {
+      if (isFixedContainingBlock(style)) {
+        escaping = 'none';
+      } else {
+        continue;
+      }
+    } else if (escaping === 'absolute') {
+      if (isAbsoluteContainingBlock(style)) {
+        escaping = 'none';
+      } else {
+        continue;
+      }
+    }
+    if (escaping === 'none') {
+      const clampsX =
+        !hasClampedX &&
+        CONSTRAINING_OVERFLOW.has(style.overflowX) &&
+        node.clientWidth > 0;
+      const clampsY =
+        !hasClampedY &&
+        CONSTRAINING_OVERFLOW.has(style.overflowY) &&
+        node.clientHeight > 0;
+      if (clampsX || clampsY) {
+        scrollers.add(node);
+        const ancestorLayout = inLayout(plainRect(node), target, scale);
+        const padTop = ancestorLayout.top + node.clientTop;
+        const padBottom = padTop + node.clientHeight;
+        const padLeft = ancestorLayout.left + node.clientLeft;
+        const padRight = padLeft + node.clientWidth;
+        const reversed = reversedScrollAxes(style);
+        const scrollTopBefore = node.scrollTop;
+        const scrollLeftBefore = node.scrollLeft;
+        if (clampsY) {
+          scrollShifted =
+            clampScrollAxis(
+              node,
+              'y',
+              reversed.y,
+              padTop,
+              padBottom,
+              scrollTopBefore,
+              targetLayout,
+              mutable,
+              cache,
+            ) || scrollShifted;
+          hasClampedY = true;
+        }
+        if (clampsX) {
+          scrollShifted =
+            clampScrollAxis(
+              node,
+              'x',
+              reversed.x,
+              padLeft,
+              padRight,
+              scrollLeftBefore,
+              targetLayout,
+              mutable,
+              cache,
+            ) || scrollShifted;
+          hasClampedX = true;
+        }
+      }
+    }
+    if (style.position === 'fixed') {
+      escaping = 'fixed';
+    } else if (style.position === 'absolute') {
+      escaping = 'absolute';
+    }
+  }
+  return {insets: mutable, scrollers, scrollShifted};
+}
+
 /** A control's rect and clamped insets, from candidates already read. */
 function measureOne(
   watch: Watch,
   candidates: ReadonlyArray<Candidate>,
-): {target: HitRect; insets: HitInsets; neighbours: Candidate[]} {
+  cache?: PassCache | null,
+): {
+  target: HitRect;
+  insets: HitInsets;
+  neighbours: Candidate[];
+  scrollers: Set<Element>;
+  scrollShifted: boolean;
+} {
   const target = plainRect(watch.element);
   const scale = screenScale(watch.element, target, HIT_AREA_TOLERANCE);
   // Two targets each growing up to half the minimum reach each other from a
@@ -799,22 +1230,45 @@ function measureOne(
       intersects(band, rect) &&
       !isOwn(watch, element),
   );
+  const targetLayout = inLayout(target, target, scale);
+  // The insets are in the control's layout px. The returned rects stay in
+  // screen px for a touch's distance checks. A neighbour maps by the control's
+  // scale, as if it is in the same layer. A neighbour outside that layer then
+  // reads farther away. A touch compares screen distances, so it still counts
+  // that neighbour.
+  const hitInsets = clampedHitInsets(
+    targetLayout,
+    neighbours.map(({rect}) => inLayout(rect, target, scale)),
+    watch.minSize,
+    watch.growth?.(targetLayout, rect => inLayout(rect, target, scale)),
+  );
+  const passCache =
+    cache === undefined
+      ? watch.element.ownerDocument.defaultView == null
+        ? null
+        : createPassCache(watch.element.ownerDocument.defaultView)
+      : cache;
+  const clamped =
+    passCache == null
+      ? {
+          insets: hitInsets,
+          scrollers: new Set<Element>(),
+          scrollShifted: false,
+        }
+      : clampToScrollContainers(
+          watch.element,
+          target,
+          targetLayout,
+          hitInsets,
+          scale,
+          passCache,
+        );
   return {
     target,
-    // The insets are in the control's layout px. The returned rects stay in
-    // screen px for a touch's distance checks. A neighbour maps by the
-    // control's scale, as if it is in the same layer. A neighbour outside that
-    // layer then reads farther away. A touch compares screen distances, so it
-    // still counts that neighbour.
-    insets: clampedHitInsets(
-      inLayout(target, target, scale),
-      neighbours.map(({rect}) => inLayout(rect, target, scale)),
-      watch.minSize,
-      watch.growth?.(inLayout(target, target, scale), rect =>
-        inLayout(rect, target, scale),
-      ),
-    ),
+    insets: clamped.insets,
     neighbours,
+    scrollers: clamped.scrollers,
+    scrollShifted: clamped.scrollShifted,
   };
 }
 
@@ -932,6 +1386,52 @@ function isHeldBack(watch: Watch, moving: ReadonlyArray<Animation>): boolean {
   return isHeld;
 }
 
+/**
+ * Keeps the resize observation of the scroll containers that clamp `element`
+ * current. Several controls can share one container, so observation is
+ * reference-counted. A container already observed as a control or parent stays
+ * observed for that reason when its last clamping control leaves.
+ */
+function syncObservedScrollers(
+  element: Element,
+  nextScrollers: ReadonlySet<Element>,
+): void {
+  const entry = watched.get(element);
+  if (entry == null || resize == null) {
+    return;
+  }
+  const previous = new Set(entry.scrollers);
+  for (const scroller of nextScrollers) {
+    if (previous.has(scroller)) {
+      continue;
+    }
+    const count = observedScrollers.get(scroller) ?? 0;
+    if (count === 0) {
+      resize.observe(scroller);
+    }
+    observedScrollers.set(scroller, count + 1);
+  }
+  for (const scroller of previous) {
+    if (nextScrollers.has(scroller)) {
+      continue;
+    }
+    const count = (observedScrollers.get(scroller) ?? 0) - 1;
+    if (count > 0) {
+      observedScrollers.set(scroller, count);
+      continue;
+    }
+    observedScrollers.delete(scroller);
+    const observedForControl =
+      watched.has(scroller) ||
+      [...watched.keys()].some(other => other.parentElement === scroller);
+    if (!observedForControl) {
+      resize.unobserve(scroller);
+      observedSizes.delete(scroller);
+    }
+  }
+  entry.scrollers = new Set(nextScrollers);
+}
+
 /** One pass: every pending control's reads, then every write. */
 function measure(): void {
   frame = null;
@@ -951,7 +1451,9 @@ function measure(): void {
     return;
   }
   // Reads: the page's interactive elements once for the whole pass.
-  const candidates = readCandidates(doc);
+  let candidates = readCandidates(doc);
+  const passCache =
+    doc.defaultView == null ? null : createPassCache(doc.defaultView);
   // The budget is for the controls: the page read above is once a frame.
   const started = now();
   const results: {watch: Watch; insets: HitInsets}[] = [];
@@ -962,7 +1464,14 @@ function measure(): void {
       pending.add(watch);
       continue;
     }
-    results.push({watch, insets: measureOne(watch, candidates).insets});
+    const measured = measureOne(watch, candidates, passCache);
+    if (measured.scrollShifted) {
+      candidates = readCandidates(doc);
+    }
+    if (isCoarse && resize != null) {
+      syncObservedScrollers(watch.element, measured.scrollers);
+    }
+    results.push({watch, insets: measured.insets});
   }
   // Writes.
   const readSettling = readOncePerRoot();
@@ -1180,8 +1689,16 @@ function isNearerNeighbour(
   // fresh area too (a corner beside an offset or diagonal neighbour), and
   // a few px past it, where a browser's own touch adjustment reaches.
   let isNearer = false;
+  const passCache =
+    element.ownerDocument.defaultView == null
+      ? null
+      : createPassCache(element.ownerDocument.defaultView);
   for (const watch of checked) {
-    const {target, insets, neighbours} = measureOne(watch, candidates);
+    const {target, insets, neighbours} = measureOne(
+      watch,
+      candidates,
+      passCache,
+    );
     const own = distanceTo(
       withoutOwnScale(watch.element, target),
       press.x,
@@ -1272,13 +1789,18 @@ function observe(element: Element, entry: Watched): void {
   const stopScope =
     parent == null ? null : observeContent(parent, () => onScopeChange(parent));
   entry.release = () => {
+    syncObservedScrollers(element, new Set());
     visibility?.unobserve(element);
-    resize?.unobserve(element);
+    if (!observedScrollers.has(element)) {
+      resize?.unobserve(element);
+    }
     const parentShared = [...watched.keys()].some(
       other => other !== element && other.parentElement === parent,
     );
     if (parent != null && !parentShared) {
-      resize?.unobserve(parent);
+      if (!observedScrollers.has(parent)) {
+        resize?.unobserve(parent);
+      }
       const timer = scopeTimers.get(parent);
       if (timer != null) {
         clearTimeout(timer);
@@ -1341,7 +1863,8 @@ function startObserving(): void {
         for (const [element, item] of watched) {
           if (
             element === entry.target ||
-            element.parentElement === entry.target
+            element.parentElement === entry.target ||
+            item.scrollers.has(entry.target)
           ) {
             item.watches.forEach(schedule);
           }
@@ -1384,6 +1907,7 @@ function stopObserving(): void {
   pressDocument = null;
   visibility?.disconnect();
   resize?.disconnect();
+  observedScrollers.clear();
   visibility = null;
   resize = null;
   scopeTimers.forEach(timer => clearTimeout(timer));
@@ -1511,7 +2035,12 @@ export function watchHitArea(
   };
   let entry = watched.get(element);
   if (entry == null) {
-    entry = {watches: new Set(), release: null, disarm: null};
+    entry = {
+      watches: new Set(),
+      release: null,
+      disarm: null,
+      scrollers: new Set(),
+    };
     watched.set(element, entry);
     regroup(element);
     entry.watches.add(watch);

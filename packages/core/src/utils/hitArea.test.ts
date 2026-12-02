@@ -1579,6 +1579,516 @@ describe('watchHitArea', () => {
     stop();
   });
 
+  describe('scroll container clamping', () => {
+    interface GeometryState {
+      clientWidth: number;
+      clientHeight: number;
+      clientLeft: number;
+      clientTop: number;
+      scrollWidth: number;
+      scrollHeight: number;
+      scrollLeft: number;
+      scrollTop: number;
+    }
+
+    const GEOMETRY_KEYS = [
+      'clientWidth',
+      'clientHeight',
+      'clientLeft',
+      'clientTop',
+      'scrollWidth',
+      'scrollHeight',
+      'scrollLeft',
+      'scrollTop',
+    ] as const;
+
+    function geometry(
+      element: Element,
+      values: Partial<GeometryState>,
+    ): GeometryState {
+      const state: GeometryState = {
+        clientWidth: 0,
+        clientHeight: 0,
+        clientLeft: 0,
+        clientTop: 0,
+        scrollWidth: 0,
+        scrollHeight: 0,
+        scrollLeft: 0,
+        scrollTop: 0,
+        ...values,
+      };
+      for (const key of GEOMETRY_KEYS) {
+        Object.defineProperty(element, key, {
+          configurable: true,
+          get: () => state[key],
+          ...(key === 'scrollLeft' || key === 'scrollTop'
+            ? {
+                set: (value: number) => {
+                  state[key] = value;
+                },
+              }
+            : {}),
+        });
+      }
+      return state;
+    }
+
+    function clearGeometry(element: Element): void {
+      const record = element as unknown as Record<string, unknown>;
+      for (const key of GEOMETRY_KEYS) {
+        Reflect.deleteProperty(record, key);
+      }
+    }
+
+    function scrollPage(
+      overflowX = 'visible',
+      overflowY = 'auto',
+    ): {scroller: HTMLElement; control: HTMLElement; state: GeometryState} {
+      document.body.innerHTML =
+        '<div id="scroller"><button id="control">Tap</button></div>';
+      const scroller = byId('scroller');
+      const control = byId('control');
+      scroller.style.overflowX = overflowX;
+      scroller.style.overflowY = overflowY;
+      place(scroller, rect(0, 0, 200, 200));
+      const state = geometry(scroller, {
+        clientWidth: 200,
+        clientHeight: 200,
+        scrollWidth: 200,
+        scrollHeight: 200,
+      });
+      place(control, rect(0, 168, 32, 32));
+      layOut(control, 32, 32);
+      return {scroller, control, state};
+    }
+
+    function start(control: HTMLElement): {
+      heard: HitInsets[];
+      stop: () => void;
+    } {
+      const heard: HitInsets[] = [];
+      const stop = watchHitArea(control, insets => {
+        heard.push(insets);
+        writeHitInsets(control, insets);
+      });
+      show(control);
+      flush();
+      return {heard, stop};
+    }
+
+    it.each([
+      [168, 6, 0],
+      [0, 0, 6],
+      [164, 6, 4],
+    ])(
+      'clamps a fitting overflow-y auto container at its content edge (button top %i)',
+      (top, expectedTop, expectedBottom) => {
+        const {control} = scrollPage();
+        place(control, rect(0, top, 32, 32));
+        const {heard, stop} = start(control);
+        expect(heard.at(-1)?.top).toBe(expectedTop);
+        expect(heard.at(-1)?.bottom).toBe(expectedBottom);
+        stop();
+      },
+    );
+
+    it.each(['clip', 'hidden', 'scroll'])(
+      'clamps a fitting overflow-y %s container like auto',
+      overflow => {
+        const {control} = scrollPage('visible', overflow);
+        const {heard, stop} = start(control);
+        expect(heard.at(-1)?.top).toBe(6);
+        expect(heard.at(-1)?.bottom).toBe(0);
+        stop();
+      },
+    );
+
+    it('does not clamp an axis whose overflow is visible, as a List ul with overflow-x clip and overflow-y visible', () => {
+      const {control} = scrollPage('clip', 'visible');
+      const {heard, stop} = start(control);
+      expect(heard.at(-1)?.bottom).toBe(6);
+      stop();
+    });
+
+    it('clamps only at the end of an already scrolling vertical container', () => {
+      const {control, state} = scrollPage();
+      state.scrollHeight = 400;
+      const {heard, stop} = start(control);
+      expect(heard.at(-1)?.bottom).toBe(6);
+      state.scrollTop = 200;
+      window.dispatchEvent(new Event('resize'));
+      flush();
+      expect(heard.at(-1)?.bottom).toBe(0);
+      stop();
+    });
+
+    it('clamps a fitting horizontal overflow-x auto container in LTR', () => {
+      const {control} = scrollPage('auto', 'visible');
+      place(control, rect(168, 0, 32, 32));
+      const {heard, stop} = start(control);
+      expect(heard.at(-1)?.right).toBe(0);
+      expect(heard.at(-1)?.left).toBe(6);
+      stop();
+    });
+
+    it('clamps a fitting horizontal overflow-x auto container at inline end in RTL', () => {
+      const {scroller, control} = scrollPage('auto', 'visible');
+      scroller.style.direction = 'rtl';
+      place(control, rect(0, 0, 32, 32));
+      const {heard, stop} = start(control);
+      expect(heard.at(-1)?.left).toBe(0);
+      expect(heard.at(-1)?.right).toBe(6);
+      stop();
+    });
+
+    it('uses the negative RTL scroll offset when it clamps inline end', () => {
+      const {scroller, control, state} = scrollPage('auto', 'visible');
+      scroller.style.direction = 'rtl';
+      state.scrollWidth = 400;
+      place(control, rect(0, 0, 32, 32));
+      const {heard, stop} = start(control);
+      expect(heard.at(-1)?.left).toBe(6);
+      state.scrollLeft = -200;
+      window.dispatchEvent(new Event('resize'));
+      flush();
+      expect(heard.at(-1)?.left).toBe(0);
+      stop();
+    });
+
+    it('removes a stale hit band from the scroll extent it measures, and the clamp stays stable', () => {
+      const {scroller, control} = scrollPage();
+      place(control, rect(0, 160, 32, 32));
+      Object.defineProperty(scroller, 'scrollHeight', {
+        configurable: true,
+        get: () =>
+          200 +
+          (Number.parseFloat(
+            control.style.getPropertyValue(HIT_INSET_PROPERTIES.bottom),
+          ) || 0),
+      });
+      const {heard, stop} = start(control);
+      expect(heard.at(-1)?.bottom).toBe(6);
+      place(control, rect(0, 168, 32, 32));
+      window.dispatchEvent(new Event('resize'));
+      flush();
+      expect(heard.at(-1)?.bottom).toBe(0);
+      expect(control.style.getPropertyValue(HIT_INSET_PROPERTIES.bottom)).toBe(
+        '0px',
+      );
+      window.dispatchEvent(new Event('resize'));
+      flush();
+      expect(heard.at(-1)?.bottom).toBe(0);
+      expect(control.style.getPropertyValue(HIT_INSET_PROPERTIES.bottom)).toBe(
+        '0px',
+      );
+      stop();
+    });
+
+    it("removes every watched descendant's stale band when two controls share one scroll container", () => {
+      // The clock holds still, so both controls stay in one measuring pass.
+      vi.spyOn(performance, 'now').mockReturnValue(0);
+      document.body.innerHTML =
+        '<div id="scroller"><button id="first">One</button>' +
+        '<button id="second">Two</button></div>';
+      const scroller = byId('scroller');
+      const first = byId('first');
+      const second = byId('second');
+      scroller.style.overflowY = 'auto';
+      place(scroller, rect(0, 0, 200, 200));
+      geometry(scroller, {
+        clientWidth: 200,
+        clientHeight: 200,
+        scrollWidth: 200,
+        scrollHeight: 200,
+      });
+      place(first, rect(0, 160, 32, 32));
+      place(second, rect(100, 160, 32, 32));
+      layOut(first, 32, 32);
+      layOut(second, 32, 32);
+      Object.defineProperty(scroller, 'scrollHeight', {
+        configurable: true,
+        get: () =>
+          200 +
+          Math.max(
+            Number.parseFloat(
+              first.style.getPropertyValue(HIT_INSET_PROPERTIES.bottom),
+            ) || 0,
+            Number.parseFloat(
+              second.style.getPropertyValue(HIT_INSET_PROPERTIES.bottom),
+            ) || 0,
+          ),
+      });
+      const one = start(first);
+      const two = start(second);
+      expect(one.heard.at(-1)?.bottom).toBe(6);
+      expect(two.heard.at(-1)?.bottom).toBe(6);
+      place(first, rect(0, 168, 32, 32));
+      place(second, rect(100, 168, 32, 32));
+      window.dispatchEvent(new Event('resize'));
+      flush();
+      expect(one.heard.at(-1)?.bottom).toBe(0);
+      expect(two.heard.at(-1)?.bottom).toBe(0);
+      expect(first.style.getPropertyValue(HIT_INSET_PROPERTIES.bottom)).toBe(
+        '0px',
+      );
+      expect(second.style.getPropertyValue(HIT_INSET_PROPERTIES.bottom)).toBe(
+        '0px',
+      );
+      one.stop();
+      two.stop();
+    });
+
+    it('does not clamp a fixed-position control by a scroll container it escapes', () => {
+      const {control} = scrollPage();
+      control.style.position = 'fixed';
+      const {heard, stop} = start(control);
+      expect(heard.at(-1)?.bottom).toBe(6);
+      stop();
+    });
+
+    it('does not clamp an absolute control whose containing block is outside a static scroll container', () => {
+      const {control} = scrollPage();
+      control.style.position = 'absolute';
+      const {heard, stop} = start(control);
+      expect(heard.at(-1)?.bottom).toBe(6);
+      stop();
+    });
+
+    it('clamps an absolute control when the scroll container is its containing block', () => {
+      const {scroller, control} = scrollPage();
+      scroller.style.position = 'relative';
+      control.style.position = 'absolute';
+      const {heard, stop} = start(control);
+      expect(heard.at(-1)?.bottom).toBe(0);
+      stop();
+    });
+
+    it('stops at the nearest nested scroll container instead of the outer viewport edge', () => {
+      document.body.innerHTML =
+        '<div id="outer"><div id="inner"><button id="control">Tap</button></div></div>';
+      const outer = byId('outer');
+      const inner = byId('inner');
+      const control = byId('control');
+      outer.style.overflowY = 'auto';
+      inner.style.overflowY = 'auto';
+      place(outer, rect(0, 0, 200, 200));
+      place(inner, rect(0, 100, 200, 100));
+      place(control, rect(0, 168, 32, 32));
+      geometry(outer, {
+        clientWidth: 200,
+        clientHeight: 200,
+        scrollWidth: 200,
+        scrollHeight: 200,
+      });
+      geometry(inner, {
+        clientWidth: 200,
+        clientHeight: 100,
+        scrollWidth: 200,
+        scrollHeight: 300,
+        scrollTop: 50,
+      });
+      layOut(control, 32, 32);
+      const {heard, stop} = start(control);
+      expect(heard.at(-1)?.bottom).toBe(6);
+      stop();
+    });
+
+    it('uses the reversed block direction of a vertical writing mode', () => {
+      const {scroller, control, state} = scrollPage();
+      scroller.style.writingMode = 'vertical-rl';
+      scroller.style.direction = 'rtl';
+      state.scrollHeight = 400;
+      place(control, rect(0, 0, 32, 32));
+      const {heard, stop} = start(control);
+      expect(heard.at(-1)?.top).toBe(6);
+      state.scrollTop = -200;
+      window.dispatchEvent(new Event('resize'));
+      flush();
+      expect(heard.at(-1)?.top).toBe(0);
+      stop();
+    });
+
+    it('starts the scrollport after the container border', () => {
+      const {scroller, control, state} = scrollPage();
+      place(scroller, rect(0, 0, 220, 220));
+      state.clientLeft = 10;
+      state.clientTop = 10;
+      place(control, rect(0, 178, 32, 32));
+      const {heard, stop} = start(control);
+      expect(heard.at(-1)?.bottom).toBe(0);
+      stop();
+    });
+
+    it('never clamps at a document root or body scroll lock', () => {
+      document.body.innerHTML =
+        '<div id="page"><button id="control">Tap</button></div>';
+      const page = byId('page');
+      const control = byId('control');
+      place(page, rect(0, 0, 200, 500));
+      place(control, rect(0, 168, 32, 32));
+      geometry(page, {clientWidth: 200, clientHeight: 500});
+      geometry(document.body, {clientHeight: 200, scrollHeight: 200});
+      geometry(document.documentElement, {
+        clientHeight: 200,
+        scrollHeight: 200,
+      });
+      document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
+      layOut(control, 32, 32);
+      try {
+        const {heard, stop} = start(control);
+        expect(heard.at(-1)?.bottom).toBe(6);
+        stop();
+      } finally {
+        document.body.style.overflow = '';
+        document.documentElement.style.overflow = '';
+        clearGeometry(document.body);
+        clearGeometry(document.documentElement);
+      }
+    });
+
+    it('clamps in layout px inside an opening layer at half scale', () => {
+      const {scroller, control} = scrollPage();
+      Object.assign(control.style, {
+        width: '32px',
+        height: '32px',
+        boxSizing: 'border-box',
+      });
+      place(scroller, rect(0, 0, 100, 100));
+      place(control, rect(0, 84, 16, 16));
+      const {heard, stop} = start(control);
+      expect(heard.at(-1)?.top).toBe(6);
+      expect(heard.at(-1)?.bottom).toBe(0);
+      stop();
+    });
+
+    it('re-measures a control when a constraining scroll container resizes, even when its parent does not', () => {
+      const resizeCallbacks: ((
+        entries: ReadonlyArray<ResizeObserverEntry>,
+      ) => void)[] = [];
+      const observed = new Set<Element>();
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(
+            callback: (entries: ReadonlyArray<ResizeObserverEntry>) => void,
+          ) {
+            resizeCallbacks.push(callback);
+          }
+          observe(element: Element) {
+            observed.add(element);
+          }
+          unobserve(element: Element) {
+            observed.delete(element);
+          }
+          disconnect() {
+            observed.clear();
+          }
+        },
+      );
+      document.body.innerHTML =
+        '<div id="scroller"><div id="parent"><button id="control">Tap</button></div></div>';
+      const scroller = byId('scroller');
+      const control = byId('control');
+      scroller.style.overflowY = 'auto';
+      place(scroller, rect(0, 0, 200, 200));
+      place(control, rect(0, 100, 32, 32));
+      const state = geometry(scroller, {
+        clientWidth: 200,
+        clientHeight: 200,
+        scrollWidth: 200,
+        scrollHeight: 200,
+      });
+      layOut(control, 32, 32);
+      const {heard, stop} = start(control);
+      expect(heard.at(-1)?.bottom).toBe(6);
+      expect(observed.has(scroller)).toBe(true);
+      const entry = (width: number, height: number) =>
+        [
+          {target: scroller, contentRect: {width, height}},
+        ] as unknown as ResizeObserverEntry[];
+      resizeCallbacks[0]?.(entry(200, 200));
+      flush();
+      place(scroller, rect(0, 0, 200, 150));
+      place(control, rect(0, 118, 32, 32));
+      state.clientHeight = 150;
+      state.scrollHeight = 150;
+      resizeCallbacks[0]?.(entry(200, 150));
+      flush();
+      expect(heard.at(-1)?.bottom).toBe(0);
+      stop();
+    });
+
+    it('keeps observing a scroll container for a nested control when a direct child stops its watch', () => {
+      const resizeCallbacks: ((
+        entries: ReadonlyArray<ResizeObserverEntry>,
+      ) => void)[] = [];
+      const observed = new Set<Element>();
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(
+            callback: (entries: ReadonlyArray<ResizeObserverEntry>) => void,
+          ) {
+            resizeCallbacks.push(callback);
+          }
+          observe(element: Element) {
+            observed.add(element);
+          }
+          unobserve(element: Element) {
+            observed.delete(element);
+          }
+          disconnect() {
+            observed.clear();
+          }
+        },
+      );
+      document.body.innerHTML =
+        '<div id="scroller"><button id="direct">Direct</button>' +
+        '<div id="parent"><button id="nested">Nested</button></div></div>';
+      const scroller = byId('scroller');
+      const direct = byId('direct');
+      const nested = byId('nested');
+      scroller.style.overflowY = 'auto';
+      place(scroller, rect(0, 0, 200, 200));
+      place(direct, rect(0, 100, 32, 32));
+      place(nested, rect(100, 100, 32, 32));
+      const state = geometry(scroller, {
+        clientWidth: 200,
+        clientHeight: 200,
+        scrollWidth: 200,
+        scrollHeight: 200,
+      });
+      layOut(direct, 32, 32);
+      layOut(nested, 32, 32);
+      const directWatch = start(direct);
+      const nestedWatch = start(nested);
+      expect(nestedWatch.heard.at(-1)?.bottom).toBe(6);
+      expect(observed.has(scroller)).toBe(true);
+      const entry = (width: number, height: number) =>
+        [
+          {target: scroller, contentRect: {width, height}},
+        ] as unknown as ResizeObserverEntry[];
+      const notify = (width: number, height: number) => {
+        if (observed.has(scroller)) {
+          resizeCallbacks[0]?.(entry(width, height));
+        }
+      };
+      notify(200, 200);
+      flush();
+      directWatch.stop();
+      expect(observed.has(scroller)).toBe(true);
+      place(scroller, rect(0, 0, 200, 150));
+      place(nested, rect(100, 118, 32, 32));
+      state.clientHeight = 150;
+      state.scrollHeight = 150;
+      notify(200, 150);
+      flush();
+      expect(nestedWatch.heard.at(-1)?.bottom).toBe(0);
+      nestedWatch.stop();
+    });
+  });
+
   it('stops hearing a control after its function runs', () => {
     const control = byId('switch');
     place(control, rect(100, 100, 24, 24));
