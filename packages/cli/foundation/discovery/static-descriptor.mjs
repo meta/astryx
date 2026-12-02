@@ -2,8 +2,13 @@
 
 /**
  * @file Static descriptor reader and ignored-entry filter, split from
- *   theme-discovery.mjs so icon-set discovery does not pull doc-compiler
- *   importers into build-dependency graphs.
+ *   theme-discovery.mjs so icon-set discovery does not pull doc-compiler/compile.mjs
+ *   (and fs/import-url.mjs) into build-dependency graphs.
+ *
+ * @input Descriptor file paths, source strings, and public authoring type names
+ * @output Statically parsed descriptor values, store keys, and directory entry
+ *   ignore predicate
+ * @position packages/cli/foundation/discovery — static descriptor reader
  */
 
 import * as fs from 'node:fs';
@@ -126,8 +131,11 @@ export function readStaticDescriptorValue(
   typeName,
   {data = false} = {},
 ) {
+  // A kept read still counts as a read of the file, so a kept catalog sees an
+  // edit to it.
   recordContentRead(docPath);
   const stamp = fileStamp(docPath);
+  // An absent path throws the error a stat gives.
   if (stamp === '-') fs.statSync(docPath);
   const key = `${docPath}\0${label}\0${typeName}\0${data}`;
   let cached = descriptorReads.get(key);
@@ -136,6 +144,10 @@ export function readStaticDescriptorValue(
     let read;
     try {
       const source = fs.readFileSync(docPath, 'utf-8');
+      // A descriptor Astryx ships was read at publish, by the hash of its
+      // text (scripts/generate-stored-docs.mjs): the same text reads the
+      // same value without parsing. Any other text, or a store that cannot
+      // be read, is parsed.
       let stored;
       try {
         stored = readStore(STORED_DOCS_FILE).get(
@@ -154,6 +166,8 @@ export function readStaticDescriptorValue(
       read = {error};
     }
     cached = {stamp, read};
+    // A file that appeared after its stamp is not kept: the entry would
+    // outlive its removal.
     if (stamp !== '-') descriptorReads.set(key, cached);
   }
   if ('error' in cached.read) throw cached.read.error;
@@ -251,7 +265,11 @@ function isJsdoc(comment) {
 const isSpace = ch => ch === ' ' || ch === '\t';
 
 /**
- * @param {string} value
+ * The tags of one JSDoc comment, found the way TypeScript's JSDoc scanner
+ * finds them: an `@` starts a tag at the start of a line (after the margin
+ * `*`), or after a space and before a non-space, never inside a backtick span
+ * of a tag's text. Each tag's text runs to the next tag, margins removed.
+ * @param {string} value the comment's body, as Babel gives it
  * @returns {{name: string, text: string}[]}
  */
 function jsdocTags(value) {
@@ -376,8 +394,12 @@ function wrappedInParens(type) {
 }
 
 /**
+ * Whether a JSDoc type, whitespace removed, checks an object literal exactly
+ * as `typeName` does: the type or one of its aliases, optionally
+ * parenthesized, marked `!`, `?` or `=`, joined with `null` or `undefined`, or
+ * intersected with `{}`.
  * @param {string} type
- * @param {Map<string, string>} aliases
+ * @param {Map<string, string>} aliases alias name to the type it names
  * @param {string} typeName
  * @param {Set<string>} [seen]
  * @returns {boolean}
@@ -448,7 +470,12 @@ function jsdocAliases(comments, typeName) {
 }
 
 /**
- * @param {any} ast
+ * Whether the JSDoc TypeScript reads for the default export types it as the
+ * public `typeName` (such as ThemeDoc): `@type` in the last JSDoc comment between the previous
+ * token and `export`, or `@type` or `@satisfies` in the last one between the
+ * previous token and the opening parenthesis of a JSDoc cast of the object.
+ * Line comments, strings, code spans, and JSDoc anywhere else never type it.
+ * @param {any} ast parsed with tokens and parenthesized expressions
  * @param {any} exportDefault
  * @param {string} typeName
  */
