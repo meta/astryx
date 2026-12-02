@@ -669,10 +669,10 @@ describe('at a tap', () => {
       expect(onA).toHaveBeenCalledTimes(1);
     });
 
-    it('drops a tap on a neighbour in an inert subtree', () => {
+    it('lets the control act beside a neighbour in an inert subtree', () => {
       const {isGivenAway, onA} = tapBeside(<div inert>{link}</div>);
-      expect(isGivenAway).toBe(true);
-      expect(onA).not.toHaveBeenCalled();
+      expect(isGivenAway).toBe(false);
+      expect(onA).toHaveBeenCalledTimes(1);
     });
 
     it('drops a tap on a disabled neighbour, as a tap there does without the band', () => {

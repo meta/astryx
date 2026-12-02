@@ -90,16 +90,8 @@ function entryOf(frame: Element, x: number, y: number): Element {
  * band never swallows it. Opacity does not count: a control drawn at opacity
  * 0, such as a native input over its own drawn box, takes the tap.
  */
-/**
- * Whether `element` is drawn but no tap reaches it: a disabled control, or one
- * in an `inert` subtree. A tap on its box does nothing without the band.
- */
-function isShownButUnreachable(element: Element): boolean {
-  return element.matches(':disabled') || element.closest('[inert]') != null;
-}
-
 function takesTaps(element: Element): boolean {
-  if (isShownButUnreachable(element)) {
+  if (element.matches(':disabled') || element.closest('[inert]') != null) {
     return false;
   }
   const view = element.ownerDocument.defaultView;
@@ -135,20 +127,18 @@ function takesTaps(element: Element): boolean {
 /**
  * Where a tap on `host`'s band at (x, y) goes, or null for the host: a visible
  * box under the finger, else the nearest box in empty space, of a target that
- * takes taps. `NO_TARGET` when the finger is on the visible box of a control
- * that no tap reaches, such as a disabled one: that tap does nothing, as it
- * does without the band. It reads boxes
+ * takes taps. False when the finger is on the visible box of a natively
+ * disabled control: that tap does nothing, as it does without the band. It sees only what the browser hit-tests, so a control
+ * with `pointer-events: none` is not seen. It reads boxes
  * only when the finger is outside the host's, up to the host's own container
  * (what paints below, such as the page under a layer, is not beside it), in
  * one layout flush. A group that takes its members' presses asks it first.
  */
-export const NO_TARGET: unique symbol = Symbol('no target');
-
 export function targetUnderFinger(
   host: Element,
   x: number,
   y: number,
-): HTMLElement | typeof NO_TARGET | null {
+): HTMLElement | false | null {
   let nearestDistance = distanceTo(host.getBoundingClientRect(), x, y);
   if (nearestDistance === 0) {
     return null;
@@ -171,11 +161,13 @@ export function targetUnderFinger(
     }
     const shown = frame ?? shownBy(target);
     if (!takesTaps(target)) {
+      // The browser hit-tests a disabled form control, so it is listed; a tap
+      // on its box does nothing without the band.
       if (
-        isShownButUnreachable(target) &&
+        target.matches(':disabled') &&
         distanceTo(shown.getBoundingClientRect(), x, y) === 0
       ) {
-        return NO_TARGET;
+        return false;
       }
       continue;
     }
@@ -254,7 +246,7 @@ function checkTaps(host: Element, ownsDescendantTouches: boolean): () => void {
       if (target != null) {
         click.preventDefault();
         click.stopPropagation();
-        if (target !== NO_TARGET) {
+        if (target !== false) {
           activate(target);
         }
       }

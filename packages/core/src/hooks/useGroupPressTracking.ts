@@ -22,7 +22,7 @@ import type {RefObject} from 'react';
 import type {GestureTouch} from '../gestures/types';
 import {isPressGroupItem} from '../privateAttributes/pressGroupItem.stylex';
 import {GROUP_PRESS_POINTERS} from './pressGroupContext';
-import {NO_TARGET, targetUnderFinger} from '../utils/touchHitArea';
+import {targetUnderFinger} from '../utils/touchHitArea';
 import {
   DISABLED_SELECTOR,
   measureActions,
@@ -89,7 +89,7 @@ function takesPress(group: HTMLElement | null, touch: GestureTouch): boolean {
     // or nearer one, is that control's tap: the group leaves it, and the
     // member's press check gives it on, or drops it on a disabled control.
     const other = targetUnderFinger(member, touch.startX, touch.startY);
-    return other == null || (other !== NO_TARGET && group.contains(other));
+    return other == null || (other !== false && group.contains(other));
   }
   return (
     touch.pointerType === 'touch' &&
