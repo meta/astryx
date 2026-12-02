@@ -56,6 +56,7 @@ import {
   MetadataActionLink,
   MetadataSeparator,
   RESOLVED_TEXT_STYLE,
+  RenderSlot,
   ResolvedLabel,
   ThreadRailSegment,
   UnreadBadge,
@@ -73,22 +74,10 @@ import {
 import type {
   CommentComposerContext,
   CommentThreadData,
-  CommentTypingIndicatorRenderProps,
   CommentUser,
 } from './types';
 
 export type ThreadDivider = 'top' | 'bottom';
-
-/* Its own component, so the hooks of an indicator component run in their own
-   fiber, not in the row's render. */
-function TypingIndicatorSlot({
-  render,
-  users,
-}: CommentTypingIndicatorRenderProps & {
-  render: (props: CommentTypingIndicatorRenderProps) => ReactNode;
-}) {
-  return render({users});
-}
 
 /** The 28px avatar column (StyleX resolves only same-file constants). */
 const AVATAR_SIZE = `calc(${spacingVars['--spacing-6']} + ${spacingVars['--spacing-1']})`;
@@ -816,9 +805,9 @@ export function CommentRow({
           renderTypingIndicator != null &&
           typingUsers.length > 0 && (
             <HStack width="100%" data-thread-typing-indicator="true">
-              <TypingIndicatorSlot
+              <RenderSlot
                 render={renderTypingIndicator}
-                users={typingUsers}
+                props={{users: typingUsers}}
               />
             </HStack>
           )}
