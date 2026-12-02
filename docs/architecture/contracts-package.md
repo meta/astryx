@@ -60,7 +60,6 @@ Generation serves only the consumers that exist (`spec:AST-082` DEC-7):
 | Web (`@astryxdesign/core`)                                      | Contract types, inlined in Core's published declarations        | `@astryxdesign/core`, as today. Nothing else.                             |
 | React Native (`@astryxdesign/react-native`, `spec:AST-112` FR4) | Its own generated contract types, in its published declarations | Its platform package only. Nothing from the contracts or Core's web code. |
 | Swift (`packages/native/apple`)                                 | Generated Swift source, committed to the Swift package          | The Swift package's source. Its build runs no JavaScript.                 |
-| Kotlin (Android)                                                | Nothing                                                         | No Android package exists, so nothing is generated for it.                |
 
 A contract change reaches every consumer the next time that consumer builds or
 its Swift is regenerated. The flow is one way: the contracts read no Astryx
@@ -72,47 +71,46 @@ package, and no consumer reads another consumer's contracts.
   outside every release group, and no release publishes it. Its workspace name
   is `@astryxdesign/contracts` (proposed); because it never publishes, the
   name is internal.
-- **INV2 — No published package depends on or names the contracts.** Decided by the owner, 2026-11-18 (`spec:AST-112` DEC-19). No published manifest lists the contracts package as
-  a dependency, peer dependency, or optional dependency, and no published
-  declaration, module, or binding imports or names it.
+- **INV2 — No published package depends on or names the contracts.** No
+  published manifest lists the contracts package as a dependency, peer
+  dependency, or optional dependency: decided by the owner, 2026-11-18
+  (`spec:AST-112` DEC-19). No published declaration, module, or binding imports
+  or names it: proposed.
 - **INV3 — Core's declarations build in the contract types; web gains 0 bytes.**
-  Decided by the owner, 2026-11-18 (`spec:AST-112` DEC-19). Core's build inlines the contract types its
-  public types use, so its published declarations are self-contained. The
-  contract types add no JavaScript to any Core entry
-  (`architecture:component-import-boundaries` INV10).
+  Decided by the owner, 2026-11-18 (`spec:AST-112` DEC-19). Core's build inlines
+  the contract types its public types use, so its published declarations are
+  self-contained, and web pages gain 0 bytes from the contracts.
 - **INV4 — React Native's types build in their own contracts.** Decided by the owner, 2026-11-18 (`spec:AST-112` DEC-19). The React Native package generates its platform
   contracts when it builds and publishes them inside its own declarations
   (`spec:AST-082` FR5).
 - **INV5 — Generated Swift is committed and checked for drift.** Decided by the owner, 2026-11-18 and 2026-12-01 (`spec:AST-112` DEC-19, `spec:AST-082` DEC-7). The Swift for `packages/native/apple` is
   committed source. A CI check regenerates it from the contracts and fails when
-  the committed files differ, naming the stale file and the command that
-  regenerates it.
+  the committed files differ.
 - **INV6 — Generation serves only existing consumers.** Decided by the owner,
-  2026-12-01 (`spec:AST-082` DEC-7). The
-  contracts package generates Core's types, React Native's types, and the Swift
-  for `packages/native/apple`, and no other target. A generator for a new
-  target arrives with the package that consumes it.
+  2026-12-01 (`spec:AST-082` DEC-7). The contracts package generates Core's
+  types, React Native's types, and the Swift for `packages/native/apple`, and no
+  other target. A generator for a new target, such as Kotlin for Android,
+  arrives with the package that consumes it.
 - **INV7 — A contract change is classified by the published surface it
-  changes.** Decided (`spec:AST-017` FR1, FR2, FR4, FR5, a current record). The contracts package
+  changes.** Decided by `imdreamrunner`, 2026-10-29 (`spec:AST-017` FR1, FR2, FR4, FR5, FR7). The contracts package
   itself carries no compatibility promise. Each change is classified by its
   effect on each published package that builds it in:
   - a new optional prop, event, or slot, or a broader accepted value in Core's
-    types, is nonbreaking (`[feat]`, a patch) under FR5;
+    types, is nonbreaking under FR5 and ships as a patch `[feat]` under FR7;
   - a removed or renamed prop, a narrowed accepted value, or a newly required
     prop in Core's types is breaking under FR1 and ships only in a planned
-    minor, unless the old usage keeps working through an alias under FR4;
+    minor as `[breaking]` (FR7), unless the old usage keeps working through an
+    alias under FR4;
   - a change that reaches only a canary-only package (the React Native package
     or the Swift package) carries no promise while that package is canary-only
     (`spec:AST-082` FR15);
-  - a change that alters no published declaration, module, or binding needs no
-    Changeset.
+  - a change that alters no published declaration, module, or binding ships
+    nothing to consumers and needs no Changeset (FR7).
 - **INV8 — The contracts read no Astryx package.** Proposed. The contracts
   package imports no Astryx package, so a contract change reaches every
   consumer the same way and none waits on another. A package-boundary check
   refuses a contracts import of an Astryx package and a Core import of a native
   platform package (`spec:AST-082` FR14).
-
-Future note: Kotlin generation arrives with an Android package.
 
 ## Migration from `@astryxdesign/native`
 
@@ -123,12 +121,12 @@ current users:
    version, and its npm deprecation message names its successor (proposed).
 2. **Web code** changes nothing: Core's own types carry the contract types
    (INV3).
-3. **React Native apps** replace `@astryxdesign/native` with
-   `@astryxdesign/react-native` and import components and types from it
-   (`spec:AST-112` FR4; proposed until that package publishes).
+3. **React Native apps** take components and types from
+   `@astryxdesign/react-native` (`spec:AST-112` FR4; proposed). Where the
+   platform type conditions and `defineNativeTheme` live is `spec:AST-112` OQ8.
 4. **Swift users** keep building the Swift package in `packages/native/apple`.
-   Where that package lives after the deprecation is OQ1; its generated files
-   stay committed (INV5) wherever it lives.
+   Where the Swift binding lives after the deprecation is `spec:AST-112` OQ8;
+   its generated files stay committed (INV5) wherever it lives.
 5. **Contract authors** edit the definitions in `packages/contracts` and
    regenerate (proposed).
 
@@ -168,20 +166,13 @@ target is a change to this record (INV6).
 
 ## Open questions
 
-- **OQ1 — Where do the Swift package, the logic core, and its host live?**
-  (`human-design`) Options: a private workspace package for Apple platforms
-  that the React Native package vendors when it packs (`spec:AST-112` OQ3);
-  the platform layer of the React Native package; or a SwiftPM package
-  published from the repository.
-- **OQ2 — Do component records decide which props are core?** (`human-api`)
+- **OQ1 — Do component records decide which props are core?** (`human-api`)
   Options: each component record states, per prop, core or the platforms that
   honor it, with the reason, and the contracts are checked against it; or the
   contracts alone hold the split.
-- **OQ3 — Does native intent move into the theme definition?** (`human-api`)
-  Options: a `native` member of `defineTheme`, experimental under
-  `spec:AST-017` FR21; or `defineNativeTheme` kept in each JavaScript native
-  platform package, reading its vocabulary from the contracts.
-- The source form the contracts are generated from is `spec:AST-112` OQ2.
+- Where `@astryxdesign/native`'s Swift binding, `defineNativeTheme`, and the
+  platform type conditions live after the deprecation is `spec:AST-112` OQ8.
+  The source form the contracts are generated from is `spec:AST-112` OQ2.
 
 ## Verification
 
