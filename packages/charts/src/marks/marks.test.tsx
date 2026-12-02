@@ -4,7 +4,8 @@
  * @file marks/marks.test.tsx
  * @input Uses vitest, @testing-library/react, Chart, all mark factories
  * @output Functional tests for the mark renderers — SVG shape output per mark
- *         type, missing-value gap handling, and GL marks degrading safely when
+ *         type, the formatValue option, missing-value gap handling, and GL
+ *         marks degrading safely when
  *         WebGL is unavailable (jsdom has no canvas contexts)
  * @position Colocated test for the marks/ directory (issue #4295 viz coverage)
  */
@@ -21,19 +22,22 @@ import {
 } from 'vitest';
 import {render, act, screen} from '@testing-library/react';
 import {Chart} from '../Chart';
-import {bar} from './bar';
-import {line} from './line';
-import {dot} from './dot';
-import {area} from './area';
-import {band} from './band';
-import {candlestick} from './candlestick';
-import {errorBar} from './errorBar';
-import {referenceLine} from './referenceLine';
-import {dotGL} from './dotGL';
-import {dotGLInteractive} from './dotGLInteractive';
-import {heatmapGL} from './heatmapGL';
-import {streamGL, type StreamGLHandle} from './streamGL';
-import type {SeriesDef} from '../types';
+import {bar, type BarOptions} from './bar';
+import {line, type LineOptions} from './line';
+import {dot, type DotOptions} from './dot';
+import {area, type AreaOptions} from './area';
+import {band, type BandOptions} from './band';
+import {candlestick, type CandlestickOptions} from './candlestick';
+import {errorBar, type ErrorBarOptions} from './errorBar';
+import {referenceLine, type ReferenceLineOptions} from './referenceLine';
+import {dotGL, type DotGLOptions} from './dotGL';
+import {
+  dotGLInteractive,
+  type DotGLInteractiveOptions,
+} from './dotGLInteractive';
+import {heatmapGL, type HeatmapGLOptions} from './heatmapGL';
+import {streamGL, type StreamGLHandle, type StreamGLOptions} from './streamGL';
+import type {ChartValueFormat, SeriesDef} from '../types';
 
 const DATA = [
   {m: 'A', v: 4},
@@ -99,6 +103,63 @@ function renderMarks(
   const plot = utils.container.querySelector('g[clip-path]')!;
   return {...utils, plot};
 }
+
+describe('formatValue option', () => {
+  const format: ChartValueFormat = value => `#${String(value)}`;
+
+  it.each([
+    ['bar', () => bar('v', {formatValue: format}), () => bar('v')],
+    ['line', () => line('v', {formatValue: format}), () => line('v')],
+    ['area', () => area('v', {formatValue: format}), () => area('v')],
+    ['dot', () => dot('v', {formatValue: format}), () => dot('v')],
+    [
+      'candlestick',
+      () =>
+        candlestick({
+          open: 'o',
+          high: 'h',
+          low: 'l',
+          close: 'c',
+          formatValue: format,
+        }),
+      () => candlestick({open: 'o', high: 'h', low: 'l', close: 'c'}),
+    ],
+  ])(
+    '%s carries the format on its series definition',
+    (_name, withFormat, without) => {
+      expect(withFormat().formatValue).toBe(format);
+      expect(without().formatValue).toBeUndefined();
+    },
+  );
+
+  it('types the option on the primary SVG marks and on SeriesDef only', () => {
+    expectTypeOf<BarOptions['formatValue']>().toEqualTypeOf<
+      ChartValueFormat | undefined
+    >();
+    expectTypeOf<LineOptions['formatValue']>().toEqualTypeOf<
+      ChartValueFormat | undefined
+    >();
+    expectTypeOf<AreaOptions['formatValue']>().toEqualTypeOf<
+      ChartValueFormat | undefined
+    >();
+    expectTypeOf<DotOptions['formatValue']>().toEqualTypeOf<
+      ChartValueFormat | undefined
+    >();
+    expectTypeOf<CandlestickOptions['formatValue']>().toEqualTypeOf<
+      ChartValueFormat | undefined
+    >();
+    expectTypeOf<SeriesDef['formatValue']>().toEqualTypeOf<
+      ChartValueFormat | undefined
+    >();
+    expectTypeOf<BandOptions>().not.toHaveProperty('formatValue');
+    expectTypeOf<ErrorBarOptions>().not.toHaveProperty('formatValue');
+    expectTypeOf<ReferenceLineOptions>().not.toHaveProperty('formatValue');
+    expectTypeOf<DotGLOptions>().not.toHaveProperty('formatValue');
+    expectTypeOf<DotGLInteractiveOptions>().not.toHaveProperty('formatValue');
+    expectTypeOf<HeatmapGLOptions>().not.toHaveProperty('formatValue');
+    expectTypeOf<StreamGLOptions>().not.toHaveProperty('formatValue');
+  });
+});
 
 describe('bar', () => {
   it('renders one top-rounded path per datum in the configured color', () => {

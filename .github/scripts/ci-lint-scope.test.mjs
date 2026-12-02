@@ -6,12 +6,14 @@
  * lint.yml classifies a pull request's files with the trusted classifier from
  * the base branch and skips full ESLint for a spec-only or docsite-only change;
  * a tooling-only change still runs it (spec:AST-030 FR8). The docs lane lints
- * only the docsite files that the change adds, changes or renames. Its checkout was
+ * and format-checks only the docsite files that the change adds, changes or
+ * renames. Its checkout was
  * depth 1, where the merge commit never reaches its merge base with the base
  * branch, so the classifier was never fed and every pull request ran full lint.
  * These cases run the real step script
  * and the real classifier with real git, checked out the way the workflow
- * checks out.
+ * checks out. They also pin the heap that the Lint job and the root lint
+ * scripts give ESLint.
  */
 
 import {execFileSync, spawnSync} from 'node:child_process';
@@ -212,6 +214,24 @@ describe('required lint routing', () => {
     ).toBe(eslint.env.NODE_OPTIONS);
   });
 
+  it("gives the root lint scripts the Lint job's heap, as a node flag", () => {
+    // A local `pnpm lint` has no workflow env, so the script itself names the
+    // heap. A shell `NODE_OPTIONS=` prefix would not run on Windows.
+    const heap = steps
+      .find(step => step.name === 'Run ESLint')
+      .env.NODE_OPTIONS.match(/--max-old-space-size=(\d+)/)[1];
+    const {scripts} = JSON.parse(
+      fs.readFileSync(path.join(root, 'package.json'), 'utf8'),
+    );
+    for (const name of ['lint', 'lint:strict']) {
+      const script = scripts[name];
+      // The heap goes to the Node process that runs ESLint, as a flag.
+      expect(script).toMatch(/\bnode --max-old-space-size=\d+ \S*eslint\S*/);
+      expect(script.match(/--max-old-space-size=(\d+)/)?.[1]).toBe(heap);
+      expect(script).not.toContain('NODE_OPTIONS=');
+    }
+  });
+
   it('checks the comment-provenance baseline in full lint, and a baseline-only change runs it', () => {
     const check = steps.find(
       step => step.name === 'Check the comment-provenance baseline',
@@ -409,16 +429,23 @@ describe('formatting of changed files', () => {
     )[1];
 
   /**
-   * Runs the step on a spec-only change, in a checkout with no installed
-   * dependencies, as the spec lane has. A stand-in `npm` records what the step
-   * installs and links the repository's own Prettier in its place.
-   * @param {string} spec the changed record's text
-   * @param {{file?: string, npmFails?: boolean}} [options] the changed file,
-   *   and whether the stand-in npm fails as a failed download does
+   * Runs the step on a one-file change. By default the checkout has no
+   * installed dependencies, as the spec lane has: a stand-in `npm` records
+   * what the step installs and links the repository's own Prettier in its
+   * place. With `installed`, the checkout has that Prettier installed, as the
+   * docs lane has after setup.
+   * @param {string} text the changed file's text
+   * @param {{file?: string, npmFails?: boolean, installed?: boolean}} [options]
+   *   the changed file, whether the stand-in npm fails as a failed download
+   *   does, and whether Prettier is installed
    */
-  function checkSpecOnly(
-    spec,
-    {file = 'docs/specs/AST-999-example/spec.md', npmFails = false} = {},
+  function runFormatStep(
+    text,
+    {
+      file = 'docs/specs/AST-999-example/spec.md',
+      npmFails = false,
+      installed = false,
+    } = {},
   ) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lint-format-'));
     scratch.push(dir);
@@ -432,9 +459,18 @@ describe('formatting of changed files', () => {
     git(workspace, 'init', '-q');
     git(workspace, 'add', '-A');
     git(workspace, 'commit', '-q', '-m', 'base');
-    write(workspace, file, spec);
+    write(workspace, file, text);
     git(workspace, 'add', '-A');
     git(workspace, 'commit', '-q', '-m', 'the pull request');
+    if (installed) {
+      const modules = path.join(workspace, 'node_modules');
+      fs.mkdirSync(path.join(modules, '.bin'), {recursive: true});
+      fs.symlinkSync(prettierPackage, path.join(modules, 'prettier'));
+      fs.symlinkSync(
+        '../prettier/bin/prettier.cjs',
+        path.join(modules, '.bin/prettier'),
+      );
+    }
     const bin = path.join(dir, 'bin');
     write(
       bin,
@@ -470,13 +506,52 @@ describe('formatting of changed files', () => {
     return {...result, npmArgs};
   }
 
-  it('runs for a spec-only pull request, and still skips the docs lane', () => {
-    expect(format.if).toContain("steps.scope.outputs.docsite_only != 'true'");
-    expect(format.if).not.toContain('spec_only');
+  it('runs on every pull-request lane, the docs and spec lanes included', () => {
+    expect(format.if).toBe("github.event_name == 'pull_request'");
+  });
+
+  it('finds the installed Prettier on the docs lane, because setup installs dependencies before the step', () => {
+    const setup = steps.find(step => step.uses === './.github/actions/setup');
+    const action = yaml.parse(
+      fs.readFileSync(
+        path.join(root, '.github/actions/setup/action.yml'),
+        'utf8',
+      ),
+    );
+    // Only a spec-only change skips setup, and setup installs unless the
+    // workflow turns `install` off. Without that install, the docs lane would
+    // fetch Prettier on every run, as a spec-only change does. A docs-only
+    // change (spec_only is true for it) also installs, for the repository
+    // guardrails.
+    expect(setup.if).toBe(
+      "steps.scope.outputs.spec_only != 'true' || (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.docs_only == 'true')",
+    );
+    expect(setup.with?.install ?? action.inputs.install.default).toBe('true');
+    expect(steps.indexOf(setup)).toBeLessThan(steps.indexOf(format));
+  });
+
+  it('fails a docsite-only pull request whose file Prettier would reformat, with the installed Prettier', () => {
+    const result = runFormatStep('export const a   =  1\n', {
+      file: 'apps/docsite/src/FormatLaneFixture.tsx',
+      installed: true,
+    });
+    expect(result.status, result.stdout + result.stderr).toBe(1);
+    expect(result.stdout).toContain('apps/docsite/src/FormatLaneFixture.tsx');
+    expect(result.npmArgs).toBe('');
+  });
+
+  it('passes a docsite-only pull request whose file is formatted', () => {
+    const result = runFormatStep('export const a = 1;\n', {
+      file: 'apps/docsite/src/FormatLaneFixture.tsx',
+      installed: true,
+    });
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    expect(result.stdout).toContain('Every changed file is formatted.');
+    expect(result.npmArgs).toBe('');
   });
 
   it('fails a spec-only pull request whose record Prettier would reformat', () => {
-    const result = checkSpecOnly(
+    const result = runFormatStep(
       '# Example\n\n| a | b |\n|---|---|\n| a longer cell | x |\n',
     );
     expect(result.status, result.stdout + result.stderr).toBe(1);
@@ -485,13 +560,13 @@ describe('formatting of changed files', () => {
   });
 
   it('passes a spec-only pull request whose record is formatted', () => {
-    const result = checkSpecOnly('# Example\n\nA formatted record.\n');
+    const result = runFormatStep('# Example\n\nA formatted record.\n');
     expect(result.status, result.stdout + result.stderr).toBe(0);
     expect(result.stdout).toContain('Every changed file is formatted.');
   });
 
   it('installs nothing when no TypeScript or Markdown file changed', () => {
-    const result = checkSpecOnly('{"a": 1}\n', {
+    const result = runFormatStep('{"a": 1}\n', {
       file: 'scripts/vitest-node-durations.json',
     });
     expect(result.status, result.stdout + result.stderr).toBe(0);
@@ -500,7 +575,7 @@ describe('formatting of changed files', () => {
   });
 
   it('names a failed Prettier install with an error annotation', () => {
-    const result = checkSpecOnly('# Example\n\nA formatted record.\n', {
+    const result = runFormatStep('# Example\n\nA formatted record.\n', {
       npmFails: true,
     });
     expect(result.status).toBe(1);

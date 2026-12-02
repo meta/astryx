@@ -1034,3 +1034,41 @@ export const CollapsedHeaderMenu: Story = {
     </SideNav>
   ),
 };
+
+/**
+ * The three row sizes side by side: `sm`, `md` and `lg` change a row's
+ * minimum height and its padding.
+ */
+export const ItemSizes: Story = {
+  name: 'Item Sizes',
+  render: () => (
+    <SideNav
+      header={
+        <SideNavHeading
+          icon={<NavIcon icon={<CubeIcon style={{width: 16, height: 16}} />} />}
+          heading="My App"
+        />
+      }>
+      <SideNavSection title="Sizes">
+        <SideNavItem
+          label="Small row"
+          icon={HomeIcon}
+          href="/small"
+          size="sm"
+        />
+        <SideNavItem
+          label="Medium row"
+          icon={FolderIcon}
+          href="/medium"
+          size="md"
+        />
+        <SideNavItem
+          label="Large row"
+          icon={ChartBarIcon}
+          href="/large"
+          size="lg"
+        />
+      </SideNavSection>
+    </SideNav>
+  ),
+};
