@@ -29,7 +29,7 @@ import {InternationalizationProvider} from '@astryxdesign/core/i18n';
 import {CommentComposer, CommentComposerBase} from './CommentComposer';
 import type {CommentEmojiPickerRenderProps} from './types';
 
-function renderEmojiPicker({onSelect}: CommentEmojiPickerRenderProps) {
+function renderStandInPicker({onSelect}: CommentEmojiPickerRenderProps) {
   return (
     <button type="button" onClick={() => onSelect('🎉')}>
       Party popper
@@ -212,7 +212,7 @@ describe('CommentComposer', () => {
         value="Draft"
         onChange={() => {}}
         onSubmit={onSubmit}
-        emojiPicker={renderEmojiPicker}
+        renderEmojiPicker={renderStandInPicker}
         isSubmitting
       />,
     );
@@ -246,7 +246,7 @@ describe('CommentComposer', () => {
             value={value}
             onChange={setValue}
             onSubmit={() => {}}
-            emojiPicker={renderEmojiPicker}
+            renderEmojiPicker={renderStandInPicker}
           />
         </>
       );
@@ -265,6 +265,37 @@ describe('CommentComposer', () => {
     expect(
       screen.getByRole('textbox', {name: 'Write a comment…'}),
     ).toHaveFocus();
+  });
+
+  it('renders a picker component that calls hooks', async () => {
+    function HookPicker({onSelect}: CommentEmojiPickerRenderProps) {
+      const [emoji] = useState('🚀');
+      return (
+        <button type="button" onClick={() => onSelect(emoji)}>
+          Rocket
+        </button>
+      );
+    }
+    function Host() {
+      const [value, setValue] = useState('Ship it');
+      return (
+        <>
+          <output data-testid="draft">{value}</output>
+          <CommentComposer
+            value={value}
+            onChange={setValue}
+            onSubmit={() => {}}
+            renderEmojiPicker={HookPicker}
+          />
+        </>
+      );
+    }
+    render(<Host />);
+    fireEvent.click(screen.getByRole('button', {name: 'Add emoji'}));
+    await settle();
+    fireEvent.click(screen.getByRole('button', {name: 'Rocket', hidden: true}));
+    await settle();
+    expect(screen.getByTestId('draft').textContent).toBe('Ship it 🚀');
   });
 
   it('ends the upload busy state when onActionPendingChange is a new function each render', async () => {
@@ -547,7 +578,7 @@ describe('CommentComposer', () => {
     expect(onAnchorDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves the emoji button out without emojiPicker, and adds controls', () => {
+  it('leaves the emoji button out without renderEmojiPicker, and adds controls', () => {
     render(
       <CommentComposer
         value=""

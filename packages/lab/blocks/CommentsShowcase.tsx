@@ -315,7 +315,7 @@ export default function CommentsShowcase() {
         selectedThreadId={selectedThreadId}
         onSelectedThreadChange={setSelectedThreadId}
         density="compact"
-        emojiPicker={({onSelect}) => <EmojiPicker onSelect={onSelect} />}
+        renderEmojiPicker={({onSelect}) => <EmojiPicker onSelect={onSelect} />}
         hasOlderComments={hasOlderComments}
         onLoadOlder={() => {
           setComments(current => [

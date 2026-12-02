@@ -34,7 +34,7 @@ import type {
 const VIEWER: CommentUser = {id: 'avery', name: 'Avery Kim'};
 const OTHER: CommentUser = {id: 'maya', name: 'Maya Chen'};
 
-function renderEmojiPicker({onSelect}: CommentEmojiPickerRenderProps) {
+function renderStandInPicker({onSelect}: CommentEmojiPickerRenderProps) {
   return (
     <button type="button" onClick={() => onSelect('🎉')}>
       Party popper
@@ -577,7 +577,7 @@ describe('CommentThread dismissal', () => {
   });
 
   it('leaves an outside press to an open emoji picker above the thread', async () => {
-    const {onDismiss} = renderThread({emojiPicker: renderEmojiPicker});
+    const {onDismiss} = renderThread({renderEmojiPicker: renderStandInPicker});
     await settle();
     typeDraft(await openReply(), 'Draft');
     fireEvent.click(screen.getByRole('button', {name: 'Add emoji'}));
@@ -609,7 +609,7 @@ describe('CommentThread dismissal', () => {
   });
 
   it('closes an open emoji picker on Escape before the thread', async () => {
-    const {onDismiss} = renderThread({emojiPicker: renderEmojiPicker});
+    const {onDismiss} = renderThread({renderEmojiPicker: renderStandInPicker});
     await settle();
     await openReply();
     const emoji = screen.getByRole('button', {name: 'Add emoji'});

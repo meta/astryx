@@ -86,6 +86,17 @@ const COMPOSER_RADIUS_STYLE: CSSProperties & Record<`--${string}`, string> = {
   '--_chat-composer-radius': radiusVars['--radius-container'],
 };
 
+/* Its own component, so the hooks of a picker component run in their own
+   fiber, not in the composer's render. */
+function EmojiPickerSlot({
+  render,
+  onSelect,
+}: CommentEmojiPickerRenderProps & {
+  render: (props: CommentEmojiPickerRenderProps) => ReactNode;
+}) {
+  return render({onSelect});
+}
+
 /* Any picker gets this width and no padding. The Popover clamps the width to
    the room beside its trigger, and the picker fills whatever it gets. */
 const PICKER_WIDTH = `calc(${spacingVars['--spacing-8']} * 11)`;
@@ -203,7 +214,7 @@ export interface CommentComposerBaseProps {
     readonly CommentUploadedImage[] | Promise<readonly CommentUploadedImage[]>;
   triggers: readonly ChatComposerTrigger[];
   agentCommands: readonly CommentAgentCommand[];
-  emojiPicker?: (props: CommentEmojiPickerRenderProps) => ReactNode;
+  renderEmojiPicker?: (props: CommentEmojiPickerRenderProps) => ReactNode;
   controls?: ReactNode;
   /** Focuses the input whenever it changes, e.g. when Reply opens it. */
   focusKey?: string;
@@ -222,7 +233,7 @@ export function CommentComposerBase({
   contextLabel,
   controls,
   error,
-  emojiPicker,
+  renderEmojiPicker,
   focusKey,
   highlightColor,
   isSubmitting,
@@ -515,7 +526,7 @@ export function CommentComposerBase({
                   />
                 </>
               )}
-              {emojiPicker != null && (
+              {renderEmojiPicker != null && (
                 <Popover
                   isOpen={isPickerOpen}
                   onOpenChange={setIsPickerOpen}
@@ -529,17 +540,18 @@ export function CommentComposerBase({
                   // edge to edge.
                   padding={0}
                   content={
-                    isPickerOpen
-                      ? emojiPicker({
-                          onSelect: emoji => {
-                            onChange(
-                              appendDraftInline(latestValueRef.current, emoji),
-                            );
-                            setIsPickerOpen(false);
-                            inputRef.current?.focus();
-                          },
-                        })
-                      : null
+                    isPickerOpen ? (
+                      <EmojiPickerSlot
+                        render={renderEmojiPicker}
+                        onSelect={emoji => {
+                          onChange(
+                            appendDraftInline(latestValueRef.current, emoji),
+                          );
+                          setIsPickerOpen(false);
+                          inputRef.current?.focus();
+                        }}
+                      />
+                    ) : null
                   }>
                   {triggerProps => (
                     <IconButton
@@ -685,7 +697,7 @@ export interface CommentComposerProps extends Omit<
    * picker. Without it, there is no emoji button. The picker fills a
    * fixed-width panel with no padding, so it brings its own.
    */
-  emojiPicker?: (props: CommentEmojiPickerRenderProps) => ReactNode;
+  renderEmojiPicker?: (props: CommentEmojiPickerRenderProps) => ReactNode;
   /**
    * Product-owned controls after the attach and emoji buttons, such as a
    * choice the host reads when the comment posts. Keep it to one short
@@ -719,7 +731,7 @@ export function CommentComposer({
   onUploadImages,
   triggers = NO_TRIGGERS,
   agentCommands = NO_AGENT_COMMANDS,
-  emojiPicker,
+  renderEmojiPicker,
   controls,
   ref,
   ...rootProps
@@ -742,7 +754,7 @@ export function CommentComposer({
       onUploadImages={onUploadImages}
       triggers={triggers}
       agentCommands={agentCommands}
-      emojiPicker={emojiPicker}
+      renderEmojiPicker={renderEmojiPicker}
       controls={controls}
       rootRef={ref}
       rootProps={rootProps}

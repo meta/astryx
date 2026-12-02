@@ -86,7 +86,7 @@ export const docs = {
         name: 'Composer',
         required: false,
         description:
-          'A two-row CommentComposer docked at the bottom (or top): the input above Post and any attach and emoji buttons that `onUploadImages` and `emojiPicker` turn on.',
+          'A two-row CommentComposer docked at the bottom (or top): the input above Post and any attach and emoji buttons that `onUploadImages` and `renderEmojiPicker` turn on.',
       },
     ],
     bestPractices: [
@@ -440,7 +440,7 @@ export const docs = {
             'Seeds a reply to a reply with a mention of its author in your mention format.',
         },
         {
-          name: 'emojiPicker',
+          name: 'renderEmojiPicker',
           type: '(props: {onSelect: (emoji: string) => void}) => ReactNode',
           description:
             'Renders the emoji picker that composers open from their Add emoji button; pass `onSelect` to it. Without it, composers show no emoji button. The picker fills a fixed-width panel with no padding, so it brings its own.',
@@ -568,7 +568,7 @@ export default function Example() {
         comments={comments}
         currentUser={viewer}
         density="compact"
-        emojiPicker={({onSelect}) => <EmojiPicker onSelect={onSelect} />}
+        renderEmojiPicker={({onSelect}) => <EmojiPicker onSelect={onSelect} />}
         onSubmit={post}
       />
     </VStack>
