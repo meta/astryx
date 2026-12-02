@@ -48,6 +48,12 @@ const modalLayeringTheme = defineTheme({
   tokens: {'--color-accent': '#7c3aed'},
 });
 
+/**
+ * These examples show the chart's grouped tooltip, which lists the values at
+ * the x position nearest the pointer: the default card, a custom card body, and
+ * the hover indicator and hover dot options. Turn it on with the `tooltip` prop
+ * of `Chart`.
+ */
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Chrome/Tooltip',
   component: Chart,
