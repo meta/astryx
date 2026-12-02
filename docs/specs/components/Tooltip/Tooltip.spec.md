@@ -118,11 +118,6 @@ Consumer migration instructions belong in consumer docs and release notes.
   its own show and hide timers, without the recognizer's intent group that
   shows the next trigger at once. `architecture:interaction-modality` INV11 has
   `useTooltip` take its hover timing from the shared hover recognizer.
-- **Content contrast before the side module loads.** A tooltip already open
-  when the page loads, in a theme whose inverted surface matches the scheme,
-  can show its content on the unmeasured side until the after-paint module
-  arrives. Token-colored content such as `Text` then takes the surface's own
-  color, below `spec:AST-020` FR1.
 - **A changed trigger loses its wiring.** The Tooltip wires its element
   child or `anchorRef` target when it mounts. A replaced element child or
   `anchorRef` target gets no `aria-describedby` and no hover or focus opening
@@ -258,7 +253,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Anatomy or state | Design requirement                                                                                                                                                                                                                                                                                                                                                                                   | Representation authority       | Hierarchy role | Component contract |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | -------------- | ------------------ |
 | Tooltip surface  | Presents the current painted overlay surface, in the theme's inverted surface color (`--color-background-inverted`, the surface Toast paints) with the page surface color (`--color-background-surface`) as its text. The layer is always a scroll container (`overflow-y: auto`), so `position: sticky` and `scroll(nearest)` timelines inside its content resolve against the layer, not the page. | Current source and public docs | Supporting     | FR1                |
-| Tooltip text     | Presents supplied content within the owned surface. The content reads the tokens of the media side whose text reads on the surface; inherited text keeps the `tooltip` surface's color (`theme-application` INV8).                                                                                                                                                                                   | Current source and public docs | Prominent      | FR1                |
+| Tooltip text     | Presents supplied content within the owned surface. The content reads the tokens of the media side whose text reads on the surface, and the surface's text color before that side is measured; inherited text keeps the `tooltip` surface's color (`theme-application` INV8).                                                                                                                        | Current source and public docs | Prominent      | FR1                |
 
 The trigger is caller-owned and outside this anatomy. The current implementation
 has no arrow element.

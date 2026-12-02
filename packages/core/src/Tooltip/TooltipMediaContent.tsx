@@ -13,9 +13,7 @@
  *   tooltips adds little code to its first load.
  */
 
-import {use, useEffect, useState, type ReactNode, type RefObject} from 'react';
-import {useMediaQuery} from '../hooks/useMediaQuery';
-import {ThemeContext} from '../theme/useTheme';
+import {useEffect, useState, type ReactNode, type RefObject} from 'react';
 import {createModuleLoader} from '../utils/moduleLoader';
 import {TooltipMediaTokens} from './TooltipMediaTokens';
 
@@ -73,10 +71,9 @@ function useMediaSideModule(): MediaSideModule | null {
  * text keeps the `tooltip` surface's color, and a MediaTheme inside the
  * content sets its own side for what it holds.
  *
- * Until the side module loads, the side is the one opposite the Theme's
- * forced mode, else the reader's preferred scheme, as an inverted surface
- * usually is. A tooltip that shows before the page's after-paint preload
- * lands starts the load itself.
+ * Until a side is measured, text and icon tokens take the surface's own text
+ * color, which reads on the surface in every theme. A tooltip that shows
+ * before the page's after-paint preload lands starts the load itself.
  */
 export function TooltipMediaContent({
   surfaceRef,
@@ -87,26 +84,13 @@ export function TooltipMediaContent({
   isShown: boolean;
   children: ReactNode;
 }): ReactNode {
-  // The scheme before the side module loads: a forced mode, else the
-  // reader's preference. The side module reads the page's own scheme too.
-  // Reading it here would add the root-scheme watcher to every page's first
-  // load.
-  const themeMode = use(ThemeContext)?.mode ?? 'system';
-  const prefersDark = useMediaQuery('(prefers-color-scheme: dark)');
-  const scheme =
-    themeMode === 'light' || themeMode === 'dark'
-      ? themeMode
-      : prefersDark
-        ? 'dark'
-        : 'light';
-  const fallback = scheme === 'dark' ? 'light' : 'dark';
   const loaded = useMediaSideModule();
   if (loaded == null) {
-    return <TooltipMediaTokens mode={fallback}>{children}</TooltipMediaTokens>;
+    return <TooltipMediaTokens mode="surface">{children}</TooltipMediaTokens>;
   }
   const {TooltipMediaSide} = loaded;
   return (
-    <TooltipMediaSide surfaceRef={surfaceRef} isShown={isShown} scheme={scheme}>
+    <TooltipMediaSide surfaceRef={surfaceRef} isShown={isShown}>
       {children}
     </TooltipMediaSide>
   );

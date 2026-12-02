@@ -2,17 +2,17 @@
 
 /**
  * @file Tooltip.mediaTheme.test.tsx
- * @input Tooltip with `Text` content under themes whose inverted surface is
- *   dark or light, in either color mode
- * @output Proves that the supplied content renders with a media side, so
- *   token-colored content such as `Text` does not take the surface's own
- *   color. jsdom paints no surface, so these cases read the side before a
- *   measurement, with the side module loaded; the Chromium contrast spec
- *   measures every shipped theme
+ * @input Tooltip with `Text` content, with its side module loaded, under
+ *   light, dark and system Themes and with no Theme
+ * @output Proves that before a measurement the content takes no media side,
+ *   so its text and icon tokens take the surface's own text color, and that a
+ *   MediaTheme inside the content keeps its own side. jsdom paints no
+ *   surface, so it never measures; the Chromium contrast spec measures every
+ *   shipped theme, before and after the side module loads
  * @position Unit test for the tooltip content's media context
  */
 
-import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
+import {beforeAll, describe, expect, it} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import {Theme, defineTheme} from '../theme';
 import {Text} from '../Text/Text';
@@ -20,60 +20,22 @@ import {MediaTheme} from '../theme/MediaTheme';
 import {Tooltip} from './Tooltip';
 import {preloadTooltipMediaSide} from './TooltipMediaContent';
 
-/** A theme whose inverted surface is `surface` in both modes. */
-const withSurface = (surface: string) => ({
+const theme = {
   ...defineTheme({
-    name: `tooltip-surface-${surface.replace(/[^a-z0-9]+/gi, '-')}`,
-    tokens: {
-      '--color-background-inverted': [surface, surface],
-      '--color-on-dark': ['#ffffff', '#ffffff'],
-      '--color-on-light': ['#111111', '#111111'],
-    },
+    name: 'tooltip-media-loaded',
+    tokens: {'--color-background-inverted': ['#0a1317', '#f4f0e8']},
   }),
   __built: true as const,
-});
-
-/** A theme whose inverted surface is `light` on a light page, else `dark`. */
-const withSurfaces = (light: string, dark: string) => ({
-  ...defineTheme({
-    name: `tooltip-surfaces-${light}-${dark}`.replace(/[^a-z0-9-]+/gi, '-'),
-    tokens: {
-      '--color-background-inverted': [light, dark],
-      '--color-on-dark': ['#ffffff', '#ffffff'],
-      '--color-on-light': ['#111111', '#111111'],
-    },
-  }),
-  __built: true as const,
-});
-
-/** The reader prefers a dark scheme. */
-const preferDark = () => {
-  vi.stubGlobal(
-    'matchMedia',
-    vi.fn((query: string) => ({
-      matches: query.includes('prefers-color-scheme: dark'),
-      media: query,
-      onchange: null,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })),
-  );
 };
 
-const mediaOfContent = (
-  theme: ReturnType<typeof withSurface> | null,
-  mode: 'light' | 'dark' | 'system',
-) => {
+const mediaOfContent = (mode: 'light' | 'dark' | 'system' | null) => {
   const tooltip = (
     <Tooltip content={<Text type="body">Content text</Text>} isDefaultOpen>
       <button type="button">Trigger</button>
     </Tooltip>
   );
   render(
-    theme == null ? (
+    mode == null ? (
       tooltip
     ) : (
       <Theme theme={theme} mode={mode}>
@@ -81,50 +43,23 @@ const mediaOfContent = (
       </Theme>
     ),
   );
-  return screen
-    .getByText('Content text')
-    .closest('[data-astryx-media]')
-    ?.getAttribute('data-astryx-media');
+  return screen.getByText('Content text').closest('[data-astryx-media]');
 };
 
-describe('Tooltip content media context', () => {
+describe('Tooltip content media context, side module loaded', () => {
   beforeAll(async () => {
     await preloadTooltipMediaSide();
   });
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it('a dark inverted surface gives Text content light text in a light page', () => {
-    expect(mediaOfContent(withSurface('#0a1317'), 'light')).toBe('dark');
-  });
-
-  it('a light inverted surface gives Text content dark text', () => {
-    expect(mediaOfContent(withSurface('#f4f0e8'), 'dark')).toBe('light');
-  });
-
-  it('an inverted surface the side rule cannot read takes the side opposite the color mode', () => {
-    expect(mediaOfContent(withSurface('rgb(10 19 23 / 50%)'), 'light')).toBe(
-      'dark',
-    );
-  });
-
-  it('a system Theme on a dark scheme gives Text content light text', () => {
-    preferDark();
-    expect(mediaOfContent(withSurfaces('#0a1317', '#f4f0e8'), 'system')).toBe(
-      'light',
-    );
-  });
-
-  it('with no Theme on a dark preference, Text content takes light text', () => {
-    preferDark();
-    expect(mediaOfContent(null, 'system')).toBe('light');
-  });
+  for (const mode of ['light', 'dark', 'system', null] as const) {
+    it(`before a measurement, Text content takes no media side (${mode ?? 'no Theme'})`, () => {
+      expect(mediaOfContent(mode)).toBeNull();
+    });
+  }
 
   it('content that holds a MediaTheme keeps its own side for what it holds', () => {
     render(
-      <Theme theme={withSurface('#0a1317')} mode="light">
+      <Theme theme={theme} mode="light">
         <Tooltip
           content={
             <MediaTheme mode="light">
@@ -136,8 +71,9 @@ describe('Tooltip content media context', () => {
         </Tooltip>
       </Theme>,
     );
-    const text = screen.getByText('Own context');
-    const media = text.closest('[data-astryx-media]');
+    const media = screen
+      .getByText('Own context')
+      .closest('[data-astryx-media]');
     expect(media?.getAttribute('data-astryx-media')).toBe('light');
   });
 });

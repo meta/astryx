@@ -4,8 +4,7 @@
 
 /**
  * @file tooltipSurfaceSide.tsx
- * @input The tooltip's surface element, whether it shows, the page's scheme,
- *   and the content
+ * @input The tooltip's surface element, whether it shows, and the content
  * @output Exports `TooltipMediaSide`: the content with the tokens of the media
  *   side that reads on the tooltip surface
  * @position Internal to Tooltip. The page's tooltips load this module after
@@ -33,26 +32,20 @@ const pickTooltipSide: MediaSidePicker = (
 /**
  * The content with the media side that reads on the tooltip surface. When
  * the tooltip shows, the side is measured on its surface in a layout Effect,
- * so the shown frame paints with it. Before a measurement, the side is the
- * one opposite `scheme`.
+ * so the shown frame paints with it. Before a measurement, text and icon
+ * tokens take the surface's own text color.
  */
 export function TooltipMediaSide({
   surfaceRef,
   isShown,
-  scheme,
   children,
 }: {
   surfaceRef: RefObject<HTMLElement | null>;
   isShown: boolean;
-  scheme: 'dark' | 'light';
   children: ReactNode;
 }): ReactNode {
   const measured = useSurfaceMediaMode(surfaceRef, isShown, pickTooltipSide);
   const side =
-    measured === 'dark' || measured === 'light'
-      ? measured
-      : scheme === 'dark'
-        ? 'light'
-        : 'dark';
+    measured === 'dark' || measured === 'light' ? measured : 'surface';
   return <TooltipMediaTokens mode={side}>{children}</TooltipMediaTokens>;
 }

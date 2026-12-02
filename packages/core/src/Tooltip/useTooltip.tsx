@@ -1089,10 +1089,13 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
 
   // Syncs with the module loader: the page's tooltips load their content's
   // media side after the first paint, with no input starting it, so a first
-  // show reads the theme's side.
+  // show is measured. A tooltip that is turned off loads nothing.
   useEffect(() => {
+    if (!isEnabled) {
+      return;
+    }
     preloadTooltipMediaSide().catch(() => {});
-  }, []);
+  }, [isEnabled]);
 
   // Show on mount when isDefaultOpen is true
   useEffect(() => {

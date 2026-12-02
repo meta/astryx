@@ -4,9 +4,8 @@
  * @file Tooltip.mediaThemeBeforeLoad.test.tsx
  * @input Tooltip with `Text` content while its media side module has not
  *   loaded, under light, dark and system Themes and with no Theme
- * @output Proves that, before the side module loads, the content takes the
- *   side opposite the scheme the page draws in, the reader's preference
- *   included
+ * @output Proves that, before the side module loads, the content takes no
+ *   media side, so its text and icon tokens take the surface's own text color
  * @position Unit test for the tooltip content's pre-load side. The side
  *   module never loads in this file.
  */
@@ -68,21 +67,12 @@ describe('Tooltip content media side before its module loads', () => {
     vi.unstubAllGlobals();
   });
 
-  it('a light Theme gives the dark side', () => {
-    expect(mediaOfContent('light')).toBe('dark');
-  });
-
-  it('a dark Theme gives the light side', () => {
-    expect(mediaOfContent('dark')).toBe('light');
-  });
-
-  it('a system Theme on a dark scheme gives the light side', () => {
-    preferDark();
-    expect(mediaOfContent('system')).toBe('light');
-  });
-
-  it('no Theme on a dark preference gives the light side', () => {
-    preferDark();
-    expect(mediaOfContent(null)).toBe('light');
-  });
+  for (const mode of ['light', 'dark', 'system', null] as const) {
+    it(`Text content takes no media side (${mode ?? 'no Theme'})`, () => {
+      if (mode === 'system' || mode == null) {
+        preferDark();
+      }
+      expect(mediaOfContent(mode)).toBeUndefined();
+    });
+  }
 });

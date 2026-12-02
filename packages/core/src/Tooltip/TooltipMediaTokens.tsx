@@ -8,35 +8,50 @@
  * @output Exports `TooltipMediaTokens`: the content with that side's tokens
  * @position Internal to Tooltip. The tooltip's own text color is a theme
  *   target, so its content takes a side's tokens but not MediaTheme's text
- *   color. It imports no theme resolver, so the wrapper adds little code.
+ *   color, and the surface's text color before a side is known. It imports
+ *   no theme resolver, so the wrapper adds little code.
  */
 
 import type {ReactElement, ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {dataAttr} from '../naming';
+import {colorVars} from '../theme/tokens.stylex';
 
 const styles = stylex.create({
   root: {
     display: 'contents',
+  },
+  // Before a side is known, the content colors take the surface's own text
+  // color, which the theme sets to read on the surface.
+  surfaceColor: {
+    [colorVars['--color-text-primary']]: 'currentColor',
+    [colorVars['--color-text-secondary']]: 'currentColor',
+    [colorVars['--color-text-accent']]: 'currentColor',
+    [colorVars['--color-icon-primary']]: 'currentColor',
+    [colorVars['--color-icon-secondary']]: 'currentColor',
+    [colorVars['--color-icon-accent']]: 'currentColor',
+    [colorVars['--color-accent']]: 'currentColor',
   },
 });
 
 /**
  * A media side's tokens without MediaTheme's text color. Children that read
  * tokens, such as `Text`, take the side's values, and inherited text keeps
- * the color of the surface around it.
+ * the color of the surface around it. With `surface`, text and icon tokens
+ * take the surface's own text color instead, for the time before a side is
+ * known.
  */
 export function TooltipMediaTokens({
   mode,
   children,
 }: {
-  mode: 'dark' | 'light' | 'off';
+  mode: 'dark' | 'light' | 'surface';
   children: ReactNode;
 }): ReactElement {
   return (
     <div
-      {...(mode === 'off' ? null : {[dataAttr('media')]: mode})}
-      {...stylex.props(styles.root)}>
+      {...(mode === 'surface' ? null : {[dataAttr('media')]: mode})}
+      {...stylex.props(styles.root, mode === 'surface' && styles.surfaceColor)}>
       {children}
     </div>
   );
