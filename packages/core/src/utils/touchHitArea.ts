@@ -90,8 +90,16 @@ function entryOf(frame: Element, x: number, y: number): Element {
  * band never swallows it. Opacity does not count: a control drawn at opacity
  * 0, such as a native input over its own drawn box, takes the tap.
  */
+/**
+ * Whether `element` is drawn but no tap reaches it: a disabled control, or one
+ * in an `inert` subtree. A tap on its box does nothing without the band.
+ */
+function isShownButUnreachable(element: Element): boolean {
+  return element.matches(':disabled') || element.closest('[inert]') != null;
+}
+
 function takesTaps(element: Element): boolean {
-  if (element.matches(':disabled') || element.closest('[inert]') != null) {
+  if (isShownButUnreachable(element)) {
     return false;
   }
   const view = element.ownerDocument.defaultView;
@@ -127,16 +135,20 @@ function takesTaps(element: Element): boolean {
 /**
  * Where a tap on `host`'s band at (x, y) goes, or null for the host: a visible
  * box under the finger, else the nearest box in empty space, of a target that
- * takes taps. It reads boxes
+ * takes taps. `NO_TARGET` when the finger is on the visible box of a control
+ * that no tap reaches, such as a disabled one: that tap does nothing, as it
+ * does without the band. It reads boxes
  * only when the finger is outside the host's, up to the host's own container
  * (what paints below, such as the page under a layer, is not beside it), in
  * one layout flush. A group that takes its members' presses asks it first.
  */
+export const NO_TARGET: unique symbol = Symbol('no target');
+
 export function targetUnderFinger(
   host: Element,
   x: number,
   y: number,
-): HTMLElement | null {
+): HTMLElement | typeof NO_TARGET | null {
   let nearestDistance = distanceTo(host.getBoundingClientRect(), x, y);
   if (nearestDistance === 0) {
     return null;
@@ -154,15 +166,19 @@ export function targetUnderFinger(
     const control = element.closest(INTERACTIVE_SELECTOR);
     const frame = control == null ? closestFieldFrame(element) : null;
     const target = control ?? (frame && entryOf(frame, x, y));
-    if (
-      target == null ||
-      isOwn(host, target) ||
-      frame?.contains(host) ||
-      !takesTaps(target)
-    ) {
+    if (target == null || isOwn(host, target) || frame?.contains(host)) {
       continue;
     }
     const shown = frame ?? shownBy(target);
+    if (!takesTaps(target)) {
+      if (
+        isShownButUnreachable(target) &&
+        distanceTo(shown.getBoundingClientRect(), x, y) === 0
+      ) {
+        return NO_TARGET;
+      }
+      continue;
+    }
     const distance = distanceTo(shown.getBoundingClientRect(), x, y);
     if (distance === 0) {
       return target as HTMLElement;
@@ -238,7 +254,9 @@ function checkTaps(host: Element, ownsDescendantTouches: boolean): () => void {
       if (target != null) {
         click.preventDefault();
         click.stopPropagation();
-        activate(target);
+        if (target !== NO_TARGET) {
+          activate(target);
+        }
       }
     };
     const stopClick = subscribeInput(view, 'click', onClick, {cancels: true});

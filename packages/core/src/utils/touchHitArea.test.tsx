@@ -619,12 +619,14 @@ describe('at a tap', () => {
   describe('beside a neighbour that no tap can reach', () => {
     /**
      * Renders the control and `neighbour` (id `b`) 4 px after it, then taps
-     * 6 px past the control, 2 px inside the neighbour's box. `prepare` runs
-     * on the neighbour before the tap.
+     * 6 px past the control, 2 px inside the neighbour's box (or, with
+     * `neighbourLeft` 132, 2 px before it). `prepare` runs on the neighbour
+     * before the tap.
      */
     function tapBeside(
       neighbour: ReactElement,
       prepare: (b: HTMLElement) => void = () => {},
+      neighbourLeft = 128,
     ) {
       const onA = vi.fn();
       render(
@@ -636,7 +638,7 @@ describe('at a tap', () => {
       const a = document.getElementById('a') as HTMLElement;
       const b = document.getElementById('b') as HTMLElement;
       a.getBoundingClientRect = () => rect(100, 100, 24, 24);
-      b.getBoundingClientRect = () => rect(128, 100, 60, 24);
+      b.getBoundingClientRect = () => rect(neighbourLeft, 100, 60, 24);
       prepare(b);
       elementsAtPoint = [a, b, screen.getByTestId('container'), document.body];
       const isGivenAway = tap(a, 130);
@@ -655,20 +657,32 @@ describe('at a tap', () => {
       expect(onA).not.toHaveBeenCalled();
     });
 
-    it('lets the control act beside a neighbour in an inert subtree', () => {
-      const {isGivenAway, onA} = tapBeside(<div inert>{link}</div>);
+    it('lets the control act in empty space nearer a disabled neighbour', () => {
+      const {isGivenAway, onA} = tapBeside(
+        <button id="b" type="button" disabled>
+          Details
+        </button>,
+        () => {},
+        132,
+      );
       expect(isGivenAway).toBe(false);
       expect(onA).toHaveBeenCalledTimes(1);
     });
 
-    it('lets the control act beside a disabled neighbour', () => {
+    it('drops a tap on a neighbour in an inert subtree', () => {
+      const {isGivenAway, onA} = tapBeside(<div inert>{link}</div>);
+      expect(isGivenAway).toBe(true);
+      expect(onA).not.toHaveBeenCalled();
+    });
+
+    it('drops a tap on a disabled neighbour, as a tap there does without the band', () => {
       const {isGivenAway, onA} = tapBeside(
         <button id="b" type="button" disabled>
           Details
         </button>,
       );
-      expect(isGivenAway).toBe(false);
-      expect(onA).toHaveBeenCalledTimes(1);
+      expect(isGivenAway).toBe(true);
+      expect(onA).not.toHaveBeenCalled();
     });
 
     it('lets the control act beside a neighbour that takes no pointer events', () => {
