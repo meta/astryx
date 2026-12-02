@@ -959,6 +959,25 @@ export const SectionEndContent: Story = {
 };
 
 /**
+ * A section header with every part: the title, a subtitle below it, and end
+ * content at the inline end.
+ */
+export const SectionSubtitle: Story = {
+  name: 'Section / Subtitle',
+  render: () => (
+    <SideNav>
+      <SideNavSection
+        title="Recent"
+        subtitle="Last 7 days"
+        endContent={<Badge label="3" />}>
+        <SideNavItem label="Atlas" icon={FolderIcon} href="/atlas" />
+        <SideNavItem label="Beacon" icon={FolderIcon} href="/beacon" />
+      </SideNavSection>
+    </SideNav>
+  ),
+};
+
+/**
  * A collapse button outside the nav, at the start of the page content. It
  * holds the same controlled `collapsible` config as the SideNav and takes its
  * own `label`. With no footer row to cascade a size, it is `md`.
