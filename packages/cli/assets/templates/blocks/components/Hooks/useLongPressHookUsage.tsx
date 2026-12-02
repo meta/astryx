@@ -166,9 +166,14 @@ export default function UseLongPressHookUsage() {
                 <Heading level={3}>Q3 launch brief.pdf</Heading>
                 {isPinned && <Badge variant="success" label="Pinned" />}
               </HStack>
-              {/* Every action without a hold. Core places the menu, below
-                  the button on a narrow card. */}
+              {/* Every action without a hold. Core places the menu below the
+                  button when there is room, above it otherwise. */}
               <DropdownMenu
+                onOpenChange={isOpen => {
+                  if (isOpen) {
+                    setMenu(null);
+                  }
+                }}
                 button={{
                   ref: actionsButtonRef,
                   label: 'Actions',
