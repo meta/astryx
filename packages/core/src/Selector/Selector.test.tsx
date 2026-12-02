@@ -17,6 +17,7 @@ import {
   beforeAll,
   beforeEach,
   afterEach,
+  onTestFinished,
 } from 'vitest';
 import {readFileSync} from 'node:fs';
 import {
@@ -585,6 +586,46 @@ describe('Selector', () => {
 
     await user.click(screen.getByRole('combobox'));
     expect(screen.getByTestId('option-badge')).toHaveTextContent('Owner');
+  });
+
+  it('keeps the option id when a SelectorOption row takes a caller id', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Role"
+        options={[
+          {value: 'admin', label: 'Admin'},
+          {value: 'viewer', label: 'Viewer'},
+        ]}
+        value={undefined}
+        onChange={() => {}}
+        renderOption={option => (
+          <SelectorOption
+            id={`caller-${option.value}`}
+            label={option.label}
+            {...({tabIndex: 0} as unknown as Record<string, never>)}
+          />
+        )}
+      />,
+    );
+
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    await user.keyboard('{ArrowDown}');
+    const options = screen.getAllByRole('option', h);
+    const active = trigger.getAttribute('aria-activedescendant');
+    // The active-descendant reference names the option element, whose id is
+    // the Selector's own; the caller's id sits on the content row inside it.
+    expect(active).not.toBeNull();
+    expect(options.map(option => option.id)).toContain(active);
+    expect(active?.startsWith('caller-')).toBe(false);
+    const row = document.getElementById('caller-admin');
+    expect(row).not.toBeNull();
+    expect(options[0]).toContainElement(row);
+    // A caller tabIndex adds no tab stop inside the listbox.
+    expect(
+      screen.getByRole('listbox', h).querySelectorAll('[tabindex="0"]'),
+    ).toHaveLength(0);
   });
 
   it('exposes the popup as a listbox, not a modal dialog', () => {
@@ -3086,6 +3127,19 @@ describe('Selector', () => {
     });
 
     it('shows the reason tooltip on keyboard focus', async () => {
+      // jsdom guesses `:focus-visible` from the key and focus events that it
+      // saw earlier in this file, so an earlier case can make this Tab focus
+      // look like a pointer focus. A browser shows focus that Tab moves as
+      // focus-visible, so this case states that rule.
+      const matches = HTMLElement.prototype.matches;
+      const focusVisible = vi
+        .spyOn(HTMLElement.prototype, 'matches')
+        .mockImplementation(function (this: HTMLElement, selector: string) {
+          return selector === ':focus-visible'
+            ? this === this.ownerDocument.activeElement
+            : matches.call(this, selector);
+        });
+      onTestFinished(() => focusVisible.mockRestore());
       const user = userEvent.setup();
       render(
         <Selector

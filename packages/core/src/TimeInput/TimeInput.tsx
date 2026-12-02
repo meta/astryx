@@ -60,6 +60,7 @@ import {
 } from '../utils';
 import {type TimeInputEntryError, useTypedTime} from './useTypedTime';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {joinAriaIDs} from '../utils/inputAria';
 import {
   useFieldInputStyling,
@@ -510,7 +511,7 @@ function TimeField({
     onBlur: onBlurProp,
     onKeyDown: onKeyDownProp,
     ...restControlProps
-  } = rest;
+  } = withholdCallerHandlers(rest, isDisabled);
   // `name` and `form` are not typed props. Form libraries spread them, and a
   // form posts the named input.
   const {name, ...controlProps} =

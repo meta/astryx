@@ -2751,7 +2751,68 @@ const FIT_CASES = [
     name: 'a caption ending in a block that clips its overflow',
     story: 'core-lightbox--gallery-with-clipped-block-caption-fixture',
   },
+  {
+    name: 'a caption ending in an inline-block that clips its overflow',
+    story: 'core-lightbox--gallery-with-clipped-inline-block-caption-fixture',
+  },
 ];
+
+// A clipped inline-block sits on its bottom margin edge, so its line is
+// taller than the caption's line height. A window widened in one step can
+// leave the text two lines fewer, and "less" may not fit beside the new last
+// line. The caption then keeps every word on the line the text alone gives it.
+test('an open caption ending in a clipped inline-block moves no word when the window widens in one step', async ({
+  page,
+}) => {
+  await page.route(/\/sample-[a-z]+-\d+x\d+[^/]*\.svg/, async route => {
+    const id =
+      /\/sample-([a-z]+)-/.exec(route.request().url())?.[1] ?? 'forest';
+    await route.fulfill({
+      contentType: 'image/svg+xml',
+      body: photoSvg(COLORS[id] ?? '#888'),
+    });
+  });
+  const moved: string[] = [];
+  for (const width of [418, 420, 444, 518]) {
+    await page.setViewportSize({width: 360, height: 874});
+    await openStory(
+      page,
+      storybook(),
+      'core-lightbox--gallery-with-clipped-inline-block-caption-fixture',
+    );
+    await page
+      .getByRole('button', {name: 'Open gallery with captions'})
+      .click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', {name: 'more'}).click();
+    await expect(dialog.getByRole('button', {name: 'less'})).toBeVisible();
+    await frames(page, 4);
+    await page.setViewportSize({width, height: 874});
+    await frames(page, 4);
+    const facts = await dialog.evaluate(element => {
+      const caption = element.querySelector(
+        '[data-current] [data-lightbox-caption]',
+      ) as HTMLElement;
+      const text = caption.querySelector('.astryx-text') as HTMLElement;
+      const flow = text.firstElementChild as HTMLElement;
+      const place = flow.firstElementChild as HTMLElement;
+      const lineHeight = parseFloat(getComputedStyle(text).lineHeight);
+      const flowLines = () =>
+        Math.round(flow.getBoundingClientRect().height / lineHeight);
+      const shown = flowLines();
+      // The text's own lines: the same layout without the place.
+      const {display} = place.style;
+      place.style.display = 'none';
+      const alone = flowLines();
+      place.style.display = display;
+      return {shown, alone};
+    });
+    if (facts.shown !== facts.alone) {
+      moved.push(`360 to ${width} px: ${JSON.stringify(facts)}`);
+    }
+  }
+  expect(moved).toEqual([]);
+});
 
 for (const {name, story} of FIT_CASES) {
   test(`an open caption that widens to one line fewer gives "less" a line of its own only where it does not fit beside the last line (${name})`, async ({

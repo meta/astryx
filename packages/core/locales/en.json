@@ -499,6 +499,10 @@
     "defaultMessage": "{label} data",
     "description": "Screen-reader-only caption for the small-data table that mirrors a Chart. `{label}` is the Chart's resolved accessible name."
   },
+  "@astryx.chart.noData": {
+    "defaultMessage": "No data",
+    "description": "Text shown in a Chart's tooltip and read in its screen-reader data table in place of a value that is missing from the data. Short phrase meaning no value was recorded for this point; not a zero."
+  },
   "@astryx.chartLegend.label": {
     "defaultMessage": "Chart legend",
     "description": "Screen-reader-only accessible name for the list of series labels and swatches rendered by ChartLegend."
@@ -670,6 +674,10 @@
   "@astryx.list.reorderCancelled": {
     "defaultMessage": "Reorder cancelled, back to position {position, number} of {total, number}",
     "description": "Screen-reader announcement when a reorder in a List is cancelled and the row returns to where it was. `{position}` is that 1-based place, `{total}` the number of rows."
+  },
+  "@astryx.listInput.defaultItemName": {
+    "defaultMessage": "item",
+    "description": "The noun for one record in a lab ListInput when the app gives no noun of its own. The other ListInput messages put it in their `{itemName}` placeholder, as in \"Add item\" and \"Remove item 2\". Give the form of the noun that fits there."
   },
   "@astryx.listInput.emptyTitle": {
     "defaultMessage": "No {itemName}s yet",
