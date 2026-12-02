@@ -3,14 +3,15 @@
 /**
  * @file ChartTooltip.test.tsx
  * @input Uses vitest, @testing-library/react, ChartTooltip, ChartProvider,
- *        d3-scale
+ *        ChartValueTextContext, d3-scale
  * @output Functional tests for the grouped tooltip — portal lifecycle, pointer
  *         subscription, card content/visibility, rows for series without a
  *         value key, hover dots, crosshair vs band highlight, and the custom
  *         render contract
  * @position Colocated test for ChartTooltip.tsx (issue #4295 viz coverage).
- *           Renders under a hand-built ChartProvider so the pointer stream can
- *           be driven directly (jsdom has no SVG geometry for the real one).
+ *           Renders under a hand-built ChartProvider and value-text context
+ *           so the pointer stream can be driven directly (jsdom has no SVG
+ *           geometry for the real one).
  */
 
 import {readFileSync} from 'node:fs';
@@ -24,9 +25,12 @@ import {
   MediaTheme,
   Theme,
   defineTheme,
+  useLocale,
+  useTranslator,
 } from '@astryxdesign/core';
 import {ChartTooltip} from './ChartTooltip';
-import {ChartProvider} from './ChartContext';
+import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
+import {ChartProvider, ChartValueTextContext} from './ChartContext';
 import {bar} from './marks/bar';
 import {heatmapGL} from './marks/heatmapGL';
 import {line} from './marks/line';
@@ -82,6 +86,30 @@ interface Harness {
   dispatch: (e: ChartPointerEvent) => void;
 }
 
+/**
+ * Provides what Chart provides to its tooltip: the chart context and the
+ * value-text context that Chart resolves from the nearest provider.
+ */
+function ChartHarness({
+  ctx,
+  children,
+}: {
+  ctx: ChartContext;
+  children: React.ReactNode;
+}) {
+  const t = useTranslator();
+  const locale = useLocale();
+  const calendar = useCalendarSystem(undefined, 'Chart');
+  return (
+    <ChartProvider value={ctx}>
+      <ChartValueTextContext.Provider
+        value={{noDataText: t('@astryx.chart.noData'), locale, calendar}}>
+        {children}
+      </ChartValueTextContext.Provider>
+    </ChartProvider>
+  );
+}
+
 function makeHarness(overrides: Partial<ChartContext> = {}): Harness {
   const handlers = new Set<(e: ChartPointerEvent) => void>();
   const ctx: ChartContext = {
@@ -120,13 +148,13 @@ function renderTooltip(
   props: React.ComponentProps<typeof ChartTooltip> = {},
 ) {
   return render(
-    <ChartProvider value={harness.ctx}>
+    <ChartHarness ctx={harness.ctx}>
       <svg ref={harness.ctx.svgRef}>
         <g>
           <ChartTooltip series={[makeSeries()]} {...props} />
         </g>
       </svg>
-    </ChartProvider>,
+    </ChartHarness>,
   );
 }
 
@@ -180,13 +208,13 @@ describe('ChartTooltip card', () => {
       <Theme theme={OUTER_THEME}>
         <Theme theme={INNER_THEME}>
           <MediaTheme mode="dark">
-            <ChartProvider value={harness.ctx}>
+            <ChartHarness ctx={harness.ctx}>
               <svg ref={harness.ctx.svgRef}>
                 <g>
                   <ChartTooltip series={[makeSeries()]} />
                 </g>
               </svg>
-            </ChartProvider>
+            </ChartHarness>
           </MediaTheme>
         </Theme>
       </Theme>,
@@ -542,6 +570,7 @@ describe('ChartTooltip series without a value key', () => {
               color: '#ff0000',
               type: 'bar',
               value: 7,
+              formattedValue: '7',
             },
           ],
         ]);
@@ -745,13 +774,13 @@ describe('ChartTooltip server rendering', () => {
     });
     try {
       const markup = renderToString(
-        <ChartProvider value={harness.ctx}>
+        <ChartHarness ctx={harness.ctx}>
           <svg>
             <g>
               <ChartTooltip series={[makeSeries()]} />
             </g>
           </svg>
-        </ChartProvider>,
+        </ChartHarness>,
       );
       expect(markup).not.toContain('role="tooltip"');
     } finally {
@@ -866,13 +895,13 @@ describe('ChartTooltip empty values', () => {
         messages={{
           fr: {'@astryx.chart.noData': {defaultMessage: 'Aucune donnée'}},
         }}>
-        <ChartProvider value={harness.ctx}>
+        <ChartHarness ctx={harness.ctx}>
           <svg ref={harness.ctx.svgRef}>
             <g>
               <ChartTooltip series={[makeSeries()]} />
             </g>
           </svg>
-        </ChartProvider>
+        </ChartHarness>
       </InternationalizationProvider>,
     );
     harness.dispatch(hoverAt(1));

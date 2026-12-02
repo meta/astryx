@@ -28,8 +28,10 @@ import {
   currentInputTarget,
   isPressInFlight,
   isReleaseInFlight,
+  isReleaseWithoutClick,
   listenForGestures,
 } from './gestureCounter';
+import {UIKIT_TAP} from '../motion/uikit/gestures';
 import {armClickGuard, disarmClickGuard} from '../utils/clickGuard';
 
 /** A touch pointer event of `type` for `pointerId`. */
@@ -404,6 +406,41 @@ describe('claimPress', () => {
     );
     claimContextMenuPress(layer);
     expect(captured).toEqual([7]);
+  });
+});
+
+describe('a release that brings no click', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  /** A press of `pointerType` that lands at (0, 0) and lifts `travel` px away. */
+  function releaseAt(pointerType: string, travel: number): boolean {
+    const button = document.createElement('button');
+    document.body.append(button);
+    currentGesture();
+    const at = (type: string, x: number) =>
+      Object.assign(pointerEvent(type, 7, {x}), {pointerType});
+    button.dispatchEvent(at('pointerdown', 0));
+    let withoutClick = false;
+    button.addEventListener('pointerup', () => {
+      withoutClick = isReleaseWithoutClick();
+    });
+    button.dispatchEvent(at('pointerup', travel));
+    browserClick(button);
+    return withoutClick;
+  }
+
+  it('is a touch or pen that lifts further than a UIKit tap may travel', () => {
+    const limit = UIKIT_TAP.allowableMovement.value;
+    for (const pointerType of ['touch', 'pen']) {
+      expect(releaseAt(pointerType, limit), pointerType).toBe(false);
+      expect(releaseAt(pointerType, limit + 1), pointerType).toBe(true);
+    }
+  });
+
+  it('is never a mouse release, however far it travels', () => {
+    expect(releaseAt('mouse', 200)).toBe(false);
   });
 });
 

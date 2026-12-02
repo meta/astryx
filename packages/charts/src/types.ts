@@ -136,6 +136,12 @@ export interface SeriesDef {
   _resolvedColor?: string;
   /** Human-readable label for legend. Falls back to key if not provided. */
   readonly label?: string;
+  /**
+   * How the values of this series read in the tooltip and the hidden data
+   * table. It applies to every data key the series reads. Without it, a
+   * present value reads `String(value)`.
+   */
+  readonly formatValue?: ChartValueFormat;
   /** Layout hints the chart root uses for cross-series coordination */
   readonly layout: {
     /** Stack group — series with same stack accumulate */
@@ -206,6 +212,8 @@ export interface ChartContext {
    */
   yBandScale?: ScaleBand<string>;
   resolved: Map<string, ResolvedPoint[]>;
+  /** How the value under `xKey` reads, as set on `Chart`. */
+  formatXValue?: ChartValueFormat;
   onPointer: (handler: (e: ChartPointerEvent) => void) => () => void;
   svgRef: React.RefObject<SVGSVGElement | null>;
 }

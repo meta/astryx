@@ -136,8 +136,12 @@ describe('DateRangeInput in a calendar', () => {
 });
 
 describe('DateRangeInput in a calendar without Temporal', () => {
-  const saved = host.Temporal;
+  // Read when each case starts, not when the file is collected: the file's
+  // beforeAll installs the polyfill after collection, so the collected value
+  // is none, and restoring it would leave every later case without Temporal.
+  let saved: unknown;
   beforeEach(() => {
+    saved = host.Temporal;
     delete host.Temporal;
   });
   afterEach(() => {
