@@ -246,14 +246,14 @@ const BLEED_VAR = '--_tab-strip-bleed';
 const BLEED = `var(${BLEED_VAR})`;
 
 /**
- * A stop's default inline padding, restated here because the import would be
- * circular. The strip pads back by the part of the host inset that this
- * padding does not supply. Tab and TabMenu correct for a theme that gives them
- * another inset, so each edge label still lands on the content line.
+ * The part of the host inset that a stop's default inline padding does not
+ * supply, which the strip pads back. The padding is restated here because the
+ * import would be circular. Tab and TabMenu correct for a theme that gives
+ * them another inset, so each edge label still lands on the content line. It
+ * is a function, so a bundle drops it once StyleX has compiled the styles.
  */
-const STOP_INLINE_PADDING = spacingVars['--spacing-3'];
-const EDGE_PAD_START = `max(var(--_tab-host-inset-start) - ${STOP_INLINE_PADDING}, 0px)`;
-const EDGE_PAD_END = `max(var(--_tab-host-inset-end) - ${STOP_INLINE_PADDING}, 0px)`;
+const edgePad = (side: 'start' | 'end') =>
+  `max(var(--_tab-host-inset-${side}) - ${spacingVars['--spacing-3']}, 0px)`;
 const INDICATOR_BLEED = 'calc(-1 * var(--_tab-indicator-bottom, -1px))';
 const BLOCK_END_BLEED = `max(${BLEED}, ${INDICATOR_BLEED})`;
 
@@ -329,8 +329,8 @@ const styles = stylex.create({
     // supply. The first and last label then land on the container's content
     // line, and their boxes still reach into its padding. Both sides carry the
     // focus-ring bleed, so it cancels out.
-    paddingInlineStart: `calc(var(${BLEED_VAR}, 0px) + ${EDGE_PAD_START})`,
-    paddingInlineEnd: `calc(var(${BLEED_VAR}, 0px) + ${EDGE_PAD_END})`,
+    paddingInlineStart: `calc(var(${BLEED_VAR}, 0px) + ${edgePad('start')})`,
+    paddingInlineEnd: `calc(var(${BLEED_VAR}, 0px) + ${edgePad('end')})`,
     // Under `outset` the strip also reaches the host's padding edges, so its
     // scroll clip does not cut the edge stops' paint. The TabList box and its
     // divider stay on the content line.
