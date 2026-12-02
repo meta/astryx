@@ -10,8 +10,8 @@
  *
  * A choice row draws a checkbox or radio indicator before its label on a fine
  * pointer. An icon row draws a 16px icon before its label. When both appear in
- * the same menu level, the menu sets `--_menu-leading-size` from the rendered
- * indicator size (`data-size="sm"` or `data-size="md"`), and icon rows widen
+ * the same menu level, the menu sets `--_menu-leading-size` from the indicator
+ * box-size constant for the row's `data-size`, and icon rows widen
  * and center their start slot to match. Rows without a leading icon keep their
  * label at the row padding. Nested submenus stop the `:has()` search and reset
  * the variable so each menu level aligns independently. Under a coarse pointer,
@@ -20,10 +20,7 @@
 
 import * as stylex from '@stylexjs/stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
-
-// Matches CheckboxIndicator and RadioIndicator box sizes.
-const INDICATOR_SM = '20px';
-const INDICATOR_MD = '24px';
+import {indicatorBoxSize} from '../Indicator/indicatorBoxSize.stylex';
 
 // Steps only through non-menu wrappers (groups, radio groups, drill-in trees).
 // Stops at any nested submenu, dialog, or popover so a child submenu never
@@ -55,9 +52,9 @@ const menuLeadingSize: Readonly<{
 }> = {
   '--_menu-leading-size': {
     default: 'auto',
-    [HAS_CHOICE]: INDICATOR_MD,
-    [HAS_SM_CHOICE]: INDICATOR_SM,
-    [HAS_MD_CHOICE]: INDICATOR_MD,
+    [HAS_CHOICE]: indicatorBoxSize.md,
+    [HAS_SM_CHOICE]: indicatorBoxSize.sm,
+    [HAS_MD_CHOICE]: indicatorBoxSize.md,
   },
 };
 

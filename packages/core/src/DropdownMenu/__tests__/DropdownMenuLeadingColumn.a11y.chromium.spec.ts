@@ -190,6 +190,20 @@ test('icon-only menu keeps 16px icon column and nested submenus stay independent
   );
   expect(iconsOnlyStart).toBe(32);
 
+  const filterTrigger = iconsOnlyMenu.getByRole('menuitem', {name: 'Filter'});
+  await filterTrigger.hover();
+  const filterSubmenu = page.getByRole('menu', {name: 'Filter'});
+  await expect(filterSubmenu).toBeVisible();
+  await settle(page);
+
+  const iconsOnlyStartWithSubmenu = await labelStartOffset(
+    iconsOnlyMenu.getByRole('menuitem', {name: 'Export CSV'}),
+    'Export CSV',
+  );
+  expect(iconsOnlyStartWithSubmenu).toBe(32);
+
+  await page.keyboard.press('Escape');
+  await expect(filterSubmenu).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(iconsOnlyMenu).toBeHidden();
 
