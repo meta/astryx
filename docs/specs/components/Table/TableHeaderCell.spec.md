@@ -80,6 +80,12 @@ Consumer syntax and examples belong in `TableHeaderCell.doc.mjs`.
 
 Consumer migration instructions belong in consumer docs and release notes.
 
+## Current-state impact
+
+- **Long press right after load on a touch screen.** A long press on a sortable
+  header whose finger lifts before the cell menu's code arrives can also sort
+  the column (Safari sends a tap at the lift).
+
 ## Ownership boundary
 
 **Owns**
