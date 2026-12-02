@@ -95,6 +95,9 @@ overrides:
   # postcss 8.5.25 keeps source-map-js 1.2.1. Drop when postcss resolves 1.2.2
   # or later on its own.
   source-map-js: ^1.2.2
+  # happy-dom 20.14 keeps ws 8.22.0 beside the fix, inside its own ^8.21.0. Drop
+  # when a lockfile refresh resolves it to 8.23.0 or later on its own.
+  ws: ^8.23.0
 
 # pnpm 11 replaced the onlyBuiltDependencies allowlist with an allowBuilds map
 # (managed via `pnpm approve-builds`). These are the same packages previously
