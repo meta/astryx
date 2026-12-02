@@ -25,6 +25,7 @@ import {
   MAX_CELLS,
   MAX_STEPS,
   runSteps,
+  waitForStoryBox,
   TITLE,
   parseCells,
   renderReport,
@@ -511,5 +512,54 @@ describe('scripted steps', () => {
     await expect(runSteps(page, cell)).rejects.toThrow(
       'step 2 (press Enter) failed: Target closed',
     );
+  });
+});
+
+describe('waiting for the story', () => {
+  const launch = async () => {
+    let chromium;
+    try {
+      ({chromium} = await import('playwright'));
+      return await chromium.launch();
+    } catch {
+      return null;
+    }
+  };
+
+  it('waits through a display: contents theme wrapper to the story box, and the still is the whole viewport', async () => {
+    const browser = await launch();
+    if (!browser) return; // No local browser: the CI run of the workflow covers it.
+    try {
+      const page = await browser.newPage({viewport: {width: 400, height: 300}});
+      await page.setContent(
+        '<div id="storybook-root"><div class="theme" style="display: contents"></div></div>',
+      );
+      // Only the zero-size wrapper exists: no box yet.
+      await expect(waitForStoryBox(page, {timeout: 300})).rejects.toThrow();
+      // Playwright's own visibility wait fails on the same wrapper, which is what broke element screenshots.
+      await expect(
+        page.waitForSelector('#storybook-root > *', {timeout: 300}),
+      ).rejects.toThrow();
+      await page.evaluate(() => {
+        const button = document.createElement('button');
+        button.textContent = 'Story';
+        document.querySelector('.theme').append(button);
+      });
+      await waitForStoryBox(page, {timeout: 2_000});
+      const png = await page.screenshot();
+      expect(png.readUInt32BE(16)).toBe(400);
+      expect(png.readUInt32BE(20)).toBe(300);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  it('the capture waits with waitForStoryBox, not for the root child to be visible', () => {
+    const source = fs.readFileSync(
+      path.join(root, '.github/scripts/chrome-macos-stills.mjs'),
+      'utf8',
+    );
+    expect(source).toContain('await waitForStoryBox(page);');
+    expect(source).not.toContain("waitForSelector('#storybook-root > *'");
   });
 });

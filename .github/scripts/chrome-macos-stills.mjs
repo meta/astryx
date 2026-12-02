@@ -386,6 +386,27 @@ function serve(root) {
   );
 }
 
+/**
+ * Waits until the story has rendered a box. Storybook's theme wrapper under #storybook-root can be `display: contents`,
+ * which has no box of its own, so this waits for the first element below the root that has a non-empty bounding box,
+ * not for the root's first child. The still is the whole viewport, so no element's box decides what is captured.
+ */
+export async function waitForStoryBox(page, {timeout = 30_000} = {}) {
+  await page.waitForFunction(
+    () => {
+      const root = document.querySelector('#storybook-root');
+      if (!root) return false;
+      for (const el of root.querySelectorAll('*')) {
+        const box = el.getBoundingClientRect();
+        if (box.width > 0 && box.height > 0) return true;
+      }
+      return false;
+    },
+    null,
+    {timeout},
+  );
+}
+
 /** Branded Chrome, not Playwright's bundled Chromium. */
 export function launchOptions() {
   return {channel: 'chrome'};
@@ -412,7 +433,7 @@ async function capture({dist, cells, out}) {
           waitUntil: 'networkidle',
           timeout: 60_000,
         });
-        await page.waitForSelector('#storybook-root > *', {timeout: 30_000});
+        await waitForStoryBox(page);
         await page.evaluate(() => document.fonts.ready);
         if (cell.steps) await runSteps(page, cell);
         await page.waitForTimeout(300);
