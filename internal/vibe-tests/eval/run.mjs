@@ -461,7 +461,11 @@ async function main() {
   else await evaluate(options);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1])) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1])
+) {
   main().catch(error => {
     process.stderr.write(`${error instanceof Error ? error.message : error}\n${USAGE}\n`);
     process.exitCode = 1;

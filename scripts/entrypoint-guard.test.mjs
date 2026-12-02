@@ -83,8 +83,8 @@ describe('entrypoint guard', () => {
   });
 
   it('resolves the argv path to its real path in every guard', () => {
-    // A guard reads `process.argv[1]` and `import.meta.url` within a few lines
-    // of each other.
+    // A guard reads `process.argv[1]` and `import.meta.url` (or
+    // `import.meta.filename`) within a few lines of each other.
     const offenders = [];
     for (const file of trackedSources()) {
       if (!GUARDED_ROOTS.some(root => file.startsWith(root))) {
@@ -100,10 +100,17 @@ describe('entrypoint guard', () => {
         const nearby = lines
           .slice(Math.max(0, index - 2), index + 3)
           .join('\n');
-        if (
-          nearby.includes('import.meta.url') &&
-          !nearby.includes('realpathSync(process.argv[1]')
-        ) {
+        if (!/import\.meta\.(?:url|filename)/.test(nearby)) {
+          continue;
+        }
+        // The real-path call throws for an argv that is not a file (a Vitest
+        // config, `node -e`), so it needs an existence check or a `try`.
+        const guarded =
+          nearby.includes('existsSync(process.argv[1])') ||
+          lines
+            .slice(Math.max(0, index - 4), index)
+            .some(line => /\btry\s*\{/.test(line));
+        if (!nearby.includes('realpathSync(process.argv[1]') || !guarded) {
           offenders.push(`${file}:${index + 1}`);
         }
       }
