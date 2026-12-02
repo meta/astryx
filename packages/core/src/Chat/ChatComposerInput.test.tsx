@@ -763,6 +763,24 @@ describe('ChatComposerInput', () => {
       expect(editor.querySelectorAll('[data-astryx-token]')).toHaveLength(0);
     });
 
+    it('applies an empty value the parent sets after it skipped the emissions, even one the user once emptied to', () => {
+      // A parent that commits only some emissions switches threads.
+      const view = (value: string) => (
+        <ChatComposerInput value={value} onChange={() => {}} />
+      );
+      const {rerender} = render(view('hello'));
+      const editor = screen.getByRole('textbox');
+      editor.focus();
+      for (const typed of ['hello!', '', 'half a draft']) {
+        editor.textContent = typed;
+        fireEvent.input(editor);
+      }
+
+      rerender(view(''));
+
+      expect(editor.textContent).toBe('');
+    });
+
     it('still restores a new value the parent sets after the user typed', () => {
       const view = (value: string) => (
         <ChatComposerInput
