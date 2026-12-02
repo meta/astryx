@@ -1838,6 +1838,149 @@ describe('watchHitArea', () => {
       two.stop();
     });
 
+    it('reads a stale band with no write between its reads, then drops it and reads again in the next frame', () => {
+      const {scroller, control} = scrollPage();
+      place(control, rect(0, 160, 32, 32));
+      Object.defineProperty(scroller, 'scrollHeight', {
+        configurable: true,
+        get: () => {
+          log.push('read scrollHeight');
+          return (
+            200 +
+            (Number.parseFloat(
+              control.style.getPropertyValue(HIT_INSET_PROPERTIES.bottom),
+            ) || 0)
+          );
+        },
+      });
+      const {heard, stop} = start(control);
+      expect(heard.at(-1)?.bottom).toBe(6);
+      const setProperty = control.style.setProperty.bind(control.style);
+      vi.spyOn(control.style, 'setProperty').mockImplementation(
+        (...args: Parameters<CSSStyleDeclaration['setProperty']>) => {
+          log.push('write');
+          setProperty(...args);
+        },
+      );
+      place(control, rect(0, 168, 32, 32));
+      log.length = 0;
+      window.dispatchEvent(new Event('resize'));
+      flush();
+      const firstWrite = log.indexOf('write');
+      expect(log.slice(0, firstWrite)).toContain('read scrollHeight');
+      expect(log.slice(firstWrite).filter(entry => entry !== 'write')).toEqual(
+        [],
+      );
+      expect(heard.at(-1)?.bottom).toBe(0);
+      expect(frames).toHaveLength(1);
+      flush();
+      expect(heard.at(-1)?.bottom).toBe(0);
+      expect(frames).toHaveLength(0);
+      stop();
+    });
+
+    it('clamps a stale band at a lower bound, then grows it to the content end in the next frame', () => {
+      const {scroller, control, state} = scrollPage();
+      state.scrollTop = 200;
+      place(control, rect(0, 160, 32, 32));
+      // The content ends 400 px down; a band past it adds its own reach.
+      Object.defineProperty(scroller, 'scrollHeight', {
+        configurable: true,
+        get: () =>
+          Math.max(
+            400,
+            (rects.get(control)?.bottom ?? 0) +
+              state.scrollTop +
+              (Number.parseFloat(
+                control.style.getPropertyValue(HIT_INSET_PROPERTIES.bottom),
+              ) || 0),
+          ),
+      });
+      const {heard, stop} = start(control);
+      expect(heard.at(-1)?.bottom).toBe(6);
+      place(control, rect(0, 166, 32, 32));
+      window.dispatchEvent(new Event('resize'));
+      flush();
+      expect(heard.at(-1)?.bottom).toBe(0);
+      flush();
+      expect(heard.at(-1)?.bottom).toBe(2);
+      expect(scroller.scrollHeight).toBe(400);
+      window.dispatchEvent(new Event('resize'));
+      flush();
+      flush();
+      expect(heard.at(-1)?.bottom).toBe(2);
+      expect(frames).toHaveLength(0);
+      stop();
+    });
+
+    it('re-measures a wrapped control when content after it collapses, with no resize of its parent or the scroll container', () => {
+      const resizeCallbacks: ((
+        entries: ReadonlyArray<ResizeObserverEntry>,
+      ) => void)[] = [];
+      const observed = new Set<Element>();
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(
+            callback: (entries: ReadonlyArray<ResizeObserverEntry>) => void,
+          ) {
+            resizeCallbacks.push(callback);
+          }
+          observe(element: Element) {
+            observed.add(element);
+          }
+          unobserve(element: Element) {
+            observed.delete(element);
+          }
+          disconnect() {
+            observed.clear();
+          }
+        },
+      );
+      document.body.innerHTML =
+        '<div id="scroller"><div id="content"><div id="wrapper">' +
+        '<button id="control">Tap</button></div><div id="tail"></div>' +
+        '</div></div>';
+      const scroller = byId('scroller');
+      const content = byId('content');
+      const control = byId('control');
+      scroller.style.overflowY = 'auto';
+      place(scroller, rect(0, 0, 200, 200));
+      place(control, rect(0, 168, 32, 32));
+      geometry(scroller, {clientWidth: 200, clientHeight: 200});
+      let contentHeight = 210;
+      Object.defineProperty(scroller, 'scrollHeight', {
+        configurable: true,
+        get: () =>
+          Math.max(
+            200,
+            contentHeight,
+            200 +
+              (Number.parseFloat(
+                control.style.getPropertyValue(HIT_INSET_PROPERTIES.bottom),
+              ) || 0),
+          ),
+      });
+      layOut(control, 32, 32);
+      const {heard, stop} = start(control);
+      expect(heard.at(-1)?.bottom).toBe(6);
+      expect(observed.has(content)).toBe(true);
+      const notify = (height: number) =>
+        resizeCallbacks[0]?.([
+          {target: content, contentRect: {width: 200, height}},
+        ] as unknown as ResizeObserverEntry[]);
+      notify(210);
+      flush();
+      contentHeight = 200;
+      notify(200);
+      flush();
+      flush();
+      expect(heard.at(-1)?.bottom).toBe(0);
+      expect(scroller.scrollHeight).toBe(200);
+      stop();
+      expect(observed.has(content)).toBe(false);
+    });
+
     it('does not clamp a fixed-position control by a scroll container it escapes', () => {
       const {control} = scrollPage();
       control.style.position = 'fixed';

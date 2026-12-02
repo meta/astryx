@@ -7,8 +7,9 @@
  *   scrolling containers
  * @output Proves that a coarse hit band never adds scrollable overflow: it
  *   clamps at the scroll content edge in vertical, horizontal, RTL, padded,
- *   fitting and already scrolling containers, and stays stable when a stale
- *   band first inflates the extent
+ *   fitting and already scrolling containers, stays stable when a stale band
+ *   first inflates the extent, drops a band when content after a wrapped
+ *   control collapses, and reads no layout after a write in any frame
  * @position Browser regression for hitArea.ts, run by test:interaction; the
  *   pure model is hitArea.test.ts
  */
@@ -24,6 +25,8 @@ declare global {
     hitAreaProof: typeof hitArea;
     scrollGeometryProof: typeof scrollGeometry;
     controlClicks: number;
+    passLog: string[];
+    passFrames: (count: number) => Promise<void>;
   }
 }
 
@@ -351,4 +354,148 @@ test('a stale circular measurement is removed when content shifts under the cont
     '--astryx-hit-inset-bottom',
     '0px',
   );
+});
+
+test('a wrapped control at the content end drops its band when content after it collapses', async ({
+  page,
+}) => {
+  await openPage(
+    page,
+    `<div id="scroller"><div id="content"><div class="spacer"></div>
+       <div id="wrapper"><button id="control">Tap</button></div><div id="tail"></div>
+     </div></div>`,
+    `#scroller { width: 200px; height: 200px; overflow-y: auto; }
+     #content .spacer { height: 168px; }
+     #tail { height: 10px; }`,
+  );
+  await watchButtons(page);
+  await expect(page.locator('#control')).toHaveCSS(
+    '--astryx-hit-inset-bottom',
+    '6px',
+  );
+  // Only the content box resizes: the scroller, the wrapper and the control
+  // keep their size and place.
+  await page.evaluate(() => {
+    (document.getElementById('tail') as HTMLElement).style.height = '0px';
+  });
+  await expect(page.locator('#control')).toHaveCSS(
+    '--astryx-hit-inset-bottom',
+    '0px',
+  );
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        () => (document.getElementById('scroller') as HTMLElement).scrollHeight,
+      ),
+    )
+    .toBe(200);
+});
+
+test('a resize pass on a list scrolled to its end reads no layout after a write in any frame', async ({
+  page,
+}) => {
+  await openPage(
+    page,
+    `<div id="list"><div class="spacer"></div><button id="last">Last</button></div>`,
+    `#list { width: 200px; height: 200px; box-sizing: border-box;
+       padding-bottom: 4px; overflow-y: auto; }
+     #list .spacer { height: 364px; }`,
+  );
+  await page.evaluate(() => {
+    (document.getElementById('list') as HTMLElement).scrollTop = 200;
+  });
+  await watchButtons(page);
+  await expect(page.locator('#last')).toHaveCSS(
+    '--astryx-hit-inset-bottom',
+    '4px',
+  );
+  await page.evaluate(() => {
+    const log: string[] = [];
+    window.passLog = log;
+    const logCalls = (owner: object, name: string, entry: string): void => {
+      // Each wrapped call returns an object or nothing.
+      type Call = (...args: unknown[]) => object | undefined;
+      const record = owner as Record<string, Call>;
+      const original = record[name];
+      record[name] = function (this: unknown, ...args: unknown[]) {
+        log.push(entry);
+        return original.apply(this, args);
+      };
+    };
+    const logGets = (owner: object, names: string[]): void => {
+      for (const name of names) {
+        const descriptor = Object.getOwnPropertyDescriptor(owner, name);
+        const get = descriptor?.get;
+        if (descriptor == null || get == null) {
+          continue;
+        }
+        Object.defineProperty(owner, name, {
+          ...descriptor,
+          get(this: unknown): number {
+            log.push('read');
+            return get.call(this) as number;
+          },
+        });
+      }
+    };
+    logCalls(Element.prototype, 'getBoundingClientRect', 'read');
+    logCalls(window, 'getComputedStyle', 'read');
+    logCalls(CSSStyleDeclaration.prototype, 'setProperty', 'write');
+    logGets(Element.prototype, [
+      'clientWidth',
+      'clientHeight',
+      'clientTop',
+      'clientLeft',
+      'scrollWidth',
+      'scrollHeight',
+      'scrollTop',
+      'scrollLeft',
+    ]);
+    logGets(HTMLElement.prototype, ['offsetWidth', 'offsetHeight']);
+    const requestFrame = window.requestAnimationFrame.bind(window);
+    window.passFrames = async count =>
+      new Promise(resolve => {
+        const step = (left: number): void => {
+          if (left === 0) {
+            resolve();
+          } else {
+            requestFrame(() => step(left - 1));
+          }
+        };
+        step(count);
+      });
+    window.requestAnimationFrame = callback =>
+      requestFrame(time => {
+        log.push('frame');
+        callback(time);
+      });
+    window.dispatchEvent(new Event('resize'));
+  });
+  // The pass and its next-frame read both land within these frames.
+  await page.evaluate(async () => window.passFrames(4));
+  const frames = await page.evaluate(() => {
+    const split: string[][] = [];
+    for (const entry of window.passLog) {
+      if (entry === 'frame') {
+        split.push([]);
+      } else {
+        split.at(-1)?.push(entry);
+      }
+    }
+    return split;
+  });
+  const writing = frames.filter(frame => frame.includes('write'));
+  expect(writing.length).toBeGreaterThan(0);
+  for (const frame of writing) {
+    expect(frame.slice(frame.indexOf('write'))).not.toContain('read');
+  }
+  await expect(page.locator('#last')).toHaveCSS(
+    '--astryx-hit-inset-bottom',
+    '4px',
+  );
+  const list = await page.evaluate(() => {
+    const element = document.getElementById('list') as HTMLElement;
+    return {scrollHeight: element.scrollHeight, scrollTop: element.scrollTop};
+  });
+  expect(list).toEqual({scrollHeight: 400, scrollTop: 200});
 });
