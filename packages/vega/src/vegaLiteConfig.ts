@@ -459,20 +459,23 @@ function withoutOverriddenAxisValues(
   // `fill` above a filled point's color, so a filled point would take the
   // background color and vanish.
   const point = result.point as Record<string, unknown> | undefined;
-  const pointKeys = new Set([...markKeys, ...setIn('point')]);
-  const configTurnsOnDots = overrides.some(config =>
-    ['line', 'area', 'trail'].some(
-      key =>
-        (config as Record<string, {point?: unknown} | undefined> | undefined)?.[
-          key
-        ]?.point,
-    ),
+  const blocks = (name: string) =>
+    overrides.map(
+      config =>
+        (
+          config as
+            Record<string, Record<string, unknown> | undefined> | undefined
+        )?.[name],
+    );
+  const configFillsPoints = [...blocks('mark'), ...blocks('point')].some(
+    block => block?.filled === true || block?.fill !== undefined,
+  );
+  const configTurnsOnDots = ['line', 'area', 'trail'].some(name =>
+    blocks(name).some(block => block?.point != null && block.point !== false),
   );
   if (
     point &&
-    (['filled', 'color', 'fill'].some(key => pointKeys.has(key)) ||
-      configTurnsOnDots ||
-      drawsFilledPoint(spec))
+    (configFillsPoints || configTurnsOnDots || drawsFilledPoint(spec))
   ) {
     result.point = Object.fromEntries(
       Object.entries(point).filter(([prop]) => prop !== 'fill'),
@@ -482,10 +485,10 @@ function withoutOverriddenAxisValues(
 }
 
 /**
- * Whether the spec may draw a filled point: a `point` mark with `filled`, the
- * point overlay of a line, area or trail mark, which Vega-Lite fills, a
- * `point` setting in the spec's own line, area or trail config, or a `shape`
- * encoding. Inline data is not walked.
+ * Whether the spec draws a filled point: a `point` mark with `filled`, or the
+ * point overlay of a line, area or trail mark, which Vega-Lite fills (turned
+ * on by the mark's `point` or by a `shape` encoding). Inline data and the
+ * spec's `config` are not walked; the config is read with the caller's.
  */
 function drawsFilledPoint(spec: unknown): boolean {
   const seen = new WeakSet<object>();
@@ -496,16 +499,16 @@ function drawsFilledPoint(spec: unknown): boolean {
       continue;
     }
     seen.add(node);
-    const {
-      mark,
-      encoding,
-      point: overlay,
-    } = node as {
+    const {mark, encoding} = node as {
       mark?: unknown;
       encoding?: {shape?: unknown};
-      point?: unknown;
     };
-    if (encoding?.shape != null || (overlay != null && overlay !== false)) {
+    const markType =
+      typeof mark === 'string' ? mark : (mark as {type?: string} | null)?.type;
+    if (
+      encoding?.shape != null &&
+      ['line', 'area', 'trail'].includes(markType ?? '')
+    ) {
       return true;
     }
     if (mark !== null && typeof mark === 'object') {
@@ -519,7 +522,7 @@ function drawsFilledPoint(spec: unknown): boolean {
       }
     }
     for (const [key, value] of Object.entries(node)) {
-      if (key !== 'data' && key !== 'datasets') {
+      if (key !== 'data' && key !== 'datasets' && key !== 'config') {
         stack.push(value);
       }
     }

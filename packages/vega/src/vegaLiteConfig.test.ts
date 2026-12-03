@@ -593,9 +593,36 @@ describe('mark and scale keys under the caller', () => {
     );
   });
 
-  it("lets the caller's point color fill a point", () => {
-    const options = withAstryxConfig(echo, {config: {point: {color: 'red'}}});
+  it("lets the caller's point color fill a filled point", () => {
+    const options = withAstryxConfig(echo, {
+      config: {point: {color: 'red', filled: true}},
+    });
     expect(options.config?.point?.fill).toBeUndefined();
+  });
+
+  it("keeps the hollow point fill under a caller's point color alone", () => {
+    const options = withAstryxConfig(echo, {config: {point: {color: 'red'}}});
+    expect(options.config?.point?.fill).toBe('--color-background-card');
+  });
+
+  it("keeps the hollow point fill under a spec's own point size", () => {
+    const sized = {
+      ...lineSpec,
+      mark: 'point',
+      config: {point: {size: 80}},
+    } as TopLevelSpec;
+    const options = withAstryxConfig(echo, undefined, sized);
+    expect(options.config?.point?.fill).toBe('--color-background-card');
+  });
+
+  it("keeps the hollow point fill under a caller's mark color alone", () => {
+    const pointSpec = {...lineSpec, mark: 'point'} as TopLevelSpec;
+    const options = withAstryxConfig(
+      echo,
+      {config: {mark: {color: 'red'}}},
+      pointSpec,
+    );
+    expect(options.config?.point?.fill).toBe('--color-background-card');
   });
 
   it('keeps the hollow point fill when nothing fills a point', () => {
@@ -632,7 +659,19 @@ describe('mark and scale keys under the caller', () => {
     );
   });
 
-  it('keeps points a shape encoding draws in their color', () => {
+  it("keeps the dots a line's shape encoding draws in their color", () => {
+    const shaped = {
+      ...lineSpec,
+      encoding: {
+        ...(lineSpec as {encoding: object}).encoding,
+        shape: {field: 'a', type: 'nominal'},
+      },
+    } as TopLevelSpec;
+    const options = withAstryxConfig(echo, undefined, shaped);
+    expect(options.config?.point?.fill).toBeUndefined();
+  });
+
+  it('keeps the hollow point fill on a point mark with a shape encoding', () => {
     const shaped = {
       ...lineSpec,
       mark: 'point',
@@ -642,6 +681,6 @@ describe('mark and scale keys under the caller', () => {
       },
     } as TopLevelSpec;
     const options = withAstryxConfig(echo, undefined, shaped);
-    expect(options.config?.point?.fill).toBeUndefined();
+    expect(options.config?.point?.fill).toBe('--color-background-card');
   });
 });
