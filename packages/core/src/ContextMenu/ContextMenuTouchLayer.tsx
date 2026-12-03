@@ -16,7 +16,6 @@
  */
 
 import {
-  useCallback,
   useEffect,
   useImperativeHandle,
   useRef,
@@ -29,11 +28,8 @@ import {isTerminal} from '../gestures/GestureRecognizer';
 import {playHaptic} from '../gestures/haptics';
 import {useGestureRecognizer} from '../gestures/useGestureRecognizer';
 import {useCommittedRef, useCommittedRefInto} from '../hooks/useCommittedRef';
-import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {contextMenu} from '../motion/uikit/contextMenu';
-import {subscribeInput} from '../utils/inputStream';
-import {isElement, isNode} from '../utils/nodeType';
-import {observeResize} from '../utils/sharedResizeObserver';
+import {isElement} from '../utils/nodeType';
 import {ContextMenuPressRecognizer} from './contextMenuPress';
 import {useContextMenuPressFeedback} from './contextMenuPressFeedback';
 
@@ -64,6 +60,12 @@ export type LateTouch =
       readonly target: EventTarget | null;
     };
 
+/** The box a trigger's visual needs while a press grows it. */
+export interface TriggerGrowth {
+  /** Whether the trigger cuts its own text (`text-overflow`). */
+  readonly cutsText: boolean;
+}
+
 export interface ContextMenuTouchLayerProps {
   triggerRef: RefObject<HTMLElement | null>;
   /** The trigger's own visual, which the press feedback grows. */
@@ -71,11 +73,12 @@ export interface ContextMenuTouchLayerProps {
   /** False for an inline trigger, which does not grow. */
   isShown: boolean;
   /**
-   * Receives whether the trigger cuts its own text (`text-overflow`), where
-   * its visual is a box: at each commit, and when the trigger or the viewport
-   * resizes.
+   * Receives the box the trigger's visual needs while a press grows it: as
+   * the press lands, with whether the trigger cuts its own text
+   * (`text-overflow`), read then. Receives null once the visual is back at
+   * its size, so at rest it is no box.
    */
-  onTextCut?: (cuts: boolean) => void;
+  onGrowth?: (growth: TriggerGrowth | null) => void;
   /** Receives the layer's handle as it mounts, and null as it unmounts. */
   ref?: Ref<ContextMenuTouchHandle>;
   /** Open the menu at a client point (where the finger landed). */
@@ -113,7 +116,7 @@ export function ContextMenuTouchLayer({
   triggerRef,
   visualRef,
   isShown,
-  onTextCut,
+  onGrowth,
   ref,
   onOpen,
   onCommit,
@@ -123,53 +126,30 @@ export function ContextMenuTouchLayer({
   // Whether the recognizer follows a finger or a pen now. It is set below,
   // where the recognizer exists.
   const isFollowedRef = useRef<() => boolean>(() => false);
+  const onGrowthRef = useCommittedRef(onGrowth);
   const feedback = useContextMenuPressFeedback(
     triggerRef,
     visualRef,
     isShown,
     isFollowedRef,
+    {
+      // The visual is a box only while a press grows it. The cut is read as
+      // the press lands: a class, a style or a container query can start or
+      // stop it at any time before.
+      onGrow: () => {
+        const trigger = triggerRef.current;
+        const cut =
+          trigger?.ownerDocument.defaultView?.getComputedStyle(
+            trigger,
+          ).textOverflow;
+        onGrowthRef.current?.({
+          cutsText: cut != null && cut !== '' && cut !== 'clip',
+        });
+      },
+      onRest: () => onGrowthRef.current?.(null),
+    },
   );
   const feedbackRef = useCommittedRef(feedback);
-  // Whether the trigger cuts its own text decides whether its visual clips
-  // that text.
-  const onTextCutRef = useCommittedRef(onTextCut);
-  const readTextCut = useCallback(() => {
-    const trigger = triggerRef.current;
-    if (trigger == null) {
-      return;
-    }
-    const cut =
-      trigger.ownerDocument.defaultView?.getComputedStyle(trigger).textOverflow;
-    onTextCutRef.current?.(cut != null && cut !== '' && cut !== 'clip');
-  }, [triggerRef, onTextCutRef]);
-  // Syncs with the trigger's computed style at each commit: a class or a
-  // dynamic style can start or stop the cut.
-  useIsomorphicLayoutEffect(() => {
-    if (isShown) {
-      readTextCut();
-    }
-  });
-  // Syncs with the trigger's size and the viewport: a container or media
-  // query can start or stop the cut with no commit.
-  useEffect(() => {
-    const trigger = triggerRef.current;
-    const view = trigger?.ownerDocument.defaultView;
-    if (!isShown || trigger == null || view == null) {
-      return;
-    }
-    const unobserve = observeResize(trigger, readTextCut);
-    // Only the window's own resize: a window's own event has no node as its
-    // target.
-    const unsubscribe = subscribeInput(view, 'resize', event => {
-      if (!isNode(event.target)) {
-        readTextCut();
-      }
-    });
-    return () => {
-      unobserve();
-      unsubscribe();
-    };
-  }, [isShown, triggerRef, readTextCut]);
   const onCancelRef = useCommittedRef(onCancel);
   const hasPressOpenedRef = useRef(false);
 

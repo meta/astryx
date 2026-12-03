@@ -97,16 +97,20 @@ function watchFramesFrom(
  * the element behind `visualRef`, the trigger's own visual, so a layer
  * anchored in the trigger never takes the scale. The `isFollowed` ref says
  * whether ContextMenu's recognizer follows a finger or a pen now: the growth
- * starts only then.
+ * starts only then. `onGrow` runs as a press on the trigger lands, before its
+ * onset, and `onRest` once the visual is back at its size after it.
  */
 export function useContextMenuPressFeedback(
   triggerRef: RefObject<HTMLElement | null>,
   visualRef: RefObject<HTMLElement | null>,
   isShown: boolean,
   isFollowed: RefObject<() => boolean> = ALWAYS_FOLLOWED,
+  {onGrow, onRest}: {onGrow?: () => void; onRest?: () => void} = {},
 ): ContextMenuPressFeedback {
   const animatorRef = useRef<Animator | null>(null);
   const isShownRef = useCommittedRef(isShown);
+  const onGrowRef = useCommittedRef(onGrow);
+  const onRestRef = useCommittedRef(onRest);
   // Whether the visual carries a scale of ours (to put back and clear).
   const isGrownRef = useRef(false);
   // The menu the press opened is up: the growth holds until it closes.
@@ -160,15 +164,19 @@ export function useContextMenuPressFeedback(
 
   // Back at 1: drop the inline scale, which would otherwise leave the visual
   // a stacking context and a containing block for fixed descendants.
-  const settleBack = useCallback((finished: Promise<boolean>) => {
-    void finished.then(isDone => {
-      const element = animatorRef.current?.element;
-      if (isDone && element != null && isGrownRef.current) {
-        isGrownRef.current = false;
-        element.style.removeProperty('scale');
-      }
-    });
-  }, []);
+  const settleBack = useCallback(
+    (finished: Promise<boolean>) => {
+      void finished.then(isDone => {
+        const element = animatorRef.current?.element;
+        if (isDone && element != null && isGrownRef.current) {
+          isGrownRef.current = false;
+          element.style.removeProperty('scale');
+          onRestRef.current?.();
+        }
+      });
+    },
+    [onRestRef],
+  );
 
   const start = useCallback(
     (time: number) => {
@@ -202,14 +210,14 @@ export function useContextMenuPressFeedback(
   const end = useCallback(
     (time: number) => {
       stopOnset();
+      if (isHeldRef.current) {
+        return;
+      }
       const animator = animatorRef.current;
       const element = animator?.element;
-      if (
-        animator == null ||
-        element == null ||
-        !isGrownRef.current ||
-        isHeldRef.current
-      ) {
+      if (animator == null || element == null || !isGrownRef.current) {
+        // A press that never grew is at rest now.
+        onRestRef.current?.();
         return;
       }
       settleBack(
@@ -220,7 +228,7 @@ export function useContextMenuPressFeedback(
         ).finished,
       );
     },
-    [settleBack, stopOnset],
+    [onRestRef, settleBack, stopOnset],
   );
 
   const release = useCallback(() => {
@@ -228,13 +236,14 @@ export function useContextMenuPressFeedback(
     const animator = animatorRef.current;
     const element = animator?.element;
     if (animator == null || element == null || !isGrownRef.current) {
+      onRestRef.current?.();
       return;
     }
     settleBack(
       animator.animate({scale: 1}, {spring: CONTEXT_MENU_DISMISS_SPRING})
         .finished,
     );
-  }, [settleBack]);
+  }, [onRestRef, settleBack]);
 
   const begin = useCallback((landed: number, target: Element | null) => {
     onsetRef.current?.(landed, target);
@@ -281,6 +290,7 @@ export function useContextMenuPressFeedback(
         if (target != null && closestContextMenuTrigger(target) !== element) {
           return;
         }
+        onGrowRef.current?.();
         startAt(landed + PRESS_ONSET_MS);
       };
       return () => {

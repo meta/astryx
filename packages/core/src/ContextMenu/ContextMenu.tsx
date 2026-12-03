@@ -99,7 +99,11 @@ import {useTypeahead} from '../hooks/useTypeahead';
 import {shadowHostOf} from '../utils/flatTree';
 import {usePresentation} from '../utils/presentation';
 import {contextMenu} from '../motion/uikit/contextMenu';
-import type {ContextMenuTouchHandle, LateTouch} from './ContextMenuTouchLayer';
+import type {
+  ContextMenuTouchHandle,
+  LateTouch,
+  TriggerGrowth,
+} from './ContextMenuTouchLayer';
 import {
   requestContextMenuTouchLayer,
   useContextMenuTouchLayer,
@@ -151,9 +155,9 @@ const styles = stylex.create({
     userSelect: 'none',
   },
   // The trigger's own visual, which the press feedback grows. It is a box
-  // once the touch layer has loaded, for a block trigger whose menu opens at
-  // the finger. Elsewhere it is no box, so the trigger lays out, clips and
-  // cuts its children itself.
+  // only while a press grows it, on a block trigger whose menu opens at the
+  // finger. At rest it is no box, so the trigger lays out, clips and cuts its
+  // children itself.
   triggerVisualNone: {
     display: 'contents',
   },
@@ -647,9 +651,9 @@ export function ContextMenu({
   const cursorAnchorRef = useRef<HTMLSpanElement>(null);
   // The trigger's own visual: what the press feedback grows.
   const visualRef = useRef<HTMLDivElement>(null);
-  // Whether the trigger cuts its own text (`text-overflow`). The touch layer
-  // reads it where the trigger's visual is a box.
-  const [cutsText, setCutsText] = useState(false);
+  // The box the trigger's visual needs while a press grows it, from the
+  // touch layer; null at rest.
+  const [growth, setGrowth] = useState<TriggerGrowth | null>(null);
   const triggerRef = useRef<HTMLElement>(null);
   // Element focused before the menu opened, restored when it closes so focus
   // does not fall to <body> after Escape or outside-click dismissal.
@@ -1431,9 +1435,12 @@ export function ContextMenu({
   // breaking its flow.
   const TriggerElement = triggerAs === 'div' ? 'div' : 'span';
   // A block trigger whose menu opens at the finger has a box for its visual
-  // once the touch layer has loaded, so the hold can grow it.
+  // while a press grows it.
   const growsVisual =
-    TouchLayer != null && triggerAs === 'div' && !usesBottomSheet;
+    TouchLayer != null &&
+    triggerAs === 'div' &&
+    !usesBottomSheet &&
+    growth != null;
   const SheetForContent = usesSheetActionList
     ? MenuBottomSheet
     : MenuBottomSheetWithoutActionList;
@@ -1468,7 +1475,7 @@ export function ContextMenu({
             ref={visualRef}
             {...stylex.props(
               growsVisual ? styles.triggerVisual : styles.triggerVisualNone,
-              growsVisual && cutsText && styles.triggerVisualCut,
+              growsVisual && growth.cutsText && styles.triggerVisualCut,
             )}>
             {children}
           </div>
@@ -1492,7 +1499,7 @@ export function ContextMenu({
           triggerRef={triggerRef}
           visualRef={visualRef}
           isShown={triggerAs !== 'span' && !usesBottomSheet}
-          onTextCut={setCutsText}
+          onGrowth={setGrowth}
           onOpen={openFromFinger}
           onCommit={prepareMenu}
           onCancel={layer.releasePrepared}

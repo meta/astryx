@@ -1226,17 +1226,46 @@ async function readCutCases(page: Page) {
   return {differing, visualDisplay};
 }
 
-test('once the touch layer loads, a block trigger’s visual is a box, and triggers that clip, cut, scroll or overflow their content draw it as a plain box with the same style does', async ({
+test('once the touch layer loads, a block trigger’s visual stays no box at rest, so triggers that clip, cut, scroll or overflow their content draw as a plain box with the same style does', async ({
   page,
 }) => {
   await openStory(page, storybook(), 'core-contextmenu--touch-trigger-layouts');
   await loadTouchLayerWithTap(page, page.getByTestId('layout-clip'));
   const {differing, visualDisplay} = await readCutCases(page);
-  expect(visualDisplay).not.toBe('contents');
+  expect(visualDisplay).toBe('contents');
   expect(differing).toEqual([]);
 });
 
-test('a trigger that a narrower viewport starts to cut, after the touch layer loads, draws its text as a plain box with the same style does', async ({
+/** A finger held at the middle of `trigger`. */
+async function holdOn(page: Page, trigger: Locator) {
+  const box = await trigger.boundingBox();
+  if (box == null) {
+    throw new Error('the trigger has no box to hold');
+  }
+  const driver = await touchDriver(page);
+  return driver.press({x: box.x + box.width / 2, y: box.y + box.height / 2});
+}
+
+test('a press makes a block trigger’s visual a box for its growth, and the visual is no box again once the press is over', async ({
+  page,
+}) => {
+  // Under Reduce Motion the visual does not grow, so a lift leaves it at rest.
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await openStory(page, storybook(), 'core-contextmenu--touch-trigger-layouts');
+  const trigger = page.getByTestId('layout-clip');
+  await loadTouchLayerWithTap(page, trigger);
+  const display = async () =>
+    trigger.evaluate(
+      el => getComputedStyle(el.firstElementChild as Element).display,
+    );
+  expect(await display()).toBe('contents');
+  const finger = await holdOn(page, trigger);
+  await expect.poll(display, {timeout: 2000}).not.toBe('contents');
+  await finger.lift();
+  await expect.poll(display, {timeout: 2000}).toBe('contents');
+});
+
+test('a trigger that a narrower viewport starts to cut draws its text as a plain box with the same style does, and its next press cuts the visual’s text', async ({
   page,
 }) => {
   await page.setViewportSize({width: 800, height: 900});
@@ -1248,7 +1277,13 @@ test('a trigger that a narrower viewport starts to cut, after the touch layer lo
   expect(
     await reference.evaluate(el => getComputedStyle(el).textOverflow),
   ).toBe('ellipsis');
-  // The layer reads the cut after the resize, and React commits it.
+  // At rest the trigger cuts its own text.
+  expect(
+    (await trigger.screenshot()).equals(await reference.screenshot()),
+  ).toBe(true);
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  const finger = await holdOn(page, trigger);
+  // The press reads the cut as it lands.
   await expect
     .poll(
       async () =>
@@ -1258,9 +1293,7 @@ test('a trigger that a narrower viewport starts to cut, after the touch layer lo
       {timeout: 2000},
     )
     .toBe('ellipsis');
-  expect(
-    (await trigger.screenshot()).equals(await reference.screenshot()),
-  ).toBe(true);
+  await finger.lift();
 });
 
 test.describe('with a mouse', () => {
