@@ -35,12 +35,16 @@ import {
   useFieldInputStyling,
   type FieldInputBaseProps,
 } from '../Field/fieldParts';
+import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
 import {borderVars, colorVars} from '../theme/tokens.stylex';
+import {moveValue} from './moveValue';
 import {TransferList, type TransferListProps} from './TransferList';
 import {TransferListBusyContext} from './transferListBusy';
 
 registerEnglishFallback(english);
 
+// The field and its popup share this width. The popup also takes the
+// layer's viewport caps (`styles.contentCap`).
 const DEFAULT_SELECTOR_WIDTH = 'min(41rem, calc(100vw - 32px))';
 
 const styles = stylex.create({
@@ -49,11 +53,20 @@ const styles = stylex.create({
   content: (width: string) => ({
     width,
     maxWidth: width,
-    maxHeight: 'calc(100vh - 32px)',
     padding: 0,
     overflow: 'hidden',
     borderRadius: 'inherit',
   }),
+  contentCap: {
+    maxInlineSize: stylex.firstThatWorks(
+      `calc(${layerViewportInset.maxInlineSize})`,
+      `calc(${layerViewportInset.maxInlineSizeFallback})`,
+    ),
+    maxBlockSize: stylex.firstThatWorks(
+      `calc(${layerViewportInset.maxBlockSize})`,
+      `calc(${layerViewportInset.maxBlockSizeFallback})`,
+    ),
+  },
   surface: {
     display: 'flex',
     flexDirection: 'column',
@@ -157,17 +170,6 @@ export type TransferListSelectorProps<T extends string = string> = Omit<
      */
     reorderable?: Reorderable<T>;
   };
-
-/** `value` with `key` moved to index `to`. */
-function moveValue<T>(
-  value: ReadonlyArray<T>,
-  key: T,
-  to: number,
-): ReadonlyArray<T> {
-  const next = value.filter(item => item !== key);
-  next.splice(to, 0, key);
-  return next;
-}
 
 function areOrderedValuesEqual<T>(
   first: ReadonlyArray<T>,
@@ -287,7 +289,7 @@ export function TransferListSelector<T extends string = string>({
         }
       }}
       width={resolvedWidth}
-      contentXstyle={styles.content(resolvedWidth)}>
+      contentXstyle={[styles.content(resolvedWidth), styles.contentCap]}>
       {(appliedValue, commit, close, state) => {
         const isStaged = commitBehavior === 'staged';
         const transferListValue = isStaged ? draftValue : appliedValue;
@@ -306,9 +308,6 @@ export function TransferListSelector<T extends string = string>({
             ? undefined
             : adaptReorderable(ownerReorderable, {
                 onReorder: move => {
-                  if (state.isBusy) {
-                    return;
-                  }
                   if (isStaged) {
                     setDraftValue(current =>
                       moveValue(current, move.key, move.to),
@@ -338,12 +337,6 @@ export function TransferListSelector<T extends string = string>({
                   isDisabled={isDisabled}
                   value={transferListValue}
                   onChange={nextValue => {
-                    if (isDisabled) {
-                      return;
-                    }
-                    if (state.isBusy) {
-                      return;
-                    }
                     if (isStaged) {
                       setDraftValue(nextValue);
                     } else {

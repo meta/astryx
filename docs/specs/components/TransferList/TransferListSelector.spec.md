@@ -33,7 +33,10 @@ system_specs: [spec:AST-017, spec:AST-085, spec:AST-103]
 
 ```json
 {
-  "paths": ["packages/lab/src/TransferList/index.ts"]
+  "paths": [
+    "packages/core/src/TransferList/TransferListSelector.tsx",
+    "packages/lab/src/TransferList/index.ts"
+  ]
 }
 ```
 

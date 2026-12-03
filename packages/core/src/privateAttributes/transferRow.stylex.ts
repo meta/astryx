@@ -4,10 +4,10 @@
  * @file privateAttributes/transferRow.stylex.ts
  * @input A TransferList selected row's option value
  * @output transferRowProps, which marks a row with its value, and
- *   transferRowTogglesIn, which finds the toggle buttons in the row of a value
+ *   transferRowIn, which finds the row of a value
  * @position Owner module of the private transfer-row attribute: the only file
  *   that writes its name. TransferList marks each selected row, and the
- *   tooltip of a disabled reorder handle finds its handle by it. No package
+ *   tooltip of a disabled reorder handle finds its row by it. No package
  *   entry exports it.
  */
 
@@ -20,14 +20,7 @@ export function transferRowProps(
   return {[TRANSFER_ROW]: value};
 }
 
-/** The toggle buttons in the row of `value` inside `root`, in document order. */
-export function transferRowTogglesIn(
-  root: ParentNode,
-  value: string,
-): HTMLElement[] {
-  return Array.from(
-    root.querySelectorAll<HTMLElement>(
-      `[${TRANSFER_ROW}="${CSS.escape(value)}"] button[aria-pressed]`,
-    ),
-  );
+/** The row of `value` inside `root`, or null. */
+export function transferRowIn(root: ParentNode, value: string): Element | null {
+  return root.querySelector(`[${TRANSFER_ROW}="${CSS.escape(value)}"]`);
 }
