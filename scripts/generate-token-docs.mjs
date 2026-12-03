@@ -433,7 +433,10 @@ const CORE_TOKEN_LINES = [
     'Surfaces',
     '--color-background-body, --color-background-surface, --color-background-card, --color-background-muted',
   ],
-  ['Borders', '--color-border, --color-border-emphasized, --border-width'],
+  [
+    'Borders',
+    '--color-border, --color-border-emphasized, --color-border-control (the edge of fields and checkbox and radio boxes), --border-width',
+  ],
   [
     'Accent and status fills',
     `--color-accent with --color-on-accent; --color-<status> with --color-on-<status>, where <status> is ${listed(FAMILIES.status)}`,
