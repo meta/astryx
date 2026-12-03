@@ -151,7 +151,9 @@ describe('withAstryxConfig', () => {
   });
 
   it('keeps theme values the user did not override', () => {
-    const options = withAstryxConfig(echo, {config: {background: '#ff0000'}});
+    const options = withAstryxConfig(echo, {
+      config: {background: '#ff0000'},
+    });
     // Untouched theme keys survive the merge.
     expect(options.config?.range?.category).toEqual(
       getChartColorsFromResolver(echo).categorical(10),
@@ -196,7 +198,10 @@ describe('theme, caller and spec config through Vega-Lite', () => {
   });
 
   it("lets the spec's inline generic axis key outrank the theme's per-axis value", () => {
-    const inline = {...spec, config: {axis: {grid: true}}} as TopLevelSpec;
+    const inline = {
+      ...spec,
+      config: {axis: {grid: true}},
+    } as TopLevelSpec;
     const orients = gridOrients(
       compile(inline, withAstryxConfig(echo, undefined, inline)),
     );
@@ -211,7 +216,10 @@ describe('theme, caller and spec config through Vega-Lite', () => {
   });
 
   it("lets the spec's inline channel-level axis key outrank the theme's channel-and-type value", () => {
-    const inline = {...spec, config: {axisY: {grid: false}}} as TopLevelSpec;
+    const inline = {
+      ...spec,
+      config: {axisY: {grid: false}},
+    } as TopLevelSpec;
     const orients = gridOrients(
       compile(inline, withAstryxConfig(echo, undefined, inline)),
     );
@@ -222,7 +230,9 @@ describe('theme, caller and spec config through Vega-Lite', () => {
     const orients = gridOrients(
       compile(
         spec,
-        withAstryxConfig(echo, {config: {axisQuantitative: {grid: false}}}),
+        withAstryxConfig(echo, {
+          config: {axisQuantitative: {grid: false}},
+        }),
       ),
     );
     expect(orients).not.toContain('left');
@@ -370,5 +380,82 @@ describe('theme, caller and spec config through Vega-Lite', () => {
       config: {axis: {labelFontSize: 14}},
     });
     expect(options.config?.axisX?.grid).toBe(false);
+  });
+});
+
+describe('axes Vega-Lite places itself', () => {
+  const values = [
+    {a: 1, b: 1, c: 10},
+    {a: 2, b: 3, c: 30},
+  ];
+
+  /** The orients of the axes the compiled spec draws. */
+  const orients = (compiled: ReturnType<typeof compile>) =>
+    (compiled.spec.axes ?? []).map(axis => axis.orient);
+
+  it("keeps the caller's top block on a layer's second, independent x axis", () => {
+    const dualX = {
+      data: {values},
+      layer: [
+        {mark: 'point', encoding: {x: {field: 'a', type: 'quantitative'}}},
+        {mark: 'point', encoding: {x: {field: 'c', type: 'quantitative'}}},
+      ],
+      resolve: {scale: {x: 'independent'}},
+    } as TopLevelSpec;
+    const options = withAstryxConfig(
+      echo,
+      {config: {axisTop: {domain: false}}},
+      dualX,
+    );
+    // Vega-Lite moves the second x axis to the top.
+    expect(orients(compile(dualX, options))).toEqual(
+      expect.arrayContaining(['bottom', 'top']),
+    );
+    expect(options.config?.axisXQuantitative?.domain).toBeUndefined();
+    expect(options.config?.axisTop?.domain).toBe(false);
+    expect(options.config?.axisBottom?.domain).toBe(true);
+  });
+
+  it("keeps the theme on a layer's right y axis when the caller sets only the left one", () => {
+    const dualY = {
+      data: {values},
+      encoding: {x: {field: 'a', type: 'quantitative'}},
+      layer: [
+        {mark: 'line', encoding: {y: {field: 'b', type: 'quantitative'}}},
+        {mark: 'line', encoding: {y: {field: 'c', type: 'quantitative'}}},
+      ],
+      resolve: {scale: {y: 'independent'}},
+    } as TopLevelSpec;
+    const options = withAstryxConfig(
+      echo,
+      {config: {axisLeft: {domain: true}}},
+      dualY,
+    );
+    // Vega-Lite moves the second y axis to the right.
+    expect(orients(compile(dualY, options))).toEqual(
+      expect.arrayContaining(['left', 'right']),
+    );
+    expect(options.config?.axisY?.domain).toBeUndefined();
+    expect(options.config?.axisLeft?.domain).toBe(true);
+    expect(options.config?.axisRight?.domain).toBe(false);
+  });
+
+  it("follows an x orient the caller's config sets", () => {
+    const single = {
+      data: {values},
+      mark: 'point',
+      encoding: {
+        x: {field: 'a', type: 'quantitative'},
+        y: {field: 'b', type: 'quantitative'},
+      },
+    } as TopLevelSpec;
+    const options = withAstryxConfig(
+      echo,
+      {config: {axisX: {orient: 'top'}, axisTop: {domain: false}}},
+      single,
+    );
+    expect(orients(compile(single, options))).toContain('top');
+    expect(options.config?.axisXQuantitative?.domain).toBeUndefined();
+    expect(options.config?.axisTop?.domain).toBe(false);
   });
 });

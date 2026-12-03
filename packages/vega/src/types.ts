@@ -36,7 +36,8 @@ export type {
  */
 export interface CompileOptions {
   /**
-   * Vega-Lite config merged on top of the spec's own config before compilation.
+   * Vega-Lite config merged under the spec's own config before compilation:
+   * a key the spec's `config` sets wins.
    */
   config?: VegaLiteConfig;
   /**

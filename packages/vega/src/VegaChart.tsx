@@ -112,12 +112,9 @@ export function VegaChart({
 }: VegaChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Vega-Lite specs are compiled with the Astryx theme underneath the caller's
-  // own compile options, so a chart is themed out of the box. Native specs
-  // never compile, so they get the caller's options untouched: otherwise a
-  // theme or mode switch would change their inputs and rebuild the View for
-  // nothing. The merge is redone every render, not memoized on the caller's
-  // object, so an in-place edit to `compileOptions` still reaches the latch.
+  // Native specs keep the caller's options, so a theme change never rebuilds
+  // their View. The merge runs on every render, so an in-place edit to
+  // `compileOptions` reaches the latch.
   const {token} = useTheme();
   // A missing spec renders an empty container and reports through onError.
   const schema = parseSchema(spec?.$schema);

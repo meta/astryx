@@ -9,9 +9,6 @@
  *
  * Ported from the internal Astryx data-viz config — structural config only.
  * Colors are wired through Astryx data tokens (see domainTokens/dataTokens.ts).
- * The categorical palette and the token-resolver type come from
- * `@astryxdesign/charts`, so this package and the compositional charts share
- * one source of truth instead of two lists that can drift apart.
  *
  * SYNC: When modified, update this header and /packages/vega/README.md
  */
@@ -125,8 +122,7 @@ export function buildVegaLiteConfig(token: TokenResolver): VegaLiteConfig {
     },
 
     range: {
-      // The compositional charts' palette, in their slot order. Ten slots, the
-      // same range Vega used before; Vega cycles the range for more series.
+      // Vega repeats the ten colors for more series.
       category: getChartColorsFromResolver(token).categorical(10),
       diverging: [
         token('--color-data-blue-5'),
@@ -191,11 +187,8 @@ export function buildVegaLiteConfig(token: TokenResolver): VegaLiteConfig {
 // ---------------------------------------------------------------------------
 
 /**
- * `mergeConfig` is a generic recursive merge of plain config objects where the
- * later argument wins — the same helper vega-lite itself uses to fold
- * `opt.config` into a spec's own `config`. Vega types it against *Vega*'s
- * `Config`, whose `signals` shape differs from Vega-Lite's, so it is retyped
- * here for the Vega-Lite config we actually pass it.
+ * Vega types `mergeConfig` against its own `Config`. Its `signals` shape
+ * differs from Vega-Lite's, so this cast retypes it for a Vega-Lite config.
  */
 const mergeVegaLiteConfig = mergeConfig as unknown as (
   ...configs: VegaLiteConfig[]
@@ -213,7 +206,6 @@ const ORIENT_BLOCK: Record<AxisOrient, string> = {
 
 const CHANNEL_BLOCK: Record<AxisChannel, string> = {x: 'axisX', y: 'axisY'};
 
-/** The theme's per-axis blocks, by channel and by whether they are quantitative only. */
 const THEME_AXIS_BLOCKS = [
   {key: 'axisX', channel: 'x', isQuantitative: false},
   {key: 'axisY', channel: 'y', isQuantitative: false},
@@ -221,75 +213,150 @@ const THEME_AXIS_BLOCKS = [
   {key: 'axisYQuantitative', channel: 'y', isQuantitative: true},
 ] as const;
 
+const OPPOSITE_ORIENT: Record<AxisOrient, AxisOrient> = {
+  top: 'bottom',
+  bottom: 'top',
+  left: 'right',
+  right: 'left',
+};
+
+interface DrawnAxis {
+  readonly channel: AxisChannel;
+  orient: AxisOrient;
+  /** The encoding sets the orient, so Vega-Lite does not move the axis. */
+  readonly isExplicit: boolean;
+  readonly type: string;
+}
+
+/**
+ * The axes a spec node draws, with the orients Vega-Lite gives them. An axis
+ * without an `orient` takes the config's `axisX` or `axisY` orient, then its
+ * `axis` orient, then the bottom or the left. In a layer whose axes on a
+ * channel are independent, Vega-Lite moves a later axis without an `orient`
+ * to the opposite side, as `parseLayerAxes` does. Inline data is not walked.
+ */
+function axesIn(
+  node: unknown,
+  configOrient: Record<AxisChannel, AxisOrient>,
+  seen: WeakSet<object>,
+): DrawnAxis[] {
+  if (node === null || typeof node !== 'object' || seen.has(node)) {
+    return [];
+  }
+  seen.add(node);
+  if (Array.isArray(node)) {
+    return node.flatMap(child => axesIn(child, configOrient, seen));
+  }
+  const axes: DrawnAxis[] = [];
+  const {encoding, layer, resolve} = node as {
+    encoding?: unknown;
+    layer?: unknown;
+    resolve?: {
+      scale?: Partial<Record<AxisChannel, string>>;
+      axis?: Partial<Record<AxisChannel, string>>;
+    };
+  };
+  if (encoding !== null && typeof encoding === 'object') {
+    for (const channel of ['x', 'y'] as const) {
+      const def = (encoding as Record<string, unknown>)[channel];
+      if (def === null || typeof def !== 'object') {
+        continue;
+      }
+      const {axis, type} = def as {
+        axis?: {orient?: AxisOrient} | null;
+        type?: string;
+      };
+      if (axis === null) {
+        continue;
+      }
+      axes.push({
+        channel,
+        orient: axis?.orient ?? configOrient[channel],
+        isExplicit: axis?.orient != null,
+        type: type ?? 'quantitative',
+      });
+    }
+  }
+  for (const [key, value] of Object.entries(node)) {
+    if (key === 'data' || key === 'datasets' || key === 'encoding') {
+      continue;
+    }
+    if (key !== 'layer' || !Array.isArray(layer)) {
+      axes.push(...axesIn(value, configOrient, seen));
+      continue;
+    }
+    const perChild = layer.map(child => axesIn(child, configOrient, seen));
+    for (const channel of ['x', 'y'] as const) {
+      const isIndependent =
+        resolve?.scale?.[channel] === 'independent' ||
+        resolve?.axis?.[channel] === 'independent';
+      const count = {top: 0, bottom: 0, left: 0, right: 0};
+      for (const axis of perChild.flat()) {
+        if (axis.channel !== channel) {
+          continue;
+        }
+        // Vega-Lite counts the side the axis asked for, not the side it moves
+        // it to.
+        const asked = axis.orient;
+        if (
+          isIndependent &&
+          !axis.isExplicit &&
+          count[asked] > 0 &&
+          count[asked] > count[OPPOSITE_ORIENT[asked]]
+        ) {
+          axis.orient = OPPOSITE_ORIENT[asked];
+        }
+        count[asked]++;
+      }
+    }
+    axes.push(...perChild.flat());
+  }
+  return axes;
+}
+
 /**
  * The orients at which the spec draws an x or y axis, each with the field
- * types of the axes drawn there. An encoding without an axis orient draws x
- * at the bottom and y at the left, and `axis: null` draws none. Every view of
- * a layered or composed spec counts. Inline data is not walked, so a spec
- * with many rows costs nothing here.
+ * types of the axes drawn there. `configs` are the caller's and the spec's
+ * own configs, in the order Vega-Lite merges them.
  */
 function drawnAxes(
   spec: unknown,
+  configs: ReadonlyArray<VegaLiteConfig | undefined>,
 ): Record<AxisChannel, Map<AxisOrient, Set<string>>> {
-  const drawn = {x: new Map(), y: new Map()} as Record<
-    AxisChannel,
-    Map<AxisOrient, Set<string>>
-  >;
-  const seen = new WeakSet<object>();
-  const stack: unknown[] = [spec];
-  while (stack.length > 0) {
-    const node = stack.pop();
-    if (node === null || typeof node !== 'object' || seen.has(node)) {
-      continue;
-    }
-    seen.add(node);
-    const encoding = (node as {encoding?: unknown}).encoding;
-    if (encoding !== null && typeof encoding === 'object') {
-      for (const channel of ['x', 'y'] as const) {
-        const def = (encoding as Record<string, unknown>)[channel];
-        if (def === null || typeof def !== 'object') {
-          continue;
-        }
-        const {axis, type} = def as {
-          axis?: {orient?: AxisOrient} | null;
-          type?: string;
-        };
-        if (axis === null) {
-          continue;
-        }
-        const orient = axis?.orient ?? (channel === 'x' ? 'bottom' : 'left');
-        const types = drawn[channel].get(orient) ?? new Set<string>();
-        types.add(type ?? 'quantitative');
-        drawn[channel].set(orient, types);
-      }
-    }
-    for (const [key, value] of Object.entries(node)) {
-      if (key !== 'data' && key !== 'datasets') {
-        stack.push(value);
-      }
-    }
+  const merged = mergeVegaLiteConfig(
+    ...configs.filter((config): config is VegaLiteConfig => config != null),
+  ) as Record<string, {orient?: AxisOrient} | undefined>;
+  const configOrient: Record<AxisChannel, AxisOrient> = {
+    x: merged.axisX?.orient ?? merged.axis?.orient ?? 'bottom',
+    y: merged.axisY?.orient ?? merged.axis?.orient ?? 'left',
+  };
+  const drawn: Record<AxisChannel, Map<AxisOrient, Set<string>>> = {
+    x: new Map(),
+    y: new Map(),
+  };
+  for (const {channel, orient, type} of axesIn(
+    spec,
+    configOrient,
+    new WeakSet(),
+  )) {
+    const types = drawn[channel].get(orient) ?? new Set<string>();
+    types.add(type);
+    drawn[channel].set(orient, types);
   }
   for (const channel of ['x', 'y'] as const) {
     if (drawn[channel].size === 0) {
-      drawn[channel].set(
-        channel === 'x' ? 'bottom' : 'left',
-        new Set(['quantitative']),
-      );
+      drawn[channel].set(configOrient[channel], new Set(['quantitative']));
     }
   }
   return drawn;
 }
 
 /**
- * The theme config with its per-axis values moved out of the way of the
- * caller's and the spec's own axis keys. Vega-Lite resolves `axis`, then the
- * orient blocks, then `axisX` and `axisY`, then the type blocks such as
- * `axisQuantitative`, then the channel-and-type blocks. A theme per-axis
- * value would outrank a key set in an earlier block. So a value set for every
- * axis of the theme block is left out. A value set in the orient blocks of
- * only some of the orients the chart draws moves to the orient blocks of the
- * others, so those axes keep it. A quantitative-only value moves only to an
- * orient whose axes are all quantitative.
+ * Vega-Lite and Vega resolve the axis blocks in different orders. A theme
+ * per-axis value never outranks a key the caller or the spec sets. A value
+ * set for every axis is dropped. A value set in some orient blocks moves to
+ * the other drawn orients. A quantitative-only value moves only to an orient
+ * whose axes are all quantitative.
  */
 function withoutOverriddenAxisValues(
   theme: VegaLiteConfig,
@@ -305,7 +372,7 @@ function withoutOverriddenAxisValues(
         ),
       ),
     );
-  const drawn = drawnAxes(spec);
+  const drawn = drawnAxes(spec, overrides);
   const result: Record<string, Record<string, unknown> | unknown> = {
     ...theme,
   };
