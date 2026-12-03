@@ -102,9 +102,10 @@ None recorded.
 
 ## Verification map
 
-| Contract | Verification                                                                       | Representative states                                                              | Mutation or failure expectation                                                                         | Audit section |
-| -------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------- |
-| FR1      | `VegaChart.test.tsx` theming cases; `vegaLiteConfig.test.ts` merge and range cases | Vega-Lite with no config, with a caller config, with an inline config; native Vega | A themeless Vega-Lite chart, a caller config the theme overrides, or a themed native Vega spec fails it | None          |
+| Contract  | Verification                                                                       | Representative states                                                                                                                                        | Mutation or failure expectation                                                                                                                                     | Audit section |
+| --------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| FR1       | `VegaChart.test.tsx` theming cases; `vegaLiteConfig.test.ts` merge and range cases | Vega-Lite with no config, with a caller config, with an inline config; native Vega                                                                           | A themeless Vega-Lite chart, a caller config the theme overrides, or a themed native Vega spec fails it                                                             | None          |
+| FR1 (gap) | None: no test covers named-style precedence                                        | A caller's or a spec's named `style` entry (`guide-label`, `guide-title`, `group-title`, `group-subtitle`, or a style named from the caller's `axis` config) | Not met for named Vega styles: the theme's axis, legend and title text blocks take precedence over those entries. FR1's order holds for the config blocks it lists. | None          |
 
 ## Decision log
 
