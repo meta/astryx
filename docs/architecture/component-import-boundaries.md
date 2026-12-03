@@ -128,7 +128,7 @@ one pending load per module, caches a success, and resets after a failure.
   Every other module loads statically, Tooltip and HoverCard code
   included (DEC-6). For a surface on this list, a public import reaches the
   deferred surface module only through `import()` behind the shared module
-  loader or `React.lazy`; any Core component may still import the same
+  loader or `React.lazy`; any Core component may import the same
   Tooltip or HoverCard module statically for its own tooltip or card (system
   model, INV10). The eager part of such an entry holds only
   the trigger contract: the ARIA attributes and ids INV3 requires, the intent
