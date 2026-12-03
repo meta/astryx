@@ -84,9 +84,9 @@ of a base module and the module it first crosses into is one crossing and
 one allowlist row. A module that an `import()` targets is a surface module.
 
 A surface folder, such as `Tooltip/`, `HoverCard/` or `ContextMenu/`, holds
-surface modules only for the surfaces INV1 lists. Text, Heading, Button,
-Link and TableHeaderCell import the Tooltip path statically, and Table
-imports the cell context menu statically. These crossings are allowed: INV10
+surface modules only for the surfaces INV1 lists. Button and Link import
+the Tooltip path statically for their `tooltip`, and Table imports the cell
+context menu statically. These crossings are allowed: INV10
 budgets each one as an optional feature, and each allowlist row for one
 names INV10.
 
@@ -111,10 +111,13 @@ one pending load per module, caches a success, and resets after a failure.
   Calendar; MobileNav's drawer; the touch sheets of DropdownMenu and
   ContextMenu, which share one menu sheet; the sheets of Selector and
   MultiSelector, which share one selector sheet; and the sheet presentations
-  of Popover, Tokenizer, and PowerSearch. In Lab: MediaPlayer's marker
-  popover. Tooltip and hover-card code outside
-  this list loads statically, including the truncation tooltip of Text and
-  Heading and the cut-text tooltip of Button and TableHeaderCell. A public import reaches one of these
+  of Popover, Tokenizer, and PowerSearch. Also in Core, Text's
+  shared truncation tooltip path: the truncation tooltip of Text and Heading, and the cut-text
+  tooltip of Button and TableHeaderCell. It loads at the first hover, tap or
+  focus of truncated text, or at the first keyboard focus of cut text, and
+  never after the first paint (DEC-6). In Lab: MediaPlayer's marker popover.
+  Tooltip and hover-card code outside this list loads statically, including
+  the `tooltip` of Button and Link. A public import reaches one of these
   surface modules only through `import()` behind the shared module loader or
   `React.lazy`, never statically. The eager part of such an entry holds only
   the trigger contract: the ARIA attributes and ids INV3 requires, the intent
@@ -195,8 +198,8 @@ one pending load per module, caches a success, and resets after a failure.
   table below holds them.
   A crossing listed in the allowlist below passes, with its gzip cost
   printed. A crossing not listed fails (DEC-3), except a crossing the system
-  model allows: a static import of the Tooltip path from Text, Heading,
-  Button, Link or TableHeaderCell, or Table's static cell context menu. INV10
+  model allows: a static import of the Tooltip path from Button or Link, or
+  Table's static cell context menu. INV10
   holds that import's cost, and it passes without a row. A listed crossing that no
   longer occurs fails until its row is removed. The check also prints each
   entry's eager gzip size, base against head. Adding a row to the allowlist
@@ -267,12 +270,12 @@ one pending load per module, caches a success, and resets after a failure.
 
 ### Allowlist
 
-| Crossing (base module → module it imports statically) | Entries that reach it                          | Cost, gzip             | Invariant   | Row leaves when                                                                                        |
-| ----------------------------------------------------- | ---------------------------------------------- | ---------------------- | ----------- | ------------------------------------------------------------------------------------------------------ |
-| `Text/TruncationTooltip` → `Layer/gestureCounter`     | Text, Heading, Button, IconButton, Link, Table | 1.7 KB (Text, Heading) | INV8, INV10 | the truncation tooltip's eager code carries no touch tap recognizer; the row moves with the recognizer |
-| `Button/Button` → `Tooltip/useTooltip`                | Button, IconButton                             | 19.5 KB                | INV10       | a Button without a `tooltip` reaches no tooltip layer code (INV7 or INV10)                             |
-| `Link/Link` → `Tooltip`                               | Link                                           | 21.6 KB                | INV10       | a Link without a `tooltip` reaches no tooltip layer code (INV7 or INV10)                               |
-| `Table/tableContextMenu` → `ContextMenu`              | Table                                          | 88.5 KB                | INV10       | cells without actions reach no menu module                                                             |
+| Crossing (base module → module it imports statically) | Entries that reach it                          | Cost, gzip             | Invariant  | Row leaves when                                                                                        |
+| ----------------------------------------------------- | ---------------------------------------------- | ---------------------- | ---------- | ------------------------------------------------------------------------------------------------------ |
+| `Text/TruncationTooltip` → `Layer/gestureCounter`     | Text, Heading, Button, IconButton, Link, Table | 1.7 KB (Text, Heading) | INV1, INV8 | the truncation tooltip's eager code carries no touch tap recognizer; the row moves with the recognizer |
+| `Button/Button` → `Tooltip/useTooltip`                | Button, IconButton                             | 19.5 KB                | INV10      | a Button without a `tooltip` reaches no tooltip layer code (INV7 or INV10)                             |
+| `Link/Link` → `Tooltip`                               | Link                                           | 21.6 KB                | INV10      | a Link without a `tooltip` reaches no tooltip layer code (INV7 or INV10)                               |
+| `Table/tableContextMenu` → `ContextMenu`              | Table                                          | 88.5 KB                | INV10      | cells without actions reach no menu module                                                             |
 
 Costs are the check's own printout in CI: each crossing's removal from the
 entry with every other crossing kept, in the entry build above. A local run
@@ -301,7 +304,7 @@ an allowlist row does.
 
 ## Current-state impact
 
-- INV8, INV10 gap: Text's and Heading's imports reach the touch tap recognizer
+- INV1, INV8 gap: Text's and Heading's imports reach the touch tap recognizer
   through the truncation tooltip, 1.7 KB gzip each, on pages whose text never
   truncates. Button, IconButton, Link, and Table reach it the same way
   through Text.
@@ -324,9 +327,12 @@ an allowlist row does.
   check does not fail.
 - INV9 gap: the check holds no capability boundary for swipe recognition,
   which has no module of its own.
-- INV11 gap: some Core modules load code after the first paint or on
-  intent outside INV1's list. Text's truncation tooltip and the cut-text
-  tooltip of Button and TableHeaderCell are among them.
+- INV11 gap: some Core modules load code on intent or at first use outside
+  INV1's list: PowerSearch's value-only matches and Toast's fallback root.
+- INV2 gap: the truncation tooltip loads the Tooltip module once text is
+  truncated, before any interaction, and after the first paint for text
+  that measures on interest. The cut-text module loads after the first
+  paint.
 - INV2 gap: Timestamp's details card and ProgressBar's mark tooltips render
   a `React.lazy` component with no intent gate, so their import starts at
   render, server render and hydration included.
@@ -496,15 +502,20 @@ and hover-card surfaces; INV10's deferred-load route for a larger feature;
 `component:Text` PR1's after-paint load of the Tooltip module; and the
 after-paint load of the cut-text module in `component:Text`'s Owns list. It narrows DEC-1 and INV1–INV6 to
 the surfaces INV1 lists. Tooltip and hover-card code outside INV1's list
-loads statically: not after the first paint, and not on first intent. Text and Heading
-meet INV10 by slimming the tooltip path, not by a deferred load.
+loads statically, and no tooltip code loads after the first paint.
 
 Rejected: removing the listed layer surfaces' deferred loads too, because
 the owner keeps them.
 Rejected: keeping DEC-4's after-paint load, because the owner removes
 deferred loads outside the existing layers.
-Rejected: loading that tooltip code on first intent instead, because that
-is a new deferred load.
+**Amendment decider:** `cixzhang`, `2026-12-03`
+
+> Option B, "load on first hover, tap or focus" — Owner decision,
+> 2026-12-03 04:29 PT (Cindy), on when Text's truncation tooltip loads
+
+Text's shared truncation tooltip path loads at the first hover, tap or
+focus of truncated text, or at the first keyboard focus of cut text, and
+never after the first paint (INV1, INV2).
 
 ## Open questions
 
