@@ -64,6 +64,8 @@ const y = 1;/* a */const z = 2; // trailing
 const KEPT = [
   '/**\n * Copyright (c) Someone.\n *\n * Licensed under MIT.\n */',
   '/* Copyright 2026 Someone */',
+  '/// Copyright 2026 Someone',
+  '/*-\n * Copyright (c) Someone.\n */',
   '/*! a bundle banner */',
   '//! a legal note',
   '/** Built from x. @copyright Someone */',
@@ -75,6 +77,8 @@ const KEPT = [
   '/* @__PURE__ */',
   '/* @__NO_SIDE_EFFECTS__ */',
   '/* #__NO_SIDE_EFFECTS__ */',
+  '// #__PURE__',
+  '// @__NO_SIDE_EFFECTS__',
   '/** @__PURE__ */',
   '/* #__PURE__ keeps the call */',
   '/* webpackIgnore: true */',
@@ -161,7 +165,7 @@ describe('stripComments', () => {
     }
   });
 
-  it('takes out a maintainer comment that names a directive later in its text', () => {
+  it('takes out these maintainer comments, which mention a directive but are not one', () => {
     for (const comment of NAMING) {
       const source = `${comment}\nexport const a = 1;\n`;
       // Only the comment's own line breaks stay.

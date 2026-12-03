@@ -5,7 +5,8 @@
  * of it.
  * @input packages/cli as it is on disk.
  * @output `packCli(dir)`: the path of the `.tgz` that `npm pack` writes to
- *   `dir`, holding what `prepack` writes (`PREPACK_FILES`).
+ *   `dir`, holding the code without its comments and what `prepack` writes
+ *   (`PREPACK_FILES`).
  * @position Used by vitest.global-setup.node.mjs, which packs once for a
  *   whole node-project run, and by global-local-fixtures.mjs when no run
  *   provided a tarball.
@@ -24,8 +25,9 @@ const CLI_DIR = fileURLToPath(new URL('..', import.meta.url));
 const REPO_DIR = path.resolve(CLI_DIR, '..', '..');
 
 /**
- * The files `prepack` writes into the published package, each with the
- * script that writes it and the script's arguments.
+ * The stores `prepack` writes into the published package, each with the
+ * script that writes it and the script's arguments. (`prepack` also takes the
+ * comments out of the shipped code first.)
  * @type {{file: string, script: string, args?: string[]}[]}
  */
 export const PREPACK_FILES = [

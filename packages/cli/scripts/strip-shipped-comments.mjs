@@ -51,10 +51,11 @@ const WHOLE_FILE = /\.doc(?:\.[\w-]+)?\.mjs$|\.type\.mjs$/;
 
 /**
  * Comments that stay, each pattern pinned by rows of the test's `KEPT` list:
- * - a comment whose first word is "Copyright", in any case;
+ * - a comment whose first word, after the opener and any punctuation, is
+ *   "Copyright", in any case;
  * - a `/*!` or `//!` comment, or any comment with `@license`, `@preserve` or
  *   `@copyright`;
- * - a `/*` or `/**` comment that starts with `#__PURE__`, `@__PURE__`,
+ * - a `//`, `/*` or `/**` comment that starts with `#__PURE__`, `@__PURE__`,
  *   `#__NO_SIDE_EFFECTS__` or `@__NO_SIDE_EFFECTS__`;
  * - a `//`, `/*` or `/**` comment that starts with a webpack magic comment
  *   name and a colon (`webpackIgnore:`, `webpackChunkName:` and the like), or
@@ -77,10 +78,10 @@ const WHOLE_FILE = /\.doc(?:\.[\w-]+)?\.mjs$|\.type\.mjs$/;
 const PRAGMA =
   '@ts-(?:check|nocheck|ignore|expect-error)\\b|@jsx(?:Runtime|ImportSource|Frag)?\\b|@format\\b|@prettier\\b';
 const KEPT_COMMENTS = [
-  /^\/[/*][\s*]*copyright\b/i,
+  /^\/[/*][^\w]*copyright\b/i,
   /^\/[/*]!/,
   /@license\b|@preserve\b|@copyright\b/,
-  /^\/\*\*?\s*[#@]__(?:PURE|NO_SIDE_EFFECTS)__/,
+  /^\/(?:\/|\*\*?)\s*[#@]__(?:PURE|NO_SIDE_EFFECTS)__/,
   /^\/(?:\/|\*\*?)\s*(?:webpack[A-Z]\w*\s*:|@vite-ignore\b)/,
   /^\/[/*][#@]\s*source(?:Mapping)?URL=/,
   /^\/\/\/\s*</,
