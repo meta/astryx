@@ -930,9 +930,10 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   Android Chrome behavior, Chrome with Gboard in the Android emulator or on a
   real Pixel (DEC-27) at the exact head, or carried to it under DEC-31, with animations at normal scale
   and removed, plus a slow-device profile, with no human device check
-  (`spec:AST-013` FR10, DEC-27, DEC-31). An owner pass on a device holds at
-  every later head of the same pull request; an agent re-check replaces a new
-  owner check there (DEC-34).
+  (`spec:AST-013` FR10, DEC-27, DEC-31). Another merge never voids an owner
+  pass on a device; an agent re-check replaces a new owner check at the later
+  head, and only a fix that changes the checked behavior asks the owner again
+  (DEC-34).
 - Presented hit testing (FR11's and FR19's iOS WebKit sentences): unit tests
   that mimic iOS WebKit's hit testing at the motion's start, the WebKit tap and
   drag proof with the correction off as its control, and the iOS Simulator
@@ -1543,7 +1544,7 @@ Rejected: a physical Android phone as a gate or as a follow-up check.
 
 **Amended:** `cixzhang`, `2026-11-20 06:52:56 PT` (Android evidence decision, option A: "Real phone or emulator both count, under the same checks: our pinned test kit, raw logs, Code Quality verifies, plus one spot check on a different device"): a run on a real Pixel counts as Android evidence the same as an emulator run, under the same four checks. The **pinned test kit** is the device farm's version-pinned rig and cells file, recorded with each take. **Raw logs** are each take's unedited device log and frames, kept as the evidence artifact. **The verifier** is Code Quality's evidence verifier, which passes on those logs. **One spot check on a different device** is one take of the same cell on a second device (another Pixel model or the emulator). A physical Android phone is still not required, and no human check is needed for an Android claim. The heading and text above are her 2026-11-03 decision as made; this amendment governs where they say "emulator".
 
-**Superseded in part by DEC-34:** the exact-head rule binds agent-taken evidence only. An owner pass holds at every later head of the same pull request, and an owner pass is never taken again because a head changed (`spec:AST-094/DEC-34`).
+**Superseded in part by DEC-34:** the exact-head rule binds agent-taken evidence only. Another merge never voids an owner pass. An agent re-checks it at the later head, and the owner is asked again only when a fix changes the behavior that she checked (`spec:AST-094/DEC-34`).
 
 ### DEC-31 — Device and emulator evidence carries across a main merge that touches none of the pull request's hand-edited source files, direct imports or shared motion and layer modules
 
@@ -1639,7 +1640,9 @@ An owner pass is the owner's own check of a pull request's behavior on a
 device, or her pass of that behavior on a review card. An owner pass is the
 last owner step for that pull request. The pull request merges as soon as its
 mechanical gates are green at its head: CI, and the review bot's review at
-that head. No other owner step is asked. An owner pass does not include her
+that head; the other required review gates still apply, such as the code
+review half of `review-required` for an author who is not an engineering owner
+(`spec:AST-030` FR15). No other owner step is asked. An owner pass does not include her
 approval of spec text, which resets when a later head changes the approved
 text (`architecture:knowledge-contracts` DEC-14, `spec:AST-030` FR15).
 
