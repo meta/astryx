@@ -6,7 +6,7 @@
  * @output infinityKeyProps, which mark a body row with that key, and
  *   readInfinityKey, which reads it back from the row
  * @position Owner module of the private Infinity row-key attribute: the only
- *   file that writes its name. useTableInfinityVirtualization spreads the
+ *   file that writes its name. useTableInfinityMeasuredRows spreads the
  *   props on measured rows. No package entry exports it.
  */
 

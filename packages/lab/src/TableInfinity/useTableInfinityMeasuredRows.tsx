@@ -22,12 +22,7 @@ import {
   readInfinityKey,
 } from '../privateAttributes/infinityKey.stylex';
 import {RowMeasurements} from './rowMeasurements';
-import {
-  endPosition,
-  itemSize,
-  logicalPosition,
-  type ScrollGeometry,
-} from './scrollWindow';
+import {itemSize, type ScrollGeometry} from './scrollWindow';
 
 const COPY_KEY = 'astryx-infinity-measured-copy';
 
@@ -51,7 +46,6 @@ const styles = stylex.create({
 /** What Table Infinity gives measured rows after each commit. */
 export interface MeasuredRowsHost {
   table: RefObject<HTMLTableElement | null>;
-  rowThumb: RefObject<HTMLDivElement | null>;
   rowAxis: ScrollGeometry;
   generation: unknown;
   isRowAtEnd: () => boolean;
@@ -80,6 +74,8 @@ export class TableInfinityMeasuredRows {
   private readonly measurements = new RowMeasurements();
   private host: MeasuredRowsHost | null = null;
   private source: string | null = null;
+  private generation: unknown = {};
+  private generationCount = 0;
   private rowAxis: ScrollGeometry | null = null;
   private writtenFor: object | null = null;
   private readonly observed = new Map<
@@ -87,8 +83,7 @@ export class TableInfinityMeasuredRows {
     {key: string; source: string | null; stop: () => void}
   >();
   private batch: {wasAtEnd: boolean; changed: boolean} | null = null;
-  // A copy mounted while a delivery is applied is observed on the next frame:
-  // observing it during the delivery skips it and reports a ResizeObserver loop.
+  // Observing a copy during a delivery reports a ResizeObserver loop.
   private isApplying = false;
   private readonly deferred = new Map<Element, string>();
   private deferredFrame: number | null = null;
@@ -232,17 +227,6 @@ export class TableInfinityMeasuredRows {
       this.writtenFor = range;
       this.writeRowHeights();
     }
-    // Measured rows move the end without a render.
-    const host = this.host;
-    const thumb = host?.rowThumb.current;
-    if (host && thumb) {
-      const maximum = String(
-        logicalPosition(host.rowAxis, endPosition(host.rowAxis)),
-      );
-      if (thumb.getAttribute('aria-valuemax') !== maximum) {
-        thumb.setAttribute('aria-valuemax', maximum);
-      }
-    }
   }
 
   readonly measureRow = (row: HTMLTableRowElement | null) => {
@@ -258,9 +242,13 @@ export class TableInfinityMeasuredRows {
     };
   };
 
+  // Measurements belong to one data generation, told apart with Object.is.
   private sourceFor(generation: unknown) {
-    // Measurements belong to one data generation and one measured column.
-    return `${String(generation)}|${this.columnIndex}`;
+    if (!Object.is(generation, this.generation)) {
+      this.generation = generation;
+      this.generationCount++;
+    }
+    return String(this.generationCount);
   }
 
   private observeMounted() {
@@ -302,12 +290,18 @@ export class TableInfinityMeasuredRows {
 
   private readonly onResize = (entry: ResizeObserverEntry) => {
     // The registration call carries no size; the observer's own entries do.
+    // An empty cell measures 0 px, which the row axis floors at the minimum.
     const height =
       entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect?.height;
-    const row = entry.target.closest('tr');
+    const row = entry.target.isConnected ? entry.target.closest('tr') : null;
     const host = this.host;
     const source = this.source;
-    if (!(height > 0) || row == null || host == null || source == null) {
+    if (
+      !Number.isFinite(height) ||
+      row == null ||
+      host == null ||
+      source == null
+    ) {
       return;
     }
     const index = rowIndexOf(row);

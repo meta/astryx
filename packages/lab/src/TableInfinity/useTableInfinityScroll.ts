@@ -154,8 +154,7 @@ export function useTableInfinityScroll(
     () => isAtEnd(axes.row, position.current.row),
     [axes],
   );
-  // Row sizes changed in place: keep the first visible row, and replace the
-  // window now when it no longer covers the viewport, so no frame is blank.
+  // Commits now, so no frame shows the gap that shrunken rows leave.
   const refreshRows = useCallback(
     (wasAtEnd: boolean) => {
       const current = position.current;

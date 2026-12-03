@@ -304,6 +304,41 @@ describe('Table Infinity measured rows', () => {
     expect(heightOf(body().rows[0])).toBe('64px');
   });
 
+  it('measures again when the data generation changes type, as Object.is tells', async () => {
+    const {rerender} = render(
+      <Fixture measuredColumnIndex={0} dataGeneration={1} />,
+    );
+    await measure(() => 20, {onlyFresh: true});
+    rerender(<Fixture measuredColumnIndex={0} dataGeneration="1" />);
+    await act(async () => {});
+    expect(heightOf(body().rows[0])).toBe('32px');
+    await measure(() => 44, {onlyFresh: true});
+    expect(heightOf(body().rows[0])).toBe('44px');
+  });
+
+  it('gives a row whose measured cell is empty the minimum height', async () => {
+    render(<Fixture measuredColumnIndex={0} />);
+    await measure(index => (index === 1 ? 0 : 20));
+    expect([...body().rows].slice(0, 3).map(heightOf)).toEqual([
+      '20px',
+      '16px',
+      '20px',
+    ]);
+  });
+
+  it('restores the row scrollbar maximum when rows stop being measured', async () => {
+    const {rerender} = render(
+      <Fixture measuredColumnIndex={0} rowCount={12} />,
+    );
+    expect(rowBar()).toHaveAttribute('aria-valuemax', '2');
+    await measure(() => 64);
+    expect(rowBar()).not.toHaveAttribute('aria-valuemax', '2');
+    rerender(<Fixture rowCount={12} />);
+    await act(async () => {});
+    frame();
+    expect(rowBar()).toHaveAttribute('aria-valuemax', '2');
+  });
+
   it('puts the geometry height back on a row element that now shows another row', async () => {
     render(<Fixture measuredColumnIndex={0} hasRowKeys={false} />);
     const element = body().rows[5];

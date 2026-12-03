@@ -325,6 +325,13 @@ export function useTableInfinityVirtualization<
           if (thumb.getAttribute('aria-valuenow') !== value) {
             thumb.setAttribute('aria-valuenow', value);
           }
+          // Measured rows move the end without a render.
+          const maximum = String(
+            logicalPosition(geometry, endPosition(geometry)),
+          );
+          if (thumb.getAttribute('aria-valuemax') !== maximum) {
+            thumb.setAttribute('aria-valuemax', maximum);
+          }
         }
       }
     },
@@ -347,7 +354,6 @@ export function useTableInfinityVirtualization<
   useLayoutEffect(() => {
     measuredRows?.update({
       table,
-      rowThumb,
       rowAxis: axes.row,
       generation: dataGeneration,
       isRowAtEnd,
