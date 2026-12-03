@@ -17,7 +17,6 @@
 import {useCallback, useRef, useState, type RefCallback} from 'react';
 import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 import {observeContent} from '../utils/sharedMutationObserver';
-import {screenScale, type ScreenScaleTolerance} from '../utils/hitArea';
 
 export interface UseTruncationOptions {
   /**
@@ -51,6 +50,26 @@ export interface UseTruncationReturn {
 }
 
 /**
+ * How far the transforms around `element` scale its box on screen, or null
+ * when they rotate or skew it. Within a pixel of its layout size the box reads
+ * as unscaled. A rotated or skewed box grows by two different ratios.
+ */
+function boxScale(element: HTMLElement, box: DOMRect): number | null {
+  const {offsetWidth, offsetHeight} = element;
+  if (
+    offsetWidth === 0 ||
+    offsetHeight === 0 ||
+    (Math.abs(box.width - offsetWidth) <= 1 &&
+      Math.abs(box.height - offsetHeight) <= 1)
+  ) {
+    return 1;
+  }
+  const scaleX = box.width / offsetWidth;
+  const scaleY = box.height / offsetHeight;
+  return Math.abs(scaleX - scaleY) <= 0.02 * scaleY ? scaleY : null;
+}
+
+/**
  * Whether an element's text overflows its line clamp. Single-line text
  * overflows horizontally. Multi-line text overflows when a line of its
  * content lies below the clamp. With -webkit-line-clamp, browsers may report
@@ -58,9 +77,6 @@ export interface UseTruncationReturn {
  * content. A line counts by its vertical center. Thus the block padding of an
  * inline child (a padded link) does not count as overflow.
  */
-/** Within a pixel of its layout size a text box reads as unscaled. */
-const TEXT_SCALE_TOLERANCE: ScreenScaleTolerance = {pixels: 1, ratio: 1e-3};
-
 function measureTruncation(element: HTMLElement, maxLines: number): boolean {
   if (maxLines === 1) {
     return element.scrollWidth > element.offsetWidth;
@@ -74,16 +90,16 @@ function measureTruncation(element: HTMLElement, maxLines: number): boolean {
     if (rects.length > 0) {
       const box = element.getBoundingClientRect();
       // The rects are in viewport pixels, which a scaled ancestor changes;
-      // the client sizes and padding are in layout pixels. A rotated or
-      // skewed box reads as two different scales. Its rects do not follow its
-      // lines, so it compares the content's height with the box's.
-      const scale = screenScale(element, box, TEXT_SCALE_TOLERANCE);
-      if (Math.abs(scale.x - scale.y) <= TEXT_SCALE_TOLERANCE.ratio) {
+      // the client sizes and padding are in layout pixels. The rects of a
+      // rotated or skewed box do not follow its lines, so it compares the
+      // content's height with the box's.
+      const scale = boxScale(element, box);
+      if (scale !== null) {
         const paddingBottom =
           Number.parseFloat(getComputedStyle(element).paddingBottom) || 0;
         const contentBottom =
           box.top +
-          (element.clientTop + element.clientHeight - paddingBottom) * scale.y;
+          (element.clientTop + element.clientHeight - paddingBottom) * scale;
         for (const rect of rects) {
           if (rect.height > 0 && rect.top + rect.height / 2 > contentBottom) {
             return true;
