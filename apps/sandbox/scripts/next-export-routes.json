@@ -614,6 +614,7 @@
     "/templates/TabWithSelectedIcon/",
     "/templates/TableBulkActionsTable/",
     "/templates/TableColumnSettingsTable/",
+    "/templates/TableCustomRowTable/",
     "/templates/TableFilterableTable/",
     "/templates/TableFloatingBulkActionsTable/",
     "/templates/TableGridDividersTable/",
