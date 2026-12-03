@@ -500,12 +500,7 @@ const RUNNERS = {
   },
   'foundation/render/render-page.mjs': {
     runs: "the render host process, so a page that never finishes can be stopped and a crash of Node ends only that process, a one-line Intl.Segmenter check after a crash, the naming module of the page's own Core, to keep the theme rules for the class names Core builds while the page runs, and a parse check of the page's script once it reads its images from the first paint",
-    sites: [
-      'child_process.fork',
-      'child_process.spawnSync',
-      'importUrl',
-      'vm.Script',
-    ],
+    sites: ['child_process.fork', 'child_process.spawnSync', 'importUrl', 'vm.Script'],
   },
   'foundation/render/page-host.mjs': {
     runs: 'the render worker, in a thread of the host process, so the host can exit with the CLI or at its own time limit while a page loops',
@@ -630,7 +625,7 @@ const RUNNERS = {
     sites: ['child_process.spawnSync'],
   },
   'scripts/strip-shipped-comments.mjs': {
-    runs: 'the package manager, to run the next `prepack` step after the shipped code loses its comments, and to put every original back if that step fails (at `prepack`)',
+    runs: 'the package manager, to run the next `prepack` step (the generators) after the shipped code loses its comments; this script puts every original back if that step fails (at `prepack`)',
     sites: ['child_process.spawnSync'],
   },
   'scripts/published-files.mjs': {

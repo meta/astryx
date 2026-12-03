@@ -76,6 +76,9 @@ const KEPT = [
   '/// <reference types="node" />',
   '// eslint-disable-next-line no-console',
   '/* eslint-disable */',
+  '/* eslint-enable */',
+  '/* eslint-env node */',
+  '// eslint-disable-line no-console',
   '/* global window */',
   '/* globals window, document */',
   '/* exported answer */',
@@ -167,6 +170,15 @@ describe('stripComments', () => {
   it('leaves a file with nothing to take out as it is', () => {
     const plain = 'export const a = () => {\n  // kept\n};\n';
     expect(stripComments(plain)).toEqual({text: plain, removed: 0});
+  });
+
+  it('leaves a typedef module, whose only statement is export {}, as it is', () => {
+    const typedefs =
+      '/** @typedef {{a: number}} A */\n\n/** @typedef {{b: string}} B */\nexport {};\n';
+    expect(stripComments(typedefs)).toEqual({text: typedefs, removed: 0});
+    expect(
+      stripComments('/** @typedef {number} A */\nexport const a = 1;\n').text,
+    ).toBe('\nexport const a = 1;\n');
   });
 });
 
@@ -266,6 +278,8 @@ describe('stripPackage', () => {
       '/** A note. */\nexport const a = 1;\n',
     );
     expect(fs.existsSync(path.join(dir, ORIGINALS))).toBe(false);
+    // A step stopped by a signal (no status) puts them back too.
+    expect(stripThen(dir, () => null)).toMatchObject({status: 1, restored: 1});
     // A step that passes leaves the stripped files for the tarball.
     expect(stripThen(dir, () => 0).status).toBe(0);
     expect(fs.readFileSync(path.join(dir, 'api/code.mjs'), 'utf8')).toBe(
@@ -318,9 +332,12 @@ describe('the package scripts', () => {
     expect(scripts['prepack:stores']).toMatch(
       /^node scripts\/generate-official-packages\.mjs && .* && node scripts\/generate-build-id\.mjs$/,
     );
-    expect(scripts.postpack.split(' && ')[0]).toBe(
+    // The stores are cleaned even when a file was set aside, which fails
+    // the last step on purpose.
+    expect(scripts.postpack.split(' && ').at(-1)).toBe(
       'node scripts/strip-shipped-comments.mjs --clean',
     );
+    expect(scripts.postpack.match(/strip-shipped-comments/g)).toHaveLength(1);
   });
 });
 
@@ -338,5 +355,6 @@ describe("this CLI's shipped code", () => {
     }
     expect(removed).toBeGreaterThan(1000);
     expect(files.some(rel => rel.includes('__fixtures__'))).toBe(false);
-  });
+    // Parsing every shipped file twice takes seconds on a busy machine.
+  }, 120_000);
 });

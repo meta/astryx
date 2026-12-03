@@ -47,7 +47,10 @@ const STRIPPED_FOLDERS = new Set([
   'scripts',
 ]);
 
-/** A doc file, or a translation of one (`name.doc.zh.mjs`), or a typedef module. */
+/**
+ * A doc file, or a translation of one (`name.doc.zh.mjs`), or a typedef module
+ * by name; a module whose only statement is `export {}` ships whole too.
+ */
 const WHOLE_FILE = /\.doc(?:\.[\w-]+)?\.mjs$|\.type\.mjs$/;
 
 /**
@@ -176,6 +179,19 @@ export function sameTree(a, b) {
 }
 
 /**
+ * `export {};`: the one statement of a module that holds only typedefs.
+ * @param {import('@babel/types').Statement} node
+ */
+function isEmptyExport(node) {
+  return (
+    node.type === 'ExportNamedDeclaration' &&
+    !node.declaration &&
+    !node.source &&
+    node.specifiers.length === 0
+  );
+}
+
+/**
  * The text without its comments outside functions and classes (see the file
  * header), and how many went.
  * @param {string} text
@@ -186,6 +202,13 @@ export function sameTree(a, b) {
 export function stripComments(text, rel = 'file.mjs') {
   const sourceType = sourceTypeOf(rel);
   const before = parseCode(text, sourceType);
+  // A typedef module (its only statement `export {}`) is its comments.
+  if (
+    before.program.body.length > 0 &&
+    before.program.body.every(isEmptyExport)
+  ) {
+    return {text, removed: 0};
+  }
   /** @type {{start: number, end: number}[]} */
   const bodies = [];
   walk(before.program, node => {
@@ -381,9 +404,10 @@ export function stripPackage(packageDir) {
 }
 
 /**
- * Strip, then run the next step (`runNext` returns its exit status). If the
- * step fails, every original goes back before the failure is passed on, so a
- * pack that stops never leaves the checkout without its comments.
+ * Strip, then run the next step (`runNext` returns its exit status, or null
+ * when a signal stopped it). If the step fails or is stopped (Ctrl-C), every
+ * original goes back before the failure is passed on; a pack killed outright
+ * gets them back at its next `prepack`, or with `--clean`.
  * @param {string} packageDir
  * @param {(stripped: {files: number, bytes: number}) => number | null} runNext
  * @returns {{files: number, bytes: number, status: number, restored: number, kept: string[]}}
@@ -424,6 +448,11 @@ if (isMain && process.argv.includes('--clean')) {
       `Took the comments out of ${done.files} shipped file(s): ${done.bytes} bytes.`,
     );
     if (!then) return 0;
+    // Ctrl-C or a stop reaches the step too; this process waits for it, then
+    // puts the originals back.
+    const wait = () => {};
+    process.on('SIGINT', wait);
+    process.on('SIGTERM', wait);
     return spawnSync(command, args, {
       stdio: 'inherit',
       shell: !manager && process.platform === 'win32',
