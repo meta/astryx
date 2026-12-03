@@ -603,4 +603,45 @@ describe('mark and scale keys under the caller', () => {
     const options = withAstryxConfig(echo, undefined, pointSpec);
     expect(options.config?.point?.fill).toBe('--color-background-card');
   });
+
+  it("keeps the dots a caller's line config turns on in their color", () => {
+    const options = withAstryxConfig(
+      echo,
+      {config: {line: {point: true}}},
+      lineSpec,
+    );
+    expect(options.config?.point?.fill).toBeUndefined();
+    const compiled = compile(lineSpec, options);
+    expect(JSON.stringify(compiled.spec.marks)).not.toContain(
+      '--color-background-card',
+    );
+  });
+
+  it("keeps the dots a spec's own area config turns on in their color", () => {
+    const areaSpec = {
+      ...lineSpec,
+      mark: 'area',
+      config: {area: {point: true}},
+    } as TopLevelSpec;
+    const compiled = compile(
+      areaSpec,
+      withAstryxConfig(echo, undefined, areaSpec),
+    );
+    expect(JSON.stringify(compiled.spec.marks)).not.toContain(
+      '--color-background-card',
+    );
+  });
+
+  it('keeps points a shape encoding draws in their color', () => {
+    const shaped = {
+      ...lineSpec,
+      mark: 'point',
+      encoding: {
+        ...(lineSpec as {encoding: object}).encoding,
+        shape: {field: 'a', type: 'nominal'},
+      },
+    } as TopLevelSpec;
+    const options = withAstryxConfig(echo, undefined, shaped);
+    expect(options.config?.point?.fill).toBeUndefined();
+  });
 });

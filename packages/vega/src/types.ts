@@ -168,7 +168,9 @@ export interface VegaChartProps extends Omit<
    * Ignored for native Vega specs.
    *
    * `config` here is merged *on top of* the Astryx theme config the component
-   * applies by default, so it overrides the theme rather than replacing it.
+   * applies by default, so it overrides the theme rather than replacing it,
+   * except that a named `style` entry does not outrank the theme's axis,
+   * legend and title text.
    *
    * @see https://github.com/vega/vega-lite/blob/main/src/compile/compile.ts
    */
