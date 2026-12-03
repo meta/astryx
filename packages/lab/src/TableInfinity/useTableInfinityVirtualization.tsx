@@ -13,6 +13,7 @@ import {
   useId,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   type ComponentProps,
@@ -349,6 +350,7 @@ export function useTableInfinityVirtualization<
     isRowAtEnd,
     refreshRows,
   } = useTableInfinityScroll(axes, direction, paint);
+  const [, refreshScrollbars] = useReducer((count: number) => count + 1, 0);
   // Effect: gives measured rows the table, the row axis and the scroll
   // position after each commit, before the browser paints.
   useLayoutEffect(() => {
@@ -358,6 +360,7 @@ export function useTableInfinityVirtualization<
       generation: dataGeneration,
       isRowAtEnd,
       refreshRows,
+      refreshScrollbars,
     });
   });
   // Effect: stops measuring, and removes the written row heights, when the

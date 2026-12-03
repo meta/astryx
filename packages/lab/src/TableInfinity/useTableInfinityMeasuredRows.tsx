@@ -22,7 +22,7 @@ import {
   readInfinityKey,
 } from '../privateAttributes/infinityKey.stylex';
 import {RowMeasurements} from './rowMeasurements';
-import {itemSize, type ScrollGeometry} from './scrollWindow';
+import {endPosition, itemSize, type ScrollGeometry} from './scrollWindow';
 
 const COPY_KEY = 'astryx-infinity-measured-copy';
 
@@ -39,6 +39,8 @@ const styles = stylex.create({
     insetInlineStart: 0,
     visibility: 'hidden',
     pointerEvents: 'none',
+    // An empty cell still lays its row out one line tall.
+    minBlockSize: '1lh',
   },
   copyWidth: (width: number) => ({inlineSize: width}),
 });
@@ -50,6 +52,13 @@ export interface MeasuredRowsHost {
   generation: unknown;
   isRowAtEnd: () => boolean;
   refreshRows: (wasAtEnd: boolean) => void;
+  /** Renders again, so the row scrollbar can appear or go. */
+  refreshScrollbars: () => void;
+}
+
+function isScrollable(axis: ScrollGeometry) {
+  const end = endPosition(axis);
+  return end.index > 0 || end.offset > 0;
 }
 
 type Cell = {htmlProps: object; xstyle: StyleXStyles[]};
@@ -74,8 +83,10 @@ export class TableInfinityMeasuredRows {
   private readonly measurements = new RowMeasurements();
   private host: MeasuredRowsHost | null = null;
   private source: string | null = null;
+  // The committed data generation, told apart with Object.is.
   private generation: unknown = {};
   private generationCount = 0;
+  private isRowScrollable = false;
   private rowAxis: ScrollGeometry | null = null;
   private writtenFor: object | null = null;
   private readonly observed = new Map<
@@ -97,9 +108,11 @@ export class TableInfinityMeasuredRows {
     estimate: number | ((index: number) => number),
     generation: unknown,
   ): (index: number) => number {
-    const source = this.sourceFor(generation);
+    // A render that never commits leaves the committed generation alone.
     return index =>
-      this.measurements.heightAt(source, index) ??
+      (Object.is(generation, this.generation) && this.source != null
+        ? this.measurements.heightAt(this.source, index)
+        : undefined) ??
       (typeof estimate === 'number' ? estimate : estimate(index));
   }
 
@@ -189,10 +202,14 @@ export class TableInfinityMeasuredRows {
   /** Takes the latest host after each commit. */
   update(host: MeasuredRowsHost): void {
     const isAttaching = this.host == null;
-    const source = this.sourceFor(host.generation);
-    const isNewSource = source !== this.source;
+    const isNewSource = !Object.is(host.generation, this.generation);
+    if (isNewSource) {
+      this.generation = host.generation;
+      this.generationCount++;
+    }
     this.host = host;
-    this.source = source;
+    this.source = `${this.generationCount}|${this.columnIndex}`;
+    this.isRowScrollable = isScrollable(host.rowAxis);
     if (isAttaching || isNewSource) {
       // A new observation reports each copy again, now for this source.
       this.observeMounted();
@@ -241,15 +258,6 @@ export class TableInfinityMeasuredRows {
       this.observed.delete(copy);
     };
   };
-
-  // Measurements belong to one data generation, told apart with Object.is.
-  private sourceFor(generation: unknown) {
-    if (!Object.is(generation, this.generation)) {
-      this.generation = generation;
-      this.generationCount++;
-    }
-    return String(this.generationCount);
-  }
 
   private observeMounted() {
     for (const row of this.host?.table.current?.tBodies[0]?.rows ?? []) {
@@ -333,6 +341,10 @@ export class TableInfinityMeasuredRows {
     try {
       if (batch.changed) {
         host.refreshRows(batch.wasAtEnd);
+        if (isScrollable(host.rowAxis) !== this.isRowScrollable) {
+          this.isRowScrollable = !this.isRowScrollable;
+          host.refreshScrollbars();
+        }
         const mounted = new Set<string>();
         for (const {key} of this.observed.values()) {
           mounted.add(key);

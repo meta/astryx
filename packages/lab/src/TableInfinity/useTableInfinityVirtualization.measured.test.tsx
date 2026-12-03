@@ -3,7 +3,10 @@
 import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {Table, type TableColumn} from '@astryxdesign/core/Table';
-import {useTableInfinityMeasuredRows} from './useTableInfinityMeasuredRows';
+import {
+  useTableInfinityMeasuredRows,
+  type TableInfinityMeasuredRows,
+} from './useTableInfinityMeasuredRows';
 import {useTableInfinityVirtualization} from './useTableInfinityVirtualization';
 
 type Row = {id: number};
@@ -48,6 +51,7 @@ interface FixtureProps {
   sizeGeneration?: string | number;
   hasRowKeys?: boolean;
   jump?: [number, number];
+  onMeasuredRows?: (value: TableInfinityMeasuredRows) => void;
 }
 
 function Fixture({
@@ -59,11 +63,13 @@ function Fixture({
   hasRowKeys = true,
   jump = [1_000, 0],
   measuredColumnIndex,
+  onMeasuredRows,
   ...rest
 }: FixtureProps) {
   const measuredRows = useTableInfinityMeasuredRows({
     columnIndex: measuredColumnIndex ?? 0,
   });
+  onMeasuredRows?.(measuredRows);
   const infinity = useTableInfinityVirtualization({
     rowCount,
     columnCount,
@@ -314,6 +320,41 @@ describe('Table Infinity measured rows', () => {
     expect(heightOf(body().rows[0])).toBe('32px');
     await measure(() => 44, {onlyFresh: true});
     expect(heightOf(body().rows[0])).toBe('44px');
+  });
+
+  it('keeps measurements when a render with a new data generation is discarded', async () => {
+    let measured: TableInfinityMeasuredRows | null = null;
+    const props = {
+      measuredColumnIndex: 0,
+      dataGeneration: 'a',
+      onMeasuredRows: (value: TableInfinityMeasuredRows) => {
+        measured = value;
+      },
+    };
+    const {rerender} = render(<Fixture {...props} />);
+    await measure(() => 20, {onlyFresh: true});
+    expect(heightOf(body().rows[0])).toBe('20px');
+    // A transition renders with 'b', suspends, and never commits.
+    measured!.rowSize(32, 'b')(0);
+    rerender(<Fixture {...props} />);
+    await act(async () => {});
+    expect(heightOf(body().rows[0])).toBe('20px');
+    // Later measurements still reach the committed rows.
+    await measure(() => 24);
+    expect(heightOf(body().rows[0])).toBe('24px');
+  });
+
+  it('adds the row scrollbar when measured rows outgrow the viewport', async () => {
+    render(
+      <Fixture measuredColumnIndex={0} rowCount={8} viewportHeight={360} />,
+    );
+    expect(
+      screen.queryByRole('scrollbar', {name: 'Scroll rows'}),
+    ).not.toBeInTheDocument();
+    await measure(() => 80);
+    expect(
+      screen.getByRole('scrollbar', {name: 'Scroll rows'}),
+    ).toHaveAttribute('aria-valuemax', String(8 - 360 / 80));
   });
 
   it('gives a row whose measured cell is empty the minimum height', async () => {
