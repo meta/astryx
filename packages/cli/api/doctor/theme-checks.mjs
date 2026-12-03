@@ -166,14 +166,31 @@ function refreshThemeCommand(projectDir, run, available, slug, owner) {
 }
 
 /**
+ * The one color mode a one-mode build's declaration file states: the build
+ * writes it as `export declare const colorModes: readonly ["dark"]`.
+ * @param {string} file
+ * @returns {'light' | 'dark' | null}
+ */
+function declaredModeInTypes(file) {
+  const text = readTextFileIfExists(file);
+  const mode = text
+    ? /^export declare const colorModes: readonly \["(light|dark)"\];?$/m.exec(
+        text,
+      )?.[1]
+    : null;
+  return mode === 'light' || mode === 'dark' ? mode : null;
+}
+
+/**
  * The fix for a local theme copy that an earlier CLI's theme editor wrote:
  * the working theme in `themes/<slug>/` builds the module the copy
  * re-exports into the copy's folder, then the copy's own entry builds its
  * outputs again, so their headers name the entry. A copy with one color mode
- * re-exports the mode the editor gave its builds, so the working theme must
- * declare that mode first: the fix names it when the copy's module, or the
- * module the editor built beside the working theme, says it. Null for any
- * other theme, or when the working theme is gone.
+ * re-exports the mode the editor gave its builds, so the fix first asks the
+ * working theme to declare that mode, unless it declares exactly that mode
+ * already; it names the mode when the copy's build files, or those the editor
+ * built beside the working theme, state it. Null for any other theme, or when
+ * the working theme is gone.
  * @param {string} projectDir
  * @param {string} run
  * @param {string} source the copy's entry, project-relative
@@ -183,23 +200,31 @@ function refreshThemeCommand(projectDir, run, available, slug, owner) {
 function editorCopyRebuild(projectDir, run, source, slug) {
   const entry = readTextFileIfExists(path.join(projectDir, source));
   const working = projectPath(path.join('themes', slug, `${slug}.theme.ts`));
-  const workingFile = path.join(projectDir, working);
+  const workingText = readTextFileIfExists(path.join(projectDir, working));
   if (
     entry == null ||
     fileMark(entry)?.kind !== 'editor' ||
-    readTextFileIfExists(workingFile) == null
+    workingText == null
   )
     return null;
+  const copyDir = path.join(projectDir, path.dirname(source));
   const out = projectPath(path.join(path.dirname(source), `${slug}.css`));
   const rebuild = `${run} theme build ${working} --out ${out}; ${run} theme build ${source}; ${run} theme add ${slug}`;
   if (!/\bcolorModes\b/.test(entry)) return rebuild;
-  // The copy's mode: its own module, else the module the editor built
-  // beside the working theme.
+  const editorBuilt = path.join(projectDir, 'themes', slug, slug);
   const mode =
     declaredColorModes(path.join(projectDir, source)) ??
-    declaredColorModes(path.join(projectDir, 'themes', slug, `${slug}.js`));
-  const said = declaredColorModes(workingFile);
-  if (mode === 'both' || (said && (said === mode || mode == null)))
+    declaredColorModes(`${editorBuilt}.js`) ??
+    declaredModeInTypes(path.join(copyDir, `${slug}.d.ts`)) ??
+    declaredModeInTypes(`${editorBuilt}.d.ts`);
+  if (mode === 'both') return rebuild;
+  if (
+    mode != null &&
+    new RegExp(
+      `^export const colorModes = \\[\\s*["']${mode}["']\\s*\\](?:\\s+as\\s+const)?;?\\s*$`,
+      'm',
+    ).test(workingText)
+  )
     return rebuild;
   const modes =
     mode == null ? "['light'] or ['dark'], the copy's one mode" : `['${mode}']`;

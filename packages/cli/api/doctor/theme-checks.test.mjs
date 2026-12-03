@@ -1521,6 +1521,51 @@ describe('app-theme doctor checks', () => {
     );
   });
 
+  it("check 5 reads a one-mode copy's mode from its declaration file, and a working theme's as const", async () => {
+    const {dir, localDir, sourceFile} = await editorCopy();
+    fs.writeFileSync(
+      sourceFile,
+      "// Written by `astryx experimental theme editor show ocean` after every build of themes/ocean/; do not edit it here.\nexport {oceanTheme, default, colorModes} from './ocean.js';\n",
+    );
+    const types = path.join(localDir, 'ocean.d.ts');
+    fs.writeFileSync(
+      types,
+      `${fs.readFileSync(types, 'utf8')}export declare const colorModes: readonly ["dark"];\n`,
+    );
+    fs.rmSync(path.join(localDir, 'ocean.js'));
+    const named = check(await checkAppThemes(dir), 'theme-owners');
+    expect(named.fix).toMatch(
+      /^Make themes\/ocean\/ocean\.theme\.ts declare export const colorModes = \['dark'\], then run /,
+    );
+    // A working theme that declares that mode as const needs no ask.
+    write(
+      path.join(dir, 'themes/ocean/ocean.theme.ts'),
+      "export const oceanTheme = {name: 'ocean', tokens: {'--color-bg': '#000'}};\nexport const colorModes = ['dark'] as const;\nexport default oceanTheme;\n",
+    );
+    const declared = check(await checkAppThemes(dir), 'theme-owners');
+    expect(declared.fix).toMatch(
+      /^\S+.* theme build themes\/ocean\/ocean\.theme\.ts --out /,
+    );
+    expect(declared.fix).not.toMatch(/^Make /);
+  });
+
+  it("check 5 asks for a one-mode copy's mode when no file states it, even beside a two-mode working theme", async () => {
+    const {dir, localDir, sourceFile} = await editorCopy();
+    fs.writeFileSync(
+      sourceFile,
+      "// Written by `astryx experimental theme editor show ocean` after every build of themes/ocean/; do not edit it here.\nexport {oceanTheme, default, colorModes} from './ocean.js';\n",
+    );
+    write(
+      path.join(dir, 'themes/ocean/ocean.theme.ts'),
+      "export const oceanTheme = {name: 'ocean', tokens: {'--color-bg': '#000'}};\nexport const colorModes = ['light', 'dark'];\nexport default oceanTheme;\n",
+    );
+    fs.rmSync(path.join(localDir, 'ocean.js'));
+    const owners = check(await checkAppThemes(dir), 'theme-owners');
+    expect(owners.fix).toMatch(
+      /^Make themes\/ocean\/ocean\.theme\.ts declare export const colorModes = \['light'\] or \['dark'\], the copy's one mode, then run /,
+    );
+  });
+
   it('check 5 names no plain build in the message of an editor copy whose outputs are half gone', async () => {
     const {dir, localDir, sourceFile} = await editorCopy();
     fs.rmSync(path.join(localDir, 'ocean.css'));
