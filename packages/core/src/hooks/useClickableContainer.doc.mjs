@@ -90,7 +90,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Attach onClick, onMouseUp and onPointerDown to the container element: full click handling including middle-click, and no touch pressed state for a press on a nested control.',
+          'Attach onClick, onMouseUp and onPointerDown to the container element: full click handling including middle-click, and no pressed state on the container for a press on a nested control.',
       },
       {
         guidance: true,
@@ -146,7 +146,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Attach onClick + onMouseUp + onPointerDown to container element: full click handling incl. middle-click, no touch pressed state for press on nested control.',
+          'Attach onClick + onMouseUp + onPointerDown to container element: full click handling incl. middle-click, no container pressed state for press on nested control.',
       },
       {
         guidance: true,
