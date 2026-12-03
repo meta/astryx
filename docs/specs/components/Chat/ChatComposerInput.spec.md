@@ -66,7 +66,7 @@ imperative editing handle.
   - FR15, correction: IME composition keys never pick a row or move the highlighted row.
   - FR16, correction: after Escape, the menu stays hidden while the same query keeps growing instead of reopening on the next keystroke.
   - FR10, correction: a tab before the trigger character is a boundary, like a space or line break.
-  - FR21, correction: a trigger's `deserialize` renders the tokens of a loaded or recalled draft.
+- Draft loading: one patch-compatible correction, FR21: a trigger's `deserialize` renders the tokens of a loaded or recalled draft; a token whose `value` contains whitespace is not restored (implementation gap).
 
 ## Ownership boundary
 
