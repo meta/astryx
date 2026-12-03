@@ -610,3 +610,49 @@ export const EmptyState: Story = {
     );
   },
 };
+
+/**
+ * Sortable and filterable header cells at each density, so the header's
+ * controls can be compared side by side.
+ */
+export const HeaderDensities: Story = {
+  render: () => {
+    const {config, applyFilters} = usePowerSearchConfig(fieldDefs);
+    const {filters, onFilterChange} = useTableFilterState();
+    const {sortConfig, applySort} = useTableSortableState<Employee>({
+      data: employees,
+    });
+    const columns: TableColumn<Employee>[] = [
+      {key: 'name', header: 'Name', sortable: true, filter: 'name'},
+      {key: 'role', header: 'Role', sortable: true, filter: 'role'},
+      {key: 'level', header: 'Level', sortable: true},
+      {key: 'department', header: 'Department'},
+    ];
+    const filterPlugin = useTableFiltering<Employee>({
+      filters,
+      onFilterChange,
+      searchConfig: config,
+    });
+    const sortPlugin = useTableSortable<Employee>(sortConfig);
+    const data = applySort(
+      applyFilters(
+        toSearchFilters(filters, columns, config) as PowerSearchFilter[],
+        employees,
+      ),
+    ).slice(0, 2);
+    return (
+      <div style={{maxWidth: 640, display: 'grid', gap: 16}}>
+        {(['compact', 'balanced', 'spacious'] as const).map(density => (
+          <Table
+            key={density}
+            data={data}
+            columns={columns}
+            idKey="name"
+            density={density}
+            plugins={{sort: sortPlugin, filter: filterPlugin}}
+          />
+        ))}
+      </div>
+    );
+  },
+};
