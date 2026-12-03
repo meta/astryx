@@ -290,24 +290,24 @@ function recordPathsIn(file, source, isPath) {
 
 /**
  * The directories whose tests the Vitest `ui` project collects, read from
- * vitest.config.ts so the two cannot drift; every other test belongs to the
+ * vitest.config.mts so the two cannot drift; every other test belongs to the
  * `node` project. Throws when the config's `ui` include list has another
  * shape, so a config change fails the lister instead of misrouting tests.
  *
- * @param {string} config the source of vitest.config.ts
+ * @param {string} config the source of vitest.config.mts
  * @returns {string[]} directory prefixes, each ending in `/`
  */
 export function uiTestRoots(config) {
   const block = /name:\s*'ui'[\s\S]*?include:\s*\[([\s\S]*?)\]/.exec(config);
-  if (!block) throw new Error('vitest.config.ts: no ui project include list');
+  if (!block) throw new Error('vitest.config.mts: no ui project include list');
   const roots = [...block[1].matchAll(/'([^']+)'/g)].map(([, glob]) => {
     const match = /^(.+\/)\*\*\/\*\.test\.\{ts,tsx,mjs\}$/.exec(glob);
     if (!match)
-      throw new Error(`vitest.config.ts: unexpected ui include ${glob}`);
+      throw new Error(`vitest.config.mts: unexpected ui include ${glob}`);
     return match[1];
   });
   if (roots.length === 0)
-    throw new Error('vitest.config.ts: empty ui project include list');
+    throw new Error('vitest.config.mts: empty ui project include list');
   return roots;
 }
 
@@ -454,7 +454,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const project = process.argv[projectFlag + 1];
       if (project !== 'ui' && project !== 'node')
         throw new Error(`--project must be ui or node, not ${project}`);
-      const roots = uiTestRoots(read('vitest.config.ts'));
+      const roots = uiTestRoots(read('vitest.config.mts'));
       const inUi = test => roots.some(root => test.startsWith(root));
       tests = tests.filter(test => inUi(test) === (project === 'ui'));
     }

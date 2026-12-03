@@ -280,7 +280,10 @@ describe('duration-balanced Node legs', () => {
   });
 
   it('is the sequencer every Vitest run uses', () => {
-    const config = fs.readFileSync(path.join(ROOT, 'vitest.config.ts'), 'utf8');
+    const config = fs.readFileSync(
+      path.join(ROOT, 'vitest.config.mts'),
+      'utf8',
+    );
     expect(config).toContain(
       "import DurationShardSequencer from './scripts/vitest-shard-sequencer.mjs';",
     );

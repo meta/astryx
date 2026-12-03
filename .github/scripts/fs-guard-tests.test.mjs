@@ -461,7 +461,7 @@ describe('spec readers on this repository (contract)', () => {
       git('init', '-q');
       git('config', 'user.email', 'test@example.com');
       git('config', 'user.name', 'test');
-      write('vitest.config.ts', read('vitest.config.ts'));
+      write('vitest.config.mts', read('vitest.config.mts'));
       write('docs/specs/AST-1/spec.md', '# Record\n');
       const reader =
         "import fs from 'node:fs';\nfs.readFileSync('docs/specs/AST-1/spec.md');\n";
@@ -517,8 +517,8 @@ describe('spec readers on this repository (contract)', () => {
     }
   });
 
-  it('splits the readers by Vitest project as vitest.config.ts collects them', () => {
-    const roots = uiTestRoots(read('vitest.config.ts'));
+  it('splits the readers by Vitest project as vitest.config.mts collects them', () => {
+    const roots = uiTestRoots(read('vitest.config.mts'));
     expect(roots).toContain('packages/core/src/');
     const all = specReaderTests(files, read);
     const ui = all.filter(test => roots.some(root => test.startsWith(root)));

@@ -3,7 +3,7 @@
 /**
  * @file ci-test-routing.test.mjs
  *
- * The contract between `vitest.config.ts` and the CI jobs that run it, in both
+ * The contract between `vitest.config.mts` and the CI jobs that run it, in both
  * workflows that run the suite. FR23 must run after the other UI workers exit
  * so its helper-overhead measurement does not compete with unrelated tests.
  *
@@ -40,7 +40,7 @@ const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 
 /** The `name:` of every project declared in the root Vitest config. */
 function declaredProjects() {
-  return [...read('vitest.config.ts').matchAll(/^\s*name:\s*'([^']+)'/gm)].map(
+  return [...read('vitest.config.mts').matchAll(/^\s*name:\s*'([^']+)'/gm)].map(
     match => match[1],
   );
 }
@@ -165,7 +165,7 @@ describe.each(Object.entries(WORKFLOWS))(
       );
       // The benchmark is the `perf` project's only file, and `ui` excludes it.
       // No other project sets a group, so `perf` starts after all of them.
-      const config = read('vitest.config.ts');
+      const config = read('vitest.config.mts');
       const projectBlock = name => {
         const start = config.indexOf(`name: '${name}',`);
         return config.slice(start, config.indexOf("name: '", start + 1));

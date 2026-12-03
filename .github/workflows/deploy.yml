@@ -218,7 +218,7 @@ jobs:
   # same budget.
   #
   # Nothing is dropped and nothing runs twice. The two Vitest projects are
-  # independent by construction (vitest.config.ts), so they split cleanly; the
+  # independent by construction (vitest.config.mts), so they split cleanly; the
   # typecheck needs the `pnpm build` it follows, so they stay together in
   # their own lane and take the build with them.
   #

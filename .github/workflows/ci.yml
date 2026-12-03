@@ -1254,7 +1254,7 @@ jobs:
   # — no assertion output, so nothing said which suite was at fault. `main` was
   # already at ~19m15, so the budget, not any one test, was the defect.
   #
-  # The projects are independent by construction (see vitest.config.ts: `ui` is
+  # The projects are independent by construction (see vitest.config.mts: `ui` is
   # jsdom + StyleX, `node` is everything else), so running them as two jobs
   # costs no duplicate execution. They do NOT carry half the work each: on this
   # CI, `ui` is ~5x the heavier lane, so it takes the larger runner.

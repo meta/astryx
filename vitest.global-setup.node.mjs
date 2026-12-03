@@ -12,7 +12,7 @@
  *   and names the repository's package manager as the run's launcher, once,
  *   before any test worker forks. Its teardown fails the run when a test
  *   wrote into the checkout.
- * @position Referenced by vitest.config.ts's `node` project. The build-theme
+ * @position Referenced by vitest.config.mts's `node` project. The build-theme
  *   suites need a compiled Core; the Sandbox route contract imports generated
  *   template metadata and scans ignored wrappers that do not exist in a fresh
  *   checkout. The suites that place CLI copies unpack one shared tarball. Run

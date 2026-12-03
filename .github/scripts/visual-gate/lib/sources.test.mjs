@@ -99,9 +99,9 @@ describe('loadThemeOverrides', () => {
       const workflows = path.join(repo, '.github/workflows');
       for (const file of fs.readdirSync(workflows))
         expect(fs.readFileSync(path.join(workflows, file), 'utf8'), file).not.toContain(READ_ONLY_ENV);
-      expect(fs.readFileSync(path.join(repo, 'vitest.config.ts'), 'utf8')).toContain(
-        `env: {${READ_ONLY_ENV}: '1'}`,
-      );
+      expect(
+        fs.readFileSync(path.join(repo, 'vitest.config.mts'), 'utf8'),
+      ).toContain(`env: {${READ_ONLY_ENV}: '1'}`);
     });
 
     it('builds nothing for a theme it cannot read, and names it', async () => {

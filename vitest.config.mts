@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file vitest.config.ts
+ * @file vitest.config.mts
  * @input Uses vitest/config, @vitejs/plugin-react
  * @output Vitest configuration with jsdom, coverage, test setup, the three
  *   test projects (`ui`, `perf`, `node`), and the sequencer that splits
@@ -32,8 +32,8 @@ import {
   SWIZZLE_PROOF_SLICES,
 } from './scripts/vitest-node-files.mjs';
 
-const rootDir = path.resolve(__dirname, '.');
-const coreSrc = path.resolve(__dirname, 'packages/core/src');
+const rootDir = path.resolve(import.meta.dirname, '.');
+const coreSrc = path.resolve(import.meta.dirname, 'packages/core/src');
 // Some Node 25 releases leave the negative spelling out of this list, so the
 // check reads the positive one.
 const webStorageOff = process.allowedNodeEnvironmentFlags.has(

@@ -28,7 +28,7 @@ const CORE_THEME_ENTRY = 'packages/core/dist/theme/index.js';
 const BUILD_TIMEOUT_MS = 300_000;
 
 /**
- * Set to `1` by the Node test project only (vitest.config.ts). A gate a test
+ * Set to `1` by the Node test project only (vitest.config.mts). A gate a test
  * runs then builds nothing: it reads the themes that are built and names the
  * rest, because a build writes into the checkout that other tests read at the
  * same time. The visual-gate job never sets it, so there the gate builds what

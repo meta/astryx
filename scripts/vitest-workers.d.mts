@@ -2,7 +2,7 @@
 
 /**
  * @file vitest-workers.d.mts
- * @output Types for vitest-workers.mjs, for vitest.config.ts, which imports
+ * @output Types for vitest-workers.mjs, for vitest.config.mts, which imports
  *   it
  */
 
