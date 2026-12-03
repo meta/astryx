@@ -9,7 +9,6 @@ import {
   compactNumber,
   currency,
 } from '@astryxdesign/charts';
-import {useLocale} from '@astryxdesign/core';
 import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 import {
   customersByQuarterData,
@@ -32,24 +31,19 @@ const meta: Meta<typeof Chart> = {
 export default meta;
 
 function CurrencyAxes() {
-  const locale = useLocale();
   return (
     <>
       <ChartAxis position="bottom" />
-      <ChartAxis position="left" formatTick={currency('$', locale)} />
+      <ChartAxis position="left" formatTick={currency('$')} />
     </>
   );
 }
 
 function CompactAxes() {
-  const locale = useLocale();
   return (
     <>
       <ChartAxis position="bottom" />
-      <ChartAxis
-        position="left"
-        formatTick={value => compactNumber(value, locale)}
-      />
+      <ChartAxis position="left" formatTick={compactNumber} />
     </>
   );
 }
