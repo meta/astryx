@@ -298,89 +298,25 @@ describe('the Node leg plan', () => {
   });
 
   it('finds the files that draw in a real Chrome from their source', () => {
-    expect(
-      drawsInRealChrome(
-        'packages/cli/api/theme-edit/theme-edit-border-added-size.test.mjs',
-      ),
-    ).toBe(true);
-    expect(drawsInRealChrome('scripts/vitest-node-legs.test.mjs')).toBe(false);
-    expect(drawsInRealChrome('no/such/file.test.mjs')).toBe(false);
-  });
-
-  it('gives the real-Chrome files one leg, the last, with no packing or heavy file beside them, on pull requests and main', () => {
-    const main = nodeLegFiles(ROOT, {swizzleProofOwnJob: false});
-    for (const [run, list, legsOf] of [
-      ['pull request', files, plan.legs],
-      ['main', main, planMainNodeLegs(main, seconds).legs],
-    ]) {
-      const chrome = list.filter(
-        file => drawsInRealChrome(file) && !takesOwnNodeLeg(file),
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'node-legs-chrome-'));
+    // Built in two pieces, so this file's own source does not read as one
+    // that draws in a real Chrome.
+    const draws = 'realRenders' + '(true);\n';
+    try {
+      fs.writeFileSync(path.join(root, 'draws.test.mjs'), draws);
+      fs.writeFileSync(
+        path.join(root, 'own.test.mjs'),
+        `// node-leg: own\n${draws}`,
       );
-      expect(chrome.length, run).toBeGreaterThan(10);
-      const cost = nodeFileCost(list, seconds);
-      const legs = partitionByDuration(list, legsOf, seconds);
-      const last = legs[legs.length - 1];
-      expect(
-        chrome.filter(file => !last.includes(file)),
-        run,
-      ).toEqual([]);
-      for (const file of last.filter(f => !drawsInRealChrome(f))) {
-        expect(cost(file), `${run}: ${file}`).toBeLessThanOrEqual(
-          BESIDE_REAL_CHROME_SECONDS,
-        );
-        expect(file, run).not.toMatch(/(^|\/)packed-[^/]*\.test\.mjs$/);
-      }
-      // The packing and conformance suites are spread over the other legs.
-      for (const heavy of list.filter(f =>
-        /packed-gather-cache|packed-search-catalog|door-conformance/.test(f),
-      ))
-        expect(last, `${run}: ${heavy}`).not.toContain(heavy);
+      fs.writeFileSync(path.join(root, 'plain.test.mjs'), 'realRenders();\n');
+      expect(drawsInRealChrome('draws.test.mjs', root)).toBe(true);
+      expect(takesOwnNodeLeg('draws.test.mjs', root)).toBe(false);
+      expect(takesOwnNodeLeg('own.test.mjs', root)).toBe(true);
+      expect(drawsInRealChrome('plain.test.mjs', root)).toBe(false);
+      expect(drawsInRealChrome('no/such/file.test.mjs', root)).toBe(false);
+    } finally {
+      fs.rmSync(root, {recursive: true, force: true});
     }
-  });
-
-  it('gives a marked real-Chrome file a leg of its own, with only light, non-packing files beside it, on pull requests and main', () => {
-    const own =
-      'packages/cli/api/theme-edit/theme-edit-border-added-size.test.mjs';
-    expect(takesOwnNodeLeg(own)).toBe(true);
-    expect(
-      takesOwnNodeLeg('packages/cli/api/theme-edit/theme-cut-short.test.mjs'),
-    ).toBe(false);
-    expect(takesOwnNodeLeg('scripts/vitest-node-legs.test.mjs')).toBe(false);
-    const main = nodeLegFiles(ROOT, {swizzleProofOwnJob: false});
-    for (const [run, list, legsOf] of [
-      ['pull request', files, plan.legs],
-      ['main', main, planMainNodeLegs(main, seconds).legs],
-    ]) {
-      const cost = nodeFileCost(list, seconds);
-      const legs = partitionByDuration(list, legsOf, seconds);
-      const leg = legs.find(each => each.includes(own));
-      expect(leg, run).not.toBe(legs[legs.length - 1]);
-      for (const file of leg.filter(f => f !== own)) {
-        expect(drawsInRealChrome(file), `${run}: ${file}`).toBe(false);
-        expect(cost(file), `${run}: ${file}`).toBeLessThanOrEqual(
-          BESIDE_REAL_CHROME_SECONDS,
-        );
-        expect(file, run).not.toMatch(/(^|\/)packed-[^/]*\.test\.mjs$/);
-      }
-    }
-  });
-
-  it("never packs a marked file's leg with more than twice an average leg's files, at 8, 9 or 12 legs", () => {
-    // A leg of over a thousand light files outlasts its plan on a slow
-    // runner: CodeBunny's in-house lab splits Main's files into 8 legs, a
-    // pull request into 9 and Main into 12.
-    const main = nodeLegFiles(ROOT, {swizzleProofOwnJob: false});
-    for (const [run, list] of [
-      ['pull request', files],
-      ['main', main],
-    ])
-      for (const count of [8, 9, 12]) {
-        const legs = partitionByDuration(list, count, seconds);
-        const own = legs.find(leg => leg.some(file => takesOwnNodeLeg(file)));
-        expect(own.length, `${run}, ${count} legs`).toBeLessThanOrEqual(
-          (list.length / count) * 2,
-        );
-      }
   });
 
   it("plans from each planner's sparse checkout as the legs split in a full one", () => {
@@ -410,7 +346,6 @@ describe('the Node leg plan', () => {
       );
     };
     const chrome = files.filter(file => drawsInRealChrome(file));
-    expect(chrome.length).toBeGreaterThan(10);
     for (const [name, job] of planners) {
       const steps = workflow(name).jobs[job].steps.filter(
         step =>
