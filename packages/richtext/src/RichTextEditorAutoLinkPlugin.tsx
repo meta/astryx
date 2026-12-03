@@ -4,15 +4,10 @@
 
 /**
  * @file RichTextEditorAutoLinkPlugin.tsx
- * @input Uses `@lexical/react/LexicalAutoLinkPlugin` (`AutoLinkPlugin`,
- *   `createLinkMatcherWithRegExp`) and the shared URL/email matchers from
- *   `linkUtils`.
- * @output Exports `RichTextEditorAutoLinkPlugin` and its props type, plus the
- *   default `DEFAULT_LINK_MATCHERS`.
- * @position @astryxdesign/richtext. Drop into RichTextEditor's `plugins` slot to
- *   auto-linkify URLs and emails as they are typed or pasted, except inside
- *   a code block. Requires `AutoLinkNode` to be registered (it is, by
- *   default).
+ * @input Lexical's `AutoLinkPlugin` and the URL and email matchers in `linkUtils`
+ * @output `RichTextEditorAutoLinkPlugin`, its props, and `DEFAULT_LINK_MATCHERS`
+ * @position @astryxdesign/richtext: a plugin for RichTextEditor's `plugins`
+ *   slot that links URLs and emails as they are typed, outside code blocks
  *
  * SYNC: When modified, update:
  * - /packages/richtext/src/index.ts (exports / barrel)
