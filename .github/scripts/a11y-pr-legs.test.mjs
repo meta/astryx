@@ -194,12 +194,18 @@ describe('the browser-specs job', () => {
           cwd: root,
           encoding: 'utf8',
           // Outside a pull request the count needs no pull request's files.
+          // The spec listing runs `pnpm exec`, and pnpm checks the install
+          // before it runs. In a checkout installed outside CI, the case
+          // that sets GITHUB_ACTIONS makes pnpm 11 read a changed setting,
+          // and the check then reinstalls the checkout while other tests
+          // use it. The test turns the check off.
           env: {
             ...process.env,
             GITHUB_EVENT_NAME: 'workflow_dispatch',
             GITHUB_OUTPUT: output,
             WORKFLOW_SHA: '',
             BASE_SHA: '',
+            pnpm_config_verify_deps_before_run: 'false',
             ...env,
           },
         },
@@ -226,17 +232,11 @@ describe('the browser-specs job', () => {
     expect(third.stdout).toMatch(/^Accessibility legs: \d for \d+ spec files/m);
     // A plan that cannot list the pull request's files takes the whole
     // selection as the only leg, so no planned file is left out; a selection
-    // that one leg cannot finish fails by name instead of at the cap. With
-    // GITHUB_ACTIONS set, pnpm takes its CI defaults, so a dependency check
-    // before the spec listing would install; here the check refuses instead.
+    // that one leg cannot finish fails by name instead of at the cap.
     const lost = count(
       3,
       2,
-      {
-        GITHUB_EVENT_NAME: 'pull_request',
-        GITHUB_ACTIONS: 'true',
-        pnpm_config_verify_deps_before_run: 'error',
-      },
+      {GITHUB_EVENT_NAME: 'pull_request', GITHUB_ACTIONS: 'true'},
       1,
     );
     expect(lost.stdout).toContain(

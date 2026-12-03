@@ -1199,15 +1199,7 @@ function listSpecs(root) {
       '--project',
       'chromium',
     ],
-    {
-      cwd: root,
-      encoding: 'utf8',
-      maxBuffer: 256 * 1024 * 1024,
-      // pnpm gives its own child processes this setting. Without it, a
-      // `pnpm exec` started outside pnpm checks the install first and can
-      // reinstall the checkout's node_modules while other processes use it.
-      env: {...process.env, pnpm_config_verify_deps_before_run: 'false'},
-    },
+    {cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024},
   );
   const listing = JSON.parse(output.slice(output.indexOf('{')));
   const testDir = listing.config?.rootDir ?? root;
