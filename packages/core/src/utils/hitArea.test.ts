@@ -1710,32 +1710,22 @@ describe('watchHitArea', () => {
       observed: Set<Element>;
       notify: (target: Element, width: number, height: number) => void;
     } {
-      const callbacks: ((
-        entries: ReadonlyArray<ResizeObserverEntry>,
-      ) => void)[] = [];
+      const callbacks: ((entries: ResizeObserverEntry[]) => void)[] = [];
       const observed = new Set<Element>();
       vi.stubGlobal(
         'ResizeObserver',
         class {
-          constructor(
-            callback: (entries: ReadonlyArray<ResizeObserverEntry>) => void,
-          ) {
-            callbacks.push(callback);
+          constructor(cb: (entries: ResizeObserverEntry[]) => void) {
+            callbacks.push(cb);
           }
-          observe(element: Element) {
-            observed.add(element);
-          }
-          unobserve(element: Element) {
-            observed.delete(element);
-          }
-          disconnect() {
-            observed.clear();
-          }
+          observe = (el: Element) => void observed.add(el);
+          unobserve = (el: Element) => void observed.delete(el);
+          disconnect = () => void observed.clear();
         },
       );
       return {
         observed,
-        notify(target, width, height) {
+        notify: (target, width, height) => {
           if (observed.has(target)) {
             callbacks[0]?.([
               {target, contentRect: {width, height}},
@@ -1973,45 +1963,54 @@ describe('watchHitArea', () => {
       },
     );
 
-    it.each([
+    const fixedCases: [string, string, number][] = [
       ['transform', 'translateZ(0)', 0],
-      ['will-change', 'transform', 0],
-      ['will-change', 'translate', 0],
-      ['will-change', 'scale', 0],
-      ['will-change', 'rotate', 0],
-      ['will-change', 'contain', 0],
-      ['will-change', 'transform-style', 0],
-      ['will-change', 'offset', 0],
-      ['will-change', 'offset-path', 0],
-      ['will-change', 'offset-position', 0],
-      ['will-change', 'opacity, rotate', 0],
-      ['will-change', '-webkit-transform', 0],
-      ['will-change', '-webkit-perspective', 0],
-      ['will-change', '-webkit-filter', 0],
-      ['will-change', '-webkit-transform-style', 0],
-      ['will-change', 'TRANSFORM', 0],
+      ['translate', '1px', 0],
+      ['scale', '1', 0],
+      ['rotate', '1deg', 0],
+      ['perspective', '100px', 0],
       ['transform-style', 'preserve-3d', 0],
+      ['filter', 'blur(0)', 0],
+      ['backdrop-filter', 'blur(0)', 0],
       ['content-visibility', 'auto', 0],
       ['offset-path', 'ray(0deg)', 0],
       ['offset-position', '10px 10px', 0],
-      ['will-change', 'opacity', 6],
-      ['will-change', 'container-type', 6],
-      ['will-change', 'position', 6],
-      ['will-change', 'offset-rotate', 6],
-      ['will-change', 'contain-intrinsic-size', 6],
-      ['will-change', 'transform-origin', 6],
-      ['will-change', 'transform-box', 6],
-      ['will-change', 'perspective-origin', 6],
-      ['will-change', '-webkit-backdrop-filter', 6],
+      ...'layout paint strict content'
+        .split(' ')
+        .map((v): [string, string, number] => ['contain', v, 0]),
+      ...'transform translate scale rotate perspective transform-style filter backdrop-filter contain offset offset-path offset-position -webkit-transform -webkit-perspective -webkit-filter -webkit-transform-style TRANSFORM'
+        .split(' ')
+        .concat('opacity, rotate')
+        .map((v): [string, string, number] => ['will-change', v, 0]),
+      ...'opacity container-type position offset-rotate contain-intrinsic-size transform-origin transform-box perspective-origin -webkit-backdrop-filter'
+        .split(' ')
+        .map((v): [string, string, number] => ['will-change', v, 6]),
       ['container-type', 'inline-size', 6],
       ['content-visibility', 'visible', 6],
       ['offset-position', 'normal', 6],
       ['offset-position', 'auto', 6],
-    ])(
+    ];
+    it.each(fixedCases)(
       'handles fixed-position control under %s: %s (bottom %i)',
       (property, value, expectedBottom) => {
         const {scroller, control} = scrollPage();
         scroller.style.setProperty(property, value);
+        if (
+          window.getComputedStyle(scroller).getPropertyValue(property) === ''
+        ) {
+          const original = window.getComputedStyle;
+          vi.spyOn(window, 'getComputedStyle').mockImplementation((el, p) => {
+            const style = original.call(window, el, p);
+            return el === scroller
+              ? (Object.create(style, {
+                  getPropertyValue: {
+                    value: (name: string) =>
+                      name === property ? value : style.getPropertyValue(name),
+                  },
+                }) as CSSStyleDeclaration)
+              : style;
+          });
+        }
         control.style.position = 'fixed';
         expect(measureOnce(control).bottom).toBe(expectedBottom);
       },
@@ -2029,6 +2028,11 @@ describe('watchHitArea', () => {
       ['inline', 'will-change', 'transform', 'fixed', 6],
       ['inline', 'filter', 'blur(0)', 'fixed', 0],
       ['inline', 'position', 'relative', 'absolute', 0],
+      ['inline list-item', 'transform', 'translateZ(0)', 'fixed', 6],
+      ['inline list-item', 'translate', '1px', 'fixed', 6],
+      ['inline list-item', 'will-change', 'transform', 'fixed', 6],
+      ['inline list-item', 'contain', 'layout', 'fixed', 6],
+      ['inline list-item', 'filter', 'blur(0)', 'fixed', 0],
       ['table-row', 'contain', 'layout', 'fixed', 6],
     ])(
       'handles a display: %s wrapper with %s: %s for a %s control (bottom %i)',

@@ -330,25 +330,26 @@ test('a wrapped control at the content end drops its band when content after it 
 test('a fixed or absolute control clamps at a fitting scroller that is its containing block through any trigger', async ({
   page,
 }) => {
-  const triggers = [
-    ['fixed', 'will-change: transform'],
-    ['fixed', 'will-change: translate'],
-    ['fixed', 'will-change: scale'],
-    ['fixed', 'will-change: rotate'],
-    ['fixed', 'will-change: contain'],
-    ['fixed', 'will-change: offset'],
-    ['fixed', 'will-change: offset-path'],
-    ['fixed', 'will-change: offset-position'],
-    ['fixed', 'will-change: opacity, rotate'],
-    ['fixed', 'will-change: -webkit-transform'],
-    ['fixed', 'will-change: -webkit-perspective'],
-    ['fixed', 'will-change: -webkit-filter'],
-    ['fixed', 'will-change: -webkit-transform-style'],
-    ['fixed', 'will-change: TRANSFORM'],
-    ['fixed', 'transform-style: preserve-3d'],
-    ['fixed', 'content-visibility: auto'],
-    ['fixed', 'offset-path: ray(0deg); offset-rotate: 0deg'],
-    ['fixed', 'offset-position: 10px 10px'],
+  const fixedTriggers = [
+    'transform: translateZ(0)',
+    'translate: 1px',
+    'scale: 1',
+    'rotate: 1deg',
+    'perspective: 100px',
+    'transform-style: preserve-3d',
+    'filter: blur(0)',
+    'backdrop-filter: blur(0)',
+    ...'layout paint strict content'.split(' ').map(v => `contain: ${v}`),
+    'content-visibility: auto',
+    'offset-path: ray(0deg); offset-rotate: 0deg',
+    'offset-position: 10px 10px',
+    ...'transform translate scale rotate perspective transform-style filter backdrop-filter contain offset offset-path offset-position -webkit-transform -webkit-perspective -webkit-filter -webkit-transform-style TRANSFORM'
+      .split(' ')
+      .concat('opacity, rotate')
+      .map(name => `will-change: ${name}`),
+  ];
+  const triggers: [string, string][] = [
+    ...fixedTriggers.map((t): [string, string] => ['fixed', t]),
     ['absolute', 'will-change: position'],
   ];
   await openPage(
@@ -359,10 +360,10 @@ test('a fixed or absolute control clamps at a fitting scroller that is its conta
           `<div class="scroller" style="${trigger}"><div class="spacer"></div><button id="escape-${index}" class="${position}">Tap</button></div>`,
       )
       .join('')}</div>`,
-    `#grid { display: grid; grid-template-columns: repeat(5, 80px); gap: 8px; }
-     .scroller { width: 80px; height: 80px; overflow-y: auto; }
-     .scroller .spacer { height: 48px; }
-     .scroller button { top: 48px; left: 0; }
+    `#grid { display: grid; grid-template-columns: repeat(6, 56px); gap: 4px; }
+     .scroller { width: 56px; height: 56px; overflow-y: auto; }
+     .scroller .spacer { height: 24px; }
+     .scroller button { top: 24px; left: 0; }
      .scroller button.fixed { position: fixed; }
      .scroller button.absolute { position: absolute; }`,
   );
@@ -371,7 +372,7 @@ test('a fixed or absolute control clamps at a fitting scroller that is its conta
     await expectInset(page, `#escape-${index}`, '0px');
   }
   expect(await scrollRatios(page, '.scroller')).toEqual(
-    triggers.map(() => '80 / 80'),
+    triggers.map(() => '56 / 56'),
   );
 });
 
@@ -403,6 +404,10 @@ test('display: contents and non-replaced inline wrappers follow Chromium contain
     ['inline; contain: layout', 'fixed', true, '6px'],
     ['inline; filter: blur(0)', 'fixed', false, '0px'],
     ['inline; position: relative', 'absolute', false, '0px'],
+    ['inline list-item; transform: translateZ(0)', 'fixed', true, '6px'],
+    ['inline list-item; will-change: transform', 'fixed', true, '6px'],
+    ['inline list-item; contain: layout', 'fixed', true, '6px'],
+    ['inline list-item; filter: blur(0)', 'fixed', false, '0px'],
   ];
   await openPage(
     page,
@@ -419,7 +424,9 @@ test('display: contents and non-replaced inline wrappers follow Chromium contain
       })
       .join('')}</div>`,
     `#grid { display: grid; grid-template-columns: repeat(4, 80px); gap: 16px; }
-     .scroller { width: 80px; height: 80px; overflow-y: auto; line-height: 0; }
+     .scroller { width: 80px; height: 80px; overflow-y: auto; font-size: 0;
+       line-height: 0; }
+     .scroller span { list-style: none; }
      .scroller .spacer { height: 48px; }`,
   );
   await watchButtons(page);
@@ -534,16 +541,12 @@ test('a resize pass on a list scrolled to its end reads no layout after a write 
     logCalls(Element.prototype, 'getBoundingClientRect', 'read');
     logCalls(window, 'getComputedStyle', 'read');
     logCalls(CSSStyleDeclaration.prototype, 'setProperty', 'write');
-    logGets(Element.prototype, [
-      'clientWidth',
-      'clientHeight',
-      'clientTop',
-      'clientLeft',
-      'scrollWidth',
-      'scrollHeight',
-      'scrollTop',
-      'scrollLeft',
-    ]);
+    logGets(
+      Element.prototype,
+      'clientWidth clientHeight clientTop clientLeft scrollWidth scrollHeight scrollTop scrollLeft'.split(
+        ' ',
+      ),
+    );
     logGets(HTMLElement.prototype, ['offsetWidth', 'offsetHeight']);
     const requestFrame = window.requestAnimationFrame.bind(window);
     window.passFrames = async count =>

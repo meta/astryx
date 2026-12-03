@@ -905,14 +905,13 @@ const NO_CONTAINING_BLOCK_DISPLAY: ReadonlySet<string> = new Set([
 
 const NON_TRANSFORMABLE_DISPLAY: ReadonlySet<string> = new Set([
   'inline',
+  'inline list-item',
   'ruby',
   'ruby-text',
 ]);
 
 const NO_CONTAIN_DISPLAY: ReadonlySet<string> = new Set([
-  'inline',
-  'ruby',
-  'ruby-text',
+  ...NON_TRANSFORMABLE_DISPLAY,
   'table-row',
   'table-row-group',
   'table-header-group',
@@ -955,12 +954,9 @@ function isFixedContainingBlock(style: CSSStyleDeclaration): boolean {
   if (NO_CONTAINING_BLOCK_DISPLAY.has(style.display)) {
     return false;
   }
-  const backdropFilter = (
-    style as CSSStyleDeclaration & {backdropFilter?: string}
-  ).backdropFilter;
   if (
     isActiveCssValue(style.filter) ||
-    isActiveCssValue(backdropFilter) ||
+    isActiveCssValue(style.getPropertyValue('backdrop-filter')) ||
     willChanges(style, FILTER_WILL_CHANGE)
   ) {
     return true;
