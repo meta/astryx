@@ -41,7 +41,7 @@ export const docs = {
       name: 'aria-label',
       type: 'string',
       description:
-        'Accessible name for screen readers. Defaults to label (if string) or a translated "Loading" from the i18n catalog.',
+        'Accessible name for screen readers. An empty or blank value counts as unset. Defaults to a non-empty string label, else a translated "Loading" from the i18n catalog.',
       default: "'Loading'",
     },
     {
@@ -103,6 +103,11 @@ export const docs = {
           'Use the "onMedia" shade when placed on dark or accent-colored backgrounds.',
       },
       {
+        guidance: true,
+        description:
+          'Hide a Spinner with aria-hidden when it sits inside a control that already reports that it is busy, so a screen reader does not announce the work twice.',
+      },
+      {
         guidance: false,
         description:
           'Use for content areas with known dimensions; use Skeleton to preserve layout instead.',
@@ -143,7 +148,7 @@ export const docsZh = {
       name: 'aria-label',
       type: 'string',
       description:
-        '屏幕阅读器的无障碍名称。默认为 label（如果是字符串）或来自 i18n 词条的已翻译 "Loading"。',
+        '屏幕阅读器的无障碍名称。空值或仅含空白的值视为未设置。默认为非空的字符串 label，否则为来自 i18n 词条的已翻译 "Loading"。',
       default: "'Loading'",
     },
     {
@@ -205,6 +210,11 @@ export const docsZh = {
           'Use the "onMedia" shade when placed on dark or accent-colored backgrounds.',
       },
       {
+        guidance: true,
+        description:
+          'Hide a Spinner with aria-hidden when it sits inside a control that already reports that it is busy, so a screen reader does not announce the work twice.',
+      },
+      {
         guidance: false,
         description:
           'Use for content areas with known dimensions; use Skeleton to preserve layout instead.',
@@ -235,6 +245,11 @@ export const docsDense = {
           'Use the "onMedia" shade when placed on dark or accent-colored backgrounds.',
       },
       {
+        guidance: true,
+        description:
+          'Hide a Spinner with aria-hidden when it sits inside a control that already reports that it is busy, so a screen reader does not announce the work twice.',
+      },
+      {
         guidance: false,
         description:
           'Use for content areas with known dimensions; use Skeleton to preserve layout instead.',
@@ -252,7 +267,7 @@ export const docsDense = {
     label:
       'Visible content below spinner. String provides its accessible name unless aria-label is set.',
     'aria-label':
-      'A11y name for screen readers. Defaults to label or a translated "Loading".',
+      'A11y name for screen readers. Empty counts as unset. Defaults to a non-empty string label or a translated "Loading".',
     xstyle:
       'StyleX styles for layout customization. Must be stylex.create() value, not inline style.',
   },

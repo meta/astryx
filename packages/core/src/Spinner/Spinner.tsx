@@ -61,10 +61,9 @@ const SIZES = {
 };
 
 /**
- * Opacity the track is drawn at, per shade. `77 / 255` is the `4D` the onMedia
- * track used to append to the token's hex — the same composite, but applied as
- * `stroke-opacity` to a color off the cascade, so it no longer depends on the
- * token being hex notation and it applies to a themed color too.
+ * Opacity the track is drawn at, per shade. It is `stroke-opacity` over the
+ * shade's color, so it does not depend on the color notation and it also
+ * applies to a themed color.
  */
 const TRACK_OPACITY: Record<SpinnerShade, number> = {
   default: 1,
@@ -193,25 +192,11 @@ const styles = stylex.create({
     // a precedence over the box that it has never had.
     [BOX_SIZE]: `calc(var(${RESOLVED_DIAMETER}) + var(${RESOLVED_STROKE}) * 2)`,
 
-    // The box is the ring's size, and a host does not get to take that away.
-    //
-    // `overflow: hidden` used to sit here, carried over from the canvas ring
-    // this component no longer draws. It clipped nothing — the painted circle
-    // is inscribed in the box, so hiding and showing the overflow render
-    // byte-identical pixels at every size, every shade, the labelled case and
-    // every rotation angle. What it did do is remove the floor under this box:
-    // a flex item whose overflow is not `visible` has an automatic minimum
-    // size of zero, so a narrow flex host was free to compress the box while
-    // the ring kept drawing at the size its own attributes ask for, and then
-    // the clip cut the ring off at the box edge. Ordinary rows hit it — a
-    // spinner beside a label in a 140px row lost 4px of its ring, one beside a
-    // `flex: 1 0 100px` sibling lost half of it — with nothing reporting a
-    // problem, because a sliced ring still spins.
-    //
-    // `flex-shrink: 0` then states the invariant directly rather than leaving
-    // it to the automatic minimum size, which a host takes away again the
-    // moment it sets `min-width: 0` on its items. A spinner that does not fit
-    // overflows its host visibly instead of being silently sliced.
+    // A flex host must not compress the box: the ring draws at its own size,
+    // so a compressed box cuts the ring off at its edge. The box keeps
+    // `overflow: visible` and does not shrink, so a spinner that does not fit
+    // overflows its host visibly. A host that sets `min-width: 0` on its items
+    // removes the automatic minimum size, so `flex-shrink: 0` is necessary.
     flexShrink: 0,
   },
   ring: {
@@ -286,28 +271,19 @@ const styles = stylex.create({
   track: {stroke: 'var(--spinner-track-color)'},
 });
 
-// What each named `size` and `shade` resolve to. Both groups DECLARE the four
-// public vars, on the element that carries the `spinner` theme target, and
-// everything downstream reads them — so a theme's `@layer astryx-theme` rule
-// against `.astryx-spinner[data-size="xl"]` overrides the default the same way it does for
-// `--tree-list-indent` or `--button-focus-offset`, e.g.
+// What each named `size` and `shade` resolve to. Both groups declare the
+// public vars on the element that carries the `spinner` theme target, and
+// everything downstream reads them. So a theme rule on
+// `.astryx-spinner[data-size="xl"]` overrides the default, for example
 // spinner: { 'size:xl': { '--spinner-diameter': '40px' } }.
 //
-// Declaring is only safe because #5410 moved the compiled StyleX CSS inside
-// `@layer astryx-base`. Before it, StyleX emitted custom-property
-// declarations at priority 0 and therefore OUTSIDE its layers, and an
-// unlayered declaration beats every layer — so a StyleX-declared
-// `--spinner-diameter: 10px` shadowed the theme's own rule no matter how
-// specific the theme got. An earlier revision of this component worked around
-// that by never declaring the public var and reading it with the default as a
-// `var()` fallback; that is no longer necessary, and the fallback shape has a
-// cost of its own — with nothing declaring the var,
-// `theme-var-reachability.js` cannot find an element to check, so a documented
-// var reads as unreachable.
-// Arc fraction is not itself size-dependent, but it declares alongside the
-// two vars that are, on the same per-size condition (`!hasLabel` gate at the
-// call site) — it needs a home on whichever element carries the theme
-// target, and this is the object already wired to be there.
+// The compiled StyleX CSS is inside `@layer astryx-base`, so a theme layer
+// overrides these declarations. Declaring the vars, rather than reading them
+// with a `var()` fallback, also lets `theme-var-reachability.js` find the
+// element that carries each documented var.
+//
+// The arc fraction does not change with size. It is declared with the size
+// vars because they are on the element that carries the theme target.
 const sizeStyles = stylex.create({
   sm: {
     '--spinner-diameter': `${SIZES.sm.diameter}px`,
@@ -350,9 +326,8 @@ const shadeStyles = stylex.create({
   },
 });
 
-// The track's alpha is a property, not a color: it composites over whatever
-// color the shade or the theme supplies. `77 / 255` is the `4D` the onMedia
-// token's hex used to carry.
+// The track's alpha is a property, not a color: it composites over the color
+// that the shade or the theme supplies.
 const trackOpacityStyles = stylex.create({
   default: {strokeOpacity: TRACK_OPACITY.default},
   subtle: {strokeOpacity: TRACK_OPACITY.subtle},
@@ -397,9 +372,9 @@ export interface SpinnerProps extends BaseProps<HTMLSpanElement> {
    * Visible content displayed below the spinner.
    * Accepts a string or ReactNode for rich content.
    *
-   * When `label` is a string, the visible text also provides the accessible
-   * name of the progressbar (via aria-labelledby, avoiding a duplicate
-   * announcement) unless `aria-label` is explicitly set.
+   * When `label` is a non-empty string, the visible text also provides the
+   * accessible name of the progressbar (via aria-labelledby, avoiding a
+   * duplicate announcement) unless a non-empty `aria-label` is set.
    *
    * @example
    * ```
@@ -412,6 +387,10 @@ export interface SpinnerProps extends BaseProps<HTMLSpanElement> {
    * Test ID for the root element.
    */
   'data-testid'?: string;
+}
+
+function hasText(value: string | undefined): value is string {
+  return value != null && value.trim() !== '';
 }
 
 // =============================================================================
@@ -452,20 +431,20 @@ export function Spinner({
   const spinnerRef = useRef<HTMLSpanElement>(null);
   const rootRef = useMemo(() => mergeRefs(spinnerRef, ref), [ref]);
 
-  // When a visible string label renders (and no explicit aria-label is set),
-  // name the progressbar from the visible Text via aria-labelledby instead
-  // of duplicating the same string as aria-label — the duplicate would be
-  // announced twice by screen readers (WCAG 4.1.2).
-  const namedByVisibleLabel =
-    hasLabel && typeof label === 'string' && ariaLabel == null;
+  // An empty or blank string gives no accessible name, so the next source
+  // in the order applies.
+  const callerAriaLabel = hasText(ariaLabel) ? ariaLabel : undefined;
+  const stringLabel =
+    typeof label === 'string' && hasText(label) ? label : undefined;
 
-  // Resolve accessible name: explicit aria-label > string label > the
-  // localized default. The fallback is AT-facing text, so it goes through the
-  // translation runtime like visible text does.
+  // A visible string label names the indicator through aria-labelledby. The
+  // same string as aria-label too makes screen readers say it twice.
+  const namedByVisibleLabel = stringLabel != null && callerAriaLabel == null;
+
+  // The translated default is assistive-technology text, so it comes from
+  // the catalog.
   const resolvedAriaLabel =
-    ariaLabel ??
-    (typeof label === 'string' ? label : undefined) ??
-    t('@astryx.spinner.loading');
+    callerAriaLabel ?? stringLabel ?? t('@astryx.spinner.loading');
 
   // Only a standalone Spinner announces. A Core component that composes it
   // owns the task and silences it through the internal SpinnerOwnerContext;
@@ -513,13 +492,11 @@ export function Spinner({
           !hasLabel && xstyle,
         ),
         hasLabel ? undefined : className,
-        // The box is sized here, after the caller's `style`, exactly as it was
-        // before the geometry became themeable: the component's own size wins
-        // over a `style={{width}}` a caller passes, and the precedence between
-        // the two is unchanged by this PR. What the value is made of has
-        // changed — it is the composed var rather than a number — so a themed
-        // diameter moves the box with the ring. The fallback is the size's own
-        // frame, for the render where no stylesheet has declared the var.
+        // The box is sized after the caller's `style`, so the component's
+        // own size wins over a caller's `style={{width}}`. The value is the
+        // composed var, so a themed diameter moves the box with the ring. The
+        // fallback is the size's own frame, for a render where no stylesheet
+        // declares the var.
         {
           ...(hasLabel ? {} : style),
           width: `var(${BOX_SIZE}, ${frameSize}px)`,
