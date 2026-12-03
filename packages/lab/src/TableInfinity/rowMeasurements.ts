@@ -14,9 +14,9 @@ export const INACTIVE_ROW_LIMIT = 512;
  * Measured row heights, keyed by row key within one source. A source names the
  * data generation and the measured column: another source starts empty.
  * Each index maps to the key last measured there, so a lookup needs no row
- * data. An index loses its key when that key is measured at another index,
- * when the index leaves the index map, or when a `set` names another source.
- * `trim` of the current source bounds the heights kept.
+ * data. An index loses its key in three cases. A `set` records that key at
+ * another index, the index leaves the index map, or a `set` names another
+ * source. `trim` of the current source bounds the heights kept.
  */
 export class RowMeasurements {
   // In the order of the last change, oldest first.
