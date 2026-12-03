@@ -158,7 +158,11 @@ owns Theme provider behavior; this record owns where a layer's DOM is hosted.
   surface receives `position-anchor`, logical insets that call `anchor()`,
   and ordered fallback positions;
 - **context / custom:** the anchor and `position-anchor` relationship remain,
-  while the caller owns geometry, fallback, offset, and direction handling; and
+  while the caller owns geometry, fallback, offset, and direction handling.
+  Core's anchored hint (`hooks/anchoredHint.tsx`, reorder mode's hint and the
+  keyboard hint) uses this mode with no fallbacks, so near the viewport's
+  bottom or end edge it does not flip or shift and can sit partly off screen;
+  and
 - **fixed:** the caller supplies viewport `x` and `y` coordinates and receives no
   CSS-anchor geometry.
 

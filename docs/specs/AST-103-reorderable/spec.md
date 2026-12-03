@@ -352,6 +352,10 @@ const {detach} = reorderable.attach(listElement, {
 - `component:List` is the first collection to adopt this object.
 - Tokenizer reports a `reorder` change (`spec:AST-056`) without this object.
   A Lab collection that reorders adopts this object.
+- The anchored hint (FR4's hint, and Core's keyboard hint) uses custom
+  placement with no fallbacks, so near the viewport's bottom or end edge it
+  does not flip or shift and can sit partly off screen. Chrome 133 on Android
+  crashes on any `position-try-fallbacks` for it.
 
 ## Verification
 
