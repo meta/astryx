@@ -106,6 +106,7 @@ describe('Table Infinity sizes per row and per column', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('renders each row at its own height and scrolls across mixed heights', () => {
