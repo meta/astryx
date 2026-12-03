@@ -357,6 +357,23 @@ describe('Table Infinity measured rows', () => {
     ).toHaveAttribute('aria-valuemax', String(8 - 360 / 80));
   });
 
+  it('keeps the measured top row when measuring stops and starts again', async () => {
+    const {rerender} = render(<Fixture measuredColumnIndex={0} />);
+    jump();
+    await measure(() => 80);
+    rerender(<Fixture rowHeight={72} />);
+    await act(async () => {});
+    fireEvent.wheel(viewport(), {deltaY: 40});
+    frame();
+    expect(Number(rowBar().getAttribute('aria-valuenow'))).toBeCloseTo(
+      1_000 + 40 / 72,
+    );
+    // Back to measured rows: row 1,000 measured 80 px, so 40 px into it still fits.
+    rerender(<Fixture measuredColumnIndex={0} />);
+    await act(async () => {});
+    expect(rowBar()).toHaveAttribute('aria-valuenow', '1000.5');
+  });
+
   it('gives a row whose measured cell is empty the minimum height', async () => {
     render(<Fixture measuredColumnIndex={0} />);
     await measure(index => (index === 1 ? 0 : 20));

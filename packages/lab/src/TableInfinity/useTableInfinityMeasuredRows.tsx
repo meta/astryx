@@ -232,8 +232,8 @@ export class TableInfinityMeasuredRows {
       this.deferredFrame = null;
     }
     this.writeRowHeights(true);
+    // The source stays, so measured rows read their heights again when they come back.
     this.host = null;
-    this.source = null;
     this.rowAxis = null;
     this.writtenFor = null;
   }
