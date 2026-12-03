@@ -160,8 +160,12 @@ export function buildVegaLiteConfig(token: TokenResolver): VegaLiteConfig {
       ],
     },
 
+    // Per mark, not `bandPaddingInner`: Vega-Lite reads the generic key first,
+    // so a theme value there would outrank a caller's per-mark key.
     scale: {
-      bandPaddingInner: 0.1,
+      barBandPaddingInner: 0.1,
+      rectBandPaddingInner: 0.1,
+      tickBandPaddingInner: 0.1,
     },
 
     text: {
@@ -231,14 +235,16 @@ interface DrawnAxis {
 /**
  * The axes a spec node draws, with the orients Vega-Lite gives them. An axis
  * without an `orient` takes the config's `axisX` or `axisY` orient, then its
- * `axis` orient, then the bottom or the left. In a layer whose axes on a
- * channel are independent, Vega-Lite moves a later axis without an `orient`
- * to the opposite side, as `parseLayerAxes` does. Inline data is not walked.
+ * `axis` orient, then the bottom or the left. A layer, and a `repeat` of
+ * layers, passes its encoding to each view. Where a channel's axes are
+ * independent, Vega-Lite moves a later view's axis without an `orient` to the
+ * opposite side, as `parseLayerAxes` does. Inline data is not walked.
  */
 function axesIn(
   node: unknown,
   configOrient: Record<AxisChannel, AxisOrient>,
   seen: WeakSet<object>,
+  inherited: Record<string, unknown> = {},
 ): DrawnAxis[] {
   if (node === null || typeof node !== 'object' || seen.has(node)) {
     return [];
@@ -247,71 +253,89 @@ function axesIn(
   if (Array.isArray(node)) {
     return node.flatMap(child => axesIn(child, configOrient, seen));
   }
-  const axes: DrawnAxis[] = [];
-  const {encoding, layer, resolve} = node as {
+  const {encoding, layer, repeat, spec, resolve} = node as {
     encoding?: unknown;
     layer?: unknown;
+    repeat?: {layer?: unknown};
+    spec?: unknown;
     resolve?: {
       scale?: Partial<Record<AxisChannel, string>>;
       axis?: Partial<Record<AxisChannel, string>>;
     };
   };
-  if (encoding !== null && typeof encoding === 'object') {
-    for (const channel of ['x', 'y'] as const) {
-      const def = (encoding as Record<string, unknown>)[channel];
-      if (def === null || typeof def !== 'object') {
-        continue;
-      }
-      const {axis, type} = def as {
-        axis?: {orient?: AxisOrient} | null;
-        type?: string;
-      };
-      if (axis === null) {
-        continue;
-      }
-      axes.push({
-        channel,
-        orient: axis?.orient ?? configOrient[channel],
-        isExplicit: axis?.orient != null,
-        type: type ?? 'quantitative',
-      });
+  const merged: Record<string, unknown> = {
+    ...inherited,
+    ...(encoding !== null && typeof encoding === 'object' ? encoding : {}),
+  };
+  const repeated = Array.isArray(repeat?.layer) ? repeat.layer : null;
+  const views: unknown[] | null = Array.isArray(layer)
+    ? layer
+    : repeated !== null && spec != null
+      ? repeated.map(() => spec)
+      : null;
+  const axes: DrawnAxis[] = [];
+  for (const channel of views === null ? (['x', 'y'] as const) : []) {
+    const def = merged[channel];
+    if (def === null || typeof def !== 'object') {
+      continue;
     }
+    const {axis, type} = def as {
+      axis?: {orient?: AxisOrient} | null;
+      type?: string;
+    };
+    if (axis === null) {
+      continue;
+    }
+    axes.push({
+      channel,
+      orient: axis?.orient ?? configOrient[channel],
+      isExplicit: axis?.orient != null,
+      type: type ?? 'quantitative',
+    });
   }
   for (const [key, value] of Object.entries(node)) {
-    if (key === 'data' || key === 'datasets' || key === 'encoding') {
+    const isView = key === 'layer' || (repeated !== null && key === 'spec');
+    if (
+      key === 'data' ||
+      key === 'datasets' ||
+      key === 'encoding' ||
+      (views !== null && isView)
+    ) {
       continue;
     }
-    if (key !== 'layer' || !Array.isArray(layer)) {
-      axes.push(...axesIn(value, configOrient, seen));
-      continue;
-    }
-    const perChild = layer.map(child => axesIn(child, configOrient, seen));
-    for (const channel of ['x', 'y'] as const) {
-      const isIndependent =
-        resolve?.scale?.[channel] === 'independent' ||
-        resolve?.axis?.[channel] === 'independent';
-      const count = {top: 0, bottom: 0, left: 0, right: 0};
-      for (const axis of perChild.flat()) {
-        if (axis.channel !== channel) {
-          continue;
-        }
-        // Vega-Lite counts the side the axis asked for, not the side it moves
-        // it to.
-        const asked = axis.orient;
-        if (
-          isIndependent &&
-          !axis.isExplicit &&
-          count[asked] > 0 &&
-          count[asked] > count[OPPOSITE_ORIENT[asked]]
-        ) {
-          axis.orient = OPPOSITE_ORIENT[asked];
-        }
-        count[asked]++;
-      }
-    }
-    axes.push(...perChild.flat());
+    axes.push(...axesIn(value, configOrient, seen));
   }
-  return axes;
+  if (views === null) {
+    return axes;
+  }
+  // A repeated view is one object, so each copy is walked on its own.
+  const perView = views.map(view =>
+    axesIn(view, configOrient, repeated ? new WeakSet() : seen, merged),
+  );
+  for (const channel of ['x', 'y'] as const) {
+    const isIndependent =
+      resolve?.scale?.[channel] === 'independent' ||
+      resolve?.axis?.[channel] === 'independent';
+    const count = {top: 0, bottom: 0, left: 0, right: 0};
+    for (const axis of perView.flat()) {
+      if (axis.channel !== channel) {
+        continue;
+      }
+      // Vega-Lite counts the side the axis asked for, not the side it moves
+      // it to.
+      const asked = axis.orient;
+      if (
+        isIndependent &&
+        !axis.isExplicit &&
+        count[asked] > 0 &&
+        count[asked] > count[OPPOSITE_ORIENT[asked]]
+      ) {
+        axis.orient = OPPOSITE_ORIENT[asked];
+      }
+      count[asked]++;
+    }
+  }
+  return [...axes, ...perView.flat()];
 }
 
 /**
@@ -419,6 +443,17 @@ function withoutOverriddenAxisValues(
       }
     }
     result[key] = kept;
+  }
+  // Vega-Lite ranks a mark type's block above `mark`, so a theme `line` or
+  // `point` value would outrank a `mark` key the caller or the spec sets.
+  const markKeys = setIn('mark');
+  for (const key of ['line', 'point']) {
+    const block = result[key] as Record<string, unknown> | undefined;
+    if (block) {
+      result[key] = Object.fromEntries(
+        Object.entries(block).filter(([prop]) => !markKeys.has(prop)),
+      );
+    }
   }
   return result as VegaLiteConfig;
 }

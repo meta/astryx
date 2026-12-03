@@ -118,7 +118,9 @@ describe('buildVegaLiteConfig', () => {
     expect(config.title?.offset).toBe(TITLE_OFFSET);
     expect(config.title?.offset).toBe(16);
     expect(config.padding).toBe(16);
-    expect(config.scale?.bandPaddingInner).toBe(0.1);
+    expect(config.scale?.barBandPaddingInner).toBe(0.1);
+    expect(config.scale?.rectBandPaddingInner).toBe(0.1);
+    expect(config.scale?.tickBandPaddingInner).toBe(0.1);
     expect(config.view?.stroke).toBeNull();
   });
 });
@@ -457,5 +459,103 @@ describe('axes Vega-Lite places itself', () => {
     expect(orients(compile(single, options))).toContain('top');
     expect(options.config?.axisXQuantitative?.domain).toBeUndefined();
     expect(options.config?.axisTop?.domain).toBe(false);
+  });
+
+  it("keeps the caller's top block when a layer's views inherit the x encoding", () => {
+    const inheritedX = {
+      data: {values},
+      encoding: {x: {field: 'a', type: 'quantitative'}},
+      layer: [
+        {mark: 'point', encoding: {y: {field: 'b', type: 'quantitative'}}},
+        {mark: 'point', encoding: {y: {field: 'c', type: 'quantitative'}}},
+      ],
+      resolve: {scale: {x: 'independent'}},
+    } as TopLevelSpec;
+    const options = withAstryxConfig(
+      echo,
+      {config: {axisTop: {domain: false}}},
+      inheritedX,
+    );
+    expect(orients(compile(inheritedX, options))).toEqual(
+      expect.arrayContaining(['bottom', 'top']),
+    );
+    expect(options.config?.axisTop?.domain).toBe(false);
+    expect(options.config?.axisBottom?.domain).toBe(true);
+  });
+
+  it("keeps the theme on a repeated layer's right y axis", () => {
+    const repeatedY = {
+      data: {values},
+      repeat: {layer: ['b', 'c']},
+      spec: {
+        mark: 'line',
+        encoding: {
+          x: {field: 'a', type: 'quantitative'},
+          y: {field: {repeat: 'layer'}, type: 'quantitative'},
+        },
+      },
+      resolve: {scale: {y: 'independent'}},
+    } as TopLevelSpec;
+    const options = withAstryxConfig(
+      echo,
+      {config: {axisLeft: {domain: true}}},
+      repeatedY,
+    );
+    expect(orients(compile(repeatedY, options))).toEqual(
+      expect.arrayContaining(['left', 'right']),
+    );
+    expect(options.config?.axisRight?.domain).toBe(false);
+  });
+});
+
+describe('mark and scale keys under the caller', () => {
+  const lineSpec = {
+    data: {
+      values: [
+        {a: 1, b: 1},
+        {a: 2, b: 3},
+      ],
+    },
+    mark: 'line',
+    encoding: {
+      x: {field: 'a', type: 'quantitative'},
+      y: {field: 'b', type: 'quantitative'},
+    },
+  } as TopLevelSpec;
+
+  it("lets the caller's mark key outrank the theme's line value", () => {
+    const options = withAstryxConfig(
+      echo,
+      {config: {mark: {strokeWidth: 6}}},
+      lineSpec,
+    );
+    // Vega-Lite reads `line` before `mark`, so the theme's line width is gone.
+    expect(options.config?.line?.strokeWidth).toBeUndefined();
+    expect(options.config?.line?.strokeCap).toBe('round');
+    expect(options.config?.mark?.strokeWidth).toBe(6);
+  });
+
+  it("lets the caller's per-mark band padding apply", () => {
+    const barSpec = {
+      data: {
+        values: [
+          {a: 'x', b: 1},
+          {a: 'y', b: 3},
+        ],
+      },
+      mark: 'bar',
+      encoding: {
+        x: {field: 'a', type: 'nominal'},
+        y: {field: 'b', type: 'quantitative'},
+      },
+    } as TopLevelSpec;
+    const compiled = compile(
+      barSpec,
+      withAstryxConfig(echo, {config: {scale: {barBandPaddingInner: 0.5}}}),
+    );
+    const xScale = (compiled.spec.scales ?? []).find(
+      scale => scale.name === 'x',
+    ) as {paddingInner?: number} | undefined;
+    expect(xScale?.paddingInner).toBe(0.5);
   });
 });
