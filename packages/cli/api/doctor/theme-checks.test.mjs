@@ -1462,7 +1462,7 @@ describe('app-theme doctor checks', () => {
     expect(check(after, 'theme-owners').status).toBe('pass');
   });
 
-  it('check 5 rebuilds a one-mode copy an earlier theme editor wrote when its working theme declares the mode, with a fix that clears both checks', async () => {
+  it('check 5 rebuilds a one-mode copy an earlier theme editor wrote, with a fix that clears both checks once its working theme declares the mode', async () => {
     const {dir, localDir, sourceFile} = await editorCopy();
     write(
       path.join(dir, 'themes/ocean/ocean.theme.ts'),
@@ -1499,7 +1499,7 @@ describe('app-theme doctor checks', () => {
     // No file says the copy's mode: the fix names both choices.
     const unknown = check(await checkAppThemes(dir), 'theme-owners');
     expect(unknown.fix).toMatch(
-      /^Make themes\/ocean\/ocean\.theme\.ts declare export const colorModes = \['light'\] or \['dark'\], the copy's one mode, then run .* theme build themes\/ocean\/ocean\.theme\.ts --out /,
+      /^Make sure themes\/ocean\/ocean\.theme\.ts declares export const colorModes = \['light'\] or \['dark'\], the copy's one mode, then run .* theme build themes\/ocean\/ocean\.theme\.ts --out /,
     );
     // The module the editor built beside the working theme says it.
     write(
@@ -1508,20 +1508,20 @@ describe('app-theme doctor checks', () => {
     );
     const named = check(await checkAppThemes(dir), 'theme-owners');
     expect(named.fix).toMatch(
-      /^Make themes\/ocean\/ocean\.theme\.ts declare export const colorModes = \['dark'\], then run /,
+      /^Make sure themes\/ocean\/ocean\.theme\.ts declares export const colorModes = \['dark'\], then run /,
     );
-    // A working theme that declares the other mode is asked to change it.
+    // A working theme that declares another mode is asked for the copy's.
     write(
       path.join(dir, 'themes/ocean/ocean.theme.ts'),
       "export const oceanTheme = {name: 'ocean', tokens: {'--color-bg': '#000'}};\nexport const colorModes = ['light'];\nexport default oceanTheme;\n",
     );
     const other = check(await checkAppThemes(dir), 'theme-owners');
     expect(other.fix).toMatch(
-      /declare export const colorModes = \['dark'\], then run /,
+      /declares export const colorModes = \['dark'\], then run /,
     );
   });
 
-  it("check 5 reads a one-mode copy's mode from its declaration file, and a working theme's as const", async () => {
+  it("check 5 reads a one-mode copy's mode from its declaration file", async () => {
     const {dir, localDir, sourceFile} = await editorCopy();
     fs.writeFileSync(
       sourceFile,
@@ -1535,18 +1535,24 @@ describe('app-theme doctor checks', () => {
     fs.rmSync(path.join(localDir, 'ocean.js'));
     const named = check(await checkAppThemes(dir), 'theme-owners');
     expect(named.fix).toMatch(
-      /^Make themes\/ocean\/ocean\.theme\.ts declare export const colorModes = \['dark'\], then run /,
+      /^Make sure themes\/ocean\/ocean\.theme\.ts declares export const colorModes = \['dark'\], then run /,
     );
-    // A working theme that declares that mode as const needs no ask.
+    // The fix names the mode whatever the working theme declares; following
+    // it clears both checks.
     write(
       path.join(dir, 'themes/ocean/ocean.theme.ts'),
       "export const oceanTheme = {name: 'ocean', tokens: {'--color-bg': '#000'}};\nexport const colorModes = ['dark'] as const;\nexport default oceanTheme;\n",
     );
-    const declared = check(await checkAppThemes(dir), 'theme-owners');
-    expect(declared.fix).toMatch(
-      /^\S+.* theme build themes\/ocean\/ocean\.theme\.ts --out /,
+    await themeBuild(
+      'themes/ocean/ocean.theme.ts',
+      {out: 'src/themes/ocean/ocean.css'},
+      {cwd: dir},
     );
-    expect(declared.fix).not.toMatch(/^Make /);
+    await themeBuild(sourceFile, {}, {cwd: dir});
+    await themeAdd('ocean', {cwd: dir, import: true});
+    const after = await checkAppThemes(dir);
+    expect(check(after, 'theme-owners').status).toBe('pass');
+    expect(check(after, 'theme-local-builds').status).toBe('pass');
   });
 
   it("check 5 asks for a one-mode copy's mode when no file states it, even beside a two-mode working theme", async () => {
@@ -1562,7 +1568,7 @@ describe('app-theme doctor checks', () => {
     fs.rmSync(path.join(localDir, 'ocean.js'));
     const owners = check(await checkAppThemes(dir), 'theme-owners');
     expect(owners.fix).toMatch(
-      /^Make themes\/ocean\/ocean\.theme\.ts declare export const colorModes = \['light'\] or \['dark'\], the copy's one mode, then run /,
+      /^Make sure themes\/ocean\/ocean\.theme\.ts declares export const colorModes = \['light'\] or \['dark'\], the copy's one mode, then run /,
     );
   });
 

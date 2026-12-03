@@ -186,11 +186,10 @@ function declaredModeInTypes(file) {
  * the working theme in `themes/<slug>/` builds the module the copy
  * re-exports into the copy's folder, then the copy's own entry builds its
  * outputs again, so their headers name the entry. A copy with one color mode
- * re-exports the mode the editor gave its builds, so the fix first asks the
- * working theme to declare that mode, unless it declares exactly that mode
- * already; it names the mode when the copy's build files, or those the editor
- * built beside the working theme, state it. Null for any other theme, or when
- * the working theme is gone.
+ * re-exports the mode the editor gave its builds, so the fix first asks that
+ * the working theme declare that mode; it names the mode when the copy's
+ * build files, or those the editor built beside the working theme, state it.
+ * Null for any other theme, or when the working theme is gone.
  * @param {string} projectDir
  * @param {string} run
  * @param {string} source the copy's entry, project-relative
@@ -200,11 +199,10 @@ function declaredModeInTypes(file) {
 function editorCopyRebuild(projectDir, run, source, slug) {
   const entry = readTextFileIfExists(path.join(projectDir, source));
   const working = projectPath(path.join('themes', slug, `${slug}.theme.ts`));
-  const workingText = readTextFileIfExists(path.join(projectDir, working));
   if (
     entry == null ||
     fileMark(entry)?.kind !== 'editor' ||
-    workingText == null
+    readTextFileIfExists(path.join(projectDir, working)) == null
   )
     return null;
   const copyDir = path.join(projectDir, path.dirname(source));
@@ -218,17 +216,9 @@ function editorCopyRebuild(projectDir, run, source, slug) {
     declaredModeInTypes(path.join(copyDir, `${slug}.d.ts`)) ??
     declaredModeInTypes(`${editorBuilt}.d.ts`);
   if (mode === 'both') return rebuild;
-  if (
-    mode != null &&
-    new RegExp(
-      `^export const colorModes = \\[\\s*["']${mode}["']\\s*\\](?:\\s+as\\s+const)?;?\\s*$`,
-      'm',
-    ).test(workingText)
-  )
-    return rebuild;
   const modes =
     mode == null ? "['light'] or ['dark'], the copy's one mode" : `['${mode}']`;
-  return `Make ${working} declare export const colorModes = ${modes}, then run ${rebuild}`;
+  return `Make sure ${working} declares export const colorModes = ${modes}, then run ${rebuild}`;
 }
 
 /** @param {unknown} value @param {(node: any) => void} visit */
