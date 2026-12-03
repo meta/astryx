@@ -147,7 +147,8 @@ function createPlugin() {
     libraryPatterns = LIBRARY_PATTERNS,
     exclude = [],
   }) => {
-    // Concurrent builds must keep separate caches.
+    // Each plugin instance reads one project. Keep its caches apart from
+    // other instances.
     const libraryRulesMap = new Map();
     const productRulesMap = new Map();
     const fileModifiedMap = new Map();
