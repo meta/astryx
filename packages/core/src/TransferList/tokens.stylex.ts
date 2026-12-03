@@ -12,8 +12,13 @@
 
 import * as stylex from '@stylexjs/stylex';
 
-/** Layout variables exposed for theme-level TransferList tuning. */
+/**
+ * Layout variables exposed for theme-level TransferList tuning. Their
+ * defaults are set on the list root, the `astryx-transfer-list` theme
+ * target, so a theme rule on that target sets them. The page root holds no
+ * value.
+ */
 export const transferListVars = stylex.defineVars({
-  '--transfer-list-panel-min-block-size': '12rem',
-  '--transfer-list-panel-max-block-size': '20rem',
+  '--transfer-list-panel-min-block-size': 'initial',
+  '--transfer-list-panel-max-block-size': 'initial',
 });

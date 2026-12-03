@@ -322,6 +322,8 @@ const styles = stylex.create({
     gap: 0,
     minWidth: 0,
     containerType: 'inline-size',
+    [transferListVars['--transfer-list-panel-min-block-size']]: '12rem',
+    [transferListVars['--transfer-list-panel-max-block-size']]: '20rem',
   },
   heading: {
     display: 'flex',
