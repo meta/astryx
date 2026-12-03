@@ -13,8 +13,10 @@ import {flushSync} from 'react-dom';
 import {observeMutations} from '@astryxdesign/core/internal/line-clamp';
 import {isRtlElement} from '@astryxdesign/core/internal/touch';
 import {
+  anchorPosition,
   coversViewport,
   INITIAL_POSITION,
+  isAtEnd,
   movePosition,
   readScrollWindow,
   resizePosition,
@@ -148,6 +150,24 @@ export function useTableInfinityScroll(
     };
   }, [axes, commit]);
 
+  const isRowAtEnd = useCallback(
+    () => isAtEnd(axes.row, position.current.row),
+    [axes],
+  );
+  // Row sizes changed in place: keep the first visible row, and replace the
+  // window now when it no longer covers the viewport, so no frame is blank.
+  const refreshRows = useCallback(
+    (wasAtEnd: boolean) => {
+      const current = position.current;
+      position.current = {
+        ...current,
+        row: anchorPosition(axes.row, current.row, wasAtEnd),
+      };
+      commit();
+    },
+    [axes, commit],
+  );
+
   const navigate = useCallback(
     (next: Axes<ScrollPosition>) => {
       const previous = position.current;
@@ -273,5 +293,7 @@ export function useTableInfinityScroll(
     moveAxis,
     readPosition,
     readInlineSign,
+    isRowAtEnd,
+    refreshRows,
   };
 }

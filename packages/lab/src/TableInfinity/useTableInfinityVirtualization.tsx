@@ -11,11 +11,14 @@
 import {
   useCallback,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ComponentProps,
+  type Ref,
 } from 'react';
+import type {StyleXStyles} from '@stylexjs/stylex';
 import * as stylex from '@stylexjs/stylex';
 import {
   pixel,
@@ -24,8 +27,17 @@ import {
   type TableProps,
 } from '@astryxdesign/core/Table';
 import {colorVars, spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
-import {mergeProps} from '@astryxdesign/core/utils';
+import {
+  useCommittedRef,
+  useCommittedRefInto,
+} from '@astryxdesign/core/internal/committed-ref';
+import {mergeProps, observeResize} from '@astryxdesign/core/utils';
 import {InfinityScrollbar} from './InfinityScrollbar';
+import {
+  infinityKeyProps,
+  readInfinityKey,
+} from '../privateAttributes/infinityKey.stylex';
+import {RowMeasurements} from './rowMeasurements';
 import {
   endPosition,
   fitMinimums,
@@ -54,6 +66,19 @@ const styles = stylex.create({
   }),
   tableWidth: (width: number) => ({inlineSize: width}),
   cell: {boxSizing: 'border-box', paddingBlock: 0},
+  truncate: {
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+  // Out of flow, so the row heights written for it never resize it.
+  measuredCopy: {
+    position: 'absolute',
+    insetInlineStart: 0,
+    visibility: 'hidden',
+    pointerEvents: 'none',
+  },
+  copyWidth: (width: number) => ({inlineSize: width}),
   header: {
     position: 'relative',
     zIndex: 1,
@@ -108,6 +133,11 @@ interface TableInfinityOptions<T extends Record<string, unknown>> {
   dataGeneration?: string | number;
   /** Change it when a size function gives other sizes for the same data. */
   sizeGeneration?: string | number;
+  /**
+   * Rows take the height of this column's cell. `rowHeight` is the estimate
+   * until a row is measured.
+   */
+  measuredColumnIndex?: number;
   viewportWidth: number;
   /** Body viewport only; the header stays above it. */
   viewportHeight: number;
@@ -121,6 +151,7 @@ interface TableInfinityOptions<T extends Record<string, unknown>> {
 }
 
 const DEFAULT_MINIMUM_ROW_HEIGHT = 16;
+const MEASURED_COPY_KEY = 'astryx-infinity-measured-copy';
 const DEFAULT_MINIMUM_COLUMN_WIDTH = 24;
 
 function validateAxis({itemCount, itemHeight, viewportHeight}: ScrollGeometry) {
@@ -184,6 +215,40 @@ function useHeldSize(size: ItemSize, generations: readonly unknown[]) {
   return held.size;
 }
 
+/** The measured copy: the plugin puts it after the window's cells. */
+function measuredCopyOf(row: HTMLTableRowElement): Element | null {
+  const copy = row.cells[row.cells.length - 1];
+  return copy?.getAttribute('aria-hidden') === 'true' ? copy : null;
+}
+
+function setRef<E>(ref: Ref<E>, element: E | null) {
+  if (typeof ref === 'function') {
+    ref(element);
+  } else if (ref != null) {
+    (ref as {current: E | null}).current = element;
+  }
+}
+
+/** The hidden, inert copy of the measured cell: out of flow and out of the accessibility tree. */
+function measuredCopyCell<
+  R extends {htmlProps: object; xstyle: StyleXStyles[]},
+>(render: R, width: number): R {
+  return {
+    ...render,
+    htmlProps: {
+      ...render.htmlProps,
+      'aria-hidden': true,
+      inert: true,
+    },
+    xstyle: [
+      ...render.xstyle,
+      styles.cell,
+      styles.measuredCopy,
+      styles.copyWidth(width),
+    ],
+  };
+}
+
 function thumbSize({itemCount, itemHeight, viewportHeight}: ScrollGeometry) {
   return Math.min(
     viewportHeight,
@@ -203,6 +268,7 @@ export function useTableInfinityVirtualization<
   minimumColumnWidth = DEFAULT_MINIMUM_COLUMN_WIDTH,
   dataGeneration,
   sizeGeneration,
+  measuredColumnIndex,
   viewportWidth,
   viewportHeight,
   headerHeight,
@@ -213,14 +279,41 @@ export function useTableInfinityVirtualization<
   getRow,
   getColumn,
 }: TableInfinityOptions<T>) {
-  const rowSize = useHeldSize(rowHeight, [dataGeneration, sizeGeneration]);
+  if (
+    measuredColumnIndex != null &&
+    !(
+      Number.isInteger(measuredColumnIndex) &&
+      measuredColumnIndex >= 0 &&
+      measuredColumnIndex < columnCount
+    )
+  ) {
+    throw new RangeError(
+      `Table Infinity measuredColumnIndex must be a column index below columnCount (${columnCount}), got ${measuredColumnIndex}.`,
+    );
+  }
+  const heldRowSize = useHeldSize(rowHeight, [dataGeneration, sizeGeneration]);
+  const [measurements] = useState(() => new RowMeasurements());
+  // Measurements belong to one data generation and one measured column.
+  const measurementSource =
+    measuredColumnIndex == null
+      ? null
+      : `${String(dataGeneration)}|${measuredColumnIndex}`;
+  const rowSize = useMemo<ItemSize>(() => {
+    if (measurementSource == null) {
+      return heldRowSize;
+    }
+    return (index: number) =>
+      measurements.heightAt(measurementSource, index) ??
+      (typeof heldRowSize === 'number' ? heldRowSize : heldRowSize(index));
+  }, [heldRowSize, measurementSource, measurements]);
+  const extraColumns = measurementSource == null ? 0 : 1;
   const columnSize = useHeldSize(columnWidth, [dataGeneration, sizeGeneration]);
   // A generation rebuilds the axes even when a size function keeps its identity.
   const axes = useMemo(() => {
     // A size function has no fixed size to check here; its minimum is checked below.
     validateAxis({
       itemCount: rowCount,
-      itemHeight: typeof rowSize === 'number' ? rowSize : 1,
+      itemHeight: typeof heldRowSize === 'number' ? heldRowSize : 1,
       viewportHeight,
     });
     validateAxis({
@@ -242,6 +335,7 @@ export function useTableInfinityVirtualization<
           typeof columnSize === 'number' ? columnSize : minimumColumnWidth,
         isVariable: typeof columnSize !== 'number',
       },
+      extraColumns,
     );
     return {
       row: buildAxis(rowCount, rowSize, rowMinimum, viewportHeight),
@@ -250,10 +344,12 @@ export function useTableInfinityVirtualization<
   }, [
     rowCount,
     columnCount,
+    heldRowSize,
     rowSize,
     columnSize,
     minimumRowHeight,
     minimumColumnWidth,
+    extraColumns,
     viewportHeight,
     viewportWidth,
     dataGeneration,
@@ -275,12 +371,43 @@ export function useTableInfinityVirtualization<
   const columnThumb = useRef<HTMLDivElement>(null);
   const rowThumbSize = thumbSize(axes.row);
   const columnThumbSize = thumbSize(axes.column);
+  const observeCopyRef = useRef<((copy: Element, key: string) => void) | null>(
+    null,
+  );
+  // Rows render the heights known when they render. Later measurements and
+  // rows a window move gives to another row need DOM writes: React does not
+  // rewrite a style value it rendered before.
+  const writeRowHeights = useCallback(() => {
+    const rows = table.current?.tBodies[0]?.rows ?? [];
+    for (const row of rows) {
+      const index = Number(row.getAttribute('aria-rowindex')) - 2;
+      const height =
+        measurementSource == null ? '' : `${itemSize(axes.row, index)}px`;
+      if (row.style.blockSize !== height) {
+        row.style.blockSize = height;
+      }
+      if (measurementSource != null) {
+        const copy = measuredCopyOf(row);
+        const key = readInfinityKey(row);
+        if (copy != null && key != null) {
+          // A new observation reports the copy again for the row it shows now.
+          observeCopyRef.current?.(copy, key);
+        }
+      }
+    }
+  }, [axes.row, measurementSource]);
+  const heightsWrittenFor = useRef<object | null>(null);
+
   const paint: Parameters<typeof useTableInfinityScroll>[2] = useCallback(
     (position, range, sign) => {
       const node = table.current;
       const body = node?.tBodies[0];
       if (!node || !body) {
         return;
+      }
+      if (measurementSource != null && heightsWrittenFor.current !== range) {
+        heightsWrittenFor.current = range;
+        writeRowHeights();
       }
       const dx =
         itemDistance(axes.column, range.column.start, position.column.index) +
@@ -307,10 +434,17 @@ export function useTableInfinityVirtualization<
           if (thumb.getAttribute('aria-valuenow') !== value) {
             thumb.setAttribute('aria-valuenow', value);
           }
+          // Measured rows move the end without a render.
+          const maximum = String(
+            logicalPosition(geometry, endPosition(geometry)),
+          );
+          if (thumb.getAttribute('aria-valuemax') !== maximum) {
+            thumb.setAttribute('aria-valuemax', maximum);
+          }
         }
       }
     },
-    [axes, columnThumbSize, rowThumbSize],
+    [axes, columnThumbSize, measurementSource, rowThumbSize, writeRowHeights],
   );
 
   const {
@@ -321,7 +455,131 @@ export function useTableInfinityVirtualization<
     moveAxis,
     readPosition,
     readInlineSign,
+    isRowAtEnd,
+    refreshRows,
   } = useTableInfinityScroll(axes, direction, paint);
+
+  const isMeasuring = measurementSource != null;
+  const wasMeasuring = useRef(false);
+  // Effect: syncs the DOM-written row heights with new geometry, and removes
+  // them when rows stop being measured.
+  useLayoutEffect(() => {
+    if (isMeasuring || wasMeasuring.current) {
+      writeRowHeights();
+    }
+    wasMeasuring.current = isMeasuring;
+  }, [isMeasuring, writeRowHeights]);
+
+  const latest = useCommittedRef({
+    measurementSource,
+    rowAxis: axes.row,
+    isRowAtEnd,
+    refreshRows,
+    writeRowHeights,
+  });
+  const observedCopies = useRef(
+    new Map<Element, {key: string; stop: () => void}>(),
+  );
+  const pendingBatch = useRef<{wasAtEnd: boolean; changed: boolean} | null>(
+    null,
+  );
+  // A copy mounted while a delivery is applied is observed on the next frame:
+  // observing it during the delivery skips it and reports a ResizeObserver loop.
+  const isApplying = useRef(false);
+  const deferredCopies = useRef(new Map<Element, string>());
+  const deferredFrame = useRef<number | null>(null);
+  const onCopyResize = useCallback(
+    (entry: ResizeObserverEntry) => {
+      // The registration call carries no size; the observer's own entries do.
+      const height =
+        entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect?.height;
+      const source = latest.current.measurementSource;
+      const row = entry.target.closest('tr');
+      if (!(height > 0) || source == null || row == null) {
+        return;
+      }
+      const index = Number(row.getAttribute('aria-rowindex')) - 2;
+      const key = readInfinityKey(row) ?? `i:${index}`;
+      if (pendingBatch.current == null) {
+        pendingBatch.current = {
+          wasAtEnd: latest.current.isRowAtEnd(),
+          changed: false,
+        };
+        // Entries of one delivery arrive together; this runs once after them, before paint.
+        queueMicrotask(() => {
+          const batch = pendingBatch.current;
+          pendingBatch.current = null;
+          const current = latest.current;
+          if (batch == null || current.measurementSource == null) {
+            return;
+          }
+          isApplying.current = true;
+          try {
+            if (batch.changed) {
+              current.refreshRows(batch.wasAtEnd);
+              const mounted = new Set<string>();
+              for (const {key: mountedKey} of observedCopies.current.values()) {
+                mounted.add(mountedKey);
+              }
+              measurements.trim(current.measurementSource, mounted);
+            }
+            // An unchanged height still corrects a row element that showed another row.
+            current.writeRowHeights();
+          } finally {
+            isApplying.current = false;
+          }
+        });
+      }
+      if (measurements.set(source, index, key, height)) {
+        pendingBatch.current.changed = true;
+      }
+    },
+    [latest, measurements],
+  );
+  const observeCopy = useCallback(
+    (copy: Element, key: string) => {
+      const observed = observedCopies.current.get(copy);
+      if (observed?.key === key) {
+        return;
+      }
+      if (isApplying.current) {
+        deferredCopies.current.set(copy, key);
+        deferredFrame.current ??= requestAnimationFrame(() => {
+          deferredFrame.current = null;
+          const copies = [...deferredCopies.current];
+          deferredCopies.current.clear();
+          for (const [deferred, deferredKey] of copies) {
+            if (deferred.isConnected) {
+              observeCopyRef.current?.(deferred, deferredKey);
+            }
+          }
+        });
+        return;
+      }
+      observed?.stop();
+      observedCopies.current.set(copy, {
+        key,
+        stop: observeResize(copy, onCopyResize),
+      });
+    },
+    [onCopyResize],
+  );
+  useCommittedRefInto(observeCopyRef, observeCopy);
+  const measureRow = useCallback(
+    (row: HTMLTableRowElement | null) => {
+      const copy = row == null ? null : measuredCopyOf(row);
+      if (row == null || copy == null) {
+        return;
+      }
+      observeCopy(copy, readInfinityKey(row) ?? '');
+      return () => {
+        deferredCopies.current.delete(copy);
+        observedCopies.current.get(copy)?.stop();
+        observedCopies.current.delete(copy);
+      };
+    },
+    [observeCopy],
+  );
   // A new data generation reads the rows again, even through the same getRow.
   const data = useMemo(
     () =>
@@ -330,14 +588,29 @@ export function useTableInfinityVirtualization<
       ),
     [getRow, range.row, dataGeneration],
   );
-  const columns = useMemo(
-    () =>
-      Array.from({length: range.column.end - range.column.start}, (_, i) => ({
+  const columns = useMemo(() => {
+    const window = Array.from(
+      {length: range.column.end - range.column.start},
+      (_, i) => ({
         ...getColumn(range.column.start + i),
         width: pixel(itemSize(axes.column, range.column.start + i)),
-      })),
-    [getColumn, range.column, axes.column],
-  );
+      }),
+    );
+    if (measuredColumnIndex == null) {
+      return window;
+    }
+    // Every row renders the measured cell once more, whatever columns show.
+    window.push({
+      ...getColumn(measuredColumnIndex),
+      key: MEASURED_COPY_KEY,
+      width: pixel(itemSize(axes.column, measuredColumnIndex)),
+    });
+    return window;
+  }, [getColumn, range.column, axes.column, measuredColumnIndex]);
+  const measuredCopyWidth =
+    measuredColumnIndex == null
+      ? 0
+      : itemSize(axes.column, measuredColumnIndex);
 
   const plugin = useMemo<TablePlugin<T>>(
     () => ({
@@ -357,29 +630,73 @@ export function useTableInfinityVirtualization<
         htmlProps: {...render.htmlProps, 'aria-rowindex': 1},
         xstyle: [...render.xstyle, styles.header, styles.height(headerHeight)],
       }),
-      transformHeaderCell: (render, _column, index) => ({
-        ...render,
-        htmlProps: {
-          ...render.htmlProps,
-          'aria-colindex': range.column.start + index + 1,
-        },
-        xstyle: [...render.xstyle, styles.cell],
-      }),
-      transformBodyCell: (render, _column, _row, index) => ({
-        ...render,
-        htmlProps: {
-          ...render.htmlProps,
-          'aria-colindex': range.column.start + index + 1,
-        },
-        xstyle: [...render.xstyle, styles.cell],
-      }),
-      transformBodyRow: (render, _row, index) => ({
-        ...render,
-        xstyle: [
+      transformHeaderCell: (render, column, index) =>
+        column.key === MEASURED_COPY_KEY
+          ? measuredCopyCell(render, measuredCopyWidth)
+          : {
+              ...render,
+              htmlProps: {
+                ...render.htmlProps,
+                'aria-colindex': range.column.start + index + 1,
+              },
+              xstyle: [
+                ...render.xstyle,
+                styles.cell,
+                isMeasuring && styles.truncate,
+              ],
+            },
+      transformBodyCell: (render, column, _row, index) =>
+        column.key === MEASURED_COPY_KEY
+          ? measuredCopyCell(render, measuredCopyWidth)
+          : {
+              ...render,
+              htmlProps: {
+                ...render.htmlProps,
+                'aria-colindex': range.column.start + index + 1,
+              },
+              xstyle: [
+                ...render.xstyle,
+                styles.cell,
+                // Only the measured column wraps, so only it sets row heights.
+                isMeasuring &&
+                  range.column.start + index !== measuredColumnIndex &&
+                  styles.truncate,
+              ],
+            },
+      transformBodyRow: (render, _row, index, context) => {
+        const logical = range.row.start + index;
+        const xstyle = [
           ...render.xstyle,
-          styles.height(itemSize(axes.row, range.row.start + index)),
-        ],
-      }),
+          styles.height(itemSize(axes.row, logical)),
+        ];
+        if (!isMeasuring) {
+          return {...render, xstyle};
+        }
+        const previousRef = render.ref;
+        return {
+          ...render,
+          htmlProps: {
+            ...render.htmlProps,
+            ...infinityKeyProps(
+              context?.identityStatus === 'valid'
+                ? `k:${String(context.key)}`
+                : `i:${logical}`,
+            ),
+          },
+          xstyle,
+          ref:
+            previousRef == null
+              ? measureRow
+              : (row: HTMLTableRowElement | null) => {
+                  setRef(previousRef, row);
+                  const stop = measureRow(row);
+                  return () => {
+                    setRef(previousRef, null);
+                    stop?.();
+                  };
+                },
+        };
+      },
       transformScrollWrapper: render => ({
         ...render,
         htmlProps: {
@@ -436,6 +753,10 @@ export function useTableInfinityVirtualization<
       attach,
       axes,
       columnCount,
+      isMeasuring,
+      measureRow,
+      measuredColumnIndex,
+      measuredCopyWidth,
       columnScrollbarLabel,
       columnThumbSize,
       direction,
@@ -464,7 +785,8 @@ export function useTableInfinityVirtualization<
     rowIndexStart: range.row.start + 2,
     plugins: {infinity: plugin},
     scrollWrapper: Viewport,
-    textOverflow: 'truncate',
+    // Measured cells wrap; the plugin truncates every other cell.
+    textOverflow: isMeasuring ? 'wrap' : 'truncate',
     dividers: 'none',
   } satisfies Partial<TableProps<T>>;
   return {

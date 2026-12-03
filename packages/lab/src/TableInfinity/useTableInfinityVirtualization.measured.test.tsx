@@ -1,0 +1,309 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+import {act, fireEvent, render, screen, within} from '@testing-library/react';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {Table, type TableColumn} from '@astryxdesign/core/Table';
+import {useTableInfinityVirtualization} from './useTableInfinityVirtualization';
+
+type Row = {id: number};
+const getRow = (index: number): Row => ({id: index});
+const getColumn = (index: number): TableColumn<Row> => ({
+  key: String(index),
+  header: `Column ${index + 1}`,
+  renderCell: row => `R${row.id + 1} C${index + 1}`,
+});
+
+class FakeResizeObserver {
+  static current: FakeResizeObserver | null = null;
+  readonly observed = new Set<Element>();
+  constructor(readonly callback: ResizeObserverCallback) {
+    FakeResizeObserver.current = this;
+  }
+  observe(element: Element) {
+    this.observed.add(element);
+  }
+  unobserve(element: Element) {
+    this.observed.delete(element);
+  }
+  disconnect() {
+    this.observed.clear();
+  }
+}
+
+interface FixtureProps {
+  rowHeight?: number | ((index: number) => number);
+  rowCount?: number;
+  columnCount?: number;
+  viewportHeight?: number;
+  viewportWidth?: number;
+  measuredColumnIndex?: number;
+  minimumRowHeight?: number;
+  dataGeneration?: string | number;
+  sizeGeneration?: string | number;
+  hasRowKeys?: boolean;
+  jump?: [number, number];
+}
+
+function Fixture({
+  rowHeight = 32,
+  rowCount = 1_000_000_000,
+  columnCount = 1_000_000,
+  viewportHeight = 320,
+  viewportWidth = 448,
+  hasRowKeys = true,
+  jump = [1_000, 0],
+  ...rest
+}: FixtureProps) {
+  const infinity = useTableInfinityVirtualization({
+    rowCount,
+    columnCount,
+    rowHeight,
+    columnWidth: 112,
+    viewportHeight,
+    viewportWidth,
+    headerHeight: 36,
+    viewportLabel: 'Table viewport',
+    rowScrollbarLabel: 'Scroll rows',
+    columnScrollbarLabel: 'Scroll columns',
+    getRow,
+    getColumn,
+    ...rest,
+  });
+  return (
+    <>
+      <button onClick={() => infinity.scrollToCell(...jump)}>Jump</button>
+      <Table
+        {...infinity.tableProps}
+        {...(hasRowKeys ? {idKey: 'id'} : {})}
+        aria-label="Archive"
+      />
+    </>
+  );
+}
+
+const table = () =>
+  screen.getByRole<HTMLTableElement>('table', {name: 'Archive'});
+const body = () => table().tBodies[0];
+const viewport = () => screen.getByRole('group', {name: 'Table viewport'});
+const rowBar = () => screen.getByRole('scrollbar', {name: 'Scroll rows'});
+const logicalIndex = (row: Element) =>
+  Number(row.getAttribute('aria-rowindex')) - 2;
+const copies = () => [
+  ...body().querySelectorAll<HTMLElement>('td[aria-hidden="true"]'),
+];
+// A DOM-written height wins over the rendered one.
+const heightOf = (row: HTMLTableRowElement) =>
+  row.style.blockSize || row.style.getPropertyValue('--x-blockSize');
+
+function frame() {
+  act(() => vi.advanceTimersToNextFrame());
+}
+
+/** Reports each observed copy at `heightAt(row index)`, then runs the queued work. */
+async function measure(heightAt: (index: number) => number) {
+  const observer = FakeResizeObserver.current;
+  if (!observer) {
+    throw new Error('Nothing is observed.');
+  }
+  const observed = [...observer.observed];
+  const styles = observed.map(element => element.getAttribute('style'));
+  const entries = observed.map(target => {
+    const height = heightAt(logicalIndex(target.closest('tr')!));
+    return {
+      target,
+      borderBoxSize: [{blockSize: height, inlineSize: 112}],
+      contentBoxSize: [{blockSize: height, inlineSize: 112}],
+      contentRect: {height, width: 112},
+    } as unknown as ResizeObserverEntry;
+  });
+  await act(async () => {
+    observer.callback(entries, observer as unknown as ResizeObserver);
+  });
+  // A style write on an observed element in the callback makes a ResizeObserver loop.
+  expect(observed.map(element => element.getAttribute('style'))).toEqual(
+    styles,
+  );
+}
+
+function jump() {
+  fireEvent.click(screen.getByRole('button', {name: 'Jump'}));
+  frame();
+}
+
+describe('Table Infinity measured rows', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    FakeResizeObserver.current = null;
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('starts rows at the estimate, then gives each the height its measured cell renders at', async () => {
+    render(<Fixture measuredColumnIndex={0} />);
+    const rows = [...body().rows];
+    expect(rows.slice(0, 2).map(heightOf)).toEqual(['32px', '32px']);
+    await measure(index => (index % 2 === 0 ? 30 : 50));
+    expect(rows.slice(0, 4).map(heightOf)).toEqual([
+      '30px',
+      '50px',
+      '30px',
+      '50px',
+    ]);
+    fireEvent.wheel(viewport(), {deltaY: 40});
+    frame();
+    expect(rowBar()).toHaveAttribute('aria-valuenow', '1.2');
+    expect(body().style.translate).toBe('0px -40px');
+  });
+
+  it('measures a hidden, inert copy of the measured column in every row', async () => {
+    render(<Fixture measuredColumnIndex={2} />);
+    expect(copies()).toHaveLength(body().rows.length);
+    for (const copy of copies()) {
+      expect(copy).toHaveAttribute('aria-hidden', 'true');
+      expect(copy).toHaveAttribute('inert');
+      expect(copy).not.toHaveAttribute('aria-colindex');
+      const index = logicalIndex(copy.closest('tr')!);
+      expect(copy).toHaveTextContent(`R${index + 1} C3`);
+    }
+    const headerCells = table().tHead!.rows[0].cells;
+    const header = headerCells[headerCells.length - 1];
+    expect(header).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getAllByRole('columnheader')).toHaveLength(
+      table().querySelectorAll('thead th').length - 1,
+    );
+    await measure(() => 64);
+    const first = body().rows[0];
+    expect(within(table()).getByRole('cell', {name: 'R1 C3'})).toBeVisible();
+    // Columns scroll far away from column 3; the copy stays, so the height holds.
+    fireEvent.wheel(viewport(), {deltaX: 300_000});
+    frame();
+    expect(copies()).toHaveLength(body().rows.length);
+    expect(body().rows[0]).toBe(first);
+    expect(heightOf(first)).toBe('64px');
+    expect(
+      within(table()).queryByRole('cell', {name: 'R1 C3'}),
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps the top row and its offset when rows change height, clamped when it shrinks', async () => {
+    render(<Fixture measuredColumnIndex={0} />);
+    jump();
+    fireEvent.wheel(viewport(), {deltaY: 20});
+    frame();
+    expect(rowBar()).toHaveAttribute('aria-valuenow', '1000.625');
+    // Rows above the top row grow, and the top row grows: its offset stays.
+    await measure(index => (index < 1_000 ? 90 : 40));
+    expect(rowBar()).toHaveAttribute('aria-valuenow', '1000.5');
+    // Rows 996 to 999 measure 360 px, and the top row is 20 px in.
+    expect(body().style.translate).toBe('0px -380px');
+    // The top row shrinks below its offset, so the position moves to the next row.
+    await measure(index => (index === 1_000 ? 16 : 40));
+    expect(rowBar()).toHaveAttribute('aria-valuenow', '1001');
+  });
+
+  it('keeps a position at the end at the end when the last rows measure taller', async () => {
+    render(<Fixture measuredColumnIndex={0} rowCount={50} />);
+    fireEvent.keyDown(rowBar(), {key: 'End'});
+    frame();
+    await measure(index => (index > 45 ? 90 : 32));
+    expect(rowBar().getAttribute('aria-valuenow')).toBe(
+      rowBar().getAttribute('aria-valuemax'),
+    );
+    expect(Number(rowBar().getAttribute('aria-valuemax'))).toBeCloseTo(
+      46 + 40 / 90,
+    );
+  });
+
+  it('extends the window before paint when rows shrink and uncover the viewport', async () => {
+    render(<Fixture measuredColumnIndex={0} />);
+    const mounted = body().rows.length;
+    const observed = FakeResizeObserver.current!.observed.size;
+    await measure(() => 16);
+    // No frame ran: the rows that now show are mounted before the browser paints.
+    expect(body().rows.length).toBeGreaterThan(mounted);
+    // Their copies are observed on the next frame, outside this observer delivery.
+    expect(FakeResizeObserver.current!.observed.size).toBe(observed);
+    frame();
+    expect(FakeResizeObserver.current!.observed.size).toBe(body().rows.length);
+  });
+
+  it('floors measured heights at the minimum row height', async () => {
+    render(<Fixture measuredColumnIndex={0} minimumRowHeight={20} />);
+    await measure(() => 4);
+    expect(heightOf(body().rows[0])).toBe('20px');
+  });
+
+  it('rewrites the row heights that React keeps, when rows stop being measured', async () => {
+    const {rerender} = render(<Fixture measuredColumnIndex={0} />);
+    await measure(() => 50);
+    expect(body().rows[0].style.blockSize).toBe('50px');
+    rerender(<Fixture />);
+    await act(async () => {});
+    expect(body().rows[0].style.blockSize).toBe('');
+    expect(heightOf(body().rows[0])).toBe('32px');
+    expect(copies()).toHaveLength(0);
+  });
+
+  it('starts over for a new data generation and keeps measurements for a new size generation', async () => {
+    const {rerender} = render(
+      <Fixture measuredColumnIndex={0} dataGeneration={Number.NaN} />,
+    );
+    await measure(() => 50);
+    rerender(
+      <Fixture
+        measuredColumnIndex={0}
+        dataGeneration={Number.NaN}
+        sizeGeneration={2}
+      />,
+    );
+    await act(async () => {});
+    expect(heightOf(body().rows[0])).toBe('50px');
+    rerender(
+      <Fixture measuredColumnIndex={0} dataGeneration="b" sizeGeneration={2} />,
+    );
+    await act(async () => {});
+    expect(heightOf(body().rows[0])).toBe('32px');
+    expect(rowBar()).toHaveAttribute('aria-valuemax', '999999990');
+  });
+
+  it('puts the geometry height back on a row element that now shows another row', async () => {
+    render(<Fixture measuredColumnIndex={0} hasRowKeys={false} />);
+    const element = body().rows[5];
+    await measure(() => 50);
+    expect(heightOf(element)).toBe('50px');
+    jump();
+    // Without row keys, the element stays and shows an unmeasured row.
+    expect(body().rows[5]).toBe(element);
+    expect(logicalIndex(element)).toBe(1_001);
+    expect(heightOf(element)).toBe('32px');
+  });
+
+  it('keeps the mounted cells, copies included, within the cell budget after rows shrink', async () => {
+    render(
+      <Fixture
+        measuredColumnIndex={0}
+        rowHeight={40}
+        viewportHeight={2_160}
+        viewportWidth={3_840}
+      />,
+    );
+    const cells = () => table().querySelectorAll('td, th').length;
+    expect(cells()).toBeLessThanOrEqual(16_384);
+    await measure(() => 1);
+    frame();
+    expect(cells()).toBeLessThanOrEqual(16_384);
+  });
+
+  it('rejects a measured column index outside the columns', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const index of [-1, 1.5, 1_000_000]) {
+      expect(() => render(<Fixture measuredColumnIndex={index} />)).toThrow(
+        `Table Infinity measuredColumnIndex must be a column index below columnCount (1000000), got ${index}.`,
+      );
+    }
+  });
+});
