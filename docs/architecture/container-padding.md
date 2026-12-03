@@ -406,16 +406,20 @@ without dropping the active theme's Section default.
   smaller than the component's own inset, `outset` stops at the container's
   padding edge. `bleed` moves it by the container's padding, so its paint
   reaches that edge exactly. A scroll viewport the component owns may reach
-  that edge and no further.
+  that edge and no further. Decider: cixzhang, 2026-12-03 04:25:43 PT: "Yeah
+  that constraint is good"; 04:26:03 PT: "It should not exceed container
+  padding".
 - **INV14 — Edge math reads the component's internal inset variable, never a
   spacing token.** A component that offers edge compensation publishes an
   internal-only inline inset variable, one for each inline edge or one shared
-  by both, on its own element from its default padding, and its `outset` and `bleed` math reads only that
-  variable (DEC-2).
+  by both, on its own element from its default padding, and reads its own inset
+  only from that variable. `bleed` and the INV13 cap read the container's
+  published padding (DEC-1, DEC-2).
 
-INV14 gap: DialogHeader, DrawerHeader, Banner, and Toolbar compute their edge
-compensation from spacing tokens instead of an internal inset variable of their
-own.
+INV14 gap: DialogHeader, DrawerHeader, Banner, Toolbar, and TabList compute
+their own inset for edge compensation from spacing tokens instead of an internal
+inset variable, and a theme's `tab` or `tab-menu` padding does not reach
+TabList's edge math.
 
 ## Current-state impact
 
@@ -505,7 +509,7 @@ own.
 
 **Reference:** `architecture:container-padding/DEC-1`
 
-**Decider:** cixzhang, 2026-12-03
+**Decider:** cixzhang, 2026-12-03 04:24:57 PT: "padded no edge compensation, outset minus the inner padding and this needs to work by internal padding reference not just spacing vars, full bleed is minus the container padding via container internal var"
 
 Every edge-compensation API reads its amounts the same way, so each one can be
 reasoned about from one rule:
@@ -530,22 +534,19 @@ run past the container.
 
 **Reference:** `architecture:container-padding/DEC-2`
 
-**Decider:** cixzhang, 2026-12-03
+**Decider:** cixzhang, 2026-12-03 04:54:29 PT: "Hmm this setting seems bad"; 04:54:46 PT: "We should not have it in themes"; 04:55:28 PT: "The pattern should be that we set an internal only var on tab list side based on the passing, then passing adjustments on theme side should be expanded into the internal var"
 
-The owner said: "The pattern should be that we set an internal only var on tab
-list side based on the passing, then passing adjustments on theme side should be
-expanded into the internal var" (passing: padding), refining "Hmm this setting
-seems bad" and "We should not have it in themes" about a new theme-authoring
-member for the inset.
+"Passing" in the owner's words means padding; the first two quotes reject a new
+theme-authoring member for the inset.
 
 A component that offers edge compensation publishes an internal-only inline
 inset variable pair, start and end, on its root from its default padding; Item
 publishes one variable for both edges of a List row. The theme compiler expands
-a theme's padding on the component's target into that variable on the
-component's root (an ancestor-target expansion in `generateThemeRules.ts`,
-reusing its padding parser); no public theme-authoring name is added. `outset`
-and `bleed` read only that variable (INV14). The variable stays implementation
-protocol under INV1.
+a theme's padding on the component's target into that variable: on the target
+itself for Item, and on the component's root for a component whose edge parts
+are separate targets, such as TabList's tabs. No public theme-authoring name is
+added. The component reads its own inset only from that variable (INV14), and
+the variable stays implementation protocol under INV1.
 
 Rejected: a new theme-authoring member that names the per-side inset, because
 the ordinary padding override already carries it.
