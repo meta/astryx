@@ -455,7 +455,55 @@ function withoutOverriddenAxisValues(
       );
     }
   }
+  // The theme's point fill paints a hollow point's center. Vega-Lite ranks a
+  // `fill` above a filled point's color, so a filled point would take the
+  // background color and vanish.
+  const point = result.point as Record<string, unknown> | undefined;
+  const pointKeys = new Set([...markKeys, ...setIn('point')]);
+  if (
+    point &&
+    (['filled', 'color', 'fill'].some(key => pointKeys.has(key)) ||
+      drawsFilledPoint(spec))
+  ) {
+    result.point = Object.fromEntries(
+      Object.entries(point).filter(([prop]) => prop !== 'fill'),
+    );
+  }
   return result as VegaLiteConfig;
+}
+
+/**
+ * Whether the spec draws a filled point: a `point` mark with `filled`, or the
+ * point overlay of a line or area mark, which Vega-Lite fills. Inline data is
+ * not walked.
+ */
+function drawsFilledPoint(spec: unknown): boolean {
+  const seen = new WeakSet<object>();
+  const stack: unknown[] = [spec];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (node === null || typeof node !== 'object' || seen.has(node)) {
+      continue;
+    }
+    seen.add(node);
+    const {mark} = node as {mark?: unknown};
+    if (mark !== null && typeof mark === 'object') {
+      const {type, filled, point} = mark as {
+        type?: string;
+        filled?: boolean;
+        point?: unknown;
+      };
+      if ((type === 'point' && filled === true) || (point && point !== false)) {
+        return true;
+      }
+    }
+    for (const [key, value] of Object.entries(node)) {
+      if (key !== 'data' && key !== 'datasets') {
+        stack.push(value);
+      }
+    }
+  }
+  return false;
 }
 
 /**
@@ -466,7 +514,9 @@ function withoutOverriddenAxisValues(
  * (`vega`'s `mergeConfig`, so a partial override like `{axis: {grid: true}}`
  * only replaces that key rather than the whole `axis` block). A spec's own
  * inline `config` still wins over both — that is vega-lite's own precedence,
- * which compiles `mergeConfig(opt.config, spec.config)`.
+ * which compiles `mergeConfig(opt.config, spec.config)`. One exception: the
+ * theme's axis, legend and title text blocks outrank a named `style` entry
+ * (such as `style['guide-label']`).
  *
  * Pure and React-free, so `VegaChart`'s theming is testable without a DOM.
  *

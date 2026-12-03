@@ -41,7 +41,8 @@ import type {VegaChartProps, VegaSpec, VegaLiteSpec} from './types';
  * `@astryxdesign/charts` categorical palette) is compiled in as the base
  * config, resolved from the active `<Theme>`. Anything passed in
  * `compileOptions.config` is merged on top and wins, and a spec's own inline
- * `config` wins over both. Native Vega specs are not themed — they bypass
+ * `config` wins over both, except that a named `style` entry does not
+ * outrank the theme's axis, legend and title text. Native Vega specs are not themed — they bypass
  * compilation; use `parseConfig` for those.
  *
  * Initial dataset values can be provided via `data`. They are loaded once

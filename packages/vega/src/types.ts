@@ -36,8 +36,9 @@ export type {
  */
 export interface CompileOptions {
   /**
-   * Vega-Lite config merged under the spec's own config before compilation:
-   * a key the spec's `config` sets wins.
+   * Vega-Lite config merged over the Astryx theme and under the spec's own
+   * config before compilation: a key the spec's `config` sets wins. A named
+   * `style` entry does not outrank the theme's axis, legend and title text.
    */
   config?: VegaLiteConfig;
   /**

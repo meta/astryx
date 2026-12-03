@@ -131,11 +131,11 @@ import {VegaChart} from '@astryxdesign/vega';
 
 `compileOptions` fields (Vega-Lite specs only, ignored otherwise):
 
-| `compileOptions` field | Type                           | Description                                               |
-| ---------------------- | ------------------------------ | --------------------------------------------------------- |
-| `config`               | `VegaLiteConfig`               | Vega-Lite config merged on top of the Astryx theme config |
-| `logger`               | `LoggerInterface`              | Custom logger used during compilation                     |
-| `fieldTitle`           | `(fieldDef, config) => string` | Custom field title formatter                              |
+| `compileOptions` field | Type                           | Description                                                                                    |
+| ---------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `config`               | `VegaLiteConfig`               | Vega-Lite config merged on top of the Astryx theme config (named styles excepted; see Theming) |
+| `logger`               | `LoggerInterface`              | Custom logger used during compilation                                                          |
+| `fieldTitle`           | `(fieldDef, config) => string` | Custom field title formatter                                                                   |
 
 `parseOptions` fields:
 
@@ -231,6 +231,10 @@ Precedence, weakest first:
 Merging is recursive, so a partial override like
 `compileOptions={{config: {axis: {grid: true}}}}` replaces only `axis.grid` and
 leaves the rest of the themed `axis` block intact.
+
+One exception: a named `style` entry (such as `style['guide-label']` or
+`style['group-title']`) does not outrank the theme's axis, legend and title
+text. Set those keys in `axis`, `legend` or `title` instead.
 
 Native Vega specs are **not** themed — they bypass Vega-Lite compilation
 entirely. Pass `parseConfig` for those.

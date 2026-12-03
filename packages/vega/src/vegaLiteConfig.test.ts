@@ -558,4 +558,49 @@ describe('mark and scale keys under the caller', () => {
     ) as {paddingInner?: number} | undefined;
     expect(xScale?.paddingInner).toBe(0.5);
   });
+
+  it('keeps a filled point in its own color', () => {
+    const filledSpec = {
+      data: {
+        values: [
+          {a: 1, b: 1},
+          {a: 2, b: 3},
+        ],
+      },
+      mark: {type: 'point', filled: true},
+      encoding: {
+        x: {field: 'a', type: 'quantitative'},
+        y: {field: 'b', type: 'quantitative'},
+      },
+    } as TopLevelSpec;
+    const compiled = compile(
+      filledSpec,
+      withAstryxConfig(echo, undefined, filledSpec),
+    );
+    expect(JSON.stringify(compiled.spec.marks)).not.toContain(
+      '--color-background-card',
+    );
+  });
+
+  it("keeps a line's point dots in the line color", () => {
+    const dotted = {
+      ...lineSpec,
+      mark: {type: 'line', point: true},
+    } as TopLevelSpec;
+    const compiled = compile(dotted, withAstryxConfig(echo, undefined, dotted));
+    expect(JSON.stringify(compiled.spec.marks)).not.toContain(
+      '--color-background-card',
+    );
+  });
+
+  it("lets the caller's point color fill a point", () => {
+    const options = withAstryxConfig(echo, {config: {point: {color: 'red'}}});
+    expect(options.config?.point?.fill).toBeUndefined();
+  });
+
+  it('keeps the hollow point fill when nothing fills a point', () => {
+    const pointSpec = {...lineSpec, mark: 'point'} as TopLevelSpec;
+    const options = withAstryxConfig(echo, undefined, pointSpec);
+    expect(options.config?.point?.fill).toBe('--color-background-card');
+  });
 });
