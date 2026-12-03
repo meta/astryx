@@ -2,8 +2,8 @@
 
 /**
  * @file TextTruncationA11y.stories.tsx
- * @input Text with `maxLines={2}` holding a link with block padding, in a
- *   narrow column
+ * @input Text with `maxLines={2}` holding a two-line link with block padding,
+ *   with explicit line breaks so the line count is the same in every engine
  * @output Browser fixtures for Text FR4: text that fits its clamp exactly,
  *   with a padded inline link, is not measured as truncated; text that runs
  *   past the clamp is
@@ -17,7 +17,7 @@ import {Link} from '@astryxdesign/core/Link';
 import {Text} from '@astryxdesign/core/Text';
 
 const styles = stylex.create({
-  paddedLink: {paddingBlock: 4},
+  paddedLink: {paddingBlock: 6},
 });
 
 const meta = {
@@ -29,31 +29,43 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Two lines in a two-line clamp, one of them holding a padded link. */
+/**
+ * Two lines in a two-line clamp. The padded link holds both lines, so its box
+ * reaches past the top and the bottom of the clamp box.
+ */
 export const FitsWithPaddedLink: Story = {
   render: () => (
-    <div style={{padding: 24, width: 88}}>
-      <Text type="supporting" maxLines={2} data-testid="text">
-        1{' '}
-        <Link href="#phone" xstyle={styles.paddedLink}>
-          Phone number
-        </Link>
-      </Text>
+    <div style={{padding: 24}}>
+      <div style={{width: 200}}>
+        <Text type="supporting" maxLines={2} data-testid="text">
+          <Link href="#phone" xstyle={styles.paddedLink} data-testid="link">
+            Phone
+            <br />
+            number
+          </Link>
+        </Text>
+      </div>
     </div>
   ),
 };
 
-/** More lines than the clamp holds, with the same padded link. */
+/** Four lines in the same clamp, with the same padded link. */
 export const OverflowsWithPaddedLink: Story = {
   render: () => (
-    <div style={{padding: 24, width: 88}}>
-      <Text type="supporting" maxLines={2} data-testid="text">
-        1{' '}
-        <Link href="#phone" xstyle={styles.paddedLink}>
-          Phone number
-        </Link>{' '}
-        and a longer note that runs past two lines
-      </Text>
+    <div style={{padding: 24}}>
+      <div style={{width: 200}}>
+        <Text type="supporting" maxLines={2} data-testid="text">
+          <Link href="#phone" xstyle={styles.paddedLink} data-testid="link">
+            Phone
+            <br />
+            number
+          </Link>
+          <br />
+          and a note
+          <br />
+          past the clamp
+        </Text>
+      </div>
     </div>
   ),
 };

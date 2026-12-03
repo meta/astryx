@@ -58,7 +58,6 @@ async function textLineCount(page: Page): Promise<number> {
 }
 
 async function hoverAndWait(page: Page) {
-  // Hover the first word, not the link, so only the text's own tooltip can open.
   const box = await page.getByTestId('text').boundingBox();
   if (box == null) {
     throw new Error('the text has no box');
