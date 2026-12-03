@@ -131,6 +131,8 @@ test('sizes rows and columns by index or by a measured column, keeping the heade
       let alignment = 0;
       let misfit = 0;
       const heights: string[] = [];
+      // Rows with an empty or one-line note must be one line plus padding tall.
+      let lineMismatch = 0;
       for (const row of table.tBodies[0].rows) {
         const rect = row.getBoundingClientRect();
         if (rect.bottom <= headBottom || rect.top >= box.bottom) {
@@ -139,6 +141,24 @@ test('sizes rows and columns by index or by a measured column, keeping the heade
         const index = Number(row.getAttribute('aria-rowindex')) - 2;
         heights.push(`${index + 2}:${Math.round(rect.height)}`);
         const copy = row.cells[row.cells.length - 1];
+        if (mode === 'Measured') {
+          if (copy.getAttribute('aria-hidden') !== 'true') {
+            misfit++;
+          }
+          const note = copy.textContent ?? '';
+          if (note === '' || /(Short note|Two words)\.$/.test(note)) {
+            const style = getComputedStyle(copy);
+            const oneLine =
+              parseFloat(style.lineHeight) +
+              parseFloat(style.paddingTop) +
+              parseFloat(style.paddingBottom) +
+              parseFloat(style.borderTopWidth) +
+              parseFloat(style.borderBottomWidth);
+            if (Math.abs(rect.height - Math.max(16, oneLine)) > 1) {
+              lineMismatch++;
+            }
+          }
+        }
         const expected =
           mode === 'Fixed'
             ? 32
@@ -170,7 +190,7 @@ test('sizes rows and columns by index or by a measured column, keeping the heade
           }
         }
       }
-      return {alignment, misfit, heights};
+      return {alignment, misfit: misfit + lineMismatch, heights};
     }, sizing);
 
   await page.getByRole('radio', {name: 'By index'}).click();
