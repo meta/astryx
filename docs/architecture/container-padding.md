@@ -185,9 +185,10 @@ The repository also has a container-owned slot-compensation mechanism. Ghost
 Buttons and Tabs mark their transparent padding, while Banner and Toolbar move an
 edge slot by their own known inset. It shares the content-alignment intent but
 does not read inherited container padding or give those children a
-caller-controlled compensation API. INV14 applies to it: each such slot reads
-its component's own inset from that component's internal inset variable, and
-INV14's gap line names where it reads spacing tokens.
+caller-controlled compensation API. INV14 applies to it: a slot cancels the
+padding of the child it holds, so it reads that child's own inset, such as a
+ghost Button's, from the child's internal inset variable. INV14's gap line names
+where it reads spacing tokens instead.
 
 `edge` is the shared public vocabulary for edge treatment. Its values name where
 a participating component's paint and content sit relative to the host's content
@@ -417,10 +418,10 @@ without dropping the active theme's Section default.
   only from that variable. `bleed` and the INV13 cap read the container's
   published padding (DEC-1, DEC-2).
 
-INV14 gap: DialogHeader, DrawerHeader, Banner, Toolbar, and TabList compute
-their own inset for edge compensation from spacing tokens instead of an internal
-inset variable, and a theme's `tab` or `tab-menu` padding does not reach
-TabList's edge math.
+INV14 gap: Button publishes no internal inset variable, so DialogHeader,
+DrawerHeader, Banner, and Toolbar cancel a ghost or icon Button's padding with
+spacing tokens; TabList computes its tab inset from a spacing token; and a
+theme's `tab` or `tab-menu` padding does not reach TabList's edge math.
 
 ## Current-state impact
 
