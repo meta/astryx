@@ -35,7 +35,7 @@ export const docs = {
   ],
   usage: {
     description:
-      'Returns a handle to pass to a component whose size changes, such as TreeList or Collapsible. When that component changes size, it and the content after it inside `containerRef` animate together on one shared motion role. Fixed and stuck sticky elements stay put, the glide never scrolls the area, and Reduce Motion is respected. It applies under every pointer, a mouse included. Without the handle a component keeps its jump: content after it takes its place at once. Content after the change may mix Astryx components and your own elements; none of it opts in.',
+      'Returns a handle to pass to a component whose size changes, such as TreeList or Collapsible. When that component changes size, it and the content before and after it inside `containerRef` animate together on one shared motion role. Inside an absolutely positioned, fixed, stuck sticky or top-layer ancestor of the component, only the content after it moves. Fixed and stuck sticky elements stay put, the glide never scrolls the area, and Reduce Motion is respected. It applies under every pointer, a mouse included. Without the handle a component keeps its jump: the content around it takes its place at once. The content that glides may mix Astryx components and your own elements; none of it opts in.',
     bestPractices: [
       {
         guidance: true,
@@ -50,7 +50,7 @@ export const docs = {
       {
         guidance: false,
         description:
-          'Wrap the content after a disclosure in an extra element to make it move; everything after the change inside the container moves on its own.',
+          'Wrap the content around a disclosure in an extra element to make it move; the content the glide moves inside the container needs no wrapper.',
       },
       {
         guidance: false,
@@ -67,7 +67,7 @@ export const docs = {
 /** @type {import('@astryxdesign/cli/authoring').HookTranslationDoc} */
 export const docsDense = {
   description:
-    'Handle for a component whose size changes (TreeList, Collapsible): it + content after it inside containerRef glide on one shared motion role. Fixed/stuck sticky stay; never scrolls the area; Reduce Motion respected; every pointer. No handle = snap.',
+    'Handle for a component whose size changes (TreeList, Collapsible): it + content before and after it inside containerRef glide on one shared motion role; inside an absolute/fixed/stuck sticky/top-layer ancestor, only content after it. Fixed/stuck sticky stay; never scrolls the area; Reduce Motion respected; every pointer. No handle = snap.',
   paramDescriptions: {
     'options.containerRef':
       'area the glide stays inside; pass the ref you give your scroll container (a ScrollableArea ref reaches its viewport).',
@@ -78,7 +78,7 @@ export const docsDense = {
   },
   usage: {
     description:
-      'One handle per scroll container/panel, passed to every component in it whose size changes. Content after a change (Astryx or app elements) glides; no opt-in per element. Omit the handle to keep the jump.',
+      'One handle per scroll container/panel, passed to every component in it whose size changes. Content before and after a change (Astryx or app elements) glides; inside an absolute/fixed/stuck sticky/top-layer ancestor, only content after it; no opt-in per element. Omit the handle to keep the jump.',
     bestPractices: [
       {
         guidance: true,
@@ -93,7 +93,7 @@ export const docsDense = {
       {
         guidance: false,
         description:
-          'Wrap following content in an extra element to make it move.',
+          'Wrap content around a change in an extra element to make it move.',
       },
       {guidance: false, description: 'Animate height yourself alongside it.'},
     ],
