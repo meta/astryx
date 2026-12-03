@@ -1296,8 +1296,6 @@ describe('Comments resolved and inline threads', () => {
     await user.keyboard('{Enter}');
     await flush();
     expect(within(surface).queryByRole('button', {name: 'Reopen'})).toBeNull();
-    // L2DEBUG
-    console.log('L2DEBUG ACTIVE', document.activeElement?.outerHTML.slice(0, 300));
     const more = surface.querySelector<HTMLElement>(
       '[data-comment-more-menu] button',
     );

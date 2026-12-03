@@ -285,8 +285,8 @@ export function CommentActions({
   // True from the commit that removed a focused Mark as resolved or Reopen
   // until the end of that commit's work.
   const resolveFocusDroppedRef = useRef(false);
-  // True while the more menu that will hold the replacing action has not
-  // mounted yet; its trigger takes focus when it attaches.
+  // True from that overflow report until the more menu's trigger takes focus,
+  // at most until the end of that commit's work.
   const isMoreFocusPendingRef = useRef(false);
   const resolveControlRef = resolveAction?.controlRef;
   const trackResolveControl = useCallback(
@@ -296,8 +296,6 @@ export function CommentActions({
         return undefined;
       }
       return () => {
-        // L2DEBUG
-        console.log('L2DEBUG detach', node.getAttribute('data-comment-action'), node.ownerDocument.activeElement?.tagName, node.contains(node.ownerDocument.activeElement));
         if (node.contains(node.ownerDocument.activeElement)) {
           resolveFocusDroppedRef.current = true;
           queueMicrotask(() => {
@@ -356,37 +354,33 @@ export function CommentActions({
     // A Mark as resolved or Reopen that had focus was replaced by its other
     // action, and the header had no room for it. The more menu now holds it,
     // so its trigger takes focus (the docs promise focus never drops to the
-    // page). The menu stays closed.
-    const root = clusterRef.current;
-    // L2DEBUG
-    console.log('L2DEBUG overflow', [...next].join(','), resolveFocusDroppedRef.current, root?.ownerDocument.activeElement?.tagName, root != null && commentMoreMenuTrigger(root) != null);
+    // page). The menu stays closed. The cluster's ref, which attaches after
+    // this list's layout, moves the focus.
     if (
       resolveFocusDroppedRef.current &&
-      (next.has('resolve') || next.has('reopen')) &&
-      root != null &&
-      isFocusLost(null, root.ownerDocument)
+      (next.has('resolve') || next.has('reopen'))
     ) {
       resolveFocusDroppedRef.current = false;
-      const trigger = commentMoreMenuTrigger(root);
-      if (trigger == null) {
-        // The menu mounts with the collapsed action, in the next commit.
-        isMoreFocusPendingRef.current = true;
-      } else {
-        trigger.focus({preventScroll: true});
-      }
+      isMoreFocusPendingRef.current = true;
+      queueMicrotask(() => {
+        isMoreFocusPendingRef.current = false;
+      });
     }
   }, []);
-  const attachMoreMenu = useCallback((element: HTMLElement | null) => {
-    if (element == null || !isMoreFocusPendingRef.current) {
+  // Moves focus to the more menu's trigger once it is in the document.
+  const takeMoreFocus = (root: HTMLElement | null) => {
+    if (!isMoreFocusPendingRef.current || root == null) {
+      return;
+    }
+    const trigger = commentMoreMenuTrigger(root);
+    if (trigger == null) {
       return;
     }
     isMoreFocusPendingRef.current = false;
-    if (isFocusLost(null, element.ownerDocument)) {
-      element
-        .querySelector<HTMLElement>('button')
-        ?.focus({preventScroll: true});
+    if (isFocusLost(null, root.ownerDocument)) {
+      trigger.focus({preventScroll: true});
     }
-  }, []);
+  };
 
   const collapsedItems: DropdownMenuOption[] = [];
   if (resolveAction != null && collapsed.has(resolveAction.kind)) {
@@ -457,6 +451,7 @@ export function CommentActions({
       ref={(element: HTMLElement | null) => {
         clusterRef.current = element;
         anchorRef?.(element);
+        takeMoreFocus(element);
       }}
       gap={0.5}
       align="center"
@@ -550,7 +545,11 @@ export function CommentActions({
       </OverflowList>
       {additionalActions}
       {items.length > 0 && (
-        <HStack ref={attachMoreMenu} data-comment-more-menu="true">
+        <HStack
+          ref={(element: HTMLElement | null) =>
+            takeMoreFocus(clusterRef.current ?? element)
+          }
+          data-comment-more-menu="true">
           <DropdownMenu
             items={items}
             menuWidth={MORE_MENU_MIN_WIDTH}
