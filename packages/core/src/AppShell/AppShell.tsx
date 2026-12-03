@@ -1018,8 +1018,7 @@ export function AppShell({
   // that, under `fill`, makes main a keyboard stop.
   const mainRefs = useMergedRefs(mainRef, setMainNode);
   const backdropRef = useRef<HTMLDivElement>(null);
-  // The shell's own handle, made without List's layout calls: no List gets
-  // it, so an AppShell page loads none of them.
+  // The shell's own handle carries no List calls. No List receives it.
   const contentLayout = useMemo(
     () => createAnimatedLayout(() => shellRef.current),
     [],

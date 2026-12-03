@@ -68,9 +68,16 @@ function importOf(imports, name) {
     logLevel: 'silent',
   });
   const outputs = result.metafile.outputs;
-  const entryOutput = Object.keys(outputs).find(
-    key => outputs[key].entryPoint != null,
-  );
+  // Each `import()` chunk also has an entryPoint, so match this entry's own.
+  // Real paths, because the temp directory can sit behind a symlink.
+  const entryReal = fs.realpathSync(entryFile);
+  const entryOutput = Object.keys(outputs).find(key => {
+    const entryPoint = outputs[key].entryPoint;
+    return (
+      entryPoint != null &&
+      fs.realpathSync(path.resolve(REPO, entryPoint)) === entryReal
+    );
+  });
   const eager = new Set();
   const pending = [entryOutput];
   while (pending.length > 0) {
