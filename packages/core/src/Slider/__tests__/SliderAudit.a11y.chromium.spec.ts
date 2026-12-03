@@ -561,13 +561,13 @@ add('status', async (page, check, frame) => {
   await frame('rest', {rows, axe});
 });
 
-// Formatted value: aria-valuetext carries the formatter's text.
+// Formatted value: aria-valuetext carries the story formatter's `°F` text.
 add('text', async (page, check, frame) => {
   const thumbs = page.getByRole('slider');
   const first = await readThumb(thumbs.first());
   checkThumb(check, first, 'thumb');
   check(
-    first.valueText != null && first.valueText !== first.valueNow,
+    first.valueNow != null && first.valueText === `${first.valueNow}°F`,
     `aria-valuetext ${first.valueText} for ${first.valueNow}`,
   );
   const axe = await checkAxe(page, check);
