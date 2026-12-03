@@ -219,8 +219,9 @@ Vega-Lite specs are themed out of the box. `VegaChart` reads the active
 `<Theme>` and compiles the spec with the Astryx config from
 `buildVegaLiteConfig` as its base — axis, legend, line/point, title and view
 chrome, plus the scale ranges. The categorical range comes from the
-`@astryxdesign/charts` palette, so a series colored blue in a `<Chart>` is the
-same blue here.
+`@astryxdesign/charts` palette, so a series colored by a field takes the same
+colors as in a `<Chart>`. A single series with no color encoding keeps
+Vega-Lite's default mark color.
 
 Precedence, weakest first:
 

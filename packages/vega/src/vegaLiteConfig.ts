@@ -481,12 +481,13 @@ function withoutOverriddenAxisValues(
 }
 
 /**
- * Whether the spec draws a filled point: a `point` mark that is `filled`, or
- * the point overlay Vega-Lite adds to a line, area, rule or trail mark (its
- * `getPointOverlay`: the mark's `point`, else that mark type's config `point`
- * or a `shape` encoding), which is filled unless it sets `filled: false`.
- * Encodings pass down to layers. Inline data and the spec's `config` are not
- * walked; `markConfig` reads the caller's and the spec's config.
+ * Whether the spec draws a filled point. A `point` mark draws one when it is
+ * `filled`. A line, area, rule or trail mark draws one through the point
+ * overlay Vega-Lite adds (its `getPointOverlay`): the mark's `point`, else
+ * that mark type's config `point` or a `shape` encoding. The overlay is filled
+ * unless it sets `filled: false`. Encodings pass down to layers. Inline data
+ * and the spec's `config` are not walked; `markConfig` reads the caller's and
+ * the spec's config.
  */
 function drawsFilledPoint(
   spec: unknown,
