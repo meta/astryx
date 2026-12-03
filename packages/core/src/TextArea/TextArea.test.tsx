@@ -876,7 +876,7 @@ describe('TextArea', () => {
       );
       const counter = screen.getByText(/40,000/);
       // The counter must sit outside the disabled wrapper: that wrapper dims
-      // to opacity 0.5, which would fade the counter below WCAG AA contrast.
+      // to opacity 0.5, which would fade the counter with the field.
       let el: HTMLElement | null = counter;
       const fadedAncestors: string[] = [];
       while (el) {
@@ -890,6 +890,53 @@ describe('TextArea', () => {
       }
       expect(fadedAncestors).toEqual([]);
     });
+
+    it('control sizing sizes the counter anchor, not the input box', () => {
+      const narrow = stylex.create({narrow: {width: '260px'}}).narrow;
+      const narrowClass = stylex.props(narrow).className!.split(' ').pop()!;
+      render(
+        <TextArea
+          label="Description"
+          value="Hello"
+          onChange={() => {}}
+          maxLength={50}
+          controlXstyle={narrow}
+          controlStyle={{marginInlineEnd: '80px'}}
+        />,
+      );
+      const textarea = screen.getByRole('textbox');
+      const counter = screen.getByText('5/50');
+      const anchor = counter.parentElement;
+      const box = textarea.parentElement;
+      // The counter is positioned against the anchor, so the caller's
+      // control sizing must size the anchor: sizing only the box would
+      // leave the counter outside a narrowed box.
+      expect(anchor?.className.split(' ')).toContain(narrowClass);
+      expect(box?.className.split(' ')).not.toContain(narrowClass);
+      expect(anchor?.style.marginInlineEnd).toBe('80px');
+      expect(box?.style.marginInlineEnd).toBe('');
+    });
+
+    it.each(['sm', 'lg'] as const)(
+      'attached status overlap reads the %s size from the counter anchor',
+      size => {
+        render(
+          <TextArea
+            label="Description"
+            value="Hello"
+            onChange={() => {}}
+            size={size}
+            status={{type: 'error', message: 'Something is wrong'}}
+          />,
+        );
+        const textarea = screen.getByRole('textbox');
+        const anchor = textarea.parentElement?.parentElement;
+        // Field picks the attached-status overlap with `:has(> [data-size])`
+        // on its status wrapper, so the anchor — that wrapper's direct
+        // child — must carry the size; the box is no longer the direct child.
+        expect(anchor).toHaveAttribute('data-size', size);
+      },
+    );
   });
 
   describe('htmlMaxLength prop', () => {

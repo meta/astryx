@@ -31,6 +31,7 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {
+  borderVars,
   colorVars,
   spacingVars,
   typographyVars,
@@ -88,7 +89,10 @@ const styles = stylex.create({
   // The counter anchor is a bare positioning context at Field level. It wraps
   // the dimmed input wrapper and the character counter, so the counter stays
   // outside the wrapper's disabled opacity (0.5) and keeps full-contrast text
-  // while remaining anchored to the input's bottom-right corner.
+  // while remaining anchored to the input's bottom-right corner. It also
+  // carries the caller's control sizing: the counter is positioned against
+  // this anchor, so sizing only the box would leave the counter outside a
+  // narrowed box.
   counterAnchor: {
     position: 'relative',
     // Internal inline padding for the textarea's text. Defined here so the
@@ -186,14 +190,19 @@ const styles = stylex.create({
   // bottom-right underneath the textarea by the Field-level counter anchor,
   // aligned to the same inline inset as the text. It must stay outside the
   // wrapper: the wrapper dims to opacity 0.5 when disabled, and a counter
-  // inside it would fade below WCAG AA contrast.
+  // inside it would fade with the field and turn hard to read. Full contrast
+  // only keeps the counter readable and quiets automated contrast checks:
+  // WCAG 2.2 SC 1.4.3 exempts text in inactive controls.
   counter: {
     position: 'absolute',
     // The wrapper paints at z-index 1, so the counter needs a higher index
     // to stay visible where it overlaps the wrapper's bottom-right corner.
     zIndex: 2,
-    bottom: spacingVars['--spacing-1'],
-    insetInlineEnd: 'var(--_textarea-inline-padding)',
+    // Offsets measure from the anchor's edge, which is the wrapper's outer
+    // edge, so both add the border width to align the counter with the
+    // text edge inside the border.
+    bottom: `calc(${spacingVars['--spacing-1']} + ${borderVars['--border-width']})`,
+    insetInlineEnd: `calc(var(--_textarea-inline-padding) + ${borderVars['--border-width']})`,
     pointerEvents: 'none',
     display: 'flex',
     alignItems: 'center',
@@ -645,7 +654,17 @@ export function TextArea({
       statusVariant={statusVariant}
       labelTooltip={labelTooltip}
       width={width}>
-      <div {...stylex.props(styles.counterAnchor)}>
+      <div
+        // The anchor is the Field status wrapper's direct child, so it
+        // carries data-size: Field picks the attached-status overlap from
+        // `:has(> [data-size="sm"])` / `:has(> [data-size="lg"])` on that
+        // wrapper, and the box is no longer its direct child.
+        data-size={size}
+        {...mergeProps(
+          stylex.props(styles.counterAnchor, controlXstyle),
+          controlClassName,
+          controlStyle,
+        )}>
         <div
           ref={el => {
             containerRef.current = el;
@@ -674,10 +693,7 @@ export function TextArea({
                 !isDisabled &&
                 inputStatusHoverShadowStyles[status.type],
               status && inputStatusFocusWithinStyles[status.type],
-              controlXstyle,
             ),
-            controlClassName,
-            controlStyle,
           )}>
           {hasStartIcon && (
             <span {...stylex.props(styles.startIcon)}>
