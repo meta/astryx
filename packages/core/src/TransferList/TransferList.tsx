@@ -62,6 +62,7 @@ import {
   borderVars,
   colorVars,
   focusVars,
+  sizeVars,
   spacingVars,
 } from '../theme/tokens.stylex';
 import {Tooltip} from '../Tooltip/Tooltip';
@@ -309,6 +310,11 @@ const styles = stylex.create({
     borderBlockEndWidth: borderVars['--border-width'],
     borderBlockEndStyle: 'solid',
     borderBlockEndColor: colorVars['--color-border'],
+  },
+  // Clear and Add all stand alone in the header, so each keeps a target of at
+  // least 24 px (WCAG 2.5.8) without moving its text off the heading's line.
+  headerAction: {
+    minBlockSize: sizeVars['--size-element-sm'],
   },
   panelBody: {
     minBlockSize: {
@@ -994,6 +1000,7 @@ export function TransferList<T extends string = string>({
             </Text>
             {hasClear && (
               <Link
+                xstyle={styles.headerAction}
                 isDisabled={!canClear}
                 {...busyProps(canClear)}
                 onClick={clearSelected}>
@@ -1040,6 +1047,7 @@ export function TransferList<T extends string = string>({
             </Text>
             {hasSelectAll && (
               <Link
+                xstyle={styles.headerAction}
                 isDisabled={!canAddAll}
                 {...busyProps(canAddAll)}
                 onClick={addAll}>
