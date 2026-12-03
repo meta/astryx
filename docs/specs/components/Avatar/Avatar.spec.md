@@ -75,7 +75,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 - **Grouped interactive tooltip lost on re-render (FR7, AR4).** In an
   AvatarGroup, a link or button avatar that is not the group's tab stop no
   longer opens its tooltip when keyboard focus reaches it after a re-render that re-attaches its root element: a new `status` element (an inline `status` prop creates one on every parent render), a changed `name`, `alt`, locale, caller ARIA, or caller `ref`, or a tooltip that turns on after mount, so sighted keyboard users lose the name tooltip (WCAG 2.2 2.1.1).
-- **Small interactive avatars (AR7).** A link or button avatar at 16 or 20px is
+- **Small interactive avatars (AR7).** A link or button avatar at 16, 20, or 22px is
   below the 24 by 24 CSS pixel target of WCAG 2.2 2.5.8, and interactive
   avatars in an AvatarGroup overlap, so they lack the spacing exception.
 - **Grouped static avatar tooltip (AR4).** Inside an AvatarGroup, a static
