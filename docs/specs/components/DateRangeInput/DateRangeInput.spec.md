@@ -82,9 +82,9 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Public concepts
 
-| Concept  | Closed values or states                 | Meaning                                                            | Availability         | Default                                                               | Owner          | Stability | Invalid-value behavior                                                                                                                    |
-| -------- | --------------------------------------- | ------------------------------------------------------------------ | -------------------- | --------------------------------------------------------------------- | -------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| calendar | a `CalendarSystem` (`spec:AST-111` FR1) | The calendar system the trigger text and the popover Calendar show | Trigger and Calendar | the provider's resolved calendar, else `gregory` (`spec:AST-111` FR2) | `spec:AST-111` | stable    | Resolves to `gregory` and warns once in development; a calendar that needs `Temporal` falls back to `gregory` where `Temporal` is missing |
+| Concept  | Closed values or states                 | Meaning                                                            | Availability         | Default                                                               | Owner          | Stability | Invalid-value behavior                                                                                      |
+| -------- | --------------------------------------- | ------------------------------------------------------------------ | -------------------- | --------------------------------------------------------------------- | -------------- | --------- | ----------------------------------------------------------------------------------------------------------- |
+| calendar | a `CalendarSystem` (`spec:AST-111` FR1) | The calendar system the trigger text and the popover Calendar show | Trigger and Calendar | the provider's resolved calendar, else `gregory` (`spec:AST-111` FR2) | `spec:AST-111` | stable    | Resolves to `gregory`; a calendar that needs `Temporal` falls back to `gregory` where `Temporal` is missing |
 
 This contract also records the existing preset-list anatomy and its additive
 theming surface.

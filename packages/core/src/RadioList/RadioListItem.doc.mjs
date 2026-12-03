@@ -103,7 +103,7 @@ export const docsZh = {
   isHiddenFromOverview: true,
   displayName: 'Radio List Item',
   description:
-    '单个单选选项，包含标签、描述和内容插槽。在粗指针（触摸）下，已启用选项的目标通过不可见的点击区域向 44 px 扩展。它不小于所在行，与相邻控件较近时止于间距的一半；行尺寸不变。该点击区域是行的 `::after`，因此请用子元素装饰行。',
+    '单个单选选项，包含标签、描述和内容插槽。在粗指针（触摸）下，已启用选项的目标通过不可见的点击区域向 44 px 扩展。它不小于所在行，朝下一个选项占间距的一半，行尺寸不变。点击另一个控件的可见框时由该控件响应，除非该控件包含本控件，或浏览器不对其做命中测试（设置了 `pointer-events: none`、位于 `inert` 子树中，或位于 shadow root 或 iframe 内）。该点击区域是行的 `::after`，因此请用子元素装饰行。',
   props: [
     {
       name: 'label',

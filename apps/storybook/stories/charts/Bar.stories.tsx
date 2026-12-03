@@ -9,7 +9,6 @@ import {
   compactNumber,
   currency,
 } from '@astryxdesign/charts';
-import {useLocale} from '@astryxdesign/core';
 import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 import {
   customersByQuarterData,
@@ -19,6 +18,11 @@ import {
   ordersByChannelData,
 } from './_data';
 
+/**
+ * `bar()` draws one bar for each drawable value on a categorical axis. This
+ * page shows single, stacked, grouped, grouped and stacked, and negative bars.
+ * Use bars to compare values across categories or periods.
+ */
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/Bar',
   component: Chart,
@@ -27,24 +31,19 @@ const meta: Meta<typeof Chart> = {
 export default meta;
 
 function CurrencyAxes() {
-  const locale = useLocale();
   return (
     <>
       <ChartAxis position="bottom" />
-      <ChartAxis position="left" formatTick={currency('$', locale)} />
+      <ChartAxis position="left" formatTick={currency('$')} />
     </>
   );
 }
 
 function CompactAxes() {
-  const locale = useLocale();
   return (
     <>
       <ChartAxis position="bottom" />
-      <ChartAxis
-        position="left"
-        formatTick={value => compactNumber(value, locale)}
-      />
+      <ChartAxis position="left" formatTick={compactNumber} />
     </>
   );
 }

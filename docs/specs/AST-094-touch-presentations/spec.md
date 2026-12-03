@@ -738,9 +738,8 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   release past its measured flick speed lands on the first position at or past
   its projection, at least its next one. So a short fast flick at its lowest
   detent closes it (`component:BottomSheet` FR19). When the owner refuses the
-  close and opens a confirmation dialog in answer, the sheet waits at a peek
-  until the dialog closes instead of springing back (`component:BottomSheet`
-  FR21). A row swipe keeps
+  close and sets `isClosePending` while its confirmation asks, the sheet waits
+  at its peek instead of springing back (`component:BottomSheet` FR21). A row swipe keeps
   `spec:AST-057`'s own release rule.
 - **FR37 — Moving back cancels.** A release whose velocity points back
   toward the start MUST cancel, whatever the travel so far.
@@ -975,7 +974,10 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   Android Chrome behavior, Chrome with Gboard in the Android emulator or on a
   real Pixel (DEC-27) at the exact head, or carried to it under DEC-31, with animations at normal scale
   and removed, plus a slow-device profile, with no human device check
-  (`spec:AST-013` FR10, DEC-27, DEC-31).
+  (`spec:AST-013` FR10, DEC-27, DEC-31). Another merge never voids an owner
+  pass on a device; an agent re-check replaces a new owner check at the later
+  head, and only a fix that changes the checked behavior asks the owner again
+  (DEC-34).
 - Presented hit testing (FR11's and FR19's iOS WebKit sentences): unit tests
   that mimic iOS WebKit's hit testing at the motion's start, the WebKit tap and
   drag proof with the correction off as its control, and the iOS Simulator
@@ -1202,6 +1204,7 @@ Motion that FR45 moves, by component. Each component's record carries its own li
 | FR44            | Unit tests of a pen press a window blur ends, on a Switch, a Slider and the host, under a coarse and a fine pointer                                                                                                                                                                  | a pen press on a Switch and on a Slider, blur mid-press: nothing toggles or commits; a pen whose contact ends in `pointercancel`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | with the host keeping no note of a blur-cancelled pen, the Switch toggles at the pen's click                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | all             | iOS simulator: the UIKit reference capture and the same gesture in Safari; real iOS Safari devices; Android Chrome in the Android emulator or on a real Pixel (DEC-27)                                                                                                               | per component                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | an unmatched curve or timing is a parity defect                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | all (DEC-31)    | The evidence-carry check, before device or emulator evidence from an earlier head counts at a later head                                                                                                                                                                             | a later head that only merges `main`; the pull request's own changes byte-identical or changed; a merge that changes a file the pull request changes, a direct import of those changes, a shared motion or layer module, or none of them; a generated file among the pull request's own files that CI proves regenerates identically, or does not prove; a commit, or an overlap with the pull request's own files, confined to test-only files as DEC-31 defines them, or knowledge records, or not                                                                                                                                                                                                                                                                                                                                       | the evidence-carry check compares the PR's own diff between the two heads, and the merge's changed files against the files the PR changes, the changes' direct imports and the shared motion and layer modules (currently `motion/transientCopy`, `motion/inertClone`, `motion/animator`, `motion/carryAnimations`, `Layer/useLayer`, `hooks/usePager`, and the gesture arena and host of `architecture:react-component-runtime` INV13's shared touch set, `gestures/GestureArena` and `gestures/GestureHost`); any overlap fails, except a generated file among the pull request's own files that CI proves regenerates identically at the new head; a changed own diff, or an overlap with the pull request's own files, confined to test-only files as DEC-31 defines them, knowledge records or `.changeset/` release notes, passes |
+| all (DEC-34)    | The owner-pass check, at a later head of a pull request that the owner passed                                                                                                                                                                                                        | a head that merges `main`; a merge of another pull request that changes the same files; a re-check that finds a breakage a user can see, or none; a fix that changes the checked behavior, or not                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | another merge never voids the owner pass; an agent side-by-side on the device farm against the passed head, with the same steps, plus the automated device cells, re-checks it; a breakage a user can see is fixed, and only a fix that changes the checked behavior asks the owner again; agent-taken evidence follows the DEC-31 check                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 ## Decision log
 
@@ -1587,6 +1590,8 @@ Rejected: a physical Android phone as a gate or as a follow-up check.
 
 **Amended:** `cixzhang`, `2026-11-20 06:52:56 PT` (Android evidence decision, option A: "Real phone or emulator both count, under the same checks: our pinned test kit, raw logs, Code Quality verifies, plus one spot check on a different device"): a run on a real Pixel counts as Android evidence the same as an emulator run, under the same four checks. The **pinned test kit** is the device farm's version-pinned rig and cells file, recorded with each take. **Raw logs** are each take's unedited device log and frames, kept as the evidence artifact. **The verifier** is Code Quality's evidence verifier, which passes on those logs. **One spot check on a different device** is one take of the same cell on a second device (another Pixel model or the emulator). A physical Android phone is still not required, and no human check is needed for an Android claim. The heading and text above are her 2026-11-03 decision as made; this amendment governs where they say "emulator".
 
+**Superseded in part by DEC-34:** the exact-head rule binds agent-taken evidence only. Another merge never voids an owner pass. An agent re-checks it at the later head, and the owner is asked again only when a fix changes the behavior that she checked (`spec:AST-094/DEC-34`).
+
 ### DEC-31 — Device and emulator evidence carries across a main merge that touches none of the pull request's hand-edited source files, direct imports or shared motion and layer modules
 
 **Reference:** `spec:AST-094/DEC-31`
@@ -1628,6 +1633,8 @@ shipped code imports, a story included; a knowledge record is Markdown under
 release note under `.changeset/` carries the same way, since it renders
 nothing (`spec:AST-030` FR13). Any other file, apart from the generated files above, requires a new take. The
 owner's choice: "Test and spec-only".
+
+**Superseded in part by DEC-34:** this decision governs agent-taken evidence only: emulator, device farm and Simulator takes. Another merge never voids an owner pass. The new take that this decision and its 2026-11-12 and 2026-11-13 amendments require, and the 2026-11-10 amendment's return to the owner on a major difference, do not apply to an owner pass. DEC-34 states how an agent re-checks an owner pass at a later head (`spec:AST-094/DEC-34`).
 
 ### DEC-28 — Sheet stretch at the tallest detent
 
@@ -1709,6 +1716,43 @@ A tap that the band hands to a neighbor is a click on that neighbor: it
 cannot place the text cursor where the finger landed, and it cannot start a
 text selection or the long-press menu. The rule above holds in every other
 respect.
+
+### DEC-34 — An owner pass is the last owner step, and no later merge voids it
+
+**Reference:** `spec:AST-094/DEC-34`
+**Decider:** `cixzhang`, `2026-12-02 21:13 PT`
+
+An owner pass is the owner's own check of a pull request's behavior on a
+device, or her pass of that behavior on a review card. An owner pass is the
+last owner step for that pull request. The pull request merges as soon as its
+mechanical gates are green at its head: CI, and the review bot's review at
+that head; the other required review gates still apply, such as the code
+review half of `review-required` for an author who is not an engineering owner
+(`spec:AST-030` FR15). No other owner step is asked. An owner pass does not include her
+approval of spec text, which resets when a later head changes the approved
+text (`architecture:knowledge-contracts` DEC-14, `spec:AST-030` FR15).
+
+Another merge, of `main` or of another pull request that changes the same
+files, never voids an owner pass. At the later head, an agent re-checks the
+pass: a side-by-side on the device farm against the head that she passed,
+with the same steps, plus the automated device cells. When the re-check finds
+no breakage that a user can see, the pull request merges on her pass. When it
+finds one, the breakage is fixed, and the owner is asked again only when that
+fix changes the behavior that she checked.
+
+Agent-taken evidence (emulator, device farm and Simulator takes) is not
+immune. It is taken again under DEC-31's byte-identical and import-graph
+rules. Only an owner pass is immune from voiding.
+
+This decision supersedes these parts for an owner pass: DEC-27's exact-head
+rule; DEC-31's new take at a later head; and the return to the owner on a
+major difference in DEC-31's 2026-11-10 amendment. The owner's words: "Can you
+stop voiding my passes is annoying to keep reviewing the same thing and
+passing them". She also said that a pass is the last step and that the pull
+request then merges at once.
+
+Rejected: an owner pass that expires when a later merge touches the same
+files.
 
 ## Open questions
 

@@ -10,9 +10,13 @@ import {
   compactNumber,
   useChartColors,
 } from '@astryxdesign/charts';
-import {useLocale} from '@astryxdesign/core';
 import {subscriberGrowthData, visitsByDeviceData} from './_data';
 
+/**
+ * `area()` fills the space under a line. This page shows one total filled down
+ * to zero, and a stacked area. Use an area to show a total over time; stack
+ * areas to show how the parts of that total change.
+ */
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/Area',
   component: Chart,
@@ -21,14 +25,10 @@ const meta: Meta<typeof Chart> = {
 export default meta;
 
 function CompactAxes() {
-  const locale = useLocale();
   return (
     <>
       <ChartAxis position="bottom" />
-      <ChartAxis
-        position="left"
-        formatTick={value => compactNumber(value, locale)}
-      />
+      <ChartAxis position="left" formatTick={compactNumber} />
     </>
   );
 }
