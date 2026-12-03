@@ -1304,6 +1304,90 @@ describe('Comments resolved and inline threads', () => {
     expect(more).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('hands focus to Mark as resolved after Reopen is picked from the more menu', async () => {
+    overflowControl.collapsed = new Set(['reopen', 'reply', 'link']);
+    const user = userEvent.setup();
+    function Host() {
+      const [isResolved, setIsResolved] = useState(true);
+      return (
+        <Sized>
+          <Comments
+            comments={[
+              {
+                id: 'open',
+                author: OTHER,
+                body: 'Open thread',
+                createdAt: '2026-09-30T19:00:00Z',
+                isResolved,
+              },
+            ]}
+            currentUser={VIEWER}
+            onResolveThread={() => setIsResolved(true)}
+            onReopenThread={() => setIsResolved(false)}
+          />
+        </Sized>
+      );
+    }
+    render(<Host />);
+    const surface = threadSurface('open');
+    const more = surface.querySelector<HTMLElement>(
+      '[data-comment-more-menu] button',
+    );
+    expect(more).not.toBeNull();
+    await user.click(more!);
+    await user.click(
+      await screen.findByRole('menuitem', {name: 'Reopen', hidden: true}),
+    );
+    await flush();
+    expect(
+      within(surface).getByRole('button', {name: 'Mark as resolved'}),
+    ).toHaveFocus();
+  });
+
+  it('hands focus to the more menu trigger inside a shadow root', async () => {
+    overflowControl.collapsed = new Set(['reopen', 'reply', 'link']);
+    function Host() {
+      const [isResolved, setIsResolved] = useState(false);
+      return (
+        <Sized>
+          <Comments
+            comments={[
+              {
+                id: 'open',
+                author: OTHER,
+                body: 'Open thread',
+                createdAt: '2026-09-30T19:00:00Z',
+                isResolved,
+              },
+            ]}
+            currentUser={VIEWER}
+            onResolveThread={() => setIsResolved(true)}
+            onReopenThread={() => setIsResolved(false)}
+          />
+        </Sized>
+      );
+    }
+    const shadowHost = document.createElement('div');
+    document.body.append(shadowHost);
+    const shadow = shadowHost.attachShadow({mode: 'open'});
+    const container = document.createElement('div');
+    shadow.append(container);
+    render(<Host />, {container});
+    const resolve = within(container).getByRole('button', {
+      name: 'Mark as resolved',
+    });
+    resolve.focus();
+    expect(shadow.activeElement).toBe(resolve);
+    fireEvent.click(resolve);
+    await flush();
+    const more = container.querySelector<HTMLElement>(
+      '[data-comment-more-menu] button',
+    );
+    expect(more).not.toBeNull();
+    expect(shadow.activeElement).toBe(more);
+    shadowHost.remove();
+  });
+
   it('moves no focus when the host resolves a thread whose control did not have focus', async () => {
     overflowControl.collapsed = new Set(['reopen', 'reply', 'link']);
     let resolve = () => {};

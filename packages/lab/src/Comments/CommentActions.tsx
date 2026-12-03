@@ -85,6 +85,13 @@ export function visibleCommentAction(
   );
 }
 
+/** Whether focus is on `node` or inside it, in its own document or shadow root. */
+function holdsFocus(node: HTMLElement): boolean {
+  const root = node.getRootNode() as Document | ShadowRoot;
+  const active = root.activeElement ?? null;
+  return active != null && node.contains(active);
+}
+
 export function commentMoreMenuTrigger(
   root: HTMLElement | null,
 ): HTMLElement | null {
@@ -288,6 +295,9 @@ export function CommentActions({
   // True from that overflow report until the more menu's trigger takes focus,
   // at most until the end of that commit's work.
   const isMoreFocusPendingRef = useRef(false);
+  // The more menu trigger when Mark as resolved or Reopen was picked from the
+  // menu, until the replacing header control attaches.
+  const menuPickTriggerRef = useRef<HTMLElement | null>(null);
   const resolveControlRef = resolveAction?.controlRef;
   const trackResolveControl = useCallback(
     (node: HTMLElement | null) => {
@@ -295,8 +305,17 @@ export function CommentActions({
       if (node == null) {
         return undefined;
       }
+      // The action was picked from the more menu, which the replacing header
+      // control removed with its trigger: that control takes focus.
+      const menuTrigger = menuPickTriggerRef.current;
+      if (menuTrigger != null) {
+        menuPickTriggerRef.current = null;
+        if (!menuTrigger.isConnected && isFocusLost(null, node.ownerDocument)) {
+          node.focus({preventScroll: true});
+        }
+      }
       return () => {
-        if (node.contains(node.ownerDocument.activeElement)) {
+        if (holdsFocus(node)) {
           resolveFocusDroppedRef.current = true;
           queueMicrotask(() => {
             resolveFocusDroppedRef.current = false;
@@ -392,7 +411,10 @@ export function CommentActions({
           <CommentIcon name="resolve" />
         ) : undefined,
       isDisabled: isBusy,
-      onClick: resolveAction.onClick,
+      onClick: () => {
+        menuPickTriggerRef.current = commentMoreMenuTrigger(clusterRef.current);
+        resolveAction.onClick();
+      },
     });
   }
   if (canReply && collapsed.has('reply')) {
