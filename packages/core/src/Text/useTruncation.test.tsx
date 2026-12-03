@@ -224,10 +224,14 @@ describe('useTruncation', () => {
     // Two 20 px lines in a 40 px clamp box, as a browser lays them out. The
     // padded link's box reaches 4 px past each edge of its line, so the
     // bounding box of the content is 45 px tall.
-    function stubLines(lineRects: DOMRect[], boundingHeight: number) {
+    function stubLines(
+      lineRects: DOMRect[],
+      boundingHeight: number,
+      boxHeight = 40,
+    ) {
       const box = vi
         .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-        .mockReturnValue(rect(0, 40));
+        .mockReturnValue(rect(0, boxHeight));
       const clientHeight = vi
         .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
         .mockReturnValue(40);
@@ -259,6 +263,23 @@ describe('useTruncation', () => {
           await new Promise(resolve => setTimeout(resolve, 0));
         });
         expect(screen.getByTestId('truncated').textContent).toBe('false');
+      } finally {
+        restore();
+      }
+    });
+
+    // An ancestor scaled to 0.75: the rects shrink, the layout sizes do not.
+    it('counts a line below the clamp inside a scaled ancestor', async () => {
+      const restore = stubLines(
+        [rect(2.25, 10.5), rect(17.25, 10.5), rect(32.25, 10.5)],
+        40.5,
+        30,
+      );
+      try {
+        render(<ClampProbe />);
+        await waitFor(() =>
+          expect(screen.getByTestId('truncated').textContent).toBe('true'),
+        );
       } finally {
         restore();
       }
