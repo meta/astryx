@@ -8,9 +8,8 @@
  *   secondary `Text`, an icon with text, and bare text mixed with an element,
  *   each in an open tooltip
  * @output Chromium proof that text in a tooltip meets WCAG AA (4.5:1) and an
- *   icon meets 3:1 against the tooltip's painted surface, also before the
- *   media side module loads, and that bare text keeps the `tooltip` surface's
- *   own color
+ *   icon meets 3:1 against the tooltip's painted surface, and that bare text
+ *   keeps the `tooltip` surface's own color
  * @position Content colors come from the media context around the content.
  *   Only a real engine resolves the theme tokens and the painted surface, so
  *   the measure runs in a browser.
@@ -176,40 +175,6 @@ for (const theme of SHIPPED_THEMES) {
           requestAnimationFrame(() => requestAnimationFrame(resolve)),
         );
       });
-      failures.push(
-        ...(await lowContrastParts(page)).map(failure => `${mode}: ${failure}`),
-      );
-    }
-    expect(failures).toEqual([]);
-  });
-}
-
-for (const theme of SHIPPED_THEMES) {
-  test(`before the media side module loads, tooltip text reaches 4.5:1 and icons 3:1 in ${theme}, light and dark`, async ({
-    page,
-  }) => {
-    // The side module never arrives, as for a tooltip that shows before it
-    // loads after the first paint.
-    await page.route(/tooltipSurfaceSide/, async route => route.abort());
-    const failures: string[] = [];
-    for (const mode of MODES) {
-      await page.goto(
-        `${storybook.origin}/iframe.html?id=${STORY}&viewMode=story&globals=astryxTheme:${theme};colorMode:${mode}`,
-      );
-      await holdMotionStill(page);
-      await expect(page.getByRole('tooltip')).toHaveCount(6);
-      await expect(page.getByText('Body text')).toBeVisible();
-      await page.evaluate(async () => {
-        await document.fonts.ready;
-        await new Promise(resolve =>
-          requestAnimationFrame(() => requestAnimationFrame(resolve)),
-        );
-      });
-      expect(
-        await page.evaluate(
-          () => document.querySelectorAll('[data-astryx-media]').length,
-        ),
-      ).toBe(0);
       failures.push(
         ...(await lowContrastParts(page)).map(failure => `${mode}: ${failure}`),
       );

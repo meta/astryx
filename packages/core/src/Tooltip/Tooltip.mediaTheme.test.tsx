@@ -2,23 +2,22 @@
 
 /**
  * @file Tooltip.mediaTheme.test.tsx
- * @input Tooltip with `Text` content, with its side module loaded, under
- *   light, dark and system Themes and with no Theme
+ * @input Tooltip with `Text` content under light, dark and system Themes and
+ *   with no Theme
  * @output Proves that before a measurement the content takes no media side,
  *   so its text and icon tokens take the surface's own text color, and that a
  *   MediaTheme inside the content keeps its own side. jsdom paints no
  *   surface, so it never measures; the Chromium contrast spec measures every
- *   shipped theme, before and after the side module loads
+ *   shipped theme
  * @position Unit test for the tooltip content's media context
  */
 
-import {beforeAll, describe, expect, it} from 'vitest';
+import {describe, expect, it} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import {Theme, defineTheme} from '../theme';
 import {Text} from '../Text/Text';
 import {MediaTheme} from '../theme/MediaTheme';
 import {Tooltip} from './Tooltip';
-import {preloadTooltipMediaSide} from './TooltipMediaContent';
 
 const theme = {
   ...defineTheme({
@@ -46,11 +45,7 @@ const mediaOfContent = (mode: 'light' | 'dark' | 'system' | null) => {
   return screen.getByText('Content text').closest('[data-astryx-media]');
 };
 
-describe('Tooltip content media context, side module loaded', () => {
-  beforeAll(async () => {
-    await preloadTooltipMediaSide();
-  });
-
+describe('Tooltip content media context', () => {
   for (const mode of ['light', 'dark', 'system', null] as const) {
     it(`before a measurement, Text content takes no media side (${mode ?? 'no Theme'})`, () => {
       expect(mediaOfContent(mode)).toBeNull();

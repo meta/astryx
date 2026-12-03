@@ -7,10 +7,8 @@
  * @input The tooltip's surface element, whether it shows, and the content
  * @output Exports `TooltipMediaSide`: the content with the tokens of the media
  *   side that reads on the tooltip surface
- * @position Internal to Tooltip. The page's tooltips load this module after
- *   the first paint, so the color measurement adds no code to a page's first
- *   load. It does not resolve theme tokens: the resolver's modules are also
- *   reachable from the first load, so a bundler would keep them there.
+ * @position Internal to Tooltip, which imports it statically. It does not
+ *   resolve theme tokens, so it adds little code to a page's first load.
  */
 
 import type {ReactNode, RefObject} from 'react';

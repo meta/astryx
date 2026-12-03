@@ -6,63 +6,12 @@
  * @file TooltipMediaContent.tsx
  * @input The tooltip's content, its surface element, and whether it shows
  * @output Exports `TooltipMediaContent`: the content with the tokens of the
- *   media side that reads on the tooltip surface; and
- *   `preloadTooltipMediaSide`, the page's one after-paint load of that side
- * @position Internal to Tooltip. It reads no resolved theme tokens. The side
- *   module loads after the page's first paint, so a page that renders
- *   tooltips adds little code to its first load.
+ *   media side that reads on the tooltip surface
+ * @position Internal to Tooltip. It reads no resolved theme tokens.
  */
 
-import {useEffect, useState, type ReactNode, type RefObject} from 'react';
-import {createModuleLoader} from '../utils/moduleLoader';
-import {TooltipMediaTokens} from './TooltipMediaTokens';
-
-const mediaSideModule = createModuleLoader(
-  async () => import('./tooltipSurfaceSide'),
-);
-
-// The page's tooltips share one preload. It waits a frame and a task for the
-// paint, then loads the module once. The shared loader keeps no failed load,
-// so a later tooltip tries again.
-const afterPaintModule = createModuleLoader(async () => {
-  await new Promise<void>(resolve => {
-    requestAnimationFrame(() => {
-      setTimeout(resolve, 0);
-    });
-  });
-  return mediaSideModule.load();
-});
-
-/** Loads the media side module after the page's next paint, once per page. */
-export const preloadTooltipMediaSide = afterPaintModule.load;
-
-type MediaSideModule = Awaited<ReturnType<typeof mediaSideModule.load>>;
-
-/** The side module once it has loaded; the first render starts its load. */
-function useMediaSideModule(): MediaSideModule | null {
-  const [loaded, setLoaded] = useState<MediaSideModule | null>(() =>
-    mediaSideModule.loaded(),
-  );
-  // Syncs with the module loader: renders the side once its module lands.
-  useEffect(() => {
-    if (loaded != null) {
-      return;
-    }
-    let isCurrent = true;
-    mediaSideModule.load().then(
-      module => {
-        if (isCurrent) {
-          setLoaded(module);
-        }
-      },
-      () => {},
-    );
-    return () => {
-      isCurrent = false;
-    };
-  }, [loaded]);
-  return loaded;
-}
+import type {ReactNode, RefObject} from 'react';
+import {TooltipMediaSide} from './tooltipSurfaceSide';
 
 /**
  * Content on the tooltip surface, with the tokens of the media side that
@@ -72,8 +21,7 @@ function useMediaSideModule(): MediaSideModule | null {
  * content sets its own side for what it holds.
  *
  * Until a side is measured, text and icon tokens take the surface's own text
- * color, which reads on the surface in every theme. A tooltip that shows
- * before the page's after-paint preload lands starts the load itself.
+ * color, which reads on the surface in every theme.
  */
 export function TooltipMediaContent({
   surfaceRef,
@@ -84,11 +32,6 @@ export function TooltipMediaContent({
   isShown: boolean;
   children: ReactNode;
 }): ReactNode {
-  const loaded = useMediaSideModule();
-  if (loaded == null) {
-    return <TooltipMediaTokens mode="surface">{children}</TooltipMediaTokens>;
-  }
-  const {TooltipMediaSide} = loaded;
   return (
     <TooltipMediaSide surfaceRef={surfaceRef} isShown={isShown}>
       {children}
