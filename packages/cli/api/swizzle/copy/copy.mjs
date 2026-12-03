@@ -154,7 +154,7 @@ async function loadConfigSafely(cwd) {
  * @param {Array<{name: string, components?: string, issuesUrl?: string}>} loadedIntegrations
  * @param {string} name
  * @param {string|undefined} coreIssuesUrl
- * @returns {Array<{package: string, sourceDir: string|null, docPath: string|null, ownerPackage: string, issuesUrl: string|undefined, hold: string}>}
+ * @returns {Array<{package: string, sourceDir: string|null, sourceFile: string|null, docPath: string|null, ownerPackage: string, issuesUrl: string|undefined, hold: string}>}
  */
 function resolveOwners(coreDir, loadedIntegrations, name, coreIssuesUrl) {
   const owners = [];
@@ -165,6 +165,7 @@ function resolveOwners(coreDir, loadedIntegrations, name, coreIssuesUrl) {
     owners.push({
       package: CORE_PACKAGE,
       sourceDir: coreFolder ? coreComponentDir : null,
+      sourceFile: null,
       docPath: null,
       ownerPackage: CORE_PACKAGE,
       issuesUrl: coreIssuesUrl || DEFAULT_ISSUES_URL,
@@ -177,6 +178,7 @@ function resolveOwners(coreDir, loadedIntegrations, name, coreIssuesUrl) {
     owners.push({
       package: integration.name,
       sourceDir: found.sourcePath ? path.dirname(found.sourcePath) : null,
+      sourceFile: found.sourcePath ?? null,
       docPath: found.docPath,
       ownerPackage: integration.name,
       issuesUrl: integration.issuesUrl,
@@ -327,12 +329,21 @@ export async function swizzleCopy(component, options = {}) {
   const graphRoot = inPackageSrc ? packageSrc : packageDir;
   // Carried modules keep their layout relative to this folder.
   const srcRoot = inPackageSrc ? packageSrc : path.dirname(componentDir);
+  // A component kept as one file at the top of its package's source, as
+  // Charts keeps its components, has no folder of its own: that folder's index
+  // is the package barrel. Its graph then starts at its own file.
+  const ownFiles =
+    owner.sourceFile != null &&
+    (componentDir === packageSrc || componentDir === packageDir)
+      ? [owner.sourceFile]
+      : null;
   const plan = planCopy({
     packageDir,
     srcRoot: graphRoot,
     componentDir,
     ownerPackage: owner.ownerPackage,
-    entries: entryFilesOf(componentDir),
+    entries: ownFiles ?? entryFilesOf(componentDir),
+    componentFiles: ownFiles ?? undefined,
   });
   const ownerVersion = packageVersionOf(packageDir);
 

@@ -460,6 +460,10 @@ function keptPublicSurfaceOf(packageDir, srcRoot) {
  * @param {string} options.componentDir
  * @param {string} options.ownerPackage
  * @param {string[]} options.entries absolute entry files of the component
+ * @param {string[]} [options.componentFiles] the component's own files, for a
+ *   component with no folder of its own. Its folder then holds other
+ *   components and the package's own modules, which are planned as modules
+ *   outside the component.
  * @returns {CopyPlan}
  */
 export function planCopy({
@@ -468,6 +472,7 @@ export function planCopy({
   componentDir,
   ownerPackage,
   entries,
+  componentFiles,
 }) {
   // Export reads are cached for this copy only, so a later copy sees the
   // package as it is then. The package surface is kept across copies while
@@ -508,8 +513,10 @@ export function planCopy({
       queue.push(file);
     }
   };
+  const ownFiles = componentFiles ? new Set(componentFiles) : null;
   /** @param {string} file */
-  const inComponent = file => file.startsWith(componentDir + path.sep);
+  const inComponent = file =>
+    ownFiles ? ownFiles.has(file) : file.startsWith(componentDir + path.sep);
 
   /**
    * @typedef {ReturnType<typeof makeContext>} PackageContext

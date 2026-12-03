@@ -762,3 +762,69 @@ describe('swizzle.copy — a name the package exports only as a type (spec:AST-1
     SLOW,
   );
 });
+
+describe('swizzle.copy — a component with no folder of its own (spec:AST-110 FR2)', () => {
+  let consumer;
+  afterEach(() => {
+    if (consumer) fs.rmSync(consumer, {recursive: true, force: true});
+    consumer = undefined;
+  });
+
+  it(
+    "copies only the module a flat package's component runs, and imports its public names from the package",
+    async () => {
+      // Charts keeps each component as one file at the top of `src/`, beside
+      // the package's own `index.ts`.
+      consumer = fs.mkdtempSync(path.join(REPO, '.astryx-swizzle-flat-'));
+      const scope = path.join(consumer, 'node_modules', '@astryxdesign');
+      fs.mkdirSync(scope, {recursive: true});
+      for (const name of ['core', 'charts']) {
+        fs.symlinkSync(
+          path.join(REPO, 'packages', name),
+          path.join(scope, name),
+          'dir',
+        );
+      }
+      fs.writeFileSync(
+        path.join(consumer, 'package.json'),
+        JSON.stringify({name: 'consumer', private: true}),
+      );
+      fs.writeFileSync(
+        path.join(consumer, 'astryx.config.mjs'),
+        "export default {integrations: ['@astryxdesign/charts']};\n",
+      );
+
+      await swizzle('ChartAxis', {
+        cwd: consumer,
+        output: './components',
+        package: '@astryxdesign/charts',
+      });
+
+      const out = path.join(consumer, 'components', 'ChartAxis');
+      const copied = fs
+        .readdirSync(out, {recursive: true, withFileTypes: true})
+        .filter(entry => entry.isFile())
+        .map(entry =>
+          path.relative(out, path.join(entry.parentPath, entry.name)),
+        );
+      expect(copied).toContain('ChartAxis.tsx');
+      // The package barrel, the context module and components the axis does
+      // not run stay out of the copy.
+      for (const name of [
+        'index.ts',
+        'ChartContext.ts',
+        'ChartTooltip.tsx',
+        'Chart.tsx',
+      ]) {
+        expect(copied).not.toContain(name);
+      }
+      const axis = fs.readFileSync(path.join(out, 'ChartAxis.tsx'), 'utf-8');
+      // `useChart` is public, so the copy reads the installed Chart's context.
+      expect(axis).toMatch(
+        /import \{[^}]*\buseChart\b[^}]*\} from '@astryxdesign\/charts'/,
+      );
+      expect(axis).not.toMatch(/from '\.\/ChartContext'/);
+    },
+    SLOW,
+  );
+});
