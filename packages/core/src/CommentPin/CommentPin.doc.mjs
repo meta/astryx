@@ -110,7 +110,7 @@ export const docs = {
       name: 'defaultIsSelected',
       type: 'boolean',
       description:
-        'Whether the pin starts selected when isSelected is left out.',
+        'Whether the pin starts selected when isSelected is left out. Default: `false`.',
       default: 'false',
     },
     {
@@ -393,7 +393,7 @@ export const docsDense = {
       'unread represented threads; >0 shows an accent dot after the total (or the avatar on a single pin); capped at threadCount; default 0',
     isSelected:
       'controlled selection; solid 2px accent outline outside the pin + aria-pressed; omit for uncontrolled',
-    defaultIsSelected: 'uncontrolled initial selection; default false',
+    defaultIsSelected: 'uncontrolled initial selection. Default: `false`.',
     onSelectedChange:
       '(isSelected) => void on click/Enter/Space; activating the selected pin requests false; not on disabled pins',
     isDisabled:
