@@ -413,6 +413,38 @@ describe('SelectableCard membership', () => {
     expect(screen.getByRole('checkbox', {name: 'Pro'})).not.toBeChecked();
   });
 
+  it('keeps a wrapper that spreads its own value standalone, in a group and outside one', () => {
+    // A spread is not excess-checked, so a `value` reaches the card unchecked.
+    // The card's own isSelected and onChange keep it standalone.
+    interface PlanCardProps extends SelectableCardProps {
+      value: string;
+    }
+    const onPro = vi.fn();
+    const onGroup = vi.fn();
+    const PlanCard = (props: PlanCardProps) => <SelectableCard {...props} />;
+    render(
+      <>
+        <RadioGroup value="pro" onChange={onGroup}>
+          <PlanCard label="Pro" value="pro" isSelected={false} onChange={onPro}>
+            Pro
+          </PlanCard>
+        </RadioGroup>
+        <PlanCard label="Team" value="team" isSelected onChange={() => {}}>
+          Team
+        </PlanCard>
+      </>,
+    );
+    const pro = screen.getByRole('checkbox', {name: 'Pro'});
+    expect(pro).not.toBeChecked();
+    expect(pro).not.toHaveAttribute('aria-disabled');
+    fireEvent.click(screen.getByText('Pro'));
+    expect(onPro).toHaveBeenCalledWith(true);
+    expect(onGroup).not.toHaveBeenCalled();
+    const team = screen.getByRole('checkbox', {name: 'Team'});
+    expect(team).toBeChecked();
+    expect(team).not.toHaveAttribute('aria-disabled');
+  });
+
   it('types a card as standalone or as a member, never both', () => {
     const standalone = (
       <SelectableCard label="A" isSelected onChange={() => {}} />

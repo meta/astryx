@@ -522,15 +522,22 @@ export function SelectableCard({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const interactiveRef = useRef<HTMLInputElement | null>(null);
 
-  // A `value` makes the card a member of the group around it. Outside a group,
-  // such a card has no selection to show or change, so it is disabled.
+  // A `value` without `isSelected` and `onChange` makes the card a member of
+  // the group around it. A standalone card always passes both, so a `value`
+  // that reaches one unchecked, as through a props spread, leaves it
+  // standalone. Outside a group, a member has no selection to show or
+  // change, so it is disabled.
+  const memberValue =
+    value != null && isSelectedProp === undefined && onChange === undefined
+      ? value
+      : undefined;
   const groupContext = use(SelectableCardInputContext);
-  const group = value == null ? null : groupContext;
-  const isStray = value != null && groupContext == null;
+  const group = memberValue == null ? null : groupContext;
+  const isStray = memberValue != null && groupContext == null;
   const isSelected =
-    value == null
+    memberValue == null
       ? isSelectedProp === true
-      : (group?.isSelected(value) ?? false);
+      : (group?.isSelected(memberValue) ?? false);
   // Either the group or the card disabling it is enough: a group cannot
   // enable a card that disables itself.
   const isDisabled = isStray || (group?.isDisabled ?? false) || isDisabledProp;
@@ -538,16 +545,16 @@ export function SelectableCard({
   // again.
   const isRadio = group?.inputType === 'radio';
   const requestChange = useCallback(() => {
-    if (value == null) {
+    if (memberValue == null) {
       onChange?.(!isSelected);
     } else if (group == null) {
       return;
     } else if (!isRadio) {
-      group.onMemberChange(value, !isSelected);
+      group.onMemberChange(memberValue, !isSelected);
     } else if (!isSelected) {
-      group.onMemberChange(value, true);
+      group.onMemberChange(memberValue, true);
     }
-  }, [group, isRadio, isSelected, onChange, value]);
+  }, [group, isRadio, isSelected, onChange, memberValue]);
 
   const handleClick = useCallback(
     (_event: MouseEvent<HTMLElement>) => {
@@ -674,7 +681,7 @@ export function SelectableCard({
         ref={interactiveRef}
         type={isRadio ? 'radio' : 'checkbox'}
         name={group?.inputName}
-        value={group == null ? undefined : value}
+        value={group == null ? undefined : memberValue}
         // Radios group by name and form owner, so every radio card leaves
         // the form together and the group stays one tab stop. The chosen
         // radio card submits through the hidden input below. A disabled
@@ -694,7 +701,7 @@ export function SelectableCard({
         {...stylex.props(styles.srOnly)}
       />
       {group != null && isRadio && isSelected && !isDisabled ? (
-        <input type="hidden" name={group.submitName} value={value} />
+        <input type="hidden" name={group.submitName} value={memberValue} />
       ) : null}
       {children}
     </Card>
