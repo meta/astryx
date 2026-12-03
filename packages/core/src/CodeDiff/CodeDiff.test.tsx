@@ -585,7 +585,7 @@ describe('CodeDiff', () => {
     }
   });
 
-  it('turns off sideways overscroll only while code overflows sideways', () => {
+  it('contains a split pane\'s sideways overscroll only while its code overflows sideways', () => {
     const frames: FrameRequestCallback[] = [];
     vi.stubGlobal(
       'requestAnimationFrame',
@@ -633,12 +633,12 @@ describe('CodeDiff', () => {
       if (viewport == null) {
         throw new Error('missing viewport');
       }
-      // Fits: sideways gestures reach the page.
+      // Unified view keeps the hook's default: sideways gestures reach the
+      // page whether or not the code overflows.
       measure(viewport, 100);
-      expect(viewport.style.overscrollBehaviorX).not.toBe('none');
-      // Overflows sideways: no bounce, no swipe navigation.
+      expect(viewport.style.overscrollBehaviorX).toBe('auto');
       measure(viewport, 180);
-      expect(viewport.style.overscrollBehaviorX).toBe('none');
+      expect(viewport.style.overscrollBehaviorX).toBe('auto');
 
       rerender(<CodeDiff file={FILE} viewMode="split" maxHeight={100} />);
       // Split view's shared viewport only scrolls vertically.
@@ -649,11 +649,15 @@ describe('CodeDiff', () => {
         throw new Error('missing split viewport');
       }
       measure(blockViewport, 180);
-      expect(blockViewport.style.overscrollBehaviorX).not.toBe('none');
+      expect(blockViewport.style.overscrollBehaviorX).toBe('');
       for (const side of ['old', 'new'] as const) {
         const scroller = pane(container, side);
+        // Fits: sideways gestures reach the page.
+        measure(scroller, 100);
+        expect(scroller.style.overscrollBehaviorX).toBe('auto');
+        // Overflows sideways: no swipe navigation, no scroll chaining.
         measure(scroller, 180);
-        expect(scroller.style.overscrollBehaviorX).toBe('none');
+        expect(scroller.style.overscrollBehaviorX).toBe('contain');
       }
     } finally {
       vi.restoreAllMocks();

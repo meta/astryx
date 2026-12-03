@@ -7,8 +7,9 @@
  * @output Exports CodeDiff, CodeDiffProps, CodeDiffViewMode,
  *   CodeDiffChangeIndicator, CodeDiffInlineHighlight
  * @position Core component; read-only file diff for code review surfaces.
- *   Every code and diff-marking colour comes from a syntax-theme slot, so a
- *   syntax theme styles CodeDiff and a CodeBlock diff alike. Rows are plain DOM.
+ *   Every code and diff-marking colour in the hunk area comes from a
+ *   syntax-theme slot, so a syntax theme styles CodeDiff and a CodeBlock diff
+ *   alike. Rows are plain DOM.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/CodeDiff/CodeDiff.doc.mjs
@@ -50,10 +51,7 @@ import {
   useCollapsible,
   type CollapsibleConfig,
 } from '../Collapsible/useCollapsible';
-import {
-  useScrollableArea,
-  type ScrollableElementProps,
-} from '../hooks/useScrollableArea';
+import {useScrollableArea} from '../hooks/useScrollableArea';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -150,9 +148,9 @@ export interface CodeDiffProps extends BaseProps<HTMLDivElement> {
    * Wrap long lines instead of scrolling them horizontally. Unwrapped, line
    * numbers and change indicators stay pinned while the code scrolls; in
    * split view each side is its own scroller, the split stays fixed at half
-   * and half, and the two sides scroll sideways in lockstep. While code
-   * overflows sideways, sideways overscroll (elastic bounce, swipe
-   * navigation) is off.
+   * and half, and the two sides scroll sideways in lockstep. While a split
+   * pane's code overflows sideways, its sideways overscroll is contained: no
+   * back/forward swipe and no scroll chaining.
    * @default false
    */
   isWrapped?: boolean;
@@ -1137,24 +1135,6 @@ interface CodeDiffPaneProps {
 }
 
 /**
- * Sideways overscroll is turned off on a CodeDiff scroller while its code
- * overflows sideways: no elastic bounce past a line's start or end, and no
- * browser back/forward swipe while reading code. A scroller with nothing to
- * scroll sideways (wrapped lines, or split view's block-only viewport) keeps
- * the hook's policy so sideways gestures reach the page. Vertical overscroll
- * always keeps the hook's policy so the page still scrolls on past the diff.
- * Applied over the hook's own (inline) overscroll style, which only knows
- * `auto` and `contain`.
- */
-function withoutInlineOverscroll(
-  props: ScrollableElementProps<HTMLDivElement>,
-): ScrollableElementProps<HTMLDivElement> {
-  return props['data-scrollable-inline'] === 'true'
-    ? {...props, style: {...props.style, overscrollBehaviorX: 'none'}}
-    : props;
-}
-
-/**
  * One side of split view: a sideways scroller (keyboard-reachable once it
  * overflows) around that side's ARIA table.
  */
@@ -1167,22 +1147,23 @@ function CodeDiffPane({
   onScroll,
   children,
 }: CodeDiffPaneProps) {
+  // Contained sideways overscroll: no back/forward swipe and no scroll
+  // chaining while a reader scrolls a pane's code.
   const {getViewportProps, getContentProps} = useScrollableArea({
     axis: 'inline',
     keyboardAccess: {owner: 'viewport', role: 'group', label},
+    overscroll: 'contain',
   });
   return (
     <div
-      {...withoutInlineOverscroll(
-        getViewportProps<HTMLDivElement>({
-          ...stylex.props(
-            styles.pane,
-            side === 'old' ? styles.paneOld : styles.paneNew,
-          ),
-          ref: viewportRef,
-          onScroll,
-        }),
-      )}>
+      {...getViewportProps<HTMLDivElement>({
+        ...stylex.props(
+          styles.pane,
+          side === 'old' ? styles.paneOld : styles.paneNew,
+        ),
+        ref: viewportRef,
+        onScroll,
+      })}>
       <div
         role="table"
         {...getContentProps<HTMLDivElement>(
@@ -1941,19 +1922,17 @@ export function CodeDiff({
         )}
         {!isFileFolded && (
           <div
-            {...withoutInlineOverscroll(
-              getViewportProps<HTMLDivElement>({
-                ...stylex.props(
-                  styles.viewport,
-                  maxHeight != null &&
-                    dynamicStyles.maxHeight(
-                      typeof maxHeight === 'number'
-                        ? `${maxHeight}px`
-                        : maxHeight,
-                    ),
-                ),
-              }),
-            )}>
+            {...getViewportProps<HTMLDivElement>({
+              ...stylex.props(
+                styles.viewport,
+                maxHeight != null &&
+                  dynamicStyles.maxHeight(
+                    typeof maxHeight === 'number'
+                      ? `${maxHeight}px`
+                      : maxHeight,
+                  ),
+              ),
+            })}>
             <div {...getContentProps<HTMLDivElement>({})}>
               {viewMode === 'split' ? renderSplit() : renderUnified()}
             </div>
