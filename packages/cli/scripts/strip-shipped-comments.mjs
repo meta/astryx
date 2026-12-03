@@ -11,8 +11,10 @@
  *   same, or the pack stops before a file is written. The originals wait in
  *   `.shipped-comments/` until `--clean` (at `postpack`) puts each back, only
  *   while its file still holds the stripped text; an original whose file
- *   changed since moves to `.shipped-comments-kept/`. It runs after
- *   `sync:api-types` and before the generators that record the shipped files.
+ *   changed since moves to `.shipped-comments-kept/`. `prepack` runs
+ *   `--clean` first, so originals a stopped pack left go back before
+ *   `sync:api-types` emits the declarations from the comments; the strip runs
+ *   after it and before the generators that record the shipped files.
  */
 
 import {createHash} from 'node:crypto';
@@ -47,17 +49,21 @@ const STRIPPED_FOLDERS = new Set([
 const WHOLE_FILE = /\.doc(?:\.[\w-]+)?\.mjs$|\.type\.mjs$/;
 
 /**
- * Comments that stay: a license note (one that starts with a copyright line,
- * a `/*!` block, or any comment with `@license` or `@preserve`, as minifiers
- * keep them), or a comment that starts with a marker a tool reads.
+ * Comments that stay: a license note (one whose text starts with a copyright
+ * line, a `/*!` block, or any comment with `@license` or `@preserve`, as
+ * minifiers keep them), or a comment that starts with a marker a tool reads:
+ * a lone `#__PURE__`, `@__PURE__` or `__NO_SIDE_EFFECTS__` hint, a webpack
+ * magic comment, `@vite-ignore`, `sourceMappingURL=` or `sourceURL=` (line or
+ * block), a triple-slash reference, or an `eslint`, `global`, `@ts-`,
+ * `prettier-ignore`, `istanbul ignore`, `c8 ignore` or `@jsx` directive.
  */
 const KEPT_COMMENTS = [
-  /^\/[/*]\*?\s*copyright\b/i,
+  /^\/[/*][\s*]*copyright\b/i,
   /^\/\*!/,
   /@license\b|@preserve\b/,
   /^\/\*\s*[#@]__(?:PURE|NO_SIDE_EFFECTS)__\s*\*\/$/,
   /^\/\*\s*(?:webpack[A-Z]\w*\s*:|@vite-ignore\b)/,
-  /^\/\/[#@]\s*source(?:Mapping)?URL=/,
+  /^\/[/*][#@]\s*source(?:Mapping)?URL=/,
   /^\/\/\/\s*</,
   /^\/[/*]\*?\s*(?:eslint(?:-disable(?:-next-line|-line)?|-enable|-env)?(?:\s|\*\/|$)|@ts-(?:check|nocheck|ignore|expect-error)\b|prettier-ignore\b|istanbul\s+ignore\b|c8\s+ignore\b|@jsx(?:Runtime|ImportSource|Frag)?\b|global\s)/,
 ];

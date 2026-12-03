@@ -61,6 +61,8 @@ const y = 1;/* a */const z = 2; // trailing
 
 /** Comments a tool reads, or a license keeps, each outside any function. */
 const KEPT = [
+  '/**\n * Copyright (c) Someone.\n *\n * Licensed under MIT.\n */',
+  '/* Copyright 2026 Someone */',
   '/*! a bundle banner */',
   '/** @license MIT */',
   '/** Built from x. @preserve */',
@@ -80,6 +82,8 @@ const KEPT = [
   '/* c8 ignore next */',
   '/** @jsxImportSource react */',
   '//# sourceMappingURL=x.js.map',
+  '/*# sourceMappingURL=x.js.map */',
+  '//# sourceURL=x.js',
 ];
 
 /** Maintainer comments that only name a tool marker, so they go. */
@@ -247,6 +251,23 @@ describe('stripPackage', () => {
     restoreOriginals(dir);
     expect(fs.readFileSync(path.join(dir, 'api/code.mjs'), 'utf8')).toBe(
       '/** A note. */\nexport const a = 1;\n',
+    );
+  });
+});
+
+describe('the package scripts', () => {
+  it('put back what a stopped pack left before the declarations read the comments', () => {
+    const {scripts} = JSON.parse(
+      fs.readFileSync(path.join(CLI_ROOT, 'package.json'), 'utf8'),
+    );
+    const prepack = scripts.prepack.split(' && ');
+    expect(prepack.slice(0, 3)).toEqual([
+      'node scripts/strip-shipped-comments.mjs --clean',
+      'pnpm sync:api-types',
+      'node scripts/strip-shipped-comments.mjs',
+    ]);
+    expect(scripts.postpack.split(' && ')[0]).toBe(
+      'node scripts/strip-shipped-comments.mjs --clean',
     );
   });
 });
