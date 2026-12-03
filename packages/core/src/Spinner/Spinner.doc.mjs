@@ -41,7 +41,7 @@ export const docs = {
       name: 'aria-label',
       type: 'string',
       description:
-        'Accessible name for screen readers. An empty or blank value counts as unset. When it is unset, a string label with text names the indicator, else a translated "Loading" from the i18n catalog. Default: `\'Loading\'`.',
+        'Accessible name for screen readers. An empty or blank value counts as unset. The name comes from, in order: without a label, a caller aria-labelledby that references text; then an aria-label with text; then a string label with text; then a translated "Loading" from the i18n catalog. Default: `\'Loading\'`.',
       default: "'Loading'",
     },
     {
@@ -148,7 +148,7 @@ export const docsZh = {
       name: 'aria-label',
       type: 'string',
       description:
-        '屏幕阅读器的无障碍名称。空值或仅含空白的值视为未设置。未设置时，由含文本的字符串 label 命名，否则为来自 i18n 词条的已翻译 "Loading"。',
+        '屏幕阅读器的无障碍名称。空值或仅含空白的值视为未设置。名称按以下顺序确定：未设置 label 时，先取引用了文本的调用方 aria-labelledby；然后是含文本的 aria-label；然后是含文本的字符串 label；最后是来自 i18n 词条的已翻译 "Loading"。',
       default: "'Loading'",
     },
     {
@@ -267,7 +267,7 @@ export const docsDense = {
     label:
       'Visible content below spinner. A string provides its accessible name unless aria-label is set. Empty or blank counts as unset.',
     'aria-label':
-      'A11y name for screen readers. Empty or blank counts as unset. When unset: a string label with text, else a translated "Loading". Default: `\'Loading\'`.',
+      'A11y name for screen readers. Empty or blank counts as unset. Name order: without a label, a caller aria-labelledby that references text; then an aria-label with text; then a string label with text; then a translated "Loading". Default: `\'Loading\'`.',
     xstyle:
       'StyleX styles for layout customization. Must be stylex.create() value, not inline style.',
   },
