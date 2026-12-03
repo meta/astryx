@@ -36,10 +36,15 @@ const HELPER_PATH = '.github/scripts/review-signal-decision.cjs';
 const BACKOFF_PATH = '.github/scripts/lib/rate-limit-backoff.cjs';
 const WORKFLOW_SHA = '1'.repeat(40);
 const OLD_BASE = '2'.repeat(40);
+// Each head was pushed at PUSHED_AT (its first check suite); reviews come after.
+const PUSHED_AT = '2026-11-20T10:00:00Z';
+const REVIEWED_AT = '2026-11-20T11:00:00Z';
 const HEAD = '3'.repeat(40);
 
 async function runSignal({
   eventName = 'workflow_dispatch',
+  // A pull_request_target event's action (opened, synchronize, …).
+  action,
   baseSha = OLD_BASE,
   backfill = false,
   helperMissing = false,
@@ -52,6 +57,8 @@ async function runSignal({
   commenter = 'engineer',
   engOwners = '@engineer',
   commentBody = `/approve-spec ${HEAD}`,
+  // The pull request's timeline, oldest first; an Error makes the read fail.
+  timeline = [],
   author = {login: 'contributor', type: 'User'},
   // More files than a compare names, and the head the pull request points at
   // when its live file list has been read.
@@ -127,6 +134,9 @@ async function runSignal({
         requestReviewers: mutations.requestReviewers,
       },
       repos: {
+        getCommit: async () => ({
+          data: {commit: {committer: {date: '2026-11-19T08:00:00Z'}}},
+        }),
         getContent,
         compareCommitsWithBasehead: vi.fn(async () => ({data: {files}})),
         createCommitStatus: mutations.createCommitStatus,
@@ -142,6 +152,10 @@ async function runSignal({
       issues: {
         addLabels: mutations.addLabels,
         removeLabel: mutations.removeLabel,
+        listEventsForTimeline: vi.fn(async () => {
+          if (timeline instanceof Error) throw timeline;
+          return {data: timeline};
+        }),
       },
       rateLimit: {
         get: vi.fn(async () => ({
@@ -153,6 +167,9 @@ async function runSignal({
         })),
       },
       checks: {
+        listSuitesForRef: async () => ({
+          data: {check_suites: [{created_at: PUSHED_AT}]},
+        }),
         listForRef: async () => ({data: {check_runs: []}}),
         update: mutations.updateCheck,
       },
@@ -181,7 +198,7 @@ async function runSignal({
                 issue: {number: 42, pull_request: {}},
                 comment: {user: {login: commenter}, body: commentBody},
               }
-            : {pull_request: pr},
+            : {action, pull_request: pr},
     },
     core,
     {
@@ -339,6 +356,7 @@ describe('review-signal trusted helper ref', () => {
             user: {login: 'engineer'},
             state: 'APPROVED',
             commit_id: reviewedSha,
+            submitted_at: REVIEWED_AT,
           },
         ],
       });
@@ -353,7 +371,12 @@ describe('review-signal trusted helper ref', () => {
 
 describe("an engineering owner's owner command re-evaluates the code half (spec:AST-030 FR15)", () => {
   const approved = [
-    {user: {login: 'engineer'}, state: 'APPROVED', commit_id: HEAD},
+    {
+      user: {login: 'engineer'},
+      state: 'APPROVED',
+      commit_id: HEAD,
+      submitted_at: REVIEWED_AT,
+    },
   ];
 
   it("clears a fork's code-only gate when the owner approved the exact head and then comments", async () => {
@@ -540,6 +563,7 @@ describe('a pull request the review app opens waits for a trainer pass (spec:AST
     user: {login, type: 'User'},
     state,
     commit_id: commitId,
+    submitted_at: REVIEWED_AT,
   });
   const gate = async options => {
     const {mutations, github} = await runSignal({
@@ -611,6 +635,7 @@ describe('review-signal review-app approval for write-access authors', () => {
     user: {login: APP, type: 'Bot'},
     state,
     commit_id: commitId,
+    submitted_at: REVIEWED_AT,
   });
   const gateStatus = mutations =>
     mutations.createCommitStatus.mock.calls.map(([input]) => ({
@@ -795,6 +820,127 @@ describe("a fork's held review run blocks nothing the owner command and a dispat
       'Only the review-clear reconcile waits on the held review run',
     );
     expect(gate).toContain('run the "Review signal" workflow by hand');
+  });
+});
+
+describe('the advisory design label at a head an owner already cleared', () => {
+  const THEME = [
+    {filename: 'packages/themes/acme/src/tokens.ts', status: 'modified'},
+  ];
+  const at = minute => `2026-11-14T17:${String(minute).padStart(2, '0')}:00Z`;
+  const arrived = minute => [
+    {
+      context: 'review-required',
+      state: 'pending',
+      description: 'Waiting on code review',
+      creator: {login: 'github-actions[bot]'},
+      created_at: at(minute),
+    },
+    {
+      context: 'spec-owner-approval',
+      state: 'success',
+      description: 'Mirrors review-required · spec ok',
+      creator: {login: 'github-actions[bot]'},
+      created_at: at(minute),
+    },
+  ];
+  const removed = (login, minute) => ({
+    event: 'unlabeled',
+    actor: {login},
+    label: {name: 'needs:design-review'},
+    created_at: at(minute),
+  });
+  const designAdded = mutations =>
+    mutations.addLabels.mock.calls.some(([input]) =>
+      input.labels.includes('needs:design-review'),
+    );
+
+  it('adds the label to a design-affecting change as before', async () => {
+    const {mutations} = await runSignal({files: THEME});
+    expect(designAdded(mutations)).toBe(true);
+  });
+
+  it('does not add it back when a design owner removed it at this head, and says so', async () => {
+    const {mutations, core} = await runSignal({
+      files: THEME,
+      specStatuses: arrived(20),
+      timeline: [removed('designer', 30)],
+    });
+    expect(designAdded(mutations)).toBe(false);
+    expect(core.info).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'needs:design-review not added back: @designer removed it at this head',
+      ),
+    );
+  });
+
+  it('adds it again on a head that arrived after the removal', async () => {
+    const {mutations} = await runSignal({
+      files: THEME,
+      specStatuses: arrived(19),
+      timeline: [
+        {event: 'committed', committer: {date: at(5)}},
+        removed('designer', 14),
+      ],
+    });
+    expect(designAdded(mutations)).toBe(true);
+  });
+
+  it('adds it on the run that brings a head another pull request already gated', async () => {
+    // The head commit was gated at 17:10 on another pull request; an owner
+    // removed the label here at 17:30, at the old head; this branch was then
+    // fast-forwarded to that commit.
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      action: 'synchronize',
+      files: THEME,
+      specStatuses: arrived(10),
+      timeline: [removed('designer', 30)],
+    });
+    expect(designAdded(mutations)).toBe(true);
+  });
+
+  it('keeps it after that run: a later event at that head reads its add', async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      action: 'ready_for_review',
+      files: THEME,
+      specStatuses: arrived(10),
+      timeline: [
+        removed('designer', 30),
+        {
+          event: 'labeled',
+          actor: {login: 'github-actions[bot]'},
+          label: {name: 'needs:design-review'},
+          created_at: at(40),
+        },
+        removed('contributor', 45),
+      ],
+    });
+    expect(designAdded(mutations)).toBe(true);
+  });
+
+  it('adds it when someone who is not an owner removed it', async () => {
+    const {mutations} = await runSignal({
+      files: THEME,
+      specStatuses: arrived(20),
+      timeline: [removed('contributor', 30)],
+    });
+    expect(designAdded(mutations)).toBe(true);
+  });
+
+  it('adds it, with a warning, when the timeline cannot be read', async () => {
+    const {mutations, core} = await runSignal({
+      files: THEME,
+      specStatuses: arrived(20),
+      timeline: new Error('HTTP 502'),
+    });
+    expect(designAdded(mutations)).toBe(true);
+    expect(core.warning).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "Could not read the timeline or the head's statuses; needs:design-review is added: HTTP 502",
+      ),
+    );
   });
 });
 

@@ -55,9 +55,8 @@ import {
   addBaseHelpText,
   baseHelpSettings,
   checkRun,
-  commandAvailable,
-  helpBase,
   runResolution,
+  servedSubcommands,
 } from './lib/base-gate.mjs';
 import {commandPath} from './lib/command-path.mjs';
 import {scanRootArgs} from './lib/root-args.mjs';
@@ -122,28 +121,8 @@ export const JSON_SUPPORTED = new Set([
   'experimental icon use',
   'experimental icon new-set',
   'experimental icon new-definition',
-  'experimental render',
-  // The groups answer --json with their own help, as the root does.
-  'experimental theme',
-  'experimental theme editor',
-  'experimental theme preview',
-  'experimental theme editor new',
-  'experimental theme editor set',
-  'experimental theme editor undo',
-  'experimental theme editor show',
-  'experimental theme editor how',
-  'experimental theme preview add',
-  'experimental theme preview app',
-  'experimental theme preview list',
-  'experimental theme preview remove',
-  'experimental theme compile',
-  'experimental theme list',
-  'experimental theme add',
-  'experimental theme remove',
-  'experimental theme use',
-  'experimental theme eject',
-  'experimental theme template',
-  'experimental theme targets',
+  'experimental export',
+  'experimental import',
   'build',
   'swizzle',
   'gap-report',
@@ -659,19 +638,11 @@ export async function createProgram({argv} = {}) {
   );
   addBaseHelpText(program);
 
-  // The theme editor paragraph names commands, so help shows it only where
-  // the run's base serves them.
   describeCommand(program, [
     'Design system CLI — components, themes, and tooling',
     {
-      commands: [
-        'experimental theme editor new',
-        'experimental theme editor set',
-        'experimental theme editor how',
-        'experimental theme editor show',
-        'experimental theme preview app',
-      ],
-      text: '\n\nMaking or changing a theme? Use the experimental theme editor: astryx experimental theme editor new <name> --like neutral, then editor set / editor how "<what you want>"; after each change look at it with astryx experimental theme editor show <name> --png (takes pictures of real components): a theme change is not done until you have looked. No app yet: astryx experimental theme preview app <dir>.',
+      commands: ['docs'],
+      text: '\n\nMaking or changing a theme? Read astryx docs author-a-theme.',
     },
   ]);
 
@@ -695,7 +666,7 @@ export async function createProgram({argv} = {}) {
       describeOption(new Option('--detail <level>'), [
         'Detail level for component, hook, and docs tree reads (e.g. docs cli/commands/build)',
         {commands: ['theme build'], text: ', and for theme build reports'},
-        '. Lists default to brief',
+        '. Lists default to brief, and a component read to compact',
         {
           commands: ['theme build'],
           text: '; theme build prints one line per built theme unless full, which adds the install example and font recipe',
@@ -720,8 +691,12 @@ export async function createProgram({argv} = {}) {
       // none of the registered subcommands matched.
       const extras = (cmd && cmd.args) || [];
       if (extras.length > 0) {
-        const {findEntry, unknownCommandAnswer} = await import('./lib/unknown-command.mjs');
-        const answer = await unknownCommandAnswer(program, process.argv.slice(2), {findEntry});
+        const {findEntry, iconFeaturesOn, projectScript, unknownCommandAnswer} = await import('./lib/unknown-command.mjs');
+        const answer = await unknownCommandAnswer(program, process.argv.slice(2), {
+          findEntry,
+          iconFeatures: iconFeaturesOn,
+          projectScript,
+        });
         const unknown = String(extras[0]);
         cliError(answer?.message ?? `unknown command '${unknown}'`, {
           suggestions: answer?.suggestions,
@@ -817,6 +792,9 @@ export async function createProgram({argv} = {}) {
     if (actionCommand === program) return;
     const fullName = commandPath(actionCommand);
     if (JSON_SUPPORTED.has(fullName)) return;
+    // A renamed command's old name answers with the moved error's envelope.
+    const {RENAMED_PATHS} = await import('./lib/renamed-commands.mjs');
+    if (RENAMED_PATHS.has(fullName)) return;
     process.__xdsJsonHandled = true;
     // A group given a word it does not have reports an unknown subcommand and
     // lists the ones it has, in JSON as in text, even when a flag follows it.
@@ -826,17 +804,14 @@ export async function createProgram({argv} = {}) {
       // The suggestions name only what the run's base serves, so its
       // integrations load first.
       await loadProjectOnce();
-      const names = actionCommand.commands
-        .filter(child => commandAvailable(child, helpBase()))
-        .map(child => child.name());
+      const names = servedSubcommands(actionCommand).map(child => child.name());
       if (fullName === 'theme' || fullName === 'experimental') {
-        // The theme groups name whole commands, closest first, and point at
-        // `experimental theme <word>` when the word is one of its commands.
+        // The theme and experimental groups name whole commands, closest
+        // first.
         const {message, suggestions} = themeGroupUnknownSubcommand(
           fullName,
           String(unknown),
           names,
-          actionCommand,
         );
         cliError(message, {
           code: ERROR_CODES.ERR_UNKNOWN_SUBCOMMAND,
@@ -925,11 +900,13 @@ export async function createProgram({argv} = {}) {
    * repository root — see isAstryxPromptInReach), remind the user/agent that
    * setup is missing.
    *
-   * `preAction` decides the line; `postAction` prints it after a command that
-   * succeeds, at most once a day per project, recorded in the per-user state
-   * as the daily hint is, and never under CI. An agent that leaves `init` to
-   * its person then sees it once, not before every command. Doctor reports
-   * the missing setup in its own check every time.
+   * `preAction` prints the line on stderr before the command's own output, at
+   * most once a day per project, recorded in the per-user state as the daily
+   * hint is, and never under CI. An agent that leaves `init` to its person
+   * then sees it once, not before every command. It comes first because
+   * agents often keep only the start of a long answer (`2>&1 | head`), and a
+   * line at the end is then lost for the whole day. Doctor reports the
+   * missing setup in its own check every time.
    *
    * Suppressed in --json: that is machine output with a strict clean stdout+stderr
    * contract (json-shim.test: "error envelopes have empty stderr"), and --json
@@ -940,29 +917,19 @@ export async function createProgram({argv} = {}) {
    * or one that neither installs nor declares Astryx), and inside the CLI's own
    * source checkout when it runs from there.
    */
-  /** @type {{root: string, line: string} | null} */
-  let setupReminder = null;
   /**
-   * Keep the reminder for `root` until the command ends.
+   * Print the reminder for `root` now, before the command's own output, at
+   * most once a day for that project: its first line is the reminder itself
+   * (`2>&1 | head -1` shows it), and one blank line follows it.
    * @param {string} root
    * @param {string} line
    */
   const remindSetup = (root, line) => {
-    setupReminder = {root, line};
+    if (isCi(process.env)) return;
+    if (takeNotice(`${SETUP_REMINDER_KEY}${root}`)) console.error(`${line.trim()}\n`);
   };
-  program.hook('postAction', () => {
-    try {
-      const reminder = setupReminder;
-      setupReminder = null;
-      if (reminder == null || process.exitCode || isCi(process.env)) return;
-      if (takeNotice(`${SETUP_REMINDER_KEY}${reminder.root}`)) console.error(reminder.line);
-    } catch {
-      // Never let the nudge break a command.
-    }
-  });
   program.hook('preAction', (thisCommand, actionCommand) => {
     try {
-      setupReminder = null;
       if (program.opts().json) return; // machine mode — keep --json output clean
       if (SETUP_NUDGE_EXEMPT.has(actionCommand.name())) return;
       const cwd = process.cwd();
@@ -1047,7 +1014,13 @@ export async function createProgram({argv} = {}) {
     if (loads != null && !loads.has(cmd.name)) continue;
     try {
       const mod = await import(cmd.path);
-      mod[cmd.register](program, {jsonSupported: JSON_SUPPORTED, version: pkg.version});
+      // A run of one command passes its arguments, so a group can load only
+      // the subcommand they name.
+      await mod[cmd.register](program, {
+        jsonSupported: JSON_SUPPORTED,
+        version: pkg.version,
+        argv: loads != null ? argv : undefined,
+      });
     } catch (e) {
       // Command fails to load but CLI still works
       const reason = /** @type {any} */ (e).message;

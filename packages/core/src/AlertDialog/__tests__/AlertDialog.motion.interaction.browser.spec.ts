@@ -29,9 +29,11 @@ import {
   countBetween,
   frames,
   freezeTimers,
+  holdAnimations,
   installTimerGate,
   openStory,
   releaseAnimations,
+  seekAnimations,
   startBusyControl,
   startScreencast,
   thawTimers,
@@ -319,6 +321,12 @@ const channel = (
  */
 async function closeMidPresentation(page: Page) {
   const {trigger} = await openPage(page);
+  // A long entrance, so a close that a loaded engine runs late still lands
+  // inside it. A long exit, so the fade spans several frames even where a
+  // loaded renderer paints only a few a second. Where the fade starts, and
+  // that it only falls, do not depend on either length.
+  await setToken(page, '--duration-medium-max', '2000ms');
+  await setToken(page, '--duration-exit', '1200ms');
   await trigger.evaluate(opener => (opener as HTMLElement).click());
   return page.evaluate(async () => {
     const element = document.querySelector('dialog') as HTMLElement;
@@ -1089,10 +1097,14 @@ test.describe('under a finger', () => {
     );
     const {driver, trigger, dialog} = await openPage(page);
     // Both motions run 2 s on straight curves here, so the 1 s block always
-    // lands inside them. An opaque dim makes every frame of them change the
-    // alert's pixels by over one level, which a lossless cast shows.
+    // lands inside them. The alert is black over a white page, with no dim,
+    // so the middle of the alert follows its opacity alone: it changes by
+    // about two levels on every frame, which a lossless cast shows, and it
+    // never turns. Over a dim that fades on the same curve, the alert's
+    // pixels stop changing where its fade and the dim's cancel, and a frame
+    // there reads as missed.
     await page.addStyleTag({
-      content: `* { --duration-medium-max: ${BUSY_MS}ms !important; --duration-exit: ${BUSY_MS}ms !important; --ease-entrance: linear !important; --ease-exit: linear !important; --color-overlay: rgb(0 0 0) !important; }`,
+      content: `* { --duration-medium-max: ${BUSY_MS}ms !important; --duration-exit: ${BUSY_MS}ms !important; --ease-entrance: linear !important; --ease-exit: linear !important; --color-overlay: transparent !important; --color-background-body: rgb(255 255 255) !important; } dialog { --color-background-surface: rgb(0 0 0) !important; }`,
     });
     // The control shows what the compositor presented in each block.
     const control = await startBusyControl(page);
@@ -1297,6 +1309,35 @@ test.describe('under a finger', () => {
       expect(Number(last?.opacity)).toBeLessThan(0.01);
     },
   );
+
+  test('a tap on Cancel once a held entrance rests closes the alert', async ({
+    page,
+  }) => {
+    const {driver, trigger, dialog} = await openPage(page);
+    const entrance = await themeTiming(page, ENTRANCE);
+    await installTimerGate(page);
+    await driver.tap(await centerOf(trigger));
+    await waitForAnimation(dialog);
+    // A storyboard holds the entrance and seeks it while the page's timers
+    // wait. Here it stops 1 ms before the end of its curve, and the timers
+    // wait past that end.
+    await freezeTimers(page);
+    await holdAnimations(page, dialog, {
+      judges: {target: dialog, property: 'opacity'},
+    });
+    await seekAnimations(page, entrance.ms - 1);
+    await page.waitForTimeout(entrance.ms);
+    // The timers that end the entrance's input hold run while the entrance is
+    // still held, so they look again later. The entrance then rests before
+    // the hold ends.
+    await thawTimers(page);
+    await releaseAnimations(page);
+    await waitForRest(dialog);
+    await driver.tap(
+      await centerOf(dialog.getByRole('button', {name: 'Cancel'})),
+    );
+    await expect(dialog).toBeHidden();
+  });
 });
 
 /**

@@ -32,6 +32,21 @@ export const docs = {
           'Use the same series array for Chart and any directly composed ChartTooltip so labels, colors, and resolved points stay aligned.',
       },
       {
+        guidance: true,
+        description:
+          'Declare how values read once: formatValue on each series and formatXValue on Chart. The tooltip and the hidden data table then show the same text, so pointer and screen reader users read the same values. Two exceptions: when two series read the same data key, the table column follows the first of them, and the table appears only for datasets of up to 100 data cells.',
+      },
+      {
+        guidance: true,
+        description:
+          "Keep the default straight segments of line() and area() for measured data, so each value reads as a point joined to the next one. A smoothed curve such as `curve: 'monotone'` draws values between the points and reads as decoration.",
+      },
+      {
+        guidance: true,
+        description:
+          "When a band shows the range of one line, pass `follow(line)` as the band's `series`, such as `band({series: follow(forecast), upper: 'hi', lower: 'lo'})`, and put the same line definition in the chart's series. The band then keeps the line's color, also when the line takes a palette color. Only `follow()` depends on the link resolver code.",
+      },
+      {
         guidance: false,
         description:
           'Use color as the only way to distinguish series or communicate status. Pair color with labels, mark shapes, direct annotations, or another visible cue.',
@@ -115,7 +130,7 @@ export const docs = {
         name: 'Data table',
         required: false,
         description:
-          'Visually hidden tabular alternative rendered for small datasets.',
+          'Visually hidden tabular alternative rendered for small datasets. Row headers show the x text from formatXValue, and each cell shows the text from the formatValue of the first series that reads its data key, the same text as that series\' tooltip row. A null or undefined value without a format, or a format result of null or undefined, reads as the translated message "No data". A present value without a format reads as String(value).',
       },
     ],
   },
@@ -135,10 +150,16 @@ export const docs = {
       required: true,
     },
     {
+      name: 'formatXValue',
+      type: 'ChartValueFormat',
+      description:
+        'How the x value reads in the tooltip heading and the data table row headers. It receives each x value, null and undefined included, with the provider locale and calendar, so a built-in formatter such as monthYear needs no wrapper. A null or undefined result reads "No data". useChart() exposes it to a directly composed ChartTooltip. Axis ticks use ChartAxis formatTick instead.',
+    },
+    {
       name: 'series',
       type: 'SeriesDef[]',
       description:
-        'Mark definitions created by helpers such as bar(), line(), area(), or dot(). Build a fresh array for each Chart.',
+        "Mark definitions created by helpers such as bar(), line(), area(), or dot(). Build a fresh array for each Chart. The bar, line, area, dot, and candlestick helpers accept formatValue, a ChartValueFormat for how that series' values read in the tooltip and the data table.",
       required: true,
     },
     {
@@ -275,6 +296,57 @@ const series = [
     </>
   }
   legend
+  tooltip
+/>;`,
+    },
+    {
+      label: 'Mixed units',
+      code: `import {
+  Chart,
+  ChartAxis,
+  bar,
+  compactNumber,
+  currency,
+  line,
+  monthYear,
+} from '@astryxdesign/charts';
+
+// Average order value in dollars and orders per day, each with its own
+// unit. The tooltip and the hidden data table read "$48" and "52". The
+// legend names each series, because the shared y axis shows no unit.
+<Chart
+  data={monthlyOrders}
+  xKey="month"
+  formatXValue={monthYear}
+  series={[
+    bar('averageOrderValue', {
+      label: 'Average order value',
+      formatValue: currency('$'),
+    }),
+    line('ordersPerDay', {label: 'Orders per day', formatValue: compactNumber}),
+  ]}
+  axes={<ChartAxis position="bottom" formatTick={monthYear} />}
+  legend
+  tooltip
+/>;`,
+    },
+    {
+      label: 'Empty values',
+      code: `import {Chart, line, percent, type ChartValueFormat} from '@astryxdesign/charts';
+
+// A format receives null and undefined too. Return text to choose what a gap
+// reads; return null or undefined, as the built-in formatters do, for the
+// translated "No data".
+const marginOrDash: ChartValueFormat = (value, locale) =>
+  value == null ? '—' : percent(value, locale);
+
+<Chart
+  data={[
+    {month: 'Jan', margin: 0.25},
+    {month: 'Feb', margin: null},
+  ]}
+  xKey="month"
+  series={[line('margin', {label: 'Margin', formatValue: marginOrDash})]}
   tooltip
 />;`,
     },
