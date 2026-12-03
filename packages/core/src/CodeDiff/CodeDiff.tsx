@@ -1237,6 +1237,8 @@ export function CodeDiff({
   const t = useComponentTranslator();
   const bodyId = useId();
 
+  // Syncs the document's shared syntax-token stylesheet. The rules go in one
+  // time, before layout reads.
   useInsertionEffect(() => {
     ensureHighlightStyles();
   }, []);
