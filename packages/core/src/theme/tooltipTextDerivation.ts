@@ -11,20 +11,17 @@
  */
 
 import {
-  composite,
-  contrastRatio,
+  SOLVE_RATIO,
+  opaqueOver,
   parseConcreteColor,
+  readableInk,
   solveLightness,
   toHex,
 } from './statusColor';
 import {resolveModes} from './statusRoleDerivation';
 import type {RGBA} from '../utils/color';
 
-const TEXT_RATIO = 4.5;
-// Solve slightly above the floor so rounding to #RRGGBB never lands below it.
-const SOLVE_RATIO = TEXT_RATIO + 0.08;
 const WHITE: RGBA = {r: 255, g: 255, b: 255, a: 1};
-const BLACK: RGBA = {r: 0, g: 0, b: 0, a: 1};
 
 export const TOOLTIP_TEXT_TOKENS = [
   '--color-text-primary-inverted',
@@ -39,10 +36,6 @@ const MEASURED = [
   '--color-text-secondary',
   '--color-accent',
 ];
-
-function opaqueOver(color: RGBA, under: RGBA): RGBA {
-  return color.a < 1 ? composite(color, under) : {...color, a: 1};
-}
 
 function deriveForMode(resolved: Record<string, string>): RGBA[] | null {
   const surface = parseConcreteColor(resolved['--color-background-surface']);
@@ -60,12 +53,7 @@ function deriveForMode(resolved: Record<string, string>): RGBA[] | null {
   const page = opaqueOver(surface, WHITE);
   const fill = opaqueOver(inverted, page);
   const ink = opaqueOver(surface, fill);
-  const primary =
-    contrastRatio(ink, fill) >= TEXT_RATIO
-      ? ink
-      : contrastRatio(WHITE, fill) >= contrastRatio(BLACK, fill)
-        ? WHITE
-        : BLACK;
+  const primary = readableInk(ink, fill);
   const muted = solveLightness(
     opaqueOver(secondary, page),
     [fill],

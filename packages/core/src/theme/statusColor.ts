@@ -3,9 +3,10 @@
 /**
  * @file statusColor.ts
  * @input Concrete sRGB colours (hex or rgb()) from resolved theme tokens
- * @output Contrast, OKLCH, chroma, and lightness-solving helpers for status roles
+ * @output Contrast, OKLCH, chroma, lightness-solving and readable-ink helpers
  * @position Pure colour maths shared by status-role derivation
- *   (architecture:theme-compilation INV17) and the status contrast checks.
+ *   (architecture:theme-compilation INV17), the tooltip text roles and the
+ *   status contrast checks.
  *
  * Contrast follows WCAG 2.x relative luminance. Lightness adjustments move a
  * colour along OKLCH lightness at its own hue, reducing chroma only as far as
@@ -168,6 +169,34 @@ export function solveLightness(
   }
   const solved = at(darker ? lo : hi);
   return passes(solved) ? solved : target;
+}
+
+/** The WCAG 2.x floor for normal text. */
+export const TEXT_RATIO = 4.5;
+
+/** Solve slightly above the floor so rounding to #RRGGBB never lands below it. */
+export const SOLVE_RATIO = TEXT_RATIO + 0.08;
+
+const WHITE: RGBA = {r: 255, g: 255, b: 255, a: 1};
+const BLACK: RGBA = {r: 0, g: 0, b: 0, a: 1};
+
+/** A colour as painted over `under`. */
+export function opaqueOver(color: RGBA, under: RGBA): RGBA {
+  return color.a < 1 ? composite(color, under) : color;
+}
+
+/**
+ * `ink` when it meets the text floor on `fill`, else pure white or black,
+ * whichever reads better. A theme's off-white and off-black can both miss
+ * the floor on a mid-tone fill; pure white or black always reaches it.
+ */
+export function readableInk(ink: RGBA, fill: RGBA): RGBA {
+  if (contrastRatio(ink, fill) >= TEXT_RATIO) {
+    return ink;
+  }
+  return contrastRatio(WHITE, fill) >= contrastRatio(BLACK, fill)
+    ? WHITE
+    : BLACK;
 }
 
 /** Parse a concrete colour, returning null for anything unresolved. */
