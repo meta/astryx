@@ -2285,6 +2285,12 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           handleNavigableToggle(item.value);
         }
       };
+      // A press is pointer input, so the pressed option draws no ring, even
+      // when a key moved the highlight there. A disabled option takes no
+      // highlight, so a press on it leaves the hovered option as it is.
+      const notePress = item.disabled
+        ? undefined
+        : () => setHoveredIndex(flatIndex);
 
       return (
         <div
@@ -2311,9 +2317,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           // In a grid the option cell is the click target, so a press on the
           // action cell never toggles (spec:AST-058 FR4).
           onClick={isGrid ? undefined : toggle}
-          // A press is pointer input, so the pressed option draws no ring,
-          // even when a key moved the highlight there.
-          onPointerDown={isGrid ? undefined : () => setHoveredIndex(flatIndex)}
+          onPointerDown={isGrid ? undefined : notePress}
           onMouseEnter={
             isGrid ? undefined : () => onItemMouseEnter(item, flatIndex)
           }
@@ -2351,7 +2355,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
                 role="gridcell"
                 id={`${getItemId(flatIndex)}-option`}
                 onClick={toggle}
-                onPointerDown={() => setHoveredIndex(flatIndex)}
+                onPointerDown={notePress}
                 onMouseEnter={() => onItemMouseEnter(item, flatIndex, 'option')}
                 {...stylex.props(styles.optionCell)}>
                 {content}

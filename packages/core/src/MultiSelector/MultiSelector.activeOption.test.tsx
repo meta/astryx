@@ -113,6 +113,29 @@ describe('MultiSelector active option indicator', () => {
     expect(hasRing(row)).toBe(false);
   });
 
+  it('keeps the fill alone when a press lands on a disabled option after a hover', async () => {
+    const user = userEvent.setup();
+    render(
+      <MultiSelector
+        label="Fruit"
+        options={[...OPTIONS, {value: 'Date', label: 'Date', disabled: true}]}
+        value={[]}
+        onChange={() => {}}
+      />,
+    );
+    const field = screen.getByRole('combobox', {name: 'Fruit'});
+    field.focus();
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard('{ArrowDown}');
+    await user.hover(option('Cherry'));
+    expect(hasRing(activeOption(field))).toBe(false);
+
+    fireEvent.pointerDown(option('Date'));
+    const row = activeOption(field);
+    expect(row).toHaveTextContent('Cherry');
+    expect(hasRing(row)).toBe(false);
+  });
+
   it('keeps the ring when a key brings the active option under a still mouse', async () => {
     const user = userEvent.setup();
     const field = renderField();
