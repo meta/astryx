@@ -31,9 +31,7 @@ import {
   DEPENDENT_SHARE_MS,
   dependentSpecs,
   importerGraph,
-  isRenderedSource,
   renderingFolders,
-  SHARED_MODULE,
   valueImports,
   fileSeconds,
   kebab,
@@ -51,7 +49,6 @@ import {
   specOwners,
   withinBudget,
 } from './a11y-pr-contracts.mjs';
-import {sharedModules} from './touched-components.mjs';
 import {
   createRepository,
   importCommits,
@@ -715,33 +712,13 @@ describe('the folders that render a touched component (spec:AST-030 FR12)', () =
       changed: [],
       owned: [],
       dependents,
-      seconds: {[own]: 400},
+      seconds: {[own]: 50},
       workers: 1,
     });
     expect(notRun[0].reason).toContain(
-      'imports a touched shared hook or util; its expected 400 s does not fit',
+      'imports a touched shared hook or util; its expected 50 s does not fit the 1-minute share for folders that render a touched component or import a touched shared hook or util',
     );
     expect(DEPENDENT_SHARE_MS).toBe(60 * 1000);
-  });
-
-  it('agrees with the touched step on which changed files are shared modules', () => {
-    const files = [
-      'packages/core/src/hooks/useAnnounce.ts',
-      'packages/core/src/utils/clamp.ts',
-      'packages/core/src/hooks/__tests__/useAnnounce.test.ts',
-      'packages/core/src/utils/clamp.doc.mjs',
-      'packages/core/src/utils/types.d.ts',
-      'packages/core/src/Button/Button.tsx',
-      'packages/lab/src/hooks/useLab.ts',
-    ];
-    const here = files.filter(
-      file => SHARED_MODULE.test(file) && isRenderedSource(file),
-    );
-    expect(here).toEqual([
-      'packages/core/src/hooks/useAnnounce.ts',
-      'packages/core/src/utils/clamp.ts',
-    ]);
-    expect(sharedModules(files)).toEqual(here);
   });
 
   it('reads value imports and re-exports, never type-only ones', () => {

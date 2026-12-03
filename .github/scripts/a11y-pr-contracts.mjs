@@ -638,6 +638,19 @@ export function renderingFolders(importers, touched, shared = []) {
 export const SHARED_MODULE = /^packages\/core\/src\/(?:hooks|utils)\//;
 
 /**
+ * The changed shared hooks and utils (`SHARED_MODULE`) that can put code on a
+ * page: never a test, story, doc, spec or type declaration. The touched step
+ * reads it for its `contract_shared` output, and `--shared-modules` keeps only
+ * these.
+ * @param {string[]} files
+ */
+export function sharedModules(files) {
+  return files.filter(
+    file => SHARED_MODULE.test(file) && isRenderedSource(file),
+  );
+}
+
+/**
  * Each component folder outside `touched` that the seeds reach, at its least
  * depth. The seeds are the files of the touched folders, or, with `seeds`,
  * those files only.
@@ -1261,9 +1274,9 @@ function main() {
   const dependentsOfValue = flagValue(argv, '--dependents-of');
   const dependentsOf = (dependentsOfValue ?? '').split(',').filter(Boolean);
   const sharedModulesValue = flagValue(argv, '--shared-modules');
-  const sharedModules = (sharedModulesValue ?? '')
-    .split(',')
-    .filter(file => file && SHARED_MODULE.test(file) && isRenderedSource(file));
+  const sharedModuleFiles = sharedModules(
+    (sharedModulesValue ?? '').split(',').filter(Boolean),
+  );
   const countLegsValue = flagValue(argv, '--count-legs');
   const legValue = flagValue(argv, '--leg');
   const ofValue = flagValue(argv, '--of');
@@ -1337,8 +1350,8 @@ function main() {
   });
   const rendering =
     changedOnlyFile != null &&
-    (dependentsOf.length > 0 || sharedModules.length > 0)
-      ? renderingFolders(importerGraph(root), dependentsOf, sharedModules)
+    (dependentsOf.length > 0 || sharedModuleFiles.length > 0)
+      ? renderingFolders(importerGraph(root), dependentsOf, sharedModuleFiles)
       : [];
   const budgeted = (() => {
     if (changedOnlyFile == null) return {run: routed, notRun: []};

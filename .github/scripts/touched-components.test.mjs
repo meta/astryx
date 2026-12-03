@@ -31,8 +31,8 @@ import {
   summaryMarkdown,
   visualResult,
   wideReport,
-  sharedModules,
 } from './touched-components.mjs';
+import {sharedModules} from './a11y-pr-contracts.mjs';
 import {withoutCheckoutRetries} from './lib/checkout-retries.mjs';
 
 const ci = yaml.parse(
