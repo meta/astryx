@@ -49,9 +49,11 @@ export interface UseTruncationReturn {
 const AXIS_RATIO_TOLERANCE = 0.02;
 
 /**
- * Whether no box up to the root turns, skews, flips or tilts the element.
- * The walk follows the flat tree. A `rotate`, a `matrix3d()` or any unread
- * value counts as a turn.
+ * Whether the walk finds no box that turns, skews, flips or tilts the element
+ * through its `transform`, `rotate` or `scale`. A `rotate`, a `matrix3d()` or
+ * any unread value counts as a turn. The walk follows the flat tree. It does
+ * not read `translate` or `offset-path`, and it cannot see inside a closed
+ * shadow root.
  */
 function hasAxisAlignedFrame(element: HTMLElement): boolean {
   let node: Node | null = element;
