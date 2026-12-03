@@ -201,6 +201,10 @@ export const doc = {
       code: 'ERR_NO_SHOWCASE',
       when: 'options.showcase is set but the component has no showcase',
     },
+    {
+      code: 'ERR_THEME_LOAD',
+      when: "the configured theme's module throws while loading, for a detail, list, or batch read",
+    },
   ],
   examples: [
     {

@@ -95,13 +95,33 @@ function inertProblem(message) {
  * Read the custom-value metadata a built theme module exports as
  * `themeVariants`: `{ [componentKey]: { [prop]: value[] } }`. It is a sibling
  * of the theme object rather than a theme field, because build/CLI metadata
- * stays outside `DefinedTheme` (docs/architecture/theme-authoring-contract.md).
+ * stays outside `DefinedTheme`.
+ * Entries that do not match the per-component per-prop string-array shape are
+ * dropped so JSON `data.theme.values` and text annotations always agree.
  * @param {any} mod
  * @returns {Record<string, Record<string, string[]>> | null}
  */
 function extractVariants(mod) {
   const variants = mod?.themeVariants;
-  return variants && typeof variants === 'object' ? variants : null;
+  if (!variants || typeof variants !== 'object' || Array.isArray(variants)) {
+    return null;
+  }
+  /** @type {Record<string, Record<string, string[]>>} */
+  const normalized = {};
+  for (const [componentKey, props] of Object.entries(variants)) {
+    if (!props || typeof props !== 'object' || Array.isArray(props)) continue;
+    /** @type {Record<string, string[]>} */
+    const normalizedProps = {};
+    for (const [prop, values] of Object.entries(props)) {
+      if (!Array.isArray(values)) continue;
+      const strings = values.filter(value => typeof value === 'string');
+      if (strings.length > 0) normalizedProps[prop] = strings;
+    }
+    if (Object.keys(normalizedProps).length > 0) {
+      normalized[componentKey] = normalizedProps;
+    }
+  }
+  return normalized;
 }
 
 /**

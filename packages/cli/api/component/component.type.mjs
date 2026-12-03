@@ -44,14 +44,6 @@
  */
 
 /**
- * What the list leaf (`componentList`) returns: the catalog before the
- * `component()` dispatcher adds `data.theme`.
- * @typedef {object} ComponentListLeafResponse
- * @property {'component.list'} type
- * @property {ComponentListData} data
- */
-
-/**
  * The configured theme's custom values, which the text view marks with `*`.
  * `problem` is the reason a configured theme did not resolve; then `name` is
  * null and `values` is empty, and the text view prints it as a warning.

@@ -651,4 +651,21 @@ describe('resolveTheme — custom variant metadata', () => {
       fonts: null,
     });
   });
+
+  it('drops non-object and non-string-array entries from themeVariants', async () => {
+    const cwd = themeModule(`module.exports = {
+      acmeTheme: {name: 'acme', __built: true, tokens: {}},
+      themeVariants: {
+        button: ['flat-array'],
+        badge: {variant: 'not-an-array'},
+        banner: {container: ['glass', 42], status: ['critical']},
+      },
+    };`);
+
+    expect(await resolveTheme(cwd)).toEqual({
+      name: 'acme',
+      variants: {banner: {container: ['glass'], status: ['critical']}},
+      fonts: null,
+    });
+  });
 });

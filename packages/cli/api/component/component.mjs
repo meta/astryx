@@ -218,6 +218,13 @@ function batchFailure(selector, error) {
  */
 async function componentBatch(selectors, options, coreDir) {
   const loadedIntegrations = await loadIntegrationsSafely(options.cwd);
+  // Detail batches carry `data.theme` on each found row. Resolve it once
+  // before the loop so a theme module that throws stops the batch with
+  // `ERR_THEME_LOAD` before any receipt is produced, instead of turning every
+  // found row into a per-row failure.
+  const needsTheme =
+    !options.props && !options.source && !options.showcase && !options.blocks;
+  const theme = needsTheme ? await componentTheme(options.cwd) : undefined;
   /** @type {import('./component.type.mjs').ComponentBatchResult[]} */
   const results = [];
   for (const value of selectors) {
@@ -225,13 +232,17 @@ async function componentBatch(selectors, options, coreDir) {
     try {
       const target = parseComponentSelector(value, options.package);
       requireInstalledSelectorVersion(target, coreDir, loadedIntegrations);
+      const raw = await componentRead(target.name, {
+        ...options,
+        lang: options.lang ?? undefined,
+        package: target.package,
+      });
+      const linked = await linkComponentResponse(raw, options.cwd);
       const result =
         /** @type {import('./component.type.mjs').ComponentSingleResponse} */ (
-          await component(target.name, {
-            ...options,
-            lang: options.lang ?? undefined,
-            package: target.package,
-          })
+          linked.type === 'component.detail'
+            ? {...linked, data: {...linked.data, theme}}
+            : linked
         );
       results.push({selector, status: 'found', result});
     } catch (error) {
@@ -318,7 +329,7 @@ async function withTheme(response, cwd) {
  * `data.theme` yet.
  * @param {string|string[]} [name]
  * @param {Parameters<typeof component>[1]} [options]
- * @returns {Promise<Awaited<ReturnType<typeof component>> | import('./component.type.mjs').ComponentListLeafResponse>}
+ * @returns {Promise<Awaited<ReturnType<typeof component>> | Awaited<ReturnType<typeof componentList>>>}
  */
 async function componentRead(name, options = {}) {
   const {
