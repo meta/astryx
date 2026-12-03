@@ -46,7 +46,7 @@ export class RowMeasurements {
     return source === this.source ? this.keys.get(index) : undefined;
   }
 
-  /** Records the row at `index`; returns whether the height that index reads changed. */
+  /** Records the row at `index`; returns whether the height any index reads changed. */
   set(
     source: string,
     index: number,
