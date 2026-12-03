@@ -369,6 +369,51 @@ export const conversionTestData = [
   {variant: 'Variant C', conversionRate: 4.9, ciLow: 4.6, ciHigh: 5.2},
 ];
 
+/**
+ * Illustrative checkout conversion rates in percent for three checkout flows on
+ * each device, with 95% confidence intervals. On mobile, the One-page interval
+ * is above the Current interval; on desktop and tablet the Current and
+ * One-page intervals overlap.
+ */
+export const checkoutFlowByDeviceData = [
+  {
+    device: 'Desktop',
+    current: 4.8,
+    currentLow: 4.5,
+    currentHigh: 5.1,
+    onePage: 5.3,
+    onePageLow: 5.0,
+    onePageHigh: 5.6,
+    express: 5.0,
+    expressLow: 4.7,
+    expressHigh: 5.3,
+  },
+  {
+    device: 'Mobile',
+    current: 2.9,
+    currentLow: 2.7,
+    currentHigh: 3.1,
+    onePage: 3.6,
+    onePageLow: 3.4,
+    onePageHigh: 3.8,
+    express: 3.1,
+    expressLow: 2.9,
+    expressHigh: 3.3,
+  },
+  {
+    device: 'Tablet',
+    current: 3.7,
+    currentLow: 3.3,
+    currentHigh: 4.1,
+    onePage: 4.0,
+    onePageLow: 3.6,
+    onePageHigh: 4.4,
+    express: 4.4,
+    expressLow: 4.0,
+    expressHigh: 4.8,
+  },
+];
+
 const pageRandom = seededRandom(5);
 const SLOW_PAGE_INDEXES = new Set([11, 37, 52]);
 
