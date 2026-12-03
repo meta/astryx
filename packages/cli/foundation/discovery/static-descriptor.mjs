@@ -189,7 +189,8 @@ export const STATIC_DESCRIPTOR_TYPES = [
 ];
 
 /**
- * Where a descriptor's statically read value is stored at publish.
+ * Where a descriptor's statically read value is stored at publish: by the
+ * hash of its text, the type it is read as, and whether plain data counts.
  * @param {string} source
  * @param {string} typeName
  * @param {boolean} data
@@ -200,7 +201,8 @@ export function descriptorStoreKey(source, typeName, data) {
 }
 
 /**
- * The static value a descriptor's source default-exports.
+ * The static value a descriptor's source default-exports (see
+ * {@link readStaticDescriptorValue}); throws when it is not one.
  * @param {string} source
  * @param {string} label
  * @param {string} typeName
@@ -252,7 +254,10 @@ export function readDescriptorSource(source, label, typeName, data = false) {
   return staticObject(object, label, data ? staticDataValue : staticThemeValue);
 }
 
-/** @param {string} typeName */
+/**
+ * `import('@astryxdesign/cli/authoring').<typeName>`, without whitespace.
+ * @param {string} typeName
+ */
 const authoringTypeRe = typeName =>
   new RegExp(
     String.raw`^import\((['"])@astryxdesign\/cli\/authoring\1\)\.${typeName}$`,
@@ -435,6 +440,8 @@ function isDocType(type, aliases, typeName, seen = new Set()) {
 const AUTHORING = String.raw`(['"])@astryxdesign\/cli\/authoring\2`;
 
 /**
+ * The type names the file's JSDoc binds with `@typedef` or `@import`, from any
+ * JSDoc comment in the module, as TypeScript reads them.
  * @param {any[]} comments
  * @param {string} typeName
  * @returns {Map<string, string>}
