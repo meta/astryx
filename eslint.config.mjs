@@ -365,7 +365,8 @@ export default defineConfig(
     },
   },
   // Charts reads the calendar that Core resolves, the one its date
-  // components show, from Core's calendar entry.
+  // components show, from Core's calendar entry. It registers its contexts
+  // with Core's shared-context helper, so a swizzled copy reads the package's.
   {
     files: ['packages/charts/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
     ignores: ['**/dist/**'],
@@ -375,7 +376,12 @@ export default defineConfig(
     rules: {
       '@astryx/no-core-internal-import': [
         'error',
-        {allow: ['@astryxdesign/core/internal/calendar-system']},
+        {
+          allow: [
+            '@astryxdesign/core/internal/calendar-system',
+            '@astryxdesign/core/internal/shared-context',
+          ],
+        },
       ],
     },
   },

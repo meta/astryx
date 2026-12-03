@@ -763,7 +763,7 @@ describe('swizzle.copy — a name the package exports only as a type (spec:AST-1
   );
 });
 
-describe('swizzle.copy — a component that shares its folder with other components (spec:AST-110 FR1, FR2, FR3)', () => {
+describe("swizzle.copy — a component whose file sits directly in its integration's components folder (spec:AST-110 FR1, FR2, FR3)", () => {
   /** @type {string} */
   let project;
   const pkgSrc = () => path.join(project, 'node_modules/@test/flat/src');

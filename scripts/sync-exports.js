@@ -198,7 +198,7 @@ const STATIC_EXPORTS = {
 const DIRECTORY_MODULE_SUBPATH_EXPORTS = [
   'Markdown/plugins',
   'Markdown/plugin-renderer',
-  'Markdown/parser',
+  'Markdown/parser', 
 ];
 
 const UTIL_SUBPATH_DIRS = [
@@ -236,7 +236,7 @@ const FILE_MODULE_SUBPATH_EXPORTS = [
   'Markdown/remark',
   // Internal entries for Astryx's own packages: undocumented, outside the
   // public API, and allowed by lint only in Core and Lab, plus
-  // `internal/calendar-system` in Charts
+  // `internal/calendar-system` and `internal/shared-context` in Charts
   // (architecture:react-component-runtime INV13).
   'internal/indicatorPress.stylex',
   'internal/reorder',

@@ -318,9 +318,11 @@ export async function swizzleCopy(component, options = {}) {
   }
 
   const componentDir = owner.sourceDir;
-  // A component that shares its folder with other components is its one file:
-  // the modules beside it, the folder's index among them, are modules it
-  // imports, so the copy takes their public names from the package.
+  // A component whose file sits directly in its integration's components
+  // folder is that one file: the modules beside it, the folder's index among
+  // them, are modules it imports, so the copy takes their public names from
+  // the package. A component in a folder of its own, or in a family folder
+  // such as Lab's Chart/, keeps the whole folder.
   const componentFile = owner.sourceFile;
   /** @type {(file: string) => boolean} */
   const isComponentFile = componentFile
