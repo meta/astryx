@@ -94,9 +94,15 @@ interface TableInfinityOptions<T extends Record<string, unknown>> {
   columnCount: number;
   rowHeight: ItemSize;
   columnWidth: ItemSize;
-  /** The smallest height a `rowHeight` function gives a row. */
+  /**
+   * The smallest height a `rowHeight` function gives a row. A very large
+   * viewport raises it so the mounted cells fit the cell budget.
+   */
   minimumRowHeight?: number;
-  /** The smallest width a `columnWidth` function gives a column. */
+  /**
+   * The smallest width a `columnWidth` function gives a column. A very large
+   * viewport raises it so the mounted cells fit the cell budget.
+   */
   minimumColumnWidth?: number;
   /** Change it when the data behind the indices changes. */
   dataGeneration?: string | number;
