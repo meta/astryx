@@ -149,7 +149,10 @@ Consumer migration instructions belong in consumer docs and release notes.
   imported statically (`architecture:component-import-boundaries` INV11,
   DEC-6), and the Tooltip itself mounts only on the
   first hover, completed tap or focus, so until that first interaction a page of
-  clamped text mounts no closed tooltip layers.
+  clamped text mounts no closed tooltip layers. Implementation gap:
+  `Text/TruncationTooltip.tsx` still loads the Tooltip module on demand, once
+  text is truncated or after the first paint. The import becomes static in the
+  removal pull request.
 
 ## Accessibility contract
 

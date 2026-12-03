@@ -195,7 +195,10 @@ one pending load per module, caches a success, and resets after a failure.
   DropdownMenu are not checked against the allowlist; the "Must not reach"
   table below holds them.
   A crossing listed in the allowlist below passes, with its gzip cost
-  printed. A crossing not listed fails (DEC-3). A listed crossing that no
+  printed. A crossing not listed fails (DEC-3), except a crossing the system
+  model allows: a static import of the Tooltip path from Text, Heading,
+  Button, Link or TableHeaderCell, or Table's static cell context menu. INV10
+  holds that import's cost, and it passes without a row. A listed crossing that no
   longer occurs fails until its row is removed. The check also prints each
   entry's eager gzip size, base against head. Adding a row to the allowlist
   needs the owner's approval in this record.
@@ -299,7 +302,7 @@ an allowlist row does.
 
 ## Current-state impact
 
-- INV1, INV8 gap: Text's and Heading's imports reach the touch tap recognizer
+- INV8, INV10 gap: Text's and Heading's imports reach the touch tap recognizer
   through the truncation tooltip, 1.7 KB gzip each, on pages whose text never
   truncates. Button, IconButton, Link, and Table reach it the same way
   through Text.
@@ -329,9 +332,12 @@ an allowlist row does.
   a `React.lazy` component with no intent gate, so their import starts at
   render, server render and hydration included. Both stay as existing listed
   surfaces and are checked again after the tooltip path is slimmed.
+- INV2 gap: DropdownMenu preloads its touch sheet's action list on every
+  mount, pointer menus included, and `component:DropdownMenu` names no such
+  moment.
 - INV9 gap: the check does not fail on an `import()`, `React.lazy`, or
   module-loader call outside INV1's list. It still treats every module in
-  `Tooltip/` as a surface module, and the bundle and after-paint tests still
+  `Tooltip/` and `Layer/` as a surface module, and the bundle and after-paint tests still
   expect the deferred loads. The check and those tests change in the pull
   request that removes each deferred load.
 
@@ -404,6 +410,9 @@ The check fails on any crossing not in the allowlist. Each crossing that
 exists today is a row in the allowlist, and its row leaves when its fix
 lands; a row whose crossing no longer occurs fails (INV9). A new crossing
 cannot merge, and no change is blocked by a crossing already listed.
+
+Amended by DEC-6: the static Tooltip-path and cell-menu crossings that the
+system model allows pass without a row. INV10 holds their cost (INV9).
 
 Rejected: a warn-only check that starts failing per entry once its rows are gone, because a new crossing can merge while its entry only warns.
 Rejected: rules held by review alone, because a crossing shows only in the built import graph, not in the changed lines.

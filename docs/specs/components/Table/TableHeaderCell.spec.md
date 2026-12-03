@@ -137,7 +137,10 @@ Consumer migration instructions belong in consumer docs and release notes.
   keyboard focus. It measures nothing and mounts no tooltip at rest. Under
   `truncate`, the Tooltip module is imported statically
   (`architecture:component-import-boundaries` INV11, DEC-6), and a wrapping
-  header mounts no tooltip.
+  header mounts no tooltip. Implementation gap:
+  `Text/cutTextOnKeyboardFocus.tsx` still loads the cut-text measurement and
+  Tooltip module after the first paint. The import becomes static in the
+  removal pull request.
 
 ## Accessibility contract
 
