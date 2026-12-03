@@ -3,8 +3,8 @@
 
 /**
  * @file chrome-macos-stills.mjs
- * @input The dispatch's cell list (CELLS, JSON), a built Storybook, and the
- *   Playwright install of the checkout under test
+ * @input The dispatch's cell list (CELLS, JSON), a built Storybook and its
+ *   story index, and the Playwright install of the checkout under test
  * @output `cells`: the checked cells with their keys; `capture`: one PNG per
  *   cell from branded Chrome (Playwright's `chrome` channel), after the cell's
  *   scripted steps when it has them and only when its expectFocus target then
@@ -378,6 +378,26 @@ export function storyPath(cell) {
   return `/iframe.html?${query}`;
 }
 
+/** Resolves the dispatch ID against the stories in this Storybook build. */
+export function resolveStory(id, storyIds) {
+  if (storyIds.has(id)) return id;
+  // Storybook IDs can omit the word breaks in a component name.
+  const compact = value => {
+    const separator = value.indexOf('--');
+    return (
+      value.slice(0, separator).replaceAll('-', '') + value.slice(separator)
+    );
+  };
+  const requested = compact(id);
+  const matches = [...storyIds].filter(story => compact(story) === requested);
+  if (matches.length === 1) return matches[0];
+  throw new Error(
+    matches.length > 1
+      ? `Ambiguous Storybook story "${id}"; use an exact ID: ${matches.join(', ')}`
+      : `Storybook story "${id}" is not in this build's index.json`,
+  );
+}
+
 const TYPES = {
   '.html': 'text/html',
   '.js': 'text/javascript',
@@ -439,6 +459,12 @@ export function launchOptions() {
 
 /** Screenshots every cell from one built Storybook; returns per-cell results and the Chrome version. */
 async function capture({dist, cells, out}) {
+  const {entries} = JSON.parse(
+    fs.readFileSync(path.join(dist, 'index.json'), 'utf8'),
+  );
+  const storyIds = new Set(
+    Object.keys(entries).filter(id => entries[id].type === 'story'),
+  );
   const {chromium} = createRequire(path.join(process.cwd(), 'package.json'))(
     'playwright',
   );
@@ -449,12 +475,14 @@ async function capture({dist, cells, out}) {
   const results = [];
   try {
     for (const cell of cells) {
-      const page = await browser.newPage({
-        viewport: {width: cell.width, height: cell.height},
-        reducedMotion: 'reduce',
-      });
+      let page;
       try {
-        await page.goto(origin + storyPath(cell), {
+        const story = resolveStory(cell.story, storyIds);
+        page = await browser.newPage({
+          viewport: {width: cell.width, height: cell.height},
+          reducedMotion: 'reduce',
+        });
+        await page.goto(origin + storyPath({...cell, story}), {
           waitUntil: 'networkidle',
           timeout: 60_000,
         });
@@ -463,7 +491,11 @@ async function capture({dist, cells, out}) {
         if (cell.steps) await runSteps(page, cell);
         await settle(page, cell);
         await page.screenshot({path: path.join(out, `${cell.key}.png`)});
-        results.push({key: cell.key, result: 'captured'});
+        results.push({
+          key: cell.key,
+          result: 'captured',
+          ...(story !== cell.story && {story}),
+        });
       } catch (error) {
         results.push({
           key: cell.key,
@@ -471,7 +503,7 @@ async function capture({dist, cells, out}) {
           reason: String(error.message ?? error).split('\n')[0],
         });
       } finally {
-        await page.close();
+        await page?.close();
       }
     }
     return {chrome: browser.version(), results};
