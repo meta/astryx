@@ -41,6 +41,12 @@ export interface UseTruncationReturn {
   fullText: string;
 }
 
+// offsetWidth and offsetHeight round to whole pixels while the on-screen box
+// does not, so the two axis ratios of an unturned box can differ by up to
+// half a pixel on each axis: 2% for a 50 px box. A smaller difference is not
+// read as a turn.
+const AXIS_RATIO_TOLERANCE = 0.02;
+
 /**
  * Whether no box in the element's flat tree up to the root turns, skews,
  * flips or tilts it. A `rotate`, a `matrix3d()` or any unread value counts.
@@ -101,7 +107,8 @@ function measureTruncation(element: HTMLElement, maxLines: number): boolean {
       // content height decides. Unequal axis ratios or lines that run upward
       // show a turn no style walk reaches (a closed shadow root).
       return (
-        Math.abs(box.width / element.offsetWidth / scaleY - 1) > 0.02 ||
+        Math.abs(box.width / element.offsetWidth / scaleY - 1) >
+          AXIS_RATIO_TOLERANCE ||
         rects[0].top > rects[rects.length - 1].top ||
         !hasAxisAlignedFrame(element)
       );
