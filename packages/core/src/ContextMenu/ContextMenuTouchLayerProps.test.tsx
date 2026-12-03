@@ -8,7 +8,7 @@
  * @position Unit tests of packages/core/src/ContextMenu/ContextMenu.tsx
  */
 
-import {render, waitFor} from '@testing-library/react';
+import {fireEvent, render, waitFor} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {ContextMenu} from './ContextMenu';
 import {ContextMenuTouchLayer} from './ContextMenuTouchLayer';
@@ -41,11 +41,15 @@ describe('ContextMenu and its touch layer', () => {
 
   async function shownProp(presentation?: 'bottom-sheet') {
     stubCoarsePointer();
-    render(
+    const {getByText} = render(
       <ContextMenu items={[{label: 'Cut'}]} presentation={presentation}>
         <div>Hold me</div>
       </ContextMenu>,
     );
+    // A touch on the trigger loads the layer, as on a page.
+    fireEvent.touchStart(getByText('Hold me'), {
+      touches: [{identifier: 0, clientX: 1, clientY: 1}],
+    });
     await waitFor(() => {
       expect(ContextMenuTouchLayer).toHaveBeenCalled();
     });

@@ -4589,7 +4589,7 @@ describe('GestureHost.fingersDown', () => {
 });
 
 describe('a late begin: a finger that landed before its recognizer attached', () => {
-  it('begins the finger from its own touchstart at the host’s time now, so a hold counts from then', () => {
+  it('begins the finger at its own touchstart’s time, so a hold counts from that touch', () => {
     const {handle} = mount('<div id="handle"></div>');
     const press = new LongPressGestureRecognizer({minimumPressDuration: 500});
     const states: string[] = [];
@@ -4601,9 +4601,9 @@ describe('a late begin: a finger that landed before its recognizer attached', ()
     detachers.push(host.attach(handle, press));
     host.beginLateTouches(landed as TouchEvent);
     expect(press.numberOfTouches).toBe(1);
-    clock.runDue(799);
+    clock.runDue(499);
     expect(states).not.toContain('began');
-    clock.runDue(800);
+    clock.runDue(500);
     expect(states).toContain('began');
     touch('touchend', handle, [finger], [], 900);
     expect(press.numberOfTouches).toBe(0);
@@ -4661,9 +4661,9 @@ describe('a late begin: a finger that landed before its recognizer attached', ()
     detachers.push(host.attach(handle, press));
     host.beginLateTouches(landed as TouchEvent);
     expect(press.numberOfTouches).toBe(1);
-    clock.runDue(799);
+    clock.runDue(499);
     expect(states).not.toContain('began');
-    clock.runDue(800);
+    clock.runDue(500);
     expect(states).toContain('began');
     touch('touchend', handle, [finger], [], 900);
   });
@@ -4680,6 +4680,104 @@ describe('a late begin: a finger that landed before its recognizer attached', ()
     const [held] = press.trackedTouches;
     expect(host.pointerIdOf(held)).toBe(31);
     touch('touchend', handle, [finger], [], 900);
+  });
+
+  it('begins a late finger inside an open shadow root on what it landed on, which its touchstart named as it was dispatched', () => {
+    const {outer} = mount('<div id="outer"></div>');
+    const shadow = outer.attachShadow({mode: 'open'});
+    shadow.innerHTML = '<span id="inner">x</span>';
+    const inner = shadow.getElementById('inner') as HTMLElement;
+    const press = new LongPressGestureRecognizer({minimumPressDuration: 500});
+    const states: string[] = [];
+    press.addListener(recognizer => states.push(recognizer.state));
+    // At the document, a touch's target is the shadow host, as the event's.
+    // Once dispatched, the touchstart's composed path is empty.
+    const finger = {id: 1, x: 5, y: 5, target: outer};
+    const landed = touch('touchstart', inner, [finger], [finger], 0);
+    clock.time = 300;
+    detachers.push(host.attach(inner, press));
+    host.beginLateTouches(landed as TouchEvent, null, inner);
+    expect(press.numberOfTouches).toBe(1);
+    clock.runDue(500);
+    expect(states).toContain('began');
+    touch('touchend', inner, [finger], [], 900);
+  });
+
+  it('begins a late pen at its own pointerdown’s time, on what it landed on, and follows it to its lift', () => {
+    const {handle} = mount('<div id="handle"></div>');
+    const press = new LongPressGestureRecognizer({minimumPressDuration: 500});
+    const states: string[] = [];
+    press.addListener(recognizer => states.push(recognizer.state));
+    // Nothing on the page listens as the pen lands.
+    const landed = pointer('pointerdown', handle, {
+      id: 7,
+      pointerType: 'pen',
+      x: 10,
+      y: 10,
+      buttons: 1,
+      time: 0,
+    });
+    clock.time = 300;
+    detachers.push(host.attach(handle, press));
+    host.beginLatePointer(landed as PointerEvent, handle);
+    expect(press.numberOfTouches).toBe(1);
+    clock.runDue(499);
+    expect(states).not.toContain('began');
+    clock.runDue(500);
+    expect(states).toContain('began');
+    pointer('pointerup', handle, {
+      id: 7,
+      pointerType: 'pen',
+      x: 10,
+      y: 10,
+      time: 900,
+    });
+    expect(press.numberOfTouches).toBe(0);
+  });
+
+  it('begins no pen it already follows, and no mouse or finger, from a late pointerdown', () => {
+    const {handle} = mount('<div id="handle"></div>');
+    const press = new LongPressGestureRecognizer({minimumPressDuration: 500});
+    // Landed while nothing listened: a mouse's press, and a finger's pointer.
+    const mouse = pointer('pointerdown', handle, {
+      id: 2,
+      pointerType: 'mouse',
+      x: 10,
+      y: 10,
+      buttons: 1,
+      time: 0,
+    });
+    const fingerPointer = pointer('pointerdown', handle, {
+      id: 3,
+      pointerType: 'touch',
+      x: 10,
+      y: 10,
+      buttons: 1,
+      time: 0,
+    });
+    detachers.push(host.attach(handle, press));
+    host.beginLatePointer(mouse as PointerEvent, handle);
+    host.beginLatePointer(fingerPointer as PointerEvent, handle);
+    expect(press.numberOfTouches).toBe(0);
+    // A pen the host heard as it landed begins once.
+    const heard = pointer('pointerdown', handle, {
+      id: 7,
+      pointerType: 'pen',
+      x: 10,
+      y: 10,
+      buttons: 1,
+      time: 10,
+    });
+    expect(press.numberOfTouches).toBe(1);
+    host.beginLatePointer(heard as PointerEvent, handle);
+    expect(press.numberOfTouches).toBe(1);
+    pointer('pointerup', handle, {
+      id: 7,
+      pointerType: 'pen',
+      x: 10,
+      y: 10,
+      time: 50,
+    });
   });
 });
 

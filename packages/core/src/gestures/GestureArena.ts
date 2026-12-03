@@ -62,6 +62,7 @@ import type {
   TouchSample,
 } from './types';
 import {DEFAULT_ENVIRONMENT} from './types';
+import {internals} from './recognizerInternals';
 
 /**
  * A deadline's timer counts as late when it runs this long after it was due.
@@ -80,7 +81,6 @@ const LATE_INPUT_MS = 33;
  * three frames at 60 Hz.
  */
 const LATE_INPUT_WAIT_MS = 50;
-import {internals} from './recognizerInternals';
 
 export interface GestureClock {
   now(): number;
@@ -213,14 +213,6 @@ export class GestureArena {
   /** The current time on the event clock. */
   now(): number {
     return this.currentTime ?? Math.max(this.latestTime, this.clock.now());
-  }
-
-  /**
-   * The injected clock's own reading: when the page runs now. Behind a block,
-   * the event clock lags it.
-   */
-  pageTime(): number {
-    return this.clock.now();
   }
 
   /** Whether a recognizer owns this touch, so the browser must not pan or zoom it. */

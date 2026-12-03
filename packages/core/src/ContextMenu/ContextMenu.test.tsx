@@ -10,6 +10,7 @@
 
 import {Suspense, startTransition, use, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
+import {createRoot} from 'react-dom/client';
 import {
   describe,
   it,
@@ -35,7 +36,6 @@ import {ContextMenu} from './ContextMenu';
 import {
   __loadContextMenuTouchLayerForTest,
   __resetContextMenuTouchLayerForTest,
-  useContextMenuTouchLayer,
 } from './contextMenuTouchLoader';
 import {ContextMenuGroup} from './index';
 import {
@@ -58,8 +58,9 @@ import {contextMenu} from '../motion/uikit/contextMenu';
 // The touch sheet is loaded lazily; resolve its modules once up front, so
 // ContextMenu's own lazy sheet renders within the cases' waitFor.
 beforeAll(warmMenuBottomSheet, 20000);
-// The touch layer loads after first paint. These cases hold a finger once the
-// page has settled, so they load it up front; the before-load cases reset it.
+// The touch layer loads at the first touch on a trigger. These cases hold a
+// finger once it has loaded, so they load it up front; the before-load cases
+// reset it.
 beforeAll(__loadContextMenuTouchLayerForTest, 20000);
 
 function NestedDismissibleLayer({onDismiss}: {onDismiss: () => void}) {
@@ -885,6 +886,8 @@ function dispatchTouch(
   target: EventTarget,
   changed: Contact[],
   all: Contact[],
+  // An Apple Pencil's touches name themselves.
+  touchType?: 'stylus',
 ): Event {
   const event = new Event(type, {bubbles: true, cancelable: true});
   const toTouch = (contact: Contact) => ({
@@ -892,6 +895,7 @@ function dispatchTouch(
     clientX: contact.x,
     clientY: contact.y,
     target,
+    ...(touchType == null ? null : {touchType}),
   });
   Object.defineProperty(event, 'changedTouches', {value: changed.map(toTouch)});
   Object.defineProperty(event, 'touches', {value: all.map(toTouch)});
@@ -910,6 +914,44 @@ function finger(target: EventTarget, id = 1, x = 20, y = 20) {
       return dispatchTouch('touchmove', target, [contact], [contact]);
     },
     up: () => dispatchTouch('touchend', target, [contact], []),
+  };
+}
+
+function dispatchPointer(
+  type: 'pointerdown' | 'pointermove' | 'pointerup',
+  target: EventTarget,
+  pointerType: 'pen' | 'touch',
+  x: number,
+  y: number,
+): Event {
+  const event = new Event(type, {
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+  });
+  Object.defineProperties(event, {
+    pointerType: {value: pointerType},
+    pointerId: {value: pointerType === 'pen' ? 7 : 1},
+    isPrimary: {value: true},
+    button: {value: type === 'pointermove' ? -1 : 0},
+    buttons: {value: type === 'pointerup' ? 0 : 1},
+    ctrlKey: {value: false},
+    clientX: {value: x},
+    clientY: {value: y},
+    timeStamp: {value: performance.now()},
+  });
+  target.dispatchEvent(event);
+  return event;
+}
+
+/** A pen, by its pointer events. Its moves and lift reach `on`. */
+function pen(target: EventTarget, x = 20, y = 20) {
+  return {
+    down: () => dispatchPointer('pointerdown', target, 'pen', x, y),
+    moveTo: (nx: number, ny: number, on: EventTarget = target) =>
+      dispatchPointer('pointermove', on, 'pen', nx, ny),
+    up: (on: EventTarget = target) =>
+      dispatchPointer('pointerup', on, 'pen', x, y),
   };
 }
 
@@ -1028,8 +1070,8 @@ describe.each([
     });
 
     describe('before its touch layer loads', () => {
-      // The page's one load waits for a frame these cases never run, so each
-      // case loads the layer when it chooses.
+      // A finger's touch asks for the layer. No frame paints in these cases,
+      // so each case lets the layer load when it chooses.
       beforeEach(() => {
         __resetContextMenuTouchLayerForTest();
         vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
@@ -1043,14 +1085,18 @@ describe.each([
           await __loadContextMenuTouchLayerForTest();
         });
 
-      it('starts the hold of a finger that landed before the load once the layer loads', async () => {
+      it('loads the layer at a finger’s touch, and its menu shows 735 ms after that touch', async () => {
         const trigger = renderMenu();
         const press = finger(trigger);
         press.down();
-        advance(1000);
+        advance(300);
         expect(HTMLElement.prototype.showPopover).not.toHaveBeenCalled();
-        await loadLayer();
-        advance(contextMenu.press.menuDisplayMs - 1);
+        // The touch asked for the layer. Its module resolves here, with no
+        // frame painted.
+        await act(async () => {
+          await import('./ContextMenuTouchLayer');
+        });
+        advance(contextMenu.press.menuDisplayMs - 301);
         expect(HTMLElement.prototype.showPopover).not.toHaveBeenCalled();
         advance(1);
         expect(HTMLElement.prototype.showPopover).toHaveBeenCalledTimes(1);
@@ -1150,19 +1196,25 @@ describe.each([
         press.up();
       });
 
-      it('keeps the browser’s own long-press menu from opening it for a finger held through the load', async () => {
+      it('lets the browser’s own long-press menu open it while the layer loads, once: the layer that lands later opens nothing more', async () => {
         const trigger = renderMenu();
         const press = finger(trigger);
         press.down();
         advance(500);
-        const opened = fireEvent(
+        fireEvent(
           trigger,
-          new MouseEvent('contextmenu', {bubbles: true, cancelable: true}),
+          new MouseEvent('contextmenu', {
+            bubbles: true,
+            cancelable: true,
+            clientX: 20,
+            clientY: 20,
+          }),
         );
-        expect(opened).toBe(false);
-        expect(HTMLElement.prototype.showPopover).not.toHaveBeenCalled();
-        await loadLayer();
-        advance(contextMenu.press.menuDisplayMs);
+        expect(HTMLElement.prototype.showPopover).toHaveBeenCalledTimes(1);
+        await act(async () => {
+          await import('./ContextMenuTouchLayer');
+        });
+        advance(contextMenu.press.menuDisplayMs * 2);
         expect(HTMLElement.prototype.showPopover).toHaveBeenCalledTimes(1);
         press.up();
       });
@@ -1173,14 +1225,119 @@ describe.each([
         expect(HTMLElement.prototype.showPopover).toHaveBeenCalledTimes(1);
       });
 
-      it('schedules the load at the first ContextMenu under the touch model, for after a frame, and a finger does not start it', () => {
+      it('loads the layer at a pen’s press, and its menu shows 735 ms after that press', async () => {
         const trigger = renderMenu();
-        expect(window.requestAnimationFrame).toHaveBeenCalledTimes(1);
-        const press = finger(trigger);
+        const press = pen(trigger);
         press.down();
-        advance(1000);
+        advance(300);
+        await act(async () => {
+          await import('./ContextMenuTouchLayer');
+        });
+        advance(contextMenu.press.menuDisplayMs - 301);
+        expect(HTMLElement.prototype.showPopover).not.toHaveBeenCalled();
+        advance(1);
+        expect(HTMLElement.prototype.showPopover).toHaveBeenCalledTimes(1);
         press.up();
-        expect(window.requestAnimationFrame).toHaveBeenCalledTimes(1);
+      });
+
+      it('keeps an Apple Pencil’s hold through the load: its touch is the pen’s, and the menu shows 735 ms after the press', async () => {
+        const trigger = renderMenu();
+        const press = pen(trigger);
+        const pencil = {id: 9, x: 20, y: 20};
+        press.down();
+        dispatchTouch('touchstart', trigger, [pencil], [pencil], 'stylus');
+        advance(300);
+        await act(async () => {
+          await import('./ContextMenuTouchLayer');
+        });
+        advance(contextMenu.press.menuDisplayMs - 301);
+        expect(HTMLElement.prototype.showPopover).not.toHaveBeenCalled();
+        advance(1);
+        expect(HTMLElement.prototype.showPopover).toHaveBeenCalledTimes(1);
+        dispatchTouch('touchend', trigger, [pencil], [], 'stylus');
+        press.up();
+      });
+
+      it('opens nothing for a pen lifted before the load, wherever it lifts', async () => {
+        const trigger = renderMenu();
+        const press = pen(trigger);
+        press.down();
+        advance(200);
+        press.up(document.body);
+        await loadLayer();
+        advance(contextMenu.press.menuDisplayMs * 2);
+        expect(HTMLElement.prototype.showPopover).not.toHaveBeenCalled();
+      });
+
+      it('opens nothing for a pen that drifted past the tolerance before the load, wherever it moved', async () => {
+        const trigger = renderMenu();
+        const press = pen(trigger);
+        press.down();
+        advance(100);
+        press.moveTo(
+          20 + contextMenu.press.allowableMovement + 0.5,
+          20,
+          document.body,
+        );
+        press.moveTo(20, 20);
+        advance(400);
+        await loadLayer();
+        advance(contextMenu.press.menuDisplayMs * 2);
+        expect(HTMLElement.prototype.showPopover).not.toHaveBeenCalled();
+        press.up();
+      });
+
+      it('opens on the first press of content slotted into the trigger from another React root, 735 ms after it, and not for a lift before the load', async () => {
+        // React hears none of that content's events in the trigger's root.
+        const host = document.createElement('div');
+        const label = document.createElement('div');
+        label.textContent = 'Hold for actions';
+        host.append(label);
+        document.body.append(host);
+        const container = document.createElement('div');
+        host.attachShadow({mode: 'open'}).append(container);
+        const root = createRoot(container);
+        act(() => {
+          root.render(
+            <ContextMenu items={[{label: 'Item 1'}]}>
+              <div>
+                <slot />
+              </div>
+            </ContextMenu>,
+          );
+        });
+        try {
+          // A tap that lifts before the load opens nothing.
+          const tap = finger(label);
+          dispatchPointer('pointerdown', label, 'touch', 20, 20);
+          tap.down();
+          advance(100);
+          tap.up();
+          dispatchPointer('pointerup', label, 'touch', 20, 20);
+          // The held finger lands before the layer has loaded.
+          const held = finger(label, 2);
+          dispatchPointer('pointerdown', label, 'touch', 20, 20);
+          held.down();
+          advance(300);
+          await act(async () => {
+            await import('./ContextMenuTouchLayer');
+          });
+          advance(contextMenu.press.menuDisplayMs - 301);
+          expect(HTMLElement.prototype.showPopover).not.toHaveBeenCalled();
+          advance(1);
+          expect(HTMLElement.prototype.showPopover).toHaveBeenCalledTimes(1);
+          held.up();
+        } finally {
+          act(() => {
+            root.unmount();
+          });
+          host.remove();
+        }
+      });
+
+      it('asks for no frame or idle time as it mounts: a touch, not a paint, starts the load', () => {
+        renderMenu();
+        expect(window.requestAnimationFrame).not.toHaveBeenCalled();
       });
     });
 
@@ -2973,65 +3130,6 @@ describe('ContextMenu outside dismissal', () => {
         frameNow.mockRestore();
         vi.unstubAllGlobals();
         vi.useRealTimers();
-      }
-    });
-
-    it('schedules the touch layer’s load on the trigger’s own window', async () => {
-      __resetContextMenuTouchLayerForTest();
-      const view = secondDocument.defaultView as Window & typeof globalThis;
-      // The page paints no frame, as when its tab is hidden, while the
-      // second window paints.
-      const pageFrames = vi
-        .spyOn(window, 'requestAnimationFrame')
-        .mockImplementation(() => 0);
-      const frameFrames = vi.fn((callback: FrameRequestCallback) => {
-        callback(0);
-        return 1;
-      });
-      Object.defineProperty(view, 'requestAnimationFrame', {
-        value: frameFrames,
-        configurable: true,
-      });
-      const coarse = vi.fn().mockImplementation((query: string) => ({
-        matches: query === '(pointer: coarse)',
-        media: query,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      }));
-      vi.stubGlobal('matchMedia', coarse);
-      Object.defineProperty(view, 'matchMedia', {
-        value: coarse,
-        configurable: true,
-      });
-      // Reads the page's one touch layer, as every ContextMenu does.
-      function LayerProbe() {
-        const {layer} = useContextMenuTouchLayer(true);
-        return (
-          <output data-testid="probe">
-            {layer == null ? 'waiting' : 'loaded'}
-          </output>
-        );
-      }
-      try {
-        render(
-          <>
-            <LayerProbe />
-            {createPortal(
-              <ContextMenu items={[{label: 'Cut'}]} data-testid="ctx">
-                <div>Long-press me</div>
-              </ContextMenu>,
-              secondDocument.body,
-            )}
-          </>,
-        );
-        expect(frameFrames).toHaveBeenCalled();
-        await vi.waitFor(() => {
-          expect(screen.getByTestId('probe')).toHaveTextContent('loaded');
-        });
-      } finally {
-        pageFrames.mockRestore();
-        vi.unstubAllGlobals();
-        await __loadContextMenuTouchLayerForTest();
       }
     });
   });
