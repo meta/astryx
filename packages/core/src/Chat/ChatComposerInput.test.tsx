@@ -735,6 +735,114 @@ describe('ChatComposerInput', () => {
       expect(onSubmit).toHaveBeenCalledWith('Hello\u00a0@c');
     });
 
+    it('keeps the typed draft when a lagging parent re-applies an older emitted value', () => {
+      const onChange = vi.fn();
+      const view = (value: string) => (
+        <ChatComposerInput
+          value={value}
+          triggers={[mentionTrigger]}
+          onChange={onChange}
+        />
+      );
+      const {rerender} = render(view(''));
+      const editor = screen.getByRole('combobox');
+      editor.focus();
+      // The user types `@cindy`, then ` x`: two emissions.
+      editor.textContent = '@cindy';
+      fireEvent.input(editor);
+      editor.textContent = '@cindy x';
+      fireEvent.input(editor);
+      expect(onChange).toHaveBeenLastCalledWith('@cindy x');
+      const textNodeBefore = editor.firstChild;
+
+      // The parent's state lags: it commits the older emission last.
+      rerender(view('@cindy'));
+
+      expect(editor.firstChild).toBe(textNodeBefore);
+      expect(editor.textContent).toBe('@cindy x');
+      expect(editor.querySelectorAll('[data-astryx-token]')).toHaveLength(0);
+    });
+
+    it('keeps the next message when a parent commits the clear after a send late', async () => {
+      const user = userEvent.setup();
+      const view = (value: string) => (
+        <ChatComposerInput
+          value={value}
+          onChange={() => {}}
+          onSubmit={() => {}}
+        />
+      );
+      const {rerender} = render(view('hi'));
+      const editor = screen.getByRole('textbox');
+      await user.click(editor);
+      await user.keyboard('{Enter}');
+      expect(editor.textContent).toBe('');
+      // The user starts the next message before the parent commits the clear.
+      editor.textContent = 'n';
+      fireEvent.input(editor);
+
+      rerender(view(''));
+
+      expect(editor.textContent).toBe('n');
+    });
+
+    it('keeps the draft when the first emission equals the value the parent already holds', () => {
+      const view = (value: string) => (
+        <ChatComposerInput value={value} onChange={() => {}} />
+      );
+      const {rerender} = render(view(''));
+      const editor = screen.getByRole('textbox');
+      editor.focus();
+      // Whitespace alone emits '', the value the parent already holds.
+      for (const typed of [' ', ' a', ' ab']) {
+        editor.textContent = typed;
+        fireEvent.input(editor);
+      }
+
+      rerender(view(' a'));
+
+      expect(editor.textContent).toBe(' ab');
+    });
+
+    it('applies an empty value the parent sets after it skipped the emissions, even one the user once emptied to', () => {
+      // A parent that commits only some emissions switches threads.
+      const view = (value: string) => (
+        <ChatComposerInput value={value} onChange={() => {}} />
+      );
+      const {rerender} = render(view('hello'));
+      const editor = screen.getByRole('textbox');
+      editor.focus();
+      for (const typed of ['hello!', '', 'half a draft']) {
+        editor.textContent = typed;
+        fireEvent.input(editor);
+      }
+
+      rerender(view(''));
+
+      expect(editor.textContent).toBe('');
+    });
+
+    it('still restores a new value the parent sets after the user typed', () => {
+      const view = (value: string) => (
+        <ChatComposerInput
+          value={value}
+          triggers={[mentionTrigger]}
+          onChange={() => {}}
+        />
+      );
+      const {rerender} = render(view(''));
+      const editor = screen.getByRole('combobox');
+      editor.focus();
+      editor.textContent = 'draft';
+      fireEvent.input(editor);
+
+      // A value this input never emitted is the parent's own.
+      rerender(view('Hi @cindy'));
+
+      expect(editor.textContent).toBe('Hi Cindy Zhang');
+      expect(editor.querySelectorAll('[data-astryx-token]')).toHaveLength(1);
+    });
+
     it('lets a user select, send, recall, and resend a mention', async () => {
       const user = userEvent.setup();
       const onSubmit = vi.fn();

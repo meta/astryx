@@ -344,6 +344,8 @@ const SLOT_HELPERS = {
   createSharedContext: 'context/',
   sharedForReact: 'react/',
   createLayerScopedContext: 'context/',
+  chartsKey: 'charts/',
+  chartsSlot: 'charts/',
 };
 /** Files that define a slot helper, where the name is the caller's parameter. */
 const HELPER_FILES = new Set([
@@ -351,6 +353,7 @@ const HELPER_FILES = new Set([
   'packages/core/src/utils/sharedContext.ts',
   'packages/core/src/utils/sharedForReact.ts',
   'packages/core/src/Layer/layerScopedContext.tsx',
+  'packages/charts/src/sharedSlot.ts',
 ]);
 
 /**
@@ -366,7 +369,9 @@ export function sharedSlots() {
     if (HELPER_FILES.has(file)) continue;
     const code = fs.readFileSync(path.join(REPO, file), 'utf8');
     if (
-      !/\b(?:shared[A-Z]\w*|create(?:Shared|LayerScoped)Context)\b/.test(code)
+      !/\b(?:shared[A-Z]\w*|create(?:Shared|LayerScoped)Context|charts(?:Key|Slot))\b/.test(
+        code,
+      )
     ) {
       continue;
     }
