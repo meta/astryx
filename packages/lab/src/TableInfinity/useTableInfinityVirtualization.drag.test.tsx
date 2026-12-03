@@ -181,6 +181,68 @@ describe('Table Infinity thumb drags', () => {
     expect(mountedRows()).toBe(FULL_ROWS);
   });
 
+  it('rests each thumb on its own clock while the other thumb keeps moving', () => {
+    render(<Fixture />);
+    const rows = thumb('Scroll rows');
+    const columns = thumb('Scroll columns');
+    fireEvent.pointerDown(rows, {button: 0, pointerId: 1, clientY: 0});
+    fireEvent.pointerMove(rows, {pointerId: 1, clientY: 37});
+    fireEvent.pointerDown(columns, {button: 0, pointerId: 2, clientX: 0});
+    frame();
+    expect(mountedRows()).toBeLessThanOrEqual(VISIBLE_ROWS + 1);
+    // The column thumb keeps jumping each frame; the row thumb rests.
+    for (let step = 1; step <= 8; step++) {
+      fireEvent.pointerMove(columns, {pointerId: 2, clientX: step * 61});
+      frame();
+    }
+    expect(mountedRows()).toBeGreaterThanOrEqual(FULL_ROWS_INSIDE);
+    expect(mountedColumns()).toBeLessThanOrEqual(5);
+  });
+
+  it('brings the row overscan back on release while the column thumb keeps moving', () => {
+    render(<Fixture />);
+    const rows = thumb('Scroll rows');
+    const columns = thumb('Scroll columns');
+    fireEvent.pointerDown(rows, {button: 0, pointerId: 1, clientY: 0});
+    fireEvent.pointerDown(columns, {button: 0, pointerId: 2, clientX: 0});
+    fireEvent.pointerMove(rows, {pointerId: 1, clientY: 37});
+    frame();
+    expect(mountedRows()).toBeLessThanOrEqual(VISIBLE_ROWS + 1);
+    fireEvent.lostPointerCapture(rows, {pointerId: 1});
+    fireEvent.pointerMove(columns, {pointerId: 2, clientX: 61});
+    frame();
+    fireEvent.pointerMove(columns, {pointerId: 2, clientX: 122});
+    frame();
+    expect(mountedRows()).toBeGreaterThanOrEqual(FULL_ROWS_INSIDE);
+  });
+
+  it('mounts the full row window for a wheel move after a jump while the thumb is held', () => {
+    render(<Fixture />);
+    const rows = thumb('Scroll rows');
+    fireEvent.pointerDown(rows, {button: 0, pointerId: 1, clientY: 0});
+    fireEvent.pointerMove(rows, {pointerId: 1, clientY: 37});
+    frame();
+    expect(mountedRows()).toBeLessThanOrEqual(VISIBLE_ROWS + 1);
+    // One pixel keeps every visible row inside the visible-only window.
+    fireEvent.wheel(screen.getByRole('group', {name: 'Table viewport'}), {
+      deltaY: 1,
+    });
+    frame();
+    expect(mountedRows()).toBeGreaterThanOrEqual(FULL_ROWS_INSIDE);
+  });
+
+  it('keeps the visible-only rows when a horizontal wheel move arrives in the jump frame', () => {
+    render(<Fixture />);
+    const rows = thumb('Scroll rows');
+    fireEvent.pointerDown(rows, {button: 0, pointerId: 1, clientY: 0});
+    fireEvent.pointerMove(rows, {pointerId: 1, clientY: 37});
+    fireEvent.wheel(screen.getByRole('group', {name: 'Table viewport'}), {
+      deltaX: 20,
+    });
+    frame();
+    expect(mountedRows()).toBeLessThanOrEqual(VISIBLE_ROWS + 1);
+  });
+
   it('mounts only the visible rows on a row-thumb jump while the column thumb is also held', () => {
     render(<Fixture />);
     const columns = thumb('Scroll columns');

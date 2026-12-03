@@ -52,10 +52,13 @@ function keepsWindow(
 }
 type Axis = keyof Axes<unknown>;
 
-// A dragged thumb's overscan returns once it rests for both: pointer moves can
-// come less often than frames, and frames can come late on a busy page.
+// A held thumb rests after both. Pointer moves can come less often than frames.
+// Frames can come late on a busy page.
 const DRAG_REST_MS = 100;
 const DRAG_REST_FRAMES = 3;
+
+/** What moved each axis since the last commit. */
+type Move = 'drag' | 'other' | null;
 
 const origin: Axes<ScrollPosition> = {
   row: INITIAL_POSITION,
@@ -97,11 +100,12 @@ export function useTableInfinityScroll(
   const readInlineSign = useCallback(() => inlineSign.current, []);
 
   // A thumb drag move that leaves the mounted window behind mounts only the
-  // visible items on its axis; the overscan returns at rest.
+  // visible items on its axis; the overscan returns at rest. Each axis keeps
+  // its own thumb, move and rest clock.
   const heldThumbs = useRef<Axes<boolean>>({row: false, column: false});
-  const dragMoves = useRef<Axes<boolean>>({row: false, column: false});
-  const dragMovedAt = useRef(0);
-  const dragStillFrames = useRef(0);
+  const moves = useRef<Axes<Move>>({row: null, column: null});
+  const dragMovedAt = useRef<Axes<number>>({row: 0, column: 0});
+  const stillFrames = useRef<Axes<number>>({row: 0, column: 0});
   const isPartial = useRef<Axes<boolean>>({row: false, column: false});
   const fillFrame = useRef<number | null>(null);
 
@@ -110,7 +114,9 @@ export function useTableInfinityScroll(
       const geometry = axes[axis];
       const target = position.current[axis];
       const current = mounted.current[axis];
-      if (isFilling && isPartial.current[axis]) {
+      const move = moves.current[axis];
+      // Any other input on a visible-only axis brings its overscan back.
+      if (isPartial.current[axis] && (isFilling || move === 'other')) {
         isPartial.current[axis] = false;
         return readScrollWindow(geometry, target);
       }
@@ -118,21 +124,20 @@ export function useTableInfinityScroll(
         return current;
       }
       const full = readScrollWindow(geometry, target);
-      // A window that shares items with the mounted one keeps the full window.
-      isPartial.current[axis] =
-        dragMoves.current[axis] && !overlaps(full, current);
+      // Overscan already absorbs a move that shares items with the mounted window.
+      isPartial.current[axis] = move === 'drag' && !overlaps(full, current);
       return isPartial.current[axis] ? visibleWindow(geometry, target) : full;
     },
     [axes],
   );
 
   const commit = useCallback(
-    (isFilling = false) => {
+    (filling: Axes<boolean> = {row: false, column: false}) => {
       const target = position.current;
       const previousRange = mounted.current;
-      let row = planAxis('row', isFilling);
-      let column = planAxis('column', isFilling);
-      dragMoves.current = {row: false, column: false};
+      let row = planAxis('row', filling.row);
+      let column = planAxis('column', filling.column);
+      moves.current = {row: null, column: null};
       if (
         row.start === previousRange.row.start &&
         row.end === previousRange.row.end
@@ -158,19 +163,27 @@ export function useTableInfinityScroll(
       ) {
         fillFrame.current = requestAnimationFrame(function fillAtRest() {
           fillFrame.current = null;
-          const stillFrames = ++dragStillFrames.current;
-          const isHeld =
-            (isPartial.current.row && heldThumbs.current.row) ||
-            (isPartial.current.column && heldThumbs.current.column);
+          const isRested = (axis: Axis) => {
+            const frames = ++stillFrames.current[axis];
+            return (
+              !heldThumbs.current[axis] ||
+              (Date.now() - dragMovedAt.current[axis] >= DRAG_REST_MS &&
+                frames >= DRAG_REST_FRAMES)
+            );
+          };
+          const filling = {
+            row: isPartial.current.row && isRested('row'),
+            column: isPartial.current.column && isRested('column'),
+          };
+          if (filling.row || filling.column) {
+            commitLatest.current(filling);
+          }
           if (
-            isHeld &&
-            (Date.now() - dragMovedAt.current < DRAG_REST_MS ||
-              stillFrames < DRAG_REST_FRAMES)
+            (isPartial.current.row || isPartial.current.column) &&
+            fillFrame.current === null
           ) {
             fillFrame.current = requestAnimationFrame(fillAtRest);
-            return;
           }
-          commitLatest.current(true);
         });
       }
     },
@@ -258,11 +271,15 @@ export function useTableInfinityScroll(
   );
   const navigate = useCallback(
     (next: Axes<ScrollPosition>) => {
+      const previous = position.current;
       if (!setPosition(next)) {
         return false;
       }
-      // Any other input in the frame mounts full windows.
-      dragMoves.current = {row: false, column: false};
+      for (const axis of ['row', 'column'] as const) {
+        if (!equal(previous[axis], next[axis])) {
+          moves.current[axis] = 'other';
+        }
+      }
       return true;
     },
     [setPosition],
@@ -270,8 +287,8 @@ export function useTableInfinityScroll(
 
   const startDrag = useCallback((axis: Axis) => {
     heldThumbs.current[axis] = true;
-    dragMovedAt.current = Date.now();
-    dragStillFrames.current = 0;
+    dragMovedAt.current[axis] = Date.now();
+    stillFrames.current[axis] = 0;
   }, []);
   const endDrag = useCallback((axis: Axis) => {
     heldThumbs.current[axis] = false;
@@ -287,9 +304,9 @@ export function useTableInfinityScroll(
         return false;
       }
       // Only a move of a held thumb mounts the visible-only window.
-      dragMoves.current[axis] = heldThumbs.current[axis];
-      dragMovedAt.current = Date.now();
-      dragStillFrames.current = 0;
+      moves.current[axis] = heldThumbs.current[axis] ? 'drag' : 'other';
+      dragMovedAt.current[axis] = Date.now();
+      stillFrames.current[axis] = 0;
       return true;
     },
     [setPosition],
