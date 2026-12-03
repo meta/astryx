@@ -408,7 +408,7 @@ const RUNNERS = {
     sites: ['importDocModule', 'importNativeModule ×3', 'importTemplateModule'],
   },
   'foundation/pictures/pictures.mjs': {
-    runs: "the picture process for a Playwright the project has installed, or a Chrome found on the machine, for the theme editor's pictures (--png) and an export's (--pictures), and a require at the project's folder to find that Playwright",
+    runs: "the picture process for a Playwright the project has installed, or a Chrome found on the machine, for an export's pictures (--pictures), and a require at the project's folder to find that Playwright",
     sites: ['child_process.spawn', 'createRequire'],
   },
   'foundation/render/page-worker.mjs': {
@@ -434,11 +434,11 @@ const RUNNERS = {
     sites: ['g[<computed>] ×4'],
   },
   'foundation/render/picture-chrome.mjs': {
-    runs: 'a Chrome found on the machine, over its DevTools pipe, to picture a preview only with --png',
+    runs: 'a Chrome found on the machine, over its DevTools pipe, to picture a page only with --pictures',
     sites: ['child_process.spawn'],
   },
   'foundation/render/picture-playwright.mjs': {
-    runs: 'the Playwright the project has installed, in its own process, to picture a preview only with --png',
+    runs: 'the Playwright the project has installed, in its own process, to picture a page only with --pictures',
     sites: ['import(<computed>)'],
   },
   'foundation/render/render-page.mjs': {

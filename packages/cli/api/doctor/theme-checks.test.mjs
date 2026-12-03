@@ -1387,6 +1387,47 @@ describe('app-theme doctor checks', () => {
     expect(broken.fix).not.toMatch(/theme add (?!ocean\b)/);
   });
 
+  it('check 5 rebuilds a copy an earlier theme editor wrote from its working theme, with a fix that works', async () => {
+    const {dir} = await fixture();
+    await themeEject('ocean', {cwd: dir, package: '@acme/themes'});
+    const localDir = path.join(dir, 'src/themes/ocean');
+    const sourceFile = path.join(localDir, 'oceanTheme.ts');
+    fs.writeFileSync(
+      sourceFile,
+      "const oceanTheme = {name: 'ocean', tokens: {'--color-bg': '#000'}};\nexport {oceanTheme};\nexport default oceanTheme;\n",
+    );
+    await themeBuild(sourceFile, {}, {cwd: dir});
+    await themeAdd('ocean', {cwd: dir, import: true});
+    // The copy re-exports its built module, as the editor wrote it, and the
+    // editor's working theme is still in themes/ocean/.
+    fs.writeFileSync(
+      sourceFile,
+      "// Written by `astryx experimental theme editor show ocean` after every build of themes/ocean/; do not edit it here.\nexport {oceanTheme, default} from './ocean.js';\n",
+    );
+    write(
+      path.join(dir, 'themes/ocean/ocean.theme.ts'),
+      "export const oceanTheme = {name: 'ocean', tokens: {'--color-bg': '#012'}};\nexport default oceanTheme;\n",
+    );
+    fs.rmSync(path.join(localDir, 'ocean.js'));
+    const owners = check(await checkAppThemes(dir), 'theme-owners');
+    expect(owners.status).toBe('fail');
+    expect(owners.fix).toMatch(
+      / theme build themes\/ocean\/ocean\.theme\.ts --out src\/themes\/ocean\/ocean\.css; .* theme add ocean$/,
+    );
+    expect(owners.fix).not.toMatch(/experimental/);
+    // The fix works: the build writes the module the copy re-exports.
+    await themeBuild(
+      'themes/ocean/ocean.theme.ts',
+      {out: 'src/themes/ocean/ocean.css'},
+      {cwd: dir},
+    );
+    expect(fs.existsSync(path.join(localDir, 'ocean.js'))).toBe(true);
+    await themeAdd('ocean', {cwd: dir, import: true});
+    expect(check(await checkAppThemes(dir), 'theme-owners').status).toBe(
+      'pass',
+    );
+  });
+
   it('check 5 leaves a local theme that sets a private var to the private-variables check', async () => {
     const {dir} = await fixture();
     await themeEject('ocean', {cwd: dir, package: '@acme/themes'});

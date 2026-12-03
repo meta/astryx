@@ -11,6 +11,8 @@ describe('generated agent docs app-theme workflow', () => {
     expect(result).toContain('never :root overrides');
     expect(result).toContain('theme add <slug>');
     expect(result).toContain('theme eject <slug>');
+    // Extending a theme comes before forking it (AST-050 FR13).
+    expect(result).toContain('extend an imported theme to customize it');
     expect(result).not.toContain('theme add <slug> --import');
     expect(result).not.toMatch(/experimental theme/);
   });

@@ -158,7 +158,33 @@ function refreshThemeCommand(projectDir, run, available, slug, owner) {
   const source = theme
     ? relative(projectDir, path.join(theme.sourceDir, theme.entry))
     : projectPath(path.join(owner, slug, `${themeIdentifier(slug)}Theme.ts`));
-  return `${run} theme build ${source}; ${run} theme add ${slug}`;
+  return (
+    editorCopyRebuild(projectDir, run, source, slug) ??
+    `${run} theme build ${source}; ${run} theme add ${slug}`
+  );
+}
+
+/**
+ * The fix for a local theme copy that an earlier CLI's theme editor wrote:
+ * the copy re-exports the module its build of `themes/<slug>/` made, so that
+ * theme source rebuilds the module into the copy's folder. Null for any
+ * other theme, or when that theme source is gone.
+ * @param {string} projectDir
+ * @param {string} run
+ * @param {string} source the copy's entry, project-relative
+ * @param {string} slug
+ * @returns {string | null}
+ */
+function editorCopyRebuild(projectDir, run, source, slug) {
+  const working = projectPath(path.join('themes', slug, `${slug}.theme.ts`));
+  if (
+    fileMark(readTextFileIfExists(path.join(projectDir, source)) ?? '')
+      ?.kind !== 'editor' ||
+    readTextFileIfExists(path.join(projectDir, working)) == null
+  )
+    return null;
+  const out = projectPath(path.join(path.dirname(source), `${slug}.css`));
+  return `${run} theme build ${working} --out ${out}; ${run} theme add ${slug}`;
 }
 
 /** @param {unknown} value @param {(node: any) => void} visit */
@@ -242,7 +268,7 @@ export function moduleSpecifiers(source, options = {}) {
 
 /**
  * Whether the file's leading comment says the CLI generated it: a theme
- * build's output.
+ * build's output, or a file an earlier CLI's theme editor wrote.
  * @param {string} source
  */
 function generatedThemeFile(source) {
@@ -372,8 +398,9 @@ function themeImportPairEvidence(root, generatedModule, themes) {
     } catch {
       continue;
     }
-    // A file the CLI generates (a theme build) only extends another theme's
-    // module, never renders it. The app's theme module stays checked.
+    // A file the CLI generates (a theme build, or the files an earlier
+    // CLI's theme editor wrote) only extends another theme's module, never
+    // renders it. The app's theme module stays checked.
     if (file !== generatedModule && generatedThemeFile(source)) continue;
     const candidates = themes.filter(theme =>
       source.includes(
@@ -912,8 +939,9 @@ export async function themeImportWiring(cwd) {
     } catch {
       continue;
     }
-    // A file the CLI generates (a theme build) imports its base to extend
-    // it, never to render it: it wires nothing.
+    // A file the CLI generates (a theme build, or the files an earlier
+    // CLI's theme editor wrote) imports its base to extend it, never to
+    // render it: it wires nothing.
     if (generatedThemeFile(source)) continue;
     const shown = relative(projectDir, file);
     for (const entry of providers.values()) {
@@ -1536,15 +1564,23 @@ export async function checkAppThemes(cwd) {
         )?.[0];
         if (!named)
           return 'Fix or move what the message names, then run doctor again.';
-        // A theme another command generates: that command writes it again
-        // (its fix is no `theme build`).
+        // A copy an earlier theme editor wrote is rebuilt from its working
+        // theme; any other broken folder is fixed by hand first.
         const owner = String(state.themes[named]);
-        const fix = isLocalThemeOwner(owner)
-          ? refreshThemeCommand(state.projectDir, run, [], named, owner)
+        const rebuild = isLocalThemeOwner(owner)
+          ? editorCopyRebuild(
+              state.projectDir,
+              run,
+              projectPath(
+                path.join(owner, named, `${themeIdentifier(named)}Theme.ts`),
+              ),
+              named,
+            )
           : null;
-        return fix && !fix.includes(' theme build ')
-          ? fix
-          : `Fix or move what the message names, then run ${run} theme add ${named}`;
+        return (
+          rebuild ??
+          `Fix or move what the message names, then run ${run} theme add ${named}`
+        );
       })(),
     });
   } else if (resolutionProblems.length > 0) {
