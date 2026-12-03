@@ -18,9 +18,8 @@
 import {
   lazy,
   Suspense,
-  useEffect,
+  useReducer,
   useRef,
-  useState,
   type ComponentProps,
   type ComponentType,
   type ReactNode,
@@ -73,20 +72,10 @@ function warnMenuUnavailable(error: unknown): void {
   );
 }
 
-/** Starts the load for an early invocation. */
-function preloadTableContextMenu(): void {
-  loadTableContextMenu().catch(warnMenuUnavailable);
-}
-
-type LazyMenuProps = ComponentProps<typeof TableContextMenuForTrigger> & {
-  onUnavailable: () => void;
-};
+type LazyMenuProps = ComponentProps<typeof TableContextMenuForTrigger>;
 
 /** Renders in place of the menu when it failed to load. */
-function MenuUnavailable({onUnavailable}: LazyMenuProps): ReactNode {
-  // Syncs the cell with the failed load: it drops its held invocation and
-  // stops holding, so the browser's own menu returns.
-  useEffect(onUnavailable, [onUnavailable]);
+function MenuUnavailable(): ReactNode {
   return null;
 }
 
@@ -234,13 +223,25 @@ function CellTrigger({
   const anchorRef = useRef<HTMLSpanElement>(null);
   const handlersRef = useRef<ContextMenuTriggerHandlers | null>(null);
   const heldTouchRef = useRef<HeldTouch | null>(null);
-  // True after this cell's menu failed to load, until a later load succeeds.
-  const [isMenuUnavailable, setMenuUnavailable] = useState(false);
+  // The menu this render shows. A failed load replaces the shared lazy, so
+  // a cell whose menu differs from it shows the failed one.
+  const Menu = LazyTableContextMenu;
+  const isMenuUnavailable = () =>
+    handlersRef.current == null && Menu !== LazyTableContextMenu;
+  // Renders the cell again, so it shows the shared lazy that replaced its
+  // failed one.
+  const [, showLatestMenu] = useReducer((count: number) => count + 1, 0);
   const retryMenu = () => {
-    loadTableContextMenu().then(
-      () => setMenuUnavailable(false),
-      warnMenuUnavailable,
-    );
+    loadTableContextMenu().then(showLatestMenu, warnMenuUnavailable);
+  };
+  // Starts the load for an early invocation. A failed load drops this cell's
+  // held touch and invocation, so no later menu opens for them.
+  const preloadMenu = () => {
+    loadTableContextMenu().catch((error: unknown) => {
+      warnMenuUnavailable(error);
+      heldTouchRef.current = null;
+      dropHeldInvocation(triggerRef);
+    });
   };
 
   const triggerHandle = useRef<ContextMenuExternalTrigger>({
@@ -280,19 +281,16 @@ function CellTrigger({
   // The menu reads the last input type when it opens. The cell starts
   // tracking here, so the tracker records a press before the menu mounts.
   const {ref: modalityRef} = useInteractionModalityTracking();
-  const mergedTriggerRef = useMergedRefs(triggerRef, modalityRef);
-
-  // Syncs the shared hold with this cell's lifetime: a cell that unmounts
-  // before its menu loads drops its own hold, and keeps another cell's.
-  useEffect(() => () => dropHeldInvocation(triggerRef), []);
-
-  // A failed load drops this cell's held touch and invocation, so no later
-  // menu opens for them.
-  const onMenuUnavailable = useRef(() => {
-    heldTouchRef.current = null;
-    dropHeldInvocation(triggerRef);
-    setMenuUnavailable(true);
-  }).current;
+  // A cell whose trigger detaches before its menu loads drops its own hold,
+  // and keeps another cell's.
+  const dropHoldOnDetach = useRef((node: HTMLElement | null) =>
+    node == null ? undefined : () => dropHeldInvocation(triggerRef),
+  ).current;
+  const mergedTriggerRef = useMergedRefs(
+    triggerRef,
+    modalityRef,
+    dropHoldOnDetach,
+  );
 
   // Before the menu attaches, a touch only starts the load and is held.
   const holdTouch = (
@@ -314,13 +312,14 @@ function CellTrigger({
             handlers.onContextMenu(event);
             return;
           }
-          if (isMenuUnavailable) {
-            retryMenu();
+          if (isMenuUnavailable()) {
             // Another cell may have loaded the menu since this cell's load
             // failed. Then this invocation waits for this cell's menu.
             if (tableContextMenu.loaded() == null) {
+              retryMenu();
               return;
             }
+            showLatestMenu();
           }
           // Hold the invocation until the menu loads. Then the browser's own
           // menu does not open.
@@ -334,7 +333,7 @@ function CellTrigger({
               anchorRef.current,
             ),
           });
-          preloadTableContextMenu();
+          preloadMenu();
         }}
         onTouchStart={event => {
           const handlers = handlersRef.current;
@@ -342,14 +341,15 @@ function CellTrigger({
             handlers.onTouchStart(event);
             return;
           }
-          if (isMenuUnavailable) {
-            retryMenu();
+          if (isMenuUnavailable()) {
             if (tableContextMenu.loaded() == null) {
+              retryMenu();
               return;
             }
+            showLatestMenu();
           }
           holdTouch('start', event);
-          preloadTableContextMenu();
+          preloadMenu();
         }}
         onTouchMove={event => {
           const handlers = handlersRef.current;
@@ -377,13 +377,9 @@ function CellTrigger({
         }}>
         {children}
       </ContextMenuTrigger>
-      {isHydrating || isMenuUnavailable ? null : (
+      {isHydrating ? null : (
         <Suspense fallback={null}>
-          <LazyTableContextMenu
-            actions={actions}
-            trigger={triggerHandle}
-            onUnavailable={onMenuUnavailable}
-          />
+          <Menu actions={actions} trigger={triggerHandle} />
         </Suspense>
       )}
     </>
