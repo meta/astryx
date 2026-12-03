@@ -198,6 +198,85 @@ describe('useTruncation', () => {
     });
   });
 
+  describe('multi-line measurement', () => {
+    function ClampProbe() {
+      const truncation = useTruncation({maxLines: 2});
+      return (
+        <>
+          <span ref={truncation.ref}>clamped text</span>
+          <output data-testid="truncated">
+            {String(truncation.isTruncated)}
+          </output>
+        </>
+      );
+    }
+
+    const rect = (top: number, height: number) =>
+      ({
+        top,
+        height,
+        bottom: top + height,
+        left: 0,
+        right: 80,
+        width: 80,
+      }) as DOMRect;
+
+    // Two 20 px lines in a 40 px clamp box, as a browser lays them out. The
+    // padded link's box reaches 4 px past each edge of its line, so the
+    // bounding box of the content is 45 px tall.
+    function stubLines(lineRects: DOMRect[], boundingHeight: number) {
+      const box = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue(rect(0, 40));
+      const clientHeight = vi
+        .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+        .mockReturnValue(40);
+      const offsetHeight = vi
+        .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+        .mockReturnValue(40);
+      const proto = Range.prototype as Range & {
+        getClientRects?: () => DOMRectList;
+        getBoundingClientRect?: () => DOMRect;
+      };
+      const originalRects = proto.getClientRects;
+      const originalBox = proto.getBoundingClientRect;
+      proto.getClientRects = () => lineRects as unknown as DOMRectList;
+      proto.getBoundingClientRect = () => rect(-2, boundingHeight);
+      return () => {
+        box.mockRestore();
+        clientHeight.mockRestore();
+        offsetHeight.mockRestore();
+        proto.getClientRects = originalRects;
+        proto.getBoundingClientRect = originalBox;
+      };
+    }
+
+    it('does not count the block padding of an inline child as overflow', async () => {
+      const restore = stubLines([rect(3, 14), rect(-2, 22), rect(23, 14)], 45);
+      try {
+        render(<ClampProbe />);
+        await act(async () => {
+          await new Promise(resolve => setTimeout(resolve, 0));
+        });
+        expect(screen.getByTestId('truncated').textContent).toBe('false');
+      } finally {
+        restore();
+      }
+    });
+
+    it('counts a line below the clamp as overflow', async () => {
+      const restore = stubLines([rect(3, 14), rect(23, 14), rect(43, 14)], 54);
+      try {
+        render(<ClampProbe />);
+        await waitFor(() =>
+          expect(screen.getByTestId('truncated').textContent).toBe('true'),
+        );
+      } finally {
+        restore();
+      }
+    });
+  });
+
   describe('isExpanded', () => {
     function ExpandingProbe({
       isExpanded,

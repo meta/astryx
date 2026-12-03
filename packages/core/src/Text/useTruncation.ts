@@ -51,24 +51,38 @@ export interface UseTruncationReturn {
 
 /**
  * Whether an element's text overflows its line clamp. Single-line text
- * overflows horizontally. Multi-line text compares the content's real
- * height: with -webkit-line-clamp, browsers may report the clamped size as
- * scrollHeight, so Range.getBoundingClientRect() measures the content.
+ * overflows horizontally. Multi-line text overflows when a line of its
+ * content lies below the clamp: with -webkit-line-clamp, browsers may report
+ * the clamped size as scrollHeight, so the lines come from a Range over the
+ * content. A line counts by its vertical center, so the block padding of an
+ * inline child (a padded link) does not count as overflow.
  */
 function measureTruncation(element: HTMLElement, maxLines: number): boolean {
   if (maxLines === 1) {
     return element.scrollWidth > element.offsetWidth;
   }
-  let contentHeight = element.scrollHeight;
   try {
     const range = document.createRange();
     range.selectNodeContents(element);
-    contentHeight = range.getBoundingClientRect().height;
+    const rects = range.getClientRects();
     range.detach();
+    if (rects.length > 0) {
+      const box = element.getBoundingClientRect();
+      const paddingBottom =
+        Number.parseFloat(getComputedStyle(element).paddingBottom) || 0;
+      const contentBottom =
+        box.top + element.clientTop + element.clientHeight - paddingBottom;
+      for (const rect of rects) {
+        if (rect.height > 0 && rect.top + rect.height / 2 > contentBottom) {
+          return true;
+        }
+      }
+      return false;
+    }
   } catch {
     // Fallback to scrollHeight (e.g. jsdom in tests)
   }
-  return contentHeight > element.offsetHeight;
+  return element.scrollHeight > element.offsetHeight;
 }
 
 /**
