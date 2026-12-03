@@ -202,10 +202,8 @@ function editorCopyRebuild(projectDir, run, source, slug) {
   if (mode === 'both' || (said && (said === mode || mode == null)))
     return rebuild;
   const modes =
-    mode == null
-      ? "['light'] or ['dark'], the copy's one mode,"
-      : `['${mode}']`;
-  return `Make ${working} declare export const colorModes = ${modes} then run ${rebuild}`;
+    mode == null ? "['light'] or ['dark'], the copy's one mode" : `['${mode}']`;
+  return `Make ${working} declare export const colorModes = ${modes}, then run ${rebuild}`;
 }
 
 /** @param {unknown} value @param {(node: any) => void} visit */
@@ -1816,8 +1814,8 @@ export async function checkAppThemes(cwd) {
             availableTheme.sourceDir,
             availableTheme.entry,
           );
-          // Every added local theme is compared, a copy another command
-          // generates included; only its fix names that command.
+          // Every added local theme is compared, a copy an earlier theme
+          // editor wrote included; only its fix differs (editorCopyRebuild).
           const receipt = await themeBuild(
             sourceFile,
             {check: true},

@@ -1508,7 +1508,7 @@ describe('app-theme doctor checks', () => {
     );
     const named = check(await checkAppThemes(dir), 'theme-owners');
     expect(named.fix).toMatch(
-      /^Make themes\/ocean\/ocean\.theme\.ts declare export const colorModes = \['dark'\] then run /,
+      /^Make themes\/ocean\/ocean\.theme\.ts declare export const colorModes = \['dark'\], then run /,
     );
     // A working theme that declares the other mode is asked to change it.
     write(
@@ -1517,7 +1517,7 @@ describe('app-theme doctor checks', () => {
     );
     const other = check(await checkAppThemes(dir), 'theme-owners');
     expect(other.fix).toMatch(
-      /declare export const colorModes = \['dark'\] then run /,
+      /declare export const colorModes = \['dark'\], then run /,
     );
   });
 
