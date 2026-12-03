@@ -2,14 +2,17 @@
 
 /**
  * @file The packages that load the font families a theme names: the
- * Fontsource package for a family.
- * @input Font family names.
+ * Fontsource package for a family, and the line that installs packages in
+ * the project.
+ * @input Font family names, and the project folder.
  * @output `fontsourceSuggestion` (the package for one family, and whether it
- *   is known to exist).
+ *   is known to exist) and `installLine` (the install step for packages).
  * @position api/doctor: read by `fontPackagesInstallLine` (./_adapter.mjs)
  *   for the fix of a font a theme names and the app does not load.
  */
 
+import {installGuidanceFor} from '../../foundation/env/cli-command.mjs';
+import {detectPackageManager} from '../../foundation/env/package-manager.mjs';
 import {cssUnescape} from '../../foundation/text/css-escape.mjs';
 import {collectUnloadedFonts} from '../theme/build/font-warning.mjs';
 
@@ -104,4 +107,18 @@ export function fontsourceSuggestion(family) {
   if (isSystemFamily(name)) return null;
   const pkg = fontsourcePackageOf(name);
   return pkg ? {pkg, known: false} : null;
+}
+
+/**
+ * The step that adds packages to the app: the install guidance its
+ * integrations give, else the add command of the project's package manager.
+ * @param {string} cwd
+ * @param {string[]} packages
+ * @returns {string}
+ */
+export function installLine(cwd, packages) {
+  const guided = installGuidanceFor(packages, cwd);
+  if (guided) return guided;
+  const pm = detectPackageManager(cwd);
+  return `${pm === 'npm' || pm === 'npx' ? 'npm install' : `${pm} add`} ${packages.join(' ')}`;
 }

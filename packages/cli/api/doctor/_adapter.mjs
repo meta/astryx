@@ -78,7 +78,6 @@ import {
 import {integrationSkillFiles} from '../docs/skills/skills.mjs';
 import {builtinModules, createRequire} from 'node:module';
 import {placeholderUses} from '../../foundation/discovery/template-icons.mjs';
-import {installCommandFor as installPackagesFor} from '../../foundation/discovery/template-needs.mjs';
 import {
   buttonsWithoutAction,
   loadFolder,
@@ -1749,22 +1748,6 @@ export function builtIntegrationPackages(target, cwd) {
 }
 
 /**
- * The line that adds `packages` to the project: the install guidance its
- * integrations give, else the install command the theme checks name for the
- * packages a theme imports. Null when no command can be chosen.
- * @param {string[]} packages
- * @param {string} projectDir
- * @returns {string | null}
- */
-function fontInstallLine(packages, projectDir) {
-  const {installGuidance, installCommand} = installPackagesFor(
-    packages,
-    projectDir,
-  );
-  return installGuidance ?? installCommand;
-}
-
-/**
  * The install line for the font families a known package loads (an open
  * font with a known Fontsource package), as the project's integration
  * install guidance gives it, else in the project's package manager, and
@@ -1775,7 +1758,8 @@ function fontInstallLine(packages, projectDir) {
  * @returns {Promise<{line: string | null, coversAll: boolean}>}
  */
 export async function fontPackagesInstallLine(projectDir, families) {
-  const {fontsourceSuggestion} = await import('./font-packages.mjs');
+  const {fontsourceSuggestion, installLine} =
+    await import('./font-packages.mjs');
   const known = families.map(family => {
     const s = fontsourceSuggestion(family);
     return s?.known ? s.pkg : null;
@@ -1786,7 +1770,7 @@ export async function fontPackagesInstallLine(projectDir, families) {
     ),
   ];
   return {
-    line: packages.length ? fontInstallLine(packages, projectDir) : null,
+    line: packages.length ? installLine(projectDir, packages) : null,
     coversAll: known.every(Boolean),
   };
 }
