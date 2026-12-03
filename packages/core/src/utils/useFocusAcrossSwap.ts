@@ -14,8 +14,6 @@
  *
  * React can detach and re-attach the same node, as an Activity boundary does.
  * Focus moves only to a different node, and only when focus fell to the page.
- * `getFallbackTarget` names an element already in the page for a swap in which
- * no node attaches after the focused one leaves.
  */
 
 import {useCallback, useEffect, useRef, type Ref} from 'react';

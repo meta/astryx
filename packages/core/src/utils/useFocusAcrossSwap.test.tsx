@@ -112,9 +112,9 @@ function ImperativeRef({target, ref}: {target: object; ref?: Ref<unknown>}) {
   return null;
 }
 
-// A swap whose controls render where `placement` puts them: in the header
-// (`'header'`), nowhere (`'none'`), or both while one leaves (`'both'`). The
-// static Menu button stands in for a control already in the page.
+// A swap that renders Resolve, Reopen, neither (`'none'`), or both while one
+// leaves (`'both'`). The static Menu button stands in for a control already
+// in the page.
 function FallbackExample({
   placement,
   hasFallback = true,

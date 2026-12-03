@@ -617,7 +617,7 @@ contracts.
   focused node detached takes focus when focus fell to the page.
   `getFallbackTarget` covers a swap in which no node attaches after the
   focused one leaves: a replacement that renders into a container already in
-  the page, such as an open more menu, or a replacement that attached a
+  the page, such as a more menu already in the header, or a replacement that attached a
   commit before the focused node left. Then, in the microtask that expires
   the handoff, an element that `getFallbackTarget()` returns takes focus when
   focus fell to the page. Without the option, such a swap moves no focus.
