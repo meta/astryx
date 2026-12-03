@@ -25,6 +25,7 @@
 import {useState} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Avatar, type AvatarSize} from '../Avatar/Avatar';
+import {avatarRing} from '../Avatar/avatarRing.stylex';
 import {AvatarGroup} from '../AvatarGroup/AvatarGroup';
 import {AvatarGroupOverflow} from '../AvatarGroup/AvatarGroupOverflow';
 import type {BaseProps} from '../BaseProps';
@@ -208,7 +209,7 @@ const styles = stylex.create({
   disabled: {
     cursor: 'default',
     opacity: {
-      default: 0.45,
+      default: 0.5,
       '@media (forced-colors: active)': 1,
     },
   },
@@ -236,7 +237,7 @@ const styles = stylex.create({
   // ring in the start padding keeps the faces themselves as far from the start
   // edge as from the top and bottom, as on a single pin.
   groupedRail: {
-    marginInlineStart: -2,
+    marginInlineStart: `calc(-1 * ${avatarRing.width})`,
   },
   // AvatarGroupOverflow pads its content for multi-digit `+N` pills; the
   // ellipsis inside this pin stays a circle the size of its sibling Avatars.
@@ -271,8 +272,13 @@ const styles = stylex.create({
   },
 });
 
-// Each size pairs an element-size height with a participant circle diameter
-// (see AVATAR_SIZE). The padding is the inset that centers that circle in the
+// Participant circle diameter per pin size, on Avatar's numeric scale.
+const FACE_SM = 22;
+const FACE_MD = 24;
+const FACE_LG = 28;
+
+// Each size pairs an element-size height with a participant circle diameter.
+// The padding is the inset that centers that circle in the
 // height, applied on every side: the avatars and overflow sit the same
 // distance from all four edges. The three round corners are half the height,
 // which is fully round: the 9999px full-radius token would make the browser
@@ -282,7 +288,7 @@ const sizeStyles = stylex.create({
   sm: {
     minWidth: sizeVars['--size-element-sm'],
     height: sizeVars['--size-element-sm'],
-    padding: `calc((${sizeVars['--size-element-sm']} - 22px) / 2 - ${borderVars['--border-width']})`,
+    padding: `calc((${sizeVars['--size-element-sm']} - ${FACE_SM}px) / 2 - ${borderVars['--border-width']})`,
     borderStartStartRadius: `calc(${sizeVars['--size-element-sm']} / 2)`,
     borderStartEndRadius: `calc(${sizeVars['--size-element-sm']} / 2)`,
     borderEndEndRadius: `calc(${sizeVars['--size-element-sm']} / 2)`,
@@ -290,7 +296,7 @@ const sizeStyles = stylex.create({
   md: {
     minWidth: sizeVars['--size-element-md'],
     height: sizeVars['--size-element-md'],
-    padding: `calc((${sizeVars['--size-element-md']} - 24px) / 2 - ${borderVars['--border-width']})`,
+    padding: `calc((${sizeVars['--size-element-md']} - ${FACE_MD}px) / 2 - ${borderVars['--border-width']})`,
     borderStartStartRadius: `calc(${sizeVars['--size-element-md']} / 2)`,
     borderStartEndRadius: `calc(${sizeVars['--size-element-md']} / 2)`,
     borderEndEndRadius: `calc(${sizeVars['--size-element-md']} / 2)`,
@@ -298,22 +304,18 @@ const sizeStyles = stylex.create({
   lg: {
     minWidth: sizeVars['--size-element-lg'],
     height: sizeVars['--size-element-lg'],
-    padding: `calc((${sizeVars['--size-element-lg']} - 28px) / 2 - ${borderVars['--border-width']})`,
+    padding: `calc((${sizeVars['--size-element-lg']} - ${FACE_LG}px) / 2 - ${borderVars['--border-width']})`,
     borderStartStartRadius: `calc(${sizeVars['--size-element-lg']} / 2)`,
     borderStartEndRadius: `calc(${sizeVars['--size-element-lg']} / 2)`,
     borderEndEndRadius: `calc(${sizeVars['--size-element-lg']} / 2)`,
   },
 });
 
-/**
- * Participant circle diameter per pin size, matching the literals in
- * `sizeStyles`. Avatar renders any pixel size; its typed scale lists neither
- * 22 nor 28, hence the cast.
- */
+/** Participant circle diameter per pin size. */
 const AVATAR_SIZE: Record<ElementSize, AvatarSize> = {
-  sm: 22 as AvatarSize,
-  md: 24,
-  lg: 28 as AvatarSize,
+  sm: FACE_SM,
+  md: FACE_MD,
+  lg: FACE_LG,
 };
 
 /** The overflow ellipsis per pin size. */

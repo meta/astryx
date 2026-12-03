@@ -12,6 +12,7 @@
  */
 
 import {useState} from 'react';
+import * as stylex from '@stylexjs/stylex';
 import {AspectRatio} from '@astryxdesign/core/AspectRatio';
 import {Card} from '@astryxdesign/core/Card';
 import {CommentPin} from '@astryxdesign/core/CommentPin';
@@ -39,14 +40,18 @@ const JIHOO = {
   src: '/template-assets/DATA-Jihoo-Song.png',
 };
 
-// The host maps each anchor point to the pin's bottom-start corner.
-const pinAt = (x: string, y: string) =>
-  ({
+const styles = stylex.create({
+  stage: {
+    position: 'relative',
+  },
+  // The host maps each anchor point to the pin's bottom-start corner.
+  pinAt: (x: string, y: string) => ({
     position: 'absolute',
     insetInlineStart: x,
     insetBlockStart: y,
     transform: 'translateY(-100%)',
-  }) as const;
+  }),
+});
 
 type PinId = 'group' | 'single';
 
@@ -61,7 +66,7 @@ export default function CommentPinShowcase() {
         Spring campaign photo
       </Text>
       <Card padding={0}>
-        <VStack style={{position: 'relative'}}>
+        <VStack xstyle={styles.stage}>
           <AspectRatio ratio={16 / 9} fit="cover">
             <img
               src="/template-assets/light-working-horizontal-1.png"
@@ -75,14 +80,14 @@ export default function CommentPinShowcase() {
             unreadCount={2}
             isSelected={selected === 'group'}
             onSelectedChange={select('group')}
-            style={pinAt('34%', '38%')}
+            xstyle={styles.pinAt('34%', '38%')}
           />
           <CommentPin
             label="Open comment from Nam"
             participants={[NAM]}
             isSelected={selected === 'single'}
             onSelectedChange={select('single')}
-            style={pinAt('68%', '70%')}
+            xstyle={styles.pinAt('68%', '70%')}
           />
         </VStack>
       </Card>
