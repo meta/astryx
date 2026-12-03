@@ -354,8 +354,13 @@ HoverCard's previews (`architecture:public-component-api` INV21).
   While it is open, the row or field under it cannot be pressed. Open: whether
   every tooltip's surface takes pointer input, or Tooltip takes an opt-in, off
   by default. Under the opt-in, the surface takes none
-  (`pointer-events: none`), so presses reach the content under it. Its name is
-  open: `architecture:public-component-api` INV2 names a prop that chooses how
+  (`pointer-events: none`), so presses reach the content under it. The opt-in
+  gives up FR11 for that tooltip. Today a click on tooltip text inside a
+  FileInput dropzone, a ClickableCard, an Item row, or a `<label>` stays
+  inside the surface. It never opens the file picker, activates the
+  container, or toggles or focuses the labelled control. Under the opt-in,
+  that click reaches whatever the tooltip covers. Its name is open:
+  `architecture:public-component-api` INV2 names a prop that chooses how
   a component responds to input `<thing>Behavior`. The tooltip stays hoverable
   by geometry (WCAG 1.4.13): while it is open, a pointer inside its box keeps
   it open. FR3's bridge from the trigger still holds. Escape still closes it
