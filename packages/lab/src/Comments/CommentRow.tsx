@@ -187,6 +187,15 @@ const INSTANT_REVEAL_STYLE = {transition: 'none'} as const;
  * the accessible name and pressed state. Selection paints the container's own
  * muted fill, so no selectable component is restyled.
  */
+
+// The resolve control's focus swap includes the comment's more menu, whose
+// focus target is its trigger button.
+function resolveFocusTarget(node: HTMLElement): HTMLElement | null {
+  return node.matches('[data-comment-more-menu]')
+    ? node.querySelector<HTMLElement>('button')
+    : node;
+}
+
 function ThreadSurface({
   children,
   dividers,
@@ -389,7 +398,9 @@ export function CommentRow({
   const isMuted = isResolved || isParentThreadResolved;
   // The host's update replaces Mark as resolved with Reopen, and back.
   // The replacement takes focus if the pressed control had it.
-  const resolveControlRef = useFocusAcrossSwap<HTMLElement>();
+  const resolveControlRef = useFocusAcrossSwap<HTMLElement>(undefined, {
+    getFocusTarget: resolveFocusTarget,
+  });
   const resolveAction: ResolveAction | undefined =
     thread == null || thread.canResolve === false || !canMutate
       ? undefined

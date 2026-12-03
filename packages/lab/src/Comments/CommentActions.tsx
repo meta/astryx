@@ -295,24 +295,12 @@ export function CommentActions({
   // True from that overflow report until the more menu's trigger takes focus,
   // at most until the end of that commit's work.
   const isMoreFocusPendingRef = useRef(false);
-  // The more menu trigger when Mark as resolved or Reopen was picked from the
-  // menu, until the replacing header control attaches.
-  const menuPickTriggerRef = useRef<HTMLElement | null>(null);
   const resolveControlRef = resolveAction?.controlRef;
   const trackResolveControl = useCallback(
     (node: HTMLElement | null) => {
       const release = resolveControlRef?.(node);
       if (node == null) {
         return undefined;
-      }
-      // The action was picked from the more menu, which the replacing header
-      // control removed with its trigger: that control takes focus.
-      const menuTrigger = menuPickTriggerRef.current;
-      if (menuTrigger != null) {
-        menuPickTriggerRef.current = null;
-        if (!menuTrigger.isConnected && isFocusLost(null, node.ownerDocument)) {
-          node.focus({preventScroll: true});
-        }
       }
       return () => {
         if (holdsFocus(node)) {
@@ -387,7 +375,7 @@ export function CommentActions({
     }
   }, []);
   // Moves focus to the more menu's trigger once it is in the document.
-  const takeMoreFocus = (root: HTMLElement | null) => {
+  const takeMoreFocus = useCallback((root: HTMLElement | null) => {
     if (!isMoreFocusPendingRef.current || root == null) {
       return;
     }
@@ -399,7 +387,20 @@ export function CommentActions({
     if (isFocusLost(null, root.ownerDocument)) {
       trigger.focus({preventScroll: true});
     }
-  };
+  }, []);
+  // The more menu takes part in the resolve control's focus swap: when an
+  // action picked from it is replaced by a header button and the emptied
+  // menu goes, that button takes focus.
+  const attachMoreMenu = useCallback(
+    (element: HTMLElement | null) => {
+      const release = resolveControlRef?.(element);
+      if (element != null) {
+        takeMoreFocus(clusterRef.current ?? element);
+      }
+      return release;
+    },
+    [resolveControlRef, takeMoreFocus],
+  );
 
   const collapsedItems: DropdownMenuOption[] = [];
   if (resolveAction != null && collapsed.has(resolveAction.kind)) {
@@ -411,10 +412,7 @@ export function CommentActions({
           <CommentIcon name="resolve" />
         ) : undefined,
       isDisabled: isBusy,
-      onClick: () => {
-        menuPickTriggerRef.current = commentMoreMenuTrigger(clusterRef.current);
-        resolveAction.onClick();
-      },
+      onClick: resolveAction.onClick,
     });
   }
   if (canReply && collapsed.has('reply')) {
@@ -567,11 +565,7 @@ export function CommentActions({
       </OverflowList>
       {additionalActions}
       {items.length > 0 && (
-        <HStack
-          ref={(element: HTMLElement | null) =>
-            takeMoreFocus(clusterRef.current ?? element)
-          }
-          data-comment-more-menu="true">
+        <HStack ref={attachMoreMenu} data-comment-more-menu="true">
           <DropdownMenu
             items={items}
             menuWidth={MORE_MENU_MIN_WIDTH}
