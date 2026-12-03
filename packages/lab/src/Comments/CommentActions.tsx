@@ -358,11 +358,10 @@ export function CommentActions({
       }),
     );
     setCollapsed(next);
-    // A Mark as resolved or Reopen that had focus was replaced by its other
-    // action, and the header had no room for it. The more menu now holds it,
-    // so its trigger takes focus (the docs promise focus never drops to the
-    // page). The cluster's ref, which attaches after this list's layout, moves
-    // the focus.
+    // The header had no room for the action that replaced a focused Mark as
+    // resolved or Reopen. The more menu now holds it, so its trigger takes
+    // focus. The cluster's ref, which attaches after this list's layout,
+    // moves the focus.
     if (
       resolveFocusDroppedRef.current &&
       (next.has('resolve') || next.has('reopen'))
@@ -387,9 +386,8 @@ export function CommentActions({
       trigger.focus({preventScroll: true});
     }
   }, []);
-  // The more menu takes part in the resolve control's focus swap: when an
-  // action picked from it is replaced by a header button and the emptied
-  // menu goes, that button takes focus.
+  // The more menu joins the resolve control's focus swap. When a menu pick
+  // empties the menu, the header button that replaces the pick takes focus.
   const attachMoreMenu = useCallback(
     (element: HTMLElement | null) => {
       const release = resolveControlRef?.(element);
