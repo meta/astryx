@@ -154,9 +154,17 @@ export function targetUnderFinger(
       break;
     }
     // The browser also lists an element whose band, not its box, is under
-    // the finger. A field's marked frame is its entry's visible box.
-    const control = element.closest(INTERACTIVE_SELECTOR);
-    const frame = control == null ? closestFieldFrame(element) : null;
+    // the finger. A field's marked frame is its entry's visible box. The
+    // nearer of a frame and a matched control wins, so a frame inside a
+    // focusable region or a composite widget stays the field's.
+    const nearestControl = element.closest(INTERACTIVE_SELECTOR);
+    const nearestFrame = closestFieldFrame(element);
+    const frame =
+      nearestFrame != null &&
+      (nearestControl == null || nearestControl.contains(nearestFrame))
+        ? nearestFrame
+        : null;
+    const control = frame == null ? nearestControl : null;
     const target = control ?? (frame && entryOf(frame, x, y));
     if (target == null || isOwn(host, target) || frame?.contains(host)) {
       continue;

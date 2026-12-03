@@ -376,6 +376,56 @@ describe('at a tap', () => {
     expect(document.activeElement).toBe(entry);
   });
 
+  describe.each([
+    ['holds the band’s control too', true],
+    ['does not hold the band’s control', false],
+  ])('a field inside a focusable region that %s', (_name, holdsHost) => {
+    it('gives a tap on the field’s frame to its text entry', () => {
+      const onA = vi.fn();
+      const field = (
+        <div id="frame" {...fieldFrameProps}>
+          <input id="entry" aria-label="Search" />
+        </div>
+      );
+      render(
+        holdsHost ? (
+          <main data-testid="container" tabIndex={-1}>
+            <Host id="a" onClick={onA} />
+            {field}
+          </main>
+        ) : (
+          <div data-testid="container">
+            <Host id="a" onClick={onA} />
+            <main id="region" tabIndex={-1}>
+              {field}
+            </main>
+          </div>
+        ),
+      );
+      const a = document.getElementById('a') as HTMLElement;
+      const frame = document.getElementById('frame') as HTMLElement;
+      const entry = document.getElementById('entry') as HTMLElement;
+      const container = screen.getByTestId('container');
+      a.getBoundingClientRect = () => rect(100, 100, 24, 24);
+      frame.getBoundingClientRect = () => rect(128, 100, 120, 24);
+      entry.getBoundingClientRect = () => rect(136, 104, 100, 16);
+      const region = document.getElementById('region');
+      if (region != null) {
+        region.getBoundingClientRect = () => rect(126, 96, 200, 32);
+      }
+      elementsAtPoint = [
+        a,
+        frame,
+        ...(region == null ? [] : [region]),
+        container,
+        document.body,
+      ];
+      expect(tap(a, 130)).toBe(true);
+      expect(onA).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(entry);
+    });
+  });
+
   it('never gives a tap on a container’s own text to a checkbox the container holds', () => {
     const onA = vi.fn();
     const onBox = vi.fn();
