@@ -29,6 +29,7 @@ interface FixtureProps {
   sizeGeneration?: string | number;
   direction?: 'ltr' | 'rtl';
   jump?: [number, number];
+  getRow?: (index: number) => Row;
 }
 
 function Fixture({
@@ -274,6 +275,62 @@ describe('Table Infinity sizes per row and per column', () => {
       />,
     );
     expect(heightOf(body().rows[0])).toBe('70px');
+  });
+
+  it('shows the new rows for a new data generation with the same getRow', async () => {
+    let offset = 0;
+    const liveRow = (index: number): Row => ({id: index + offset});
+    const {rerender} = render(<Fixture getRow={liveRow} dataGeneration={1} />);
+    expect(
+      within(table()).getByRole('cell', {name: 'R1 C1'}),
+    ).toBeInTheDocument();
+    offset = 1_000;
+    rerender(<Fixture getRow={liveRow} dataGeneration={2} />);
+    await settle();
+    expect(
+      within(table()).getByRole('cell', {name: 'R1001 C1'}),
+    ).toBeInTheDocument();
+  });
+
+  it('reads no row or size past a smaller row count', async () => {
+    let count = 1_000;
+    const read: number[] = [];
+    const sizes = (index: number) => {
+      if (index >= count) {
+        throw new RangeError(`no row ${index}`);
+      }
+      return 32;
+    };
+    const countedRow = (index: number): Row => {
+      read.push(index);
+      return {id: index};
+    };
+    const {rerender} = render(
+      <Fixture
+        rowCount={count}
+        rowHeight={sizes}
+        getRow={countedRow}
+        jump={[501, 0]}
+      />,
+    );
+    jump();
+    count = 512;
+    read.length = 0;
+    rerender(
+      <Fixture
+        rowCount={count}
+        rowHeight={sizes}
+        getRow={countedRow}
+        jump={[501, 0]}
+      />,
+    );
+    await settle();
+    expect(read.every(index => index < count)).toBe(true);
+    for (const row of body().rows) {
+      expect(Number(row.getAttribute('aria-rowindex'))).toBeLessThanOrEqual(
+        count + 1,
+      );
+    }
   });
 
   it('keeps the top row and its offset when the sizes change', async () => {

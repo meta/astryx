@@ -8,7 +8,7 @@
  * @output One committed window and two logical positions
  * @position Frame controller for the Lab Table plugin
  */
-import {useCallback, useLayoutEffect, useRef, useState} from 'react';
+import {useCallback, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 import {observeMutations} from '@astryxdesign/core/internal/line-clamp';
 import {isRtlElement} from '@astryxdesign/core/internal/touch';
@@ -27,7 +27,24 @@ interface Axes<T> {
   column: T;
 }
 
-type Ranges = Axes<ReturnType<typeof readScrollWindow>>;
+type Range = ReturnType<typeof readScrollWindow>;
+type Ranges = Axes<Range>;
+
+function clampToAxis(range: Range, geometry: ScrollGeometry): Range {
+  const end = Math.min(range.end, geometry.itemCount);
+  return end === range.end ? range : {start: Math.min(range.start, end), end};
+}
+
+// A window that runs past a smaller count is replaced, even when it covers the viewport.
+function keepsWindow(
+  geometry: ScrollGeometry,
+  position: ScrollPosition,
+  range: Range,
+) {
+  return (
+    range.end <= geometry.itemCount && coversViewport(geometry, position, range)
+  );
+}
 
 const origin: Axes<ScrollPosition> = {
   row: INITIAL_POSITION,
@@ -71,14 +88,10 @@ export function useTableInfinityScroll(
   const commit = useCallback(() => {
     const target = position.current;
     const previousRange = mounted.current;
-    const row = coversViewport(axes.row, target.row, previousRange.row)
+    const row = keepsWindow(axes.row, target.row, previousRange.row)
       ? previousRange.row
       : readScrollWindow(axes.row, target.row);
-    const column = coversViewport(
-      axes.column,
-      target.column,
-      previousRange.column,
-    )
+    const column = keepsWindow(axes.column, target.column, previousRange.column)
       ? previousRange.column
       : readScrollWindow(axes.column, target.column);
     if (row !== previousRange.row || column !== previousRange.column) {
@@ -245,8 +258,15 @@ export function useTableInfinityScroll(
     [axes, direction, navigate, schedule],
   );
 
+  // A smaller count can leave the mounted window past the axis until the next
+  // commit replaces it: render only the items that still exist.
+  const visibleRange = useMemo(() => {
+    const row = clampToAxis(range.row, axes.row);
+    const column = clampToAxis(range.column, axes.column);
+    return row === range.row && column === range.column ? range : {row, column};
+  }, [axes, range]);
   return {
-    range,
+    range: visibleRange,
     attach,
     navigate,
     navigateAxis,

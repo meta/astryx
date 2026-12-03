@@ -316,12 +316,13 @@ export function useTableInfinityVirtualization<
     readPosition,
     readInlineSign,
   } = useTableInfinityScroll(axes, direction, paint);
+  // A new data generation reads the rows again, even through the same getRow.
   const data = useMemo(
     () =>
       Array.from({length: range.row.end - range.row.start}, (_, i) =>
         getRow(range.row.start + i),
       ),
-    [getRow, range.row],
+    [getRow, range.row, dataGeneration],
   );
   const columns = useMemo(
     () =>
