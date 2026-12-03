@@ -60,40 +60,52 @@ const PNG = Buffer.from(
 /*
  * One real browser serves the file's browser tests: Playwright's Chrome channel, its bundled Chromium, or a system
  * Chromium (STILLS_TEST_CHROMIUM, /usr/bin/chromium-browser, /usr/bin/chromium) where the Playwright download is
- * unavailable. It starts once, before the tests, under its own time bound: on a loaded runner a browser start can
- * use most of a test's 30 s, and no test checks the start. STILLS_TEST_LAUNCH_DELAY_MS delays the start, so a test
- * run can show that a slow start fails no test.
+ * unavailable. It starts once, before the tests and outside the per-test 30 s: on a loaded runner a browser start
+ * can use most of that, and no test checks the start. Each launch attempt may take LAUNCH_ATTEMPT_MS, so a hung
+ * launch moves on to the next browser; the hook's bound holds every attempt. When no browser starts, the browser
+ * tests are skipped, loudly, never passed. STILLS_TEST_LAUNCH_DELAY_MS delays the start, so a test run can show
+ * that a slow start fails no test.
  */
+const LAUNCH_ATTEMPT_MS = 90_000;
+const MAX_LAUNCH_ATTEMPTS = 5;
 let sharedBrowser = null;
-beforeAll(async () => {
-  const delay = Number(process.env.STILLS_TEST_LAUNCH_DELAY_MS ?? 0);
-  if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
-  let chromium = null;
-  try {
-    ({chromium} = await import('playwright'));
-  } catch {
-    // No Playwright: the browser tests are skipped.
-  }
-  const systemPaths = [
-    process.env.STILLS_TEST_CHROMIUM,
-    '/usr/bin/chromium-browser',
-    '/usr/bin/chromium',
-  ].filter(p => p && fs.existsSync(p));
-  for (const options of chromium
-    ? [
-        launchOptions(),
-        {},
-        ...systemPaths.map(executablePath => ({executablePath})),
-      ]
-    : []) {
+beforeAll(
+  async () => {
+    const delay = Number(process.env.STILLS_TEST_LAUNCH_DELAY_MS ?? 0);
+    if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+    let chromium = null;
     try {
-      sharedBrowser = await chromium.launch(options);
-      return;
+      ({chromium} = await import('playwright'));
     } catch {
-      // Try the next browser.
+      // No Playwright: the browser tests are skipped.
     }
-  }
-}, 180_000);
+    const systemPaths = [
+      process.env.STILLS_TEST_CHROMIUM,
+      '/usr/bin/chromium-browser',
+      '/usr/bin/chromium',
+    ].filter(p => p && fs.existsSync(p));
+    for (const options of chromium
+      ? [
+          launchOptions(),
+          {},
+          ...systemPaths.map(executablePath => ({executablePath})),
+        ]
+      : []) {
+      try {
+        sharedBrowser = await chromium.launch({
+          ...options,
+          timeout: LAUNCH_ATTEMPT_MS,
+        });
+        return;
+      } catch {
+        // Try the next browser.
+      }
+    }
+  },
+  MAX_LAUNCH_ATTEMPTS * LAUNCH_ATTEMPT_MS +
+    Number(process.env.STILLS_TEST_LAUNCH_DELAY_MS ?? 0) +
+    30_000,
+);
 afterAll(async () => {
   await sharedBrowser?.close();
 });
