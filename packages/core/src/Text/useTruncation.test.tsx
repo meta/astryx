@@ -361,6 +361,37 @@ describe('useTruncation', () => {
       }
     });
 
+    // A turn no style walk reaches, such as one inside a closed shadow root:
+    // the box's two axes scale differently on screen.
+    it('keeps the content height comparison when the axes scale unequally', async () => {
+      const restore = stubLines(
+        [rect(10, 14), rect(26, 14), rect(42, 14)],
+        60,
+        {width: 85.7, height: 53.3},
+      );
+      try {
+        render(<ClampProbe />);
+        await waitFor(() =>
+          expect(screen.getByTestId('truncated').textContent).toBe('true'),
+        );
+      } finally {
+        restore();
+      }
+    });
+
+    // A half turn no style walk reaches: the lines run upward.
+    it('keeps the content height comparison when the lines run upward', async () => {
+      const restore = stubLines([rect(23, 14), rect(3, 14), rect(-17, 14)], 54);
+      try {
+        render(<ClampProbe />);
+        await waitFor(() =>
+          expect(screen.getByTestId('truncated').textContent).toBe('true'),
+        );
+      } finally {
+        restore();
+      }
+    });
+
     it('counts a line below the clamp as overflow', async () => {
       const restore = stubLines([rect(3, 14), rect(23, 14), rect(43, 14)], 54);
       try {

@@ -49,17 +49,16 @@ function hasAxisAlignedFrame(element: HTMLElement): boolean {
   let node: Node | null = element;
   for (; node?.nodeType === 1; node = parentAcrossShadow(node)) {
     const {rotate, scale, transform} = getComputedStyle(node as Element);
-    if ((rotate && rotate !== 'none') || scale?.includes('-')) {
+    // A computed 2D transform without a turn, skew or flip reads
+    // `matrix(a, 0, 0, d, …)` with a and d positive.
+    if (
+      (rotate && rotate !== 'none') ||
+      scale?.includes('-') ||
+      (transform &&
+        transform !== 'none' &&
+        !/^matrix\([^-,][^,]*, -?0, -?0, [^-]/.test(transform))
+    ) {
       return false;
-    }
-    if (transform && transform !== 'none') {
-      const [a, b, c, d] = /^matrix\((.*)\)$/
-        .exec(transform)?.[1]
-        .split(',')
-        .map(Number) ?? [0];
-      if (!(a > 0 && d > 0) || b || c) {
-        return false;
-      }
     }
   }
   return true;
@@ -99,8 +98,13 @@ function measureTruncation(element: HTMLElement, maxLines: number): boolean {
         }
       }
       // In a turned or flipped frame the line rects mean nothing, so the
-      // content height decides.
-      return !hasAxisAlignedFrame(element);
+      // content height decides. Unequal axis ratios or lines that run upward
+      // show a turn no style walk reaches (a closed shadow root).
+      return (
+        Math.abs(box.width / element.offsetWidth / scaleY - 1) > 0.02 ||
+        rects[0].top > rects[rects.length - 1].top ||
+        !hasAxisAlignedFrame(element)
+      );
     }
   } catch {
     // Fallback to scrollHeight (e.g. jsdom in tests)
