@@ -107,8 +107,8 @@ describe('messageFormat parity with intl-messageformat', () => {
 });
 
 // MessageFormat 1 that the shipped catalogs do not use but an app's messages
-// may. Both formatters throw for the same messages; only the wording of the
-// error differs, so a throw compares as `throws`.
+// may. For each one both formatters give the same text, or both throw; a
+// throw compares as `throws`, since only the wording differs.
 const DAY = new Date(Date.UTC(2026, 0, 15, 13, 5, 9));
 const EDGE_MESSAGES: ReadonlyArray<
   readonly [string, Record<string, unknown>, string?]
@@ -149,6 +149,13 @@ const EDGE_MESSAGES: ReadonlyArray<
   ['{d, date, ::EEEEMMMMdy}', {d: DAY}],
   ['{d, time, ::Hms}', {d: DAY}],
   ['{d, time, ::jmz}', {d: DAY}],
+  ['{d, time, ::Hma}', {d: DAY}],
+  ['{n, number, ::%x100}', {n: 0.25}],
+  ['{n, number}', {n: '12345678901234567890.5'}],
+  ['{n, number}', {n: 12345678901234567890n}],
+  ['{n, spellout}', {n: 1}],
+  ['{n,}', {n: 1}],
+  ['{n, number, }', {n: 1}],
 ];
 
 /** A formatter's result as text, or `throws`. */
@@ -170,4 +177,51 @@ describe('messageFormat parity on messages the catalogs do not use', () => {
       );
     },
   );
+});
+
+// The differences the internationalization record lists for app-supplied
+// messages, pinned beside what intl-messageformat gives.
+describe('messageFormat differences from intl-messageformat', () => {
+  it('returns text where a tag function returns something that is not text', () => {
+    const element = {type: 'strong'};
+    const values = {b: () => element};
+    expect(typeof formatMessage('a <b>x</b> c', values, 'en')).toBe('string');
+    expect(new IntlMessageFormat('a <b>x</b> c', 'en').format(values)).toEqual([
+      'a ',
+      element,
+      ' c',
+    ]);
+  });
+
+  it('shows a simple argument that is not text as its own text', () => {
+    expect(formatMessage('{d}', {d: DAY}, 'en')).toBe(String(DAY));
+    expect(new IntlMessageFormat('{d}', 'en').format({d: DAY})).toBe(DAY);
+  });
+
+  it('leaves out a number skeleton token it does not read', () => {
+    expect(formatMessage('{n, number, ::@@#}', {n: 1234.5}, 'en')).toBe(
+      '1,234.5',
+    );
+    expect(
+      new IntlMessageFormat('{n, number, ::@@#}', 'en').format({n: 1234.5}),
+    ).toBe('1,230');
+  });
+
+  it('leaves out a date skeleton letter it does not read, where intl-messageformat throws', () => {
+    expect(formatMessage('{d, date, ::w}', {d: DAY}, 'en')).toBe(
+      new IntlMessageFormat('{d, date}', 'en').format({d: DAY}),
+    );
+    expect(
+      outcome(() =>
+        new IntlMessageFormat('{d, date, ::w}', 'en').format({d: DAY}),
+      ),
+    ).toBe('throws');
+  });
+
+  it('reads an argument name with a dot, which intl-messageformat rejects', () => {
+    expect(formatMessage('{a.b}', {'a.b': 'x'}, 'en')).toBe('x');
+    expect(
+      outcome(() => new IntlMessageFormat('{a.b}', 'en').format({'a.b': 'x'})),
+    ).toBe('throws');
+  });
 });

@@ -33,6 +33,7 @@ interface Tag {
 
 const POUND: Argument = {kind: 'argument', name: '#'};
 const CHOICE_TYPES = new Set(['plural', 'selectordinal', 'select']);
+const SIMPLE_TYPES = new Set(['number', 'date', 'time']);
 const TAG_OPEN = /^<([\w-]+)>/;
 
 /** The option for `key`, else `other`, which the parser requires. */
@@ -177,6 +178,9 @@ function parse(message: string): Part[] {
     const type = readWord();
     skipSpace();
     if (!CHOICE_TYPES.has(type)) {
+      if (!SIMPLE_TYPES.has(type)) {
+        fail(`Unknown argument type "${type}"`);
+      }
       let style: string | undefined;
       if (message[index] === ',') {
         index++;
@@ -186,6 +190,9 @@ function parse(message: string): Part[] {
           index++;
         }
         style = message.slice(start, index).trim();
+        if (style === '' || style === '::') {
+          fail('Empty argument style');
+        }
       }
       if (message[index] !== '}') {
         fail('Unclosed argument');
@@ -229,7 +236,7 @@ function parse(message: string): Part[] {
           'An offset must come first, in a plural or selectordinal argument',
         );
       }
-      if (selector.startsWith('=') && !/^=-?\d+$/.test(selector)) {
+      if (selector.startsWith('=') && !/^=[+-]?\d+$/.test(selector)) {
         fail(`Invalid selector "${selector}"`);
       }
       if (options.has(selector)) {
@@ -312,6 +319,9 @@ function numberStyle(style: string | undefined): NumberStyle {
       options.useGrouping = false;
     } else if (token === 'percent' || token === '%') {
       options.style = 'percent';
+    } else if (token === '%x100') {
+      options.style = 'percent';
+      scale = 100;
     } else if (token.startsWith('scale/')) {
       scale = Number(token.slice('scale/'.length));
     } else if (token.startsWith('currency/')) {
@@ -415,6 +425,7 @@ function dateSkeleton(skeleton: string): Intl.DateTimeFormatOptions {
         options.weekday = width(count);
         break;
       case 'a':
+        options.hour12 = true;
         break;
       case 'h':
         options.hourCycle = 'h12';
@@ -469,7 +480,7 @@ function dateOptions(
 
 function formatNumber(
   locale: string,
-  value: number,
+  value: unknown,
   style: string | undefined,
 ): string {
   const parsed = numberStyle(style);
@@ -479,7 +490,14 @@ function formatNumber(
     key,
     () => new Intl.NumberFormat(locale, parsed.options),
   );
-  return format.format(value * parsed.scale);
+  // A numeric string or a bigint keeps every digit unless a scale applies.
+  if (
+    parsed.scale === 1 &&
+    (typeof value === 'bigint' || typeof value === 'string')
+  ) {
+    return format.format(value as Intl.StringNumericLiteral | bigint);
+  }
+  return format.format(Number(value) * parsed.scale);
 }
 
 /**
@@ -500,7 +518,7 @@ function simpleText(value: unknown): string {
     case 'symbol':
     case 'object':
     case 'function':
-      // intl-messageformat shows such a value through its own toString.
+      // A value that is not text shows as its own text.
       // eslint-disable-next-line @typescript-eslint/no-base-to-string
       return value === null ? '' : String(value);
   }
@@ -540,7 +558,7 @@ function formatParts(
         out += simpleText(value);
         break;
       case 'number':
-        out += formatNumber(locale, Number(value), part.style);
+        out += formatNumber(locale, value, part.style);
         break;
       case 'date':
       case 'time': {
@@ -566,7 +584,9 @@ function formatParts(
       case 'selectordinal': {
         const number = Number(value);
         const shifted = number - (part.offset ?? 0);
-        let chosen = part.options?.get(`=${number}`);
+        // The exact option keys on the value as written, as the ICU runtime
+        // compares it.
+        let chosen = part.options?.get(`=${String(value)}`);
         if (chosen === undefined) {
           const type = part.type === 'plural' ? 'cardinal' : 'ordinal';
           const rules = cached(
