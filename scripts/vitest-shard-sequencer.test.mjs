@@ -1,7 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
@@ -255,26 +254,31 @@ describe('duration-balanced Node legs', () => {
   });
 
   it('starts a file with a leg of its own last in its leg, after the light files', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sequencer-own-leg-'));
+    // The sequencer reads a file's mark from the repository root, so the
+    // fixture files sit in a folder there that git ignores.
+    const scratch = path.join(ROOT, 'node_modules', '.cache');
+    fs.mkdirSync(scratch, {recursive: true});
+    const dir = fs.mkdtempSync(path.join(scratch, 'sequencer-own-leg-'));
     // Built in two pieces, so this file's own source does not read as one
     // that draws in a real Chrome.
     const draws = 'realRenders' + '(true);\n';
-    const own = 'own.test.mjs';
-    const light = ['a.test.mjs', 'b.test.mjs', 'c.test.mjs', 'd.test.mjs'];
+    const at = name => path.relative(ROOT, path.join(dir, name));
+    const own = at('own.test.mjs');
+    const light = ['a', 'b', 'c', 'd'].map(name => at(`${name}.test.mjs`));
     try {
-      fs.writeFileSync(path.join(root, own), `// node-leg: own\n${draws}`);
+      fs.writeFileSync(path.join(ROOT, own), `// node-leg: own\n${draws}`);
       for (const file of light)
-        fs.writeFileSync(path.join(root, file), 'it();\n');
-      expect(takesOwnNodeLeg(own, root)).toBe(true);
+        fs.writeFileSync(path.join(ROOT, file), 'it();\n');
+      expect(takesOwnNodeLeg(own)).toBe(true);
       const spec = file => ({
         project: {
           name: 'node',
           config: {sequence: {groupOrder: 0}, isolate: true},
         },
-        moduleId: path.join(root, file),
+        moduleId: path.join(ROOT, file),
       });
       const sequencer = new DurationShardSequencer({
-        config: {root, shard: {index: 1, count: 1}},
+        config: {root: ROOT, shard: {index: 1, count: 1}},
         cache: {
           getFileTestResults: () => undefined,
           getFileStats: () => undefined,
@@ -285,13 +289,13 @@ describe('duration-balanced Node legs', () => {
         [...light, own],
       ]) {
         const order = (await sequencer.sort(first.map(spec))).map(item =>
-          path.relative(root, item.moduleId),
+          path.relative(ROOT, item.moduleId),
         );
         expect(order).toHaveLength(5);
         expect(order[order.length - 1]).toBe(own);
       }
     } finally {
-      fs.rmSync(root, {recursive: true, force: true});
+      fs.rmSync(dir, {recursive: true, force: true});
     }
   });
 
