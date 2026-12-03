@@ -340,6 +340,10 @@ export * from './CircularProgress';
 export * from './ListInput';
 
 export {useTableInfinityVirtualization} from './TableInfinity/useTableInfinityVirtualization';
+export {
+  useTableInfinityMeasuredRows,
+  type TableInfinityMeasuredRows,
+} from './TableInfinity/useTableInfinityMeasuredRows';
 
 // LogStream — experimental streaming log viewer
 export {

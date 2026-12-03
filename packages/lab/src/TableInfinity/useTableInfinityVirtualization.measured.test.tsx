@@ -3,6 +3,7 @@
 import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {Table, type TableColumn} from '@astryxdesign/core/Table';
+import {useTableInfinityMeasuredRows} from './useTableInfinityMeasuredRows';
 import {useTableInfinityVirtualization} from './useTableInfinityVirtualization';
 
 type Row = {id: number};
@@ -16,17 +17,22 @@ const getColumn = (index: number): TableColumn<Row> => ({
 class FakeResizeObserver {
   static current: FakeResizeObserver | null = null;
   readonly observed = new Set<Element>();
+  // A real observer reports an element once after `observe`, then on a size change.
+  readonly fresh = new Set<Element>();
   constructor(readonly callback: ResizeObserverCallback) {
     FakeResizeObserver.current = this;
   }
   observe(element: Element) {
     this.observed.add(element);
+    this.fresh.add(element);
   }
   unobserve(element: Element) {
     this.observed.delete(element);
+    this.fresh.delete(element);
   }
   disconnect() {
     this.observed.clear();
+    this.fresh.clear();
   }
 }
 
@@ -52,8 +58,12 @@ function Fixture({
   viewportWidth = 448,
   hasRowKeys = true,
   jump = [1_000, 0],
+  measuredColumnIndex,
   ...rest
 }: FixtureProps) {
+  const measuredRows = useTableInfinityMeasuredRows({
+    columnIndex: measuredColumnIndex ?? 0,
+  });
   const infinity = useTableInfinityVirtualization({
     rowCount,
     columnCount,
@@ -67,6 +77,7 @@ function Fixture({
     columnScrollbarLabel: 'Scroll columns',
     getRow,
     getColumn,
+    measuredRows: measuredColumnIndex == null ? undefined : measuredRows,
     ...rest,
   });
   return (
@@ -99,13 +110,20 @@ function frame() {
   act(() => vi.advanceTimersToNextFrame());
 }
 
-/** Reports each observed copy at `heightAt(row index)`, then runs the queued work. */
-async function measure(heightAt: (index: number) => number) {
+/**
+ * Reports each observed copy at `heightAt(row index)`, then runs the queued
+ * work. With `onlyFresh`, reports only the copies observed since the last report.
+ */
+async function measure(
+  heightAt: (index: number) => number,
+  {onlyFresh = false} = {},
+) {
   const observer = FakeResizeObserver.current;
   if (!observer) {
     throw new Error('Nothing is observed.');
   }
-  const observed = [...observer.observed];
+  const observed = [...(onlyFresh ? observer.fresh : observer.observed)];
+  observer.fresh.clear();
   const styles = observed.map(element => element.getAttribute('style'));
   const entries = observed.map(target => {
     const height = heightAt(logicalIndex(target.closest('tr')!));
@@ -270,6 +288,22 @@ describe('Table Infinity measured rows', () => {
     expect(rowBar()).toHaveAttribute('aria-valuemax', '999999990');
   });
 
+  it('measures the mounted rows again for a new data generation or measured column', async () => {
+    const {rerender} = render(
+      <Fixture measuredColumnIndex={0} dataGeneration="a" />,
+    );
+    await measure(() => 20, {onlyFresh: true});
+    expect(heightOf(body().rows[0])).toBe('20px');
+    rerender(<Fixture measuredColumnIndex={0} dataGeneration="b" />);
+    await act(async () => {});
+    await measure(() => 44, {onlyFresh: true});
+    expect(heightOf(body().rows[0])).toBe('44px');
+    rerender(<Fixture measuredColumnIndex={1} dataGeneration="b" />);
+    await act(async () => {});
+    await measure(() => 64, {onlyFresh: true});
+    expect(heightOf(body().rows[0])).toBe('64px');
+  });
+
   it('puts the geometry height back on a row element that now shows another row', async () => {
     render(<Fixture measuredColumnIndex={0} hasRowKeys={false} />);
     const element = body().rows[5];
@@ -300,10 +334,13 @@ describe('Table Infinity measured rows', () => {
 
   it('rejects a measured column index outside the columns', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    for (const index of [-1, 1.5, 1_000_000]) {
+    for (const index of [-1, 1.5]) {
       expect(() => render(<Fixture measuredColumnIndex={index} />)).toThrow(
-        `Table Infinity measuredColumnIndex must be a column index below columnCount (1000000), got ${index}.`,
+        `Table Infinity measured rows need a whole column index of 0 or more, got ${index}.`,
       );
     }
+    expect(() => render(<Fixture measuredColumnIndex={1_000_000} />)).toThrow(
+      'Table Infinity measured rows need a column index below columnCount (1000000), got 1000000.',
+    );
   });
 });
