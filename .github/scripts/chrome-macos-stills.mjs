@@ -505,19 +505,18 @@ function serve(root) {
  * the check does not depend on the wrapper. The still is the whole viewport, so no element's box decides what is captured.
  */
 export async function waitForStoryBox(page, {timeout = 30_000} = {}) {
-  await page.waitForFunction(
-    () => {
-      const root = document.querySelector('#storybook-root');
-      if (!root) return false;
-      for (const el of root.querySelectorAll('*')) {
-        const box = el.getBoundingClientRect();
-        if (box.width > 0 && box.height > 0) return true;
-      }
-      return false;
-    },
-    null,
-    {timeout},
-  );
+  await page.waitForFunction(storyHasBox, null, {timeout});
+}
+
+/** Whether the story has rendered an element with a box below #storybook-root. It runs in the page. */
+export function storyHasBox() {
+  const root = document.querySelector('#storybook-root');
+  if (!root) return false;
+  for (const el of root.querySelectorAll('*')) {
+    const box = el.getBoundingClientRect();
+    if (box.width > 0 && box.height > 0) return true;
+  }
+  return false;
 }
 
 /** Branded Chrome, not Playwright's bundled Chromium. */
