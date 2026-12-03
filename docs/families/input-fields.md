@@ -442,25 +442,6 @@ DEC-6 does not require unrelated components to add a new floor.
   evidence of an attempted implementation that derives overlap from a descendant
   `data-size`; that mechanism does not by itself establish eligibility or root-size
   ownership.
-- **Prop targets:** current components do not yet meet FR10. Every component
-  below accepts root `xstyle`/`className`/`style`, and none accepts `container*`
-  or `control*`. Today's targets:
-
-  | Component      | Root styling reaches | Base props reach                       | Primary semantic control | Root styling migrates to |
-  | -------------- | -------------------- | -------------------------------------- | ------------------------ | ------------------------ |
-  | FileInput      | control box          | native file input                      | native file input        | `control*`               |
-  | DateRangeInput | control box          | control box; `ref` on a trigger button | range trigger            | `control*`               |
-  | Selector       | control box          | trigger button                         | trigger button           | `control*`               |
-  | Typeahead      | Field                | Field                                  | combobox input           | `container*`             |
-  | Tokenizer      | Field                | Field                                  | combobox input           | `container*`             |
-  | Slider         | Field                | not forwarded; `ref` on the track      | slider control           | `container*`             |
-
-  Conformance is an approved removal of root
-  styling; an `astryx upgrade` codemod rewrites each component's root styling to
-  the part it reaches today, per the last column. A codemod cannot follow
-  styling passed through a product wrapper's own props or spread; FR10's type
-  error surfaces those callsites.
-
 - **On-screen keyboard (FR13):** TextInput, TextArea, and NumberInput meet FR13
   through `spec:AST-099` FR9, apart from the missing scroll range (its Gap 11),
   a modal BottomSheet shorter than `tall` (its Gap 19), and Back in Firefox for

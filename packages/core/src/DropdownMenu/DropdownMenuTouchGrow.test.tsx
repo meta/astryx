@@ -175,6 +175,9 @@ function stubFrames(): () => Promise<void> {
 beforeEach(() => {
   __resetMenuPressForTest();
   vi.clearAllMocks();
+  // A case can give the entrance hold its own implementation. Each case
+  // starts with the file's own, which raises no hold.
+  entranceHold.mockReset();
   inputHolds.up = 0;
   inputHolds.raised = [];
   vi.stubGlobal(

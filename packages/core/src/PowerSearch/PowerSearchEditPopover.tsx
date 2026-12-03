@@ -26,6 +26,7 @@ import {
   PowerSearchValueEditor,
   type PowerSearchValueEditorProps,
 } from './PowerSearchValueEditor';
+import {OpeningQueryContext} from '../Typeahead/OpeningQueryContext';
 import {resolveOperatorLabel} from './resolveOperatorLabel';
 import type {InternalConfig} from './useInternalConfig';
 import type {
@@ -134,6 +135,11 @@ export interface PowerSearchEditPopoverProps {
   isReadOnly?: boolean;
   /** Caller `data-*` attributes for the editor's root element. */
   dataAttributes?: ThemeDataAttributes;
+  /**
+   * The text a value-only "More" row carries: the opening query of the value
+   * editor while the field and operator stay the ones it opened with.
+   */
+  openingQuery?: string;
 }
 
 // =============================================================================
@@ -719,6 +725,7 @@ export function PowerSearchEditPopover({
   timezoneID,
   isReadOnly = false,
   dataAttributes,
+  openingQuery,
 }: PowerSearchEditPopoverProps) {
   const t = useComponentTranslator();
   const saveButtonLabel =
@@ -729,6 +736,11 @@ export function PowerSearchEditPopover({
   const currentOperator = partialFilter.operator
     ? config.getOperator(partialFilter.field, partialFilter.operator)
     : undefined;
+  const valueEditorOpening =
+    partialFilter.field === initialFilter.field &&
+    partialFilter.operator === initialFilter.operator
+      ? (openingQuery ?? null)
+      : null;
 
   // Build field options for the selector
   const fieldOptions = useMemo(
@@ -979,18 +991,20 @@ export function PowerSearchEditPopover({
             </div>
           )}
           {operatorValue && !isEmptyType && (
-            <ValueEditorCell
-              key={valueEditorKey(partialFilter)}
-              isFullWidth={hasDateTimeValue}
-              operatorValue={operatorValue}
-              filterValue={partialFilter.value}
-              onChange={handleValueChange}
-              onEnter={handleSave}
-              config={config}
-              maxMenuItems={maxMenuItems}
-              timezoneID={timezoneID}
-              isDisabled={isReadOnly}
-            />
+            <OpeningQueryContext value={valueEditorOpening}>
+              <ValueEditorCell
+                key={valueEditorKey(partialFilter)}
+                isFullWidth={hasDateTimeValue}
+                operatorValue={operatorValue}
+                filterValue={partialFilter.value}
+                onChange={handleValueChange}
+                onEnter={handleSave}
+                config={config}
+                maxMenuItems={maxMenuItems}
+                timezoneID={timezoneID}
+                isDisabled={isReadOnly}
+              />
+            </OpeningQueryContext>
           )}
         </HStack>
       </div>

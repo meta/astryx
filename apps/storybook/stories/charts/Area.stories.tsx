@@ -8,10 +8,16 @@ import {
   ChartGrid,
   ChartAxis,
   compactNumber,
+  useChartColors,
 } from '@astryxdesign/charts';
 import {useLocale} from '@astryxdesign/core';
 import {subscriberGrowthData, visitsByDeviceData} from './_data';
 
+/**
+ * `area()` fills the space under a line. This page shows one total filled down
+ * to zero, and a stacked area. Use an area to show a total over time; stack
+ * areas to show how the parts of that total change.
+ */
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/Area',
   component: Chart,
@@ -26,7 +32,7 @@ function CompactAxes() {
       <ChartAxis position="bottom" />
       <ChartAxis
         position="left"
-        tickFormat={value => compactNumber(value, locale)}
+        formatTick={value => compactNumber(value, locale)}
       />
     </>
   );
@@ -39,21 +45,25 @@ function CompactAxes() {
  * starts at 0.
  */
 export const Gradient: StoryObj = {
-  render: () => (
-    <Chart
-      data={subscriberGrowthData}
-      xKey="month"
-      title="Newsletter subscribers"
-      subtitle="Subscribers at the end of each month, January to December"
-      series={[
-        area('subscribers', {color: '#3b82f6', gradient: true}),
-        line('subscribers', {color: '#3b82f6', label: 'Subscribers'}),
-      ]}
-      grid={<ChartGrid />}
-      axes={<CompactAxes />}
-      height={300}
-    />
-  ),
+  render: function GradientStory() {
+    // The area and its outline are two series; one palette color keeps them one shape.
+    const [color] = useChartColors().categorical(1);
+    return (
+      <Chart
+        data={subscriberGrowthData}
+        xKey="month"
+        title="Newsletter subscribers"
+        subtitle="Subscribers at the end of each month, January to December"
+        series={[
+          area('subscribers', {color, gradient: true}),
+          line('subscribers', {color, label: 'Subscribers'}),
+        ]}
+        grid={<ChartGrid />}
+        axes={<CompactAxes />}
+        height={300}
+      />
+    );
+  },
 };
 
 /**
@@ -69,8 +79,8 @@ export const Stacked: StoryObj = {
       title="Website visits by device"
       subtitle="Visits per month, January to December"
       series={[
-        area('mobile', {color: '#3b82f6', stack: 'total', label: 'Mobile'}),
-        area('desktop', {color: '#f59e0b', stack: 'total', label: 'Desktop'}),
+        area('mobile', {stack: 'total', label: 'Mobile'}),
+        area('desktop', {stack: 'total', label: 'Desktop'}),
       ]}
       legend
       grid={<ChartGrid />}

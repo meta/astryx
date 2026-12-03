@@ -42,6 +42,11 @@ import {
   inputStatusHoverShadowStyles,
   inputWrapperStyles,
 } from '../Field';
+import {
+  selectorTriggerLineBoxStyles,
+  selectorTriggerRowStyles,
+  selectorTriggerUncappedLineBoxStyles,
+} from '../Field/inputStyles.stylex';
 import {useKeepLayerOpenProps} from '../Layer/useLayer';
 import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
 import {InternalInputClearButton} from '../Field/InputClearButton';
@@ -54,7 +59,6 @@ import {Badge} from '../Badge';
 import {
   colorVars,
   focusVars,
-  sizeVars,
   spacingVars,
   radiusVars,
   durationVars,
@@ -75,7 +79,7 @@ import {
   normalizeOption,
   getSelectableOptions,
 } from '../Selector/utils';
-import {useMultiCombobox} from './hooks';
+import {useMultiComboboxInternal} from './hooks';
 import {getInputARIA, isImeKeyEvent, mergeProps} from '../utils';
 import {joinAriaIDs} from '../utils/inputAria';
 import {
@@ -125,6 +129,7 @@ import english from '../i18n/generated-english/MultiSelector/MultiSelector.gener
 import {getLocaleDirection} from '../i18n/getLocaleDirection';
 import {useListPartsFormatter} from '../i18n/useListFormatter';
 import {useLocale} from '../i18n/useLocale';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 // Bundlers replace this value at build time. The declaration lets a product
 // without Node's types type-check this file.
@@ -203,6 +208,11 @@ const styles = stylex.create({
   triggerPlaceholder: {
     color: colorVars['--color-text-secondary'],
   },
+  // Inside an InputGroup the group's row is the height (`groupStyles.inGroup`),
+  // so the trigger drops its padding.
+  triggerInGroup: {
+    paddingBlock: 0,
+  },
   triggerContent: {
     display: 'flex',
     alignItems: 'center',
@@ -245,7 +255,10 @@ const styles = stylex.create({
   // picks these up and needs no transition opt-out.
   triggerIconRotation: {
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
     transformOrigin: 'center',
   },
@@ -270,15 +283,20 @@ const styles = stylex.create({
       // The press scale goes at once as the list opens.
       [LAYER_OPEN]: 'background-image, background-color, color, opacity',
     },
+    // An open layer that names this trigger as an anchor apart from its
+    // own trigger sets the factor to 1 on the box (Popover/usePopover.tsx).
+    // `initial` here keeps the factor of a control around the box out.
+    '--_astryx-press-scale': 'initial',
     transform: {
       default: 'scale(1)',
       // A mouse press; under a coarse pointer the touch press model writes
       // `data-astryx-press` instead (see interactionOverlay.stylex.ts).
       [`:active:not(${LAYER_OPEN})`]: {
-        default: 'scale(0.98)',
+        default: 'scale(var(--_astryx-press-scale, 0.98))',
         '@media (pointer: coarse)': 'scale(1)',
       },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: 'scale(0.98)',
+      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
+        'scale(var(--_astryx-press-scale, 0.98))',
     },
   },
   // Keep the input-family width contract while reusing ghost's borderless paint
@@ -300,13 +318,15 @@ const styles = stylex.create({
       // The press scale goes at once as the list opens.
       [LAYER_OPEN]: 'background-image, background-color, color, opacity',
     },
+    '--_astryx-press-scale': 'initial',
     transform: {
       default: 'scale(1)',
       [`:active:not(${LAYER_OPEN})`]: {
-        default: 'scale(0.98)',
+        default: 'scale(var(--_astryx-press-scale, 0.98))',
         '@media (pointer: coarse)': 'scale(1)',
       },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: 'scale(0.98)',
+      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
+        'scale(var(--_astryx-press-scale, 0.98))',
     },
   },
   triggerGhostDisabled: {
@@ -524,18 +544,6 @@ const styles = stylex.create({
     fontFamily: typographyVars['--font-family-body'],
     fontSize: typeScaleVars['--text-label-size'],
     lineHeight: typeScaleVars['--text-label-leading'],
-  },
-});
-
-const sizeStyles = stylex.create({
-  sm: {
-    height: sizeVars['--size-element-sm'],
-  },
-  md: {
-    height: sizeVars['--size-element-md'],
-  },
-  lg: {
-    height: sizeVars['--size-element-lg'],
   },
 });
 
@@ -915,10 +923,10 @@ export interface MultiSelectorProps<
    * Content shown in the panel when a search query matches no options, and
    * announced in a polite live region at the same time.
    *
-   * The panel message is `role="presentation"`, so the live region is the
-   * only route to assistive tech. It announces the text this content renders,
-   * read from the DOM, so an element is announced as written and anything
-   * marked `aria-hidden` is left out of both.
+   * The panel shows the message as its content, and the live region also
+   * announces it. It announces the text this content renders, read from the
+   * DOM, so an element is announced as written and anything marked
+   * `aria-hidden` is left out of both.
    * @default 'No results found'
    */
   emptySearchText?: ReactNode;
@@ -1236,6 +1244,8 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
       ? 'detached'
       : statusVariant;
   const isEffectivelyReadOnly = isReadOnly && !isDisabled;
+  // Only a selector that can open its list loads the bottom sheet on intent.
+  const canOpenSurface = !isDisabled && !isEffectivelyReadOnly;
 
   const generatedTriggerId = useId();
   // A caller's `id` lands on the trigger, so the label and listbox wiring
@@ -1523,6 +1533,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
     onHide: handleLayerHide,
     onShow: handleLayerShow,
     triggerRef,
+    listboxRef,
     triggerModality,
     isFocusReturnAlways: hasExternalTrigger,
     popoverOptions: {
@@ -1667,9 +1678,8 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
     [announceSearch, isLoading, selectableItems, getCreateQuery, t],
   );
 
-  // The panel's empty message is role="presentation" — role="listbox" permits
-  // only option and group children — so this region is its only route to
-  // assistive tech, and the region has to say what the panel says. Both
+  // The panel shows its empty message as content, and this region announces
+  // it, so the region has to say what the panel says. Both
   // `emptyText` and `emptySearchText` take a ReactNode, so the words are read
   // off the rendered element rather than guessed from the prop: a caller who
   // puts a link in the dead end is announced their link, not a default
@@ -1687,8 +1697,8 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   const hasCreateRow = createQuery != null;
   const leadingCount = (hasCreateRow ? 1 : 0) + (hasSelectAll ? 1 : 0);
   const realItemCount = sortedItems.length - leadingCount;
-  const isPanelEmpty =
-    surface.isOpen && !isLoading && realItemCount === 0 && !hasCreateRow;
+  const isListEmpty = !isLoading && realItemCount === 0 && !hasCreateRow;
+  const isPanelEmpty = surface.isOpen && isListEmpty;
   // Through the search's announcer: the empty panel is how the search ended,
   // so it and the count replace each other while not yet exposed
   // (`spec:AST-086` FR13).
@@ -1897,10 +1907,11 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
     onKeyDown: onComboboxKeyDown,
     onItemMouseEnter: onComboboxItemMouseEnter,
     setHighlightedIndex,
-  } = useMultiCombobox({
+  } = useMultiComboboxInternal({
     selectableItems: sortedItems,
     isDisabled: isDisabled || isEffectivelyReadOnly,
     isOpen: surface.isOpen,
+    isListShown: surface.isListShown,
     hasSearch,
     onOpen: useCallback(() => surface.show(), [surface]),
     onClose: surface.hide,
@@ -2363,10 +2374,9 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
       cursor++;
     }
 
-    // Empty state — no real items to show. role="presentation" keeps the
-    // message out of the listbox's accessibility tree (role="listbox" only
-    // permits option/group children); the no-results outcome is announced
-    // via the result-count live region instead.
+    // Empty state — no real items to show. With no options, the popup is a
+    // group, named as the listbox is. An empty listbox or grid is invalid. The
+    // message is the group's content, and the live region also announces it.
     // While isLoading the options have not arrived yet, so asserting either
     // message would be a claim the component cannot make; the trigger's
     // spinner covers it.
@@ -2376,7 +2386,6 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
         <div
           key="empty"
           ref={emptyStateRef}
-          role="presentation"
           {...mergeProps(
             themeProps('multi-selector-empty-state'),
             stylex.props(styles.emptyState),
@@ -2500,6 +2509,14 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   const listboxLabelProps = hasExternalTrigger
     ? {'aria-label': label}
     : {'aria-labelledby': triggerId};
+  // With no options, the popup is a group, named as the listbox is. An empty
+  // listbox or grid is invalid. With options it keeps its one role.
+  const listboxRoleProps = isListEmpty
+    ? {role: 'group' as const}
+    : {
+        role: isGrid ? ('grid' as const) : ('listbox' as const),
+        'aria-multiselectable': true as const,
+      };
   // In a bottom sheet, or hung off a caller's anchor that may not take focus,
   // the listbox itself owns the keyboard.
   const listboxOwnsKeyboard =
@@ -2517,10 +2534,9 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
       <Divider />
       <div {...stylex.props(styles.dropdown)}>
         <div
-          ref={listboxRef}
+          ref={surface.attachListbox}
           id={listboxId}
-          role={isGrid ? 'grid' : 'listbox'}
-          aria-multiselectable="true"
+          {...listboxRoleProps}
           {...panelListboxLabelProps}
           {...stylex.props(styles.listbox)}>
           {renderOptions()}
@@ -2530,10 +2546,9 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   ) : (
     <div {...stylex.props(styles.dropdown)}>
       <div
-        ref={listboxRef}
+        ref={surface.attachListbox}
         id={listboxId}
-        role={isGrid ? 'grid' : 'listbox'}
-        aria-multiselectable="true"
+        {...listboxRoleProps}
         {...panelListboxLabelProps}
         aria-activedescendant={activeDescendantId}
         tabIndex={listboxOwnsKeyboard ? 0 : undefined}
@@ -2605,6 +2620,9 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
     onFocus: event => {
       onFocus?.(event);
       surface.onTriggerFocus(event);
+      if (canOpenSurface) {
+        surface.preloadSheet();
+      }
     },
     onClick: isDisabled
       ? event => {
@@ -2619,7 +2637,26 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
     ),
   };
 
+  const isListboxReferable = !isEffectivelyReadOnly && surface.isListboxNamed;
+  const isExpanded = !isEffectivelyReadOnly && surface.isListShown;
+
   if (renderTrigger != null) {
+    // A caller's control gets no pointer props. These listeners start the
+    // sheet's load on a pointer down, or when a mouse or pen enters the control.
+    const loadSheetOnIntent = (element: HTMLElement | null) => {
+      if (element == null || !canOpenSurface) {
+        return;
+      }
+      const {preloadSheet, preloadSheetOnPointerEnter} = surface;
+      element.addEventListener('pointerdown', preloadSheet, {capture: true});
+      element.addEventListener('pointerenter', preloadSheetOnPointerEnter);
+      return () => {
+        element.removeEventListener('pointerdown', preloadSheet, {
+          capture: true,
+        });
+        element.removeEventListener('pointerenter', preloadSheetOnPointerEnter);
+      };
+    };
     // Anchor-only mode: the caller renders the opener and spreads these props
     // on it. No Field, no status, no clear button — the caller owns the
     // control; the selector owns the panel, its anchor, and focus return.
@@ -2627,7 +2664,18 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
       // Base props reach the caller's control, the primary semantic control
       // in this mode; the selector's own wiring below wins over them.
       ...callerProps,
-      'aria-describedby': ariaDescribedByProp,
+      ...(isEffectivelyReadOnly
+        ? {
+            role: 'combobox',
+            'aria-activedescendant': undefined,
+            'aria-label':
+              rest['aria-label'] ??
+              (ariaLabelledByProp != null ? undefined : label),
+          }
+        : null),
+      'aria-describedby': isEffectivelyReadOnly
+        ? joinAriaIDs(ariaDescribedByProp, readOnlyDescriptionId)
+        : ariaDescribedByProp,
       // Only a caller value is handed back, so a control that names itself
       // with its own aria-labelledby before spreading keeps it.
       ...(ariaLabelledByProp != null
@@ -2650,6 +2698,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
         },
         triggerModality.ref,
         ref,
+        loadSheetOnIntent,
       ),
       id: triggerId,
       onClick: isEffectivelyReadOnly
@@ -2662,6 +2711,9 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
       onFocus: event => {
         onFocus?.(event);
         surface.onTriggerFocus(event);
+        if (canOpenSurface) {
+          surface.preloadSheet();
+        }
       },
       // A read-only selector has no selection surface to open, so it must
       // not advertise one: `spec:AST-011` FR4. Telling a screen-reader user
@@ -2676,19 +2728,20 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           : isGrid
             ? 'grid'
             : 'listbox',
-      'aria-expanded': isEffectivelyReadOnly ? false : surface.isOpen,
-      'aria-controls': isEffectivelyReadOnly ? undefined : listboxId,
+      'aria-expanded': isExpanded,
+      'aria-controls': isListboxReferable ? listboxId : undefined,
       'aria-busy': isBusy || undefined,
       'aria-disabled': isDisabled || callerProps['aria-disabled'],
-      // Withholding the disclosure attributes stops the control lying about
-      // a panel, but leaves it silent about WHY it does not open. The field
-      // path says so through its own chrome; the caller's control has none,
-      // so the state is handed over for it to present.
       'aria-readonly': isEffectivelyReadOnly || undefined,
     };
     return (
       <>
         {renderTrigger(triggerProps)}
+        {isEffectivelyReadOnly && (
+          <VisuallyHidden id={readOnlyDescriptionId}>
+            {t('@astryx.input.readOnly')}
+          </VisuallyHidden>
+        )}
         {htmlName != null &&
           !isDisabled &&
           value.map(v => (
@@ -2710,6 +2763,10 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           disabledMessageTooltip.ref(el);
         }}
         onClick={handleControlBoxClick}
+        onPointerDownCapture={canOpenSurface ? surface.preloadSheet : undefined}
+        onPointerEnter={
+          canOpenSurface ? surface.preloadSheetOnPointerEnter : undefined
+        }
         {...pressable}
         {...(inputGroup ? inputGroupItemProps : undefined)}
         {...mergeProps(
@@ -2723,9 +2780,14 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           stylex.props(
             inputWrapperStyles.base,
             styles.triggerContainer,
-            sizeStyles[size],
+            // The height follows the size token and the text size only, and
+            // the value sits where a Selector's does.
+            selectorTriggerRowStyles[size],
+            selectorTriggerLineBoxStyles[size],
             variant === 'secondary' && styles.triggerSecondary,
             variant === 'ghost' && styles.triggerGhost,
+            (variant === 'ghost' || variant === 'secondary') &&
+              selectorTriggerUncappedLineBoxStyles.base,
             variant !== 'input' && interactionOverlayStyles.backgroundImage,
             variant !== 'input' && focusOutlineStyles.focusWithin,
             surface.isTriggerFocusRingSuppressed &&
@@ -2751,6 +2813,8 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
             // Grouped secondary triggers keep their neutral fill but take the
             // group's row height, connected edge radii, and focus stacking.
             variant !== 'ghost' && inputGroup && groupStyles.inGroup,
+            inputGroup && styles.triggerInGroup,
+            inputGroup && selectorTriggerUncappedLineBoxStyles.base,
             controlXstyle,
           ),
           controlClassName,
@@ -2789,11 +2853,11 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
                   ? 'grid'
                   : 'listbox'
           }
-          aria-expanded={isEffectivelyReadOnly ? false : surface.isOpen}
-          aria-controls={isEffectivelyReadOnly ? undefined : listboxId}
+          aria-expanded={isExpanded}
+          aria-controls={isListboxReferable ? listboxId : undefined}
           aria-readonly={isEffectivelyReadOnly || undefined}
           aria-activedescendant={
-            !isEffectivelyReadOnly && !hasSearch
+            !isEffectivelyReadOnly && !hasSearch && isExpanded
               ? activeDescendantId
               : undefined
           }
@@ -2867,7 +2931,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
             xstyle={[
               styles.triggerIcon,
               styles.triggerIconRotation,
-              surface.isOpen && styles.triggerIconOpen,
+              isExpanded && styles.triggerIconOpen,
             ]}
             // Stable theme target on the chevron glyph itself, so a theme can
             // restyle just this icon (color, size, hover) — and its
@@ -2875,7 +2939,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
             // @layer astryx-theme win over the icon's own base color/size,
             // which a button-level target could not reach.
             {...themeProps('multi-selector-indicator-icon', {
-              state: surface.isOpen ? 'expanded' : 'collapsed',
+              state: isExpanded ? 'expanded' : 'collapsed',
             })}
           />
         ) : null}

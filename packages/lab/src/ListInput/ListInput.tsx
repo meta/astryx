@@ -4,11 +4,10 @@
 
 /**
  * @file ListInput.tsx
- * @input React, StyleX, Astryx field/list/button/icon/empty-state
- *   primitives, the container-reveal hook, compact size context, browser
- *   scroll geometry, and programmatic theme tokens. Also core List's reorder
- *   session and handle, run by the owner's createReorderable object through
- *   Core's internal entry `@astryxdesign/core/internal/reorder`
+ * @input React, StyleX, Astryx Field, list, button, icon, and empty-state
+ *   primitives, size context, scroll geometry, theme tokens, and, through
+ *   Core's internal `reorder` and `selectable-card` entries, List's reorder
+ *   session and handle and Field's shared styling rule
  * @output Exports ListInput and its controlled data, column, renderer, and change types
  * @position Lab experiment (RFC meta/astryx#4531) for editing compact repeated records
  *
@@ -29,24 +28,31 @@ import {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import type {BaseProps} from '@astryxdesign/core';
 import {Button} from '@astryxdesign/core/Button';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
-import {Field, type InputStatus} from '@astryxdesign/core/Field';
+import {
+  Field,
+  type FieldInputBaseProps,
+  type InputStatus,
+} from '@astryxdesign/core/Field';
 import {FieldStatus} from '@astryxdesign/core/FieldStatus';
 import {Icon} from '@astryxdesign/core/Icon';
 import {
   useAnnounce,
   useContainerReveal,
   useMediaQuery,
+  useMergedRefs,
 } from '@astryxdesign/core/hooks';
 import {IconButton} from '@astryxdesign/core/IconButton';
 import {useTranslator} from '@astryxdesign/core/i18n';
 import {
+  isReorderHandle,
   ListReorderScope,
   useListReorderScope,
 } from '@astryxdesign/core/internal/reorder';
+import {useFieldInputStyling} from '@astryxdesign/core/internal/selectable-card';
 import type {Reorderable} from '@astryxdesign/core';
+import {reorderHandle} from '@astryxdesign/core/internal/reorderHandle.stylex';
 import {SizeProvider} from '@astryxdesign/core/SizeContext';
 import type {ColumnWidth} from '@astryxdesign/core/Table';
 import {useTheme} from '@astryxdesign/core/theme';
@@ -57,7 +63,11 @@ import {
   spacingVars,
   typeScaleVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
-import {mergeProps, themeProps} from '@astryxdesign/core/utils';
+import {
+  isFocusDetached,
+  mergeProps,
+  themeProps,
+} from '@astryxdesign/core/utils';
 
 // Bundlers replace this value at build time. The declaration lets a product
 // without Node's types type-check this file.
@@ -113,10 +123,10 @@ export interface ListInputColumn<T> {
 }
 
 export interface ListInputProps<T> extends Omit<
-  BaseProps<HTMLDivElement>,
+  FieldInputBaseProps<HTMLDivElement>,
   'onChange'
 > {
-  /** Ref forwarded to the outer field element. */
+  /** Ref forwarded to the `role="group"` element. */
   ref?: React.Ref<HTMLDivElement>;
   /** Visible and accessible label for the list. */
   label: string;
@@ -132,7 +142,10 @@ export interface ListInputProps<T> extends Omit<
   createItem: () => T;
   /** Column definitions and cell renderers. */
   columns: ListInputColumn<T>[];
-  /** Singular name used in action labels and announcements. @default 'item' */
+  /**
+   * Singular noun for one record, used in action labels and announcements.
+   * @default A translated "item"
+   */
   itemName?: string;
   /** Validation status for the whole list. */
   status?: InputStatus;
@@ -168,9 +181,18 @@ export interface ListInputProps<T> extends Omit<
   isRequired?: boolean;
 }
 
-interface PendingFocus {
-  itemKey?: string;
-  target: 'first-field' | 'remove' | 'add';
+type PendingFocus =
+  | {target: 'add'}
+  | {target: 'first-field'; itemKey: string}
+  | {target: 'remove'; itemKey: string; removedIndex: number};
+
+/** A change that ListInput asked its owner for, until a value applies it. */
+interface PendingChange {
+  type: 'add' | 'remove';
+  announcement: (keys: string[]) => string;
+  focusedBefore: Element | null;
+  /** Null when the Add anchor moved it. */
+  focus: PendingFocus | null;
 }
 
 interface PendingAddScrollAnchor {
@@ -192,14 +214,29 @@ interface PendingMutationMotion<T> {
   matchesValue: (nextValue: T[]) => boolean;
 }
 
-// Core List's reorder handle is its grip alone, a 1rem box whatever icon size
-// the theme gives the grip. A record has no inset. So the handle stays clear
-// of the record's end by its target's reach: at least 4 px, or a finger's
-// reach under a coarse pointer. SYNC: the GRIP, EDGE_GUARD and
-// TOUCH_EDGE_GUARD of core List's handle.
-const GRIP = '1rem';
-const HANDLE_ROOM = `calc(${GRIP} + max(4px, (24px - ${GRIP}) / 2))`;
-const TOUCH_HANDLE_ROOM = `calc(${GRIP} + (44px - ${GRIP}) / 2)`;
+// Core List's reorder handle is its grip alone. A record has no inset, so the
+// handle stays clear of the record's end by its target's reach, or a finger's
+// reach under a coarse pointer.
+const GRIP = reorderHandle.grip;
+const TARGET_REACH = reorderHandle.targetReach;
+const HANDLE_ROOM = `calc(${GRIP} + ${TARGET_REACH})`;
+const TOUCH_HANDLE_ROOM = `calc(${GRIP} + ${reorderHandle.touchReach})`;
+// Core's handle stays clear of the record's start by a finger's reach, less
+// the inset it reads. Half that reach as the inset centres the handle in its
+// track under a coarse pointer.
+const TOUCH_HANDLE_CENTRE = `calc(${reorderHandle.touchReach} / 2)`;
+// A centred handle's finger target reaches that far before the record. The
+// group takes the room, as much of it as its container's padding holds.
+const TOUCH_START_REACH = `min(${TOUCH_HANDLE_CENTRE}, var(--container-padding-inline-start, 0px))`;
+// A handle that hangs before a record sits its grip and its target's reach
+// outside it, so the target stops at the record's first field. The target
+// reaches past that. The group takes the room, as much of it as its
+// container's padding holds.
+const HANG_ROOM = `calc(${GRIP} + 2 * ${TARGET_REACH})`;
+const HANG_REACH = `min(${HANG_ROOM}, var(--container-padding-inline-start, 0px))`;
+// Past a handle's track at the record's start, and the cell's gap.
+const PAST_HANDLE = `calc(${HANDLE_ROOM} + ${spacingVars['--spacing-1']})`;
+const PAST_TOUCH_HANDLE = `calc(${TOUCH_HANDLE_ROOM} + ${spacingVars['--spacing-1']})`;
 
 const styles = stylex.create({
   group: {
@@ -210,6 +247,42 @@ const styles = stylex.create({
     width: '100%',
     containerType: 'inline-size',
     containerName: 'list-input',
+  },
+  // Where the handles start the records and show only on hover or focus,
+  // each hangs before its record. The group pads that room and reaches out
+  // into its container's padding by as much of it as the padding holds. So a
+  // clipping container never cuts a handle, and the records move in only by
+  // the room the padding lacks: all of it outside a container that publishes
+  // its padding. Under a coarse pointer every start handle shows in its
+  // record, and the group keeps the room its finger target reaches before
+  // the record in the same way.
+  groupWithHangingHandles: {
+    marginInlineStart: {
+      default: `calc(-1 * ${HANG_REACH})`,
+      '@media (pointer: coarse)': `calc(-1 * ${TOUCH_START_REACH})`,
+    },
+    paddingInlineStart: {
+      default: HANG_ROOM,
+      '@media (pointer: coarse)': TOUCH_HANDLE_CENTRE,
+    },
+    width: {
+      default: `calc(100% + ${HANG_REACH})`,
+      '@media (pointer: coarse)': `calc(100% + ${TOUCH_START_REACH})`,
+    },
+  },
+  groupWithShownStartHandles: {
+    marginInlineStart: {
+      default: null,
+      '@media (pointer: coarse)': `calc(-1 * ${TOUCH_START_REACH})`,
+    },
+    paddingInlineStart: {
+      default: null,
+      '@media (pointer: coarse)': TOUCH_HANDLE_CENTRE,
+    },
+    width: {
+      default: null,
+      '@media (pointer: coarse)': `calc(100% + ${TOUCH_START_REACH})`,
+    },
   },
   list: {
     display: 'flex',
@@ -255,6 +328,95 @@ const styles = stylex.create({
     gridTemplateColumns: {
       default: `minmax(0, 1fr) calc(${sizeVars['--size-element-md']} + ${spacingVars['--spacing-1']} + ${HANDLE_ROOM})`,
       '@media (pointer: coarse)': `minmax(0, 1fr) calc(${sizeVars['--size-element-md']} + ${spacingVars['--spacing-1']} + ${TOUCH_HANDLE_ROOM})`,
+    },
+  },
+  // A handle at the record's start sits before the first field's control.
+  // Where it shows only on hover or focus, it hangs there from an empty
+  // track, so the fields keep their columns. Where it shows in the record,
+  // always or under a coarse pointer, it has a track of its own, and the
+  // record's content lines up past it. A record without a handle fills the
+  // track with its `::before`, so every first field starts in one column.
+  // Under a coarse pointer, the track centres the handle. Its finger target
+  // then reaches as far toward the first field as an end handle's target
+  // reaches toward Remove.
+  handleControls: {
+    display: 'grid',
+    gridTemplateColumns: {
+      default: '0px minmax(0, 1fr)',
+      '@media (pointer: coarse)': `${TOUCH_HANDLE_ROOM} minmax(0, 1fr)`,
+    },
+    alignItems: 'center',
+    columnGap: {
+      default: 0,
+      '@media (pointer: coarse)': spacingVars['--spacing-1'],
+    },
+    '--_item-inset-inline': {
+      default: null,
+      '@media (pointer: coarse)': TOUCH_HANDLE_CENTRE,
+    },
+  },
+  shownHandleControls: {
+    display: 'grid',
+    gridTemplateColumns: {
+      default: `${HANDLE_ROOM} minmax(0, 1fr)`,
+      '@media (pointer: coarse)': `${TOUCH_HANDLE_ROOM} minmax(0, 1fr)`,
+    },
+    alignItems: 'center',
+    columnGap: spacingVars['--spacing-1'],
+    '--_item-inset-inline': {
+      default: null,
+      '@media (pointer: coarse)': TOUCH_HANDLE_CENTRE,
+    },
+  },
+  handleControlsWithoutHandle: {
+    '::before': {
+      content: '""',
+    },
+  },
+  // The first column's label and the content under the fields line up with
+  // the field controls, past the handle's track where it has one.
+  afterHandle: {
+    paddingInlineStart: {
+      default: 0,
+      '@media (pointer: coarse)': PAST_TOUCH_HANDLE,
+    },
+  },
+  afterShownHandle: {
+    paddingInlineStart: {
+      default: PAST_HANDLE,
+      '@media (pointer: coarse)': PAST_TOUCH_HANDLE,
+    },
+  },
+  // A record's status paints its own surface, so its box starts there too.
+  statusAfterHandle: {
+    marginInlineStart: {
+      default: 0,
+      '@media (pointer: coarse)': PAST_TOUCH_HANDLE,
+    },
+  },
+  statusAfterShownHandle: {
+    marginInlineStart: {
+      default: PAST_HANDLE,
+      '@media (pointer: coarse)': PAST_TOUCH_HANDLE,
+    },
+  },
+  // Stacked, every field lines up under the first field's control.
+  stackedAfterHandle: {
+    paddingInlineStart: {
+      default: 0,
+      '@container list-input (max-width: 640px)': {
+        default: 0,
+        '@media (pointer: coarse)': PAST_TOUCH_HANDLE,
+      },
+    },
+  },
+  stackedAfterShownHandle: {
+    paddingInlineStart: {
+      default: 0,
+      '@container list-input (max-width: 640px)': {
+        default: PAST_HANDLE,
+        '@media (pointer: coarse)': PAST_TOUCH_HANDLE,
+      },
     },
   },
   fields: {
@@ -362,8 +524,28 @@ function joinIDs(...ids: Array<string | undefined>): string | undefined {
   return resolved.length > 0 ? resolved.join(' ') : undefined;
 }
 
+// A reorder handle at the record's start, a toggle button, starts the first
+// cell. Field focus skips it.
 const focusableFieldSelector =
   '[data-list-input-cell] input, [data-list-input-cell] select, [data-list-input-cell] textarea, [data-list-input-cell] button, [data-list-input-cell] [tabindex]:not([tabindex="-1"])';
+
+function ownerDocumentOf(node: Node | null): Document {
+  return node?.ownerDocument ?? document;
+}
+
+/** A record's first field control. The reorder handle in its cell is not one. */
+function firstFieldIn(
+  record: ParentNode | null | undefined,
+): HTMLElement | null {
+  for (const control of record?.querySelectorAll<HTMLElement>(
+    focusableFieldSelector,
+  ) ?? []) {
+    if (!isReorderHandle(control)) {
+      return control;
+    }
+  }
+  return null;
+}
 
 function getScrollableAncestors(element: HTMLElement): HTMLElement[] {
   const scrollRoots: HTMLElement[] = [];
@@ -552,7 +734,7 @@ export function ListInput<T>({
   getItemKey,
   createItem,
   columns,
-  itemName = 'item',
+  itemName: itemNameProp,
   status,
   getItemStatus,
   getFieldStatus,
@@ -563,29 +745,46 @@ export function ListInput<T>({
   isLabelHidden = false,
   isOptional = false,
   isRequired = false,
+  id,
+  containerXstyle,
+  containerClassName,
+  containerStyle,
+  controlXstyle,
+  controlClassName,
+  controlStyle,
+  'aria-labelledby': ariaLabelledBy,
+  'aria-describedby': ariaDescribedBy,
   ref,
-  ...rest
+  ...restProps
 }: ListInputProps<T>): ReactNode {
+  const {rest, container} = useFieldInputStyling('ListInput', restProps, {
+    containerXstyle,
+    containerClassName,
+    containerStyle,
+  });
   const generatedID = useId();
-  const groupID = `list-input-${generatedID}`;
-  const labelID = `${groupID}-label`;
-  const descriptionID = description ? `${groupID}-description` : undefined;
-  const statusID = status?.message ? `${groupID}-status` : undefined;
-  const reorderInstructionsID = `${groupID}-reorder-instructions`;
+  const baseID = `list-input-${generatedID}`;
+  const groupID = id ?? baseID;
+  const labelID = `${baseID}-label`;
+  const descriptionID = description ? `${baseID}-description` : undefined;
+  const statusID = status?.message ? `${baseID}-status` : undefined;
+  const reorderInstructionsID = `${baseID}-reorder-instructions`;
   const rowRefs = useRef(new Map<string, HTMLDivElement>());
   const groupRef = useRef<HTMLDivElement>(null);
+  const mergedGroupRef = useMergedRefs(ref, groupRef);
   const listRef = useRef<HTMLOListElement>(null);
   const addActionRef = useRef<HTMLDivElement>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const addPointerAnchorTopRef = useRef<number | null>(null);
   const addAnchorFrameRef = useRef<number | null>(null);
-  const pendingFocusRef = useRef<PendingFocus | null>(null);
+  const pendingChangesRef = useRef(new Map<string, PendingChange>());
   const pendingAddScrollAnchorRef = useRef<PendingAddScrollAnchor | null>(null);
   const pendingMutationMotionRef = useRef<PendingMutationMotion<T> | null>(
     null,
   );
   const activeMutationAnimationsRef = useRef(new Map<HTMLElement, Animation>());
   const t = useTranslator();
+  const itemName = itemNameProp ?? t('@astryx.listInput.defaultItemName');
   const announce = useAnnounce();
   const {tokens: themeTokens} = useTheme();
   const mutationDuration = parseDuration(
@@ -607,6 +806,15 @@ export function ListInput<T>({
   );
   const canReorder = reorderScope?.options.isReorderable;
   const showReorderHandle = reorderScope != null;
+  // The owner's `handle`: the record edge the handle sits at, and when it
+  // shows. ListInput's handles show on hover or focus unless the owner's
+  // object says otherwise: a record's controls stay quiet until used. At the
+  // end, the handle reveals with Remove, in Remove's cell.
+  const isHandleAtStart = reorderScope?.options.handle?.placement === 'start';
+  const isHandleAlwaysVisible =
+    (reorderScope?.options.handle?.revealBehavior ?? 'adaptive') === 'always';
+  const showStartHandle = showReorderHandle && isHandleAtStart;
+  const showEndHandle = showReorderHandle && !isHandleAtStart;
   // The handle comes with the owner's object: a list without one loads no
   // reorder code.
   const Handle = reorderScope?.session.Handle;
@@ -688,16 +896,15 @@ export function ListInput<T>({
     if (addAction == null) {
       return;
     }
-    const pendingFocus = pendingFocusRef.current;
+    const pendingChange = pendingChangesRef.current.get(pendingAnchor.itemKey);
     const addedRow = rowRefs.current.get(pendingAnchor.itemKey);
     const focusTarget =
-      pendingFocus?.target === 'first-field' &&
-      pendingFocus.itemKey === pendingAnchor.itemKey
-        ? (addedRow?.querySelector<HTMLElement>(focusableFieldSelector) ?? null)
+      pendingChange?.focus?.target === 'first-field'
+        ? firstFieldIn(addedRow)
         : null;
-    if (focusTarget != null) {
+    if (focusTarget != null && pendingChange != null) {
       focusTarget.focus({preventScroll: true});
-      pendingFocusRef.current = null;
+      pendingChange.focus = null;
     }
 
     // Resolve after insertion: the new record may make a nearer overflow
@@ -811,30 +1018,62 @@ export function ListInput<T>({
     }
   }, [value]);
 
+  // Syncs focus and the live region with the owner's value. Each change that
+  // ListInput asked for waits on its own record. An add applies once its key
+  // is in the value. A removal applies once its key is gone. The owner may
+  // apply changes later, in any order, and may order or replace other records.
   useLayoutEffect(() => {
-    const pendingFocus = pendingFocusRef.current;
-    if (pendingFocus == null) {
+    const pendingChanges = pendingChangesRef.current;
+    if (pendingChanges.size === 0) {
+      return;
+    }
+    const keys = value.map(item => String(getItemKey(item)));
+    let latestApplied: PendingChange | null = null;
+    for (const [itemKey, pendingChange] of pendingChanges) {
+      if (keys.includes(itemKey) === (pendingChange.type === 'add')) {
+        pendingChanges.delete(itemKey);
+        announce(pendingChange.announcement(keys));
+        latestApplied = pendingChange;
+      }
+    }
+    const pendingFocus = latestApplied?.focus;
+    if (latestApplied == null || pendingFocus == null) {
+      return;
+    }
+    const doc = ownerDocumentOf(groupRef.current);
+    // Focus that the user moved elsewhere in the list's document stays there.
+    if (
+      doc.activeElement !== latestApplied.focusedBefore &&
+      !isFocusDetached(doc)
+    ) {
       return;
     }
     let target: HTMLElement | null = null;
-    if (pendingFocus.target === 'add') {
-      target = addButtonRef.current;
-    } else if (pendingFocus.itemKey != null) {
-      const row = rowRefs.current.get(pendingFocus.itemKey);
-      const selector =
-        pendingFocus.target === 'remove'
-          ? '[data-list-input-remove]'
-          : focusableFieldSelector;
-      target = row?.querySelector<HTMLElement>(selector) ?? null;
+    if (pendingFocus.target === 'first-field') {
+      target = firstFieldIn(rowRefs.current.get(pendingFocus.itemKey));
+    } else if (pendingFocus.target === 'remove') {
+      // The planned record can leave in the same value. Then the record now in
+      // the removed record's place takes focus.
+      const neighborKey =
+        keys[Math.min(pendingFocus.removedIndex, keys.length - 1)];
+      const row =
+        rowRefs.current.get(pendingFocus.itemKey) ??
+        (neighborKey == null ? undefined : rowRefs.current.get(neighborKey));
+      target =
+        row?.querySelector<HTMLElement>('[data-list-input-remove]') ?? null;
     }
-    if (target != null) {
-      target.focus();
-      pendingFocusRef.current = null;
-    }
-  }, [value]);
+    (target ?? addButtonRef.current)?.focus();
+  }, [announce, getItemKey, value]);
 
   const mutationsDisabled = isDisabled || isLoading;
   const hasReachedMax = maxItems != null && value.length >= maxItems;
+
+  const requestChange = (itemKey: string, change: PendingChange) => {
+    const pendingChanges = pendingChangesRef.current;
+    // A record keeps one request. The newest request is last in the map.
+    pendingChanges.delete(itemKey);
+    pendingChanges.set(itemKey, change);
+  };
 
   const prepareMutationMotion = (nextValue: T[]) => {
     const root = groupRef.current;
@@ -920,10 +1159,16 @@ export function ListInput<T>({
     const item = createItem();
     const nextValue = [...value, item];
     const itemKey = String(getItemKey(item));
-    pendingFocusRef.current = {
-      itemKey,
-      target: 'first-field',
-    };
+    requestChange(itemKey, {
+      type: 'add',
+      announcement: keys =>
+        t('@astryx.listInput.announceAdded', {
+          itemName,
+          position: keys.indexOf(itemKey) + 1,
+        }),
+      focusedBefore: ownerDocumentOf(groupRef.current).activeElement,
+      focus: {itemKey, target: 'first-field'},
+    });
     if (event.detail > 0) {
       prepareAddScrollAnchor(
         nextValue,
@@ -936,12 +1181,6 @@ export function ListInput<T>({
     addPointerAnchorTopRef.current = null;
     prepareMutationMotion(nextValue);
     onChange(nextValue, {type: 'add', item, index: value.length});
-    announce(
-      t('@astryx.listInput.announceAdded', {
-        itemName,
-        position: value.length + 1,
-      }),
-    );
   };
 
   const handleUpdate = (
@@ -978,29 +1217,53 @@ export function ListInput<T>({
     const removedItem = value[index];
     const nextValue = value.filter((_, itemIndex) => itemIndex !== index);
     const nextFocusItem = nextValue[Math.min(index, nextValue.length - 1)];
-    pendingFocusRef.current =
-      nextFocusItem == null
-        ? {target: 'add'}
-        : {itemKey: String(getItemKey(nextFocusItem)), target: 'remove'};
+    requestChange(itemKey, {
+      type: 'remove',
+      announcement: () =>
+        t('@astryx.listInput.announceRemoved', {
+          itemName,
+          position: index + 1,
+        }),
+      focusedBefore: ownerDocumentOf(groupRef.current).activeElement,
+      focus:
+        nextFocusItem == null
+          ? {target: 'add'}
+          : {
+              itemKey: String(getItemKey(nextFocusItem)),
+              target: 'remove',
+              removedIndex: index,
+            },
+    });
     prepareMutationMotion(nextValue);
     onChange(nextValue, {type: 'remove', item: removedItem, index});
-    announce(
-      t('@astryx.listInput.announceRemoved', {itemName, position: index + 1}),
-    );
   };
 
-  const rowLayoutStyle = showReorderHandle
+  const rowLayoutStyle = showEndHandle
     ? styles.rowWithRemoveAndHandle
     : showRemoveColumn
       ? styles.rowWithRemove
       : styles.rowFieldsOnly;
+  // Where the handle starts the record, the styles that line the record's
+  // content up past it.
+  const afterHandle =
+    showStartHandle &&
+    (isHandleAlwaysVisible ? styles.afterShownHandle : styles.afterHandle);
+  const statusAfterHandle =
+    showStartHandle &&
+    (isHandleAlwaysVisible
+      ? styles.statusAfterShownHandle
+      : styles.statusAfterHandle);
+  const stackedAfterHandle =
+    showStartHandle &&
+    (isHandleAlwaysVisible
+      ? styles.stackedAfterShownHandle
+      : styles.stackedAfterHandle);
   const contentGridStyle = showRemoveColumn
     ? styles.contentBeforeOneControl
     : styles.contentOnly;
   return (
     <SizeProvider value="md">
       <Field
-        ref={ref}
         label={label}
         description={description}
         inputID={groupID}
@@ -1013,15 +1276,18 @@ export function ListInput<T>({
         isDisabled={isDisabled}
         status={status == null ? undefined : {...status, messageID: statusID}}
         statusVariant="detached"
-        {...rest}>
+        xstyle={container.xstyle}
+        className={container.className}
+        style={container.style}>
         <div
-          ref={groupRef}
+          {...rest}
+          ref={mergedGroupRef}
           id={groupID}
           role="group"
-          aria-labelledby={labelID}
-          aria-describedby={joinIDs(descriptionID, statusID)}
-          aria-disabled={isDisabled || undefined}
-          aria-busy={isLoading || undefined}
+          aria-labelledby={joinIDs(labelID, ariaLabelledBy)}
+          aria-describedby={joinIDs(ariaDescribedBy, descriptionID, statusID)}
+          aria-disabled={isDisabled || rest['aria-disabled']}
+          aria-busy={isLoading || rest['aria-busy']}
           {...mergeProps(
             themeProps('list-input', {
               state: isLoading
@@ -1031,7 +1297,16 @@ export function ListInput<T>({
                   : undefined,
               reorderable: showReorderHandle ? 'true' : undefined,
             }),
-            stylex.props(styles.group),
+            stylex.props(
+              styles.group,
+              showStartHandle &&
+                (isHandleAlwaysVisible
+                  ? styles.groupWithShownStartHandles
+                  : styles.groupWithHangingHandles),
+              controlXstyle,
+            ),
+            controlClassName,
+            controlStyle,
           )}>
           <ListReorderScope reorder={reorderScope}>
             <ol
@@ -1066,7 +1341,7 @@ export function ListInput<T>({
                     showReorderHandle && (canReorder?.(itemKey) ?? true);
                   const itemStatus = getItemStatus?.(item, index);
                   const itemStatusID = itemStatus?.message
-                    ? `${groupID}-item-${index}-status`
+                    ? `${baseID}-item-${index}-status`
                     : undefined;
                   return (
                     <li
@@ -1133,6 +1408,8 @@ export function ListInput<T>({
                                   changeColumnKey ?? column.key,
                                 ),
                             });
+                            const isHandleCell =
+                              showStartHandle && columnIndex === 0;
                             return (
                               <div
                                 key={column.key}
@@ -1140,6 +1417,7 @@ export function ListInput<T>({
                                 {...stylex.props(
                                   styles.cellContent,
                                   styles.fieldCell,
+                                  !isHandleCell && stackedAfterHandle,
                                 )}>
                                 <span
                                   aria-hidden="true"
@@ -1150,10 +1428,36 @@ export function ListInput<T>({
                                     styles.columnLabel,
                                     isRepeatedLabel &&
                                       styles.repeatedColumnLabel,
+                                    isHandleCell && afterHandle,
                                   )}>
                                   {column.header}
                                 </span>
-                                <div {...stylex.props(styles.cellContent)}>
+                                <div
+                                  {...stylex.props(
+                                    styles.cellContent,
+                                    isHandleCell &&
+                                      (isHandleAlwaysVisible
+                                        ? styles.shownHandleControls
+                                        : styles.handleControls),
+                                    isHandleCell &&
+                                      !hasHandle &&
+                                      styles.handleControlsWithoutHandle,
+                                  )}>
+                                  {isHandleCell &&
+                                  Handle != null &&
+                                  hasHandle ? (
+                                    // Named "Reorder guest 2", like Remove.
+                                    <Handle
+                                      label={t('@astryx.listInput.itemName', {
+                                        itemName,
+                                        position: index + 1,
+                                      })}
+                                      itemKey={itemKey}
+                                      isDisabled={isDisabled || isLoading}
+                                      placement="start"
+                                      isAlwaysVisible={isHandleAlwaysVisible}
+                                    />
+                                  ) : null}
                                   {content}
                                 </div>
                               </div>
@@ -1163,10 +1467,16 @@ export function ListInput<T>({
                         {showRemoveColumn ? (
                           <div
                             {...mergeProps(
-                              // Opacity only: Remove and the reorder handle keep
-                              // their places, so the fields never shift when
-                              // they appear.
-                              getContentRevealProps({isLayoutPreserved: true}),
+                              // Opacity only: Remove and a reorder handle at the
+                              // end keep their places, so the fields never
+                              // shift when they appear. A handle that always
+                              // shows shares this cell, so the cell then
+                              // always shows too.
+                              showEndHandle && isHandleAlwaysVisible
+                                ? {}
+                                : getContentRevealProps({
+                                    isLayoutPreserved: true,
+                                  }),
                               stylex.props(
                                 styles.controlCell,
                                 styles.removeControlCell,
@@ -1194,7 +1504,7 @@ export function ListInput<T>({
                               data-list-input-remove=""
                               onClick={() => handleRemove(item)}
                             />
-                            {Handle != null && hasHandle ? (
+                            {showEndHandle && Handle != null && hasHandle ? (
                               // Named "Reorder guest 2", like Remove.
                               <Handle
                                 label={t('@astryx.listInput.itemName', {
@@ -1214,7 +1524,11 @@ export function ListInput<T>({
                             message={itemStatus.message}
                             variant="detached"
                             data-list-input-item-status=""
-                            xstyle={[styles.itemStatus, contentGridStyle]}
+                            xstyle={[
+                              styles.itemStatus,
+                              contentGridStyle,
+                              statusAfterHandle,
+                            ]}
                           />
                         ) : null}
                       </div>

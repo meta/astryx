@@ -293,6 +293,42 @@ describe('ContextMenu', () => {
     expect(HTMLElement.prototype.showPopover).not.toHaveBeenCalled();
   });
 
+  it.each([
+    {pageDir: 'rtl', menuDir: 'ltr', isFlipped: false},
+    {pageDir: 'ltr', menuDir: 'rtl', isFlipped: true},
+  ] as const)(
+    'points the sheet Back chevron by the menu direction, not the page (page $pageDir, menu $menuDir)',
+    async ({pageDir, menuDir, isFlipped}) => {
+      const user = userEvent.setup();
+      render(
+        <div dir={pageDir}>
+          <div dir={menuDir}>
+            <ContextMenu
+              presentation="bottom-sheet"
+              label="Row actions"
+              items={[
+                {label: 'Move to project', items: [{label: 'Apollo launch'}]},
+              ]}>
+              <div>Right-click me</div>
+            </ContextMenu>
+          </div>
+        </div>,
+      );
+
+      fireEvent.contextMenu(screen.getByText('Right-click me'));
+      await user.click(
+        await screen.findByRole('button', {name: /Move to project/}),
+      );
+      const backIcon = screen
+        .getByRole('button', {name: 'Back'})
+        .querySelector('.astryx-icon');
+      expect(backIcon).not.toBeNull();
+      expect(
+        getComputedStyle(backIcon as Element).transform === 'scaleX(-1)',
+      ).toBe(isFlipped);
+    },
+  );
+
   it('names the sheet after a node-label submenu while its level shows', async () => {
     const user = userEvent.setup();
 
@@ -761,6 +797,44 @@ describe('ContextMenu', () => {
       expect(HTMLElement.prototype.showPopover).toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it('after a touch open, the first arrow key moves focus without focusVisible: false', async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    vi.useFakeTimers();
+    try {
+      render(
+        <ContextMenu
+          items={[{label: 'Cut'}, {label: 'Copy'}]}
+          data-testid="ctx">
+          <div>Long-press me</div>
+        </ContextMenu>,
+      );
+      const trigger = screen.getByTestId('ctx');
+      fireEvent.pointerDown(trigger, {pointerType: 'touch'});
+      fireEvent.touchStart(trigger, {touches: [{clientX: 20, clientY: 20}]});
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      await act(async () => {
+        await vi.runAllTimersAsync();
+      });
+      // A touch open focuses the first row without the indicator.
+      expect(focus).toHaveBeenLastCalledWith(
+        expect.objectContaining({focusVisible: false}),
+      );
+      expect(focus.mock.contexts.at(-1)).toHaveTextContent('Cut');
+      fireEvent.keyDown(document.activeElement ?? document.body, {
+        key: 'ArrowDown',
+      });
+      // The key asks for plain focus, so the browser's own keyboard
+      // modality decides the ring.
+      expect(focus.mock.contexts.at(-1)).toHaveTextContent('Copy');
+      expect(focus.mock.calls.at(-1)?.[0]?.focusVisible).not.toBe(false);
+    } finally {
+      vi.useRealTimers();
+      focus.mockRestore();
     }
   });
 
