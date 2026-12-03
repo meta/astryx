@@ -11,12 +11,14 @@
  *   same, or the pack stops before a file is written. The originals wait in
  *   `.shipped-comments/` until `--clean` (at `postpack`) puts each back, only
  *   while its file still holds the stripped text; an original whose file
- *   changed since moves to `.shipped-comments-kept/`. `prepack` runs
- *   `--clean` first, so originals a stopped pack left go back before
- *   `sync:api-types` emits the declarations from the comments; the strip runs
- *   after it and before the generators that record the shipped files.
+ *   changed since moves to `.shipped-comments-kept/` and stops the run.
+ *   `prepack` runs `--clean` first, so originals a stopped pack left go back
+ *   before `sync:api-types` emits the declarations from the comments; then
+ *   `--then prepack:stores` strips and runs the generators that record the
+ *   shipped files, and puts every original back if one of them fails.
  */
 
+import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -54,8 +56,11 @@ const WHOLE_FILE = /\.doc(?:\.[\w-]+)?\.mjs$|\.type\.mjs$/;
  * minifiers keep them), or a comment that starts with a marker a tool reads:
  * a lone `#__PURE__`, `@__PURE__` or `__NO_SIDE_EFFECTS__` hint, a webpack
  * magic comment, `@vite-ignore`, `sourceMappingURL=` or `sourceURL=` (line or
- * block), a triple-slash reference, or an `eslint`, `global`, `@ts-`,
- * `prettier-ignore`, `istanbul ignore`, `c8 ignore` or `@jsx` directive.
+ * block), a triple-slash reference, an ESLint directive (`eslint`,
+ * `eslint-disable`, `eslint-enable`, `eslint-env`, `global`, `globals` or
+ * `exported` in a block; `eslint-disable-line` or `eslint-disable-next-line`
+ * in a line), or a `@ts-`, `prettier-ignore`, `istanbul ignore`, `c8 ignore`
+ * or `@jsx` directive.
  */
 const KEPT_COMMENTS = [
   /^\/[/*][\s*]*copyright\b/i,
@@ -65,7 +70,9 @@ const KEPT_COMMENTS = [
   /^\/\*\s*(?:webpack[A-Z]\w*\s*:|@vite-ignore\b)/,
   /^\/[/*][#@]\s*source(?:Mapping)?URL=/,
   /^\/\/\/\s*</,
-  /^\/[/*]\*?\s*(?:eslint(?:-disable(?:-next-line|-line)?|-enable|-env)?(?:\s|\*\/|$)|@ts-(?:check|nocheck|ignore|expect-error)\b|prettier-ignore\b|istanbul\s+ignore\b|c8\s+ignore\b|@jsx(?:Runtime|ImportSource|Frag)?\b|global\s)/,
+  /^\/\*\s*(?:eslint(?:-disable(?:-next-line|-line)?|-enable|-env)?|globals?|exported)(?:\s|\*\/)/,
+  /^\/\/\s*eslint-disable(?:-next-line|-line)\b/,
+  /^\/[/*]\*?\s*(?:@ts-(?:check|nocheck|ignore|expect-error)\b|prettier-ignore\b|istanbul\s+ignore\b|c8\s+ignore\b|@jsx(?:Runtime|ImportSource|Frag)?\b)/,
 ];
 
 /** The nodes whose source text a program can read (`String(fn)`). */
@@ -261,27 +268,58 @@ function hashOf(text) {
 export function restoreOriginals(packageDir) {
   const originals = path.join(packageDir, ORIGINALS);
   if (!fs.existsSync(originals)) return {restored: 0, kept: []};
+  // A pack writes the record whole (a rename) before it changes any file, so
+  // with no record it changed none; a record that cannot be read puts nothing
+  // back: every original moves aside.
   const recordFile = path.join(originals, RECORD);
-  /** @type {Record<string, string>} */
-  const stripped = fs.existsSync(recordFile)
-    ? JSON.parse(fs.readFileSync(recordFile, 'utf8'))
-    : {};
+  /** @type {Record<string, string> | null} */
+  let stripped = {};
+  if (fs.existsSync(recordFile)) {
+    try {
+      stripped = JSON.parse(fs.readFileSync(recordFile, 'utf8'));
+    } catch {
+      stripped = null;
+    }
+  }
+  const aside = path.join(
+    packageDir,
+    KEPT_ORIGINALS,
+    new Date().toISOString().replace(/[:.]/g, '-'),
+  );
+  /** @param {string} rel */
+  const moveAside = rel => {
+    const to = path.join(aside, rel);
+    fs.mkdirSync(path.dirname(to), {recursive: true});
+    fs.cpSync(path.join(originals, 'files', rel), to, {
+      preserveTimestamps: true,
+    });
+  };
   let restored = 0;
   /** @type {string[]} */
   const kept = [];
-  for (const [rel, hash] of Object.entries(stripped)) {
-    const file = path.join(packageDir, rel);
-    const original = path.join(originals, 'files', rel);
-    if (!fs.existsSync(original)) continue;
-    const now = fs.existsSync(file) ? fs.readFileSync(file) : null;
-    if (now !== null && hashOf(now) === hash) {
-      fs.cpSync(original, file, {preserveTimestamps: true});
-      restored++;
-    } else if (now === null || !now.equals(fs.readFileSync(original))) {
-      const aside = path.join(packageDir, KEPT_ORIGINALS, rel);
-      fs.mkdirSync(path.dirname(aside), {recursive: true});
-      fs.cpSync(original, aside, {preserveTimestamps: true});
+  if (stripped === null) {
+    const files = path.join(originals, 'files');
+    for (const entry of fs.existsSync(files)
+      ? fs.readdirSync(files, {withFileTypes: true, recursive: true})
+      : []) {
+      if (!entry.isFile()) continue;
+      const rel = path.relative(files, path.join(entry.parentPath, entry.name));
+      moveAside(rel);
       kept.push(rel);
+    }
+  } else {
+    for (const [rel, hash] of Object.entries(stripped)) {
+      const file = path.join(packageDir, rel);
+      const original = path.join(originals, 'files', rel);
+      if (!fs.existsSync(original)) continue;
+      const now = fs.existsSync(file) ? fs.readFileSync(file) : null;
+      if (now !== null && hashOf(now) === hash) {
+        fs.cpSync(original, file, {preserveTimestamps: true});
+        restored++;
+      } else if (now === null || !now.equals(fs.readFileSync(original))) {
+        moveAside(rel);
+        kept.push(rel);
+      }
     }
   }
   fs.rmSync(originals, {recursive: true, force: true});
@@ -324,14 +362,16 @@ export function stripPackage(packageDir) {
     fs.mkdirSync(path.dirname(original), {recursive: true});
     fs.cpSync(path.join(packageDir, rel), original, {preserveTimestamps: true});
   }
+  const partial = path.join(originals, `${RECORD}.partial`);
   fs.writeFileSync(
-    path.join(originals, RECORD),
+    partial,
     JSON.stringify(
       Object.fromEntries(
         changes.map(({rel, stripped}) => [rel, hashOf(stripped)]),
       ),
     ),
   );
+  fs.renameSync(partial, path.join(originals, RECORD));
   let bytes = 0;
   for (const {rel, text, stripped} of changes) {
     fs.writeFileSync(path.join(packageDir, rel), stripped);
@@ -340,18 +380,61 @@ export function stripPackage(packageDir) {
   return {files: changes.length, bytes};
 }
 
+/**
+ * Strip, then run the next step (`runNext` returns its exit status). If the
+ * step fails, every original goes back before the failure is passed on, so a
+ * pack that stops never leaves the checkout without its comments.
+ * @param {string} packageDir
+ * @param {(stripped: {files: number, bytes: number}) => number | null} runNext
+ * @returns {{files: number, bytes: number, status: number, restored: number, kept: string[]}}
+ */
+export function stripThen(packageDir, runNext) {
+  const result = stripPackage(packageDir);
+  const status = runNext(result);
+  if (status === 0) return {...result, status, restored: 0, kept: []};
+  return {...result, status: status || 1, ...restoreOriginals(packageDir)};
+}
+
 const isMain =
   Boolean(process.argv[1]) &&
   fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
 
 if (isMain && process.argv.includes('--clean')) {
   const {restored, kept} = restoreOriginals(PACKAGE_DIR);
-  if (restored > 0)
+  if (restored > 0) {
     console.log(`Put the comments back in ${restored} file(s).`);
+  }
   reportKept(kept);
+  // A file set aside needs a person before anything reads the code.
+  if (kept.length > 0) process.exitCode = 1;
 } else if (isMain) {
-  const {files, bytes} = stripPackage(PACKAGE_DIR);
-  console.log(
-    `Took the comments out of ${files} shipped file(s): ${bytes} bytes.`,
-  );
+  const then = process.argv.includes('--then')
+    ? process.argv[process.argv.indexOf('--then') + 1]
+    : undefined;
+  // The package manager running this lifecycle script runs the next one: its
+  // script through this Node, or its own executable.
+  const manager = process.env.npm_execpath;
+  const [command, args] = !manager
+    ? ['pnpm', ['run', then ?? '']]
+    : /\.[cm]?js$/.test(manager)
+      ? [process.execPath, [manager, 'run', then ?? '']]
+      : [manager, ['run', then ?? '']];
+  const runNext = (/** @type {{files: number, bytes: number}} */ done) => {
+    console.log(
+      `Took the comments out of ${done.files} shipped file(s): ${done.bytes} bytes.`,
+    );
+    if (!then) return 0;
+    return spawnSync(command, args, {
+      stdio: 'inherit',
+      shell: !manager && process.platform === 'win32',
+    }).status;
+  };
+  const {status, restored, kept} = stripThen(PACKAGE_DIR, runNext);
+  if (status !== 0) {
+    console.error(
+      `${then} failed, so the pack stopped; put the comments back in ${restored} file(s).`,
+    );
+    reportKept(kept);
+    process.exitCode = status;
+  }
 }

@@ -19,6 +19,7 @@ import {
   shippedCode,
   stripComments,
   stripPackage,
+  stripThen,
 } from './strip-shipped-comments.mjs';
 import {parse} from '@babel/parser';
 
@@ -67,6 +68,7 @@ const KEPT = [
   '/** @license MIT */',
   '/** Built from x. @preserve */',
   '/*#__PURE__*/',
+  '/* @__PURE__ */',
   '/* @__NO_SIDE_EFFECTS__ */',
   '/* webpackIgnore: true */',
   '/* webpackChunkName: "x" */',
@@ -75,6 +77,9 @@ const KEPT = [
   '// eslint-disable-next-line no-console',
   '/* eslint-disable */',
   '/* global window */',
+  '/* globals window, document */',
+  '/* exported answer */',
+  '/* eslint no-console: off */',
   '// @ts-check',
   '// @ts-expect-error',
   '// prettier-ignore',
@@ -84,6 +89,7 @@ const KEPT = [
   '//# sourceMappingURL=x.js.map',
   '/*# sourceMappingURL=x.js.map */',
   '//# sourceURL=x.js',
+  '/*# sourceURL=x.js */',
 ];
 
 /** Maintainer comments that only name a tool marker, so they go. */
@@ -92,6 +98,8 @@ const NAMING = [
   '/** Writes a copyright header into each file. */',
   '// Tests use @ts-expect-error to prove this type fails.',
   '/* A note on @__PURE__ markers in the bundle. */',
+  '// eslint runs in CI on this file.',
+  '// global state for the run',
 ];
 
 describe('stripComments', () => {
@@ -237,10 +245,50 @@ describe('stripPackage', () => {
     expect(fs.readFileSync(path.join(dir, 'api/code.mjs'), 'utf8')).toBe(
       'export const a = 2;\n',
     );
+    const [stamp] = fs.readdirSync(path.join(dir, KEPT_ORIGINALS));
     expect(
-      fs.readFileSync(path.join(dir, KEPT_ORIGINALS, 'api/code.mjs'), 'utf8'),
+      fs.readFileSync(
+        path.join(dir, KEPT_ORIGINALS, stamp, 'api/code.mjs'),
+        'utf8',
+      ),
     ).toBe('/** A note. */\nexport const a = 1;\n');
     expect(fs.existsSync(path.join(dir, ORIGINALS))).toBe(false);
+  });
+
+  it('puts every original back when the step after the strip fails', () => {
+    const dir = standIn();
+    const failed = stripThen(dir, ({files}) => {
+      expect(files).toBe(1);
+      return 2;
+    });
+    expect(failed).toMatchObject({status: 2, restored: 1, kept: []});
+    expect(fs.readFileSync(path.join(dir, 'api/code.mjs'), 'utf8')).toBe(
+      '/** A note. */\nexport const a = 1;\n',
+    );
+    expect(fs.existsSync(path.join(dir, ORIGINALS))).toBe(false);
+    // A step that passes leaves the stripped files for the tarball.
+    expect(stripThen(dir, () => 0).status).toBe(0);
+    expect(fs.readFileSync(path.join(dir, 'api/code.mjs'), 'utf8')).toBe(
+      '\nexport const a = 1;\n',
+    );
+    restoreOriginals(dir);
+  });
+
+  it('puts nothing back from a record it cannot read, and keeps every original aside', () => {
+    const dir = standIn();
+    stripPackage(dir);
+    fs.writeFileSync(path.join(dir, ORIGINALS, 'stripped.json'), '{"api/co');
+    expect(restoreOriginals(dir)).toEqual({
+      restored: 0,
+      kept: ['api/code.mjs'],
+    });
+    const [stamp] = fs.readdirSync(path.join(dir, KEPT_ORIGINALS));
+    expect(
+      fs.readFileSync(
+        path.join(dir, KEPT_ORIGINALS, stamp, 'api/code.mjs'),
+        'utf8',
+      ),
+    ).toBe('/** A note. */\nexport const a = 1;\n');
   });
 
   it('gets the originals back first after a pack that stopped, so none is lost', () => {
@@ -260,12 +308,16 @@ describe('the package scripts', () => {
     const {scripts} = JSON.parse(
       fs.readFileSync(path.join(CLI_ROOT, 'package.json'), 'utf8'),
     );
-    const prepack = scripts.prepack.split(' && ');
-    expect(prepack.slice(0, 3)).toEqual([
+    expect(scripts.prepack.split(' && ')).toEqual([
       'node scripts/strip-shipped-comments.mjs --clean',
       'pnpm sync:api-types',
-      'node scripts/strip-shipped-comments.mjs',
+      'node scripts/strip-shipped-comments.mjs --then prepack:stores',
     ]);
+    // Every generator runs inside the strip's step, so a failure puts the
+    // comments back.
+    expect(scripts['prepack:stores']).toMatch(
+      /^node scripts\/generate-official-packages\.mjs && .* && node scripts\/generate-build-id\.mjs$/,
+    );
     expect(scripts.postpack.split(' && ')[0]).toBe(
       'node scripts/strip-shipped-comments.mjs --clean',
     );
