@@ -102,6 +102,7 @@ describe("build-storybook's merge base", () => {
       expect(run.status).toBe(0);
       expect(run.output).toBe(`sha=${'a'.repeat(40)}\n`);
       expect(run.calls).not.toContain('curl');
+      expect(run.summary).toBe('');
     });
 
     it("beyond the fetched history, fetches the merge base GitHub's compare names", () => {
@@ -114,6 +115,9 @@ describe("build-storybook's merge base", () => {
         `git fetch -q --depth=1 origin ${'b'.repeat(40)}`,
       );
       expect(run.stdout).toContain('::notice title=Merge base::');
+      expect(run.summary).toContain(
+        `Merge base ${'b'.repeat(8)} found via GitHub compare, fetched at depth 1.`,
+      );
     });
 
     it('without any merge base, passes, skips the comparisons and says so in a notice and the job summary', () => {

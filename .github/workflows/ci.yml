@@ -2821,6 +2821,7 @@ jobs:
               true)
             if [ -n "$sha" ] && git fetch -q --depth=1 origin "$sha"; then
               echo "::notice title=Merge base::The merge base ${sha:0:8} is beyond the fetched history; GitHub's compare named it and it was fetched."
+              echo "Merge base ${sha:0:8} found via GitHub compare, fetched at depth 1." >> "$GITHUB_STEP_SUMMARY"
             else
               sha=""
             fi
