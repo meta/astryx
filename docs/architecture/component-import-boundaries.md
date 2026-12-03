@@ -43,8 +43,9 @@ This table is a review projection; the body below is authoritative.
 
 A public import of a component costs every page that uses it, whether or not a
 person interacts with it. This record says which modules a public import may
-reach eagerly. It keeps code for a surface nobody has opened, and for a
-capability nobody turned on, out of the import.
+reach eagerly. It keeps a capability nobody turned on out of the import (INV7), holds an
+unused optional feature to 0.3 KB gzip (INV10), and lets only the surfaces
+INV1 lists wait for intent.
 
 ## System model
 
