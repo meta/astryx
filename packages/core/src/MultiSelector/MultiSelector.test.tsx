@@ -1045,6 +1045,54 @@ describe('MultiSelector', () => {
     ).toEqual(['Blueberry']);
   });
 
+  it.each(['caller trigger', 'bottom sheet'] as const)(
+    'keeps focus in the search input after a mouse press on an option with a %s',
+    async setup => {
+      const user = userEvent.setup();
+      function Host() {
+        const [value, setValue] = useState<string[]>([]);
+        const shared = {
+          label: 'Fruit',
+          options: ['Apple', 'Banana', 'Orange', 'Blueberry'],
+          value,
+          onChange: setValue,
+          hasSearch: true,
+        };
+        return setup === 'bottom sheet' ? (
+          <MultiSelector {...shared} presentation="bottom-sheet" />
+        ) : (
+          <MultiSelector
+            {...shared}
+            renderTrigger={props => (
+              <button type="button" {...props}>
+                Pick fruit
+              </button>
+            )}
+          />
+        );
+      }
+      render(<Host />);
+      await user.click(
+        screen.getByRole('button', {
+          name: setup === 'bottom sheet' ? 'Fruit' : 'Pick fruit',
+        }),
+      );
+      const search = await waitFor(() => {
+        const active = document.activeElement as HTMLElement;
+        expect(active.tagName).toBe('INPUT');
+        return active;
+      });
+      await user.click(
+        screen.getByRole('option', {name: 'Apple', hidden: true}),
+      );
+      expect(search).toHaveFocus();
+      await user.keyboard('Blue');
+      expect(
+        screen.getAllByRole('option', h).map(option => option.textContent),
+      ).toEqual(['Blueberry']);
+    },
+  );
+
   it('End/Home jump the highlight to the last/first option (non-search)', async () => {
     const user = userEvent.setup();
     render(

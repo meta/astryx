@@ -5,7 +5,7 @@
  * @file MultiSelectorOptionPress.a11y.browser.spec.ts
  * @input The MultiSelector "Default" and "Searchable" stories in a built
  *   Storybook, driven by the keyboard and a real mouse
- * @output Browser proof, in every engine, that a mouse press on an option or
+ * @output Browser proof, in Chromium and WebKit, that a mouse press on an option or
  *   on Select all keeps DOM focus in the field: the trigger, or the search
  *   input. Arrow keys then still move the highlight, and typing still
  *   filters
@@ -36,7 +36,7 @@ async function openStory(page: Page, story: string) {
   );
 }
 
-const focusedTag = (page: Page) =>
+const focusedTag = async (page: Page): Promise<string> =>
   page.evaluate(() => document.activeElement?.tagName ?? '');
 
 test('a mouse press on an option keeps focus on the trigger, so ArrowDown still moves the highlight', async ({
