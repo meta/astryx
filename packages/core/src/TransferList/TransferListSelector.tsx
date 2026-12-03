@@ -6,7 +6,7 @@
  * @file TransferListSelector.tsx
  * @input Option data, ComplexSelector, TransferList, the owner's reorderable
  *   object, and the translator
- * @output Exports the immediate-or-staged TransferListSelector composition with draft cleanup after dismissal
+ * @output Exports the immediate-or-staged TransferListSelector composition; a staged draft resets when the selector closes
  * @position Core collection input shell; consumed by the TransferList entry point, docs, and tests
  *
  * SYNC: When modified, update these files to stay in sync:
@@ -16,7 +16,7 @@
  * - /docs/specs/components/TransferList/TransferListSelector.spec.md
  */
 
-import {useCallback, useEffect, useRef, useState, type ReactNode} from 'react';
+import {useCallback, useState, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Button} from '../Button/Button';
 import {
@@ -179,25 +179,6 @@ function areOrderedValuesEqual<T>(
   );
 }
 
-function ResetDraftAfterClose({
-  isOpen,
-  resetDraft,
-}: {
-  isOpen: boolean;
-  resetDraft: () => void;
-}): null {
-  const wasOpenRef = useRef(isOpen);
-
-  useEffect(() => {
-    if (wasOpenRef.current && !isOpen) {
-      resetDraft();
-    }
-    wasOpenRef.current = isOpen;
-  }, [isOpen, resetDraft]);
-
-  return null;
-}
-
 /**
  * A transfer-list field that opens in a selector popover.
  *
@@ -298,6 +279,13 @@ export function TransferListSelector<T extends string = string>({
       }
       isDisabled={isDisabled}
       isLoading={isLoading}
+      // A staged draft that closes without Apply starts from the applied
+      // value at the next open.
+      onOpenChange={isOpen => {
+        if (!isOpen && commitBehavior === 'staged') {
+          resetDraft();
+        }
+      }}
       width={resolvedWidth}
       contentXstyle={styles.content(resolvedWidth)}>
       {(appliedValue, commit, close, state) => {
@@ -336,12 +324,6 @@ export function TransferListSelector<T extends string = string>({
           <div
             aria-busy={state.isBusy || undefined}
             {...stylex.props(styles.surface)}>
-            {isStaged && (
-              <ResetDraftAfterClose
-                isOpen={state.isOpen}
-                resetDraft={resetDraft}
-              />
-            )}
             <fieldset
               aria-disabled={isDisabled || undefined}
               {...stylex.props(

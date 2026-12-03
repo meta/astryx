@@ -20,7 +20,6 @@ import {
   Fragment,
   useCallback,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -34,6 +33,7 @@ import type {BaseProps} from '../BaseProps';
 import {Button} from '../Button/Button';
 import {useAnnounce} from '../hooks/useAnnounce';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
+import {useCommittedRefInto} from '../hooks/useCommittedRef';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {
   registerEnglishFallback,
@@ -518,11 +518,9 @@ export function TransferList<T extends string = string>({
   const announce = useAnnounce();
   const isBusy = use(TransferListBusyContext);
 
-  // Syncs the handlers' ref with the committed `value`. A render React
-  // discards, as a suspended transition does, must not leave its value.
-  useLayoutEffect(() => {
-    currentValueRef.current = value;
-  });
+  // A render React discards, as a suspended transition does, must not leave
+  // its value for the handlers.
+  useCommittedRefInto(currentValueRef, value);
 
   // An option's own message names its own constraint.
   // It does not apply to a disabled list.
