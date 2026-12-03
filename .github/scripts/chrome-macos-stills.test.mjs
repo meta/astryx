@@ -804,11 +804,14 @@ describe('focus is checked again just before the still', () => {
     }
     try {
       const page = await browser.newPage();
-      // Button A hands focus to button B 100 ms after it gets focus.
-      await page.setContent(
-        '<button id="a">A</button><button id="b">B</button><script>document.getElementById("a").addEventListener("focus", () => setTimeout(() => document.getElementById("b").focus(), 100));</script>',
-      );
+      await page.setContent('<button id="a">A</button><button id="b">B</button>');
       await runSteps(page, cell);
+      // Move focus inside the settle wait, so a slow runSteps cannot lose focus first.
+      const waitForTimeout = page.waitForTimeout.bind(page);
+      page.waitForTimeout = async ms => {
+        await waitForTimeout(ms);
+        await page.evaluate(() => document.getElementById('b').focus());
+      };
       await expect(settle(page, cell)).rejects.toThrow(
         'expected focus on button "A", but focus is on button "B"',
       );
