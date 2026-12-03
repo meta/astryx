@@ -147,10 +147,10 @@ spec does not add a Core-wide callback rule.
 ### DEC-2 — TypeScript is the supported way to build with Astryx
 
 **Reference:** `spec:AST-143/DEC-2`
-**Decider:** cixzhang, 2026-12-02
+**Decider:** cixzhang, 2026-11-30
 
-The owner said: "If it's an agent thing it should be using typescript and
-there's no expectations for js." Development checks for misuse that the types
+The owner said, verbatim: "i feel like of ots an agent thing it should be
+using typescript and theres no wxpectations for js" Development checks for misuse that the types
 already reject, written for JavaScript callers who skip them, are not part of
 the product.
 
