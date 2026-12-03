@@ -34,10 +34,11 @@ import type {
   LayoutChange,
   ListLayoutCalls,
 } from '../motion/animatedLayout';
+import {LIST_LAYOUT} from '../motion/listLayoutKey';
 import {itemKeyOf} from '../privateAttributes/itemKey.stylex';
 import {isLeaving, markLeaving} from '../privateAttributes/leaving.stylex';
 import {markTravelling} from '../privateAttributes/travelling.stylex';
-import {sharedKey, sharedWeakMap} from '../utils/sharedRealm';
+import {sharedWeakMap} from '../utils/sharedRealm';
 
 /**
  * The rows each list reported for the commit in progress, the only rows that
@@ -411,13 +412,6 @@ function markCrossings(
     }
   });
 }
-
-/**
- * The registered key under which motion/animatedLayout.ts writes the layout
- * calls on a handle. It is named here, not imported, so a List given no handle
- * loads none of that module.
- */
-export const LIST_LAYOUT = sharedKey('animated-layout/list-layout', 1);
 
 /** The layout calls a handle carries, or null for a handle made without them. */
 function layoutCallsOf(handle: AnimatedLayout): ListLayoutCalls | null {
