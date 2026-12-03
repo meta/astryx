@@ -137,7 +137,7 @@ one pending load per module, caches a success, and resets after a failure.
   `pointerdown` from any pointer, or open request (a controlled open, a
   keyboard shortcut, a context-menu invocation). The listeners use native
   events only; they recognize no gesture. Text's truncation tooltip path is
-  the one exception: a touch starts its load at the completed tap that its
+  the one exception: a touch starts its load at the completed tap that
   the shared touch tap recognizer (`useTapRecognizer` in `Layer/gestureCounter`) reports (INV8), so a
   touch that becomes a scroll loads nothing. A listed surface's own record may
   start the load earlier, at a moment after the page's first render that the
@@ -196,9 +196,9 @@ one pending load per module, caches a success, and resets after a failure.
   touch module. INV2's listeners recognize no gesture, so a base import that
   defers its surface carries no touch code for it, with one exception: Text's
   truncation tooltip path carries the shared touch tap recognizer (`useTapRecognizer` in `Layer/gestureCounter`, which the layer's touch trigger also uses) in its eager code, so that a
-  completed tap starts its load (INV2, DEC-6). Telling a tap from a
-  scroll belongs to the loaded surface, which reads the `click` that follows
-  a tap.
+  completed tap starts its load (INV2, DEC-6). Outside that path, telling a
+  tap from a scroll belongs to the loaded surface, which reads the `click`
+  that follows a tap.
 - **INV9 — A check holds the boundaries per entry.** A CI check builds each
   entry in the entry list (Text, Heading, Button, IconButton, Link, Table,
   List, CheckboxList, Selector, DropdownMenu, and each entry an owner adds)
@@ -281,12 +281,12 @@ one pending load per module, caches a success, and resets after a failure.
 
 ### Allowlist
 
-| Crossing (base module → module it imports statically) | Entries that reach it                          | Cost, gzip             | Invariant  | Row leaves when                                                                                                                                               |
-| ----------------------------------------------------- | ---------------------------------------------- | ---------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Text/TruncationTooltip` → `Layer/gestureCounter`     | Text, Heading, Button, IconButton, Link, Table | 1.7 KB (Text, Heading) | INV1, INV8 | the shared touch tap recognizer (`useTapRecognizer` in `Layer/gestureCounter`) leaves Text's eager code, or Text's import carries it within INV10's allowance |
-| `Button/Button` → `Tooltip/useTooltip`                | Button, IconButton                             | 19.5 KB                | INV10      | a Button without a `tooltip` reaches no tooltip layer code (INV7 or INV10)                                                                                    |
-| `Link/Link` → `Tooltip`                               | Link                                           | 21.6 KB                | INV10      | a Link without a `tooltip` reaches no tooltip layer code (INV7 or INV10)                                                                                      |
-| `Table/tableContextMenu` → `ContextMenu`              | Table                                          | 88.5 KB                | INV10      | cells without actions reach no menu module                                                                                                                    |
+| Crossing (base module → module it imports statically) | Entries that reach it                          | Cost, gzip             | Invariant  | Row leaves when                                                                                         |
+| ----------------------------------------------------- | ---------------------------------------------- | ---------------------- | ---------- | ------------------------------------------------------------------------------------------------------- |
+| `Text/TruncationTooltip` → `Layer/gestureCounter`     | Text, Heading, Button, IconButton, Link, Table | 1.7 KB (Text, Heading) | INV1, INV8 | the shared touch tap recognizer (`useTapRecognizer` in `Layer/gestureCounter`) leaves Text's eager code |
+| `Button/Button` → `Tooltip/useTooltip`                | Button, IconButton                             | 19.5 KB                | INV10      | a Button without a `tooltip` reaches no tooltip layer code (INV7 or INV10)                              |
+| `Link/Link` → `Tooltip`                               | Link                                           | 21.6 KB                | INV10      | a Link without a `tooltip` reaches no tooltip layer code (INV7 or INV10)                                |
+| `Table/tableContextMenu` → `ContextMenu`              | Table                                          | 88.5 KB                | INV10      | cells without actions reach no menu module                                                              |
 
 Costs are the check's own printout in CI: each crossing's removal from the
 entry with every other crossing kept, in the entry build above. A local run
@@ -318,7 +318,8 @@ an allowlist row does.
 - INV10 gap: Text's and Heading's imports carry the shared touch tap recognizer (`useTapRecognizer` in `Layer/gestureCounter`) through the
   truncation tooltip, 1.7 KB gzip each, on pages whose text never truncates.
   INV8 allows the recognizer for this path; its cost is over INV10's
-  allowance. Button, IconButton, Link, and Table reach it the same way
+  allowance. The crossing is an allowlist row (INV1, INV8), not one of the
+  system model's allowed crossings. Button, IconButton, Link, and Table reach it the same way
   through Text.
 - INV10 gap: Button's and IconButton's imports reach the tooltip hook and the
   layer runtime, 19.5 KB gzip, with or without a `tooltip` prop. Through
