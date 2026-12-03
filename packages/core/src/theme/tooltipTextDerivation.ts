@@ -71,11 +71,15 @@ function deriveForMode(resolved: Record<string, string>): RGBA[] | null {
     [fill],
     SOLVE_RATIO,
   );
-  const accentText = solveLightness(
-    opaqueOver(accent, page),
-    [fill],
-    SOLVE_RATIO,
-  );
+  const accentOnPage = opaqueOver(accent, page);
+  // An accent that is the surface itself has no colour to show there, so it
+  // reads as secondary text.
+  const accentText =
+    accentOnPage.r === fill.r &&
+    accentOnPage.g === fill.g &&
+    accentOnPage.b === fill.b
+      ? muted
+      : solveLightness(accentOnPage, [fill], SOLVE_RATIO);
   if (muted === null || accentText === null) {
     return null;
   }

@@ -80,6 +80,20 @@ describe('tooltip text roles (architecture:theme-tokens INV15)', () => {
     });
   }
 
+  it('gives an accent equal to the inverted surface the secondary value', () => {
+    const derived = Object.fromEntries(
+      deriveTooltipTextTokens({
+        '--color-background-surface': '#101314',
+        '--color-background-inverted': '#e8f1f6',
+        '--color-text-secondary': '#96a0ab',
+        '--color-accent': '#e8f1f6',
+      }),
+    );
+    expect(derived['--color-text-accent-inverted']).toBe(
+      derived['--color-text-secondary-inverted'],
+    );
+  });
+
   it('keeps a role the theme sets', () => {
     const derived = deriveTooltipTextTokens({
       '--color-background-inverted': '#101010',

@@ -362,6 +362,11 @@ export const y2kTheme = defineTheme({
     '--color-background-card': [neutral.light[100], neutral.dark[10]],
     '--color-background-popover': [neutral.light[100], neutral.dark[20]],
     '--color-background-inverted': [neutral.light[15], neutral.dark[95]],
+    // Text on the inverted surface (a tooltip), on named stops at 4.5:1;
+    // an accent equal to that surface takes the secondary stop.
+    '--color-text-primary-inverted': [neutral.light[100], neutral.dark[10]],
+    '--color-text-secondary-inverted': [neutral.light[60], neutral.dark[45]],
+    '--color-text-accent-inverted': [neutral.light[60], neutral.dark[45]],
 
     // Status / sentiment
     '--color-success': [green.light[80], green.dark[80]],

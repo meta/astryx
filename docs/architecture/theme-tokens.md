@@ -246,7 +246,10 @@ then have contradictory winners.
   when the theme is generated: primary is the theme's surface colour, else
   white or black, whichever meets 4.5:1 on the inverted surface; secondary and
   accent are the theme's secondary text and accent at the nearest lightness
-  that meets 4.5:1 on the inverted surface, in light and dark mode. Core's
+  that meets 4.5:1 on the inverted surface, in light and dark mode. Where the
+  theme's accent equals the inverted surface, the accent role takes the
+  secondary role's value. A theme whose record requires named palette stops
+  sets the three roles to its own stops that meet 4.5:1. Core's
   defaults hold the values computed from Core's own colours. Nothing is
   measured on the page (`spec:AST-020` FR1; WCAG 2.2 SC 1.4.3).
 

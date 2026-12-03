@@ -136,6 +136,11 @@ export const matchaTheme = defineTheme({
     '--color-background-card': [neutral.light[100], neutral.dark[15]],
     '--color-background-popover': [neutral.light[100], neutral.dark[15]],
     '--color-background-inverted': [neutral.light[20], neutral.dark[75]],
+    // Text on the inverted surface (a tooltip), on named stops at 4.5:1;
+    // an accent equal to that surface takes the secondary stop.
+    '--color-text-primary-inverted': [neutral.light[100], neutral.dark[10]],
+    '--color-text-secondary-inverted': [neutral.light[65], neutral.dark[25]],
+    '--color-text-accent-inverted': [neutral.light[65], neutral.dark[25]],
 
     // Status / Sentiment
     '--color-success': [green.light[50], green.dark[70]],
