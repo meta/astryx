@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-// @pr-a11y scope ^apps/storybook/stories/DiffViewer\.stories\.tsx$
+// @pr-a11y scope ^apps/storybook/stories/CodeDiff\.stories\.tsx$
 
 /**
- * @file DiffViewer.a11y.chromium.spec.ts
- * @input The built Core/DiffViewer review-comments story in real Chromium
+ * @file CodeDiff.a11y.chromium.spec.ts
+ * @input The built Core/CodeDiff review-comments story in real Chromium
  * @output Evidence that each line-number button takes a press across at least
  *   24px of width, and that its press area stays in its own row, in unified
  *   and split view, LTR and RTL
@@ -18,7 +18,7 @@ import {
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
 
-const STORY = 'core-diffviewer--review-comments';
+const STORY = 'core-codediff--review-comments';
 const MIN_TARGET_WIDTH = 24;
 // Hit testing follows the pixel grid, so a 24px area can read one probe step
 // short.

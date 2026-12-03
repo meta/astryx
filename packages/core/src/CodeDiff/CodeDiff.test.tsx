@@ -6,27 +6,81 @@ import userEvent from '@testing-library/user-event';
 import {createRef} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {rtlStyles} from '../utils/rtlStyles';
-import {DiffViewer} from './DiffViewer';
-import {parseUnifiedDiff} from './parseUnifiedDiff';
-import type {DiffViewerFile, DiffViewerLineRef} from './diffTypes';
-import {createDiffFile} from './createDiffFile';
+import {CodeDiff} from './CodeDiff';
+import type {CodeDiffFile, CodeDiffLineRef} from './diffTypes';
+import {createCodeDiffFile} from './createCodeDiffFile';
 import {dockerfile} from '../CodeBlock/languages/dockerfile';
 import {graphql} from '../CodeBlock/languages/graphql';
 import {createCodeLanguage} from '../CodeBlock/grammar';
 
-const PATCH = `diff --git a/src/greet.ts b/src/greet.ts
---- a/src/greet.ts
-+++ b/src/greet.ts
-@@ -1,4 +1,5 @@
- export function greet(name: string) {
--  return 'Hello ' + name;
-+  const greeting = 'Hello';
-+  return \`\${greeting}, \${name}\`;
- }
- 
-`;
+const FILE: CodeDiffFile = {
+  oldPath: 'src/greet.ts',
+  newPath: 'src/greet.ts',
+  status: 'modified',
+  isBinary: false,
+  hunks: [
+    {
+      header: '@@ -1,4 +1,5 @@',
+      oldStart: 1,
+      oldLines: 4,
+      newStart: 1,
+      newLines: 5,
+      lines: [
+        {
+          kind: 'context',
+          content: 'export function greet(name: string) {',
+          oldLineNumber: 1,
+          newLineNumber: 1,
+        },
+        {
+          kind: 'removed',
+          content: "  return 'Hello ' + name;",
+          oldLineNumber: 2,
+          newLineNumber: null,
+        },
+        {
+          kind: 'added',
+          content: "  const greeting = 'Hello';",
+          oldLineNumber: null,
+          newLineNumber: 2,
+        },
+        {
+          kind: 'added',
+          content: '  return `${greeting}, ${name}`;',
+          oldLineNumber: null,
+          newLineNumber: 3,
+        },
+        {kind: 'context', content: '}', oldLineNumber: 3, newLineNumber: 4},
+        {kind: 'context', content: '', oldLineNumber: 4, newLineNumber: 5},
+      ],
+    },
+  ],
+};
 
-const [FILE] = parseUnifiedDiff(PATCH);
+const CHANGE_LABELS = {added: 'Added', removed: 'Removed'} as const;
+
+/**
+ * The code cells of changed lines, in document order. A code cell follows
+ * its marker cell, which holds the line's hidden "Added" or "Removed" label.
+ */
+function changedCodeCells(
+  root: ParentNode,
+  kind?: 'added' | 'removed',
+): Element[] {
+  const labels: ReadonlyArray<string> =
+    kind == null ? Object.values(CHANGE_LABELS) : [CHANGE_LABELS[kind]];
+  return Array.from(root.querySelectorAll('td, [role="cell"]')).filter(cell => {
+    const marker = cell.previousElementSibling;
+    return (
+      marker != null &&
+      Array.from(marker.querySelectorAll('span')).some(
+        span =>
+          span.childElementCount === 0 &&
+          labels.includes(span.textContent ?? ''),
+      )
+    );
+  });
+}
 
 function codeRows(container: HTMLElement) {
   return Array.from(container.querySelectorAll('tbody tr'));
@@ -51,9 +105,7 @@ function paneRows(container: HTMLElement, side: 'old' | 'new') {
  * children that are not syntax tokens.
  */
 function highlights(container: HTMLElement, kind?: 'added' | 'removed') {
-  const cells = container.querySelectorAll(
-    kind == null ? '[data-diff]' : `[data-diff="${kind}"]`,
-  );
+  const cells = changedCodeCells(container, kind);
   return Array.from(cells).flatMap(cell =>
     Array.from(cell.children).filter(
       child =>
@@ -76,23 +128,46 @@ function emptyMarkers(container: HTMLElement) {
   );
 }
 
-function patchOf(removed: string, added: string) {
-  return `diff --git a/a.ts b/a.ts
---- a/a.ts
-+++ b/a.ts
-@@ -1 +1 @@
--${removed}
-+${added}
-`;
+/** A file whose one line `removed` became `added`. */
+function pairOf(removed: string, added: string): CodeDiffFile {
+  return {
+    oldPath: 'a.ts',
+    newPath: 'a.ts',
+    status: 'modified',
+    isBinary: false,
+    hunks: [
+      {
+        header: '@@ -1 +1 @@',
+        oldStart: 1,
+        oldLines: 1,
+        newStart: 1,
+        newLines: 1,
+        lines: [
+          {
+            kind: 'removed',
+            content: removed,
+            oldLineNumber: 1,
+            newLineNumber: null,
+          },
+          {
+            kind: 'added',
+            content: added,
+            oldLineNumber: null,
+            newLineNumber: 1,
+          },
+        ],
+      },
+    ],
+  };
 }
 
 function changedText(container: HTMLElement, kind: 'added' | 'removed') {
   return highlights(container, kind).map(span => span.textContent);
 }
 
-describe('DiffViewer', () => {
+describe('CodeDiff', () => {
   it('renders the path, the change counts, and every line', () => {
-    render(<DiffViewer file={FILE} />);
+    render(<CodeDiff file={FILE} />);
     expect(screen.getByText('src/greet.ts')).toBeInTheDocument();
     expect(screen.getByText('+2')).toBeInTheDocument();
     expect(screen.getByText('−1')).toBeInTheDocument();
@@ -104,8 +179,8 @@ describe('DiffViewer', () => {
   });
 
   it('keeps code text intact through syntax highlighting', () => {
-    const {container} = render(<DiffViewer file={FILE} />);
-    const removed = container.querySelector('td[data-diff="removed"]');
+    const {container} = render(<CodeDiff file={FILE} />);
+    const removed = changedCodeCells(container, 'removed')[0] ?? null;
     expect(removed?.textContent).toBe("  return 'Hello ' + name;");
     // ts inferred from the extension: tokens are painted with span classes.
     expect(container.querySelector('.astryx-token-keyword')).not.toBeNull();
@@ -116,35 +191,33 @@ describe('DiffViewer', () => {
       Array.from(root.querySelectorAll('.astryx-token-keyword')).map(
         node => node.textContent,
       );
-    const schema = createDiffFile({
+    const schema = createCodeDiffFile({
       oldValue: 'type User {}\n',
       newValue: 'type User { name: String }\n',
       newPath: 'api/schema.graphql',
     });
 
     it('takes a language value as language', () => {
-      const plain = render(<DiffViewer file={schema} language="graphql" />);
+      const plain = render(<CodeDiff file={schema} language="graphql" />);
       expect(keywords(plain.container)).toEqual([]);
-      const {container} = render(
-        <DiffViewer file={schema} language={graphql} />,
-      );
+      const {container} = render(<CodeDiff file={schema} language={graphql} />);
       expect(keywords(container)).toContain('type');
     });
 
     it('infers a listed value from the file extension or name', () => {
-      const unlisted = render(<DiffViewer file={schema} />);
+      const unlisted = render(<CodeDiff file={schema} />);
       expect(keywords(unlisted.container)).toEqual([]);
       const listed = render(
-        <DiffViewer file={schema} codeLanguages={[dockerfile, graphql]} />,
+        <CodeDiff file={schema} codeLanguages={[dockerfile, graphql]} />,
       );
       expect(keywords(listed.container)).toContain('type');
-      const docker = createDiffFile({
+      const docker = createCodeDiffFile({
         oldValue: 'FROM node:20\n',
         newValue: 'FROM node:22\n',
         newPath: 'Dockerfile',
       });
       const byName = render(
-        <DiffViewer file={docker} codeLanguages={[graphql, dockerfile]} />,
+        <CodeDiff file={docker} codeLanguages={[graphql, dockerfile]} />,
       );
       expect(keywords(byName.container)).toContain('FROM');
     });
@@ -156,60 +229,60 @@ describe('DiffViewer', () => {
         fileExtensions: ['zig'],
         tokenize: () => [{type: 'keyword', start: 0, end: 3}],
       });
-      const file = createDiffFile({
+      const file = createCodeDiffFile({
         oldValue: 'pub a\n',
         newValue: 'pub b\n',
         newPath: 'src/main.zig',
       });
       const {container} = render(
-        <DiffViewer file={file} codeLanguages={[zig]} />,
+        <CodeDiff file={file} codeLanguages={[zig]} />,
       );
       expect(keywords(container)).toContain('pub');
     });
 
     it('infers the newer built-ins from their extensions', () => {
-      const rust = createDiffFile({
+      const rust = createCodeDiffFile({
         oldValue: 'fn a() {}\n',
         newValue: 'fn b() {}\n',
         newPath: 'src/lib.rs',
       });
-      const {container} = render(<DiffViewer file={rust} />);
+      const {container} = render(<CodeDiff file={rust} />);
       expect(keywords(container)).toContain('fn');
     });
   });
 
   it('marks changed lines for assistive technology', () => {
-    const {container} = render(<DiffViewer file={FILE} />);
-    const addedCells = container.querySelectorAll('td[data-diff="added"]');
+    const {container} = render(<CodeDiff file={FILE} />);
+    const addedCells = changedCodeCells(container, 'added');
     expect(addedCells).toHaveLength(2);
     expect(screen.getAllByText('Added')).toHaveLength(2);
     expect(screen.getAllByText('Removed')).toHaveLength(1);
   });
 
   it('renders one row per line plus the hunk header in unified view', () => {
-    const {container} = render(<DiffViewer file={FILE} />);
+    const {container} = render(<CodeDiff file={FILE} />);
     // 1 hunk header + 6 lines.
     expect(codeRows(container)).toHaveLength(7);
   });
 
   it('pairs removed and added lines side by side in split view', () => {
-    const {container} = render(<DiffViewer file={FILE} viewMode="split" />);
+    const {container} = render(<CodeDiff file={FILE} viewMode="split" />);
     // Each pane: 1 hunk header + context + 2 paired change rows + 2 context.
     const oldRows = paneRows(container, 'old');
     const newRows = paneRows(container, 'new');
     expect(oldRows).toHaveLength(6);
     expect(newRows).toHaveLength(6);
-    expect(oldRows[2].querySelector('[data-diff="removed"]')).not.toBeNull();
-    expect(newRows[2].querySelector('[data-diff="added"]')).not.toBeNull();
+    expect(changedCodeCells(oldRows[2], 'removed')[0] ?? null).not.toBeNull();
+    expect(changedCodeCells(newRows[2], 'added')[0] ?? null).not.toBeNull();
     // The second added line has no removed counterpart: the old pane's row
     // is spacing, hidden from assistive technology.
-    expect(oldRows[3].querySelector('[data-diff]')).toBeNull();
+    expect(changedCodeCells(oldRows[3])[0] ?? null).toBeNull();
     expect(oldRows[3]).toHaveAttribute('aria-hidden', 'true');
-    expect(newRows[3].querySelector('[data-diff="added"]')).not.toBeNull();
+    expect(changedCodeCells(newRows[3], 'added')[0] ?? null).not.toBeNull();
   });
 
   it('gives each split-view side its own labelled, sideways-scrolling table', () => {
-    const {container} = render(<DiffViewer file={FILE} viewMode="split" />);
+    const {container} = render(<CodeDiff file={FILE} viewMode="split" />);
     const oldPane = screen.getByRole('group', {name: 'Original code'});
     const newPane = screen.getByRole('group', {name: 'Changed code'});
     expect(within(oldPane).getByRole('table')).toBeInTheDocument();
@@ -222,9 +295,7 @@ describe('DiffViewer', () => {
   });
 
   it('hides the line-number gutters when hasLineNumbers is false', () => {
-    const {container} = render(
-      <DiffViewer file={FILE} hasLineNumbers={false} />,
-    );
+    const {container} = render(<CodeDiff file={FILE} hasLineNumbers={false} />);
     const firstLine = codeRows(container)[1];
     expect(firstLine.querySelectorAll('td')).toHaveLength(2);
   });
@@ -233,7 +304,7 @@ describe('DiffViewer', () => {
     const user = userEvent.setup();
     const onOpenChange = vi.fn();
     const {container} = render(
-      <DiffViewer file={FILE} collapsible={{onOpenChange}} />,
+      <CodeDiff file={FILE} collapsible={{onOpenChange}} />,
     );
     const toggle = screen.getByRole('button', {name: 'src/greet.ts'});
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
@@ -254,7 +325,7 @@ describe('DiffViewer', () => {
   it('starts collapsed with defaultIsOpen false', async () => {
     const user = userEvent.setup();
     const {container} = render(
-      <DiffViewer file={FILE} collapsible={{defaultIsOpen: false}} />,
+      <CodeDiff file={FILE} collapsible={{defaultIsOpen: false}} />,
     );
     const toggle = screen.getByRole('button', {name: 'src/greet.ts'});
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -267,7 +338,7 @@ describe('DiffViewer', () => {
 
   it('rotates the chevron glyph itself, inside one mirroring box', async () => {
     const user = userEvent.setup();
-    render(<DiffViewer file={FILE} />);
+    render(<CodeDiff file={FILE} />);
     const toggle = screen.getByRole('button', {name: 'src/greet.ts'});
     const box = toggle.firstElementChild as HTMLElement;
     const glyph = box.firstElementChild as Element;
@@ -296,7 +367,7 @@ describe('DiffViewer', () => {
     const user = userEvent.setup();
     const onOpenChange = vi.fn();
     const {container} = render(
-      <DiffViewer file={FILE} collapsible={{isOpen: false, onOpenChange}} />,
+      <CodeDiff file={FILE} collapsible={{isOpen: false, onOpenChange}} />,
     );
     await user.click(screen.getByRole('button', {name: 'src/greet.ts'}));
     expect(onOpenChange).toHaveBeenCalledWith(true);
@@ -305,7 +376,7 @@ describe('DiffViewer', () => {
   });
 
   it('renders the path as plain text when not collapsible', () => {
-    const {container} = render(<DiffViewer file={FILE} collapsible={false} />);
+    const {container} = render(<CodeDiff file={FILE} collapsible={false} />);
     expect(
       screen.queryByRole('button', {name: 'src/greet.ts'}),
     ).not.toBeInTheDocument();
@@ -314,9 +385,9 @@ describe('DiffViewer', () => {
   });
 
   it('renders annotation rows under the lines they belong to', () => {
-    const seen: DiffViewerLineRef[] = [];
+    const seen: CodeDiffLineRef[] = [];
     const {container} = render(
-      <DiffViewer
+      <CodeDiff
         file={FILE}
         renderLineAnnotation={ref => {
           seen.push(ref);
@@ -334,15 +405,15 @@ describe('DiffViewer', () => {
     ]).toEqual(['new1', 'old2', 'new2', 'new3', 'new4', 'new5']);
     const rows = codeRows(container);
     const noteRow = rows.findIndex(row => row.textContent === 'Nice rename');
-    expect(
-      rows[noteRow - 1].querySelector('td[data-diff="added"]')?.textContent,
-    ).toBe("  const greeting = 'Hello';");
+    expect(changedCodeCells(rows[noteRow - 1], 'added')[0]?.textContent).toBe(
+      "  const greeting = 'Hello';",
+    );
   });
 
   it('draws no annotation row when the callback returns false', () => {
     for (const viewMode of ['unified', 'split'] as const) {
       const {container, unmount} = render(
-        <DiffViewer
+        <CodeDiff
           file={FILE}
           viewMode={viewMode}
           renderLineAnnotation={ref =>
@@ -364,7 +435,7 @@ describe('DiffViewer', () => {
 
   it('places split-view annotations on their own side', () => {
     const {container} = render(
-      <DiffViewer
+      <CodeDiff
         file={FILE}
         viewMode="split"
         renderLineAnnotation={ref =>
@@ -378,7 +449,7 @@ describe('DiffViewer', () => {
     const noteRow = oldRows.findIndex(row => row.contains(note));
     // Right under the removed line, with an empty, hidden row facing it.
     expect(
-      oldRows[noteRow - 1].querySelector('[data-diff="removed"]'),
+      changedCodeCells(oldRows[noteRow - 1], 'removed')[0] ?? null,
     ).not.toBeNull();
     expect(newRows[noteRow]).toHaveAttribute('aria-hidden', 'true');
     expect(newRows[noteRow].textContent).toBe('');
@@ -389,10 +460,10 @@ describe('DiffViewer', () => {
   it('makes line numbers buttons that report their line', async () => {
     const user = userEvent.setup();
     const onLineNumberClick = vi.fn();
-    render(<DiffViewer file={FILE} onLineNumberClick={onLineNumberClick} />);
+    render(<CodeDiff file={FILE} onLineNumberClick={onLineNumberClick} />);
     await user.click(screen.getByRole('button', {name: 'Changed line 3'}));
     expect(onLineNumberClick).toHaveBeenCalledTimes(1);
-    const [ref] = onLineNumberClick.mock.calls[0] as [DiffViewerLineRef];
+    const [ref] = onLineNumberClick.mock.calls[0] as [CodeDiffLineRef];
     expect(ref).toMatchObject({side: 'new', lineNumber: 3, hunkIndex: 0});
     expect(ref.line.kind).toBe('added');
 
@@ -408,7 +479,7 @@ describe('DiffViewer', () => {
     for (const viewMode of ['unified', 'split'] as const) {
       const onLineNumberClick = vi.fn();
       const {unmount} = render(
-        <DiffViewer
+        <CodeDiff
           file={FILE}
           viewMode={viewMode}
           onLineNumberClick={onLineNumberClick}
@@ -419,7 +490,7 @@ describe('DiffViewer', () => {
       expect(buttons).toHaveLength(6);
       for (const button of buttons) {
         await user.click(button);
-        const [ref] = onLineNumberClick.mock.lastCall as [DiffViewerLineRef];
+        const [ref] = onLineNumberClick.mock.lastCall as [CodeDiffLineRef];
         const side = ref.side === 'old' ? 'Original' : 'Changed';
         expect(button).toHaveAccessibleName(`${side} line ${ref.lineNumber}`);
       }
@@ -432,7 +503,7 @@ describe('DiffViewer', () => {
   });
 
   it('names every column for assistive technology', () => {
-    const {unmount} = render(<DiffViewer file={FILE} />);
+    const {unmount} = render(<CodeDiff file={FILE} />);
     expect(
       screen.getAllByRole('columnheader').map(th => th.textContent),
     ).toEqual([
@@ -443,7 +514,7 @@ describe('DiffViewer', () => {
     ]);
     unmount();
 
-    render(<DiffViewer file={FILE} viewMode="split" hasLineNumbers={false} />);
+    render(<CodeDiff file={FILE} viewMode="split" hasLineNumbers={false} />);
     expect(
       screen.getAllByRole('columnheader').map(th => th.textContent),
     ).toEqual(['Change', 'Original code', 'Change', 'Changed code']);
@@ -451,7 +522,7 @@ describe('DiffViewer', () => {
 
   it('keeps every line-number button in the Tab order with no arrow-key movement', async () => {
     const user = userEvent.setup();
-    render(<DiffViewer file={FILE} onLineNumberClick={() => {}} />);
+    render(<CodeDiff file={FILE} onLineNumberClick={() => {}} />);
     const buttons = lineButtons();
     expect(buttons.length).toBeGreaterThan(2);
     expect(buttons.every(b => b.tabIndex === 0)).toBe(true);
@@ -464,7 +535,7 @@ describe('DiffViewer', () => {
   });
 
   it('scrolls the split panes sideways in lockstep when unwrapped', () => {
-    const {container} = render(<DiffViewer file={FILE} viewMode="split" />);
+    const {container} = render(<CodeDiff file={FILE} viewMode="split" />);
     const oldPane = pane(container, 'old');
     const newPane = pane(container, 'new');
     oldPane.scrollLeft = 120;
@@ -480,7 +551,7 @@ describe('DiffViewer', () => {
   });
 
   it('lays out the hunk header with the same width on both split sides', () => {
-    const {container} = render(<DiffViewer file={FILE} viewMode="split" />);
+    const {container} = render(<CodeDiff file={FILE} viewMode="split" />);
     const [oldHeader, newHeader] = (['old', 'new'] as const).map(
       side => paneRows(container, side)[0],
     );
@@ -494,7 +565,7 @@ describe('DiffViewer', () => {
 
   it('sizes both split panes to the widest line of either side', () => {
     const {container, rerender} = render(
-      <DiffViewer file={FILE} viewMode="split" />,
+      <CodeDiff file={FILE} viewMode="split" />,
     );
     const widest = 'export function greet(name: string) {';
     // The sizer is the hidden child of a pane's table that is not a row.
@@ -508,7 +579,7 @@ describe('DiffViewer', () => {
       expect(sizers(side).map(sizer => sizer.textContent)).toEqual([widest]);
     }
     // Wrapped panes never scroll sideways: no sizer row.
-    rerender(<DiffViewer file={FILE} viewMode="split" isWrapped />);
+    rerender(<CodeDiff file={FILE} viewMode="split" isWrapped />);
     for (const side of ['old', 'new'] as const) {
       expect(sizers(side)).toHaveLength(0);
     }
@@ -555,7 +626,7 @@ describe('DiffViewer', () => {
       });
     }
     try {
-      const {container, rerender} = render(<DiffViewer file={FILE} />);
+      const {container, rerender} = render(<CodeDiff file={FILE} />);
       const viewport = container.querySelector<HTMLElement>(
         '[data-scroll-axis="both"]',
       );
@@ -569,7 +640,7 @@ describe('DiffViewer', () => {
       measure(viewport, 180);
       expect(viewport.style.overscrollBehaviorX).toBe('none');
 
-      rerender(<DiffViewer file={FILE} viewMode="split" maxHeight={100} />);
+      rerender(<CodeDiff file={FILE} viewMode="split" maxHeight={100} />);
       // Split view's shared viewport only scrolls vertically.
       const blockViewport = container.querySelector<HTMLElement>(
         '[data-scroll-axis="block"]',
@@ -591,47 +662,47 @@ describe('DiffViewer', () => {
   });
 
   it('highlights the changed words of a paired line', () => {
-    const [file] = parseUnifiedDiff(
-      patchOf('const total = price * qty;', 'const total = price * quantity;'),
+    const file = pairOf(
+      'const total = price * qty;',
+      'const total = price * quantity;',
     );
-    const {container} = render(<DiffViewer file={file} />);
+    const {container} = render(<CodeDiff file={file} />);
     expect(changedText(container, 'removed')).toEqual(['qty']);
     expect(changedText(container, 'added')).toEqual(['quantity']);
     // Highlighting keeps the line's text and its syntax paint intact.
-    expect(container.querySelector('[data-diff="added"]')?.textContent).toBe(
+    expect(changedCodeCells(container, 'added')[0]?.textContent).toBe(
       'const total = price * quantity;',
     );
     expect(container.querySelector('.astryx-token-keyword')).not.toBeNull();
   });
 
   it('joins changed words separated only by whitespace', () => {
-    const [file] = parseUnifiedDiff(
-      patchOf('call(alpha beta, x, y, z)', 'call(gamma delta, x, y, z)'),
+    const file = pairOf(
+      'call(alpha beta, x, y, z)',
+      'call(gamma delta, x, y, z)',
     );
-    const {container} = render(<DiffViewer file={file} />);
+    const {container} = render(<CodeDiff file={file} />);
     expect(changedText(container, 'removed')).toEqual(['alpha beta']);
     expect(changedText(container, 'added')).toEqual(['gamma delta']);
   });
 
   it('highlights changed characters with inlineHighlight="char"', () => {
-    const [file] = parseUnifiedDiff(
-      patchOf('let qty = 1;', 'let quantity = 1;'),
-    );
+    const file = pairOf('let qty = 1;', 'let quantity = 1;');
     const {container} = render(
-      <DiffViewer file={file} inlineHighlight="char" viewMode="split" />,
+      <CodeDiff file={file} inlineHighlight="char" viewMode="split" />,
     );
     expect(changedText(container, 'removed')).toEqual([]);
     expect(changedText(container, 'added').join('')).toHaveLength(5);
   });
 
   it('skips the inline highlight for unrelated lines and when turned off', () => {
-    const [unrelated] = parseUnifiedDiff(patchOf('foo()', 'return 42;'));
-    const {container, unmount} = render(<DiffViewer file={unrelated} />);
+    const unrelated = pairOf('foo()', 'return 42;');
+    const {container, unmount} = render(<CodeDiff file={unrelated} />);
     expect(highlights(container)).toHaveLength(0);
     unmount();
 
-    const [file] = parseUnifiedDiff(patchOf('let a = 1;', 'let a = 2;'));
-    const view = render(<DiffViewer file={file} inlineHighlight="none" />);
+    const file = pairOf('let a = 1;', 'let a = 2;');
+    const view = render(<CodeDiff file={file} inlineHighlight="none" />);
     expect(highlights(view.container)).toHaveLength(0);
   });
 
@@ -639,7 +710,7 @@ describe('DiffViewer', () => {
     let barClasses: string[] = [];
     for (const changeIndicator of ['bars', 'none'] as const) {
       const {container, unmount} = render(
-        <DiffViewer file={FILE} changeIndicator={changeIndicator} />,
+        <CodeDiff file={FILE} changeIndicator={changeIndicator} />,
       );
       const glyphs = Array.from(
         container.querySelectorAll('span[aria-hidden="true"]'),
@@ -664,49 +735,52 @@ describe('DiffViewer', () => {
     // With no bars on screen, every empty hidden marker is forced-colors-only.
     const forcedOnly = emptyMarkers;
     const {container, rerender} = render(
-      <DiffViewer file={FILE} changeIndicator="none" />,
+      <CodeDiff file={FILE} changeIndicator="none" />,
     );
     // One per changed line, hidden until forced colors drop the tint.
     expect(forcedOnly(container)).toHaveLength(3);
     // Without the tint, nothing marks the change on screen in any mode.
     rerender(
-      <DiffViewer
+      <CodeDiff
         file={FILE}
         changeIndicator="none"
         hasChangeBackground={false}
       />,
     );
     expect(forcedOnly(container)).toHaveLength(0);
-    rerender(<DiffViewer file={FILE} changeIndicator="classic" />);
+    rerender(<CodeDiff file={FILE} changeIndicator="classic" />);
     expect(forcedOnly(container)).toHaveLength(0);
   });
 
   it('drops the row tint when hasChangeBackground is false', () => {
-    const {container, rerender} = render(<DiffViewer file={FILE} />);
-    const tinted = container.querySelector('[data-diff="added"]')?.className;
-    rerender(<DiffViewer file={FILE} hasChangeBackground={false} />);
-    const plain = container.querySelector('[data-diff="added"]')?.className;
+    const {container, rerender} = render(<CodeDiff file={FILE} />);
+    const tinted = changedCodeCells(container, 'added')[0]?.className;
+    rerender(<CodeDiff file={FILE} hasChangeBackground={false} />);
+    const plain = changedCodeCells(container, 'added')[0]?.className;
     expect(plain).not.toBe(tinted);
     // The change is still marked in text.
     expect(screen.getAllByText('Added')).toHaveLength(2);
   });
 
   it('shows the file status and the rename path', () => {
-    const [renamed] = parseUnifiedDiff(
-      'diff --git a/a.ts b/b.ts\nrename from a.ts\nrename to b.ts\n',
-    );
-    render(<DiffViewer file={renamed} />);
+    const renamed = createCodeDiffFile({
+      oldValue: 'same\n',
+      newValue: 'same\n',
+      oldPath: 'a.ts',
+      newPath: 'b.ts',
+    });
+    render(<CodeDiff file={renamed} />);
     expect(screen.getByText('Renamed')).toBeInTheDocument();
     expect(screen.getByText('a.ts → b.ts')).toBeInTheDocument();
     expect(screen.getByText('No content changes')).toBeInTheDocument();
   });
 
   describe('replaced blocks', () => {
-    // The shape createDiffFile gives a change too large to compare line by
+    // The shape createCodeDiffFile gives a change too large to compare line by
     // line: shared context, every old line removed, every new line added.
     const LINE_COUNT = 3;
     const numbers = Array.from({length: LINE_COUNT}, (_, i) => i);
-    const REPLACED: DiffViewerFile = {
+    const REPLACED: CodeDiffFile = {
       oldPath: 'big.txt',
       newPath: 'big.txt',
       status: 'modified',
@@ -750,13 +824,13 @@ describe('DiffViewer', () => {
     };
 
     it('folds the changed lines behind a labeled control', () => {
-      const {container} = render(<DiffViewer file={REPLACED} />);
+      const {container} = render(<CodeDiff file={REPLACED} />);
       expect(screen.getByText('Large change: 6 lines')).toBeTruthy();
       const button = screen.getByRole('button', {name: 'Show full diff'});
       expect(button.getAttribute('aria-expanded')).toBe('false');
       // The hunk header, the leading context, the fold, the trailing context.
       expect(codeRows(container)).toHaveLength(4);
-      expect(container.querySelector('[data-diff="removed"]')).toBeNull();
+      expect(changedCodeCells(container, 'removed')[0] ?? null).toBeNull();
       expect(screen.getByText('head')).toBeTruthy();
       expect(screen.getByText('tail')).toBeTruthy();
       // The header still counts the whole change.
@@ -765,31 +839,27 @@ describe('DiffViewer', () => {
 
     it('shows and hides the full diff from the keyboard', async () => {
       const user = userEvent.setup();
-      const {container} = render(<DiffViewer file={REPLACED} />);
+      const {container} = render(<CodeDiff file={REPLACED} />);
       const button = screen.getByRole('button', {name: 'Show full diff'});
       button.focus();
       await user.keyboard('{Enter}');
       const hide = screen.getByRole('button', {name: 'Hide full diff'});
       expect(hide.getAttribute('aria-expanded')).toBe('true');
       expect(hide).toBe(document.activeElement);
-      expect(container.querySelectorAll('[data-diff="removed"]')).toHaveLength(
-        LINE_COUNT,
-      );
-      expect(container.querySelectorAll('[data-diff="added"]')).toHaveLength(
-        LINE_COUNT,
-      );
+      expect(changedCodeCells(container, 'removed')).toHaveLength(LINE_COUNT);
+      expect(changedCodeCells(container, 'added')).toHaveLength(LINE_COUNT);
       await user.keyboard(' ');
       expect(
         screen
           .getByRole('button', {name: 'Show full diff'})
           .getAttribute('aria-expanded'),
       ).toBe('false');
-      expect(container.querySelector('[data-diff="added"]')).toBeNull();
+      expect(changedCodeCells(container, 'added')[0] ?? null).toBeNull();
     });
 
     it('gives the expanded block no inline highlight', async () => {
       const user = userEvent.setup();
-      const {container} = render(<DiffViewer file={REPLACED} />);
+      const {container} = render(<CodeDiff file={REPLACED} />);
       await user.click(screen.getByRole('button', {name: 'Show full diff'}));
       expect(changedText(container, 'removed')).toEqual([]);
       expect(changedText(container, 'added')).toEqual([]);
@@ -797,9 +867,7 @@ describe('DiffViewer', () => {
 
     it('puts one control in split view and labels the fold on both sides', async () => {
       const user = userEvent.setup();
-      const {container} = render(
-        <DiffViewer file={REPLACED} viewMode="split" />,
-      );
+      const {container} = render(<CodeDiff file={REPLACED} viewMode="split" />);
       expect(
         screen.getAllByRole('button', {name: 'Show full diff'}),
       ).toHaveLength(1);
@@ -816,16 +884,16 @@ describe('DiffViewer', () => {
 
     it('folds the block again for a new file', async () => {
       const user = userEvent.setup();
-      const {rerender} = render(<DiffViewer file={REPLACED} />);
+      const {rerender} = render(<CodeDiff file={REPLACED} />);
       await user.click(screen.getByRole('button', {name: 'Show full diff'}));
-      rerender(<DiffViewer file={{...REPLACED}} />);
+      rerender(<CodeDiff file={{...REPLACED}} />);
       expect(screen.getByRole('button', {name: 'Show full diff'})).toBeTruthy();
     });
 
     it('opens a block that holds an annotated line, and can still fold it', async () => {
       const user = userEvent.setup();
       const {container} = render(
-        <DiffViewer
+        <CodeDiff
           file={REPLACED}
           renderLineAnnotation={ref =>
             ref.side === 'old' && ref.lineNumber === 3 ? (
@@ -839,12 +907,12 @@ describe('DiffViewer', () => {
       expect(hide.getAttribute('aria-expanded')).toBe('true');
       await user.click(hide);
       expect(screen.queryByText('Why was this removed?')).toBeNull();
-      expect(container.querySelector('[data-diff="removed"]')).toBeNull();
+      expect(changedCodeCells(container, 'removed')[0] ?? null).toBeNull();
     });
 
     it('keeps a block folded when its annotations render nothing', () => {
       render(
-        <DiffViewer
+        <CodeDiff
           file={REPLACED}
           renderLineAnnotation={ref => (ref.side === 'old' ? '' : false)}
         />,
@@ -857,14 +925,14 @@ describe('DiffViewer', () => {
     });
 
     it('shows no fold for an ordinary diff', () => {
-      render(<DiffViewer file={FILE} />);
+      render(<CodeDiff file={FILE} />);
       expect(screen.queryByRole('button', {name: 'Show full diff'})).toBeNull();
     });
   });
 
   describe('large files', () => {
     /** One hunk that adds `count` lines to an empty file. */
-    function addedFile(count: number): DiffViewerFile {
+    function addedFile(count: number): CodeDiffFile {
       return {
         oldPath: null,
         newPath: 'generated.txt',
@@ -890,7 +958,7 @@ describe('DiffViewer', () => {
 
     it('folds a file with more than 2,000 changed lines until the reader opens it', async () => {
       const user = userEvent.setup();
-      const {container} = render(<DiffViewer file={addedFile(2001)} />);
+      const {container} = render(<CodeDiff file={addedFile(2001)} />);
       expect(screen.getByText('Large change: 2,001 lines')).toBeTruthy();
       expect(container.querySelector('table')).toBeNull();
       // The header still counts every line.
@@ -903,24 +971,20 @@ describe('DiffViewer', () => {
       const hide = screen.getByRole('button', {name: 'Hide full diff'});
       expect(hide.getAttribute('aria-expanded')).toBe('true');
       expect(hide).toBe(document.activeElement);
-      expect(container.querySelectorAll('[data-diff="added"]')).toHaveLength(
-        2001,
-      );
+      expect(changedCodeCells(container, 'added')).toHaveLength(2001);
       await user.click(hide);
       expect(container.querySelector('table')).toBeNull();
     });
 
     it('shows a file with 2,000 changed lines without a fold', () => {
-      const {container} = render(<DiffViewer file={addedFile(2000)} />);
+      const {container} = render(<CodeDiff file={addedFile(2000)} />);
       expect(screen.queryByRole('button', {name: 'Show full diff'})).toBeNull();
-      expect(container.querySelectorAll('[data-diff="added"]')).toHaveLength(
-        2000,
-      );
+      expect(changedCodeCells(container, 'added')).toHaveLength(2000);
     });
 
     it('opens a large file that has an annotated line', () => {
       render(
-        <DiffViewer
+        <CodeDiff
           file={addedFile(2001)}
           renderLineAnnotation={ref =>
             ref.lineNumber === 1500 ? <span>Generated?</span> : null
@@ -937,23 +1001,27 @@ describe('DiffViewer', () => {
   });
 
   it('shows a message for binary files', () => {
-    const [binary] = parseUnifiedDiff(
-      'diff --git a/x.png b/x.png\nBinary files a/x.png and b/x.png differ\n',
-    );
-    render(<DiffViewer file={binary} />);
+    const binary: CodeDiffFile = {
+      oldPath: 'x.png',
+      newPath: 'x.png',
+      status: 'modified',
+      isBinary: true,
+      hunks: [],
+    };
+    render(<CodeDiff file={binary} />);
     expect(screen.getByText('Binary file not shown')).toBeInTheDocument();
   });
 
   it('renders the endContent slot', () => {
     render(
-      <DiffViewer
+      <CodeDiff
         file={FILE}
         endContent={<button type="button">Viewed</button>}
       />,
     );
     const header = screen
       .getByText('src/greet.ts')
-      .closest('.astryx-diff-viewer-header');
+      .closest('.astryx-code-diff-header');
     expect(header).not.toBeNull();
     expect(
       within(header as HTMLElement).getByRole('button', {name: 'Viewed'}),
@@ -961,26 +1029,53 @@ describe('DiffViewer', () => {
   });
 
   it('renders no header for a file with no path and nothing in endContent', () => {
-    const file = createDiffFile({oldValue: 'a\n', newValue: 'b\n'});
+    const file = createCodeDiffFile({oldValue: 'a\n', newValue: 'b\n'});
     const {container, rerender} = render(
-      <DiffViewer file={file} endContent={false} />,
+      <CodeDiff file={file} endContent={false} />,
     );
-    expect(container.querySelector('.astryx-diff-viewer-header')).toBeNull();
+    expect(container.querySelector('.astryx-code-diff-header')).toBeNull();
     rerender(
-      <DiffViewer
+      <CodeDiff
         file={file}
         endContent={<button type="button">Viewed</button>}
       />,
     );
-    expect(
-      container.querySelector('.astryx-diff-viewer-header'),
-    ).not.toBeNull();
+    expect(container.querySelector('.astryx-code-diff-header')).not.toBeNull();
   });
+
+  it.each(
+    (['endContent', 'renderLineAnnotation'] as const).flatMap(slot =>
+      (['', true, false, null, 0] as const).map(
+        value => [slot, value] as const,
+      ),
+    ),
+  )(
+    '%s given %j renders like the omitted slot, except 0, which renders',
+    (slot, value) => {
+      const slotProps =
+        slot === 'endContent'
+          ? {endContent: value}
+          : {renderLineAnnotation: () => value};
+      // Generated ids differ from one render to the next.
+      const withoutIds = (html: string) =>
+        html.replace(/ (id|aria-controls|aria-labelledby)="[^"]*"/g, '');
+      const omitted = render(<CodeDiff file={FILE} />);
+      const omittedHtml = withoutIds(omitted.container.innerHTML);
+      omitted.unmount();
+
+      const {container} = render(<CodeDiff file={FILE} {...slotProps} />);
+      if (value === 0) {
+        expect(within(container).getAllByText('0').length).toBeGreaterThan(0);
+      } else {
+        expect(withoutIds(container.innerHTML)).toBe(omittedHtml);
+      }
+    },
+  );
 
   it('forwards ref, className, and DOM props to the root', () => {
     const ref = createRef<HTMLDivElement>();
     render(
-      <DiffViewer
+      <CodeDiff
         ref={ref}
         file={FILE}
         className="custom"
@@ -991,7 +1086,7 @@ describe('DiffViewer', () => {
     const root = screen.getByTestId('viewer');
     expect(ref.current).toBe(root);
     expect(root).toHaveClass('custom');
-    expect(root).toHaveClass('astryx-diff-viewer');
+    expect(root).toHaveClass('astryx-code-diff');
     expect(root).toHaveAttribute('data-view-mode', 'split');
   });
 });

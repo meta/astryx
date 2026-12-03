@@ -220,9 +220,9 @@ const FIXTURES: Readonly<Record<string, (probe: Probe) => ReactElement>> = {
       <Core.ContextMenuRadioItem value="a" label="A" {...probe} />
     </Core.ContextMenuRadioGroup>
   ),
-  DiffViewer: probe => (
-    <Core.DiffViewer
-      file={Core.createDiffFile({
+  CodeDiff: probe => (
+    <Core.CodeDiff
+      file={Core.createCodeDiffFile({
         oldValue: 'a\n',
         newValue: 'b\n',
         path: 'a.ts',

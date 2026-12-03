@@ -11,7 +11,7 @@
  *   commit and layout walk until the glide starts, rectangles read, elements
  *   animated, long tasks, frames and drops, and time to the first frame,
  *   each with its change from a saved baseline
- * @position Fullscreen sandbox tool, beside Markdown Perf and DiffViewer
+ * @position Fullscreen sandbox tool, beside Markdown Perf and CodeDiff
  *   Perf, for measuring `useAnimatedLayout` at scale
  */
 

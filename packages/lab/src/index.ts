@@ -349,25 +349,6 @@ export {
   type LogStreamLevel,
 } from './LogStream';
 
-// DiffViewer — read-only file diff (unified/split) for code review surfaces
-export {
-  DiffViewer,
-  parseUnifiedDiff,
-  createDiffFile,
-  type DiffViewerProps,
-  type DiffViewerViewMode,
-  type CreateDiffFileOptions,
-  type DiffViewerChangeIndicator,
-  type DiffViewerInlineHighlight,
-  type DiffViewerFile,
-  type DiffViewerFileStatus,
-  type DiffViewerHunk,
-  type DiffViewerLine,
-  type DiffViewerLineKind,
-  type DiffViewerLineRef,
-  type DiffViewerSide,
-} from './DiffViewer';
-
 // MediaPlayer — video and audio players with themed controls over the native media element
 export {
   AudioPlayer,

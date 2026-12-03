@@ -381,19 +381,14 @@ export const samples = {
         onSubmit: noop,
       }),
     ),
-  core__DiffViewer: ({C, React, mod, Pkg}) => {
-    const parse = mod.parseUnifiedDiff ?? Pkg.parseUnifiedDiff;
-    const patch = [
-      'diff --git a/a.ts b/a.ts',
-      '--- a/a.ts',
-      '+++ b/a.ts',
-      '@@ -1,2 +1,2 @@',
-      ' const a = 1;',
-      '-const b = 2;',
-      '+const b = 3;',
-      '',
-    ].join('\n');
-    return React.createElement(C, {file: parse(patch)[0]});
+  core__CodeDiff: ({C, React, mod, Pkg}) => {
+    const create = mod.createCodeDiffFile ?? Pkg.createCodeDiffFile;
+    const file = create({
+      oldValue: 'const a = 1;\nconst b = 2;\n',
+      newValue: 'const a = 1;\nconst b = 3;\n',
+      path: 'a.ts',
+    });
+    return React.createElement(C, {file});
   },
   lab__ListInput: ({C, React, Core}) =>
     React.createElement(C, {

@@ -3,48 +3,49 @@
 'use client';
 
 /**
- * @input A unified diff string parsed with parseUnifiedDiff
- * @output One DiffViewer with a unified/split toggle and click-to-comment line numbers
- * @position DiffViewer's docsite showcase and copyable CLI block
+ * @input Two versions of a file, compared with createCodeDiffFile
+ * @output One CodeDiff with a unified/split toggle and click-to-comment line numbers
+ * @position CodeDiff's docsite showcase and copyable CLI block
  */
 
 import {useState} from 'react';
 import {
-  DiffViewer,
-  parseUnifiedDiff,
-  type DiffViewerLineRef,
-} from '@astryxdesign/core/DiffViewer';
+  CodeDiff,
+  createCodeDiffFile,
+  type CodeDiffLineRef,
+} from '@astryxdesign/core/CodeDiff';
 import {Button} from '@astryxdesign/core/Button';
 import {HStack, StackItem, VStack} from '@astryxdesign/core/Stack';
 import {Text} from '@astryxdesign/core/Text';
 
-const PATCH = `diff --git a/src/cart/total.ts b/src/cart/total.ts
---- a/src/cart/total.ts
-+++ b/src/cart/total.ts
-@@ -1,9 +1,11 @@
- import type {CartItem} from './types';
-+import {roundCurrency} from '../money';
- 
--export function cartTotal(items: CartItem[], discount = 0) {
--  let total = 0;
--  for (const item of items) {
--    total += item.price * item.quantity * (1 - discount);
--  }
--  return total;
-+export function cartTotal(items: CartItem[], discount = 0): number {
-+  const subtotal = items.reduce(
-+    (sum, item) => sum + item.price * item.quantity,
-+    0,
-+  );
-+  return roundCurrency(subtotal * (1 - discount));
- }
-`;
+const FILE = createCodeDiffFile({
+  path: 'src/cart/total.ts',
+  oldValue: `import type {CartItem} from './types';
 
-const [FILE] = parseUnifiedDiff(PATCH);
+export function cartTotal(items: CartItem[], discount = 0) {
+  let total = 0;
+  for (const item of items) {
+    total += item.price * item.quantity * (1 - discount);
+  }
+  return total;
+}
+`,
+  newValue: `import type {CartItem} from './types';
+import {roundCurrency} from '../money';
 
-export default function DiffViewerShowcase() {
+export function cartTotal(items: CartItem[], discount = 0): number {
+  const subtotal = items.reduce(
+    (sum, item) => sum + item.price * item.quantity,
+    0,
+  );
+  return roundCurrency(subtotal * (1 - discount));
+}
+`,
+});
+
+export default function CodeDiffShowcase() {
   const [viewMode, setViewMode] = useState<'unified' | 'split'>('unified');
-  const [selected, setSelected] = useState<DiffViewerLineRef | null>(null);
+  const [selected, setSelected] = useState<CodeDiffLineRef | null>(null);
 
   return (
     <VStack gap={3}>
@@ -64,7 +65,7 @@ export default function DiffViewerShowcase() {
           }
         />
       </HStack>
-      <DiffViewer
+      <CodeDiff
         file={FILE}
         viewMode={viewMode}
         onLineNumberClick={ref => setSelected(ref)}

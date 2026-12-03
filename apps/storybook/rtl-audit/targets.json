@@ -337,12 +337,12 @@
     }
   },
   {
-    "component": "DiffViewer",
-    "storyId": "core-diffviewer--character-highlight",
+    "component": "CodeDiff",
+    "storyId": "core-codediff--character-highlight",
     "dims": ["D2"],
     "selectors": {
-      "prev": ".astryx-diff-viewer-path",
-      "next": ".astryx-diff-viewer-header span:text-is(\"+10\")"
+      "prev": ".astryx-code-diff-path",
+      "next": ".astryx-code-diff-header span:text-is(\"+10\")"
     }
   },
   {
