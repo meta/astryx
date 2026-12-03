@@ -35,6 +35,7 @@ import React, {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {BaseTypeaheadFocusContext} from './BaseTypeaheadFocusContext';
+import {OpeningQueryContext} from './OpeningQueryContext';
 import {useBusyIndicatorLane} from './busyIndicatorLane';
 import {useTrailingKeyDown} from './trailingKeyDown';
 import {
@@ -687,7 +688,14 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // live region, so highlight/result changes were previously silent.
   const announce = useAnnounce();
 
-  const [query, setQuery] = useState('');
+  // A Core owner can mount the input holding text. It is read once: a later
+  // change waits for the next mount. A field that mounts with a selected value
+  // (Typeahead's token) reads none.
+  const openingQueryFromContext = use(OpeningQueryContext);
+  const [openingQuery] = useState(
+    () => (value == null && openingQueryFromContext) || '',
+  );
+  const [query, setQuery] = useState(openingQuery);
   const [results, setResults] = useState<T[]>([]);
 
   // `action` is declared on `SearchableItem` for the grid-adopting hosts;
@@ -900,7 +908,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // reopening does not search again.
   const dismissedRef = useRef(false);
   // The query as typed, readable from a search's continuation.
-  const queryRef = useRef('');
+  const queryRef = useRef(openingQuery);
   // The search still awaiting its answer, if any.
   const searchInFlightRef = useRef<{gen: number; query: string} | null>(null);
   // The result count of an answer kept while the popup was dismissed, for the
@@ -911,7 +919,9 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   const keptAnswerRef = useRef(false);
   // The typed text whose search a dismissal dropped: a debounce it cleared, or
   // a request it aborted. The next open searches it.
-  const droppedQueryRef = useRef<string | null>(null);
+  // The opening query waits for the first open, as text typed just before a
+  // dismissal does.
+  const droppedQueryRef = useRef<string | null>(openingQuery || null);
 
   // The previous source is remembered in state, not a ref, so a render React
   // discards cannot consume the comparison without its state updates.
@@ -2281,6 +2291,17 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   const selectedKey =
     value == null ? null : getKey(value.id, () => results.indexOf(value));
 
+  // The caret goes to the end of the opening query when the input mounts, as
+  // after typing.
+  const placeOpeningCaret = useCallback(
+    (input: HTMLInputElement | null) => {
+      if (input != null && openingQuery !== '') {
+        input.setSelectionRange(openingQuery.length, openingQuery.length);
+      }
+    },
+    [openingQuery],
+  );
+
   // Unmount: clear the pending debounce and cancel in-flight work, and stop
   // announcing for a field that is gone (spec:AST-092 FR4). A flag rather than
   // a generation bump, so StrictMode's simulated unmount keeps a search or
@@ -2414,7 +2435,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     <>
       <input
         {...rest}
-        ref={useMergedRefs(ref, inputRef, fallbackAnchorRef)}
+        ref={useMergedRefs(ref, inputRef, fallbackAnchorRef, placeOpeningCaret)}
         id={inputId}
         type="text"
         role="combobox"
@@ -2503,10 +2524,10 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         </span>
       )}
       {popover.render(
-        // The committed values belong to this field. A field rendered in its
-        // menu has its own values, so it does not read them.
+        // The committed values and the opening query belong to this field. A
+        // field rendered in its menu has its own, so it does not read them.
         <CommittedChoicesKeyContext value={undefined}>
-          {menuContent}
+          <OpeningQueryContext value={null}>{menuContent}</OpeningQueryContext>
         </CommittedChoicesKeyContext>,
         {
           placement: 'below',
