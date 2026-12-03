@@ -181,6 +181,12 @@ test('sizes rows and columns by index or by a measured column, keeping the heade
     ] as const) {
       await page.mouse.wheel(dx, dy);
     }
+    await expect
+      .poll(async () => {
+        const layout = await readLayout();
+        return layout && {alignment: layout.alignment, clipped: layout.clipped};
+      })
+      .toEqual({alignment: 0, clipped: 0});
     await page.getByRole('button', {name: 'Middle'}).click();
     await expect
       .poll(async () => {

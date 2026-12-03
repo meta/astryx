@@ -9,7 +9,10 @@ import {
 } from '@astryxdesign/core/SegmentedControl';
 import {HStack, VStack} from '@astryxdesign/core/Stack';
 import {Table, type TableColumn} from '@astryxdesign/core/Table';
-import {useTableInfinityVirtualization} from '@astryxdesign/lab';
+import {
+  useTableInfinityMeasuredRows,
+  useTableInfinityVirtualization,
+} from '@astryxdesign/lab';
 import InfinityTableShowcase from '../../../packages/lab/blocks/InfinityTableShowcase';
 
 const meta = {
@@ -59,12 +62,13 @@ const columnWidthAt = (index: number) =>
 
 function SizesDemo() {
   const [sizing, setSizing] = useState<Sizing>('index');
+  const measuredRows = useTableInfinityMeasuredRows({columnIndex: 0});
   const {tableProps, scrollToCell} = useTableInfinityVirtualization({
     rowCount: ROWS,
     columnCount: COLUMNS,
     rowHeight: sizing === 'index' ? rowHeightAt : 32,
     columnWidth: sizing === 'fixed' ? 184 : columnWidthAt,
-    measuredColumnIndex: sizing === 'measured' ? 0 : undefined,
+    measuredRows: sizing === 'measured' ? measuredRows : undefined,
     sizeGeneration: sizing,
     viewportHeight: 320,
     viewportWidth: 552,
