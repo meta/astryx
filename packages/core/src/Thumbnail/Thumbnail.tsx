@@ -9,7 +9,7 @@
  * @position Core implementation; consumed by index.ts
  *
  * Square preview card for image attachments. Shows a pulsing skeleton while
- * the image loads, the image on success, or a placeholder on failure.
+ * loading with no src, the image on success, or a placeholder on failure.
  * The overlaid remove button sits on a fixed --color-overlay scrim with an
  * --color-on-dark icon so it always has sufficient contrast against the image.
  *
@@ -349,8 +349,8 @@ function ImagePlaceholder() {
 /**
  * A square thumbnail preview for image attachments.
  *
- * Shows a pulsing skeleton while the image loads, the image on success, or
- * a placeholder icon on failure / when no src is provided. An overlaid
+ * Shows a pulsing skeleton while loading with no src, the image on success,
+ * or a placeholder icon on failure / when no src is provided. An overlaid
  * remove button appears when `onRemove` is set — revealed on hover or
  * keyboard focus by default (`showRemoveOn`), or always shown.
  *
