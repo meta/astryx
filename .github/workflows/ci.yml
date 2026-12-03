@@ -2811,15 +2811,16 @@ jobs:
         # merge base from GitHub's compare, and that one commit is fetched, so
         # how far a branch is behind never fails the job. The size records,
         # the merge-base build, the component analysis, the Lab-only route
-        # lock and the API comparison read it. When neither finds it, the size
-        # and API comparisons are skipped, the component audits run in full,
-        # and a notice and the job summary say so by name.
+        # lock and the API comparison read it. When neither finds it (the
+        # compare call or the fetch failed), the size and API comparisons are
+        # skipped, the component analysis stops by name, and a notice and the
+        # job summary say to re-run the job.
         run: |
           sha=$(.github/scripts/merge-base.sh "$BASE_REF" 'the size comparisons' 5 || true)
           if [ -z "$sha" ]; then
             sha=$(curl -fsS --max-time 60 -H "Authorization: Bearer $GH_TOKEN" \
               "https://api.github.com/repos/$REPO/compare/$BASE_REF...$HEAD_SHA" |
-              node -e 'let d = ""; process.stdin.on("data", c => (d += c)).on("end", () => process.stdout.write(JSON.parse(d).merge_base_commit?.sha ?? ""))' ||
+              node -e 'let d = ""; process.stdin.on("data", c => (d += c)).on("end", () => process.stdout.write(d ? JSON.parse(d).merge_base_commit?.sha ?? "" : ""))' ||
               true)
             if [ -n "$sha" ] && git fetch -q --depth=1 origin "$sha"; then
               echo "::notice title=Merge base::The merge base ${sha:0:8} is beyond the fetched history; GitHub's compare named it and it was fetched."
@@ -2829,8 +2830,8 @@ jobs:
             fi
           fi
           if [ -z "$sha" ]; then
-            echo "::notice title=No merge base::No merge base with $BASE_REF was found; the size and API comparisons are skipped and every component audit runs. A pull request that changes a published package cannot merge without its API changes: re-run this job, or merge $BASE_REF if the re-run finds no merge base either."
-            echo "Size and API comparisons skipped, and every component audit runs: no merge base with $BASE_REF was found. A pull request that changes a published package cannot merge without its API changes; re-run this job, or merge $BASE_REF if the re-run finds no merge base either." >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice title=No merge base::No merge base with $BASE_REF was found: GitHub's compare or the fetch of its merge base failed. The size and API comparisons are skipped, and the component analysis stops by name. Re-run this job."
+            echo "No merge base with $BASE_REF was found (GitHub's compare or the fetch of its merge base failed): the size and API comparisons are skipped, and the component analysis stops by name. Re-run this job." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
@@ -3078,14 +3079,14 @@ jobs:
           if [ "$FULL_SUITE" != false ]; then FORCE_FULL=(--force-full); fi
           # The merge base found above, locally or through GitHub's compare,
           # gives an exact three-dot diff. When the search ran and found none,
-          # no exact component list exists, so every component audit runs
-          # (spec:AST-030 FR4, FR13).
+          # no exact component list exists and the audits cannot be scoped, so
+          # the step stops by name (spec:AST-030 FR4, FR13).
           BASE=origin/${{ github.base_ref }}
           if [ -n "$MERGE_BASE" ]; then
             BASE=$MERGE_BASE
           elif [ "$MERGE_BASE_SEARCH" = success ]; then
-            FORCE_FULL=(--force-full)
-            echo "::notice title=No merge base::No exact component list without a merge base; every component audit runs."
+            echo "::error title=No merge base::No exact component list without a merge base: GitHub's compare or the fetch of the merge base failed. Re-run this job."
+            exit 1
           fi
           BASE_RECORD=()
           if [ -f .component-size-base/component-size.json ]; then

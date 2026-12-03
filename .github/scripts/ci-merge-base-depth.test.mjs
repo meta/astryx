@@ -89,6 +89,7 @@ describe("build-storybook's merge base", () => {
       const run = {
         status: result.status,
         stdout: result.stdout,
+        stderr: result.stderr,
         output: read(output),
         summary: read(summary),
         calls: read(path.join(dir, 'calls')),
@@ -130,13 +131,11 @@ describe("build-storybook's merge base", () => {
         expect(run.output).toBe('');
         expect(run.stdout).toContain('::notice title=No merge base::');
         expect(run.stdout).toContain(
-          'the size and API comparisons are skipped and every component audit runs',
+          'The size and API comparisons are skipped, and the component analysis stops by name. Re-run this job.',
         );
-        expect(run.stdout).toContain(
-          'cannot merge without its API changes: re-run this job',
-        );
+        expect(run.stderr).not.toContain('SyntaxError');
         expect(run.summary).toContain(
-          'Size and API comparisons skipped, and every component audit runs: no merge base with main was found.',
+          "No merge base with main was found (GitHub's compare or the fetch of its merge base failed)",
         );
       }
     });
@@ -195,11 +194,12 @@ describe("build-storybook's merge base", () => {
       expect(run.args).not.toContain('--force-full');
     });
 
-    it('runs every component audit when the search ran and found no merge base', () => {
+    it('stops by name when the search ran and found no merge base, without a two-dot analysis', () => {
       const run = runAnalyze({MERGE_BASE: '', MERGE_BASE_SEARCH: 'success'});
-      expect(run.status).toBe(0);
-      expect(run.args).toContain('--force-full');
-      expect(run.stdout).toContain('::notice title=No merge base::');
+      expect(run.status).toBe(1);
+      expect(run.args).toEqual([]);
+      expect(run.stdout).toContain('::error title=No merge base::');
+      expect(run.stdout).toContain('Re-run this job.');
     });
 
     it("keeps the base branch when no search ran (an interaction check's throwaway base)", () => {
