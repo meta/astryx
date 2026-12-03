@@ -35,7 +35,7 @@ function clampToAxis(range: Range, geometry: ScrollGeometry): Range {
   return end === range.end ? range : {start: Math.min(range.start, end), end};
 }
 
-// A window that runs past a smaller count is replaced, even when it covers the viewport.
+// Items past a smaller count no longer exist, so their window cannot stay.
 function keepsWindow(
   geometry: ScrollGeometry,
   position: ScrollPosition,
