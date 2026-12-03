@@ -764,6 +764,37 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     }
   });
 
+  it('wires a container attached before it is inserted, and places its instructions once it is', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const container = document.createElement('ul');
+    const row = document.createElement('li');
+    row.textContent = 'Milk';
+    const handle = document.createElement('button');
+    row.append(handle);
+    container.append(row);
+    const reorderable = createReorderable({onReorder: () => {}});
+    const attachment = reorderable.attach(container, {
+      items: () => [{key: 'milk', element: row, handle}],
+    });
+    const scope = document.createElement('div');
+    scope.setAttribute('data-astryx-theme', 'neutral');
+    try {
+      expect(warn).not.toHaveBeenCalled();
+      expect(handle.getAttribute('aria-pressed')).toBe('false');
+      scope.append(container);
+      document.body.append(scope);
+      act(() => handle.click());
+      expect(handle.getAttribute('aria-pressed')).toBe('true');
+      const describedBy = handle.getAttribute('aria-describedby') ?? '';
+      const instructions = document.getElementById(describedBy.split(' ')[0]);
+      expect(instructions?.parentElement).toBe(scope);
+    } finally {
+      attachment.detach();
+      scope.remove();
+      warn.mockRestore();
+    }
+  });
+
   it('does nothing, with a development warning, on a container inside a shadow root', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const host = document.createElement('div');

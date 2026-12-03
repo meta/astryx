@@ -74,6 +74,11 @@ function takesPress(handle: HTMLElement, container: HTMLElement): boolean {
   );
 }
 
+/** Whether `node` is a shadow root, from this window or another one. */
+function isShadowRoot(node: Node): boolean {
+  return node.nodeType === 11 && 'host' in node;
+}
+
 /** Whether `element` is a button, from this window or another one. */
 function isButton(element: HTMLElement): boolean {
   return element.localName === 'button' && isHTMLElement(element);
@@ -214,9 +219,9 @@ export function attachReorderable(
     );
     return {detach: () => {}};
   }
-  // Inside a shadow root, the handles' instructions and the hint could not
-  // be placed where the handles and a modal dialog reach them.
-  if (container.getRootNode() !== container.ownerDocument) {
+  // `closest()` stops at a shadow root, so the instructions and the hint
+  // would land where the handles and a modal dialog cannot reach them.
+  if (isShadowRoot(container.getRootNode())) {
     devWarn(
       'createReorderable',
       '`attach` does not support a container inside a shadow root. ' +
@@ -268,8 +273,15 @@ export function attachReorderable(
     container.parentElement?.closest<HTMLElement>('dialog') ??
     container.parentElement?.closest<HTMLElement>('[data-astryx-theme]') ??
     doc.body;
-  const ownedParent = ownedParentOf();
-  ownedParent.append(instructions);
+  // The parent is chosen again at each `items()` read: a container attached
+  // before it is inserted gets its place once it is in the document.
+  const placeInstructions = () => {
+    const parent = ownedParentOf();
+    if (instructions.parentNode !== parent) {
+      parent.append(instructions);
+    }
+  };
+  placeInstructions();
 
   // The dialog live regions an announcement of this attachment made, each
   // with every message it wrote there; `detach` removes them. A region the
@@ -299,6 +311,7 @@ export function attachReorderable(
   // that left or can no longer move. A replaced handle in reorder mode
   // hands the mode to the new one.
   const sync = () => {
+    placeInstructions();
     if (detached) {
       return;
     }
