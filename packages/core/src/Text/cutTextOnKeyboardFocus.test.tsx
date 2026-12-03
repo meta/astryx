@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 describe('useCutTextOnKeyboardFocus', () => {
-  it('loads its module on the first keyboard focus, not when a table mounts', async () => {
+  it('loads none of its module when a truncating table mounts', async () => {
     const frames: FrameRequestCallback[] = [];
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
       frames.push(callback);

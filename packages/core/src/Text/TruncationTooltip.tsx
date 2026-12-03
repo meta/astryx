@@ -97,8 +97,7 @@ export function useTruncationTooltipInterest(
     }
     return isTruncated;
   }, [isEnabled, measure]);
-  // The first interest loads the Tooltip module; the interest is held until
-  // the tooltip that mounts on the load reads it.
+  // The interest is held until the tooltip that mounts on the load reads it.
   const want = useCallback(
     (interest: 'hover' | 'tap' | 'focus', tapEvent: Event | null = null) => {
       const state = interestRef.current;

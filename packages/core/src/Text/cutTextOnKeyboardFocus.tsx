@@ -84,8 +84,7 @@ export function useCutTextOnKeyboardFocus({
     }
     const loaded = cutTextModule.loaded();
     if (loaded == null) {
-      // The first keyboard focus loads the module; the focus shows once it
-      // lands, if it is still on the anchor.
+      // The focus shows once the module lands, if it is still on the anchor.
       heldFocusRef.current = target;
       cutTextModule.load().then(
         module => {
