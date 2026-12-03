@@ -11,12 +11,11 @@
  *   the text is cut
  * @position Used by Button (a cut label) and TableHeaderCell (a cut heading).
  *   Its first-load part is the focus handlers. The measurement and the
- *   tooltip load in one module after the page's first paint (cutText.tsx).
+ *   tooltip load in one module on the first keyboard focus (cutText.tsx).
  */
 
 import {
   useCallback,
-  useEffect,
   useRef,
   useState,
   type FocusEvent,
@@ -27,17 +26,7 @@ import {useInteractionModalityTrackingFor} from '../utils/interactionModality';
 import {createModuleLoader} from '../utils/moduleLoader';
 import {isElement} from '../utils/nodeType';
 
-// A parent's commit can run this hook's effect before the browser paints, as
-// a Table's commit does. A task queued in the next animation frame runs after
-// that frame paints.
-const cutTextModule = createModuleLoader(async () => {
-  await new Promise<void>(resolve => {
-    requestAnimationFrame(() => {
-      setTimeout(resolve, 0);
-    });
-  });
-  return import('./cutText');
-});
+const cutTextModule = createModuleLoader(async () => import('./cutText'));
 
 export interface CutTextOnKeyboardFocus {
   /** The tooltip to render beside the anchor; `null` while none can show. */
@@ -76,37 +65,6 @@ export function useCutTextOnKeyboardFocus({
   const [cutText, setCutText] = useState<string | null>(null);
   const heldFocusRef = useRef<Element | null>(null);
   const readModality = useInteractionModalityTrackingFor(anchorRef, isEnabled);
-  // Syncs with the module loader: the module loads after the page's first
-  // paint, and a focus that arrived before it shows then.
-  useEffect(() => {
-    if (!isEnabled || cutTextModule.loaded() != null) {
-      return;
-    }
-    let isCurrent = true;
-    cutTextModule.load().then(
-      module => {
-        if (!isCurrent) {
-          return;
-        }
-        const held = heldFocusRef.current;
-        heldFocusRef.current = null;
-        if (held?.matches(':focus-visible') === true) {
-          setCutText(
-            module.cutTextFor(
-              anchorRef,
-              measureRef,
-              held,
-              yieldsToCallerTooltip,
-            ),
-          );
-        }
-      },
-      () => {},
-    );
-    return () => {
-      isCurrent = false;
-    };
-  }, [isEnabled, anchorRef, measureRef, yieldsToCallerTooltip]);
   // The open tooltip takes this as `onHide`, so it keeps one identity.
   const hide = useCallback(() => {
     heldFocusRef.current = null;
@@ -126,7 +84,26 @@ export function useCutTextOnKeyboardFocus({
     }
     const loaded = cutTextModule.loaded();
     if (loaded == null) {
+      // The first keyboard focus loads the module; the focus shows once it
+      // lands, if it is still on the anchor.
       heldFocusRef.current = target;
+      cutTextModule.load().then(
+        module => {
+          const held = heldFocusRef.current;
+          heldFocusRef.current = null;
+          if (held?.matches(':focus-visible') === true) {
+            setCutText(
+              module.cutTextFor(
+                anchorRef,
+                measureRef,
+                held,
+                yieldsToCallerTooltip,
+              ),
+            );
+          }
+        },
+        () => {},
+      );
     } else {
       setCutText(
         loaded.cutTextFor(anchorRef, measureRef, target, yieldsToCallerTooltip),
