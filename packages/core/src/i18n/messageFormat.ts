@@ -288,7 +288,8 @@ function warnUnread(kind: string, token: string): void {
 
 interface NumberStyle {
   options: Intl.NumberFormatOptions;
-  scale: number;
+  /** The skeleton's scale, or null when it names none (or `scale/0`). */
+  scale: number | null;
 }
 
 /**
@@ -298,7 +299,7 @@ interface NumberStyle {
  */
 function numberStyle(style: string | undefined): NumberStyle {
   const options: Intl.NumberFormatOptions = {};
-  let scale = 1;
+  let scale: number | null = null;
   if (style === undefined || style === '') {
     return {options, scale};
   }
@@ -315,7 +316,10 @@ function numberStyle(style: string | undefined): NumberStyle {
   for (const token of style.slice(2).trim().split(/\s+/)) {
     const precision = /^\.(0*)(#*)$/.exec(token);
     if (precision !== null) {
-      options.minimumFractionDigits = precision[1].length;
+      // With no `0`, the style keeps its own minimum (a currency's cents).
+      if (precision[1].length > 0) {
+        options.minimumFractionDigits = precision[1].length;
+      }
       options.maximumFractionDigits = precision[1].length + precision[2].length;
     } else if (token === 'group-off' || token === ',_') {
       options.useGrouping = false;
@@ -325,7 +329,7 @@ function numberStyle(style: string | undefined): NumberStyle {
       options.style = 'percent';
       scale = 100;
     } else if (token.startsWith('scale/')) {
-      scale = Number(token.slice('scale/'.length));
+      scale = Number(token.slice('scale/'.length)) || null;
     } else if (token.startsWith('currency/')) {
       options.style = 'currency';
       options.currency = token.slice('currency/'.length);
@@ -493,21 +497,22 @@ function formatNumber(
     () => new Intl.NumberFormat(locale, parsed.options),
   );
   // A bigint keeps every digit under an integer scale; a fractional scale
-  // cannot apply to it. A numeric string keeps every digit when no scale
-  // applies.
+  // cannot apply to it. A numeric string keeps every digit only when the
+  // skeleton names no scale.
+  const scale = parsed.scale ?? 1;
   if (typeof value === 'bigint') {
-    if (!Number.isInteger(parsed.scale)) {
+    if (!Number.isInteger(scale)) {
       throw new TypeError('A bigint cannot take a fractional scale');
     }
-    return format.format(value * BigInt(parsed.scale));
+    return format.format(value * BigInt(scale));
   }
-  if (parsed.scale === 1 && typeof value === 'string') {
+  if (parsed.scale === null && typeof value === 'string') {
     // ES2023 Intl formats a numeric string exactly; the ES2022 types do not
     // name that overload.
     const formatText = format.format as unknown as (value: string) => string;
     return formatText.call(format, value);
   }
-  return format.format(Number(value) * parsed.scale);
+  return format.format(Number(value) * scale);
 }
 
 /**
@@ -559,7 +564,9 @@ function formatParts(
       if (typeof value !== 'function') {
         throw new Error(`The tag "${part.name}" needs a function value.`);
       }
-      const result: unknown = value([children]);
+      const result: unknown = value(
+        part.children.length === 0 ? [] : [children],
+      );
       out += Array.isArray(result) ? result.join('') : simpleText(result);
       continue;
     }
