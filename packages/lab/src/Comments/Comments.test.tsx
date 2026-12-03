@@ -1266,6 +1266,80 @@ describe('Comments resolved and inline threads', () => {
     ).toHaveFocus();
   });
 
+  it('hands focus to the more menu trigger when Reopen collapses into it', async () => {
+    overflowControl.collapsed = new Set(['reopen', 'reply', 'link']);
+    const user = userEvent.setup();
+    function Host() {
+      const [isResolved, setIsResolved] = useState(false);
+      return (
+        <Sized>
+          <Comments
+            comments={[
+              {
+                id: 'open',
+                author: OTHER,
+                body: 'Open thread',
+                createdAt: '2026-09-30T19:00:00Z',
+                isResolved,
+              },
+            ]}
+            currentUser={VIEWER}
+            onResolveThread={() => setIsResolved(true)}
+            onReopenThread={() => setIsResolved(false)}
+          />
+        </Sized>
+      );
+    }
+    render(<Host />);
+    const surface = threadSurface('open');
+    within(surface).getByRole('button', {name: 'Mark as resolved'}).focus();
+    await user.keyboard('{Enter}');
+    await flush();
+    expect(within(surface).queryByRole('button', {name: 'Reopen'})).toBeNull();
+    // L2DEBUG
+    console.log('L2DEBUG ACTIVE', document.activeElement?.outerHTML.slice(0, 300));
+    const more = surface.querySelector<HTMLElement>(
+      '[data-comment-more-menu] button',
+    );
+    expect(more).not.toBeNull();
+    expect(more).toHaveFocus();
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('moves no focus when the host resolves a thread whose control did not have focus', async () => {
+    overflowControl.collapsed = new Set(['reopen', 'reply', 'link']);
+    let resolve = () => {};
+    function Host() {
+      const [isResolved, setIsResolved] = useState(false);
+      resolve = () => setIsResolved(true);
+      return (
+        <Sized>
+          <Comments
+            comments={[
+              {
+                id: 'open',
+                author: OTHER,
+                body: 'Open thread',
+                createdAt: '2026-09-30T19:00:00Z',
+                isResolved,
+              },
+            ]}
+            currentUser={VIEWER}
+            onResolveThread={() => {}}
+            onReopenThread={() => {}}
+          />
+        </Sized>
+      );
+    }
+    render(<Host />);
+    expect(document.body).toHaveFocus();
+    await act(async () => {
+      resolve();
+    });
+    await flush();
+    expect(document.body).toHaveFocus();
+  });
+
   it('leaves focus where the viewer moved it when the host resolves later', async () => {
     const user = userEvent.setup();
     let finishResolve = () => {};

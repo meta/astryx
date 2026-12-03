@@ -153,7 +153,7 @@ export const docs = {
         category: 'Keyboard',
         criterion: '2.4.3 Focus Order',
         description:
-          'Focus never drops to the page. After a delete it moves to the next thread, or to the thread when a reply was deleted. Load earlier comments keeps focus on itself, or on the Retry that replaces it when loading fails. A thread selected when the panel mounts opens without taking focus.',
+          'Focus never drops to the page. Mark as resolved and Reopen hand focus to each other; when the header has no room for the one that replaces it, focus goes to the more menu button that holds it. After a delete it moves to the next thread, or to the thread when a reply was deleted. Load earlier comments keeps focus on itself, or on the Retry that replaces it when loading fails. A thread selected when the panel mounts opens without taking focus.',
       },
       {
         name: 'Busy actions',
