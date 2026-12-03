@@ -9,7 +9,7 @@ import {
   INITIAL_POSITION,
   itemDistance,
   itemSize,
-  itemStep,
+  stepPosition,
   jumpToItem,
   logicalPosition,
   movePosition,
@@ -203,25 +203,36 @@ describe('Variable item sizes', () => {
     expect(logicalPosition(geometry, {index: 950, offset: 45})).toBe(950.25);
   });
 
-  it('steps one item: the current one forwards, the previous one backwards', () => {
+  it('steps to the next or previous item at the offset clamped to its size', () => {
     const geometry = variable(1_000);
-    const position = {index: 3, offset: 12};
-    expect(itemStep(geometry, position, 1)).toBe(60);
-    expect(itemStep(geometry, position, -1)).toBe(-20);
-    expect(
-      movePosition(geometry, position, itemStep(geometry, position, 1)),
-    ).toEqual({
+    // Sizes run 60, 20, 20, 60, 20, ...
+    expect(stepPosition(geometry, {index: 3, offset: 12}, 1)).toEqual({
       index: 4,
       offset: 12,
     });
-    expect(
-      movePosition(geometry, position, itemStep(geometry, position, -1)),
-    ).toEqual({
+    expect(stepPosition(geometry, {index: 3, offset: 12}, -1)).toEqual({
       index: 2,
       offset: 12,
     });
-    expect(itemStep(geometry, INITIAL_POSITION, -1)).toBe(-60);
-    expect(itemStep(fixed, position, -1)).toBe(-32);
+    // From 50 px into a 60 px item, one step lands on the next item, not three.
+    expect(stepPosition(geometry, {index: 0, offset: 50}, 1)).toEqual({
+      index: 1,
+      offset: 19,
+    });
+    expect(stepPosition(geometry, {index: 1, offset: 19}, -1)).toEqual({
+      index: 0,
+      offset: 19,
+    });
+    expect(stepPosition(geometry, {index: 0, offset: 50}, -1)).toEqual(
+      INITIAL_POSITION,
+    );
+    expect(stepPosition(geometry, endPosition(geometry), 1)).toEqual(
+      endPosition(geometry),
+    );
+    expect(stepPosition(fixed, {index: 3, offset: 12}, -1)).toEqual({
+      index: 2,
+      offset: 12,
+    });
   });
 
   it('mounts the viewport plus four items each side from the actual sizes', () => {

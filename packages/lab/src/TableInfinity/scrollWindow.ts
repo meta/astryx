@@ -197,18 +197,27 @@ export function itemDistance(
   return to < from ? -total : total;
 }
 
-/** The pixels one item moves: the current item forwards, the previous one backwards. */
-export function itemStep(
+/**
+ * The position one item forwards or backwards: the next or previous item at
+ * the same offset, clamped to that item's size and to the axis.
+ */
+export function stepPosition(
   geometry: ScrollGeometry,
   position: ScrollPosition,
   direction: 1 | -1,
-): number {
-  return (
-    direction *
-    itemSize(
-      geometry,
-      direction > 0 ? position.index : Math.max(0, position.index - 1),
-    )
+): ScrollPosition {
+  if (!geometry.itemSizes) {
+    return movePosition(geometry, position, direction * geometry.itemHeight);
+  }
+  const index = position.index + direction;
+  if (index < 0) {
+    return INITIAL_POSITION;
+  }
+  const size = itemSize(geometry, index);
+  return clampPosition(
+    geometry,
+    index,
+    Math.max(0, Math.min(position.offset, size - 1)),
   );
 }
 
