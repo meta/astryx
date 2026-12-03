@@ -13,32 +13,32 @@
 import type {PowerSearchValueOnlyMatches} from './types';
 import type {InternalConfig} from './useInternalConfig';
 import type {withValueOnlyMatches} from './valueOnlyMatches';
-
-const MATCHER = Symbol.for(
-  '@astryxdesign/core/power-search/value-only-matcher',
-);
+import {sharedBrand} from '../utils/sharedRealm';
 
 /** The matcher a `PowerSearchValueOnlyMatches` value carries. */
 export interface ValueOnlyMatcher {
   readonly withValueOnlyMatches: typeof withValueOnlyMatches;
 }
 
-interface CarriedMatcher {
-  readonly [MATCHER]?: ValueOnlyMatcher;
-}
+const matcherBrand = sharedBrand<ValueOnlyMatcher>(
+  'power-search/value-only-matcher',
+  1,
+);
 
 /** Wraps a matcher in the opaque value callers pass (valueOnlyMatches.ts). */
 export function makeValueOnlyMatches(
   matcher: ValueOnlyMatcher,
 ): PowerSearchValueOnlyMatches {
-  return Object.freeze(Object.defineProperty({}, MATCHER, {value: matcher}));
+  return Object.freeze(
+    Object.defineProperty({}, matcherBrand.key, {value: matcher}),
+  );
 }
 
 /** The matcher a config's `valueOnlyMatches` carries, or null. */
 export function valueOnlyMatcherOf(
   value: PowerSearchValueOnlyMatches | undefined,
 ): ValueOnlyMatcher | null {
-  return (value as CarriedMatcher | undefined)?.[MATCHER] ?? null;
+  return matcherBrand.read(value) ?? null;
 }
 
 /** Whether a field that allows value matches has an operator that opts in. */
