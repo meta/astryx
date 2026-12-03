@@ -1212,11 +1212,11 @@ export function motionNow(): number {
 
 /**
  * Whether the person's Reduce Motion setting is on (`prefers-reduced-motion:
- * reduce`), read at the moment of the call, without a theme's `'always'`
- * (`reducesMotion` adds that, and the animator calls it). A component never reads it
- * to pick a curve of its own: its motion settings do not override the
- * policy (design:reduced-motion DR4); `animator.reducedMotion()` or
- * `reducedMotionFade()` gives the policy's answer. False without a window
+ * reduce`), read at the moment of the call. A theme's `'always'` does not count
+ * here: the animator reads it through `reducesMotion(target)`. A component
+ * never reads it to pick a curve of its own: its motion settings do not
+ * override the policy (design:reduced-motion DR4); `animator.reducedMotion()`
+ * or `reducedMotionFade()` gives the policy's answer. False without a window
  * (server rendering).
  */
 export function defaultPrefersReducedMotion(): boolean {
