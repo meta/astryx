@@ -77,11 +77,7 @@ import {isFocusDetached} from '../utils/isFocusDetached';
 import {isRenderable} from '../utils/isRenderable';
 import {useInternalConfig} from './useInternalConfig';
 import {usePowerSearchSource} from './usePowerSearchSource';
-import {
-  findDisallowedOptIns,
-  hasValueOnlyOptIn,
-  startValueOnlyMatchesLoad,
-} from './valueOnlyMatchLoader';
+import {findDisallowedOptIns, hasValueOnlyOptIn} from './valueOnlyOptIn';
 import {formatDateRange, formatFilterValueForRender} from './formatFilterValue';
 import {NestedEditor, PowerSearchEditPopover} from './PowerSearchEditPopover';
 import {PowerSearchValueEditor} from './PowerSearchValueEditor';
@@ -654,6 +650,13 @@ export function PowerSearch({
       )}: \`isValueOnlyMatchAllowed\` adds no value-only match while the field sets \`isValueMatchAllowed: false\`, which turns off every value suggestion of the field. Remove one of the two.`,
     disallowedOptIns.length > 0,
   );
+  useDevWarningPerMessage(
+    'PowerSearch',
+    '`isValueOnlyMatchAllowed` adds no value-only match while the config has no `valueOnlyMatches`. Pass `valueOnlyMatches: powerSearchValueOnlyMatches` in the config.',
+    process.env.NODE_ENV !== 'production' &&
+      config.config.valueOnlyMatches == null &&
+      hasValueOnlyOptIn(config),
+  );
   const t = useComponentTranslator();
   const locale = useLocale();
   const calendar = useCalendarSystem(undefined, 'PowerSearch');
@@ -678,7 +681,6 @@ export function PowerSearch({
   // matches under incremental search results.
   const searchSource = usePowerSearchSource(config, maxSearchResults, {
     maxSourceItems: maxOperatorMenuItems ?? DEFAULT_MAX_OPERATOR_MENU_ITEMS,
-    presentation: isSheetPresentation ? 'sheet' : 'popover',
   });
   const triggerRef = useRef<HTMLButtonElement>(null);
   // `hasAutoFocus` applies only to the control the field first mounts. A
@@ -1548,13 +1550,9 @@ export function PowerSearch({
     // The flow restores focus to the element that was active when it opened;
     // make sure that is the trigger even for a tap on a token.
     triggerRef.current?.focus({preventScroll: true});
-    // Opening the flow is the first intent for Add filter's value-only rows.
-    if (hasValueOnlyOptIn(config)) {
-      startValueOnlyMatchesLoad();
-    }
     setIsSheetPresented(true);
     setIsSheetOpen(true);
-  }, [config, isDisabled]);
+  }, [isDisabled]);
 
   // The field's end lane — the result count and `endContent` — sits outside
   // the trigger button: a caller's action button there keeps its own tab stop

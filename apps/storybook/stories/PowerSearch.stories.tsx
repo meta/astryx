@@ -2,7 +2,10 @@
 
 import React, {useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
-import {PowerSearch} from '@astryxdesign/core/PowerSearch';
+import {
+  PowerSearch,
+  powerSearchValueOnlyMatches,
+} from '@astryxdesign/core/PowerSearch';
 import type {
   PowerSearchConfig,
   PowerSearchFilter,
@@ -1688,6 +1691,7 @@ const valueOnlySlowUserSource: SearchSource = {
 
 const valueOnlyConfig: PowerSearchConfig = {
   name: 'ValueOnlyMatches',
+  valueOnlyMatches: powerSearchValueOnlyMatches,
   contentSearchFieldKey: 'title',
   fields: [
     {

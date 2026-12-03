@@ -21,6 +21,8 @@ export {PowerSearchFilterEditor} from './PowerSearchFilterEditor';
 
 export {resolveOperatorLabel} from './resolveOperatorLabel';
 
+export {powerSearchValueOnlyMatches} from './valueOnlyMatches';
+
 export {
   createPowerSearchConfig,
   usePowerSearchConfig,
@@ -30,6 +32,7 @@ export type {FieldDefinition, InferData} from './usePowerSearchConfig';
 export type {
   // Config types
   PowerSearchConfig,
+  PowerSearchValueOnlyMatches,
   PowerSearchField,
   PowerSearchOperator,
   PowerSearchOperatorBase,

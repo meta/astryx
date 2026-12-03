@@ -25,7 +25,7 @@ import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
 import type {PowerSearchConfig, PowerSearchFilter} from './types';
 import type {SearchSource, SearchableItem} from '../Typeahead/types';
 import {InternationalizationProvider} from '../i18n/InternationalizationProvider';
-import {loadValueOnlyMatches} from './valueOnlyMatchLoader';
+import {powerSearchValueOnlyMatches} from './valueOnlyMatches';
 import {TestIcon} from '../__tests__/TestIcon';
 import {getTooltip} from '../__tests__/tooltipDescription';
 
@@ -1263,10 +1263,6 @@ describe('field menu after the search source changes', () => {
 // =============================================================================
 
 describe('value-only matches', () => {
-  // The module loads on first intent; these cases start after that.
-  beforeAll(async () => {
-    await loadValueOnlyMatches();
-  });
   const genres = ['Fiction', 'Fictional Worlds', 'Science Fiction', 'Fichte'];
   /** A people source whose answers the test releases. */
   function deferredPeople() {
@@ -1285,6 +1281,7 @@ describe('value-only matches', () => {
     extra: Partial<PowerSearchConfig> = {},
   ): PowerSearchConfig {
     return {
+      valueOnlyMatches: powerSearchValueOnlyMatches,
       name: 'Books',
       fields: [
         {
@@ -1504,6 +1501,7 @@ describe('value-only matches', () => {
   it('opens an enum_list field More row on its Tokenizer, searching the text', async () => {
     const user = userEvent.setup();
     const listConfig: PowerSearchConfig = {
+      valueOnlyMatches: powerSearchValueOnlyMatches,
       name: 'Tags',
       fields: [
         {
@@ -1576,6 +1574,7 @@ describe('value-only matches', () => {
     try {
       const people = deferredPeople();
       const offConfig: PowerSearchConfig = {
+        valueOnlyMatches: powerSearchValueOnlyMatches,
         name: 'off',
         fields: [
           {
@@ -1603,6 +1602,24 @@ describe('value-only matches', () => {
       fireEvent.change(input(), {target: {value: 'jane'}});
       await new Promise(resolve => setTimeout(resolve, 200));
       expect(people.search).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('warns once in development for an opt-in while the config has no matcher', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const config: PowerSearchConfig = {
+        ...makeConfig(deferredPeople().source),
+        valueOnlyMatches: undefined,
+      };
+      const {rerender} = render(<Harness config={config} />);
+      rerender(<Harness config={config} />);
+      const messages = warn.mock.calls
+        .map(call => String(call[0]))
+        .filter(message => message.includes('no `valueOnlyMatches`'));
+      expect(messages).toHaveLength(1);
     } finally {
       warn.mockRestore();
     }

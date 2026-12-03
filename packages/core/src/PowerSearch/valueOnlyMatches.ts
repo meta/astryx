@@ -6,8 +6,9 @@
  * @output withValueOnlyMatches: a typed query's rows with the value-only
  *   matches of opted-in operators, the per-field bound, the "More" row, and
  *   the held source calls
- * @position Internal to PowerSearch: loaded on first intent through
- *   valueOnlyMatchLoader, so a config that opts no operator in never loads it
+ * @position PowerSearch's value-only matcher, which a config passes as
+ *   `valueOnlyMatches` (exported as powerSearchValueOnlyMatches), so a page
+ *   whose configs pass none ships none of it
  *
  * A value-only query is typed text that starts with no field label. An
  * operator that sets `isValueOnlyMatchAllowed` answers it with complete
@@ -23,7 +24,6 @@ import type {
   SearchSource,
   SearchableItem,
 } from '../Typeahead/types';
-import type {ValueOnlyPending} from './valueOnlyMatchLoader';
 import {
   entityListValueOf,
   stringListValueOf,
@@ -39,6 +39,7 @@ import type {
   PowerSearchField,
   PowerSearchItem,
   PowerSearchOperator,
+  PowerSearchValueOnlyMatches,
 } from './types';
 
 registerEnglishFallback(english);
@@ -503,3 +504,17 @@ function askSources(
     },
   };
 }
+
+/** A query still waiting on its sources. */
+export interface ValueOnlyPending {
+  query: {cancel(): void} | null;
+}
+
+/**
+ * PowerSearch's value-only matcher. Pass it as a config's `valueOnlyMatches`
+ * to let operators that set `isValueOnlyMatchAllowed` answer a typed value
+ * with no field label.
+ */
+export const powerSearchValueOnlyMatches: PowerSearchValueOnlyMatches = {
+  withValueOnlyMatches,
+};

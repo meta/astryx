@@ -58,7 +58,7 @@ import {InternationalizationProvider} from '../i18n/InternationalizationProvider
 import type {Overrides} from '../i18n/types';
 import {useInternalConfig} from './useInternalConfig';
 import {usePowerSearchSource} from './usePowerSearchSource';
-import {loadValueOnlyMatches} from './valueOnlyMatchLoader';
+import {powerSearchValueOnlyMatches} from './valueOnlyMatches';
 import {
   createSheetSuggestionSource,
   filterSignature,
@@ -4733,6 +4733,7 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
     operators: [{key: 'contains', label: 'contains', value: {type: 'string'}}],
   };
   const valueOnlyConfig: PowerSearchConfig = {
+    valueOnlyMatches: powerSearchValueOnlyMatches,
     name: 'ValueOnly',
     contentSearchFieldKey: 'title',
     fields: [
@@ -4837,10 +4838,6 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
     });
     return {texts, stop: () => observer.disconnect()};
   }
-  // Most cases start after the module has loaded.
-  beforeAll(async () => {
-    await loadValueOnlyMatches();
-  });
   beforeEach(() => {
     ownerSearch.mockClear();
     reviewerSearch.mockClear();
@@ -4912,6 +4909,7 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
     setup({
       config: {
         name: 'Deferred',
+        valueOnlyMatches: powerSearchValueOnlyMatches,
         contentSearchFieldKey: 'title',
         fields: [titleField, ownerField(deferred.source)],
       },
@@ -4955,6 +4953,7 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
     setup({
       config: {
         name: 'Deferred',
+        valueOnlyMatches: powerSearchValueOnlyMatches,
         contentSearchFieldKey: 'title',
         fields: [titleField, ownerField(deferred.source)],
       },
@@ -4999,6 +4998,7 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
     const source: SearchSource = {...deferred.source, cancel};
     const config: PowerSearchConfig = {
       name: 'Deferred',
+      valueOnlyMatches: powerSearchValueOnlyMatches,
       contentSearchFieldKey: 'title',
       fields: [titleField, ownerField(source)],
     };
@@ -5026,6 +5026,7 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
     const firstCancel = vi.fn();
     const configWith = (source: SearchSource): PowerSearchConfig => ({
       name: 'Deferred',
+      valueOnlyMatches: powerSearchValueOnlyMatches,
       contentSearchFieldKey: 'title',
       fields: [titleField, ownerField(source)],
     });
@@ -5090,6 +5091,7 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
       <PowerSearch
         config={{
           name: 'Deferred',
+          valueOnlyMatches: powerSearchValueOnlyMatches,
           contentSearchFieldKey: 'title',
           fields: [
             titleField,
@@ -5126,32 +5128,6 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
     expect(resultNames()).toEqual(settled);
     expect(search()).not.toHaveAttribute('aria-busy', 'true');
     expect(sourceSearch).toHaveBeenCalledTimes(1);
-  });
-
-  it('loads the value-only rows as the flow opens and lists them once they land', async () => {
-    // A fresh module registry gives a PowerSearch whose value-only module
-    // has not loaded yet.
-    vi.resetModules();
-    const fresh = await import('./PowerSearch');
-    const loader = await import('./valueOnlyMatchLoader');
-    render(
-      <fresh.PowerSearch
-        config={valueOnlyConfig}
-        filters={[]}
-        onChange={() => {}}
-        presentation="bottom-sheet"
-      />,
-    );
-    expect(loader.getLoadedValueOnlyMatches()).toBeNull();
-    // The fresh PowerSearch loads its sheet on the first press.
-    openSheet();
-    await waitFor(() => search());
-    fireEvent.change(search(), {target: {value: 'fic'}});
-    await waitFor(() =>
-      expect(resultNames()).toContain("More Genre matching 'fic'"),
-    );
-    expect(resultNames()[0]).toBe('"fic"');
-    expect(loader.getLoadedValueOnlyMatches()).not.toBeNull();
   });
 
   it('adds a value row to the draft and closes Add filter with its text', () => {

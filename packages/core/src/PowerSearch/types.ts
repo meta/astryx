@@ -10,6 +10,7 @@
  * - /packages/core/src/PowerSearch/index.ts
  */
 
+import type {withValueOnlyMatches} from './valueOnlyMatches';
 import type {ComponentType, ReactNode} from 'react';
 import type {SearchSource, SearchableItem} from '../Typeahead/types';
 
@@ -293,8 +294,8 @@ export interface PowerSearchOperatorBase {
    * `string` or `string_list` operator without a `searchSource` offers the
    * typed text, an `enum` or `enum_list` operator the values with a word that
    * starts with it, and an operator with a `searchSource` the items that
-   * source returns for it. The field's `isValueMatchAllowed: false` turns
-   * these off too. @default false
+   * source returns for it. The config's `valueOnlyMatches` must be set; the
+   * field's `isValueMatchAllowed: false` turns these off too. @default false
    */
   readonly isValueOnlyMatchAllowed?: boolean;
 }
@@ -355,6 +356,18 @@ export interface PowerSearchConfig {
   readonly fields: ReadonlyArray<PowerSearchField>;
   /** Key of the field used for content/text search. */
   readonly contentSearchFieldKey?: string;
+  /**
+   * The value-only matcher: pass `powerSearchValueOnlyMatches`. Operators that
+   * set `isValueOnlyMatchAllowed` answer a typed value with no field label
+   * only when the config has it, so a page that never passes it ships none
+   * of its code.
+   */
+  readonly valueOnlyMatches?: PowerSearchValueOnlyMatches;
+}
+
+/** PowerSearch's value-only matcher, exported as `powerSearchValueOnlyMatches`. */
+export interface PowerSearchValueOnlyMatches {
+  readonly withValueOnlyMatches: typeof withValueOnlyMatches;
 }
 
 // =============================================================================
