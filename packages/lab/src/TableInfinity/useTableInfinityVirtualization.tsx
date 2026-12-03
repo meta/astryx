@@ -21,6 +21,7 @@ import {mergeProps} from '@astryxdesign/core/utils';
 import {InfinityScrollbar} from './InfinityScrollbar';
 import {
   endPosition,
+  fitMinimums,
   jumpToItem,
   logicalPosition,
   scrollFraction,
@@ -143,16 +144,20 @@ export function useTableInfinityVirtualization<
     };
     validateAxis(row);
     validateAxis(column);
-    const rows = Math.min(rowCount, Math.ceil(viewportHeight / rowHeight) + 9);
-    const columns = Math.min(
-      columnCount,
-      Math.ceil(viewportWidth / columnWidth) + 9,
+    fitMinimums(
+      {
+        count: rowCount,
+        viewport: viewportHeight,
+        minimum: rowHeight,
+        isVariable: false,
+      },
+      {
+        count: columnCount,
+        viewport: viewportWidth,
+        minimum: columnWidth,
+        isVariable: false,
+      },
     );
-    if ((rows + 1) * columns > 16_384) {
-      throw new RangeError(
-        'Table Infinity viewport exceeds the mounted cell budget.',
-      );
-    }
     return {row, column};
   }, [
     rowCount,

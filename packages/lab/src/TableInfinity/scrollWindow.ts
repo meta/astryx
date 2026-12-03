@@ -10,7 +10,7 @@ import {calculateListWindow} from '@astryxdesign/core/internal/virtualization';
 
 /**
  * Per-item sizes. A size below `minimum`, or not finite, counts as `minimum`,
- * so every walk visits at most a viewport of minimum-size items.
+ * so the viewport over the minimum bounds every walk, not the item count.
  */
 export interface ItemSizes {
   getSize: (index: number) => number;
@@ -309,6 +309,7 @@ function variableScrollWindow(
  * The position after the sizes change: the same first item and pixel offset,
  * clamped to its new size, so items before it do not move. A position at the
  * end of a scrollable axis stays at the end while the count is unchanged.
+ * When the axis now ends before that position, it moves to the new end.
  */
 export function resizePosition(
   previous: ScrollGeometry,
@@ -351,7 +352,8 @@ export function windowSlots(count: number, viewport: number, minimum: number) {
 /**
  * Row and column minimums, at least the given ones, whose worst-case window
  * fits the mounted cell budget with the header row. Only a size function's
- * minimum rises, in whole pixels, on the axis with more slots first.
+ * minimum rises, in whole pixels, on the axis with more slots first. Throws
+ * when no minimum can rise far enough.
  */
 export function fitMinimums(
   rows: BudgetAxis,
@@ -380,7 +382,9 @@ export function fitMinimums(
     const canRaiseColumns =
       columns.isVariable && columnMinimum < columns.viewport;
     if (!canRaiseRows && !canRaiseColumns) {
-      return [rowMinimum, columnMinimum];
+      throw new RangeError(
+        'Table Infinity viewport exceeds the mounted cell budget.',
+      );
     }
     if (canRaiseRows && (!canRaiseColumns || rowSlots >= columnSlots)) {
       rowMinimum = raise(rowMinimum);

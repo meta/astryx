@@ -314,6 +314,12 @@ describe('Variable item sizes', () => {
     expect(
       resizePosition(before, variable(10), {index: 600, offset: 0}),
     ).toEqual(endPosition(variable(10)));
+    // The items after the first one shrink until the axis ends before it.
+    const small = variable(1_000, () => 16);
+    expect(endPosition(small)).toEqual({index: 980, offset: 0});
+    expect(resizePosition(before, small, {index: 985, offset: 10})).toEqual(
+      endPosition(small),
+    );
   });
 
   it('keeps the start of an axis that fitted when its items grow', () => {
@@ -355,6 +361,22 @@ describe('Variable item sizes', () => {
       fitMinimums({...rows, isVariable: false}, {...columns, minimum: 24})[1],
     ).toBeGreaterThan(24);
     expect(fitMinimums(rows, columns, 1)[0]).toBeGreaterThanOrEqual(row);
+  });
+
+  it('throws when no minimum can rise far enough to fit the budget', () => {
+    // Fixed 40 px rows in the largest viewport leave too few columns, however wide.
+    expect(() =>
+      fitMinimums(
+        {count: 1e9, viewport: 65_536, minimum: 40, isVariable: false},
+        {count: 1e6, viewport: 3_840, minimum: 24, isVariable: true},
+      ),
+    ).toThrow('Table Infinity viewport exceeds the mounted cell budget.');
+    expect(() =>
+      fitMinimums(
+        {count: 1e9, viewport: 2_160, minimum: 16, isVariable: false},
+        {count: 1e6, viewport: 3_840, minimum: 24, isVariable: false},
+      ),
+    ).toThrow('Table Infinity viewport exceeds the mounted cell budget.');
   });
 
   it('refuses a minimum of 0 instead of raising it forever', () => {

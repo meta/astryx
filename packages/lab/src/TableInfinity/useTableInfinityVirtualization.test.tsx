@@ -230,6 +230,28 @@ describe('Table Infinity window', () => {
     },
   );
 
+  it('rejects a viewport whose largest window exceeds the mounted cell budget', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    function Wide() {
+      useTableInfinityVirtualization({
+        ...geometry,
+        rowHeight: 16,
+        columnWidth: 24,
+        viewportHeight: 2_160,
+        viewportWidth: 3_840,
+        viewportLabel: 'Table viewport',
+        rowScrollbarLabel: 'Scroll rows',
+        columnScrollbarLabel: 'Scroll columns',
+        getRow,
+        getColumn,
+      });
+      return null;
+    }
+    expect(() => render(<Wide />)).toThrow(
+      'Table Infinity viewport exceeds the mounted cell budget.',
+    );
+  });
+
   it('announces the full range of a partially overflowing row', () => {
     vi.useFakeTimers();
     try {
