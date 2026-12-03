@@ -544,7 +544,11 @@ inset variable pair, start and end, on its root from its default padding; Item
 publishes one variable for both edges of a List row. The theme compiler expands
 a theme's padding on the component's target into that variable: on the target
 itself for Item, and on the component's root for a component whose edge parts
-are separate targets, such as TabList's tabs. No public theme-authoring name is
+are separate targets, such as TabList's tabs. TabList's root variable comes from
+the theme's padding on the base `tab` target; a `tab-menu` padding, or a state-
+or size-variant `tab` padding, sets only that stop's own padding. The TabList
+box and its divider read the root variable, and each edge stop's paint reads its
+own inset, capped under INV13 (`component:TabList/FR8`). No public theme-authoring name is
 added. The component reads its own inset only from that variable (INV14), and
 the variable stays implementation protocol under INV1.
 
