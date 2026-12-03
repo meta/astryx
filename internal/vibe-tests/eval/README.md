@@ -90,7 +90,7 @@ The grader is deterministic and has no LLM judge. It checks behavior that a
 browser can observe: roles, names, text, focus and real input, and for a
 theming task the page and text colors a person sees. Other visual details in a
 prompt, such as a destructive button style, are not graded; the screenshots
-and axe counts show them. A result passes only if all four checks hold:
+and axe counts show them. A result passes only if all of these checks hold:
 
 - `tsc -b` exits 0. The arm's own command decides this, not a parsed log.
 - `vite build` exits 0 and writes `dist/index.html`.
@@ -98,6 +98,8 @@ and axe counts show them. A result passes only if all four checks hold:
   127.0.0.1. Requests and WebSockets to other hosts are blocked, except font
   files from Google Fonts (with a 3-second limit), so each arm renders with its
   own theme font.
+- Playwright continues, fulfills or aborts each request as the grader routes
+  it. Otherwise the failure is `route`.
 - The page throws no uncaught error, at desktop or phone size.
 
 Runs are graded while other runs build and other agents work, but their
@@ -106,8 +108,13 @@ Each step waits at most 5 seconds, so a step that waits on another run's probe
 would fail for a reason outside the app.
 
 The grader also records screenshots (desktop 1280×800 before and after the
-probe, phone 390×844), axe WCAG 2 A/AA counts and console errors. Those are
-evidence only and never change pass or fail.
+probe, phone 390×844), axe WCAG 2 A/AA counts, console errors, each font
+request whose fetch failed, and each font abort that Playwright refused because
+the route was already answered. Those are evidence only and never change pass
+or fail. Only a run that passes the build reaches the font host, so a verdict
+from a failed font would lower the pass rate of the arm that loads web fonts.
+A Playwright error that the grade keeps has no call log, because a call log can
+list request headers.
 
 ## Statistics and cost
 
@@ -116,6 +123,8 @@ pass rate with a 95% Wilson interval, the difference between the arms with a
 Newcombe interval, and passes per task. A difference whose interval contains 0
 is noise. The intervals treat every run as independent, but runs of one task are
 related, so with few tasks the true uncertainty is wider than the report shows.
+Every graded run counts in the pass rates, and the report counts apart the runs
+whose fonts did not load.
 
 `--budget-usd` caps the total. A run starts only if the money spent, plus the
 per-run cap (`--run-budget-usd`) of every run in flight, plus its own cap, stays

@@ -71,6 +71,12 @@ afterAll(() => {
   (HTMLElement.prototype as any).matches = originalMatches;
 });
 
+// The interaction modality is document-global: a press in one case must not
+// decide whether keyboard focus opens the tooltip in the next.
+beforeEach(() => {
+  __resetInteractionModalityForTest();
+});
+
 describe('useTooltip identity', () => {
   it('keeps callback refs stable across unchanged rerenders', () => {
     const {result, rerender} = renderHook(() => useTooltip());
@@ -236,6 +242,112 @@ describe('Tooltip', () => {
       expect(screen.getByTestId('icon').getAttribute('aria-describedby')).toBe(
         `${screen.getByRole('tooltip', {hidden: true}).id}-description`,
       );
+    });
+  });
+
+  describe("a tooltip that repeats its trigger's name", () => {
+    it("adds no description when its text equals the trigger's aria-label", () => {
+      render(
+        <Tooltip content="Delete">
+          <IconButton label="Delete" icon={<TestIcon />} />
+        </Tooltip>,
+      );
+      expect(screen.getByRole('button', {name: 'Delete'})).not.toHaveAttribute(
+        'aria-describedby',
+      );
+    });
+
+    it('still describes the trigger when its text differs from the name', () => {
+      render(
+        <Tooltip content="Delete the file for good">
+          <IconButton label="Delete" icon={<TestIcon />} />
+        </Tooltip>,
+      );
+      expect(
+        screen.getByRole('button', {name: 'Delete'}),
+      ).toHaveAccessibleDescription('Delete the file for good');
+    });
+
+    it('adds and removes the description as the text stops and starts repeating the name', () => {
+      const {rerender} = render(
+        <Tooltip content="Delete the file for good">
+          <IconButton label="Delete" icon={<TestIcon />} />
+        </Tooltip>,
+      );
+      const button = () => screen.getByRole('button', {name: 'Delete'});
+      expect(button()).toHaveAccessibleDescription('Delete the file for good');
+      rerender(
+        <Tooltip content="Delete">
+          <IconButton label="Delete" icon={<TestIcon />} />
+        </Tooltip>,
+      );
+      expect(button()).not.toHaveAttribute('aria-describedby');
+      rerender(
+        <Tooltip content="Delete it">
+          <IconButton label="Delete" icon={<TestIcon />} />
+        </Tooltip>,
+      );
+      expect(button()).toHaveAccessibleDescription('Delete it');
+    });
+
+    it('adds no description to an anchorRef trigger whose text is the tooltip text', () => {
+      function Anchored() {
+        const anchorRef = useRef<HTMLButtonElement>(null);
+        return (
+          <>
+            <button ref={anchorRef} type="button" aria-describedby="hint">
+              Archive
+            </button>
+            <span id="hint">Moves it out of the inbox</span>
+            <Tooltip anchorRef={anchorRef} content=" Archive " />
+          </>
+        );
+      }
+      render(<Anchored />);
+      // The trigger's own description stays; the tooltip adds none.
+      expect(screen.getByRole('button', {name: 'Archive'})).toHaveAttribute(
+        'aria-describedby',
+        'hint',
+      );
+    });
+
+    it('compares only text a screen reader reads, not hidden text inside the trigger', async () => {
+      function Anchored() {
+        const anchorRef = useRef<HTMLButtonElement>(null);
+        return (
+          <button ref={anchorRef} type="button">
+            <TestIcon />
+            <Tooltip anchorRef={anchorRef} content="Archive" />
+          </button>
+        );
+      }
+      render(<Anchored />);
+      // The tooltip's hidden copy sits inside the button but is not its
+      // name, so the tooltip still describes it. A tooltip inside its own anchor attaches once the
+      // commit has attached the anchor's ref.
+      await waitFor(() =>
+        expect(screen.getByRole('button')).toHaveAccessibleDescription(
+          'Archive',
+        ),
+      );
+    });
+
+    it('still describes a trigger named by aria-labelledby, as Button does', () => {
+      render(
+        <>
+          <span id="save-name">Save</span>
+          <Tooltip content="Save">
+            <IconButton
+              label="Save"
+              aria-labelledby="save-name"
+              icon={<TestIcon />}
+            />
+          </Tooltip>
+        </>,
+      );
+      expect(
+        screen.getByRole('button', {name: 'Save'}),
+      ).toHaveAccessibleDescription('Save');
     });
   });
 
@@ -457,12 +569,6 @@ describe('Tooltip', () => {
     });
   });
   describe('touch', () => {
-    // The modality is document-global; a tap in one case must not decide the
-    // next one's answer.
-    beforeEach(() => {
-      __resetInteractionModalityForTest();
-    });
-
     /**
      * A tap, in the order a browser dispatches it: the finger's pointer events,
      * then the hover it synthesizes, then the `click` that says the touch was a
@@ -1368,10 +1474,6 @@ describe('Tooltip sibling mode (anchorRef)', () => {
 });
 
 describe('script focus after a pointer press that focused nothing', () => {
-  beforeEach(() => {
-    __resetInteractionModalityForTest();
-  });
-
   // Script focus matches `:focus-visible` in a real browser after a press on
   // page text; jsdom does not model it, so the case stands it up.
   function focusByScript(element: HTMLElement) {
@@ -1587,10 +1689,6 @@ describe('Tooltip surface press', () => {
 });
 
 describe('Tooltip on every input (component:Tooltip FR5)', () => {
-  beforeEach(() => {
-    __resetInteractionModalityForTest();
-  });
-
   /** An info-only trigger: a span, or a button. */
   function setup(
     touchTrigger?: 'auto' | 'tap' | 'none',

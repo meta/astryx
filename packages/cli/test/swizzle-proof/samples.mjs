@@ -140,27 +140,6 @@ function threeD(React, mod, Pkg, child) {
   );
 }
 
-function tour(React, Tour, TourStep) {
-  const h = React.createElement;
-  function Sample() {
-    const a = React.useRef(null);
-    const b = React.useRef(null);
-    return h(
-      React.Fragment,
-      null,
-      h('button', {type: 'button', ref: a}, 'Target A'),
-      h('button', {type: 'button', ref: b}, 'Target B'),
-      h(
-        Tour,
-        {isActive: true, onDismiss: noop},
-        h(TourStep, {targetRef: a, heading: 'First'}, 'First body'),
-        h(TourStep, {targetRef: b, heading: 'Second'}, 'Second body'),
-      ),
-    );
-  }
-  return h(Sample);
-}
-
 function navigation(React, Stack, Screen) {
   const h = React.createElement;
   return h(Stack, {
@@ -372,9 +351,6 @@ export const samples = {
       onReactionClick: noop,
       onAddReaction: noop,
     }),
-  lab__Tour: ({C, React, mod, Pkg}) =>
-    tour(React, C, mod.TourStep ?? Pkg.TourStep),
-  lab__TourStep: ({C, React, mod, Pkg}) => tour(React, mod.Tour ?? Pkg.Tour, C),
   lab__CodeEditor: ({C, React}) =>
     React.createElement(C, {
       value: 'const answer = 42;',
@@ -509,6 +485,13 @@ export const samples = {
         React.createElement(mod.ThreeDBar ?? Pkg.ThreeDBar, {color: '#00aa00'}),
       ),
     ),
+  lab__Tour: ({C, React}) =>
+    React.createElement(C, {
+      steps: [{id: 'first', title: 'First', body: 'First body'}],
+      activeId: 'first',
+      onActiveIdChange: noop,
+      onEnd: noop,
+    }),
   lab__TransferList: ({C, React}) =>
     React.createElement(C, {
       label: 'Columns',
@@ -626,6 +609,37 @@ export const samples = {
         React.createElement('div', null, 'One'),
         React.createElement('div', null, 'Two'),
       );
+    }
+    return React.createElement(Sample);
+  },
+  // The hook throws by design without a positive count and whole-pixel
+  // geometry, so the sample gives both, as an app does.
+  lab__useTableInfinityVirtualization: ({React, mod, Core}) => {
+    function Sample() {
+      const infinity = mod.useTableInfinityVirtualization({
+        rowCount: 1000,
+        columnCount: 100,
+        rowHeight: 32,
+        columnWidth: 112,
+        viewportWidth: 448,
+        viewportHeight: 320,
+        headerHeight: 36,
+        viewportLabel: 'Table viewport',
+        rowScrollbarLabel: 'Scroll rows',
+        columnScrollbarLabel: 'Scroll columns',
+        getRow: index => ({id: index}),
+        getColumn: index => ({
+          key: String(index),
+          width: Core.pixel(112),
+          header: `Column ${index + 1}`,
+          renderCell: row => `R${row.id + 1} C${index + 1}`,
+        }),
+      });
+      return React.createElement(Core.Table, {
+        ...infinity.tableProps,
+        idKey: 'id',
+        'aria-label': 'Archive',
+      });
     }
     return React.createElement(Sample);
   },
@@ -823,6 +837,113 @@ export const samples = {
         },
       },
     }),
+  // The hook needs root rows and a loadChildren that returns a Promise, so
+  // the sample gives both, as an app does. The rows and callbacks stay
+  // outside the component, so the tree is not flattened again on each render.
+  lab__useTableTreeDataSource: ({React, mod, Core}) => {
+    const roots = [
+      {id: 'docs', name: 'Docs', isFolder: true},
+      {id: 'readme', name: 'Readme'},
+    ];
+    const columns = [{key: 'name', header: 'Name'}];
+    const isFolder = row => row.isFolder === true;
+    const loadChildren = () => Promise.resolve([{id: 'guide', name: 'Guide'}]);
+    const rowLabel = row => row.name;
+    function Sample() {
+      const files = mod.useTableTreeDataSource({
+        data: roots,
+        idKey: 'id',
+        isItemExpandable: isFolder,
+        loadChildren,
+        loadingLabel: 'Loading files',
+        errorLabel: 'Files did not load',
+        retryLabel: 'Try again',
+      });
+      const tree = Core.useTableTreeData({
+        ...files.treeConfig,
+        getRowLabel: rowLabel,
+      });
+      return React.createElement(Core.Table, {
+        data: files.visibleData,
+        columns,
+        idKey: 'id',
+        'aria-label': 'Files',
+        plugins: {tree, treeStatus: files.plugin},
+      });
+    }
+    return React.createElement(Sample);
+  },
+  // The hook needs a loadPage that returns a Promise and a
+  // formatLoadingLabel function, so the sample gives both, as an app does.
+  lab__useTableServerPagination: ({React, mod, Core}) => {
+    const columns = [{key: 'name', header: 'Name'}];
+    const loadPage = ({page, pageSize}) =>
+      Promise.resolve({
+        rows: Array.from({length: pageSize}, (_, i) => ({
+          id: `order-${(page - 1) * pageSize + i + 1}`,
+          name: `Order ${(page - 1) * pageSize + i + 1}`,
+        })),
+        totalItems: 40,
+      });
+    const formatLoadingLabel = page => `Loading page ${page}`;
+    function Sample() {
+      const orders = mod.useTableServerPagination({
+        loadPage,
+        pageSize: 10,
+        pagination: {label: 'Order pages'},
+        formatLoadingLabel,
+      });
+      return React.createElement(Core.Table, {
+        data: orders.data,
+        columns,
+        idKey: 'id',
+        'aria-label': 'Orders',
+        plugins: {pagination: orders.plugin},
+      });
+    }
+    return React.createElement(Sample);
+  },
+  // The hook needs a row key, a loadContent that returns a Promise, a
+  // renderContent and the three labels, so the sample gives them all, as an
+  // app does. The functions stay outside the component, as the docs ask.
+  lab__useTableRowExpansionDataSource: ({React, mod, Core}) => {
+    const people = [
+      {id: 'ana', name: 'Ana'},
+      {id: 'ben', name: 'Ben'},
+    ];
+    const columns = [{key: 'name', header: 'Name'}];
+    const getRowKey = row => row.id;
+    const getRowLabel = row => row.name;
+    const loadContent = row => Promise.resolve(`${row.name} joined in May`);
+    const renderContent = text => React.createElement('p', null, text);
+    const expandedKeys = new Set(['ana']);
+    const onToggle = () => {};
+    function Sample() {
+      const details = mod.useTableRowExpansionDataSource({
+        getRowKey,
+        loadContent,
+        renderContent,
+        loadingLabel: 'Loading details',
+        errorLabel: 'Details did not load',
+        retryLabel: 'Try again',
+      });
+      const expansion = Core.useTableRowExpansion({
+        expandedKeys,
+        onToggle,
+        getRowKey,
+        getRowLabel,
+        renderExpanded: details.renderExpanded,
+      });
+      return React.createElement(Core.Table, {
+        data: people,
+        columns,
+        idKey: 'id',
+        'aria-label': 'People',
+        plugins: {expansion},
+      });
+    }
+    return React.createElement(Sample);
+  },
 };
 
 /**

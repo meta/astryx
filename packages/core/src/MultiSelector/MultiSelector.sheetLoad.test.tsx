@@ -8,7 +8,8 @@
  * @output Tests that a caller's renderTrigger control starts the sheet's load
  *   on a pointer down and on a mouse entering it, each on its own, that a
  *   held open stays collapsed and names no listbox or option until the sheet
- *   renders them, and that a sheet trigger names the listbox only while the
+ *   renders them, that the highlight keys and a typed letter leave it at the
+ *   opening option, and that a sheet trigger names the listbox only while the
  *   sheet is open
  * @position Tests; MultiSelector's touch presentation, alongside
  *   MultiSelector.test.tsx
@@ -17,49 +18,56 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import type * as SheetModule from '../Selector/SelectorBottomSheet';
+import type * as MultiSelectorModule from './MultiSelector';
 
-const frameModule = vi.hoisted(() => {
-  let release: () => void = () => {};
-  const released = new Promise<void>(resolve => {
-    release = resolve;
-  });
-  let markReady: () => void = () => {};
-  const ready = new Promise<void>(resolve => {
-    markReady = resolve;
-  });
-  return {
-    requests: 0,
-    released,
-    release: () => release(),
-    ready,
-    markReady: () => markReady(),
-  };
-});
+// Each test gets a frame that no test has loaded yet: `reset` makes a new
+// held load, and `beforeEach` registers the held frame and imports a new copy
+// of MultiSelector, whose loader requests the frame again.
+const frameModule = {
+  requests: 0,
+  released: Promise.resolve(),
+  release: () => {},
+  ready: Promise.resolve(),
+  markReady: () => {},
+  reset() {
+    frameModule.requests = 0;
+    frameModule.released = new Promise<void>(resolve => {
+      frameModule.release = resolve;
+    });
+    frameModule.ready = new Promise<void>(resolve => {
+      frameModule.markReady = resolve;
+    });
+  },
+};
 
-// Counts each load the trigger's intents start, whether or not the frame has
-// loaded already.
-vi.mock('../Selector/SelectorBottomSheet', async importOriginal => {
-  const actual = await importOriginal<typeof SheetModule>();
-  return {
-    ...actual,
-    loadSelectorBottomSheet: vi.fn(actual.loadSelectorBottomSheet),
-  };
-});
-
-vi.mock('../Selector/SelectorBottomSheetFrame', async importOriginal => {
-  frameModule.requests += 1;
-  await frameModule.released;
-  const module = await importOriginal();
-  frameModule.markReady();
-  return module;
-});
-
-import {loadSelectorBottomSheet} from '../Selector/SelectorBottomSheet';
-import {MultiSelector} from './MultiSelector';
+let loadSelectorBottomSheet: (typeof SheetModule)['loadSelectorBottomSheet'];
+let MultiSelector: typeof MultiSelectorModule.MultiSelector;
 
 await vi.importActual('../Selector/SelectorBottomSheetFrame');
 
-beforeEach(() => {
+beforeEach(async () => {
+  frameModule.reset();
+  vi.resetModules();
+  // Counts each load the trigger's intents start, whether or not the frame
+  // has loaded already.
+  vi.doMock('../Selector/SelectorBottomSheet', async importOriginal => {
+    const actual = await importOriginal<typeof SheetModule>();
+    return {
+      ...actual,
+      loadSelectorBottomSheet: vi.fn(actual.loadSelectorBottomSheet),
+    };
+  });
+  vi.doMock('../Selector/SelectorBottomSheetFrame', async importOriginal => {
+    // This case's hold: a load that ends late cannot mark a later case ready.
+    const {released, markReady} = frameModule;
+    frameModule.requests += 1;
+    await released;
+    const module = await importOriginal();
+    markReady();
+    return module;
+  });
+  ({loadSelectorBottomSheet} = await import('../Selector/SelectorBottomSheet'));
+  ({MultiSelector} = await import('./MultiSelector'));
   HTMLDialogElement.prototype.showModal = vi.fn(function (
     this: HTMLDialogElement,
   ) {
@@ -83,8 +91,12 @@ beforeEach(() => {
   );
 });
 
-afterEach(() => {
-  frameModule.release();
+afterEach(async () => {
+  // Settle this case's load, so it cannot end inside the next case.
+  await act(async () => {
+    frameModule.release();
+    await loadSelectorBottomSheet();
+  });
   vi.unstubAllGlobals();
 });
 
@@ -107,17 +119,20 @@ function renderWithTrigger() {
 }
 
 describe('MultiSelector bottom-sheet load', () => {
-  beforeEach(() => {
-    vi.mocked(loadSelectorBottomSheet).mockClear();
-  });
-
-  // First in the file: the frame is still held here, so the open waits for it.
   it('keeps a held open collapsed, naming nothing, until the sheet renders its listbox', async () => {
     const onChange = vi.fn();
     render(
       <MultiSelector
         label="Labels"
-        options={['Bug', 'Feature']}
+        options={[
+          {
+            value: 'bug',
+            label: 'Bug',
+            action: <button type="button">Edit Bug</button>,
+          },
+          {value: 'feature', label: 'Feature'},
+          {value: 'usability', label: 'Usability'},
+        ]}
         value={[]}
         onChange={onChange}
         presentation="bottom-sheet"
@@ -138,6 +153,16 @@ describe('MultiSelector bottom-sheet load', () => {
     fireEvent.click(trigger);
     fireEvent.keyDown(trigger, {key: 'Enter'});
     fireEvent.keyDown(trigger, {key: ' '});
+    // The keys that move the highlight have no list to move across.
+    for (const key of ['ArrowDown', 'End', 'PageDown', 'ArrowUp', 'Home']) {
+      fireEvent.keyDown(trigger, {key});
+    }
+    fireEvent.keyDown(trigger, {key: 'End'});
+    // In a grid the inline arrows cannot reach the row's action either.
+    fireEvent.keyDown(trigger, {key: 'ArrowRight'});
+    fireEvent.keyDown(trigger, {key: 'ArrowRight'});
+    // Type-to-select has no list to move across either.
+    fireEvent.keyDown(trigger, {key: 'f'});
     expect(onChange).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -150,14 +175,26 @@ describe('MultiSelector bottom-sheet load', () => {
     const listboxId = trigger.getAttribute('aria-controls');
     expect(document.getElementById(listboxId ?? '')).toHaveAttribute(
       'role',
-      'listbox',
+      'grid',
     );
-    const active = trigger.getAttribute('aria-activedescendant');
-    if (active != null) {
-      expect(document.getElementById(active)).not.toBeNull();
-    }
+    // The sheet opens on the opening row, not where the keys or the typed
+    // letter would have taken the highlight, and not on its action cell.
+    const active = document.getElementById(
+      trigger.getAttribute('aria-activedescendant') ?? '',
+    );
+    expect(active).toHaveAttribute('role', 'row');
+    expect(active).toHaveTextContent('Bug');
     expect(screen.getAllByRole('dialog', {hidden: true})).toHaveLength(1);
     expect(onChange).not.toHaveBeenCalled();
+
+    // The held letter is not kept for the next search: `u` alone finds
+    // Usability, where `fu` would have found nothing.
+    fireEvent.keyDown(trigger, {key: 'u'});
+    expect(
+      document.getElementById(
+        trigger.getAttribute('aria-activedescendant') ?? '',
+      ),
+    ).toHaveTextContent('Usability');
   });
 
   it("starts the load on a pointer down on a caller's control", () => {

@@ -5,13 +5,14 @@
  * @input A rendered element
  * @output The name an assistive technology reads for it, as far as the DOM
  *   gives it: `aria-labelledby` targets, `aria-label`, its own labels, an
- *   input button's value, its visible text (`aria-hidden` left out, an inner
- *   image's alt, `aria-label` or svg title counted), then `title`
+ *   input button's value, its visible text (`aria-hidden` and `hidden` content
+ *   left out, an inner image's alt, `aria-label` or svg title counted), then
+ *   `title`
  * @position Internal utility, not exported from the package: DropdownMenu
  *   names a menu after a custom trigger and a level after a node label,
  *   SideNav finds a re-rendered header or footer control again by name
- *   (`component:SideNav` AR3), and reorderable attach names each item without
- *   its handle
+ *   (`component:SideNav` AR3), Tooltip compares its text with its trigger's
+ *   name, and reorderable attach names each item without its handle
  */
 
 /** Where `node` sits under `root`: each ancestor's child index, root first. */
@@ -30,8 +31,9 @@ function pathTo(root: Element, node: Element): number[] | null {
 }
 
 /**
- * Text an assistive technology reads from `element`, `aria-hidden` left out,
- * and `exclude`'s subtree left out when it is inside `element`.
+ * Text an assistive technology reads from `element`, `aria-hidden` and
+ * `hidden` content left out, and `exclude`'s subtree left out when it is
+ * inside `element`.
  */
 export function visibleText(
   element: Element,
@@ -46,7 +48,9 @@ export function visibleText(
     }
     excluded?.remove();
   }
-  for (const hidden of copy.querySelectorAll('[aria-hidden="true"]')) {
+  for (const hidden of copy.querySelectorAll(
+    '[aria-hidden="true"], [hidden]',
+  )) {
     hidden.remove();
   }
   // An icon-only control is named by its image's alt, an inner aria-label, or
