@@ -111,9 +111,8 @@ export function useMultiCombobox({
 }
 
 /**
- * What `useMultiComboboxInternal` returns: `useMultiCombobox`'s result, with a
- * mouse entry that says whether it takes the highlight. A disabled option cell
- * does not.
+ * The mouse entry returns whether it takes the highlight. A disabled option
+ * cell does not.
  */
 interface UseMultiComboboxInternalResult extends Omit<
   UseMultiComboboxResult,

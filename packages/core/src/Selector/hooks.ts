@@ -490,8 +490,8 @@ export function useCombobox<T extends ComboboxOption = SelectorOptionData>({
 }
 
 /**
- * What `useComboboxInternal` returns: `useCombobox`'s result, with a mouse
- * entry that says whether it takes the highlight. A disabled option does not.
+ * The mouse entry returns whether it takes the highlight. A disabled option
+ * does not.
  */
 interface UseComboboxInternalResult<T extends ComboboxOption> extends Omit<
   UseComboboxResult<T>,
