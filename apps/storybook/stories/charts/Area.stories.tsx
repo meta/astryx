@@ -10,7 +10,6 @@ import {
   compactNumber,
   useChartColors,
 } from '@astryxdesign/charts';
-import {useLocale} from '@astryxdesign/core';
 import {subscriberGrowthData, visitsByDeviceData} from './_data';
 
 /**
@@ -26,14 +25,10 @@ const meta: Meta<typeof Chart> = {
 export default meta;
 
 function CompactAxes() {
-  const locale = useLocale();
   return (
     <>
       <ChartAxis position="bottom" />
-      <ChartAxis
-        position="left"
-        formatTick={value => compactNumber(value, locale)}
-      />
+      <ChartAxis position="left" formatTick={compactNumber} />
     </>
   );
 }

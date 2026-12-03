@@ -30,12 +30,13 @@ import {
 } from '../theme/tokens.stylex';
 import type {ContextLayerReturn} from '../Layer/useLayer';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
 
 const HINT_FADE_DURATION = '150ms';
 
 const styles = stylex.create({
   hint: {
-    // Top layer + anchor positioned. The layer runtime owns the insets.
+    // Top layer + anchor positioned. The `anchored` style owns the insets.
     position: 'fixed',
     margin: 0,
     borderWidth: 0,
@@ -70,6 +71,25 @@ const styles = stylex.create({
     },
     transitionBehavior: 'allow-discrete',
   },
+  // No position-try fallbacks: Chrome 133 on Android crashes the renderer
+  // when it lays out this hint with them. A hint too wide for the room after
+  // its anchor's start overflows this inset box, and the browser shifts it
+  // back inside the viewport.
+  anchored: {
+    insetBlockStart: 'anchor(end)',
+    insetInlineStart: stylex.firstThatWorks(
+      `max(${layerViewportInset.gutterInline}, anchor(inside))`,
+      `max(${layerViewportInset.gutterInlineFallback}, anchor(inside))`,
+    ),
+    insetInlineEnd: 0,
+    justifySelf: 'self-start',
+    width: 'max-content',
+    marginBlockStart: spacingVars['--spacing-2'],
+    marginInlineEnd: stylex.firstThatWorks(
+      `calc(${layerViewportInset.gutterInline})`,
+      `calc(${layerViewportInset.gutterInlineFallback})`,
+    ),
+  },
   // A hint that only teaches floats above the content without taking its
   // pointer events.
   passive: {
@@ -102,13 +122,9 @@ export function renderAnchoredHint(
   {isInteractive = false}: {isInteractive?: boolean} = {},
 ): ReactNode {
   return layer.render(content, {
-    placement: 'below',
-    alignment: 'start',
+    positioning: 'custom',
     // A popover exposes a group even when its content is aria-hidden.
     role: isInteractive ? undefined : 'none',
-    xstyle: [styles.hint, !isInteractive && styles.passive],
-    style: {
-      marginBlockStart: spacingVars['--spacing-2'],
-    },
+    xstyle: [styles.hint, styles.anchored, !isInteractive && styles.passive],
   });
 }
