@@ -202,6 +202,67 @@ describe('the workflow', () => {
     ).toHaveLength(1);
   });
 
+  const movedSha = 'b'.repeat(40);
+  it.each([
+    ['current head', `${SHA}|owner/repo`, 0, 0, 'publish=true\n', ''],
+    [
+      'moved head',
+      `${movedSha}|owner/repo`,
+      0,
+      1,
+      '',
+      `::error::The head of #17 moved from ${SHA} to ${movedSha}; nothing was published; the captured stills are in this run's artifact; dispatch again with the current head.`,
+    ],
+    ['fork', `${SHA}|owner/fork`, 0, 1, '', '::error::'],
+    ['invalid head', '|owner/repo', 0, 1, '', '::error::'],
+    ['failed API call', `${SHA}|owner/repo`, 1, 1, '', ''],
+  ])(
+    'authorizes publishing only for a current same-repo head: %s',
+    (_case, reply, apiStatus, status, output, annotation) => {
+      const check = step(
+        publish,
+        'Check the pull request is from this repository',
+      );
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stills-pr-'));
+      const outputFile = path.join(dir, 'output');
+      try {
+        fs.writeFileSync(outputFile, '');
+        const result = spawnSync(
+          'bash',
+          [
+            '--noprofile',
+            '--norc',
+            '-eo',
+            'pipefail',
+            '-c',
+            `gh() { printf '%s\\n' "$REPLY"; return "$API_STATUS"; }\n${check.run}`,
+          ],
+          {
+            encoding: 'utf8',
+            env: {
+              PATH: process.env.PATH,
+              PR: '17',
+              REPO: 'owner/repo',
+              HEAD_SHA: SHA,
+              GITHUB_OUTPUT: outputFile,
+              REPLY: reply,
+              API_STATUS: String(apiStatus),
+            },
+          },
+        );
+        expect(result.status, result.stdout + result.stderr).toBe(status);
+        expect(fs.readFileSync(outputFile, 'utf8')).toBe(output);
+        if (annotation) expect(result.stdout).toContain(annotation);
+        for (const name of ['Download the stills', 'Publish the stills'])
+          expect(step(publish, name).if).toBe(
+            `steps.${check.id}.outputs.publish == 'true'`,
+          );
+      } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
+    },
+  );
+
   it('loads the publisher from only the files its sparse checkout takes', () => {
     const files = step(publish, 'Checkout trusted default-branch code')
       .with['sparse-checkout'].trim()

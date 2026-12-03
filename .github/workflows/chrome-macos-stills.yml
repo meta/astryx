@@ -211,8 +211,10 @@ jobs:
             .github/scripts/lib/assets-branch.mjs
           sparse-checkout-cone-mode: false
 
-      # Again from the API, at the moment of writing: same repository, same head.
+      # A push during capture supersedes the stills, but their artifact remains available.
+      # Only an exact match from the API enables writes.
       - name: Check the pull request is from this repository
+        id: verify_pr
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -221,17 +223,26 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$PR" =~ ^[1-9][0-9]*$ ]] || { echo "::error::not a pull request number"; exit 1; }
-          IFS='|' read -r current head_repo < <(gh api "repos/$REPO/pulls/$PR" --jq '[.head.sha, (.head.repo.full_name // "-")] | join("|")')
+          details=$(gh api "repos/$REPO/pulls/$PR" --jq '[.head.sha, (.head.repo.full_name // "-")] | join("|")')
+          current=${details%%|*}
+          head_repo=${details#*|}
           if [ "$head_repo" != "$REPO" ]; then echo "::error::#$PR is not from $REPO; nothing is published."; exit 1; fi
-          if [ "$current" != "$HEAD_SHA" ]; then echo "::error::The head of #$PR moved; nothing is published."; exit 1; fi
+          [[ "$current" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The API did not return a valid head SHA for #$PR."; exit 1; }
+          if [ "$current" != "$HEAD_SHA" ]; then
+            echo "::error::The head of #$PR moved from $HEAD_SHA to $current; nothing was published; the captured stills are in this run's artifact; dispatch again with the current head."
+            exit 1
+          fi
+          echo 'publish=true' >> "$GITHUB_OUTPUT"
 
       - name: Download the stills
+        if: steps.verify_pr.outputs.publish == 'true'
         uses: actions/download-artifact@v8
         with:
           name: chrome-macos-stills-${{ inputs.pr }}-${{ inputs.head_sha }}
           path: stills
 
       - name: Publish the stills
+        if: steps.verify_pr.outputs.publish == 'true'
         id: publish
         env:
           GITHUB_TOKEN: ${{ github.token }}
