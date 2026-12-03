@@ -21,6 +21,7 @@ import {
   containsAlongFlatTree,
   deepActiveElement,
   parentAcrossShadow,
+  shadowRootsOutward,
 } from '../utils/flatTree';
 import {
   getDownPresses,
@@ -30,13 +31,7 @@ import {
   type MousePoint,
 } from '../utils/inputStream';
 import {timeOn} from '../utils/inputAge';
-import {
-  isDocument,
-  isElement,
-  isHTMLElement,
-  isNode,
-  isShadowRoot,
-} from '../utils/nodeType';
+import {isDocument, isElement, isHTMLElement, isNode} from '../utils/nodeType';
 import {observeMutations} from '../utils/sharedMutationObserver';
 import {realmValue, sharedKey} from '../utils/sharedRealm';
 import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
@@ -81,13 +76,14 @@ export interface InputHoldOptions {
 }
 
 /**
- * The hold's `'outside'` scope, which an anchored menu takes while it is open
+ * The hold's `'outside'` scope, which DropdownMenu takes while it is open
  * under the touch presentation. A finger's or a pen's press that starts
- * outside the layer, its owner and any live shield is held to its end. None
- * of its events reaches the page. Its moves are never canceled, so a pan
- * still scrolls the page and a pinch still zooms it. The layer closes,
- * through `onOutside`, as the press begins to pan or at its lift. The scope
- * ends when its release runs.
+ * outside the layer, its owner, any live shield and any closed shadow root
+ * that holds the layer is held to its end. None of its events reaches the rest
+ * of the layer's document. Its moves are never canceled, so a pan still
+ * scrolls the page and a pinch still zooms it. The layer closes, through
+ * `onOutside`, as the press begins to pan or at its lift. The scope ends when
+ * its release runs.
  */
 export interface OutsideInputHoldOptions {
   scope: 'outside';
@@ -644,11 +640,13 @@ function holdOutside(
   {owner = null, onOutside, hasPanBegun}: OutsideInputHoldOptions,
 ): () => void {
   const doc = layer.ownerDocument;
-  const root = layer.getRootNode();
-  // The window sees a press inside a closed shadow root as a press on its
-  // host, so a press there counts as the layer's.
+  // The window sees a press anywhere inside a closed shadow root as a press on
+  // its host, and on the outermost one when roots nest. So a press there
+  // counts as the layer's.
   const closedHost =
-    isShadowRoot(root) && root.mode === 'closed' ? root.host : null;
+    shadowRootsOutward(layer.getRootNode())
+      .filter(({root}) => root.mode === 'closed')
+      .at(-1)?.host ?? null;
   const scope: OutsideScope = {
     isInside: path =>
       path.some(

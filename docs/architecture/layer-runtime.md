@@ -713,9 +713,12 @@ layers use Layer rendering without joining Escape/platform dismissal.
   still decides where focus returns. DropdownMenu and the menus built on it
   (MoreMenu) take the hold's `'outside'` scope while they are open under the
   touch presentation (`spec:AST-094` FR32). Once the menu has entered, a
-  finger's or a pen's press that starts outside the menu, its trigger and any
-  live shield is held to its end. None of its events reaches the rest of the
-  menu's document. Its moves are never canceled, so a pan still scrolls the
+  finger's or a pen's press that starts outside the menu, its trigger, any
+  live shield and any closed shadow root that holds the menu is held to its
+  end. None of its events reaches the rest of the menu's document. The window
+  sees a press inside a closed shadow root as a press on its host, the
+  outermost one when roots nest, so a press there is the menu's own. Its
+  moves are never canceled, so a pan still scrolls the
   page and a pinch still zooms it. The menu closes as the press begins to pan
   or at its lift, and the newest menu's scope decides. While the menu enters
   under a coarse pointer, a tap or a drag reaches nothing and closes nothing

@@ -1692,6 +1692,29 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
     expect(onOutside).not.toHaveBeenCalled();
   });
 
+  it.each(['open', 'closed'] as const)(
+    "under an 'outside' scope, leaves a press on the layer alone when it sits in a shadow root, %s, inside a closed one: the window sees that press on the outer root's host",
+    innerMode => {
+      const outerHost = document.createElement('div');
+      document.body.append(outerHost);
+      const outer = outerHost.attachShadow({mode: 'closed'});
+      const innerHost = document.createElement('div');
+      outer.append(innerHost);
+      const inner = innerHost.attachShadow({mode: innerMode});
+      const layer = document.createElement('div');
+      inner.append(layer);
+      const onLayer = recorder(layer);
+      const outside = recorder();
+      const {onOutside} = holdOutside(layer);
+      tap(onLayer.button, 'touch', 6);
+      expect(onLayer.reached).toEqual(['pointerdown', 'pointerup', 'click']);
+      expect(onOutside).not.toHaveBeenCalled();
+      tap(outside.button, 'touch', 7);
+      expect(outside.reached).toEqual([]);
+      expect(onOutside).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("under an 'outside' scope, closes the layer as an outside press begins to pan and cancels none of its moves, so the page still scrolls", () => {
     const {layer} = mountLayer();
     const {button, reached} = recorder();
