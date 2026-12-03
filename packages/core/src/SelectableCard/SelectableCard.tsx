@@ -59,8 +59,7 @@ import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
-import {useDevWarning} from '../hooks/useDevWarning';
-import {SelectableCardGroupContext} from './selectableCardGroupContext';
+import {SelectableCardInputContext} from './selectableCardInput';
 // =============================================================================
 // Styles — selection + interaction; Card handles the rest
 // =============================================================================
@@ -357,8 +356,8 @@ export interface SelectableCardProps extends Omit<BaseProps, 'onChange'> {
    * Set to true to disable the card.
    * Disabled cards remain focusable (tabIndex 0) with aria-disabled
    * so screen reader users can discover them.
-   * In a SelectableCardGroup, a disabled group disables every card, and an
-   * enabled group does not enable a card that disables itself.
+   * In a card group, a disabled group disables every card, and an enabled
+   * group does not enable a card that disables itself.
    */
   isDisabled?: boolean;
 
@@ -394,15 +393,15 @@ export interface SelectableCardProps extends Omit<BaseProps, 'onChange'> {
   maxWidth?: SizeValue;
 
   /**
-   * Only a SelectableCardGroup member takes a `value`, in place of
+   * Only a member of a card group takes a `value`, in place of
    * `isSelected` and `onChange` (SelectableCardMemberProps).
    */
   value?: never;
 }
 
 /**
- * A SelectableCard in a SelectableCardGroup: a `value` in place of
- * `isSelected` and `onChange`. The group gives the card its selection, its
+ * A SelectableCard in a card group: a `value` in place of `isSelected` and
+ * `onChange`. The group gives the card its selection, its
  * input and its disabled default.
  */
 export interface SelectableCardMemberProps extends Omit<
@@ -459,6 +458,17 @@ function callBeforeLayerHandlers(
   }
 }
 
+// Two signatures, the member one first, keep `ComponentProps<typeof
+// SelectableCard>` the standalone interface that wrappers extend: it reads
+// the last signature. Each call still takes standalone or member props,
+// never both and never neither.
+/**
+ * A SelectableCard that is a member of the card group around it: a `value`
+ * in place of `isSelected` and `onChange`.
+ */
+export function SelectableCard(
+  props: SelectableCardMemberProps,
+): React.JSX.Element;
 /**
  * A card that toggles between selected and unselected states.
  *
@@ -471,13 +481,15 @@ function callBeforeLayerHandlers(
  * is a plain <div> — no role or tabIndex on the container.
  *
  * With a `value` instead of `isSelected` and `onChange`, the card is a
- * member of the SelectableCardGroup around it. The group owns its selection,
- * and in a single-choice group the card is a radio.
+ * member of the card group around it. The group owns its selection, and in a
+ * single-choice group the card is a radio. Outside a group, such a card is
+ * unselected and inert.
  *
  * @compositionHint Use for multi-select card groups, managing selection
  * state externally in a Set. Standalone cards are checkboxes, so do not
  * build a single-select set from them: give each card a `value` inside a
- * SelectableCardGroup. For navigation/action cards, use ClickableCard instead.
+ * single-choice card group. For navigation/action cards, use ClickableCard
+ * instead.
  *
  * @example
  * ```
@@ -489,6 +501,7 @@ function callBeforeLayerHandlers(
  * </SelectableCard>
  * ```
  */
+export function SelectableCard(props: SelectableCardProps): React.JSX.Element;
 export function SelectableCard({
   label,
   isSelected: isSelectedProp,
@@ -516,21 +529,17 @@ export function SelectableCard({
   const interactiveRef = useRef<HTMLInputElement | null>(null);
 
   // A `value` makes the card a member of the group around it. Outside a group,
-  // such a card has no selection to show or change.
-  const groupContext = use(SelectableCardGroupContext);
+  // such a card has no selection to show or change, so it is disabled.
+  const groupContext = use(SelectableCardInputContext);
   const group = value == null ? null : groupContext;
-  useDevWarning(
-    'SelectableCard',
-    'A card with a `value` takes its selection from a SelectableCardGroup, and no SelectableCardGroup in the same layer is around it. Render it inside one, or pass `isSelected` and `onChange` instead of `value`.',
-    value != null && groupContext == null,
-  );
+  const isStray = value != null && groupContext == null;
   const isSelected =
     value == null
       ? isSelectedProp === true
       : (group?.isSelected(value) ?? false);
   // Either the group or the card disabling it is enough: a group cannot
   // enable a card that disables itself.
-  const isDisabled = (group?.isDisabled ?? false) || isDisabledProp;
+  const isDisabled = isStray || (group?.isDisabled ?? false) || isDisabledProp;
   // A radio only selects: a native radio stays checked when it is clicked
   // again.
   const isRadio = group?.inputType === 'radio';

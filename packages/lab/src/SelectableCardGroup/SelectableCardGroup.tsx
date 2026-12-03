@@ -4,7 +4,7 @@
 
 /**
  * @file SelectableCardGroup.tsx
- * @input Uses Core's internal SelectableCardGroupContext (read by each core
+ * @input Uses Core's internal SelectableCardInputContext (read by each core
  *   SelectableCard with a `value`), Field (the group label and description),
  *   useFieldInputStyling, useId, StyleX and the spacing tokens
  * @output Exports SelectableCardGroup and its props
@@ -21,10 +21,10 @@ import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '@astryxdesign/core';
 import {Field, type FieldContainerStyleProps} from '@astryxdesign/core/Field';
 import {
-  SelectableCardGroupContext,
+  SelectableCardInputContext,
   joinAriaIDs,
   useFieldInputStyling,
-  type SelectableCardGroupMembership,
+  type SelectableCardInput,
 } from '@astryxdesign/core/internal/selectable-card';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {mergeProps, themeProps} from '@astryxdesign/core/utils';
@@ -161,7 +161,7 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
   );
   const isMultiple = props.type === 'multiple';
 
-  const membership = useMemo<SelectableCardGroupMembership>(() => {
+  const membership = useMemo<SelectableCardInput>(() => {
     if (props.type === 'multiple') {
       const {value, onChange} = props;
       return {
@@ -230,9 +230,9 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
             orientation === 'vertical' && styles.vertical,
           ),
         )}>
-        <SelectableCardGroupContext value={membership}>
+        <SelectableCardInputContext value={membership}>
           {children}
-        </SelectableCardGroupContext>
+        </SelectableCardInputContext>
       </div>
     </Field>
   );

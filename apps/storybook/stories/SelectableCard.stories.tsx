@@ -277,6 +277,31 @@ export const Disabled: Story = {
   },
 };
 
+/**
+ * A card with a `value` outside any group has no selection to show or change,
+ * so it is unselected and inert: it reads as disabled and ignores clicks.
+ */
+export const ValueOutsideAGroup: Story = {
+  render: () => (
+    <HStack gap={3}>
+      <SelectableCard
+        label="Standalone"
+        isSelected={false}
+        onChange={() => {}}
+        width={200}>
+        <Text type="body" weight="bold">
+          Standalone
+        </Text>
+      </SelectableCard>
+      <SelectableCard label="Value outside a group" value="pro" width={200}>
+        <Text type="body" weight="bold">
+          Value outside a group
+        </Text>
+      </SelectableCard>
+    </HStack>
+  ),
+};
+
 function useSelectedSet(initial: string[]) {
   const [selected, setSelected] = useState(new Set(initial));
   const toggle = (id: string, isNow: boolean) => {

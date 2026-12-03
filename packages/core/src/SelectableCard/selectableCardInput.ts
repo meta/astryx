@@ -3,10 +3,10 @@
 'use client';
 
 /**
- * @file selectableCardGroupContext.ts
+ * @file selectableCardInput.ts
  * @input The selection, input and disabled state of a group of cards
- * @output SelectableCardGroupContext: what a group gives each SelectableCard
- *   that its `value` makes a member
+ * @output SelectableCardInputContext: the input, selection and disabled
+ *   default a group gives each SelectableCard that its `value` makes a member
  * @position Internal: Lab's SelectableCardGroup provides it through
  *   `@astryxdesign/core/internal/selectable-card`. It is not public API.
  */
@@ -14,7 +14,7 @@
 import {createLayerScopedContext} from '../Layer/layerScopedContext';
 
 /** What a group gives each card that it names by `value`. */
-export interface SelectableCardGroupMembership {
+export interface SelectableCardInput {
   /** `radio` makes each member one choice of a single-choice set. */
   readonly inputType: 'checkbox' | 'radio';
   /** The members' input `name`. Radios that share it form one native group. */
@@ -31,10 +31,10 @@ export interface SelectableCardGroupMembership {
  * Without a provider, a card with a `value` has no group. Membership stops at
  * a layer boundary, so a card in a layer opened from a member is not a member.
  */
-export const SelectableCardGroupContext =
-  createLayerScopedContext<SelectableCardGroupMembership | null>(
-    'SelectableCardGroupContext',
+export const SelectableCardInputContext =
+  createLayerScopedContext<SelectableCardInput | null>(
+    'SelectableCardInputContext',
     1,
     null,
   );
-SelectableCardGroupContext.displayName = 'SelectableCardGroupContext';
+SelectableCardInputContext.displayName = 'SelectableCardInputContext';
