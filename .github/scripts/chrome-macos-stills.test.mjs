@@ -95,10 +95,10 @@ describe('the workflow', () => {
       'npx playwright install chrome',
     );
     expect(step(stills, 'Capture the head').run).toContain(
-      'capture --dist "$RUNNER_TEMP/storybook-head"',
+      'capture --side head --dist "$RUNNER_TEMP/storybook-head"',
     );
     expect(step(stills, 'Capture the base').run).toContain(
-      'capture --dist .base/apps/storybook/dist',
+      'capture --side base --dist .base/apps/storybook/dist',
     );
     expect(step(stills, 'Check out the base').with.ref).toBe(
       '${{ steps.pr.outputs.base_sha }}',
@@ -607,7 +607,7 @@ describe('waiting for the story', () => {
     const wait = source.indexOf('await waitForStoryBox(page);');
     expect(wait).toBeGreaterThan(-1);
     expect(wait).toBeLessThan(
-      source.indexOf('if (cell.steps) await runSteps(page, cell);'),
+      source.indexOf('if (cell.steps) await runSteps(page, cell, {side});'),
     );
   });
 
@@ -734,8 +734,10 @@ describe('focus is checked again just before the still', () => {
       path.join(root, '.github/scripts/chrome-macos-stills.mjs'),
       'utf8',
     );
-    const steps = source.indexOf('if (cell.steps) await runSteps(page, cell);');
-    const settled = source.indexOf('await settle(page, cell);');
+    const steps = source.indexOf(
+      'if (cell.steps) await runSteps(page, cell, {side});',
+    );
+    const settled = source.indexOf('await settle(page, cell, {side});');
     const shot = source.indexOf('await page.screenshot({path:');
     expect(steps).toBeGreaterThan(-1);
     expect(settled).toBeGreaterThan(steps);
@@ -934,14 +936,15 @@ describe('a held press, and focus checked per side', () => {
         '<style>button{background:rgb(0,0,255)} button:active{background:rgb(255,0,0)}</style><button>Open</button>',
       );
       await runSteps(page, parse([held])[0]);
+      // The paint is what the still shows; a script's matches(':active') does not report a held real press here.
       const paint = () =>
-        page.evaluate(() => {
-          const b = document.querySelector('button');
-          return [b.matches(':active'), getComputedStyle(b).backgroundColor];
-        });
-      expect(await paint()).toEqual([true, 'rgb(255, 0, 0)']);
+        page.evaluate(
+          () =>
+            getComputedStyle(document.querySelector('button')).backgroundColor,
+        );
+      expect(await paint()).toBe('rgb(255, 0, 0)');
       await page.mouse.up();
-      expect(await paint()).toEqual([false, 'rgb(0, 0, 255)']);
+      expect(await paint()).toBe('rgb(0, 0, 255)');
     } finally {
       await browser.close();
     }
