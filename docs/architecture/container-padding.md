@@ -185,8 +185,9 @@ The repository also has a container-owned slot-compensation mechanism. Ghost
 Buttons and Tabs mark their transparent padding, while Banner and Toolbar move an
 edge slot by their own known inset. It shares the content-alignment intent but
 does not read inherited container padding or give those children a
-caller-controlled compensation API. This revision leaves that mechanism
-unchanged.
+caller-controlled compensation API. INV14 applies to it: each such slot reads
+its component's own inset from that component's internal inset variable, and
+INV14's gap line names where it reads spacing tokens.
 
 `edge` is the shared public vocabulary for edge treatment. Its values name where
 a participating component's paint and content sit relative to the host's content
@@ -498,8 +499,9 @@ TabList's edge math.
   contrasting full-bleed contract: ScrollableArea consumes the full inherited
   inset only through explicit `isFullBleed`, with no content line of its own to
   keep. List's `edge="outset"` cancels at most its own Item inset and may stop
-  inside the container padding. TabList's `edge="outset"` moves its box,
-  divider, and edge tabs by its own tab inset, capped at that padding. List's
+  inside the container padding. TabList's `edge="outset"` moves its box and
+  divider by TabList's tab inset and each edge stop by that stop's own inset,
+  each capped at that padding. List's
   `edge="bleed"` and TabList's `edge="bleed"` consume the full host inset with
   their paint and pad back in by `max(host inset - own inset, 0)`, so their
   content lands on the host line, or further in when the host inset is smaller
