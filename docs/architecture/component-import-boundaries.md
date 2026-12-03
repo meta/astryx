@@ -334,9 +334,6 @@ an allowlist row does.
   sheet loads the sheet and its rows at mount, with no intent, and
   `component:DropdownMenu` names no such moment. A popover menu loads
   neither.
-- INV2 gap: a data-driven ContextMenu whose presentation resolves to the
-  sheet loads the sheet's rows in an Effect at mount, with no intent, and
-  `component:ContextMenu` names no such moment. A pointer menu loads none.
 - INV2 gap: a Popover whose presentation resolves to the sheet loads the
   BottomSheet module in an Effect at mount, with no intent, and
   `component:Popover` DEC-8 names no such moment.
@@ -496,8 +493,8 @@ wants to split its code wraps Core components in `React.lazy` and
 
 This supersedes DEC-4 and the INV2 and INV4 clauses DEC-4 added for tooltip
 and hover-card surfaces; INV10's deferred-load route for a larger feature;
-and `component:Text` PR1's after-paint load of the Tooltip module and its
-after-paint load of the cut-text module. It narrows DEC-1 and INV1–INV6 to
+`component:Text` PR1's after-paint load of the Tooltip module; and the
+after-paint load of the cut-text module in `component:Text`'s Owns list. It narrows DEC-1 and INV1–INV6 to
 the surfaces INV1 lists. Tooltip and hover-card code outside INV1's list
 loads statically: not after the first paint, and not on first intent. Text and Heading
 meet INV10 by slimming the tooltip path, not by a deferred load.
