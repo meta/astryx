@@ -26,7 +26,6 @@ import {
   use,
   type ReactNode,
   type RefObject,
-  type SVGProps,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
@@ -85,26 +84,6 @@ import {transferListVars} from './tokens.stylex';
 import {TransferListBusyContext} from './transferListBusy';
 
 registerEnglishFallback(english);
-
-// A Lucide glyph the shared icon registry does not carry (there is no `add`
-// semantic name). Typed as icon components and rendered through `Icon`
-// so sizing, colour and a11y come from the icon pipeline rather than a raw
-// inline `<svg>`. Removal reuses the registry `close` glyph instead.
-function PlusIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.5}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}>
-      <path d="M5 12h14" />
-      <path d="M12 5v14" />
-    </svg>
-  );
-}
 
 // The phone layout: one column, and the page, not each panel, scrolls.
 const NARROW = '@container (max-width: 40rem)';
@@ -826,7 +805,7 @@ export function TransferList<T extends string = string>({
             : '@astryx.transferList.removeOption',
           {label: option.label},
         )}
-        icon={<Icon icon={isAdd ? PlusIcon : 'close'} size="sm" />}
+        icon={<Icon icon={isAdd ? 'transferList:add' : 'close'} size="sm" />}
         size="sm"
         variant="ghost"
         isDisabled={isTransferDisabled}
