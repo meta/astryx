@@ -871,6 +871,12 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   subtree, and a control inside a shadow root or an iframe are not
   press-check targets, and a neighbor's band can take a tap that lands on
   them.
+  Implementation gap: **Band taps a press tracker keeps.** A pen's tap on the
+  band of a ButtonGroup or ToggleButtonGroup member, outside every member's
+  box, and a finger's or a pen's tap on the band of an AlertDialog action run
+  nothing. The group takes the press, but its tracker grows its members'
+  targets for a finger only, and AlertDialog's tracker hit-tests the actions'
+  own boxes (`family:action-groups` FR5 asks the same targets for a pen).
 - **FR43 — Gestures work on the web.** Gestures attach for every pointer, a
   mouse, a pen, and a finger, not only a coarse primary pointer. A part that
   follows a pointer's drag, such as a switch's or a slider's thumb, a sheet, a
