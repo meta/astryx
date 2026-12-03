@@ -37,7 +37,7 @@ import {
 } from '../Field/fieldParts';
 import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
 import {borderVars, colorVars} from '../theme/tokens.stylex';
-import {moveValue} from './moveValue';
+import {areOrderedValuesEqual, moveValue} from './moveValue';
 import {TransferList, type TransferListProps} from './TransferList';
 import {TransferListBusyContext} from './transferListBusy';
 
@@ -170,16 +170,6 @@ export type TransferListSelectorProps<T extends string = string> = Omit<
      */
     reorderable?: Reorderable<T>;
   };
-
-function areOrderedValuesEqual<T>(
-  first: ReadonlyArray<T>,
-  second: ReadonlyArray<T>,
-): boolean {
-  return (
-    first.length === second.length &&
-    first.every((item, index) => item === second[index])
-  );
-}
 
 /**
  * A transfer-list field that opens in a selector popover.

@@ -81,7 +81,7 @@ import {isHTMLElement} from '../utils/nodeType';
 import {isRenderable} from '../utils/isRenderable';
 import {themeProps} from '../utils/themeProps';
 import {VisuallyHidden} from '../VisuallyHidden/VisuallyHidden';
-import {moveValue} from './moveValue';
+import {areOrderedValuesEqual, moveValue} from './moveValue';
 import {transferListVars} from './tokens.stylex';
 import {TransferListBusyContext} from './transferListBusy';
 
@@ -114,10 +114,6 @@ interface PendingTransfer<T> {
   readonly message: (count: number) => string;
   /** The value when the list asked for the transfer. */
   readonly from: ReadonlyArray<T>;
-}
-
-function hasSameItems<T>(a: ReadonlyArray<T>, b: ReadonlyArray<T>): boolean {
-  return a.length === b.length && a.every((item, index) => item === b[index]);
 }
 
 /** The focused transfer action, by its index among its panel's enabled actions. */
@@ -648,9 +644,8 @@ export function TransferList<T extends string = string>({
     [onChange],
   );
 
-  // The owner's `value` is the truth: an announcement waits for a value that
-  // shows the transfer, and a change that takes the focused action away keeps
-  // focus in the list.
+  // Announce a transfer once the owner's value shows it. When a value change
+  // removes the focused action, keep focus in the list.
   const announcementRef = useRef<PendingTransfer<T> | null>(null);
   const noteValueChange = useFocusLeavingChange(
     value,
@@ -680,7 +675,7 @@ export function TransferList<T extends string = string>({
       } else if (
         announcement != null &&
         announcementRef.current == null &&
-        hasSameItems(committed, announcement.from)
+        areOrderedValuesEqual(committed, announcement.from)
       ) {
         // An owner that rebuilds an equal value, say for a saving state, has
         // not answered yet.
