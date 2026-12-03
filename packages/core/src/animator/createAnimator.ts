@@ -142,7 +142,8 @@ function motionValues(values: AnimatorValues | undefined): MotionValues {
 /**
  * A coast from `from` at `velocity` on the momentum decay a scroll view
  * uses, ending at rest. The theme does not change this decay. An opacity
- * coast stops at 0 or 1.
+ * coast stops at 0 or 1, and a shift plans it again from the shifted value,
+ * so it still stops there.
  */
 function momentum(
   from: number,
@@ -159,6 +160,12 @@ function momentum(
     duration,
     at: t => (t >= duration ? end : glide.value(t)),
     velocity: t => (t >= duration ? 0 : glide.velocity(t)),
+    ...(isUnit
+      ? {
+          rebased: (shifted: number, velocity: number) =>
+            momentum(shifted, velocity, threshold, true),
+        }
+      : {}),
   };
 }
 

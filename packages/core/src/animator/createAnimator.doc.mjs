@@ -53,7 +53,7 @@ export const docs = {
       name: 'shift',
       type: '(offsets: {x?, y?, scale?, rotate?, opacity?}) => void',
       description:
-        'Moves the given channels by these amounts at once, as when the layout moves the element under them, and keeps their motion. A spring goes on from the shifted value with its velocity and target. A coast shifts whole, and a channel at rest takes the amount and stays. After a layout change that moved the element down by `dy`, `shift({y: -dy})` keeps it where it was drawn. No promise resolves.',
+        'Moves the given channels by these amounts at once, as when the layout moves the element under them, and keeps their motion. A spring goes on from the shifted value with its velocity and target. A coast shifts whole, except opacity, which coasts on from the shifted value and still stops at 0 or 1. A channel at rest takes the amount and stays. After a layout change that moved the element down by `dy`, `shift({y: -dy})` keeps it where it was drawn. No promise resolves.',
     },
     {
       name: 'get',

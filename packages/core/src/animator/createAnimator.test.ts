@@ -448,6 +448,33 @@ describe('createAnimator', () => {
       expect(animator.get().x).toBeCloseTo(glide.rest + 250, 1);
     });
 
+    it.each([0.4, -0.3])(
+      'goes on with a coasting opacity shifted by %d from the shifted value, and still stops at 0',
+      async amount => {
+        const animator = createAnimator(element());
+        let done = false;
+        void animator.decay({opacity: -3}).then(() => {
+          done = true;
+        });
+        await started();
+        await advance(80);
+        const before = animator.get().opacity;
+        const velocity = animator.getVelocity().opacity;
+        expect(velocity).toBeLessThan(0);
+
+        animator.shift({opacity: amount});
+        expect(animator.get().opacity).toBeCloseTo(before + amount, 6);
+        expect(animator.getVelocity().opacity).toBeCloseTo(velocity, 4);
+        await advance(0);
+        expect(done).toBe(false);
+
+        await advance(5000);
+        // An opacity coast stops at 0 or 1, wherever a shift moved it from.
+        expect(done).toBe(true);
+        expect(animator.get().opacity).toBe(0);
+      },
+    );
+
     it('several animators shifted by different amounts in one task each show their own shift', async () => {
       const first = createAnimator(element());
       const second = createAnimator(element());

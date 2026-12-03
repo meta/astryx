@@ -33,7 +33,7 @@ import {
 } from 'react';
 import {useSearchParams} from 'react-router-dom';
 import * as stylex from '@stylexjs/stylex';
-import {createAnimator, type Animator} from '@astryxdesign/core';
+import {useAnimator} from '@astryxdesign/core';
 
 type Arm = 'main' | 'workaround' | 'retarget' | 'option2';
 const ARMS: ReadonlyArray<Arm> = ['main', 'workaround', 'retarget', 'option2'];
@@ -184,22 +184,6 @@ function useControlStrip(block: RefObject<HTMLDivElement | null>) {
   }, [block]);
 }
 
-function useAnimatorOn(element: RefObject<HTMLDivElement | null>) {
-  const animator = useRef<Animator | null>(null);
-  useEffect(() => {
-    if (element.current == null) {
-      return;
-    }
-    const created = createAnimator(element.current);
-    animator.current = created;
-    return () => {
-      created.destroy();
-      animator.current = null;
-    };
-  }, [element]);
-  return animator;
-}
-
 export default function MotionHandoffPage() {
   const [searchParams] = useSearchParams();
   const armParam = searchParams.get('arm');
@@ -213,10 +197,10 @@ export default function MotionHandoffPage() {
   const rows = useRef<HTMLDivElement>(null);
   const readout = useRef<HTMLParagraphElement>(null);
   const holder = useRef<HTMLDivElement>(null);
-  const animator = useAnimatorOn(card);
+  const animator = useAnimator(card);
   // The retarget arm's wrapper, with its own animator: it takes the layout's
   // move, and the card's own glide goes on inside it.
-  const holderAnimator = useAnimatorOn(holder);
+  const holderAnimator = useAnimator(holder);
   const holderY = useRef(0);
   const cardTarget = useRef(0);
   const foldSerial = useRef(0);
@@ -258,8 +242,7 @@ export default function MotionHandoffPage() {
   const fold = (by: number) => {
     const element = card.current;
     const area = rows.current;
-    const motion = animator.current;
-    if (element == null || area == null || motion == null) {
+    if (element == null || area == null) {
       return;
     }
     // The layout's move, read on the wrapper: once the wrapper has a
@@ -269,49 +252,48 @@ export default function MotionHandoffPage() {
     const before = placed.offsetTop;
     area.style.height = `${area.offsetHeight + by}px`;
     const moved = placed.offsetTop - before;
-    const y = motion.get().y;
-    const velocity = motion.getVelocity().y;
+    const y = animator.get().y;
+    const velocity = animator.getVelocity().y;
     const gliding = y !== cardTarget.current || velocity !== 0;
-    const holderMotion = holderAnimator.current;
-    if (arm === 'retarget' && holderMotion != null) {
+    if (arm === 'retarget') {
       // Public calls only. The wrapper takes the layout's move at once, with
       // no motion of its own, so the card stays where it is drawn. The card's
       // glide is retargeted by as much and keeps its velocity.
       holderY.current -= moved;
-      holderMotion.set({y: holderY.current});
+      holderAnimator.set({y: holderY.current});
       cardTarget.current += moved;
       const serial = (foldSerial.current += 1);
-      void motion.animate({y: cardTarget.current}).then(() => {
+      void animator.animate({y: cardTarget.current}).then(() => {
         // At rest after the last fold: both offsets go back to 0 together, in
         // one task, so nothing moves on screen.
         if (
           serial === foldSerial.current &&
-          motion.getVelocity().y === 0 &&
-          motion.get().y === cardTarget.current
+          animator.getVelocity().y === 0 &&
+          animator.get().y === cardTarget.current
         ) {
           holderY.current = 0;
           cardTarget.current = 0;
-          holderMotion.set({y: 0});
-          motion.set({y: 0});
+          holderAnimator.set({y: 0});
+          animator.set({y: 0});
         }
       });
     } else if (arm === 'option2' && gliding) {
       // The glide goes on: the card stays where it is drawn.
-      motion.shift({y: -moved});
+      animator.shift({y: -moved});
     } else if (arm === 'workaround') {
       // The tightest public path on one element: put the card back where it
       // is drawn, then a new spring from there with the speed it had, in this
       // task.
-      motion.set({y: y - moved});
-      void motion.animate(
+      animator.set({y: y - moved});
+      void animator.animate(
         {y: 0},
         velocity !== 0 ? {velocity: {y: velocity}} : undefined,
       );
     } else {
       // The plain public path: put the card back where it is drawn, then a
       // new spring from rest.
-      motion.set({y: y - moved});
-      void motion.animate({y: 0});
+      animator.set({y: y - moved});
+      void animator.animate({y: 0});
     }
     mark(
       velocity,
@@ -338,8 +320,8 @@ export default function MotionHandoffPage() {
       return;
     }
     event.currentTarget.setPointerCapture(event.pointerId);
-    animator.current?.stop();
-    const x = animator.current?.get().x ?? 0;
+    animator.stop();
+    const x = animator.get().x;
     drag.current = {
       startX: event.clientX - x,
       samples: [{t: event.timeStamp, x}],
@@ -352,14 +334,14 @@ export default function MotionHandoffPage() {
       return;
     }
     const x = event.clientX - current.startX;
-    animator.current?.set({x});
+    animator.set({x});
     current.samples = [...current.samples.slice(-1), {t: event.timeStamp, x}];
   };
 
   const onPointerUp = () => {
     const current = drag.current;
     drag.current = null;
-    if (current == null || animator.current == null) {
+    if (current == null) {
       return;
     }
     // The last segment of the move sets the release velocity.
@@ -369,7 +351,7 @@ export default function MotionHandoffPage() {
         : [current.samples[0], current.samples[0]];
     const elapsed = last.t - first.t;
     const velocity = elapsed > 0 ? ((last.x - first.x) / elapsed) * 1000 : 0;
-    void animator.current.animate({x: 0}, {velocity: {x: velocity}});
+    void animator.animate({x: 0}, {velocity: {x: velocity}});
     mark(velocity, `release from ${Math.round(last.x)} px`);
   };
 

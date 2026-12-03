@@ -337,6 +337,12 @@ export interface MotionCurve {
    * cross-fades like `animate` (`design:reduced-motion` DR2).
    */
   readonly isTransition?: boolean;
+  /**
+   * The curve to play when `rebase` moves this one by an amount: it starts
+   * from the moved value at the velocity this curve has then. A curve
+   * without one moves whole, its end included.
+   */
+  rebased?(from: number, velocity: number): MotionCurve;
 }
 
 /** How `set` puts values in place. */
@@ -5061,15 +5067,33 @@ export function createMotionEngine(
             spring: segment.spring,
           });
         } else {
+          const rebased = segment.source?.rebased?.(
+            valueAt(property, time) + delta,
+            velocityAt(property, time),
+          );
           if (latest != null) {
             leaveWaitingCall(segment, CHANNEL_OF[property], latest);
           }
-          replace({
-            ...segment,
-            source: undefined,
-            target: segment.target + delta,
-            at: t => segment.at(t) + delta,
-          });
+          replace(
+            rebased == null
+              ? {
+                  ...segment,
+                  source: undefined,
+                  target: segment.target + delta,
+                  at: t => segment.at(t) + delta,
+                }
+              : {
+                  start: group?.provisional ?? time,
+                  ...(group != null ? {group} : {}),
+                  duration: Math.min(MAX_DURATION_MS, rebased.duration * 1000),
+                  target: rebased.at(rebased.duration),
+                  at: t => rebased.at(t / 1000),
+                  speed: t => rebased.velocity(t / 1000),
+                  jumps: [],
+                  owner: segment.owner,
+                  source: rebased,
+                },
+          );
         }
       }
       // A waiting channel shows its old curve, moved with the element, until
