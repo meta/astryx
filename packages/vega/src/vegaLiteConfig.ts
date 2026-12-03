@@ -470,13 +470,9 @@ function withoutOverriddenAxisValues(
   const configFillsPoints = [...blocks('mark'), ...blocks('point')].some(
     block => block?.filled === true || block?.fill !== undefined,
   );
-  const configTurnsOnDots = ['line', 'area', 'trail'].some(name =>
-    blocks(name).some(block => block?.point != null && block.point !== false),
-  );
-  if (
-    point &&
-    (configFillsPoints || configTurnsOnDots || drawsFilledPoint(spec))
-  ) {
+  const markConfig = (name: string) =>
+    Object.assign({}, ...blocks(name)) as Record<string, unknown>;
+  if (point && (configFillsPoints || drawsFilledPoint(spec, markConfig))) {
     result.point = Object.fromEntries(
       Object.entries(point).filter(([prop]) => prop !== 'fill'),
     );
@@ -485,49 +481,86 @@ function withoutOverriddenAxisValues(
 }
 
 /**
- * Whether the spec draws a filled point: a `point` mark with `filled`, or the
- * point overlay of a line, area or trail mark, which Vega-Lite fills (turned
- * on by the mark's `point` or by a `shape` encoding). Inline data and the
- * spec's `config` are not walked; the config is read with the caller's.
+ * Whether the spec draws a filled point: a `point` mark that is `filled`, or
+ * the point overlay Vega-Lite adds to a line, area, rule or trail mark (its
+ * `getPointOverlay`: the mark's `point`, else that mark type's config `point`
+ * or a `shape` encoding), which is filled unless it sets `filled: false`.
+ * Encodings pass down to layers. Inline data and the spec's `config` are not
+ * walked; `markConfig` reads the caller's and the spec's config.
  */
-function drawsFilledPoint(spec: unknown): boolean {
+function drawsFilledPoint(
+  spec: unknown,
+  markConfig: (name: string) => Record<string, unknown>,
+): boolean {
   const seen = new WeakSet<object>();
-  const stack: unknown[] = [spec];
+  const stack: Array<[unknown, Record<string, unknown>]> = [[spec, {}]];
   while (stack.length > 0) {
-    const node = stack.pop();
+    const [node, inherited] = stack.pop() as [unknown, Record<string, unknown>];
     if (node === null || typeof node !== 'object' || seen.has(node)) {
       continue;
     }
     seen.add(node);
-    const {mark, encoding} = node as {
+    const {mark, encoding: own} = node as {
       mark?: unknown;
-      encoding?: {shape?: unknown};
+      encoding?: Record<string, unknown>;
     };
-    const markType =
-      typeof mark === 'string' ? mark : (mark as {type?: string} | null)?.type;
-    if (
-      encoding?.shape != null &&
-      ['line', 'area', 'trail'].includes(markType ?? '')
-    ) {
-      return true;
-    }
-    if (mark !== null && typeof mark === 'object') {
-      const {type, filled, point} = mark as {
-        type?: string;
-        filled?: boolean;
-        point?: unknown;
-      };
-      if ((type === 'point' && filled === true) || (point && point !== false)) {
-        return true;
+    const encoding = {...inherited, ...own};
+    if (mark != null) {
+      const markDef = (
+        typeof mark === 'string' ? {type: mark} : mark
+      ) as Record<string, unknown>;
+      const type = String(markDef.type);
+      const config = markConfig(type);
+      if (['line', 'area', 'rule', 'trail'].includes(type)) {
+        const overlay = pointOverlay(markDef.point, config.point, encoding);
+        if (overlay != null && overlay.filled !== false) {
+          return true;
+        }
+      } else if (type === 'point') {
+        const filled =
+          markDef.filled ?? config.filled ?? markConfig('mark').filled;
+        if (filled === true) {
+          return true;
+        }
       }
     }
     for (const [key, value] of Object.entries(node)) {
-      if (key !== 'data' && key !== 'datasets' && key !== 'config') {
-        stack.push(value);
+      if (
+        key !== 'data' &&
+        key !== 'datasets' &&
+        key !== 'config' &&
+        key !== 'encoding'
+      ) {
+        stack.push([value, encoding]);
       }
     }
   }
   return false;
+}
+
+/** Vega-Lite's point overlay for a path mark, or null when it draws none. */
+function pointOverlay(
+  markPoint: unknown,
+  configPoint: unknown,
+  encoding: Record<string, unknown>,
+): Record<string, unknown> | null {
+  if (markPoint === 'transparent') {
+    return null;
+  }
+  if (markPoint !== undefined) {
+    return markPoint
+      ? ((typeof markPoint === 'object' ? markPoint : {}) as Record<
+          string,
+          unknown
+        >)
+      : null;
+  }
+  if (configPoint || encoding.shape != null) {
+    return (
+      typeof configPoint === 'object' && configPoint !== null ? configPoint : {}
+    ) as Record<string, unknown>;
+  }
+  return null;
 }
 
 /**

@@ -683,4 +683,36 @@ describe('mark and scale keys under the caller', () => {
     const options = withAstryxConfig(echo, undefined, shaped);
     expect(options.config?.point?.fill).toBe('--color-background-card');
   });
+
+  it("keeps the dots a rule's shape encoding draws in their color", () => {
+    const ruleSpec = {
+      ...lineSpec,
+      mark: 'rule',
+      encoding: {
+        ...(lineSpec as {encoding: object}).encoding,
+        shape: {field: 'a', type: 'nominal'},
+      },
+    } as TopLevelSpec;
+    const options = withAstryxConfig(echo, undefined, ruleSpec);
+    expect(options.config?.point?.fill).toBeUndefined();
+  });
+
+  it('keeps the hollow point fill under a hollow line overlay', () => {
+    const hollow = {
+      ...lineSpec,
+      mark: {type: 'line', point: {filled: false}},
+    } as TopLevelSpec;
+    const options = withAstryxConfig(echo, undefined, hollow);
+    expect(options.config?.point?.fill).toBe('--color-background-card');
+  });
+
+  it("keeps a scatter plot's hollow fill under a shared line point config", () => {
+    const pointSpec = {...lineSpec, mark: 'point'} as TopLevelSpec;
+    const options = withAstryxConfig(
+      echo,
+      {config: {line: {point: true}}},
+      pointSpec,
+    );
+    expect(options.config?.point?.fill).toBe('--color-background-card');
+  });
 });
