@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {act, fireEvent, render, screen, within} from '@testing-library/react';
-import {StrictMode} from 'react';
+import userEvent from '@testing-library/user-event';
+import {StrictMode, useState} from 'react';
 import {renderToString} from 'react-dom/server';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {Table, type TableColumn} from '@astryxdesign/core/Table';
@@ -117,6 +118,19 @@ afterEach(() => {
   announce.mockClear();
 });
 
+// The loading plugin keeps hidden small spinners beside the controls; this
+// lists the ones that show.
+function shownSpinners() {
+  return screen.queryAllByRole('progressbar', {hidden: true}).filter(ring => {
+    for (let node: Element | null = ring; node; node = node.parentElement) {
+      if (getComputedStyle(node).visibility === 'hidden') {
+        return false;
+      }
+    }
+    return true;
+  });
+}
+
 describe('useTableServerPagination', () => {
   it('loads the first page and marks the table busy until it arrives', async () => {
     const {loadPage, requests} = createLoader();
@@ -191,13 +205,13 @@ describe('useTableServerPagination', () => {
     expect(names()).toEqual(['Ada', 'Ben']);
     expect(bodyRows().every(row => row.hasAttribute('inert'))).toBe(true);
     expect(next).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('progressbar', {hidden: true})).toBeInTheDocument();
+    expect(shownSpinners()).toHaveLength(1);
 
     await settle(requests[1], page(['Cy', 'Di'], 5));
 
     expect(bodyRows().some(row => row.hasAttribute('inert'))).toBe(false);
     expect(next).not.toHaveAttribute('aria-disabled', 'true');
-    expect(screen.queryByRole('progressbar', {hidden: true})).toBeNull();
+    expect(shownSpinners()).toHaveLength(0);
   });
 
   it('announces the page that loads, once per load', async () => {
@@ -212,6 +226,7 @@ describe('useTableServerPagination', () => {
     expect(
       announce.mock.calls.filter(([message]) => message === 'Loading page 3'),
     ).toEqual([['Loading page 3', 'polite']]);
+    await settle(requests[1], page(['Eve'], 5));
   });
 
   it('shows placeholder rows while the first page loads', async () => {
@@ -295,6 +310,42 @@ describe('useTableServerPagination', () => {
     await settle(requests[2], page(['Zoe', 'Yan'], 4));
     expect(names()).toEqual(['Zoe', 'Yan']);
     expect(status()).toBe('page 1 of 4 rows');
+  });
+
+  it('loads page 1 once, at the new size, when a person picks a page size', async () => {
+    const user = userEvent.setup();
+    const {loadPage, requests} = createLoader();
+    function Sized() {
+      const [pageSize, setPageSize] = useState(2);
+      const pagination = useTableServerPagination<Row>({
+        loadPage,
+        pageSize,
+        pagination: {pageSizeOptions: [2, 4], onPageSizeChange: setPageSize},
+        formatLoadingLabel: number => `Loading page ${number}`,
+      });
+      return (
+        <Table
+          data={pagination.data}
+          columns={columns}
+          idKey="id"
+          aria-label="Orders"
+          plugins={{pagination: pagination.plugin}}
+        />
+      );
+    }
+    render(<Sized />);
+    await settle(requests[0], page(['Ada', 'Ben'], 5));
+
+    await user.click(screen.getByRole('combobox', {name: 'Items per page'}));
+    await user.click(
+      await screen.findByRole('option', {name: '4', hidden: true}),
+    );
+
+    expect(requests).toHaveLength(2);
+    expect(requests[1].request.pageSize).toBe(4);
+    expect(requests[1].request.page).toBe(1);
+    await settle(requests[1], page(['Ada', 'Ben', 'Cy', 'Di'], 5));
+    expect(names()).toEqual(['Ada', 'Ben', 'Cy', 'Di']);
   });
 
   it('starts again from the first page when the page size changes', async () => {

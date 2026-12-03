@@ -33,6 +33,12 @@ import {
 export interface ValueOnlyOptions {
   /** The rows a source adds per operator, as its value editor bounds them. */
   readonly maxSourceItems: number;
+  /**
+   * `popover` (the default) starts loading the value-only module from
+   * `bootstrap`, the typeahead's focus. In the `sheet`, `bootstrap` is read
+   * during render, so the sheet's opening handler starts the load instead.
+   */
+  readonly presentation?: 'popover' | 'sheet';
 }
 
 /**
@@ -50,6 +56,7 @@ export function usePowerSearchSource(
 ): SearchSource<PowerSearchItem> {
   const t = useComponentTranslator();
   const maxSourceItems = valueOnly?.maxSourceItems;
+  const loadsOnBootstrap = valueOnly?.presentation !== 'sheet';
   return useMemo(() => {
     // The query still waiting on the module or on its sources, if any. A
     // newer query, a pick, or the list closing cancels it.
@@ -274,7 +281,7 @@ export function usePowerSearchSource(
 
       bootstrap(): PowerSearchItem[] {
         // Focus is the first intent: the value-only module starts loading.
-        if (maxSourceItems != null && hasOptIn) {
+        if (maxSourceItems != null && hasOptIn && loadsOnBootstrap) {
           startValueOnlyMatchesLoad();
         }
         return allItems;
@@ -287,7 +294,7 @@ export function usePowerSearchSource(
         request?.cancel();
       },
     };
-  }, [config, t, maxTypedResults, maxSourceItems]);
+  }, [config, t, maxTypedResults, maxSourceItems, loadsOnBootstrap]);
 }
 
 interface ValueMatch {

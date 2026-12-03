@@ -432,16 +432,30 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
   const historyRef = useRef<string[]>([]);
   const historyIndexRef = useRef(-1);
   const currentDraftRef = useRef('');
-  // One-shot marker: when set, holds the value we expect the parent
-  // to echo back as `controlledValue` after our latest `onChange`
-  // emission. We use it to skip a single `useEffect` resync, because
-  // resyncing would (a) collapse the caret to offset 0 and (b)
-  // discard any characters the user typed between the emit and the
-  // resulting commit. Cleared on consumption — either when the echo
-  // arrives or when a non-echoing external update overwrites it — so
-  // a later external set back to the same string is never
-  // incorrectly skipped.
-  const pendingEchoValueRef = useRef<string | undefined>(undefined);
+  // Emitted values that the parent has not committed yet, oldest first.
+  // A parent commits them in order, so a value equal to the oldest one is
+  // its echo, also after newer keystrokes. A resync then would move the
+  // caret and drop the newer text. Only the oldest one matches, because a
+  // parent can also set a later one on purpose, such as an empty draft.
+  const pendingEchoesRef = useRef<string[]>([]);
+  const controlledValueRef = useRef<string | undefined>(undefined);
+  const queueEcho = useCallback((value: string) => {
+    const committedValue = controlledValueRef.current;
+    // Only a controlled parent echoes; an uncontrolled input keeps no queue.
+    if (committedValue === undefined) {
+      return;
+    }
+    const pendingEchoes = pendingEchoesRef.current;
+    // A value equal to the one before it brings the parent no new render,
+    // so it brings no echo.
+    const valueBefore =
+      pendingEchoes.length > 0
+        ? pendingEchoes[pendingEchoes.length - 1]
+        : committedValue;
+    if (value !== valueBefore) {
+      pendingEchoes.push(value);
+    }
+  }, []);
   // Trigger identity changes must not resync the DOM before a controlled echo.
   const restoreValueRef = useRef<(value: string) => void>(() => {});
 
@@ -548,20 +562,14 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
     if (controlledValue === undefined || !editableRef.current) {
       return;
     }
-    // Skip exactly one echo of our most recent `onChange` emission:
-    // the DOM is already authoritative for that value, and the user
-    // may have typed more characters between the emit and this
-    // effect running. Consume the marker so a later external set to
-    // the same string is still applied.
-    if (controlledValue === pendingEchoValueRef.current) {
-      pendingEchoValueRef.current = undefined;
+    const pendingEchoes = pendingEchoesRef.current;
+    if (pendingEchoes[0] === controlledValue) {
+      pendingEchoes.shift();
       return;
     }
     const editable = editableRef.current;
     if (serialize(editable) !== controlledValue) {
-      // Genuine external override — invalidate any stale pending
-      // echo before we rewrite the DOM.
-      pendingEchoValueRef.current = undefined;
+      pendingEchoes.length = 0;
       const wasFocused = document.activeElement === editable;
       restoreValueRef.current(controlledValue);
       // Replacing the children moves any caret in the editable to offset 0.
@@ -572,7 +580,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
       }
       setIsEmpty(controlledValue.length === 0);
     } else {
-      pendingEchoValueRef.current = undefined;
+      pendingEchoes.length = 0;
     }
   }, [controlledValue]);
 
@@ -592,12 +600,12 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
       ) != null;
     const trimmedEmpty = text.trim().length === 0 && !hasTokens;
     const nextValue = trimmedEmpty ? '' : text;
-    pendingEchoValueRef.current = nextValue;
+    queueEcho(nextValue);
     setIsEmpty(trimmedEmpty);
     emitChangeVersionRef.current += 1;
     onChange?.(nextValue);
     cleanupPortalsRef.current?.();
-  }, [isDisabled, onChange]);
+  }, [isDisabled, onChange, queueEcho]);
 
   // --- Token management (via hook) ---
   const tokens = useChatComposerTokensInternal({
@@ -606,6 +614,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
   });
   cleanupPortalsRef.current = tokens.cleanupPortals;
   const handleTokenKeyDown = tokens.handleKeyDown;
+  useCommittedRefInto(controlledValueRef, controlledValue);
   useCommittedRefInto(restoreValueRef, (value: string) =>
     tokens.restoreValue(value, triggers),
   );
@@ -750,6 +759,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         onSubmit?.(text);
         restoreValueRef.current('');
         setIsEmpty(true);
+        queueEcho('');
         onChange?.('');
         return;
       }
@@ -827,6 +837,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
       onSubmit,
       onChange,
       emitChange,
+      queueEcho,
       triggerMenu,
       onKeyDownProp,
       handleTokenKeyDown,

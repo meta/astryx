@@ -3,11 +3,12 @@
 
 /**
  * @file chrome-macos-stills.mjs
- * @input The dispatch's cell list (CELLS, JSON), a built Storybook, and the
- *   Playwright install of the checkout under test
+ * @input The dispatch's cell list (CELLS, JSON), a built Storybook and its
+ *   story index, and the Playwright install of the checkout under test
  * @output `cells`: the checked cells with their keys; `capture`: one PNG per
- *   cell from branded Chrome (Playwright's `chrome` channel) and the Chrome
- *   version; `report`: a Markdown and JSON record of the head, the base, macOS,
+ *   cell from branded Chrome (Playwright's `chrome` channel), after the cell's
+ *   scripted steps when it has them and only when its expectFocus target then
+ *   has focus, and the Chrome version; `report`: a Markdown and JSON record of the head, the base, macOS,
  *   Chrome and each cell's result
  * @position The helper of .github/workflows/chrome-macos-stills.yml, taken
  *   from the workflow's own ref, not from the pull request under test, so a
@@ -46,6 +47,137 @@ const THEMES = new Set([
 const MODES = new Set(['light', 'dark']);
 const DIRS = new Set(['ltr', 'rtl']);
 
+/** Scripted steps per cell: data from the dispatch input, checked against these lists; never script text. */
+export const MAX_STEPS = 12;
+const STEP_KINDS = ['press', 'click', 'hover', 'focus', 'waitForFocus'];
+const KEYS = new Set([
+  'Tab',
+  'Enter',
+  'Escape',
+  'Space',
+  'Backspace',
+  'Delete',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  ...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',
+]);
+const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
+const ROLES = new Set([
+  'button',
+  'checkbox',
+  'combobox',
+  'dialog',
+  'grid',
+  'gridcell',
+  'link',
+  'listbox',
+  'menu',
+  'menuitem',
+  'menuitemcheckbox',
+  'menuitemradio',
+  'option',
+  'radio',
+  'row',
+  'searchbox',
+  'slider',
+  'spinbutton',
+  'switch',
+  'tab',
+  'tablist',
+  'tabpanel',
+  'textbox',
+  'tooltip',
+  'tree',
+  'treeitem',
+]);
+const STATE = /^[a-z0-9]{1,24}$/;
+const TEST_ID = /^[A-Za-z0-9_-]{1,64}$/;
+// Printable text without control characters (C0, DEL and C1), for an accessible name or label.
+const NAME = /^[^\u0000-\u001f\u007f-\u009f]{1,80}$/;
+
+/** A step's target, checked: {role, name?} | {testId} | {label}. */
+function parseTarget(target, where) {
+  if (!target || typeof target !== 'object' || Array.isArray(target))
+    throw new Error(`${where}: target must be an object`);
+  const keys = Object.keys(target).sort().join(',');
+  if (keys === 'role' || keys === 'name,role') {
+    if (!ROLES.has(target.role))
+      throw new Error(`${where}: role must be one of ${[...ROLES].join(', ')}`);
+    if (target.name !== undefined && !NAME.test(String(target.name)))
+      throw new Error(`${where}: name must be 1-80 printable characters`);
+    return target.name === undefined
+      ? {role: target.role}
+      : {role: target.role, name: String(target.name)};
+  }
+  if (keys === 'testId') {
+    if (!TEST_ID.test(String(target.testId)))
+      throw new Error(`${where}: testId must be 1-64 letters, digits, _ or -`);
+    return {testId: String(target.testId)};
+  }
+  if (keys === 'label') {
+    if (!NAME.test(String(target.label)))
+      throw new Error(`${where}: label must be 1-80 printable characters`);
+    return {label: String(target.label)};
+  }
+  throw new Error(
+    `${where}: target must be {role, name?}, {testId} or {label}`,
+  );
+}
+
+function parseModifiers(list, where) {
+  if (list === undefined) return [];
+  if (
+    !Array.isArray(list) ||
+    list.some(m => !MODIFIERS.has(m)) ||
+    new Set(list).size !== list.length
+  )
+    throw new Error(
+      `${where}: modifiers must be distinct values from ${[...MODIFIERS].join(', ')}`,
+    );
+  return [...list];
+}
+
+/** A cell's steps, checked; each is {kind, key?, target?, modifiers}. */
+function parseSteps(steps, where) {
+  if (!Array.isArray(steps) || steps.length === 0)
+    throw new Error(`${where}: steps must be a non-empty array`);
+  if (steps.length > MAX_STEPS)
+    throw new Error(
+      `${where}: steps has ${steps.length} entries; at most ${MAX_STEPS}`,
+    );
+  return steps.map((step, i) => {
+    const at = `${where} step ${i + 1}`;
+    if (!step || typeof step !== 'object' || Array.isArray(step))
+      throw new Error(`${at} is not an object`);
+    const kinds = STEP_KINDS.filter(k => k in step);
+    if (kinds.length !== 1)
+      throw new Error(
+        `${at} must have exactly one of ${STEP_KINDS.join(', ')}`,
+      );
+    const [kind] = kinds;
+    const allowed =
+      kind === 'press' || kind === 'click' ? [kind, 'modifiers'] : [kind];
+    const extra = Object.keys(step).filter(k => !allowed.includes(k));
+    if (extra.length)
+      throw new Error(`${at} has an unknown field: ${extra[0]}`);
+    const modifiers = parseModifiers(step.modifiers, at);
+    if (kind === 'press') {
+      if (!KEYS.has(step.press))
+        throw new Error(
+          `${at}: press must be a named key (Tab, Enter, Escape, Space, arrows, Home, End, PageUp, PageDown, Backspace, Delete) or one letter (a-z, A-Z) or digit`,
+        );
+      return {kind, key: step.press, modifiers};
+    }
+    return {kind, target: parseTarget(step[kind], at), modifiers};
+  });
+}
+
 /**
  * The cells of the dispatch input, checked, each with its key; throws, naming
  * the first problem, on anything else.
@@ -68,7 +200,17 @@ export function parseCells(text) {
     if (!cell || typeof cell !== 'object' || Array.isArray(cell))
       throw new Error(`${where} is not an object`);
     const extra = Object.keys(cell).filter(
-      k => !['story', 'viewport', 'theme', 'mode', 'dir'].includes(k),
+      k =>
+        ![
+          'story',
+          'viewport',
+          'theme',
+          'mode',
+          'dir',
+          'state',
+          'steps',
+          'expectFocus',
+        ].includes(k),
     );
     if (extra.length)
       throw new Error(`${where} has an unknown field: ${extra[0]}`);
@@ -89,12 +231,39 @@ export function parseCells(text) {
         throw new Error(
           `${where}: ${field} must be one of ${[...allowed].join(', ')}`,
         );
+    const scripted = ['state', 'steps', 'expectFocus'].filter(
+      k => cell[k] !== undefined,
+    );
+    if (scripted.length && scripted.length !== 3)
+      throw new Error(
+        `${where}: steps need a state name and an expectFocus target as well`,
+      );
+    if (
+      scripted.length &&
+      (typeof cell.state !== 'string' || !STATE.test(cell.state))
+    )
+      throw new Error(
+        `${where}: state must be a string of 1-24 lowercase letters or digits`,
+      );
+    // A state named like a theme, mode or direction would share that variant's key.
+    if (
+      scripted.length &&
+      (THEMES.has(cell.state) || MODES.has(cell.state) || DIRS.has(cell.state))
+    )
+      throw new Error(
+        `${where}: state ${cell.state} names a theme, mode or direction; pick another name`,
+      );
+    const steps = scripted.length ? parseSteps(cell.steps, where) : undefined;
+    const expectFocus = scripted.length
+      ? parseTarget(cell.expectFocus, `${where} expectFocus`)
+      : undefined;
     const key = [
       cell.story,
       `${width}x${height}`,
       cell.theme,
       cell.mode,
       cell.dir,
+      cell.state,
     ]
       .filter(Boolean)
       .join('__');
@@ -110,8 +279,91 @@ export function parseCells(text) {
       theme: cell.theme,
       mode: cell.mode,
       dir: cell.dir,
+      ...(steps ? {state: cell.state, steps, expectFocus} : {}),
     };
   });
+}
+
+/** A Playwright locator for a checked target. */
+export function locate(page, target) {
+  if (target.role)
+    return page.getByRole(
+      target.role,
+      target.name === undefined ? {} : {name: target.name, exact: true},
+    );
+  if (target.testId) return page.getByTestId(target.testId);
+  return page.getByLabel(target.label, {exact: true});
+}
+
+const describeTarget = t =>
+  t.role
+    ? `${t.role}${t.name === undefined ? '' : ` "${t.name}"`}`
+    : t.testId
+      ? `testId ${t.testId}`
+      : `label "${t.label}"`;
+
+/**
+ * Runs a cell's steps on a page, then checks that its expectFocus target has focus. Throws, naming the step or the
+ * focus that did not match, so a bad step fails the cell instead of capturing the wrong state.
+ */
+export async function runSteps(page, cell, {timeout = 5_000} = {}) {
+  for (const [i, step] of cell.steps.entries()) {
+    const label = `step ${i + 1} (${step.kind}${step.key ? ` ${[...step.modifiers, step.key].join('+')}` : ` ${describeTarget(step.target)}`})`;
+    try {
+      if (step.kind === 'press') {
+        await page.keyboard.press([...step.modifiers, step.key].join('+'));
+        continue;
+      }
+      const target = locate(page, step.target).first();
+      if (step.kind === 'click')
+        await target.click({modifiers: step.modifiers, timeout});
+      else if (step.kind === 'hover') await target.hover({timeout});
+      else if (step.kind === 'focus') await target.focus({timeout});
+      else {
+        const handle = await target.elementHandle({timeout});
+        await page.waitForFunction(
+          el => el === el.ownerDocument.activeElement,
+          handle,
+          {timeout},
+        );
+      }
+    } catch (error) {
+      throw new Error(
+        `${label} failed: ${String(error.message ?? error).split('\n')[0]}`,
+      );
+    }
+  }
+  await assertFocus(page, cell, {timeout});
+}
+
+/** Throws, naming both elements, unless the cell's expectFocus target has focus now. */
+export async function assertFocus(page, cell, {timeout = 5_000} = {}) {
+  const expected = locate(page, cell.expectFocus).first();
+  const focused = await expected
+    .evaluate(el => el === el.ownerDocument.activeElement, null, {timeout})
+    .catch(() => false);
+  if (!focused) {
+    const actual = await page.evaluate(() => {
+      const el = document.activeElement;
+      if (!el || el === document.body) return 'the page body';
+      const name =
+        el.getAttribute('aria-label') ||
+        (el.textContent || '').trim().slice(0, 40);
+      return `${el.tagName.toLowerCase()}${el.getAttribute('role') ? ` role=${el.getAttribute('role')}` : ''}${name ? ` "${name}"` : ''}`;
+    });
+    throw new Error(
+      `expected focus on ${describeTarget(cell.expectFocus)}, but focus is on ${actual}`,
+    );
+  }
+}
+
+/**
+ * Lets the page settle before the still, then checks focus again for a cell with steps, so focus that moves while the
+ * page settles fails the cell instead of being captured.
+ */
+export async function settle(page, cell, {ms = 300} = {}) {
+  await page.waitForTimeout(ms);
+  if (cell.steps) await assertFocus(page, cell);
 }
 
 /** The story URL (path and query) for one cell. */
@@ -124,6 +376,26 @@ export function storyPath(cell) {
   const query = new URLSearchParams({id: cell.story, viewMode: 'story'});
   if (globals.length) query.set('globals', globals.join(';'));
   return `/iframe.html?${query}`;
+}
+
+/** Resolves the dispatch ID against the stories in this Storybook build. */
+export function resolveStory(id, storyIds) {
+  if (storyIds.has(id)) return id;
+  // Storybook IDs can omit the word breaks in a component name.
+  const compact = value => {
+    const separator = value.indexOf('--');
+    return (
+      value.slice(0, separator).replaceAll('-', '') + value.slice(separator)
+    );
+  };
+  const requested = compact(id);
+  const matches = [...storyIds].filter(story => compact(story) === requested);
+  if (matches.length === 1) return matches[0];
+  throw new Error(
+    matches.length > 1
+      ? `Ambiguous Storybook story "${id}"; use an exact ID: ${matches.join(', ')}`
+      : `Storybook story "${id}" is not in this build's index.json`,
+  );
 }
 
 const TYPES = {
@@ -159,6 +431,27 @@ function serve(root) {
   );
 }
 
+/**
+ * Waits until the story has rendered something with a box: the first element below #storybook-root with a non-empty
+ * bounding box. Storybook's theme wrapper under the root can be `display: contents`, which has no box of its own, so
+ * the check does not depend on the wrapper. The still is the whole viewport, so no element's box decides what is captured.
+ */
+export async function waitForStoryBox(page, {timeout = 30_000} = {}) {
+  await page.waitForFunction(
+    () => {
+      const root = document.querySelector('#storybook-root');
+      if (!root) return false;
+      for (const el of root.querySelectorAll('*')) {
+        const box = el.getBoundingClientRect();
+        if (box.width > 0 && box.height > 0) return true;
+      }
+      return false;
+    },
+    null,
+    {timeout},
+  );
+}
+
 /** Branded Chrome, not Playwright's bundled Chromium. */
 export function launchOptions() {
   return {channel: 'chrome'};
@@ -166,6 +459,12 @@ export function launchOptions() {
 
 /** Screenshots every cell from one built Storybook; returns per-cell results and the Chrome version. */
 async function capture({dist, cells, out}) {
+  const {entries} = JSON.parse(
+    fs.readFileSync(path.join(dist, 'index.json'), 'utf8'),
+  );
+  const storyIds = new Set(
+    Object.keys(entries).filter(id => entries[id].type === 'story'),
+  );
   const {chromium} = createRequire(path.join(process.cwd(), 'package.json'))(
     'playwright',
   );
@@ -176,20 +475,27 @@ async function capture({dist, cells, out}) {
   const results = [];
   try {
     for (const cell of cells) {
-      const page = await browser.newPage({
-        viewport: {width: cell.width, height: cell.height},
-        reducedMotion: 'reduce',
-      });
+      let page;
       try {
-        await page.goto(origin + storyPath(cell), {
+        const story = resolveStory(cell.story, storyIds);
+        page = await browser.newPage({
+          viewport: {width: cell.width, height: cell.height},
+          reducedMotion: 'reduce',
+        });
+        await page.goto(origin + storyPath({...cell, story}), {
           waitUntil: 'networkidle',
           timeout: 60_000,
         });
-        await page.waitForSelector('#storybook-root > *', {timeout: 30_000});
+        await waitForStoryBox(page);
         await page.evaluate(() => document.fonts.ready);
-        await page.waitForTimeout(300);
+        if (cell.steps) await runSteps(page, cell);
+        await settle(page, cell);
         await page.screenshot({path: path.join(out, `${cell.key}.png`)});
-        results.push({key: cell.key, result: 'captured'});
+        results.push({
+          key: cell.key,
+          result: 'captured',
+          ...(story !== cell.story && {story}),
+        });
       } catch (error) {
         results.push({
           key: cell.key,
@@ -197,7 +503,7 @@ async function capture({dist, cells, out}) {
           reason: String(error.message ?? error).split('\n')[0],
         });
       } finally {
-        await page.close();
+        await page?.close();
       }
     }
     return {chrome: browser.version(), results};
@@ -207,7 +513,31 @@ async function capture({dist, cells, out}) {
   }
 }
 
+/**
+ * The head cells that fail the job: every head cell must be captured (and, with steps, reach its expected focus). No
+ * head result at all counts as a failure, so a green run always means every cell was captured. A base cell may be
+ * missing (a story the pull request adds), so base results never fail the job.
+ */
+export function headFailures(head) {
+  if (!head?.length)
+    return [{key: 'every cell', reason: 'no head capture ran'}];
+  return head
+    .filter(r => r.result !== 'captured')
+    .map(r => ({key: r.key, reason: r.reason ?? r.result}));
+}
+
 /** Markdown for the job summary and the artifact. */
+function failureLines(head) {
+  const failed = headFailures(head);
+  if (!failed.length) return [];
+  return [
+    `**${failed.length} head cell${failed.length === 1 ? '' : 's'} failed, so this run fails:**`,
+    '',
+    ...failed.map(f => `- \`${f.key}\`: ${f.reason}`),
+    '',
+  ];
+}
+
 export function renderReport({headSha, baseSha, macos, chrome, head, base}) {
   const rows = head.map(h => {
     const b = base.find(x => x.key === h.key);
@@ -225,6 +555,7 @@ export function renderReport({headSha, baseSha, macos, chrome, head, base}) {
     '|---|---|---|',
     ...rows,
     '',
+    ...failureLines(head),
   ].join('\n');
 }
 
@@ -265,9 +596,14 @@ async function main(argv) {
     };
     const head = read(flag('head'));
     const base = read(flag('base'));
-    const macos = execFileSync('sw_vers', ['-productVersion'], {
-      encoding: 'utf8',
-    }).trim();
+    let macos = 'unknown';
+    try {
+      macos = execFileSync('sw_vers', ['-productVersion'], {
+        encoding: 'utf8',
+      }).trim();
+    } catch {
+      // Not macOS (a test run): the report still records every cell.
+    }
     const report = {
       headSha: process.env.HEAD_SHA,
       baseSha: process.env.BASE_SHA,
@@ -287,8 +623,7 @@ async function main(argv) {
     if (process.env.GITHUB_STEP_SUMMARY)
       fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
     console.log(md);
-    // Every head cell must be captured; a base cell may be missing (a new story).
-    return head.results.every(r => r.result === 'captured') ? 0 : 1;
+    return headFailures(head.results).length ? 1 : 0;
   }
   console.error('usage: chrome-macos-stills.mjs cells|capture|report ...');
   return 2;

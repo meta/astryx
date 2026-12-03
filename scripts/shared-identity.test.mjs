@@ -128,6 +128,13 @@ describe('cross-module identity in module scope (spec:AST-110 FR3)', () => {
     expect(repeated, 'shared slots named twice').toEqual([]);
   });
 
+  it('reads the slot names of every helper kind, Charts included', () => {
+    // The uniqueness check above passes vacuously for a helper it cannot see.
+    const helpers = new Set(sharedSlots().map(slot => slot.helper));
+    expect(helpers).toContain('chartsSlot');
+    expect(helpers).toContain('chartsKey');
+  });
+
   it('gives every allowed entry a reason and every open entry a fix group', () => {
     const baseline = JSON.parse(fs.readFileSync(BASELINE, 'utf8')).entries;
     for (const [key, entry] of Object.entries(baseline)) {
