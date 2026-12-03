@@ -41,6 +41,7 @@ import type {
   PowerSearchOperator,
   PowerSearchValueOnlyMatches,
 } from './types';
+import {makeValueOnlyMatches} from './valueOnlyOptIn';
 
 registerEnglishFallback(english);
 
@@ -515,6 +516,5 @@ export interface ValueOnlyPending {
  * to let operators that set `isValueOnlyMatchAllowed` answer a typed value
  * with no field label.
  */
-export const powerSearchValueOnlyMatches: PowerSearchValueOnlyMatches = {
-  withValueOnlyMatches,
-};
+export const powerSearchValueOnlyMatches: PowerSearchValueOnlyMatches =
+  makeValueOnlyMatches({withValueOnlyMatches});

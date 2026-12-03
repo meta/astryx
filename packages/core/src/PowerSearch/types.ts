@@ -10,7 +10,6 @@
  * - /packages/core/src/PowerSearch/index.ts
  */
 
-import type {withValueOnlyMatches} from './valueOnlyMatches';
 import type {ComponentType, ReactNode} from 'react';
 import type {SearchSource, SearchableItem} from '../Typeahead/types';
 
@@ -365,9 +364,17 @@ export interface PowerSearchConfig {
   readonly valueOnlyMatches?: PowerSearchValueOnlyMatches;
 }
 
-/** PowerSearch's value-only matcher, exported as `powerSearchValueOnlyMatches`. */
+/**
+ * PowerSearch's value-only matcher. Callers import it as
+ * `powerSearchValueOnlyMatches` and pass it only as a config's
+ * `valueOnlyMatches`; its contents are not public.
+ */
 export interface PowerSearchValueOnlyMatches {
-  readonly withValueOnlyMatches: typeof withValueOnlyMatches;
+  /**
+   * A brand that is never present, so the matcher types of the package and a
+   * swizzled copy match.
+   */
+  readonly '@astryxdesign/core/power-search/value-only-matches/v1'?: never;
 }
 
 // =============================================================================

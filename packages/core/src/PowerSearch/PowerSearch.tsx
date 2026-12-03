@@ -77,7 +77,11 @@ import {isFocusDetached} from '../utils/isFocusDetached';
 import {isRenderable} from '../utils/isRenderable';
 import {useInternalConfig} from './useInternalConfig';
 import {usePowerSearchSource} from './usePowerSearchSource';
-import {findDisallowedOptIns, hasValueOnlyOptIn} from './valueOnlyOptIn';
+import {
+  findDisallowedOptIns,
+  hasValueOnlyOptIn,
+  valueOnlyMatcherOf,
+} from './valueOnlyOptIn';
 import {formatDateRange, formatFilterValueForRender} from './formatFilterValue';
 import {NestedEditor, PowerSearchEditPopover} from './PowerSearchEditPopover';
 import {PowerSearchValueEditor} from './PowerSearchValueEditor';
@@ -654,7 +658,7 @@ export function PowerSearch({
     'PowerSearch',
     '`isValueOnlyMatchAllowed` adds no value-only match while the config has no `valueOnlyMatches`. Pass `valueOnlyMatches: powerSearchValueOnlyMatches` in the config.',
     process.env.NODE_ENV !== 'production' &&
-      config.config.valueOnlyMatches == null &&
+      valueOnlyMatcherOf(config.config.valueOnlyMatches) == null &&
       hasValueOnlyOptIn(config),
   );
   const t = useComponentTranslator();

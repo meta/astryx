@@ -21,7 +21,7 @@ import type {InternalConfig} from './useInternalConfig';
 import type {PowerSearchItem, PowerSearchOperator, FilterValue} from './types';
 import {useComponentTranslator} from '../i18n/useComponentTranslator';
 import type {ValueOnlyPending} from './valueOnlyMatches';
-import {hasValueOnlyOptIn} from './valueOnlyOptIn';
+import {hasValueOnlyOptIn, valueOnlyMatcherOf} from './valueOnlyOptIn';
 
 /** How the source answers a value-only query. */
 export interface ValueOnlyOptions {
@@ -48,7 +48,7 @@ export function usePowerSearchSource(
     // The query still waiting on its sources, if any. A newer query, a pick,
     // or the list closing cancels it.
     const pending: ValueOnlyPending = {query: null};
-    const matcher = config.config.valueOnlyMatches;
+    const matcher = valueOnlyMatcherOf(config.config.valueOnlyMatches);
     const hasOptIn = matcher != null && hasValueOnlyOptIn(config);
     const allItems = buildFieldItems(config);
     // Resolver stays inline — `t()` internally memoizes both catalog
