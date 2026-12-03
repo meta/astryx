@@ -69,6 +69,7 @@ import type {BaseProps} from '../BaseProps';
 import type {DialogPurpose} from '../Dialog';
 import type {SpacingStep} from '../utils/types';
 import {isHTMLElement, isNode} from '../utils/nodeType';
+import {subscribeInput} from '../utils/inputStream';
 import {
   colorVars,
   durationVars,
@@ -468,6 +469,14 @@ function StandaloneBottomSheet({
   // effect runs, and its focus falls to the page body. This element shows
   // that the focus was in the sheet.
   const focusedInSheetRef = useRef<Node | null>(null);
+  // While the note is held, focus landing on the page clears it, also after
+  // its element was removed, when the element fires no blur.
+  const stopFocusWatchRef = useRef<(() => void) | null>(null);
+  const forgetFocusInSheet = useCallback(() => {
+    focusedInSheetRef.current = null;
+    stopFocusWatchRef.current?.();
+    stopFocusWatchRef.current = null;
+  }, []);
   // The committed `finalFocusRef`. The stack reads it when it closes the
   // sheet, which can happen in a layout effect.
   const finalFocusRefRef = useCommittedRef(finalFocusRef);
@@ -693,6 +702,7 @@ function StandaloneBottomSheet({
       hasScrim,
     );
     return () => {
+      forgetFocusInSheet();
       // Read before the registry lets go of the sheet beneath. Focus the
       // person had already moved out of the sheet to the page body stays
       // there: the removal did not lose it.
@@ -717,14 +727,20 @@ function StandaloneBottomSheet({
       }
       leave();
     };
-  }, [finalFocusRefRef, hasScrim, shouldPresent, writeScrim]);
+  }, [
+    finalFocusRefRef,
+    forgetFocusInSheet,
+    hasScrim,
+    shouldPresent,
+    writeScrim,
+  ]);
   useLayoutEffect(() => {
     if (!isOpen) {
       // Where focus was when the person closed the sheet. The closing sheet
       // is not inert yet, so focus has not moved.
       const dialog = dialogRef.current;
       const focusedInSheet = focusedInSheetRef.current;
-      focusedInSheetRef.current = null;
+      forgetFocusInSheet();
       if (dialog == null) {
         hadFocusAtCloseRef.current = false;
       } else {
@@ -745,7 +761,7 @@ function StandaloneBottomSheet({
       // eslint-disable-next-line @eslint-react/set-state-in-effect -- settles the close once the registry has answered
       setIsCloseSettled(true);
     }
-  }, [hasScrim, isOpen, shouldPresent]);
+  }, [forgetFocusInSheet, hasScrim, isOpen, shouldPresent]);
 
   // An open modal sheet hosts app-global surfaces (toasts), so they stay
   // visible above it. The latest outlet follows the sheet stack's order, so a
@@ -974,6 +990,19 @@ function StandaloneBottomSheet({
       onCancel={handleCancel}
       onFocusCapture={event => {
         focusedInSheetRef.current = event.target;
+        const view = event.currentTarget.ownerDocument.defaultView;
+        if (stopFocusWatchRef.current == null && view != null) {
+          stopFocusWatchRef.current = subscribeInput(view, 'focusin', page => {
+            const dialog = dialogRef.current;
+            if (
+              dialog != null &&
+              isNode(page.target) &&
+              !dialog.contains(page.target)
+            ) {
+              forgetFocusInSheet();
+            }
+          });
+        }
         const from = event.relatedTarget;
         if (
           isOpenRef.current &&
@@ -992,7 +1021,7 @@ function StandaloneBottomSheet({
         const from = event.target;
         if (to != null) {
           if (focusedInSheetRef.current === from) {
-            focusedInSheetRef.current = null;
+            forgetFocusInSheet();
           }
           return;
         }
@@ -1000,7 +1029,7 @@ function StandaloneBottomSheet({
         // lost focus to a press on the page; a removed element did not.
         queueMicrotask(() => {
           if (from.isConnected && focusedInSheetRef.current === from) {
-            focusedInSheetRef.current = null;
+            forgetFocusInSheet();
           }
         });
       }}

@@ -1046,6 +1046,53 @@ describe('BottomSheet', () => {
       }
     });
 
+    it('leaves focus on the page when the person focused the page after the content left', () => {
+      const opener = document.createElement('button');
+      opener.textContent = 'Open';
+      const pageField = document.createElement('input');
+      document.body.append(opener, pageField);
+      opener.focus();
+      function Harness() {
+        const [isOpen, setIsOpen] = useState(true);
+        const [hasContent, setHasContent] = useState(true);
+        return (
+          <>
+            <button type="button" onClick={() => setIsOpen(false)}>
+              Close from page
+            </button>
+            <BottomSheet
+              isOpen={isOpen}
+              onOpenChange={setIsOpen}
+              hasScrim={false}
+              label="Filters">
+              {hasContent && (
+                <button type="button" onClick={() => setHasContent(false)}>
+                  Remove me
+                </button>
+              )}
+            </BottomSheet>
+          </>
+        );
+      }
+      try {
+        render(<Harness />);
+        const remove = screen.getByRole('button', {name: 'Remove me'});
+        remove.focus();
+        // The content leaves while the sheet stays open; focus falls to the
+        // page body without a blur.
+        fireEvent.click(remove);
+        // The person then focuses a page field, and leaves it for the page.
+        act(() => pageField.focus());
+        act(() => pageField.blur());
+        fireEvent.click(screen.getByRole('button', {name: 'Close from page'}));
+        finishSheetExit();
+        expect(document.activeElement).not.toBe(opener);
+      } finally {
+        opener.remove();
+        pageField.remove();
+      }
+    });
+
     it('always focuses finalFocusRef on close, even when focus had left the sheet', () => {
       const elsewhere = document.createElement('input');
       const target = document.createElement('button');
