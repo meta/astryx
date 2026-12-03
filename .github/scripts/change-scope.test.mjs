@@ -92,6 +92,12 @@ describe('spec-only change scope', () => {
         'scripts/vitest-node-durations.json',
         'scripts/vitest-node-durations.min-node.json',
       ],
+      // The recorded interaction test times: planning data the same way.
+      ['.github/playwright-leg-durations.json'],
+      [
+        '.github/playwright-leg-durations.json',
+        'scripts/vitest-node-durations.json',
+      ],
     ]) {
       const result = classifyChanges(
         files.map(filename => ({filename, status: 'M'})),
@@ -125,12 +131,31 @@ describe('spec-only change scope', () => {
     },
   );
 
-  it('owner-gates architecture records without granting the spec-only fast path', () => {
+  it.each([
+    'packages/core/src/Button/Button.tsx',
+    'docs/specs/AST-030/spec.md',
+    '.github/scripts/playwright-legs.mjs',
+  ])(
+    'runs the recorded interaction test times beside %s as test configuration: the full suite',
+    other => {
+      const result = classifyChanges([
+        {filename: '.github/playwright-leg-durations.json', status: 'M'},
+        {filename: other, status: 'M'},
+      ]);
+      expect(result.timesOnly).toBe(false);
+      expect(result.fullSuite).toBe(true);
+      expect(result.vitestFullSuite).toBe(true);
+    },
+  );
+
+  it('owner-gates architecture records, which take the docs-only lane, not the spec-only fast path', () => {
     const result = classifyChanges([
       {filename: 'docs/architecture/knowledge-contracts.md'},
     ]);
     expect(result.touchesKnowledgeRecords).toBe(true);
     expect(result.specOnly).toBe(false);
+    expect(result.docsOnly).toBe(true);
+    expect(result.specLane).toBe(true);
   });
 
   it('owner-gates normative design assets without granting the spec-only fast path', () => {
@@ -237,19 +262,33 @@ describe('spec-only change scope', () => {
     'packages/core/src/Table/__fixtures__/fake.spec.md',
     'packages/core/src/Table/generated/fake.spec.md',
     'packages/core/src/Table/plugins/fake.generated.spec.md',
-    'docs/architecture/layers.md',
     'docs/templates/knowledge/component-spec.md',
     'docs/templates/knowledge/theme-spec.md',
     'docs/schemas/knowledge/v2.json',
-    'docs/themes/neutral.md',
     'packages/themes/neutral/Theme.spec.md',
+    'docs/architecture/component-import-boundaries.md',
+    '.github/workflows/ci.yml',
+  ])('keeps %s out of the spec-only lane', filename => {
+    const result = classifyChanges([{filename}]);
+    expect(result.specOnly).toBe(false);
+    expect(result.specLane).toBe(false);
+  });
+
+  it.each([
+    'docs/architecture/layers.md',
+    'docs/themes/neutral.md',
     'docs/themes/README.md',
     'docs/README.md',
     'docs/specs/README.md',
-    '.github/workflows/ci.yml',
-  ])('rejects %s', filename => {
-    expect(classifyChanges([{filename}]).specOnly).toBe(false);
-  });
+  ])(
+    'sends %s to the docs-only lane, not the spec-only fast path',
+    filename => {
+      const result = classifyChanges([{filename}]);
+      expect(result.specOnly).toBe(false);
+      expect(result.docsOnly).toBe(true);
+      expect(result.specLane).toBe(true);
+    },
+  );
 
   it.each([
     'docs/themes/neutral.md',
@@ -350,6 +389,116 @@ describe('spec-only change scope', () => {
         status: 'R100',
       },
     ]);
+  });
+});
+
+describe('docs-only changes: no package or docsite code', () => {
+  it('gives a root README change the docs-only lane, not the broad check set', () => {
+    // #13732's file set.
+    const result = classifyChanges([{filename: 'README.md', status: 'M'}]);
+    expect(result.docsOnly).toBe(true);
+    expect(result.specOnly).toBe(false);
+    // One field names CI's spec-only lane for every reader.
+    expect(result.specLane).toBe(true);
+    expect(result.fullSuite).toBe(false);
+    expect(result.vitestFullSuite).toBe(false);
+    expect(result.surfaces).toEqual([SURFACES.DOCS]);
+    expect(result.reason).toBe('no package or docsite code changed');
+  });
+
+  it.each([
+    ['root Markdown', ['CONTRIBUTING.md', 'AGENTS.md', 'SECURITY.md']],
+    ['the license', ['LICENSE']],
+    ['guidance under docs/', ['docs/contributing/pull-requests.md']],
+    ['an architecture record', ['docs/architecture/knowledge-contracts.md']],
+    ['a design asset', ['docs/design/assets/selector/alignment.png']],
+    ['a Changeset alone', ['.changeset/quiet-owls.md']],
+    ['docs beside a spec record', ['README.md', 'docs/specs/AST-030/spec.md']],
+  ])('admits %s', (_, files) => {
+    const result = classifyChanges(files.map(filename => ({filename})));
+    expect(result.docsOnly).toBe(true);
+    expect(result.fullSuite).toBe(false);
+  });
+
+  it.each([
+    [
+      'a knowledge schema',
+      ['README.md', 'docs/schemas/knowledge/record.schema.json'],
+    ],
+    ['a knowledge template', ['docs/templates/knowledge/spec.md']],
+    // Lint's boundary check reads it against the build.
+    [
+      'the component import-boundaries record',
+      ['docs/architecture/component-import-boundaries.md'],
+    ],
+    ['Core source', ['README.md', 'packages/core/src/Button/Button.tsx']],
+    ['docsite source', ['README.md', 'apps/docsite/src/app/page.tsx']],
+    ['a root config file', ['README.md', 'package.json']],
+    // Recorded times beside anything but themselves keep the broad set.
+    [
+      'recorded test times',
+      ['README.md', 'scripts/vitest-node-durations.json'],
+    ],
+    ['a package README', ['packages/cli/README.md']],
+    ['Markdown in a nested folder', ['internal/vibe-tests/README.md']],
+  ])('keeps %s out of the docs-only lane', (_, files) => {
+    expect(classifyChanges(files.map(filename => ({filename}))).docsOnly).toBe(
+      false,
+    );
+  });
+
+  it('keeps spec records alone in the spec-only lane', () => {
+    const result = classifyChanges([{filename: 'docs/specs/AST-030/spec.md'}]);
+    expect(result.specOnly).toBe(true);
+    expect(result.docsOnly).toBe(false);
+    expect(result.specLane).toBe(true);
+  });
+
+  it('narrows a docs change beside package code rather than widening it', () => {
+    const result = classifyChanges([
+      {filename: 'README.md'},
+      {filename: 'packages/cli/clients/cli/commands/help.mjs'},
+    ]);
+    expect(result.docsOnly).toBe(false);
+    expect(result.specLane).toBe(false);
+    expect(result.fullSuite).toBe(false);
+    expect(result.surfaces).toEqual([SURFACES.DOCS, 'runtime:cli']);
+  });
+
+  it('takes a docsite-only change with a document out of the docsite lane, into scoped broad CI', () => {
+    const result = classifyChanges([
+      {filename: 'README.md'},
+      {filename: 'apps/docsite/src/app/page.tsx'},
+    ]);
+    expect(result.docsiteOnly).toBe(false);
+    expect(result.specLane).toBe(false);
+    expect(result.fullSuite).toBe(false);
+  });
+
+  it('puts a docs-only change in the CI spec lane through --github-output, and names it', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'change-scope-'));
+    const out = path.join(dir, 'output');
+    fs.writeFileSync(out, '');
+    const run = spawnSync(
+      process.execPath,
+      [path.join(import.meta.dirname, 'change-scope.cjs'), '--github-output'],
+      {
+        input: 'M\tREADME.md\n',
+        encoding: 'utf8',
+        env: {...process.env, GITHUB_OUTPUT: out},
+      },
+    );
+    expect(run.status, run.stderr).toBe(0);
+    const outputs = Object.fromEntries(
+      fs
+        .readFileSync(out, 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map(line => line.split('=')),
+    );
+    expect(outputs.spec_only).toBe('true');
+    expect(outputs.docs_only).toBe('true');
+    expect(outputs.full_suite).toBe('false');
   });
 });
 
@@ -570,7 +719,7 @@ describe('shared infrastructure only the Vitest module graph reaches (spec:AST-0
     for (const file of [
       'internal/a11y-spec/src/index.ts',
       'internal/test-utils/src/setup.ts',
-      'eslint.config.js',
+      'eslint.config.mjs',
       'package.json',
       'vitest.config.ts',
       '.github/workflows/ci.yml',
@@ -725,7 +874,7 @@ describe('Lab entry files (spec:AST-030 FR26)', () => {
     isLabEntryChange,
     labRouteSlug,
     ROUTES_LOCK,
-    OFFICIAL_PACKAGES,
+    classifyChanges,
   } = require('./change-scope.cjs');
   const names = new Set(['CommentPin']);
   const route = lines => `@@ -556,6 +556,11 @@\n${lines.join('\n')}`;
@@ -740,8 +889,8 @@ describe('Lab entry files (spec:AST-030 FR26)', () => {
     change: {filename: ROUTES_LOCK, status: 'M'},
     patches: {[ROUTES_LOCK]: patch},
   });
-  const entry = ({change, patches}, base = null) =>
-    isLabEntryChange(change, {names, patches, officialPackagesBase: base});
+  const entry = ({change, patches}) =>
+    isLabEntryChange(change, {names, patches});
 
   it('accepts a carried component route', () => {
     expect(entry(routes(route(ownRoute)))).toBe(true);
@@ -843,103 +992,68 @@ describe('Lab entry files (spec:AST-030 FR26)', () => {
     ).toBe(false);
   });
 
-  const base = [
-    '{',
-    '  "packages": [',
-    '    {',
-    '      "package": "@astryxdesign/charts",',
-    '      "contributions": [',
-    '        {',
-    '          "kind": "component",',
-    '          "name": "Chart"',
-    '        }',
-    '      ]',
-    '    },',
-    '    {',
-    '      "package": "@astryxdesign/lab",',
-    '      "contributions": [',
-    '        {',
-    '          "kind": "component",',
-    '          "name": "ChartArea"',
-    '        }',
-    '      ]',
-    '    }',
-    '  ]',
-    '}',
-  ].join('\n');
-  const discovery = (added, at = 15) => ({
-    change: {filename: OFFICIAL_PACKAGES, status: 'M'},
-    patches: {
-      [OFFICIAL_PACKAGES]: `@@ -${at},2 +${at},${2 + added.length} @@\n${added.join('\n')}`,
-    },
-  });
-  const ownEntry = [
+  // The CLI derives its official package list when it is packed, so a Lab
+  // component no longer edits it. A branch cut while the list was committed
+  // may still carry an edit to it.
+  const OLD_OFFICIAL_LIST =
+    'packages/cli/assets/discover/official-packages.json';
+  const oldListEdit = [
     '+        {',
     '+          "kind": "component",',
     '+          "name": "CommentPin"',
     '+        },',
   ];
+  const component = [
+    'packages/lab/src/CommentPin/CommentPin.tsx',
+    'packages/lab/src/CommentPin/CommentPin.doc.mjs',
+  ];
 
-  it("accepts a carried component's entry inside Lab's part of the base", () => {
-    expect(entry(discovery(ownEntry), base)).toBe(true);
-  });
-
-  it('refuses an entry for a component the change does not carry', () => {
+  it('counts no edit to the old official list as a Lab entry', () => {
     expect(
-      entry(
-        discovery(ownEntry.map(line => line.replace('CommentPin', 'Drawer'))),
-        base,
-      ),
+      entry({
+        change: {filename: OLD_OFFICIAL_LIST, status: 'M'},
+        patches: {
+          [OLD_OFFICIAL_LIST]: `@@ -15,2 +15,6 @@\n${oldListEdit.join('\n')}`,
+        },
+      }),
     ).toBe(false);
   });
 
-  it("refuses an edit in the package that follows Lab's part of the base", () => {
-    const baseWithNext = base.replace(
-      '    }\n  ]\n}',
-      [
-        '    },',
-        '    {',
-        '      "package": "@astryxdesign/richtext",',
-        '      "contributions": [',
-        '        {',
-        '          "kind": "component",',
-        '          "name": "RichText"',
-        '        }',
-        '      ]',
-        '    }',
-        '  ]',
-        '}',
-      ].join('\n'),
-    );
-    expect(baseWithNext.split('\n')[21]).toContain('@astryxdesign/richtext');
-    // Inside Lab's part: accepted; inside the next package's part: refused.
-    expect(entry(discovery(ownEntry), baseWithNext)).toBe(true);
-    expect(entry(discovery(ownEntry, 25), baseWithNext)).toBe(false);
-    // A hunk that starts in Lab's last lines but runs into the next package.
-    const crossing = {
-      change: {filename: OFFICIAL_PACKAGES, status: 'M'},
-      patches: {
-        [OFFICIAL_PACKAGES]: `@@ -19,4 +19,8 @@\n${ownEntry.join('\n')}`,
-      },
-    };
-    expect(entry(crossing, baseWithNext)).toBe(false);
-  });
-
-  it("refuses the discovery list when the base's copy is missing", () => {
-    expect(entry(discovery(ownEntry), null)).toBe(false);
-  });
-
-  it('refuses a line that is not a component entry', () => {
+  it('keeps a new Lab component with its route Lab-only, with no CLI file', () => {
+    const changes = [
+      ...component.map(filename => ({filename, status: 'A'})),
+      {filename: ROUTES_LOCK, status: 'M'},
+    ];
     expect(
-      entry(
-        discovery(ownEntry.map(line => line.replace('"component"', '"hook"'))),
-        base,
-      ),
+      classifyChanges(changes, {
+        patches: {[ROUTES_LOCK]: route(ownRoute)},
+      }).labOnly,
+    ).toBe(true);
+  });
+
+  it('runs full CI for a branch that still edits the old official list', () => {
+    const changes = [
+      ...component.map(filename => ({filename, status: 'A'})),
+      {filename: ROUTES_LOCK, status: 'M'},
+      {filename: OLD_OFFICIAL_LIST, status: 'M'},
+    ];
+    expect(
+      classifyChanges(changes, {
+        patches: {
+          [ROUTES_LOCK]: route(ownRoute),
+          [OLD_OFFICIAL_LIST]: `@@ -15,2 +15,6 @@\n${oldListEdit.join('\n')}`,
+        },
+      }).labOnly,
     ).toBe(false);
   });
 
-  it("refuses an edit outside Lab's part of the base", () => {
-    expect(entry(discovery(ownEntry, 6), base)).toBe(false);
+  it('runs full CI for a CLI change beside a new Lab component', () => {
+    expect(
+      classifyChanges([
+        ...component.map(filename => ({filename, status: 'A'})),
+        {filename: 'packages/cli/api/discover/_adapter.mjs', status: 'M'},
+      ]).labOnly,
+    ).toBe(false);
   });
 
   it('derives the same route slug as the registry for every Lab folder', async () => {

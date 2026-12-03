@@ -3,6 +3,7 @@
 import type {Meta, StoryObj} from '@storybook/react';
 import {expect, waitFor} from 'storybook/test';
 import {useState} from 'react';
+import {Badge} from '@astryxdesign/core/Badge';
 import {Button} from '@astryxdesign/core/Button';
 import {FormLayout} from '@astryxdesign/core/FormLayout';
 import {InputGroup, InputGroupText} from '@astryxdesign/core/InputGroup';
@@ -1817,4 +1818,58 @@ export const InsideFocusableContainer: Story = {
 export const InsideTabStopContainer: Story = {
   tags: ['!autodocs'],
   render: () => <SelectorInContainer tabIndex={0} />,
+};
+
+/**
+ * Custom options drawn with SelectorOption: stacked with end content, and
+ * inline outside an InputGroup.
+ */
+export const OptionLayouts: Story = {
+  tags: ['!autodocs'],
+  render: () => {
+    const people = [
+      {value: 'alice', label: 'Alice Johnson', role: 'Owner', count: '3'},
+      {value: 'bob', label: 'Bob Smith', role: 'Editor', count: '12'},
+    ];
+    const [stacked, setStacked] = useState<string | undefined>('alice');
+    const [inline, setInline] = useState<string | undefined>('alice');
+    return (
+      <VStack gap={4}>
+        <Selector
+          label="Stacked, with end content"
+          options={people}
+          value={stacked}
+          onChange={setStacked}
+          renderOption={option => {
+            const person = people.find(item => item.value === option.value);
+            return (
+              <SelectorOption
+                icon={UserIcon}
+                label={person?.label ?? option.value}
+                description={person?.role}
+                endContent={<Badge label={person?.count ?? ''} />}
+              />
+            );
+          }}
+        />
+        <Selector
+          label="Inline"
+          options={people}
+          value={inline}
+          onChange={setInline}
+          renderOption={option => {
+            const person = people.find(item => item.value === option.value);
+            return (
+              <SelectorOption
+                icon={UserIcon}
+                label={person?.label ?? option.value}
+                description={person?.role}
+                layout="inline"
+              />
+            );
+          }}
+        />
+      </VStack>
+    );
+  },
 };

@@ -8,25 +8,32 @@ import {
   band,
   errorBar,
   referenceLine,
+  trendLine,
+  dot,
   ChartGrid,
   ChartAxis,
 } from '@astryxdesign/charts';
+import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 import {
   apiErrorRateData,
   conversionTestData,
   cpuUtilizationData,
+  dailyVisitorsWithGapData,
   latencyByConcurrencyData,
+  pageWeightLoadTimeData,
   salesData,
   signupForecastData,
 } from './_data';
 
 /**
  * Annotations mark values on a chart: targets, ranges, events, uncertainty.
- * Build them with `referenceLine()`, `band()` and `errorBar()`, the same
- * factories you pass in `series`. They get no legend entry and no tooltip row.
+ * Build them with `referenceLine()`, `band()`, `errorBar()` and
+ * `trendLine()`, the same factories you pass in `series`. They get no legend
+ * entry and no tooltip row.
  *
- * `referenceLine({x})` takes a numeric `x`. It draws only on a numeric x axis;
- * on a categorical x axis it draws nothing.
+ * `referenceLine({x})` takes a number on a numeric x axis, or a category name
+ * on a categorical x axis. A number on a categorical axis, or a name on a
+ * numeric axis, draws nothing.
  */
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Annotations',
@@ -55,7 +62,7 @@ export const ReferenceLine: StoryObj = {
       title="API error rate"
       subtitle="Percent of requests that failed, by hour of day"
       series={[
-        bar('errorRate', {color: '#3b82f6', label: 'Error rate'}),
+        bar('errorRate', {label: 'Error rate'}),
         referenceLine({y: 1, label: 'SLO 1%', color: '#ef4444'}),
       ]}
       grid={<ChartGrid />}
@@ -86,7 +93,7 @@ export const ReferenceRange: StoryObj = {
           color: '#22c55e',
           bandOpacity: 0.12,
         }),
-        line('cpu', {color: '#3b82f6', label: 'CPU'}),
+        line('cpu', {label: 'CPU'}),
       ]}
       grid={<ChartGrid />}
       axes={axes}
@@ -109,11 +116,44 @@ export const VerticalReferenceLine: StoryObj = {
       subtitle="95th-percentile response time (ms) by concurrent users"
       series={[
         line('p95LatencyMs', {
-          color: '#3b82f6',
           dots: true,
           label: 'p95 latency',
         }),
         referenceLine({x: 800, label: 'Capacity', color: '#6b1efd'}),
+      ]}
+      grid={<ChartGrid />}
+      axes={axes}
+      height={300}
+    />
+  ),
+};
+
+/**
+ * A vertical reference range (`x` + `x2`) shades a window on the x axis, here
+ * a two-day tracking outage. On a categorical axis, `x` and `x2` name
+ * categories, and the range covers both days whole. The shading tells the
+ * reader why the line has a gap: visitor counts for those days are
+ * unavailable. Check: the shading starts halfway between Jun 9 and Jun 10 and
+ * ends halfway between Jun 11 and Jun 12, and the line has no points inside
+ * it.
+ */
+export const VerticalReferenceRange: StoryObj = {
+  name: 'Vertical reference range',
+  parameters: {controls: {disable: true}},
+  render: () => (
+    <Chart
+      data={dailyVisitorsWithGapData}
+      xKey="day"
+      title="Daily website visitors"
+      subtitle="Unique visitors per day, Jun 2–15. Shaded: tracking outage, Jun 10–11; visitor counts unavailable"
+      series={[
+        referenceLine({
+          x: 'Jun 10',
+          x2: 'Jun 11',
+          label: 'Tracking outage',
+          color: 'var(--color-text-secondary)',
+        }),
+        line('visitors', {dots: true, label: 'Visitors'}),
       ]}
       grid={<ChartGrid />}
       axes={axes}
@@ -129,34 +169,46 @@ export const VerticalReferenceLine: StoryObj = {
  * the inner band stays inside the outer band.
  */
 export const ConfidenceBand: StoryObj = {
-  render: () => (
-    <Chart
-      data={signupForecastData}
-      xKey="week"
-      title="Weekly signups"
-      subtitle="Signups per week. Weeks 1–8 actual; weeks 9–20 forecast with 80% and 95% intervals"
-      series={[
-        band({
-          upper: 'upper95',
-          lower: 'lower95',
-          color: '#f59e0b',
-          opacity: 0.12,
-        }),
-        band({
-          upper: 'upper80',
-          lower: 'lower80',
-          color: '#f59e0b',
-          opacity: 0.22,
-        }),
-        line('actual', {color: '#3b82f6', strokeWidth: 2, label: 'Actual'}),
-        line('forecast', {color: '#f59e0b', strokeWidth: 2, label: 'Forecast'}),
-      ]}
-      legend
-      grid={<ChartGrid />}
-      axes={axes}
-      height={320}
-    />
-  ),
+  render: () => {
+    // The forecast line and its interval bands share one token.
+    const forecastColor = dataVars['--color-data-categorical-orange'];
+    return (
+      <Chart
+        data={signupForecastData}
+        xKey="week"
+        title="Weekly signups"
+        subtitle="Signups per week. Weeks 1–8 actual; weeks 9–20 forecast with 80% and 95% intervals"
+        series={[
+          band({
+            upper: 'upper95',
+            lower: 'lower95',
+            color: forecastColor,
+            opacity: 0.12,
+          }),
+          band({
+            upper: 'upper80',
+            lower: 'lower80',
+            color: forecastColor,
+            opacity: 0.22,
+          }),
+          line('actual', {
+            color: dataVars['--color-data-categorical-blue'],
+            strokeWidth: 2,
+            label: 'Actual',
+          }),
+          line('forecast', {
+            color: forecastColor,
+            strokeWidth: 2,
+            label: 'Forecast',
+          }),
+        ]}
+        legend
+        grid={<ChartGrid />}
+        axes={axes}
+        height={320}
+      />
+    );
+  },
 };
 
 /**
@@ -173,8 +225,8 @@ export const ErrorBars: StoryObj = {
       title="Checkout conversion by variant"
       subtitle="Percent of sessions that converted, with 95% confidence intervals"
       series={[
-        bar('conversionRate', {color: '#3b82f6', label: 'Conversion rate'}),
-        errorBar({high: 'ciHigh', low: 'ciLow', color: '#1e3a5f'}),
+        bar('conversionRate', {label: 'Conversion rate'}),
+        errorBar({high: 'ciHigh', low: 'ciLow'}),
       ]}
       grid={<ChartGrid />}
       axes={axes}
@@ -183,9 +235,65 @@ export const ErrorBars: StoryObj = {
   ),
 };
 
+// A least-squares fit of load time on page weight, computed here: the chart
+// draws the values it is given and computes no fit itself.
+const trendData = (() => {
+  const rows = [...pageWeightLoadTimeData].sort(
+    (a, b) => a.pageWeightKb - b.pageWeightKb,
+  );
+  const meanX = rows.reduce((s, d) => s + d.pageWeightKb, 0) / rows.length;
+  const meanY = rows.reduce((s, d) => s + d.loadTimeMs, 0) / rows.length;
+  let sxy = 0;
+  let sxx = 0;
+  for (const d of rows) {
+    sxy += (d.pageWeightKb - meanX) * (d.loadTimeMs - meanY);
+    sxx += (d.pageWeightKb - meanX) ** 2;
+  }
+  const slope = sxy / sxx;
+  return {
+    msPer100Kb: Math.round(slope * 100),
+    rows: rows.map(d => ({
+      ...d,
+      trendMs: meanY + slope * (d.pageWeightKb - meanX),
+    })),
+  };
+})();
+
+/**
+ * A trend line draws a value for every x that you compute, here a straight
+ * least-squares fit, as a dashed annotation. It adds no legend item, tooltip
+ * row or table column. The subtitle, which is the chart's accessible
+ * description, states what it shows, rounded. The line joins rows in data
+ * order, so sort scatter rows by x. Unlike a `line()`, it also joins across
+ * rows with no value; draw two trend lines where a gap matters.
+ * Check: one straight dashed line runs through the dots from the lightest to
+ * the heaviest page, labelled "Trend" at its right end, and the tooltip on a
+ * dot has no trend row.
+ */
+export const TrendLine: StoryObj = {
+  render: () => (
+    <Chart
+      data={trendData.rows}
+      xKey="pageWeightKb"
+      title="Page load time by page weight"
+      subtitle={`Load time (ms) against page weight (KB), 60 pages. The dashed trend line shows load time rising about ${trendData.msPer100Kb} ms per 100 KB.`}
+      series={[
+        dot('loadTimeMs', {radius: 4, opacity: 0.7, label: 'Load time'}),
+        trendLine('trendMs', {label: 'Trend'}),
+      ]}
+      tooltip
+      grid={<ChartGrid horizontal vertical />}
+      axes={axes}
+      height={360}
+    />
+  ),
+};
+
 /** Many marks at once: bars, reference range, confidence band, reference line, line, error bars. */
 export const Layering: StoryObj = {
   render: () => {
+    // The running average and its band share one token.
+    const averageColor = dataVars['--color-data-categorical-orange'];
     const data = salesData.map((d, i, arr) => {
       const avg =
         arr.slice(0, i + 1).reduce((s, v) => s + v.sales, 0) / (i + 1);
@@ -202,17 +310,24 @@ export const Layering: StoryObj = {
         xKey="month"
         title="Kitchen sink"
         series={[
-          bar('sales', {color: '#3b82f6', label: 'Sales'}),
+          bar('sales', {
+            color: dataVars['--color-data-categorical-blue'],
+            label: 'Sales',
+          }),
           referenceLine({y: 40, y2: 60, color: '#22c55e', bandOpacity: 0.08}),
           band({
             upper: 'upper',
             lower: 'lower',
-            color: '#f59e0b',
+            color: averageColor,
             opacity: 0.15,
           }),
           referenceLine({y: 50, label: 'Target', color: '#ef4444'}),
-          line('runAvg', {color: '#f59e0b', strokeWidth: 2, label: 'Run avg'}),
-          errorBar({high: 'errorHigh', low: 'errorLow', color: '#1e3a5f'}),
+          line('runAvg', {
+            color: averageColor,
+            strokeWidth: 2,
+            label: 'Run avg',
+          }),
+          errorBar({high: 'errorHigh', low: 'errorLow'}),
         ]}
         grid={<ChartGrid />}
         axes={axes}

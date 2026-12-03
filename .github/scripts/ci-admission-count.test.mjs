@@ -37,8 +37,12 @@ afterAll(() => {
 describe("a pull request's peak", () => {
   it("is ci.yml's pull-request peak plus the jobs its labels add", () => {
     const base = pullRequestPeak(workflow, []);
-    expect(workflow).toContain(
-      `peak: \${{ github.event_name == 'workflow_dispatch' && 47 || ${base} }}`,
+    // The release-check's own peak (the number before `||`) is checked in
+    // ci-admission.test.mjs against the jobs a release-check holds at once.
+    expect(workflow).toMatch(
+      new RegExp(
+        `peak: \\$\\{\\{ github\\.event_name == 'workflow_dispatch' && \\d+ \\|\\| ${base} \\}\\}`,
+      ),
     );
     const legs = JSON.parse(/label-legs: '([^']*)'/.exec(workflow)[1]);
     expect(pullRequestPeak(workflow, ['ci:run-visual'])).toBe(
@@ -138,9 +142,10 @@ describe('the count command', () => {
       // Two run listings, one CI run's jobs and the pull request's labels.
       calls: 4,
     });
-    // Reservations that fill CI leave no room.
+    // Reservations that fill CI leave no room: 20 + 18 + 90 is over the
+    // ceiling before the peak.
     const full = JSON.parse(
-      run(['--repo', 'o/r', '--pr', '7', '--reserved', '60']).stdout,
+      run(['--repo', 'o/r', '--pr', '7', '--reserved', '90']).stdout,
     );
     expect(full.fits).toBe(false);
     // `--peak` sets the peak instead of the pull request's labels.

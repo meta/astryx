@@ -96,11 +96,18 @@ import {
   isLayerFocusStranded,
   prepareFocusRepairOnRemoval,
   restoreLayerFocus,
+  revealReturnTarget,
   trackLayerFocus,
   type LayerFocusRecord,
 } from '../utils/focusReturn';
 import {ModalAnnounceProvider} from '../hooks/ModalAnnounceProvider';
-import {isHTMLElement} from '../utils/nodeType';
+import {isHTMLElement, isNode} from '../utils/nodeType';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+import {
+  reducesMotion,
+  themeReducesMotion,
+  watchReduceMotionSetting,
+} from '../privateAttributes/reducedMotion.stylex';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
 
@@ -109,6 +116,7 @@ import {useMergedRefs} from '../hooks/useMergedRefs';
 declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
 type PointerHandler = (event: React.PointerEvent<HTMLDialogElement>) => void;
+
 /**
  * Calculate a directional translate offset for dialog entry animation.
  * Returns a normalized vector from the trigger element toward the viewport
@@ -254,8 +262,9 @@ const styles = stylex.create({
     // reduced-motion cross-fade, 200 ms on easeInOut whatever the theme's
     // duration (design:reduced-motion DR2, DR4). Moves to
     // reducedMotionFadeConsts once that is on main.
+    // A theme that reduces motion for everyone shows the dialog at once.
     animationDuration: {
-      default: durationVars['--duration-medium-max'],
+      default: `calc(${durationVars['--duration-medium-max']} * ${reducedMotionTransform.factor})`,
       '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '200ms',
     },
     animationTimingFunction: {
@@ -698,6 +707,10 @@ export function Dialog({
   // survives the replay. It starts false, so a dialog first mounted open still
   // captures.
   const wasOpenRef = useRef(false);
+  // A field with `autoFocus` takes focus while React commits it, before the
+  // layout effect below runs. The focus event it fires names the element that
+  // lost focus, which is the opener.
+  const autoFocusOpenerRef = useRef<Element | null>(null);
   useLayoutEffect(() => {
     const isOpenNow = !isInline && isOpen;
     if (isOpenNow && !wasOpenRef.current) {
@@ -709,7 +722,13 @@ export function Dialog({
       // opens such a dialog leaves focus in the page.
       const dialogDocument = dialogRef.current?.ownerDocument ?? document;
       const doc = dialogDocument.hasFocus() ? dialogDocument : document;
-      triggerElementRef.current = doc.activeElement as HTMLElement | null;
+      const focused = doc.activeElement as HTMLElement | null;
+      const movedIn =
+        focused != null && dialogRef.current?.contains(focused) === true;
+      triggerElementRef.current =
+        movedIn && isHTMLElement(autoFocusOpenerRef.current)
+          ? autoFocusOpenerRef.current
+          : focused;
       if (focusRecordRef.current != null) {
         cancelLayerFocus(focusRecordRef.current);
       }
@@ -720,16 +739,68 @@ export function Dialog({
         doc,
         isFocusMovedInOnOpen: true,
         // The ring follows the last input in the opener's own document.
-        focus: element =>
-          focusForLastInputTemporarily(element, {preventScroll: true}),
+        focus: element => {
+          focusForLastInputTemporarily(element, {preventScroll: true});
+          revealReturnTarget(element);
+        },
       });
     }
+    autoFocusOpenerRef.current = null;
     wasOpenRef.current = isOpenNow;
   }, [isOpen, isInline]);
 
   // Derive dismissal behavior from purpose
   const allowEscape = purpose !== 'required';
   const allowBackdropClick = purpose === 'info';
+
+  // A full-screen entrance fades in place, and a settled open does not
+  // animate. The other entrances travel in from the opener's side, under full
+  // motion only.
+  const variantTravels = !isFullscreen && !opensSettled;
+
+  // Syncs the entrance offset in the dialog's style with the opener's
+  // position, before the frame paints. It runs before the Effect below opens
+  // the dialog, and again when an open dialog's variant starts to travel,
+  // which replays its entrance. The layout effect above captured the trigger
+  // before any descendant effect could move focus. Only the travelling
+  // keyframes use the offset, so an entrance that does not travel skips the
+  // read, which can force layout.
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (isInline || !isOpen || dialog == null) {
+      return;
+    }
+    if (!dialog.open) {
+      dialog.style.setProperty('--dialog-dir-x', '0px');
+      dialog.style.setProperty('--dialog-dir-y', '16px');
+    }
+    if (!variantTravels) {
+      return;
+    }
+    const trigger = triggerElementRef.current;
+    const aimAtOpener = () => {
+      if (trigger && trigger !== trigger.ownerDocument.body) {
+        const dir = getDialogDirection(trigger);
+        dialog.style.setProperty('--dialog-dir-x', `${dir.x}px`);
+        dialog.style.setProperty('--dialog-dir-y', `${dir.y}px`);
+      }
+    };
+    if (!reducesMotion(dialog)) {
+      aimAtOpener();
+      return;
+    }
+    // Under reduced motion, from the setting or a theme, the entrance does
+    // not travel. If the setting ends while the dialog is open and no theme's
+    // mark holds, the entrance replays and travels. A theme's mark is not watched.
+    if (themeReducesMotion(dialog)) {
+      return;
+    }
+    return watchReduceMotionSetting(dialog.ownerDocument.defaultView, isOn => {
+      if (!isOn && !themeReducesMotion(dialog)) {
+        aimAtOpener();
+      }
+    });
+  }, [isOpen, isInline, variantTravels]);
 
   // Syncs the native dialog with `isOpen` through `showModal()` and `close()`.
   // An inline dialog is not in the top layer, so it skips this.
@@ -743,19 +814,6 @@ export function Dialog({
     }
 
     if (isOpen) {
-      // Set directional CSS custom properties before opening. The trigger was
-      // captured by the layout effect above, before any descendant effect
-      // could move focus.
-      const trigger = triggerElementRef.current;
-      if (trigger && trigger !== trigger.ownerDocument.body) {
-        const dir = getDialogDirection(trigger);
-        dialog.style.setProperty('--dialog-dir-x', `${dir.x}px`);
-        dialog.style.setProperty('--dialog-dir-y', `${dir.y}px`);
-      } else {
-        dialog.style.setProperty('--dialog-dir-x', '0px');
-        dialog.style.setProperty('--dialog-dir-y', '16px');
-      }
-
       if (!dialog.open) {
         dialog.showModal();
         // React's autoFocus calls .focus() during commit, before showModal()
@@ -1032,6 +1090,20 @@ export function Dialog({
     <dialog
       ref={mergedDialogRef}
       {...safeProps}
+      onFocusCapture={(event: React.FocusEvent<HTMLDialogElement>) => {
+        const from = event.relatedTarget;
+        if (
+          isOpen &&
+          !wasOpenRef.current &&
+          autoFocusOpenerRef.current == null &&
+          !(isNode(from) && event.currentTarget.contains(from))
+        ) {
+          autoFocusOpenerRef.current = from;
+        }
+        (
+          safeProps as {onFocusCapture?: React.FocusEventHandler}
+        ).onFocusCapture?.(event);
+      }}
       {...mergeProps(
         themeProps('dialog', {variant}),
         focusOutlineProps.focusVisible(

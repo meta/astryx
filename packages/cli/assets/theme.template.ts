@@ -152,8 +152,9 @@ export const myTheme = defineTheme({
 
   /**
    * Or take the color tokens from a few seeds: `themePalette()` from
-   * `@astryxdesign/core/palette` maps them as the theme editor maps its color
-   * settings, and explicit `tokens` still win, token by token. Name the
+   * `@astryxdesign/core/palette` maps them to the color tokens for surfaces,
+   * text, borders, icons, the accent and the status colors, and explicit
+   * `tokens` still win, token by token. Name the
    * recipe: a palette with none runs the first one, `astryx-oklch-v1`.
    */
   // palette: themePalette({accent: '#0064E0', recipe: 'astryx-oklch-v2'}),

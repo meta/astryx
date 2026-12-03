@@ -13,7 +13,13 @@
  * @position Internal parts of a comment row in the Comments family
  */
 
-import {useCallback, useRef, useState, type ReactNode} from 'react';
+import {
+  useCallback,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefCallback,
+} from 'react';
 import {flushSync} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
 import {Button} from '@astryxdesign/core/Button';
@@ -57,7 +63,12 @@ const styles = stylex.create({
 export type CommentActionId = 'resolve' | 'reopen' | 'react' | 'reply' | 'link';
 
 /** Mark as resolved on an open thread, Reopen on a resolved one. */
-export type ResolveAction = {kind: 'resolve' | 'reopen'; onClick: () => void};
+export type ResolveAction = {
+  kind: 'resolve' | 'reopen';
+  onClick: () => void;
+  /** Carries focus to the control that replaces a pressed one. */
+  controlRef?: RefCallback<HTMLElement>;
+};
 
 /** One of a comment's action buttons, as it shows. OverflowList renders a
  *  hidden copy of every item to measure it; only the copy in the visible list
@@ -201,18 +212,21 @@ function ReactionPicker({
 
 const NO_COLLAPSED_ACTIONS: ReadonlySet<CommentActionId> = new Set();
 
-// OverflowList counts each element in its measuring row as an item, but an
-// IconButton with a tooltip renders more than one there, so the row read as
-// fitting and never collapsed. One HStack per action keeps the count right.
-// Its `data-comment-action` names the item for changeOverflow and stays off
-// the DOM, where the button itself carries it.
-function CommentActionSlot({
-  children,
-}: {
-  readonly 'data-comment-action': CommentActionId;
-  readonly children: ReactNode;
-}) {
-  return <HStack align="center">{children}</HStack>;
+const COMMENT_ACTION_IDS: readonly CommentActionId[] = [
+  'resolve',
+  'reopen',
+  'react',
+  'reply',
+  'link',
+];
+
+/**
+ * The action an overflow item is: each item is keyed by its action id, and
+ * `Children.toArray` prefixes that key.
+ */
+function commentActionOf(item: OverflowItem): CommentActionId | null {
+  const key = String(item.child.key ?? '');
+  return COMMENT_ACTION_IDS.find(action => key.endsWith(`$${action}`)) ?? null;
 }
 
 /**
@@ -307,9 +321,7 @@ export function CommentActions({
     setCollapsed(
       new Set(
         items.flatMap(item => {
-          const action = (
-            item.child.props as {'data-comment-action'?: CommentActionId}
-          )['data-comment-action'];
+          const action = commentActionOf(item);
           return action == null ? [] : [action];
         }),
       ),
@@ -398,85 +410,82 @@ export function CommentActions({
         data-comment-actions-list="true">
         {/* First, so it is the last to collapse. */}
         {resolveAction?.kind === 'resolve' ? (
-          <CommentActionSlot key="resolve" data-comment-action="resolve">
-            <IconButton
-              label={resolveLabel}
-              tooltip={resolveLabel}
-              variant="ghost"
-              size="sm"
-              data-comment-action="resolve"
-              icon={<CommentIcon name="resolve" />}
-              isDisabled={isBusy}
-              onClick={resolveAction.onClick}
-            />
-          </CommentActionSlot>
+          <IconButton
+            key="resolve"
+            ref={resolveAction.controlRef}
+            label={resolveLabel}
+            tooltip={resolveLabel}
+            variant="ghost"
+            size="sm"
+            data-comment-action="resolve"
+            icon={<CommentIcon name="resolve" />}
+            isDisabled={isBusy}
+            onClick={resolveAction.onClick}
+          />
         ) : resolveAction?.kind === 'reopen' ? (
-          <CommentActionSlot key="reopen" data-comment-action="reopen">
-            <Button
-              label={reopenLabel}
-              variant="ghost"
-              size="sm"
-              data-comment-action="reopen"
-              isDisabled={isBusy}
-              onClick={resolveAction.onClick}
-            />
-          </CommentActionSlot>
+          <Button
+            key="reopen"
+            ref={resolveAction.controlRef}
+            label={reopenLabel}
+            variant="ghost"
+            size="sm"
+            data-comment-action="reopen"
+            isDisabled={isBusy}
+            onClick={resolveAction.onClick}
+          />
         ) : null}
         {canReact ? (
-          <CommentActionSlot key="react" data-comment-action="react">
-            <IconButton
-              label={addReactionLabel}
-              // The Popover returns focus to this button while it hides, and
-              // a tooltip shown then collides with it, so the tooltip rests
-              // while the picker is open.
-              tooltip={isPickerOpen ? undefined : addReactionLabel}
-              variant="ghost"
-              size="sm"
-              data-comment-action="react"
-              aria-haspopup="dialog"
-              aria-expanded={isPickerOpen}
-              icon={<CommentIcon name="addReaction" />}
-              isDisabled={isBusy}
-              onClick={() => changePicker(!isPickerOpen)}
-            />
-          </CommentActionSlot>
+          <IconButton
+            key="react"
+            label={addReactionLabel}
+            // The Popover returns focus to this button while it hides, and
+            // a tooltip shown then collides with it, so the tooltip rests
+            // while the picker is open.
+            tooltip={isPickerOpen ? undefined : addReactionLabel}
+            variant="ghost"
+            size="sm"
+            data-comment-action="react"
+            aria-haspopup="dialog"
+            aria-expanded={isPickerOpen}
+            icon={<CommentIcon name="addReaction" />}
+            isDisabled={isBusy}
+            onClick={() => changePicker(!isPickerOpen)}
+          />
         ) : null}
         {canReply ? (
-          <CommentActionSlot key="reply" data-comment-action="reply">
-            <IconButton
-              label={replyLabel}
-              tooltip={replyLabel}
-              variant="ghost"
-              size="sm"
-              data-comment-action="reply"
-              icon={<CommentIcon name="reply" />}
-              isDisabled={isBusy}
-              onClick={onReply}
-            />
-          </CommentActionSlot>
+          <IconButton
+            key="reply"
+            label={replyLabel}
+            tooltip={replyLabel}
+            variant="ghost"
+            size="sm"
+            data-comment-action="reply"
+            icon={<CommentIcon name="reply" />}
+            isDisabled={isBusy}
+            onClick={onReply}
+          />
         ) : null}
         {canCopyLink && !isLinkInMenu ? (
-          <CommentActionSlot key="link" data-comment-action="link">
-            <Tooltip
-              content={linkLabel}
-              // A press hides a hover tooltip. This one stays open while the
-              // link reads as copied or failed, so the press visibly did
-              // something.
-              isOpen={isLinkCopied || isLinkCopyFailed || isLinkTooltipOpen}
-              onOpenChange={setIsLinkTooltipOpen}>
-              <IconButton
-                label={linkLabel}
-                variant="ghost"
-                size="sm"
-                data-comment-action="link"
-                data-link-copied={
-                  isLinkCopied && !isLinkCopyFailed ? 'true' : undefined
-                }
-                icon={linkIcon}
-                onClick={() => void copyCommentLink()}
-              />
-            </Tooltip>
-          </CommentActionSlot>
+          <Tooltip
+            key="link"
+            content={linkLabel}
+            // A press hides a hover tooltip. This one stays open while the
+            // link reads as copied or failed, so the press visibly did
+            // something.
+            isOpen={isLinkCopied || isLinkCopyFailed || isLinkTooltipOpen}
+            onOpenChange={setIsLinkTooltipOpen}>
+            <IconButton
+              label={linkLabel}
+              variant="ghost"
+              size="sm"
+              data-comment-action="link"
+              data-link-copied={
+                isLinkCopied && !isLinkCopyFailed ? 'true' : undefined
+              }
+              icon={linkIcon}
+              onClick={() => void copyCommentLink()}
+            />
+          </Tooltip>
         ) : null}
       </OverflowList>
       {additionalActions}

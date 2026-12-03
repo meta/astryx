@@ -79,15 +79,15 @@ const h = {hidden: true} as const;
 
 // jsdom's Range does not implement getBoundingClientRect, which Lexical
 // calls (via scroll-into-view) whenever it reconciles a selection while the
-// editor is focused. Guarded stub shared by every describe that focuses the
-// editor (Tab escape, imperative ref toggles).
-function stubRangeRects() {
-  beforeAll(() => {
-    if (typeof Range.prototype.getBoundingClientRect !== 'function') {
-      Range.prototype.getBoundingClientRect = () => new DOMRect();
-    }
-  });
-}
+// editor is focused. Many cases focus the editor, some only through a
+// dialog that returns focus on close, so the stub covers the whole file.
+// The file's jsdom environment ends with the file, so the stub does not
+// leak.
+beforeAll(() => {
+  if (typeof Range.prototype.getBoundingClientRect !== 'function') {
+    Range.prototype.getBoundingClientRect = () => new DOMRect();
+  }
+});
 
 // Small plugin that captures the editor instance so tests can drive real
 // Lexical updates (jsdom does not implement contenteditable editing).
@@ -364,7 +364,8 @@ describe('RichTextEditor', () => {
   it('renders a labelled editable textbox', () => {
     render(<RichTextEditor label="Notes" />);
     const textbox = screen.getByRole('textbox', {name: 'Notes'});
-    const label = screen.getByText('Notes');
+    // The label text sits in a direction span inside the label element.
+    const label = screen.getByText('Notes').parentElement!;
 
     expect(textbox).toBeInTheDocument();
     expect(textbox).toHaveAttribute('contenteditable', 'true');
@@ -561,7 +562,11 @@ describe('RichTextEditor', () => {
     const statusButton = screen.getByRole('button', {
       name: /error details/i,
     });
-    const tooltip = screen.getByRole('tooltip', h);
+    // The status tooltip's layer mounts at its first show; until then a
+    // hidden copy of its text describes the field.
+    const tooltip = document.getElementById(
+      statusButton.getAttribute('aria-describedby') ?? '',
+    ) as HTMLElement;
     const textbox = screen.getByRole('textbox');
     expect(statusButton).toHaveAttribute('type', 'button');
     expect(statusButton.getAttribute('aria-describedby')).toContain(tooltip.id);
@@ -913,8 +918,6 @@ describe('RichTextEditor', () => {
 
 describe('RichTextEditor Tab keyboard trap escape (WCAG 2.1.2)', () => {
   const DEFAULT_HINT = 'Press Escape then Tab to move focus out of the editor.';
-
-  stubRangeRects();
 
   /**
    * Renders the editor followed by a button, focuses the contenteditable and
@@ -1487,6 +1490,58 @@ describe('RichTextEditorToolbar', () => {
       />,
     );
     expect(screen.getByRole('button', {name: 'Custom'})).toBeInTheDocument();
+  });
+
+  async function renderToolbarWithText(text: string) {
+    let editor!: LexicalEditor;
+    render(
+      <RichTextEditor
+        label="Notes"
+        toolbar={<RichTextEditorToolbar />}
+        plugins={<CaptureEditor onReady={e => (editor = e)} />}
+      />,
+    );
+    await waitFor(() => expect(editor).toBeDefined());
+    act(() => {
+      editor.update(
+        () => {
+          const paragraph = $createParagraphNode();
+          paragraph.append($createTextNode(text));
+          $getRoot().clear().append(paragraph);
+          paragraph.select(0, text.length);
+        },
+        {discrete: true},
+      );
+    });
+    return editor;
+  }
+
+  it('bolds the selected text and shows Bold pressed', async () => {
+    const user = userEvent.setup();
+    const editor = await renderToolbarWithText('Ship the notes');
+    const bold = screen.getByRole('button', {name: 'Bold'});
+    await user.click(bold);
+    expect(
+      editor.read(() =>
+        $getRoot()
+          .getAllTextNodes()
+          .every(node => node.hasFormat('bold')),
+      ),
+    ).toBe(true);
+    await waitFor(() => expect(bold).toHaveAttribute('aria-pressed', 'true'));
+  });
+
+  it('makes the selected block a heading from the block-format selector', async () => {
+    const user = userEvent.setup();
+    const editor = await renderToolbarWithText('Release notes');
+    await user.click(screen.getByRole('combobox', {name: 'Block format'}));
+    await user.click(screen.getByRole('option', {name: 'Heading 1', ...h}));
+    expect(
+      editor.read(() => {
+        const block = $getRoot().getFirstChild();
+        return block instanceof HeadingNode ? block.getTag() : block?.getType();
+      }),
+    ).toBe('h1');
   });
 
   it('keeps every formatting action directly available in the scroll row', () => {
@@ -2325,8 +2380,6 @@ describe('isReadOnly + isDisabled combined', () => {
 });
 
 describe('imperative ref across editable prop toggles', () => {
-  stubRangeRects();
-
   it('unlocks focus() once isDisabled is removed', async () => {
     const ref = createRef<RichTextEditorRef>();
     const {rerender} = render(
