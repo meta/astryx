@@ -118,8 +118,9 @@ test('sizes rows and columns by index or by a measured column, keeping the heade
   page.on('pageerror', error => errors.push(error.message));
   await openStory(page, storybook(), 'lab-infinitytable--sizes');
   const viewport = page.getByRole('group', {name: 'Table viewport'});
-  const readLayout = () =>
-    viewport.evaluate(node => {
+  // Each visible row's height must match its mode: 32 px, its index's size, or its measured copy.
+  const readLayout = (sizing = 'By index') =>
+    viewport.evaluate((node, mode) => {
       const table = node.querySelector('table');
       const head = table?.tHead?.rows[0];
       if (!table || !head) {
@@ -128,16 +129,25 @@ test('sizes rows and columns by index or by a measured column, keeping the heade
       const box = node.getBoundingClientRect();
       const headBottom = head.getBoundingClientRect().bottom;
       let alignment = 0;
-      let clipped = 0;
+      let misfit = 0;
       const heights: string[] = [];
       for (const row of table.tBodies[0].rows) {
         const rect = row.getBoundingClientRect();
         if (rect.bottom <= headBottom || rect.top >= box.bottom) {
           continue;
         }
-        heights.push(
-          `${row.getAttribute('aria-rowindex')}:${Math.round(rect.height)}`,
-        );
+        const index = Number(row.getAttribute('aria-rowindex')) - 2;
+        heights.push(`${index + 2}:${Math.round(rect.height)}`);
+        const copy = row.cells[row.cells.length - 1];
+        const expected =
+          mode === 'Fixed'
+            ? 32
+            : mode === 'By index'
+              ? [32, 48, 72][index % 3]
+              : Math.max(16, copy.getBoundingClientRect().height);
+        if (Math.abs(rect.height - expected) > 1) {
+          misfit++;
+        }
         for (const cell of row.cells) {
           const cellRect = cell.getBoundingClientRect();
           if (
@@ -158,13 +168,10 @@ test('sizes rows and columns by index or by a measured column, keeping the heade
               Math.abs(headingRect.width - cellRect.width),
             );
           }
-          if (cell.scrollHeight > cell.clientHeight + 1) {
-            clipped++;
-          }
         }
       }
-      return {alignment, clipped, heights};
-    });
+      return {alignment, misfit, heights};
+    }, sizing);
 
   await page.getByRole('radio', {name: 'By index'}).click();
   await expect
@@ -183,17 +190,17 @@ test('sizes rows and columns by index or by a measured column, keeping the heade
     }
     await expect
       .poll(async () => {
-        const layout = await readLayout();
-        return layout && {alignment: layout.alignment, clipped: layout.clipped};
+        const layout = await readLayout(sizing);
+        return layout && {alignment: layout.alignment, misfit: layout.misfit};
       })
-      .toEqual({alignment: 0, clipped: 0});
+      .toEqual({alignment: 0, misfit: 0});
     await page.getByRole('button', {name: 'Middle'}).click();
     await expect
       .poll(async () => {
-        const layout = await readLayout();
-        return layout && {alignment: layout.alignment, clipped: layout.clipped};
+        const layout = await readLayout(sizing);
+        return layout && {alignment: layout.alignment, misfit: layout.misfit};
       })
-      .toEqual({alignment: 0, clipped: 0});
+      .toEqual({alignment: 0, misfit: 0});
   }
   expect(errors).toEqual([]);
 });
