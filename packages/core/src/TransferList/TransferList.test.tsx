@@ -598,6 +598,35 @@ describe('TransferList', () => {
       expect(handle).toHaveFocus();
     });
 
+    it('does not announce or move focus when a later owner change includes an option whose Add it refused (FR4, AR2)', async () => {
+      const user = userEvent.setup();
+      function RefusesThenPresets() {
+        const [value, setValue] = useState<ReadonlyArray<string>>(['status']);
+        return (
+          <>
+            <button type="button" onClick={() => setValue(['status', 'name'])}>
+              Preset
+            </button>
+            <TransferList
+              label="Columns"
+              options={OPTIONS}
+              value={value}
+              onChange={() => {}}
+            />
+          </>
+        );
+      }
+      render(<RefusesThenPresets />);
+      await user.click(screen.getByRole('button', {name: 'Add Name'}));
+      const preset = screen.getByRole('button', {name: 'Preset'});
+      await user.click(preset);
+      expect(
+        screen.getByRole('button', {name: 'Remove Name'}),
+      ).toBeInTheDocument();
+      expect(politeRegion()?.textContent ?? '').not.toContain('Name');
+      expect(preset).toHaveFocus();
+    });
+
     it('moves focus after an Add in a list inside a shadow root (FR4)', async () => {
       const host = document.createElement('div');
       document.body.append(host);

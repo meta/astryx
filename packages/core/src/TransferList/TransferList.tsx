@@ -33,7 +33,6 @@ import type {BaseProps} from '../BaseProps';
 import {useAnnounce} from '../hooks/useAnnounce';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
 import {useCommittedRefInto} from '../hooks/useCommittedRef';
-import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {
   registerEnglishFallback,
@@ -74,6 +73,7 @@ import {
   isFocusUnclaimed,
 } from '../utils/focusReturn';
 import {groupItems} from '../utils/groupItems';
+import {useFocusLeavingChange} from '../utils/useFocusLeavingChange';
 import {useInteractionModalityTracking} from '../utils/interactionModality';
 import {mergeProps} from '../utils/mergeProps';
 import {isHTMLElement} from '../utils/nodeType';
@@ -600,48 +600,57 @@ export function TransferList<T extends string = string>({
 
   // A transfer waits for the owner's committed `value`. When that value shows
   // the move, the list announces it and, after an Add or Remove, moves focus.
-  // A refused transfer, or one the next change does not show, does nothing.
-  const pendingRef = useRef<PendingTransfer<T> | null>(null);
+  // A transfer the owner refuses, in the commit that follows the request,
+  // does nothing; a busy owner keeps it until its value arrives.
+  const transferRef = useRef<PendingTransfer<T> | null>(null);
+  const noteTransfer = useFocusLeavingChange(
+    value,
+    () => {
+      const pending = transferRef.current;
+      transferRef.current = null;
+      return pending;
+    },
+    (pending: PendingTransfer<T>, committed: ReadonlyArray<T>) => {
+      if (
+        !pending.values.every(
+          item => committed.includes(item) === pending.isAdd,
+        )
+      ) {
+        return;
+      }
+      announce(pending.message(committed.length));
+      const focusMove = pending.focusMove;
+      if (focusMove == null) {
+        return;
+      }
+      const panel =
+        focusMove.side === 'selected'
+          ? selectedPanelRef.current
+          : availablePanelRef.current;
+      const actions = (
+        panel == null ? [] : transferActionsIn(panel, focusMove.side)
+      ).filter(
+        action =>
+          action.getAttribute('aria-disabled') !== 'true' ||
+          action.getAttribute('aria-busy') === 'true',
+      );
+      const target =
+        actions[Math.min(focusMove.index, actions.length - 1)] ??
+        (hasSearch ? searchRef.current : panel);
+      if (target != null) {
+        focusForLastInputTemporarily(target);
+      }
+    },
+    {isWaiting: isBusy},
+  );
   const requestTransfer = useCallback(
     (nextValue: ReadonlyArray<T>, pending: PendingTransfer<T>) => {
-      pendingRef.current = pending;
+      transferRef.current = pending;
+      noteTransfer(value);
       commit(nextValue);
     },
-    [commit],
+    [commit, noteTransfer, value],
   );
-  // Effect: syncs the live region and focus with the owner's committed value.
-  useIsomorphicLayoutEffect(() => {
-    const pending = pendingRef.current;
-    pendingRef.current = null;
-    if (
-      pending == null ||
-      !pending.values.every(item => value.includes(item) === pending.isAdd)
-    ) {
-      return;
-    }
-    announce(pending.message(value.length));
-    const focusMove = pending.focusMove;
-    if (focusMove == null) {
-      return;
-    }
-    const panel =
-      focusMove.side === 'selected'
-        ? selectedPanelRef.current
-        : availablePanelRef.current;
-    const actions = (
-      panel == null ? [] : transferActionsIn(panel, focusMove.side)
-    ).filter(
-      action =>
-        action.getAttribute('aria-disabled') !== 'true' ||
-        action.getAttribute('aria-busy') === 'true',
-    );
-    const target =
-      actions[Math.min(focusMove.index, actions.length - 1)] ??
-      (hasSearch ? searchRef.current : panel);
-    if (target != null) {
-      focusForLastInputTemporarily(target);
-    }
-  }, [announce, hasSearch, value]);
 
   // Focus moves after an Add or Remove only when it was in the list, or on
   // nothing, as after a click that does not focus a button. Focus elsewhere
