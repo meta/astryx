@@ -337,7 +337,7 @@ const hiddenIndicatorTheme = defineTheme({
  * The same sorted table with the default indicator, with a theme that asks
  * the `table-sort-indicator` slot for a large glyph, and with a theme that
  * hides it. The large glyph grows while the Sort control and the header row
- * keep their height; the hidden glyph leaves no gap beside the label.
+ * keep their height; the hidden glyph keeps the Sort control at its size.
  */
 export const IndicatorSlotSize: Story = {
   render: () => {

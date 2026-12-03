@@ -4,9 +4,9 @@
 
 /**
  * @file useTableSortable.tsx
- * @input React, types, Icon, the theme's `table-sort-indicator` icon slot,
- *   theme tokens, i18n (useComponentTranslator), the shared clickable-container
- *   click rule (useClickableContainerProxy)
+ * @input React, types, Icon, IconButton, the theme's `table-sort-indicator`
+ *   icon slot, theme tokens, i18n (useComponentTranslator), the shared
+ *   clickable-container click rule (useClickableContainerProxy)
  * @output Exports useTableSortable hook and sort-related types
  * @position Sortable plugin; consumed by Table via plugins prop
  *
@@ -17,14 +17,10 @@
 
 import {useId, useRef, useMemo, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {colorVars, spacingVars, radiusVars} from '../../../theme/tokens.stylex';
-import {focusOutlineProps} from '../../../utils/focusOutline.stylex';
-import {
-  focusOwnerProps,
-  focusWithinOwner,
-} from '../../../privateAttributes/focusOwner.stylex';
+import {colorVars, spacingVars} from '../../../theme/tokens.stylex';
 import {Icon} from '../../../Icon';
 import {ComponentIcon} from '../../../Icon/ComponentIcon';
+import {IconButton} from '../../../IconButton/IconButton';
 import {resolveContextActions} from '../../tableContextMenu';
 import {useClickableContainerProxy} from '../../../hooks/useClickableContainer';
 import {
@@ -142,49 +138,20 @@ const sortStyles = stylex.create({
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
   },
-  // The label and the Sort button, side by side. The row draws the Sort
-  // button's focus ring (the private focus-owner ring), so the ring takes the
-  // whole label.
+  // The label, the Sort button and the multi-sort priority, side by side.
   row: {
     display: 'flex',
     alignItems: 'center',
+    gap: spacingVars['--spacing-1'],
     // At least the cell's content width. A longer label may grow into the
     // header cell's end padding before it wraps or truncates.
     width: 'max-content',
     minWidth: '100%',
     maxWidth: 'calc(100% + var(--_table-header-end-room, 0px))',
-    height: '100%',
     textAlign: 'inherit',
-    borderRadius: radiusVars['--radius-inner'],
   },
-  button: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: spacingVars['--spacing-1'],
-    flexShrink: 0,
-    // The space beside the label. A button with nothing laid out (the theme
-    // hides the glyph and no priority shows) takes no space at all.
-    marginInlineStart: {
-      default: spacingVars['--spacing-1'],
-      ':not(:has(> :not(:empty)))': 0,
-    },
-    backgroundColor: 'transparent',
-    borderWidth: 0,
-    borderStyle: 'none',
-    padding: 0,
-    marginBlock: 0,
-    marginInlineEnd: 0,
-    cursor: {
-      default: 'pointer',
-      ':is(:disabled,[aria-disabled="true"])': 'default',
-    },
-    font: 'inherit',
-    color: 'inherit',
-    // As tall as the label row, so the button adds no height to the header.
-    alignSelf: 'stretch',
-  },
-  // The label wraps or truncates before the sort indicator, so the indicator
-  // stays visible in a narrow column.
+  // The label wraps or truncates before the Sort button, so the button stays
+  // visible in a narrow column.
   label: {
     minWidth: 0,
     overflow: 'hidden',
@@ -200,17 +167,9 @@ const sortStyles = stylex.create({
   rowAlignEnd: {
     justifyContent: 'flex-end',
   },
-  // The wrapper takes no block size, so a theme's larger glyph overflows it
-  // instead of growing the Sort control or the header row. When the slot
-  // hides the glyph, the empty wrapper collapses, so the button's gap does
-  // not offset an end-aligned label.
-  iconWrapper: {
-    display: {default: 'inline-flex', ':empty': 'none'},
-    alignItems: 'center',
-    blockSize: 0,
-    flexShrink: 0,
-  },
-  iconWrapperUnsorted: {
+  // An unsorted column's Sort button stays faint until the header is hovered
+  // or the button has keyboard focus.
+  buttonUnsorted: {
     opacity: {
       default: 0.35,
       ':is(th:hover *)': 1,
@@ -218,6 +177,7 @@ const sortStyles = stylex.create({
     },
   },
   rank: {
+    flexShrink: 0,
     fontSize: 10,
     // eslint-disable-next-line @astryx/no-hardcoded-styles -- no token for lineHeight:1 (tight badge)
     lineHeight: '1',
@@ -371,7 +331,6 @@ function SortHeaderButton<T extends Record<string, unknown>>({
   return (
     <div
       {...stylex.props(
-        focusWithinOwner,
         sortStyles.row,
         column.align === 'end'
           ? sortStyles.rowAlignEnd
@@ -390,33 +349,31 @@ function SortHeaderButton<T extends Record<string, unknown>>({
         </span>
       )}
       <SortLabel id={labelId}>{children}</SortLabel>
-      <button
+      {/* The column label names the button, so its own label is empty. */}
+      <IconButton
         ref={buttonRef}
-        type="button"
-        {...focusOwnerProps}
-        {...focusOutlineProps.suppressed(sortStyles.button)}
+        label=""
         aria-labelledby={labelId}
         aria-describedby={rank != null ? `${actionId} ${priorityId}` : actionId}
-        onClick={handleClick}>
-        <span
-          {...stylex.props(
-            sortStyles.iconWrapper,
-            direction == null && sortStyles.iconWrapperUnsorted,
-          )}>
+        variant="ghost"
+        size="sm"
+        icon={
           <ComponentIcon
             slot="table-sort-indicator"
             state={{direction: direction ?? 'none'}}
-            fallback={{icon: indicator, size: 'xsm'}}
+            fallback={{icon: indicator}}
             color={direction != null ? 'accent' : 'secondary'}
           />
+        }
+        xstyle={direction == null ? sortStyles.buttonUnsorted : undefined}
+        onClick={handleClick}
+      />
+      {/* eslint-disable-next-line @astryx/no-nullish-jsx-guard -- `rank` is the column's sort position, a number */}
+      {rank != null && (
+        <span {...stylex.props(sortStyles.rank)} aria-hidden="true">
+          {rank}
         </span>
-        {/* eslint-disable-next-line @astryx/no-nullish-jsx-guard -- `rank` is the column's sort position, a number */}
-        {rank != null && (
-          <span {...stylex.props(sortStyles.rank)} aria-hidden="true">
-            {rank}
-          </span>
-        )}
-      </button>
+      )}
     </div>
   );
 }

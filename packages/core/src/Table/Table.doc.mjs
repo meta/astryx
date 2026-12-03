@@ -30,7 +30,7 @@ const anatomy = [
     name: 'Sort control',
     required: false,
     description:
-      "Button beside a sortable column label that changes that column's sort direction. It is the header's one sort tab stop (the label and the cell add none), and a click anywhere in the header cell presses it.",
+      "Ghost IconButton at size sm beside a sortable column label that changes that column's sort direction. It is the header's one sort tab stop (the label and the cell add none), and a click anywhere in the header cell presses it.",
   },
   {
     name: 'Sort indicator glyph',
@@ -180,7 +180,7 @@ export const docs = {
           },
         ],
         whenNull:
-          'Hides the glyph. The Sort control keeps its label and its click and keyboard sorting; the column header keeps `aria-sort`.',
+          'Hides the glyph. The Sort control keeps its size, its label and its click and keyboard sorting; the column header keeps `aria-sort`.',
       },
       {
         slot: 'table-row-expand',
