@@ -4,8 +4,9 @@
  * @file marks/linkHook.ts
  * @input Nothing; a mark factory installs the resolver when it records a link
  * @output The realm-shared slot through which Chart resolves linked marks,
- *   the render-context key that carries a linked color, and the key of the
- *   handle that `follow()` creates
+ *   the render-context key that carries a linked color, the key of the
+ *   handle that `follow()` creates, and the handle consumption that the
+ *   utility marks share
  * @position Package-internal; Chart reads it, marks/seriesLink.ts fills it
  *
  * Chart and the utility marks import only this slot, not the link resolver.
@@ -85,11 +86,26 @@ export function followHandle(attach: AttachLink): object {
   return {[FOLLOW_HANDLE]: attach};
 }
 
-/** The attach function of a handle that `follow()` made, else undefined. */
-export function attachOf(series: unknown): AttachLink | undefined {
-  const attach =
-    typeof series === 'object' && series !== null
-      ? (series as Record<symbol, unknown>)[FOLLOW_HANDLE]
-      : undefined;
-  return typeof attach === 'function' ? (attach as AttachLink) : undefined;
+/**
+ * Attaches `mark` to the handle that a mark's `series` option holds, when
+ * `follow()` made it. `series` is absent only when it is `undefined`. Any
+ * other value that is not a handle calls `onMisuse`, which marks pass only in
+ * development, so a production build drops the warning and its text.
+ */
+export function attachSeries(
+  mark: SeriesDef,
+  kind: LinkKind,
+  series: unknown,
+  onMisuse?: () => void,
+): void {
+  if (series === undefined) {
+    return;
+  }
+  // A primitive has no own handle key, so reading through it is safe.
+  const attach = (series as Record<symbol, unknown> | null)?.[FOLLOW_HANDLE];
+  if (typeof attach === 'function') {
+    (attach as AttachLink)(mark, kind);
+  } else {
+    onMisuse?.();
+  }
 }

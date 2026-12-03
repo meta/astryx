@@ -24,10 +24,10 @@ import {linkHook, withLinkedColor, type MarkLinks} from './linkHook';
 declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
 /** The utility marks that can name an owner. */
-export type LinkKind = 'band';
+export type LinkKind = 'band' | 'errorBar';
 
 /** The series type that a kind of utility mark can follow. */
-export type OwnerKind = 'line';
+export type OwnerKind = 'line' | 'bar';
 
 /** What one kind's resolver changes in one render. */
 export interface LinkEffects {

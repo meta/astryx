@@ -18,7 +18,7 @@ import {
 import {warnOnce} from '@astryxdesign/core/utils';
 import {xPixel} from '../utils';
 import type {FollowedSeries} from './follow';
-import {attachOf, linkedColorOf} from './linkHook';
+import {attachSeries, linkedColorOf} from './linkHook';
 
 // Bundlers replace this value at build time. The declaration lets a product
 // without Node's types type-check this file.
@@ -147,17 +147,18 @@ export function band(options: BandOptions): SeriesDef {
     },
   };
 
-  if (options.series !== undefined) {
-    const attach = attachOf(options.series);
-    if (attach) {
-      attach(def, 'band');
-    } else if (process.env.NODE_ENV !== 'production') {
-      warnOnce(
-        'charts/band/series-not-follow-handle',
-        'band',
-        'series takes follow(line).',
-      );
-    }
-  }
+  attachSeries(
+    def,
+    'band',
+    options.series,
+    process.env.NODE_ENV !== 'production'
+      ? () =>
+          warnOnce(
+            'charts/band/series-not-follow-handle',
+            'band',
+            'series takes follow(line).',
+          )
+      : undefined,
+  );
   return def;
 }

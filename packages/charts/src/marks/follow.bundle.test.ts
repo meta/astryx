@@ -2,7 +2,8 @@
 
 /**
  * @file marks/follow.bundle.test.ts
- * @input band(), line(), follow() and Chart, bundled and minified by esbuild
+ * @input band(), errorBar(), line(), bar(), follow() and Chart, bundled and
+ *   minified by esbuild
  *   with and without a production NODE_ENV
  * @output Fails when a production bundle carries the text of a link
  *   diagnostic, or when a development bundle loses it
@@ -45,7 +46,8 @@ writeFileSync(
 );
 
 /**
- * The minified bundle of a page that renders a line and two bands. esbuild
+ * The minified bundle of a page that renders a line, a bar, two bands and two
+ * error bars. esbuild
  * sets NODE_ENV for a minified browser build unless told, so both builds name
  * it.
  */
@@ -55,10 +57,15 @@ function bundle(nodeEnv: 'development' | 'production'): string {
     "import {band} from './band';",
     "import {follow} from './follow';",
     "import {line} from './line';",
+    "import {bar} from './bar';",
+    "import {errorBar} from './errorBar';",
     "const owner = line('v');",
-    'console.log(Chart, owner,',
+    "const column = bar('w');",
+    'console.log(Chart, owner, column,',
     "  band({series: follow(owner), upper: 'hi', lower: 'lo'}),",
-    "  band({upper: 'hi', lower: 'lo'}));",
+    "  band({upper: 'hi', lower: 'lo'}),",
+    "  errorBar({series: follow(column), high: 'hi', low: 'lo'}),",
+    "  errorBar({high: 'hi', low: 'lo'}));",
   ].join('\n');
   const args = [script, here, page, nodeEnv];
   return JSON.parse(
@@ -75,6 +82,9 @@ const DIAGNOSTIC_TEXT = [
   'charts/band/series-not-follow-handle',
   'A band follows a series',
   'link has no resolver installed',
+  'series takes follow(bar).',
+  'charts/errorBar/series-not-follow-handle',
+  'An error bar follows a series',
 ];
 
 describe('the link diagnostics in a bundle', () => {
