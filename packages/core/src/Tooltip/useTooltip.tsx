@@ -105,8 +105,8 @@ const styles = stylex.create({
   // Position-based margin styles
   // Content wrapper for padding
   content: {
-    // Token-colored content, such as `Text`, takes the theme's text roles
-    // for the inverted surface, which read on it.
+    // Content colored by the primary, secondary or accent tokens, such as
+    // `Text`, takes the theme's text roles for the inverted surface.
     [colorVars['--color-text-primary']]:
       colorVars['--color-text-primary-inverted'],
     [colorVars['--color-text-secondary']]:
