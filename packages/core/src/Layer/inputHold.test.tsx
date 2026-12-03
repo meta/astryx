@@ -654,6 +654,34 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
     expect(below.reached).toContain('pointerdown');
   });
 
+  it('ends a presenting hold at a press after its entrance ends, though an idle animation is in the layer (spec:AST-094 FR35)', () => {
+    clockAt(1000);
+    const {layer} = mountLayer();
+    entering(layer, [
+      {startTime: 0, endTime: 300},
+      {startTime: null, endTime: 900, playState: 'idle'},
+    ]);
+    hold(layer);
+    const below = recorder();
+    const after = pointer(below.button, 'pointerdown', 'touch', 1, 1, 400);
+    expect(after.defaultPrevented).toBe(false);
+    expect(below.reached).toContain('pointerdown');
+  });
+
+  it('ends a presenting hold at a press after its entrance ends, though an animation at rate 0 is in the layer: it does not move (spec:AST-094 FR35)', () => {
+    clockAt(1000);
+    const {layer} = mountLayer();
+    entering(layer, [
+      {startTime: 0, endTime: 300},
+      {startTime: 0, endTime: 900, playbackRate: 0},
+    ]);
+    hold(layer);
+    const below = recorder();
+    const after = pointer(below.button, 'pointerdown', 'touch', 1, 1, 400);
+    expect(after.defaultPrevented).toBe(false);
+    expect(below.reached).toContain('pointerdown');
+  });
+
   it('reads the end of an entrance that plays at another rate from that rate: a press before it is held, and a press after it ends the hold (spec:AST-094 FR35)', () => {
     clockAt(1000);
     const {layer} = mountLayer();
