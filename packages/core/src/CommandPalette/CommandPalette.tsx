@@ -476,6 +476,9 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
   const runSearch = useCallback(
     (query: string) => {
       searchSource.cancel?.();
+      // A newer query ends every search that still waits, so their
+      // transitions settle and only this search keeps the palette busy.
+      abandonSearches(abandonSearchesRef.current);
       const version = ++searchVersionRef.current;
       // A highlight belongs to the query that created it. Clear it before any
       // optimistic narrowing so aria-activedescendant never shifts to a
