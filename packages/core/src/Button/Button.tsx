@@ -920,9 +920,8 @@ export function Button({
 
   // A disabled button cancels Enter and Space, its activation keys. Other
   // keys, such as Escape and the arrows, still reach the caller's handler.
-  // Otherwise a held Enter is one press: a native button clicks on every
-  // auto-repeated keydown, so the repeats are cancelled after the caller has
-  // seen them.
+  // A native button clicks on each auto-repeated Enter keydown. Cancel each
+  // repeat after the caller's handler, so a held Enter is one press.
   const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
     if (buttonDisabled && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
