@@ -40,7 +40,8 @@ function unparenthesized(node) {
 }
 
 /**
- * Convert one static literal used by ThemeDoc.
+ * Convert one static literal used by ThemeDoc. Theme descriptors intentionally
+ * contain data only so synchronous bundled-theme APIs stay synchronous.
  * @param {any} node
  * @param {string} label
  * @returns {string | boolean}
@@ -118,11 +119,13 @@ function staticObject(object, label, convert) {
 /**
  * The static value a typed descriptor default-exports, read from its source
  * without executing it. Throws when the file is not one static object typed
- * with `typeName` from `@astryxdesign/cli/authoring`.
+ * with `typeName` from `@astryxdesign/cli/authoring`. Theme and icon-set
+ * descriptors share this reader.
  * @param {string} docPath
  * @param {string} label
  * @param {string} typeName the public authoring type, such as `ThemeDoc`
- * @param {{data?: boolean}} [options]
+ * @param {{data?: boolean}} [options] `data`: also accept arrays and plain
+ *   objects of static values (icon definitions)
  * @returns {Record<string, any>}
  */
 export function readStaticDescriptorValue(
