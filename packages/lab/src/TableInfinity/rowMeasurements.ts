@@ -3,7 +3,7 @@
 /**
  * @file rowMeasurements.ts
  * @input Measured row heights with each row's key, index and source
- * @output Height lookups by logical index that never allocate, with bounded memory
+ * @output Height lookups by logical index that never allocate, trimmed to the mounted rows plus a limit
  * @position Measured-row cache for the Lab Table Infinity plugin
  */
 
@@ -13,13 +13,16 @@ export const INACTIVE_ROW_LIMIT = 512;
 /**
  * Measured row heights, keyed by row key within one source. A source names the
  * data generation and the measured column: another source starts empty. Each
- * index maps to the key last seen there, so a lookup needs no row data.
+ * index maps to the key last measured there, so a lookup needs no row data; a
+ * key measured at another index stops answering at its old one. `trim` bounds
+ * the heights kept.
  */
 export class RowMeasurements {
   // In the order of the last change, oldest first.
   private heights = new Map<string | number, number>();
-  // In the order of the last write, oldest first.
+  // In the order each index last changed key, oldest first.
   private keys = new Map<number, string | number>();
+  private indexes = new Map<string | number, number>();
   private source: string | null = null;
   private readonly keyLimit: number;
 
@@ -54,20 +57,36 @@ export class RowMeasurements {
       this.source = source;
       this.heights = new Map();
       this.keys = new Map();
+      this.indexes = new Map();
     }
     const before = this.heightAt(source, index);
+    let isOldIndexCleared = false;
     if (this.keys.get(index) !== key) {
-      this.keys.delete(index);
+      const previous = this.indexes.get(key);
+      if (previous !== undefined && this.keys.get(previous) === key) {
+        isOldIndexCleared = this.heights.has(key);
+        this.keys.delete(previous);
+      }
+      this.unmapIndex(index);
       this.keys.set(index, key);
+      this.indexes.set(key, index);
       if (this.keys.size > this.keyLimit) {
-        this.keys.delete(this.keys.keys().next().value as number);
+        this.unmapIndex(this.keys.keys().next().value as number);
       }
     }
     if (this.heights.get(key) !== height) {
       this.heights.delete(key);
       this.heights.set(key, height);
     }
-    return before !== height;
+    return before !== height || isOldIndexCleared;
+  }
+
+  private unmapIndex(index: number): void {
+    const key = this.keys.get(index);
+    if (key !== undefined && this.indexes.get(key) === index) {
+      this.indexes.delete(key);
+    }
+    this.keys.delete(index);
   }
 
   /** Keeps every mounted row and at most `limit` others, least recently changed out first. */

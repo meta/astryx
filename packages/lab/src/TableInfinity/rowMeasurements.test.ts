@@ -19,12 +19,32 @@ describe('RowMeasurements', () => {
     expect(cache.keyAt('a', 7)).toBe('row-9');
   });
 
-  it('keeps the height of a row that moves to another index', () => {
+  it('keeps the height of a row that moves to another index, which stops answering at the old one', () => {
     const cache = new RowMeasurements();
     cache.set('a', 3, 'k', 70);
-    cache.set('a', 4, 'k', 70);
+    // The old index's read changes too, so the move reports a change.
+    expect(cache.set('a', 4, 'k', 70)).toBe(true);
     expect(cache.heightAt('a', 4)).toBe(70);
+    expect(cache.heightAt('a', 3)).toBeUndefined();
     expect(cache.size).toBe(1);
+  });
+
+  it('reads each index through the row last measured there after a sort', () => {
+    const cache = new RowMeasurements();
+    cache.set('a', 0, 'r0', 10);
+    cache.set('a', 1, 'r1', 20);
+    cache.set('a', 2, 'r2', 30);
+    // Reverse the rows: r2 is measured at index 0 first.
+    cache.set('a', 0, 'r2', 30);
+    expect([0, 1, 2].map(index => cache.heightAt('a', index))).toEqual([
+      30,
+      20,
+      undefined,
+    ]);
+    cache.set('a', 2, 'r0', 10);
+    expect([0, 1, 2].map(index => cache.heightAt('a', index))).toEqual([
+      30, 20, 10,
+    ]);
   });
 
   it('starts empty for a new source and ignores reads and trims of another source', () => {
