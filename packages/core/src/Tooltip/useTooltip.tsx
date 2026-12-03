@@ -106,6 +106,7 @@ const styles = stylex.create({
     // page's values are read here.
     '--_code-text-primary': colorVars['--color-text-primary'],
     '--_code-text-secondary': colorVars['--color-text-secondary'],
+    '--_code-text-inherit': colorVars['--color-text-primary'],
   },
   // Position-based margin styles
   // Content wrapper for padding

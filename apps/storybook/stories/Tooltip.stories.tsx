@@ -474,6 +474,15 @@ export const RichContent: Story = {
           isDefaultOpen>
           <Button label="Inline code" />
         </Tooltip>
+        <Tooltip
+          content={
+            <Text>
+              Run <Code color="inherit">pnpm test</Code>
+            </Text>
+          }
+          isDefaultOpen>
+          <Button label="Inline code, inherit" />
+        </Tooltip>
       </HStack>
     </div>
   ),

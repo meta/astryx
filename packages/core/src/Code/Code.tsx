@@ -45,7 +45,8 @@ const styles = stylex.create({
 const colorStyles = stylex.create({
   // A surface that remaps the text roles (Tooltip) sets the private
   // `--_code-text-*` properties to the page's values, so the chip keeps the
-  // page's look. Elsewhere they are unset and the text roles apply.
+  // page's look. Elsewhere they are unset and the text roles (or the
+  // inherited color) apply.
   primary: {
     color: `var(--_code-text-primary, ${colorVars['--color-text-primary']})`,
   },
@@ -53,7 +54,7 @@ const colorStyles = stylex.create({
     color: `var(--_code-text-secondary, ${colorVars['--color-text-secondary']})`,
   },
   inherit: {
-    color: 'inherit',
+    color: 'var(--_code-text-inherit, inherit)',
   },
 });
 

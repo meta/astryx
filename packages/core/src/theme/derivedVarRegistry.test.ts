@@ -391,6 +391,13 @@ const PRIVATE_SYSTEM_VARS = new Set([
 ]);
 
 const CROSS_COMPONENT_VARS: Record<string, string[]> = {
+  // The tooltip surface hands the page's text colors to inline Code, which
+  // owns and documents them.
+  Tooltip: [
+    '--_code-text-primary',
+    '--_code-text-secondary',
+    '--_code-text-inherit',
+  ],
   Carousel: ['--_button-radius'],
   Thumbnail: ['--_button-radius'],
   Chat: ['--_button-radius'],
