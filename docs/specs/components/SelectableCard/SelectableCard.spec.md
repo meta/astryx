@@ -114,9 +114,11 @@ Consumer migration instructions belong in consumer docs and release notes.
   not a layer. It does not toggle. At the next minor, staged as `[breaking]` (`CLN-0026`),
   that handler is removed and callers move a handler that needs those presses
   to the layer content.
-- **A spread `value` reaches a standalone card (FR5).** A props object spread
-  into a standalone card is not excess-checked, so a spread `value`
-  type-checks and renders the stray, disabled card.
+- **A `value` TypeScript does not check reaches a card (FR5).** A props object
+  spread into the card, or passed to `createElement`, is not excess-checked,
+  so a `value` type-checks. Outside a group such a card renders unselected and
+  disabled; inside a group it becomes a member, and its own `isSelected` and
+  `onChange` are ignored.
 
 ## Ownership boundary
 
