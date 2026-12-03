@@ -145,26 +145,35 @@ async function headingOffset(page: Page) {
   });
 }
 
-for (const [label, fontPx, theme] of [
-  ['200% text size', 32, null],
-  ['Matcha theme', 16, 'matcha'],
-] as const) {
-  test(`the open heading menu's heading sits on the rail heading: ${label}`, async ({
-    page,
-  }) => {
-    await setDefaultFontSize(page, fontPx);
-    const globals = theme == null ? '' : `&globals=astryxTheme:${theme}`;
-    await page.goto(
-      `${storybook.origin}/iframe.html?id=core-sidenav--with-header-menu&viewMode=story${globals}`,
-    );
-    const trigger = page.getByRole('button', {name: /Open menu/});
-    await trigger.focus();
-    await page.keyboard.press('Enter');
-    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    await page.getByRole('menuitem').first().waitFor();
-    const offset = await headingOffset(page);
-    expect(offset).not.toBeNull();
-    expect(Math.abs(offset?.dx ?? Infinity)).toBeLessThanOrEqual(0.5);
-    expect(Math.abs(offset?.dy ?? Infinity)).toBeLessThanOrEqual(0.5);
+test.describe('open heading menu', () => {
+  // The project emulates a phone; the expanded rail is a desktop layout.
+  test.use({
+    isMobile: false,
+    hasTouch: false,
+    viewport: {width: 1280, height: 800},
   });
-}
+
+  for (const [label, fontPx, theme] of [
+    ['200% text size', 32, null],
+    ['Matcha theme', 16, 'matcha'],
+  ] as const) {
+    test(`the open heading menu's heading sits on the rail heading: ${label}`, async ({
+      page,
+    }) => {
+      await setDefaultFontSize(page, fontPx);
+      const globals = theme == null ? '' : `&globals=astryxTheme:${theme}`;
+      await page.goto(
+        `${storybook.origin}/iframe.html?id=core-sidenav--with-header-menu&viewMode=story${globals}`,
+      );
+      const trigger = page.getByRole('button', {name: /Open menu/});
+      await trigger.focus();
+      await page.keyboard.press('Enter');
+      await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      await page.getByRole('menuitem').first().waitFor();
+      const offset = await headingOffset(page);
+      expect(offset).not.toBeNull();
+      expect(Math.abs(offset?.dx ?? Infinity)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(offset?.dy ?? Infinity)).toBeLessThanOrEqual(0.5);
+    });
+  }
+});
