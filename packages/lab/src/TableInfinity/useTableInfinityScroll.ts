@@ -52,8 +52,9 @@ function keepsWindow(
 }
 type Axis = keyof Axes<unknown>;
 
-// A held thumb rests after 100 ms and 3 frames without a move. Pointer moves
-// can come less often than frames, and frames can come late on a busy page.
+// A held thumb rests only after the time and the frame count below.
+// Pointer moves can come less often than frames. Frames can come late on a
+// busy page.
 const DRAG_REST_MS = 100;
 const DRAG_REST_FRAMES = 3;
 
@@ -99,9 +100,9 @@ export function useTableInfinityScroll(
   const inlineSign = useRef(1);
   const readInlineSign = useCallback(() => inlineSign.current, []);
 
-  // A thumb drag move that leaves the mounted window behind mounts only the
-  // visible items on its axis; the overscan returns at rest. Each axis keeps
-  // its own thumb, move and rest clock.
+  // When a held thumb's move leaves the mounted window, only the visible items
+  // on that axis mount. The overscan returns at rest. Each axis keeps its own
+  // thumb, move and rest clock.
   const heldThumbs = useRef<Axes<boolean>>({row: false, column: false});
   const moves = useRef<Axes<Move>>({row: null, column: null});
   const dragMovedAt = useRef<Axes<number>>({row: 0, column: 0});
