@@ -862,9 +862,10 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   point, native text selection, the long-press callout, or a result that the
   tap point decides, such as a range input's value, a listbox select's option
   or the media player control under the finger.
-  Implementation gap: an element that takes clicks but is not a control (it
-  has only a click handler) is not a press-check target, so a neighbor's band
-  can take a tap that lands on it.
+  Implementation gap: an element that takes clicks but is neither a control
+  nor a pressable surface (it has only a click handler, without
+  `usePressFeedback`'s marker) is not a press-check target, so a neighbor's
+  band can take a tap that lands on it.
   Implementation gap: **Unseen controls under a band.** The press check sees
   only what the browser hit-tests, so a control styled `pointer-events: none`
   (such as a disabled Link, Item row or Token), a control in an `inert`

@@ -27,7 +27,7 @@ export const docs = {
     {
       name: 'ButtonGroup',
       displayName: 'Button Group',
-      description: 'Groups multiple buttons together with connected styling: shared borders, proper border-radius handling (only on outer edges), and horizontal or vertical orientation. Under the touch presentation a press tracks like a menu: press a button and slide across the others, and the highlight follows. The button you lift on runs, and lifting outside the group runs nothing. A mouse press acts as a native button\'s. With a finger, each button\'s target grows toward 44 px, up to half the gap to a neighbour, without the buttons growing. A menu trigger in the group keeps its own opening.',
+      description: 'Groups multiple buttons together with connected styling: shared borders, proper border-radius handling (only on outer edges), and horizontal or vertical orientation. Under the touch presentation a press tracks like a menu: press a button and slide across the others, and the highlight follows. The button you lift on runs, and lifting outside the group runs nothing. A mouse press acts as a native button\'s. With a finger, each button\'s target grows toward 44 px, without the buttons growing: half the gap between buttons, and the end buttons keep their room outward. A visible box of another control under the finger wins. A menu trigger in the group keeps its own opening.',
       props: [
         {name: 'children', type: 'ReactNode', description: 'Button or IconButton children.', required: true, slotElements: [{__element: 'Button', props: {label: 'Action'}}]},
         {name: 'label', type: 'string', description: 'Accessible label for the group (aria-label).', required: true},
@@ -165,7 +165,7 @@ export const docsDense = {
       {guidance: false, description: "Don't nest ButtonGroups."},
       {guidance: true, description: 'Label the group for what its buttons act on; it is the accessible name.'},
       {guidance: true, description: 'Single Tab stop; arrows move between members, Home/End to ends (APG roving tabindex).'},
-      {guidance: true, description: 'Under the touch presentation a press tracks like a menu: slide across, the lifted button runs, a lift outside runs nothing. A mouse press acts as a native button\'s. Finger targets grow toward 44 px, up to half the gap to a neighbour; a menu trigger keeps its own opening.'},
+      {guidance: true, description: 'Under the touch presentation a press tracks like a menu: slide across, the lifted button runs, a lift outside runs nothing. A mouse press acts as a native button\'s. Finger targets grow toward 44 px: half the gap between buttons, the end buttons keep their room outward, and another control\'s visible box under the finger wins; a menu trigger keeps its own opening.'},
       {guidance: false, description: "Don't disable the group for an in-flight action; show progress on the active button instead."},
     ],
   },
