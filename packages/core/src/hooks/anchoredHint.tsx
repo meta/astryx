@@ -30,6 +30,7 @@ import {
 } from '../theme/tokens.stylex';
 import type {ContextLayerReturn} from '../Layer/useLayer';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
 
 const HINT_FADE_DURATION = '150ms';
 
@@ -70,13 +71,26 @@ const styles = stylex.create({
     },
     transitionBehavior: 'allow-discrete',
   },
-  // The hint's own geometry: below the anchor, lined up with its start. It
-  // has no position-try fallbacks. Chrome 133 on Android crashes the renderer
-  // when it lays out this hint with the runtime's fallbacks.
+  // The hint's own geometry: below the anchor, lined up with its start, and
+  // held off the viewport's edges by the layer gutter. It has no
+  // position-try fallbacks: Chrome 133 on Android crashes the renderer when it
+  // lays out this hint with them. A hint too wide for the room after its
+  // anchor's start overflows that inset box, and the browser shifts it back
+  // inside the viewport.
   anchored: {
     insetBlockStart: 'anchor(end)',
-    insetInlineStart: 'anchor(start)',
+    insetInlineStart: stylex.firstThatWorks(
+      `max(${layerViewportInset.gutterInline}, anchor(start))`,
+      `max(${layerViewportInset.gutterInlineFallback}, anchor(start))`,
+    ),
+    insetInlineEnd: 0,
+    justifySelf: 'start',
+    width: 'max-content',
     marginBlockStart: spacingVars['--spacing-2'],
+    marginInlineEnd: stylex.firstThatWorks(
+      `calc(${layerViewportInset.gutterInline})`,
+      `calc(${layerViewportInset.gutterInlineFallback})`,
+    ),
   },
   // A hint that only teaches floats above the content without taking its
   // pointer events.

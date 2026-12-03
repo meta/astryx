@@ -160,9 +160,9 @@ owns Theme provider behavior; this record owns where a layer's DOM is hosted.
 - **context / custom:** the anchor and `position-anchor` relationship remain,
   while the caller owns geometry, fallback, offset, and direction handling.
   Core's anchored hint (`hooks/anchoredHint.tsx`, reorder mode's hint and the
-  keyboard hint) uses this mode with no fallbacks, so near the viewport's
-  bottom or end edge it does not flip or shift and can sit partly off screen;
-  and
+  keyboard hint) uses this mode with no fallbacks: it shifts back inside the
+  viewport at the inline end, and near the viewport's bottom it does not flip
+  above its anchor and can sit partly off screen; and
 - **fixed:** the caller supplies viewport `x` and `y` coordinates and receives no
   CSS-anchor geometry.
 
