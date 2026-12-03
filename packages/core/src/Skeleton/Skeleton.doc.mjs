@@ -84,7 +84,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Show the loading state on the region that holds the skeletons, for example with `aria-busy`. Each Skeleton is hidden from assistive technology by default.',
+          'Show the loading state on the region that holds the skeletons, for example with `aria-busy`. Each Skeleton is hidden from assistive technology unless you pass `aria-hidden={false}`.',
       },
       {
         guidance: false,
@@ -158,7 +158,7 @@ export const docsZh = {
       {
         guidance: true,
         description:
-          'Show the loading state on the region that holds the skeletons, for example with `aria-busy`. Each Skeleton is hidden from assistive technology by default.',
+          'Show the loading state on the region that holds the skeletons, for example with `aria-busy`. Each Skeleton is hidden from assistive technology unless you pass `aria-hidden={false}`.',
       },
       {
         guidance: false,
@@ -199,7 +199,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Show the loading state on the region that holds the skeletons, for example with `aria-busy`. Each Skeleton is hidden from assistive technology by default.',
+          'Show the loading state on the region that holds the skeletons, for example with `aria-busy`. Each Skeleton is hidden from assistive technology unless you pass `aria-hidden={false}`.',
       },
       {
         guidance: false,
