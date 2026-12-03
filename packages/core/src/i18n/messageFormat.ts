@@ -119,26 +119,16 @@ function parse(message: string): Part[] {
     return digits;
   };
 
-  /** A simple argument's style: text up to the closing `}`. */
+  /** A simple argument's style: text up to the first unquoted `}`. */
   const readStyle = (): string => {
     const start = index;
-    let nested = 0;
-    while (index < message.length) {
-      const char = message[index];
-      if (char === "'") {
+    while (index < message.length && message[index] !== '}') {
+      if (message[index] === "'") {
         const close = message.indexOf("'", index + 1);
         if (close === -1) {
           fail('Unclosed quote in style');
         }
         index = close + 1;
-      } else if (char === '{') {
-        nested++;
-        index++;
-      } else if (char === '}' && nested > 0) {
-        nested--;
-        index++;
-      } else if (char === '}') {
-        break;
       } else {
         index++;
       }
@@ -287,7 +277,10 @@ function parse(message: string): Part[] {
         index++;
         skipSpace();
         style = readStyle();
-        if (style === '' || style.slice(2).trimStart() === '') {
+        if (
+          style === '' ||
+          (style.startsWith('::') && style.slice(2).trimStart() === '')
+        ) {
           fail('Empty argument style');
         }
       }
