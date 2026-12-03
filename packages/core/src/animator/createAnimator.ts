@@ -95,8 +95,9 @@ export interface AnimatorHandle {
    * moves the element under them, and keeps their motion. A channel moving
    * on a spring keeps its spring, velocity and target, so its motion goes on
    * from the shifted value. A coasting channel shifts whole, its end
-   * included. A channel at rest takes the amount and stays there. No promise
-   * resolves: the motion goes on.
+   * included, except opacity, which coasts on from the shifted value and
+   * still stops at 0 or 1. A channel at rest takes the amount and stays
+   * there. No promise resolves: the motion goes on.
    */
   shift(offsets: AnimatorValues): void;
   /** Every channel's value on screen now. */

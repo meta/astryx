@@ -21,8 +21,7 @@
  *   hand-off, and a strip that a Web Animation moves at a constant speed shows
  *   each frame the compositor draws. The readout keeps a fixed height, so its
  *   text never moves the card.
- * @position A raw try-it page for the animator hand-off request. It comes out
- *   before the decision unless the spec owner keeps it.
+ * @position A raw try-it page for the animator hand-off request.
  */
 
 import {

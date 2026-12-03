@@ -524,7 +524,10 @@ export interface Animator {
    * Moves properties by the given amounts at once, as when a layout shift
    * moves the element under them: a property moving on a spring keeps its
    * spring, velocity and target (the curve restarts from the shifted value);
-   * any other moving curve shifts whole, its end included; a resting
+   * a curve that gives `rebased` is planned again from the shifted value at
+   * its velocity; a Reduce Motion fade plays the rest of its stops from the
+   * shifted value to its own end; any other moving curve, and a Reduce Motion
+   * move still waiting to land, shifts whole, its end included; a resting
    * property takes the offset and stays. `towards` moves some springs whole
    * instead (RebaseOptions).
    */
@@ -567,6 +570,8 @@ interface Segment {
   readonly source?: MotionCurve;
   /** A Reduce Motion fade: an interruption finishes it instead of freezing it. */
   readonly isFade?: true;
+  /** A fade's stops, ms after its start: a shift plays the rest of them. */
+  readonly fadeStops?: ReadonlyArray<{at: number; value: number}>;
   readonly owner: HandleState;
   /** The call's start group while its start waits for the commit. */
   group?: StartGroup;
@@ -3538,6 +3543,7 @@ export function createMotionEngine(
       jumps,
       owner,
       isFade: true,
+      fadeStops: stops,
     };
   };
 
@@ -4985,6 +4991,14 @@ export function createMotionEngine(
         if (delta === 0) {
           continue;
         }
+        // A Reduce Motion move still waiting to land lands that much further:
+        // it shifts whole, its end included.
+        for (const landing of landings) {
+          const end = landing.values.get(property);
+          if (end != null) {
+            landing.values.set(property, end + delta);
+          }
+        }
         const noted = shown.get(property);
         if (noted != null) {
           noted.offset += delta;
@@ -5066,6 +5080,22 @@ export function createMotionEngine(
             owner: segment.owner,
             spring: segment.spring,
           });
+        } else if (segment.isFade === true) {
+          // A Reduce Motion fade is never left half done: from the shifted
+          // value, it plays the rest of its stops to its own end.
+          const from = valueAt(property, time) + delta;
+          if (latest != null) {
+            leaveWaitingCall(segment, CHANNEL_OF[property], latest);
+          }
+          const elapsed = time - segment.start;
+          const ahead = (segment.fadeStops ?? [])
+            .filter(stop => stop.at > elapsed)
+            .map(stop => ({at: stop.at - elapsed, value: stop.value}));
+          const next = fadeSegment(segment.owner, group?.provisional ?? time, [
+            {at: 0, value: from},
+            ...(ahead.length > 0 ? ahead : [{at: 0, value: segment.target}]),
+          ]);
+          replace(group != null ? {...next, group} : next);
         } else {
           const rebased = segment.source?.rebased?.(
             valueAt(property, time) + delta,

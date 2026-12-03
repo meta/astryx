@@ -652,5 +652,79 @@ describe('createAnimator', () => {
         4,
       );
     });
+
+    it('on a coarse pointer, a shifted opacity fade plays on to its own end', async () => {
+      stubMedia({reduced: true, coarse: true});
+      const animator = createAnimator(element());
+      let done = false;
+      void animator.decay({opacity: -3}).then(() => {
+        done = true;
+      });
+      await started();
+      await advance(80);
+      const before = animator.get().opacity;
+      expect(before).toBeLessThan(1);
+
+      animator.shift({opacity: 0.4});
+      expect(animator.get().opacity).toBeCloseTo(before + 0.4, 6);
+      await advance(0);
+      expect(done).toBe(false);
+
+      await advance(5000);
+      // The fade finishes where it was going, wherever a shift moved it from.
+      expect(done).toBe(true);
+      expect(animator.get().opacity).toBe(0);
+    });
+
+    it('on a coarse pointer, a shifted opacity animation plays on to its own end', async () => {
+      stubMedia({reduced: true, coarse: true});
+      const animator = createAnimator(element());
+      let done = false;
+      void animator.animate({opacity: 0}).then(() => {
+        done = true;
+      });
+      await started();
+      await advance(80);
+      const before = animator.get().opacity;
+      expect(before).toBeLessThan(1);
+
+      animator.shift({opacity: 0.4});
+      expect(animator.get().opacity).toBeCloseTo(before + 0.4, 6);
+
+      await advance(5000);
+      expect(done).toBe(true);
+      expect(animator.get().opacity).toBe(0);
+    });
+
+    it('on a coarse pointer, a scale coast shifted before it lands keeps the amount', async () => {
+      stubMedia({reduced: true, coarse: true});
+      const animator = createAnimator(element());
+      void animator.decay({scale: 2});
+      await started();
+      animator.shift({scale: 0.4});
+      expect(animator.get().scale).toBeCloseTo(1.4, 6);
+
+      await advance(5000);
+      // The coast lands at its end, and the amount with it: it shifts whole.
+      expect(animator.get().scale).toBeCloseTo(
+        solveDecay({from: 1, velocity: 2}).rest + 0.4,
+        4,
+      );
+    });
+
+    it('on a coarse pointer, a rotate coast shifted before it lands keeps the amount', async () => {
+      stubMedia({reduced: true, coarse: true});
+      const animator = createAnimator(element());
+      void animator.decay({rotate: 90});
+      await started();
+      animator.shift({rotate: 10});
+      expect(animator.get().rotate).toBeCloseTo(10, 6);
+
+      await advance(5000);
+      expect(animator.get().rotate).toBeCloseTo(
+        solveDecay({from: 0, velocity: 90}).rest + 10,
+        4,
+      );
+    });
   });
 });
