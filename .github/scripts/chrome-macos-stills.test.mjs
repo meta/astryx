@@ -124,9 +124,17 @@ describe('the workflow', () => {
     ).toHaveLength(1);
   });
 
+  const movedSha = 'b'.repeat(40);
   it.each([
     ['current head', `${SHA}|owner/repo`, 0, 0, 'publish=true\n', ''],
-    ['moved head', `${'b'.repeat(40)}|owner/repo`, 0, 0, '', '::warning::'],
+    [
+      'moved head',
+      `${movedSha}|owner/repo`,
+      0,
+      1,
+      '',
+      `::error::The head of #17 moved from ${SHA} to ${movedSha}; nothing was published; the captured stills are in this run's artifact; dispatch again with the current head.`,
+    ],
     ['fork', `${SHA}|owner/fork`, 0, 1, '', '::error::'],
     ['invalid head', '|owner/repo', 0, 1, '', '::error::'],
     ['failed API call', `${SHA}|owner/repo`, 1, 1, '', ''],

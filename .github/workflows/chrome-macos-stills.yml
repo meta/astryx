@@ -229,8 +229,8 @@ jobs:
           if [ "$head_repo" != "$REPO" ]; then echo "::error::#$PR is not from $REPO; nothing is published."; exit 1; fi
           [[ "$current" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The API did not return a valid head SHA for #$PR."; exit 1; }
           if [ "$current" != "$HEAD_SHA" ]; then
-            echo "::warning::The head of #$PR moved from $HEAD_SHA to $current. Nothing was published. Dispatch again with the current head."
-            exit 0
+            echo "::error::The head of #$PR moved from $HEAD_SHA to $current; nothing was published; the captured stills are in this run's artifact; dispatch again with the current head."
+            exit 1
           fi
           echo 'publish=true' >> "$GITHUB_OUTPUT"
 
