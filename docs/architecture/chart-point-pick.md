@@ -3,11 +3,11 @@ schema_version: 1
 template_version: 3
 kind: architecture
 id: architecture:chart-point-pick
-authority: draft
+authority: current
 archive_reason: null
 superseded_by: null
-approved_by: null
-approved_at: null
+approved_by: marie-lucas
+approved_at: 2026-12-03
 owners: [marie-lucas, cixzhang]
 applies_to:
   [
