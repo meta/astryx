@@ -68,7 +68,7 @@ const attachedContainers = sharedWeakSet<HTMLElement>(
  */
 function takesPress(handle: HTMLElement, container: HTMLElement): boolean {
   return (
-    !(isButton(handle) && (handle as HTMLButtonElement).disabled) &&
+    !handle.matches(':disabled') &&
     handle.getAttribute('aria-disabled') !== 'true' &&
     handle.getRootNode() === container.getRootNode()
   );
@@ -103,7 +103,7 @@ export interface ReorderableAttachOptions<
 export interface ReorderableAttachment {
   /**
    * Ends any reorder mode in progress, calling nothing, and removes every
-   * listener, element and attribute `attach` added.
+   * listener, element and attribute `attach` added, except a dialog live region that another component's message is in or waiting for.
    */
   detach(): void;
 }
@@ -214,6 +214,16 @@ export function attachReorderable(
     );
     return {detach: () => {}};
   }
+  // Inside a shadow root, the handles' instructions and the hint could not
+  // be placed where the handles and a modal dialog reach them.
+  if (container.getRootNode() !== container.ownerDocument) {
+    devWarn(
+      'createReorderable',
+      '`attach` does not support a container inside a shadow root. ' +
+        'This call does nothing.',
+    );
+    return {detach: () => {}};
+  }
   attachedContainers.add(container);
   const doc = container.ownerDocument;
   const t = getResolve('en', {});
@@ -247,13 +257,12 @@ export function attachReorderable(
   instructions.hidden = true;
   instructions.textContent = t('@astryx.list.reorderHintKeyboard', {});
   // The elements this module owns go in the nearest dialog or theme scope,
-  // not in or beside the container: a list holds only its items, an editable
-  // container would take them as content, and the container's parent keeps
-  // its children. The theme scope gives the hint its theme.
-  // Inside a dialog they go in the dialog: a modal one makes everything
-  // outside it inert.
+  // not in or beside the container. A list holds only its items. An editable
+  // container would take them as content. The container's parent keeps its
+  // children. The theme scope gives the hint its theme. Inside a dialog they
+  // go in the dialog, because a modal one makes everything outside it inert.
   // The search starts above the container, which gains no element itself,
-  // unless it is a dialog: outside a modal one, they would be inert.
+  // unless it is a dialog.
   const ownedParentOf = (): HTMLElement =>
     (container.matches('dialog') ? container : null) ??
     container.parentElement?.closest<HTMLElement>('dialog') ??
@@ -263,9 +272,9 @@ export function attachReorderable(
   ownedParent.append(instructions);
 
   // The dialog live regions an announcement of this attachment made, each
-  // with the last message it wrote there; `detach` removes them. A region
-  // the dialog already had stays.
-  const addedRegions = new Map<HTMLElement, string>();
+  // with every message it wrote there; `detach` removes them. A region the
+  // dialog already had stays.
+  const addedRegions = new Map<HTMLElement, Set<string>>();
   const announce = (message: string, politeness?: AnnouncePoliteness) => {
     if (message === '') {
       return;
@@ -277,7 +286,9 @@ export function attachReorderable(
       announceInModal(dialog, message, urgency);
       const after = modalRegion(dialog, urgency);
       if (after != null && (before == null || addedRegions.has(after))) {
-        addedRegions.set(after, message);
+        const written = addedRegions.get(after) ?? new Set<string>();
+        written.add(message);
+        addedRegions.set(after, written);
       }
     } else {
       announceMessage(message, urgency);
@@ -608,12 +619,17 @@ export function attachReorderable(
       instructions.remove();
       // The dialog shares its region: another component's message in it, or
       // waiting for its frame, keeps it.
-      for (const [region, message] of addedRegions) {
-        const text = region.textContent ?? '';
-        const waiting = unexposedMessages(region).some(
-          words => words !== message,
+      for (const [region, written] of addedRegions) {
+        // The shared writer joins the messages of one frame, so the text can
+        // hold several of ours.
+        let rest = region.textContent ?? '';
+        for (const message of written) {
+          rest = rest.split(message).join('');
+        }
+        const othersWaiting = unexposedMessages(region).some(
+          words => !written.has(words),
         );
-        if ((text.trim() === '' || text === message) && !waiting) {
+        if (rest.trim() === '' && !othersWaiting) {
           region.remove();
         }
       }

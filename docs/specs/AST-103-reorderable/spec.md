@@ -298,7 +298,9 @@ const {detach} = reorderable.attach(listElement, {
   gains them only when it is that dialog, theme scope or body. `attach` reads `items()` when it attaches, at each press, key
   or `start` on a handle, and after each move. Implementation gap: an item
   the app adds after `attach` gets no handle role, name, or Tab stop until
-  the next such read. `attach` drives List's reorder engine: it reuses the
+  the next such read. Implementation gap: a container inside a shadow root is
+  not supported; `attach` warns in development and does nothing there.
+  `attach` drives List's reorder engine: it reuses the
   engine's session registry (`mountSession`), its strings (`messagesFrom` and
   `ReorderMessages`), and its hint (`ListReorderModeHint`), so plain elements
   and List share one engine. A move

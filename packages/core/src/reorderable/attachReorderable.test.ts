@@ -673,7 +673,7 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     }
   });
 
-  it.each(['disabled', 'aria-disabled', 'shadow'] as const)(
+  it.each(['disabled', 'aria-disabled', 'shadow', 'fieldset'] as const)(
     'leaves a %s handle unwired, and start skips it',
     kind => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -687,6 +687,12 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
         handle = document.createElement('button');
         root.append(handle);
         row.append(host);
+      } else if (kind === 'fieldset') {
+        const fieldset = document.createElement('fieldset');
+        fieldset.disabled = true;
+        handle = document.createElement('button');
+        fieldset.append(handle);
+        row.append(fieldset);
       } else {
         handle = document.createElement('button');
         if (kind === 'disabled') {
@@ -714,6 +720,80 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
       }
     },
   );
+
+  it('removes a dialog live region that holds only its own joined messages', async () => {
+    const dialog = document.createElement('dialog');
+    document.body.append(dialog);
+    vi.mocked(enclosingModalDialog).mockReturnValue(dialog);
+    // The shared writer joins the messages of one frame with a space.
+    vi.mocked(announceInModal).mockImplementation(
+      (target, message, politeness) => {
+        const urgency = politeness ?? 'polite';
+        let region = target.querySelector(
+          `:scope > [data-astryx-modal-live-region="${urgency}"]`,
+        );
+        if (region == null) {
+          region = document.createElement('div');
+          region.setAttribute('data-astryx-modal-live-region', urgency);
+          target.append(region);
+        }
+        region.textContent = region.textContent
+          ? `${region.textContent} ${message}`
+          : message;
+        return null;
+      },
+    );
+    try {
+      const {handle, attachment} = renderPlainList(['Milk', 'Eggs', 'Tea']);
+      act(() => handle('Milk').click());
+      fireEvent.keyDown(handle('Milk'), {key: 'ArrowDown'});
+      await settle();
+      fireEvent.keyDown(handle('Milk'), {key: 'ArrowDown'});
+      await settle();
+      const region = dialog.querySelector(
+        '[data-astryx-modal-live-region="polite"]',
+      ) as HTMLElement;
+      expect(region.textContent).toContain(' ');
+      act(() => attachment.detach());
+      expect(region.isConnected).toBe(false);
+    } finally {
+      vi.mocked(enclosingModalDialog).mockReturnValue(null);
+      vi.mocked(announceInModal).mockReset();
+      vi.mocked(announceInModal).mockImplementation(() => null);
+      dialog.remove();
+    }
+  });
+
+  it('does nothing, with a development warning, on a container inside a shadow root', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const host = document.createElement('div');
+    const root = host.attachShadow({mode: 'open'});
+    const container = document.createElement('ul');
+    const row = document.createElement('li');
+    row.textContent = 'Milk';
+    const handle = document.createElement('button');
+    row.append(handle);
+    container.append(row);
+    root.append(container);
+    document.body.append(host);
+    const reorderable = createReorderable({onReorder: () => {}});
+    const attachment = reorderable.attach(container, {
+      items: () => [{key: 'milk', element: row, handle}],
+    });
+    try {
+      expect(handle.hasAttribute('aria-pressed')).toBe(false);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('inside a shadow root'),
+      );
+      expect(
+        document.body.querySelector('[id^="astryx-reorder-attach-hint-"]'),
+      ).toBeNull();
+    } finally {
+      attachment.detach();
+      host.remove();
+      warn.mockRestore();
+    }
+  });
 
   it("wires handles from another window's document", () => {
     const frame = document.createElement('iframe');

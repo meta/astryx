@@ -122,13 +122,14 @@ export interface Reorderable<
    * without a collection component. `items()` returns each item's key,
    * element and handle, in order; it is read again after each move. As of the
    * latest `items()` read, the handle of each item with a key that
-   * `isReorderable` accepts becomes a reorder mode toggle in the Tab order,
-   * named for its item. A handle that is disabled, marked `aria-disabled`,
-   * or in another shadow tree than `container` is left unwired, and `start`
-   * skips it. A move commits when `items()` reports the new order by the end of
-   * the task that ran `onReorder`; otherwise it is refused and announced.
-   * `start` reaches attached items. Returns `detach`, which removes
-   * everything `attach` added.
+   * `isReorderable` accepts, unless it is disabled, marked `aria-disabled` or
+   * in another shadow tree, becomes a reorder mode toggle in the Tab order,
+   * named for its item. A move commits when `items()` reports the new order by
+   * the end of the task that ran `onReorder`; otherwise it is refused and
+   * announced. `start` reaches attached items whose handle is wired. A
+   * container inside a shadow root is not supported: the call warns in
+   * development and does nothing. Returns `detach`, which removes everything
+   * `attach` added, except a dialog live region that another component's message is in or waiting for.
    */
   attach(
     container: HTMLElement,
@@ -141,7 +142,11 @@ export interface Reorderable<
       }>;
     },
   ): {
-    /** Ends any reorder mode and removes everything `attach` added. */
+    /**
+     * Ends any reorder mode and removes everything `attach` added, except a
+     * dialog live region that another component's message is in or waiting
+     * for.
+     */
     detach(): void;
   };
 }
