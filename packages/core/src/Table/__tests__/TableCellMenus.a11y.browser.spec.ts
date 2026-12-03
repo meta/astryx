@@ -48,7 +48,7 @@ async function mount(page: Page, story: string, args = '', timeout = 5000) {
   });
 }
 
-/** The ContextMenu touch layer's own chunk, which loads after first paint. */
+/** The ContextMenu touch layer's own chunk, which a trigger's first touch loads. */
 const TOUCH_LAYER_CHUNK = /\/ContextMenuTouchLayer-[\w-]+\.js(?:\?.*)?$/;
 
 /**
@@ -219,16 +219,17 @@ test.describe('on a touch screen', () => {
       TOUCH_LAYER_CHUNK.test(response.url()),
     );
     await mount(page, 'gliding-rows');
-    // A finger that lands before the touch layer loads starts its hold only
-    // at the layer's mount. The busy task below would hold that mount past
-    // the lift, so the finger lands once the layer has loaded.
-    await waitForTouchLayer(page, touchLayer);
     const cell = nameCell(page);
     const box = await cell.boundingBox();
     if (box == null) {
       throw new Error('the cell has no rendered bounds');
     }
     const point = {x: Math.round(box.x) + 14, y: Math.round(box.y) + 10};
+    const driver = await touchDriver(page);
+    // The first touch on a trigger loads the touch layer. A quick tap loads it
+    // here, so the busy task below holds only the press the layer times.
+    await driver.play(tap(point));
+    await waitForTouchLayer(page, touchLayer);
     // The page's main thread is busy for 1,200 ms from just after the touch
     // starts, through the 800 ms hold: a listener on the window, which runs
     // after the cell's own touch handlers, so the long press is timed by then.
@@ -245,7 +246,6 @@ test.describe('on a touch screen', () => {
         {once: true, passive: true},
       );
     });
-    const driver = await touchDriver(page);
     await driver.play(tap(point, {holdMs: 800}));
     // The menu is there and painted before anything is measured on it.
     const menu = page.getByRole('menu');

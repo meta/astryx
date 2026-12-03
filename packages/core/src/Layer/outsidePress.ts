@@ -276,6 +276,10 @@ export function watchOutsidePress(
     doc,
     ...shadows.map(({root: shadow}) => shadow),
   ];
+  // Only a watch that names press types hears mousedown, so a layer that
+  // closes at a lift or a pan adds no such listener. Press types live in this
+  // one outside-press watch, not in their caller, so a layer judges its
+  // outside presses, by every pointer, in one place.
   const pressJudges = pressTypes.length > 0 ? judges : [];
   for (const target of pressJudges) {
     target.addEventListener('mousedown', handlePress);

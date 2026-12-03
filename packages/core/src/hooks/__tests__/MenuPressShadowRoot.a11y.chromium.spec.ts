@@ -9,8 +9,7 @@
  *   the row under a released pointer (module:DropdownMenu/useMenuPress FR1),
  *   and that a ContextMenu there tells a press on its own rows from a press
  *   outside it, a mouse's at once and a finger's on its lift. For the finger,
- *   touch emulation is on from the first paint, and the finger lands once the
- *   touch layer has loaded.
+ *   touch emulation is on from the first paint.
  * @position Run with `pnpm test:a11y-contract`. Only a real engine resolves a
  *   point inside a shadow root to the shadow host at the document level.
  */
@@ -53,27 +52,6 @@ test('a mouse click on an option inside a shadow root selects it', async ({
 
   await expect(page.getByTestId('selected-value')).toHaveText('Banana');
 });
-
-/** The touch layer's own chunk, which loads after the page's first paint. */
-const TOUCH_LAYER_CHUNK = /\/ContextMenuTouchLayer-[\w-]+\.js(?:\?.*)?$/;
-
-/**
- * Waits for the touch layer: its chunk's response, the module itself, then two
- * frames for the layer to mount. A finger that lands sooner starts its hold
- * only at that mount, so the menu opens a full hold after the load.
- */
-async function waitForTouchLayer(
-  page: Page,
-  chunk: ReturnType<Page['waitForResponse']>,
-): Promise<void> {
-  const url = (await chunk).url();
-  await page.evaluate(async layerUrl => {
-    await import(layerUrl);
-    await new Promise<void>(resolve => {
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-    });
-  }, url);
-}
 
 const CONTEXT_STORY =
   'a11y-menu-press-in-a-shadow-root--context-menu-in-shadow-root';
@@ -132,13 +110,9 @@ test('a ContextMenu inside a shadow root stays open as its opening long press li
     enabled: true,
     maxTouchPoints: 1,
   });
-  const touchLayer = page.waitForResponse(response =>
-    TOUCH_LAYER_CHUNK.test(response.url()),
-  );
   await page.goto(
     `${storybook.origin}/iframe.html?id=${CONTEXT_STORY}&viewMode=story`,
   );
-  await waitForTouchLayer(page, touchLayer);
   const {trigger, hostPadding} = await points(page);
   const menu = page.getByRole('menu');
 

@@ -6,7 +6,8 @@
  * @input Uses React, StyleX, useLayer, shared layer dismissal, the lazily
  *   loaded menu sheet (DropdownMenu/lazyMenuBottomSheet), useListFocus, the
  *   presentation resolver (usePresentation), useLongPress, and the touch layer
- *   (ContextMenuTouchLayer), which loads after first paint
+ *   (ContextMenuTouchLayer), which loads at the first press of a finger or a
+ *   pen on a trigger
  * @output Exports ContextMenu with cursor-popover and touch-sheet presentations
  * @position Core implementation; consumed by index.ts
  *
@@ -88,6 +89,7 @@ import {
 import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
 import {useMenuDrillIn} from '../DropdownMenu/useMenuDrillIn';
 import {useCommittedRefInto} from '../hooks/useCommittedRef';
+import {subscribeInput} from '../utils/inputStream';
 import {useInternalListFocus} from '../hooks/useListFocus';
 import {useLongPress} from '../hooks/useLongPress';
 import {useMenuPress} from '../hooks/useMenuPress';
@@ -97,7 +99,7 @@ import {usePresentation} from '../utils/presentation';
 import {contextMenu} from '../motion/uikit/contextMenu';
 import type {ContextMenuTouchHandle, LateTouch} from './ContextMenuTouchLayer';
 import {
-  retryContextMenuTouchLayer,
+  requestContextMenuTouchLayer,
   useContextMenuTouchLayer,
 } from './contextMenuTouchLoader';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
@@ -277,24 +279,159 @@ function keepAnchorInside(offset: number, size: number): number {
 }
 
 /**
- * Whether a move takes the finger of a kept touchstart past the press's drift
- * tolerance on either axis, from where it landed. A touch move names its
- * finger by `identifier`; the primary touch pointer's move names none. The
- * touch layer judges later moves itself; this judges the moves before it
- * loads.
+ * Whether a move takes a kept finger or pen past the press's drift tolerance
+ * on either axis, from where it landed. A touch move names its finger by
+ * `identifier`; a pointer move names none. The touch layer judges later moves
+ * itself; this judges the moves before it loads.
  */
 function driftsPastTolerance(
-  touchStart: TouchEvent,
+  late: LateTouch,
   to: {readonly clientX: number; readonly clientY: number},
   identifier?: number,
 ): boolean {
   const {allowableMovement} = contextMenu.press;
-  return Array.from(touchStart.changedTouches).some(
+  const landings =
+    late.kind === 'pen'
+      ? [late.pointerDown]
+      : Array.from(late.touchStart.changedTouches).filter(
+          landed =>
+            identifier === undefined || landed.identifier === identifier,
+        );
+  return landings.some(
     landed =>
-      (identifier === undefined || landed.identifier === identifier) &&
-      (Math.abs(to.clientX - landed.clientX) > allowableMovement ||
-        Math.abs(to.clientY - landed.clientY) > allowableMovement),
+      Math.abs(to.clientX - landed.clientX) > allowableMovement ||
+      Math.abs(to.clientY - landed.clientY) > allowableMovement,
   );
+}
+
+/**
+ * Watches a kept pen through its window's shared input stream until it lifts,
+ * is cancelled or drifts past the press's tolerance, and then calls `onGone`.
+ * A pen has no implicit capture, so the window hears it wherever it goes.
+ * Returns the function that stops it.
+ */
+function watchLatePen(
+  view: Window,
+  late: Extract<LateTouch, {kind: 'pen'}>,
+  onGone: () => void,
+): () => void {
+  const isThisPen = (event: PointerEvent) =>
+    event.pointerId === late.pointerDown.pointerId;
+  const stops = [
+    subscribeInput(view, 'pointerup', event => {
+      if (isThisPen(event)) {
+        onGone();
+      }
+    }),
+    subscribeInput(view, 'pointercancel', event => {
+      if (isThisPen(event)) {
+        onGone();
+      }
+    }),
+    subscribeInput(view, 'pointermove', event => {
+      if (isThisPen(event) && driftsPastTolerance(late, event)) {
+        onGone();
+      }
+    }),
+  ];
+  return () => {
+    for (const stop of stops) {
+      stop();
+    }
+  };
+}
+
+/**
+ * Watches a finger whose pointerdown reached the trigger before the touch
+ * layer loaded, through its window's shared input stream: React hears no
+ * event on content that another React root slots into the trigger. The
+ * finger's touchstart on the trigger keeps it. Its lift, its cancel, a second
+ * finger on the trigger or a drift past the press's tolerance calls `onGone`.
+ * Returns the function that stops it.
+ */
+function watchLateFinger(
+  view: Window,
+  trigger: Element,
+  pointerId: number,
+  keep: (late: LateTouch) => void,
+  kept: () => LateTouch | null,
+  onGone: () => void,
+): () => void {
+  const isKeptFinger = (event: TouchEvent) => {
+    const late = kept();
+    return (
+      late?.kind === 'finger' &&
+      Array.from(event.changedTouches).some(touch =>
+        Array.from(late.touchStart.changedTouches).some(
+          landed => landed.identifier === touch.identifier,
+        ),
+      )
+    );
+  };
+  const stops = [
+    subscribeInput(view, 'touchstart', event => {
+      const path = event.composedPath();
+      if (!path.includes(trigger)) {
+        return;
+      }
+      if (event.touches.length !== 1) {
+        onGone();
+        return;
+      }
+      keep({
+        kind: 'finger',
+        touchStart: event,
+        pointerId,
+        target: path[0] ?? event.target,
+      });
+    }),
+    subscribeInput(view, 'touchmove', event => {
+      const late = kept();
+      if (
+        late?.kind === 'finger' &&
+        Array.from(event.changedTouches).some(touch =>
+          driftsPastTolerance(late, touch, touch.identifier),
+        )
+      ) {
+        onGone();
+      }
+    }),
+    subscribeInput(view, 'pointermove', event => {
+      const late = kept();
+      if (
+        late?.kind === 'finger' &&
+        event.pointerId === pointerId &&
+        driftsPastTolerance(late, event)
+      ) {
+        onGone();
+      }
+    }),
+    subscribeInput(view, 'touchend', event => {
+      if (isKeptFinger(event)) {
+        onGone();
+      }
+    }),
+    subscribeInput(view, 'touchcancel', event => {
+      if (isKeptFinger(event)) {
+        onGone();
+      }
+    }),
+    subscribeInput(view, 'pointerup', event => {
+      if (event.pointerId === pointerId) {
+        onGone();
+      }
+    }),
+    subscribeInput(view, 'pointercancel', event => {
+      if (event.pointerId === pointerId) {
+        onGone();
+      }
+    }),
+  ];
+  return () => {
+    for (const stop of stops) {
+      stop();
+    }
+  };
 }
 
 // =============================================================================
@@ -497,21 +634,104 @@ export function ContextMenu({
 
   // The mounted touch layer, which says whether it times a finger.
   const touchHandleRef = useRef<ContextMenuTouchHandle | null>(null);
-  // The touch layer loads after the page's first paint, and only while the
-  // touch model applies.
+  // The touch layer loads at the first press of a finger or a pen on a
+  // trigger, and only while the touch model applies.
   const {layer: TouchLayer, hasFailed: hasTouchLayerFailed} =
-    useContextMenuTouchLayer(touchModes && !isDisabled, triggerRef);
-  // A finger that lands before the touch layer has loaded, with its pointer.
-  // The layer begins it as it mounts, if the finger is still down.
+    useContextMenuTouchLayer(touchModes && !isDisabled);
+  // A finger or a pen that lands before the touch layer has loaded. The layer
+  // begins it as it mounts, if it is still down.
   const lateTouchRef = useRef<LateTouch | null>(null);
+  // Stops the watch on a kept press's lift and drift.
+  const stopLateWatchRef = useRef<(() => void) | null>(null);
+  const keepLate = useCallback((late: LateTouch | null) => {
+    stopLateWatchRef.current?.();
+    stopLateWatchRef.current = null;
+    lateTouchRef.current = late;
+  }, []);
   // The latest touch pointer to go down on the trigger. Chromium sends a
   // finger's pointerdown before its touchstart.
   const touchPointerIdRef = useRef<number | null>(null);
   const takeLateTouch = useCallback(() => {
     const late = lateTouchRef.current;
-    lateTouchRef.current = null;
+    keepLate(null);
     return late;
-  }, []);
+  }, [keepLate]);
+  // What the interest listener below reads at each press.
+  const interestRef = useRef({
+    isWanted: false,
+    hasLayer: false,
+    hasFailed: false,
+  });
+  useCommittedRefInto(interestRef, {
+    isWanted: touchModes && !isDisabled,
+    hasLayer: TouchLayer != null,
+    hasFailed: hasTouchLayerFailed,
+  });
+  // The first press that could open the menu loads the touch layer: a
+  // finger's or a pen's, not a mouse's. A native listener hears it where React
+  // does not: on content slotted into the trigger from another React root.
+  // Until the layer loads, the press is watched through the window's shared
+  // input stream: a pen until it lifts or drifts, and a finger from its
+  // touchstart, as the touch handlers below keep a finger React hears.
+  const listenForInterest = useCallback(
+    (trigger: HTMLElement | null) => {
+      if (trigger == null) {
+        return;
+      }
+      const onPointerDown = (event: PointerEvent) => {
+        const {isWanted, hasLayer, hasFailed} = interestRef.current;
+        const view = trigger.ownerDocument.defaultView;
+        if (
+          event.pointerType === 'mouse' ||
+          !isWanted ||
+          hasLayer ||
+          view == null
+        ) {
+          return;
+        }
+        if (hasFailed || !event.isPrimary) {
+          if (event.pointerType === 'pen') {
+            keepLate(null);
+          }
+        } else if (event.pointerType === 'pen') {
+          const late = {
+            kind: 'pen',
+            pointerDown: event,
+            target: event.composedPath()[0] ?? event.target,
+          } as const;
+          keepLate(late);
+          stopLateWatchRef.current = watchLatePen(view, late, () =>
+            keepLate(null),
+          );
+        } else {
+          // A finger keeps a touchstart React already kept. Anything else
+          // kept before goes.
+          if (lateTouchRef.current?.kind === 'finger') {
+            stopLateWatchRef.current?.();
+          } else {
+            keepLate(null);
+          }
+          stopLateWatchRef.current = watchLateFinger(
+            view,
+            trigger,
+            event.pointerId,
+            late => {
+              lateTouchRef.current = late;
+            },
+            () => lateTouchRef.current,
+            () => keepLate(null),
+          );
+        }
+        requestContextMenuTouchLayer();
+      };
+      trigger.addEventListener('pointerdown', onPointerDown, {passive: true});
+      return () => {
+        trigger.removeEventListener('pointerdown', onPointerDown);
+        keepLate(null);
+      };
+    },
+    [keepLate],
+  );
 
   const updateOpenState = useCallback(
     (nextIsOpen: boolean) => {
@@ -881,22 +1101,29 @@ export function ContextMenu({
     (event: React.TouchEvent<HTMLElement>) => {
       handleLongPressTouchStart(event);
       if (touchModes && !isDisabled && TouchLayer == null) {
-        if (hasTouchLayerFailed) {
-          // After a failed load, a touch is the intent that loads it again.
-          // The trigger keeps no late touch, so the long press and the
-          // browser's own menu open the menu meanwhile.
-          lateTouchRef.current = null;
-          retryContextMenuTouchLayer();
-        } else {
-          // Kept while the touch layer loads: one finger, until it lifts.
-          lateTouchRef.current =
-            event.touches.length === 1
+        // Kept while the touch layer loads: one finger, until it lifts. After a
+        // failed load the trigger keeps none, so the long press and the
+        // browser's own menu open the menu meanwhile. An Apple Pencil's touch
+        // keeps the pen its pointerdown kept: the host follows a pen by its
+        // pointer events.
+        const isPencil = Array.from(event.nativeEvent.changedTouches).some(
+          touch =>
+            (touch as Touch & {touchType?: string}).touchType === 'stylus',
+        );
+        if (!isPencil) {
+          keepLate(
+            !hasTouchLayerFailed && event.touches.length === 1
               ? {
+                  kind: 'finger',
                   touchStart: event.nativeEvent,
                   pointerId: touchPointerIdRef.current,
+                  target: event.nativeEvent.composedPath()[0] ?? event.target,
                 }
-              : null;
+              : null,
+          );
         }
+        // This touch is the intent that loads the layer.
+        requestContextMenuTouchLayer();
       }
       onTouchStartProp?.(event);
     },
@@ -907,42 +1134,43 @@ export function ContextMenu({
       isDisabled,
       TouchLayer,
       hasTouchLayerFailed,
+      keepLate,
     ],
   );
   const handleTriggerTouchMove = useCallback(
     (event: React.TouchEvent<HTMLElement>) => {
       const late = lateTouchRef.current;
       if (
-        late != null &&
+        late?.kind === 'finger' &&
         Array.from(event.nativeEvent.changedTouches).some(touch =>
-          driftsPastTolerance(late.touchStart, touch, touch.identifier),
+          driftsPastTolerance(late, touch, touch.identifier),
         )
       ) {
         // A finger that drifts too far before the layer loads gets no menu.
-        lateTouchRef.current = null;
+        keepLate(null);
       }
       handleLongPressTouchMove(event);
       onTouchMoveProp?.(event);
     },
-    [handleLongPressTouchMove, onTouchMoveProp],
+    [handleLongPressTouchMove, onTouchMoveProp, keepLate],
   );
   const handleTriggerTouchEnd = useCallback(
     (event: React.TouchEvent<HTMLElement>) => {
-      lateTouchRef.current = null;
+      keepLate(null);
       touchPointerIdRef.current = null;
       handleLongPressTouchEnd(event);
       onTouchEndProp?.(event);
     },
-    [handleLongPressTouchEnd, onTouchEndProp],
+    [handleLongPressTouchEnd, onTouchEndProp, keepLate],
   );
   const handleTriggerTouchCancel = useCallback(
     (event: React.TouchEvent<HTMLElement>) => {
-      lateTouchRef.current = null;
+      keepLate(null);
       touchPointerIdRef.current = null;
       handleLongPressTouchCancel(event);
       onTouchCancelProp?.(event);
     },
-    [handleLongPressTouchCancel, onTouchCancelProp],
+    [handleLongPressTouchCancel, onTouchCancelProp, keepLate],
   );
   const handleTriggerPointerDown = useCallback(
     (event: React.PointerEvent<HTMLElement>) => {
@@ -950,7 +1178,7 @@ export function ContextMenu({
         touchPointerIdRef.current = event.pointerId;
         // A finger whose pointerdown follows its touchstart.
         const late = lateTouchRef.current;
-        if (late != null && late.pointerId == null) {
+        if (late?.kind === 'finger' && late.pointerId == null) {
           lateTouchRef.current = {...late, pointerId: event.pointerId};
         }
       }
@@ -964,16 +1192,16 @@ export function ContextMenu({
       // Before the touch layer loads, Chromium sends a small drift's
       // pointermove but not its touchmove.
       if (
-        late != null &&
+        late?.kind === 'finger' &&
         event.pointerType === 'touch' &&
         event.isPrimary &&
-        driftsPastTolerance(late.touchStart, event)
+        driftsPastTolerance(late, event)
       ) {
-        lateTouchRef.current = null;
+        keepLate(null);
       }
       onPointerMoveProp?.(event);
     },
-    [onPointerMoveProp],
+    [onPointerMoveProp, keepLate],
   );
 
   // ContextMenu owns invocation. Consumer handlers are notified too, but
@@ -981,21 +1209,20 @@ export function ContextMenu({
   // the public API does not promise as cancelable.
   const handleTriggerContextMenu = useCallback(
     (event: React.MouseEvent<HTMLElement>) => {
-      if (
-        touchHandleRef.current?.isTracking() === true ||
-        (lateTouchRef.current != null && !hasTouchLayerFailed)
-      ) {
+      if (touchHandleRef.current?.isTracking() === true) {
         // The browser's own long-press menu (Android Chrome) for a finger the
-        // recognizer is timing, or will time once the touch layer loads: the
-        // recognizer decides, not this event. After a failed load, a finger
-        // kept during that load gets the browser's menu.
+        // recognizer is timing: the recognizer decides, not this event.
         event.preventDefault();
       } else {
+        // No recognizer times this finger yet: its layer still loads, or its
+        // load failed. The browser's long press opens the menu, once, and the
+        // layer that lands later takes no finger or pen.
+        keepLate(null);
         handleContextMenu(event);
       }
       onContextMenuProp?.(event);
     },
-    [handleContextMenu, onContextMenuProp, hasTouchLayerFailed],
+    [handleContextMenu, onContextMenuProp, keepLate],
   );
 
   const popoverXstyle = menuWidth
@@ -1152,7 +1379,7 @@ export function ContextMenu({
   return (
     <>
       <TriggerElement
-        ref={useMergedRefs(ref, triggerRef)}
+        ref={useMergedRefs(ref, triggerRef, listenForInterest)}
         {...triggerProps}
         onContextMenu={handleTriggerContextMenu}
         onTouchStart={handleTriggerTouchStart}

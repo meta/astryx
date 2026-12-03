@@ -7,7 +7,7 @@
  * @output Interaction and animation proofs for a context menu that a held
  *   finger opens on UIKit's timeline. They cover the menu's moments, on
  *   time and behind a blocked main thread. They also cover the page under
- *   the finger, a pan outside and a storyboard of the press
+ *   the finger and a pan outside
  * @position Interaction specs of packages/core/src/ContextMenu; Chromium's
  *   finger stands for Android's engine, and WebKit's for iOS
  */
@@ -25,9 +25,11 @@ import {
   FrameStarvationError,
   installInputLog,
   openStory,
+  PEN_SKIP,
   readInputLog,
   tap,
   touchDriver,
+  webInputDriver,
   withStorybook,
   type TouchDriver,
 } from '@astryxdesign/interaction-harness';
@@ -45,9 +47,7 @@ interface TouchStory {
 async function openTouchStory(
   page: Page,
   story = 'core-contextmenu--touch-long-press',
-  {waitsForTouchLayer = true}: {waitsForTouchLayer?: boolean} = {},
 ): Promise<TouchStory> {
-  const touchLayerChunk = waitsForTouchLayer ? watchTouchLayer(page) : null;
   await installInputLog(page);
   // Note when the menu is asked to show, on the page clock (no per-frame
   // work: rendering proofs share this page).
@@ -103,9 +103,6 @@ async function openTouchStory(
     };
   });
   await openStory(page, storybook(), story);
-  if (touchLayerChunk != null) {
-    await waitForTouchLayer(page, touchLayerChunk);
-  }
   const driver = await touchDriver(page);
   const trigger = page.getByTestId('touch-context-menu');
   const box = await trigger.boundingBox();
@@ -251,13 +248,11 @@ test('a finger held on a Table’s sortable header gets the menu where it landed
 }) => {
   // The header leaves its trigger unpositioned, so the cell holds the cursor
   // anchor. A finger's point is measured from that cell, as a pointer's is.
-  const touchLayerChunk = watchTouchLayer(page);
   await openStory(
     page,
     storybook(),
     'core-tablecolumnresize--with-sortable-columns',
   );
-  await waitForTouchLayer(page, touchLayerChunk);
   const driver = await touchDriver(page);
   const header = page.getByRole('columnheader', {name: /Name/});
   const box = await header.boundingBox();
@@ -278,37 +273,8 @@ test('a finger held on a Table’s sortable header gets the menu where it landed
   expect(anchor?.y).toBeCloseTo(point.y, 0);
 });
 
-/** The touch layer's own chunk, which loads after the page's first paint. */
+/** The touch layer's own chunk, which a trigger's first touch loads. */
 const TOUCH_LAYER_CHUNK = /\/ContextMenuTouchLayer-[\w-]+\.js(?:\?.*)?$/;
-
-type ChunkResponse = Awaited<ReturnType<Page['waitForResponse']>>;
-
-/** The touch layer chunk's response, watched from before the story opens. */
-async function watchTouchLayer(page: Page): Promise<ChunkResponse> {
-  return page.waitForResponse(response =>
-    TOUCH_LAYER_CHUNK.test(response.url()),
-  );
-}
-
-/**
- * Waits for the touch layer, which loads after the page's first paint. It
- * waits for the chunk's response, then for the module itself, then two frames
- * for the layer to mount. An import of the same URL resolves once it and its
- * imports have run. A finger that lands sooner starts its hold only at that
- * mount.
- */
-async function waitForTouchLayer(
-  page: Page,
-  chunk: Promise<ChunkResponse>,
-): Promise<void> {
-  const url = (await chunk).url();
-  await page.evaluate(async layerUrl => {
-    await import(layerUrl);
-    await new Promise<void>(resolve => {
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-    });
-  }, url);
-}
 
 /**
  * Holds back the touch layer's chunk. The call it returns releases the chunk
@@ -333,13 +299,11 @@ async function holdTouchLayer(page: Page): Promise<() => Promise<number>> {
 /** How long a finger stays down before the held chunk is released, ms. */
 const BEFORE_LOAD_MS = 300;
 
-test('a finger that lands before the touch layer loads starts the hold once it loads: the menu shows 735 ms after the load', async ({
+test('a finger that lands before the touch layer loads starts the hold once it loads: the menu shows 735 ms after the touch', async ({
   page,
 }) => {
   const releaseLayer = await holdTouchLayer(page);
-  const {driver, center} = await openTouchStory(page, undefined, {
-    waitsForTouchLayer: false,
-  });
+  const {driver, center} = await openTouchStory(page);
   const finger = await driver.press(center);
   const start = await touchStartedAt(page);
   await page.waitForFunction(
@@ -352,12 +316,14 @@ test('a finger that lands before the touch layer loads starts the hold once it l
     .not.toBeNull();
   const shown = (await menuShownAt(page)) as number;
   expect(
-    shown - start,
+    shown,
     'the menu showed before its touch layer loaded',
-  ).toBeGreaterThanOrEqual(BEFORE_LOAD_MS + menuDisplayMs);
-  expect(shown - released).toBeGreaterThanOrEqual(menuDisplayMs);
-  // The chunk, its imports and the layer's mount fit in this.
-  expect(shown - released).toBeLessThan(menuDisplayMs + 500);
+  ).toBeGreaterThan(released);
+  // The hold counts from the touch. The chunk, its imports and the layer's
+  // mount fit in the hold that is left; the timer runs at its deadline, give
+  // or take a task.
+  expect(shown - start).toBeGreaterThanOrEqual(menuDisplayMs);
+  expect(shown - start).toBeLessThan(menuDisplayMs + 20);
   await finger.lift();
   await expect(page.getByRole('menu', {name: 'Photo actions'})).toBeVisible();
 });
@@ -366,9 +332,7 @@ test('a finger that lifts before the touch layer loads makes a plain tap: one cl
   page,
 }) => {
   const releaseLayer = await holdTouchLayer(page);
-  const {driver, center} = await openTouchStory(page, undefined, {
-    waitsForTouchLayer: false,
-  });
+  const {driver, center} = await openTouchStory(page);
   test.skip(!driver.drivesNativeGestures, CLICK_FROM_SCRIPT_SKIP);
   const clicks = await countTriggerClicks(page);
   await driver.play(hold(center, 250));
@@ -387,9 +351,7 @@ test('a finger that drifts past the tolerance before the touch layer loads gets 
   page,
 }) => {
   const releaseLayer = await holdTouchLayer(page);
-  const {driver, center} = await openTouchStory(page, undefined, {
-    waitsForTouchLayer: false,
-  });
+  const {driver, center} = await openTouchStory(page);
   const finger = await driver.press(center);
   // Past the tolerance on one axis, then back to where it landed. Before the
   // layer loads, Chromium sends this drift as a pointermove only.
@@ -412,10 +374,38 @@ test('a right click opens the menu at once while the touch layer has not loaded'
   page,
 }) => {
   await holdTouchLayer(page);
-  const {trigger} = await openTouchStory(page, undefined, {
-    waitsForTouchLayer: false,
-  });
+  const {trigger} = await openTouchStory(page);
   await trigger.click({button: 'right'});
+  await expect(page.getByRole('menu', {name: 'Photo actions'})).toBeVisible();
+});
+
+test('a pen’s first press loads the touch layer, and the menu shows 735 ms after that press', async ({
+  page,
+}) => {
+  const {center} = await openTouchStory(page);
+  const pen = await webInputDriver(page);
+  test.skip(!pen.pens, PEN_SKIP);
+  const playing = pen.pen([
+    {...center, t: 0},
+    {...center, t: menuDisplayMs + 500},
+  ]);
+  await expect
+    .poll(async () => menuShownAt(page), {timeout: 5000})
+    .not.toBeNull();
+  const shown = (await menuShownAt(page)) as number;
+  const pressed = (await readInputLog(page))
+    .filter(
+      entry => entry.type === 'pointerdown' && entry.pointerType === 'pen',
+    )
+    .at(-1);
+  if (pressed == null) {
+    throw new Error('no pen pointerdown reached the page');
+  }
+  // The hold counts from the pen's own press. The chunk, its imports and the
+  // layer's mount fit in the hold that is left.
+  expect(shown - pressed.timeStamp).toBeGreaterThanOrEqual(menuDisplayMs);
+  expect(shown - pressed.timeStamp).toBeLessThan(menuDisplayMs + 20);
+  await playing;
   await expect(page.getByRole('menu', {name: 'Photo actions'})).toBeVisible();
 });
 

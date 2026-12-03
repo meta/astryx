@@ -8,7 +8,8 @@
  *   foundation and the UIKit context-menu constants
  * @output ContextMenuTouchLayer: renders nothing; runs the trigger's press
  *   recognizer while ContextMenu is under the touch model
- * @position Loaded after the page's first paint (contextMenuTouchLoader.ts);
+ * @position Loaded at the first press of a finger or a pen on a trigger
+ *   (contextMenuTouchLoader.ts);
  *   rendered by ContextMenu while the touch model applies
  *
  * SYNC: When modified, update /packages/core/src/ContextMenu/ContextMenu.tsx
@@ -35,12 +36,24 @@ export interface ContextMenuTouchHandle {
   isTracking(): boolean;
 }
 
-/** A finger that landed before the touch layer loaded and is still down. */
-export interface LateTouch {
-  readonly touchStart: TouchEvent;
-  /** The finger's own pointer, when its `pointerdown` reached the trigger. */
-  readonly pointerId: number | null;
-}
+/**
+ * A finger or a pen that landed before the touch layer loaded and is still
+ * down. Its `target` is what it landed on, read as its event was dispatched.
+ * Once dispatched, an event inside a shadow root names only the shadow host.
+ */
+export type LateTouch =
+  | {
+      readonly kind: 'finger';
+      readonly touchStart: TouchEvent;
+      /** The finger's own pointer, when its `pointerdown` reached the trigger. */
+      readonly pointerId: number | null;
+      readonly target: EventTarget | null;
+    }
+  | {
+      readonly kind: 'pen';
+      readonly pointerDown: PointerEvent;
+      readonly target: EventTarget | null;
+    };
 
 export interface ContextMenuTouchLayerProps {
   triggerRef: RefObject<HTMLElement | null>;
@@ -71,7 +84,8 @@ export interface ContextMenuTouchLayerProps {
  * the finger landed: at `menuDisplayMs` if it is still down, or at the lift.
  * Before the commit, a lift, a second finger or a scroll gets no menu. So
  * does a drift past the tolerance before the menu shows. A finger that landed
- * before the layer loaded starts its hold as the layer mounts.
+ * before the layer loaded starts its hold as the layer mounts, counted from
+ * its own touch.
  */
 export function ContextMenuTouchLayer({
   triggerRef,
@@ -143,17 +157,21 @@ export function ContextMenuTouchLayer({
     [recognizer],
   );
 
-  // Syncs a finger that landed before this layer loaded with the gesture
-  // host. It runs after the recognizer attaches, so the host begins that
-  // finger now and the hold starts at this mount.
+  // Syncs a finger or a pen that landed before this layer loaded with the
+  // gesture host. It runs after the recognizer attaches, which the gesture
+  // hook reports to no callback. The host begins that press now, and its hold
+  // counts from its own touch.
   useEffect(() => {
     const late = takeLateTouch?.() ?? null;
     const trigger = triggerRef.current;
-    if (late != null && trigger != null) {
-      getGestureHost(trigger.ownerDocument).beginLateTouches(
-        late.touchStart,
-        late.pointerId,
-      );
+    if (late == null || trigger == null) {
+      return;
+    }
+    const host = getGestureHost(trigger.ownerDocument);
+    if (late.kind === 'pen') {
+      host.beginLatePointer(late.pointerDown, late.target);
+    } else {
+      host.beginLateTouches(late.touchStart, late.pointerId, late.target);
     }
   }, [takeLateTouch, triggerRef]);
 
