@@ -9,12 +9,12 @@
  *   generation, so a page measures nothing at runtime.
  *
  * The tooltip surface is `--color-background-inverted`. Its content gets:
- * - `--color-tooltip-text`: the surface's own text colour
+ * - `--color-text-primary-inverted`: the surface's own text colour
  *   (`--color-background-surface`), or pure white or black when that misses
  *   4.5:1;
- * - `--color-tooltip-text-secondary`: the page's secondary text at the
+ * - `--color-text-secondary-inverted`: the page's secondary text at the
  *   nearest lightness that reaches 4.5:1 on the surface;
- * - `--color-tooltip-text-accent`: the accent at the nearest lightness that
+ * - `--color-text-accent-inverted`: the accent at the nearest lightness that
  *   reaches 4.5:1 on the surface.
  */
 
@@ -35,9 +35,9 @@ const WHITE: RGBA = {r: 255, g: 255, b: 255, a: 1};
 const BLACK: RGBA = {r: 0, g: 0, b: 0, a: 1};
 
 export const TOOLTIP_TEXT_TOKENS = [
-  '--color-tooltip-text',
-  '--color-tooltip-text-secondary',
-  '--color-tooltip-text-accent',
+  '--color-text-primary-inverted',
+  '--color-text-secondary-inverted',
+  '--color-text-accent-inverted',
 ] as const;
 
 /** Colours the tooltip text roles are measured against or start from. */

@@ -62,9 +62,9 @@ export const colorDefaults = {
   // Text on the inverted surface (a tooltip): the surface's own text colour,
   // and the secondary text and the accent stepped to 4.5:1 on that surface.
   // A theme's own values come from tooltipTextDerivation.
-  '--color-tooltip-text': 'light-dark(#FFFFFF, #1F1F22)',
-  '--color-tooltip-text-secondary': 'light-dark(#6D8090, #71767C)',
-  '--color-tooltip-text-accent': 'light-dark(#2279F6, #0171E3)',
+  '--color-text-primary-inverted': 'light-dark(#FFFFFF, #1F1F22)',
+  '--color-text-secondary-inverted': 'light-dark(#6D8090, #71767C)',
+  '--color-text-accent-inverted': 'light-dark(#2279F6, #0171E3)',
 
   // Status fills (architecture:theme-tokens INV11). Each `--color-<status>` is
   // the strong status fill, and `--color-on-<status>` is content on it at

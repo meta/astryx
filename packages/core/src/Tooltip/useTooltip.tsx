@@ -59,7 +59,6 @@ import {registerLayerSurface} from '../Layer/layerSurfacePress';
 import {noteOutsideDismissal} from '../Layer/outsidePress';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
 import {themeProps} from '../utils/themeProps';
-import {TooltipMediaContent} from './TooltipMediaContent';
 import {
   colorVars,
   radiusVars,
@@ -106,6 +105,21 @@ const styles = stylex.create({
   // Position-based margin styles
   // Content wrapper for padding
   content: {
+    // Token-colored content, such as `Text`, takes the theme's text roles
+    // for the inverted surface, which read on it.
+    [colorVars['--color-text-primary']]:
+      colorVars['--color-text-primary-inverted'],
+    [colorVars['--color-text-secondary']]:
+      colorVars['--color-text-secondary-inverted'],
+    [colorVars['--color-text-accent']]:
+      colorVars['--color-text-accent-inverted'],
+    [colorVars['--color-icon-primary']]:
+      colorVars['--color-text-primary-inverted'],
+    [colorVars['--color-icon-secondary']]:
+      colorVars['--color-text-secondary-inverted'],
+    [colorVars['--color-icon-accent']]:
+      colorVars['--color-text-accent-inverted'],
+    [colorVars['--color-accent']]: colorVars['--color-text-accent-inverted'],
     paddingBlockStart: spacingVars['--spacing-1'],
     paddingBlockEnd: spacingVars['--spacing-1'],
     paddingInlineStart: spacingVars['--spacing-2'],
@@ -1198,16 +1212,10 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
               // controls it.
               aria-hidden={describes || isHoldShown ? undefined : true}
               {...stylex.props(styles.content)}>
-              {typeof children === 'string' || typeof children === 'number' ? (
-                // Plain text reads no tokens, so it renders as before.
-                children
-              ) : (
-                <TooltipMediaContent
-                  surfaceRef={contentRef}
-                  isShown={isLayerOpen}>
-                  {children}
-                </TooltipMediaContent>
-              )}
+              {typeof children === 'string' || typeof children === 'number'
+                ? // Plain text reads no tokens, so it renders as before.
+                  children
+                : {children}}
             </div>,
             {
               ...renderProps,
