@@ -123,7 +123,9 @@ export interface Reorderable<
    * element and handle, in order; it is read again after each move. As of the
    * latest `items()` read, the handle of each item with a key that
    * `isReorderable` accepts becomes a reorder mode toggle in the Tab order,
-   * named for its item; a disabled handle, one with `aria-disabled="true"`, or one inside a shadow root takes no press. A move commits when `items()` reports the new order by the end of
+   * named for its item. A handle that is disabled, marked `aria-disabled`,
+   * or in another shadow tree than `container` is left unwired, and `start`
+   * skips it. A move commits when `items()` reports the new order by the end of
    * the task that ran `onReorder`; otherwise it is refused and announced.
    * `start` reaches attached items. Returns `detach`, which removes
    * everything `attach` added.

@@ -4,22 +4,14 @@
 
 /**
  * @file attachReorderable.ts
- * @input A reorderable object's options, a container, and the app's
- *   `items()`; List's reorder controller, hint and strings, the shared
- *   announcer, and the private handle mark
+ * @input A reorderable object's options, a container, the app's `items()`;
+ *   List's reorder engine, hint and strings, and the shared announcer
  * @output `attachReorderable`, which reorders plain elements without a
  *   collection component, and its item and attachment types
  * @position Internal to the reorder; createReorderable's `attach` calls it.
- *   Pointer and touch drags are not attached yet, and items move along the
- *   vertical axis only
- *
- * The app owns its elements, so this module reads `items()` when it
- * attaches, at each press, key or `start` on a handle, and after each move.
- * It watches no mutations. A move counts when `items()` reports the moved
- * key at its new place, in a microtask after `onReorder` or as the move's
- * end-of-task fallback starts; otherwise the controller announces that it
- * did not happen. Nothing touches the DOM until
- * `attach` is called, so importing this module is safe on the server.
+ *   It reads `items()` at attach, at each press, key or `start` on a handle,
+ *   and after each move, and watches no mutations. Keyboard only, along the
+ *   vertical axis. Importing it touches no DOM, so it is safe on the server.
  */
 
 import {createElement} from 'react';
@@ -30,6 +22,7 @@ import {
   announceMessage,
   enclosingModalDialog,
   modalRegion,
+  unexposedMessages,
   type AnnouncePoliteness,
 } from '../hooks/useAnnounce';
 import {registerEnglishFallback} from '../i18n/englishFallback';
@@ -67,6 +60,19 @@ const attachedContainers = sharedWeakSet<HTMLElement>(
   'reorderable/attach-reorderable/attached',
   1,
 );
+
+/**
+ * Whether `handle` can take a press in `container`: not disabled, not marked
+ * `aria-disabled`, and in the container's own tree, where its listeners
+ * see the press and the keys.
+ */
+function takesPress(handle: HTMLElement, container: HTMLElement): boolean {
+  return (
+    !(isButton(handle) && (handle as HTMLButtonElement).disabled) &&
+    handle.getAttribute('aria-disabled') !== 'true' &&
+    handle.getRootNode() === container.getRootNode()
+  );
+}
 
 /** Whether `element` is a button, from this window or another one. */
 function isButton(element: HTMLElement): boolean {
@@ -157,7 +163,7 @@ function nameOf(
   return readAccessibleName(copy) ?? '';
 }
 
-/** Puts back the handle attributes and the container style `attach` set. */
+/** Puts back the attributes `attach` set on an element. */
 function snapshot(element: Element, names: ReadonlyArray<string>): () => void {
   const saved = names.map(name => [name, element.getAttribute(name)] as const);
   return () => {
@@ -311,7 +317,8 @@ export function attachReorderable(
       if (
         item.key != null &&
         hasHandle &&
-        options.isReorderable?.(item.key) !== false
+        options.isReorderable?.(item.key) !== false &&
+        takesPress(item.handle, container)
       ) {
         current.set(item.handle, item);
       }
@@ -478,8 +485,8 @@ export function attachReorderable(
       hintRoot = createRoot(hintHost);
       hintRoot.render(createElement(ListReorderModeHint, {controller}));
     }
-    // The host sits outside the container's direction region, so it takes
-    // the container's direction each time the mode starts: the hint's
+    // The host sits outside the container's direction region. So it takes
+    // the container's direction each time the mode starts. The hint's
     // buttons then mirror as List's hint does.
     if (hintHost != null) {
       hintHost.dir = container.matches(':dir(rtl)') ? 'rtl' : 'ltr';
@@ -599,11 +606,14 @@ export function attachReorderable(
         host?.remove();
       });
       instructions.remove();
-      // The dialog shares its region: another component's message there
-      // keeps it until that message is read.
+      // The dialog shares its region: another component's message in it, or
+      // waiting for its frame, keeps it.
       for (const [region, message] of addedRegions) {
         const text = region.textContent ?? '';
-        if (text.trim() === '' || text === message) {
+        const waiting = unexposedMessages(region).some(
+          words => words !== message,
+        );
+        if ((text.trim() === '' || text === message) && !waiting) {
           region.remove();
         }
       }

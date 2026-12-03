@@ -287,7 +287,10 @@ const {detach} = reorderable.attach(listElement, {
   element's accessible name, else its text content, with a development warning
   when both are empty; it puts each handle in the Tab order; a
   rejected item's handle, or a keyless item's, gets none of this and starts no
-  drag; `start(key)` reaches attached items as it reaches a collection's; and it renders FR4's hint as an element it owns. The elements `attach`
+  drag, nor does a handle that is disabled, marked `aria-disabled`, or in
+  another shadow tree than the container, since its press and keys cannot
+  reach the container's listeners; `start(key)` reaches attached items whose
+  handle is wired, as it reaches a collection's; and it renders FR4's hint as an element it owns. The elements `attach`
   owns, the hint and the handles' hidden instructions, sit in the nearest
   enclosing dialog, else the nearest theme scope, else the document body, so
   a modal dialog does not make them inert. A container that is itself a
@@ -313,7 +316,8 @@ const {detach} = reorderable.attach(listElement, {
   `attach` uses the shipped English catalog for every string. `detach` ends any drag or reorder
   mode in progress, calling nothing, and
   removes every listener, observer, timer, element (that container included),
-  and attribute `attach` added, restoring each handle's own role, name, and tab order; and creating or importing the object does no DOM
+  and attribute `attach` added, except a dialog live region that another
+  component's message is in or waiting for, restoring each handle's own role, name, and tab order; and creating or importing the object does no DOM
   work, so it is safe on the server.
 - **FR5 — Reordering adds one control to a row.** The added control is the
   handle, the interactive drag target, with its role. It is the only element

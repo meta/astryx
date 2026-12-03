@@ -673,6 +673,48 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     }
   });
 
+  it.each(['disabled', 'aria-disabled', 'shadow'] as const)(
+    'leaves a %s handle unwired, and start skips it',
+    kind => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const container = document.createElement('ul');
+      const row = document.createElement('li');
+      row.textContent = 'Milk';
+      let handle: HTMLButtonElement;
+      if (kind === 'shadow') {
+        const host = document.createElement('span');
+        const root = host.attachShadow({mode: 'open'});
+        handle = document.createElement('button');
+        root.append(handle);
+        row.append(host);
+      } else {
+        handle = document.createElement('button');
+        if (kind === 'disabled') {
+          handle.disabled = true;
+        } else {
+          handle.setAttribute('aria-disabled', 'true');
+        }
+        row.append(handle);
+      }
+      container.append(row);
+      document.body.append(container);
+      const reorderable = createReorderable({onReorder: () => {}});
+      const attachment = reorderable.attach(container, {
+        items: () => [{key: 'milk', element: row, handle}],
+      });
+      try {
+        expect(handle.hasAttribute('aria-pressed')).toBe(false);
+        expect(handle.hasAttribute('aria-label')).toBe(false);
+        act(() => reorderable.start('milk'));
+        expect(handle.hasAttribute('aria-pressed')).toBe(false);
+      } finally {
+        attachment.detach();
+        container.remove();
+        warn.mockRestore();
+      }
+    },
+  );
+
   it("wires handles from another window's document", () => {
     const frame = document.createElement('iframe');
     document.body.append(frame);
