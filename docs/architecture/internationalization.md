@@ -286,8 +286,7 @@ for all 30 shipped locales plus `pseudo`.
     `compact-long` or `KK`; `scientific` and `engineering` with no options;
     `sign-always` or `+!`; `sign-never` or `+_`; `sign-except-zero` or `+?`;
   - `date` and `time` arguments with the style `short`, `medium`, `long`, or
-    `full`, or with a skeleton of the letters `y`, `M`, `d`, `E`, `a`, `H`,
-    `j`, `m`, `s`, and `z`;
+    `full`;
   - `plural` and `selectordinal` arguments, with `=N` selectors and `offset:N`;
   - `select` arguments; a `select` with an `=N` selector throws, as it does in
     the reference implementation;
@@ -297,10 +296,10 @@ for all 30 shipped locales plus `pseudo`.
 
   A message outside the subset can format differently from the reference
   implementation, or throw. Examples are the `sign-accounting`, `E0`, and `@@#`
-  skeleton tokens, options on `scientific`, other date skeleton letters,
-  punctuation in an argument name or a selector key, and a stray or malformed
-  tag. The formatter leaves out a number or date skeleton token that it does not
-  read. In development, it warns one time for that token.
+  skeleton tokens, options on `scientific`, punctuation in an argument name or a
+  selector key, and a stray or malformed tag. Date and time skeletons can format
+  differently. The formatter leaves out a number or date skeleton token that it
+  does not read. In development, it warns one time for that token.
   A value that is not text comes back as text. This applies to the result of a
   tag function and to a simple argument whose value is not a string or a
   number. For example, a React element that a tag function returns becomes
