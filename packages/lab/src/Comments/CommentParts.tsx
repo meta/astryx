@@ -10,7 +10,8 @@
  *   loading-message and shared status-announcement helpers
  * @output Exports the presentational parts of a comment row: author name and
  *   avatar, metadata, quoted passages, progress, clamped body, error banner,
- *   reply rail, activity event row, edit history dialog, and loading skeletons
+ *   reply rail, activity event row, edit history dialog, loading skeletons,
+ *   and the slot that draws a caller's render function
  * @position Internal building blocks of the Comments family
  */
 
@@ -273,6 +274,22 @@ export type ErrorBannerContent = {
   /** The failure was already announced elsewhere; this Banner stays silent. */
   isAnnounced?: boolean;
 };
+
+/**
+ * Draws a caller's render function, such as `renderEmojiPicker` or
+ * `renderTypingIndicator`, as its own component. A component passed as that
+ * function then runs its hooks in this fiber, not in the render of the part
+ * that places the slot.
+ */
+export function RenderSlot<P>({
+  render,
+  props,
+}: {
+  render: (props: P) => ReactNode;
+  props: P;
+}): ReactNode {
+  return render(props);
+}
 
 /**
  * An inline failure as an error Banner. The Banner carries no live role: it

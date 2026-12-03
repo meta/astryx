@@ -575,7 +575,14 @@ describe('Comments rendering', () => {
 });
 
 describe('Comments live collaboration seams', () => {
-  it('shows typing only after the thread opens', async () => {
+  it('renders renderTypingIndicator once the thread opens, with each typist once and without the viewer', async () => {
+    const renderIndicator = vi.fn(
+      ({users}: {users: readonly CommentUser[]}) => (
+        <span data-testid="typing">
+          {users.map(user => user.name).join(', ')}
+        </span>
+      ),
+    );
     render(
       <Sized>
         <Comments
@@ -587,25 +594,62 @@ describe('Comments live collaboration seams', () => {
             },
           ]}
           currentUser={VIEWER}
+          renderTypingIndicator={renderIndicator}
         />
       </Sized>,
     );
 
-    expect(
-      screen.queryByText('Maya Chen and Release Assistant are typing…'),
-    ).toBeNull();
+    expect(screen.queryByTestId('typing')).toBeNull();
 
     await click(screen.getByRole('button', {name: 'Thread by Avery Kim'}));
-    const typingStatus = screen
-      .getByText('Maya Chen and Release Assistant are typing…')
-      .closest('.astryx-chat-typing-indicator');
-    expect(typingStatus).not.toBeNull();
-    expect(typingStatus).not.toHaveAttribute('role');
-    expect(
-      (typingStatus as HTMLElement).style.getPropertyValue(
-        '--astryx-chat-typing-indicator-dots-column-width',
-      ),
-    ).not.toBe('');
+    expect(screen.getByTestId('typing').textContent).toBe(
+      'Maya Chen, Release Assistant',
+    );
+    expect(renderIndicator).toHaveBeenLastCalledWith({users: [OTHER, AGENT]});
+  });
+
+  it('renders an indicator component that calls hooks as typing starts and stops', async () => {
+    function HookIndicator({users}: {users: readonly CommentUser[]}) {
+      const [suffix] = useState('is typing');
+      return (
+        <span data-testid="typing">
+          {`${users.map(user => user.name).join(', ')} ${suffix}`}
+        </span>
+      );
+    }
+    function Host({typingUsers}: {typingUsers: readonly CommentUser[]}) {
+      return (
+        <Sized>
+          <Comments
+            comments={[{...COMMENTS[0], replies: [], typingUsers}]}
+            currentUser={VIEWER}
+            renderTypingIndicator={HookIndicator}
+          />
+        </Sized>
+      );
+    }
+    const {rerender} = render(<Host typingUsers={[]} />);
+    await click(screen.getByRole('button', {name: 'Thread by Avery Kim'}));
+    expect(screen.queryByTestId('typing')).toBeNull();
+    rerender(<Host typingUsers={[OTHER]} />);
+    expect(screen.getByTestId('typing').textContent).toBe(
+      'Maya Chen is typing',
+    );
+    rerender(<Host typingUsers={[]} />);
+    expect(screen.queryByTestId('typing')).toBeNull();
+  });
+
+  it('shows no typing row without renderTypingIndicator', async () => {
+    render(
+      <Sized>
+        <Comments
+          comments={[{...COMMENTS[0], replies: [], typingUsers: [OTHER]}]}
+          currentUser={VIEWER}
+        />
+      </Sized>,
+    );
+    await click(screen.getByRole('button', {name: 'Thread by Avery Kim'}));
+    expect(document.querySelector('[data-thread-typing-indicator]')).toBeNull();
   });
 
   it('reports a new-comment draft with its anchor and clears it after posting', async () => {

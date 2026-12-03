@@ -57,6 +57,7 @@ import {
   MetadataActionLink,
   MetadataSeparator,
   QuotedPassage,
+  RenderSlot,
   type ErrorBannerContent,
 } from './CommentParts';
 import {CommentIcon} from './icons';
@@ -85,17 +86,6 @@ const styles = stylex.create({
 const COMPOSER_RADIUS_STYLE: CSSProperties & Record<`--${string}`, string> = {
   '--_chat-composer-radius': radiusVars['--radius-container'],
 };
-
-/* Its own component, so the hooks of a picker component run in their own
-   fiber, not in the composer's render. */
-function EmojiPickerSlot({
-  render,
-  onSelect,
-}: CommentEmojiPickerRenderProps & {
-  render: (props: CommentEmojiPickerRenderProps) => ReactNode;
-}) {
-  return render({onSelect});
-}
 
 /* Any picker gets this width and no padding. The Popover clamps the width to
    the room beside its trigger, and the picker fills whatever it gets. */
@@ -541,14 +531,16 @@ export function CommentComposerBase({
                   padding={0}
                   content={
                     isPickerOpen ? (
-                      <EmojiPickerSlot
+                      <RenderSlot
                         render={renderEmojiPicker}
-                        onSelect={emoji => {
-                          onChange(
-                            appendDraftInline(latestValueRef.current, emoji),
-                          );
-                          setIsPickerOpen(false);
-                          inputRef.current?.focus();
+                        props={{
+                          onSelect: emoji => {
+                            onChange(
+                              appendDraftInline(latestValueRef.current, emoji),
+                            );
+                            setIsPickerOpen(false);
+                            inputRef.current?.focus();
+                          },
                         }}
                       />
                     ) : null
