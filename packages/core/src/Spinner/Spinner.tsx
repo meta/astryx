@@ -86,9 +86,9 @@ const RESOLVED_GEOMETRY_VARS = [RESOLVED_DIAMETER, RESOLVED_STROKE];
  * The composed box size: diameter plus a stroke width on each side.
  *
  * It is deliberately NOT registered, unlike the pair above. The element reads
- * it through an inline `width`/`height` with the size's own default as the
- * `var()` fallback, so a render with no stylesheet — where nothing declares
- * it — still sizes the box at the size's default. A registered property always
+ * it through an inline `width`/`height`, with the size's own default as the
+ * `var()` fallback. So a render with no stylesheet still sizes the box at that
+ * default. A registered property always
  * has a value (its `initial-value`), which would swallow that fallback and
  * collapse the box to zero.
  */
@@ -190,8 +190,8 @@ const styles = stylex.create({
     // rule instead would let a caller's `style={{width}}` override the box.
     [BOX_SIZE]: `calc(var(${RESOLVED_DIAMETER}) + var(${RESOLVED_STROKE}) * 2)`,
 
-    // A flex host must not compress the box: the ring draws at its own size,
-    // so a compressed box cuts the ring off at its edge. A non-visible
+    // The ring draws at its own size, so a compressed box cuts it off at its
+    // edge. A flex host must not compress the box. A non-visible
     // overflow, or a host that sets `min-width: 0` on its items, removes the
     // automatic minimum size. `flex-shrink: 0` keeps the box at its size, and
     // a spinner that does not fit overflows its host.
