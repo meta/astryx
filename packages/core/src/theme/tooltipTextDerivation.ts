@@ -74,8 +74,16 @@ function deriveForMode(resolved: Record<string, string>): RGBA[] | null {
       : contrastRatio(WHITE, fill) >= contrastRatio(BLACK, fill)
         ? WHITE
         : BLACK;
-  const muted = solveLightness(opaqueOver(secondary, page), [fill], SOLVE_RATIO);
-  const accentText = solveLightness(opaqueOver(accent, page), [fill], SOLVE_RATIO);
+  const muted = solveLightness(
+    opaqueOver(secondary, page),
+    [fill],
+    SOLVE_RATIO,
+  );
+  const accentText = solveLightness(
+    opaqueOver(accent, page),
+    [fill],
+    SOLVE_RATIO,
+  );
   if (muted === null || accentText === null) {
     return null;
   }

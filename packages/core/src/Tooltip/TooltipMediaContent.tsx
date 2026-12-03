@@ -34,5 +34,5 @@ export function TooltipMediaContent({
 }): ReactNode {
   void surfaceRef;
   void isShown;
-  return <TooltipMediaTokens mode="surface">{children}</TooltipMediaTokens>;
+  return <TooltipMediaTokens mode="tooltip">{children}</TooltipMediaTokens>;
 }

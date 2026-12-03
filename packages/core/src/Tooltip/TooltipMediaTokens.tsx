@@ -21,6 +21,20 @@ const styles = stylex.create({
   root: {
     display: 'contents',
   },
+  // The theme's tooltip text roles, which read on the tooltip surface.
+  tooltipColor: {
+    [colorVars['--color-text-primary']]: colorVars['--color-tooltip-text'],
+    [colorVars['--color-text-secondary']]:
+      colorVars['--color-tooltip-text-secondary'],
+    [colorVars['--color-text-accent']]:
+      colorVars['--color-tooltip-text-accent'],
+    [colorVars['--color-icon-primary']]: colorVars['--color-tooltip-text'],
+    [colorVars['--color-icon-secondary']]:
+      colorVars['--color-tooltip-text-secondary'],
+    [colorVars['--color-icon-accent']]:
+      colorVars['--color-tooltip-text-accent'],
+    [colorVars['--color-accent']]: colorVars['--color-tooltip-text-accent'],
+  },
   // Before a side is known, the content colors take the surface's own text
   // color, which the theme sets to read on the surface.
   surfaceColor: {
@@ -45,13 +59,19 @@ export function TooltipMediaTokens({
   mode,
   children,
 }: {
-  mode: 'dark' | 'light' | 'surface';
+  mode: 'dark' | 'light' | 'surface' | 'tooltip';
   children: ReactNode;
 }): ReactElement {
   return (
     <div
-      {...(mode === 'surface' ? null : {[dataAttr('media')]: mode})}
-      {...stylex.props(styles.root, mode === 'surface' && styles.surfaceColor)}>
+      {...(mode === 'surface' || mode === 'tooltip'
+        ? null
+        : {[dataAttr('media')]: mode})}
+      {...stylex.props(
+        styles.root,
+        mode === 'surface' && styles.surfaceColor,
+        mode === 'tooltip' && styles.tooltipColor,
+      )}>
       {children}
     </div>
   );

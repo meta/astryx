@@ -14,6 +14,7 @@
 
 import type {ResolvedThemeAdaptationRule} from './themeAdaptations';
 import {deriveStatusRoleTokens} from './statusRoleDerivation';
+import {deriveTooltipTextTokens} from './tooltipTextDerivation';
 import {
   analyzeDeclarationValue,
   canonicalizeDeclarationName,
@@ -268,10 +269,10 @@ export function generatedScopedStatusRoleDefaults(
   // Roles the theme leaves unset come from its own surfaces first. The
   // aliases below count them as set, so icon and border roles follow a
   // derived text role.
-  const entries: [string, string][] = deriveStatusRoleTokens(
-    tokens,
-    localTokens,
-  );
+  const entries: [string, string][] = [
+    ...deriveStatusRoleTokens(tokens, localTokens),
+    ...deriveTooltipTextTokens(tokens, localTokens),
+  ];
   const authoredRoot = createTokenCascade(
     tokens,
     Object.fromEntries(entries),
