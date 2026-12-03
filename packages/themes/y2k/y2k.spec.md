@@ -96,8 +96,10 @@ Light secondary text (`--color-text-secondary`, Neutral Light 35) measures
 5.14:1 on the Periwinkle body (`--color-background-body`) and 7.78:1 on the
 surface and card.
 
-The dark neutral border audit suppresses each border and checks whether another
-visible cue still identifies the component or state:
+The dark neutral border audit applies `design:non-text-contrast` DR2–DR4, which
+own the suppression method, the independent cue rule and the qualifying-cue rule
+for every theme. It suppresses each border and checks whether another visible
+cue still identifies the component or state:
 
 | Component or state                                   | Border role and removal result                                                                                                                                                                 | Requirement and result                                                                               |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -203,11 +205,7 @@ selection manifest.
 
 ## Open questions
 
-- **OQ1 — Shared non-text contrast applicability** (`human-design`): Which
-  current design record owns the cross-theme suppression method and independent
-  cue rule? Y2K owns only the component/state matrix, measured pairings, and
-  theme mappings above; applying the method to other themes waits on a current
-  global authority.
+None.
 
 ## Content boundary
 
