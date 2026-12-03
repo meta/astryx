@@ -17,7 +17,7 @@
 import {useCallback, useRef, useState, type RefCallback} from 'react';
 import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 import {observeContent} from '../utils/sharedMutationObserver';
-import {screenScale, type ScreenScaleTolerance} from '../utils/screenScale';
+import {offsetScale, type ScreenScaleTolerance} from '../utils/screenScale';
 
 export interface UseTruncationOptions {
   /**
@@ -50,8 +50,8 @@ export interface UseTruncationReturn {
   fullText: string;
 }
 
-/** Within a pixel of its layout size a text box reads as unscaled. */
-const TEXT_SCALE_TOLERANCE: ScreenScaleTolerance = {pixels: 1, ratio: 1e-3};
+/** A text box within 2% of its layout size reads as unscaled. */
+const TEXT_SCALE_TOLERANCE: ScreenScaleTolerance = {pixels: 0, ratio: 0.02};
 
 /**
  * Whether an element's text overflows its line clamp. Single-line text
@@ -77,7 +77,7 @@ function measureTruncation(element: HTMLElement, maxLines: number): boolean {
       // the client sizes and padding are in layout pixels. The rects of a
       // rotated or skewed box do not follow its lines, so it compares the
       // content's height with the box's.
-      const scale = screenScale(element, box, TEXT_SCALE_TOLERANCE);
+      const scale = offsetScale(element, box, TEXT_SCALE_TOLERANCE);
       if (Math.abs(scale.x - scale.y) <= 0.02 * scale.y) {
         const paddingBottom =
           Number.parseFloat(getComputedStyle(element).paddingBottom) || 0;

@@ -76,6 +76,31 @@ export function layoutSize(
 }
 
 /**
+ * How far the transforms around `element` scale its box on screen, per axis,
+ * read from its whole-pixel offset size. It costs no style resolution, and it
+ * is exact to within a pixel. A box with no offset size, such as an SVG
+ * element or a jsdom box, reads as unscaled. Only a scale is expected: a
+ * rotated or skewed box reads as a larger scale on each axis, by two
+ * different ratios.
+ */
+export function offsetScale(
+  element: Element,
+  onScreen: ScreenRect,
+  tolerance: ScreenScaleTolerance,
+): {x: number; y: number} {
+  const box = element as Partial<HTMLElement>;
+  const offsetWidth = box.offsetWidth ?? 0;
+  const offsetHeight = box.offsetHeight ?? 0;
+  if (offsetWidth === 0 || offsetHeight === 0) {
+    return UNSCALED;
+  }
+  return {
+    x: axisScale(onScreen.right - onScreen.left, offsetWidth, tolerance.ratio),
+    y: axisScale(onScreen.bottom - onScreen.top, offsetHeight, tolerance.ratio),
+  };
+}
+
+/**
  * How far the transforms around `element` scale its box on screen, per axis.
  * A layer that opens from a smaller scale scales every rect inside it, while
  * the layout box keeps the size the layer settles at. Only a scale is
