@@ -540,10 +540,31 @@ describe('Stack layout contract', () => {
     expect(declaredValue(box(), 'justify-content')).toBe('center');
   });
 
-  it('ignores an alignment value that does not apply to the resolved axis', () => {
+  it('ignores a main-axis value on the cross axis', () => {
     render(<Stack hAlign="between" data-testid="stack" />);
     expect(declaredValue(box(), 'align-items')).toBeNull();
     expect(declaredValue(box(), 'justify-content')).toBeNull();
+  });
+
+  it('ignores a cross-axis value on the main axis', () => {
+    render(<Stack vAlign="stretch" data-testid="stack" />);
+    expect(declaredValue(box(), 'justify-content')).toBeNull();
+    expect(declaredValue(box(), 'align-items')).toBeNull();
+  });
+
+  it('lets hAlign and vAlign win over the aliases on a horizontal stack', () => {
+    render(
+      <Stack
+        direction="horizontal"
+        hAlign="center"
+        vAlign="end"
+        justify="start"
+        align="stretch"
+        data-testid="stack"
+      />,
+    );
+    expect(declaredValue(box(), 'justify-content')).toBe('center');
+    expect(declaredValue(box(), 'align-items')).toBe('flex-end');
   });
 
   it('leaves the browser alignment defaults when no alignment is set', () => {
@@ -558,11 +579,14 @@ describe('Stack layout contract', () => {
     expect(declaredValue(box(), 'column-gap')).toBe(spacingVars['--spacing-3']);
   });
 
-  it('wraps a vertical stack', () => {
-    render(<Stack wrap="wrap-reverse" data-testid="stack" />);
-    expect(declaredValue(box(), 'flex-wrap')).toBe('wrap-reverse');
-    expect(box()).toHaveAttribute('data-wrap', 'wrap-reverse');
-  });
+  it.each(['wrap', 'wrap-reverse'] as const)(
+    'wraps a vertical stack with wrap="%s"',
+    wrap => {
+      render(<Stack wrap={wrap} data-testid="stack" />);
+      expect(declaredValue(box(), 'flex-wrap')).toBe(wrap);
+      expect(box()).toHaveAttribute('data-wrap', wrap);
+    },
+  );
 
   it('scrolls its overflow when isScrollable', () => {
     render(<Stack isScrollable data-testid="stack" />);
@@ -573,7 +597,7 @@ describe('Stack layout contract', () => {
 describe('Stack padding precedence', () => {
   const blockClass = (
     styles: typeof paddingBlockStartStyles | typeof paddingBlockEndStyles,
-    step: 1 | 2 | 8,
+    step: 1 | 2 | 4 | 8,
   ) => {
     const classes = (stylex.props(styles[step]).className ?? '')
       .split(' ')
@@ -597,6 +621,19 @@ describe('Stack padding precedence', () => {
       ...blockClass(paddingBlockStartStyles, 1),
       ...blockClass(paddingBlockEndStyles, 1),
     );
+  });
+
+  it('lets paddingBlock win over padding on both block edges only', () => {
+    render(<Stack padding={1} paddingBlock={4} data-testid="stack" />);
+    expect(inlineEdges(box())).toEqual({
+      inlineStart: spacingVars['--spacing-1'],
+      inlineEnd: spacingVars['--spacing-1'],
+    });
+    expect(box()).toHaveClass(
+      ...blockClass(paddingBlockStartStyles, 4),
+      ...blockClass(paddingBlockEndStyles, 4),
+    );
+    expect(box()).not.toHaveClass(...blockClass(paddingBlockStartStyles, 1));
   });
 
   it('lets each start edge win over its axis prop', () => {
@@ -674,7 +711,7 @@ describe('Stack sizing, ref and styling inputs', () => {
   it('adds no role, name or tab stop on a vertical stack', () => {
     render(<Stack data-testid="stack" />);
     expect(box()).not.toHaveAttribute('role');
-    expect(box()).not.toHaveAttribute('aria-label');
+    expect(box()).not.toHaveAccessibleName();
     expect(box()).not.toHaveAttribute('tabindex');
   });
 });
