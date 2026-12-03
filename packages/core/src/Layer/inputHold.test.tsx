@@ -393,36 +393,54 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
       () => new WeakMap<object, number>(),
     );
 
+  /** An animation that `entering` gives an element. */
+  interface FakeAnimation {
+    startTime: number | null | {value: number; unit: string};
+    endTime: number;
+    playState?: AnimationPlayState;
+    playbackRate?: number;
+    /** A timeline other than the page's, as a scroll-driven animation has. */
+    timeline?: object;
+  }
+
   /**
-   * Gives `layer` the running animations `entrances` lists. A case moves an
-   * entrance's end by setting its `endTime`. An entry can name another play
-   * state or playback rate.
+   * Gives `layer` the running animations `entrances` lists, on the element
+   * itself. `content` lists animations on its content: only a read of the
+   * whole subtree finds them. A case moves an entrance's end by setting its
+   * `endTime`. An entry can name another play state, playback rate or
+   * timeline.
    */
   function entering(
     layer: Element,
-    entrances: {
-      startTime: number | null;
-      endTime: number;
-      playState?: AnimationPlayState;
-      playbackRate?: number;
-    }[],
+    entrances: FakeAnimation[],
+    content: FakeAnimation[] = [],
   ) {
-    const animations = entrances.map(
-      ({startTime, endTime, playState = 'running', playbackRate = 1}) => {
-        const animation = {
-          startTime,
-          endTime,
-          playState,
-          playbackRate,
-          ready: Promise.resolve(),
-          effect: {getComputedTiming: () => ({endTime: animation.endTime})},
-        };
-        return animation;
-      },
-    );
+    const fake = ({
+      startTime,
+      endTime,
+      playState = 'running',
+      playbackRate = 1,
+      timeline,
+    }: FakeAnimation) => {
+      const animation = {
+        startTime,
+        endTime,
+        playState,
+        playbackRate,
+        ready: Promise.resolve(),
+        effect: {getComputedTiming: () => ({endTime: animation.endTime})},
+        get timeline() {
+          return timeline ?? document.timeline;
+        },
+      };
+      return animation;
+    };
+    const animations = entrances.map(fake);
+    const inContent = content.map(fake);
     Object.defineProperty(layer, 'getAnimations', {
       configurable: true,
-      value: () => animations,
+      value: (options?: GetAnimationsOptions) =>
+        options?.subtree === true ? [...animations, ...inContent] : animations,
     });
     return animations;
   }
@@ -704,6 +722,58 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
     // 300.
     entering(layer, [{startTime: 300, endTime: 300, playbackRate: -1}]);
     hold(layer);
+    const below = recorder();
+    const during = pointer(below.button, 'pointerdown', 'touch', 1, 1, 250);
+    expect(during.defaultPrevented).toBe(true);
+    pointer(below.button, 'pointerup', 'touch', 1, 0, 260);
+    const after = pointer(below.button, 'pointerdown', 'touch', 2, 1, 400);
+    expect(after.defaultPrevented).toBe(false);
+    expect(below.reached).toContain('pointerdown');
+  });
+
+  it('ends a presenting hold at a press after its entrance ends, though a scroll-driven animation is on the layer: it ends only where a scroll ends (spec:AST-094 FR35)', () => {
+    clockAt(1000);
+    const {layer} = mountLayer();
+    entering(layer, [
+      {startTime: 0, endTime: 300},
+      // A scroll timeline gives the start as a part of its range.
+      {startTime: {value: 0, unit: 'percent'}, endTime: 100, timeline: {}},
+    ]);
+    hold(layer);
+    const below = recorder();
+    const after = pointer(below.button, 'pointerdown', 'touch', 1, 1, 400);
+    expect(after.defaultPrevented).toBe(false);
+    expect(below.reached).toContain('pointerdown');
+  });
+
+  it('ends a presenting hold at a press after its entrance ends, though an animation in its content runs longer: only the animations of the entering element count (spec:AST-094 FR35)', () => {
+    clockAt(1000);
+    const {layer} = mountLayer();
+    entering(
+      layer,
+      [{startTime: 0, endTime: 300}],
+      [{startTime: 0, endTime: 2000}],
+    );
+    hold(layer);
+    const below = recorder();
+    const after = pointer(below.button, 'pointerdown', 'touch', 1, 1, 400);
+    expect(after.defaultPrevented).toBe(false);
+    expect(below.reached).toContain('pointerdown');
+  });
+
+  it('reads the end from the element that a presenting hold names as its entrance, not from the rest of the layer: a press before it is held, and a press after it ends the hold (spec:AST-094 FR35)', () => {
+    clockAt(1000);
+    const {layer, child} = mountLayer();
+    entering(child, [{startTime: 0, endTime: 300}]);
+    // The layer itself animates for longer, but it is not the entrance.
+    entering(layer, [{startTime: 0, endTime: 2000}]);
+    releases.push(
+      holdInput(layer, {
+        until: new Promise(() => {}),
+        scope: 'viewport',
+        entrance: child,
+      }),
+    );
     const below = recorder();
     const during = pointer(below.button, 'pointerdown', 'touch', 1, 1, 250);
     expect(during.defaultPrevented).toBe(true);

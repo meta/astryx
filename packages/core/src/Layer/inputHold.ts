@@ -5,7 +5,7 @@
 /**
  * @file inputHold.ts
  * @input A layer root, what ends its hold (a promise or an animator handle),
- *   the hold's scope, and when the entrance on the layer ends on screen (its
+ *   the hold's scope, and when the entrance ends on screen (its own
  *   animations, with the curve ends the motion animator shares)
  * @output holdInput, holdsTouch, isInHeldLayer, isInputShield, LATE_PRESS_MS
  *   and LATE_RELEASE_FRAMES: input held away from a layer while it presents
@@ -73,6 +73,15 @@ export interface InputHoldOptions {
    * while a non-modal layer presents.
    */
   scope: InputHoldScope;
+  /**
+   * While presenting: what the entrance is, when it is not the animations on
+   * the layer itself. Either the entrance's animations, which still give
+   * their end once they finish and leave the element's list, or the element
+   * whose own animations are the entrance (a menu's surface in its layer).
+   * The animations of its content are not the entrance.
+   * @default the layer
+   */
+  entrance?: Element | ReadonlyArray<Animation> | null;
   /**
    * What a `'layer'` hold does with focus inside the layer. `'blur'` (the
    * default) makes the content inert at once and moves focus out.
@@ -491,6 +500,18 @@ function openToEarlierPresses(state: HeldLayer, doc: Document): void {
 }
 
 /**
+ * What each presenting hold's entrance is: its animations, or the element
+ * whose own animations it is. Every copy of Core reads it by this name, so a
+ * press that one copy judges finds the entrance of a hold that another copy
+ * made. A hold from a copy of Core without it has none here: its layer
+ * stands in.
+ */
+const presentationEntrances = sharedWeakMap<
+  (endedAt?: number) => void,
+  Element | ReadonlyArray<Animation>
+>('layer/input-hold/presentation-entrances', 1);
+
+/**
  * Holds input away from `layer` until `until` settles. Returns the release
  * (idempotent), for a hold that ends early. Holds on one layer stack, and
  * the layer comes back when the last one ends. Each event is judged by its
@@ -499,7 +520,7 @@ function openToEarlierPresses(state: HeldLayer, doc: Document): void {
  */
 export function holdInput(
   layer: Element,
-  {until, scope, focus = 'blur'}: InputHoldOptions,
+  {until, scope, focus = 'blur', entrance}: InputHoldOptions,
 ): () => void {
   if (scope === 'layer' && focus === 'kept-inside') {
     return holdKeptInside(layer, until);
@@ -596,8 +617,10 @@ export function holdInput(
     }
   };
   if (scope !== 'layer') {
+    const entering = entrance ?? layer;
+    presentationEntrances.set(endHold, entering);
     (state.presentations ??= new Map()).set(endHold, until);
-    armEntranceEnd(layer, endHold, until);
+    armEntranceEnd(layer, endHold, until, entering);
   }
   const release = () => {
     endHold();
@@ -608,21 +631,30 @@ export function holdInput(
 }
 
 /**
- * When the entrance on `layer` ends on screen: the latest end of the
- * animations on it and in it that end on their own. A paused animation and
- * one that never ends, such as a spinner in an alert, are not the entrance.
- * An animator run ends where its curve ends, not at the end of the held tail
- * after it. Null while no such animation runs. Null also while one has not
- * started: then the hold waits for its own release.
+ * When the entrance ends on screen: the latest end of its own animations
+ * that end on their own, on the page's timeline. They are the animations a
+ * hold names, or those on the entering element itself. A named animation
+ * still gives its end once it finishes and its element no longer lists it,
+ * as a CSS entrance with a backwards fill does. The animations of the
+ * content, such as a spinner or a longer animation in an alert, are not the
+ * entrance. Nor is a paused animation, or a scroll-driven one, which ends
+ * only where a scroll ends. An animator run ends where its curve ends, not
+ * at the end of the held tail after it. Null while no such animation runs.
+ * Null also while one has not started: then the hold waits for its own
+ * release.
  */
-function entranceEndOf(layer: Element): number | null {
-  const animations =
-    typeof layer.getAnimations === 'function'
-      ? layer.getAnimations({subtree: true})
+function entranceEndOf(
+  entrance: Element | ReadonlyArray<Animation>,
+  doc: Document,
+): number | null {
+  const animations = isAnimationList(entrance)
+    ? entrance
+    : typeof entrance.getAnimations === 'function'
+      ? entrance.getAnimations()
       : [];
   let latest: number | null = null;
   for (const animation of animations) {
-    if (!endsOnItsOwn(animation)) {
+    if (animation.timeline !== doc.timeline || !endsOnItsOwn(animation)) {
       continue;
     }
     // An animation the browser has not started yet has not begun to enter.
@@ -636,6 +668,13 @@ function entranceEndOf(layer: Element): number | null {
     latest = latest == null ? end : Math.max(latest, end);
   }
   return latest;
+}
+
+/** Whether a hold names its entrance's animations, not an element. */
+function isAnimationList(
+  entrance: Element | ReadonlyArray<Animation>,
+): entrance is ReadonlyArray<Animation> {
+  return Array.isArray(entrance);
 }
 
 /**
@@ -686,7 +725,7 @@ function endEnteredPresentations(doc: Document, time: number): void {
       // animation is still on the layer.
       const end =
         (typeof until === 'object' ? curveEnds.get(until) : undefined) ??
-        entranceEndOf(layer);
+        entranceEndOf(presentationEntrances.get(endHold) ?? layer, doc);
       if (end != null && time >= end) {
         endHold(end);
       }
@@ -705,6 +744,7 @@ function armEntranceEnd(
   layer: Element,
   endHold: (endedAt?: number) => void,
   until: InputHoldEnd,
+  entrance: Element | ReadonlyArray<Animation>,
 ): void {
   const timeline = layer.ownerDocument.timeline;
   if (
@@ -721,7 +761,7 @@ function armEntranceEnd(
     }
     const end =
       (typeof until === 'object' ? curveEnds.get(until) : undefined) ??
-      entranceEndOf(layer);
+      entranceEndOf(entrance, layer.ownerDocument);
     const now = timeline.currentTime;
     if (end == null || typeof now !== 'number') {
       return;
