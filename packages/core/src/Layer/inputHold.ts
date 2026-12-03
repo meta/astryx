@@ -1579,7 +1579,8 @@ function createPressHold(doc: Document): PressHold | null {
   // Of the pointer and touch events, only a held press's `pointerdown`, a
   // tap's `touchend` and a presentation's one-finger `touchmove` are
   // canceled. Their other subscriptions stay passive. `touchmove` subscribes
-  // through `sync`. It cancels only while a presentation holds. The hold
+  // through `sync`. It cancels while a presentation holds or one of its held
+  // touches is still down. The hold
   // hears each event first, so a held one reaches no other subscriber: press
   // feedback and the gesture host never hear it.
   const unsubscribers = [

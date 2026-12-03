@@ -681,15 +681,21 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   programmatic open and a press the menu's press model ignores, such as a
   second finger.
 - **FR32 — A pan outside dismisses.** Under a finger, an open anchored menu MUST close as a touch outside it
-  begins to pan, and at the lift of a tap or hold outside it. A tap outside
-  closes the menu and reaches nothing beneath it, under a finger or pen. The
+  begins to pan, and at the lift of a tap or hold outside it. Once a
+  DropdownMenu, or a menu built on it (MoreMenu), has entered, a tap outside
+  closes it and reaches nothing beneath it in the menu's document, under a
+  finger or pen. Its
   dismissing touch, like UIKit's, reaches nothing beneath; native scrolling
   continues. A Popover's dismissal is unchanged. A pinch stays available over it: its surface
   never takes `touch-action: none`, so the page keeps zooming unless the
   author's own `touch-action` leaves out `pinch-zoom` (FR10, FR18;
   WCAG 2.2 SC 1.4.4). Listening for that outside touch costs nothing once it ends (FR24). A menu
   whose caller passes `presentation="popover"` keeps its released outside
-  dismissal (FR25).
+  dismissal (FR25). Implementation gap: TabMenu, Breadcrumbs, TopNavMenu, the
+  TopNav and SideNav heading menus and ContextMenu do not take the outside
+  scope yet; a touch outside them can reach the page beneath. A touch that
+  lands in another document, such as an iframe beneath the menu or the page
+  that embeds the menu's frame, still reaches that document.
 - **FR33 — A ContextMenu under a finger.** With a finger or pen, the long press
   that opens a ContextMenu MUST NOT close it at the lift, and a press outside it
   follows FR32. After a held finger opens it, nothing is lit and a lift acts on

@@ -710,13 +710,16 @@ layers use Layer rendering without joining Escape/platform dismissal.
   are for their dismissal. A blur hold leaves a nested layer, its path, and a
   child live region live, such as a toast viewport that a leaving alert
   hosts. The component
-  still decides where focus returns. An anchored menu that is open under the
-  touch presentation takes the hold's `'outside'` scope (`spec:AST-094`
-  FR32). A finger's or a pen's press that starts outside the menu, its
-  trigger and any live shield is held to its end. None of its events reaches
-  the page. Its moves are never canceled, so a pan still scrolls the page and
-  a pinch still zooms it. The menu closes as the press begins to pan or at
-  its lift, and the newest menu's scope decides. A component that holds input uses this hold rather
+  still decides where focus returns. DropdownMenu and the menus built on it
+  (MoreMenu) take the hold's `'outside'` scope while they are open under the
+  touch presentation (`spec:AST-094` FR32). Once the menu has entered, a
+  finger's or a pen's press that starts outside the menu, its trigger and any
+  live shield is held to its end. None of its events reaches the rest of the
+  menu's document. Its moves are never canceled, so a pan still scrolls the
+  page and a pinch still zooms it. The menu closes as the press begins to pan
+  or at its lift, and the newest menu's scope decides. While the menu enters
+  under a coarse pointer, a tap or a drag reaches nothing and closes nothing
+  (`component:DropdownMenu` FR22). A component that holds input uses this hold rather
   than building its own. It is separate from INV14's presentation hold, which
   keeps a layer's chosen presentation.
 - **INV17 — A click inside a layer stops at the layer root.** A pointer,
