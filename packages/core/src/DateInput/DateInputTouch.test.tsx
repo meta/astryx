@@ -4110,6 +4110,14 @@ describe('DateInput — scroll CSS (definition-level)', () => {
     }
     const chevron = declarations(source, 'touchTitleChevron');
     expect(chevron).toContain("'@media (pointer: coarse)': TOGGLE_TURN");
+    // The turn reads the theme's reduced-motion factor and settle, as
+    // DateInput's chevron does: under a theme's reduced motion it lands at
+    // once, and its transition still ends.
+    expect(chevron).toContainEqual(
+      expect.stringMatching(
+        /^'@media \(pointer: coarse\)': `calc\(\$\{TOGGLE_DURATION\} \* \$\{reducedMotionTransform\.factor\} \+ \$\{reducedMotionTransform\.settle\}\)`$/,
+      ),
+    );
     expect(declarations(source, 'touchTitleChevronOpen')).toContain(
       "default: 'rotate(0deg)'",
     );

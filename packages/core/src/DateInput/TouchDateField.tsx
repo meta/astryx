@@ -186,7 +186,9 @@ const SWAP_DURATION = durationVars['--duration-fast'];
  * UIDatePicker's measured 0.25 s in the Storybook theme, 225 ms there. A part
  * that arrives eases on the entrance curve and a part that leaves on the exit
  * curve. A transition takes the curve of the state it goes to, so the hidden
- * styles carry the exit curve. The chevron's turn takes the move curve.
+ * styles carry the exit curve. The chevron's turn takes the move curve. Each
+ * fade of the swap plays these tokens under a finger. Under Reduced Motion, a
+ * fade is the policy's cross-fade on a touch screen and immediate with a mouse.
  */
 const TOGGLE_DURATION = durationVars['--duration-medium-min'];
 const TOGGLE_ENTRANCE = easeVars['--ease-entrance'];
@@ -296,9 +298,6 @@ const styles = stylex.create({
     // calendar the layer above cannot cover. They fade on its timing instead,
     // both directions, so the change reads as one motion rather than chrome
     // blinking out a beat before the grid is covered.
-    // Under a finger the fade plays the toggle's tokens (TOGGLE_DURATION).
-    // Under Reduced Motion it is the policy's cross-fade on a touch screen and
-    // immediate with a mouse.
     transitionProperty: 'opacity, visibility',
     transitionDuration: {
       default: SWAP_DURATION,
@@ -372,9 +371,6 @@ const styles = stylex.create({
   headerReset: {
     display: 'flex',
     alignItems: 'center',
-    // Under a finger the fade plays the toggle's tokens (TOGGLE_DURATION).
-    // Under Reduced Motion it is the policy's cross-fade on a touch screen and
-    // immediate with a mouse.
     transitionProperty: 'opacity, visibility',
     transitionDuration: {
       default: SWAP_DURATION,
@@ -498,9 +494,6 @@ const styles = stylex.create({
     alignItems: 'center',
     // Same as the arrows: above the plate's reach, so it fades on the layer's
     // timing rather than clearing on its own.
-    // Under a finger the fade plays the toggle's tokens (TOGGLE_DURATION).
-    // Under Reduced Motion it is the policy's cross-fade on a touch screen and
-    // immediate with a mouse.
     transitionProperty: 'opacity, visibility',
     transitionDuration: {
       default: SWAP_DURATION,
@@ -641,9 +634,6 @@ const styles = stylex.create({
   panelOverlay: {
     backgroundColor: colorVars['--color-background-surface'],
     isolation: 'isolate',
-    // Under a finger the fade plays the toggle's tokens (TOGGLE_DURATION).
-    // Under Reduced Motion it is the policy's cross-fade on a touch screen and
-    // immediate with a mouse.
     transitionProperty: 'opacity, visibility',
     transitionDuration: {
       default: SWAP_DURATION,

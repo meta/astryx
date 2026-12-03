@@ -120,7 +120,10 @@ import {
   wheelBounds,
 } from '../TimeInput/timeWheelRules';
 import {useMonthYearToggle} from '../DateInput/useMonthYearToggle';
-import {reducedMotionFadeConsts} from '../motion/reducedMotion.stylex';
+import {
+  reducedMotionFadeConsts,
+  reducedMotionTransform,
+} from '../motion/reducedMotion.stylex';
 import {useTouchPresentation} from '../utils/touchPresentation';
 import {
   dateInputTouchGeometry,
@@ -189,7 +192,10 @@ const HORIZONTAL_SEGMENT_BASIS = 196;
  * The month/year toggle under a finger, as in DateInput: the theme duration
  * token nearest UIDatePicker's measured 0.25 s in the Storybook theme. A part
  * that arrives eases on the entrance curve, and the hidden styles carry the
- * exit curve. The chevron's turn takes the move curve.
+ * exit curve. The chevron's turn takes the move curve. The toggle's fades play
+ * these tokens under a finger, and with a mouse the swap stays instant. Under
+ * Reduced Motion a touch screen gets the policy's cross-fade and a mouse the
+ * instant swap.
  */
 const TOGGLE_DURATION = durationVars['--duration-medium-min'];
 const TOGGLE_ENTRANCE = easeVars['--ease-entrance'];
@@ -339,10 +345,6 @@ const styles = stylex.create({
     alignItems: 'center',
     gap: spacingVars['--spacing-0-5'],
     marginInlineStart: 'auto',
-    // Under a finger the month/year toggle cross-fades on its tokens
-    // (TOGGLE_DURATION). With a mouse the swap stays instant. Under Reduced
-    // Motion a touch screen gets the policy's cross-fade and a mouse the
-    // instant swap.
     transitionProperty: {
       default: 'none',
       '@media (pointer: coarse)': 'opacity, visibility',
@@ -426,10 +428,6 @@ const styles = stylex.create({
     minInlineSize: 0,
     flexDirection: 'column',
     gap: spacingVars['--spacing-2'],
-    // Under a finger the month/year toggle cross-fades on its tokens
-    // (TOGGLE_DURATION). With a mouse the swap stays instant. Under Reduced
-    // Motion a touch screen gets the policy's cross-fade and a mouse the
-    // instant swap.
     transitionProperty: {
       default: 'none',
       '@media (pointer: coarse)': 'opacity, visibility',
@@ -503,7 +501,7 @@ const styles = stylex.create({
     },
     transitionDuration: {
       default: null,
-      '@media (pointer: coarse)': TOGGLE_DURATION,
+      '@media (pointer: coarse)': `calc(${TOGGLE_DURATION} * ${reducedMotionTransform.factor} + ${reducedMotionTransform.settle})`,
       '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '0s',
       '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
         '0s',
