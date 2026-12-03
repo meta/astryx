@@ -276,13 +276,6 @@ export type ErrorBannerContent = {
 };
 
 /**
- * An inline failure as an error Banner. The Banner carries no live role: it
- * mounts already holding its text, which may not be announced. The failure is
- * announced once, assertively, through the shared channel instead, unless the
- * Banner sits inside a live container such as the chat log, which delivers it
- * (spec:AST-086 FR2, FR4, FR5).
- */
-/**
  * Draws a caller's render function, such as `renderEmojiPicker` or
  * `renderTypingIndicator`, as its own component. A component passed as that
  * function then runs its hooks in this fiber, not in the render of the part
@@ -298,6 +291,13 @@ export function RenderSlot<P>({
   return render(props);
 }
 
+/**
+ * An inline failure as an error Banner. The Banner carries no live role: it
+ * mounts already holding its text, which may not be announced. The failure is
+ * announced once, assertively, through the shared channel instead, unless the
+ * Banner sits inside a live container such as the chat log, which delivers it
+ * (spec:AST-086 FR2, FR4, FR5).
+ */
 export function ErrorBanner({
   actionRef,
   content,
