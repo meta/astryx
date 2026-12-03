@@ -297,9 +297,13 @@ for all 30 shipped locales plus `pseudo`.
   A message outside the subset can format differently from the reference
   implementation, or throw. Examples are the `sign-accounting`, `E0`, and `@@#`
   skeleton tokens, options on `scientific`, punctuation in an argument name or a
-  selector key, and a stray or malformed tag. Date and time skeletons can format
-  differently. The formatter leaves out a number or date skeleton token that it
-  does not read. In development, it warns one time for that token.
+  selector key, a stray or malformed tag, a tag name with a character other than
+  an ASCII letter, a digit, `_`, `-`, or `.` (for example `<bé>`), and a space
+  inside the brackets of a tag (`<b >` or `</b >`). Such a tag prints as text or
+  throws, where the reference implementation calls the tag function. Date and
+  time skeletons can format differently. The formatter leaves out a number or
+  date skeleton token that it does not read. In development, it warns one time
+  for that token.
   A value that is not text comes back as text. This applies to the result of a
   tag function and to a simple argument whose value is not a string or a
   number. For example, a React element that a tag function returns becomes
