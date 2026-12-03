@@ -231,7 +231,9 @@ describe('Table Infinity window', () => {
   );
 
   it('rejects a viewport whose largest window exceeds the mounted cell budget', () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
     function Wide() {
       useTableInfinityVirtualization({
         ...geometry,
@@ -247,9 +249,13 @@ describe('Table Infinity window', () => {
       });
       return null;
     }
-    expect(() => render(<Wide />)).toThrow(
-      'Table Infinity viewport exceeds the mounted cell budget.',
-    );
+    try {
+      expect(() => render(<Wide />)).toThrow(
+        'Table Infinity viewport exceeds the mounted cell budget.',
+      );
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 
   it('announces the full range of a partially overflowing row', () => {

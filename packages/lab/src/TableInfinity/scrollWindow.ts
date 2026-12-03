@@ -9,8 +9,9 @@
 import {calculateListWindow} from '@astryxdesign/core/internal/virtualization';
 
 /**
- * Per-item sizes. A size below `minimum`, or not finite, counts as `minimum`,
- * so the viewport over the minimum bounds every walk, not the item count.
+ * Per-item sizes. A size below `minimum`, or not finite, counts as `minimum`.
+ * A call reads at most 3 × ceil(viewport / minimum) + ceil(typical / minimum)
+ * + 3 sizes, whatever the item count.
  */
 export interface ItemSizes {
   getSize: (index: number) => number;
@@ -211,7 +212,8 @@ export function itemStep(
   );
 }
 
-// Two viewports of minimum-size items. A longer walk estimates the rest from the typical size.
+// Two viewports of minimum-size items. A longer walk estimates whole typical
+// items, then walks the rest of one typical item.
 function walkLimit({itemHeight, viewportHeight, itemSizes}: ScrollGeometry) {
   return 2 * Math.ceil(viewportHeight / (itemSizes?.minimum ?? itemHeight)) + 2;
 }

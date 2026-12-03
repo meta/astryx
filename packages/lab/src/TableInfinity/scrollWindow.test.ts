@@ -266,6 +266,20 @@ describe('Variable item sizes', () => {
     }
   });
 
+  it('reads at most 3 viewports of minimum-size items plus a typical item per call', () => {
+    for (const itemCount of [10_000, 1_000_000_000]) {
+      const {counter, getSize} = counted(() => 16);
+      // A typical size far above the actual sizes makes the longest walk.
+      const geometry = {...variable(itemCount, getSize), itemHeight: 2_000};
+      const bound = 3 * Math.ceil(320 / 16) + Math.ceil(2_000 / 16) + 3;
+      for (const delta of [711, 1_999, 99_999, 1e9, -1_999, -1e9]) {
+        counter.calls = 0;
+        movePosition(geometry, jumpToItem(geometry, itemCount / 2), delta);
+        expect(counter.calls).toBeLessThanOrEqual(bound);
+      }
+    }
+  });
+
   it('estimates a move beyond two viewports from the typical size', () => {
     const geometry = variable(1_000_000_000, () => 20);
     expect(movePosition(geometry, INITIAL_POSITION, 1_000_000)).toEqual({
