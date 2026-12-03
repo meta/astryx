@@ -101,6 +101,11 @@ const styles = stylex.create({
     fontFamily: typographyVars['--font-family-body'],
     fontSize: typeScaleVars['--text-body-size'],
     lineHeight: typeScaleVars['--text-body-leading'],
+    // Inline Code keeps the page's chip, so it keeps the page's text too
+    // (Code reads these). The content below remaps the text roles, so the
+    // page's values are read here.
+    '--_code-text-primary': colorVars['--color-text-primary'],
+    '--_code-text-secondary': colorVars['--color-text-secondary'],
   },
   // Position-based margin styles
   // Content wrapper for padding

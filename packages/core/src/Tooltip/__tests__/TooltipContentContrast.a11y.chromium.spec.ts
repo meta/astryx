@@ -168,7 +168,7 @@ for (const theme of SHIPPED_THEMES) {
       );
       // Measure at rest, not during the entrance fade.
       await holdMotionStill(page);
-      await expect(page.getByRole('tooltip')).toHaveCount(6);
+      await expect(page.getByRole('tooltip')).toHaveCount(7);
       await expect(page.getByText('Body text')).toBeVisible();
       await page.evaluate(async () => {
         await document.fonts.ready;
@@ -195,7 +195,7 @@ for (const theme of SHIPPED_THEMES) {
       );
       // Measure at rest, not during the entrance fade.
       await holdMotionStill(page);
-      await expect(page.getByRole('tooltip')).toHaveCount(6);
+      await expect(page.getByRole('tooltip')).toHaveCount(7);
       const found = await page.evaluate(() => {
         const out: string[] = [];
         for (const tooltip of document.querySelectorAll('[role="tooltip"]')) {

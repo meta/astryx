@@ -37,6 +37,17 @@ const MEASURED = [
   '--color-accent',
 ];
 
+/**
+ * `color` at the nearest lightness that reads on `fill`. On a mid-tone fill
+ * the default direction can miss the target, so the other one is tried.
+ */
+function solveTowardEither(color: RGBA, fill: RGBA): RGBA | null {
+  return (
+    solveLightness(color, [fill], SOLVE_RATIO) ??
+    solveLightness(color, [fill], SOLVE_RATIO, true)
+  );
+}
+
 function deriveForMode(resolved: Record<string, string>): RGBA[] | null {
   const surface = parseConcreteColor(resolved['--color-background-surface']);
   const inverted = parseConcreteColor(resolved['--color-background-inverted']);
@@ -54,11 +65,7 @@ function deriveForMode(resolved: Record<string, string>): RGBA[] | null {
   const fill = opaqueOver(inverted, page);
   const ink = opaqueOver(surface, fill);
   const primary = readableInk(ink, fill);
-  const muted = solveLightness(
-    opaqueOver(secondary, page),
-    [fill],
-    SOLVE_RATIO,
-  );
+  const muted = solveTowardEither(opaqueOver(secondary, page), fill);
   const accentOnPage = opaqueOver(accent, page);
   // An accent that is the surface itself has no colour to show there, so it
   // reads as secondary text.
@@ -67,7 +74,7 @@ function deriveForMode(resolved: Record<string, string>): RGBA[] | null {
     accentOnPage.g === fill.g &&
     accentOnPage.b === fill.b
       ? muted
-      : solveLightness(accentOnPage, [fill], SOLVE_RATIO);
+      : solveTowardEither(accentOnPage, fill);
   if (muted === null || accentText === null) {
     return null;
   }

@@ -62,10 +62,17 @@ describe('tooltip text roles (architecture:theme-tokens INV15)', () => {
       '--color-accent': 'light-dark(#2e3a1c, #c9d6a8)',
     },
     'light inverted surface': {
-      '--color-background-surface': 'light-dark(#ffffff, #1a1c14)',
-      '--color-background-inverted': 'light-dark(#2f3826, #e8eddc)',
-      '--color-text-secondary': 'light-dark(#6d7564, #a9b39a)',
-      '--color-accent': 'light-dark(#4d5638, #aab788)',
+      '--color-background-surface': 'light-dark(#1a1c14, #ffffff)',
+      '--color-background-inverted': 'light-dark(#e8eddc, #2f3826)',
+      '--color-text-secondary': 'light-dark(#a9b39a, #6d7564)',
+      '--color-accent': 'light-dark(#aab788, #4d5638)',
+    },
+    // A mid-tone fill where white misses the solve target.
+    'mid-tone inverted surface': {
+      '--color-background-surface': 'light-dark(#ffffff, #101314)',
+      '--color-background-inverted': 'light-dark(#0078d0, #0078d0)',
+      '--color-text-secondary': 'light-dark(#5b6168, #b9bec4)',
+      '--color-accent': 'light-dark(#2e3a1c, #c9d6a8)',
     },
   };
   for (const [name, tokens] of Object.entries(fixtures)) {

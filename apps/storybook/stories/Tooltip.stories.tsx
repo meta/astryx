@@ -7,6 +7,7 @@ import {Button} from '@astryxdesign/core/Button';
 import {HStack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
 import {Icon} from '@astryxdesign/core/Icon';
+import {Code} from '@astryxdesign/core/Code';
 
 const meta: Meta<typeof Tooltip> = {
   title: 'Core/Tooltip',
@@ -463,6 +464,15 @@ export const RichContent: Story = {
           }
           isDefaultOpen>
           <Button label="Mixed content" />
+        </Tooltip>
+        <Tooltip
+          content={
+            <Text>
+              Run <Code>pnpm build</Code>
+            </Text>
+          }
+          isDefaultOpen>
+          <Button label="Inline code" />
         </Tooltip>
       </HStack>
     </div>

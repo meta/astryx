@@ -129,14 +129,15 @@ export function isChromatic(color: RGBA): boolean {
 
 /**
  * Move `color` along OKLCH lightness, at its own hue, until it reaches
- * `ratio` against every backdrop. Moves away from the backdrops' luminance;
- * returns the colour unchanged when it already passes, or null when no
- * lightness at that hue reaches the ratio.
+ * `ratio` against every backdrop. Moves away from the backdrops' luminance,
+ * or toward `darker` when given; returns the colour unchanged when it already
+ * passes, or null when no lightness in that direction reaches the ratio.
  */
 export function solveLightness(
   color: RGBA,
   backdrops: ReadonlyArray<RGBA>,
   ratio: number,
+  towardDarker?: boolean,
 ): RGBA | null {
   const passes = (candidate: RGBA): boolean =>
     backdrops.every(backdrop => contrastRatio(candidate, backdrop) >= ratio);
@@ -149,7 +150,7 @@ export function solveLightness(
     backdrops.length;
   const base = toOklch(opaque);
   // Light backdrops need a darker colour; dark backdrops a lighter one.
-  const darker = meanLuminance > 0.18;
+  const darker = towardDarker ?? meanLuminance > 0.18;
   let lo = darker ? 0 : base.l;
   let hi = darker ? base.l : 1;
   const at = (l: number): RGBA => fromOklch({...base, l});
