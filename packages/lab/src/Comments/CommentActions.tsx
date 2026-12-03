@@ -402,8 +402,8 @@ export function CommentActions({
         release?.();
         if (heldFocus) {
           // The header can show the replacing action one commit before the
-          // emptied menu goes, so no node attaches after it. The visible
-          // replacing control then takes focus.
+          // emptied menu goes. Then no node attaches after the menu, and the
+          // visible replacing control takes focus.
           queueMicrotask(() => {
             const root = clusterRef.current;
             if (root == null || !isFocusLost(null, root.ownerDocument)) {

@@ -79,12 +79,12 @@ vi.mock('@astryxdesign/core/OverflowList', async () => {
       );
       const collapsedKey = collapsed.map(actionOf).join(',');
       React.useLayoutEffect(() => {
-        if (collapsed.length === 0) {
+        if (overflowControl.reportsLate) {
+          // A late list also reports that nothing overflows any more.
+          setTimeout(() => onOverflowChange?.(collapsed), 0);
           return;
         }
-        if (overflowControl.reportsLate) {
-          setTimeout(() => onOverflowChange?.(collapsed), 0);
-        } else {
+        if (collapsed.length > 0) {
           onOverflowChange?.(collapsed);
         }
         // Re-run only when the collapsed set changes.
@@ -1358,9 +1358,10 @@ describe('Comments resolved and inline threads', () => {
   });
 
   it('hands focus to Mark as resolved after a menu pick when the list reports a commit later', async () => {
-    // Only Reopen collapses, so the more menu empties and unmounts once Mark
-    // as resolved replaces it in the header.
-    overflowControl.collapsed = new Set(['reopen']);
+    // Reopen, Reply and Copy link start in the more menu. Reopening frees
+    // the header's room, and the list reports that a commit after Mark as
+    // resolved attaches, so the emptied menu leaves a commit later.
+    overflowControl.collapsed = new Set(['reopen', 'reply', 'link']);
     overflowControl.reportsLate = true;
     const user = userEvent.setup();
     function Host() {
@@ -1379,7 +1380,10 @@ describe('Comments resolved and inline threads', () => {
             ]}
             currentUser={VIEWER}
             onResolveThread={() => setIsResolved(true)}
-            onReopenThread={() => setIsResolved(false)}
+            onReopenThread={() => {
+              overflowControl.collapsed = new Set();
+              setIsResolved(false);
+            }}
           />
         </Sized>
       );
