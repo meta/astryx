@@ -181,6 +181,18 @@ const EDGE_MESSAGES: [string, Record<string, unknown>, string?][] = [
   ['<b>x', {b: (chunks: string[]) => chunks.join('')}],
 ];
 
+/** intl-messageformat's result for `message`, as text. */
+function intlFormat(
+  message: string,
+  values: Record<string, unknown>,
+  locale = 'en',
+): string {
+  const result: unknown = new IntlMessageFormat(message, locale).format(
+    values as Record<string, string>,
+  );
+  return Array.isArray(result) ? result.join('') : String(result);
+}
+
 /** A formatter's result as text, or `throws`. */
 function outcome(format: () => unknown): string {
   try {
@@ -196,7 +208,7 @@ describe('messageFormat parity on messages the catalogs do not use', () => {
     'formats %s the same',
     (message, values, locale = 'en') => {
       expect(outcome(() => formatMessage(message, values, locale))).toBe(
-        outcome(() => new IntlMessageFormat(message, locale).format(values)),
+        outcome(() => intlFormat(message, values, locale)),
       );
     },
   );
@@ -234,32 +246,24 @@ describe('messageFormat differences from intl-messageformat', () => {
     expect(formatMessage('{d, date, ::w}', {d: DAY}, 'en')).toBe(
       new IntlMessageFormat('{d, date}', 'en').format({d: DAY}),
     );
-    expect(
-      outcome(() =>
-        new IntlMessageFormat('{d, date, ::w}', 'en').format({d: DAY}),
-      ),
-    ).toBe('throws');
+    expect(outcome(() => intlFormat('{d, date, ::w}', {d: DAY}))).toBe(
+      'throws',
+    );
   });
 
   it('reads punctuation in a selector key, which intl-messageformat rejects', () => {
     const message = '{k, select, a:b {x} other {y}}';
     expect(formatMessage(message, {k: 'a:b'}, 'en')).toBe('x');
-    expect(
-      outcome(() => new IntlMessageFormat(message, 'en').format({k: 'a:b'})),
-    ).toBe('throws');
+    expect(outcome(() => intlFormat(message, {k: 'a:b'}))).toBe('throws');
   });
 
   it('prints a stray closing tag as text, which intl-messageformat rejects', () => {
     expect(formatMessage('x</b>', {}, 'en')).toBe('x</b>');
-    expect(outcome(() => new IntlMessageFormat('x</b>', 'en').format({}))).toBe(
-      'throws',
-    );
+    expect(outcome(() => intlFormat('x</b>', {}, 'en'))).toBe('throws');
   });
 
   it('reads an argument name with a dot, which intl-messageformat rejects', () => {
     expect(formatMessage('{a.b}', {'a.b': 'x'}, 'en')).toBe('x');
-    expect(
-      outcome(() => new IntlMessageFormat('{a.b}', 'en').format({'a.b': 'x'})),
-    ).toBe('throws');
+    expect(outcome(() => intlFormat('{a.b}', {'a.b': 'x'}))).toBe('throws');
   });
 });
