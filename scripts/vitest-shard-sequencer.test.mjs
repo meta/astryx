@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
@@ -251,6 +252,47 @@ describe('duration-balanced Node legs', () => {
     expect(nodeOrder.slice(0, 3)).toEqual(slowest.slice(0, 3));
     expect(order).toContain('packages/core/src/A/A.test.tsx');
     expect(order).toHaveLength(7);
+  });
+
+  it('starts a file with a leg of its own last in its leg, after the light files', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sequencer-own-leg-'));
+    // Built in two pieces, so this file's own source does not read as one
+    // that draws in a real Chrome.
+    const draws = 'realRenders' + '(true);\n';
+    const own = 'own.test.mjs';
+    const light = ['a.test.mjs', 'b.test.mjs', 'c.test.mjs', 'd.test.mjs'];
+    try {
+      fs.writeFileSync(path.join(root, own), `// node-leg: own\n${draws}`);
+      for (const file of light)
+        fs.writeFileSync(path.join(root, file), 'it();\n');
+      expect(takesOwnNodeLeg(own, root)).toBe(true);
+      const spec = file => ({
+        project: {
+          name: 'node',
+          config: {sequence: {groupOrder: 0}, isolate: true},
+        },
+        moduleId: path.join(root, file),
+      });
+      const sequencer = new DurationShardSequencer({
+        config: {root, shard: {index: 1, count: 1}},
+        cache: {
+          getFileTestResults: () => undefined,
+          getFileStats: () => undefined,
+        },
+      });
+      for (const first of [
+        [own, ...light],
+        [...light, own],
+      ]) {
+        const order = (await sequencer.sort(first.map(spec))).map(item =>
+          path.relative(root, item.moduleId),
+        );
+        expect(order).toHaveLength(5);
+        expect(order[order.length - 1]).toBe(own);
+      }
+    } finally {
+      fs.rmSync(root, {recursive: true, force: true});
+    }
   });
 
   it('is the sequencer every Vitest run uses', () => {

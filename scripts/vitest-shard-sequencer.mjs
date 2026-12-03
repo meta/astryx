@@ -264,8 +264,10 @@ export default class DurationShardSequencer extends BaseSequencer {
     // A file with a leg of its own starts last: by then the leg's light files
     // are nearly done, so its browser run has the runner to itself.
     const order = slowestFirst(files, nodeFileCost(files, readDurations()));
+    const {root} = this.ctx.config;
     order.sort(
-      (a, b) => Number(takesOwnNodeLeg(a)) - Number(takesOwnNodeLeg(b)),
+      (a, b) =>
+        Number(takesOwnNodeLeg(a, root)) - Number(takesOwnNodeLeg(b, root)),
     );
     const result = [...sorted];
     order.forEach((file, i) => {

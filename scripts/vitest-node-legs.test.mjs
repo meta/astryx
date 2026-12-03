@@ -27,6 +27,7 @@ import {
   TIGHT_NODE_LEGS,
   WALL_SECONDS,
   WATCHDOG_MARGIN_SECONDS,
+  BESIDE_REAL_CHROME_SECONDS,
   takesOwnNodeLeg,
   drawsInRealChrome,
   nodeFileCost,
@@ -316,6 +317,110 @@ describe('the Node leg plan', () => {
     } finally {
       fs.rmSync(root, {recursive: true, force: true});
     }
+  });
+
+  /**
+   * A fixture suite in a temporary folder: twelve files that draw in a real
+   * Chrome, one of them marked for a leg of its own, heavy and packing
+   * files, and many light ones. Runs `check` on the split of that suite into
+   * each count of legs, as the planners and the sequencer split it.
+   * @param {number[]} counts
+   * @param {(split: {legs: string[][], cost: (file: string) => number, chrome: string[], own: string, heavy: string[], files: string[]}, count: number) => void} check
+   */
+  const withChromeFixture = (counts, check) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'node-legs-split-'));
+    // Built in two pieces, so this file's own source does not read as one
+    // that draws in a real Chrome.
+    const draws = 'realRenders' + '(true);\n';
+    /** @type {Record<string, number>} */
+    const seconds = {};
+    const chrome = Array.from({length: 12}, (_, i) => `chrome-${i}.test.mjs`);
+    const own = 'own.test.mjs';
+    const heavy = [
+      'packed-gather-cache.test.mjs',
+      'packed-search-catalog.test.mjs',
+      'door-conformance.test.mjs',
+    ];
+    const medium = Array.from({length: 40}, (_, i) => `medium-${i}.test.mjs`);
+    const light = Array.from({length: 1000}, (_, i) => `light-${i}.test.mjs`);
+    /** @param {string} file @param {string} source @param {number} time */
+    const add = (file, source, time) => {
+      fs.writeFileSync(path.join(root, file), source);
+      seconds[file] = time;
+    };
+    try {
+      for (const file of chrome) add(file, draws, 30);
+      add(own, `// node-leg: own\n${draws}`, 400);
+      for (const file of heavy) add(file, 'it();\n', 200);
+      for (const file of medium) add(file, 'it();\n', 40);
+      for (const file of light) add(file, 'it();\n', 0.3);
+      const files = [...chrome, own, ...heavy, ...medium, ...light];
+      const cost = nodeFileCost(files, seconds);
+      for (const count of counts)
+        check(
+          {
+            legs: splitByDuration(
+              files,
+              count,
+              cost,
+              [],
+              nodeLegsApart(cost, {root}),
+            ),
+            cost,
+            chrome,
+            own,
+            heavy,
+            files,
+          },
+          count,
+        );
+    } finally {
+      fs.rmSync(root, {recursive: true, force: true});
+    }
+  };
+
+  it('gives the real-Chrome files one leg, the last, with no packing or heavy file beside them', () => {
+    withChromeFixture([8, 9, 12], ({legs, cost, chrome, heavy}, count) => {
+      const last = legs[legs.length - 1];
+      expect(
+        chrome.filter(file => !last.includes(file)),
+        `${count} legs`,
+      ).toEqual([]);
+      for (const file of last.filter(f => !chrome.includes(f))) {
+        expect(cost(file), `${count} legs: ${file}`).toBeLessThanOrEqual(
+          BESIDE_REAL_CHROME_SECONDS,
+        );
+        expect(file).not.toMatch(/(^|\/)packed-[^/]*\.test\.mjs$/);
+      }
+      for (const file of heavy)
+        expect(last, `${count} legs`).not.toContain(file);
+    });
+  });
+
+  it('gives a marked real-Chrome file a leg of its own, with only light, non-packing files beside it', () => {
+    withChromeFixture([8, 9, 12], ({legs, cost, chrome, own}, count) => {
+      const leg = legs.find(each => each.includes(own));
+      expect(leg, `${count} legs`).not.toBe(legs[legs.length - 1]);
+      for (const file of leg.filter(f => f !== own)) {
+        expect(chrome, `${count} legs`).not.toContain(file);
+        expect(cost(file), `${count} legs: ${file}`).toBeLessThanOrEqual(
+          BESIDE_REAL_CHROME_SECONDS,
+        );
+        expect(file).not.toMatch(/(^|\/)packed-[^/]*\.test\.mjs$/);
+      }
+    });
+  });
+
+  it("never packs a marked file's leg with more than twice an average leg's files, at 8, 9 or 12 legs", () => {
+    // A leg of over a thousand light files outlasts its plan on a slow
+    // runner: the lab splits Main's files into 8 legs, a pull request into 9
+    // and Main into 12.
+    withChromeFixture([8, 9, 12], ({legs, own, files}, count) => {
+      const leg = legs.find(each => each.includes(own));
+      expect(leg.length, `${count} legs`).toBeLessThanOrEqual(
+        (files.length / count) * 2,
+      );
+    });
   });
 
   it("plans from each planner's sparse checkout as the legs split in a full one", () => {
