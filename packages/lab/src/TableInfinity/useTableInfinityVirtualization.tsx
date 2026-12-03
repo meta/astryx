@@ -31,10 +31,10 @@ import {
   fitMinimums,
   itemDistance,
   itemSize,
-  itemStep,
   jumpToItem,
   logicalPosition,
   scrollFraction,
+  stepPosition,
   typicalSize,
   type ScrollGeometry,
 } from './scrollWindow';
@@ -209,6 +209,7 @@ export function useTableInfinityVirtualization<
 }: TableInfinityOptions<T>) {
   const rowSize = useHeldSize(rowHeight, [dataGeneration, sizeGeneration]);
   const columnSize = useHeldSize(columnWidth, [dataGeneration, sizeGeneration]);
+  // A generation rebuilds the axes even when a size function keeps its identity.
   const axes = useMemo(() => {
     // A size function has no fixed size to check here; its minimum is checked below.
     validateAxis({
@@ -249,6 +250,8 @@ export function useTableInfinityVirtualization<
     minimumColumnWidth,
     viewportHeight,
     viewportWidth,
+    dataGeneration,
+    sizeGeneration,
   ]);
   if (
     !Number.isInteger(headerHeight) ||
@@ -408,9 +411,9 @@ export function useTableInfinityVirtualization<
                 navigate={next => navigateAxis(axis, next)}
                 move={delta => moveAxis(axis, delta)}
                 step={direction =>
-                  moveAxis(
+                  navigateAxis(
                     axis,
-                    itemStep(axes[axis], readPosition(axis), direction),
+                    stepPosition(axes[axis], readPosition(axis), direction),
                   )
                 }
                 readFraction={() =>

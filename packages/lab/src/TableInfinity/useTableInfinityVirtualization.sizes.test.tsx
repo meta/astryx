@@ -175,6 +175,20 @@ describe('Table Infinity sizes per row and per column', () => {
     expect(columnBar()).toHaveAttribute('aria-valuenow', '2');
   });
 
+  it('steps from a partial offset to the next or previous row, not across several', () => {
+    render(<Fixture rowHeight={mixedRows} />);
+    fireEvent.wheel(viewport(), {deltaY: 50});
+    frame();
+    // 50 px into the 60 px row 0: the next row is 20 px, so the offset clamps to 19.
+    fireEvent.keyDown(rowBar(), {key: 'ArrowDown'});
+    frame();
+    expect(body().style.translate).toBe('0px -79px');
+    expect(rowBar()).toHaveAttribute('aria-valuenow', '1.95');
+    fireEvent.keyDown(rowBar(), {key: 'ArrowUp'});
+    frame();
+    expect(body().style.translate).toBe('0px -19px');
+  });
+
   it('maps a thumb drag to the logical row, not to pixels', () => {
     // The first 900 rows are 20 px and the last 100 are 180 px: half the pixels lie in the last tenth.
     render(
@@ -224,6 +238,42 @@ describe('Table Infinity sizes per row and per column', () => {
     expect(heightOf(body().rows[0])).toBe('70px');
     rerender(<Fixture rowHeight={44} sizeGeneration={1} dataGeneration="b" />);
     expect(heightOf(body().rows[0])).toBe('44px');
+  });
+
+  it('applies a new generation to a size function that keeps its identity', () => {
+    let height = 30;
+    let width = 90;
+    const rowHeight = () => height;
+    const columnWidth = () => width;
+    const {rerender} = render(
+      <Fixture
+        rowHeight={rowHeight}
+        columnWidth={columnWidth}
+        sizeGeneration={1}
+      />,
+    );
+    expect(heightOf(body().rows[0])).toBe('30px');
+    height = 50;
+    width = 130;
+    rerender(
+      <Fixture
+        rowHeight={rowHeight}
+        columnWidth={columnWidth}
+        sizeGeneration={2}
+      />,
+    );
+    expect(heightOf(body().rows[0])).toBe('50px');
+    expect(table().tHead!.rows[0].cells[0].style.width).toBe('130px');
+    height = 70;
+    rerender(
+      <Fixture
+        rowHeight={rowHeight}
+        columnWidth={columnWidth}
+        sizeGeneration={2}
+        dataGeneration="b"
+      />,
+    );
+    expect(heightOf(body().rows[0])).toBe('70px');
   });
 
   it('keeps the top row and its offset when the sizes change', async () => {
