@@ -107,7 +107,7 @@ const KEPT = [
   '//@ sourceMappingURL=x.js.map',
 ];
 
-/** Maintainer comments that only name a tool marker, so they go. */
+/** Maintainer comments that name a directive later in their text, so they go. */
 const NAMING = [
   '// Run eslint --fix after editing this list.',
   '/** Writes a copyright header into each file. */',
@@ -151,7 +151,7 @@ describe('stripComments', () => {
     }
   });
 
-  it('takes out a maintainer comment that only names a marker', () => {
+  it('takes out a maintainer comment that names a directive later in its text', () => {
     for (const comment of NAMING) {
       const source = `${comment}\nexport const a = 1;\n`;
       expect(stripComments(source).text, comment).toBe(
