@@ -311,7 +311,6 @@ const sizeStyles = stylex.create({
   },
 });
 
-/** Participant circle diameter per pin size. */
 const AVATAR_SIZE: Record<ElementSize, AvatarSize> = {
   sm: FACE_SM,
   md: FACE_MD,
