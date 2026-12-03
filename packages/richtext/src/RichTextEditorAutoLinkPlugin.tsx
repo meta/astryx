@@ -21,18 +21,6 @@
  * - /packages/richtext/src/RichTextEditorAutoLinkPlugin.test.tsx (tests)
  * - /packages/richtext/src/RichTextEditor.test.tsx (tests)
  * - /apps/storybook/stories/RichTextEditor.stories.tsx (story)
- *
- * NOTE: `lexical` and `@lexical/*` are OPTIONAL peer dependencies — install them
- * to use this.
- *
- * COMPATIBILITY: the plugin is deliberately a thin pass-through so an
- * application with its own link conventions can adopt it without forking. It
- * uses the stock matcher shape (`createLinkMatcherWithRegExp` + `attributes`)
- * and new-tab defaults, so a consumer supplies a richer matcher set — an
- * application-specific identifier or ticket syntax, say — through the
- * `matchers` prop without changing the contract. An application needing a
- * hardened transform (expanded separators, say) substitutes its own plugin in
- * the same slot; astryx stays on the upstream `AutoLinkPlugin`.
  */
 
 import {
@@ -103,6 +91,14 @@ export interface RichTextEditorAutoLinkPluginProps {
  * Render it inside the editor's `plugins` slot — it reaches the editor via
  * `useLexicalComposerContext()`, so it must live within the editor's
  * `LexicalComposer`. Requires `AutoLinkNode` (registered by default).
+ * `lexical` and `@lexical/*` are optional peer dependencies: install them to
+ * use it.
+ *
+ * The plugin is a thin pass-through over Lexical's `AutoLinkPlugin`. It uses
+ * the stock matcher shape (`createLinkMatcherWithRegExp` with `attributes`),
+ * so an application adds its own link syntax through `matchers` without a
+ * fork. An application that needs a different transform puts its own plugin
+ * in the same slot.
  *
  * @example
  * ```
