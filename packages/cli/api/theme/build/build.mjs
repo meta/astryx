@@ -714,8 +714,8 @@ function resolveToolVersions(cwd) {
 }
 
 /**
- * The command a stale check names, in the words of the group that ran it
- * (`experimental theme compile`); the generated headers keep `theme build`.
+ * The command a stale check names, in the words of the command that ran it;
+ * the generated headers keep `theme build`.
  * @param {string} command
  * @param {{group: string, build: string}} [words]
  */
@@ -1523,8 +1523,8 @@ export function buildInputProblem(file, options, cwd) {
  *   for a family (with `shape.familyKey`)
  * @param {BuildMode} mode
  * @param {string} cwd
- * @param {{group: string, build: string}} [words] the command's own words
- *   (`experimental theme compile`), else `theme build`
+ * @param {{group: string, build: string}} [words] the command's own words,
+ *   else `theme build`
  * @param {SuggestionShape} [shape]
  * @returns {string}
  */
