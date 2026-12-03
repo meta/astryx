@@ -1158,7 +1158,7 @@ Motion that FR45 moves, by component. Each component's record carries its own li
 | FR44            | Unit tests of a pen press a window blur ends, on a Switch, a Slider and the host, under a coarse and a fine pointer                                                                                                                                                                  | a pen press on a Switch and on a Slider, blur mid-press: nothing toggles or commits; a pen whose contact ends in `pointercancel`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | with the host keeping no note of a blur-cancelled pen, the Switch toggles at the pen's click                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | all             | iOS simulator: the UIKit reference capture and the same gesture in Safari; real iOS Safari devices; Android Chrome in the Android emulator or on a real Pixel (DEC-27)                                                                                                               | per component                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | an unmatched curve or timing is a parity defect                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | all (DEC-31)    | The evidence-carry check, before device or emulator evidence from an earlier head counts at a later head                                                                                                                                                                             | a later head that only merges `main`; the pull request's own changes byte-identical or changed; a merge that changes a file the pull request changes, a direct import of those changes, a shared motion or layer module, or none of them; a generated file among the pull request's own files that CI proves regenerates identically, or does not prove; a commit, or an overlap with the pull request's own files, confined to test-only files as DEC-31 defines them, or knowledge records, or not                                                                                                                                                                                                                                                                                                                                       | the evidence-carry check compares the PR's own diff between the two heads, and the merge's changed files against the files the PR changes, the changes' direct imports and the shared motion and layer modules (currently `motion/transientCopy`, `motion/inertClone`, `motion/animator`, `motion/carryAnimations`, `Layer/useLayer`, `hooks/usePager`, and the gesture arena and host of `architecture:react-component-runtime` INV13's shared touch set, `gestures/GestureArena` and `gestures/GestureHost`); any overlap fails, except a generated file among the pull request's own files that CI proves regenerates identically at the new head; a changed own diff, or an overlap with the pull request's own files, confined to test-only files as DEC-31 defines them, knowledge records or `.changeset/` release notes, passes |
-| all (DEC-34)    | The owner-pass check, at a later head of a pull request that the owner passed                                                                                                                                                                                                        | a head that merges `main`; a merge of another pull request that changes the same files; a fix that changes the behavior she checked, or no fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | the owner pass holds; an agent side-by-side on the device farm against the passed head, with the same steps, plus the automated device cells, replaces a new owner check; a breakage that a user can see, or a fix that changes the checked behavior, asks the owner again; agent-taken evidence follows the DEC-31 check                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| all (DEC-34)    | The owner-pass check, at a later head of a pull request that the owner passed                                                                                                                                                                                                        | a head that merges `main`; a merge of another pull request that changes the same files; a re-check that finds a breakage a user can see, or none; a fix that changes the checked behavior, or not                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | another merge never voids the owner pass; an agent side-by-side on the device farm against the passed head, with the same steps, plus the automated device cells, re-checks it; a breakage a user can see is fixed, and only a fix that changes the checked behavior asks the owner again; agent-taken evidence follows the DEC-31 check                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 ## Decision log
 
@@ -1587,7 +1587,7 @@ release note under `.changeset/` carries the same way, since it renders
 nothing (`spec:AST-030` FR13). Any other file, apart from the generated files above, requires a new take. The
 owner's choice: "Test and spec-only".
 
-**Superseded in part by DEC-34:** this decision governs agent-taken evidence only: emulator, device farm and Simulator takes. These parts do not apply to an owner pass: "Otherwise the evidence is taken again at the new head", the new take that the 2026-11-12 and 2026-11-13 amendments require, and the 2026-11-10 amendment's return to the owner when the side-by-side shows a major difference. An owner pass never expires on a later head. At a later head, an agent re-checks it, and the owner is asked again only when a fix changes the behavior that she checked (`spec:AST-094/DEC-34`).
+**Superseded in part by DEC-34:** this decision governs agent-taken evidence only: emulator, device farm and Simulator takes. Another merge never voids an owner pass. The new take that this decision and its 2026-11-12 and 2026-11-13 amendments require, and the 2026-11-10 amendment's return to the owner on a major difference, do not apply to an owner pass. DEC-34 states how an agent re-checks an owner pass at a later head (`spec:AST-094/DEC-34`).
 
 ### DEC-28 — Sheet stretch at the tallest detent
 
@@ -1633,35 +1633,34 @@ gesture until i release".
 ### DEC-34 — An owner pass is the last owner step, and no later merge voids it
 
 **Reference:** `spec:AST-094/DEC-34`
-**Decider:** Cindy Zhang (system owner), `2026-12-02 21:13 PT`
+**Decider:** Cindy Zhang (cixzhang, system owner), `2026-12-02 21:13 PT`
 
-An owner pass is the owner's own pass of a pull request: her check on a phone,
-her pass on a review card, or her approval. An owner pass is the last owner
-step for that pull request. The pull request merges as soon as its mechanical
-gates are green at its head: CI, and the review bot's review at that head. No
-other owner step is asked.
+An owner pass is the owner's own check of a pull request's behavior on a
+device, or her pass of that behavior on a review card. An owner pass is the
+last owner step for that pull request. The pull request merges as soon as its
+mechanical gates are green at its head: CI, and the review bot's review at
+that head. No other owner step is asked. An owner pass does not include her
+approval of spec text, which resets when a later head changes the approved
+text (`architecture:knowledge-contracts` DEC-14, `spec:AST-030` FR15).
 
-A later head of the same pull request never voids an owner pass and never asks
-the owner again. This includes a head that merges `main` or another pull
-request that changes the same files. At that head, an agent re-checks the
-pass: a side-by-side on the device farm against the head that she passed, with
-the same steps, plus the automated device cells. When the re-check shows no
-breakage that a user can see, the pull request merges on her pass. The owner
-is asked again only when a fix changes the behavior that she checked.
-
-A pull request with an owner pass merges before a conflicting pull request
-that would otherwise void the pass.
+Another merge, of `main` or of another pull request that changes the same
+files, never voids an owner pass. At the later head, an agent re-checks the
+pass: a side-by-side on the device farm against the head that she passed,
+with the same steps, plus the automated device cells. When the re-check finds
+no breakage that a user can see, the pull request merges on her pass. When it
+finds one, the breakage is fixed, and the owner is asked again only when that
+fix changes the behavior that she checked.
 
 Agent-taken evidence (emulator, device farm and Simulator takes) is not
 immune. It is taken again under DEC-31's byte-identical and import-graph
 rules. Only an owner pass is immune from voiding.
 
-This decision supersedes these parts: DEC-27's exact-head rule for an owner
-pass; DEC-31's new take at a later head for an owner pass; and the return to
-the owner on a major difference in DEC-31's 2026-11-10 amendment. The owner's
-words: "Can you stop voiding my passes is annoying to keep reviewing the same
-thing and passing them. I'd they pass that should be that last step and they
-should immediately merge".
+This decision supersedes these parts for an owner pass: DEC-27's exact-head
+rule; DEC-31's new take at a later head; and the return to the owner on a
+major difference in DEC-31's 2026-11-10 amendment. The owner's words: "Can you
+stop voiding my passes is annoying to keep reviewing the same thing and
+passing them. I'd they pass that should be that last step and they should
+immediately merge".
 
 Rejected: an owner pass that expires when a later merge touches the same
 files.
