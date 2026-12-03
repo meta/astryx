@@ -17,7 +17,6 @@
 import {useCallback, useRef, useState, type RefCallback} from 'react';
 import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 import {observeContent} from '../utils/sharedMutationObserver';
-import {offsetScale, type ScreenScaleTolerance} from '../utils/screenScale';
 
 export interface UseTruncationOptions {
   /**
@@ -50,16 +49,65 @@ export interface UseTruncationReturn {
   fullText: string;
 }
 
-/** A text box within 2% of its layout size reads as unscaled. */
-const TEXT_SCALE_TOLERANCE: ScreenScaleTolerance = {pixels: 0, ratio: 0.02};
+const AXIS_ALIGNED_EPSILON = 1e-6;
+
+/**
+ * Whether a computed `transform`, `rotate` or `scale` value keeps the box's
+ * axes in place and unflipped. A value it cannot read counts as turned.
+ */
+function keepsAxes(property: string, value: string): boolean {
+  if (value === '' || value === 'none') {
+    return true;
+  }
+  if (property === 'rotate') {
+    return Number.parseFloat(value) === 0 && !/[xyz]/.test(value);
+  }
+  if (property === 'scale') {
+    return value.split(/\s+/).every(part => Number.parseFloat(part) > 0);
+  }
+  const match = /^matrix(3d)?\((.*)\)$/.exec(value);
+  if (match == null) {
+    return false;
+  }
+  const m = match[2].split(',').map(Number);
+  // The terms that turn, skew, flip or tilt a box: the off-diagonal and
+  // perspective terms, and a scale that is not positive.
+  const [scaleX, scaleY, offAxis] =
+    match[1] == null
+      ? [m[0], m[3], [m[1], m[2]]]
+      : [m[0], m[5], [m[1], m[2], m[3], m[4], m[6], m[7], m[8], m[9]]];
+  return (
+    scaleX > 0 &&
+    scaleY > 0 &&
+    offAxis.every(term => Math.abs(term) < AXIS_ALIGNED_EPSILON)
+  );
+}
+
+/** Whether no box from the element up to the root turns, skews or flips it. */
+function hasAxisAlignedFrame(element: HTMLElement): boolean {
+  for (
+    let node: Element | null = element;
+    node != null;
+    node = node.parentElement
+  ) {
+    const style = getComputedStyle(node);
+    for (const property of ['transform', 'rotate', 'scale']) {
+      if (!keepsAxes(property, style.getPropertyValue(property))) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
 
 /**
  * Whether an element's text overflows its line clamp. Single-line text
- * overflows horizontally. Multi-line text overflows when a line of its
- * content lies below the clamp. With -webkit-line-clamp, browsers may report
- * the clamped size as scrollHeight. So the lines come from a Range over the
- * content. A line counts by its vertical center. Thus the block padding of an
- * inline child (a padded link) does not count as overflow.
+ * overflows horizontally. Multi-line text overflows when its content is
+ * taller than the box. With -webkit-line-clamp, browsers may report the
+ * clamped size as scrollHeight, so the content's size comes from a Range.
+ * In a box that no ancestor turns or flips, a line counts by its vertical
+ * center, so the block padding of an inline child (a padded link) that
+ * makes the content taller is not overflow.
  */
 function measureTruncation(element: HTMLElement, maxLines: number): boolean {
   if (maxLines === 1) {
@@ -72,26 +120,28 @@ function measureTruncation(element: HTMLElement, maxLines: number): boolean {
     const contentBox = range.getBoundingClientRect();
     range.detach();
     if (rects.length > 0) {
-      const box = element.getBoundingClientRect();
-      // The rects are in viewport pixels, which a scaled ancestor changes;
-      // the client sizes and padding are in layout pixels. The rects of a
-      // rotated or skewed box do not follow its lines, so it compares the
-      // content's height with the box's.
-      const scale = offsetScale(element, box, TEXT_SCALE_TOLERANCE);
-      if (Math.abs(scale.x - scale.y) <= 0.02 * scale.y) {
-        const paddingBottom =
-          Number.parseFloat(getComputedStyle(element).paddingBottom) || 0;
-        const contentBottom =
-          box.top +
-          (element.clientTop + element.clientHeight - paddingBottom) * scale.y;
-        for (const rect of rects) {
-          if (rect.height > 0 && rect.top + rect.height / 2 > contentBottom) {
-            return true;
-          }
-        }
+      if (contentBox.height <= element.offsetHeight) {
         return false;
       }
-      return contentBox.height > element.offsetHeight;
+      // The rects are in viewport pixels and the client sizes in layout
+      // pixels. In an axis-aligned box the ratio of the two heights maps one
+      // to the other.
+      const box = element.getBoundingClientRect();
+      const scaleY = box.height / element.offsetHeight;
+      const paddingBottom =
+        Number.parseFloat(getComputedStyle(element).paddingBottom) || 0;
+      const contentBottom =
+        box.top +
+        (element.clientTop + element.clientHeight - paddingBottom) * scaleY;
+      for (const rect of rects) {
+        if (rect.height > 0 && rect.top + rect.height / 2 > contentBottom) {
+          return true;
+        }
+      }
+      // No line lies below the clamp. That holds only in a box whose lines
+      // run along its axes; in a turned or flipped box the content height
+      // decides.
+      return !hasAxisAlignedFrame(element);
     }
   } catch {
     // Fallback to scrollHeight (e.g. jsdom in tests)
@@ -110,10 +160,10 @@ function measureTruncation(element: HTMLElement, maxLines: number): boolean {
  * the tooltip text and the truncated state to follow the current content.
  *
  * - Single-line: compares scrollWidth > offsetWidth
- * - Multi-line: reads the content's line boxes with a Range, bypassing
- *   -webkit-line-clamp's clamped scrollHeight. A line whose vertical center
- *   lies below the clamp counts, so the block padding of an inline child
- *   does not
+ * - Multi-line: reads the content's size with a Range, bypassing
+ *   -webkit-line-clamp's clamped scrollHeight. In a box no ancestor turns
+ *   or flips, a line whose vertical center lies below the clamp counts, so
+ *   the block padding of an inline child does not
  *
  * @example
  * ```

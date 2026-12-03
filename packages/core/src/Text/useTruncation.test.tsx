@@ -306,20 +306,38 @@ describe('useTruncation', () => {
       }
     });
 
-    // An ancestor rotated 10 degrees: the box's bounding rect grows by two
-    // different ratios, so the line rects do not follow the lines.
+    // An ancestor rotated 10 degrees: the line rects do not follow the
+    // lines, so the content height decides, as before.
     it('keeps the content height comparison inside a rotated ancestor', async () => {
       const restore = stubLines(
         [rect(10, 14), rect(26, 14), rect(42, 14)],
         60,
         {width: 85.7, height: 53.3},
       );
+      document.body.style.transform = 'rotate(10deg)';
       try {
         render(<ClampProbe />);
         await waitFor(() =>
           expect(screen.getByTestId('truncated').textContent).toBe('true'),
         );
       } finally {
+        document.body.style.transform = '';
+        restore();
+      }
+    });
+
+    // An ancestor turned 180 degrees keeps both ratios at 1, but the lines
+    // past the clamp lie above the box.
+    it('keeps the content height comparison inside a half-turned ancestor', async () => {
+      const restore = stubLines([rect(23, 14), rect(3, 14), rect(-17, 14)], 54);
+      document.body.style.transform = 'matrix(-1, 0, 0, -1, 0, 0)';
+      try {
+        render(<ClampProbe />);
+        await waitFor(() =>
+          expect(screen.getByTestId('truncated').textContent).toBe('true'),
+        );
+      } finally {
+        document.body.style.transform = '';
         restore();
       }
     });
