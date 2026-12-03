@@ -821,6 +821,11 @@ export class ListReorderController implements ListReorderSession {
     private readonly rows: ReorderRows = CHILD_ROWS,
   ) {}
 
+  /** Whether the collection's element is in a document. */
+  get isConnected(): boolean {
+    return this.getList()?.isConnected ?? false;
+  }
+
   /** The List's latest options, announcer, strings and presentation. */
   configure(options: {
     options: ListReorderOptions;
@@ -2748,7 +2753,11 @@ export const listReorderEngine: ListReorderEngine = {
   createSession: (getList, hintId, rows) =>
     new ListReorderController(getList, hintId, rows),
   start: (options, key) => {
-    const sessions = sessionsByOptions.get(options) ?? [];
+    // A container an app removed without detaching it stays registered;
+    // `start` passes over it.
+    const sessions = (sessionsByOptions.get(options) ?? []).filter(
+      session => session.isConnected,
+    );
     if (sessions.length > 1) {
       devWarn(
         'createReorderable',

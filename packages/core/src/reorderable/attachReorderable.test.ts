@@ -663,6 +663,61 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     }
   });
 
+  it('refuses a second attach on the same container, with a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const {container, handle, attachment, moves} = renderPlainList([
+      'Milk',
+      'Eggs',
+    ]);
+    const second = createReorderable({onReorder: move => moves.push(move)});
+    const extra = second.attach(container, {items: () => []});
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('already attached'),
+    );
+    act(() => handle('Milk').click());
+    fireEvent.keyDown(handle('Milk'), {key: 'ArrowDown'});
+    expect(moves).toHaveLength(1);
+    extra.detach();
+    act(() => attachment.detach());
+    warn.mockRestore();
+  });
+
+  it('start passes over a container removed without detach', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const reorderable = createReorderable({onReorder: () => {}});
+    const make = (name: string) => {
+      const container = document.createElement('ul');
+      const row = document.createElement('li');
+      row.innerHTML = `<span>${name}</span><button type="button" class="grip"></button>`;
+      container.append(row);
+      document.body.append(container);
+      const attachment = reorderable.attach(container, {
+        items: () => [
+          {
+            key: name.toLowerCase(),
+            element: row,
+            handle: row.querySelector<HTMLElement>('.grip') as HTMLElement,
+          },
+        ],
+      });
+      return {container, attachment};
+    };
+    const first = make('Milk');
+    const second = make('Tea');
+    second.container.remove();
+    act(() => reorderable.start('milk'));
+    expect(
+      first.container.querySelector('[aria-pressed="true"]'),
+    ).not.toBeNull();
+    expect(warn).not.toHaveBeenCalledWith(
+      expect.stringContaining('more than one'),
+    );
+    act(() => first.attachment.detach());
+    second.attachment.detach();
+    first.container.remove();
+    warn.mockRestore();
+  });
+
   it('detach removes only the class tokens attach added', () => {
     const {container, handle, attachment} = renderPlainList(['Milk', 'Eggs']);
     container.className = 'app-list';

@@ -46,7 +46,7 @@ import {markReorderHandle} from '../privateAttributes/listReorder.stylex';
 import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
 import {readAccessibleName} from '../utils/accessibleName';
 import {isElement, isHTMLElement} from '../utils/nodeType';
-import {sharedSequence} from '../utils/sharedRealm';
+import {sharedSequence, sharedWeakSet} from '../utils/sharedRealm';
 import {devWarn} from '../utils/devWarning';
 
 registerEnglishFallback(english);
@@ -61,6 +61,12 @@ const styles = stylex.create({
     blockSize: 0,
   },
 });
+
+/** The containers attached now, each to one controller. */
+const attachedContainers = sharedWeakSet<HTMLElement>(
+  'reorderable/attach-reorderable/attached',
+  1,
+);
 
 /** Whether `element` is a button, from this window or another one. */
 function isButton(element: HTMLElement): boolean {
@@ -192,6 +198,17 @@ export function attachReorderable(
   container: HTMLElement,
   {items}: ReorderableAttachOptions,
 ): ReorderableAttachment {
+  // A second attachment would add a second controller, and one key could
+  // then report two moves.
+  if (attachedContainers.has(container)) {
+    devWarn(
+      'createReorderable',
+      '`attach` was called on a container that is already attached; ' +
+        'detach it first. This call does nothing.',
+    );
+    return {detach: () => {}};
+  }
+  attachedContainers.add(container);
   const doc = container.ownerDocument;
   const t = getResolve('en', {});
   const hintId = `astryx-reorder-attach-hint-${nextHintId()}`;
@@ -499,6 +516,9 @@ export function attachReorderable(
   // Reads the items after a move: a move that landed commits, and its row's
   // new handle takes the mode.
   const settle = () => {
+    if (detached) {
+      return;
+    }
     sync();
     controller.commit();
   };
@@ -551,6 +571,7 @@ export function attachReorderable(
         return;
       }
       detached = true;
+      attachedContainers.delete(container);
       container.removeEventListener('click', onClick);
       container.removeEventListener('keydown', onKeyDown);
       container.removeEventListener('focusout', onFocusOut);
