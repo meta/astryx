@@ -7,9 +7,6 @@
  * @output Exports CodeDiff, CodeDiffProps, CodeDiffViewMode,
  *   CodeDiffChangeIndicator, CodeDiffInlineHighlight
  * @position Core component; read-only file diff for code review surfaces.
- *   Every code and diff-marking colour in the hunk area comes from a
- *   syntax-theme slot, so a syntax theme styles CodeDiff and a CodeBlock diff
- *   alike. Rows are plain DOM.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/CodeDiff/CodeDiff.doc.mjs
@@ -666,7 +663,8 @@ const BAR_WIDTH = `calc(3 * ${borderVars['--border-width']})`;
 const MARKER_WIDTH: Record<CodeDiffChangeIndicator, string> = {
   classic: `calc(1ch + ${spacingVars['--spacing-1']} + ${spacingVars['--spacing-2']})`,
   bars: spacingVars['--spacing-3'],
-  none: spacingVars['--spacing-2'],
+  // The marker cell's padding, so the pinned cell never covers the code.
+  none: `calc(${spacingVars['--spacing-1']} + ${spacingVars['--spacing-2']})`,
 };
 
 function gutterWidth(digits: number): string {
