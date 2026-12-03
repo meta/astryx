@@ -4,19 +4,15 @@
 
 /**
  * @file MoveBlockPlugin.tsx
- * @input Uses @lexical/react (composer context), @lexical/list, and lexical
- *   (keyboard shortcut matching, the platform flag, and update tags).
- * @output Exports MoveBlockPlugin, which moves the block holding the caret
- *   past the block above or below it on Cmd+Option+ArrowUp or
- *   Cmd+Option+ArrowDown (Ctrl+Alt off Apple platforms).
+ * @input @lexical/react (composer context), @lexical/list, and lexical
+ *   (shortcut matching, the platform flag, and update tags)
+ * @output Exports MoveBlockPlugin: Cmd+Option+ArrowUp or ArrowDown (Ctrl+Alt
+ *   off Apple platforms) moves the block holding the caret past its neighbour
  * @position Rendered by RichTextEditor, always on; a read-only or disabled
- *   editor moves nothing. A list item moves with the items nested under it,
- *   among the items of its own list, and never leaves that list. Any other
- *   block moves among the top-level blocks, so a caret in a table moves the
- *   whole table, and a selected block such as a horizontal rule moves the
- *   same way. Each move is one undo step and keeps the caret in the moved
- *   block. A move changes no block's content, so every block keeps the
- *   Markdown it was written in (spec:AST-062 FR2).
+ *   editor moves nothing. A list item moves with its nested items, inside
+ *   its own list. Any other block moves among the top-level blocks. Each move
+ *   is one undo step, keeps the caret in the moved block, and changes no
+ *   block's content, so each block keeps the Markdown it was written in.
  */
 
 import {useEffect} from 'react';
