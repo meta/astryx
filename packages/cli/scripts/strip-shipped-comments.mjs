@@ -1,0 +1,351 @@
+#!/usr/bin/env node
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file At `prepack`, takes the maintainer comments out of the CLI's shipped
+ *   JavaScript (api, authoring, clients, foundation, host, the install script):
+ *   every comment outside a function or a class, except a license note or a
+ *   comment that starts with a tool marker (KEPT_COMMENTS). Docs, typedef
+ *   modules, TypeScript files and assets ship whole. Line numbers, the syntax
+ *   tree and every function's and class's source text (`String(fn)`) stay the
+ *   same, or the pack stops before a file is written. The originals wait in
+ *   `.shipped-comments/` until `--clean` (at `postpack`) puts each back, only
+ *   while its file still holds the stripped text; an original whose file
+ *   changed since moves to `.shipped-comments-kept/`. It runs after
+ *   `sync:api-types` and before the generators that record the shipped files.
+ */
+
+import {createHash} from 'node:crypto';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {parse} from '@babel/parser';
+import {publishedFiles} from './published-files.mjs';
+
+const PACKAGE_DIR = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+);
+
+/** Where the originals wait between `prepack` and `postpack`. */
+export const ORIGINALS = '.shipped-comments';
+
+/** Where an original goes when its file changed after the strip. */
+export const KEPT_ORIGINALS = '.shipped-comments-kept';
+
+/** The folders whose code ships without its comments. */
+const STRIPPED_FOLDERS = new Set([
+  'api',
+  'authoring',
+  'clients',
+  'foundation',
+  'host',
+  'scripts',
+]);
+
+/** A doc file, or a translation of one (`name.doc.zh.mjs`), or a typedef module. */
+const WHOLE_FILE = /\.doc(?:\.[\w-]+)?\.mjs$|\.type\.mjs$/;
+
+/**
+ * Comments that stay: a license note (one that starts with a copyright line,
+ * a `/*!` block, or any comment with `@license` or `@preserve`, as minifiers
+ * keep them), or a comment that starts with a marker a tool reads.
+ */
+const KEPT_COMMENTS = [
+  /^\/[/*]\*?\s*copyright\b/i,
+  /^\/\*!/,
+  /@license\b|@preserve\b/,
+  /^\/\*\s*[#@]__(?:PURE|NO_SIDE_EFFECTS)__\s*\*\/$/,
+  /^\/\*\s*(?:webpack[A-Z]\w*\s*:|@vite-ignore\b)/,
+  /^\/\/[#@]\s*source(?:Mapping)?URL=/,
+  /^\/\/\/\s*</,
+  /^\/[/*]\*?\s*(?:eslint(?:-disable(?:-next-line|-line)?|-enable|-env)?(?:\s|\*\/|$)|@ts-(?:check|nocheck|ignore|expect-error)\b|prettier-ignore\b|istanbul\s+ignore\b|c8\s+ignore\b|@jsx(?:Runtime|ImportSource|Frag)?\b|global\s)/,
+];
+
+/** The nodes whose source text a program can read (`String(fn)`). */
+const BODIES = new Set([
+  'FunctionDeclaration',
+  'FunctionExpression',
+  'ArrowFunctionExpression',
+  'ObjectMethod',
+  'ClassMethod',
+  'ClassPrivateMethod',
+  'ClassDeclaration',
+  'ClassExpression',
+]);
+
+/** Keys that hold where a node is, or its comments, rather than what it is. */
+const PLACE_KEYS = new Set([
+  'start',
+  'end',
+  'loc',
+  'range',
+  'comments',
+  'leadingComments',
+  'trailingComments',
+  'innerComments',
+  'parenStart',
+  'trailingComma',
+]);
+
+/**
+ * The shipped files whose comments go, by path in the package.
+ * @param {string} packageDir
+ * @returns {string[]}
+ */
+export function shippedCode(packageDir) {
+  return publishedFiles(packageDir).filter(
+    rel =>
+      STRIPPED_FOLDERS.has(rel.split('/')[0]) &&
+      /\.(?:mjs|cjs|js)$/.test(rel) &&
+      !WHOLE_FILE.test(rel),
+  );
+}
+
+/**
+ * @param {string} rel
+ * @returns {'module' | 'script' | 'unambiguous'}
+ */
+function sourceTypeOf(rel) {
+  if (rel.endsWith('.mjs')) return 'module';
+  return rel.endsWith('.cjs') ? 'script' : 'unambiguous';
+}
+
+/**
+ * @param {string} text
+ * @param {'module' | 'script' | 'unambiguous'} sourceType
+ */
+function parseCode(text, sourceType) {
+  return parse(text, {sourceType, attachComment: false});
+}
+
+/**
+ * Calls `visit` with every node under `node`, parents first.
+ * @param {unknown} node
+ * @param {(node: {type: string, start: number, end: number}) => void} visit
+ */
+function walk(node, visit) {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) {
+    for (const child of node) walk(child, visit);
+    return;
+  }
+  const n = /** @type {Record<string, any>} */ (node);
+  if (typeof n.type === 'string') {
+    visit(/** @type {{type: string, start: number, end: number}} */ (n));
+  }
+  for (const [key, value] of Object.entries(n)) {
+    if (!PLACE_KEYS.has(key) && value && typeof value === 'object') {
+      walk(value, visit);
+    }
+  }
+}
+
+/**
+ * Whether two syntax trees are the same program: the same nodes with the same
+ * values, wherever each sits in its text.
+ * @param {unknown} a
+ * @param {unknown} b
+ * @returns {boolean}
+ */
+export function sameTree(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const keysOf = (/** @type {object} */ o) =>
+    Object.keys(o).filter(key => !PLACE_KEYS.has(key));
+  const ka = keysOf(a);
+  const kb = keysOf(b);
+  if (ka.length !== kb.length) return false;
+  const ra = /** @type {Record<string, unknown>} */ (a);
+  const rb = /** @type {Record<string, unknown>} */ (b);
+  return ka.every(key => key in rb && sameTree(ra[key], rb[key]));
+}
+
+/**
+ * The text without its comments outside functions and classes (see the file
+ * header), and how many went.
+ * @param {string} text
+ * @param {string} [rel] the file's path in the package, for its source type
+ *   and the message when the result is not the same program
+ * @returns {{text: string, removed: number}}
+ */
+export function stripComments(text, rel = 'file.mjs') {
+  const sourceType = sourceTypeOf(rel);
+  const before = parseCode(text, sourceType);
+  /** @type {{start: number, end: number}[]} */
+  const bodies = [];
+  walk(before.program, node => {
+    if (BODIES.has(node.type)) bodies.push(node);
+  });
+  // Every comment Babel lists has its place in the text.
+  const comments = (before.comments ?? []).flatMap(({start, end}) =>
+    start == null || end == null ? [] : [{start, end}],
+  );
+  const removable = comments.filter(
+    comment =>
+      !KEPT_COMMENTS.some(kept =>
+        kept.test(text.slice(comment.start, comment.end)),
+      ) &&
+      !bodies.some(
+        body => comment.start >= body.start && comment.end <= body.end,
+      ),
+  );
+  if (removable.length === 0) return {text, removed: 0};
+  let out = text;
+  for (const comment of removable.reverse()) {
+    const {start, end} = comment;
+    // Its own line breaks stay, so every line after it keeps its number and
+    // a comment that ended a statement's line still does.
+    const breaks = (
+      text.slice(start, end).match(/\r\n|[\n\r\u2028\u2029]/g) ?? []
+    ).join('');
+    let from = start;
+    while (from > 0 && (out[from - 1] === ' ' || out[from - 1] === '\t')) {
+      from--;
+    }
+    let to = end;
+    while (to < out.length && (out[to] === ' ' || out[to] === '\t')) to++;
+    const endsLine = to === out.length || /[\n\r\u2028\u2029]/.test(out[to]);
+    out = endsLine
+      ? out.slice(0, from) + breaks + out.slice(to)
+      : out.slice(0, start) + (breaks || ' ') + out.slice(end);
+  }
+  const after = parseCode(out, sourceType);
+  /** @type {{start: number, end: number}[]} */
+  const bodiesAfter = [];
+  walk(after.program, node => {
+    if (BODIES.has(node.type)) bodiesAfter.push(node);
+  });
+  if (
+    !sameTree(before.program, after.program) ||
+    bodiesAfter.length !== bodies.length ||
+    bodies.some(
+      (body, i) =>
+        text.slice(body.start, body.end) !==
+        out.slice(bodiesAfter[i].start, bodiesAfter[i].end),
+    )
+  ) {
+    throw new Error(
+      `${rel}: taking its comments out would change the program; nothing was written.`,
+    );
+  }
+  return {text: out, removed: removable.length};
+}
+
+/** The record of each stripped file's hash, beside the originals. */
+const RECORD = 'stripped.json';
+
+/**
+ * @param {string | Buffer} text
+ * @returns {string}
+ */
+function hashOf(text) {
+  return createHash('sha256').update(text).digest('hex');
+}
+
+/**
+ * Put back each original that waits in `packageDir`, with its times, while
+ * its file still holds the text the strip wrote; a file changed since stays
+ * as it is.
+ * @param {string} packageDir
+ * @returns {{restored: number, kept: string[]}} the files put back, and the
+ *   files that changed after the strip, left as they are
+ */
+export function restoreOriginals(packageDir) {
+  const originals = path.join(packageDir, ORIGINALS);
+  if (!fs.existsSync(originals)) return {restored: 0, kept: []};
+  const recordFile = path.join(originals, RECORD);
+  /** @type {Record<string, string>} */
+  const stripped = fs.existsSync(recordFile)
+    ? JSON.parse(fs.readFileSync(recordFile, 'utf8'))
+    : {};
+  let restored = 0;
+  /** @type {string[]} */
+  const kept = [];
+  for (const [rel, hash] of Object.entries(stripped)) {
+    const file = path.join(packageDir, rel);
+    const original = path.join(originals, 'files', rel);
+    if (!fs.existsSync(original)) continue;
+    const now = fs.existsSync(file) ? fs.readFileSync(file) : null;
+    if (now !== null && hashOf(now) === hash) {
+      fs.cpSync(original, file, {preserveTimestamps: true});
+      restored++;
+    } else if (now === null || !now.equals(fs.readFileSync(original))) {
+      const aside = path.join(packageDir, KEPT_ORIGINALS, rel);
+      fs.mkdirSync(path.dirname(aside), {recursive: true});
+      fs.cpSync(original, aside, {preserveTimestamps: true});
+      kept.push(rel);
+    }
+  }
+  fs.rmSync(originals, {recursive: true, force: true});
+  return {restored, kept};
+}
+
+/**
+ * Say which files changed after the strip and stayed as they are.
+ * @param {string[]} kept
+ */
+function reportKept(kept) {
+  if (kept.length === 0) return;
+  console.error(
+    `Left ${kept.length} file(s) as they are, each changed after the pack took its comments out: ${kept.join(', ')}. Their originals are in ${KEPT_ORIGINALS}/.`,
+  );
+}
+
+/**
+ * Take the comments out of the shipped code in `packageDir`, keeping each
+ * original to put back. Originals left by a pack that stopped go back first,
+ * so a file is never kept in its stripped form.
+ * @param {string} packageDir
+ * @returns {{files: number, bytes: number}} the files changed and the bytes
+ *   they lost
+ */
+export function stripPackage(packageDir) {
+  reportKept(restoreOriginals(packageDir).kept);
+  // Every file is stripped and checked before any is written.
+  const changes = shippedCode(packageDir).flatMap(rel => {
+    const text = fs.readFileSync(path.join(packageDir, rel), 'utf8');
+    const stripped = stripComments(text, rel).text;
+    return stripped === text ? [] : [{rel, text, stripped}];
+  });
+  if (changes.length === 0) return {files: 0, bytes: 0};
+  // The originals and the record are written before any file changes, so a
+  // pack that stops part way leaves nothing it cannot put back.
+  const originals = path.join(packageDir, ORIGINALS);
+  for (const {rel} of changes) {
+    const original = path.join(originals, 'files', rel);
+    fs.mkdirSync(path.dirname(original), {recursive: true});
+    fs.cpSync(path.join(packageDir, rel), original, {preserveTimestamps: true});
+  }
+  fs.writeFileSync(
+    path.join(originals, RECORD),
+    JSON.stringify(
+      Object.fromEntries(
+        changes.map(({rel, stripped}) => [rel, hashOf(stripped)]),
+      ),
+    ),
+  );
+  let bytes = 0;
+  for (const {rel, text, stripped} of changes) {
+    fs.writeFileSync(path.join(packageDir, rel), stripped);
+    bytes += Buffer.byteLength(text) - Buffer.byteLength(stripped);
+  }
+  return {files: changes.length, bytes};
+}
+
+const isMain =
+  Boolean(process.argv[1]) &&
+  fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
+
+if (isMain && process.argv.includes('--clean')) {
+  const {restored, kept} = restoreOriginals(PACKAGE_DIR);
+  if (restored > 0)
+    console.log(`Put the comments back in ${restored} file(s).`);
+  reportKept(kept);
+} else if (isMain) {
+  const {files, bytes} = stripPackage(PACKAGE_DIR);
+  console.log(
+    `Took the comments out of ${files} shipped file(s): ${bytes} bytes.`,
+  );
+}

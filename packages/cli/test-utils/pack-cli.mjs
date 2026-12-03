@@ -164,6 +164,9 @@ export function packCli(dir) {
       recursive: true,
       filter: source =>
         path.resolve(source) !== path.resolve(ownModules) &&
+        // Originals a stopped pack left behind belong to the checkout.
+        path.resolve(source) !== path.join(CLI_DIR, '.shipped-comments') &&
+        path.resolve(source) !== path.join(CLI_DIR, '.shipped-comments-kept') &&
         !PREPACK_FILES.some(
           ({file}) => path.resolve(source) === path.join(CLI_DIR, file),
         ),
@@ -185,6 +188,14 @@ export function packCli(dir) {
       path.join(REPO_DIR, 'packages', 'core'),
       path.join(stage, 'packages', 'core'),
     );
+    // As at `prepack`, the shipped code loses its comments before any
+    // generator records the files the package publishes.
+    const stripped = spawnSync(
+      process.execPath,
+      ['scripts/strip-shipped-comments.mjs'],
+      {cwd: copy, encoding: 'utf8'},
+    );
+    if (stripped.status !== 0) throw new Error(stripped.stderr);
     // The generators run in their prepack order's stages, each stage's
     // scripts side by side: the stores, then the ones that read them, then
     // search's catalog, which reads them all, then the build id, which hashes
