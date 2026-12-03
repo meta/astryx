@@ -440,7 +440,7 @@ allowance, `usePopover`'s `tabBehavior: 'pageOrder'`. INV10 names it.
 > "Yeah maybe we focus on skimming instead and remove all deferred load" —
 > Owner direction, 2026-12-02 21:10 PT (Cindy)
 
-> "I think we've had them for layers for some time and those are ok" —
+> "I think we’ve had them for layers for some time and those are ok" —
 > Owner direction, 2026-12-02 21:12 PT (Cindy)
 
 > "imgenerally i think thats how we should fix them" — Owner direction,
