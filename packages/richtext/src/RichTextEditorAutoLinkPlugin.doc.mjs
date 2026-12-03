@@ -14,7 +14,7 @@ export const docs = {
       name: 'matchers',
       type: 'LinkMatcher[]',
       description:
-        'Link matchers to use. The default recognizes URLs and email addresses and opens the links in a new tab. An array you pass replaces the default: spread DEFAULT_LINK_MATCHERS, exported by @astryxdesign/richtext, into it to keep URL and email links. Build extra matchers with createLinkMatcherWithRegExp from @lexical/react/LexicalAutoLinkPlugin; their links open in the same tab unless the matcher returns its own target, for example NEW_TAB_LINK_ATTRIBUTES as attributes.',
+        'Link matchers to use. The default recognizes URLs and email addresses and opens the links in a new tab. Default: `DEFAULT_LINK_MATCHERS`. An array you pass is used instead; spread `DEFAULT_LINK_MATCHERS`, exported by @astryxdesign/richtext, into it to keep URL and email links. Build extra matchers with createLinkMatcherWithRegExp from @lexical/react/LexicalAutoLinkPlugin; their links open in the same tab unless the matcher sets a target, for example NEW_TAB_LINK_ATTRIBUTES as attributes.',
       default: 'DEFAULT_LINK_MATCHERS',
     },
     {
@@ -36,7 +36,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'To link another pattern as well, pass matchers={[...DEFAULT_LINK_MATCHERS, myMatcher]}. Passing matchers={[myMatcher]} alone stops URL and email links.',
+          'To link another pattern too, pass `matchers={[...DEFAULT_LINK_MATCHERS, myMatcher]}`; `matchers={[myMatcher]}` alone links only your pattern.',
       },
       {
         guidance: false,
