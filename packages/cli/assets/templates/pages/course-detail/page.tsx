@@ -54,7 +54,7 @@ import {ToggleButton} from '@astryxdesign/core/ToggleButton';
 import {useToast} from '@astryxdesign/core/Toast';
 import {useAnnounce, useClipboard} from '@astryxdesign/core/hooks';
 import {rtlStyles} from '@astryxdesign/core/utils';
-import type {CSSProperties} from 'react';
+import * as stylex from '@stylexjs/stylex';
 
 import {
   PlayIcon,
@@ -80,11 +80,18 @@ import {
 // expose no sticky prop yet, and a purchase rail that scrolls away stops
 // being the rail.
 
-const stickyRail: CSSProperties = {
-  position: 'sticky',
-  top: 'var(--spacing-8)',
-  alignSelf: 'start',
-};
+const railStyles = stylex.create({
+  sticky: {
+    position: 'sticky',
+    top: 'var(--spacing-8)',
+    alignSelf: 'start',
+  },
+  // One width for every star count keeps each rating's track the same length.
+  starCount: {
+    minWidth: '4ch',
+    textAlign: 'end',
+  },
+});
 
 const COURSE = {
   title: 'Applied AI: Build with Language Models',
@@ -919,7 +926,11 @@ function ReviewBody({body}: {body: string}) {
 
   return (
     <VStack gap={2}>
-      <Text type="body" maxLines={clamped ? 4 : undefined} ref={truncation.ref}>
+      <Text
+        type="body"
+        maxLines={clamped ? 4 : undefined}
+        hasTruncateTooltip={false}
+        ref={truncation.ref}>
         {body}
       </Text>
       {(truncation.isTruncated || open) && (
@@ -1073,16 +1084,16 @@ function ReviewsSection() {
                 {STAR_COUNTS.map(row => (
                   <HStack key={row.stars} gap={2} vAlign="center">
                     <Text type="supporting" color="secondary">
-                      {row.stars} ★
+                      {row.stars} <Icon icon={StarIconSolid} size="xsm" />
                     </Text>
                     <StackItem size="fill">
                       <ProgressBar
-                        label={`${row.stars} stars`}
+                        label={`${row.stars} ${row.stars === 1 ? 'star' : 'stars'}`}
                         isLabelHidden
                         value={(row.count / COURSE.ratingCount) * 100}
                       />
                     </StackItem>
-                    <Text type="supporting" color="secondary">
+                    <Text type="supporting" color="secondary" xstyle={railStyles.starCount}>
                       {row.count}
                     </Text>
                   </HStack>
@@ -1307,7 +1318,7 @@ export default function CourseDetailTemplate() {
                 <CoversSection />
                 <ReviewsSection />
               </VStack>
-              <VStack gap={4} style={stickyRail}>
+              <VStack gap={4} xstyle={railStyles.sticky}>
                 <EnrollRail />
               </VStack>
             </Grid>
