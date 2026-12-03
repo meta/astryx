@@ -42,10 +42,10 @@ export interface UseTruncationReturn {
   fullText: string;
 }
 
-// offsetWidth and offsetHeight round to whole pixels while the on-screen box
-// does not, so the two axis ratios of an unturned box can differ by up to
-// half a pixel on each axis: 2% for a 50 px box. A smaller difference is not
-// read as a turn.
+// offsetWidth and offsetHeight round to whole pixels. The on-screen box does
+// not. So the two axis ratios of an unturned box can differ by half a pixel
+// on each axis, which is 2% for a 50 px box. A smaller difference is not a
+// turn.
 const AXIS_RATIO_TOLERANCE = 0.02;
 
 /**

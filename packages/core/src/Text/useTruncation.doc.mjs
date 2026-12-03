@@ -28,7 +28,7 @@ export const docs = {
       name: 'options.maxLines',
       type: 'number',
       description:
-        'Maximum number of lines before truncation. 1 detects single-line overflow (scrollWidth against offsetWidth); values above 1 detect a -webkit-line-clamp cut by reading the line boxes of the content with a Range, bypassing the clamped scrollHeight: where no ancestor has a rotate, a 3D transform, an unequal scale or a motion-path turn, a line whose vertical center lies below the clamp counts, so the block padding of an inline child (a padded link) does not; otherwise the content height decides. 0 disables detection: isTruncated stays false and fullText stays empty.',
+        'Maximum number of lines before truncation. 1 detects single-line overflow (scrollWidth against offsetWidth); values above 1 detect a -webkit-line-clamp cut by reading the line boxes of the content with a Range, bypassing the clamped scrollHeight: in a box at least 25 px wide that no ancestor turns, skews, mirrors, tilts or scales unequally, a line whose vertical center lies below the clamp counts, so the block padding of an inline child (a padded link) does not; otherwise the content height decides, except for a motion-path turn or a turn inside a closed shadow root, which the line centres still measure. 0 disables detection: isTruncated stays false and fullText stays empty.',
       required: true,
     },
     {
