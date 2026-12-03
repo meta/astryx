@@ -171,8 +171,9 @@ function refreshThemeCommand(projectDir, run, available, slug, owner) {
  * re-exports into the copy's folder, then the copy's own entry builds its
  * outputs again, so their headers name the entry. A copy with one color mode
  * re-exports the mode the editor gave its builds, so the working theme must
- * declare it first. Null for any other theme, or when the working theme is
- * gone.
+ * declare that mode first: the fix names it when the copy's module, or the
+ * module the editor built beside the working theme, says it. Null for any
+ * other theme, or when the working theme is gone.
  * @param {string} projectDir
  * @param {string} run
  * @param {string} source the copy's entry, project-relative
@@ -191,14 +192,20 @@ function editorCopyRebuild(projectDir, run, source, slug) {
     return null;
   const out = projectPath(path.join(path.dirname(source), `${slug}.css`));
   const rebuild = `${run} theme build ${working} --out ${out}; ${run} theme build ${source}; ${run} theme add ${slug}`;
-  if (!/\bcolorModes\b/.test(entry) || declaredColorModes(workingFile))
+  if (!/\bcolorModes\b/.test(entry)) return rebuild;
+  // The copy's mode: its own module, else the module the editor built
+  // beside the working theme.
+  const mode =
+    declaredColorModes(path.join(projectDir, source)) ??
+    declaredColorModes(path.join(projectDir, 'themes', slug, `${slug}.js`));
+  const said = declaredColorModes(workingFile);
+  if (mode === 'both' || (said && (said === mode || mode == null)))
     return rebuild;
-  const mode = declaredColorModes(path.join(projectDir, source));
   const modes =
-    mode === 'light' || mode === 'dark'
-      ? `['${mode}']`
-      : "['light'] or ['dark'], the copy's one mode,";
-  return `Add export const colorModes = ${modes} to ${working}, then run ${rebuild}`;
+    mode == null
+      ? "['light'] or ['dark'], the copy's one mode,"
+      : `['${mode}']`;
+  return `Make ${working} declare export const colorModes = ${modes} then run ${rebuild}`;
 }
 
 /** @param {unknown} value @param {(node: any) => void} visit */
@@ -1606,21 +1613,23 @@ export async function checkAppThemes(cwd) {
       // dependencies, say it once.
       message: [
         ...new Set(
-          resolutionProblems.map(problem =>
-            // A theme another command generates is not rebuilt with `theme
-            // build`: its fix names that command, so its message does not.
-            refreshThemeCommand(
+          resolutionProblems.map(problem => {
+            // The message keeps its build hint only when the fix is that
+            // plain build: a package theme, or a copy an earlier theme editor
+            // wrote (rebuilt from its working theme), is fixed another way.
+            const fix = refreshThemeCommand(
               state.projectDir,
               run,
               available,
               problem.slug,
               problem.owner,
-            ).includes(' theme build ')
+            );
+            return fix.includes(' theme build ') && !fix.includes(' --out ')
               ? problem.message
               : problem.message
                   .replace(/\s*Run `[^`]*theme build[^`]*` and try again\./, '')
-                  .replace(/\s*Rebuild it with `[^`]*theme build[^`]*`\.?/, ''),
-          ),
+                  .replace(/\s*Rebuild it with `[^`]*theme build[^`]*`\.?/, '');
+          }),
         ),
       ].join(' '),
       fix: [

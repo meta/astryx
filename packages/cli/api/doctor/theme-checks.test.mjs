@@ -1496,10 +1496,50 @@ describe('app-theme doctor checks', () => {
       "// Written by `astryx experimental theme editor show ocean` after every build of themes/ocean/; do not edit it here.\nexport {oceanTheme, default, colorModes} from './ocean.js';\n",
     );
     fs.rmSync(path.join(localDir, 'ocean.js'));
-    const owners = check(await checkAppThemes(dir), 'theme-owners');
-    expect(owners.fix).toMatch(
-      /^Add export const colorModes = \['light'\] or \['dark'\], the copy's one mode, to themes\/ocean\/ocean\.theme\.ts, then run .* theme build themes\/ocean\/ocean\.theme\.ts --out /,
+    // No file says the copy's mode: the fix names both choices.
+    const unknown = check(await checkAppThemes(dir), 'theme-owners');
+    expect(unknown.fix).toMatch(
+      /^Make themes\/ocean\/ocean\.theme\.ts declare export const colorModes = \['light'\] or \['dark'\], the copy's one mode, then run .* theme build themes\/ocean\/ocean\.theme\.ts --out /,
     );
+    // The module the editor built beside the working theme says it.
+    write(
+      path.join(dir, 'themes/ocean/ocean.js'),
+      'export const colorModes = ["dark"];\n',
+    );
+    const named = check(await checkAppThemes(dir), 'theme-owners');
+    expect(named.fix).toMatch(
+      /^Make themes\/ocean\/ocean\.theme\.ts declare export const colorModes = \['dark'\] then run /,
+    );
+    // A working theme that declares the other mode is asked to change it.
+    write(
+      path.join(dir, 'themes/ocean/ocean.theme.ts'),
+      "export const oceanTheme = {name: 'ocean', tokens: {'--color-bg': '#000'}};\nexport const colorModes = ['light'];\nexport default oceanTheme;\n",
+    );
+    const other = check(await checkAppThemes(dir), 'theme-owners');
+    expect(other.fix).toMatch(
+      /declare export const colorModes = \['dark'\] then run /,
+    );
+  });
+
+  it('check 5 names no plain build in the message of an editor copy whose outputs are half gone', async () => {
+    const {dir, localDir, sourceFile} = await editorCopy();
+    fs.rmSync(path.join(localDir, 'ocean.css'));
+    const owners = check(await checkAppThemes(dir), 'theme-owners');
+    expect(owners.status).toBe('fail');
+    expect(owners.message).not.toMatch(/and try again/);
+    expect(owners.fix).toMatch(
+      / theme build themes\/ocean\/ocean\.theme\.ts --out src\/themes\/ocean\/ocean\.css; .* theme build src\/themes\/ocean\/oceanTheme\.ts; .* theme add ocean$/,
+    );
+    await themeBuild(
+      'themes/ocean/ocean.theme.ts',
+      {out: 'src/themes/ocean/ocean.css'},
+      {cwd: dir},
+    );
+    await themeBuild(sourceFile, {}, {cwd: dir});
+    await themeAdd('ocean', {cwd: dir, import: true});
+    const after = await checkAppThemes(dir);
+    expect(check(after, 'theme-owners').status).toBe('pass');
+    expect(check(after, 'theme-local-builds').status).toBe('pass');
   });
 
   it('check 5 leaves a local theme that sets a private var to the private-variables check', async () => {
