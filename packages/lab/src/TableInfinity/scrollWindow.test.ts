@@ -286,6 +286,7 @@ describe('Variable item sizes', () => {
       for (const delta of [711, 1_999, 99_999, 1e9, -1_999, -1e9]) {
         counter.calls = 0;
         movePosition(geometry, jumpToItem(geometry, itemCount / 2), delta);
+        expect(counter.calls).toBeGreaterThan(0);
         expect(counter.calls).toBeLessThanOrEqual(bound);
       }
     }

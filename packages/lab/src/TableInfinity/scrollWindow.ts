@@ -10,8 +10,9 @@ import {calculateListWindow} from '@astryxdesign/core/internal/virtualization';
 
 /**
  * Per-item sizes. A size below `minimum`, or not finite, counts as `minimum`.
- * A call reads at most 3 × ceil(viewport / minimum) + ceil(typical / minimum)
- * + 3 sizes, whatever the item count.
+ * A move, step, end, window or scrollbar call reads at most
+ * 3 × ceil(viewport / minimum) + ceil(typical / minimum) + 3 sizes, whatever
+ * the item count. `itemDistance` reads every size in its range.
  */
 export interface ItemSizes {
   getSize: (index: number) => number;
