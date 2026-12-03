@@ -6,7 +6,8 @@
  * @output Root chart — coordinates layout, rendering, and events
  * @position Top-level; delegates everything to series configs and interaction slots
  *
- * The chart root has ZERO knowledge of mark types. It:
+ * The chart root delegates drawing to each series. It knows only which marks
+ * are utility marks, and runs the link resolver that `follow()` installs. It:
  *   1. Runs the layout engine (scales + stacking + grouping)
  *   2. Calls each series' resolve() and render() methods
  *   3. Provides a single event layer for interaction children
@@ -41,7 +42,7 @@ import {
   useTranslator,
   type BaseProps,
 } from '@astryxdesign/core';
-import {useMergedRefs} from '@astryxdesign/core/hooks';
+import {useDevWarning, useMergedRefs} from '@astryxdesign/core/hooks';
 import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
 import {mergeProps, observeResize} from '@astryxdesign/core/utils';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
@@ -52,6 +53,7 @@ import {ChartTooltip, type ChartTooltipProps} from './ChartTooltip';
 import {useChartColors} from './useChartColors';
 import {formatList} from './formatters';
 import {isUtilityMarkType} from './types';
+import {linkHook, type MarkLinks} from './marks/linkHook';
 import {formatValueText, type ValueTextContext} from './valueText';
 
 export interface ChartProps extends BaseProps<HTMLDivElement> {
@@ -172,6 +174,23 @@ function observeChartAreaWidth(
     }
   });
 }
+
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
+// One hook call for each kind of mark whose link is broken, so each kind warns
+// once per mount on its own. The choice is fixed for the whole build, so every
+// render of every chart calls the same hooks in the same order. The
+// development function sits in the branch that production builds drop, with
+// its hook calls and their text.
+const useLinkWarnings: (markLinks: MarkLinks | undefined) => void =
+  process.env.NODE_ENV !== 'production'
+    ? function useLinkWarningsInDevelopment(markLinks) {
+        const bandLinkWarning = markLinks?.warnings.get('band');
+        useDevWarning('Chart', bandLinkWarning ?? '', bandLinkWarning != null);
+      }
+    : function skipLinkWarnings() {};
 
 /**
  * Renders several series against one responsive x/y coordinate system.
@@ -336,6 +355,11 @@ export function Chart({
       }),
     [data, xKey, series, innerWidth, innerHeight, yBaseline, yDomain, xDomain],
   );
+
+  // Runs after palette assignment and layout, every render, because a theme
+  // change moves palette colors without a new series array.
+  const markLinks = linkHook.resolve?.(series, layout.resolved);
+  useLinkWarnings(markLinks);
 
   const seriesCtx = useMemo(
     () => ({
@@ -560,7 +584,14 @@ export function Chart({
               if (!resolved) {
                 return null;
               }
-              return <g key={s._uid}>{s.render(resolved, seriesCtx)}</g>;
+              return (
+                <g key={s._uid}>
+                  {s.render(
+                    markLinks?.points(s) ?? resolved,
+                    markLinks?.context(s, seriesCtx) ?? seriesCtx,
+                  )}
+                </g>
+              );
             })}
           </g>
 

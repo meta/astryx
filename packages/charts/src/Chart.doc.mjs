@@ -42,6 +42,11 @@ export const docs = {
           "Keep the default straight segments of line() and area() for measured data, so each value reads as a point joined to the next one. A smoothed curve such as `curve: 'monotone'` draws values between the points and reads as decoration.",
       },
       {
+        guidance: true,
+        description:
+          "When a band shows the range of one line, pass `follow(line)` as the band's `series`, such as `band({series: follow(forecast), upper: 'hi', lower: 'lo'})`, and put the same line definition in the chart's series. The band then keeps the line's color, also when the line takes a palette color. Only `follow()` depends on the link resolver code.",
+      },
+      {
         guidance: false,
         description:
           'Use color as the only way to distinguish series or communicate status. Pair color with labels, mark shapes, direct annotations, or another visible cue.',
