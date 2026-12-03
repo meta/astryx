@@ -214,6 +214,9 @@ export function stepPosition(
   if (index < 0) {
     return INITIAL_POSITION;
   }
+  if (index >= geometry.itemCount) {
+    return endPosition(geometry);
+  }
   const size = itemSize(geometry, index);
   return clampPosition(
     geometry,

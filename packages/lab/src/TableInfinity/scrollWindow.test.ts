@@ -235,6 +235,22 @@ describe('Variable item sizes', () => {
     });
   });
 
+  it('steps forwards from the last item without reading a size past the axis', () => {
+    const inside = (count: number, size: number) => (index: number) => {
+      if (index < 0 || index >= count) {
+        throw new RangeError(`no item ${index}`);
+      }
+      return size;
+    };
+    for (const geometry of [
+      variable(1, inside(1, 400)),
+      variable(3, inside(3, 400)),
+    ]) {
+      const end = endPosition(geometry);
+      expect(stepPosition(geometry, end, 1)).toEqual(end);
+    }
+  });
+
   it('mounts the viewport plus four items each side from the actual sizes', () => {
     const geometry = variable(1_000_000_000);
     const position = {index: 750_000_000, offset: 50};
