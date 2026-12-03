@@ -25,9 +25,10 @@ import {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {spacingVars, radiusVars} from '../../../theme/tokens.stylex';
+import {spacingVars} from '../../../theme/tokens.stylex';
 import {Icon} from '../../../Icon';
 import {Button} from '../../../Button';
+import {IconButton} from '../../../IconButton/IconButton';
 import {Popover} from '../../../Popover';
 import {TextInput} from '../../../TextInput';
 import {NumberInput} from '../../../NumberInput';
@@ -381,35 +382,12 @@ const filterStyles = stylex.create({
     marginTop: spacingVars['--spacing-1'],
     minWidth: 0,
   },
-  triggerButton: {
-    backgroundColor: 'transparent',
-    borderWidth: 0,
-    borderStyle: 'none',
-    cursor: {
-      default: 'pointer',
-      ':is(:disabled,[aria-disabled="true"])': 'default',
-    },
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 0,
-    borderRadius: radiusVars['--radius-element'],
-    flexShrink: 0,
-    // Minimum 44px touch target on coarse pointer devices (iOS guideline).
-    '@media (pointer: coarse)': {
-      minWidth: '44px',
-      minHeight: '44px',
-    },
-  },
   triggerInactive: {
     opacity: {
       default: 0.35,
       ':is(th:hover *)': 1,
       ':focus-visible': 1,
     },
-  },
-  triggerActive: {
-    opacity: 1,
   },
   popoverContent: {
     width: '240px',
@@ -1027,20 +1005,14 @@ function PopoverFilterTrigger({
           </div>
         </FilterStoreContext>
       }>
-      <button
-        type="button"
-        aria-label={t('@astryx.tableFiltering.filterByColumn', {header})}
+      <IconButton
+        label={t('@astryx.tableFiltering.filterByColumn', {header})}
         aria-haspopup="dialog"
-        {...stylex.props(
-          filterStyles.triggerButton,
-          hasValue ? filterStyles.triggerActive : filterStyles.triggerInactive,
-        )}>
-        <Icon
-          icon="funnel"
-          size="xsm"
-          color={hasValue ? 'accent' : 'secondary'}
-        />
-      </button>
+        variant="ghost"
+        size="sm"
+        icon={<Icon icon="funnel" color={hasValue ? 'accent' : 'secondary'} />}
+        xstyle={hasValue ? undefined : filterStyles.triggerInactive}
+      />
     </Popover>
   );
 }
