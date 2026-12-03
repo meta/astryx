@@ -1212,10 +1212,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
               // controls it.
               aria-hidden={describes || isHoldShown ? undefined : true}
               {...stylex.props(styles.content)}>
-              {typeof children === 'string' || typeof children === 'number'
-                ? // Plain text reads no tokens, so it renders as before.
-                  children
-                : {children}}
+              {children}
             </div>,
             {
               ...renderProps,
@@ -1243,8 +1240,6 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       cancelHide,
       scheduleHide,
       contentRefs,
-      contentRef,
-      isLayerOpen,
     ],
   );
 
