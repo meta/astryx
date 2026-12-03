@@ -46,7 +46,8 @@ export const docs = {
     {
       name: 'endContent',
       type: 'ReactNode',
-      description: 'Right-side content in the section header.',
+      description:
+        'Content at the inline end of the section header, after the title: on the right in a left-to-right layout, on the left in a right-to-left one.',
       slotElements: [
         {
           __element: 'Icon',
@@ -66,7 +67,7 @@ export const docs = {
     {
       name: 'isHeaderHidden',
       type: 'boolean',
-      description: 'Visually hides the section header while keeping it accessible to screen readers.',
+      description: 'Visually hides the section header. The title stays accessible to screen readers, and end content is inert while hidden.',
       default: 'false',
     },
     {
@@ -102,12 +103,12 @@ export const docsZh = {
     {
       name: 'endContent',
       type: 'ReactNode',
-      description: '分组头部的右侧内容。',
+      description: '分组头部行尾的内容，位于标题之后：从左到右的布局中在右侧，从右到左的布局中在左侧。',
     },
     {
       name: 'isHeaderHidden',
       type: 'boolean',
-      description: '视觉上隐藏分组头部，同时保持屏幕阅读器可访问。',
+      description: '视觉上隐藏分组头部。标题对屏幕阅读器仍可访问，隐藏期间尾部内容处于惰性状态（inert）。',
       default: 'false',
     },
   ],
@@ -122,8 +123,8 @@ export const docsDense = {
     title: 'Section title.',
     subtitle: 'Section subtitle.',
     children: 'Section items.',
-    endContent: 'Right-side content in section header.',
-    isHeaderHidden: 'Visually hides section header while keeping accessible to screen readers.',
+    endContent: 'Content at inline end of section header, after title (right in LTR, left in RTL).',
+    isHeaderHidden: 'Visually hides section header; title stays accessible to screen readers, end content inert while hidden.',
     xstyle: 'StyleX styles for layout customization.',
   },
 };

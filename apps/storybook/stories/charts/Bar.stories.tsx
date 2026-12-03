@@ -19,6 +19,11 @@ import {
   ordersByChannelData,
 } from './_data';
 
+/**
+ * `bar()` draws one bar for each drawable value on a categorical axis. This
+ * page shows single, stacked, grouped, grouped and stacked, and negative bars.
+ * Use bars to compare values across categories or periods.
+ */
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/Bar',
   component: Chart,

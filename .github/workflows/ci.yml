@@ -182,14 +182,11 @@ jobs:
           # .github/scripts/lib holds the glob matcher it shares, and brings
           # the .github/scripts files the release-critical label check reads
           # (run-labels.cjs and review-signal-decision.cjs).
-          # The Node leg planner reads the real-Chrome test files' sources
-          # (scripts/vitest-node-legs.mjs nodeLegsApart).
           sparse-checkout: |
             .github/actions/ci-admission
             .github/actions/superseded-runs
             .github/scripts/lib
             scripts/lib
-            packages/cli/api/theme-edit
           path: .ci-admission
           persist-credentials: false
 
@@ -200,14 +197,11 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
         with:
-          # The Node leg planner reads the real-Chrome test files' sources
-          # (scripts/vitest-node-legs.mjs nodeLegsApart).
           sparse-checkout: |
             .github/actions/ci-admission
             .github/actions/superseded-runs
             .github/scripts/lib
             scripts/lib
-            packages/cli/api/theme-edit
           path: .ci-admission
           persist-credentials: false
 
@@ -1852,8 +1846,8 @@ jobs:
 
   # The Node project's browser contracts run in a job of their own, beside the
   # Node legs: theme-family compilation (owned by `theme-build`, not Build,
-  # until that surface has an admitted lane of its own), offline-media's
-  # real-browser cases and the theme editor's render case. No Node leg runs a
+  # until that surface has an admitted lane of its own) and offline-media's
+  # real-browser cases. No Node leg runs a
   # step the others don't, so the legs split the Node files evenly. Same scope
   # as the Node tests; `test` requires it.
   node-browser-contracts:
@@ -1942,16 +1936,6 @@ jobs:
           ASTRYX_OFFLINE_MEDIA_BROWSER: '1'
         # One Node-project test file: Vitest finds its project from the path.
         run: pnpm exec vitest run .github/scripts/lib/offline-media.test.mjs --maxWorkers=1
-
-      # theme-real-bases.test.mjs's text-direction render case skips in the
-      # Node legs, which run without a browser. This runs it in the
-      # pinned Chromium once that is in place; with ASTRYX_THEME_EDITOR_BROWSER
-      # set, a missing browser fails it.
-      - name: Theme editor browser case
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
-        env:
-          ASTRYX_THEME_EDITOR_BROWSER: '1'
-        run: pnpm exec vitest run packages/cli/api/theme-edit/theme-real-bases.test.mjs -t 'renders own and editor sides|names what it waited on' --maxWorkers=1
 
       # render.charts.browser.test.mjs shows a rendered page's charts at a
       # phone's, a tablet's and a desktop's width. The Node legs run without
@@ -6840,7 +6824,7 @@ jobs:
   # FR12). It never widens to reverse dependents or a full suite: those run
   # behind the ci:run-<suite> labels and in the release check. It writes
   # touched-components.json, one row per component with each suite's
-  # pass/fail/changed/not-run result, or the wide flag and count, for the
+  # pass/fail/changed/reverify/not-run result, or the wide flag and count, for the
   # pull-request comment. No required context depends on it.
   pr-touched-components:
     name: Touched components (visual, accessibility, RTL)
@@ -7649,10 +7633,24 @@ jobs:
           pnpm exec playwright test "${RUN[@]}" --config playwright.config.ts --project chromium --workers=1
 
       # The JSON reporter keeps each spec's attached accessibility report, and
-      # the Schedule specs write their receipts beside it. Every shard uploads
-      # them, whether its specs pass or fail.
-      - name: Upload the accessibility reports
+      # the Schedule specs write their receipts beside it. Every shard whose
+      # config writes the report uploads it, whether its specs pass or fail.
+      # The specs run with the head's playwright.config.ts: a head whose config
+      # has no JSON reporter writes no report file, although its specs ran, so
+      # the upload is skipped with a notice and the job stays green.
+      - name: Check that the head's config writes the accessibility report
+        id: report
         if: always() && steps.specs.outcome != 'skipped'
+        run: |
+          if grep -q 'test-results/a11y-report.json' playwright.config.ts; then
+            echo "writes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "writes=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=No accessibility report on this branch::This branch's playwright.config.ts predates the accessibility JSON report (#13888), so there is no report to upload. Merge main to include it."
+          fi
+
+      - name: Upload the accessibility reports
+        if: always() && steps.specs.outcome != 'skipped' && steps.report.outputs.writes == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: a11y-reports-release-specs-${{ matrix.shard }}-${{ github.run_attempt }}

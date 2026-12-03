@@ -10,6 +10,7 @@ import {
   isAllowedRequest,
   isAlreadyHandled,
 } from './grade.mjs';
+import {summarizeRecords} from './report.mjs';
 
 describe('isAllowedRequest', () => {
   const origin = 'http://127.0.0.1:4173/';
@@ -68,15 +69,15 @@ afterEach(() => {
     fs.rmSync(dir, {recursive: true, force: true});
 });
 
-/** A workspace whose type check passes and whose build writes dist/index.html. */
-function fakeRun() {
+const WAIT_PROBE =
+  "export default () => [['waits', () => new Promise(resolve => setTimeout(resolve, 20))]];\n";
+
+/** A workspace whose type check passes and whose build writes dist/index.html, with `probe` as its task's probe. */
+function fakeRun({probe = WAIT_PROBE} = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vibe-grade-'));
   tempDirs.push(root);
   const probePath = path.join(root, 'wait.probe.mjs');
-  fs.writeFileSync(
-    probePath,
-    "export default () => [['waits', () => new Promise(resolve => setTimeout(resolve, 20))]];\n",
-  );
+  fs.writeFileSync(probePath, probe);
   const workspace = path.join(root, 'workspace');
   fs.mkdirSync(workspace);
   const arm = {
@@ -139,32 +140,157 @@ describe('isAlreadyHandled', () => {
 
 const FONT_URL = 'https://fonts.gstatic.com/s/figtree/v1/a.woff2';
 
+// A Playwright call log that lists request headers. No part of it may reach the grade.
+const CALL_LOG =
+  '\nCall log:\n  - → GET https://docs.example.com/data?key=FAKE-KEY\n  - cookie: FAKE-COOKIE=fake-value\n  - authorization: Bearer FAKE-TOKEN';
+const LEAKS = ['Call log', 'FAKE-KEY', 'FAKE-COOKIE', 'FAKE-TOKEN'];
+
+/** Expects no field of `grade` to hold any part of the planted call log. */
+function expectNoCallLog(grade) {
+  const text = JSON.stringify(grade);
+  for (const leak of LEAKS) expect(text).not.toContain(leak);
+}
+
 /**
- * A browser double whose every page requests one font. The font request fails,
- * and the nth abort that follows fails with `abortError(n)`. With `gotoError`,
- * each page's `goto` then throws that error.
+ * A browser double. Each page load sends the requests that `requestsFor(pageUrl)`
+ * lists through the context's route handler, then throws `gotoError` when there
+ * is one. `route` replaces the methods of each route, and `page` the methods of
+ * each page.
  */
-function failingFontBrowser(abortError, {gotoError} = {}) {
-  let aborts = 0;
+function routingBrowser({
+  requestsFor = () => [],
+  route = {},
+  page = {},
+  gotoError,
+} = {}) {
   return {
     async newContext() {
       let handler;
+      const fakePage = {
+        on() {},
+        async goto(url) {
+          for (const requestUrl of requestsFor(url)) {
+            await handler({
+              request: () => ({url: () => requestUrl}),
+              async fetch() {},
+              async fulfill() {},
+              async continue() {},
+              async abort() {},
+              ...route,
+            });
+          }
+          if (gotoError) throw gotoError;
+        },
+        async evaluate() {},
+        async waitForTimeout() {},
+        async screenshot() {},
+        async addScriptTag() {},
+        ...page,
+      };
+      return {
+        setDefaultTimeout() {},
+        async route(_pattern, routeHandler) {
+          handler = routeHandler;
+        },
+        async routeWebSocket() {},
+        async newPage() {
+          return fakePage;
+        },
+        async close() {},
+      };
+    },
+  };
+}
+
+/**
+ * A browser double whose every page requests one font. The font request fails
+ * with `fetchError`. The nth abort that follows fails with `abortError(n)`, or
+ * succeeds when there is no `abortError`. With `gotoError`, each page's `goto`
+ * then throws that error.
+ */
+function failingFontBrowser(
+  abortError,
+  {fetchError = new Error('route.fetch: connect ECONNREFUSED'), gotoError} = {},
+) {
+  let aborts = 0;
+  return routingBrowser({
+    requestsFor: () => [`${FONT_URL}?display=swap`],
+    route: {
+      async fetch() {
+        throw fetchError;
+      },
+      async abort() {
+        aborts += 1;
+        if (abortError) throw abortError(aborts);
+      },
+    },
+    gotoError,
+  });
+}
+
+/**
+ * A browser double whose every page requests one font. The font host answers,
+ * but `fulfill` rejects with `fulfillError`. The nth abort that follows fails
+ * with `abortError(n)`, or succeeds when there is no `abortError`. With
+ * `gotoError`, each page's `goto` then throws that error.
+ */
+function answeredFontBrowser(
+  abortError,
+  {
+    fulfillError = new Error(
+      'route.fulfill: Protocol error (Fetch.fulfillRequest): Invalid InterceptionId.',
+    ),
+    gotoError,
+  } = {},
+) {
+  let aborts = 0;
+  return routingBrowser({
+    requestsFor: () => [`${FONT_URL}?display=swap`],
+    route: {
+      async fetch() {
+        return {status: () => 200};
+      },
+      async fulfill() {
+        throw fulfillError;
+      },
+      async abort() {
+        aborts += 1;
+        if (abortError) throw abortError(aborts);
+      },
+    },
+    gotoError,
+  });
+}
+
+/**
+ * A browser double whose every page requests one font that is still in flight
+ * when the grader closes the context. The fetch then rejects with Playwright's
+ * closed error, and the abort that follows resolves, as Chromium does.
+ */
+function closingFetchBrowser() {
+  return {
+    async newContext() {
+      let handler;
+      let markClosed;
+      const closed = new Promise(resolve => (markClosed = resolve));
+      const inFlight = [];
       const page = {
         on() {},
         async goto() {
-          await handler({
-            request: () => ({url: () => `${FONT_URL}?display=swap`}),
-            async fetch() {
-              throw new Error('route.fetch: connect ECONNREFUSED');
-            },
-            async fulfill() {},
-            async continue() {},
-            async abort() {
-              aborts += 1;
-              throw abortError(aborts);
-            },
-          });
-          if (gotoError) throw gotoError;
+          inFlight.push(
+            handler({
+              request: () => ({url: () => FONT_URL}),
+              async fetch() {
+                await closed;
+                throw new Error(
+                  'route.fetch: Target page, context or browser has been closed',
+                );
+              },
+              async fulfill() {},
+              async continue() {},
+              async abort() {},
+            }),
+          );
         },
         async evaluate() {},
         async waitForTimeout() {},
@@ -180,80 +306,315 @@ function failingFontBrowser(abortError, {gotoError} = {}) {
         async newPage() {
           return page;
         },
-        async close() {},
+        async close() {
+          markClosed();
+          await Promise.all(inFlight);
+        },
       };
     },
   };
 }
 
-describe('gradeWorkspace when Playwright refuses to abort a failed font request', () => {
+describe('gradeWorkspace when the font answer cannot reach the page', () => {
   it('records a refusal for an answered route in the grade, without its query, and still passes', async () => {
-    const browser = failingFontBrowser(
+    const browser = answeredFontBrowser(
       () => new Error('route.abort: Route is already handled!'),
     );
     const grade = await gradeWorkspace({...fakeRun(), browser});
     expect(grade.passed).toBe(true);
+    expect(grade.failure).toBeNull();
+    expect(grade.routeFailures).toEqual([]);
+    expect(grade.fontFailures).toEqual([]);
     // One page per viewport: desktop, then mobile.
     expect(grade.alreadyHandledAborts).toEqual([FONT_URL, FONT_URL]);
   });
 
-  it('fails the grade with every other refusal', async () => {
-    const browser = failingFontBrowser(
-      n => new Error(`route.abort: Protocol error ${n}`),
-    );
-    const grade = await gradeWorkspace({...fakeRun(), browser});
-    expect(grade.passed).toBe(false);
-    expect(grade.failure).toBe('browser');
-    expect(grade.abortError).toBe(
-      `Error: Playwright could not abort 2 failed font requests: ${FONT_URL}: route.abort: Protocol error 1; ${FONT_URL}: route.abort: Protocol error 2`,
-    );
-    expect(grade.browserError).toBeUndefined();
-  });
-
-  it('keeps only the first line of each refusal, at most 300 characters', async () => {
-    const browser = failingFontBrowser(
-      () =>
-        new Error(
-          `route.abort: ${'x'.repeat(400)}\nCall log:\n  - cookie: FAKE-COOKIE=fake-value`,
-        ),
-    );
-    const grade = await gradeWorkspace({...fakeRun(), browser});
-    expect(grade.abortError).not.toContain('\n');
-    expect(grade.abortError).not.toContain('Call log');
-    expect(grade.abortError).not.toContain('FAKE-COOKIE');
-    expect(grade.abortError).toContain(
-      `${FONT_URL}: route.abort: ${'x'.repeat(300 - 'route.abort: '.length)};`,
-    );
-  });
-
   it('records a refusal for an answered route when the page then fails to load', async () => {
-    const browser = failingFontBrowser(
+    const browser = answeredFontBrowser(
       () => new Error('route.abort: Route is already handled!'),
-      {
-        gotoError: new Error('page.goto: net::ERR_FAILED'),
-      },
+      {gotoError: new Error('page.goto: net::ERR_FAILED')},
     );
     const grade = await gradeWorkspace({...fakeRun(), browser});
     expect(grade.failure).toBe('browser');
     expect(grade.browserError).toBe('Error: page.goto: net::ERR_FAILED');
     // The desktop page's goto throws, so the mobile page never opens.
     expect(grade.alreadyHandledAborts).toEqual([FONT_URL]);
-    expect(grade.abortError).toBeUndefined();
+    expect(grade.routeFailures).toEqual([]);
+  });
+
+  it('fails the grade as `route` when the answer cannot be fulfilled and the abort resolves', async () => {
+    const browser = answeredFontBrowser(null);
+    const grade = await gradeWorkspace({...fakeRun(), browser});
+    expect(grade.passed).toBe(false);
+    expect(grade.failure).toBe('route');
+    const failure = {
+      action: 'fulfill',
+      url: FONT_URL,
+      message:
+        'route.fulfill: Protocol error (Fetch.fulfillRequest): Invalid InterceptionId.',
+    };
+    expect(grade.routeFailures).toEqual([failure, failure]);
+    expect(grade.fontFailures).toEqual([]);
+  });
+
+  it('keeps the fulfill error beside an abort refused for another reason', async () => {
+    const browser = answeredFontBrowser(
+      n => new Error(`route.abort: Protocol error ${n}`),
+    );
+    const grade = await gradeWorkspace({...fakeRun(), browser});
+    expect(grade.failure).toBe('route');
+    const fulfill = {
+      action: 'fulfill',
+      url: FONT_URL,
+      message:
+        'route.fulfill: Protocol error (Fetch.fulfillRequest): Invalid InterceptionId.',
+    };
+    expect(grade.routeFailures).toEqual([
+      fulfill,
+      {
+        action: 'abort',
+        url: FONT_URL,
+        message: 'route.abort: Protocol error 1',
+      },
+      fulfill,
+      {
+        action: 'abort',
+        url: FONT_URL,
+        message: 'route.abort: Protocol error 2',
+      },
+    ]);
+    expect(grade.fontFailures).toEqual([]);
+  });
+
+  it("records no font failure for a fetch that the grader's own close cuts off", async () => {
+    const grade = await gradeWorkspace({
+      ...fakeRun(),
+      browser: closingFetchBrowser(),
+    });
+    expect(grade.passed).toBe(true);
+    expect(grade.failure).toBeNull();
+    expect(grade.fontFailures).toEqual([]);
+    expect(grade.routeFailures).toEqual([]);
+  });
+});
+
+describe('gradeWorkspace when Playwright refuses to abort a failed font request', () => {
+  it('fails the grade with every other refusal', async () => {
+    const browser = failingFontBrowser(
+      n => new Error(`route.abort: Protocol error ${n}`),
+    );
+    const grade = await gradeWorkspace({...fakeRun(), browser});
+    expect(grade.passed).toBe(false);
+    expect(grade.failure).toBe('route');
+    expect(grade.routeFailures).toEqual([
+      {
+        action: 'abort',
+        url: FONT_URL,
+        message: 'route.abort: Protocol error 1',
+      },
+      {
+        action: 'abort',
+        url: FONT_URL,
+        message: 'route.abort: Protocol error 2',
+      },
+    ]);
+    expect(grade.browserError).toBeUndefined();
+  });
+
+  it("keeps each refusal's first line, at most 300 characters, and the request its call log names", async () => {
+    const browser = failingFontBrowser(
+      () => new Error(`route.abort: ${'x'.repeat(400)}${CALL_LOG}`),
+    );
+    const grade = await gradeWorkspace({...fakeRun(), browser});
+    const message = `route.abort: ${'x'.repeat(300 - 'route.abort: '.length)} (GET https://docs.example.com/data)`;
+    expect(grade.routeFailures.map(failure => failure.message)).toEqual([
+      message,
+      message,
+    ]);
+    expectNoCallLog(grade);
   });
 
   it('reports every other refusal when the page then fails to load', async () => {
     const browser = failingFontBrowser(
       n => new Error(`route.abort: Protocol error ${n}`),
-      {
-        gotoError: new Error('page.goto: net::ERR_FAILED'),
-      },
+      {gotoError: new Error('page.goto: net::ERR_FAILED')},
     );
     const grade = await gradeWorkspace({...fakeRun(), browser});
     expect(grade.passed).toBe(false);
-    expect(grade.failure).toBe('browser');
+    expect(grade.failure).toBe('route');
     expect(grade.browserError).toBe('Error: page.goto: net::ERR_FAILED');
-    expect(grade.abortError).toBe(
-      `Error: Playwright could not abort 1 failed font request: ${FONT_URL}: route.abort: Protocol error 1`,
+    expect(grade.routeFailures).toEqual([
+      {
+        action: 'abort',
+        url: FONT_URL,
+        message: 'route.abort: Protocol error 1',
+      },
+    ]);
+  });
+});
+
+describe('gradeWorkspace keeps no call log from a request error', () => {
+  it('records each failed font request in the grade as evidence, and the grade keeps its own verdict', async () => {
+    const browser = failingFontBrowser(null, {
+      fetchError: new Error(`route.fetch: connect ECONNREFUSED${CALL_LOG}`),
+    });
+    const grade = await gradeWorkspace({...fakeRun(), browser});
+    expect(grade.passed).toBe(true);
+    expect(grade.failure).toBe(null);
+    const failure = {
+      url: FONT_URL,
+      message:
+        'route.fetch: connect ECONNREFUSED (GET https://docs.example.com/data)',
+    };
+    expect(grade.fontFailures).toEqual([failure, failure]);
+    expectNoCallLog(grade);
+  });
+
+  it('fails the grade when Playwright cannot continue a request to the local server', async () => {
+    const browser = routingBrowser({
+      requestsFor: pageUrl => [pageUrl],
+      route: {
+        async continue() {
+          throw new Error(
+            `route.continue: Protocol error (Fetch.continueRequest): Invalid InterceptionId.${CALL_LOG}`,
+          );
+        },
+      },
+    });
+    const grade = await gradeWorkspace({...fakeRun(), browser});
+    expect(grade.failure).toBe('route');
+    const message =
+      'route.continue: Protocol error (Fetch.continueRequest): Invalid InterceptionId. (GET https://docs.example.com/data)';
+    const url = expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\/$/);
+    expect(grade.routeFailures).toEqual([
+      {action: 'continue', url, message},
+      {action: 'continue', url, message},
+    ]);
+    expectNoCallLog(grade);
+  });
+
+  it('fails the grade when Playwright cannot abort a blocked request', async () => {
+    const browser = routingBrowser({
+      requestsFor: () => ['https://tracker.example.com/pixel?id=FAKE-KEY'],
+      route: {
+        async abort() {
+          throw new Error(
+            `route.abort: Protocol error (Fetch.failRequest)${CALL_LOG}`,
+          );
+        },
+      },
+    });
+    const grade = await gradeWorkspace({...fakeRun(), browser});
+    expect(grade.failure).toBe('route');
+    const failure = {
+      action: 'abort',
+      url: 'https://tracker.example.com/pixel',
+      message:
+        'route.abort: Protocol error (Fetch.failRequest) (GET https://docs.example.com/data)',
+    };
+    expect(grade.routeFailures).toEqual([failure, failure]);
+    expectNoCallLog(grade);
+  });
+
+  it('keeps a browser error without its call log', async () => {
+    const browser = routingBrowser({
+      page: {
+        async goto() {
+          throw new Error(`page.goto: net::ERR_CONNECTION_RESET${CALL_LOG}`);
+        },
+      },
+    });
+    const grade = await gradeWorkspace({...fakeRun(), browser});
+    expect(grade.failure).toBe('browser');
+    expect(grade.browserError).toBe(
+      'Error: page.goto: net::ERR_CONNECTION_RESET (GET https://docs.example.com/data)',
     );
+    expectNoCallLog(grade);
+  });
+
+  it('keeps an axe error without its call log', async () => {
+    const browser = routingBrowser({
+      page: {
+        async addScriptTag() {
+          throw new Error(
+            `page.addScriptTag: Execution context was destroyed${CALL_LOG}`,
+          );
+        },
+      },
+    });
+    const grade = await gradeWorkspace({...fakeRun(), browser});
+    expect(grade.axe).toEqual({
+      error:
+        'page.addScriptTag: Execution context was destroyed (GET https://docs.example.com/data)',
+    });
+    expectNoCallLog(grade);
+  });
+
+  it('keeps a probe step error without its call log', async () => {
+    const message = `locator.click: Timeout 5000ms exceeded.${CALL_LOG}`;
+    const probe = `export default () => [['clicks', () => { throw new Error(${JSON.stringify(message)}); }]];\n`;
+    const grade = await gradeWorkspace({
+      ...fakeRun({probe}),
+      browser: routingBrowser(),
+    });
+    expect(grade.passed).toBe(false);
+    expect(grade.probe.steps).toEqual([
+      {
+        name: 'clicks',
+        passed: false,
+        error:
+          'locator.click: Timeout 5000ms exceeded. (GET https://docs.example.com/data)',
+      },
+    ]);
+    expectNoCallLog(grade);
+  });
+});
+
+describe('pass rates when the font host is slow', () => {
+  it("leave an arm's pass rate as its runs earned it when half of its pages lose their font", async () => {
+    const failingProbe =
+      "export default () => [['clicks', () => { throw new Error('the button does not answer'); }]];\n";
+    const healthy = () => routingBrowser();
+    const slowFonts = () => failingFontBrowser(null);
+    // Ten runs: two builds fail, and four of the eight pages lose their font.
+    const plans = [
+      {buildFails: true},
+      {buildFails: true},
+      {browser: healthy},
+      {browser: healthy},
+      {browser: healthy},
+      {browser: healthy, probe: failingProbe},
+      {browser: slowFonts},
+      {browser: slowFonts},
+      {browser: slowFonts},
+      {browser: slowFonts, probe: failingProbe},
+    ];
+    const records = [];
+    for (const [rep, plan] of plans.entries()) {
+      const run = fakeRun({probe: plan.probe});
+      if (plan.buildFails) {
+        run.arm.build = [process.execPath, '-e', 'process.exit(1)'];
+      }
+      const grade = await gradeWorkspace({
+        ...run,
+        browser: (plan.browser ?? healthy)(),
+      });
+      records.push({
+        task: 'waits',
+        arm: 'astryx',
+        rep,
+        status: 'graded',
+        passed: grade.passed,
+        failure: grade.failure,
+        grade,
+      });
+    }
+    const summary = summarizeRecords(records, ['astryx'], ['waits'], 0);
+    expect(summary.arms.astryx).toMatchObject({
+      runs: 10,
+      passes: 6,
+      rate: 0.6,
+      fontLosses: 4,
+    });
   });
 });
