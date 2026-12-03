@@ -33,8 +33,8 @@ npm install @astryxdesign/vega@canary @astryxdesign/charts@canary @astryxdesign/
 
 `@astryxdesign/charts` and `@astryxdesign/core` are peer dependencies, so your
 app shares one copy of each: charts owns the shared data-visualization palette
-that keeps Vega charts and the compositional charts looking identical, and the
-wrapper reads the active `<Theme>` from core to resolve tokens to concrete
+that Vega charts and the compositional charts both color their series from, and
+the wrapper reads the active `<Theme>` from core to resolve tokens to concrete
 values. A canary pins both peers to its own build, so install them from the
 same `@canary` tag.
 
