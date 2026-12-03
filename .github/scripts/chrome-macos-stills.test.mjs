@@ -25,6 +25,7 @@ import {
   MAX_CELLS,
   MAX_STEPS,
   runSteps,
+  settle,
   waitForStoryBox,
   TITLE,
   parseCells,
@@ -417,6 +418,29 @@ describe('scripted steps', () => {
       'name must be',
     ],
     [
+      'a name with a C1 control character',
+      {...open, expectFocus: {role: 'button', name: 'Ed\u0085it'}},
+      'name must be',
+    ],
+    ['a state of 0', {...open, state: 0}, 'state must be a string'],
+    ['a state of false', {...open, state: false}, 'state must be a string'],
+    ['a state of null', {...open, state: null}, 'state must be a string'],
+    [
+      'a state named like a mode',
+      {...open, state: 'dark'},
+      'names a theme, mode or direction',
+    ],
+    [
+      'a state named like a theme',
+      {...open, state: 'neutral'},
+      'names a theme, mode or direction',
+    ],
+    [
+      'a state named like a direction',
+      {...open, state: 'rtl'},
+      'names a theme, mode or direction',
+    ],
+    [
       'a name over 80 characters',
       {...open, expectFocus: {label: 'x'.repeat(81)}},
       'label must be',
@@ -658,5 +682,106 @@ describe('a failed cell fails the run', () => {
 
   it('never fails on a base cell, which a new story may lack', () => {
     expect(headFailures([open])).toEqual([]);
+  });
+});
+
+describe('focus is checked again just before the still', () => {
+  const cell = parseCells(
+    JSON.stringify([
+      {
+        story: 'core-menu--default',
+        viewport: '1280x800',
+        state: 'open',
+        steps: [{focus: {role: 'button', name: 'A'}}],
+        expectFocus: {role: 'button', name: 'A'},
+      },
+    ]),
+  )[0];
+
+  it('takes letters in either case as a key', () => {
+    const [c] = parseCells(
+      JSON.stringify([
+        {
+          story: 'core-menu--default',
+          viewport: '1280x800',
+          state: 'typed',
+          steps: [{press: 'A'}, {press: 'a', modifiers: ['Shift']}],
+          expectFocus: {testId: 'field'},
+        },
+      ]),
+    );
+    expect(c.steps.map(s => s.key)).toEqual(['A', 'a']);
+  });
+
+  it('settle checks focus again for a cell with steps, and not for a plain cell', async () => {
+    const calls = [];
+    const page = {
+      waitForTimeout: async ms => calls.push(['wait', ms]),
+      getByRole: () => ({first: () => ({evaluate: async () => false})}),
+      evaluate: async () => 'button "B"',
+    };
+    await expect(settle(page, cell)).rejects.toThrow(
+      'expected focus on button "A", but focus is on button "B"',
+    );
+    expect(calls).toEqual([['wait', 300]]);
+    await settle(page, {key: 'plain'});
+  });
+
+  it('the capture settles, then checks, then takes the still', () => {
+    const source = fs.readFileSync(
+      path.join(root, '.github/scripts/chrome-macos-stills.mjs'),
+      'utf8',
+    );
+    const steps = source.indexOf('if (cell.steps) await runSteps(page, cell);');
+    const settled = source.indexOf('await settle(page, cell);');
+    const shot = source.indexOf('await page.screenshot({path:');
+    expect(steps).toBeGreaterThan(-1);
+    expect(settled).toBeGreaterThan(steps);
+    expect(shot).toBeGreaterThan(settled);
+  });
+
+  it('in a real browser, focus that moves while the page settles fails the cell', async ctx => {
+    let chromium;
+    try {
+      ({chromium} = await import('playwright'));
+    } catch {
+      console.warn('skipped: no browser (settle focus test)');
+      return ctx.skip('skipped: no browser');
+    }
+    const systemPaths = [
+      process.env.STILLS_TEST_CHROMIUM,
+      '/usr/bin/chromium-browser',
+      '/usr/bin/chromium',
+    ].filter(p => p && fs.existsSync(p));
+    let browser = null;
+    for (const options of [
+      launchOptions(),
+      {},
+      ...systemPaths.map(executablePath => ({executablePath})),
+    ]) {
+      try {
+        browser = await chromium.launch(options);
+        break;
+      } catch {
+        // Try the next browser.
+      }
+    }
+    if (!browser) {
+      console.warn('skipped: no browser (settle focus test)');
+      return ctx.skip('skipped: no browser');
+    }
+    try {
+      const page = await browser.newPage();
+      // Button A hands focus to button B 100 ms after it gets focus.
+      await page.setContent(
+        '<button id="a">A</button><button id="b">B</button><script>document.getElementById("a").addEventListener("focus", () => setTimeout(() => document.getElementById("b").focus(), 100));</script>',
+      );
+      await runSteps(page, cell);
+      await expect(settle(page, cell)).rejects.toThrow(
+        'expected focus on button "A", but focus is on button "B"',
+      );
+    } finally {
+      await browser.close();
+    }
   });
 });

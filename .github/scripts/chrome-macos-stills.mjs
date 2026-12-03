@@ -65,7 +65,7 @@ const KEYS = new Set([
   'ArrowDown',
   'ArrowLeft',
   'ArrowRight',
-  ...'abcdefghijklmnopqrstuvwxyz0123456789',
+  ...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',
 ]);
 const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
 const ROLES = new Set([
@@ -98,8 +98,8 @@ const ROLES = new Set([
 ]);
 const STATE = /^[a-z0-9]{1,24}$/;
 const TEST_ID = /^[A-Za-z0-9_-]{1,64}$/;
-// Printable text without control characters, for an accessible name or label.
-const NAME = /^[^\u0000-\u001f\u007f]{1,80}$/;
+// Printable text without control characters (C0, DEL and C1), for an accessible name or label.
+const NAME = /^[^\u0000-\u001f\u007f-\u009f]{1,80}$/;
 
 /** A step's target, checked: {role, name?} | {testId} | {label}. */
 function parseTarget(target, where) {
@@ -170,7 +170,7 @@ function parseSteps(steps, where) {
     if (kind === 'press') {
       if (!KEYS.has(step.press))
         throw new Error(
-          `${at}: press must be a named key (Tab, Enter, Escape, Space, arrows, Home, End, PageUp, PageDown, Backspace, Delete) or one letter or digit`,
+          `${at}: press must be a named key (Tab, Enter, Escape, Space, arrows, Home, End, PageUp, PageDown, Backspace, Delete) or one letter (a-z, A-Z) or digit`,
         );
       return {kind, key: step.press, modifiers};
     }
@@ -238,9 +238,20 @@ export function parseCells(text) {
       throw new Error(
         `${where}: steps need a state name and an expectFocus target as well`,
       );
-    if (scripted.length && !STATE.test(String(cell.state)))
+    if (
+      scripted.length &&
+      (typeof cell.state !== 'string' || !STATE.test(cell.state))
+    )
       throw new Error(
-        `${where}: state must be 1-24 lowercase letters or digits`,
+        `${where}: state must be a string of 1-24 lowercase letters or digits`,
+      );
+    // A state named like a theme, mode or direction would share that variant's key.
+    if (
+      scripted.length &&
+      (THEMES.has(cell.state) || MODES.has(cell.state) || DIRS.has(cell.state))
+    )
+      throw new Error(
+        `${where}: state ${cell.state} names a theme, mode or direction; pick another name`,
       );
     const steps = scripted.length ? parseSteps(cell.steps, where) : undefined;
     const expectFocus = scripted.length
@@ -322,6 +333,11 @@ export async function runSteps(page, cell, {timeout = 5_000} = {}) {
       );
     }
   }
+  await assertFocus(page, cell, {timeout});
+}
+
+/** Throws, naming both elements, unless the cell's expectFocus target has focus now. */
+export async function assertFocus(page, cell, {timeout = 5_000} = {}) {
   const expected = locate(page, cell.expectFocus).first();
   const focused = await expected
     .evaluate(el => el === el.ownerDocument.activeElement, null, {timeout})
@@ -339,6 +355,15 @@ export async function runSteps(page, cell, {timeout = 5_000} = {}) {
       `expected focus on ${describeTarget(cell.expectFocus)}, but focus is on ${actual}`,
     );
   }
+}
+
+/**
+ * Lets the page settle before the still, then checks focus again for a cell with steps, so focus that moves while the
+ * page settles fails the cell instead of being captured.
+ */
+export async function settle(page, cell, {ms = 300} = {}) {
+  await page.waitForTimeout(ms);
+  if (cell.steps) await assertFocus(page, cell);
 }
 
 /** The story URL (path and query) for one cell. */
@@ -436,7 +461,7 @@ async function capture({dist, cells, out}) {
         await waitForStoryBox(page);
         await page.evaluate(() => document.fonts.ready);
         if (cell.steps) await runSteps(page, cell);
-        await page.waitForTimeout(300);
+        await settle(page, cell);
         await page.screenshot({path: path.join(out, `${cell.key}.png`)});
         results.push({key: cell.key, result: 'captured'});
       } catch (error) {
