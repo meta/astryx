@@ -81,7 +81,7 @@ Consumer migration instructions belong in consumer docs and release notes.
   below the 24 by 24 of WCAG 2.2 2.5.8.
 - **Click and press disagree on a nested control (FR4, FR6).** In a clickable
   token, a click on a form control in end content, or on that control's label,
-  also runs `onClick`, while a press there, from any pointer, paints no press
+  also runs `onClick`, while a press there, from a mouse, a pen, or a finger where the primary pointer is coarse, paints no press
   (`architecture:press-feedback` INV7).
 
 ## Ownership boundary

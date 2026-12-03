@@ -348,4 +348,40 @@ describe('in another document', () => {
       }
     },
   );
+
+  it("keeps a TreeList parent row's press paint for a mouse press on its own Chevron", () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const frameDocument = frame.contentDocument as Document;
+    const host = frameDocument.createElement('div');
+    frameDocument.body.append(host);
+    try {
+      const view = render(
+        <TreeList
+          items={[
+            {
+              id: 'docs',
+              label: 'Documents',
+              children: [{id: 'a', label: 'Annual'}],
+            },
+          ]}
+        />,
+        {container: host},
+      );
+      const chevron = host.querySelector<HTMLElement>(
+        '[aria-label="Toggle children"]',
+      );
+      expect(chevron).not.toBeNull();
+      const row = chevron?.closest<HTMLElement>('.astryx-tree-list-item');
+      expect(row).not.toBeNull();
+      if (chevron != null) {
+        fireEvent.pointerDown(chevron, {pointerType: 'mouse', button: 0});
+        expect(row?.style.getPropertyValue(PAINT)).toBe('');
+        fireEvent.pointerUp(chevron, {pointerType: 'mouse', button: 0});
+      }
+      view.unmount();
+    } finally {
+      frame.remove();
+    }
+  });
 });
