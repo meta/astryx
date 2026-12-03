@@ -117,8 +117,9 @@ Consumer migration instructions belong in consumer docs and release notes.
   product callsite.
 - Avatar loading/fallback, shape, and identity paint — delegated to
   `component:Avatar`; overflow indicator paint — delegated to
-  `component:AvatarGroup`. The grouped faces' start offset reads the group
-  ring's width, `avatarRing.width` (`Avatar/avatarRing.stylex.ts`).
+  `component:AvatarGroup`. The grouped faces' start offset reads the width of
+  the ring an Avatar draws in a group, `avatarRing.width`
+  (`Avatar/avatarRing.stylex.ts`).
 - Ordinal numbering of annotations. Thread count is a quantity for a grouped
   marker, never the marker's identity.
 
