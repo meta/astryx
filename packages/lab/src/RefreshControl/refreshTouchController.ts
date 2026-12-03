@@ -288,9 +288,9 @@ export function useRefreshTouchController({
    * the move into a cross-fade. The animator's own form for a move is a dip,
    * which blanks the list between the two states. A move of `travel` px that
    * shows nothing lands at once, with no copy. Returns null when motion
-   * plays, when the change is instant, or when the content cannot be copied
-   * (over 1,500 elements, or a canvas that reads back empty): the animator
-   * then plays the change.
+   * plays, when the change is instant, or when the content cannot be copied.
+   * The animator then plays the change. Content over 1,500 elements, or with
+   * a canvas that reads back empty, is not copied.
    */
   const crossFadeContent = useCallback(
     (
