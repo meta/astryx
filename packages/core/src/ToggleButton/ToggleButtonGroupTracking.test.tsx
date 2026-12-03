@@ -548,7 +548,7 @@ describe('ToggleButtonGroup tracks a held pointer across its toggles (family:act
       ['finger', 'toggle', [1, 3, 0]],
       ['finger', 'layer', [1, 4, 0]],
       ['finger', 'beside', [1, 1, 0]],
-      ['pen', 'toggle', [1, 2, 0]],
+      ['pen', 'toggle', [1, 3, 0]],
     ] as const) {
       const view = render(
         <div>

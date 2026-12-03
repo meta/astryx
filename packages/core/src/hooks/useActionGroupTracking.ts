@@ -197,7 +197,7 @@ export function useActionGroupTracking(
         pointerRef.current === 'touch'
           ? optionsRef.current.highlightExpansion
           : 0,
-      ...fingerResolver(
+      ...touchResolver(
         pointerRef.current,
         optionsRef.current.resolveTarget,
         neighboursRef.current,
@@ -256,7 +256,7 @@ export function useActionGroupTracking(
         case 'began': {
           const {x, y} = recognizer.location();
           neighboursRef.current =
-            pointerRef.current === 'touch' &&
+            pointerRef.current !== 'mouse' &&
             optionsRef.current.resolveTarget != null
               ? measureNeighbours(ref.current, optionsRef.current)
               : NO_TARGETS;
@@ -321,11 +321,11 @@ export function useActionGroupTracking(
 }
 
 /**
- * A finger's resolver: the caller's `resolveTarget` with the press's
- * neighbours. Without one, and for a mouse or a pen, the tracker's own hit
+ * A finger's or a pen's resolver: the caller's `resolveTarget` with the
+ * press's neighbours. Without one, and for a mouse, the tracker's own hit
  * test applies.
  */
-function fingerResolver(
+function touchResolver(
   pointer: PointerKind,
   resolve: ActionGroupTrackingOptions['resolveTarget'],
   neighbours: ReadonlyArray<ActionGroupTarget>,
@@ -336,7 +336,7 @@ function fingerResolver(
     targets: ReadonlyArray<ActionGroupTarget>,
   ) => HTMLElement | null;
 } {
-  if (pointer !== 'touch' || resolve == null) {
+  if (pointer === 'mouse' || resolve == null) {
     return {};
   }
   return {resolveTarget: (x, y, targets) => resolve(x, y, targets, neighbours)};

@@ -3,7 +3,7 @@
 /**
  * @file groupBandHandOff.test.tsx
  * @input ButtonGroup and ToggleButtonGroup beside a control outside the
- *   group, driven by a synthetic finger under a coarse primary pointer, in
+ *   group, driven by a synthetic finger or pen under a coarse primary pointer, in
  *   left-to-right and right-to-left layouts
  * @output Unit evidence that a group member's band takes no tap on another
  *   control's visible box: the group leaves that press, and the press check
@@ -74,6 +74,36 @@ function tapAt(target: Element, point: Point): void {
   );
   touch('touchstart', target, id, point);
   touch('touchend', target, id, point);
+  target.dispatchEvent(
+    new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      detail: 1,
+      clientX: point.x,
+      clientY: point.y,
+    }),
+  );
+}
+
+/** A pen's tap on `target` at `point`: its press, its lift and its click. */
+function penTapAt(target: Element, point: Point): void {
+  time += 1000;
+  for (const type of ['pointerdown', 'pointerup'] as const) {
+    time += 16;
+    const event = new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 41,
+      pointerType: 'pen',
+      isPrimary: true,
+      button: 0,
+      buttons: type === 'pointerup' ? 0 : 1,
+      clientX: point.x,
+      clientY: point.y,
+    });
+    Object.defineProperty(event, 'timeStamp', {value: time});
+    target.dispatchEvent(event);
+  }
   target.dispatchEvent(
     new MouseEvent('click', {
       bubbles: true,
@@ -234,6 +264,16 @@ describe("a group member's band over another control's visible box (spec:AST-094
         expect(mounted.memberActions).not.toHaveBeenCalled();
       });
     }
+  }
+
+  for (const [name, renderGroup] of Object.entries(groups)) {
+    it(`${name}: a pen's tap on the end member's band over empty space presses that member`, () => {
+      const {end, mounted} = mountCase(renderGroup, false);
+      // 2 px past the end member, in the gap: no other box is under the pen.
+      elementsAtPoint = [end, document.body];
+      penTapAt(end, {x: MEMBER * 3 + 2, y: TOP + HEIGHT / 2});
+      expect(mounted.memberActions).toHaveBeenCalledTimes(1);
+    });
   }
 
   it("ButtonGroup: a tap on the end member's band over empty space still presses that member", () => {
