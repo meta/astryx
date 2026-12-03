@@ -129,6 +129,14 @@ const TARGETS = [
       'leaving the plot closes it',
   },
   {
+    component: 'Chart',
+    story: 'charts-chart--narrow-side-legend',
+    guards:
+      'the end legend sits beside its plot and the bottom legend below ' +
+      'it; each plot fills the width its legend leaves, and every bar and ' +
+      'axis label stays inside its chart',
+  },
+  {
     component: 'ChartTheming',
     story: 'lab-charttheming-colorpicker--end-user-choices',
     guards:

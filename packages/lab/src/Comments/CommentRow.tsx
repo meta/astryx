@@ -213,6 +213,15 @@ function ThreadSurface({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const controlRef = useRef<HTMLButtonElement | null>(null);
   const [isFocused, setIsFocused] = useState(false);
+  // A focused toggle that unmounts fires no blur, so its focus state clears
+  // when it detaches. Otherwise a remounted toggle shows the ring while focus
+  // is on the page.
+  const attachControl = useCallback((node: HTMLButtonElement | null) => {
+    controlRef.current = node;
+    if (node == null) {
+      setIsFocused(false);
+    }
+  }, []);
   const toggle = useCallback(
     (event?: {detail?: number}) =>
       onChange(!isSelected, activationSourceOf(event)),
@@ -226,7 +235,7 @@ function ThreadSurface({
   const control = isSelectable ? (
     <VisuallyHidden>
       <button
-        ref={controlRef}
+        ref={attachControl}
         type="button"
         aria-label={label}
         aria-pressed={isSelected}
@@ -237,10 +246,12 @@ function ThreadSurface({
     </VisuallyHidden>
   ) : null;
   const interactionProps = isSelectable ? {onClick, onMouseUp} : {};
+  // The focus ring comes last. The forced-colors selection outline unsets
+  // the outline outside forced colors, so it must not override the ring.
   const sharedXstyle = [
     isSelectable && styles.surface,
-    isSelectable && isFocused && styles.surfaceFocused,
     isFilled && styles.selectedForcedColors,
+    isSelectable && isFocused && styles.surfaceFocused,
   ];
 
   if (surface === 'section') {

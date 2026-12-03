@@ -22,6 +22,12 @@ import {
 } from '@astryxdesign/charts';
 import {createStreamSamples, scatterData, heatmapData} from './_data';
 
+/**
+ * WebGL marks draw on the GPU, for large or live data. This page shows a static
+ * scatter (`dotGL`), the interactive-scatter example (`dotGLInteractive`), a
+ * grid of colored cells (`heatmapGL`) and a streaming line (`streamGL`). Use
+ * them when SVG marks would draw too many elements.
+ */
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/WebGL',
   component: Chart,

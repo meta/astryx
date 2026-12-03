@@ -65,7 +65,7 @@ export const docs = {
       name: 'itemName',
       type: 'string',
       description:
-        'Singular noun used in built-in action labels and live announcements, such as "guest" in "Add guest".',
+        'Singular noun used in built-in action labels and live announcements, such as "guest" in "Add guest". Without it, ListInput uses the translated catalog noun, "item" in English.',
     },
     {
       name: 'description',
@@ -230,7 +230,7 @@ export const docs = {
         name: 'Empty state',
         required: false,
         description:
-          'When no records exist, a centered compact EmptyState names the empty collection and directs users to the Add action.',
+          'When no records exist, a centered compact EmptyState says that no record is added yet, above the Add action that adds the first one.',
       },
       {
         name: 'Add action',
