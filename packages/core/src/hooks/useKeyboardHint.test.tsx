@@ -63,11 +63,16 @@ describe('useKeyboardHint', () => {
     expect(getKeyText(container)).toEqual(['←', '→', '↑', '↓']);
   });
 
-  it('positions the hint farther from the anchor', () => {
+  it('positions the hint farther from the anchor through the layer clearance', () => {
     const {container} = render(<TestHint />);
     const hint = container.querySelector('[popover="manual"]') as HTMLElement;
 
-    expect(hint.style.marginBlockStart).toBe('var(--spacing-2)');
+    // Every position-try option reads the clearance. An inline margin beside
+    // the options crashes the renderer in Chrome 133 on Android.
+    expect(hint.style.getPropertyValue('--_astryx-layer-clearance')).toBe(
+      'var(--spacing-2)',
+    );
+    expect(hint.style.marginBlockStart).toBe('');
   });
 
   it('keeps the hint surface padding after useLayer reset styles', () => {

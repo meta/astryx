@@ -104,11 +104,13 @@ export function renderAnchoredHint(
   return layer.render(content, {
     placement: 'below',
     alignment: 'start',
+    // The gap from the anchor goes through the layer's clearance, as every
+    // other anchored layer's does, so each position-try option carries it.
+    // An inline margin beside the options crashes the renderer in Chrome 133
+    // on Android.
+    offset: spacingVars['--spacing-2'],
     // A popover exposes a group even when its content is aria-hidden.
     role: isInteractive ? undefined : 'none',
     xstyle: [styles.hint, !isInteractive && styles.passive],
-    style: {
-      marginBlockStart: spacingVars['--spacing-2'],
-    },
   });
 }
