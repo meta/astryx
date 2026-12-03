@@ -1034,9 +1034,15 @@ function StandaloneBottomSheet({
           return;
         }
         // Focus went to the page body. An element that is still in the page
-        // lost focus to a press on the page; a removed element did not.
+        // lost focus to a press on the page; a removed element did not. A tab
+        // or app switch also blurs it, but the page then has no focus and the
+        // person has not left the sheet.
         queueMicrotask(() => {
-          if (from.isConnected && focusedInSheetRef.current === from) {
+          if (
+            from.isConnected &&
+            from.ownerDocument.hasFocus() &&
+            focusedInSheetRef.current === from
+          ) {
             forgetFocusInSheet();
           }
         });

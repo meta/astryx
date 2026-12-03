@@ -1029,6 +1029,8 @@ describe('BottomSheet', () => {
       opener.textContent = 'Open';
       document.body.appendChild(opener);
       opener.focus();
+      // A press on the page keeps the page focused.
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
       try {
         render(<OpenOnlyContentHarness />);
         const done = screen.getByRole('button', {name: 'Done'});
@@ -1042,6 +1044,32 @@ describe('BottomSheet', () => {
         finishSheetExit();
         expect(document.activeElement).toBe(document.body);
       } finally {
+        hasFocus.mockRestore();
+        opener.remove();
+      }
+    });
+
+    it('returns focus to its opener when a tab switch blurred the content before it closed', async () => {
+      const opener = document.createElement('button');
+      opener.textContent = 'Open';
+      document.body.appendChild(opener);
+      opener.focus();
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+      try {
+        render(<OpenOnlyContentHarness />);
+        const done = screen.getByRole('button', {name: 'Done'});
+        done.focus();
+        // The person switches tabs: the page loses focus, not the sheet.
+        act(() => done.blur());
+        await act(async () => {
+          await Promise.resolve();
+        });
+        hasFocus.mockReturnValue(true);
+        fireEvent.click(done);
+        finishSheetExit();
+        expect(document.activeElement).toBe(opener);
+      } finally {
+        hasFocus.mockRestore();
         opener.remove();
       }
     });
