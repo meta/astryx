@@ -360,6 +360,12 @@ export async function swizzleCopy(component, options = {}) {
   const depth = path.relative(srcRoot, componentDir).split(path.sep).length;
   const shiftedRoot = path.resolve(outputDir, ...Array(depth).fill('..'));
   const layoutRoot = isWithin(shiftedRoot, outputBase) ? shiftedRoot : outputBase;
+  // A component that is one file carries its package's modules into a folder
+  // named after the package, as a copy carries another package's modules. A
+  // module there never takes the path of a module that a Core copy carries.
+  const carriedRoot = componentFile
+    ? path.join(outputBase, owner.ownerPackage.split('/').pop() ?? owner.ownerPackage)
+    : layoutRoot;
   // A module above that folder, such as `lib/` beside an integration's
   // `components/`, goes under the output folder by its path in the package.
   /** @param {string} file */
@@ -368,7 +374,7 @@ export async function swizzleCopy(component, options = {}) {
       return path.join(outputDir, path.relative(componentDir, file));
     }
     if (file.startsWith(srcRoot + path.sep)) {
-      return path.join(layoutRoot, path.relative(srcRoot, file));
+      return path.join(carriedRoot, path.relative(srcRoot, file));
     }
     return null;
   };

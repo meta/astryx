@@ -889,7 +889,7 @@ describe("swizzle.copy — a component whose file sits directly in its integrati
       const meter = read('Meter/Meter.tsx');
       expect(meter).toContain("import {useGauge} from '@test/flat';");
       expect(meter).not.toContain('GaugeContext');
-      expect(r.data.files).not.toContain('../GaugeContext.ts');
+      expect(r.data.files.filter(f => f.endsWith('GaugeContext.ts'))).toEqual([]);
     },
     SLOW,
   );
@@ -898,11 +898,11 @@ describe("swizzle.copy — a component whose file sits directly in its integrati
     'carries a private helper and imports it by relative path',
     async () => {
       const r = await swizzle('Meter', {cwd: project});
-      expect(r.data.files).toContain('../format.ts');
+      expect(r.data.files).toContain('../flat/format.ts');
       expect(read('Meter/Meter.tsx')).toContain(
-        "import {formatReading} from '../format';",
+        "import {formatReading} from '../flat/format';",
       );
-      expect(read('format.ts')).toBe(
+      expect(read('flat/format.ts')).toBe(
         fs.readFileSync(path.join(pkgSrc(), 'format.ts'), 'utf-8'),
       );
     },
@@ -914,19 +914,19 @@ describe("swizzle.copy — a component whose file sits directly in its integrati
     async () => {
       const r = await swizzle('Meter', {cwd: project});
       expect(r.data.files).toEqual(
-        expect.arrayContaining(['../meterScope.ts', '../sharedSlot.ts']),
+        expect.arrayContaining(['../flat/meterScope.ts', '../flat/sharedSlot.ts']),
       );
       expect(read('Meter/Meter.tsx')).toContain(
-        "import {MeterScopeContext} from '../meterScope';",
+        "import {MeterScopeContext} from '../flat/meterScope';",
       );
       // Unedited, and still keyed through the registry it was written with.
       for (const rel of ['meterScope.ts', 'sharedSlot.ts']) {
-        expect(withoutSpecifiers(read(rel))).toBe(
+        expect(withoutSpecifiers(read(`flat/${rel}`))).toBe(
           withoutSpecifiers(fs.readFileSync(path.join(pkgSrc(), rel), 'utf-8')),
         );
       }
-      expect(read('meterScope.ts')).toContain("from './sharedSlot'");
-      const copied = await import(out('meterScope.ts'));
+      expect(read('flat/meterScope.ts')).toContain("from './sharedSlot'");
+      const copied = await import(out('flat/meterScope.ts'));
       const installed = await import(path.join(pkgSrc(), 'meterScope.ts'));
       expect(copied).not.toBe(installed);
       expect(copied.MeterScopeContext).toBe(installed.MeterScopeContext);
@@ -939,7 +939,7 @@ describe("swizzle.copy — a component whose file sits directly in its integrati
     async () => {
       const r = await swizzle('Meter', {cwd: project});
       expect([...r.data.files].sort()).toEqual(
-        ['Meter.tsx', '../format.ts', '../meterScope.ts', '../sharedSlot.ts'].sort(),
+        ['Meter.tsx', '../flat/format.ts', '../flat/meterScope.ts', '../flat/sharedSlot.ts'].sort(),
       );
       expect(r.data.filesCopied).toBe(r.data.files.length);
       for (const rel of [
@@ -950,6 +950,10 @@ describe("swizzle.copy — a component whose file sits directly in its integrati
         'GaugeContext.ts',
         'Meter/Dial',
         'Dial',
+        'flat/index.ts',
+        'flat/Gauge.tsx',
+        'flat/GaugeContext.ts',
+        'flat/Dial',
       ]) {
         expect(fs.existsSync(out(rel)), rel).toBe(false);
       }
@@ -1009,8 +1013,7 @@ describe('swizzle.copy — ChartAxis from the installed Charts package (spec:AST
 
       expect(r.data.files).toContain('ChartAxis.tsx');
       for (const name of ['index.ts', 'ChartContext.ts', 'ChartTooltip.tsx', 'Chart.tsx']) {
-        expect(r.data.files).not.toContain(name);
-        expect(r.data.files).not.toContain(`../${name}`);
+        expect(r.data.files.filter(f => path.basename(f) === name), name).toEqual([]);
       }
       const outDir = path.join(project, 'components');
       const axis = fs.readFileSync(
@@ -1030,5 +1033,76 @@ describe('swizzle.copy — ChartAxis from the installed Charts package (spec:AST
       }
     },
     SLOW,
+  );
+});
+
+describe('swizzle.copy — a Core copy and a one-file component copy in one folder (spec:AST-110 FR2)', () => {
+  /** @type {string} */
+  let project;
+  afterEach(() => {
+    if (project) fs.rmSync(project, {recursive: true, force: true});
+    project = undefined;
+  });
+  /** A module's source with every import specifier blanked. */
+  const withoutSpecifiers = content =>
+    content.replace(/(from\s+['"])[^'"]+(['"])/g, '$1$2');
+
+  // Core and RichText each have privateAttributes/layerPortalBoundary.stylex.ts,
+  // with different contents: each copy keeps its own.
+  it.each([
+    ['Popover', 'RichTextEditor'],
+    ['RichTextEditor', 'Popover'],
+  ])(
+    'swizzles %s, then %s, and each keeps its own layer boundary module',
+    async (...order) => {
+      project = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-swizzle-mixed-'));
+      const scope = path.join(project, 'node_modules/@astryxdesign');
+      fs.mkdirSync(scope, {recursive: true});
+      for (const name of ['core', 'richtext']) {
+        // A junction needs no privilege on Windows; POSIX ignores the type.
+        fs.symlinkSync(
+          path.join(REPO, 'packages', name),
+          path.join(scope, name),
+          'junction',
+        );
+      }
+      fs.writeFileSync(
+        path.join(project, 'package.json'),
+        JSON.stringify({name: 'consumer', private: true}),
+      );
+      fs.writeFileSync(
+        path.join(project, 'astryx.config.mjs'),
+        "export default {integrations: ['@astryxdesign/richtext']};\n",
+      );
+
+      for (const name of order) {
+        await swizzle(name, {
+          cwd: project,
+          output: './components',
+          ...(name === 'RichTextEditor' ? {package: '@astryxdesign/richtext'} : {}),
+        });
+      }
+
+      const outDir = path.join(project, 'components');
+      const boundary = 'privateAttributes/layerPortalBoundary.stylex.ts';
+      const read = rel => fs.readFileSync(path.join(outDir, rel), 'utf-8');
+      const source = (pkg, rel) =>
+        fs.readFileSync(path.join(REPO, 'packages', pkg, 'src', rel), 'utf-8');
+      // Core's module keeps the export the Popover copy's layer host imports.
+      expect(withoutSpecifiers(read(boundary))).toBe(
+        withoutSpecifiers(source('core', boundary)),
+      );
+      expect(read('Layer/layerHost.ts')).toContain(
+        "import {isRendererManagedRoot} from '../privateAttributes/layerPortalBoundary.stylex';",
+      );
+      // RichText's module sits in a folder named after its package.
+      expect(withoutSpecifiers(read(`richtext/${boundary}`))).toBe(
+        withoutSpecifiers(source('richtext', boundary)),
+      );
+      expect(read('RichTextEditor/RichTextEditor.tsx')).toContain(
+        "from '../richtext/privateAttributes/layerPortalBoundary.stylex'",
+      );
+    },
+    120_000,
   );
 });
