@@ -22,11 +22,12 @@ describe('RowMeasurements', () => {
   it('keeps the height of a row that moves to another index, which stops answering at the old one', () => {
     const cache = new RowMeasurements();
     cache.set('a', 3, 'k', 70);
-    // The old index's read changes too, so the move reports a change.
+    cache.set('a', 4, 'other', 70);
+    // Index 4 reads 70 before and after; only index 3 changes, and that counts.
     expect(cache.set('a', 4, 'k', 70)).toBe(true);
     expect(cache.heightAt('a', 4)).toBe(70);
     expect(cache.heightAt('a', 3)).toBeUndefined();
-    expect(cache.size).toBe(1);
+    expect(cache.size).toBe(2);
   });
 
   it('reads each index through the row last measured there after a sort', () => {
