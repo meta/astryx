@@ -64,22 +64,6 @@ const RUNNERS = {
     runs: "recorded built theme modules through the shared app-theme loader, and the app's package manager to install the Astryx packages a shared theme imports",
     sites: ['child_process.spawnSync', 'importThemeArtifact'],
   },
-  'api/theme-edit/_context.mjs': {
-    runs: "the project's installed Core registry of the variables a part's plain corners or padding also write, to refuse a state they would miss",
-    sites: ['import(<computed>)'],
-  },
-  'api/theme-edit/_css.mjs': {
-    runs: "the current specifications' grammar patches for css-tree, resolved when the module loads and loaded on the first CSS name or value check, so other commands do not load them",
-    sites: ['require(<computed>)'],
-  },
-  'api/theme-edit/_project.mjs': {
-    runs: "the project's installed Core theme module and a built-in theme it builds on, to check and resolve tokens",
-    sites: ['import(<computed>) ×2', 'require'],
-  },
-  'api/theme-edit/_settings.mjs': {
-    runs: 'the built theme module, to read its resolved tokens after a build',
-    sites: ['import(<computed>)'],
-  },
   'api/theme/build/build.mjs': {
     runs: "theme source modules, and a built theme module that imports a module of its theme's folder, through jiti, with the stylesheets their modules import loaded as empty modules; the project's installed Core, and a Core's root entry once a theme imports it; a base theme package a theme imports whole, to name the themes it exports by name; a family build drops the modules it loaded from require.cache when it ends",
     sites: [
@@ -158,40 +142,6 @@ const RUNNERS = {
   'clients/cli/commands/experimental/index.mjs': {
     runs: SELF_DOCS,
     sites: ['import ../experimental.doc.mjs'],
-  },
-  'clients/cli/commands/experimental/theme.mjs': {
-    runs: SELF_DOCS,
-    sites: [
-      'import ../../../../api/theme-edit/themeEditHow.doc.mjs',
-      'import ../../../../api/theme-edit/themeEditNew.doc.mjs',
-      'import ../../../../api/theme-edit/themeEditPreviewAdd.doc.mjs',
-      'import ../../../../api/theme-edit/themeEditPreviewApp.doc.mjs',
-      'import ../../../../api/theme-edit/themeEditPreviewList.doc.mjs',
-      'import ../../../../api/theme-edit/themeEditPreviewRemove.doc.mjs',
-      'import ../../../../api/theme-edit/themeEditSet.doc.mjs',
-      'import ../../../../api/theme-edit/themeEditShow.doc.mjs',
-      'import ../../../../api/theme-edit/themeEditUndo.doc.mjs',
-      'import ../experimental-theme-add.doc.mjs',
-      'import ../experimental-theme-compile.doc.mjs',
-      'import ../experimental-theme-editor-how.doc.mjs',
-      'import ../experimental-theme-editor-new.doc.mjs',
-      'import ../experimental-theme-editor-set.doc.mjs',
-      'import ../experimental-theme-editor-show.doc.mjs',
-      'import ../experimental-theme-editor-undo.doc.mjs',
-      'import ../experimental-theme-editor.doc.mjs',
-      'import ../experimental-theme-eject.doc.mjs',
-      'import ../experimental-theme-list.doc.mjs',
-      'import ../experimental-theme-preview-add.doc.mjs',
-      'import ../experimental-theme-preview-app.doc.mjs',
-      'import ../experimental-theme-preview-list.doc.mjs',
-      'import ../experimental-theme-preview-remove.doc.mjs',
-      'import ../experimental-theme-preview.doc.mjs',
-      'import ../experimental-theme-remove.doc.mjs',
-      'import ../experimental-theme-targets.doc.mjs',
-      'import ../experimental-theme-template.doc.mjs',
-      'import ../experimental-theme-use.doc.mjs',
-      'import ../experimental-theme.doc.mjs',
-    ],
   },
   'clients/cli/commands/experimental/export.mjs': {
     runs: SELF_DOCS,
@@ -353,13 +303,6 @@ const RUNNERS = {
   'clients/cli/index.mjs': {
     runs: 'the command modules, to register each command',
     sites: ['import(<computed>)'],
-  },
-  'clients/cli/lib/cli-error.mjs': {
-    runs: 'the experimental theme editor and preview command docs, for the subcommand names an unknown-command refusal suggests',
-    sites: [
-      'import ../commands/experimental-theme-editor.doc.mjs',
-      'import ../commands/experimental-theme-preview.doc.mjs',
-    ],
   },
   'clients/cli/lib/manifest.mjs': {
     runs: 'the manifest command doc, for the exit codes the manifest reports',

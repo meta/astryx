@@ -4,7 +4,7 @@
  * @file A lookup table that answers only for its own keys.
  * @input A plain object
  * @output The same table, with no prototype at any depth
- * @position foundation/runtime — used by the theme editor and the color reader
+ * @position foundation/runtime — used by the color reader
  */
 
 /**

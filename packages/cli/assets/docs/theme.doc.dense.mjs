@@ -3,69 +3,8 @@
 /** @type {import('@astryxdesign/cli/authoring').ReferenceTranslationDoc} */
 
 export const docsDense = {
-  description:
-    'how themes work: wrap app in a theme; create/change one (also denser/roomier, one kind of part): astryx experimental theme editor new <name> --like neutral; steps follow, then publish a theme for other teams.',
+  description: 'use + create themes: see use-a-theme and author-a-theme.',
   sections: [
-    {
-      section: 'Make or change a theme',
-      title: 'Make or change a theme',
-      content: [
-        {
-          type: 'prose',
-          text: 'make/change a theme (experimental theme editor): astryx experimental theme editor new <name> --like neutral; editor set|how; theme add <name>.',
-        },
-      ],
-    },
-    {
-      section: 'Look after each change',
-      title: 'Look after each change',
-      content: [
-        {
-          type: 'prose',
-          text: 'after each change look: experimental theme editor show <name> --png (takes pictures of real components); not done until you have looked.',
-        },
-      ],
-    },
-    {
-      section: 'A denser or roomier app',
-      title: 'A denser or roomier app',
-      content: [
-        {
-          type: 'prose',
-          text: 'denser/roomier app = theme: editor set <name> spacing tight|roomy, not page code.',
-        },
-      ],
-    },
-    {
-      section: 'One kind of part',
-      title: 'One kind of part',
-      content: [
-        {
-          type: 'prose',
-          text: 'one kind of part (sidebar, its selected item, form gaps) = theme too: editor how "<ask>" names set … --on <part>.',
-        },
-      ],
-    },
-    {
-      section: 'The values a part shows',
-      title: 'The values a part shows',
-      content: [
-        {
-          type: 'prose',
-          text: 'before changing a part in a theme, what it draws now (card padding, button corners/colors): experimental theme editor show <theme> --on <part>, not package source; each value per mode + token + who sets it (core/base/theme); writes nothing.',
-        },
-      ],
-    },
-    {
-      section: 'No app yet',
-      title: 'No app yet',
-      content: [
-        {
-          type: 'prose',
-          text: 'experimental theme preview app <dir> = starter app showing the theme. use + create themes: see use-a-theme and author-a-theme.',
-        },
-      ],
-    },
     {
       section: 'Share a theme with other teams',
       title: 'Share a theme with other teams',

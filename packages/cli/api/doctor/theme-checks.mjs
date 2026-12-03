@@ -43,7 +43,6 @@ import {
   resolveThemeModule,
   doctorStylesheetImportFile,
   fileMark,
-  generatedSourceCommand,
   isPrivateVarRefusal,
   missingThemePackage,
   dependencyInstallFor,
@@ -159,14 +158,6 @@ function refreshThemeCommand(projectDir, run, available, slug, owner) {
   const source = theme
     ? relative(projectDir, path.join(theme.sourceDir, theme.entry))
     : projectPath(path.join(owner, slug, `${themeIdentifier(slug)}Theme.ts`));
-  // A source another command generates (its leading comment carries that
-  // command's mark), or a missing one that command writes: the fix is that
-  // command, which writes the source and its outputs together.
-  const by = generatedSourceCommand(path.resolve(projectDir, source));
-  if (by)
-    return /^astryx\s/.test(by)
-      ? `${run} ${by.replace(/^astryx\s+/, '')}; ${run} theme add ${slug}`
-      : `Rebuild ${projectPath(path.dirname(source))}/ with ${by}, then run ${run} theme add ${slug}`;
   return `${run} theme build ${source}; ${run} theme add ${slug}`;
 }
 
@@ -251,7 +242,7 @@ export function moduleSpecifiers(source, options = {}) {
 
 /**
  * Whether the file's leading comment says the CLI generated it: a theme
- * build, or a file of the theme editor (its settings module, its app copy).
+ * build's output.
  * @param {string} source
  */
 function generatedThemeFile(source) {
@@ -381,9 +372,8 @@ function themeImportPairEvidence(root, generatedModule, themes) {
     } catch {
       continue;
     }
-    // A file the CLI generates (a theme build, the editor's files) only
-    // extends another theme's module, never renders it. The app's theme
-    // module stays checked.
+    // A file the CLI generates (a theme build) only extends another theme's
+    // module, never renders it. The app's theme module stays checked.
     if (file !== generatedModule && generatedThemeFile(source)) continue;
     const candidates = themes.filter(theme =>
       source.includes(
@@ -922,8 +912,8 @@ export async function themeImportWiring(cwd) {
     } catch {
       continue;
     }
-    // A file the CLI generates (a theme build, the editor's files) imports
-    // its base to extend it, never to render it: it wires nothing.
+    // A file the CLI generates (a theme build) imports its base to extend
+    // it, never to render it: it wires nothing.
     if (generatedThemeFile(source)) continue;
     const shown = relative(projectDir, file);
     for (const entry of providers.values()) {
@@ -975,8 +965,8 @@ export async function themeImportWiring(cwd) {
           path.extname(file) === '.css'
             ? doctorStylesheetImports(source)
             : moduleSpecifiers(source, {runtimeOnly: true});
-        // An import used only as a theme's `extends` (a theme source such
-        // as the editor's) renders nothing.
+        // An import used only as a theme's `extends` (a theme source)
+        // renders nothing.
         if (path.extname(file) !== '.css')
           for (const from of extendOnlySpecifiers(parseModule(source)))
             specifiers.delete(from);
