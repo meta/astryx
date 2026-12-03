@@ -185,10 +185,9 @@ const styles = stylex.create({
     // the wrapper — a custom property inherits either way.
     [RESOLVED_DIAMETER]: 'var(--spinner-diameter)',
     [RESOLVED_STROKE]: 'var(--spinner-stroke-width)',
-    // The size of the box, composed here and applied as an inline style at the
-    // element, so that the box and the drawn ring come from the same two vars
-    // and a themed size moves both together. It stays an inline style: a rule
-    // would let a caller's `style={{width}}` override the box.
+    // The box size is composed here and applied as an inline style. The box
+    // and the ring read the same two vars, so a themed size moves both. A
+    // rule instead would let a caller's `style={{width}}` override the box.
     [BOX_SIZE]: `calc(var(${RESOLVED_DIAMETER}) + var(${RESOLVED_STROKE}) * 2)`,
 
     // A flex host must not compress the box: the ring draws at its own size,
@@ -211,12 +210,10 @@ const styles = stylex.create({
     // One expression, one source of truth, resolves in any layout.
     width: `var(${BOX_SIZE})`,
     height: `var(${BOX_SIZE})`,
-    // The svg is sized in CSS (100% of the span) rather than from the size
-    // constant, so one user unit is one CSS pixel AND the frame follows a
-    // themed diameter: the span's box is `diameter + 2 x stroke`, both public
-    // vars, so ring and frame move together. An svg sized from the constant
-    // is larger than the box when a theme changes the diameter, and an
-    // overflowing grid item aligns to start rather than centre.
+    // The svg is sized in CSS, 100% of the span, so one user unit is one CSS
+    // pixel and the frame follows a themed diameter. An svg sized from the
+    // size constant is larger than the box when a theme changes the diameter,
+    // and an overflowing grid item aligns to start rather than centre.
     overflow: 'visible',
   },
   // The rotor is the frame's size, so it turns about the ring's centre.
