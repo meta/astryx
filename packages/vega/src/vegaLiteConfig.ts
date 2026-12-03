@@ -530,21 +530,21 @@ function drawsFilledPoint(
           return true;
         }
       } else if (type === 'point') {
-        // Vega-Lite reads the mark type's style first, then the mark's own.
-        const styleNames = [
-          'point',
-          ...[markDef.style ?? []].flat(),
-        ] as string[];
-        const styleFilled = styleNames
-          .map(name => styles[name]?.filled)
-          .filter(value => value !== undefined)
-          .pop();
-        const filled =
-          markDef.filled ??
-          styleFilled ??
-          markConfig('point').filled ??
-          markConfig('mark').filled;
-        if (filled === true) {
+        if (pointFilled(markDef, markConfig, styles)) {
+          return true;
+        }
+      } else if (type === 'boxplot') {
+        // A boxplot draws its outliers as a point mark styled
+        // `boxplot-outliers`, from its `outliers` and the boxplot config.
+        const own = markDef.outliers;
+        const configured = markConfig('boxplot').outliers;
+        const part = own === undefined ? (configured ?? {}) : own;
+        const outlierMark: Record<string, unknown> = {
+          ...(typeof configured === 'object' ? configured : {}),
+          ...(typeof own === 'object' ? own : {}),
+          style: 'boxplot-outliers',
+        };
+        if (part && pointFilled(outlierMark, markConfig, styles)) {
           return true;
         }
       }
@@ -565,6 +565,8 @@ function drawsFilledPoint(
 
 // Vega-Lite's numeric and discretizing scale types.
 const QUANTITATIVE_SCALES = new Set([
+  'identity',
+  'sequential',
   'linear',
   'log',
   'pow',
@@ -634,6 +636,29 @@ function positionType(def: Record<string, unknown>): string {
     return 'quantitative';
   }
   return 'nominal';
+}
+
+/**
+ * Whether a point mark resolves `filled` to true as Vega-Lite does: its own
+ * value, then its styles (`point`, then its own `style`; a later one wins),
+ * then the point config, then the mark config.
+ */
+function pointFilled(
+  markDef: Record<string, unknown>,
+  markConfig: (name: string) => Record<string, unknown>,
+  styles: Record<string, Record<string, unknown>>,
+): boolean {
+  const styleNames = ['point', ...[markDef.style ?? []].flat()] as string[];
+  const styleFilled = styleNames
+    .map(name => styles[name]?.filled)
+    .filter(value => value !== undefined)
+    .pop();
+  const filled =
+    markDef.filled ??
+    styleFilled ??
+    markConfig('point').filled ??
+    markConfig('mark').filled;
+  return filled === true;
 }
 
 /** Vega-Lite's point overlay for a path mark, or null when it draws none. */

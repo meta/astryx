@@ -829,4 +829,50 @@ describe('mark and scale keys under the caller', () => {
     expect(config.axisYQuantitative?.grid).toBeUndefined();
     expect(config.axisLeft?.grid).toBe(false);
   });
+
+  it("keeps a boxplot's filled outliers in their color", () => {
+    const box = {
+      $schema: 'https://vega.github.io/schema/vega-lite/v6.json',
+      data: {values: [{v: 1}, {v: 2}, {v: 3}, {v: 40}]},
+      mark: {type: 'boxplot', outliers: {filled: true}},
+      encoding: {y: {field: 'v', type: 'quantitative'}},
+    } as TopLevelSpec;
+    const options = withAstryxConfig(echo, undefined, box);
+    expect(options.config?.point?.fill).toBeUndefined();
+    const compiled = compile(box, options);
+    expect(JSON.stringify(compiled.spec.marks)).not.toContain(
+      '--color-background-card',
+    );
+  });
+
+  it("keeps a boxplot's hollow outliers on the card fill", () => {
+    const box = {
+      $schema: 'https://vega.github.io/schema/vega-lite/v6.json',
+      data: {values: [{v: 1}, {v: 2}, {v: 3}, {v: 40}]},
+      mark: 'boxplot',
+      encoding: {y: {field: 'v', type: 'quantitative'}},
+    } as TopLevelSpec;
+    const options = withAstryxConfig(echo, undefined, box);
+    expect(options.config?.point?.fill).toBe('--color-background-card');
+  });
+
+  it("lets the caller's orient key beat the theme on an untyped sequential-scale axis", () => {
+    const seqSpec = {
+      $schema: 'https://vega.github.io/schema/vega-lite/v6.json',
+      data: {values: [{a: 1, b: 10}]},
+      mark: 'line',
+      encoding: {
+        x: {field: 'a', type: 'quantitative'},
+        y: {field: 'b', scale: {type: 'sequential'}},
+      },
+    } as TopLevelSpec;
+    const options = withAstryxConfig(
+      echo,
+      {config: {axisLeft: {grid: false}}},
+      seqSpec,
+    );
+    const config = options.config as Record<string, Record<string, unknown>>;
+    expect(config.axisYQuantitative?.grid).toBeUndefined();
+    expect(config.axisLeft?.grid).toBe(false);
+  });
 });
