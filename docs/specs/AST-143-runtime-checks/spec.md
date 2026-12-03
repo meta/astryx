@@ -138,7 +138,7 @@ person sees or can do.
 ### DEC-1 — Callback props are decided for each component
 
 **Reference:** `spec:AST-143/DEC-1`
-**Decider:** cixzhang, 2026-11-30
+**Decider:** cixzhang, 2026-12-02
 
 The owner decided that Core has no shared rule for callback props: each
 component decides whether a callback is required, and its record says so. This
@@ -147,7 +147,7 @@ spec does not add a Core-wide callback rule.
 ### DEC-2 — TypeScript is the supported way to build with Astryx
 
 **Reference:** `spec:AST-143/DEC-2`
-**Decider:** cixzhang, 2026-11-30
+**Decider:** cixzhang, 2026-12-02
 
 The owner said: "If it's an agent thing it should be using typescript and
 there's no expectations for js." Development checks for misuse that the types
@@ -157,7 +157,7 @@ the product.
 ### DEC-3 — Runtime checks need a named reason, and diagnostics stay out of production
 
 **Reference:** `spec:AST-143/DEC-3`
-**Decider:** cixzhang, 2026-11-30
+**Decider:** cixzhang, 2026-12-02
 
 Shipped code avoids defensive checks: a runtime check needs one of the five
 reasons of FR2, a diagnostic is one of the six kinds of FR4, and neither costs
