@@ -111,6 +111,22 @@ export function useMultiCombobox({
 }
 
 /**
+ * What `useMultiComboboxInternal` returns: `useMultiCombobox`'s result, with a
+ * mouse entry that says whether it takes the highlight. A disabled option cell
+ * does not.
+ */
+interface UseMultiComboboxInternalResult extends Omit<
+  UseMultiComboboxResult,
+  'onItemMouseEnter'
+> {
+  onItemMouseEnter: (
+    item: MultiSelectorOptionData,
+    index: number,
+    cell?: MultiComboboxCell,
+  ) => boolean;
+}
+
+/**
  * `useMultiCombobox` with MultiSelector's held open: an open whose list is not
  * in the document yet. Internal; not exported from the package.
  */
@@ -129,7 +145,7 @@ export function useMultiComboboxInternal({
   isGrid = false,
   rowHasAction,
   onActivateAction,
-}: UseMultiComboboxInternalOptions): UseMultiComboboxResult {
+}: UseMultiComboboxInternalOptions): UseMultiComboboxInternalResult {
   const [highlightedIndex, setHighlightedIndexState] = useState<number>(-1);
   const [highlightedCell, setHighlightedCell] =
     useState<MultiComboboxCell>('option');
@@ -237,11 +253,13 @@ export function useMultiComboboxInternal({
       // option itself is disabled (spec:AST-058 FR4).
       if (cell === 'action') {
         highlightOnHover(index, () => setHighlightedCell('action'));
-        return;
+        return true;
       }
-      if (!item.disabled) {
-        highlightOnHover(index, () => setHighlightedCell('option'));
+      if (item.disabled) {
+        return false;
       }
+      highlightOnHover(index, () => setHighlightedCell('option'));
+      return true;
     },
     [highlightOnHover],
   );

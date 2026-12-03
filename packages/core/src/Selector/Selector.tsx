@@ -1667,11 +1667,9 @@ export function Selector<T extends SelectorOptionType>(
       comboboxItemMouseEnter(item, index),
     [comboboxItemMouseEnter],
   );
-  // A disabled option takes no highlight, so entering it leaves the hovered
-  // option as it is.
   const hoveredOptionOf = useCallback(
-    (item: SelectorOptionData, index: number, isActive: boolean) =>
-      isActive || item.disabled === true ? null : index,
+    (_item: SelectorOptionData, index: number, isActive: boolean) =>
+      isActive ? null : index,
     [],
   );
   const {

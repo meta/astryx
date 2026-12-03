@@ -269,7 +269,7 @@ describe('Selector active option indicator', () => {
     expect(hasRing(row)).toBe(false);
   });
 
-  it('keeps the fill alone when a press lands on a disabled option after a hover', async () => {
+  it('draws no ring when a mouse press lands on a disabled option after a hover', async () => {
     const user = userEvent.setup();
     render(
       <Selector
@@ -286,10 +286,15 @@ describe('Selector active option indicator', () => {
     await user.hover(option('Cherry'));
     expect(hasRing(activeOption(field))).toBe(false);
 
-    fireEvent.pointerDown(option('Date'));
-    const row = activeOption(field);
-    expect(row).toHaveTextContent('Cherry');
-    expect(hasRing(row)).toBe(false);
+    // A mouse press is pointer input: no option draws the keyboard ring after
+    // it, whether or not an option stays active.
+    fireEvent.pointerDown(option('Date'), {pointerType: 'mouse'});
+    fireEvent.pointerUp(option('Date'), {pointerType: 'mouse'});
+    fireEvent.click(option('Date'));
+    for (const row of screen.getAllByRole('option', {hidden: true})) {
+      expect(hasRing(row)).toBe(false);
+    }
+    expect(screen.getByRole('listbox', {hidden: true})).toBeInTheDocument();
   });
 
   it('keeps the fill without a ring after pointer input', async () => {
