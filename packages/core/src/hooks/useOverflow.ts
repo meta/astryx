@@ -26,7 +26,7 @@ import {
   layoutSize,
   screenScale,
   type ScreenScaleTolerance,
-} from '../utils/hitArea';
+} from '../utils/screenScale';
 import {useDevWarning} from './useDevWarning';
 
 export interface UseOverflowOptions {

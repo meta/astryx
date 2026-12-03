@@ -17,6 +17,7 @@
 import {useCallback, useRef, useState, type RefCallback} from 'react';
 import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 import {observeContent} from '../utils/sharedMutationObserver';
+import {screenScale, type ScreenScaleTolerance} from '../utils/screenScale';
 
 export interface UseTruncationOptions {
   /**
@@ -49,25 +50,8 @@ export interface UseTruncationReturn {
   fullText: string;
 }
 
-/**
- * How far the transforms around `element` scale its box on screen, or null
- * when they rotate or skew it. Within a pixel of its layout size the box reads
- * as unscaled. A rotated or skewed box grows by two different ratios.
- */
-function boxScale(element: HTMLElement, box: DOMRect): number | null {
-  const {offsetWidth, offsetHeight} = element;
-  if (
-    offsetWidth === 0 ||
-    offsetHeight === 0 ||
-    (Math.abs(box.width - offsetWidth) <= 1 &&
-      Math.abs(box.height - offsetHeight) <= 1)
-  ) {
-    return 1;
-  }
-  const scaleX = box.width / offsetWidth;
-  const scaleY = box.height / offsetHeight;
-  return Math.abs(scaleX - scaleY) <= 0.02 * scaleY ? scaleY : null;
-}
+/** Within a pixel of its layout size a text box reads as unscaled. */
+const TEXT_SCALE_TOLERANCE: ScreenScaleTolerance = {pixels: 1, ratio: 1e-3};
 
 /**
  * Whether an element's text overflows its line clamp. Single-line text
@@ -93,13 +77,13 @@ function measureTruncation(element: HTMLElement, maxLines: number): boolean {
       // the client sizes and padding are in layout pixels. The rects of a
       // rotated or skewed box do not follow its lines, so it compares the
       // content's height with the box's.
-      const scale = boxScale(element, box);
-      if (scale !== null) {
+      const scale = screenScale(element, box, TEXT_SCALE_TOLERANCE);
+      if (Math.abs(scale.x - scale.y) <= 0.02 * scale.y) {
         const paddingBottom =
           Number.parseFloat(getComputedStyle(element).paddingBottom) || 0;
         const contentBottom =
           box.top +
-          (element.clientTop + element.clientHeight - paddingBottom) * scale;
+          (element.clientTop + element.clientHeight - paddingBottom) * scale.y;
         for (const rect of rects) {
           if (rect.height > 0 && rect.top + rect.height / 2 > contentBottom) {
             return true;
