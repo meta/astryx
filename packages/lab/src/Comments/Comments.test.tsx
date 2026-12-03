@@ -1305,7 +1305,9 @@ describe('Comments resolved and inline threads', () => {
   });
 
   it('hands focus to Mark as resolved after Reopen is picked from the more menu', async () => {
-    overflowControl.collapsed = new Set(['reopen', 'reply', 'link']);
+    // Only Reopen collapses, so the more menu empties and unmounts once Mark
+    // as resolved replaces it in the header.
+    overflowControl.collapsed = new Set(['reopen']);
     const user = userEvent.setup();
     function Host() {
       const [isResolved, setIsResolved] = useState(true);
@@ -1339,9 +1341,47 @@ describe('Comments resolved and inline threads', () => {
       await screen.findByRole('menuitem', {name: 'Reopen', hidden: true}),
     );
     await flush();
+    expect(surface.querySelector('[data-comment-more-menu]')).toBeNull();
     expect(
       within(surface).getByRole('button', {name: 'Mark as resolved'}),
     ).toHaveFocus();
+  });
+
+  it('returns focus to the more menu trigger when the menu stays after a pick', async () => {
+    overflowControl.collapsed = new Set(['reopen', 'reply', 'link']);
+    const user = userEvent.setup();
+    function Host() {
+      const [isResolved, setIsResolved] = useState(true);
+      return (
+        <Sized>
+          <Comments
+            comments={[
+              {
+                id: 'open',
+                author: OTHER,
+                body: 'Open thread',
+                createdAt: '2026-09-30T19:00:00Z',
+                isResolved,
+              },
+            ]}
+            currentUser={VIEWER}
+            onResolveThread={() => setIsResolved(true)}
+            onReopenThread={() => setIsResolved(false)}
+          />
+        </Sized>
+      );
+    }
+    render(<Host />);
+    const surface = threadSurface('open');
+    const more = surface.querySelector<HTMLElement>(
+      '[data-comment-more-menu] button',
+    );
+    await user.click(more!);
+    await user.click(
+      await screen.findByRole('menuitem', {name: 'Reopen', hidden: true}),
+    );
+    await flush();
+    expect(more).toHaveFocus();
   });
 
   it('hands focus to the more menu trigger inside a shadow root', async () => {
