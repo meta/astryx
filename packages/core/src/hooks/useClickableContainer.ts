@@ -38,6 +38,7 @@ import {isLayerSurface} from '../Layer/layerSurfacePress';
 import {isSafeUrl} from '../utils/safeUrl';
 import {cancelPress} from '../utils/pressFeedback';
 import {subscribeInput} from '../utils/inputStream';
+import {isElement} from '../utils/nodeType';
 
 /**
  * The attribute this hook sets on the container it makes clickable. A click
@@ -240,7 +241,7 @@ export function cancelNestedPress(
   if (
     container == null ||
     event.button !== 0 ||
-    !(target instanceof Element) ||
+    !isElement(target) ||
     target === event.currentTarget ||
     !belongsToControl(target, container) ||
     // The container's own action, such as the control it delegates to: a

@@ -310,3 +310,42 @@ describe('the press rule’s other edges', () => {
     ).toBe('');
   });
 });
+
+describe('in another document', () => {
+  // A same-origin iframe or a Document Picture-in-Picture window: its nodes
+  // fail this window's instanceof checks.
+  it.each(CASES)(
+    '$name turns off its press paint for a mouse press on a nested control',
+    testCase => {
+      const frame = document.createElement('iframe');
+      document.body.append(frame);
+      const frameDocument = frame.contentDocument as Document;
+      const host = frameDocument.createElement('div');
+      frameDocument.body.append(host);
+      try {
+        const view = render(testCase.render(), {container: host});
+        const nested = testCase.name.startsWith('Token')
+          ? view.getByRole('button', {name: /remove/i})
+          : view.getByRole('button', {name: 'Nested'});
+        const selector = testCase.name.startsWith('Token')
+          ? '.astryx-token'
+          : testCase.name.startsWith('TreeList')
+            ? '.astryx-tree-list-item'
+            : testCase.name.startsWith('Item')
+              ? '.astryx-item'
+              : '[data-pressable-container]';
+        const container = nested.closest<HTMLElement>(selector);
+        expect(container).not.toBeNull();
+        fireEvent.pointerDown(nested, {pointerType: 'mouse', button: 0});
+        expect(container?.style.getPropertyValue(PAINT)).toBe(
+          'var(--_nested-press-rest)',
+        );
+        fireEvent.pointerUp(nested, {pointerType: 'mouse', button: 0});
+        expect(container?.style.getPropertyValue(PAINT)).toBe('');
+        view.unmount();
+      } finally {
+        frame.remove();
+      }
+    },
+  );
+});
