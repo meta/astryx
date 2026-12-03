@@ -297,6 +297,18 @@ describe('Table Infinity thumb drags', () => {
     expect(mountedRows()).toBe(rows);
   });
 
+  it('mounts the full window for a small drag move right after a jump', () => {
+    render(<Fixture rowCount={150} />);
+    const rows = thumb('Scroll rows');
+    fireEvent.pointerDown(rows, {button: 0, pointerId: 1, clientY: 0});
+    fireEvent.pointerMove(rows, {pointerId: 1, clientY: 60});
+    frame();
+    expect(mountedRows()).toBeLessThanOrEqual(VISIBLE_ROWS + 1);
+    fireEvent.pointerMove(rows, {pointerId: 1, clientY: 61});
+    frame();
+    expect(mountedRows()).toBeGreaterThanOrEqual(FULL_ROWS_INSIDE);
+  });
+
   it('mounts the full window for a drag move that overlaps the mounted window', () => {
     render(<Fixture rowCount={60} />);
     const rows = thumb('Scroll rows');

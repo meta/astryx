@@ -52,12 +52,12 @@ function keepsWindow(
 }
 type Axis = keyof Axes<unknown>;
 
-// A held thumb rests after both. Pointer moves can come less often than frames.
-// Frames can come late on a busy page.
+// A held thumb rests after 100 ms and 3 frames without a move. Pointer moves
+// can come less often than frames, and frames can come late on a busy page.
 const DRAG_REST_MS = 100;
 const DRAG_REST_FRAMES = 3;
 
-/** What moved each axis since the last commit. */
+/** The input that moved an axis since the last commit: its held thumb, other input or none. */
 type Move = 'drag' | 'other' | null;
 
 const origin: Axes<ScrollPosition> = {
@@ -120,7 +120,10 @@ export function useTableInfinityScroll(
         isPartial.current[axis] = false;
         return readScrollWindow(geometry, target);
       }
-      if (keepsWindow(geometry, target, current)) {
+      // A drag move from a visible-only window decides by overlap, even when
+      // that window covers the viewport.
+      const isDragFromPartial = isPartial.current[axis] && move === 'drag';
+      if (!isDragFromPartial && keepsWindow(geometry, target, current)) {
         return current;
       }
       const full = readScrollWindow(geometry, target);
