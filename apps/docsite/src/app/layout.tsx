@@ -1,6 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+/**
+ * @input Page content and site-wide metadata
+ * @output Server-rendered document with root-owned optional reachability
+ * @position Docsite root; page shells own the URL-aware info banner
+ */
+
 import type {Metadata} from 'next';
+import {InternalDocsReachabilityProvider} from '../components/InternalDocsPrompt';
 import {Analytics} from '@vercel/analytics/next';
 import {SpeedInsights} from '@vercel/speed-insights/next';
 import './globals.css';
@@ -26,8 +33,7 @@ import {
 // Default social card image: the launch banner that the announcement blog post
 // uses for its cover. Reusing the same branded banner keeps the shared-link
 // preview consistent with the launch creative across the site and the post.
-const OG_IMAGE =
-  '/images/Astryx-Banner.png';
+const OG_IMAGE = '/images/Astryx-Banner.png';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -86,15 +92,23 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
           href="https://fonts.gstatic.com"
           crossOrigin="anonymous"
         />
+        {/* Playwrite US Trad: no page draws a weight of it below 400, and
+            the file for weight 400 is smaller than the file for the range.
+            The playground's preview frame adds the range
+            (playground/preview/layout.tsx). */}
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700&family=Crimson+Text:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700&family=DM+Sans:wght@400;500;600;700&family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Fustat:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Manufacturing+Consent&family=Montserrat:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=PT+Serif:wght@400;700&family=Playwrite+US+Trad:wght@100..400&family=Poppins:wght@400;500;600;700&family=Sarina&family=UnifrakturMaguntia&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700&family=Crimson+Text:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700&family=DM+Sans:wght@400;500;600;700&family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Fustat:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Manufacturing+Consent&family=Montserrat:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=PT+Serif:wght@400;700&family=Playwrite+US+Trad:wght@400&family=Poppins:wght@400;500;600;700&family=Sarina&family=UnifrakturMaguntia&display=swap"
         />
       </head>
       <body>
         <Analytics />
         <SpeedInsights />
-        <Providers>{children}</Providers>
+        <Providers>
+          <InternalDocsReachabilityProvider>
+            {children}
+          </InternalDocsReachabilityProvider>
+        </Providers>
       </body>
     </html>
   );

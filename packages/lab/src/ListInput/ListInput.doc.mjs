@@ -37,7 +37,7 @@ export const docs = {
       name: 'onChange',
       type: '(next: T[], change: ListInputChange<T>) => void',
       description:
-        'Called with the next array after an add, update, remove, or reorder action. The change argument identifies the action and affected record.',
+        'Called with the next array after an add, update, or remove action. The change argument identifies the action and affected record. Moves go to the reorderable object instead.',
       required: true,
     },
     {
@@ -65,7 +65,7 @@ export const docs = {
       name: 'itemName',
       type: 'string',
       description:
-        'Singular noun used in built-in action labels and live announcements, such as "guest" in "Add guest".',
+        'Singular noun used in built-in action labels and live announcements, such as "guest" in "Add guest". Without it, ListInput uses the translated catalog noun, "item" in English.',
     },
     {
       name: 'description',
@@ -92,11 +92,10 @@ export const docs = {
         'Returns validation status for one field. The renderer receives the complete status plus statusVariant="tooltip" and should forward both to its Astryx input so the native status affordance owns styling, description, keyboard access, and tooltip behavior without changing row height.',
     },
     {
-      name: 'isReorderable',
-      type: 'boolean',
+      name: 'reorderable',
+      type: 'Reorderable',
       description:
-        'Shows a vertical grip beside the first field of each record. The grip is a bare six-dot glyph with no button fill. It hangs in the inline-start gutter, outside the fields, so the fields and their labels never move, and it appears while the record is hovered or holds keyboard focus and stays visible on touch screens. Grip and clearance take 16px, so the grip sits inside the standard 16px container padding; give the list that much free inline-start space in a clipping or edge-to-edge container. During pointer reordering, list rows stay stationary while the source row and a free-moving duplicate that follows the pointer on both axes appear at 50% opacity as a temporary drag-only state; full opacity returns immediately on drop or cancel. Vertical pointer position determines the accent insertion line and final list placement. The controlled order commits and affected rows animate with Astryx motion tokens only on release. When the grip is focused, Arrow Up or Arrow Down immediately moves the record one position. Space or Enter starts lift mode for Arrow, Home, or End previewing; Space or Enter drops and Escape cancels. Focus and live announcements are preserved.',
-      default: 'false',
+        "Makes the records reorderable: pass the object createReorderable makes, keyed by getItemKey. Each record ends with core List's reorder handle, after Remove, as UIKit's reorder control ends an editing row, or starts with it, before its first field, when the object's handle.placement is 'start'. The handle appears while the record is hovered or holds keyboard focus and stays visible on touch screens, unless the object's handle.revealBehavior is 'always', which always shows it. At the start, a handle that shows only on hover or focus hangs before the record, taking that room from the container's padding. On a touch screen, hold the handle for a moment, then drag: the record stays in its place, dimmed, while a copy of it follows the finger and an accent line marks where it would land; the other records stay still, the list autoscrolls near its edges, and on release the records rearrange. A flick on the handle scrolls and a pinch zooms the page. A mouse drags at once the same way, and on release the records glide to their places as under a finger. Activating the handle (a tap, a click, Space or Enter) turns on reorder mode for its record: the line marks the record's place, each Arrow Up or Arrow Down moves it a place, a hint shows the moves and Done as buttons, and Escape or Done ends the mode, keeping the moves. The object's isReorderable(key) says which records move: one it rejects has no handle. Each move goes to the object's onReorder({key, to}), to being the record's index in value after the move. In a disabled or loading list the handles stay focusable but move nothing. Without it, the records keep their order.",
     },
     {
       name: 'isDisabled',
@@ -139,10 +138,46 @@ export const docs = {
         'Displays a required indicator beside the collection label and exposes the requirement to assistive technology. Mutually exclusive with isOptional.',
       default: 'false',
     },
+    {
+      name: 'containerXstyle',
+      type: 'StyleXStyles',
+      description:
+        'StyleX styles for the field container (label, list, and status together). No effect inside InputGroup (style the InputGroup instead) or in a `horizontal-labels` FormLayout. Root `xstyle`, `className`, and `style` are not accepted.',
+    },
+    {
+      name: 'containerClassName',
+      type: 'string',
+      description:
+        'Class name for the field container. Same targeting as `containerXstyle`.',
+    },
+    {
+      name: 'containerStyle',
+      type: 'CSSProperties',
+      description:
+        'Inline styles for the field container. Same targeting as `containerXstyle`.',
+    },
+    {
+      name: 'controlXstyle',
+      type: 'StyleXStyles',
+      description:
+        'StyleX styles for the role="group" element, which holds the records and the Add action. That element also takes `ref`, `id`, `aria-*`, `data-*`, and event handlers.',
+    },
+    {
+      name: 'controlClassName',
+      type: 'string',
+      description:
+        'Class name for the role="group" element. Same targeting as `controlXstyle`.',
+    },
+    {
+      name: 'controlStyle',
+      type: 'CSSProperties',
+      description:
+        'Inline styles for the role="group" element. Same targeting as `controlXstyle`.',
+    },
   ],
   usage: {
     description:
-      'ListInput edits a compact, ordered collection of records with consistent fields, built-in add and remove actions, and optional reordering. Standard Astryx controls rendered in its columns inherit the medium control size so inputs align with the Add, remove, reorder, and validation affordances; an explicit field size still takes precedence. Pointer activation measures Add before pointer-down blur or validation can change layout, then keeps it at that viewport position by adjusting available vertical scroll containers from nearest to outermost. The correction is interaction-scoped and rechecked for one animation frame without persistent scroll or resize observation. Added rows enter with tokenized translate motion; after removal, surviving rows animate into their new positions when their geometry stays stable. Motion never delays onChange, focus handoff, or the announcement, while reduced-motion preferences and unsupported browsers use an instant change. Use it for lists with fewer than seven records and up to three simple fields per record, such as guests, travelers, or tag options. Use a Table for larger collections and a card or step-based form when records need many, complex, or inconsistent fields.',
+      'ListInput edits a compact, ordered collection of records with consistent fields, built-in add and remove actions, and optional reordering. Standard Astryx controls rendered in its columns inherit the medium control size so inputs align with the Add, remove, reorder, and validation affordances; an explicit field size still takes precedence. Pointer activation measures Add before pointer-down blur or validation can change layout, then keeps it at that viewport position by adjusting available vertical scroll containers from nearest to outermost. The correction is interaction-scoped and rechecked for one animation frame without persistent scroll or resize observation. Added rows enter with tokenized translate motion; after removal, surviving rows animate into their new positions when their geometry stays stable. Motion never delays onChange, focus handoff, or the announcement, while reduced-motion preferences and unsupported browsers use an instant change. An add or a removal is announced, and moves focus, once the value you pass back applies it: the added key is in value, or the removed key is gone. Your value may order or replace the other records. Each change waits on its own record, so changes that you apply later, in any order, are each announced. A change you refuse is not announced and moves no focus. Use it for lists with fewer than seven records and up to three simple fields per record, such as guests, travelers, or tag options. Use a Table for larger collections and a card or step-based form when records need many, complex, or inconsistent fields.',
     bestPractices: [
       {
         guidance: true,
@@ -167,12 +202,12 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Let the floating pointer preview follow both axes while using vertical position alone for insertion. Keep list rows stationary and commit the controlled value once on release. Focused handles move immediately with Arrow Up or Arrow Down while preserving lift, move, drop, and cancel behavior.',
+          'Let records reorder through the handle: a drag reports one move on release, each key move in reorder mode reports one at once, and focus stays on the handle.',
       },
       {
         guidance: true,
         description:
-          'Keep collection motion informational and non-blocking. Added live rows translate into place; removed rows disappear immediately while stable-size survivors close the gap. onChange, focus, and announcements run without waiting, and reduced-motion preferences remain instant.',
+          'Keep collection motion informational and non-blocking. Added live rows translate into place; removed rows disappear immediately while stable-size survivors close the gap. Motion never delays onChange, focus, or announcements, and reduced-motion preferences remain instant.',
       },
       {
         guidance: true,
@@ -213,25 +248,31 @@ export const docs = {
         name: 'Remove action',
         required: true,
         description:
-          'Removes its record immediately, moves focus to a predictable neighboring control, and animates surviving rows into their new positions when supported. It is revealed while the record is hovered or contains keyboard focus and stays visible on touch screens; at rest it is transparent but keeps its column and its place in the tab order, so the fields never shift. In the stacked layout, it aligns beside the first field at the top of the record.',
+          'Asks onChange to remove its record and, once the value you pass back drops it, moves focus to a predictable neighboring control, and animates surviving rows into their new positions when supported. It is revealed while the record is hovered or contains keyboard focus and stays visible on touch screens; at rest it is transparent but keeps its column and its place in the tab order, so the fields never shift. In the stacked layout, it aligns beside the first field at the top of the record.',
       },
       {
         name: 'Reorder handle',
         required: false,
         description:
-          "A bare six-dot grip beside the first field of the record, with an accessible label and no hover tooltip or button fill. Its target is 8px wide and as tall as the field, with 8px of clearance to the field, which keeps it within WCAG 2.5.8 through the spacing exception; the glyph uses the primary icon color and shows the standard focus ring. It hangs in the inline-start gutter, outside the fields, so the fields and their labels keep their positions, and grip plus clearance fit the standard 16px container padding. It is revealed while the record is hovered or contains keyboard focus and stays visible on touch screens. At rest it is transparent but stays in the tab order. While a record is being reordered its grip stays visible, and a pointer drag keeps the other records' grips hidden. In the stacked layout, the grip hangs beside the first field and Remove sits on the other side of that field at the top of the record. Pointer dragging keeps the list stationary, fades both source and duplicate preview to 50%, lets the duplicate follow freely on both axes, and uses vertical position for the insertion line before committing and animating on release. A focused grip moves one position with Arrow Up or Arrow Down; Space or Enter also enables lift mode with Arrow, Home, End, drop, and Escape controls.",
+          "Core List's reorder handle, the drag icon at the end of the record after Remove, in Remove's cell, with an accessible label naming the record and its position and no hover tooltip. Where the primary pointer is coarse, its target grows to at least 44 by 44 px. It is revealed while the record is hovered or contains keyboard focus and stays visible on touch screens; at rest it is transparent but stays in the tab order. In the stacked layout it sits at the top of the record beside Remove. A finger holds it a moment, then drags; a mouse drags at once; activating it (Space or Enter) turns on reorder mode, where Arrow Up and Arrow Down move the record a place and Escape ends the mode.",
+      },
+      {
+        name: 'Reorder-mode hint',
+        required: false,
+        description:
+          "While a record is in reorder mode, core List's hint anchored to its handle shows the moves and Done as buttons, so taps alone can reorder. Each does what its key does and leaves the focus on the handle.",
       },
       {
         name: 'Empty state',
         required: false,
         description:
-          'When no records exist, a centered compact EmptyState names the empty collection and directs users to the Add action.',
+          'When no records exist, a centered compact EmptyState says that no record is added yet, above the Add action that adds the first one.',
       },
       {
         name: 'Add action',
         required: true,
         description:
-          'Fills the record-fields width, uses the inherited medium control size shared by ListInput fields and actions, and immediately appends a new record created by createItem unless maxItems has been reached. On pointer activation, available vertical scroll containers offset the inserted height from nearest to outermost so the action remains under the pointer; keyboard activation keeps the normal focus behavior, and newly focused field visibility always wins. The live row uses tokenized translate entrance motion when supported, and focus moves to its first field without waiting for the animation.',
+          'Fills the record-fields width, uses the inherited medium control size shared by ListInput fields and actions, and asks onChange to append a new record created by createItem unless maxItems has been reached. On pointer activation, available vertical scroll containers offset the inserted height from nearest to outermost so the action remains under the pointer; keyboard activation keeps the normal focus behavior, and newly focused field visibility always wins. The live row uses tokenized translate entrance motion when supported, and focus moves to its first field once the value you pass back holds it, without waiting for the animation.',
       },
       {
         name: 'Validation messages',
@@ -252,7 +293,8 @@ export const docs = {
   examples: [
     {
       label: 'Tag options',
-      code: `import {Selector} from '@astryxdesign/core/Selector';
+      code: `import {createReorderable} from '@astryxdesign/core';
+import {Selector} from '@astryxdesign/core/Selector';
 import {proportional} from '@astryxdesign/core/Table';
 import {TextInput} from '@astryxdesign/core/TextInput';
 
@@ -294,6 +336,19 @@ const columns = [
   },
 ] satisfies ListInputColumn<TagOption>[];
 
+// Each move lands where ListInput reports it: the record's key and index.
+const reorderable = useMemo(
+  () =>
+    createReorderable({
+      onReorder: ({key, to}) =>
+        setTags(tags => {
+          const rest = tags.filter(tag => tag.id !== key);
+          return [...rest.slice(0, to), ...tags.filter(tag => tag.id === key), ...rest.slice(to)];
+        }),
+    }),
+  [],
+);
+
 <ListInput
   label="Tag options"
   itemName="tag"
@@ -302,7 +357,7 @@ const columns = [
   getItemKey={tag => tag.id}
   createItem={() => ({id: crypto.randomUUID(), color: 'blue', label: ''})}
   columns={columns}
-  isReorderable
+  reorderable={reorderable}
   status={
     tags.length < 5
       ? {type: 'error', message: 'Add at least five tag options.'}
@@ -317,7 +372,8 @@ const columns = [
     },
     {
       label: 'Controlled guest list',
-      code: `import {proportional} from '@astryxdesign/core/Table';
+      code: `import {createReorderable} from '@astryxdesign/core';
+import {proportional} from '@astryxdesign/core/Table';
 
 type Guest = {id: string; name: string; email: string};
 
@@ -359,6 +415,19 @@ const columns = [
   },
 ] satisfies ListInputColumn<Guest>[];
 
+// Each move lands where ListInput reports it: the record's key and index.
+const reorderable = useMemo(
+  () =>
+    createReorderable({
+      onReorder: ({key, to}) =>
+        setGuests(guests => {
+          const rest = guests.filter(guest => guest.id !== key);
+          return [...rest.slice(0, to), ...guests.filter(guest => guest.id === key), ...rest.slice(to)];
+        }),
+    }),
+  [],
+);
+
 <ListInput
   label="Guests"
   itemName="guest"
@@ -367,7 +436,7 @@ const columns = [
   getItemKey={guest => guest.id}
   createItem={() => ({id: crypto.randomUUID(), name: '', email: ''})}
   columns={columns}
-  isReorderable
+  reorderable={reorderable}
   maxItems={6}
   getFieldStatus={(guest, key) =>
     key === 'email' && guest.email === ''
@@ -571,7 +640,7 @@ export const docsDense = {
   propDescriptions: {
     label: 'Collection label and accessible name.',
     value: 'Controlled ordered records.',
-    onChange: 'Emits next records plus add/update/remove/reorder metadata.',
+    onChange: 'Emits next records plus add/update/remove metadata.',
     getItemKey: 'Required stable unique record identity.',
     createItem: 'Creates a new keyed record for Add.',
     columns:
@@ -582,8 +651,8 @@ export const docsDense = {
     getItemStatus: 'Per-record InputStatus resolver.',
     getFieldStatus:
       'Per-field resolver; complete status plus tooltip variant are forwarded to the rendered input.',
-    isReorderable:
-      'Adds a bare six-dot grip that hangs in the inline-start gutter beside the first field (fields never move; grip plus clearance take 16px, inside standard container padding), revealed on record hover or focus and always shown on touch, without a tooltip. During the temporary drag state, source and free-moving preview use 50% opacity while the list stays stationary; full opacity returns on drop/cancel and tokenized motion animates the committed order. Vertical position controls insertion. Focused Arrow Up/Down moves immediately, and keyboard lift/move/drop/cancel is also supported.',
+    reorderable:
+      "createReorderable object keyed by getItemKey: core List's reorder handle at each record's end (after Remove), revealed on hover/focus, shown on touch: hold then drag (touch), drag (mouse), activate for reorder mode then arrows (keys), with a hint showing the moves and Done; the record dims while a copy follows and a line marks the drop, the other records stay still; each move goes to the object's onReorder({key, to}); its isReorderable keeps a record in place; handles stay focusable but inert while disabled or loading.",
     isDisabled: 'Disables collection, actions, and rendered inputs.',
     isLoading: 'Marks busy and prevents changes.',
     maxItems: 'Makes Add unavailable at the limit.',
@@ -591,10 +660,18 @@ export const docsDense = {
     isOptional: 'Shows Optional; exclusive with isRequired.',
     isRequired:
       'Shows Required + accessible requirement; exclusive with isOptional.',
+    containerXstyle:
+      'StyleX styles for the Field box; no root xstyle/className/style',
+    containerClassName: 'class name for the Field box',
+    containerStyle: 'inline styles for the Field box',
+    controlXstyle:
+      'StyleX styles for the role="group" element; ref, id, aria-*, data-*, and handlers reach it too',
+    controlClassName: 'class name for the role="group" element',
+    controlStyle: 'inline styles for the role="group" element',
   },
   usage: {
     description:
-      'Use for compact ordered records: fewer than 7 items and up to 3 simple consistent fields. Add/remove motion does not delay onChange or focus and becomes instant under reduced motion. Use Table or a dedicated flow for larger or complex data.',
+      'Use for compact ordered records: fewer than 7 items and up to 3 simple consistent fields. Add/remove motion does not delay onChange or focus and becomes instant under reduced motion. An add/remove is announced and moves focus once value applies it (added key present, removed key gone), each on its own record; a refused change announces nothing. Use Table or a dedicated flow for larger or complex data.',
     bestPractices: [
       {
         guidance: true,
@@ -607,7 +684,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Follow pointer X and Y in the floating preview, use Y for insertion, and commit once on release; focused Arrow Up/Down moves immediately, with lift mode available for extended keyboard control.',
+          'Reorder through the handle; one onReorder call per drop or key move, and no onChange; focus stays on the handle.',
       },
       {
         guidance: true,

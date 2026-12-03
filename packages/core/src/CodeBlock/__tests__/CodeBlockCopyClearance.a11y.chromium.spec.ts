@@ -9,7 +9,12 @@
  *   stays readable (Code Body, Copy Button design relationships)
  */
 
-import {expect, test, type Locator, type Page} from '@playwright/test';
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+} from '@astryxdesign/a11y-spec/playwright';
 import {
   DEFAULT_STORYBOOK_DIR,
   serveStorybook,
@@ -39,9 +44,24 @@ async function mount(
   );
   await expect(copyButton(page)).toBeVisible();
   if (Object.keys(args).length > 0) {
+    // Measure only the story as these args render it. Storybook emits
+    // `storyRendered` for the story's own first render too, shortly after it
+    // is visible, so the update waits for that render to finish first; the
+    // `storyRendered` it then waits for is the re-render with the args, and a
+    // re-render that never comes fails here instead of being measured. Each
+    // arg the cases pass is also checked in the page, so a slow runner can
+    // never measure the default story in its place.
+    await page.waitForFunction(
+      () =>
+        (
+          window as unknown as {
+            __STORYBOOK_PREVIEW__?: {currentRender?: {phase?: string}};
+          }
+        ).__STORYBOOK_PREVIEW__?.currentRender?.phase === 'finished',
+    );
     await page.evaluate(
       async ({storyId, updatedArgs}) =>
-        new Promise<void>(resolve => {
+        new Promise<void>((resolve, reject) => {
           const channel = (
             window as unknown as {
               __STORYBOOK_ADDONS_CHANNEL__: {
@@ -50,12 +70,32 @@ async function mount(
               };
             }
           ).__STORYBOOK_ADDONS_CHANNEL__;
-          channel.once('storyRendered', () => resolve());
+          const timer = setTimeout(
+            () =>
+              reject(new Error('the story did not re-render with its args')),
+            20_000,
+          );
+          channel.once('storyRendered', () => {
+            clearTimeout(timer);
+            resolve();
+          });
           channel.emit('updateStoryArgs', {storyId, updatedArgs});
-          setTimeout(resolve, 1500);
         }),
       {storyId: STORY, updatedArgs: args},
     );
+    if (typeof args.code === 'string') {
+      await expect(
+        page.locator('pre.astryx-code-block [data-line]'),
+      ).toHaveCount(args.code.split('\n').length);
+    }
+    if (typeof args.title === 'string') {
+      await expect(page.getByText(args.title, {exact: true})).toBeVisible();
+    }
+    if (args.isWrapped === true) {
+      await expect(
+        page.locator('pre.astryx-code-block [data-line="1"]'),
+      ).toHaveCSS('white-space', 'pre-wrap');
+    }
   }
 }
 
@@ -164,6 +204,29 @@ test('with a header, Copy sits in the header and the code keeps its full width',
   // Only the root's own border separates the viewport from the root's edges.
   expect(Math.abs(root.width - viewport.width)).toBeLessThanOrEqual(2);
   expect(await overlap(page, 'Code')).toBe(0);
+});
+
+test('a long title wraps before the header controls and never runs under Copy', async ({
+  page,
+}) => {
+  await mount(page, {
+    title: 'authentication-middleware.handler.test.ts',
+    width: '200px',
+  });
+  const reachesCopy = await page.evaluate(() => {
+    const title = document.querySelector('.astryx-code-block-title');
+    const copy = document.querySelector('[aria-label="Copy code"]');
+    if (!title || !copy) {
+      throw new Error('missing the title or Copy');
+    }
+    const button = copy.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(title);
+    return Array.from(range.getClientRects()).some(
+      rect => rect.right > button.left + 0.5,
+    );
+  });
+  expect(reachesCopy).toBe(false);
 });
 
 async function centres(page: Page) {

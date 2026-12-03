@@ -27,6 +27,18 @@ import {hydrateRoot} from 'react-dom/client';
 import {renderToString} from 'react-dom/server';
 import {BottomSheet} from './BottomSheet';
 import {BottomSheetSwitcher} from './BottomSheetSwitcher';
+import {
+  isScrollLockActive,
+  subscribeScrollLock,
+} from '../hooks/rootScrollStyles';
+
+// A press that starts and ends on the scrim: the browser targets the dialog
+// element with the pointer events and with the click.
+function pressScrim(dialog: HTMLElement) {
+  fireEvent.pointerDown(dialog);
+  fireEvent.pointerUp(dialog);
+  fireEvent.click(dialog);
+}
 
 // jsdom implements no <dialog> presentation. The stubs record which open
 // dialogs are modal, standing in for the `:modal` pseudo-class jsdom cannot
@@ -91,6 +103,24 @@ function Flow() {
           <button type="button" onClick={() => setActiveSheet('details')}>
             Back
           </button>
+        </BottomSheet>
+      </BottomSheetSwitcher>
+    </>
+  );
+}
+
+function AutoFocusStepFlow() {
+  const [activeSheet, setActiveSheet] = useState<string | null>(null);
+  return (
+    <>
+      <button type="button" onClick={() => setActiveSheet('search')}>
+        Start search
+      </button>
+      <BottomSheetSwitcher
+        activeSheet={activeSheet}
+        onActiveSheetChange={setActiveSheet}>
+        <BottomSheet sheetId="search" label="Search" data-testid="search-sheet">
+          {activeSheet === 'search' && <input aria-label="Query" autoFocus />}
         </BottomSheet>
       </BottomSheetSwitcher>
     </>
@@ -346,11 +376,18 @@ function openDialogs(): HTMLDialogElement[] {
 
 /**
  * Whether the shared page-scroll lock (useScrollLock, as Dialog uses) is
- * engaged: it pins <body>. The browser spec measures the lock's effect on
- * scrolling; this reads its pin.
+ * engaged. The browser spec measures the lock's effect on scrolling; this
+ * reads its state.
  */
 function isScrollLockEngaged(): boolean {
-  return document.body.style.position === 'fixed';
+  return isScrollLockActive();
+}
+
+/** Records every change of the shared lock's state until `stop` runs. */
+function recordScrollLock(): {changes: boolean[]; stop: () => void} {
+  const changes: boolean[] = [];
+  const stop = subscribeScrollLock(() => changes.push(isScrollLockActive()));
+  return {changes, stop};
 }
 
 /** A two-step flow whose second step opens a Core Dialog above itself. */
@@ -484,6 +521,30 @@ function mockSheetTop(sheet: HTMLElement, top: number) {
   }
 }
 
+// A fast downward drag on a handle: two moves, 16 ms apart on the events'
+// own timestamps, so it releases at 3,750 px/s.
+let flickTime = 0;
+
+function flick(handle: HTMLElement) {
+  for (const [type, y] of [
+    ['pointerdown', 0],
+    ['pointermove', 60],
+    ['pointermove', 120],
+    ['pointerup', 120],
+  ] as const) {
+    flickTime += 16;
+    const event = new Event(type, {bubbles: true, cancelable: true});
+    Object.defineProperties(event, {
+      button: {value: 0},
+      clientY: {value: y},
+      isPrimary: {value: true},
+      pointerId: {value: 1},
+      timeStamp: {value: flickTime},
+    });
+    fireEvent(handle, event);
+  }
+}
+
 describe('BottomSheetSwitcher', () => {
   it('opens only the sheet selected by activeSheet', () => {
     render(<Flow />);
@@ -551,6 +612,8 @@ describe('BottomSheetSwitcher', () => {
     expect(dialog).toHaveClass('consumer-switcher');
     expect(dialog).toHaveStyle({insetInlineStart: '12px'});
 
+    fireEvent.pointerDown(dialog);
+    fireEvent.pointerUp(dialog);
     fireEvent.click(dialog);
     expect(onClick).toHaveBeenCalledTimes(1);
     expect(onActiveSheetChange).toHaveBeenCalledWith(null);
@@ -827,6 +890,8 @@ describe('BottomSheetSwitcher', () => {
     fireEvent.click(screen.getByRole('button', {name: 'Start flow'}));
     const activeDialog = getActiveDialog();
 
+    fireEvent.pointerDown(activeDialog);
+    fireEvent.pointerUp(activeDialog);
     fireEvent.click(activeDialog);
 
     const outgoingSheet = getSheetLayer('details-sheet');
@@ -840,6 +905,38 @@ describe('BottomSheetSwitcher', () => {
 
     expect(activeDialog).not.toHaveAttribute('open');
     expect(isScrollLockEngaged()).toBe(false);
+  });
+
+  it("stays open on a press that starts inside and ends on the active sheet's scrim (family:overlay-dismissal FR10)", () => {
+    render(<Flow />);
+    fireEvent.click(screen.getByRole('button', {name: 'Start flow'}));
+    const activeDialog = getActiveDialog();
+    const panel = getSheetPanel(activeDialog);
+
+    fireEvent.pointerDown(panel);
+    fireEvent.pointerUp(activeDialog);
+    fireEvent.click(activeDialog);
+
+    const sheet = getSheetLayer('details-sheet');
+    expect(sheet).not.toHaveAttribute('hidden');
+    expect(sheet).not.toHaveAttribute('inert');
+    expect(activeDialog).toHaveAttribute('open');
+  });
+
+  it('stays open on a press that starts on the scrim and ends inside the sheet (family:overlay-dismissal FR10)', () => {
+    render(<Flow />);
+    fireEvent.click(screen.getByRole('button', {name: 'Start flow'}));
+    const activeDialog = getActiveDialog();
+    const panel = getSheetPanel(activeDialog);
+
+    fireEvent.pointerDown(activeDialog);
+    fireEvent.pointerUp(panel);
+    fireEvent.click(activeDialog);
+
+    const sheet = getSheetLayer('details-sheet');
+    expect(sheet).not.toHaveAttribute('hidden');
+    expect(sheet).not.toHaveAttribute('inert');
+    expect(activeDialog).toHaveAttribute('open');
   });
 
   it('releases the modal layer when the closing sheet unmounts immediately', () => {
@@ -967,15 +1064,10 @@ describe('BottomSheetSwitcher', () => {
       throw new Error('sheet handle not found');
     }
 
+    fireEvent.pointerDown(dialog);
+    fireEvent.pointerUp(dialog);
     fireEvent.click(dialog);
-    fireEvent.pointerDown(handle, {
-      pointerId: 1,
-      clientY: 0,
-      button: 0,
-      isPrimary: true,
-    });
-    fireEvent.pointerMove(handle, {pointerId: 1, clientY: 120});
-    fireEvent.pointerUp(handle, {pointerId: 1, clientY: 120});
+    flick(handle);
 
     expect(onActiveSheetChange).not.toHaveBeenCalled();
     expect(dialog).toHaveStyle({'--_sheet-scrim-opacity': '1'});
@@ -1035,17 +1127,12 @@ describe('BottomSheetSwitcher', () => {
       throw new Error('sheet handle not found');
     }
 
+    fireEvent.pointerDown(dialog);
+    fireEvent.pointerUp(dialog);
     fireEvent.click(dialog);
     fireEvent.keyDown(dialog, {key: 'Escape'});
     fireEvent(dialog, new Event('cancel', {cancelable: true}));
-    fireEvent.pointerDown(handle, {
-      pointerId: 1,
-      clientY: 0,
-      button: 0,
-      isPrimary: true,
-    });
-    fireEvent.pointerMove(handle, {pointerId: 1, clientY: 120});
-    fireEvent.pointerUp(handle, {pointerId: 1, clientY: 120});
+    flick(handle);
 
     expect(onActiveSheetChange).not.toHaveBeenCalled();
     expect(dialog).toHaveStyle({'--_sheet-scrim-opacity': '1'});
@@ -1252,6 +1339,18 @@ describe('BottomSheetSwitcher', () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it('returns focus to the opener when a step mounts an autoFocus field as the flow opens', () => {
+    render(<AutoFocusStepFlow />);
+    const opener = screen.getByRole('button', {name: 'Start search'});
+    opener.focus();
+    fireEvent.click(opener);
+
+    fireEvent.keyDown(getActiveDialog(), {key: 'Escape'});
+    finishSheetTransition(getSheetLayer('search-sheet'), 'transform');
+
+    expect(document.activeElement).toBe(opener);
+  });
+
   it('captures a new focus trigger after switching through non-modal mode', () => {
     render(<ModeSwitchFlow />);
     const firstOpener = screen.getByRole('button', {name: 'Open first modal'});
@@ -1335,18 +1434,15 @@ describe('BottomSheetSwitcher', () => {
     });
 
     it('holds one page scroll lock for the whole flow: engaged continuously through a handoff, released once after the exit', () => {
-      // The shared lock restores the saved offset with window.scrollTo on its
-      // last release, so the call count is the release count: a flow that
-      // released and re-acquired between steps would scroll the page back
-      // mid-handoff.
-      vi.spyOn(window, 'scrollY', 'get').mockReturnValue(300);
+      // Every change of the shared lock is recorded: a flow that released and
+      // re-acquired between steps would add a pair of changes mid-handoff.
+      const lock = recordScrollLock();
       render(<Flow />);
       expect(isScrollLockEngaged()).toBe(false);
 
       fireEvent.click(screen.getByRole('button', {name: 'Start flow'}));
       expect(isScrollLockEngaged()).toBe(true);
-      expect(document.body.style.top).toBe('-300px');
-      expect(window.scrollTo).not.toHaveBeenCalled();
+      expect(lock.changes).toEqual([true]);
 
       fireEvent.click(screen.getByRole('button', {name: 'Continue'}));
       // Two modal sheet dialogs are open: still the one lock.
@@ -1372,40 +1468,39 @@ describe('BottomSheetSwitcher', () => {
       expect(window.scrollTo).not.toHaveBeenCalled();
       finishSheetTransition(getSheetLayer('details-sheet'), 'transform');
       expect(isScrollLockEngaged()).toBe(false);
-      expect(document.body.style.top).toBe('');
-      expect(window.scrollTo).toHaveBeenCalledTimes(1);
-      expect(window.scrollTo).toHaveBeenCalledWith(0, 300);
+      expect(lock.changes).toEqual([true, false]);
+      // The lock never moves the page.
+      expect(window.scrollTo).not.toHaveBeenCalled();
+      lock.stop();
     });
 
     it('keeps the lock through a StrictMode replay of a flow mounted open, and releases it when the flow unmounts while presented', () => {
-      vi.spyOn(window, 'scrollY', 'get').mockReturnValue(120);
+      const lock = recordScrollLock();
       const mounted = render(
         <StrictMode>
           <HostFlow initialSheet="details" />
         </StrictMode>,
       );
       // StrictMode runs the lock's effect, its cleanup, and the effect again
-      // in one commit: the pin must stand afterwards, and the one real
-      // release has not happened.
+      // in one commit: the lock must stand afterwards.
       expect(isScrollLockEngaged()).toBe(true);
-      expect(document.body.style.top).toBe('-120px');
-      expect(window.scrollTo).toHaveBeenCalledTimes(1);
-      vi.mocked(window.scrollTo).mockClear();
+      expect(lock.changes).toEqual([true, false, true]);
 
       fireEvent.click(screen.getByRole('button', {name: 'Continue'}));
       expect(openDialogs()).toHaveLength(2);
       expect(isScrollLockEngaged()).toBe(true);
-      expect(window.scrollTo).not.toHaveBeenCalled();
+      expect(lock.changes).toEqual([true, false, true]);
 
       // Unmounted while presented, two dialogs open: one release.
       mounted.unmount();
       expect(isScrollLockEngaged()).toBe(false);
-      expect(document.body.style.top).toBe('');
-      expect(window.scrollTo).toHaveBeenCalledTimes(1);
-      expect(window.scrollTo).toHaveBeenCalledWith(0, 120);
+      expect(lock.changes).toEqual([true, false, true, false]);
+      expect(window.scrollTo).not.toHaveBeenCalled();
+      lock.stop();
     });
 
     it('keeps the lock engaged under a Core Dialog opened from a step, and the Dialog paints above the step', () => {
+      const lock = recordScrollLock();
       render(<DialogInStepFlow />);
       fireEvent.click(screen.getByRole('button', {name: 'Start flow'}));
       fireEvent.click(screen.getByRole('button', {name: 'Continue'}));
@@ -1438,7 +1533,9 @@ describe('BottomSheetSwitcher', () => {
       fireEvent.click(screen.getByRole('button', {name: 'Done'}));
       finishSheetTransition(getSheetLayer('confirm-sheet'), 'transform');
       expect(isScrollLockEngaged()).toBe(false);
-      expect(window.scrollTo).toHaveBeenCalledTimes(1);
+      // One engagement for the whole flow, Dialog included.
+      expect(lock.changes).toEqual([true, false]);
+      lock.stop();
     });
 
     it("resolves the switcher ref to the host sheet's dialog and never to null while a sheet is mounted, from the first commit on", () => {
@@ -1562,10 +1659,11 @@ describe('BottomSheetSwitcher', () => {
       expect(withId()).toEqual([dialogs[1]]);
     });
 
-    it("renders the switcher id and data-testid once, on the active sheet's dialog, in the server markup of a flow that mounts open", () => {
-      // The active sheet is known from props, so the host needs no commit:
-      // server markup carries both attributes on that sheet's dialog, once.
-      const markup = renderToString(
+    it('renders a flow that mounts open closed in server markup, then opens its active sheet, with the switcher id once, after hydration (component:BottomSheet FR17)', () => {
+      // Nothing can enter a native host before hydration, so a flow with an
+      // active sheet renders as a closed one on the server: no dialog open,
+      // none claiming aria-modal, the id on no element.
+      const flow = (
         <BottomSheetSwitcher
           id="checkout"
           data-testid="checkout-flow"
@@ -1577,18 +1675,40 @@ describe('BottomSheetSwitcher', () => {
           <BottomSheet sheetId="confirm" label="Confirm">
             Content
           </BottomSheet>
-        </BottomSheetSwitcher>,
+        </BottomSheetSwitcher>
       );
+      const markup = renderToString(flow);
       const dialogs = markup.match(/<dialog\b[^>]*>/g) ?? [];
       expect(dialogs).toHaveLength(2);
-      expect(markup.match(/id="checkout"/g)).toHaveLength(1);
-      expect(markup.match(/data-testid="checkout-flow"/g)).toHaveLength(1);
-      const host = dialogs.find(tag => tag.includes('id="checkout"'));
-      expect(host).toContain('aria-label="Confirm"');
-      expect(host).toContain('data-testid="checkout-flow"');
+      expect(markup).not.toMatch(/<dialog[^>]*\sopen/);
+      expect(markup).not.toContain('aria-modal');
+      expect(markup.match(/id="checkout"/g) ?? []).toHaveLength(0);
+
+      // Hydrating opens the active sheet in the render after it, with the
+      // id and data-testid on its dialog, once.
+      const container = document.createElement('div');
+      container.innerHTML = markup;
+      document.body.appendChild(container);
+      let root!: ReturnType<typeof hydrateRoot>;
+      act(() => {
+        root = hydrateRoot(container, flow);
+      });
+      const withId = container.querySelectorAll('[id="checkout"]');
+      expect(withId).toHaveLength(1);
+      expect(withId[0]).toHaveAttribute('aria-label', 'Confirm');
+      expect(withId[0]).toHaveAttribute('data-testid', 'checkout-flow');
+      expect(withId[0]).toHaveAttribute('aria-modal', 'true');
+      // Present on page load, the active sheet opens where it rests
+      // (spec:AST-013 FR13).
       expect(
-        dialogs.find(tag => tag.includes('aria-label="Details"')),
-      ).not.toContain('id=');
+        getComputedStyle(
+          withId[0].querySelector('.astryx-bottom-sheet') as HTMLElement,
+        ).transitionDuration,
+      ).toBe('.01s');
+      // The open flow holds the sheet stack and the page's scroll lock; leave
+      // nothing behind for the next test.
+      act(() => root.unmount());
+      container.remove();
     });
 
     it('renders every sheet dialog closed in server markup, with the switcher id on no element until the first commit', () => {
@@ -1912,7 +2032,7 @@ describe('BottomSheetSwitcher', () => {
       fireEvent.keyDown(confirmDialog, {key: 'Escape'});
       const cancel = new Event('cancel', {cancelable: true});
       confirmDialog.dispatchEvent(cancel);
-      fireEvent.click(confirmDialog);
+      pressScrim(confirmDialog);
 
       // Always prevented: the browser never closes a controlled dialog.
       expect(cancel.defaultPrevented).toBe(true);
@@ -1948,13 +2068,15 @@ describe('BottomSheetSwitcher', () => {
       expect(onActiveSheetChange).toHaveBeenNthCalledWith(1, null);
 
       // A `::backdrop` click targets the dialog element itself.
+      fireEvent.pointerDown(activeDialog);
+      fireEvent.pointerUp(activeDialog);
       fireEvent.click(activeDialog);
       expect(onActiveSheetChange).toHaveBeenNthCalledWith(2, null);
 
       // A click that is not on a backdrop, or on a dialog other than the
       // host's, dismisses nothing.
       fireEvent.click(screen.getByRole('button', {name: 'Inside'}));
-      fireEvent.click(getSheetDialog('a'));
+      pressScrim(getSheetDialog('a'));
       expect(onActiveSheetChange).toHaveBeenCalledTimes(2);
 
       // The composed cancel handler is on every sheet dialog, not the host
@@ -2007,4 +2129,108 @@ describe('BottomSheetSwitcher', () => {
       expect(openDialogs()).toEqual([getSheetDialog('details-sheet')]);
     });
   });
+});
+
+describe('focus return when a flow closes without its scrim or unmounts', () => {
+  function NonModalFlow() {
+    const [step, setStep] = useState<string | null>(null);
+    return (
+      <>
+        <button type="button" onClick={() => setStep('filters')}>
+          Filters
+        </button>
+        <BottomSheetSwitcher
+          activeSheet={step}
+          onActiveSheetChange={setStep}
+          hasScrim={false}>
+          <BottomSheet
+            sheetId="filters"
+            label="Filters"
+            data-testid="filters-sheet">
+            <button type="button" onClick={() => setStep(null)}>
+              Done
+            </button>
+          </BottomSheet>
+        </BottomSheetSwitcher>
+      </>
+    );
+  }
+
+  it('returns focus to the opener when a flow without the scrim closes with focus inside', () => {
+    render(<NonModalFlow />);
+    const opener = screen.getByRole('button', {name: 'Filters'});
+    act(() => opener.focus());
+    fireEvent.click(opener);
+    const done = screen.getByRole('button', {name: 'Done'});
+    act(() => done.focus());
+    fireEvent.click(done);
+    finishSheetTransition(getSheetLayer('filters-sheet'), 'transform');
+    expect(opener).toHaveFocus();
+  });
+
+  it('leaves focus where it is when a flow without the scrim closes with focus outside', () => {
+    render(
+      <>
+        <NonModalFlow />
+        <button type="button">Elsewhere</button>
+      </>,
+    );
+    const opener = screen.getByRole('button', {name: 'Filters'});
+    act(() => opener.focus());
+    fireEvent.click(opener);
+    const elsewhere = screen.getByRole('button', {name: 'Elsewhere'});
+    act(() => elsewhere.focus());
+    fireEvent.click(screen.getByRole('button', {name: 'Done', hidden: true}));
+    finishSheetTransition(getSheetLayer('filters-sheet'), 'transform');
+    expect(elsewhere).toHaveFocus();
+  });
+
+  function MountedFlow({hasScrim}: {hasScrim: boolean}) {
+    const [step, setStep] = useState<string | null>(null);
+    return (
+      <>
+        <button type="button" onClick={() => setStep('filters')}>
+          Filters
+        </button>
+        <button type="button" onClick={() => setStep(null)}>
+          Close filters
+        </button>
+        {step !== null && (
+          <BottomSheetSwitcher
+            activeSheet={step}
+            onActiveSheetChange={setStep}
+            hasScrim={hasScrim}>
+            <BottomSheet sheetId="filters" label="Filters">
+              <button type="button">Inside</button>
+            </BottomSheet>
+          </BottomSheetSwitcher>
+        )}
+      </>
+    );
+  }
+
+  it.each([
+    ['with the scrim', true],
+    ['without the scrim', false],
+  ])(
+    'returns focus to the opener when the switcher unmounts while a sheet is open, %s',
+    async (_name, hasScrim) => {
+      render(<MountedFlow hasScrim={hasScrim} />);
+      const opener = screen.getByRole('button', {name: 'Filters'});
+      act(() => opener.focus());
+      fireEvent.click(opener);
+      act(() =>
+        screen.getByRole('button', {name: 'Inside', hidden: true}).focus(),
+      );
+      // The page behind a modal sheet is inert, so the close comes from code.
+      act(() => {
+        screen
+          .getByRole('button', {name: 'Close filters', hidden: true})
+          .click();
+      });
+      // The repair runs once the commit has finished.
+      await act(async () => {});
+      expect(opener).toHaveFocus();
+    },
+  );
 });

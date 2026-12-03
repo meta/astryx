@@ -12,7 +12,12 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import {expect, test, type Locator, type Page} from '@playwright/test';
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+} from '@astryxdesign/a11y-spec/playwright';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
@@ -274,7 +279,20 @@ for (const item of cases) {
       await expect(flyout).toBeVisible();
       await page.mouse.down();
     } else if (item.interaction === 'disabled-hover') {
-      await row(menu, 'Archive').hover();
+      // The disabled trigger is inert: a click, Enter, Space and the open key
+      // leave it collapsed (the `rowStates` check) and pick nothing (the
+      // `counters` check).
+      const archive = row(menu, 'Archive');
+      const box = await archive.boundingBox();
+      if (box == null) {
+        throw new Error('the disabled row has no box');
+      }
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await archive.focus();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press(' ');
+      await page.keyboard.press(openKey);
+      await archive.hover();
       await page.waitForTimeout(600);
     } else if (item.interaction === 'drill-in') {
       await subject.click();
@@ -441,10 +459,29 @@ for (const item of cases) {
               };
             });
         };
-        const menus = Array.from(
-          document.querySelectorAll<HTMLElement>('[role="menu"]'),
-        ).filter(node => node.getClientRects().length > 0);
-        const rootMenu = menus[0] ?? null;
+        // The root's box is the element the trigger controls. While a view
+        // shows in place of its rows, that box is no menu (role="none").
+        const trigger = document.querySelector<HTMLElement>(
+          '[data-testid="dropdown-menu-submenu-audit"] [aria-haspopup][aria-controls]',
+        );
+        const controlled = document.getElementById(
+          trigger?.getAttribute('aria-controls') ?? '',
+        );
+        const rootBox =
+          controlled === null ||
+          controlled.matches('[role="menu"], [role="none"]')
+            ? controlled
+            : controlled.querySelector<HTMLElement>(
+                '[role="menu"], [role="none"]',
+              );
+        // A view with a header or footer shows beside the root, which steps
+        // aside; the first shown menu stands in for it then.
+        const rootMenu =
+          rootBox !== null && rootBox.getClientRects().length > 0
+            ? rootBox
+            : (Array.from(
+                document.querySelectorAll<HTMLElement>('[role="menu"]'),
+              ).find(node => node.getClientRects().length > 0) ?? null);
         const subject =
           rootMenu === null
             ? null
@@ -487,6 +524,7 @@ for (const item of cases) {
             rootMenu === null
               ? null
               : {
+                  role: rootMenu.getAttribute('role'),
                   box: boxOf(rootMenu),
                   backdrop: hex(backdrop(rootMenu)),
                   rows: describeRows(rootMenu),
@@ -581,7 +619,8 @@ for (const item of cases) {
         item.interaction !== 'drill-in' ||
         (observed.flyout?.rows[0]?.name.startsWith('Back to Actions') ===
           true &&
-          rows.length === 0),
+          rows.length === 0 &&
+          observed.rootMenu?.role === 'none'),
       flyoutSide:
         !opensSideways ||
         (subjectBox !== undefined &&
@@ -602,7 +641,8 @@ for (const item of cases) {
         item.interaction === 'select' ||
         item.interaction === 'drill-in' ||
         (findRow('Archive')?.disabled === 'true' &&
-          findRow('Archive')?.tabIndex === null &&
+          findRow('Archive')?.tabIndex === '-1' &&
+          findRow('Archive')?.expanded === 'false' &&
           findRow('Export')?.spinnerHidden === true &&
           findRow('Share')?.haspopup === 'menu'),
       indicatorMirror:

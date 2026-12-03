@@ -3,15 +3,25 @@
 /**
  * @file ListInput.test.tsx
  * @input Uses Vitest, Testing Library, and the controlled ListInput API
- * @output Behavioral coverage for list editing, pointer-stable adding, tokenized mutation motion, validation, focus, the hover-revealed reorder grip that hangs beside the first field, and free-floating stationary-list reordering
+ * @output Behavioral coverage for list editing, pointer-stable adding,
+ *   tokenized mutation motion, validation, focus, and reordering. Reordering
+ *   goes through core List's reorder handle at each record's end, with keys
+ *   here. The handle is the one element it adds to a record, and it comes
+ *   with the owner's object. The a11y Chromium specs cover it in a real
+ *   browser
  * @position Lab tests; validates ListInput.tsx
  *
  * SYNC: When ListInput.tsx behavior changes, update these tests.
  */
 
+import {readFileSync} from 'node:fs';
+import path from 'node:path';
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {useState} from 'react';
+import {createRef, useMemo, useState} from 'react';
+import userEvent from '@testing-library/user-event';
+import {createReorderable, type ReorderHandleOptions} from '@astryxdesign/core';
 import {
+  act,
   fireEvent,
   render,
   renderHook,
@@ -19,13 +29,25 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import {FormLayout} from '@astryxdesign/core/FormLayout';
 import {useAnnounce, useContainerReveal} from '@astryxdesign/core/hooks';
+import {InternationalizationProvider} from '@astryxdesign/core/i18n';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {
   ListInput,
   type ListInputColumn,
   type ListInputProps,
 } from './ListInput';
+
+/**
+ * Every tooltip and every hidden copy of a tooltip's content: a tooltip
+ * that has not shown yet describes its trigger through the copy.
+ */
+function tooltipDescriptions(): HTMLElement[] {
+  return Array.from(
+    document.querySelectorAll<HTMLElement>('span[hidden][id$="-description"]'),
+  );
+}
 
 type Guest = {
   id: string;
@@ -116,6 +138,92 @@ function renderListInput(overrides: Partial<ListInputProps<Guest>> = {}) {
   return render(<ListInput<Guest> {...props} />);
 }
 
+/** A reorderable object whose moves go to `onReorder` and nowhere else. */
+function reorderableFor(
+  onReorder: (move: {key: string | number; to: number}) => void = () => {},
+) {
+  return createReorderable({onReorder});
+}
+
+/**
+ * A reorderable ListInput whose owner applies each move it is handed to its
+ * value, as an app does.
+ */
+function OwnedList({
+  onReorder,
+  isReorderable,
+  handle,
+  ...props
+}: Partial<ListInputProps<Guest>> & {
+  onReorder?: (move: {key: string | number; to: number}) => void;
+  isReorderable?: (key: string | number) => boolean;
+  handle?: ReorderHandleOptions;
+}) {
+  const [value, setValue] = useState(props.value ?? guests);
+  const placement = handle?.placement;
+  const revealBehavior = handle?.revealBehavior;
+  const reorderable = useMemo(
+    () =>
+      createReorderable({
+        onReorder: move => {
+          onReorder?.(move);
+          setValue(current => {
+            const moved = current.find(guest => guest.id === move.key);
+            if (moved == null) {
+              return current;
+            }
+            const rest = current.filter(guest => guest !== moved);
+            return [...rest.slice(0, move.to), moved, ...rest.slice(move.to)];
+          });
+        },
+        isReorderable,
+        handle: {placement, revealBehavior},
+      }),
+    [onReorder, isReorderable, placement, revealBehavior],
+  );
+  return (
+    <ListInput<Guest>
+      label="Guests"
+      itemName="guest"
+      getItemKey={guest => guest.id}
+      createItem={() => createdGuest}
+      columns={columns}
+      reorderable={reorderable}
+      {...props}
+      value={value}
+      onChange={(nextValue, change) => {
+        props.onChange?.(nextValue, change);
+        setValue(nextValue);
+      }}
+    />
+  );
+}
+
+const isNotAda = (key: string | number) => key !== 'ada';
+
+const HINT =
+  'Drag to move this item, or press Space or Enter, then the arrow keys to move it one place at a time. Press Escape when you are done.';
+
+const shownNames = () =>
+  screen
+    .getAllByRole('textbox')
+    .map(input => (input as HTMLInputElement).value);
+
+/** The text in the polite live regions. */
+const politeAnnouncements = () =>
+  Array.from(document.querySelectorAll('[aria-live="polite"]'))
+    .map(node => node.textContent ?? '')
+    .join(' ');
+
+/** Waits two animation frames, so a queued announcement has its turn. */
+const nextFrames = () =>
+  act(
+    () =>
+      new Promise<void>(resolve => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+
 function classTokens(element: Element | null): string[] {
   return element?.getAttribute('class')?.split(/\s+/).filter(Boolean) ?? [];
 }
@@ -144,6 +252,8 @@ function revealClasses() {
   return {
     container,
     grip,
+    // The fade's own tokens (its transition), without its opacity.
+    fade: grip.filter(token => gripShown.includes(token)),
     onlyInactive: containerInactive.filter(token => !container.includes(token)),
     onlyShown: gripShown.filter(token => !grip.includes(token)),
   };
@@ -288,10 +398,61 @@ describe('ListInput', () => {
     expect(getComputedStyle(emptyState!).justifyContent).toBe('center');
     expect(getComputedStyle(emptyState!).textAlign).toBe('center');
     expect(
-      screen.getByRole('heading', {name: 'No guests yet'}),
+      screen.getByRole('heading', {name: 'No guest added yet'}),
     ).toBeInTheDocument();
-    expect(screen.getByText('Add a guest to get started.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Each guest you add appears here.'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', {name: 'Add guest'})).toBeEnabled();
+  });
+
+  it('words the empty state with any noun as given, with no plural ending or article', () => {
+    const {unmount} = renderListInput({value: [], itemName: 'email address'});
+    expect(
+      screen.getByRole('heading', {name: 'No email address added yet'}),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Each email address you add appears here.'),
+    ).toBeInTheDocument();
+    unmount();
+
+    renderListInput({value: [], itemName: undefined});
+    expect(
+      screen.getByRole('heading', {name: 'No item added yet'}),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Each item you add appears here.'),
+    ).toBeInTheDocument();
+  });
+
+  it('names records with the translated catalog noun when itemName is absent', () => {
+    const {unmount} = renderListInput({itemName: undefined});
+    expect(screen.getByRole('button', {name: 'Add item'})).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {name: 'Remove item 1'}),
+    ).toBeInTheDocument();
+    unmount();
+
+    render(
+      <InternationalizationProvider
+        locale="fr"
+        overrides={{fr: {'@astryx.listInput.defaultItemName': 'élément'}}}>
+        <ListInput<Guest>
+          label="Invités"
+          value={guests}
+          onChange={() => {}}
+          getItemKey={guest => guest.id}
+          createItem={() => createdGuest}
+          columns={columns}
+        />
+      </InternationalizationProvider>,
+    );
+    expect(
+      screen.getByRole('button', {name: 'Add élément'}),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {name: 'Remove élément 2'}),
+    ).toBeInTheDocument();
   });
 
   it('emits add and remove changes with the affected item and index', () => {
@@ -375,10 +536,10 @@ describe('ListInput', () => {
     const addAction = addButton.closest<HTMLElement>(
       '[data-list-input-motion-key="action:add"]',
     )!;
-    let anchorFrame: FrameRequestCallback | undefined;
+    const frames: FrameRequestCallback[] = [];
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
-      anchorFrame = callback;
-      return 1;
+      frames.push(callback);
+      return frames.length;
     });
     vi.spyOn(addAction, 'getBoundingClientRect').mockImplementation(() =>
       createRect(
@@ -404,7 +565,9 @@ describe('ListInput', () => {
 
     outerScroll.scrollTop = 25;
     expect(addAction.getBoundingClientRect().top).toBe(initialTop + 5);
-    anchorFrame?.(0);
+    for (const frame of frames.splice(0)) {
+      frame(0);
+    }
     expect(outerScroll.scrollTop).toBe(30);
     expect(addAction.getBoundingClientRect().top).toBe(initialTop);
   });
@@ -666,7 +829,7 @@ describe('ListInput', () => {
         Array.from(document.querySelectorAll('[aria-live="polite"]')).some(
           node =>
             node.textContent ===
-            'Removed guest 1. No guests yet Add a guest to get started.',
+            'Removed guest 1. No guest added yet Each guest you add appears here.',
         ),
       ).toBe(true);
     });
@@ -694,9 +857,9 @@ describe('ListInput', () => {
     expect(screen.getByText('This guest is duplicated')).toBeInTheDocument();
     const firstInput = screen.getAllByRole('textbox')[0];
     expect(firstInput).toHaveAttribute('aria-invalid', 'true');
-    const tooltip = screen
-      .getAllByRole('tooltip', {hidden: true})
-      .find(node => node.textContent === 'Enter a different name');
+    const tooltip = tooltipDescriptions().find(
+      node => node.textContent === 'Enter a different name',
+    );
     expect(tooltip).toBeDefined();
     expect(tooltip).toHaveTextContent('Enter a different name');
     expect(firstInput.getAttribute('aria-describedby')).toContain(tooltip!.id);
@@ -740,41 +903,100 @@ describe('ListInput', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('hangs the grip beside the first field and reveals it on hover or focus', () => {
+  it("ends each record with core List's reorder handle, revealed on hover or focus", () => {
+    // A fine pointer (jsdom models a mouse): hover reveals the handle.
+    expect(window.matchMedia('(pointer: coarse)').matches).toBe(false);
     const reveal = revealClasses();
-    const {container} = renderListInput({isReorderable: true});
+    const {container} = renderListInput({reorderable: reorderableFor()});
     const row = container.querySelector<HTMLElement>('[data-list-input-row]');
     const handle = screen.getByRole('button', {name: 'Reorder guest 1'});
     const remove = screen.getByRole('button', {name: 'Remove guest 1'});
-    const [firstField] = within(row!).getAllByRole('textbox');
 
-    // The grip is the record's first control in reading and tab order. It sits
-    // in the first field's cell but hangs in the inline-start gutter, out of the
-    // flow, so the fields keep their columns.
-    expect(within(row!).getAllByRole('button')).toEqual([handle, remove]);
-    expect(row!.querySelector('[data-list-input-cell="0"]')).toContainElement(
-      handle,
+    // The handle is the record's last control, after Remove in Remove's
+    // cell, as UIKit's reorder control ends an editing row.
+    expect(within(row!).getAllByRole('button')).toEqual([remove, handle]);
+    expect(handle).toHaveAttribute('data-astryx-list-reorder');
+    expect(row!.querySelector('[data-list-input-cell]')?.contains(handle)).toBe(
+      false,
     );
-    expect(
-      handle.compareDocumentPosition(firstField) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
 
-    // The row is the reveal container; the grip fades with opacity alone, so
-    // at rest it stays mounted, named, and focusable.
-    expect(reveal.container.length).toBeGreaterThan(0);
+    // The row is the reveal container; the controls' cell fades with opacity
+    // alone, so at rest the handle stays mounted, named, and focusable.
+    const handleCell = [...row!.children].find(child => child.contains(handle));
     expect(classTokens(row)).toEqual(expect.arrayContaining(reveal.container));
-    expect(classTokens(handle.parentElement)).toEqual(
+    expect(classTokens(handleCell ?? null)).toEqual(
       expect.arrayContaining(reveal.grip),
     );
     expect(handle).toBeEnabled();
     expect(handle).not.toHaveAttribute('tabindex', '-1');
   });
 
+  it("starts each record with the handle, before its first field, when the owner's object places handles at the start", () => {
+    const reveal = revealClasses();
+    const {container} = renderListInput({
+      reorderable: createReorderable({
+        onReorder: () => {},
+        handle: {placement: 'start'},
+      }),
+    });
+    const row = container.querySelector<HTMLElement>('[data-list-input-row]');
+    const handle = screen.getByRole('button', {name: 'Reorder guest 1'});
+    const remove = screen.getByRole('button', {name: 'Remove guest 1'});
+    // The handle is the record's first control, beside its first field.
+    expect(within(row!).getAllByRole('button')).toEqual([handle, remove]);
+    expect(
+      row!.querySelector('[data-list-input-cell="0"]')?.contains(handle),
+    ).toBe(true);
+    // ListInput's handles fade with their record unless the object says
+    // otherwise. Hidden, the handle keeps its tab stop.
+    expect(classTokens(row)).toEqual(expect.arrayContaining(reveal.container));
+    expect(reveal.fade.length).toBeGreaterThan(0);
+    expect(classTokens(handle)).toEqual(expect.arrayContaining(reveal.fade));
+    expect(handle).not.toHaveAttribute('tabindex', '-1');
+  });
+
+  it("always shows the handle, and Remove beside it, when the owner's object says so at the end", () => {
+    const reveal = revealClasses();
+    renderListInput({
+      reorderable: createReorderable({
+        onReorder: () => {},
+        handle: {revealBehavior: 'always'},
+      }),
+    });
+    const handle = screen.getByRole('button', {name: 'Reorder guest 1'});
+    const remove = screen.getByRole('button', {name: 'Remove guest 1'});
+    const cell = handle.parentElement;
+    expect(remove.parentElement).toBe(cell);
+    // The cell they share does not fade.
+    expect(classTokens(cell)).not.toEqual(expect.arrayContaining(reveal.grip));
+  });
+
+  it("focuses an added record's first field, not the handle that starts it", () => {
+    render(
+      <OwnedList
+        handle={{placement: 'start'}}
+        columns={[
+          {
+            key: 'vip',
+            header: 'VIP',
+            renderInput: ({item, label}) => (
+              <button type="button" aria-pressed={false}>
+                {`${label} ${item.name}`}
+              </button>
+            ),
+          },
+        ]}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', {name: 'Add guest'}));
+
+    expect(screen.getByRole('button', {name: /Linus/})).toHaveFocus();
+  });
+
   it('reveals Remove on hover or focus, with or without reordering', () => {
     const reveal = revealClasses();
-    for (const isReorderable of [false, true]) {
-      const {container, unmount} = renderListInput({isReorderable});
+    for (const reorderable of [undefined, reorderableFor()]) {
+      const {container, unmount} = renderListInput({reorderable});
       const rows = container.querySelectorAll<HTMLElement>(
         '[data-list-input-row]',
       );
@@ -801,85 +1023,8 @@ describe('ListInput', () => {
     }
   });
 
-  it('keeps the moving grip shown and quiets other rows during a pointer drag', () => {
-    const reveal = revealClasses();
-    expect(reveal.onlyShown.length).toBeGreaterThan(0);
-    expect(reveal.onlyInactive.length).toBeGreaterThan(0);
-    const {container} = renderListInput({isReorderable: true});
-    const rows = container.querySelectorAll<HTMLElement>(
-      '[data-list-input-row]',
-    );
-    const handle = screen.getByRole('button', {name: 'Reorder guest 1'});
-    const hasAll = (element: Element | null, tokens: string[]) =>
-      tokens.every(token => classTokens(element).includes(token));
-    const hasAny = (element: Element | null, tokens: string[]) =>
-      tokens.some(token => classTokens(element).includes(token));
-
-    fireEvent.pointerDown(handle, {
-      button: 0,
-      pointerId: 4,
-      clientX: 10,
-      clientY: 10,
-    });
-
-    expect(hasAll(handle.parentElement, reveal.onlyShown)).toBe(true);
-    expect(hasAny(rows[0], reveal.onlyInactive)).toBe(false);
-    expect(hasAll(rows[1], reveal.onlyInactive)).toBe(true);
-    // The duplicate under the pointer shows its grip too.
-    const previewGrip = document.querySelector(
-      '[data-list-input-drag-preview] [data-list-input-cell="0"] button',
-    );
-    expect(hasAll(previewGrip?.parentElement ?? null, reveal.onlyShown)).toBe(
-      true,
-    );
-
-    fireEvent.pointerUp(handle, {pointerId: 4, clientX: 10, clientY: 10});
-
-    expect(hasAny(handle.parentElement, reveal.onlyShown)).toBe(false);
-    expect(hasAny(rows[1], reveal.onlyInactive)).toBe(false);
-  });
-
-  it('keeps a lifted grip shown without quieting rows during keyboard reorder', () => {
-    const reveal = revealClasses();
-    const {container} = renderListInput({isReorderable: true});
-    const handle = screen.getByRole('button', {name: 'Reorder guest 1'});
-    const otherRow = container.querySelectorAll('[data-list-input-row]')[1];
-
-    handle.focus();
-    fireEvent.keyDown(handle, {key: ' ', code: 'Space'});
-    expect(classTokens(handle.parentElement)).toEqual(
-      expect.arrayContaining(reveal.onlyShown),
-    );
-    expect(
-      classTokens(otherRow).some(token => reveal.onlyInactive.includes(token)),
-    ).toBe(false);
-
-    fireEvent.keyDown(handle, {key: 'Escape'});
-    expect(
-      classTokens(handle.parentElement).some(token =>
-        reveal.onlyShown.includes(token),
-      ),
-    ).toBe(false);
-  });
-
   it('focuses the first field of an added record, not its grip', () => {
-    function ReorderableList() {
-      const [value, setValue] = useState(guests);
-      return (
-        <ListInput<Guest>
-          label="Guests"
-          itemName="guest"
-          value={value}
-          onChange={setValue}
-          getItemKey={guest => guest.id}
-          createItem={() => createdGuest}
-          columns={columns}
-          isReorderable
-        />
-      );
-    }
-
-    render(<ReorderableList />);
+    render(<OwnedList />);
     fireEvent.click(screen.getByRole('button', {name: 'Add guest'}));
 
     expect(screen.getByDisplayValue('Linus')).toHaveFocus();
@@ -962,9 +1107,7 @@ describe('ListInput', () => {
       screen.getByRole('textbox', {name: 'Name, guest 2 of 2'}),
     ).toHaveAttribute('aria-invalid', 'true');
     expect(
-      screen
-        .getAllByRole('tooltip', {hidden: true})
-        .some(node => node.textContent === 'Enter a name'),
+      tooltipDescriptions().some(node => node.textContent === 'Enter a name'),
     ).toBe(true);
   });
 
@@ -973,7 +1116,10 @@ describe('ListInput', () => {
 
     renderListInput({maxItems: 2, onChange});
 
-    expect(screen.getByRole('button', {name: 'Add guest'})).toBeDisabled();
+    expect(screen.getByRole('button', {name: 'Add guest'})).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     const remove = screen.getByRole('button', {name: 'Remove guest 1'});
     expect(remove).toBeEnabled();
 
@@ -985,367 +1131,139 @@ describe('ListInput', () => {
     });
   });
 
-  it('moves a focused handle with arrow keys without showing a tooltip', () => {
+  it("moves a record in reorder mode with the arrow keys, through the owner's onReorder", async () => {
+    const user = userEvent.setup();
+    const onReorder = vi.fn();
     const onChange = vi.fn();
-
-    function ArrowReorderList() {
-      const [value, setValue] = useState(guests);
-      return (
-        <ListInput<Guest>
-          label="Guests"
-          itemName="guest"
-          value={value}
-          onChange={(nextValue, change) => {
-            onChange(nextValue, change);
-            setValue(nextValue);
-          }}
-          getItemKey={guest => guest.id}
-          createItem={() => createdGuest}
-          columns={columns}
-          isReorderable
-        />
-      );
-    }
-
-    render(<ArrowReorderList />);
+    render(<OwnedList onReorder={onReorder} onChange={onChange} />);
     const handle = screen.getByRole('button', {name: 'Reorder guest 1'});
     expect(handle).toHaveAttribute('type', 'button');
+    expect(handle).toHaveAccessibleDescription(HINT);
     expect(
       screen
         .queryAllByRole('tooltip', {hidden: true})
         .some(tooltip => tooltip.textContent === 'Reorder guest 1'),
     ).toBe(false);
-    expect(handle).toHaveAccessibleDescription(
-      'Use Arrow Up or Arrow Down to move this item one position. Press Space or Enter to pick it up for extended keyboard reordering.',
-    );
 
+    // Enter turns on reorder mode. Each arrow then moves the record a place.
+    // The move is reported in the value's terms: its key and its new index.
     handle.focus();
-    fireEvent.keyDown(handle, {key: 'ArrowDown', altKey: true});
+    await user.keyboard('{Enter}');
+    await user.keyboard('{ArrowUp}');
+    expect(onReorder).not.toHaveBeenCalled();
+    await user.keyboard('{ArrowDown}');
+    expect(onReorder).toHaveBeenCalledTimes(1);
+    expect(onReorder).toHaveBeenCalledWith({key: 'ada', to: 1});
+    expect(shownNames()).toEqual(['Grace', 'Ada']);
+    // A move is the owner's, never a ListInput change.
     expect(onChange).not.toHaveBeenCalled();
-
-    fireEvent.keyDown(handle, {key: 'ArrowUp'});
-    expect(onChange).not.toHaveBeenCalled();
-
-    fireEvent.keyDown(handle, {key: 'ArrowDown'});
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenCalledWith([guests[1], guests[0]], {
-      type: 'reorder',
-      item: guests[0],
-      fromIndex: 0,
-      toIndex: 1,
-    });
-    expect(
-      screen
-        .getAllByRole('textbox')
-        .map(input => (input as HTMLInputElement).value),
-    ).toEqual(['Grace', 'Ada']);
     expect(handle).toHaveFocus();
     expect(handle).toHaveAccessibleName('Reorder guest 2');
-    expect(
-      document.querySelector('[data-list-input-reorder-source]'),
-    ).not.toBeInTheDocument();
   });
 
-  it('commits a keyboard reorder with change metadata', () => {
-    const onChange = vi.fn();
-    renderListInput({isReorderable: true, onChange});
+  it('keeps reorder mode through a move that renames the record, and announces it by its new name', async () => {
+    const user = userEvent.setup();
+    const onReorder = vi.fn();
+    render(<OwnedList onReorder={onReorder} />);
     const handle = screen.getByRole('button', {name: 'Reorder guest 1'});
-    expect(handle.querySelectorAll('circle')).toHaveLength(6);
 
     handle.focus();
-    fireEvent.keyDown(handle, {key: ' ', code: 'Space'});
-    let source = document.querySelector('[data-list-input-reorder-source]');
-    expect(source?.closest('li')).toHaveAttribute('aria-posinset', '1');
-    expect(source?.querySelector('input')).toHaveValue('Ada');
-
-    fireEvent.keyDown(handle, {key: 'ArrowDown'});
-    source = document.querySelector('[data-list-input-reorder-source]');
-    expect(source?.closest('li')).toHaveAttribute('aria-posinset', '2');
-    expect(source?.querySelector('input')).toHaveValue('Ada');
-
-    fireEvent.keyDown(handle, {key: 'Enter'});
-
-    expect(onChange).toHaveBeenCalledWith([guests[1], guests[0]], {
-      type: 'reorder',
-      item: guests[0],
-      fromIndex: 0,
-      toIndex: 1,
-    });
-    expect(
-      document.querySelector('[data-list-input-reorder-source]'),
-    ).not.toBeInTheDocument();
+    await user.keyboard('{Enter}{ArrowDown}');
+    // Records are named by their place, so the move renames this one.
+    expect(handle).toHaveAccessibleName('Reorder guest 2');
+    expect(handle).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() =>
+      expect(document.body).toHaveTextContent(
+        'guest 2, position 2 of 2, after guest 1, at the end',
+      ),
+    );
+    // Still in the mode: the next arrow moves it back.
+    await user.keyboard('{ArrowUp}');
+    expect(onReorder).toHaveBeenCalledTimes(2);
+    expect(onReorder).toHaveBeenLastCalledWith({key: 'ada', to: 0});
+    expect(handle).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() =>
+      expect(document.body).toHaveTextContent(
+        'guest 1, position 1 of 2, at the top, before guest 2',
+      ),
+    );
   });
 
-  it('keeps pointer order stationary, follows both pointer axes, and commits once', () => {
-    const onChange = vi.fn();
-    const {container} = renderListInput({
-      isReorderable: true,
-      onChange,
-      value: [...guests, createdGuest],
-    });
-    const rows = container.querySelectorAll<HTMLElement>(
-      '[data-list-input-row]',
+  it('adds one element to each record for reordering: the handle', () => {
+    const plain = renderListInput();
+    const plainCount = plain.container
+      .querySelector('[data-list-input-row]')!
+      .querySelectorAll('*').length;
+    plain.unmount();
+    const {container} = renderListInput({reorderable: reorderableFor()});
+    const row = container.querySelector('[data-list-input-row]');
+    const handle = screen.getByRole('button', {name: 'Reorder guest 1'});
+    expect(row).toContainElement(handle);
+    // The handle's grip is its own icon, so only the handle joins the record.
+    expect(
+      row!.querySelectorAll('*').length -
+        handle.querySelectorAll('*').length -
+        plainCount,
+    ).toBe(1);
+  });
+
+  it('loads no reorder code without reorderable: the handle comes with the object', () => {
+    const source = readFileSync(
+      path.join(import.meta.dirname, 'ListInput.tsx'),
+      'utf8',
     );
-    vi.spyOn(rows[0], 'getBoundingClientRect').mockReturnValue({
-      x: 0,
-      y: 0,
-      top: 0,
-      right: 400,
-      bottom: 40,
-      left: 0,
-      width: 400,
-      height: 40,
-      toJSON: () => {},
-    });
-    vi.spyOn(rows[1], 'getBoundingClientRect').mockReturnValue({
-      x: 0,
-      y: 40,
-      top: 40,
-      right: 400,
-      bottom: 80,
-      left: 0,
-      width: 400,
-      height: 40,
-      toJSON: () => {},
-    });
-    vi.spyOn(rows[2], 'getBoundingClientRect').mockReturnValue({
-      x: 0,
-      y: 80,
-      top: 80,
-      right: 400,
-      bottom: 120,
-      left: 0,
-      width: 400,
-      height: 40,
-      toJSON: () => {},
-    });
-    const remove = screen.getByRole('button', {name: 'Remove guest 2'});
+    const names =
+      /import\s*\{([^}]*)\}\s*from\s*'@astryxdesign\/core\/internal\/reorder';/
+        .exec(source)?.[1]
+        .split(',')
+        .map(name => name.trim())
+        .filter(name => name !== '');
+    // `isReorderHandle` reads the handle's private attribute, not the
+    // reorder engine.
+    expect(names?.sort()).toEqual([
+      'ListReorderScope',
+      'isReorderHandle',
+      'useListReorderScope',
+    ]);
+    expect(source).not.toMatch(/ListReorderHandle/);
+  });
+
+  it('ends reorder mode with Escape, keeping the moves', async () => {
+    const user = userEvent.setup();
+    const onReorder = vi.fn();
+    render(<OwnedList onReorder={onReorder} />);
+    const handle = screen.getByRole('button', {name: 'Reorder guest 1'});
+
+    handle.focus();
+    await user.keyboard('{Enter}{ArrowDown}{Escape}');
+    expect(onReorder).toHaveBeenCalledTimes(1);
+    expect(shownNames()).toEqual(['Grace', 'Ada']);
+    // Out of the mode, an arrow moves nothing.
+    await user.keyboard('{ArrowUp}');
+    expect(onReorder).toHaveBeenCalledTimes(1);
+    expect(handle).toHaveFocus();
+  });
+
+  it("gives no handle to a record the owner's isReorderable rejects, and moves no record past it at either end", async () => {
+    const user = userEvent.setup();
+    const onReorder = vi.fn();
+    render(<OwnedList onReorder={onReorder} isReorderable={isNotAda} />);
+    expect(screen.queryByRole('button', {name: 'Reorder guest 1'})).toBeNull();
     const handle = screen.getByRole('button', {name: 'Reorder guest 2'});
-    expect(within(rows[1]).getAllByRole('button')).toEqual([handle, remove]);
-
-    fireEvent.pointerDown(handle, {
-      button: 0,
-      pointerId: 7,
-      clientX: 300,
-      clientY: 50,
-    });
-
-    const source = container.querySelector<HTMLElement>(
-      '[data-list-input-reorder-source]',
-    );
-    const preview = document.querySelector<HTMLElement>(
-      '[data-list-input-drag-preview]',
-    );
-    const previewLayer = preview?.closest<HTMLElement>('[popover="manual"]');
-    expect(source).toBe(rows[1]);
-    expect(getComputedStyle(source!).opacity).toBe('0.5');
-    expect(container).toContainElement(preview);
-    expect(preview).toBeInTheDocument();
-    expect(previewLayer).toBeInTheDocument();
-    expect(getComputedStyle(previewLayer!).opacity).toBe('0.5');
-    expect(preview).toHaveAttribute('aria-hidden', 'true');
-    expect(preview?.querySelector('input')).toHaveValue('Grace');
-    expect(previewLayer!.style.getPropertyValue('--x-transform')).toBe(
-      'translate3d(0px, 40px, 0)',
-    );
-    expect(
-      container.querySelector('[data-list-input-drop-target]'),
-    ).not.toBeInTheDocument();
-
-    fireEvent.pointerMove(handle, {pointerId: 7, clientX: 345, clientY: 5});
-    expect(previewLayer!.style.getPropertyValue('--x-transform')).toBe(
-      'translate3d(45px, -5px, 0)',
-    );
-    expect([
-      ...container.querySelectorAll<HTMLElement>('[data-list-input-row]'),
-    ]).toEqual([...rows]);
-    expect(
-      screen
-        .getAllByRole('textbox')
-        .map(input => (input as HTMLInputElement).value),
-    ).toEqual(['Ada', 'Grace', 'Linus']);
-    expect(onChange).not.toHaveBeenCalled();
-    expect(rows[0].closest('li')).toHaveAttribute(
-      'data-list-input-drop-target',
-      'before',
-    );
-
-    fireEvent.pointerMove(handle, {pointerId: 7, clientX: 245, clientY: 115});
-    expect(previewLayer!.style.getPropertyValue('--x-transform')).toBe(
-      'translate3d(-55px, 105px, 0)',
-    );
-    expect(rows[0].closest('li')).not.toHaveAttribute(
-      'data-list-input-drop-target',
-    );
-    expect(rows[2].closest('li')).toHaveAttribute(
-      'data-list-input-drop-target',
-      'after',
-    );
-    expect([
-      ...container.querySelectorAll<HTMLElement>('[data-list-input-row]'),
-    ]).toEqual([...rows]);
-    expect(onChange).not.toHaveBeenCalled();
-
-    fireEvent.pointerUp(handle, {pointerId: 7, clientX: 245, clientY: 115});
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenCalledWith(
-      [guests[0], createdGuest, guests[1]],
-      {
-        type: 'reorder',
-        item: guests[1],
-        fromIndex: 1,
-        toIndex: 2,
-      },
-    );
-    expect(
-      document.querySelector('[data-list-input-drop-target]'),
-    ).not.toBeInTheDocument();
-    expect(
-      document.querySelector('[data-list-input-drag-preview]'),
-    ).not.toBeInTheDocument();
-  });
-
-  it('cancels a pointer reorder when a second pointer lands, as a pinch does', () => {
-    const onChange = vi.fn();
-    const {container} = renderListInput({isReorderable: true, onChange});
-    const handle = screen.getByRole('button', {name: 'Reorder guest 1'});
-
-    fireEvent.pointerDown(handle, {
-      button: 0,
-      pointerId: 8,
-      clientX: 10,
-      clientY: 10,
-    });
-    fireEvent.pointerMove(handle, {pointerId: 8, clientX: 10, clientY: 34});
-    expect(
-      container.querySelector('[data-list-input-reorder-source]'),
-    ).toBeInTheDocument();
-
-    // The second finger of a pinch lands elsewhere on the page.
-    fireEvent.pointerDown(document.body, {pointerId: 9, clientX: 200});
-    expect(
-      container.querySelector('[data-list-input-reorder-source]'),
-    ).not.toBeInTheDocument();
-
-    fireEvent.pointerUp(handle, {pointerId: 8, clientX: 10, clientY: 90});
-    expect(onChange).not.toHaveBeenCalled();
-  });
-
-  it('clears a sub-threshold pointer drag without reordering', () => {
-    const onChange = vi.fn();
-    const {container} = renderListInput({isReorderable: true, onChange});
-    const handle = screen.getByRole('button', {name: 'Reorder guest 1'});
-
-    fireEvent.pointerDown(handle, {
-      button: 0,
-      pointerId: 8,
-      clientX: 10,
-      clientY: 10,
-    });
-    expect(
-      fireEvent.pointerMove(handle, {
-        pointerId: 8,
-        clientX: 14,
-        clientY: 10,
-      }),
-    ).toBe(true);
-
-    expect(
-      container.querySelector('[data-list-input-reorder-source]'),
-    ).toBeInTheDocument();
-    expect(
-      document.querySelector('[data-list-input-drag-preview]'),
-    ).toBeInTheDocument();
-    expect(
-      container.querySelector('[data-list-input-drop-target]'),
-    ).not.toBeInTheDocument();
-
-    fireEvent.pointerUp(handle, {pointerId: 8, clientX: 14, clientY: 10});
-
-    expect(onChange).not.toHaveBeenCalled();
-    expect(
-      container.querySelector('[data-list-input-reorder-source]'),
-    ).not.toBeInTheDocument();
-    expect(
-      document.querySelector('[data-list-input-drag-preview]'),
-    ).not.toBeInTheDocument();
-  });
-
-  it('activates a pointer drag after horizontal threshold movement', async () => {
-    const onChange = vi.fn();
-    renderListInput({isReorderable: true, onChange});
-    const rows = document.querySelectorAll<HTMLElement>(
-      '[data-list-input-row]',
-    );
-    vi.spyOn(rows[1], 'getBoundingClientRect').mockReturnValue({
-      x: 0,
-      y: 40,
-      top: 40,
-      right: 400,
-      bottom: 80,
-      left: 0,
-      width: 400,
-      height: 40,
-      toJSON: () => {},
-    });
-
-    const handle = screen.getByRole('button', {name: 'Reorder guest 1'});
-
-    fireEvent.pointerDown(handle, {
-      button: 0,
-      pointerId: 9,
-      clientX: 10,
-      clientY: 10,
-    });
-
-    expect(
-      fireEvent.pointerMove(handle, {
-        pointerId: 9,
-        clientX: 15,
-        clientY: 10,
-      }),
-    ).toBe(false);
-
-    fireEvent.pointerUp(handle, {pointerId: 9, clientX: 15, clientY: 10});
-
-    expect(onChange).not.toHaveBeenCalled();
-    // The grab and the return land in the same frame, so they are spoken
-    // together, in order (spec:AST-086 FR9).
-    await waitFor(() => {
-      expect(
-        Array.from(document.querySelectorAll('[aria-live="polite"]')).some(
-          node =>
-            node.textContent ===
-            'guest 1 grabbed. Use arrow keys to move, Space or Enter to drop, and Escape to cancel. guest returned to position 1.',
-        ),
-      ).toBe(true);
-    });
-  });
-
-  it('cancels a keyboard reorder with Escape', () => {
-    const onChange = vi.fn();
-    renderListInput({isReorderable: true, onChange});
-    const handle = screen.getByRole('button', {name: 'Reorder guest 1'});
-
     handle.focus();
-    fireEvent.keyDown(handle, {key: 'Enter'});
-    fireEvent.keyDown(handle, {key: 'ArrowDown'});
-    fireEvent.keyDown(handle, {key: 'Escape'});
-
-    expect(onChange).not.toHaveBeenCalled();
-    expect(
-      document.querySelector('[data-list-input-reorder-source]'),
-    ).not.toBeInTheDocument();
-    expect(
-      screen
-        .getAllByRole('textbox')
-        .map(input => (input as HTMLInputElement).value),
-    ).toEqual(['Ada', 'Grace']);
+    await user.keyboard('{Enter}{ArrowUp}{Escape}');
+    expect(onReorder).not.toHaveBeenCalled();
+    expect(shownNames()).toEqual(['Ada', 'Grace']);
   });
 
   it('locks every field and mutation control when isDisabled is set', () => {
     const onChange = vi.fn();
-    renderListInput({isDisabled: true, isReorderable: true, onChange});
+    const onReorder = vi.fn();
+    renderListInput({
+      isDisabled: true,
+      reorderable: reorderableFor(onReorder),
+      onChange,
+    });
 
     const group = screen.getByRole('group');
     expect(group).toHaveAttribute('aria-disabled', 'true');
@@ -1354,10 +1272,19 @@ describe('ListInput', () => {
     for (const field of screen.getAllByRole('textbox')) {
       expect(field).toBeDisabled();
     }
-    expect(screen.getByRole('button', {name: /add guest/i})).toBeDisabled();
-    expect(
-      screen.getByRole('button', {name: 'Reorder guest 1'}),
-    ).toBeDisabled();
+    expect(screen.getByRole('button', {name: /add guest/i})).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    // The handle stays focusable but moves nothing (spec:AST-085 FR1, FR2).
+    const handle = screen.getByRole('button', {name: 'Reorder guest 1'});
+    expect(handle).toHaveAttribute('aria-disabled', 'true');
+    expect(handle).not.toHaveAttribute('disabled');
+    handle.focus();
+    fireEvent.keyDown(handle, {key: 'ArrowDown'});
+    fireEvent.keyDown(handle, {key: ' '});
+    fireEvent.keyDown(handle, {key: 'ArrowDown'});
+    expect(handle).toHaveFocus();
     // Remove carries a tooltip, so it is disabled via aria and stays focusable
     // rather than dropping out of the tab order with its explanation.
     expect(
@@ -1367,10 +1294,11 @@ describe('ListInput', () => {
     // The values stay readable — a disabled list still communicates content.
     expect(screen.getAllByRole('textbox')[0]).toHaveValue('Ada');
     expect(onChange).not.toHaveBeenCalled();
+    expect(onReorder).not.toHaveBeenCalled();
   });
 
   it('marks the list busy and locks the same controls when isLoading is set', () => {
-    renderListInput({isLoading: true, isReorderable: true});
+    renderListInput({isLoading: true, reorderable: reorderableFor()});
 
     const group = screen.getByRole('group');
     expect(group).toHaveAttribute('aria-busy', 'true');
@@ -1392,53 +1320,39 @@ describe('ListInput', () => {
     expect(addButton).toHaveAttribute('aria-busy', 'true');
     expect(
       screen.getByRole('button', {name: 'Reorder guest 1'}),
-    ).toBeDisabled();
+    ).toHaveAttribute('aria-disabled', 'true');
     expect(
       screen.getByRole('button', {name: 'Remove guest 1'}),
     ).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('cancels an in-flight keyboard reorder when the list becomes busy', () => {
-    const onChange = vi.fn();
-    const {rerender} = render(
-      <ListInput<Guest>
-        label="Guests"
-        itemName="guest"
-        value={guests}
-        onChange={onChange}
-        getItemKey={guest => guest.id}
-        createItem={() => createdGuest}
-        columns={columns}
-        isReorderable
-      />,
-    );
+  it('abandons reorder mode when the list becomes busy', async () => {
+    const user = userEvent.setup();
+    const onReorder = vi.fn();
+    const reorderable = reorderableFor(onReorder);
+    const props: ListInputProps<Guest> = {
+      label: 'Guests',
+      itemName: 'guest',
+      value: guests,
+      onChange: () => {},
+      getItemKey: guest => guest.id,
+      createItem: () => createdGuest,
+      columns,
+      reorderable,
+    };
+    const {rerender} = render(<ListInput<Guest> {...props} />);
 
     const handle = screen.getByRole('button', {name: 'Reorder guest 1'});
     handle.focus();
-    fireEvent.keyDown(handle, {key: ' ', code: 'Space'});
-    expect(
-      document.querySelector('[data-list-input-reorder-source]'),
-    ).toBeInTheDocument();
+    await user.keyboard('{Enter}');
+    rerender(<ListInput<Guest> {...props} isLoading />);
 
-    rerender(
-      <ListInput<Guest>
-        label="Guests"
-        itemName="guest"
-        value={guests}
-        onChange={onChange}
-        getItemKey={guest => guest.id}
-        createItem={() => createdGuest}
-        columns={columns}
-        isReorderable
-        isLoading
-      />,
-    );
-
-    // The pick-up is abandoned rather than committed, so no order change escapes.
-    expect(
-      document.querySelector('[data-list-input-reorder-source]'),
-    ).not.toBeInTheDocument();
-    expect(onChange).not.toHaveBeenCalled();
+    // The handle keeps focus but is inert now: no key moves the record, so
+    // no order change escapes (spec:AST-085 FR2, FR4).
+    expect(handle).toHaveFocus();
+    expect(handle).toHaveAttribute('aria-disabled', 'true');
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(onReorder).not.toHaveBeenCalled();
   });
 
   it('describes warning and success list statuses from the group', () => {
@@ -1496,44 +1410,6 @@ describe('ListInput', () => {
     );
   });
 
-  it('moves a picked-up record to the first and last positions with Home and End', () => {
-    const onChange = vi.fn();
-    const threeGuests = [...guests, createdGuest];
-    render(
-      <ListInput<Guest>
-        label="Guests"
-        itemName="guest"
-        value={threeGuests}
-        onChange={onChange}
-        getItemKey={guest => guest.id}
-        createItem={() => createdGuest}
-        columns={columns}
-        isReorderable
-      />,
-    );
-
-    const handle = screen.getByRole('button', {name: 'Reorder guest 3'});
-    handle.focus();
-    fireEvent.keyDown(handle, {key: ' ', code: 'Space'});
-
-    fireEvent.keyDown(handle, {key: 'Home'});
-    expect(
-      document.querySelector('[data-list-input-reorder-source]')?.closest('li'),
-    ).toHaveAttribute('aria-posinset', '1');
-
-    fireEvent.keyDown(handle, {key: 'End'});
-    expect(
-      document.querySelector('[data-list-input-reorder-source]')?.closest('li'),
-    ).toHaveAttribute('aria-posinset', '3');
-
-    fireEvent.keyDown(handle, {key: 'Home'});
-    fireEvent.keyDown(handle, {key: 'Enter'});
-    expect(onChange).toHaveBeenCalledWith(
-      [createdGuest, guests[0], guests[1]],
-      {type: 'reorder', item: createdGuest, fromIndex: 2, toIndex: 0},
-    );
-  });
-
   it('moves focus to the next record after a removal, and to Add when the list empties', async () => {
     function ControlledList() {
       const [value, setValue] = useState(guests);
@@ -1568,6 +1444,386 @@ describe('ListInput', () => {
     });
   });
 
+  it('announces nothing and keeps focus where the user puts it when the owner refuses a change', async () => {
+    const user = userEvent.setup();
+    function RefusingList() {
+      const [value, setValue] = useState([...guests, createdGuest]);
+      return (
+        <ListInput<Guest>
+          label="Guests"
+          itemName="guest"
+          value={value}
+          onChange={(nextValue, change) => {
+            if (change.type !== 'update') {
+              return;
+            }
+            setValue(nextValue);
+          }}
+          getItemKey={guest => guest.id}
+          createItem={() => ({id: 'new', name: ''})}
+          columns={columns}
+        />
+      );
+    }
+    render(<RefusingList />);
+
+    await user.click(screen.getByRole('button', {name: 'Remove guest 1'}));
+    await nextFrames();
+    expect(politeAnnouncements()).not.toContain('Removed guest 1.');
+
+    const linus = screen.getByDisplayValue('Linus');
+    await user.click(linus);
+    await user.keyboard('{End}es');
+    expect(linus).toHaveFocus();
+    expect(linus).toHaveValue('Linuses');
+
+    await user.click(screen.getByRole('button', {name: 'Add guest'}));
+    await nextFrames();
+    expect(politeAnnouncements()).not.toContain('Added guest 4.');
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('announces a change and moves focus when the owner applies it later', async () => {
+    let applyLater: (() => void) | undefined;
+    function LaterList() {
+      const [value, setValue] = useState(guests);
+      return (
+        <ListInput<Guest>
+          label="Guests"
+          itemName="guest"
+          value={value}
+          onChange={nextValue => {
+            applyLater = () => setValue(nextValue);
+          }}
+          getItemKey={guest => guest.id}
+          createItem={() => createdGuest}
+          columns={columns}
+        />
+      );
+    }
+    render(<LaterList />);
+
+    const remove = screen.getByRole('button', {name: 'Remove guest 1'});
+    remove.focus();
+    fireEvent.click(remove);
+    await nextFrames();
+    expect(politeAnnouncements()).not.toContain('Removed guest 1.');
+
+    act(() => applyLater?.());
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByRole('button', {name: 'Remove guest 1'})).toHaveFocus();
+    await waitFor(() => {
+      expect(politeAnnouncements()).toContain('Removed guest 1.');
+    });
+  });
+
+  it('announces each of two removals the owner saves later, and moves focus once the focused record goes', async () => {
+    const saves: (() => void)[] = [];
+    function SavingList() {
+      const [value, setValue] = useState([...guests, createdGuest]);
+      return (
+        <ListInput<Guest>
+          label="Guests"
+          itemName="guest"
+          value={value}
+          onChange={(_, change) => {
+            if (change.type === 'remove') {
+              saves.push(() =>
+                setValue(current =>
+                  current.filter(guest => guest.id !== change.item.id),
+                ),
+              );
+            }
+          }}
+          getItemKey={guest => guest.id}
+          createItem={() => createdGuest}
+          columns={columns}
+        />
+      );
+    }
+    render(<SavingList />);
+
+    const removeAda = screen.getByRole('button', {name: 'Remove guest 1'});
+    removeAda.focus();
+    fireEvent.click(removeAda);
+    const removeGrace = screen.getByRole('button', {name: 'Remove guest 2'});
+    removeGrace.focus();
+    fireEvent.click(removeGrace);
+
+    act(() => saves[0]());
+    expect(shownNames()).toEqual(['Grace', 'Linus']);
+    expect(removeGrace).toHaveFocus();
+    await waitFor(() => {
+      expect(politeAnnouncements()).toContain('Removed guest 1.');
+    });
+
+    act(() => saves[1]());
+    expect(shownNames()).toEqual(['Linus']);
+    expect(screen.getByRole('button', {name: 'Remove guest 1'})).toHaveFocus();
+    await waitFor(() => {
+      expect(politeAnnouncements()).toContain('Removed guest 2.');
+    });
+  });
+
+  it("reads focus from the list's own document when the owner applies a change later", () => {
+    let applyLater: (() => void) | undefined;
+    function LaterList() {
+      const [value, setValue] = useState(guests);
+      return (
+        <ListInput<Guest>
+          label="Guests"
+          itemName="guest"
+          value={value}
+          onChange={nextValue => {
+            applyLater = () => setValue(nextValue);
+          }}
+          getItemKey={guest => guest.id}
+          createItem={() => createdGuest}
+          columns={columns}
+        />
+      );
+    }
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const frameDocument = frame.contentDocument;
+    if (frameDocument == null) {
+      throw new Error('The iframe has no document.');
+    }
+    const container = frameDocument.body.appendChild(
+      frameDocument.createElement('div'),
+    );
+    const {unmount} = render(<LaterList />, {container});
+    const list = within(container);
+
+    const remove = list.getByRole('button', {name: 'Remove guest 2'});
+    act(() => remove.focus());
+    fireEvent.click(remove);
+    const ada = list.getByDisplayValue('Ada');
+    act(() => ada.focus());
+
+    act(() => applyLater?.());
+    expect(list.queryByDisplayValue('Grace')).toBeNull();
+    expect(frameDocument.activeElement?.tagName).toBe('INPUT');
+    expect(frameDocument.activeElement === ada).toBe(true);
+    unmount();
+    frame.remove();
+  });
+
+  it('moves focus when it rests on the root element as the owner applies a change later', () => {
+    let applyLater: (() => void) | undefined;
+    function LaterList() {
+      const [value, setValue] = useState(guests);
+      return (
+        <ListInput<Guest>
+          label="Guests"
+          itemName="guest"
+          value={value}
+          onChange={nextValue => {
+            applyLater = () => setValue(nextValue);
+          }}
+          getItemKey={guest => guest.id}
+          createItem={() => createdGuest}
+          columns={columns}
+        />
+      );
+    }
+    render(<LaterList />);
+
+    const remove = screen.getByRole('button', {name: 'Remove guest 2'});
+    remove.focus();
+    fireEvent.click(remove);
+    const root = document.documentElement;
+    root.tabIndex = -1;
+    try {
+      root.focus();
+      expect(document.activeElement).toBe(root);
+
+      act(() => applyLater?.());
+      expect(
+        screen.getByRole('button', {name: 'Remove guest 1'}),
+      ).toHaveFocus();
+    } finally {
+      root.removeAttribute('tabindex');
+    }
+  });
+
+  it('focuses the record now in the removed place when two removals apply at once and the planned one also left', async () => {
+    const removedIDs = new Set<string>();
+    let applyAll: (() => void) | undefined;
+    function BatchList() {
+      const [value, setValue] = useState([
+        ...guests,
+        createdGuest,
+        {id: 'mae', name: 'Mae'},
+      ]);
+      return (
+        <ListInput<Guest>
+          label="Guests"
+          itemName="guest"
+          value={value}
+          onChange={(_, change) => {
+            if (change.type === 'remove') {
+              removedIDs.add(change.item.id);
+              applyAll = () =>
+                setValue(current =>
+                  current.filter(guest => !removedIDs.has(guest.id)),
+                );
+            }
+          }}
+          getItemKey={guest => guest.id}
+          createItem={() => createdGuest}
+          columns={columns}
+        />
+      );
+    }
+    render(<BatchList />);
+
+    const removeLinus = screen.getByRole('button', {name: 'Remove guest 3'});
+    removeLinus.focus();
+    fireEvent.click(removeLinus);
+    const removeGrace = screen.getByRole('button', {name: 'Remove guest 2'});
+    removeGrace.focus();
+    fireEvent.click(removeGrace);
+
+    act(() => applyAll?.());
+    expect(shownNames()).toEqual(['Ada', 'Mae']);
+    expect(screen.getByRole('button', {name: 'Remove guest 2'})).toHaveFocus();
+    await waitFor(() => {
+      expect(politeAnnouncements()).toContain('Removed guest 2.');
+    });
+  });
+
+  it('leaves focus where the user moved it when the owner applies a change later', async () => {
+    let applyLater: (() => void) | undefined;
+    function LaterList() {
+      const [value, setValue] = useState(guests);
+      return (
+        <ListInput<Guest>
+          label="Guests"
+          itemName="guest"
+          value={value}
+          onChange={nextValue => {
+            applyLater = () => setValue(nextValue);
+          }}
+          getItemKey={guest => guest.id}
+          createItem={() => createdGuest}
+          columns={columns}
+        />
+      );
+    }
+    render(<LaterList />);
+
+    const remove = screen.getByRole('button', {name: 'Remove guest 2'});
+    remove.focus();
+    fireEvent.click(remove);
+    const ada = screen.getByDisplayValue('Ada');
+    ada.focus();
+
+    act(() => applyLater?.());
+    expect(screen.queryByDisplayValue('Grace')).not.toBeInTheDocument();
+    expect(ada).toHaveFocus();
+    await waitFor(() => {
+      expect(politeAnnouncements()).toContain('Removed guest 2.');
+    });
+  });
+
+  it('announces an add and focuses the new record when the owner sorts the records', async () => {
+    function SortedList() {
+      const [value, setValue] = useState(guests);
+      return (
+        <ListInput<Guest>
+          label="Guests"
+          itemName="guest"
+          value={value}
+          onChange={nextValue =>
+            setValue(
+              [...nextValue].sort((a, b) =>
+                a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+              ),
+            )
+          }
+          getItemKey={guest => guest.id}
+          createItem={() => ({id: 'new', name: ''})}
+          columns={columns}
+        />
+      );
+    }
+    render(<SortedList />);
+
+    const add = screen.getByRole('button', {name: 'Add guest'});
+    add.focus();
+    fireEvent.click(add);
+
+    expect(shownNames()).toEqual(['', 'Ada', 'Grace']);
+    expect(screen.getAllByRole('textbox')[0]).toHaveFocus();
+    await waitFor(() => {
+      expect(politeAnnouncements()).toContain('Added guest 1.');
+    });
+  });
+
+  it('announces a removal and focuses Add when the owner puts a blank record in place of the last one', async () => {
+    function KeepOneList() {
+      const [value, setValue] = useState([guests[0]]);
+      return (
+        <ListInput<Guest>
+          label="Guests"
+          itemName="guest"
+          value={value}
+          onChange={nextValue =>
+            setValue(
+              nextValue.length > 0 ? nextValue : [{id: 'blank', name: ''}],
+            )
+          }
+          getItemKey={guest => guest.id}
+          createItem={() => createdGuest}
+          columns={columns}
+        />
+      );
+    }
+    render(<KeepOneList />);
+
+    const remove = screen.getByRole('button', {name: 'Remove guest 1'});
+    remove.focus();
+    fireEvent.click(remove);
+
+    expect(shownNames()).toEqual(['']);
+    expect(screen.getByRole('button', {name: 'Add guest'})).toHaveFocus();
+    await waitFor(() => {
+      expect(politeAnnouncements()).toContain('Removed guest 1.');
+    });
+  });
+
+  it('announces nothing and keeps focus when the owner answers an add with a record of its own', async () => {
+    function ReplacingList() {
+      const [value, setValue] = useState(guests);
+      return (
+        <ListInput<Guest>
+          label="Guests"
+          itemName="guest"
+          value={value}
+          onChange={(_, change) => {
+            if (change.type === 'add') {
+              setValue([...value, {id: 'server-id', name: 'Linus'}]);
+            }
+          }}
+          getItemKey={guest => guest.id}
+          createItem={() => createdGuest}
+          columns={columns}
+        />
+      );
+    }
+    render(<ReplacingList />);
+
+    const add = screen.getByRole('button', {name: 'Add guest'});
+    add.focus();
+    fireEvent.click(add);
+
+    expect(shownNames()).toEqual(['Ada', 'Grace', 'Linus']);
+    expect(add).toHaveFocus();
+    await nextFrames();
+    expect(politeAnnouncements()).not.toContain('Added guest');
+  });
+
   it('warns in development when getItemKey returns a duplicate key', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     renderListInput({
@@ -1577,5 +1833,120 @@ describe('ListInput', () => {
     expect(warn.mock.calls.flat().join(' ')).toContain(
       'ListInput: getItemKey returned duplicate key',
     );
+  });
+});
+
+describe('ListInput prop targets', () => {
+  it('forwards ref, id, data and ARIA attributes, and handlers to the group', () => {
+    const ref = createRef<HTMLDivElement>();
+    const onFocus = vi.fn();
+    renderListInput({
+      ref,
+      id: 'caller-id',
+      'data-testid': 'guests',
+      'aria-details': 'details-id',
+      onFocus,
+    });
+    const group = screen.getByRole('group', {name: 'Guests'});
+    expect(group).toHaveAttribute('id', 'caller-id');
+    expect(group).toHaveAttribute('data-testid', 'guests');
+    expect(group).toHaveAttribute('aria-details', 'details-id');
+    expect(ref.current).toBe(group);
+    fireEvent.focus(group);
+    expect(onFocus).toHaveBeenCalled();
+  });
+
+  it('keeps a caller aria-describedby and aria-labelledby beside its own', () => {
+    renderListInput({
+      description: 'Who comes to dinner',
+      'aria-describedby': 'caller-help',
+      'aria-labelledby': 'caller-label',
+    });
+    const group = screen.getByRole('group');
+    const describedBy = (group.getAttribute('aria-describedby') ?? '').split(
+      ' ',
+    );
+    expect(describedBy).toContain('caller-help');
+    expect(
+      describedBy.map(id => document.getElementById(id)?.textContent).join(),
+    ).toContain('Who comes to dinner');
+    const labelledBy = (group.getAttribute('aria-labelledby') ?? '').split(' ');
+    expect(labelledBy).toContain('caller-label');
+    expect(
+      labelledBy.map(id => document.getElementById(id)?.textContent).join(),
+    ).toContain('Guests');
+  });
+
+  it('styles the Field box with container* and the group with control*', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const {container} = renderListInput({
+      containerClassName: 'caller-container',
+      containerStyle: {marginTop: '7px'},
+      controlClassName: 'caller-control',
+      controlStyle: {marginBottom: '9px'},
+    });
+    const group = screen.getByRole('group');
+    const fieldBox = container.querySelector<HTMLElement>('.caller-container');
+    expect(fieldBox).not.toBeNull();
+    expect(fieldBox).not.toBe(group);
+    expect(fieldBox).toContainElement(group);
+    expect(fieldBox?.style.marginTop).toBe('7px');
+    expect(group).toHaveClass('caller-control', 'astryx-list-input');
+    expect(group.style.marginBottom).toBe('9px');
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('drops root styling and warns in development', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const untyped = {
+      className: 'caller-root',
+      style: {outlineColor: 'red'},
+    } as unknown as Partial<ListInputProps<Guest>>;
+    const {container} = renderListInput(untyped);
+    expect(container.querySelector('.caller-root')).toBeNull();
+    expect(screen.getByRole('group').style.outlineColor).toBe('');
+    expect(
+      warn.mock.calls.some(call => String(call[0]).startsWith('ListInput:')),
+    ).toBe(true);
+  });
+
+  it('ignores container* and warns in a horizontal-labels FormLayout', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const {container} = render(
+      <FormLayout direction="horizontal-labels">
+        <ListInput<Guest>
+          label="Guests"
+          itemName="guest"
+          value={guests}
+          onChange={() => {}}
+          getItemKey={guest => guest.id}
+          createItem={() => createdGuest}
+          columns={columns}
+          containerClassName="caller-container"
+        />
+      </FormLayout>,
+    );
+    expect(container.querySelector('.caller-container')).toBeNull();
+    expect(
+      warn.mock.calls.some(call =>
+        String(call[0]).includes('no Field box renders'),
+      ),
+    ).toBe(true);
+  });
+
+  it('types no root styling props', () => {
+    const props: ListInputProps<Guest> = {
+      label: 'Guests',
+      value: guests,
+      onChange: () => {},
+      getItemKey: guest => guest.id,
+      createItem: () => createdGuest,
+      columns,
+      containerClassName: 'caller-container',
+      controlClassName: 'caller-control',
+      // @ts-expect-error Field-composed inputs take no root className.
+      className: 'caller-root',
+    };
+    expect(props.controlClassName).toBe('caller-control');
   });
 });

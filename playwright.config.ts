@@ -3,7 +3,8 @@
 /**
  * @file playwright.config.ts
  * @input Uses @playwright/test
- * @output Chromium accessibility contracts and Chromium/WebKit keyboard proofs.
+ * @output Chromium accessibility contracts, Chromium/WebKit keyboard proofs and
+ *   Firefox hover proofs.
  * @position Run with `pnpm test:a11y-contract`. Deliberately separate from
  *   `pnpm test`: the Vitest projects must stay runnable from a cold clone with
  *   no browser installed, and the accessibility-tree and real-browser evidence
@@ -18,22 +19,35 @@
  * artifact every other Chromium check in this repository uses. Build it first:
  *
  *   pnpm storybook:build
- *   pnpm exec playwright install chromium webkit
+ *   pnpm exec playwright install chromium webkit firefox
  *   pnpm test:a11y-contract
  *   pnpm exec playwright test BottomSheetKeyboard.a11y.browser.spec.ts
  *
  * Cross-browser specs use `.a11y.browser.spec.ts`; Chromium-only contracts keep
- * `.a11y.chromium.spec.ts`. The WebKit project runs only the former.
+ * `.a11y.chromium.spec.ts`. The WebKit project runs only the former. The
+ * Firefox project runs a named list of hover specs (FIREFOX_HOVER_SPECS), of
+ * either kind: Firefox orders pointer and mouse events differently.
+ *
+ * Specs import `test` from `@astryxdesign/a11y-spec/playwright`, the base test
+ * this config and playwright.interaction.config.ts share. Its browser contexts
+ * answer remote images locally and block other remote requests, so a slow
+ * remote host cannot stall a spec. A lint rule enforces the import.
  *
  * Pull requests run a scoped selection of the same files with
  * `pnpm test:a11y-contract:pr`; each spec's `@pr-a11y` header lines decide when
  * (`.github/scripts/a11y-pr-contracts.mjs`). A new spec needs no workflow edit.
  *
- * SYNC: When a package gains an accessibility binding outside these globs, add
- *   its glob here and in `.github/scripts/a11y-pr-contracts.test.mjs`.
+ * SYNC: The spec globs live in `.github/scripts/lib/a11y-spec-files.mjs`, which
+ *   the default touched-components check also reads to find changed specs. A
+ *   package with an accessibility binding outside them adds its glob there.
  */
 
 import {defineConfig, devices} from '@playwright/test';
+import {
+  A11Y_SPEC_GLOBS,
+  FIREFOX_HOVER_SPECS,
+  WEBKIT_A11Y_SPEC_GLOBS,
+} from './.github/scripts/lib/a11y-spec-files.mjs';
 
 // GitHub Actions sets CI=true; some runners set it to an empty string. One
 // definition, so `forbidOnly` and the reporter choice cannot disagree.
@@ -57,13 +71,12 @@ function contractWorkers(): number {
 
 export default defineConfig({
   testDir: '.',
-  testMatch: [
-    // The contract's own conforming/violating fixture proof.
-    'internal/a11y-spec/src/**/*.chromium.spec.ts',
-    // Component bindings.
-    'packages/*/src/**/*.a11y.chromium.spec.ts',
-    'packages/*/src/**/*.a11y.browser.spec.ts',
-  ],
+  // Node tests make scratch folders inside the repository and remove them
+  // when they end, and .gitignore lists them. The search for spec files
+  // skips what .gitignore lists, so a folder removed during the search
+  // cannot fail it.
+  respectGitIgnore: true,
+  testMatch: [...A11Y_SPEC_GLOBS],
   // The contract mounts, focuses, and types into one page at a time, so a spec
   // file's tests run in order on one worker (`fullyParallel: false`). Workers
   // are separate processes, each with its own browser, so they share no
@@ -76,7 +89,13 @@ export default defineConfig({
   // default; a test that sets its own budget keeps it.
   timeout: 60_000,
   forbidOnly: isCI,
-  reporter: isCI ? [['list'], ['github']] : [['list']],
+  reporter: isCI
+    ? [
+        ['list'],
+        ['github'],
+        ['json', {outputFile: 'test-results/a11y-report.json'}],
+      ]
+    : [['list']],
   // One `use` block, on the project. Motion is NOT held here: neither
   // `use.reducedMotion` nor Chromium's `--force-prefers-reduced-motion` reaches
   // `matchMedia` in this Playwright version — both were measured returning
@@ -85,8 +104,13 @@ export default defineConfig({
     {name: 'chromium', use: {...devices['Desktop Chrome']}},
     {
       name: 'webkit',
-      testMatch: ['packages/*/src/**/*.a11y.browser.spec.ts'],
+      testMatch: [...WEBKIT_A11Y_SPEC_GLOBS],
       use: {...devices['Desktop Safari']},
+    },
+    {
+      name: 'firefox',
+      testMatch: [...FIREFOX_HOVER_SPECS],
+      use: {...devices['Desktop Firefox']},
     },
   ],
 });

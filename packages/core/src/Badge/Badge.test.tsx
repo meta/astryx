@@ -1,11 +1,28 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, it, expect} from 'vitest';
+import {createElement, Fragment, type ReactNode} from 'react';
 import {render, screen} from '@testing-library/react';
 import {Badge} from './Badge';
 import {getForcedColorsRules} from '../__tests__/forcedColors';
 
 describe('Badge', () => {
+  it.each(['ltr', 'rtl'])(
+    'gives a label in one script its own direction on a %s page, and leaves a mixed label to the page',
+    dir => {
+      render(
+        <div dir={dir}>
+          <Badge label="Beta" />
+          <Badge label="חדש" />
+          <Badge label="iPhone חדש" />
+        </div>,
+      );
+      expect(screen.getByText('Beta')).toHaveAttribute('dir', 'ltr');
+      expect(screen.getByText('חדש')).toHaveAttribute('dir', 'rtl');
+      expect(screen.getByText('iPhone חדש')).not.toHaveAttribute('dir');
+    },
+  );
+
   it('renders with default variant', () => {
     render(<Badge label="Default" />);
     expect(screen.getByText('Default')).toBeInTheDocument();
@@ -102,6 +119,27 @@ describe('Badge', () => {
       const {container} = render(<Badge label="" />);
       expect(container.firstElementChild).not.toHaveAttribute('title');
     });
+  });
+
+  it('grows with its label only when the label renders something', () => {
+    const classOf = (label: ReactNode) =>
+      render(<Badge label={label} />).container.firstElementChild!.className;
+    const empty = classOf('');
+    const labelled = classOf('New');
+    expect(labelled).not.toBe(empty);
+    // React renders nothing for these, so the badge keeps its fixed height.
+    for (const [index, label] of [null, undefined, true, false, ''].entries()) {
+      expect(classOf(label), `nothing ${index}`).toBe(empty);
+    }
+    // These render (0 shows "0"); a container counts without looking inside.
+    for (const [index, label] of [
+      0,
+      'x',
+      [],
+      createElement(Fragment),
+    ].entries()) {
+      expect(classOf(label), `renders ${index}`).toBe(labelled);
+    }
   });
 
   it('renders astryx-* class names for theme targeting', () => {

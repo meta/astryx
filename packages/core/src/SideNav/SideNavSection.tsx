@@ -31,6 +31,7 @@ import type {BaseProps} from '../BaseProps';
 import {useSideNavCollapse} from './SideNavCollapseContext';
 import {VisuallyHidden} from '../VisuallyHidden';
 import {themeProps} from '../utils/themeProps';
+import {isRenderable} from '../utils/isRenderable';
 // =============================================================================
 // Styles
 // =============================================================================
@@ -106,12 +107,14 @@ export interface SideNavSectionProps extends BaseProps<HTMLDivElement> {
    */
   children: ReactNode;
   /**
-   * Right-side content in the section header.
+   * Content at the inline end of the section header, after the title (on the
+   * right in a left-to-right layout, on the left in a right-to-left one).
    */
   endContent?: ReactNode;
   /**
    * Whether the section header is visually hidden.
-   * The section title is still accessible to screen readers.
+   * The section title is still accessible to screen readers; end content is
+   * inert while the header is hidden.
    * @default false
    */
   isHeaderHidden?: boolean;
@@ -151,6 +154,7 @@ export function SideNavSection({
   const {isCollapsed} = useSideNavCollapse();
   const id = useId();
   const titleId = `${id}-title`;
+  const shouldHideHeader = isHeaderHidden || isCollapsed;
 
   const headerContent = (
     <>
@@ -160,13 +164,17 @@ export function SideNavSection({
         </span>
         {subtitle && <span {...stylex.props(styles.subtitle)}>{subtitle}</span>}
       </span>
-      {endContent && (
-        <span {...stylex.props(styles.endContent)}>{endContent}</span>
+      {isRenderable(endContent) && (
+        // A clipped header must not hold a control that Tab can reach or a
+        // screen reader can find (WCAG 2.4.7).
+        <span
+          inert={shouldHideHeader || undefined}
+          {...stylex.props(styles.endContent)}>
+          {endContent}
+        </span>
       )}
     </>
   );
-
-  const shouldHideHeader = isHeaderHidden || isCollapsed;
 
   return (
     <div

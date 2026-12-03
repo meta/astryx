@@ -32,7 +32,14 @@ import {Button} from '../Button';
 import type {BaseProps} from '../BaseProps';
 import {mergeProps} from '../utils';
 import {themeProps} from '../utils/themeProps';
-import {useTranslator} from '../i18n';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../i18n/useComponentTranslator';
+import english from '../i18n/generated-english/Chat/ChatLayoutScrollButton.generated';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+
+registerEnglishFallback(english);
 
 // =============================================================================
 // Types
@@ -78,7 +85,7 @@ const styles = stylex.create({
     transitionProperty: 'opacity, transform, max-width, visibility',
     transitionTimingFunction: easeVars['--ease-standard'],
     transitionDuration: {
-      default: durationVars['--duration-fast-max'],
+      default: `calc(${durationVars['--duration-fast-max']} * ${reducedMotionTransform.factor})`,
       '@media (prefers-reduced-motion: reduce)': '0s',
     },
   },
@@ -138,7 +145,7 @@ export function ChatLayoutScrollButton({
   style,
   ...rest
 }: ChatLayoutScrollButtonProps) {
-  const t = useTranslator();
+  const t = useComponentTranslator();
   return (
     // Two elements, two responsibilities. The outer one centres the pill and
     // holds the gap above the composer — spacing outside the pill's border

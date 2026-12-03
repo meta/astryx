@@ -27,8 +27,6 @@ let package = Package(
       name: "Astryx",
       dependencies: ["AstryxNative"],
       path: "Sources/Astryx",
-      // Each component's spec lives beside its view (AST-093 FR1).
-      exclude: ["Avatar/Avatar.spec.md", "Avatar/AvatarStatusDot.spec.md", "Icon/Icon.spec.md", "Thumbnail/Thumbnail.spec.md"],
       resources: [.process("Resources")]
     ),
     .testTarget(name: "AstryxNativeTests", dependencies: ["AstryxNative"], path: "Tests/AstryxNativeTests"),
@@ -36,6 +34,11 @@ let package = Package(
       name: "AstryxTests", dependencies: ["Astryx"], path: "Tests/AstryxTests",
       // A tiny image that stands in for an app-shipped icon asset.
       resources: [.process("Resources")]
+    ),
+    .testTarget(
+      name: "AstryxScreenshotTests",
+      dependencies: ["Astryx"],
+      path: "Tests/AstryxScreenshotTests"
     ),
   ]
 )

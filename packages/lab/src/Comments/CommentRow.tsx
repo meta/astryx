@@ -29,6 +29,7 @@ import {
   useClickableContainer,
   useContainerReveal,
 } from '@astryxdesign/core/hooks';
+import {useFocusAcrossSwap} from '@astryxdesign/core/internal/touch';
 import {HStack, StackItem, VStack} from '@astryxdesign/core/Layout';
 import {Link} from '@astryxdesign/core/Link';
 import {Section} from '@astryxdesign/core/Section';
@@ -213,6 +214,15 @@ function ThreadSurface({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const controlRef = useRef<HTMLButtonElement | null>(null);
   const [isFocused, setIsFocused] = useState(false);
+  // A focused toggle that unmounts fires no blur, so its focus state clears
+  // when it detaches. Otherwise a remounted toggle shows the ring while focus
+  // is on the page.
+  const attachControl = useCallback((node: HTMLButtonElement | null) => {
+    controlRef.current = node;
+    if (node == null) {
+      setIsFocused(false);
+    }
+  }, []);
   const toggle = useCallback(
     (event?: {detail?: number}) =>
       onChange(!isSelected, activationSourceOf(event)),
@@ -226,7 +236,7 @@ function ThreadSurface({
   const control = isSelectable ? (
     <VisuallyHidden>
       <button
-        ref={controlRef}
+        ref={attachControl}
         type="button"
         aria-label={label}
         aria-pressed={isSelected}
@@ -237,10 +247,12 @@ function ThreadSurface({
     </VisuallyHidden>
   ) : null;
   const interactionProps = isSelectable ? {onClick, onMouseUp} : {};
+  // The focus ring comes last. The forced-colors selection outline unsets
+  // the outline outside forced colors, so it must not override the ring.
   const sharedXstyle = [
     isSelectable && styles.surface,
-    isSelectable && isFocused && styles.surfaceFocused,
     isFilled && styles.selectedForcedColors,
+    isSelectable && isFocused && styles.surfaceFocused,
   ];
 
   if (surface === 'section') {
@@ -375,15 +387,26 @@ export function CommentRow({
   const rowActionsBusy = isBusy || isSubmitting || isComposerActionPending;
   const isResolved = thread?.isResolved === true;
   const isMuted = isResolved || isParentThreadResolved;
+  // The host's update replaces Mark as resolved with Reopen, and back.
+  // The replacement takes focus if the pressed control had it.
+  const resolveControlRef = useFocusAcrossSwap<HTMLElement>();
   const resolveAction: ResolveAction | undefined =
     thread == null || thread.canResolve === false || !canMutate
       ? undefined
       : isResolved
         ? can.reopen
-          ? {kind: 'reopen', onClick: () => scope.reopen(comment)}
+          ? {
+              kind: 'reopen',
+              onClick: () => scope.reopen(comment),
+              controlRef: resolveControlRef,
+            }
           : undefined
         : can.resolve
-          ? {kind: 'resolve', onClick: () => scope.resolve(comment)}
+          ? {
+              kind: 'resolve',
+              onClick: () => scope.resolve(comment),
+              controlRef: resolveControlRef,
+            }
           : undefined;
   const hasHistory =
     comment.isEdited === true &&
@@ -502,6 +525,8 @@ export function CommentRow({
           actionLabel: can.retry ? t('@astryx.comments.retry') : undefined,
           onAction: can.retry ? () => scope.retry(comment) : undefined,
           isActionDisabled: rowActionsBusy,
+          isRetrying: isBusy,
+          isAnnounced: actionFailure?.isAnnounced,
         }}
         // The Banner unmounts once the retry starts; keep focus on the comment.
         onBeforeAction={() => articleRef.current?.focus()}
@@ -536,6 +561,7 @@ export function CommentRow({
                   ? t('@astryx.comments.retry')
                   : undefined,
               onAction: actionFailure.retry,
+              isAnnounced: actionFailure.isAnnounced,
             }}
             onBeforeAction={() => articleRef.current?.focus()}
             data-comment-action-error="banner"
@@ -624,9 +650,7 @@ export function CommentRow({
                         {hasHistory ? (
                           <MetadataActionLink
                             label={t('@astryx.comments.edited')}
-                            accessibleLabel={t(
-                              '@astryx.comments.viewHistory',
-                            )}
+                            accessibleLabel={t('@astryx.comments.viewHistory')}
                             actionRole="history"
                             textType="body"
                             onClick={() => scope.openHistory(comment)}
@@ -705,9 +729,7 @@ export function CommentRow({
                     triggers={composerTriggers ?? []}
                     agentCommands={agentCommands}
                     hasEmojiPicker={hasEmojiPicker}
-                    onActionPendingChange={
-                      scope.composerActionPendingChange
-                    }
+                    onActionPendingChange={scope.composerActionPendingChange}
                     onUploadImages={uploaderFor({
                       kind: 'edit',
                       commentId: comment.id,

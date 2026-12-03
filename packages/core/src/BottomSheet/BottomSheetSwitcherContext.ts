@@ -17,11 +17,14 @@
 import type {
   KeyboardEvent as ReactKeyboardEvent,
   MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
   SyntheticEvent,
 } from 'react';
-import {createContext} from 'react';
+
 import type {BaseProps} from '../BaseProps';
 import type {DialogPurpose} from '../Dialog';
+import type {BottomSheetStackView} from './bottomSheetStack';
+import {createSharedContext} from '../utils/sharedContext';
 
 export type BottomSheetSwitcherPhase =
   | 'entering'
@@ -49,6 +52,14 @@ export type BottomSheetSwitcherDialogProps = Omit<
 
 export interface BottomSheetSwitcherContextValue {
   activeSheet: string | null;
+  /**
+   * The sheet that was active on page load, until the active sheet first
+   * changes: it opens where it rests, with no entry motion
+   * (spec:AST-013 FR13).
+   */
+  settledSheet: string | null;
+  /** Releases `settledSheet` once its settled entry's transition ends. */
+  releaseSettledSheet: () => void;
   hasScrim: boolean;
   onActiveSheetChange: (sheetId: string | null) => void;
   getSheetPhase: (sheetId: string) => BottomSheetSwitcherPhase;
@@ -83,6 +94,11 @@ export interface BottomSheetSwitcherContextValue {
    */
   onBeforeSheetPresent: (sheetId: string) => void;
   /**
+   * Called by a sheet host just before it shows its dialog without the scrim,
+   * so the switcher can remember the page element that opened the flow.
+   */
+  onBeforeSheetShow: () => void;
+  /**
    * Whether a modal sheet dialog that is already open sits beneath another
    * open sheet dialog in the top layer, so it must re-present to become the
    * topmost layer again.
@@ -93,14 +109,32 @@ export interface BottomSheetSwitcherContextValue {
     event: BottomSheetSwitcherTransitionEvent,
   ) => void;
   onSheetScrimOpacityChange: (sheetId: string, opacity: number) => void;
+  /**
+   * The switcher's place in the stack of presented modal sheets. The whole
+   * switcher is one level; each step's positioner recedes by this view.
+   */
+  stackView: BottomSheetStackView;
   /** Consumer dialog props the switcher forwards to every sheet dialog. */
   dialogProps: BottomSheetSwitcherDialogProps;
   onDialogCancel: (event: SyntheticEvent<HTMLDialogElement>) => void;
   onDialogClick: (event: ReactMouseEvent<HTMLDialogElement>) => void;
   onDialogKeyDown: (event: ReactKeyboardEvent<HTMLDialogElement>) => void;
+  onDialogPointerDownCapture: (
+    event: ReactPointerEvent<HTMLDialogElement>,
+  ) => void;
+  onDialogPointerUpCapture: (
+    event: ReactPointerEvent<HTMLDialogElement>,
+  ) => void;
+  onDialogPointerCancelCapture: (
+    event: ReactPointerEvent<HTMLDialogElement>,
+  ) => void;
 }
 
 export const BottomSheetSwitcherContext =
-  createContext<BottomSheetSwitcherContextValue | null>(null);
+  createSharedContext<BottomSheetSwitcherContextValue | null>(
+    'BottomSheetSwitcherContext',
+    1,
+    null,
+  );
 
 BottomSheetSwitcherContext.displayName = 'BottomSheetSwitcherContext';

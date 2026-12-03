@@ -115,13 +115,30 @@ const APPROVED_IMPLEMENTATION_FILES = [
   'packages/core/src/PowerSearch/formatFilterValue.ts',
   // NumberInput's locale-aware read of typed and pasted text: it derives the
   // grouping/decimal separators and group sizes from Intl rather than a table.
+  // It also writes ProgressBar's default percentage.
   'packages/core/src/NumberInput/numberParser.ts',
+  // DateInput/DateTimeInput typed dates in any calendar: month, era and
+  // weekday names, field order and digits read off Intl and parsed back, the
+  // committed text, and the calendar's display name.
+  'packages/core/src/utils/calendarDateParser.ts',
+  // TimeInput/DateTimeInput time text: the locale's hour cycle, digits,
+  // separator and day-period words, read off Intl and parsed back; and
+  // Timer's compact elapsed durations in the locale's narrow units.
+  'packages/core/src/utils/timeFormat.ts',
   'packages/core/src/i18n/useCollator.ts',
+  // Joins several catalog messages into one locale-correct list (INV8).
+  'packages/core/src/i18n/listFormat.ts',
   'packages/charts/src/formatters.ts',
 ];
 
 const APPROVED_TEST_ORACLE_FILES = [
   'packages/charts/src/formatters.test.ts',
+  // ChartAxis's tick text with each built-in, checked against platform Intl
+  // rather than against the built-in it renders.
+  'packages/charts/src/ChartAxis.test.tsx',
+  // Chart value formats in the tooltip and the hidden data table, checked
+  // against platform Intl rather than against the built-in that formats them.
+  'packages/charts/src/valueFormat.test.tsx',
   'packages/core/src/Calendar/Calendar.test.tsx',
   'packages/core/src/NumberInput/NumberInput.test.tsx',
   'packages/core/src/NumberInput/numberParser.test.ts',
@@ -133,6 +150,7 @@ const APPROVED_TEST_ORACLE_FILES = [
   'packages/core/src/Timestamp/tooltipEntries.test.ts',
   'packages/core/src/PowerSearch/formatFilterValue.test.ts',
   'packages/core/src/Timestamp/Timestamp.test.tsx',
+  'packages/core/src/i18n/__tests__/useListFormatter.test.tsx',
 ];
 
 // These exact helper suites are the public default-behavior oracles. Production

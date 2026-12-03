@@ -11,7 +11,12 @@
  *   apps/storybook/stories/ToggleButtonPatternA11y.stories.tsx.
  */
 
-import {expect, test, type CDPSession, type Page} from '@playwright/test';
+import {
+  expect,
+  test,
+  type CDPSession,
+  type Page,
+} from '@astryxdesign/a11y-spec/playwright';
 import {
   TOGGLE_BUTTON_PATTERN,
   blockingResults,
@@ -156,8 +161,10 @@ for (const state of TOGGLE_BUTTON_BINDING_STATES) {
     const result = await runState(page, cdp, state);
     recorded.set(state.id, result);
     const report = summarize(TOGGLE_BUTTON_PATTERN, [result]);
-    // eslint-disable-next-line no-console -- the report is this run's evidence
-    console.log(formatReport(report));
+    await test.info().attach('toggle-button-a11y-report.txt', {
+      body: formatReport(report),
+      contentType: 'text/plain',
+    });
     expect(formatFailures(blockingResults([result]))).toBe('');
     expect(report.unrunLayers).toEqual([]);
     expect(report.counts.unexpectedPass).toBe(0);

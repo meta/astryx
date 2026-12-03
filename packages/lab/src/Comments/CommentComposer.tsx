@@ -21,6 +21,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -115,8 +116,8 @@ type AgentCommandItem = ChatComposerTriggerItem & {
   auxiliaryData: CommentAgentCommand;
 };
 
-function renderAgentCommandItem(item: ChatComposerTriggerItem): ReactNode {
-  const agent = (item as AgentCommandItem).auxiliaryData;
+function AgentCommandOption({agent}: {agent: CommentAgentCommand}) {
+  const t = useTranslator();
   return (
     <HStack gap={2} align="center">
       <Avatar
@@ -127,12 +128,25 @@ function renderAgentCommandItem(item: ChatComposerTriggerItem): ReactNode {
         tooltip={false}
       />
       <VStack gap={0.5}>
-        <Text weight="semibold">{`/${agent.command} <prompt>`}</Text>
+        <Text weight="semibold">
+          {t('@astryx.commentComposer.agentCommandUsage', {
+            command: agent.command,
+          })}
+        </Text>
         <Text type="supporting" color="secondary">
-          {`${agent.name} · ${agent.description}`}
+          {t('@astryx.commentComposer.agentCommandSummary', {
+            name: agent.name,
+            description: agent.description,
+          })}
         </Text>
       </VStack>
     </HStack>
+  );
+}
+
+function renderAgentCommandItem(item: ChatComposerTriggerItem): ReactNode {
+  return (
+    <AgentCommandOption agent={(item as AgentCommandItem).auxiliaryData} />
   );
 }
 
@@ -235,12 +249,28 @@ export function CommentComposerBase({
         : [...hostTriggers, agentCommandTrigger],
     [agentCommandTrigger, hostTriggers],
   );
+  // The host owns these props, so no handler here sees each change. Each ref
+  // is written at commit: a render React discards must not leave its value.
   const latestValueRef = useRef(value);
-  latestValueRef.current = value;
+  // Syncs the handlers' draft with the committed `value`.
+  useLayoutEffect(() => {
+    latestValueRef.current = value;
+  });
   const isMountedRef = useRef(true);
   const actionPendingRef = useRef(false);
+  // The latest callback, read when reporting. An inline callback is new on
+  // every render; depending on it would re-run the unmount cleanup below on
+  // each render and leave the composer busy after its upload ends.
+  const onActionPendingChangeRef = useRef(onActionPendingChange);
+  // Syncs the reporting callback with the committed prop.
+  useLayoutEffect(() => {
+    onActionPendingChangeRef.current = onActionPendingChange;
+  });
   const isSubmittingRef = useRef(isSubmitting);
-  isSubmittingRef.current = isSubmitting;
+  // Syncs the busy guard with the committed `isSubmitting`.
+  useLayoutEffect(() => {
+    isSubmittingRef.current = isSubmitting;
+  });
   const imageInputRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<ChatComposerInputHandle | null>(null);
   // Focus lands once per `focusKey`, when the input attaches: the handle ref
@@ -259,30 +289,37 @@ export function CommentComposerBase({
     [focusKey],
   );
   const [actionError, setActionError] = useState<ErrorBannerContent>();
+  // Counts action failures so each one mounts its own Banner: a second failure
+  // with the same words is a new occasion and is announced again (AST-086 FR6).
+  const [actionErrorSerial, setActionErrorSerial] = useState(0);
+  const reportActionError = (content: ErrorBannerContent) => {
+    setActionError(content);
+    setActionErrorSerial(serial => serial + 1);
+  };
   const [isActionPending, setIsActionPending] = useState(false);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
 
-  const updateActionPending = useCallback(
-    (nextPending: boolean) => {
-      if (actionPendingRef.current === nextPending) {
-        return;
-      }
-      actionPendingRef.current = nextPending;
-      setIsActionPending(nextPending);
-      onActionPendingChange?.(nextPending);
-    },
-    [onActionPendingChange],
-  );
+  const updateActionPending = useCallback((nextPending: boolean) => {
+    if (actionPendingRef.current === nextPending) {
+      return;
+    }
+    actionPendingRef.current = nextPending;
+    setIsActionPending(nextPending);
+    onActionPendingChangeRef.current?.(nextPending);
+  }, []);
+  // Tracks mount for the upload's async completion, and on unmount releases
+  // the host's pending-action hold, which the upload's finally skips once
+  // unmounted.
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
       if (actionPendingRef.current) {
         actionPendingRef.current = false;
-        onActionPendingChange?.(false);
+        onActionPendingChangeRef.current?.(false);
       }
     };
-  }, [onActionPendingChange]);
+  }, []);
 
   const uploadImages = async (files: readonly File[]) => {
     if (onUploadImages == null || files.length === 0) {
@@ -303,7 +340,7 @@ export function CommentComposerBase({
       }
     } catch {
       if (isMountedRef.current) {
-        setActionError({
+        reportActionError({
           title: t('@astryx.commentComposer.uploadFailed'),
           actionLabel: t('@astryx.comments.retry'),
           onAction: () => beginImageUpload(files),
@@ -316,13 +353,20 @@ export function CommentComposerBase({
     }
   };
 
+  // The picker, a paste, and a drop all arrive here. A busy composer starts
+  // no upload, so none of them can add images to a draft in flight.
   const beginImageUpload = (files: readonly File[]) => {
-    if (onUploadImages == null || files.length === 0) {
+    if (
+      onUploadImages == null ||
+      files.length === 0 ||
+      isSubmittingRef.current ||
+      actionPendingRef.current
+    ) {
       return;
     }
     const images = files.filter(file => file.type.startsWith('image/'));
     if (images.length !== files.length) {
-      setActionError({
+      reportActionError({
         title: t('@astryx.commentComposer.imagesOnly'),
         actionLabel: t('@astryx.commentComposer.chooseImages'),
         onAction: () => {
@@ -378,6 +422,7 @@ export function CommentComposerBase({
       <VStack gap={1} width="100%" aria-busy={isBusy || undefined}>
         {errorBanner != null && (
           <ErrorBanner
+            key={error != null ? 'error' : `action-${actionErrorSerial}`}
             content={errorBanner}
             // The Banner unmounts once the retry starts; keep focus in the input.
             onBeforeAction={() => inputRef.current?.focus()}
@@ -536,7 +581,14 @@ export function CommentComposerBase({
       </VStack>
     );
 
-  const {xstyle, className, style, ...restRootProps} = rootProps ?? {};
+  const {
+    xstyle,
+    className,
+    style,
+    onClick: onRootClick,
+    ...restRootProps
+  } = rootProps ?? {};
+  const isInThread = context.kind !== 'comment';
   return (
     <VStack
       ref={rootRef}
@@ -551,9 +603,13 @@ export function CommentComposerBase({
         style,
       )}
       onClick={event => {
-        // The composer keeps its clicks: in a thread, a press on its empty
-        // space would otherwise reach the thread and collapse it.
-        event.stopPropagation();
+        onRootClick?.(event);
+        // Inside a thread, the click stays in the composer. A press on a
+        // reply composer's empty space would otherwise reach the thread and
+        // collapse it.
+        if (isInThread) {
+          event.stopPropagation();
+        }
         const target = event.target as Element;
         if (
           target.closest(COMPOSER_CONTROL_SELECTOR) == null &&

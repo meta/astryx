@@ -2,22 +2,25 @@
 
 import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {describe, expect, it, vi} from 'vitest';
+import {describe, expect, it, onTestFinished, vi} from 'vitest';
 
 // The bundled set (emojiData.test.ts checks it) renders slowly in jsdom; the
 // loading path only needs a few emoji.
-vi.mock('./emojiData', () => ({
-  EMOJI_GROUPS: [
-    {
-      name: 'Smileys & emotion',
-      emojis: [
-        ['😀', 'Grinning face', 'happy smile'],
-        ['😂', 'Face with tears of joy', 'laugh'],
-      ],
-    },
-    {name: 'Flags', emojis: [['🏁', 'Chequered flag', 'finish race']]},
-  ],
+const {mockEmojiData} = vi.hoisted(() => ({
+  mockEmojiData: () => ({
+    EMOJI_GROUPS: [
+      {
+        name: 'Smileys & emotion',
+        emojis: [
+          ['😀', 'Grinning face', 'happy smile'],
+          ['😂', 'Face with tears of joy', 'laugh'],
+        ],
+      },
+      {name: 'Flags', emojis: [['🏁', 'Chequered flag', 'finish race']]},
+    ],
+  }),
 }));
+vi.mock('./emojiData', mockEmojiData);
 
 import {DEFAULT_FREQUENT_EMOJIS, EmojiPicker} from './EmojiPicker';
 import type {EmojiCategory, EmojiOption} from './EmojiPicker';
@@ -92,14 +95,16 @@ describe('EmojiPicker', () => {
   });
 
   it('searches names and keywords by word start, and announces when nothing matches', () => {
-    render(
+    const {container} = render(
       <EmojiPicker
         categories={CATEGORIES}
         frequentEmojis={[]}
         onSelect={() => {}}
       />,
     );
-    const status = screen.getByRole('status');
+    // The page's live region stays mounted after an earlier case announces,
+    // so the query stays inside the picker.
+    const status = within(container).getByRole('status');
     expect(status).toBeEmptyDOMElement();
     fireEvent.change(search(), {target: {value: 'pet'}});
     expect(screen.getByRole('grid', {name: 'Search results'})).toBeTruthy();
@@ -257,7 +262,7 @@ describe('EmojiPicker', () => {
 
   it('loads the bundled set when no categories are passed', async () => {
     render(<EmojiPicker frequentEmojis={[]} onSelect={() => {}} />);
-    expect(screen.getByRole('status', {name: 'Loading emoji'})).toBeTruthy();
+    expect(screen.getByText('Loading emoji')).toBeTruthy();
     await act(async () => {
       for (let attempt = 0; attempt < 40; attempt++) {
         if (screen.queryAllByRole('grid').length > 0) {
@@ -272,5 +277,30 @@ describe('EmojiPicker', () => {
     // Keywords come through: `finish` finds the flag.
     fireEvent.change(search(), {target: {value: 'finish'}});
     expect(emojiNames()).toEqual(['Chequered flag']);
+  });
+
+  it('renders the bundled emoji load error inside a status region', async () => {
+    const loadFailedMessage = "More emoji couldn't be loaded.";
+
+    vi.resetModules();
+    vi.doMock('./emojiData', () => {
+      throw new Error('forced emoji data load failure');
+    });
+    // Later cases load the data through the file's own mock again.
+    onTestFinished(() => {
+      vi.doMock('./emojiData', mockEmojiData);
+    });
+
+    const {EmojiPicker: FailingEmojiPicker} = await import('./EmojiPicker');
+
+    render(<FailingEmojiPicker frequentEmojis={[]} onSelect={() => {}} />);
+
+    const errorMessage = await screen.findByText(loadFailedMessage);
+
+    const isInsideStatusRegion = screen
+      .getAllByRole('status')
+      .some(status => status.contains(errorMessage));
+
+    expect(isInsideStatusRegion).toBe(true);
   });
 });

@@ -4,7 +4,7 @@
 
 /**
  * @file hooks.ts
- * @input Uses React hooks, MultiSelectorOptionData type
+ * @input Uses React hooks, the shared useTypeahead hook, MultiSelectorOptionData type
  * @output Exports useMultiCombobox hook
  * @position Public hook, exported from the MultiSelector entry point; used by
  *   MultiSelector.tsx
@@ -14,10 +14,12 @@
  * - /packages/core/src/MultiSelector/useMultiCombobox.doc.mjs
  */
 
-import {useCallback, useRef, useState} from 'react';
+import {useCallback, useState} from 'react';
 import {isRtlElement} from '../hooks/isRtlElement';
 import {useHighlightedOptionScroll} from '../hooks/useHighlightedOptionScroll';
 import type {MultiSelectorOptionData} from './types';
+import {useTypeahead} from '../hooks/useTypeahead';
+import {enabledEdgeIndex} from '../utils/enabledEdgeIndex';
 
 interface UseMultiComboboxOptions {
   selectableItems: MultiSelectorOptionData[];
@@ -52,6 +54,28 @@ interface UseMultiComboboxOptions {
   onActivateAction?: (index: number) => void;
 }
 
+// The options MultiSelector's own trigger passes: those of the public hook,
+// and whether the open list is in the document.
+interface UseMultiComboboxInternalOptions extends UseMultiComboboxOptions {
+  /**
+   * Whether the open list is in the document. False while an open waits for
+   * its surface to load. A second press, Enter, Space, the highlight keys and
+   * a typed letter then leave that open as it is.
+   * Defaults to `isOpen`.
+   */
+  isListShown?: boolean;
+}
+
+/** The keys that move the highlight across the options of an open list. */
+const HIGHLIGHT_KEYS: ReadonlySet<string> = new Set([
+  'ArrowDown',
+  'ArrowUp',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+]);
+
 /** Which cell of the highlighted row the highlight is on. */
 export type MultiComboboxCell = 'option' | 'action';
 
@@ -81,9 +105,20 @@ interface UseMultiComboboxResult {
  * The caller must ensure selectableItems is in the same order as the rendered DOM.
  */
 export function useMultiCombobox({
+  ...options
+}: UseMultiComboboxOptions): UseMultiComboboxResult {
+  return useMultiComboboxInternal(options);
+}
+
+/**
+ * `useMultiCombobox` with MultiSelector's held open: an open whose list is not
+ * in the document yet. Internal; not exported from the package.
+ */
+export function useMultiComboboxInternal({
   selectableItems,
   isDisabled = false,
   isOpen,
+  isListShown = isOpen,
   hasSearch = false,
   onOpen,
   onClose,
@@ -94,7 +129,7 @@ export function useMultiCombobox({
   isGrid = false,
   rowHasAction,
   onActivateAction,
-}: UseMultiComboboxOptions): UseMultiComboboxResult {
+}: UseMultiComboboxInternalOptions): UseMultiComboboxResult {
   const [highlightedIndex, setHighlightedIndexState] = useState<number>(-1);
   const [highlightedCell, setHighlightedCell] =
     useState<MultiComboboxCell>('option');
@@ -103,10 +138,23 @@ export function useMultiCombobox({
     setHighlightedIndexState(index);
     setHighlightedCell('option');
   }, []);
-  const [typeahead, setTypeahead] = useState('');
-  const typeaheadTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined,
-  );
+
+  // A match on the closed control opens the list on that option.
+  const typeahead = useTypeahead({
+    getItemLabels: () => selectableItems.map(item => item.label),
+    isDisabled: index => selectableItems[index]?.disabled === true,
+    getCurrentIndex: () => (isOpen ? highlightedIndex : -1),
+    onMatch: index => {
+      // A held open shows no option yet, so it keeps its opening option.
+      if (isOpen && !isListShown) {
+        return;
+      }
+      if (isOpen || onOpen() !== false) {
+        setHighlightedIndex(index);
+      }
+    },
+  });
+  const resetTypeahead = typeahead.reset;
 
   const getItemId = useCallback(
     (index: number) => `${listboxId}-item-${index}`,
@@ -129,13 +177,25 @@ export function useMultiCombobox({
       .filter(i => i >= 0);
   }, [selectableItems]);
 
+  /** Opening never lands on a disabled option; -1 when none is enabled. */
+  const findOpeningIndex = useCallback(
+    (fromEnd: boolean) => enabledEdgeIndex(selectableItems, fromEnd),
+    [selectableItems],
+  );
+
   const closeAndReset = useCallback(() => {
+    // Clear the typed prefix on close. Otherwise the next key extends it.
+    resetTypeahead();
     setHighlightedIndex(-1);
     onClose();
-  }, [onClose, setHighlightedIndex]);
+  }, [onClose, resetTypeahead, setHighlightedIndex]);
 
   const onTriggerClick = useCallback(() => {
     if (isDisabled) {
+      return;
+    }
+    if (isOpen && !isListShown) {
+      // The held open stays: a second press repeats it.
       return;
     }
     if (isOpen) {
@@ -143,16 +203,18 @@ export function useMultiCombobox({
     } else {
       const didOpen = onOpen() !== false;
       if (didOpen && !hasSearch) {
-        setHighlightedIndex(0);
+        setHighlightedIndex(findOpeningIndex(false));
       }
     }
   }, [
     isDisabled,
     isOpen,
+    isListShown,
     onOpen,
     closeAndReset,
     hasSearch,
     setHighlightedIndex,
+    findOpeningIndex,
   ]);
 
   // The scroll effect lives here, the highlight owner, so the hover/keyboard
@@ -173,13 +235,11 @@ export function useMultiCombobox({
       // The action cell is the caller's control, usable whether or not the
       // option itself is disabled (spec:AST-058 FR4).
       if (cell === 'action') {
-        highlightOnHover(index);
-        setHighlightedCell('action');
+        highlightOnHover(index, () => setHighlightedCell('action'));
         return;
       }
       if (!item.disabled) {
-        highlightOnHover(index);
-        setHighlightedCell('option');
+        highlightOnHover(index, () => setHighlightedCell('option'));
       }
     },
     [highlightOnHover],
@@ -188,6 +248,30 @@ export function useMultiCombobox({
   const onKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (isDisabled) {
+        return;
+      }
+
+      // With hasSearch the query input owns typing, so type-to-select is off.
+      // Space stays the toggle: after a letter jumps to an option, Space picks
+      // it, so Space never extends the typed prefix here.
+      if (!hasSearch && e.key !== ' ' && typeahead.onKeyDown(e)) {
+        e.preventDefault();
+        // A held open drops the letter, so it cannot extend a later search.
+        if (isOpen && !isListShown) {
+          typeahead.reset();
+        }
+        return;
+      }
+
+      // While an open waits for its list, no option shows. The open keeps its
+      // opening option. In a grid, the inline arrows cannot reach an action.
+      if (
+        isOpen &&
+        !isListShown &&
+        (HIGHLIGHT_KEYS.has(e.key) ||
+          (isGrid && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')))
+      ) {
+        e.preventDefault();
         return;
       }
 
@@ -225,7 +309,7 @@ export function useMultiCombobox({
           e.preventDefault();
           if (!isOpen) {
             if (onOpen() !== false) {
-              setHighlightedIndex(0);
+              setHighlightedIndex(findOpeningIndex(false));
             }
           } else {
             const currentEnabledPos = enabledIndices.indexOf(highlightedIndex);
@@ -241,7 +325,7 @@ export function useMultiCombobox({
           e.preventDefault();
           if (!isOpen) {
             if (onOpen() !== false) {
-              setHighlightedIndex(selectableItems.length - 1);
+              setHighlightedIndex(findOpeningIndex(true));
             }
           } else {
             const currentEnabledPos = enabledIndices.indexOf(highlightedIndex);
@@ -257,6 +341,10 @@ export function useMultiCombobox({
             break;
           }
           e.preventDefault();
+          if (isOpen && !isListShown) {
+            // The held open stays, and nothing unseen is toggled.
+            break;
+          }
           if (isOpen && highlightedIndex >= 0) {
             if (isGrid && highlightedCell === 'action') {
               // The highlight is on the caller's control: fire it, and only
@@ -271,7 +359,7 @@ export function useMultiCombobox({
           } else if (!isOpen) {
             const didOpen = onOpen() !== false;
             if (didOpen && !hasSearch) {
-              setHighlightedIndex(0);
+              setHighlightedIndex(findOpeningIndex(false));
             }
           }
           break;
@@ -331,36 +419,12 @@ export function useMultiCombobox({
             onClear();
           }
           break;
-
-        default:
-          // Typeahead only when search is not present
-          if (!hasSearch && e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
-            const newTypeahead = typeahead + e.key.toLowerCase();
-            const matchIndex = selectableItems.findIndex(
-              item =>
-                !item.disabled &&
-                item.label?.toLowerCase().startsWith(newTypeahead),
-            );
-            const didOpen = isOpen || matchIndex < 0 || onOpen() !== false;
-            if (didOpen) {
-              setTypeahead(newTypeahead);
-              if (typeaheadTimeoutRef.current) {
-                clearTimeout(typeaheadTimeoutRef.current);
-              }
-              typeaheadTimeoutRef.current = setTimeout(() => {
-                setTypeahead('');
-              }, 500);
-              if (matchIndex >= 0) {
-                setHighlightedIndex(matchIndex);
-              }
-            }
-          }
-          break;
       }
     },
     [
       isDisabled,
       isOpen,
+      isListShown,
       onOpen,
       closeAndReset,
       selectableItems,
@@ -372,8 +436,9 @@ export function useMultiCombobox({
       setHighlightedIndex,
       onToggle,
       getEnabledIndices,
-      typeahead,
+      findOpeningIndex,
       hasSearch,
+      typeahead,
       onClear,
       hasValue,
     ],

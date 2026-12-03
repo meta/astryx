@@ -18,7 +18,6 @@ import {
 import {createRef, useState} from 'react';
 import {render, screen, waitFor, fireEvent, act} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import * as stylex from '@stylexjs/stylex';
 import {DropdownMenu} from './DropdownMenu';
 import {DropdownMenuItem} from './DropdownMenuItem';
 import {DropdownMenuSubMenu} from './DropdownMenuSubMenu';
@@ -27,7 +26,7 @@ import {IconButton} from '../IconButton';
 import {RadioList, RadioListItem} from '../RadioList';
 import {COMPACT_TOUCH_PRESENTATION_QUERY} from '../hooks/useAdaptivePresentation';
 import {Theme, defineTheme} from '../theme';
-import {rtlStyles} from '../utils';
+import {TOUCH_QUERY} from '../utils/touchPresentation';
 
 beforeEach(() => {
   HTMLElement.prototype.showPopover = vi.fn(function (this: HTMLElement) {
@@ -64,6 +63,24 @@ function MoveMenu({onMove}: {onMove?: (folder: string) => void} = {}) {
       </DropdownMenuSubMenu>
     </DropdownMenu>
   );
+}
+
+/**
+ * jsdom does not compute `direction` from `dir`. This emulates a browser's
+ * answer: the nearest `dir` decides. Returns the function that stops it.
+ */
+function emulateDirectionFromDir(): () => void {
+  const originalGetComputedStyle = window.getComputedStyle.bind(window);
+  const spy = vi
+    .spyOn(window, 'getComputedStyle')
+    .mockImplementation((element, pseudo) => {
+      const computed = originalGetComputedStyle(element, pseudo);
+      const direction =
+        element.closest('[dir]')?.getAttribute('dir') === 'rtl' ? 'rtl' : 'ltr';
+      Object.defineProperty(computed, 'direction', {value: direction});
+      return computed;
+    });
+  return () => spy.mockRestore();
 }
 
 describe('DropdownMenuSubMenu', () => {
@@ -126,7 +143,7 @@ describe('DropdownMenuSubMenu', () => {
     expect(popover).toHaveStyle({minWidth: 'var(--x-minWidth)'});
     expect(popover?.getAttribute('style')).toContain('min(640px, calc(100vw');
     expect(flyout).toHaveStyle(
-      'max-height: min(300px,calc(100dvb - calc(max(var(--spacing-4), env(safe-area-inset-top, 0px)) + var(--astryx-layer-inset-block-start, 0px)) - calc(max(var(--spacing-4), env(safe-area-inset-bottom, 0px)) + var(--astryx-layer-inset-block-end, 0px))))',
+      'max-height: min(300px,min(calc(100dvb - calc(max(var(--spacing-4), env(safe-area-inset-top, 0px)) + var(--astryx-layer-inset-block-start, 0px)) - calc(max(var(--spacing-4), env(safe-area-inset-bottom, 0px)) + var(--astryx-layer-inset-block-end, 0px))), var(--_layer-keyboard-max-block-size, 100dvb)))',
     );
     expect(flyout).not.toHaveStyle({overflowY: 'auto'});
     expect(flyout).toHaveAttribute('tabindex', '-1');
@@ -208,9 +225,6 @@ describe('DropdownMenuSubMenu', () => {
 
   it('mirrors its indicator and keyboard directions under RTL', async () => {
     const user = userEvent.setup();
-    const {className: mirrorClassName} = stylex.props(rtlStyles.mirror);
-    const mirrorClasses = mirrorClassName?.split(' ') ?? [];
-    expect(mirrorClasses.length).toBeGreaterThan(0);
     render(
       <div dir="rtl" style={{direction: 'rtl'}}>
         <MoveMenu />
@@ -224,9 +238,9 @@ describe('DropdownMenuSubMenu', () => {
     });
     const indicator = trigger.querySelector('.astryx-icon');
     expect(indicator).not.toBeNull();
-    for (const className of mirrorClasses) {
-      expect(indicator).toHaveClass(className);
-    }
+    expect(getComputedStyle(indicator as HTMLElement).transform).toBe(
+      'scaleX(-1)',
+    );
 
     await waitFor(() => {
       expect(
@@ -250,6 +264,54 @@ describe('DropdownMenuSubMenu', () => {
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
     });
     expect(trigger).toHaveFocus();
+  });
+
+  it('does not flip its indicator by the document direction alone', async () => {
+    const user = userEvent.setup();
+    render(
+      <div dir="rtl">
+        <div dir="ltr">
+          <MoveMenu />
+        </div>
+      </div>,
+    );
+
+    await user.click(screen.getByRole('button', {name: /Actions/}));
+    const indicator = screen
+      .getByRole('menuitem', {name: /Move to/, hidden: true})
+      .querySelector('.astryx-icon');
+    expect(indicator).not.toBeNull();
+    expect(getComputedStyle(indicator as HTMLElement).transform).not.toBe(
+      'scaleX(-1)',
+    );
+  });
+
+  it('flips its indicator for a right-to-left menu portalled out of a paragraph into a left-to-right region', async () => {
+    const restore = emulateDirectionFromDir();
+    try {
+      const user = userEvent.setup();
+      render(
+        <div dir="rtl">
+          <div dir="ltr">
+            <p dir="rtl">
+              <MoveMenu />
+            </p>
+          </div>
+        </div>,
+      );
+
+      await user.click(screen.getByRole('button', {name: /Actions/}));
+      const row = screen.getByRole('menuitem', {name: /Move to/, hidden: true});
+      // The menu left the paragraph: a paragraph cannot hold it.
+      expect(row.closest('p')).toBeNull();
+      const indicator = row.querySelector('.astryx-icon');
+      expect(indicator).not.toBeNull();
+      expect(getComputedStyle(indicator as HTMLElement).transform).toBe(
+        'scaleX(-1)',
+      );
+    } finally {
+      restore();
+    }
   });
 
   it('names the flyout from its trigger via aria-labelledby', async () => {
@@ -407,6 +469,67 @@ describe('DropdownMenuSubMenu', () => {
     await waitFor(() => {
       expect(
         screen.getByRole('menuitem', {name: 'Archive', hidden: true}),
+      ).toHaveFocus();
+    });
+  });
+});
+
+describe('DropdownMenuSubMenu disabled rows', () => {
+  it('the arrow keys reach a disabled sub-menu row and move past it', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu button={{label: 'Actions'}}>
+        <DropdownMenuItem label="Edit" onClick={() => {}} />
+        <DropdownMenuSubMenu label="Move to" isDisabled>
+          <DropdownMenuItem label="Projects" onClick={() => {}} />
+        </DropdownMenuSubMenu>
+        <DropdownMenuItem label="Print" onClick={() => {}} />
+      </DropdownMenu>,
+    );
+    screen.getByRole('button', {name: /Actions/}).focus();
+    await user.keyboard('{Enter}');
+    const edit = screen.getByRole('menuitem', {name: 'Edit', hidden: true});
+    await waitFor(() => expect(edit).toHaveFocus());
+    const moveTo = screen.getByRole('menuitem', {
+      name: /Move to/,
+      hidden: true,
+    });
+    expect(moveTo).toHaveAttribute('tabindex', '-1');
+    await user.keyboard('{ArrowDown}');
+    expect(moveTo).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(
+      screen.getByRole('menuitem', {name: 'Print', hidden: true}),
+    ).toHaveFocus();
+  });
+
+  it('a keyboard open lands on the first enabled row, and ArrowUp then reaches the disabled one', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu button={{label: 'Actions'}}>
+        <DropdownMenuSubMenu label="Move to">
+          <DropdownMenuItem label="Projects" isDisabled onClick={() => {}} />
+          <DropdownMenuItem label="Archive" onClick={() => {}} />
+        </DropdownMenuSubMenu>
+      </DropdownMenu>,
+    );
+    await user.click(screen.getByRole('button', {name: /Actions/}));
+    await waitFor(() => {
+      expect(
+        screen.getByRole('menu', {name: 'Actions', hidden: true}),
+      ).toHaveFocus();
+    });
+    screen.getByRole('menuitem', {name: /Move to/, hidden: true}).focus();
+    await user.keyboard('{ArrowRight}');
+    await waitFor(() => {
+      expect(
+        screen.getByRole('menuitem', {name: 'Archive', hidden: true}),
+      ).toHaveFocus();
+    });
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() => {
+      expect(
+        screen.getByRole('menuitem', {name: 'Projects', hidden: true}),
       ).toHaveFocus();
     });
   });
@@ -645,6 +768,40 @@ describe('DropdownMenu data-driven submenus', () => {
       await screen.findByRole('menuitem', {name: 'Folder B', hidden: true}),
     );
     expect(onMove).toHaveBeenCalledWith('b');
+  });
+
+  it('renders a submenu for an item with nested items inside a section', async () => {
+    const user = userEvent.setup();
+    const onWork = vi.fn();
+    render(
+      <DropdownMenu
+        button={{label: 'Share'}}
+        items={[
+          {
+            type: 'section',
+            title: 'Send',
+            items: [
+              {label: 'Copy link', onClick: () => {}},
+              {
+                label: 'Email',
+                items: [
+                  {label: 'Work', onClick: onWork},
+                  {label: 'Personal', onClick: () => {}},
+                ],
+              },
+            ],
+          },
+        ]}
+      />,
+    );
+    await user.click(screen.getByRole('button', {name: /Share/}));
+    const trigger = screen.getByRole('menuitem', {name: /Email/, hidden: true});
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+    await user.click(trigger);
+    await user.click(
+      await screen.findByRole('menuitem', {name: 'Work', hidden: true}),
+    );
+    expect(onWork).toHaveBeenCalled();
   });
 
   it('keyboard-reaches an item positioned after a submenu row', async () => {
@@ -1042,6 +1199,114 @@ describe('DropdownMenuSubMenu theming slots', () => {
   });
 });
 
+function TimedMoveMenu({
+  delay,
+  hideDelay,
+}: {
+  delay?: number;
+  hideDelay?: number;
+}) {
+  return (
+    <DropdownMenu button={{label: 'Actions'}}>
+      <DropdownMenuItem label="Rename" onClick={() => {}} />
+      <DropdownMenuSubMenu label="Move to" delay={delay} hideDelay={hideDelay}>
+        <DropdownMenuItem label="Folder A" onClick={() => {}} />
+      </DropdownMenuSubMenu>
+    </DropdownMenu>
+  );
+}
+
+describe('DropdownMenuSubMenu hover timing', () => {
+  it('opens 150 ms after a hover and closes 200 ms after the pointer leaves by default', async () => {
+    vi.useFakeTimers({shouldAdvanceTime: true});
+    const user = userEvent.setup({advanceTimers: vi.advanceTimersByTime});
+    render(<TimedMoveMenu />);
+
+    await user.click(screen.getByRole('button', {name: /Actions/}));
+    const trigger = screen.getByRole('menuitem', {
+      name: /Move to/,
+      hidden: true,
+    });
+    await user.hover(trigger);
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    await user.hover(
+      screen.getByRole('menuitem', {name: 'Rename', hidden: true}),
+    );
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    vi.useRealTimers();
+  });
+
+  it('waits the `delay` it is given before a hover opens the flyout', async () => {
+    vi.useFakeTimers({shouldAdvanceTime: true});
+    const user = userEvent.setup({advanceTimers: vi.advanceTimersByTime});
+    render(<TimedMoveMenu delay={1000} />);
+
+    await user.click(screen.getByRole('button', {name: /Actions/}));
+    const trigger = screen.getByRole('menuitem', {
+      name: /Move to/,
+      hidden: true,
+    });
+    await user.hover(trigger);
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    act(() => {
+      vi.advanceTimersByTime(700);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    vi.useRealTimers();
+  });
+
+  it('keeps the flyout open for the `hideDelay` it is given after the pointer leaves', async () => {
+    vi.useFakeTimers({shouldAdvanceTime: true});
+    const user = userEvent.setup({advanceTimers: vi.advanceTimersByTime});
+    render(<TimedMoveMenu hideDelay={1000} />);
+
+    await user.click(screen.getByRole('button', {name: /Actions/}));
+    const trigger = screen.getByRole('menuitem', {
+      name: /Move to/,
+      hidden: true,
+    });
+    await user.hover(trigger);
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    await user.hover(
+      screen.getByRole('menuitem', {name: 'Rename', hidden: true}),
+    );
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    act(() => {
+      vi.advanceTimersByTime(700);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    vi.useRealTimers();
+  });
+});
+
 describe('DropdownMenuSubMenu hover/click guard', () => {
   it('keeps the flyout open when a hover-open is immediately clicked', async () => {
     vi.useFakeTimers({shouldAdvanceTime: true});
@@ -1114,6 +1379,75 @@ describe('DropdownMenuSubMenu hover/click guard', () => {
 });
 
 describe('DropdownMenuSubMenu press model', () => {
+  const finger = (pointerId = 1) => ({pointerType: 'touch', pointerId});
+
+  it('a cancelled finger in a flyout clears its lit row as the root\u2019s does, on every device (spec:AST-094 FR28, FR43), presentation="popover" too', async () => {
+    const originalMatchMedia = window.matchMedia;
+    // A large screen, its primary pointer coarse (a tablet) or fine (a
+    // touchscreen laptop): the root is an anchored popover and its sub-menu
+    // flies out.
+    const stubPrimaryPointer = (coarse: boolean) =>
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn().mockImplementation((query: string) => ({
+          matches: coarse && query === TOUCH_QUERY,
+          media: query,
+          onchange: null,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        })),
+      );
+    try {
+      const litAfterCancel = async (presentation?: 'popover') => {
+        const user = userEvent.setup();
+        const {unmount} = render(
+          <DropdownMenu button={{label: 'Actions'}} presentation={presentation}>
+            <DropdownMenuItem label="Rename" onClick={() => {}} />
+            <DropdownMenuSubMenu label="Move to">
+              <DropdownMenuItem label="Folder A" onClick={() => {}} />
+              <DropdownMenuItem label="Folder B" onClick={() => {}} />
+            </DropdownMenuSubMenu>
+          </DropdownMenu>,
+        );
+        await user.click(screen.getByRole('button', {name: /Actions/}));
+        const trigger = screen.getByRole('menuitem', {
+          name: /Move to/,
+          hidden: true,
+        });
+        fireEvent.pointerDown(trigger, finger());
+        fireEvent.pointerUp(trigger, finger());
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
+        const folderA = screen.getByRole('menuitem', {
+          name: 'Folder A',
+          hidden: true,
+        });
+        const folderB = screen.getByRole('menuitem', {
+          name: 'Folder B',
+          hidden: true,
+        });
+        // A finger lands in the flyout and slides onto Folder B, which lights;
+        // then the browser takes the touch (a scroll, a system gesture).
+        fireEvent.pointerDown(folderA, finger(2));
+        fireEvent.pointerMove(folderB, finger(2));
+        expect(folderB).toHaveFocus();
+        fireEvent.pointerCancel(folderB, finger(2));
+        const lit = document.activeElement === folderB;
+        unmount();
+        return lit;
+      };
+      for (const coarse of [true, false]) {
+        stubPrimaryPointer(coarse);
+        expect(await litAfterCancel(), `coarse=${coarse}`).toBe(false);
+        expect(await litAfterCancel('popover'), `coarse=${coarse}`).toBe(false);
+      }
+    } finally {
+      vi.stubGlobal('matchMedia', originalMatchMedia);
+    }
+  });
+
   it('a press released on the sub-menu row opens it and keeps the menu', async () => {
     const user = userEvent.setup();
     render(<MoveMenu />);
@@ -1319,6 +1653,162 @@ describe('DropdownMenuSubMenu drill-in on a phone', () => {
   const shownMenu = (name: string) =>
     screen.getAllByRole('menu', {name, ...h}).find(isShown)!;
 
+  it('exposes only the drilled-in view as a menu, and the root again after Back (AR3)', async () => {
+    stubCompactTouch(true);
+    const user = userEvent.setup();
+    render(<PhoneMenu />);
+    const trigger = screen.getByRole('button', {name: /Actions/});
+    await user.click(trigger);
+    await waitFor(() =>
+      expect(trigger).toHaveAttribute('aria-expanded', 'true'),
+    );
+    await user.click(shownRow('Move to'));
+    const view = await waitFor(() => shownMenu('Move to'));
+    expect(view.parentElement?.closest('[role="menu"]')).toBeNull();
+    expect(
+      screen.queryAllByRole('menu', {name: 'Actions', ...h}).filter(isShown),
+    ).toEqual([]);
+
+    await user.click(shownRow('Back to Actions'));
+    await waitFor(() => expect(shownMenu('Actions')).toBeDefined());
+  });
+
+  it('drills in from a menu that mounts open, as from one opened by its trigger (FR11)', async () => {
+    stubCompactTouch(true);
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu button={{label: 'Actions'}} isMenuOpen>
+        <DropdownMenuItem label="Rename" onClick={() => {}} />
+        <DropdownMenuSubMenu label="Move to">
+          <DropdownMenuItem label="Folder A" onClick={() => {}} />
+        </DropdownMenuSubMenu>
+      </DropdownMenu>,
+    );
+    await user.click(shownRow('Move to'));
+    await waitFor(() =>
+      expect(visibleRows()).toEqual(['Back to Actions', 'Folder A']),
+    );
+  });
+
+  it('keeps a right-to-left parent title in its own direction inside the Back row (bidirectionality DR2)', async () => {
+    stubCompactTouch(true);
+    const user = userEvent.setup();
+    const title = 'مرحبا 42!';
+    render(
+      <DropdownMenu button={{label: title}}>
+        <DropdownMenuSubMenu label="Move to">
+          <DropdownMenuItem label="Folder A" onClick={() => {}} />
+        </DropdownMenuSubMenu>
+      </DropdownMenu>,
+    );
+    const trigger = screen.getByRole('button', {name: new RegExp(title)});
+    await user.click(trigger);
+    await waitFor(() =>
+      expect(trigger).toHaveAttribute('aria-expanded', 'true'),
+    );
+    await user.click(shownRow('Move to'));
+    const back = await waitFor(() => shownRow(`Back to ${title}`));
+    const isolated = Array.from(back.querySelectorAll('span')).find(
+      span => span.textContent === title,
+    );
+    expect(isolated).toHaveAttribute('dir', 'rtl');
+  });
+
+  it('keeps "Back to" before a Latin parent title on a right-to-left page, on one span in the template direction', async () => {
+    stubCompactTouch(true);
+    const user = userEvent.setup();
+    const title = 'Monthly report';
+    render(
+      <div dir="rtl">
+        <DropdownMenu button={{label: title}}>
+          <DropdownMenuSubMenu label="Move to">
+            <DropdownMenuItem label="Folder A" onClick={() => {}} />
+          </DropdownMenuSubMenu>
+        </DropdownMenu>
+      </div>,
+    );
+    const trigger = screen.getByRole('button', {name: new RegExp(title)});
+    await user.click(trigger);
+    await waitFor(() =>
+      expect(trigger).toHaveAttribute('aria-expanded', 'true'),
+    );
+    await user.click(shownRow('Move to'));
+    const back = await waitFor(() => shownRow(`Back to ${title}`));
+    const label = Array.from(back.querySelectorAll('span[dir]')).find(span =>
+      span.textContent?.startsWith('Back to'),
+    );
+    expect(label).toHaveAttribute('dir', 'ltr');
+    expect(label?.textContent).toBe(`Back to ${title}`);
+  });
+
+  it('lets a Back label with a mixed parent title follow a right-to-left page, as a mixed cut label does', async () => {
+    stubCompactTouch(true);
+    const user = userEvent.setup();
+    const title = 'ملف PDF';
+    render(
+      <div dir="rtl">
+        <DropdownMenu button={{label: title}}>
+          <DropdownMenuSubMenu label="Move to">
+            <DropdownMenuItem label="Folder A" onClick={() => {}} />
+          </DropdownMenuSubMenu>
+        </DropdownMenu>
+      </div>,
+    );
+    const trigger = screen.getByRole('button', {name: new RegExp(title)});
+    await user.click(trigger);
+    await waitFor(() =>
+      expect(trigger).toHaveAttribute('aria-expanded', 'true'),
+    );
+    await user.click(shownRow('Move to'));
+    const back = await waitFor(() => shownRow(`Back to ${title}`));
+    const isolated = Array.from(back.querySelectorAll('span')).find(
+      span => span.textContent === title,
+    );
+    // The label span is the title's parent; neither sets a direction.
+    expect(isolated?.parentElement?.textContent).toBe(`Back to ${title}`);
+    expect(isolated?.parentElement).not.toHaveAttribute('dir');
+    expect(isolated).not.toHaveAttribute('dir');
+  });
+
+  it('names a node-label sub-menu by its label alone, and its nested Back row after it', async () => {
+    stubCompactTouch(true);
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu button={{label: 'Actions'}}>
+        <DropdownMenuSubMenu
+          label={
+            <>
+              <em>Move</em> to
+            </>
+          }
+          description="Pick a folder">
+          <DropdownMenuItem label="Folder A" onClick={() => {}} />
+          <DropdownMenuSubMenu label="Archive">
+            <DropdownMenuItem label="2025" onClick={() => {}} />
+          </DropdownMenuSubMenu>
+        </DropdownMenuSubMenu>
+      </DropdownMenu>,
+    );
+    const trigger = screen.getByRole('button', {name: /Actions/});
+    await user.click(trigger);
+    await waitFor(() =>
+      expect(trigger).toHaveAttribute('aria-expanded', 'true'),
+    );
+
+    const moveTo = screen
+      .getAllByRole('menuitem', {name: /Move to/, ...h})
+      .find(isShown)!;
+    fireEvent.click(moveTo, {detail: 1});
+    // The view is named by the label, not by the whole row with its
+    // description.
+    await waitFor(() => shownMenu('Move to'));
+
+    fireEvent.click(shownRow('Archive'), {detail: 1});
+    await waitFor(() => shownMenu('Archive'));
+    // The nested view's Back row is named after the node-label parent.
+    expect(visibleRows()).toEqual(['Back to Move to', '2025']);
+  });
+
   it('on a phone a sub-menu drills in, is named by its row, and Back returns', async () => {
     stubCompactTouch(true);
     const user = userEvent.setup();
@@ -1394,6 +1884,75 @@ describe('DropdownMenuSubMenu drill-in on a phone', () => {
     );
   });
 
+  it.each([
+    {documentDir: 'rtl', menuDir: 'rtl', isFlipped: true},
+    {documentDir: 'ltr', menuDir: 'rtl', isFlipped: true},
+    {documentDir: 'rtl', menuDir: 'ltr', isFlipped: false},
+  ] as const)(
+    'flips the Back icon with the menu direction only (document $documentDir, menu $menuDir)',
+    async ({documentDir, menuDir, isFlipped}) => {
+      stubCompactTouch(true);
+      const user = userEvent.setup();
+      render(
+        <div dir={documentDir}>
+          <div dir={menuDir}>
+            <PhoneMenu />
+          </div>
+        </div>,
+      );
+      const trigger = screen.getByRole('button', {name: /Actions/});
+      await user.click(trigger);
+      await waitFor(() =>
+        expect(trigger).toHaveAttribute('aria-expanded', 'true'),
+      );
+      fireEvent.click(shownRow('Move to'), {detail: 1});
+
+      const backIcon = await waitFor(() =>
+        shownRow('Back to Actions').querySelector('.astryx-icon'),
+      );
+      expect(backIcon).not.toBeNull();
+      const transform = getComputedStyle(backIcon as HTMLElement).transform;
+      if (isFlipped) {
+        expect(transform).toBe('scaleX(-1)');
+      } else {
+        expect(transform).not.toBe('scaleX(-1)');
+      }
+    },
+  );
+
+  it('flips the Back icon for a right-to-left menu portalled out of a paragraph into a left-to-right region', async () => {
+    stubCompactTouch(true);
+    const restore = emulateDirectionFromDir();
+    try {
+      const user = userEvent.setup();
+      render(
+        <div dir="rtl">
+          <div dir="ltr">
+            <p dir="rtl">
+              <PhoneMenu />
+            </p>
+          </div>
+        </div>,
+      );
+      const trigger = screen.getByRole('button', {name: /Actions/});
+      await user.click(trigger);
+      await waitFor(() =>
+        expect(trigger).toHaveAttribute('aria-expanded', 'true'),
+      );
+      fireEvent.click(shownRow('Move to'), {detail: 1});
+
+      const backRow = await waitFor(() => shownRow('Back to Actions'));
+      expect(backRow.closest('p')).toBeNull();
+      const backIcon = backRow.querySelector('.astryx-icon');
+      expect(backIcon).not.toBeNull();
+      expect(getComputedStyle(backIcon as HTMLElement).transform).toBe(
+        'scaleX(-1)',
+      );
+    } finally {
+      restore();
+    }
+  });
+
   it('typeahead and arrows scope to the drilled rows', async () => {
     stubCompactTouch(true);
     const user = userEvent.setup();
@@ -1417,6 +1976,28 @@ describe('DropdownMenuSubMenu drill-in on a phone', () => {
     fireEvent.keyDown(document.activeElement!, {key: 'Home'});
     expect(shownRow('Back to Actions')).toHaveFocus();
     expect(drilled).toBeInTheDocument();
+  });
+
+  it('a keyboard drill-in lands on the first enabled row after Back, and ArrowUp reaches the disabled one', async () => {
+    stubCompactTouch(true);
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu button={{label: 'Actions'}}>
+        <DropdownMenuSubMenu label="Move to">
+          <DropdownMenuItem label="Projects" isDisabled onClick={() => {}} />
+          <DropdownMenuItem label="Archive" onClick={() => {}} />
+        </DropdownMenuSubMenu>
+      </DropdownMenu>,
+    );
+    await user.click(screen.getByRole('button', {name: /Actions/}));
+    fireEvent.keyDown(await waitFor(() => shownRow('Move to')), {
+      key: 'Enter',
+    });
+    await waitFor(() => shownMenu('Move to'));
+    await waitFor(() => expect(shownRow('Archive')).toHaveFocus());
+    fireEvent.keyDown(document.activeElement!, {key: 'ArrowUp'});
+    expect(shownRow('Projects')).toHaveFocus();
+    expect(shownRow('Projects')).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('presentation="flyout" keeps the flyout on a phone and "drill-in" drills on a laptop', async () => {
@@ -2334,6 +2915,13 @@ describe('DropdownMenuSubMenu header and footer', () => {
       expect(isShown(rootField)).toBe(true);
     });
 
+    it('the drilled-in view carries the dropdown-menu theme target while the root steps aside (FR20)', async () => {
+      const {rootMenu, dialog} = await openLabels({});
+      expect(isShown(rootMenu)).toBe(false);
+      expect(rootMenu.className).toContain('astryx-dropdown-menu');
+      expect(dialog.className).toContain('astryx-dropdown-menu');
+    });
+
     it('a shown view follows its header or footer as it comes and goes: beside the root menu with one, inside it without', async () => {
       function TogglingLabels() {
         const [hasHeader, setHasHeader] = useState(true);
@@ -2404,5 +2992,80 @@ describe('DropdownMenuSubMenu header and footer', () => {
       fireEvent.keyDown(create(), {key: 'Tab'});
       expect(field()).toHaveFocus();
     });
+  });
+});
+
+describe('DropdownMenuSubMenu: Tab from a flyout leaves the whole menu (APG menu button)', () => {
+  function TabMenu({onOpenChange}: {onOpenChange: (open: boolean) => void}) {
+    return (
+      <>
+        <DropdownMenu button={{label: 'File'}} onOpenChange={onOpenChange}>
+          <DropdownMenuItem label="Open" onClick={() => {}} />
+          <DropdownMenuSubMenu label="Export">
+            <DropdownMenuItem label="PDF" onClick={() => {}} />
+            <DropdownMenuSubMenu label="Image">
+              <DropdownMenuItem label="PNG" onClick={() => {}} />
+              <DropdownMenuItem label="JPEG" onClick={() => {}} />
+            </DropdownMenuSubMenu>
+          </DropdownMenuSubMenu>
+        </DropdownMenu>
+        <button type="button">After</button>
+      </>
+    );
+  }
+
+  const row = (name: string | RegExp) =>
+    screen.getByRole('menuitem', {name, hidden: true});
+
+  async function openExport(onOpenChange: (open: boolean) => void) {
+    const user = userEvent.setup();
+    render(<TabMenu onOpenChange={onOpenChange} />);
+    const trigger = screen.getByRole('button', {name: /File/});
+    await user.click(trigger);
+    const menu = screen.getByRole('menu', {name: 'File', hidden: true});
+    await waitFor(() => expect(menu).toHaveFocus());
+    act(() => row(/Export/).focus());
+    await user.keyboard('{ArrowRight}');
+    await waitFor(() => expect(row('PDF')).toHaveFocus());
+    return {user, trigger, menu};
+  }
+
+  it('Tab on a flyout row closes every level and returns focus to the trigger, once', async () => {
+    const onOpenChange = vi.fn();
+    const {trigger, menu} = await openExport(onOpenChange);
+    onOpenChange.mockClear();
+    const tab = fireEvent.keyDown(row('PDF'), {key: 'Tab'});
+    // Not prevented: the browser's Tab moves on from the trigger.
+    expect(tab).toBe(true);
+    expect(row(/Export/)).toHaveAttribute('aria-expanded', 'false');
+    expect(menu.closest('[popover]')).not.toHaveAttribute('popover-open');
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(trigger).toHaveFocus();
+  });
+
+  it('Shift+Tab on a flyout row closes every level too', async () => {
+    const onOpenChange = vi.fn();
+    const {menu} = await openExport(onOpenChange);
+    onOpenChange.mockClear();
+    fireEvent.keyDown(row('PDF'), {key: 'Tab', shiftKey: true});
+    expect(menu.closest('[popover]')).not.toHaveAttribute('popover-open');
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('Tab two levels down closes every level', async () => {
+    const onOpenChange = vi.fn();
+    const {user, trigger, menu} = await openExport(onOpenChange);
+    act(() => row(/Image/).focus());
+    await user.keyboard('{ArrowRight}');
+    await waitFor(() => expect(row('PNG')).toHaveFocus());
+    onOpenChange.mockClear();
+    fireEvent.keyDown(row('PNG'), {key: 'Tab'});
+    expect(row(/Image/)).toHaveAttribute('aria-expanded', 'false');
+    expect(row(/Export/)).toHaveAttribute('aria-expanded', 'false');
+    expect(menu.closest('[popover]')).not.toHaveAttribute('popover-open');
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(trigger).toHaveFocus();
   });
 });

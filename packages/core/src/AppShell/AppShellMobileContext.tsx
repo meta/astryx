@@ -4,7 +4,7 @@
 
 /**
  * @file AppShellMobileContext.tsx
- * @input Uses React createContext, use
+ * @input Uses createSharedContext, use
  * @output Exports AppShellMobileContext, useAppShellMobile
  * @position Internal context for mobile nav state; consumed by MobileNavToggle, TopNav (future)
  *
@@ -13,7 +13,16 @@
  * to adapt rendering based on mobile context.
  */
 
-import {createContext, use} from 'react';
+import {use} from 'react';
+import {createSharedContext} from '../utils/sharedContext';
+
+/**
+ * Longest the mobile nav drawer waits before it closes, however long the hold
+ * is. `AppShell` keeps the drawer's `Activity` boundary visible for at least
+ * this long; otherwise the boundary's `display: none` lands before the
+ * drawer's own `dialog.close()` runs.
+ */
+export const MAX_CLOSE_DELAY_MS = 250;
 
 export interface AppShellMobileContextValue {
   /** Whether the viewport is below the mobile breakpoint */
@@ -51,7 +60,11 @@ const defaultValue: AppShellMobileContextValue = {
 };
 
 export const AppShellMobileContext =
-  createContext<AppShellMobileContextValue>(defaultValue);
+  createSharedContext<AppShellMobileContextValue>(
+    'AppShellMobileContext',
+    1,
+    defaultValue,
+  );
 AppShellMobileContext.displayName = 'AppShellMobileContext';
 
 /**
