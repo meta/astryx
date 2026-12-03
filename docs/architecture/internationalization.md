@@ -288,26 +288,16 @@ for all 30 shipped locales plus `pseudo`.
   - `date` and `time` arguments with the style `short`, `medium`, `long`, or
     `full`;
   - `plural` and `selectordinal` arguments, with `=N` selectors and `offset:N`;
-  - `select` arguments; a `select` with an `=N` selector throws, as it does in
-    the reference implementation;
+  - `select` arguments;
   - `#`;
   - tags with function values;
   - apostrophe quoting.
 
-  A message outside the subset can format differently from the reference
-  implementation, or throw. Examples are the `sign-accounting`, `E0`, and `@@#`
-  skeleton tokens, options on `scientific`, punctuation in an argument name or a
-  selector key, a stray or malformed tag, a tag name that breaks the tag-name
-  rule, and a space inside the brackets of a tag (`<b >` or `</b >`). The
-  tag-name rule is: a tag name must start with an ASCII letter and contain only
-  ASCII letters, digits, `_`, `-`, and `.`. A tag name with another character
-  (for example `<bé>`), or a tag with a space inside its brackets, prints as text
-  or throws, where the reference implementation calls the tag function. For a
-  tag name that does not start with an ASCII letter (for example `<_b>`, `<1>`,
-  `<-b>`, or `<.b>`), the formatter calls the tag function, where the reference
-  implementation throws. Date and time skeletons can format differently. The
-  formatter leaves out a number or date skeleton token that it does not read. In
-  development, it warns one time for that token.
+  The message syntax (names, keys, white space, `=N` and `offset:` values, tags,
+  and quoting) reads as the reference implementation reads it. Outside the
+  subset, other number skeleton tokens and date and time skeletons may format
+  differently; an unread number skeleton token is left out and warns once in
+  development.
   A value that is not text comes back as text. This applies to the result of a
   tag function and to a simple argument whose value is not a string or a
   number. For example, a React element that a tag function returns becomes
