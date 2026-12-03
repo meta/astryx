@@ -11,7 +11,7 @@
  *   re-exported from pressGroupContext
  * @position Internal hook. Core's internal/touch entry exposes it to Lab. It
  *   drives useActionGroupTracking for a group's members, whose own touch
- *   bands take a finger just past them. AlertDialog's tracking follows
+ *   bands take a finger or a pen just past them. AlertDialog's tracking follows
  *   GROUP_PRESS_POINTERS too.
  *
  * SYNC: When modified, update ButtonGroupTracking.test.tsx and
@@ -64,7 +64,7 @@ function trackedTargets(group: HTMLElement): ActionGroupTarget[] {
  * Whether the group takes `touch`'s press. It takes one on an enabled tracked
  * member, unless the finger is on the member's band over a control outside
  * the group. A press on a disabled member keeps its click, so its tooltip can
- * open. It takes a finger's press on its own box only where a
+ * open. It takes a finger's or a pen's press on its own box only where a
  * member's grown target holds it. Any other press keeps its own click, so a
  * tap beside the members of a wide group reaches the page. A member the group
  * does not track, such as a menu trigger, keeps its own press. A group with
@@ -92,7 +92,7 @@ function takesPress(group: HTMLElement | null, touch: GestureTouch): boolean {
     return other == null || (other !== false && group.contains(other));
   }
   return (
-    touch.pointerType === 'touch' &&
+    touch.pointerType !== 'mouse' &&
     resolveNearestAction(
       touch.startX,
       touch.startY,
@@ -112,7 +112,7 @@ export {GROUP_PRESS_POINTERS};
 /**
  * Track a held finger or pen across the marked members of the group behind
  * `ref`, while `isEnabled`. The member under it highlights at once, and the
- * lift runs it through its own click. A finger picks the nearest member whose
+ * lift runs it through its own click. A finger or a pen picks the nearest member whose
  * grown target holds it.
  */
 export function useGroupPressTracking(
