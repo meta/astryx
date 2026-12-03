@@ -26,6 +26,7 @@ import {
   TITLE,
   parseCells,
   renderReport,
+  resolveStory,
   storyPath,
 } from './chrome-macos-stills.mjs';
 import {publishStills, stillsToPublish} from './publish-stills.mjs';
@@ -217,6 +218,37 @@ describe('parseCells', () => {
     });
     expect(md).toContain(`## ${TITLE}`);
     expect(md).toContain('| `a-b--c__400x400` | captured | not run |');
+  });
+});
+
+describe('resolveStory', () => {
+  const ids = new Set([
+    'core-button--touch-targets',
+    'core-segmentedcontrol--default',
+    'core-textinput--default',
+  ]);
+
+  it.each([
+    ['core-segmented-control--default', 'core-segmentedcontrol--default'],
+    ['core-text-input--default', 'core-textinput--default'],
+    ['core-button--touch-targets', 'core-button--touch-targets'],
+  ])('resolves %s to %s', (requested, indexed) => {
+    expect(resolveStory(requested, ids)).toBe(indexed);
+  });
+
+  it('prefers an exact ID and rejects a fallback with multiple matches', () => {
+    const exact = 'core-text-input--default';
+    const variants = new Set([...ids, exact]);
+    expect(resolveStory(exact, variants)).toBe(exact);
+    expect(() => resolveStory('core-text-in-put--default', variants)).toThrow(
+      'Ambiguous Storybook story',
+    );
+  });
+
+  it('does not substitute a different story variant', () => {
+    expect(() => resolveStory('core-button--touchtargets', ids)).toThrow(
+      'is not in this build',
+    );
   });
 });
 
