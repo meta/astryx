@@ -256,9 +256,10 @@ export function attachReorderable(
   const ownedParent = ownedParentOf();
   ownedParent.append(instructions);
 
-  // The dialog live regions the first announcement made, which `detach`
-  // removes. A region the dialog already had stays.
-  const addedRegions = new Set<HTMLElement>();
+  // The dialog live regions an announcement of this attachment made, each
+  // with the last message it wrote there; `detach` removes them. A region
+  // the dialog already had stays.
+  const addedRegions = new Map<HTMLElement, string>();
   const announce = (message: string, politeness?: AnnouncePoliteness) => {
     if (message === '') {
       return;
@@ -269,8 +270,8 @@ export function attachReorderable(
       const before = modalRegion(dialog, urgency);
       announceInModal(dialog, message, urgency);
       const after = modalRegion(dialog, urgency);
-      if (before == null && after != null) {
-        addedRegions.add(after);
+      if (after != null && (before == null || addedRegions.has(after))) {
+        addedRegions.set(after, message);
       }
     } else {
       announceMessage(message, urgency);
@@ -598,8 +599,13 @@ export function attachReorderable(
         host?.remove();
       });
       instructions.remove();
-      for (const region of addedRegions) {
-        region.remove();
+      // The dialog shares its region: another component's message there
+      // keeps it until that message is read.
+      for (const [region, message] of addedRegions) {
+        const text = region.textContent ?? '';
+        if (text.trim() === '' || text === message) {
+          region.remove();
+        }
       }
       addedRegions.clear();
       restoreContainer?.();

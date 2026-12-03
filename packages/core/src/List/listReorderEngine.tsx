@@ -66,6 +66,7 @@
  * List/ListReorderHandle.tsx and List/ListReorderTouch.ts.
  */
 
+import {isElement, isHTMLElement, isNode} from '../utils/nodeType';
 import {
   useRef,
   useSyncExternalStore,
@@ -282,8 +283,7 @@ export interface ListReorderHandleName {
  */
 function rowsOf(list: HTMLElement): HTMLElement[] {
   return Array.from(list.children).filter(
-    (child): child is HTMLElement =>
-      child instanceof HTMLElement && !isLeaving(child),
+    (child): child is HTMLElement => isHTMLElement(child) && !isLeaving(child),
   );
 }
 
@@ -1187,7 +1187,7 @@ export class ListReorderController implements ListReorderSession {
     for (const [handle, handleKey] of this.keys) {
       if (
         handleKey === key &&
-        handle instanceof HTMLElement &&
+        isHTMLElement(handle) &&
         this.handleOf(handle) === handle
       ) {
         this.setMode(handle);
@@ -1252,7 +1252,7 @@ export class ListReorderController implements ListReorderSession {
    */
   private handleOf(target: unknown): HTMLElement | null {
     const list = this.getList();
-    if (list == null || !(target instanceof Element)) {
+    if (list == null || !isElement(target)) {
       return null;
     }
     const handle = closestReorderHandle(target);
@@ -1736,9 +1736,7 @@ export class ListReorderController implements ListReorderSession {
     const isAround = (target: EventTarget) =>
       own !== doc &&
       (target === doc ||
-        (target instanceof Element &&
-          target !== element &&
-          target.contains(element)));
+        (isElement(target) && target !== element && target.contains(element)));
     return subscribeInput(view, 'scroll', event => {
       const {target} = event;
       if (
@@ -2284,7 +2282,7 @@ export class ListReorderController implements ListReorderSession {
     while (node != null && !this.rows.holds(node, list)) {
       node = node.parentElement;
     }
-    return node instanceof HTMLElement ? node : null;
+    return isHTMLElement(node) ? node : null;
   }
 
   // --- Keys ------------------------------------------------------------
@@ -2467,7 +2465,7 @@ export class ListReorderController implements ListReorderSession {
    */
   blur(handle: HTMLElement | null, next: EventTarget | null): void {
     // Focus a screen reader moves into the mode's hint keeps the mode.
-    if (next instanceof Node && this.hintElement?.contains(next)) {
+    if (isNode(next) && this.hintElement?.contains(next)) {
       return;
     }
     // The UI that started the mode handing its focus back (a closing menu
@@ -2508,7 +2506,7 @@ export class ListReorderController implements ListReorderSession {
     // Focus that went elsewhere meanwhile stays there; focus in the hint
     // (a screen reader's) goes back to the handle.
     if (
-      handle instanceof HTMLElement &&
+      isHTMLElement(handle) &&
       handle === this.modeHandle &&
       (active == null ||
         active === row.ownerDocument.body ||

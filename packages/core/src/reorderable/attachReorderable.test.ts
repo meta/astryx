@@ -633,6 +633,46 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     }
   });
 
+  it("leaves a dialog live region that holds another component's message", async () => {
+    const dialog = document.createElement('dialog');
+    document.body.append(dialog);
+    vi.mocked(enclosingModalDialog).mockReturnValue(dialog);
+    vi.mocked(announceInModal).mockImplementation(
+      (target, message, politeness) => {
+        const urgency = politeness ?? 'polite';
+        let region = target.querySelector(
+          `:scope > [data-astryx-modal-live-region="${urgency}"]`,
+        );
+        if (region == null) {
+          region = document.createElement('div');
+          region.setAttribute('data-astryx-modal-live-region', urgency);
+          target.append(region);
+        }
+        region.textContent = message;
+        return null;
+      },
+    );
+    try {
+      const {handle, attachment} = renderPlainList(['Milk', 'Eggs']);
+      act(() => handle('Milk').click());
+      fireEvent.keyDown(handle('Milk'), {key: 'ArrowDown'});
+      await settle();
+      const region = dialog.querySelector(
+        '[data-astryx-modal-live-region="polite"]',
+      ) as HTMLElement;
+      // Another component in the dialog announces after the move.
+      region.textContent = 'Saved';
+      act(() => attachment.detach());
+      expect(region.isConnected).toBe(true);
+      expect(region.textContent).toBe('Saved');
+    } finally {
+      vi.mocked(enclosingModalDialog).mockReturnValue(null);
+      vi.mocked(announceInModal).mockReset();
+      vi.mocked(announceInModal).mockImplementation(() => null);
+      dialog.remove();
+    }
+  });
+
   it("wires handles from another window's document", () => {
     const frame = document.createElement('iframe');
     document.body.append(frame);
@@ -657,6 +697,10 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
       const grip = row.querySelector<HTMLElement>('.grip') as HTMLElement;
       expect(grip.getAttribute('aria-pressed')).toBe('false');
       expect(grip.hasAttribute('role')).toBe(false);
+      // The press reaches it: the engine's checks hold for a node from
+      // another window too.
+      act(() => grip.click());
+      expect(grip.getAttribute('aria-pressed')).toBe('true');
     } finally {
       attachment.detach();
       frame.remove();
@@ -670,7 +714,16 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
       'Eggs',
     ]);
     const second = createReorderable({onReorder: move => moves.push(move)});
-    const extra = second.attach(container, {items: () => []});
+    // The same items as the first attachment, so a second controller would
+    // report a second move.
+    const extra = second.attach(container, {
+      items: () =>
+        Array.from(container.querySelectorAll('li')).map(row => ({
+          key: row.dataset.key ?? '',
+          element: row,
+          handle: row.querySelector<HTMLElement>('.grip') as HTMLElement,
+        })),
+    });
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining('already attached'),
     );
