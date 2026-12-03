@@ -475,7 +475,7 @@
     "reason": "Skeleton renders one childless, aria-hidden block sized by its width and height props. It has no text, icon, glyph, positioned part, control order, keyboard handling, scrolling or dragging. Its corner radius is the same on every corner, and its pulse changes only opacity, so nothing in it depends on the inline direction. Its stories lay blocks out in logical stacks with gap only.",
     "evidence": {
       "apps/storybook/stories/Skeleton.stories.tsx": "sha256:1a56f132f13cdadbd3935375abe42ead459b1a53d6a2259dcca799554a28d569",
-      "packages/core/src/Skeleton/Skeleton.tsx": "sha256:a671455acb1124feb10e7a62f567214b3f76bb9da2ab219457719639ae74e8e1",
+      "packages/core/src/Skeleton/Skeleton.tsx": "sha256:da844f0bd2eb3de8361fc272c26427c09a2fb53b314415fa8c78e4257694e279",
       "packages/core/src/Skeleton/index.ts": "sha256:151b4088a3a984893e2a9b23cf37dfb3e8081cbc4a7824925d9186701e87f44f"
     }
   }

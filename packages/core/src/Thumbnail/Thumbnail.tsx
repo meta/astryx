@@ -8,7 +8,7 @@
  * @output Exports Thumbnail component, ThumbnailProps
  * @position Core implementation; consumed by index.ts
  *
- * Square preview card for image attachments. Shows a skeleton shimmer while
+ * Square preview card for image attachments. Shows a pulsing skeleton while
  * the image loads, the image on success, or a placeholder on failure.
  * The overlaid remove button sits on a fixed --color-overlay scrim with an
  * --color-on-dark icon so it always has sufficient contrast against the image.
@@ -98,7 +98,7 @@ export interface ThumbnailProps extends BaseProps<HTMLDivElement> {
    */
   /**
    * Whether the thumbnail is in a loading state.
-   * Shows a skeleton shimmer regardless of `src`. Use while uploading
+   * Shows a pulsing skeleton regardless of `src`. Use while uploading
    * or processing before an image URL is available.
    * @default false
    */
@@ -349,7 +349,7 @@ function ImagePlaceholder() {
 /**
  * A square thumbnail preview for image attachments.
  *
- * Shows a skeleton shimmer while the image loads, the image on success, or
+ * Shows a pulsing skeleton while the image loads, the image on success, or
  * a placeholder icon on failure / when no src is provided. An overlaid
  * remove button appears when `onRemove` is set — revealed on hover or
  * keyboard focus by default (`showRemoveOn`), or always shown.
