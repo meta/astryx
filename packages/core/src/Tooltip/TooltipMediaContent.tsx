@@ -11,7 +11,7 @@
  */
 
 import type {ReactNode, RefObject} from 'react';
-import {TooltipMediaSide} from './tooltipSurfaceSide';
+import {TooltipMediaTokens} from './TooltipMediaTokens';
 
 /**
  * Content on the tooltip surface, with the tokens of the media side that
@@ -32,9 +32,7 @@ export function TooltipMediaContent({
   isShown: boolean;
   children: ReactNode;
 }): ReactNode {
-  return (
-    <TooltipMediaSide surfaceRef={surfaceRef} isShown={isShown}>
-      {children}
-    </TooltipMediaSide>
-  );
+  void surfaceRef;
+  void isShown;
+  return <TooltipMediaTokens mode="surface">{children}</TooltipMediaTokens>;
 }
