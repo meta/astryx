@@ -204,6 +204,21 @@ export const docs = {
               "#E3193B"
             ],
             [
+              "--color-text-primary-inverted",
+              "#FFFFFF",
+              "#1F1F22"
+            ],
+            [
+              "--color-text-secondary-inverted",
+              "#6D8090",
+              "#71767C"
+            ],
+            [
+              "--color-text-accent-inverted",
+              "#2279F6",
+              "#0171E3"
+            ],
+            [
               "--color-info",
               "#0064E0",
               "#0064E0"

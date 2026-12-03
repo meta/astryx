@@ -2,7 +2,8 @@
 
 /**
  * @file tooltipTextDerivation.test.ts
- * @input Core's colour defaults and the Gothic and Matcha theme tokens
+ * @input Core's colour defaults and two theme fixtures: a dark inverted
+ *   surface on a light page, and a light one on a dark page
  * @output Proves architecture:theme-tokens INV15: each derived text role on
  *   the inverted surface meets 4.5:1 in light and dark, and a role the theme
  *   sets is kept
@@ -18,8 +19,6 @@ import {
 import {contrastRatio, parseConcreteColor} from './statusColor';
 import {resolveModes} from './statusRoleDerivation';
 import {colorDefaults} from './tokens.stylex';
-import {gothicTheme} from '../../../themes/gothic/src/gothicTheme';
-import {matchaTheme} from '../../../themes/matcha/src/matchaTheme';
 
 function ratiosOn(
   roles: Record<string, string>,
@@ -53,9 +52,24 @@ describe('tooltip text roles (architecture:theme-tokens INV15)', () => {
     }
   });
 
-  for (const theme of [gothicTheme, matchaTheme]) {
-    it(`meets 4.5:1 on the inverted surface in ${theme.name}, light and dark`, () => {
-      const tokens = (theme.tokens ?? {}) as Record<string, string>;
+  // Pale secondary text and a dark accent on a near-black inverted surface,
+  // and the reverse: each role has to move to reach 4.5:1.
+  const fixtures: Record<string, Record<string, string>> = {
+    'dark inverted surface': {
+      '--color-background-surface': 'light-dark(#f7f4ee, #101314)',
+      '--color-background-inverted': 'light-dark(#101314, #f0ede6)',
+      '--color-text-secondary': 'light-dark(#5b6168, #b9bec4)',
+      '--color-accent': 'light-dark(#2e3a1c, #c9d6a8)',
+    },
+    'light inverted surface': {
+      '--color-background-surface': 'light-dark(#ffffff, #1a1c14)',
+      '--color-background-inverted': 'light-dark(#2f3826, #e8eddc)',
+      '--color-text-secondary': 'light-dark(#6d7564, #a9b39a)',
+      '--color-accent': 'light-dark(#4d5638, #aab788)',
+    },
+  };
+  for (const [name, tokens] of Object.entries(fixtures)) {
+    it(`meets 4.5:1 on a ${name}, light and dark`, () => {
       const derived = Object.fromEntries(deriveTooltipTextTokens(tokens));
       expect(Object.keys(derived).sort()).toEqual(
         [...TOOLTIP_TEXT_TOKENS].sort(),
