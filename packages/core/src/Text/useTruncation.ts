@@ -78,7 +78,9 @@ function hasAxisAlignedFrame(element: HTMLElement): boolean {
  * Whether an element's text overflows its line clamp. Multi-line content
  * taller than the box overflows; a Range gives its size, since a line clamp
  * can clamp scrollHeight. In an axis-aligned frame a line counts by its
- * vertical center, so a padded inline child alone is not overflow.
+ * vertical center, so padding that is even above and below an inline child,
+ * or differs by less than a line, is not overflow. In a small box with a
+ * fractional size, rounding can keep the content-height answer.
  */
 function measureTruncation(element: HTMLElement, maxLines: number): boolean {
   if (maxLines === 1) {
@@ -93,6 +95,10 @@ function measureTruncation(element: HTMLElement, maxLines: number): boolean {
     if (rects.length > 0) {
       if (contentBox.height <= element.offsetHeight) {
         return false;
+      }
+      // A box with no height clips every line.
+      if (element.offsetHeight === 0) {
+        return true;
       }
       // The height ratio maps layout pixels to the rects' viewport pixels.
       const box = element.getBoundingClientRect();

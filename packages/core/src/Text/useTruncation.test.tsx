@@ -288,6 +288,26 @@ describe('useTruncation', () => {
       }
     });
 
+    // A zero-height flex column squeezes the clamp to 0 px on screen too.
+    it('counts clipped text in a box with no height as overflow', async () => {
+      const restore = stubLines([rect(3, 14), rect(23, 14)], 40, {
+        width: 80,
+        height: 0,
+      });
+      const height = vi
+        .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+        .mockReturnValue(0);
+      try {
+        render(<ClampProbe />);
+        await waitFor(() =>
+          expect(screen.getByTestId('truncated').textContent).toBe('true'),
+        );
+      } finally {
+        height.mockRestore();
+        restore();
+      }
+    });
+
     // An ancestor scaled to 0.75: the rects shrink, the layout sizes do not.
     it('counts a line below the clamp inside a scaled ancestor', async () => {
       const restore = stubLines(
