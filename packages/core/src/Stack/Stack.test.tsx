@@ -557,6 +557,19 @@ describe('Stack layout contract', () => {
     expect(declaredValue(box(), 'align-items')).toBeNull();
   });
 
+  it('ignores off-axis values on a horizontal stack', () => {
+    render(
+      <Stack
+        direction="horizontal"
+        hAlign="stretch"
+        vAlign="between"
+        data-testid="stack"
+      />,
+    );
+    expect(declaredValue(box(), 'justify-content')).toBeNull();
+    expect(declaredValue(box(), 'align-items')).toBeNull();
+  });
+
   it('lets hAlign and vAlign win over the aliases on a horizontal stack', () => {
     render(
       <Stack
