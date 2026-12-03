@@ -159,6 +159,24 @@ const EDGE_MESSAGES: [string, Record<string, unknown>, string?][] = [
   ['{n, number, ::scale/1}', {n: '12345678901234567890'}],
   ['<b></b>', {b: (chunks: string[]) => `[${chunks.length}]`}],
   ['<b>{x}</b>', {b: (chunks: string[]) => `[${chunks.length}]`, x: ''}],
+  ['{k, select, a:b {x} other {y}}', {k: 'a:b'}],
+  ['{n, plural, one/two {x} other {y}}', {n: 1}],
+  ['{a.b}', {'a.b': 'x'}],
+  ['x</b>', {}],
+  ['<b >x</b >', {b: (chunks: string[]) => `[${chunks.join('')}]`}],
+  ['<bé>x</bé>', {bé: (chunks: string[]) => `[${chunks.join('')}]`}],
+  ['<_b>x</_b>', {_b: (chunks: string[]) => `[${chunks.join('')}]`}],
+  ['<b/>', {}],
+  ['<b>a } b</b>', {b: (chunks: string[]) => chunks.join('')}],
+  ['{\u200Fn}', {n: 1}],
+  ['{n, number,\u00A0percent}', {n: 1}],
+  ['{n, plural, offset:1e1 other {#}}', {n: 1}],
+  ['{n, plural, offset:1 offset:2 other {#}}', {n: 1}],
+  ['{n, plural, =9007199254740993 {big} other {#}}', {n: 1}],
+  [
+    '<b>{n, plural, other {}}</b>',
+    {b: (chunks: string[]) => `[${chunks.length}]`, n: 1},
+  ],
   ['{n, number, ::%}', {n: 0.25}],
   ['{n, number, ::KK}', {n: 12345}],
   ['{n, number, ::currency/EUR unit-width-short}', {n: 3}],
@@ -263,21 +281,5 @@ describe('messageFormat differences from intl-messageformat', () => {
     expect(outcome(() => intlFormat('{d, date, ::w}', {d: DAY}))).toBe(
       'throws',
     );
-  });
-
-  it('reads punctuation in a selector key, which intl-messageformat rejects', () => {
-    const message = '{k, select, a:b {x} other {y}}';
-    expect(formatMessage(message, {k: 'a:b'}, 'en')).toBe('x');
-    expect(outcome(() => intlFormat(message, {k: 'a:b'}))).toBe('throws');
-  });
-
-  it('prints a stray closing tag as text, which intl-messageformat rejects', () => {
-    expect(formatMessage('x</b>', {}, 'en')).toBe('x</b>');
-    expect(outcome(() => intlFormat('x</b>', {}, 'en'))).toBe('throws');
-  });
-
-  it('reads an argument name with a dot, which intl-messageformat rejects', () => {
-    expect(formatMessage('{a.b}', {'a.b': 'x'}, 'en')).toBe('x');
-    expect(outcome(() => intlFormat('{a.b}', {'a.b': 'x'}))).toBe('throws');
   });
 });

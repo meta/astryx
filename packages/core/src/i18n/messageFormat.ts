@@ -33,7 +33,37 @@ interface Tag {
 const POUND: Argument = {kind: 'argument', name: '#'};
 const CHOICE_TYPES = new Set(['plural', 'selectordinal', 'select']);
 const SIMPLE_TYPES = new Set(['number', 'date', 'time']);
-const TAG_OPEN = /^<([\w.-]+)>/;
+// The ICU parser's lexical rules: Pattern_White_Space between tokens, and a
+// name that stops at White_Space or Pattern_Syntax.
+const PATTERN_SPACE = /[\t-\r \u0085\u200E\u200F\u2028\u2029]/;
+const IDENTIFIER = /[^\p{White_Space}\p{Pattern_Syntax}]*/uy;
+const DECIMAL = /[+-]?\d+/y;
+const ASCII_LETTER = /[A-Za-z]/;
+
+/** A character the ICU parser reads as part of a tag name. */
+function isTagNameChar(c: number): boolean {
+  return (
+    c === 0x2d ||
+    c === 0x2e ||
+    (c >= 0x30 && c <= 0x39) ||
+    c === 0x5f ||
+    (c >= 0x61 && c <= 0x7a) ||
+    (c >= 0x41 && c <= 0x5a) ||
+    c === 0xb7 ||
+    (c >= 0xc0 && c <= 0xd6) ||
+    (c >= 0xd8 && c <= 0xf6) ||
+    (c >= 0xf8 && c <= 0x37d) ||
+    (c >= 0x37f && c <= 0x1fff) ||
+    (c >= 0x200c && c <= 0x200d) ||
+    (c >= 0x203f && c <= 0x2040) ||
+    (c >= 0x2070 && c <= 0x218f) ||
+    (c >= 0x2c00 && c <= 0x2fef) ||
+    (c >= 0x3001 && c <= 0xd7ff) ||
+    (c >= 0xf900 && c <= 0xfdcf) ||
+    (c >= 0xfdf0 && c <= 0xfffd) ||
+    (c >= 0x10000 && c <= 0xeffff)
+  );
+}
 
 /** The option for `key`, else `other`, which the parser requires. */
 function optionFor(
@@ -52,18 +82,68 @@ function parse(message: string): Part[] {
   };
 
   const skipSpace = () => {
-    while (index < message.length && /\s/.test(message[index])) {
+    while (index < message.length && PATTERN_SPACE.test(message[index])) {
       index++;
     }
   };
 
-  const readWord = (): string => {
-    skipSpace();
+  const readTagName = (): string => {
     const start = index;
-    while (index < message.length && !/[\s,{}]/.test(message[index])) {
-      index++;
+    index++;
+    while (index < message.length) {
+      const code = message.codePointAt(index) ?? 0;
+      if (!isTagNameChar(code)) {
+        break;
+      }
+      index += code > 0xffff ? 2 : 1;
     }
     return message.slice(start, index);
+  };
+
+  const readWord = (): string => {
+    skipSpace();
+    IDENTIFIER.lastIndex = index;
+    const word = IDENTIFIER.exec(message)?.[0] ?? '';
+    index += word.length;
+    return word;
+  };
+
+  /** A safe decimal integer with an optional sign, as written. */
+  const readInteger = (what: string): string => {
+    DECIMAL.lastIndex = index;
+    const digits = DECIMAL.exec(message)?.[0] ?? '';
+    if (digits === '' || !Number.isSafeInteger(Number(digits))) {
+      fail(`Invalid ${what}`);
+    }
+    index += digits.length;
+    return digits;
+  };
+
+  /** A simple argument's style: text up to the closing `}`. */
+  const readStyle = (): string => {
+    const start = index;
+    let nested = 0;
+    while (index < message.length) {
+      const char = message[index];
+      if (char === "'") {
+        const close = message.indexOf("'", index + 1);
+        if (close === -1) {
+          fail('Unclosed quote in style');
+        }
+        index = close + 1;
+      } else if (char === '{') {
+        nested++;
+        index++;
+      } else if (char === '}' && nested > 0) {
+        nested--;
+        index++;
+      } else if (char === '}') {
+        break;
+      } else {
+        index++;
+      }
+    }
+    return message.slice(start, index).trimEnd();
   };
 
   // An apostrophe quotes text only before a syntax character. `''` is one
@@ -130,26 +210,48 @@ function parse(message: string): Part[] {
         parts.push(POUND);
         index++;
       } else if (char === '<') {
-        if (
-          closingTag !== null &&
-          message.startsWith(`</${closingTag}>`, index)
-        ) {
-          break;
+        const next = message[index + 1];
+        if (next === '/') {
+          if (closingTag !== null) {
+            break;
+          }
+          fail('Closing tag without an opening tag');
         }
-        const open = TAG_OPEN.exec(message.slice(index));
-        if (open === null) {
+        if (next === undefined || !ASCII_LETTER.test(next)) {
           text += char;
           index++;
           continue;
         }
+        index++;
+        const name = readTagName();
+        skipSpace();
+        if (message.startsWith('/>', index)) {
+          // A self-closing tag is text.
+          text += `<${name}/>`;
+          index += 2;
+          continue;
+        }
+        if (message[index] !== '>') {
+          fail(`Invalid tag <${name}`);
+        }
+        index++;
         flush();
-        const name = open[1];
-        index += open[0].length;
-        const children = readParts(inChoice, depth, name);
-        if (!message.startsWith(`</${name}>`, index)) {
+        const children = readParts(inChoice, depth + 1, name);
+        if (!message.startsWith('</', index)) {
           fail(`Unclosed tag <${name}>`);
         }
-        index += name.length + 3;
+        index += 2;
+        if (
+          !ASCII_LETTER.test(message[index] ?? '') ||
+          readTagName() !== name
+        ) {
+          fail(`Mismatched closing tag for <${name}>`);
+        }
+        skipSpace();
+        if (message[index] !== '>') {
+          fail(`Invalid closing tag for <${name}>`);
+        }
+        index++;
         parts.push({kind: 'tag', name, children});
       } else {
         text += char;
@@ -184,12 +286,8 @@ function parse(message: string): Part[] {
       if (message[index] === ',') {
         index++;
         skipSpace();
-        const start = index;
-        while (index < message.length && message[index] !== '}') {
-          index++;
-        }
-        style = message.slice(start, index).trim();
-        if (style === '' || style === '::') {
+        style = readStyle();
+        if (style === '' || style.slice(2).trimStart() === '') {
           fail('Empty argument style');
         }
       }
@@ -205,41 +303,23 @@ function parse(message: string): Part[] {
     index++;
     let offset = 0;
     const options = new Map<string, Part[]>();
-    for (;;) {
+    let selector = readWord();
+    if (type !== 'select' && selector === 'offset') {
+      if (message[index] !== ':') {
+        fail('Expected ":" after offset');
+      }
+      index++;
       skipSpace();
-      if (message[index] === '}') {
-        index++;
-        break;
-      }
-      const selector = readWord();
+      offset = Number(readInteger('offset'));
+      selector = readWord();
+    }
+    for (;;) {
       if (selector === '') {
-        fail('Missing selector');
-      }
-      if (
-        selector.startsWith('offset:') &&
-        type !== 'select' &&
-        options.size === 0
-      ) {
-        const value =
-          selector === 'offset:'
-            ? readWord()
-            : selector.slice('offset:'.length);
-        offset = Number(value);
-        if (!Number.isInteger(offset)) {
-          fail('Invalid offset');
+        if (type === 'select' || message[index] !== '=') {
+          break;
         }
-        continue;
-      }
-      if (selector.startsWith('offset:')) {
-        fail(
-          'An offset must come first, in a plural or selectordinal argument',
-        );
-      }
-      if (
-        selector.startsWith('=') &&
-        (type === 'select' || !/^=[+-]?\d+$/.test(selector))
-      ) {
-        fail(`Invalid selector "${selector}"`);
+        index++;
+        selector = `=${readInteger('selector')}`;
       }
       if (options.has(selector)) {
         fail(`Duplicate selector "${selector}"`);
@@ -254,7 +334,15 @@ function parse(message: string): Part[] {
         fail('Unclosed option');
       }
       index++;
+      selector = readWord();
     }
+    if (options.size === 0) {
+      fail(`The ${type} argument "${name}" has no options`);
+    }
+    if (message[index] !== '}') {
+      fail('Unclosed argument');
+    }
+    index++;
     if (!options.has('other')) {
       fail(`The ${type} argument "${name}" has no "other" option`);
     }
@@ -313,7 +401,11 @@ function numberStyle(style: string | undefined): NumberStyle {
     }
     return {options, scale};
   }
-  for (const token of style.slice(2).trim().split(/\s+/)) {
+  for (const token of style
+    .slice(2)
+    .trimStart()
+    .split(PATTERN_SPACE)
+    .filter(token => token !== '')) {
     const precision = /^\.(0*)(#*)$/.exec(token);
     if (precision !== null) {
       // With no `0`, the style keeps its own minimum (a currency's cents).
@@ -475,7 +567,7 @@ function dateOptions(
   style: string | undefined,
 ): Intl.DateTimeFormatOptions {
   if (style?.startsWith('::') === true) {
-    return dateSkeleton(style.slice(2).trim());
+    return dateSkeleton(style.slice(2).trimStart());
   }
   const styles = type === 'date' ? DATE_STYLES : TIME_STYLES;
   if (style === undefined || style === '') {
@@ -544,15 +636,20 @@ function formatParts(
   values: Record<string, unknown>,
   locale: string,
   pluralNumber: string | null,
+  // Set when a part writes output, even empty text: a tag whose content
+  // writes none gets no chunk, as in the ICU runtime.
+  emitted: {any: boolean} = {any: false},
 ): string {
   let out = '';
   for (const part of parts) {
     if (typeof part === 'string') {
       out += part;
+      emitted.any ||= part !== '';
       continue;
     }
     if (part === POUND) {
       out += pluralNumber ?? '#';
+      emitted.any = true;
       continue;
     }
     if (!(part.name in values)) {
@@ -560,15 +657,28 @@ function formatParts(
     }
     const value = values[part.name];
     if (part.kind === 'tag') {
-      const children = formatParts(part.children, values, locale, pluralNumber);
+      const inner = {any: false};
+      const children = formatParts(
+        part.children,
+        values,
+        locale,
+        pluralNumber,
+        inner,
+      );
       if (typeof value !== 'function') {
         throw new Error(`The tag "${part.name}" needs a function value.`);
       }
-      const result: unknown = value(
-        part.children.length === 0 ? [] : [children],
-      );
+      const result: unknown = value(inner.any ? [children] : []);
       out += Array.isArray(result) ? result.join('') : simpleText(result);
+      emitted.any ||= !Array.isArray(result) || result.length > 0;
       continue;
+    }
+    if (
+      part.type !== 'select' &&
+      part.type !== 'plural' &&
+      part.type !== 'selectordinal'
+    ) {
+      emitted.any = true;
     }
     switch (part.type) {
       case undefined:
@@ -595,6 +705,7 @@ function formatParts(
           values,
           locale,
           pluralNumber,
+          emitted,
         );
         break;
       case 'plural':
@@ -618,6 +729,7 @@ function formatParts(
           values,
           locale,
           formatNumber(locale, shifted, undefined),
+          emitted,
         );
         break;
       }
