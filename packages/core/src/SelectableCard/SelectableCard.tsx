@@ -391,12 +391,6 @@ export interface SelectableCardProps extends Omit<BaseProps, 'onChange'> {
 
   /** Maximum width of the card. */
   maxWidth?: SizeValue;
-
-  /**
-   * Only a member of a card group takes a `value`, in place of
-   * `isSelected` and `onChange` (SelectableCardMemberProps).
-   */
-  value?: never;
 }
 
 /**
@@ -406,7 +400,7 @@ export interface SelectableCardProps extends Omit<BaseProps, 'onChange'> {
  */
 export interface SelectableCardMemberProps extends Omit<
   SelectableCardProps,
-  'isSelected' | 'onChange' | 'value'
+  'isSelected' | 'onChange'
 > {
   /** The value this card stands for in the group's `value`. */
   value: string;
@@ -523,7 +517,7 @@ export function SelectableCard({
   className: classNameProp,
   style,
   ...props
-}: SelectableCardProps | SelectableCardMemberProps) {
+}: (SelectableCardProps & {value?: undefined}) | SelectableCardMemberProps) {
   const pressable = usePressFeedback();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const interactiveRef = useRef<HTMLInputElement | null>(null);

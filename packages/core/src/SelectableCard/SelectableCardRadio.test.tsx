@@ -396,6 +396,23 @@ describe('SelectableCard membership', () => {
     expect(screen.getAllByRole('checkbox')).toHaveLength(2);
   });
 
+  it('lets a wrapper type of the standalone props declare its own value', () => {
+    // A product's own prop named `value` stays its own: the standalone props
+    // claim no `value`.
+    interface PlanCardProps extends SelectableCardProps {
+      value: string;
+    }
+    const plan: PlanCardProps = {
+      label: 'Pro',
+      isSelected: false,
+      onChange: () => {},
+      value: 'pro',
+    };
+    const {value: planID, ...card} = plan;
+    render(<SelectableCard {...card}>{planID}</SelectableCard>);
+    expect(screen.getByRole('checkbox', {name: 'Pro'})).not.toBeChecked();
+  });
+
   it('types a card as standalone or as a member, never both', () => {
     const standalone = (
       <SelectableCard label="A" isSelected onChange={() => {}} />
