@@ -10,8 +10,11 @@
  *   Every hunk-area colour comes from a syntax-theme slot, so a syntax theme
  *   styles CodeDiff and a CodeBlock diff alike. Rows are plain DOM.
  *
- * SYNC: When modified, update CodeDiff.doc.mjs, index.ts, CodeDiff.test.tsx,
- * and /apps/storybook/stories/CodeDiff.stories.tsx
+ * SYNC: When modified, update these files to stay in sync:
+ * - /packages/core/src/CodeDiff/CodeDiff.doc.mjs
+ * - /packages/core/src/CodeDiff/CodeDiff.test.tsx
+ * - /apps/storybook/stories/CodeDiff.stories.tsx
+ * - /packages/cli/assets/templates/blocks/components/CodeDiff/
  */
 
 'use client';
