@@ -172,12 +172,13 @@ describe('useTableSortable', () => {
         />,
       );
 
-      const nameButton = screen.getByRole('button', {name: 'Name'});
-      const ageButton = screen.getByRole('button', {name: 'Age'});
-
-      // Rank badges should be present
-      expect(nameButton.textContent).toContain('1');
-      expect(ageButton.textContent).toContain('2');
+      // Each rank sits beside its column's Sort button.
+      expect(
+        screen.getByRole('columnheader', {name: 'Name'}).textContent,
+      ).toContain('1');
+      expect(
+        screen.getByRole('columnheader', {name: 'Age'}).textContent,
+      ).toContain('2');
     });
 
     it('does not render rank badge in single-sort mode', () => {
