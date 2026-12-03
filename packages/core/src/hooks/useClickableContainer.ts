@@ -6,8 +6,8 @@
  * @file useClickableContainer.ts
  * @input Container ref, interactive element ref, click/href handlers
  * @output onClick, onMouseUp and onPointerDown handlers for the container;
- *   INTERACTIVE_SELECTORS list; hasInteractiveAncestor and the shared
- *   innermostInteractive walk; the internal useClickableContainerProxy, the
+ *   INTERACTIVE_SELECTORS list; hasInteractiveAncestor, pressBelongsToControl
+ *   and the shared innermostInteractive walk; the internal useClickableContainerProxy, the
  *   handlers without the marker
  * @position Core hook for clickable containers with nested interactive
  *   elements. A click on a nested button or link does not run the card's
@@ -116,17 +116,51 @@ export function innermostInteractive(
  * instead of a short hand-rolled selector list per caller.
  *
  * A press inside an open Tooltip or HoverCard surface also answers true: it
- * belongs to that surface, not the container around its trigger.
+ * belongs to that surface, not the container around its trigger. So does a
+ * press on the label of a form control: the browser sends the label's click
+ * to that control.
  */
 export function hasInteractiveAncestor(el: Element, rootEl: Element): boolean {
   return innermostInteractive(el, rootEl, belongsToSomethingElse) != null;
 }
 
+/**
+ * Whether a press on `target` belongs to a control, not to the row around it.
+ * Internal: Item's row click and the menu sheet's row release share it.
+ * The form-control check also looks above the row. It keeps a row inside a
+ * link or button inert, and it keeps a read-only input, which the shared walk
+ * skips.
+ */
+export function pressBelongsToControl(target: Element, row: Element): boolean {
+  return (
+    target.closest('button, a, input, select, textarea') != null ||
+    hasInteractiveAncestor(target, row)
+  );
+}
+
 // hasInteractiveAncestor documents this answer until the next minor.
 // A layer root stops such a press before any bubble-phase React handler.
 // A native listener or a capture-phase handler still sees it.
+// The browser sends a click on a form control's label to that control, so
+// the press belongs to the control too.
 function belongsToSomethingElse(element: Element): boolean {
-  return matchesInteractiveSelectors(element) || isLayerSurface(element);
+  return (
+    matchesInteractiveSelectors(element) ||
+    isLayerSurface(element) ||
+    isControlLabel(element)
+  );
+}
+
+// The label's own window can differ (a same-origin iframe, a Picture-in-Picture
+// window), so the check reads the node, not this window's HTMLLabelElement.
+function labelledControl(element: Element): HTMLElement | null {
+  return element.localName === 'label'
+    ? ((element as HTMLLabelElement).control ?? null)
+    : null;
+}
+
+function isControlLabel(element: Element): boolean {
+  return labelledControl(element) != null;
 }
 
 /**
@@ -151,12 +185,28 @@ export function cancelNestedPress(
     target === event.currentTarget ||
     !hasInteractiveAncestor(target, container) ||
     // The container's own action, such as the control it delegates to: a
-    // press on it activates the container.
-    ownAction?.contains(target) === true
+    // press on it, or on a label that names it, activates the container.
+    ownAction?.contains(target) === true ||
+    isLabelOfOwnAction(target, container, ownAction)
   ) {
     return;
   }
   cancelPress(container);
+}
+
+function isLabelOfOwnAction(
+  target: Element,
+  container: Element,
+  ownAction: Element | null,
+): boolean {
+  if (ownAction == null) {
+    return false;
+  }
+  // Only when the press's innermost owner is that label: a link or button
+  // inside the label owns its own press.
+  const owner = innermostInteractive(target, container, belongsToSomethingElse);
+  const control = owner == null ? null : labelledControl(owner);
+  return control != null && ownAction.contains(control);
 }
 
 /**

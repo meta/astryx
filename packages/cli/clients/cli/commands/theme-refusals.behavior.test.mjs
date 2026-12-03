@@ -96,11 +96,28 @@ describe('theme refusals name a command that works', () => {
   }, 120_000);
 
   it.each([
-    [['theme', 'bild'], / theme build$/],
-    [['theme', 'editor', 'new', 'x'], / experimental theme editor$/],
-    [['experimental', 'themes', 'list'], / experimental theme$/],
-    [['experimental', 'editor', 'new', 'x'], / experimental theme editor$/],
+    [['theme', 'editor', 'new', 'x']],
+    [['experimental', 'theme', 'editor', 'new', 'x']],
+    [['experimental', 'themes', 'list']],
   ])(
+    'refuses the removed theme editor words %j and suggests no experimental theme command',
+    async args => {
+      const json = await runCli(['--json', ...args], dir);
+      expect(json.status).toBe(1);
+      const envelope = JSON.parse(json.stdout);
+      expect(envelope.code).toBe('ERR_UNKNOWN_SUBCOMMAND');
+      for (const {name} of envelope.suggestions)
+        expect(name).not.toMatch(/experimental theme/);
+      const text = await runCli(args, dir);
+      expect(text.status).toBe(1);
+      // The first line echoes the words typed; the suggestions follow it.
+      for (const line of text.stderr.split('\n').slice(1))
+        expect(line).not.toMatch(/experimental theme/);
+    },
+    120_000,
+  );
+
+  it.each([[['theme', 'bild'], / theme build$/]])(
     'ranks whole commands for the unknown subcommand %j',
     async (args, first) => {
       for (const json of [true, false]) {

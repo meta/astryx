@@ -142,9 +142,9 @@ jobs:
           exit 1
 
       # The unit run's Node legs, from the recorded times: as many as shorten
-      # the slowest leg, at most twelve (spec:AST-030 FR22, DEC-17), with the
+      # the slowest leg, at most fifteen (spec:AST-030 FR22, DEC-17), with the
       # swizzle proof's slices, which run in Main's Node legs. A plan that
-      # cannot run leaves test-node at its widest, twelve legs.
+      # cannot run leaves test-node at its widest, fifteen legs.
       - name: Plan the Node legs
         id: node-legs
         if: github.event_name != 'push'
@@ -159,8 +159,8 @@ jobs:
         with:
           # A push runs only the fast checks (main-commit, sync-exports,
           # typecheck, test); a dispatched unit run holds every leg: six UI
-          # legs and at most twelve Node legs beside the other lanes.
-          peak: ${{ github.event_name == 'push' && 4 || 20 }}
+          # legs and at most fifteen Node legs beside the other lanes.
+          peak: ${{ github.event_name == 'push' && 4 || 23 }}
           main: true
           # It waits for room, up to its own job's limit, looking about every
           # four minutes, and never yields to a pull-request run.
@@ -221,7 +221,7 @@ jobs:
   # finish sooner, so the release train can re-check a fix within minutes
   # (spec:AST-030 FR22, DEC-17). Six UI legs bring every UI leg near the
   # typecheck lane (~5 minutes). test-node runs as many legs as shorten its
-  # slowest leg, at most twelve, which main-commit plans from the recorded
+  # slowest leg, at most fifteen, which main-commit plans from the recorded
   # times. `test` joins the legs.
   # The unit lanes run the full suites only in a dispatched run (about hourly,
   # from main-heavy-lanes.yml; spec:AST-030 FR21), never on a push.
@@ -279,9 +279,9 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      # The legs main-commit planned from the recorded times; at most twelve.
+      # The legs main-commit planned from the recorded times; at most fifteen.
       matrix:
-        shard: ${{ fromJSON(needs.main-commit.outputs.node-shards || '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]') }}
+        shard: ${{ fromJSON(needs.main-commit.outputs.node-shards || '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]') }}
     # Vitest runs one test file per CPU beyond the first, so the 2-core runner
     # ran this suite one file at a time (~23 min). Four cores give it three.
     runs-on: ubuntu-latest
@@ -325,15 +325,31 @@ jobs:
         if: inputs.recheck
         run: npx playwright install chromium
 
-      - run: pnpm test:node --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      # The shard watchdog (scripts/vitest-shard-watchdog.mjs) lists the test files
+      # still running a minute before the job's 15-minute limit, counted from
+      # the job's start, as a warning: it does not end the leg, so the limit
+      # still cancels it and the unit run stays incomplete for the scheduler,
+      # which runs it again (spec:AST-030 FR21).
+      - name: Run this shard of the Node tests
         env:
           # A release re-check proves every swizzle target, in Chromium too
           # (spec:AST-110 FR7).
           SWIZZLE_PROOF_ALL: ${{ inputs.recheck && '1' || '' }}
           SWIZZLE_PROOF_BROWSER: ${{ inputs.recheck && '1' || '' }}
-          # The full run draws the theme editor's pages for real in every
-          # test (a pull request's tests stand in for the drawing).
-          THEME_EDIT_REAL_RENDERS: '1'
+          VITEST_SHARD_WATCHDOG_NAME_ONLY: '1'
+        run: |
+          started=$(ps -o etimes= -C Runner.Worker 2>/dev/null | sort -n | tail -1 | tr -d ' ')
+          VITEST_SHARD_WATCHDOG_SECONDS=$(( 14 * 60 - ${started:-180} ))
+          export VITEST_SHARD_WATCHDOG_SECONDS
+          pnpm test:node --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=./scripts/vitest-shard-watchdog.mjs
+
+      # An early warning, never a failure: past one Node test file in twenty
+      # without a recorded time, the run's summary says so and names the
+      # count. The record refresh (node-record-refresh.yml) corrects it.
+      - name: Warn when the Node test record misses more than one file in twenty
+        if: ${{ always() && matrix.shard == 1 }}
+        continue-on-error: true
+        run: node .github/scripts/node-record-refresh.mjs warn
 
   # The typecheck mirroring the PR `build` job in ci.yml. ci.yml only runs
   # on pull_request/merge_group, so a typecheck error can land on main (its
