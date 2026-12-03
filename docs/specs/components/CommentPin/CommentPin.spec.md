@@ -87,6 +87,7 @@ Consumer migration instructions belong in consumer docs and release notes.
   presentation.
 - Uncontrolled selection: when `isSelected` is left out, the pin keeps its
   selection from `defaultIsSelected` and flips it on activation.
+  `defaultIsSelected` defaults to `false`, so such a pin starts unselected.
 - Rendering ordered participant data through `Avatar`, or for a group through
   `AvatarGroup` with a non-interactive `AvatarGroupOverflow`, without making
   descendants interactive.
