@@ -384,6 +384,41 @@ describe('CodeDiff', () => {
     expect(container.querySelector('table')).not.toBeNull();
   });
 
+  it('writes no data attribute of its own beyond the target reflection', () => {
+    // `data-view-mode` is the root's target reflection. The scroll hook
+    // writes `data-scroll*` and the status Token writes `data-color` and
+    // `data-size`. CodeDiff adds no other: rows, panes, and line kinds are
+    // styled through StyleX.
+    const allowed = (name: string) =>
+      name === 'data-view-mode' ||
+      name.startsWith('data-scroll') ||
+      name === 'data-color' ||
+      name === 'data-size';
+    const names = (root: Element) =>
+      new Set(
+        [root, ...root.querySelectorAll('*')].flatMap(element =>
+          Array.from(element.attributes)
+            .map(attribute => attribute.name)
+            .filter(name => name.startsWith('data-')),
+        ),
+      );
+    for (const viewMode of ['unified', 'split'] as const) {
+      const {container, unmount} = render(
+        <CodeDiff
+          file={FILE}
+          viewMode={viewMode}
+          onLineNumberClick={() => {}}
+          renderLineAnnotation={ref =>
+            ref.side === 'new' && ref.lineNumber === 2 ? <p>Note</p> : null
+          }
+        />,
+      );
+      const found = [...names(container)].filter(name => !allowed(name));
+      expect(found).toEqual([]);
+      unmount();
+    }
+  });
+
   it('renders annotation rows under the lines they belong to', () => {
     const seen: CodeDiffLineRef[] = [];
     const {container} = render(
@@ -585,7 +620,7 @@ describe('CodeDiff', () => {
     }
   });
 
-  it('contains a split pane\'s sideways overscroll only while its code overflows sideways', () => {
+  it("contains a split pane's sideways overscroll only while its code overflows sideways", () => {
     const frames: FrameRequestCallback[] = [];
     vi.stubGlobal(
       'requestAnimationFrame',
