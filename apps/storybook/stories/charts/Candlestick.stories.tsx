@@ -10,6 +10,11 @@ import {
 } from '@astryxdesign/charts';
 import {dailySharePriceData} from './_data';
 
+/**
+ * `candlestick()` draws the open, high, low and close of each period. This page
+ * shows daily prices alone and with a moving-average line on the same price
+ * scale. Use it for prices or other values that have a range in each period.
+ */
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/Candlestick',
   component: Chart,

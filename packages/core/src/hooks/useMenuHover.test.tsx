@@ -9,6 +9,7 @@
  *
  * SYNC: When useMenuHover changes, update tests to match new behavior
  */
+import {useState} from 'react';
 import {describe, it, expect, vi, afterEach} from 'vitest';
 import {render, screen, act, fireEvent} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -50,6 +51,28 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
+
+// A menu wired to useMenuHover directly. Its panel stays in the DOM as it
+// hides, as a closing layer does.
+function SecondDocumentMenu() {
+  const [isOpen, setIsOpen] = useState(false);
+  const {triggerProps, contentProps} = useMenuHover<HTMLDivElement>({
+    show: () => setIsOpen(true),
+    hide: () => setIsOpen(false),
+    isOpen,
+    isEnabled: true,
+  });
+  return (
+    <div>
+      <button type="button" aria-expanded={isOpen} {...triggerProps}>
+        Trigger
+      </button>
+      <div data-testid="panel" {...contentProps}>
+        Panel
+      </div>
+    </div>
+  );
+}
 
 describe('useMenuHover — hover/click guard', () => {
   it('opens on hover after the show delay', async () => {
@@ -191,6 +214,44 @@ describe('useMenuHover — hover/click guard', () => {
       vi.advanceTimersByTime(300);
     });
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('keeps a closing click closed when the menu renders in another document', () => {
+    // A same-origin iframe or a Document Picture-in-Picture window: its
+    // nodes fail this window's instanceof checks.
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const frameDocument = frame.contentDocument as Document;
+    const host = frameDocument.createElement('div');
+    frameDocument.body.append(host);
+    vi.useFakeTimers();
+    try {
+      const view = render(<SecondDocumentMenu />, {container: host});
+      const trigger = view.getByRole('button', {name: 'Trigger'});
+      const panel = view.getByTestId('panel');
+      fireEvent.mouseOver(trigger);
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      act(() => {
+        vi.advanceTimersByTime(600);
+      });
+      fireEvent.click(trigger, {detail: 1});
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      // The panel hides under the still pointer and its leave lands on the
+      // trigger. The pointer did not move, so the menu stays closed.
+      fireEvent.mouseOut(panel, {relatedTarget: trigger});
+      fireEvent.mouseOver(trigger, {relatedTarget: panel});
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      view.unmount();
+    } finally {
+      vi.useRealTimers();
+      frame.remove();
+    }
   });
 
   it('toggles cleanly for click-only interaction', async () => {

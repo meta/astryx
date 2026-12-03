@@ -146,12 +146,17 @@ function locCell(head, base, baseMeasured = true) {
 
 /**
  * One mark per browser suite, always in the order Visual · A11y · RTL: ✓
- * passed, ✗ failed or changed (its shots are in the visual section), — did
- * not run for this component. A passing accessibility result whose only
- * violations are in the baseline says how many: `✓ (2 baselined)`.
+ * passed, ✗ failed (something needs a fix), Δ changed (its shots are in the
+ * visual section, for review), ↻ needs re-verify (an applicable RTL check
+ * contradicts a verified-N/A reason, and every applicable check passes), — did
+ * not run for this component. A passing
+ * accessibility result whose only violations are in the baseline says how
+ * many: `✓ (2 baselined)`.
  */
 const CHECK_SUITES = ['visual', 'a11y', 'rtl'];
-const MARK = {pass: '✓', fail: '✗', changed: '✗'};
+const MARK = {pass: '✓', fail: '✗', changed: 'Δ', reverify: '↻'};
+const CHECKS_LEGEND =
+  '✓ passed · ✗ needs a fix · Δ changed, for review in the shots below · ↻ needs re-verify · — did not run';
 
 function checksCell(results, {a11yBaselined = 0} = {}) {
   return CHECK_SUITES.map(id => {
@@ -269,10 +274,10 @@ function componentRows({
   });
 }
 
-/** Failed or changed results first, then budget overruns, then the biggest growth. */
+/** Failed, changed or re-verify results first, then budget overruns, then the biggest growth. */
 function importance(row) {
   const attention = Object.values(row.results).some(
-    value => value === 'fail' || value === 'changed',
+    value => value === 'fail' || value === 'changed' || value === 'reverify',
   );
   return [
     attention ? 0 : 1,
@@ -335,6 +340,7 @@ function buildComponentTable({
   const visible = rows.slice(0, VISIBLE_ROWS);
   const rest = rows.slice(VISIBLE_ROWS);
   let out = `### Modified components\n\n${header}${visible.map(line).join('\n')}\n\n`;
+  if (checks) out += `${CHECKS_LEGEND}\n\n`;
   if (rest.length > 0)
     out += `<details>\n<summary>${rest.length} more component${rest.length === 1 ? '' : 's'}</summary>\n\n${header}${rest.map(line).join('\n')}\n\n</details>\n\n`;
   return out;

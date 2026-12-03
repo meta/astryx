@@ -959,6 +959,25 @@ export const SectionEndContent: Story = {
 };
 
 /**
+ * A section header with every part: the title, a subtitle below it, and end
+ * content at the inline end.
+ */
+export const SectionSubtitle: Story = {
+  name: 'Section / Subtitle',
+  render: () => (
+    <SideNav>
+      <SideNavSection
+        title="Recent"
+        subtitle="Last 7 days"
+        endContent={<Badge label="3" />}>
+        <SideNavItem label="Atlas" icon={FolderIcon} href="/atlas" />
+        <SideNavItem label="Beacon" icon={FolderIcon} href="/beacon" />
+      </SideNavSection>
+    </SideNav>
+  ),
+};
+
+/**
  * A collapse button outside the nav, at the start of the page content. It
  * holds the same controlled `collapsible` config as the SideNav and takes its
  * own `label`. With no footer row to cascade a size, it is `md`.
@@ -1011,6 +1030,85 @@ export const CollapsedHeaderMenu: Story = {
       <SideNavSection title="Navigation">
         <SideNavItem label="Dashboard" icon={HomeIcon} isSelected />
         <SideNavItem label="Settings" icon={Cog6ToothIcon} />
+      </SideNavSection>
+    </SideNav>
+  ),
+};
+
+/**
+ * The three row sizes side by side: `sm`, `md` and `lg` change a row's
+ * minimum height and its padding.
+ */
+export const ItemSizes: Story = {
+  name: 'Item Sizes',
+  render: () => (
+    <SideNav
+      header={
+        <SideNavHeading
+          icon={<NavIcon icon={<CubeIcon style={{width: 16, height: 16}} />} />}
+          heading="My App"
+        />
+      }>
+      <SideNavSection title="Sizes">
+        <SideNavItem
+          label="Small row"
+          icon={HomeIcon}
+          href="/small"
+          size="sm"
+        />
+        <SideNavItem
+          label="Medium row"
+          icon={FolderIcon}
+          href="/medium"
+          size="md"
+        />
+        <SideNavItem
+          label="Large row"
+          icon={ChartBarIcon}
+          href="/large"
+          size="lg"
+        />
+      </SideNavSection>
+    </SideNav>
+  ),
+};
+
+/**
+ * Fixture for the hidden-header end content check: a section whose header is
+ * hidden holds a button in `endContent`, between two rows. Tab must move from
+ * Alpha to Beacon without stopping on the clipped button.
+ */
+export const HiddenHeaderEndContentAction: Story = {
+  name: 'Section / Hidden header with an end content action',
+  render: () => (
+    <SideNav>
+      <SideNavSection title="Main">
+        <SideNavItem label="Alpha" icon={FolderIcon} href="/alpha" />
+      </SideNavSection>
+      <SideNavSection
+        title="Projects"
+        isHeaderHidden
+        endContent={<Button label="Add project" variant="ghost" size="sm" />}>
+        <SideNavItem label="Beacon" icon={FolderIcon} href="/beacon" />
+      </SideNavSection>
+    </SideNav>
+  ),
+};
+
+/**
+ * The same section in a collapsed rail, where every section header is hidden.
+ */
+export const CollapsedRailEndContentAction: Story = {
+  name: 'Section / Collapsed rail with an end content action',
+  render: () => (
+    <SideNav collapsible={{defaultIsCollapsed: true, hasButton: false}}>
+      <SideNavSection title="Main">
+        <SideNavItem label="Alpha" icon={FolderIcon} href="/alpha" />
+      </SideNavSection>
+      <SideNavSection
+        title="Projects"
+        endContent={<Button label="Add project" variant="ghost" size="sm" />}>
+        <SideNavItem label="Beacon" icon={FolderIcon} href="/beacon" />
       </SideNavSection>
     </SideNav>
   ),
