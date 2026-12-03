@@ -47,6 +47,10 @@ import {
 } from '../theme/tokens.stylex';
 import {useTooltip} from '../Tooltip/useTooltip';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
+import {
+  disabledInteractionProps,
+  withholdCallerHandlers,
+} from '../utils/disabledInteraction';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
@@ -479,47 +483,34 @@ export function CommentPin({
       ? visibleParticipants
       : [{id: '__anonymous__', name: ''}];
 
+  // A disabled pin runs no caller handler except focus and blur, as a
+  // natively disabled button runs none.
+  const callerProps = withholdCallerHandlers(rest, isDisabled);
   const marker = (
     <button
-      {...rest}
+      {...callerProps}
       {...pressFeedback}
       ref={mergedRef}
       type="button"
       aria-label={label}
       aria-pressed={isSelected}
       // A disabled pin keeps its tab stop and is announced as disabled through
-      // aria-disabled instead of the native attribute. The activation guards
-      // below keep it inert. Focus stays when the pin becomes disabled while
-      // focused, and the shared focus outline still paints, dimmed with the
-      // rest of the pin.
+      // aria-disabled instead of the native attribute. Focus stays when the
+      // pin becomes disabled while focused, and the shared focus outline
+      // still paints, dimmed with the rest of the pin.
       aria-disabled={isDisabled ? 'true' : undefined}
-      onClick={e => {
-        if (isDisabled) {
-          // A natively disabled element dispatched no click at all, so an
-          // aria-disabled pin must not reach the caller's handler, and the
-          // click must not leak to a clickable ancestor (annotation surface)
-          // the native attribute never let it reach either.
-          e.preventDefault();
-          e.stopPropagation();
-          return;
-        }
-        rest.onClick?.(e);
-        const nextIsSelected = !isSelected;
-        if (!isControlled) {
-          setInternalIsSelected(nextIsSelected);
-        }
-        onSelectedChange?.(nextIsSelected);
-      }}
-      // The keyboard paths to activation are Enter and Space; other keys still
-      // reach caller handlers, as on an enabled pin.
-      onKeyDown={e => {
-        if (isDisabled && (e.key === 'Enter' || e.key === ' ')) {
-          e.preventDefault();
-          e.stopPropagation();
-          return;
-        }
-        rest.onKeyDown?.(e);
-      }}
+      {...(isDisabled
+        ? disabledInteractionProps<HTMLButtonElement>()
+        : {
+            onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
+              rest.onClick?.(e);
+              const nextIsSelected = !isSelected;
+              if (!isControlled) {
+                setInternalIsSelected(nextIsSelected);
+              }
+              onSelectedChange?.(nextIsSelected);
+            },
+          })}
       {...mergeProps(
         themeProps('comment-pin', {
           size: resolvedSize,

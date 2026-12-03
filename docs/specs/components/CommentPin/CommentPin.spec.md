@@ -333,7 +333,8 @@ None recorded.
 - **OQ2 — Does `size` enroll in `architecture:component-size-cascade`, so a
   pin without `size` takes the nearest provider's value before `sm`?**
   (`human-api`)
-  Any answer is additive to the Stable `size` prop.
+  A yes changes the size of an unsized pin inside a size provider, so it is
+  a compatibility decision under `spec:AST-017` FR5.
 - **OQ3 — Does a participant whose `kind` is `agent` draw a square-cornered
   avatar, as it does in Comments?** (`human-api`)
   Any answer is additive to the Stable `participants` prop.

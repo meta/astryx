@@ -446,6 +446,36 @@ describe('CommentPin', () => {
     expect(pin).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('runs no caller pointer or key handler when disabled, except focus and blur', () => {
+    const handlers = {
+      onPointerDown: vi.fn(),
+      onDoubleClick: vi.fn(),
+      onKeyDown: vi.fn(),
+      onKeyUp: vi.fn(),
+      onFocus: vi.fn(),
+    };
+    render(
+      <CommentPin
+        label="Pending annotation"
+        participants={[ADA]}
+        isDisabled
+        {...handlers}
+      />,
+    );
+
+    const pin = screen.getByRole('button', {name: 'Pending annotation'});
+    fireEvent.pointerDown(pin);
+    fireEvent.doubleClick(pin);
+    fireEvent.keyDown(pin, {key: 'a'});
+    fireEvent.keyUp(pin, {key: 'a'});
+    fireEvent.focus(pin);
+    expect(handlers.onPointerDown).not.toHaveBeenCalled();
+    expect(handlers.onDoubleClick).not.toHaveBeenCalled();
+    expect(handlers.onKeyDown).not.toHaveBeenCalled();
+    expect(handlers.onKeyUp).not.toHaveBeenCalled();
+    expect(handlers.onFocus).toHaveBeenCalledTimes(1);
+  });
+
   it('blocks Enter and Space on a disabled pin (spec:AST-085 FR2)', async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();
