@@ -322,6 +322,11 @@ describe('parseCells', () => {
       expect(() => parseCells(JSON.stringify(bad))).toThrow();
     expect(() => parseCells('not json')).toThrow('JSON array');
     expect(() =>
+      parseCells(JSON.stringify([{story: 'core/button', viewport: '400x400'}])),
+    ).toThrow(
+      /only in hyphens before "--".*an exact ID wins, and an ID that matches more than one story fails/,
+    );
+    expect(() =>
       parseCells(
         JSON.stringify(
           Array.from({length: MAX_CELLS + 1}, (_, i) => ({

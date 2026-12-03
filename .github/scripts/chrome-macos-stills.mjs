@@ -243,7 +243,7 @@ export function parseCells(text) {
       throw new Error(`${where} has an unknown field: ${extra[0]}`);
     if (!STORY.test(String(cell.story)))
       throw new Error(
-        `${where}: story must be a story id like core-button--primary`,
+        `${where}: story must be a story ID like core-button--primary. It may differ from Storybook's ID only in hyphens before "--" (core-segmented-control--default finds core-segmentedcontrol--default); an exact ID wins, and an ID that matches more than one story fails`,
       );
     const vp = VIEWPORT.exec(String(cell.viewport));
     const [width, height] = vp ? [Number(vp[1]), Number(vp[2])] : [0, 0];
