@@ -137,8 +137,8 @@ function measureTruncation(element: HTMLElement, maxLines: number): boolean {
  * changes keeps a current tooltip and truncated state.
  *
  * - Single-line: compares scrollWidth > offsetWidth
- * - Multi-line: a Range's height against the box; in an axis-aligned
- *   frame only a line whose vertical center lies below the clamp counts
+ * - Multi-line: a Range's height against the box, then the lines'
+ *   vertical centers (the Text record lists the limits)
  *
  * @example
  * ```
