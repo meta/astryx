@@ -441,7 +441,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
   // (after a close the field forced, FR18) starts settled, not pending for a
   // search that never runs.
   const [isPending, setIsPending] = useState(
-    () => !isOpen || willSearchFor(initialQuery.trim()),
+    () => !isOpen || willSearchFor(query.trim()),
   );
   const emptyStateRef = useRef<HTMLDivElement>(null);
   // Each search that runs gets a number; its outcome is announced once, keyed
@@ -450,7 +450,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
   // render whose query is not searched owes no announcement for search 0.
   const [searchId, setSearchId] = useState(0);
   const announcedSearchIdRef = useRef(
-    isOpen && !willSearchFor(initialQuery.trim()) ? 0 : -1,
+    isOpen && !willSearchFor(query.trim()) ? 0 : -1,
   );
   const startSearch = () => {
     setSearchId(id => id + 1);
@@ -465,7 +465,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
   } | null>(null);
   const [selectedItemsAtOpen, setSelectedItemsAtOpen] = useState<T[]>(value);
 
-  // Counts the opens, with the search each open retires.
+  // Counts the opens and query changes, with the search each one retires.
   const [openReset, setOpenReset] = useState<{
     id: number;
     retireSearchId: number | null;
@@ -474,9 +474,14 @@ function TokenizerSheetContent<T extends SearchableItem>({
   // Snapshot the selection and reset the rendered window in the render that
   // opens the sheet, so the first open frame already shows selected-first
   // order — an effect would paint one frame of the previous session's order.
+  // Pending state and the search number follow the shown query rather than
+  // the keystroke, so a rejected controlled edit never leaves the list busy
+  // and a query the app sets while open shows busy feedback and announces.
   const [wasOpen, setWasOpen] = useState(isOpen);
+  const [prevQuery, setPrevQuery] = useState(query);
   if (isOpen !== wasOpen) {
     setWasOpen(isOpen);
+    setPrevQuery(query);
     if (isOpen) {
       setSelectedItemsAtOpen(value);
       setValueAtOpen([...value]);
@@ -496,6 +501,23 @@ function TokenizerSheetContent<T extends SearchableItem>({
       // Each open gets its own id, and the search it retires unannounced
       // when it runs none. The announcement and the load-more height read
       // them, so a render React discards changes neither.
+      setOpenReset(reset => ({
+        id: reset.id + 1,
+        retireSearchId: willSearch ? null : searchId,
+      }));
+    }
+  } else if (query !== prevQuery) {
+    setPrevQuery(query);
+    if (isOpen) {
+      setRenderedItemCount(LIST_RENDER_BATCH_SIZE);
+      const willSearch = willSearchFor(trimmedQueryForSearch);
+      // A search still unsettled from the previous query is retired
+      // unannounced, so "0 results" is never said for a query that was never
+      // searched. Only a query that runs gets a search number.
+      setIsPending(willSearch);
+      if (willSearch) {
+        startSearch();
+      }
       setOpenReset(reset => ({
         id: reset.id + 1,
         retireSearchId: willSearch ? null : searchId,
@@ -707,23 +729,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
     t,
   ]);
 
-  const resetListWindow = () => {
-    lastLoadScrollHeightRef.current = null;
-    setRenderedItemCount(LIST_RENDER_BATCH_SIZE);
-  };
-
   const handleQueryChange = (next: string) => {
-    resetListWindow();
-    const willSearch = willSearchFor(next.trim());
-    // A search still unsettled from the previous query is retired
-    // unannounced, so "0 results" is never said for a query that was never
-    // searched. Only a query that runs gets a search number.
-    setIsPending(willSearch);
-    if (willSearch) {
-      startSearch();
-    } else {
-      announcedSearchIdRef.current = searchId;
-    }
     if (!isQueryControlled) {
       setUncontrolledQuery(next);
     }
@@ -816,7 +822,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
       !isOpen ||
       isPending ||
       announcedSearchIdRef.current === searchId ||
-      // A search the open retired, unannounced, since it ran none.
+      // A search retired unannounced by an open or query change that ran none.
       openReset.retireSearchId === searchId
     ) {
       return;
