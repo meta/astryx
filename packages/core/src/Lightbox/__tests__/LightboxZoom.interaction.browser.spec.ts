@@ -194,7 +194,7 @@ async function openViewer(
   photo: {width: number; height: number} = {width: 3000, height: 2000},
 ): Promise<OpenViewer> {
   await installLongTaskLog(page);
-  await page.route('https://picsum.photos/**', async route =>
+  await page.route(/\/sample-[a-z]+-\d+x\d+[^/]*\.svg/, async route =>
     route.fulfill({
       contentType: 'image/svg+xml',
       body: photoSvg(photo.width, photo.height),
@@ -351,7 +351,7 @@ for (const theme of SHIPPED_THEMES) {
   test(`over a zoomed light photo, Close, Previous, Next and the counter keep their contrast (${theme})`, async ({
     page,
   }) => {
-    await page.route('https://picsum.photos/**', async route =>
+    await page.route(/\/sample-[a-z]+-\d+x\d+[^/]*\.svg/, async route =>
       route.fulfill({
         contentType: 'image/svg+xml',
         body: '<svg xmlns="http://www.w3.org/2000/svg" width="3000" height="2000"><rect width="3000" height="2000" fill="#fff"/></svg>',
@@ -530,7 +530,7 @@ for (const [photo, fill] of [
   test(`the caption keeps 4.5:1 on its backing, in its band and open, over a ${photo} photo`, async ({
     page,
   }) => {
-    await page.route('https://picsum.photos/**', async route =>
+    await page.route(/\/sample-[a-z]+-\d+x\d+[^/]*\.svg/, async route =>
       route.fulfill({
         contentType: 'image/svg+xml',
         // A tall photo fills the stage, so an open caption lies over it.
@@ -588,7 +588,7 @@ for (const [story, trigger] of [
     test(`in light mode, a single photo's caption keeps 4.5:1 on its backing over a white page and photo (${story}, ${theme})`, async ({
       page,
     }) => {
-      await page.route('https://picsum.photos/**', async route =>
+      await page.route(/\/sample-[a-z]+-\d+x\d+[^/]*\.svg/, async route =>
         route.fulfill({
           contentType: 'image/svg+xml',
           body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="#ffffff"/></svg>',
@@ -640,7 +640,7 @@ for (const theme of SHIPPED_THEMES) {
   test(`in light mode, a gallery's caption keeps 4.5:1 in its band (${theme})`, async ({
     page,
   }) => {
-    await page.route('https://picsum.photos/**', async route =>
+    await page.route(/\/sample-[a-z]+-\d+x\d+[^/]*\.svg/, async route =>
       route.fulfill({
         contentType: 'image/svg+xml',
         body: '<svg xmlns="http://www.w3.org/2000/svg" width="3000" height="2000"><rect width="3000" height="2000" fill="#fff"/></svg>',
@@ -937,6 +937,104 @@ test("past the maximum the zoom gives way by UIKit's law and settles about the l
     expect(shown.x).toBeCloseTo(centre.x, 0);
   }
   expect(await pageScale(page)).toBe(1);
+});
+
+for (const key of ['0', '-']) {
+  test(`the ${key} key pressed while a finger holds the zoomed photo returns it to the fitted size`, async ({
+    page,
+  }) => {
+    const {driver, photo, stage, state} = await openViewer(page);
+    const before = await state();
+    const centre = {
+      x: before.stage.x + before.stage.width / 2,
+      y: before.stage.y + before.stage.height / 2,
+    };
+    await driver.play(doubleTap(centre), DOUBLE_TAP);
+    await expect.poll(async () => (await state()).scale).toBeGreaterThan(1.5);
+    await waitForRest(photo);
+    await stage.focus();
+    // A finger holds a pan on the zoomed photo while the key is pressed.
+    const finger = await driver.press(centre);
+    for (const dx of [-8, -16, -24, -32]) {
+      await finger.move({x: centre.x + dx, y: centre.y});
+    }
+    await page.keyboard.press(key);
+    await finger.lift();
+    await waitForRest(photo);
+    const after = await state();
+    expect(after.scale).toBeCloseTo(1, 3);
+    expect(after.x).toBeCloseTo(0, 1);
+    expect(after.y).toBeCloseTo(0, 1);
+    await expect(stage).toHaveAttribute('aria-pressed', 'false');
+  });
+}
+
+test('the 0 key pressed during a pinch from the fitted size returns the photo to the fitted size', async ({
+  page,
+}) => {
+  const {driver, photo, stage, state} = await openViewer(page);
+  const before = await state();
+  const centre = {
+    x: before.stage.x + before.stage.width / 2,
+    y: before.stage.y + before.stage.height / 2,
+  };
+  await stage.focus();
+  // Two fingers spread about a still centre, rest, and lift together, so no
+  // finger is left down to pan after the pinch ends.
+  const played = driver.play(
+    pinch({
+      center: centre,
+      fromDistance: 80,
+      toDistance: 240,
+      durationMs: 300,
+      restMs: 1500,
+    }),
+  );
+  await expect.poll(async () => (await state()).scale).toBeGreaterThan(1.5);
+  await page.keyboard.press('0');
+  await played;
+  await waitForRest(photo);
+  const after = await state();
+  expect(after.scale).toBeCloseTo(1, 3);
+  expect(after.x).toBeCloseTo(0, 1);
+  expect(after.y).toBeCloseTo(0, 1);
+  await expect(stage).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('the 0 key pressed during a pinch past the maximum returns the photo to the fitted size as the fingers lift one by one', async ({
+  page,
+}) => {
+  // A 600 × 400 photo has a low maximum, so one pinch passes it.
+  const {driver, photo, stage, state} = await openViewer(page, {
+    width: 600,
+    height: 400,
+  });
+  const before = await state();
+  const centre = {x: 220, y: before.stage.y + before.stage.height / 2};
+  await stage.focus();
+  // The fingers spread past the maximum, and their centre moves, so a pan
+  // runs with the pinch.
+  const left = await driver.press({x: centre.x - 35, y: centre.y}, {id: 0});
+  const right = await driver.press({x: centre.x + 35, y: centre.y}, {id: 1});
+  for (const [d, shift] of [
+    [70, 8],
+    [110, 16],
+    [140, 24],
+    [165, 30],
+  ]) {
+    await left.move({x: centre.x - d + shift, y: centre.y});
+    await right.move({x: centre.x + d + shift, y: centre.y});
+  }
+  await page.keyboard.press('0');
+  await right.lift();
+  await left.move({x: centre.x - 165 + 34, y: centre.y});
+  await left.lift();
+  await waitForRest(photo);
+  const after = await state();
+  expect(after.scale).toBeCloseTo(1, 3);
+  expect(after.x).toBeCloseTo(0, 1);
+  expect(after.y).toBeCloseTo(0, 1);
+  await expect(stage).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('a double tap zooms until the photo fills the screen, about the tapped point', async ({
@@ -1395,6 +1493,7 @@ test('a tap beside the photo closes the viewer; a tap on it does not', async ({
 
 test('the double-tap zoom keeps advancing every frame while the main thread is blocked', async ({
   page,
+  browserName,
 }, testInfo) => {
   const {driver, photo, state} = await openViewer(page);
   const before = await state();
@@ -1494,15 +1593,21 @@ test('the double-tap zoom keeps advancing every frame while the main thread is b
   // Where the proof falls back to the cast's step, as in WebKit, a frame
   // that step cannot show is too little to judge. It fails by name
   // (`BusyFrameUnjudgedError`). Each such run keeps its frames and storyboard.
+  // WebKit shows the zoomed photo's edge in 2 px steps against a 1 px cast,
+  // and the marker is on the animated photo, which holds no element for it to
+  // ride, so no replay predicts there. A frame that moves under two cast steps
+  // is then too little to judge. WebKit lists such frames instead, and the
+  // checks below bound them.
+  const isWebKit = browserName === 'webkit';
   let proof: BusyProof;
   try {
     proof = busyWindowProof(tracked, block, {
       axis: ZOOM_AXIS,
-      settledWithin: ZOOM_SETTLED_PX,
+      settledWithin: zoomSettledPx(browserName),
       control,
       ahead,
       controlStarts: [busyControl.start, aheadControl.start],
-      judgeEveryFrame: true,
+      judgeEveryFrame: !isWebKit,
     });
   } catch (error) {
     if (error instanceof BusyFrameUnjudgedError) {
@@ -1522,12 +1627,20 @@ test('the double-tap zoom keeps advancing every frame while the main thread is b
   // pace with the control, and a main-thread animation would not.
   expect(proof.verdict.failures).toEqual([]);
   // The verdict, spelled out. The top edge takes a new position on every
-  // frame the control moves, with none excused as under a cast step. The
-  // control moves on at least the verdict's floor of four frames. With
-  // `judgeEveryFrame`, an excused frame throws first, so `belowStep` stays a
-  // guard on that option.
+  // frame the control moves. In Chromium none is excused as under a cast
+  // step: with `judgeEveryFrame`, an excused frame throws first, so
+  // `belowStep` stays a guard on that option. In WebKit at most three are,
+  // and the edge stalls no longer than the control, give or take one frame.
+  // The control moves on at least the verdict's floor of four frames.
   expect(proof.control?.movedWith).toBe(proof.control?.moved);
-  expect(proof.control?.belowStep).toBe(0);
+  if (isWebKit) {
+    expect(proof.control?.belowStep).toBeLessThanOrEqual(3);
+    expect(proof.control?.componentStallMs).toBeLessThanOrEqual(
+      (proof.control?.longestStallMs ?? 0) + FRAME_60HZ_MS,
+    );
+  } else {
+    expect(proof.control?.belowStep).toBe(0);
+  }
   expect(proof.control?.moved).toBeGreaterThanOrEqual(4);
   expect(proof.monotonic).toBe(true);
 });
@@ -1539,6 +1652,9 @@ test('the double-tap zoom keeps advancing every frame while the main thread is b
  * part holds about eight such frames. At tempo 3 it held three to six.
  */
 const ZOOM_TEMPO = 5;
+
+/** One 60 Hz frame, ms. */
+const FRAME_60HZ_MS = 1000 / 60;
 
 /** How long the busy zoom proof blocks the main thread, ms. */
 const ZOOM_BLOCK_MS = 2500;
@@ -1554,14 +1670,20 @@ const ZOOM_AXIS = 'y';
 
 /**
  * Where the busy zoom proof stops judging, in px of the top edge from its
- * end. There the edge's move between two cast frames falls under one cast
- * step. Near the end, each 60 Hz frame moves the spring about 0.042 of what
- * remains (2π / 2.5 s, critically damped). Chromium casts every frame in 1 px
- * steps, so its moves fall under a step 23.9 px from the end. Blocked, WebKit
- * casts a frame only every 116 ms or more, seven 60 Hz frames, in 2 px steps.
- * Its moves stay over a step until about 8 px from the end, inside 24 px.
+ * end. There the edge's move between two frames falls under the step the
+ * screen shows the edge in. Near the end, each 60 Hz frame moves the spring
+ * about 0.042 of what remains (2π / 2.5 s, critically damped). Chromium
+ * shows the edge in 1 px steps, so its moves fall under a step 23.9 px from
+ * the end. WebKit's cast reads 1 px steps, but WebKit shows the zoomed
+ * photo's edge in 2 px steps: blocked, on a machine that casts every frame,
+ * its top edge reads 46, 46, 44, 42, 42, 40, while the control moves on every
+ * frame. So its moves fall under a step 47.6 px from the end. Judged further
+ * out, each held frame is too little to judge (`BusyFrameUnjudgedError`). A
+ * slower cast moves further between frames, so the bound holds there too.
  */
-const ZOOM_SETTLED_PX = 24;
+function zoomSettledPx(browserName: string): number {
+  return browserName === 'webkit' ? 48 : 24;
+}
 
 /** Each animated property's curve length, and whether it still runs. */
 function curvesByProperty(runs: ReadonlyArray<ActiveAnimation>) {
@@ -1616,6 +1738,7 @@ async function breakZoom(
 for (const pace of ['main-thread', 'frozen'] as const) {
   test(`the busy proof fails a slowed double-tap zoom that ${pace === 'frozen' ? 'freezes' : 'the main thread drives'}`, async ({
     page,
+    browserName,
   }) => {
     const {driver, photo, state} = await openViewer(page);
     const before = await state();
@@ -1639,7 +1762,7 @@ for (const pace of ['main-thread', 'frozen'] as const) {
     try {
       failures = busyWindowProof(tracked, block, {
         axis: ZOOM_AXIS,
-        settledWithin: ZOOM_SETTLED_PX,
+        settledWithin: zoomSettledPx(browserName),
         control,
       }).verdict.failures;
     } catch (error) {

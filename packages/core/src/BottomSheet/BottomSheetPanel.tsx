@@ -50,6 +50,7 @@ import {
 } from '../theme/tokens.stylex';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
+import {LayoutContainerContext} from '../Layout/LayoutContainerContext';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {layerTextReset} from '../Layer/layerTextReset.stylex';
 import {layerStructureReset} from '../Layer/layerStructureReset.stylex';
@@ -71,7 +72,7 @@ import {
   type BottomSheetSnapPoint,
 } from './snapOffsets';
 import {animatorFor, SETTLE_THRESHOLD} from '../motion/animator';
-import {resolveSettleMs} from '../motion/resolveMotion';
+import {resolveMoveTiming} from '../motion/resolveMotion';
 import {springs} from '../motion/uikit/springs';
 import {useMobileKeyboard} from '../keyboard/useMobileKeyboard';
 import {
@@ -80,6 +81,8 @@ import {
   useSheetGestures,
   type SheetDragExit,
 } from './useSheetGestures';
+import {useReducesMotion} from '../privateAttributes/reducedMotion.stylex';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 const HEIGHT_BUDGETS = {
   hug: '92dvh',
@@ -130,6 +133,15 @@ function hasStyles(xstyle: unknown): boolean {
     : xstyle != null && typeof xstyle === 'object';
 }
 
+/**
+ * The scrim's fade under a touch drag's close: the close's duration in ms,
+ * and its progress as CSS easing, so the fade follows the sheet.
+ */
+export interface ScrimFade {
+  readonly durationMs: number;
+  readonly easing: string;
+}
+
 function supportsWebAnimations(): boolean {
   return (
     typeof Element !== 'undefined' &&
@@ -138,16 +150,29 @@ function supportsWebAnimations(): boolean {
 }
 
 /**
- * How long a drag's close plays, in ms. It is the close spring's move from
- * where the finger left the sheet, timed as the shared animator times it.
+ * How a drag's close plays: the close spring's move from where the finger
+ * left the sheet, timed as the shared animator times it, and its progress
+ * toward the point where the sheet leaves view. The sheet's surface reaches
+ * below the screen (the reserve), so it leaves view before the close ends,
+ * and the scrim is clear when it does.
  */
-function dragExitMs(element: Element, exit: SheetDragExit): number {
-  return resolveSettleMs(element, springs.sheetDismissSwipe, {
-    from: 0,
-    to: exit.distance,
-    velocity: exit.velocity,
-    epsilon: SETTLE_THRESHOLD.y,
-  });
+function dragExitFade(element: Element, exit: SheetDragExit): ScrimFade {
+  const viewportHeight = element.ownerDocument.defaultView?.innerHeight ?? 0;
+  const shown = Math.max(
+    0,
+    viewportHeight - element.getBoundingClientRect().top,
+  );
+  return resolveMoveTiming(
+    element,
+    springs.sheetDismissSwipe,
+    {
+      from: 0,
+      to: exit.distance,
+      velocity: exit.velocity,
+      epsilon: SETTLE_THRESHOLD.y,
+    },
+    Math.min(exit.distance, shown),
+  );
 }
 
 /** The running fade that clears the scrim behind `panel`, if any. */
@@ -302,8 +327,6 @@ const pastGrabBarStyles = stylex.create({
  */
 const REDUCED_MOTION_COARSE =
   '@media (prefers-reduced-motion: reduce) and (pointer: coarse)';
-export const REDUCED_MOTION_COARSE_QUERY =
-  '(prefers-reduced-motion: reduce) and (pointer: coarse)';
 const CROSS_FADE_MS = 200;
 
 const styles = stylex.create({
@@ -319,6 +342,10 @@ const styles = stylex.create({
     width: '100%',
     maxWidth: 640,
     backgroundColor: colorVars['--color-background-surface'],
+    // The surface's text color. The browser gives a dialog and a popover
+    // CanvasText, which follows the color scheme and not the theme, so text
+    // that sets no color of its own (a selected nav row) needs this.
+    color: colorVars['--color-text-primary'],
     // A hairline on the three edges that face the scrim. In dark mode the
     // surface and the scrim are only a few RGB steps apart, and the shadow is
     // black on near-black, so the side edges disappear. The block-end edge
@@ -358,7 +385,10 @@ const styles = stylex.create({
     },
     transitionProperty: 'transform, opacity',
     transitionDuration: {
-      default: durationVars['--duration-medium'],
+      // Under a theme that reduces motion for everyone, the sheet lands on the
+      // next frame. waitForTransition ends at once on a zero duration, so the
+      // sheet needs no settle time.
+      default: `calc(${durationVars['--duration-medium']} * ${reducedMotionTransform.factor})`,
       '@media (prefers-reduced-motion: reduce)': {
         default: '0.01s',
         '@media (pointer: coarse)': `0.01s, ${CROSS_FADE_MS}ms`,
@@ -372,6 +402,7 @@ const styles = stylex.create({
     // inheritance, so the restyle stops here.
     '--_sheet-scrim-opacity': 'initial',
     '--_sheet-scrim-duration': 'initial',
+    '--_sheet-scrim-easing': 'initial',
   },
   // A sheet present on page load opens where it rests (spec:AST-013 FR13):
   // the collapse reduced motion uses, so the transition still ends.
@@ -586,12 +617,12 @@ interface BottomSheetPanelProps extends BaseProps<HTMLDivElement> {
   onDismiss: () => void;
   onScrimOpacity: (opacity: number) => void;
   /**
-   * The scrim's fade under a touch drag's close, in milliseconds, or null
-   * once that close ends or a reopen takes the sheet back. `panel` is the
-   * sheet's element: the commit that starts the close can detach the host's
-   * dialog ref while this runs.
+   * The scrim's fade under a touch drag's close, or null once that close
+   * ends or a reopen takes the sheet back. `panel` is the sheet's element:
+   * the commit that starts the close can detach the host's dialog ref while
+   * this runs.
    */
-  onScrimFadeDuration?: (panel: HTMLElement, ms: number | null) => void;
+  onScrimFade?: (panel: HTMLElement, fade: ScrimFade | null) => void;
   onElementChange?: (element: HTMLDivElement | null) => void;
   /**
    * A ref for the grab handle's element. The handle stays mounted with the
@@ -774,7 +805,7 @@ export function BottomSheetPanel({
   isPageScrollLocked = false,
   onDismiss,
   onScrimOpacity,
-  onScrimFadeDuration,
+  onScrimFade,
   onElementChange,
   handleRef,
   onMotionStart,
@@ -787,7 +818,7 @@ export function BottomSheetPanel({
   >(null);
   const onMotionStartRef = useCommittedRef(onMotionStart);
   const onMotionCompleteRef = useCommittedRef(onMotionComplete);
-  const onScrimFadeDurationRef = useCommittedRef(onScrimFadeDuration);
+  const onScrimFadeRef = useCommittedRef(onScrimFade);
   const startedMotionRef = useRef<BottomSheetPanelMotion | null>(null);
   const pendingMotionCompleteRef = useRef<BottomSheetPanelMotion | null>(null);
 
@@ -816,7 +847,7 @@ export function BottomSheetPanel({
   const isFading = isRetained && state.motion === 'fading';
   // Under reduced motion a retained sheet does not align down to a shorter
   // entering sheet, because that is travel. It fades where it is.
-  const isReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const isReducedMotion = useReducesMotion();
   const alignmentOffset =
     isRetained && !isReducedMotion ? state.alignmentOffset : 0;
 
@@ -834,16 +865,16 @@ export function BottomSheetPanel({
   if (keyedSnapPoints.key !== snapPointsKey) {
     setKeyedSnapPoints({key: snapPointsKey, points: snapPoints});
   }
-  const {snapHeights, ignoredSnapPointsMessage} = useMemo(() => {
+  const {snapHeights, ignoredSnapPointsWarning} = useMemo(() => {
     const {key, points} = keyedSnapPoints;
     if (key === '') {
-      return {snapHeights: undefined, ignoredSnapPointsMessage: ''};
+      return {snapHeights: undefined, ignoredSnapPointsWarning: ''};
     }
     const ignored = (points ?? []).filter(point => !isValidSnapPoint(point));
     return {
       snapHeights: () =>
         resolveSnapPoints(points ?? [], layoutViewportHeight()),
-      ignoredSnapPointsMessage:
+      ignoredSnapPointsWarning:
         ignored.length === 0
           ? ''
           : `snapPoints ignored ${JSON.stringify(ignored)}. A snap point is a viewport fraction above 0 and up to 1 (0.5 is half the screen), a px length ('320px'), or a percentage ('50%').`,
@@ -851,8 +882,8 @@ export function BottomSheetPanel({
   }, [keyedSnapPoints]);
   useDevWarning(
     'BottomSheet',
-    ignoredSnapPointsMessage,
-    ignoredSnapPointsMessage !== '',
+    ignoredSnapPointsWarning,
+    ignoredSnapPointsWarning !== '',
   );
 
   // A caller's height owns the element's height: the drag never writes it.
@@ -970,7 +1001,9 @@ export function BottomSheetPanel({
   // The cross-fade applies on a coarse pointer, and to a transition that a
   // touch drag's release started: a finger's swipe dismissal fades in place on
   // every pointer. A mouse or pen drag is not a touch drag.
-  const isCoarseCrossFade = useMediaQuery(REDUCED_MOTION_COARSE_QUERY);
+  // A theme's reducedMotion: 'always' cross-fades on a coarse pointer too.
+  const isCoarsePointer = useMediaQuery('(pointer: coarse)');
+  const isCoarseCrossFade = isReducedMotion && isCoarsePointer;
   const isCrossFade =
     isCoarseCrossFade || (isReducedMotion && isDismissedByTouchDrag);
   // Without Web Animations the animator jumps the sheet to its end, so the
@@ -991,14 +1024,14 @@ export function BottomSheetPanel({
       return;
     }
     // The host's current callback hears the fade end, as it heard its start.
-    const reportFade = (durationMs: number | null) => {
-      onScrimFadeDurationRef.current?.(element, durationMs);
+    const reportFade = (fade: ScrimFade | null) => {
+      onScrimFadeRef.current?.(element, fade);
     };
-    reportFade(dragExitMs(element, playedDragExit));
+    reportFade(dragExitFade(element, playedDragExit));
     return () => {
       reportFade(null);
     };
-  }, [onScrimFadeDurationRef, playedDragExit]);
+  }, [onScrimFadeRef, playedDragExit]);
   // Syncs the motion with the panel's CSS transition, or a drag's exit with
   // the shared animator. The motion completes when that one ends.
   useLayoutEffect(() => {
@@ -1057,7 +1090,7 @@ export function BottomSheetPanel({
       });
       void exit.finished.then(() => {
         isFinished = true;
-        onScrimFadeDurationRef.current?.(element, null);
+        onScrimFadeRef.current?.(element, null);
         if (isCurrent) {
           complete();
         }
@@ -1090,7 +1123,7 @@ export function BottomSheetPanel({
     playedDragExit,
     isReactivatedEntrance,
     onMotionCompleteRef,
-    onScrimFadeDurationRef,
+    onScrimFadeRef,
   ]);
   // The snap is transform-only; the layout height reconciles when it lands.
   // waitForTransition — the same helper the motion states use — resolves that
@@ -1271,7 +1304,10 @@ export function BottomSheetPanel({
       )}>
       <div
         ref={handleRef}
-        {...stylex.props(styles.handleBar)}
+        {...mergeProps(
+          themeProps('bottom-sheet-handle'),
+          stylex.props(styles.handleBar),
+        )}
         {...handleProps}
         aria-hidden="true"
       />
@@ -1330,7 +1366,11 @@ export function BottomSheetPanel({
               ),
             ),
           )}>
-          <LayerContentBoundary>{children}</LayerContentBoundary>
+          <LayerContentBoundary>
+            <LayoutContainerContext value="bottom-sheet">
+              {children}
+            </LayoutContainerContext>
+          </LayerContentBoundary>
         </div>
       </div>
     </div>

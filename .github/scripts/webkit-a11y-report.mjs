@@ -21,7 +21,7 @@ const CONFIG = 'playwright.config.ts';
 /**
  * Every test in a Playwright JSON report, with its outcome.
  * @param {any} report Playwright's JSON report
- * @returns {{file: string, line: number, title: string, status: string, ran: boolean, error: string}[]}
+ * @returns {{file: string, line: number, title: string, status: string, ran: boolean, skippedOnPurpose: boolean, error: string}[]}
  */
 export function testsOf(report) {
   const tests = [];
@@ -56,6 +56,7 @@ export function testsOf(report) {
           title: [...here, spec.title].join(' › '),
           status: test.status,
           ran,
+          skippedOnPurpose,
           error:
             message
               .replace(/\x1b\[[0-9;]*m/g, '')
@@ -71,32 +72,52 @@ export function testsOf(report) {
 }
 
 /**
- * The report for one run: the failed (`unexpected`) and flaky tests, each with
- * a command that runs it again in WebKit.
- * @param {any} report Playwright's JSON report, or null when the run left none
- * @param {{sha?: string}} [options]
+ * The errors that stopped a run, one line each.
+ * @param {any} report Playwright's JSON report, or null
+ * @returns {string[]}
  */
-export function buildReport(report, {sha = ''} = {}) {
-  const tests = report ? testsOf(report) : [];
-  // A run that left no report, stopped on an error, or ran no test is never a
-  // pass: no spec matched, or a spec failed to load before its tests.
-  const errors = (report?.errors ?? []).map(
+export function runErrorsOf(report) {
+  return (report?.errors ?? []).map(
     (/** @type {any} */ error) =>
       String(error?.message ?? error)
         .replace(/\x1b\[[0-9;]*m/g, '')
         .split('\n')
         .find(Boolean) ?? '',
   );
-  if (!report || errors.length > 0 || tests.length === 0) {
-    const why = !report
-      ? 'the specs did not run to the end'
-      : errors.length > 0
-        ? `the run stopped on ${errors.length === 1 ? 'an error' : `${errors.length} errors`}: ${errors.join('; ')}`
-        : 'no test ran (no spec file matched)';
+}
+
+/**
+ * Why a run left no results, or '' when it has some. A run that left no
+ * report, stopped on an error, or ran no test is never a pass: no spec
+ * matched, or a spec failed to load before its tests. A run that stopped on
+ * an error after some tests ran keeps their results.
+ * @param {any} report Playwright's JSON report, or null
+ * @param {string[]} errors runErrorsOf(report)
+ */
+export function noResultsReason(report, errors) {
+  if (report && testsOf(report).length > 0) return '';
+  if (!report) return 'the specs did not run to the end';
+  if (errors.length > 0)
+    return `the run stopped on ${errors.length === 1 ? 'an error' : `${errors.length} errors`}: ${errors.join('; ')}`;
+  return 'no test ran (no spec file matched)';
+}
+
+/**
+ * The report for one run: the failed (`unexpected`) and flaky tests, each with
+ * a command that runs it again in WebKit, and any error that stopped the run.
+ * @param {any} report Playwright's JSON report, or null when the run left none
+ * @param {{sha?: string}} [options]
+ */
+export function buildReport(report, {sha = ''} = {}) {
+  const tests = report ? testsOf(report) : [];
+  const errors = runErrorsOf(report);
+  const why = noResultsReason(report, errors);
+  if (why) {
     return {
       ok: false,
       counts: null,
       failures: [],
+      errors,
       markdown: `# WebKit accessibility contracts (report-only)\n\nThe run left no results${sha ? ` for ${sha}` : ''}: ${why}. See the run's log.\n`,
     };
   }
@@ -124,6 +145,14 @@ export function buildReport(report, {sha = ''} = {}) {
     '',
     `${sha ? `Commit ${sha}. ` : ''}${counts.failed} failed, ${counts.flaky} flaky, ${counts.passed} passed, ${counts.skipped} skipped${counts.notRun ? `, ${counts.notRun} not run` : ''}. A failure here holds no release; each goes to the fix loop with the command below.`,
     '',
+    ...(errors.length
+      ? [
+          `The run stopped on ${errors.length === 1 ? 'an error' : `${errors.length} errors`}, so this is not a pass:`,
+          '',
+          ...errors.map(error => `- ${error}`),
+          '',
+        ]
+      : []),
     ...(counts.notRun
       ? [
           `The run stopped before ${counts.notRun} of ${tests.length} tests ran, so this is not a pass. See the run's log.`,
@@ -136,15 +165,16 @@ export function buildReport(report, {sha = ''} = {}) {
           '| --- | --- | --- | --- | --- |',
           ...rows,
         ]
-      : counts.notRun
+      : counts.notRun || errors.length
         ? []
         : ['Every WebKit accessibility contract passed.']),
     '',
   ].join('\n');
   return {
-    ok: counts.failed === 0 && counts.notRun === 0,
+    ok: counts.failed === 0 && counts.notRun === 0 && errors.length === 0,
     counts,
     failures,
+    errors,
     markdown,
   };
 }
@@ -166,7 +196,7 @@ if (
     fs.writeFileSync(path.join(outDir, 'report.md'), result.markdown);
     fs.writeFileSync(
       path.join(outDir, 'report.json'),
-      `${JSON.stringify({counts: result.counts, failures: result.failures}, null, 2)}\n`,
+      `${JSON.stringify({counts: result.counts, failures: result.failures, errors: result.errors}, null, 2)}\n`,
     );
   }
   if (!result.counts)

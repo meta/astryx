@@ -35,6 +35,7 @@ import React, {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {BaseTypeaheadFocusContext} from './BaseTypeaheadFocusContext';
+import {OpeningQueryContext} from './OpeningQueryContext';
 import {useBusyIndicatorLane} from './busyIndicatorLane';
 import {useTrailingKeyDown} from './trailingKeyDown';
 import {
@@ -493,6 +494,7 @@ const styles = stylex.create({
     padding: spacingVars['--spacing-3'],
     textAlign: 'center',
     fontSize: typeScaleVars['--text-supporting-size'],
+    lineHeight: typeScaleVars['--text-supporting-leading'],
     color: colorVars['--color-text-secondary'],
   },
   // The indicator a direct caller gets. In flow, where it has always been, so
@@ -703,9 +705,16 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // live region, so highlight/result changes were previously silent.
   const announce = useAnnounce();
 
+  // A Core owner can mount the input holding text. It is read once: a later
+  // change waits for the next mount. A field that mounts with a selected value
+  // (Typeahead's token) reads none.
+  const openingQueryFromContext = use(OpeningQueryContext);
+  const [openingQuery] = useState(
+    () => (value == null && openingQueryFromContext) || '',
+  );
   const isQueryControlled = queryProp !== undefined;
   const [uncontrolledQuery, setUncontrolledQuery] = useState(
-    () => defaultQuery ?? '',
+    () => defaultQuery ?? openingQuery,
   );
   const query = isQueryControlled ? queryProp : uncontrolledQuery;
   const [results, setResults] = useState<T[]>([]);
@@ -906,6 +915,9 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // in the closure are stale (a selection cleared them) and shouldn't
   // be re-shown.
   const resultsGenRef = useRef(0);
+  // The typed text the shown rows answer: a search's text, '' for the focus
+  // list, or text below the threshold for rows derived from it.
+  const listQueryRef = useRef<string | null>(null);
   // The generation at which the current searchSource took over. Results
   // populated before it (resultsGenRef below this) came from a replaced
   // source: they can never be re-shown, so focus bootstraps the new source.
@@ -919,8 +931,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // The query as typed, readable from a search's continuation.
   const queryRef = useRef(query);
   // The query last applied to search and presentation, so a controlled
-  // update the field itself reported does not run that path again.
-  const lastAppliedQueryRef = useRef('');
+  // update the field itself reported does not run that path again. An opening
+  // query shown at mount waits for the first open instead (droppedQueryRef).
+  const lastAppliedQueryRef = useRef(
+    query === openingQuery ? openingQuery : '',
+  );
   // The text a pick reported empty from. An app that holds `query` after
   // that pick still shows this string; the layout effect records it without
   // running the external path.
@@ -943,7 +958,9 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   const keptAnswerRef = useRef(false);
   // The typed text whose search a dismissal dropped: a debounce it cleared, or
   // a request it aborted. The next open searches it.
-  const droppedQueryRef = useRef<string | null>(null);
+  // The opening query waits for the first open, as text typed just before a
+  // dismissal does.
+  const droppedQueryRef = useRef<string | null>(openingQuery || null);
 
   // The previous source is remembered in state, not a ref, so a render React
   // discards cannot consume the comparison without its state updates.
@@ -1146,6 +1163,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   }, [onOpenChange, dismiss, outsidePress, replaceResults]);
 
   const popover = usePopoverInternal({
+    surfaceTarget: 'typeahead-popup',
     onShow: handleLayerShow,
     onHide: handleLayerHide,
     // A manual popover: the browser's light dismiss counts a press in the
@@ -1273,9 +1291,15 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       let shownRows: T[] | null = null;
       let shownState: T[] | null = null;
       let shownEntryCount = 0;
+      // The result count names every match, not only the rows shown.
+      let hiddenMatchCount = 0;
 
       const showList = (list: T[], isFinal: boolean): T[] => {
         const fetched = list.slice(0, maxMenuItems);
+        // A kept list is already capped, so it keeps the earlier count.
+        if (list !== shownRows) {
+          hiddenMatchCount = list.length - fetched.length;
+        }
         if (
           shownRows != null &&
           !startsWithRows(displayOrder(fetched), displayOrder(shownRows))
@@ -1297,6 +1321,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
           : [];
         const shown = [...fetched, ...entries];
         resultsGenRef.current = gen;
+        listQueryRef.current = searchQuery;
         const firstRow = shown.length > 0 ? 0 : -1;
         const previous = shownState;
         const previousEntryCount = shownEntryCount;
@@ -1378,7 +1403,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         if (dismissed) {
           keptAnswerRef.current = true;
           if (searchQuery.length > 0) {
-            keptCountRef.current = shown.length;
+            keptCountRef.current = shown.length + hiddenMatchCount;
           }
           return;
         }
@@ -1391,7 +1416,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
           // would follow it, so it is dropped (spec:AST-086 FR8).
           settleBusyAnnouncement();
         }
-        announceCount(shown.length);
+        announceCount(shown.length + hiddenMatchCount);
       } catch {
         if (searchGenRef.current !== gen) {
           return;
@@ -1418,7 +1443,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
           if (shownRows != null) {
             // A failed server answer keeps the last non-empty list the source
             // showed for this query, which settles it.
-            announceCount(showList(shownRows, true).length);
+            announceCount(showList(shownRows, true).length + hiddenMatchCount);
           } else {
             replaceResults([]);
             setHighlightedIndex(-1);
@@ -1453,6 +1478,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         return;
       }
       resultsGenRef.current = gen;
+      listQueryRef.current = '';
       const shown = bootstrapResults.slice(0, maxMenuItems);
       const nextHighlightedIndex = shown.length > 0 ? 0 : -1;
       // A focus load that yields no choice, or fails (it arrives here empty),
@@ -1667,6 +1693,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         // never reports "no results" for a query nobody looked for.
         const derived = __queryEntries?.(newQuery, []) ?? [];
         resultsGenRef.current = searchGenRef.current;
+        listQueryRef.current = newQuery;
         replaceResults(derived, derived.length);
         // A query the app sets must close the listbox before paint, as
         // emptying the field does. The layout effect shares this path.
@@ -2157,6 +2184,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
           break;
         case 'Enter':
           e.preventDefault();
+          // Until the typed text's own rows show, the list still answers an
+          // earlier query, so Enter picks nothing from it.
+          if (listQueryRef.current !== query) {
+            break;
+          }
           if (highlightedIndex >= 0 && highlightedIndex < results.length) {
             handleSelect(displayedResults[highlightedIndex]);
           }
@@ -2365,6 +2397,17 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   const selectedKey =
     value == null ? null : getKey(value.id, () => results.indexOf(value));
 
+  // The caret goes to the end of the opening query when the input mounts, as
+  // after typing.
+  const placeOpeningCaret = useCallback(
+    (input: HTMLInputElement | null) => {
+      if (input != null && openingQuery !== '') {
+        input.setSelectionRange(openingQuery.length, openingQuery.length);
+      }
+    },
+    [openingQuery],
+  );
+
   // Unmount: clear the pending debounce and cancel in-flight work, and stop
   // announcing for a field that is gone (spec:AST-092 FR4). A flag rather than
   // a generation bump, so StrictMode's simulated unmount keeps a search or
@@ -2426,11 +2469,19 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
                 // the option the user was shown, not the one that
                 // happened to appear under the cursor.
                 onMouseMove={() => highlightOnHover(index)}
-                {...stylex.props(
-                  styles.item,
-                  itemSizeStyles[size],
-                  index === highlightedIndex && styles.itemHighlighted,
-                  isSelected && styles.itemSelected,
+                {...mergeProps(
+                  themeProps('typeahead-option', {
+                    size,
+                    highlighted:
+                      index === highlightedIndex ? 'highlighted' : null,
+                    selected: isSelected ? 'selected' : null,
+                  }),
+                  stylex.props(
+                    styles.item,
+                    itemSizeStyles[size],
+                    index === highlightedIndex && styles.itemHighlighted,
+                    isSelected && styles.itemSelected,
+                  ),
                 )}>
                 <span {...stylex.props(styles.itemContent)}>
                   {renderItem ? (
@@ -2490,7 +2541,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     <>
       <input
         {...rest}
-        ref={useMergedRefs(ref, inputRef, fallbackAnchorRef)}
+        ref={useMergedRefs(ref, inputRef, fallbackAnchorRef, placeOpeningCaret)}
         id={inputId}
         type="text"
         role="combobox"
@@ -2579,10 +2630,10 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         </span>
       )}
       {popover.render(
-        // The committed values belong to this field. A field rendered in its
-        // menu has its own values, so it does not read them.
+        // The committed values and the opening query belong to this field. A
+        // field rendered in its menu has its own, so it does not read them.
         <CommittedChoicesKeyContext value={undefined}>
-          {menuContent}
+          <OpeningQueryContext value={null}>{menuContent}</OpeningQueryContext>
         </CommittedChoicesKeyContext>,
         {
           placement: 'below',

@@ -62,11 +62,22 @@ run root; a recursive read of one of those roots, or of a folder that holds one,
 by `grep -r`, `rg`, `ag`, `ack`, `find -exec`, `find | xargs` or the Grep tool;
 and any use of a web tool or a sub-agent. Paths in shell commands resolve from
 the folder the agent's shell is in, which persists between commands. Heredoc
-bodies that are file content are skipped; shell heredocs are audited as shell
-text, and other interpreter heredocs are scanned for path literals. The agent's
+bodies that are file content are skipped, except the command substitutions
+(`$(…)`, backticks) that the shell runs in an unquoted heredoc; shell heredocs
+are audited as shell text, and other interpreter heredocs are scanned for path
+literals. The script or pattern of `sed` and search commands is text, not a
+path. The agent's
 own session folder, where it saves long tool output, is allowed. Any other
 outside path, including a root named by another command, is a warning, and
-`report.md` lists every run with warnings for a person to review. When the agent exits or times out, the runner kills its whole process
+`report.md` lists every run with warnings for a person to review. Only a plain
+backup is listed apart: a command that is nothing but `cp`, `mv` and
+`mkdir -p`, joined by `&&`, on literal paths with single spaces, copying into
+or out of the system temp folder. `report.md` names those runs on their own
+line, because the agents that run at the same time share that
+folder. Any other command or tool that names a temp path stays a warning,
+because the audit cannot tell everything the shell runs. Each agent gets its own
+TMPDIR in its run folder, removed after the run, so tools that honor TMPDIR keep
+their files apart. When the agent exits or times out, the runner kills its whole process
 group, so a server it started does not keep running.
 
 A run where the agent fails before its first turn, writes no result, or cannot
@@ -79,7 +90,7 @@ The grader is deterministic and has no LLM judge. It checks behavior that a
 browser can observe: roles, names, text, focus and real input, and for a
 theming task the page and text colors a person sees. Other visual details in a
 prompt, such as a destructive button style, are not graded; the screenshots
-and axe counts show them. A result passes only if all four checks hold:
+and axe counts show them. A result passes only if all of these checks hold:
 
 - `tsc -b` exits 0. The arm's own command decides this, not a parsed log.
 - `vite build` exits 0 and writes `dist/index.html`.
@@ -87,11 +98,23 @@ and axe counts show them. A result passes only if all four checks hold:
   127.0.0.1. Requests and WebSockets to other hosts are blocked, except font
   files from Google Fonts (with a 3-second limit), so each arm renders with its
   own theme font.
+- Playwright continues, fulfills or aborts each request as the grader routes
+  it. Otherwise the failure is `route`.
 - The page throws no uncaught error, at desktop or phone size.
 
+Runs are graded while other runs build and other agents work, but their
+browser probes take turns: a probe starts when the one before it has finished.
+Each step waits at most 5 seconds, so a step that waits on another run's probe
+would fail for a reason outside the app.
+
 The grader also records screenshots (desktop 1280×800 before and after the
-probe, phone 390×844), axe WCAG 2 A/AA counts and console errors. Those are
-evidence only and never change pass or fail.
+probe, phone 390×844), axe WCAG 2 A/AA counts, console errors, each font
+request whose fetch failed, and each font abort that Playwright refused because
+the route was already answered. Those are evidence only and never change pass
+or fail. Only a run that passes the build reaches the font host, so a verdict
+from a failed font would lower the pass rate of the arm that loads web fonts.
+A Playwright error that the grade keeps has no call log, because a call log can
+list request headers.
 
 ## Statistics and cost
 
@@ -100,6 +123,8 @@ pass rate with a 95% Wilson interval, the difference between the arms with a
 Newcombe interval, and passes per task. A difference whose interval contains 0
 is noise. The intervals treat every run as independent, but runs of one task are
 related, so with few tasks the true uncertainty is wider than the report shows.
+Every graded run counts in the pass rates, and the report counts apart the runs
+whose fonts did not load.
 
 `--budget-usd` caps the total. A run starts only if the money spent, plus the
 per-run cap (`--run-budget-usd`) of every run in flight, plus its own cap, stays
@@ -184,6 +209,17 @@ what the eval measures, so compare results only within one arm version.
   `tar -C`, a subshell `cd`, `pushd`, a symlink), a read behind a variable or
   an encoded path, and a script the agent writes and then runs give a warning
   at most. Running each agent in an isolated filesystem would close this.
+- Agents that run at the same time share the system temp folder. A file one
+  agent writes to a literal `/tmp` path, another agent can read. The report
+  lists the runs that used that folder; it cannot tell whether one agent read
+  another's file. A second eval that runs at the same time with its own `--out`
+  outside the default run root is not one of the audited roots, so give
+  concurrent evals the default run root. The audit resolves links in temp
+  paths when it runs, after the agent exits, so a link that a script made and
+  removed before then is not seen.
+- The audit reads `sed` and search options from per-command lists. An option
+  missing from those lists can shift which word it reads as the script or
+  pattern, so a quoted path there can pass, or a correct pattern can fail.
 - One agent harness. Results describe that harness and model, not agents in
   general.
 - This folder writes its own record schema (`schemaVersion: 1` in `meta.json`).

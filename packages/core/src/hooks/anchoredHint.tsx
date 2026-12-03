@@ -29,12 +29,14 @@ import {
   typeScaleVars,
 } from '../theme/tokens.stylex';
 import type {ContextLayerReturn} from '../Layer/useLayer';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+
+const HINT_FADE_DURATION = '150ms';
 
 const styles = stylex.create({
   hint: {
-    // Top layer + anchor positioned
+    // Top layer + anchor positioned. The layer runtime owns the insets.
     position: 'fixed',
-    inset: 'auto',
     margin: 0,
     borderWidth: 0,
     borderStyle: 'none',
@@ -60,7 +62,12 @@ const styles = stylex.create({
       ':popover-open': 1,
     },
     transitionProperty: 'opacity, display, overlay',
-    transitionDuration: '150ms',
+    transitionDuration: {
+      default: `calc(${HINT_FADE_DURATION} * ${reducedMotionTransform.factor})`,
+      '@media (pointer: coarse)': HINT_FADE_DURATION,
+      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+        '0s',
+    },
     transitionBehavior: 'allow-discrete',
   },
   // A hint that only teaches floats above the content without taking its
@@ -97,6 +104,8 @@ export function renderAnchoredHint(
   return layer.render(content, {
     placement: 'below',
     alignment: 'start',
+    // A popover exposes a group even when its content is aria-hidden.
+    role: isInteractive ? undefined : 'none',
     xstyle: [styles.hint, !isInteractive && styles.passive],
     style: {
       marginBlockStart: spacingVars['--spacing-2'],

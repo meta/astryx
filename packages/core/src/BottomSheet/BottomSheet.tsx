@@ -68,6 +68,7 @@ import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import type {DialogPurpose} from '../Dialog';
 import type {SpacingStep} from '../utils/types';
+import {isHTMLElement, isNode} from '../utils/nodeType';
 import {
   colorVars,
   durationVars,
@@ -93,6 +94,7 @@ import {
   BottomSheetPanel,
   type BottomSheetPanelMotion,
   type BottomSheetPanelState,
+  type ScrimFade,
 } from './BottomSheetPanel';
 import {BottomSheetEdgeTint} from './BottomSheetEdgeTint';
 import {
@@ -126,11 +128,18 @@ import {
   type BottomSheetSwitcherContextValue,
   type BottomSheetSwitcherPhase,
 } from './BottomSheetSwitcherContext';
+import {devMissingCallback} from '../utils/devWarning';
+
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
 export type {BottomSheetHeight, BottomSheetSnapPoint} from './BottomSheetPanel';
 import type {BottomSheetHeight, BottomSheetSnapPoint} from './BottomSheetPanel';
 import {BottomSheetEscapeContext} from './bottomSheetEscape';
 import {layerClickBoundary} from '../Layer/layerClickBoundary';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+import {useBackdropPress} from '../Layer/useBackdropPress';
 
 const styles = stylex.create({
   dialog: {
@@ -212,11 +221,12 @@ const styles = stylex.create({
    * The dim leaves with the sheet, on a matching curve. A fade covers no
    * distance, so `--ease-standard` would end it early: 90% faded after 163ms
    * of a 410ms close, under a sheet that is still sliding. `linear` uses the
-   * whole duration.
+   * whole duration. A touch drag's close writes its spring's progress as the
+   * easing instead, so the dim clears as the sheet slides out.
    */
   scrimClosing: {
     '::backdrop': {
-      transitionTimingFunction: 'linear',
+      transitionTimingFunction: 'var(--_sheet-scrim-easing, linear)',
     },
   },
   positioner: {
@@ -240,7 +250,7 @@ const styles = stylex.create({
   positionerStackMotion: {
     transformOrigin: '50% 0',
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-medium'],
+    transitionDuration: `calc(${durationVars['--duration-medium']} * ${reducedMotionTransform.factor} + ${reducedMotionTransform.settle})`,
     transitionTimingFunction: easeVars['--ease-standard'],
     '@media (prefers-reduced-motion: reduce)': {
       transitionDuration: '0.01s',
@@ -287,23 +297,24 @@ function scrimOpacityForView(view: BottomSheetStackView): '0' | '1' {
 
 /**
  * Writes the fade a touch drag's close paces on `dialog`'s scrim, or clears
- * it when `ms` is null. `written` keeps the value the host wrote, so a clear
- * removes only that value.
+ * it when `fade` is null. `written` keeps the duration the host wrote, so a
+ * clear removes only that fade.
  */
-function writeScrimFadeDuration(
+function writeScrimFade(
   dialog: HTMLDialogElement | null,
-  ms: number | null,
+  fade: ScrimFade | null,
   written: {current: string | null},
 ): void {
   if (dialog == null) {
     return;
   }
   const current = dialog.style.getPropertyValue('--_sheet-scrim-duration');
-  if (ms == null) {
-    // Remove only the value this host wrote. A stack's 0s pin written since
+  if (fade == null) {
+    // Remove only the fade this host wrote. A stack's 0s pin written since
     // then stays.
     if (written.current != null && current === written.current) {
       dialog.style.removeProperty('--_sheet-scrim-duration');
+      dialog.style.removeProperty('--_sheet-scrim-easing');
     }
     written.current = null;
     return;
@@ -312,8 +323,9 @@ function writeScrimFadeDuration(
   if (current === '0s') {
     return;
   }
-  written.current = `${ms}ms`;
+  written.current = `${fade.durationMs}ms`;
   dialog.style.setProperty('--_sheet-scrim-duration', written.current);
+  dialog.style.setProperty('--_sheet-scrim-easing', fade.easing);
 }
 
 interface BottomSheetSharedProps extends BaseProps<HTMLDivElement> {
@@ -430,9 +442,23 @@ function StandaloneBottomSheet({
   xstyle,
   ...props
 }: StandaloneBottomSheetProps) {
+  if (
+    process.env.NODE_ENV !== 'production' &&
+    typeof onOpenChange !== 'function'
+  ) {
+    onOpenChange = devMissingCallback(
+      'BottomSheet',
+      'onOpenChange',
+      'is required to close the bottom sheet, for example onOpenChange={setIsOpen}. BottomSheet has no onClose prop.',
+    );
+  }
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
+  // A field with `autoFocus` takes focus while React commits it, before the
+  // sheet is shown. The focus event it fires names the element that lost
+  // focus, which is the opener.
+  const autoFocusOpenerRef = useRef<Element | null>(null);
   // Whether focus was inside this sheet when its close began. A non-modal
   // sheet leaves the page interactive, so it returns focus to its opener
   // only if the person was still in the sheet; a modal sheet always does.
@@ -563,13 +589,13 @@ function StandaloneBottomSheet({
   }, []);
   // The fade duration a touch drag's close wrote, until that close ends.
   const scrimFadeRef = useRef<string | null>(null);
-  const handleScrimFadeDuration = useCallback(
-    (panel: HTMLElement, ms: number | null) => {
+  const handleScrimFade = useCallback(
+    (panel: HTMLElement, fade: ScrimFade | null) => {
       const view = stackViewRef.current;
       if (view.isStacked && !view.ownsScrim) {
         return;
       }
-      writeScrimFadeDuration(panel.closest('dialog'), ms, scrimFadeRef);
+      writeScrimFade(panel.closest('dialog'), fade, scrimFadeRef);
     },
     [],
   );
@@ -606,8 +632,16 @@ function StandaloneBottomSheet({
             return;
           }
           if (triggerRef.current == null) {
-            triggerRef.current = document.activeElement as HTMLElement | null;
+            const focused = document.activeElement as HTMLElement | null;
+            const opener = autoFocusOpenerRef.current;
+            triggerRef.current =
+              focused != null &&
+              dialog.contains(focused) &&
+              isHTMLElement(opener)
+                ? opener
+                : focused;
           }
+          autoFocusOpenerRef.current = null;
           if (!hasScrim) {
             showSheetHostNonModal(dialog, panelRef.current);
             return;
@@ -853,13 +887,14 @@ function StandaloneBottomSheet({
     },
     [dismissOnEscape, shouldDismissOnCloseRequest],
   );
-  const handleClick = useCallback(
-    (event: React.MouseEvent<HTMLDialogElement>) => {
-      if (hasScrim && event.target === event.currentTarget) {
-        dismissOnLightInteraction();
-      }
-    },
-    [dismissOnLightInteraction, hasScrim],
+  // A press on the ::backdrop targets the <dialog> itself. The press must
+  // start and end there.
+  const handleBackdropPress = useCallback(() => {
+    dismissOnLightInteraction();
+  }, [dismissOnLightInteraction]);
+  const backdropPress = useBackdropPress(
+    handleBackdropPress,
+    hasScrim && isOpen && purpose === 'info',
   );
 
   const isExiting = !isOpen && isPresented;
@@ -922,9 +957,23 @@ function StandaloneBottomSheet({
         hasScrim && stackView.depth > 0 ? stackView.depth : undefined
       }
       onCancel={handleCancel}
+      onFocusCapture={event => {
+        const from = event.relatedTarget;
+        if (
+          isOpenRef.current &&
+          !isSheetHostPresented(event.currentTarget) &&
+          autoFocusOpenerRef.current == null &&
+          !(isNode(from) && event.currentTarget.contains(from))
+        ) {
+          autoFocusOpenerRef.current = from;
+        }
+      }}
       // Presses inside the sheet do not reach handlers around where it is
       // written. The dialog, not the panel, is the root, as in a switcher.
-      {...layerClickBoundary({onClick: handleClick})}>
+      {...layerClickBoundary({onClick: backdropPress.onClick})}
+      onPointerDownCapture={backdropPress.onPointerDownCapture}
+      onPointerUpCapture={backdropPress.onPointerUpCapture}
+      onPointerCancelCapture={backdropPress.onPointerCancelCapture}>
       <BottomSheetPanel
         {...props}
         ref={ref}
@@ -940,7 +989,7 @@ function StandaloneBottomSheet({
         xstyle={xstyle}
         onDismiss={dismissOnLightInteraction}
         onScrimOpacity={handleScrimOpacity}
-        onScrimFadeDuration={handleScrimFadeDuration}
+        onScrimFade={handleScrimFade}
         onElementChange={handlePanelElementChange}
         handleRef={outletRef}
         onMotionStart={handleMotionStart}
@@ -998,6 +1047,7 @@ function SwitcherBottomSheetItem({
     registerSheetDialog,
     registerSheetPurpose,
     onBeforeSheetPresent,
+    onBeforeSheetShow,
     isCoveredInTopLayer,
     onSheetEnterStart,
     onSheetTransitionComplete,
@@ -1007,6 +1057,9 @@ function SwitcherBottomSheetItem({
     onDialogCancel,
     onDialogClick,
     onDialogKeyDown,
+    onDialogPointerDownCapture,
+    onDialogPointerUpCapture,
+    onDialogPointerCancelCapture,
     settledSheet,
     releaseSettledSheet,
   } = switcher;
@@ -1095,9 +1148,9 @@ function SwitcherBottomSheetItem({
   // close ends. The step a drag closes becomes the flow's retained step, so
   // its backdrop is the flow's scrim.
   const scrimFadeRef = useRef<string | null>(null);
-  const handleScrimFadeDuration = useCallback(
-    (panel: HTMLElement, ms: number | null) => {
-      writeScrimFadeDuration(panel.closest('dialog'), ms, scrimFadeRef);
+  const handleScrimFade = useCallback(
+    (panel: HTMLElement, fade: ScrimFade | null) => {
+      writeScrimFade(panel.closest('dialog'), fade, scrimFadeRef);
     },
     [],
   );
@@ -1162,6 +1215,7 @@ function SwitcherBottomSheetItem({
           presentWithClearScrim(dialog);
         }
       } else {
+        onBeforeSheetShow();
         dialog.show();
       }
     }
@@ -1173,6 +1227,7 @@ function SwitcherBottomSheetItem({
     isInteractive,
     isPresented,
     onBeforeSheetPresent,
+    onBeforeSheetShow,
     ownsScrim,
     sheetId,
   ]);
@@ -1277,7 +1332,10 @@ function SwitcherBottomSheetItem({
       {...layerClickBoundary({
         ...switcherDialogProps,
         onClick: onDialogClick,
-      })}>
+      })}
+      onPointerDownCapture={onDialogPointerDownCapture}
+      onPointerUpCapture={onDialogPointerUpCapture}
+      onPointerCancelCapture={onDialogPointerCancelCapture}>
       <div
         {...stylex.props(
           styles.positioner,
@@ -1303,7 +1361,7 @@ function SwitcherBottomSheetItem({
           xstyle={xstyle}
           onDismiss={dismissOnSwipe}
           onScrimOpacity={handleScrimOpacity}
-          onScrimFadeDuration={handleScrimFadeDuration}
+          onScrimFade={handleScrimFade}
           onElementChange={handlePanelElementChange}
           onMotionStart={handleMotionStart}
           onMotionComplete={handleMotionComplete}>
