@@ -32,7 +32,10 @@ const styles = stylex.create({
     fontFamily: typographyVars['--font-family-code'],
     fontSize: typeScaleVars['--text-code-size'],
     lineHeight: 'inherit',
-    backgroundColor: colorVars['--color-background-muted'],
+    // Tooltip sets the chip's fill and layer to the page's surface and muted
+    // colors, so a translucent muted color does not take the tooltip's.
+    backgroundColor: `var(--_code-chip-fill, ${colorVars['--color-background-muted']})`,
+    backgroundImage: 'var(--_code-chip-layer, none)',
     paddingInline: spacingVars['--spacing-1'],
     paddingBlock: spacingVars['--spacing-0'],
     borderRadius: radiusVars['--radius-inner'],

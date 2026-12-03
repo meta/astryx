@@ -397,6 +397,8 @@ const CROSS_COMPONENT_VARS: Record<string, string[]> = {
     '--_code-text-primary',
     '--_code-text-secondary',
     '--_code-text-inherit',
+    '--_code-chip-fill',
+    '--_code-chip-layer',
   ],
   Carousel: ['--_button-radius'],
   Thumbnail: ['--_button-radius'],

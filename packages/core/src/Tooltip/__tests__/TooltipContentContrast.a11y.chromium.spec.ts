@@ -38,7 +38,9 @@ test.afterAll(async () => {
 });
 
 const STORY = 'core-tooltip--rich-content';
+// 'none' is Core's base tokens with no theme.
 const SHIPPED_THEMES = [
+  'none',
   'butter',
   'chocolate',
   'gothic',

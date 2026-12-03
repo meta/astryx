@@ -59,7 +59,7 @@ export const docs = {
       name: 'color',
       type: "'primary' | 'secondary' | 'inherit'",
       description:
-        "Text color. Use 'inherit' to take the surrounding text color.",
+        "Text color. Use 'inherit' to take the surrounding text color. Inside a tooltip, inline code keeps the page's chip, so 'inherit' takes the page's primary text there.",
       default: "'primary'",
     },
     {
@@ -119,6 +119,20 @@ export const docs = {
         description:
           "Text color of inline code with color='inherit'. Unset by default, so the inherited color applies; Tooltip sets it to the page's primary text.",
         default: 'unset (falls back to inherit)',
+        private: true,
+      },
+      {
+        name: '--_code-chip-fill',
+        description:
+          "Background color under the chip. Unset by default, so the muted background applies; Tooltip sets it to the page's surface so a translucent muted color does not take the tooltip's.",
+        default: 'unset (falls back to --color-background-muted)',
+        private: true,
+      },
+      {
+        name: '--_code-chip-layer',
+        description:
+          "Background layer over the chip fill. Unset by default (none); Tooltip sets it to the page's muted color, painted over the page's surface.",
+        default: 'unset (none)',
         private: true,
       },
     ],

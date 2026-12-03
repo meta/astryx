@@ -107,6 +107,8 @@ const styles = stylex.create({
     '--_code-text-primary': colorVars['--color-text-primary'],
     '--_code-text-secondary': colorVars['--color-text-secondary'],
     '--_code-text-inherit': colorVars['--color-text-primary'],
+    '--_code-chip-fill': colorVars['--color-background-surface'],
+    '--_code-chip-layer': `linear-gradient(${colorVars['--color-background-muted']}, ${colorVars['--color-background-muted']})`,
   },
   // Position-based margin styles
   // Content wrapper for padding
