@@ -989,6 +989,63 @@ describe('BottomSheet', () => {
       }
     });
 
+    function OpenOnlyContentHarness() {
+      const [isOpen, setIsOpen] = useState(true);
+      return (
+        <BottomSheet
+          isOpen={isOpen}
+          onOpenChange={setIsOpen}
+          hasScrim={false}
+          label="Filters">
+          {isOpen && (
+            <button type="button" onClick={() => setIsOpen(false)}>
+              Done
+            </button>
+          )}
+        </BottomSheet>
+      );
+    }
+
+    it('returns focus to its opener when the focused content closes with the sheet', () => {
+      const opener = document.createElement('button');
+      opener.textContent = 'Open';
+      document.body.appendChild(opener);
+      opener.focus();
+      try {
+        render(<OpenOnlyContentHarness />);
+        const done = screen.getByRole('button', {name: 'Done'});
+        done.focus();
+        // Done closes the sheet and leaves with it, in one commit.
+        fireEvent.click(done);
+        finishSheetExit();
+        expect(document.activeElement).toBe(opener);
+      } finally {
+        opener.remove();
+      }
+    });
+
+    it('leaves focus on the page when the person left the sheet before content closed with it', async () => {
+      const opener = document.createElement('button');
+      opener.textContent = 'Open';
+      document.body.appendChild(opener);
+      opener.focus();
+      try {
+        render(<OpenOnlyContentHarness />);
+        const done = screen.getByRole('button', {name: 'Done'});
+        done.focus();
+        // A press on the page body takes focus out of the sheet.
+        act(() => done.blur());
+        await act(async () => {
+          await Promise.resolve();
+        });
+        fireEvent.click(done);
+        finishSheetExit();
+        expect(document.activeElement).toBe(document.body);
+      } finally {
+        opener.remove();
+      }
+    });
+
     it('always focuses finalFocusRef on close, even when focus had left the sheet', () => {
       const elsewhere = document.createElement('input');
       const target = document.createElement('button');
