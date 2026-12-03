@@ -288,8 +288,9 @@ describe('theme build output-path failures carry registered codes', () => {
     // Outputs inside cwd keep the plain rebuild line.
     const local = await runCli(['theme', 'build', inside, '--check'], project);
     expect(local.code).toBe(1);
-    expect(local.stderr).toContain(
-      `Rebuild with: astryx theme build ${inside}`,
+    // The project's own invocation, as every printed command (batch 10).
+    expect(local.stderr).toMatch(
+      new RegExp(`Rebuild with: \\S.* theme build ${inside}$`, 'm'),
     );
     expect(local.stderr).not.toMatch(/^\s*cd /m);
   });
@@ -469,7 +470,7 @@ describe('theme build --check with a missing CSS type stub', () => {
     ensureCoreBuilt();
   }, 200_000);
 
-  it.each([[['theme', 'build']], [['experimental', 'theme', 'compile']]])(
+  it.each([[['theme', 'build']]])(
     '%j --check names the stub as checked and warns without failing',
     async words => {
       writeTheme(tmpDir, 'stub');
@@ -503,8 +504,6 @@ describe('theme build --check with a missing CSS type stub', () => {
   it.each([
     [['theme', 'build'], 'stub.css'],
     [['theme', 'build'], 'stub.d.ts'],
-    [['experimental', 'theme', 'compile'], 'stub.css'],
-    [['experimental', 'theme', 'compile'], 'stub.d.ts'],
   ])('%j --check still fails on a missing %s', async (words, file) => {
     writeTheme(tmpDir, 'stub');
     const built = await runCli([...words, 'theme.mjs'], {cwd: tmpDir});

@@ -97,14 +97,12 @@ export function themeTemplate(options = {}) {
   );
   if (String(targetPath).trim() === '') {
     throw new AstryxError(
-      'The theme template path is blank. Give a file path, or leave it out for theme.template.ts.',
+      'The theme template path is blank. Give a file path, or leave it out for theme.template.ts at the project root.',
       [
         {
-          name: formatCliCommand(
-            `theme template ${THEME_TEMPLATE_DEFAULT_PATH}`,
-            cwd,
-          ),
-          reason: 'the default path',
+          // No path: the template at the project root, from any folder.
+          name: formatCliCommand('theme template', cwd),
+          reason: 'write the template at the project root',
         },
       ],
       ERROR_CODES.ERR_INVALID_ARGUMENT,
@@ -132,7 +130,14 @@ export function themeTemplate(options = {}) {
     if (err instanceof PathSafetyError) {
       throw new AstryxError(
         // The path as typed, not as read from the project root.
-        err.message.replace(`"${fromRoot}"`, `"${targetPath}"`),
+        // A typed path is read from the current folder, so the advice says
+        // so (the safety check reads it from the project root).
+        err.message
+          .replace(`"${fromRoot}"`, `"${targetPath}"`)
+          .replace(
+            /relative to the project root/g,
+            'relative to the current folder, inside the project',
+          ),
         [
           {
             // No path: the template at the project root.
@@ -177,10 +182,14 @@ export function themeTemplate(options = {}) {
     );
   }
 
-  const editorRecord =
-    fs.existsSync(resolved) && overwrite
-      ? editorThemeRecord(path.dirname(resolved))
-      : null;
+  // The folder as it is on disk (`themes/T` is `themes/t` on a
+  // case-insensitive disk, or through a link).
+  const realDir = fs.existsSync(resolved)
+    ? fs.realpathSync(path.dirname(resolved))
+    : path.dirname(resolved);
+  const record = fs.existsSync(resolved) ? editorThemeRecord(realDir) : null;
+  const editorFile = record != null;
+  const editorRecord = overwrite && editorFile ? record : null;
   if (editorRecord) {
     throw new AstryxError(
       `${relative} belongs to a theme the theme editor made (${editorRecord} is beside it). Replacing it would cut the theme off from its settings, so --overwrite does not replace it.`,
@@ -220,9 +229,7 @@ export function themeTemplate(options = {}) {
   if (fs.existsSync(resolved) && !overwrite) {
     // Whether --overwrite would replace this file, and if not, a path that
     // takes the template, so the hint never names a command that refuses.
-    const overwritable =
-      !editorThemeRecord(path.dirname(resolved)) &&
-      isReplaceableThemeFile(resolved);
+    const overwritable = !editorFile && isReplaceableThemeFile(resolved);
     return {
       type: 'theme.template',
       data: {

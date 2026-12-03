@@ -41,8 +41,10 @@ import type {
   PowerSearchChangeType,
   PowerSearchConfig,
   PowerSearchEditorProps,
+  PowerSearchField,
   PowerSearchFilter,
   PowerSearchHandle,
+  PowerSearchItem,
   PowerSearchTokenProps,
 } from './types';
 import type {SearchableItem, SearchSource} from '../Typeahead/types';
@@ -56,6 +58,7 @@ import {InternationalizationProvider} from '../i18n/InternationalizationProvider
 import type {Overrides} from '../i18n/types';
 import {useInternalConfig} from './useInternalConfig';
 import {usePowerSearchSource} from './usePowerSearchSource';
+import {loadValueOnlyMatches} from './valueOnlyMatchLoader';
 import {
   createSheetSuggestionSource,
   filterSignature,
@@ -63,6 +66,14 @@ import {
   resolveFilterIdentityIndex,
 } from './powerSearchSheetUtils';
 import {renderHook} from '@testing-library/react';
+
+// A press that starts and ends on the scrim: the browser targets the dialog
+// element with the pointer events and with the click.
+function pressScrim(dialog: HTMLElement) {
+  fireEvent.pointerDown(dialog);
+  fireEvent.pointerUp(dialog);
+  fireEvent.click(dialog);
+}
 
 // PowerSearch and Tokenizer load their sheets on demand, and a first load
 // under the test transform can take seconds on a busy machine. The file loads
@@ -837,6 +848,27 @@ describe('PowerSearch sheet trigger (FR11)', () => {
     // The empty space around the tokens still opens the flow.
     fireEvent.click(trigger().parentElement!);
     expect(isSheetOpen()).toBe(true);
+  });
+
+  it('passes data-* attributes to the trigger, the primary control', () => {
+    const props = {'data-tag': 'ps', filters: [openFilter]};
+    setup(props);
+    expect(document.querySelectorAll('[data-tag="ps"]')).toHaveLength(1);
+    expect(trigger()).toHaveAttribute('data-tag', 'ps');
+  });
+
+  it('passes data-* attributes to the combobox input in the popover presentation', () => {
+    render(
+      <PowerSearch
+        config={config}
+        filters={[]}
+        onChange={vi.fn()}
+        presentation="popover"
+        data-tag="ps"
+      />,
+    );
+    expect(document.querySelectorAll('[data-tag="ps"]')).toHaveLength(1);
+    expect(screen.getByRole('combobox')).toHaveAttribute('data-tag', 'ps');
   });
 
   it('keeps data-testid on the combobox input in the popover presentation', () => {
@@ -3962,7 +3994,7 @@ describe('PowerSearch step sheets (retained stack, FR15a)', () => {
     openSheet();
     settleSheets();
     // A click on the dialog element itself is the scrim.
-    fireEvent.click(sheet());
+    pressScrim(sheet());
     expect(isSheetOpen()).toBe(false);
     settleSheets();
 
@@ -3975,7 +4007,7 @@ describe('PowerSearch step sheets (retained stack, FR15a)', () => {
       expect.stringContaining('Status'),
     );
     // The value step is an info sheet: its scrim dismisses it.
-    fireEvent.click(sheet());
+    pressScrim(sheet());
     settleSheets();
     expect(isSheetOpen()).toBe(true);
     expect(sheet()).toHaveAttribute('aria-label', 'Add filter');
@@ -4021,7 +4053,7 @@ describe('PowerSearch step sheets (retained stack, FR15a)', () => {
     openSheet();
     const filters = sheet();
     tapRow('Add filter');
-    fireEvent.click(filters);
+    pressScrim(filters);
     expect(isSheetOpen()).toBe(true);
     expect(sheet()).toHaveAttribute('aria-label', 'Add filter');
   });
@@ -4032,7 +4064,7 @@ describe('PowerSearch step sheets (retained stack, FR15a)', () => {
     tapRow('Closed');
     // The staged value is not protected by a form purpose: a scrim press
     // reveals Filters, and nothing is committed.
-    fireEvent.click(sheet());
+    pressScrim(sheet());
     expect(sheet()).toHaveAttribute('aria-label', 'Filters');
   });
 
@@ -4120,6 +4152,248 @@ describe('PowerSearch step sheets (retained stack, FR15a)', () => {
           'This filter is no longer available',
         ),
       );
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe('PowerSearch step changes move focus and speak from the handler (architecture:react-component-runtime INV2, INV3)', () => {
+  // The controls focus lands on while `run` acts: a sheet panel or a dialog
+  // that the stack focuses on the way is not a control a person hears.
+  function focusedControls(run: () => void): HTMLElement[] {
+    const landed: HTMLElement[] = [];
+    const record = (event: FocusEvent) => {
+      const target = event.target as HTMLElement;
+      if (
+        target instanceof HTMLDialogElement ||
+        target.getAttribute('tabindex') === '-1'
+      ) {
+        return;
+      }
+      landed.push(target);
+    };
+    document.addEventListener('focusin', record);
+    try {
+      run();
+    } finally {
+      document.removeEventListener('focusin', record);
+    }
+    return landed;
+  }
+
+  // Every text the dialog's own live region receives while it is observed.
+  function observeAnnouncements(dialog: Element): {
+    texts: string[];
+    stop: () => void;
+  } {
+    // The region mounts with the dialog's first message, so the dialog is
+    // what is observed.
+    const texts: string[] = [];
+    const observer = new MutationObserver(() => {
+      const text = modalLiveRegion(dialog)?.textContent ?? '';
+      if (text !== '' && texts[texts.length - 1] !== text) {
+        texts.push(text);
+      }
+    });
+    observer.observe(dialog, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    return {texts, stop: () => observer.disconnect()};
+  }
+
+  it('moves focus once, to the row, when a keyboard Cancel returns from the value step', async () => {
+    const user = userEvent.setup();
+    render(
+      <StrictMode>
+        <PowerSearch
+          config={config}
+          filters={[openFilter]}
+          onChange={vi.fn()}
+          presentation="bottom-sheet"
+        />
+      </StrictMode>,
+    );
+    openEditFlow('Status is Open');
+    const cancel = within(sheet()).getByRole('button', {name: 'Cancel'});
+    cancel.focus();
+    const landed: HTMLElement[] = [];
+    const record = (event: FocusEvent) => {
+      const target = event.target as HTMLElement;
+      if (
+        !(target instanceof HTMLDialogElement) &&
+        target.getAttribute('tabindex') !== '-1'
+      ) {
+        landed.push(target);
+      }
+    };
+    document.addEventListener('focusin', record);
+    try {
+      await user.keyboard('{Enter}');
+      settleSheets();
+    } finally {
+      document.removeEventListener('focusin', record);
+    }
+    const row = within(sheet()).getByRole('button', {name: 'Status is Open'});
+    expect(row).toHaveFocus();
+    expect(landed).toEqual([row]);
+  });
+
+  it('moves focus inside the action that changes the step, before any later work', () => {
+    render(
+      <PowerSearch
+        config={config}
+        filters={[openFilter]}
+        onChange={vi.fn()}
+        presentation="bottom-sheet"
+      />,
+    );
+    openEditFlow('Status is Open');
+    const cancel = within(sheet()).getByRole('button', {name: 'Cancel'});
+    // A listener on the document runs after the component's own handler,
+    // in the same dispatch, before React runs any Effect the update queued.
+    let focusedDuringAction: Element | null = null;
+    const readFocus = () => {
+      focusedDuringAction = document.activeElement;
+    };
+    document.addEventListener('click', readFocus);
+    try {
+      fireEvent.click(cancel);
+    } finally {
+      document.removeEventListener('click', readFocus);
+    }
+    const row = within(sheet()).getByRole('button', {name: 'Status is Open'});
+    expect(focusedDuringAction).toBe(row);
+    expect(row).toHaveFocus();
+  });
+
+  it('returns focus to the trigger when the field becomes disabled after a canceled creation from the entry Add filter', () => {
+    const {rerender} = setup({filters: []});
+    openSheet();
+    // Add filter opens directly: the field has no filters to manage.
+    tapRow('Author');
+    fireEvent.click(within(sheet()).getByRole('button', {name: 'Cancel'}));
+    // Cancel returned to Add filter and named the Author row.
+    expect(within(sheet()).getByRole('button', {name: 'Author'})).toHaveFocus();
+    rerender(
+      <PowerSearch
+        config={config}
+        filters={[]}
+        onChange={vi.fn()}
+        presentation="bottom-sheet"
+        isDisabled
+      />,
+    );
+    settleSheets();
+    expect(isSheetOpen()).toBe(false);
+    expect(trigger()).toHaveFocus();
+  });
+
+  it('moves focus once to a one-tap filter added from the keyboard, and speaks the addition once', async () => {
+    const spy = mockModalDialogs();
+    try {
+      const user = userEvent.setup();
+      function Harness() {
+        const [filters, setFilters] = useState<
+          ReadonlyArray<PowerSearchFilter>
+        >([openFilter]);
+        return (
+          <PowerSearch
+            config={config}
+            filters={filters}
+            onChange={setFilters}
+            presentation="bottom-sheet"
+          />
+        );
+      }
+      render(<Harness />);
+      openAddFlow();
+      const filtersDialog = document.querySelector<HTMLElement>(
+        'dialog[aria-label="Filters"]',
+      )!;
+      const announcements = observeAnnouncements(filtersDialog);
+      within(sheet()).getByRole('button', {name: 'Unassigned'}).focus();
+      const landed: HTMLElement[] = [];
+      const record = (event: FocusEvent) => {
+        const target = event.target as HTMLElement;
+        if (
+          !(target instanceof HTMLDialogElement) &&
+          target.getAttribute('tabindex') !== '-1'
+        ) {
+          landed.push(target);
+        }
+      };
+      document.addEventListener('focusin', record);
+      try {
+        await user.keyboard('{Enter}');
+        settleSheets();
+      } finally {
+        document.removeEventListener('focusin', record);
+      }
+      const added = within(filtersDialog).getByRole('button', {
+        name: 'Unassigned is true',
+      });
+      expect(added).toHaveFocus();
+      expect(landed).toEqual([added]);
+      await waitFor(() =>
+        expect(modalLiveRegion(filtersDialog)).toHaveTextContent(
+          'Added Unassigned is true',
+        ),
+      );
+      announcements.stop();
+      expect(
+        announcements.texts.filter(text => text.includes('Added')),
+      ).toEqual(['Added Unassigned is true']);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('moves no focus and speaks nothing again on a re-render that changes no step', async () => {
+    const spy = mockModalDialogs();
+    try {
+      function Harness({placeholder}: {placeholder: string}) {
+        const [filters, setFilters] = useState<
+          ReadonlyArray<PowerSearchFilter>
+        >([openFilter]);
+        return (
+          <PowerSearch
+            config={config}
+            filters={filters}
+            onChange={setFilters}
+            placeholder={placeholder}
+            presentation="bottom-sheet"
+          />
+        );
+      }
+      const {rerender} = render(<Harness placeholder="Filter" />);
+      openAddFlow();
+      tapRow('Unassigned');
+      settleSheets();
+      const filtersDialog = sheet();
+      await waitFor(() =>
+        expect(modalLiveRegion(filtersDialog)).toHaveTextContent(
+          'Added Unassigned is true',
+        ),
+      );
+      const addButton = within(filtersDialog).getAllByRole('button', {
+        name: 'Add filter',
+      })[0];
+      addButton.focus();
+      const announcements = observeAnnouncements(filtersDialog);
+      const landed = focusedControls(() => {
+        rerender(<Harness placeholder="Filter issues" />);
+        rerender(<Harness placeholder="Filter" />);
+      });
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 20));
+      });
+      announcements.stop();
+      expect(landed).toEqual([]);
+      expect(addButton).toHaveFocus();
+      expect(announcements.texts).toEqual([]);
     } finally {
       spy.mockRestore();
     }
@@ -4419,6 +4693,848 @@ describe('PowerSearch content search (FR13)', () => {
 // =============================================================================
 // Value types (FR17, FR21)
 // =============================================================================
+
+describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
+  const genres = ['Fiction', 'Fictional Worlds', 'Fichte', 'Science Fiction'];
+  const crowd: SearchableItem[] = [
+    {id: 'p1', label: 'Ada Lovelace'},
+    {id: 'p2', label: 'Adam Smith'},
+    {id: 'p3', label: 'Adele Adkins'},
+    {id: 'p4', label: 'Adrian Mole'},
+    {id: 'p5', label: 'Grace Hopper'},
+  ];
+  const matching = (query: string) =>
+    crowd.filter(p => p.label.toLowerCase().includes(query.toLowerCase()));
+  const ownerSearch = vi.fn((query: string) => matching(query));
+  const reviewerSearch = vi.fn((query: string) => matching(query));
+  const ownerSource: SearchSource = {
+    search: ownerSearch,
+    bootstrap: () => crowd,
+  };
+  const reviewerSource: SearchSource = {
+    search: reviewerSearch,
+    bootstrap: () => crowd,
+  };
+  const ownerField = (source: SearchSource): PowerSearchField => ({
+    key: 'owner',
+    label: 'Owner',
+    operators: [
+      {
+        key: 'isAnyOf',
+        label: 'is any of',
+        value: {type: 'entity_list', searchSource: source},
+        isValueOnlyMatchAllowed: true,
+      },
+    ],
+  });
+  const titleField: PowerSearchField = {
+    key: 'title',
+    label: 'Title',
+    operators: [{key: 'contains', label: 'contains', value: {type: 'string'}}],
+  };
+  const valueOnlyConfig: PowerSearchConfig = {
+    name: 'ValueOnly',
+    contentSearchFieldKey: 'title',
+    fields: [
+      titleField,
+      ownerField(ownerSource),
+      {
+        key: 'genre',
+        label: 'Genre',
+        operators: [
+          {
+            key: 'is',
+            label: 'is',
+            value: {
+              type: 'enum',
+              values: genres.map(label => ({value: label, label})),
+            },
+            isValueOnlyMatchAllowed: true,
+          },
+        ],
+      },
+      {
+        key: 'topic',
+        label: 'Topic',
+        operators: [
+          {
+            key: 'tagged',
+            label: 'tagged',
+            // Three matches for "fic", so the hidden fourth row is the
+            // free-text row of `mentions`.
+            value: {
+              type: 'enum_list',
+              values: genres.slice(0, 3).map(label => ({value: label, label})),
+            },
+            isValueOnlyMatchAllowed: true,
+          },
+          {
+            key: 'mentions',
+            label: 'mentions',
+            value: {type: 'string'},
+            isValueOnlyMatchAllowed: true,
+          },
+        ],
+      },
+      {
+        key: 'reviewer',
+        label: 'Reviewer',
+        operators: [
+          {
+            key: 'note',
+            label: 'noted',
+            value: {type: 'string'},
+            isValueOnlyMatchAllowed: true,
+          },
+          {
+            key: 'isAnyOf',
+            label: 'is any of',
+            value: {type: 'entity_list', searchSource: reviewerSource},
+            isValueOnlyMatchAllowed: true,
+          },
+        ],
+      },
+    ],
+  };
+  /** A source whose answers resolve one query at a time, on command. */
+  function deferredSource() {
+    const pending: {
+      query: string;
+      resolve: (items: SearchableItem[]) => void;
+    }[] = [];
+    const source: SearchSource = {
+      search: async query =>
+        new Promise<SearchableItem[]>(resolve => {
+          pending.push({query, resolve});
+        }),
+      bootstrap: () => crowd,
+    };
+    const answer = async (query: string) => {
+      const index = pending.findIndex(entry => entry.query === query);
+      expect(index).toBeGreaterThanOrEqual(0);
+      const [entry] = pending.splice(index, 1);
+      await act(async () => {
+        entry.resolve(matching(query));
+      });
+    };
+    return {source, pending, answer};
+  }
+  function observeAnnouncements(dialog: Element): {
+    texts: string[];
+    stop: () => void;
+  } {
+    const texts: string[] = [];
+    const observer = new MutationObserver(() => {
+      const text = modalLiveRegion(dialog)?.textContent ?? '';
+      if (text !== '' && texts[texts.length - 1] !== text) {
+        texts.push(text);
+      }
+    });
+    observer.observe(dialog, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    return {texts, stop: () => observer.disconnect()};
+  }
+  // Most cases start after the module has loaded.
+  beforeAll(async () => {
+    await loadValueOnlyMatches();
+  });
+  beforeEach(() => {
+    ownerSearch.mockClear();
+    reviewerSearch.mockClear();
+  });
+
+  const search = () => within(sheet()).getByRole('searchbox', {name: 'Search'});
+  const resultNames = () =>
+    within(within(sheet()).getByRole('list', {name: 'Search results'}))
+      .getAllByRole('button')
+      .map(button => button.textContent);
+  function typeQuery(text: string) {
+    openSheet();
+    fireEvent.change(search(), {target: {value: text}});
+  }
+  const settledNames = async (lastRow: string) => {
+    await waitFor(() => expect(resultNames()).toContain(lastRow));
+    return resultNames();
+  };
+
+  it('lists the rows that need no source at once and the source rows below them once the sources answer, three per field and a More row only past three', async () => {
+    setup({config: valueOnlyConfig});
+    typeQuery('ad');
+    const first = resultNames();
+    expect(first).toEqual(['"ad"', 'Topic mentions "ad"']);
+    expect(search()).toHaveAttribute('aria-busy', 'true');
+    const settled = await settledNames("More Reviewer matching 'ad'");
+    expect(settled).toEqual([
+      ...first,
+      'Owner is any of Ada Lovelace',
+      'Owner is any of Adam Smith',
+      'Owner is any of Adele Adkins',
+      "More Owner matching 'ad'",
+      'Reviewer noted "ad"',
+      'Reviewer is any of Ada Lovelace',
+      'Reviewer is any of Adam Smith',
+      "More Reviewer matching 'ad'",
+    ]);
+    expect(search()).not.toHaveAttribute('aria-busy');
+    expect(ownerSearch).toHaveBeenCalledTimes(1);
+    expect(ownerSearch.mock.calls[0][0]).toBe('ad');
+    expect(reviewerSearch).toHaveBeenCalledTimes(1);
+    expect(within(sheet()).queryByRole('heading', {name: 'Owner'})).toBeNull();
+  });
+
+  it('lists no row for a search-source field with no match, and no More row for a field with three rows or fewer', async () => {
+    setup({config: valueOnlyConfig});
+    typeQuery('fic');
+    expect(
+      await settledNames('Reviewer noted "fic"').then(names => names),
+    ).toEqual([
+      '"fic"',
+      'Genre is Fiction',
+      'Genre is Fictional Worlds',
+      'Genre is Fichte',
+      "More Genre matching 'fic'",
+      'Topic tagged Fiction',
+      'Topic tagged Fictional Worlds',
+      'Topic tagged Fichte',
+      "More Topic matching 'fic'",
+      'Reviewer noted "fic"',
+    ]);
+    await waitFor(() => expect(search()).not.toHaveAttribute('aria-busy'));
+    expect(resultNames()).not.toContain("More Owner matching 'fic'");
+    expect(resultNames()).not.toContain("More Reviewer matching 'fic'");
+  });
+
+  it('shows no empty state while a source is pending, and announces the count once, when the query settles', async () => {
+    const deferred = deferredSource();
+    setup({
+      config: {
+        name: 'Deferred',
+        contentSearchFieldKey: 'title',
+        fields: [titleField, ownerField(deferred.source)],
+      },
+    });
+    const spy = mockModalDialogs();
+    openSheet();
+    const addFilterDialog = sheet();
+    const announcements = observeAnnouncements(addFilterDialog);
+    try {
+      fireEvent.change(search(), {target: {value: 'ad'}});
+      await waitFor(() => expect(deferred.pending).toHaveLength(1));
+      expect(resultNames()).toEqual(['"ad"']);
+      expect(search()).toHaveAttribute('aria-busy', 'true');
+      expect(within(sheet()).queryByText('No results found')).toBeNull();
+      expect(
+        announcements.texts.filter(text => /results?$/.test(text)),
+      ).toEqual([]);
+      await deferred.answer('ad');
+      expect(resultNames()).toEqual([
+        '"ad"',
+        'Owner is any of Ada Lovelace',
+        'Owner is any of Adam Smith',
+        'Owner is any of Adele Adkins',
+        "More Owner matching 'ad'",
+      ]);
+      expect(search()).not.toHaveAttribute('aria-busy');
+      await waitFor(() =>
+        expect(modalLiveRegion(addFilterDialog)).toHaveTextContent('5 results'),
+      );
+      expect(
+        announcements.texts.filter(text => /results?$/.test(text)),
+      ).toEqual(['5 results']);
+    } finally {
+      announcements.stop();
+      spy.mockRestore();
+    }
+  });
+
+  it('drops an answer for a query that is no longer current', async () => {
+    const deferred = deferredSource();
+    setup({
+      config: {
+        name: 'Deferred',
+        contentSearchFieldKey: 'title',
+        fields: [titleField, ownerField(deferred.source)],
+      },
+    });
+    typeQuery('ad');
+    await waitFor(() => expect(deferred.pending).toHaveLength(1));
+    fireEvent.change(search(), {target: {value: 'gr'}});
+    await waitFor(() => expect(deferred.pending).toHaveLength(2));
+    await deferred.answer('ad');
+    expect(resultNames()).toEqual(['"gr"']);
+    expect(search()).toHaveAttribute('aria-busy', 'true');
+    await deferred.answer('gr');
+    expect(resultNames()).toEqual(['"gr"', 'Owner is any of Grace Hopper']);
+  });
+
+  it('drops a stored row whose field a controlled config update removed', async () => {
+    const element = (config: PowerSearchConfig) => (
+      <PowerSearch
+        config={config}
+        filters={[]}
+        onChange={() => {}}
+        presentation="bottom-sheet"
+      />
+    );
+    const {rerender} = render(element(valueOnlyConfig));
+    typeQuery('ad');
+    await settledNames("More Owner matching 'ad'");
+    rerender(
+      element({
+        ...valueOnlyConfig,
+        fields: valueOnlyConfig.fields.filter(field => field.key !== 'owner'),
+      }),
+    );
+    expect(resultNames()).not.toContain('Owner is any of Ada Lovelace');
+    expect(resultNames()).not.toContain("More Owner matching 'ad'");
+    expect(resultNames()).toContain('Reviewer is any of Ada Lovelace');
+  });
+
+  it('cancels a pending source when the flow closes because the field turns disabled', async () => {
+    const deferred = deferredSource();
+    const cancel = vi.fn();
+    const source: SearchSource = {...deferred.source, cancel};
+    const config: PowerSearchConfig = {
+      name: 'Deferred',
+      contentSearchFieldKey: 'title',
+      fields: [titleField, ownerField(source)],
+    };
+    const element = (isDisabled: boolean) => (
+      <PowerSearch
+        config={config}
+        filters={[]}
+        onChange={() => {}}
+        presentation="bottom-sheet"
+        isDisabled={isDisabled}
+      />
+    );
+    const {rerender} = render(element(false));
+    typeQuery('ad');
+    await waitFor(() => expect(deferred.pending).toHaveLength(1));
+    expect(cancel).not.toHaveBeenCalled();
+    rerender(element(true));
+    expect(isSheetOpen()).toBe(false);
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends a query that waits on a replaced source and asks the new source for its text', async () => {
+    const first = deferredSource();
+    const second = deferredSource();
+    const firstCancel = vi.fn();
+    const configWith = (source: SearchSource): PowerSearchConfig => ({
+      name: 'Deferred',
+      contentSearchFieldKey: 'title',
+      fields: [titleField, ownerField(source)],
+    });
+    const firstConfig = configWith({...first.source, cancel: firstCancel});
+    const secondConfig = configWith(second.source);
+    const element = (config: PowerSearchConfig) => (
+      <PowerSearch
+        config={config}
+        filters={[]}
+        onChange={() => {}}
+        presentation="bottom-sheet"
+      />
+    );
+    const {rerender} = render(element(firstConfig));
+    typeQuery('ad');
+    await waitFor(() => expect(first.pending).toHaveLength(1));
+    rerender(element(secondConfig));
+    expect(firstCancel).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(second.pending).toHaveLength(1));
+    expect(second.pending[0].query).toBe('ad');
+
+    await first.answer('ad');
+    expect(resultNames()).not.toContain('Owner is any of Ada Lovelace');
+    expect(search()).toHaveAttribute('aria-busy', 'true');
+
+    await second.answer('ad');
+    await settledNames('Owner is any of Ada Lovelace');
+    expect(search()).not.toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('lists the rows of a config renamed during a typed query', async () => {
+    const element = (config: PowerSearchConfig) => (
+      <PowerSearch
+        config={config}
+        filters={[]}
+        onChange={() => {}}
+        presentation="bottom-sheet"
+      />
+    );
+    const {rerender} = render(element(valueOnlyConfig));
+    typeQuery('gen');
+    await waitFor(() => expect(resultNames()).toContain('Genre'));
+    rerender(
+      element({
+        ...valueOnlyConfig,
+        fields: valueOnlyConfig.fields.map(field =>
+          field.key === 'genre' ? {...field, label: 'Category'} : field,
+        ),
+      }),
+    );
+    await waitFor(() => expect(resultNames()).not.toContain('Genre'));
+    expect(resultNames().join()).not.toMatch(/Genre/);
+  });
+
+  it('asks no source again for an inline config with the same rows, while its query waits and once it settles', async () => {
+    const deferred = deferredSource();
+    const sourceSearch = vi.fn(deferred.source.search);
+    const source: SearchSource = {...deferred.source, search: sourceSearch};
+    // Written inline, as an app does: a new icon element and a new render
+    // callback on each render.
+    const element = () => (
+      <PowerSearch
+        config={{
+          name: 'Deferred',
+          contentSearchFieldKey: 'title',
+          fields: [
+            titleField,
+            {...ownerField(source), icon: <span aria-hidden="true" />},
+          ].map(field => ({
+            ...field,
+            operators: field.operators.map(operator =>
+              operator.value.type === 'entity_list'
+                ? {
+                    ...operator,
+                    value: {...operator.value, renderItem: () => null},
+                  }
+                : operator,
+            ),
+          })),
+        }}
+        filters={[]}
+        onChange={() => {}}
+        presentation="bottom-sheet"
+      />
+    );
+    const {rerender} = render(element());
+    typeQuery('ad');
+    await waitFor(() => expect(deferred.pending).toHaveLength(1));
+    rerender(element());
+    rerender(element());
+    await deferred.answer('ad');
+    const settled = await settledNames('Owner is any of Ada Lovelace');
+    rerender(element());
+    rerender(element());
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 200));
+    });
+    expect(resultNames()).toEqual(settled);
+    expect(search()).not.toHaveAttribute('aria-busy', 'true');
+    expect(sourceSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads the value-only rows as the flow opens and lists them once they land', async () => {
+    // A fresh module registry gives a PowerSearch whose value-only module
+    // has not loaded yet.
+    vi.resetModules();
+    const fresh = await import('./PowerSearch');
+    const loader = await import('./valueOnlyMatchLoader');
+    render(
+      <fresh.PowerSearch
+        config={valueOnlyConfig}
+        filters={[]}
+        onChange={() => {}}
+        presentation="bottom-sheet"
+      />,
+    );
+    expect(loader.getLoadedValueOnlyMatches()).toBeNull();
+    // The fresh PowerSearch loads its sheet on the first press.
+    openSheet();
+    await waitFor(() => search());
+    fireEvent.change(search(), {target: {value: 'fic'}});
+    await waitFor(() =>
+      expect(resultNames()).toContain("More Genre matching 'fic'"),
+    );
+    expect(resultNames()[0]).toBe('"fic"');
+    expect(loader.getLoadedValueOnlyMatches()).not.toBeNull();
+  });
+
+  it('adds a value row to the draft and closes Add filter with its text', () => {
+    const {onChange} = setup({config: valueOnlyConfig});
+    typeQuery('fic');
+    tapRow('Genre is Fichte');
+    expect(sheet()).toHaveAttribute('aria-label', 'Filters');
+    expect(
+      within(sheet()).getByRole('button', {name: 'Genre is Fichte'}),
+    ).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+    done();
+    expect(onChange).toHaveBeenCalledWith(
+      [
+        {
+          field: 'genre',
+          operator: 'is',
+          value: {type: 'enum', value: 'Fichte'},
+        },
+      ],
+      'add',
+      0,
+    );
+  });
+
+  it('opens an enum More row on the value step with its full list', () => {
+    setup({config: valueOnlyConfig});
+    typeQuery('fic');
+    tapRow("More Genre matching 'fic'");
+    expect(sheet()).toHaveAttribute('aria-label', 'Genre is');
+    for (const label of genres) {
+      expect(within(sheet()).getByRole('radio', {name: label})).toBeTruthy();
+    }
+  });
+
+  it('carries the text into a string text field as its value', () => {
+    setup({config: valueOnlyConfig});
+    typeQuery('fic');
+    tapRow("More Topic matching 'fic'");
+    expect(sheet()).toHaveAttribute('aria-label', 'Topic');
+    expect(
+      within(sheet()).getByRole('radio', {name: 'Topic mentions'}),
+    ).toBeChecked();
+    expect(within(sheet()).getByRole('textbox')).toHaveValue('fic');
+    expect(
+      within(sheet()).getByRole('button', {name: 'Add filter'}),
+    ).toBeEnabled();
+  });
+
+  it('opens a search-source field More row on the operator of its first row not listed, whose Tokenizer sheet opens on the text', async () => {
+    setup({config: valueOnlyConfig});
+    typeQuery('ad');
+    await settledNames("More Reviewer matching 'ad'");
+    tapRow("More Reviewer matching 'ad'");
+    expect(sheet()).toHaveAttribute('aria-label', 'Reviewer');
+    expect(
+      within(sheet()).getByRole('radio', {name: 'Reviewer is any of'}),
+    ).toBeChecked();
+    fireEvent.click(within(sheet()).getByRole('button', {name: /^Reviewer/}));
+    await waitFor(() =>
+      expect(within(sheet()).getByLabelText('Search Reviewer')).toHaveValue(
+        'ad',
+      ),
+    );
+  });
+
+  it("opens a people field's Tokenizer sheet directly on the text, and its Save adds one filter and shows Filters", async () => {
+    const spy = mockModalDialogs();
+    try {
+      const {onChange} = setup({config: valueOnlyConfig});
+      typeQuery('ad');
+      await settledNames("More Owner matching 'ad'");
+      const addFilterDialog = sheet();
+      tapRow("More Owner matching 'ad'");
+      const peopleSheet = await screen.findByRole('dialog', {name: 'Owner'});
+      expect(within(peopleSheet).getByLabelText('Search Owner')).toHaveValue(
+        'ad',
+      );
+      expect(peopleSheet.contains(document.activeElement)).toBe(true);
+      expect(
+        within(peopleSheet).getByLabelText('Search Owner'),
+      ).not.toHaveFocus();
+      // No value step and no trigger in Add filter.
+      expect(
+        screen.queryByRole('dialog', {name: /Owner is any of/}),
+      ).toBeNull();
+      expect(
+        addFilterDialog.querySelector('[aria-haspopup="dialog"]'),
+      ).toBeNull();
+      fireEvent.click(
+        await within(peopleSheet).findByRole('checkbox', {
+          name: 'Ada Lovelace',
+        }),
+      );
+      fireEvent.click(within(peopleSheet).getByRole('button', {name: 'Save'}));
+      settleSheets();
+      const filtersDialog = await waitFor(() => {
+        const dialog = sheet();
+        expect(dialog).toHaveAttribute('aria-label', 'Filters');
+        return dialog;
+      });
+      await waitFor(() =>
+        expect(
+          within(filtersDialog).getByRole('button', {
+            name: 'Owner is any of Ada Lovelace',
+          }),
+        ).toHaveFocus(),
+      );
+      await waitFor(() =>
+        expect(modalLiveRegion(filtersDialog)).toHaveTextContent(
+          'Added Owner is any of Ada Lovelace',
+        ),
+      );
+      expect(screen.queryByRole('dialog', {name: 'Owner'})).toBeNull();
+      done();
+      expect(onChange).toHaveBeenCalledWith(
+        [
+          {
+            field: 'owner',
+            operator: 'isAnyOf',
+            value: {
+              type: 'entity_list',
+              value: [{id: 'p1', label: 'Ada Lovelace'}],
+            },
+          },
+        ],
+        'add',
+        0,
+      );
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('returns to Add filter with the text kept and focus on the search after the people sheet closes without a filter', async () => {
+    setup({config: valueOnlyConfig});
+    typeQuery('ad');
+    await settledNames("More Owner matching 'ad'");
+    tapRow("More Owner matching 'ad'");
+    let peopleSheet = await screen.findByRole('dialog', {name: 'Owner'});
+    // A clean dismissal.
+    fireEvent.keyDown(peopleSheet, {key: 'Escape'});
+    settleSheets();
+    await waitFor(() => expect(search()).toHaveFocus());
+    expect(sheet()).toHaveAttribute('aria-label', 'Add filter');
+    expect(search()).toHaveValue('ad');
+    expect(screen.queryByRole('dialog', {name: 'Owner'})).toBeNull();
+    expect(sheet().querySelector('[aria-haspopup="dialog"]')).toBeNull();
+
+    // A changed draft asks first through the Tokenizer's own confirmation.
+    tapRow("More Owner matching 'ad'");
+    peopleSheet = await screen.findByRole('dialog', {name: 'Owner'});
+    fireEvent.click(
+      await within(peopleSheet).findByRole('checkbox', {name: 'Ada Lovelace'}),
+    );
+    fireEvent.keyDown(peopleSheet, {key: 'Escape'});
+    const confirmation = await screen.findByRole('alertdialog');
+    expect(
+      screen.queryByRole('alertdialog', {name: /Discard changes/}),
+    ).toBeTruthy();
+    fireEvent.click(
+      within(confirmation).getByRole('button', {name: 'Discard changes'}),
+    );
+    settleSheets();
+    await waitFor(() => expect(search()).toHaveFocus());
+    expect(search()).toHaveValue('ad');
+  });
+
+  it('returns to Add filter with the text kept after a Save that leaves the people draft empty', async () => {
+    const {onChange} = setup({config: valueOnlyConfig});
+    typeQuery('ad');
+    await settledNames("More Owner matching 'ad'");
+    tapRow("More Owner matching 'ad'");
+    const peopleSheet = await screen.findByRole('dialog', {name: 'Owner'});
+    fireEvent.click(
+      await within(peopleSheet).findByRole('checkbox', {name: 'Ada Lovelace'}),
+    );
+    fireEvent.click(
+      within(peopleSheet).getByRole('button', {name: 'Clear all'}),
+    );
+    const confirmation = await screen.findByRole('alertdialog');
+    fireEvent.click(
+      within(confirmation).getByRole('button', {name: 'Clear selection'}),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    fireEvent.click(within(peopleSheet).getByRole('button', {name: 'Save'}));
+    settleSheets();
+    await waitFor(() => expect(search()).toHaveFocus());
+    expect(sheet()).toHaveAttribute('aria-label', 'Add filter');
+    expect(search()).toHaveValue('ad');
+    done();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('treats a field whose first opted-in entity_list operator has no source as no people field', () => {
+    setup({
+      config: {
+        ...valueOnlyConfig,
+        fields: [
+          titleField,
+          {
+            key: 'assignee',
+            label: 'Assignee',
+            operators: [
+              {
+                key: 'isAnyOf',
+                label: 'is any of',
+                value: {type: 'entity_list'},
+                isValueOnlyMatchAllowed: true,
+              },
+              {
+                key: 'team',
+                label: 'on team',
+                value: {
+                  type: 'enum',
+                  values: genres.map(label => ({value: label, label})),
+                },
+                isValueOnlyMatchAllowed: true,
+              },
+            ],
+          },
+        ],
+      },
+    });
+    typeQuery('fic');
+    tapRow("More Assignee matching 'fic'");
+    expect(sheet()).toHaveAttribute('aria-label', 'Assignee');
+    expect(
+      within(sheet()).getByRole('radio', {name: 'Assignee on team'}),
+    ).toBeChecked();
+  });
+
+  it('commits the content-search row on Enter, also while a source is pending, and nothing on a composing Enter', () => {
+    const {onChange} = setup({config: valueOnlyConfig});
+    typeQuery('ad');
+    expect(search()).toHaveAttribute('aria-busy', 'true');
+    fireEvent.keyDown(search(), {key: 'Enter', isComposing: true});
+    expect(sheet()).toHaveAttribute('aria-label', 'Add filter');
+    fireEvent.keyDown(search(), {key: 'Enter'});
+    expect(sheet()).toHaveAttribute('aria-label', 'Filters');
+    done();
+    expect(onChange).toHaveBeenCalledWith(
+      [
+        {
+          field: 'title',
+          operator: 'contains',
+          value: {type: 'string', value: 'ad'},
+        },
+      ],
+      'add',
+      0,
+    );
+  });
+
+  it('dismisses Add filter on Escape with value rows listed', () => {
+    const {onChange} = setup({config: valueOnlyConfig});
+    typeQuery('fic');
+    expect(resultNames()).toContain('Genre is Fiction');
+    fireEvent.keyDown(sheet(), {key: 'Escape'});
+    expect(isSheetOpen()).toBe(false);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('asks a source two operators share once, and opens a string search source, a string_list Tokenizer and an enum_list list from their More rows', async () => {
+    const seriesSearch = vi.fn((query: string) =>
+      genres
+        .filter(label => label.toLowerCase().includes(query.toLowerCase()))
+        .map(label => ({id: label, label})),
+    );
+    const seriesSource: SearchSource = {
+      search: seriesSearch,
+      bootstrap: () => [],
+    };
+    const config: PowerSearchConfig = {
+      ...valueOnlyConfig,
+      fields: [
+        titleField,
+        {
+          key: 'series',
+          label: 'Series',
+          operators: [
+            {
+              key: 'is',
+              label: 'is',
+              value: {type: 'string', searchSource: seriesSource},
+              isValueOnlyMatchAllowed: true,
+            },
+          ],
+        },
+        {
+          key: 'shelves',
+          label: 'Shelves',
+          operators: [
+            {
+              key: 'any',
+              label: 'has any of',
+              value: {type: 'string_list', searchSource: seriesSource},
+              isValueOnlyMatchAllowed: true,
+            },
+          ],
+        },
+        {
+          key: 'mood',
+          label: 'Mood',
+          operators: [
+            {
+              key: 'any',
+              label: 'is any of',
+              value: {
+                type: 'enum_list',
+                values: genres.map(label => ({value: label, label})),
+              },
+              isValueOnlyMatchAllowed: true,
+            },
+          ],
+        },
+      ],
+    };
+    setup({config});
+    typeQuery('fic');
+    expect(await settledNames("More Shelves matching 'fic'")).toEqual([
+      '"fic"',
+      'Mood is any of Fiction',
+      'Mood is any of Fictional Worlds',
+      'Mood is any of Fichte',
+      "More Mood matching 'fic'",
+      'Series is Fiction',
+      'Series is Fictional Worlds',
+      'Series is Fichte',
+      "More Series matching 'fic'",
+      'Shelves has any of Fiction',
+      'Shelves has any of Fictional Worlds',
+      'Shelves has any of Fichte',
+      "More Shelves matching 'fic'",
+    ]);
+    expect(seriesSearch).toHaveBeenCalledTimes(1);
+
+    // An enum_list value lists in full.
+    tapRow("More Mood matching 'fic'");
+    expect(sheet()).toHaveAttribute('aria-label', 'Mood is any of');
+    for (const label of genres) {
+      expect(within(sheet()).getByRole('checkbox', {name: label})).toBeTruthy();
+    }
+    fireEvent.click(within(sheet()).getByRole('button', {name: 'Cancel'}));
+    settleSheets();
+
+    // A string search source's typeahead holds the text and searches it.
+    fireEvent.change(search(), {target: {value: 'fic'}});
+    await settledNames("More Series matching 'fic'");
+    tapRow("More Series matching 'fic'");
+    expect(sheet()).toHaveAttribute('aria-label', 'Series is');
+    const typeahead = within(sheet()).getByRole('combobox');
+    expect(typeahead).toHaveValue('fic');
+    seriesSearch.mockClear();
+    typeahead.focus();
+    await waitFor(() =>
+      expect(seriesSearch).toHaveBeenCalledWith('fic', expect.anything()),
+    );
+    fireEvent.click(within(sheet()).getByRole('button', {name: 'Cancel'}));
+    settleSheets();
+
+    // A string_list value's Tokenizer sheet opens on the text.
+    fireEvent.change(search(), {target: {value: 'fic'}});
+    await settledNames("More Shelves matching 'fic'");
+    tapRow("More Shelves matching 'fic'");
+    expect(sheet()).toHaveAttribute('aria-label', 'Shelves has any of');
+    fireEvent.click(within(sheet()).getByRole('button', {name: /^Shelves/}));
+    await waitFor(() =>
+      expect(within(sheet()).getByLabelText('Search Shelves')).toHaveValue(
+        'fic',
+      ),
+    );
+  });
+
+  it('lists no value row without a content-search field', () => {
+    setup({
+      config: {...valueOnlyConfig, contentSearchFieldKey: undefined},
+    });
+    openSheet();
+    expect(within(sheet()).queryByRole('searchbox')).toBeNull();
+    expect(within(sheet()).getByRole('button', {name: 'Genre'})).toBeTruthy();
+  });
+});
 
 describe('PowerSearch sheet value types (FR17)', () => {
   function setupValues(
@@ -5006,10 +6122,11 @@ describe('PowerSearch sheet value text', () => {
     ).toBeTruthy();
   });
 
-  it("resolves the sheet's date-range and nested summaries through the catalog with the popover token's words", () => {
-    // The row's value resolves "date range" and "{n} filters" through
-    // `@astryx.powersearch.valueEditor.*` (ICU plural) so a locale can
-    // translate them, while in English they stay the popover token's words.
+  it("reads the sheet's date-range days and nested summary with the popover token's words", () => {
+    // The row reads a date range as its days, as the token does, and resolves
+    // "{n} filters" through `@astryx.powersearch.valueEditor.*` (ICU plural)
+    // so a locale can translate it, while in English it stays the popover
+    // token's words.
     // (A list collapses to "{n} items" only under the token's width budget;
     // the untruncated row lists it in full.)
     const nestedConfig: PowerSearchConfig = {
@@ -5054,7 +6171,8 @@ describe('PowerSearch sheet value text', () => {
     openSheet();
     expect(
       within(sheet()).getByRole('button', {
-        name: 'Window is between date range',
+        // A date range's text has a thin space around its dash.
+        name: /^Window is between Jan 1\s–\s2, 1970$/,
       }),
     ).toBeTruthy();
     // A nested filter's row (a button with a trailing remove action, FR12)
@@ -5086,8 +6204,8 @@ describe('PowerSearch sheet value text', () => {
         );
       }
       render(<Harness />);
-      // The trigger shows the popover token as it is: the stored key.
-      expect(within(field()).getByText('3d_ago')).toBeTruthy();
+      // The trigger's token reads the value as the choice row does.
+      expect(within(field()).getByText('3 days ago')).toBeTruthy();
       openSheet();
       const row = within(sheet()).getByRole('button', {
         name: 'Age is newer than 3 days ago',
@@ -5206,7 +6324,7 @@ describe('PowerSearch sheet value text', () => {
     },
   );
 
-  it("reads a number with the locale's digits and decimal mark where they differ from the token's, differing only in notation (FR12)", () => {
+  it("reads a number with the locale's digits and decimal mark, unrounded, on the row and the trigger's token (FR12)", () => {
     render(
       <InternationalizationProvider locale="de">
         <PowerSearch
@@ -5246,9 +6364,9 @@ describe('PowerSearch sheet value text', () => {
         name: 'Cost > 0,000000000000000000001',
       }),
     ).toBeTruthy();
-    // The token keeps its own text.
-    expect(within(field()).getByText('1e-7')).toBeTruthy();
-    expect(within(field()).getByText('0')).toBeTruthy();
+    // The trigger's tokens read the same numbers.
+    expect(within(field()).getByText('0,0000001')).toBeTruthy();
+    expect(within(field()).getByText('-0')).toBeTruthy();
   });
 
   it('formats a list and a number on the Filters row and in Removed in the provider locale (INV1a, INV8)', async () => {
@@ -5284,7 +6402,7 @@ describe('PowerSearch sheet value text', () => {
       render(<Harness />);
       openSheet();
       // German list separators and digit grouping, not a literal ", " and
-      // `String()`; the popover token keeps its own literals (known gap).
+      // `String()`, on the row and on the trigger's token.
       const list = within(sheet()).getByRole('button', {
         name: 'ID is any of a, b und c',
       });
@@ -5295,13 +6413,13 @@ describe('PowerSearch sheet value text', () => {
           name: 'Lines is greater than 1234567',
         }),
       ).toBeTruthy();
-      expect(within(field()).getByText('a, b, c')).toBeTruthy();
+      expect(within(field()).getByText('a, b und c')).toBeTruthy();
       expect(within(field()).getByText('1234567')).toBeTruthy();
       // A float: the locale's decimal mark, no rounding.
       expect(
         within(sheet()).getByRole('button', {name: 'Cost > 2,3456'}),
       ).toBeTruthy();
-      expect(within(field()).getByText('2.3456')).toBeTruthy();
+      expect(within(field()).getByText('2,3456')).toBeTruthy();
       fireEvent.click(
         within(list.closest('li')!).getByRole('button', {
           name: 'Remove ID filter',
@@ -5346,8 +6464,8 @@ describe('PowerSearch sheet value text', () => {
       expect(
         within(sheet()).getByRole('button', {name: `ID is any of ${text}`}),
       ).toBeTruthy();
-      // The token keeps its literal join (known gap).
-      expect(within(field()).getByText('Bug, Feature, Docs')).toBeTruthy();
+      // The trigger's token joins the list the same way.
+      expect(within(field()).getByText(text)).toBeTruthy();
     },
   );
 
@@ -5371,8 +6489,12 @@ describe('PowerSearch sheet value text', () => {
         },
       },
     ];
-    const popover = popoverTokenValues(filters);
-    expect(popover).toEqual(['a, b', '7', 'date range']);
+    // The rows below read with their spaces collapsed; a date range's text
+    // has a thin space around its dash.
+    const popover = popoverTokenValues(filters).map(text =>
+      text.replace(/\s+/g, ' '),
+    );
+    expect(popover).toEqual(['a, b', '7', 'Jan 1 – 2, 1970']);
     setup({config: valueTypesConfig, filters});
     openSheet();
     const rows = within(sheet()).getAllByRole('button', {
@@ -5437,7 +6559,7 @@ describe('powerSearchSheetUtils', () => {
       'group',
       'labels',
     ]);
-    const results = result.current.search('status is clo');
+    const results = result.current.search('status is clo') as PowerSearchItem[];
     expect(results[0]).toMatchObject({
       label: '"status is clo"',
       auxiliaryData: {fieldKey: 'author', operatorKey: 'is'},
@@ -5450,7 +6572,9 @@ describe('powerSearchSheetUtils', () => {
         filterValue: {type: 'enum', value: 'closed'},
       },
     });
-    expect(result.current.search('Group')[0]).toMatchObject({
+    expect(
+      (result.current.search('Group') as PowerSearchItem[])[0],
+    ).toMatchObject({
       auxiliaryData: {fieldKey: 'group'},
     });
   });

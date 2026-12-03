@@ -132,3 +132,14 @@ export {measureLogicalScrollAxis} from '../hooks/scrollGeometry';
 // Motion, so the list shows on every frame.
 export {playReducedMotionCrossFade} from '../motion/reducedMotionCrossFade';
 export type {ReducedMotionCrossFade} from '../motion/reducedMotionCrossFade';
+
+// Lab's Comments carries focus to the control that replaces a pressed one,
+// Mark as resolved and Reopen, with the same focus hand-off as Core.
+export {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
+
+// A Lab group shares Core's group press tracking and the group-item mark.
+export {
+  useGroupPressTracking,
+  GROUP_PRESS_POINTERS,
+} from '../hooks/useGroupPressTracking';
+export {pressGroupItemProps} from '../privateAttributes/pressGroupItem.stylex';

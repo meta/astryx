@@ -5,6 +5,7 @@
 /**
  * @file NativeDateSegment.tsx
  * @input Uses React, Icon, nativeDateSegments, and DateTimeInput's date state
+ *   and native date rejection
  * @output Exports NativeDateSegment — the OS-picker date half of DateTimeInput
  * @position Internal DateTimeInput surface selected by `nativePicker`
  *
@@ -30,10 +31,12 @@ import type {
   FieldPartStyleProps,
 } from '../Field/fieldParts';
 import {hasEditableDateSegments} from '../DateInput/nativeDateSegments';
+import type {NativeDateRejection} from '../DateInput/useTypedDate';
 import {useMediaQuery} from '../hooks/useMediaQuery';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {Icon} from '../Icon';
 import {useLocale} from '../i18n';
+import {getLocaleDirection} from '../i18n/getLocaleDirection';
 import {VisuallyHidden} from '../VisuallyHidden';
 import {
   focusOutlineStyles,
@@ -45,6 +48,7 @@ import {
   type ISODateString,
 } from '../utils';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
+import {localeTextStyles} from '../utils/textDirection';
 import type {InputStatusType} from '../Field';
 import {nativePickerSegmentStyles as styles} from './nativePickerSegmentStyles';
 import {
@@ -71,7 +75,13 @@ export type NativeDateSegmentProps = {
   isFocusableDisabled: boolean;
   isEffectivelyRequired: boolean;
   isBusy: boolean;
+  /** The field's status type, which a shown rejection makes `error`. */
   statusType?: InputStatusType;
+  /**
+   * The rejection of a refused date. DateTimeInput shows its status as the
+   * field status.
+   */
+  rejection: NativeDateRejection;
   ariaDescribedBy?: string;
   /**
    * The caller's base props (data-*, aria-*, DOM handlers, …) for the native
@@ -99,21 +109,23 @@ export function NativeDateSegment({
   isEffectivelyRequired,
   isBusy,
   statusType,
+  rejection,
   ariaDescribedBy,
   controlProps,
 }: NativeDateSegmentProps) {
   const {
     onFocus: onFocusProp,
     onBlur: onBlurProp,
+    onKeyDown: onKeyDownProp,
     ...inputProps
   } = controlProps ?? {};
   const t = useComponentTranslator();
   const locale = useLocale();
+  const textDirection = getLocaleDirection(locale);
   const isTouchPointer = useMediaQuery('(pointer: coarse)');
   const internalInputRef = useRef<HTMLInputElement | null>(null);
   const mergedInputRef = useMergedRefs(inputRef, internalInputRef);
 
-  const [rejectedValue, setRejectedValue] = useState<string | null>(null);
   const [isFocused, setIsFocused] = useState(false);
   const [isSegmentEditable, setIsSegmentEditable] = useState(false);
   const valueAtFocusRef = useRef<string | null>(null);
@@ -134,13 +146,10 @@ export function NativeDateSegment({
     if (!isFocused) {
       setCommitEpoch(epoch => epoch + 1);
     }
-    if (rejectedValue !== null) {
-      setRejectedValue(null);
-    }
   }
 
   const nativeValue = value && ISO_DATE.test(value) ? value : '';
-  const isInputValid = rejectedValue === null;
+  const isInputValid = rejection.message == null;
   const overlayText = nativeValue
     ? formatSharedDate(plainDateFromISO(nativeValue), 'date_long', locale)
     : placeholder;
@@ -162,7 +171,7 @@ export function NativeDateSegment({
 
       if (!newValue) {
         lastCommitRef.current = {text: newValue, epoch: commitEpoch};
-        setRejectedValue(null);
+        rejection.clear();
         if (value !== undefined) {
           onChange(undefined);
         }
@@ -174,11 +183,11 @@ export function NativeDateSegment({
         return;
       }
       if (isDateDisabled(parsed)) {
-        setRejectedValue(newValue);
+        rejection.refuse(parsed);
         return;
       }
 
-      setRejectedValue(null);
+      rejection.clear();
       lastCommitRef.current = {text: newValue, epoch: commitEpoch};
       const parsedISO = plainDateToISO(parsed);
       if (parsedISO !== value) {
@@ -191,6 +200,7 @@ export function NativeDateSegment({
       isEffectivelyDisabled,
       locale,
       onChange,
+      rejection,
       value,
     ],
   );
@@ -249,20 +259,30 @@ export function NativeDateSegment({
     const valueChangedWhileFocused =
       valueAtFocusRef.current !== null &&
       valueAtFocusRef.current !== nativeValue;
-    const wasRejected = rejectedValue !== null;
     valueAtFocusRef.current = null;
     setIsFocused(false);
-    setRejectedValue(null);
     if (
       !valueChangedWhileFocused &&
-      !wasRejected &&
+      !rejection.isRefused &&
       domValue !== undefined &&
       domValue !== nativeValue
     ) {
       commitValue(domValue);
     }
     lastCommitRef.current = null;
-  }, [commitValue, nativeValue, rejectedValue]);
+    // The sync effect restores the committed date once focus leaves. The
+    // rejection stays shown, so the restore is never silent.
+    rejection.commit();
+  }, [commitValue, nativeValue, rejection]);
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === 'Enter') {
+        rejection.commit();
+      }
+    },
+    [rejection],
+  );
 
   const openPicker = useCallback(() => {
     if (isEffectivelyDisabled) {
@@ -314,6 +334,7 @@ export function NativeDateSegment({
           onChange={handleChange}
           onFocus={chainEventHandlers(handleFocus, onFocusProp)}
           onBlur={chainEventHandlers(handleBlur, onBlurProp)}
+          onKeyDown={chainEventHandlers(handleKeyDown, onKeyDownProp)}
           min={min}
           max={max}
           disabled={isEffectivelyDisabled && !isFocusableDisabled}
@@ -327,8 +348,10 @@ export function NativeDateSegment({
             statusType === 'error' || !isInputValid ? 'true' : undefined
           }
           aria-busy={isBusy || undefined}
+          dir={inputProps.dir ?? textDirection}
           {...stylex.props(
             styles.input,
+            localeTextStyles.pageAlign,
             showsOverlay && styles.inputTextHidden,
             isEffectivelyDisabled && styles.inputDisabled,
             !isInputValid && styles.inputInvalid,
@@ -337,8 +360,10 @@ export function NativeDateSegment({
         {showsOverlay && (
           <span
             aria-hidden="true"
+            dir={textDirection}
             {...stylex.props(
               styles.overlay,
+              localeTextStyles.pageAlign,
               nativeValue ? styles.overlayValue : styles.overlayPlaceholder,
               isEffectivelyDisabled && styles.inputDisabled,
               !isInputValid && !!nativeValue && styles.inputInvalid,
@@ -347,8 +372,12 @@ export function NativeDateSegment({
           </span>
         )}
       </span>
+      {/*
+          Announces the rejection message that the field status does not
+          announce. The field status announces the rest.
+        */}
       <VisuallyHidden as="div" role="alert" aria-live="assertive">
-        {!isInputValid ? t('@astryx.dateInput.invalidDate') : ''}
+        {rejection.alertMessage}
       </VisuallyHidden>
     </>
   );

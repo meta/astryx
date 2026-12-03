@@ -26,6 +26,7 @@ import {
   PowerSearchValueEditor,
   type PowerSearchValueEditorProps,
 } from './PowerSearchValueEditor';
+import {OpeningQueryContext} from '../Typeahead/OpeningQueryContext';
 import {resolveOperatorLabel} from './resolveOperatorLabel';
 import type {InternalConfig} from './useInternalConfig';
 import type {
@@ -40,6 +41,7 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/PowerSearch/PowerSearchEditPopover.generated';
+import type {ThemeDataAttributes} from '../utils/themeProps';
 
 registerEnglishFallback(english);
 
@@ -92,6 +94,7 @@ const styles = stylex.create({
   // Nested editor styles
   nestedRootLabel: {
     fontSize: typeScaleVars['--text-label-size'],
+    lineHeight: typeScaleVars['--text-label-leading'],
   },
   nestedFieldSelector: {
     flexShrink: 0,
@@ -130,6 +133,13 @@ export interface PowerSearchEditPopoverProps {
   timezoneID?: string;
   /** Whether the filter is read-only. */
   isReadOnly?: boolean;
+  /** Caller `data-*` attributes for the editor's root element. */
+  dataAttributes?: ThemeDataAttributes;
+  /**
+   * The text a value-only "More" row carries: the opening query of the value
+   * editor while the field and operator stay the ones it opened with.
+   */
+  openingQuery?: string;
 }
 
 // =============================================================================
@@ -714,6 +724,8 @@ export function PowerSearchEditPopover({
   maxMenuItems,
   timezoneID,
   isReadOnly = false,
+  dataAttributes,
+  openingQuery,
 }: PowerSearchEditPopoverProps) {
   const t = useComponentTranslator();
   const saveButtonLabel =
@@ -724,6 +736,11 @@ export function PowerSearchEditPopover({
   const currentOperator = partialFilter.operator
     ? config.getOperator(partialFilter.field, partialFilter.operator)
     : undefined;
+  const valueEditorOpening =
+    partialFilter.field === initialFilter.field &&
+    partialFilter.operator === initialFilter.operator
+      ? (openingQuery ?? null)
+      : null;
 
   // Build field options for the selector
   const fieldOptions = useMemo(
@@ -876,7 +893,10 @@ export function PowerSearchEditPopover({
   // Nested filter editing
   if (isNestedType) {
     return (
-      <div {...stylex.props(styles.container)} onKeyDown={handleKeyDown}>
+      <div
+        {...dataAttributes}
+        {...stylex.props(styles.container)}
+        onKeyDown={handleKeyDown}>
         <div {...stylex.props(styles.content)}>
           <VStack gap={2}>
             <HStack gap={2}>
@@ -938,7 +958,10 @@ export function PowerSearchEditPopover({
   }
 
   return (
-    <div {...stylex.props(styles.container)} onKeyDown={handleKeyDown}>
+    <div
+      {...dataAttributes}
+      {...stylex.props(styles.container)}
+      onKeyDown={handleKeyDown}>
       <div {...stylex.props(styles.content)}>
         <HStack
           gap={2}
@@ -968,18 +991,20 @@ export function PowerSearchEditPopover({
             </div>
           )}
           {operatorValue && !isEmptyType && (
-            <ValueEditorCell
-              key={valueEditorKey(partialFilter)}
-              isFullWidth={hasDateTimeValue}
-              operatorValue={operatorValue}
-              filterValue={partialFilter.value}
-              onChange={handleValueChange}
-              onEnter={handleSave}
-              config={config}
-              maxMenuItems={maxMenuItems}
-              timezoneID={timezoneID}
-              isDisabled={isReadOnly}
-            />
+            <OpeningQueryContext value={valueEditorOpening}>
+              <ValueEditorCell
+                key={valueEditorKey(partialFilter)}
+                isFullWidth={hasDateTimeValue}
+                operatorValue={operatorValue}
+                filterValue={partialFilter.value}
+                onChange={handleValueChange}
+                onEnter={handleSave}
+                config={config}
+                maxMenuItems={maxMenuItems}
+                timezoneID={timezoneID}
+                isDisabled={isReadOnly}
+              />
+            </OpeningQueryContext>
           )}
         </HStack>
       </div>
