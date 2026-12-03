@@ -29,12 +29,12 @@ export interface SelectableCardInput {
 
 /**
  * Without a provider, a card with a `value` has no group. Membership stops at
- * a layer boundary, so a card in a layer opened from a member is not a member.
+ * a layer boundary: a card in a layer opened inside the group is not a member.
  */
 export const SelectableCardInputContext =
   createLayerScopedContext<SelectableCardInput | null>(
     'SelectableCardInputContext',
-    1,
+    2,
     null,
   );
 SelectableCardInputContext.displayName = 'SelectableCardInputContext';
