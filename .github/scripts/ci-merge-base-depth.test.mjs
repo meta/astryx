@@ -2,11 +2,15 @@
 
 /**
  * build-storybook finds the pull request's merge base once, deep enough for a
- * branch far behind main, and fails by name when it cannot; the API change
- * report reads that same merge base instead of searching again.
+ * branch far behind main, else from GitHub's compare; how far a branch is
+ * behind never fails the job. Without a merge base the size and API
+ * comparisons are skipped by name. The API change report reads that same
+ * merge base instead of searching again.
  */
 
+import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
@@ -30,10 +34,103 @@ describe("build-storybook's merge base", () => {
     );
   });
 
-  it('fails the job by name when it is not within reach', () => {
-    expect(find.run).toMatch(/::error::Merge base not within 1000 commits/);
-    expect(find.run).toMatch(/exit 1/);
-    expect(find['continue-on-error']).toBeUndefined();
+  it('never fails the job because the branch is far behind', () => {
+    expect(find.run).not.toContain('::error::');
+    expect(find.run).not.toMatch(/exit 1/);
+  });
+
+  describe('when the step runs', () => {
+    // Runs the step's own script in a scratch folder with a fake merge-base.sh, curl and git.
+    function runStep({localSha = '', compare = null, fetchOk = true}) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'merge-base-step-'));
+      const bin = path.join(dir, 'bin');
+      fs.mkdirSync(path.join(dir, '.github/scripts'), {recursive: true});
+      fs.mkdirSync(bin);
+      const script = (file, body) => {
+        fs.writeFileSync(file, `#!/bin/bash\n${body}\n`);
+        fs.chmodSync(file, 0o755);
+      };
+      script(
+        path.join(dir, '.github/scripts/merge-base.sh'),
+        localSha ? `echo ${localSha}` : 'exit 0',
+      );
+      script(
+        path.join(bin, 'curl'),
+        `echo curl >> "${dir}/calls"; ${compare === null ? 'exit 22' : `printf '%s' '${JSON.stringify(compare)}'`}`,
+      );
+      script(
+        path.join(bin, 'git'),
+        `echo "git $*" >> "${dir}/calls"; exit ${fetchOk ? 0 : 1}`,
+      );
+      const output = path.join(dir, 'output');
+      const summary = path.join(dir, 'summary');
+      fs.writeFileSync(output, '');
+      fs.writeFileSync(summary, '');
+      const result = spawnSync(
+        'bash',
+        ['-e', '-o', 'pipefail', '-c', find.run],
+        {
+          cwd: dir,
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            PATH: `${bin}:${process.env.PATH}`,
+            BASE_REF: 'main',
+            HEAD_SHA: 'h'.repeat(40),
+            GH_TOKEN: 'token',
+            REPO: 'owner/repo',
+            GITHUB_OUTPUT: output,
+            GITHUB_STEP_SUMMARY: summary,
+          },
+        },
+      );
+      const read = file =>
+        fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+      const run = {
+        status: result.status,
+        stdout: result.stdout,
+        output: read(output),
+        summary: read(summary),
+        calls: read(path.join(dir, 'calls')),
+      };
+      fs.rmSync(dir, {recursive: true, force: true});
+      return run;
+    }
+
+    it('uses the merge base the deepened history finds, without asking GitHub', () => {
+      const run = runStep({localSha: 'a'.repeat(40)});
+      expect(run.status).toBe(0);
+      expect(run.output).toBe(`sha=${'a'.repeat(40)}\n`);
+      expect(run.calls).not.toContain('curl');
+    });
+
+    it("beyond the fetched history, fetches the merge base GitHub's compare names", () => {
+      const run = runStep({
+        compare: {merge_base_commit: {sha: 'b'.repeat(40)}},
+      });
+      expect(run.status).toBe(0);
+      expect(run.output).toBe(`sha=${'b'.repeat(40)}\n`);
+      expect(run.calls).toContain(
+        `git fetch -q --depth=1 origin ${'b'.repeat(40)}`,
+      );
+      expect(run.stdout).toContain('::notice title=Merge base::');
+    });
+
+    it('without any merge base, passes, skips the comparisons and says so in a notice and the job summary', () => {
+      for (const options of [
+        {compare: null},
+        {compare: {merge_base_commit: {sha: 'c'.repeat(40)}}, fetchOk: false},
+      ]) {
+        const run = runStep(options);
+        expect(run.status).toBe(0);
+        expect(run.output).toBe('');
+        expect(run.stdout).toContain('::notice title=No merge base::');
+        expect(run.stdout).toContain('skipping the size and API comparisons');
+        expect(run.summary).toContain(
+          'Size and API comparisons skipped: no merge base with main',
+        );
+      }
+    });
   });
 
   it('is the one the API change report compares with', () => {
@@ -67,9 +164,8 @@ describe("build-storybook's merge base", () => {
       expect(report.run).toContain('[ -n "$BASE_SHA" ] || exit 0');
     });
 
-    it('leaves every other pull request failing by name without a merge base', () => {
+    it('leaves every other pull request searching for its merge base', () => {
       expect(find.if).toContain("github.event_name == 'pull_request'");
-      expect(find.run).toContain('::error::Merge base not within 1000 commits');
     });
   });
 });
