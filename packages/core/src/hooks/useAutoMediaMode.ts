@@ -20,13 +20,12 @@
 // A dark page already resolves those tokens to the media context's values,
 // so a chromatic but legible surface loses nothing.
 
-import {use, useRef, useState} from 'react';
+import {useRef, useState} from 'react';
 import type {RefObject} from 'react';
 import type {RGBA} from '../utils/color';
 import {parseColor, formatColor} from '../utils/color';
 import {compositeOver} from '../theme/contrast';
-import {ThemeContext, useRootScheme} from '../theme/useTheme';
-import {useMediaQuery} from './useMediaQuery';
+import {useTheme} from '../theme/useTheme';
 import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 import {
   pickMediaMode,
@@ -141,19 +140,9 @@ function useMeasuredMediaMode(
   pick: MediaSidePicker,
 ): DetectedMediaMode | null {
   const [detected, setDetected] = useState<DetectedMediaMode | null>(null);
-  // The nearest Theme's value is a stable reference unless its theme or mode
-  // changes. Under a `system` Theme the value stays the same when the reader
-  // switches scheme, or a host changes the root's `color-scheme`, so both are
-  // part of the key, and their change renders this hook again.
-  const themeContext = use(ThemeContext);
-  const prefersDark = useMediaQuery('(prefers-color-scheme: dark)');
-  const rootScheme = useRootScheme(true);
-  const lastRef = useRef<{
-    background: string;
-    theme: unknown;
-    prefersDark: boolean;
-    rootScheme: 'light' | 'dark' | null;
-  } | null>(null);
+  // `tokens` is a stable reference unless the theme or color mode changes.
+  const {tokens} = useTheme();
+  const lastRef = useRef<{background: string; tokens: unknown} | null>(null);
 
   // Syncs the media mode with the painted color behind the element.
   // No dependency array. A surface color is a painted value, and it changes
@@ -179,18 +168,11 @@ function useMeasuredMediaMode(
     if (
       last !== null &&
       last.background === backgroundKey &&
-      last.theme === themeContext &&
-      last.prefersDark === prefersDark &&
-      last.rootScheme === rootScheme
+      last.tokens === tokens
     ) {
       return;
     }
-    lastRef.current = {
-      background: backgroundKey,
-      theme: themeContext,
-      prefersDark,
-      rootScheme,
-    };
+    lastRef.current = {background: backgroundKey, tokens};
 
     const [ambient, onDark, onLight] = resolvePaintedColors(surface, [
       '--color-text-primary',

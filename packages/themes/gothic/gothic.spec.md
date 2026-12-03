@@ -97,9 +97,6 @@ clears normal-text AA without an off-palette value.
 On a light media surface, accent text and accent icons use the surface's
 accent, `--color-on-light` (`neutral.dark[10]`, `#101314`), at 18.7:1 against a
 white surface. On a dark media surface they keep `neutral.dark[95]`.
-On a light media surface, secondary text uses `neutral.dark[50]`, at 5.04:1
-against Gothic's tooltip surface; Gothic's own secondary text is a light color
-that reads 2.32:1 there.
 
 ## Build and artifact contract
 

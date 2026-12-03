@@ -531,13 +531,10 @@ export const gothicTheme = defineTheme({
       '--color-icon-accent': 'var(--color-accent)',
     },
   },
-  // Gothic's secondary text is a light color, which reads 2.32:1 on its light
-  // tooltip surface. A light media surface takes neutral.dark[50] (5.04:1).
   onLight: {
     tokens: {
       '--color-text-accent': 'var(--color-accent)',
       '--color-icon-accent': 'var(--color-accent)',
-      '--color-text-secondary': neutral.dark[50],
     },
   },
 

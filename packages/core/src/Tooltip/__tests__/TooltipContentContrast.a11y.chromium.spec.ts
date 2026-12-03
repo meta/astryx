@@ -10,7 +10,8 @@
  * @output Chromium proof that text in a tooltip meets WCAG AA (4.5:1) and an
  *   icon meets 3:1 against the tooltip's painted surface, and that bare text
  *   keeps the `tooltip` surface's own color
- * @position Content colors come from the media context around the content.
+ * @position Content colors come from the theme's text roles for the inverted
+ *   surface.
  *   Only a real engine resolves the theme tokens and the painted surface, so
  *   the measure runs in a browser.
  *
