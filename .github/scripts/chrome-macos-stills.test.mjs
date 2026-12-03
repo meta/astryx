@@ -324,7 +324,7 @@ describe('parseCells', () => {
     expect(() =>
       parseCells(JSON.stringify([{story: 'core/button', viewport: '400x400'}])),
     ).toThrow(
-      /only in hyphens before "--".*an exact ID wins, and an ID that matches more than one story fails/,
+      /only in hyphens before the first "--".*an exact ID wins, and an ID that matches more than one story fails/,
     );
     expect(() =>
       parseCells(
