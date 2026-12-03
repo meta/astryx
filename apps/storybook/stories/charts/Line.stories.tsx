@@ -16,6 +16,12 @@ import {
   subscriberGrowthData,
 } from './_data';
 
+/**
+ * `line()` connects the values of a series in data row order, so sort the rows
+ * by x first when the order matters. This page shows one series, dots on each
+ * point, several series, curve options and missing values. Use a line for a
+ * trend over ordered x values, such as time.
+ */
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/Line',
   component: Chart,

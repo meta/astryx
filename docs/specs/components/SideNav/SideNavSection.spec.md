@@ -15,6 +15,7 @@ verified_by:
     packages/core/src/SideNav/SideNav.test.tsx,
     apps/storybook/stories/SideNav.stories.tsx,
     apps/storybook/rtl-audit/targets.json,
+    packages/core/src/SideNav/__tests__/SideNavSectionHiddenEndContent.a11y.chromium.spec.ts,
   ]
 modules: []
 families: []
@@ -32,11 +33,11 @@ system_specs: []
 | Area                    | Contract                                                                                                                                                                |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Public contract         | `SideNavSection` with `title`, `subtitle`, `endContent`, `isHeaderHidden`, and `children`; target `side-nav-section`.                                                   |
-| Behavior                | A labeled group of SideNav items. Its header is visible in an expanded rail and visually hidden, but still read, when `isHeaderHidden` is set or the rail is collapsed. |
+| Behavior                | A labeled group of SideNav items. When `isHeaderHidden` is set or the rail collapses, the header is visually hidden: its title is still read and its end content inert. |
 | End-user impact         | Screen-reader users hear each group's title in every rail state; sighted users see section titles only in the expanded rail.                                            |
 | Builder impact          | None.                                                                                                                                                                   |
-| Compatibility/readiness | Records shipped behavior; no public change. One implementation gap (see Current-state impact).                                                                          |
-| Review checks           | Reject a section without `role="group"` named by its title, or a hidden header removed from the accessibility tree.                                                     |
+| Compatibility/readiness | No public API change. A hidden header's end content is inert (FR3).                                                                                                     |
+| Review checks           | Reject a section without `role="group"` named by its title, a hidden title removed from the tree, or reachable hidden end content.                                      |
 | Governing rules         | `architecture:public-component-api` INV5–INV6; `architecture:component-theming-surface`.                                                                                |
 
 This table is a review projection; the body below is authoritative.
@@ -58,11 +59,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Current-state impact
 
-- **A hidden header keeps its end content focusable.** When the header is
-  visually hidden (`isHeaderHidden` or a collapsed rail), a control placed in
-  `endContent` stays in the tab order while it is clipped out of sight, so
-  keyboard users land on a control they cannot see. WCAG 2.4.7 requires visible
-  focus. OQ1 asks whether a hidden header renders `endContent`.
+None.
 
 ## Ownership boundary
 
@@ -82,12 +79,12 @@ No component-local concept beyond the consumer props.
 
 ## Behavioral and layout contract
 
-| ID  | Invariant                                                                                                                                                                                                                     | Basis                    |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| FR1 | The root is a `div` with `role="group"` and `aria-labelledby` pointing at the title. It carries `side-nav-section`, the forwarded `ref`, `data-testid`, and other DOM props; the role and label cannot be overridden by them. | Current source and tests |
-| FR2 | The header shows the title, an optional subtitle, and `endContent` at the inline end, followed by the items.                                                                                                                  | Current source and tests |
-| FR3 | When `isHeaderHidden` is true or the rail is collapsed, the header is visually hidden but stays in the accessibility tree, so the group keeps its name.                                                                       | Current source and tests |
-| FR4 | `className`, `style`, and `xstyle` merge onto the root after component styles.                                                                                                                                                | Current source and tests |
+| ID  | Invariant                                                                                                                                                                                                                                                                              | Basis                    |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| FR1 | The root is a `div` with `role="group"` and `aria-labelledby` pointing at the title. It carries `side-nav-section`, the forwarded `ref`, `data-testid`, and other DOM props; the role and label cannot be overridden by them.                                                          | Current source and tests |
+| FR2 | The header shows the title, an optional subtitle, and `endContent` at the inline end, followed by the items.                                                                                                                                                                           | Current source and tests |
+| FR3 | When `isHeaderHidden` is true or the rail is collapsed, the header is visually hidden but stays in the accessibility tree, so the group keeps its name. Its `endContent` still renders but is inert: Tab never reaches it and the accessibility tree does not contain it (WCAG 2.4.7). | Current source and tests |
+| FR4 | `className`, `style`, and `xstyle` merge onto the root after component styles.                                                                                                                                                                                                         | Current source and tests |
 
 ### Allowed variation
 
@@ -128,11 +125,11 @@ map is recorded.
 
 ## Verification map
 
-| Contract      | Verification                                                                                               | Representative states                      | Mutation or failure expectation                                      | Audit section                        |
-| ------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------- | ------------------------------------ |
-| FR1, FR2, FR4 | `SideNav.test.tsx` SideNavSection suite                                                                    | Title, subtitle, end content, props        | A lost role, name, or forwarded prop fails.                          | `audit:SideNavSection/accessibility` |
-| FR3           | `SideNav.test.tsx` hidden section header test                                                              | Header hidden                              | A header removed from the tree fails.                                | `audit:SideNavSection/accessibility` |
-| RTL relation  | RTL audit curated D2 target (`apps/storybook/rtl-audit/targets.json`) on `SideNav / Section / End content` | Section title and end content; LTR and RTL | A title that is not at the inline start of the end content fails D2. | `audit:SideNavSection/i18n-rtl`      |
+| Contract      | Verification                                                                                                                             | Representative states                             | Mutation or failure expectation                                                                     | Audit section                        |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| FR1, FR2, FR4 | `SideNav.test.tsx` SideNavSection suite                                                                                                  | Title, subtitle, end content, props               | A lost role, name, or forwarded prop fails.                                                         | `audit:SideNavSection/accessibility` |
+| FR3           | `SideNav.test.tsx` hidden section header test and end-content-while-hidden suite; `SideNavSectionHiddenEndContent.a11y.chromium.spec.ts` | Header hidden; collapsed rail; end content action | A header removed from the tree, or hidden end content that Tab reaches or the tree contains, fails. | `audit:SideNavSection/accessibility` |
+| RTL relation  | RTL audit curated D2 target (`apps/storybook/rtl-audit/targets.json`) on `SideNav / Section / End content`                               | Section title and end content; LTR and RTL        | A title that is not at the inline start of the end content fails D2.                                | `audit:SideNavSection/i18n-rtl`      |
 
 Read from source, with no focused test yet: the forwarded `ref`, the
 `side-nav-section` target, and the role and label winning over caller props
@@ -146,8 +143,7 @@ No component-local decision is recorded.
 ## Open questions
 
 - **OQ1 — Does a hidden header render `endContent`?** (`human-api`) Today it
-  does, and a control there stays focusable while hidden (Current-state
-  impact).
+  does, inert while hidden (FR3).
 
 ## Content boundary
 
