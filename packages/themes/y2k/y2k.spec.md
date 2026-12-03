@@ -205,9 +205,9 @@ selection manifest.
 
 - **OQ1 — Shared non-text contrast applicability** (`human-design`): Which
   current design record owns the cross-theme suppression method and independent
-  cue rule? Y2K owns only the component/state matrix, measured pairings, and
-  theme mappings above; applying the method to other themes waits on a current
-  global authority.
+  cue rule? Resolved by `design:non-text-contrast`: its DR2 owns the suppression
+  method and its DR3 the independent cue rule, for every theme. Y2K owns only
+  the component/state matrix, measured pairings, and theme mappings above.
 
 ## Content boundary
 
