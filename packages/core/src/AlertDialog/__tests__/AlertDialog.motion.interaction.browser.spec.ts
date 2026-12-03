@@ -1338,6 +1338,48 @@ test.describe('under a finger', () => {
     );
     await expect(dialog).toBeHidden();
   });
+
+  test("with a spinner in the alert, a tap on Cancel once the entrance is drawn closes it while the page's timers run late (spec:AST-094 FR35)", async ({
+    page,
+  }) => {
+    const {driver, trigger, dialog} = await openPage(page);
+    const entrance = await themeTiming(page, ENTRANCE);
+    await installTimerGate(page);
+    await driver.tap(await centerOf(trigger));
+    await waitForAnimation(dialog);
+    // The page's timers and frame callbacks wait, as on a busy main thread,
+    // so the hold's own release waits too.
+    await freezeTimers(page);
+    // A spinner in the alert: an animation that never ends.
+    await dialog.evaluate(element => {
+      const spinner = element.ownerDocument.createElement('span');
+      element.append(spinner);
+      spinner.animate(
+        [{transform: 'rotate(0deg)'}, {transform: 'rotate(360deg)'}],
+        {duration: 1000, iterations: Infinity},
+      );
+    });
+    await page.waitForTimeout(entrance.ms + 200);
+    const cancel = dialog.getByRole('button', {name: 'Cancel'});
+    await cancel.evaluate(button => {
+      const counts = window as unknown as {cancelClicks: number};
+      counts.cancelClicks = 0;
+      button.addEventListener('click', () => {
+        counts.cancelClicks++;
+      });
+    });
+    await driver.tap(await centerOf(cancel));
+    // The tap reaches Cancel while the timers still wait.
+    await expect
+      .poll(async () =>
+        page.evaluate(
+          () => (window as unknown as {cancelClicks: number}).cancelClicks,
+        ),
+      )
+      .toBe(1);
+    await thawTimers(page);
+    await expect(dialog).toBeHidden();
+  });
 });
 
 /**

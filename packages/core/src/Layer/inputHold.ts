@@ -609,11 +609,11 @@ export function holdInput(
 
 /**
  * When the entrance on `layer` ends on screen: the latest end of the
- * animations on it and in it. An animator run ends where its curve ends, not
- * at the end of the held tail after it. Null while no animation runs. Null
- * also while an animation has no readable end: it has not started, it
- * repeats without end (a spinner in the menu), or it plays backward. Then
- * the hold waits for its own release.
+ * animations on it and in it that end on their own. A paused animation and
+ * one that never ends, such as a spinner in an alert, are not the entrance.
+ * An animator run ends where its curve ends, not at the end of the held tail
+ * after it. Null while no such animation runs. Null also while one has not
+ * started: then the hold waits for its own release.
  */
 function entranceEndOf(layer: Element): number | null {
   const animations =
@@ -622,6 +622,9 @@ function entranceEndOf(layer: Element): number | null {
       : [];
   let latest: number | null = null;
   for (const animation of animations) {
+    if (!endsOnItsOwn(animation)) {
+      continue;
+    }
     // An animation the browser has not started yet has not begun to enter.
     const end =
       animation.startTime == null
@@ -635,14 +638,35 @@ function entranceEndOf(layer: Element): number | null {
   return latest;
 }
 
-/** Where an animation's effect ends on its timeline, when it plays forward. */
+/**
+ * Whether an animation ends on its own. A paused or idle animation does not
+ * move, and neither does one at rate 0. One with an infinite end time repeats
+ * for good. A finished one counts: the hold reads its end in the frame where
+ * it ends.
+ */
+function endsOnItsOwn(animation: Animation): boolean {
+  if (
+    animation.playState === 'paused' ||
+    animation.playState === 'idle' ||
+    animation.playbackRate === 0
+  ) {
+    return false;
+  }
+  return animation.effect?.getComputedTiming().endTime !== Infinity;
+}
+
+/**
+ * Where an animation's effect ends on its timeline, at its playback rate:
+ * forward at the effect's end, backward at its start.
+ */
 function scheduledEndOf(animation: Animation): number | null {
   const start = animation.startTime;
   const end = animation.effect?.getComputedTiming().endTime;
-  if (start == null || end == null || animation.playbackRate !== 1) {
+  const rate = animation.playbackRate;
+  if (start == null || end == null || rate === 0) {
     return null;
   }
-  const at = Number(start) + Number(end);
+  const at = Number(start) + (rate > 0 ? Number(end) : 0) / rate;
   return Number.isFinite(at) ? at : null;
 }
 

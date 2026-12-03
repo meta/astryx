@@ -395,22 +395,31 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
 
   /**
    * Gives `layer` the running animations `entrances` lists. A case moves an
-   * entrance's end by setting its `endTime`.
+   * entrance's end by setting its `endTime`. An entry can name another play
+   * state or playback rate.
    */
   function entering(
     layer: Element,
-    entrances: {startTime: number | null; endTime: number}[],
+    entrances: {
+      startTime: number | null;
+      endTime: number;
+      playState?: AnimationPlayState;
+      playbackRate?: number;
+    }[],
   ) {
-    const animations = entrances.map(({startTime, endTime}) => {
-      const animation = {
-        startTime,
-        endTime,
-        playbackRate: 1,
-        ready: Promise.resolve(),
-        effect: {getComputedTiming: () => ({endTime: animation.endTime})},
-      };
-      return animation;
-    });
+    const animations = entrances.map(
+      ({startTime, endTime, playState = 'running', playbackRate = 1}) => {
+        const animation = {
+          startTime,
+          endTime,
+          playState,
+          playbackRate,
+          ready: Promise.resolve(),
+          effect: {getComputedTiming: () => ({endTime: animation.endTime})},
+        };
+        return animation;
+      },
+    );
     Object.defineProperty(layer, 'getAnimations', {
       configurable: true,
       value: () => animations,
@@ -603,7 +612,7 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
     expect(below.reached).toEqual([]);
   });
 
-  it('keeps a presenting hold at a press while an animation on the layer has no end it can read: its release decides (spec:AST-094 FR35)', () => {
+  it('keeps a presenting hold at a press while the only animation on the layer never ends: with no entrance to time, its release decides (spec:AST-094 FR35)', () => {
     clockAt(1000);
     const {layer} = mountLayer();
     entering(layer, [{startTime: 0, endTime: Infinity}]);
@@ -612,6 +621,68 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
     const after = pointer(below.button, 'pointerdown', 'touch', 1, 1, 400);
     expect(after.defaultPrevented).toBe(true);
     expect(below.reached).toEqual([]);
+  });
+
+  it('ends a presenting hold at a press after its entrance ends, though another animation in the layer never ends, as a spinner does (spec:AST-094 FR35)', () => {
+    clockAt(1000);
+    const {layer} = mountLayer();
+    entering(layer, [
+      {startTime: 0, endTime: 300},
+      {startTime: 0, endTime: Infinity},
+    ]);
+    hold(layer);
+    const below = recorder();
+    const during = pointer(below.button, 'pointerdown', 'touch', 1, 1, 200);
+    expect(during.defaultPrevented).toBe(true);
+    pointer(below.button, 'pointerup', 'touch', 1, 0, 210);
+    const after = pointer(below.button, 'pointerdown', 'touch', 2, 1, 400);
+    expect(after.defaultPrevented).toBe(false);
+    expect(below.reached).toContain('pointerdown');
+  });
+
+  it('ends a presenting hold at a press after its entrance ends, though a paused animation is in the layer (spec:AST-094 FR35)', () => {
+    clockAt(1000);
+    const {layer} = mountLayer();
+    entering(layer, [
+      {startTime: 0, endTime: 300},
+      {startTime: null, endTime: 900, playState: 'paused'},
+    ]);
+    hold(layer);
+    const below = recorder();
+    const after = pointer(below.button, 'pointerdown', 'touch', 1, 1, 400);
+    expect(after.defaultPrevented).toBe(false);
+    expect(below.reached).toContain('pointerdown');
+  });
+
+  it('reads the end of an entrance that plays at another rate from that rate: a press before it is held, and a press after it ends the hold (spec:AST-094 FR35)', () => {
+    clockAt(1000);
+    const {layer} = mountLayer();
+    // Its effect lasts 600 ms and plays at twice the speed, so it ends at 300.
+    entering(layer, [{startTime: 0, endTime: 600, playbackRate: 2}]);
+    hold(layer);
+    const below = recorder();
+    const during = pointer(below.button, 'pointerdown', 'touch', 1, 1, 250);
+    expect(during.defaultPrevented).toBe(true);
+    pointer(below.button, 'pointerup', 'touch', 1, 0, 260);
+    const after = pointer(below.button, 'pointerdown', 'touch', 2, 1, 400);
+    expect(after.defaultPrevented).toBe(false);
+    expect(below.reached).toContain('pointerdown');
+  });
+
+  it('reads the end of an entrance that plays backward where it reaches its start: a press before it is held, and a press after it ends the hold (spec:AST-094 FR35)', () => {
+    clockAt(1000);
+    const {layer} = mountLayer();
+    // Played backward from its end, it reaches its start at its start time,
+    // 300.
+    entering(layer, [{startTime: 300, endTime: 300, playbackRate: -1}]);
+    hold(layer);
+    const below = recorder();
+    const during = pointer(below.button, 'pointerdown', 'touch', 1, 1, 250);
+    expect(during.defaultPrevented).toBe(true);
+    pointer(below.button, 'pointerup', 'touch', 1, 0, 260);
+    const after = pointer(below.button, 'pointerdown', 'touch', 2, 1, 400);
+    expect(after.defaultPrevented).toBe(false);
+    expect(below.reached).toContain('pointerdown');
   });
 
   /** A button that records every event that reaches it. */
