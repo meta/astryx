@@ -391,7 +391,7 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
       for (const element of owned) {
         expect(
           (element as HTMLElement).hidden ||
-            (element as HTMLElement).style.position === 'fixed',
+            getComputedStyle(element).position === 'fixed',
         ).toBe(true);
       }
       act(() => attachment.detach());
@@ -583,6 +583,84 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     fireEvent.keyDown(milkGrip, {key: 'ArrowDown'});
     expect(moves).toEqual([{key: 'milk', to: 1}]);
     warn.mockRestore();
+  });
+
+  it('detach removes the dialog live region its announcement added, and leaves no empty class or style', async () => {
+    const dialog = document.createElement('dialog');
+    const kept = document.createElement('div');
+    kept.setAttribute('data-astryx-modal-live-region', 'assertive');
+    dialog.append(kept);
+    document.body.append(dialog);
+    vi.mocked(enclosingModalDialog).mockReturnValue(dialog);
+    // The real announcer makes the dialog's region on its first message.
+    vi.mocked(announceInModal).mockImplementation(
+      (target, _message, politeness) => {
+        const urgency = politeness ?? 'polite';
+        if (
+          target.querySelector(
+            `:scope > [data-astryx-modal-live-region="${urgency}"]`,
+          ) == null
+        ) {
+          const region = document.createElement('div');
+          region.setAttribute('data-astryx-modal-live-region', urgency);
+          target.append(region);
+        }
+        return null;
+      },
+    );
+    try {
+      const {container, handle, attachment} = renderPlainList(['Milk', 'Eggs']);
+      expect(container.hasAttribute('class')).toBe(false);
+      expect(container.hasAttribute('style')).toBe(false);
+      act(() => handle('Milk').click());
+      fireEvent.keyDown(handle('Milk'), {key: 'ArrowDown'});
+      await settle();
+      expect(
+        dialog.querySelector('[data-astryx-modal-live-region="polite"]'),
+      ).not.toBeNull();
+      act(() => attachment.detach());
+      expect(
+        dialog.querySelector('[data-astryx-modal-live-region="polite"]'),
+      ).toBeNull();
+      expect(kept.isConnected).toBe(true);
+      expect(container.hasAttribute('class')).toBe(false);
+      expect(container.hasAttribute('style')).toBe(false);
+    } finally {
+      vi.mocked(enclosingModalDialog).mockReturnValue(null);
+      vi.mocked(announceInModal).mockReset();
+      vi.mocked(announceInModal).mockImplementation(() => null);
+      dialog.remove();
+    }
+  });
+
+  it("wires handles from another window's document", () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const other = frame.contentDocument as Document;
+    const container = other.createElement('ul');
+    const row = other.createElement('li');
+    row.innerHTML =
+      '<span>Milk</span><button type="button" class="grip"></button>';
+    container.append(row);
+    other.body.append(container);
+    const reorderable = createReorderable({onReorder: () => {}});
+    const attachment = reorderable.attach(container, {
+      items: () => [
+        {
+          key: 'milk',
+          element: row,
+          handle: row.querySelector<HTMLElement>('.grip') as HTMLElement,
+        },
+      ],
+    });
+    try {
+      const grip = row.querySelector<HTMLElement>('.grip') as HTMLElement;
+      expect(grip.getAttribute('aria-pressed')).toBe('false');
+      expect(grip.hasAttribute('role')).toBe(false);
+    } finally {
+      attachment.detach();
+      frame.remove();
+    }
   });
 
   it('detach removes only the class tokens attach added', () => {

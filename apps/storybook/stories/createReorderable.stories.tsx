@@ -138,7 +138,7 @@ export const AttachPlainElements: Story = {
           '`attach` reorders plain elements an app renders, here an ordered ' +
           'list of cards, without a collection component. Each grip becomes ' +
           'a reorder mode toggle named for its card: Space or Enter turns ' +
-          'the mode on, the arrow keys move the card, and Escape ends it. ' +
+          'the mode on, Up and Down move the card, and Escape ends it. ' +
           '`start(key)` turns the mode on from your own UI. Dragging an ' +
           'attached grip is not built yet.',
       },

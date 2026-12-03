@@ -29,6 +29,7 @@ import {
   announceInModal,
   announceMessage,
   enclosingModalDialog,
+  modalRegion,
   type AnnouncePoliteness,
 } from '../hooks/useAnnounce';
 import {registerEnglishFallback} from '../i18n/englishFallback';
@@ -44,10 +45,27 @@ import type {ListReorderOptions, ReorderRows} from '../List/listReorderContext';
 import {markReorderHandle} from '../privateAttributes/listReorder.stylex';
 import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
 import {readAccessibleName} from '../utils/accessibleName';
+import {isElement, isHTMLElement} from '../utils/nodeType';
 import {sharedSequence} from '../utils/sharedRealm';
 import {devWarn} from '../utils/devWarning';
 
 registerEnglishFallback(english);
+
+const styles = stylex.create({
+  // Out of flow and sizeless: the hint itself is in the top layer.
+  hintHost: {
+    position: 'fixed',
+    insetBlockStart: 0,
+    insetInlineStart: 0,
+    inlineSize: 0,
+    blockSize: 0,
+  },
+});
+
+/** Whether `element` is a button, from this window or another one. */
+function isButton(element: HTMLElement): boolean {
+  return element.localName === 'button' && isHTMLElement(element);
+}
 
 /** One item of an attached container, in order. */
 export interface ReorderableItem<
@@ -189,13 +207,16 @@ export function attachReorderable(
   const readRows = (): ReadonlyArray<HTMLElement> =>
     items()
       .map(item => item.element)
-      .filter(element => element instanceof HTMLElement);
+      .filter(isHTMLElement);
 
   const rows: ReorderRows = {
     read: () => [...readRows()],
     holds: element => readRows().includes(element as HTMLElement),
   };
   const controller = new AttachedController(() => container, hintId, rows);
+  const containerAttributes = (['class', 'style'] as const).map(
+    name => [name, container.hasAttribute(name)] as const,
+  );
 
   // The handles' instructions, which every handle's description names.
   const instructions = doc.createElement('span');
@@ -218,6 +239,9 @@ export function attachReorderable(
   const ownedParent = ownedParentOf();
   ownedParent.append(instructions);
 
+  // The dialog live regions the first announcement made, which `detach`
+  // removes. A region the dialog already had stays.
+  const addedRegions = new Set<HTMLElement>();
   const announce = (message: string, politeness?: AnnouncePoliteness) => {
     if (message === '') {
       return;
@@ -225,7 +249,12 @@ export function attachReorderable(
     const dialog = enclosingModalDialog(container);
     const urgency = politeness ?? 'polite';
     if (dialog != null) {
+      const before = modalRegion(dialog, urgency);
       announceInModal(dialog, message, urgency);
+      const after = modalRegion(dialog, urgency);
+      if (before == null && after != null) {
+        addedRegions.add(after);
+      }
     } else {
       announceMessage(message, urgency);
     }
@@ -245,11 +274,11 @@ export function attachReorderable(
     // Every row gets its name, a keyless one too: a neighbour's announcement
     // names it. Only an item with a key and a handle is wired.
     for (const item of items()) {
-      if (!(item.element instanceof HTMLElement)) {
+      if (!isHTMLElement(item.element)) {
         continue;
       }
       present.add(item.element);
-      const hasHandle = item.handle instanceof HTMLElement;
+      const hasHandle = isHTMLElement(item.handle);
       const name = hasHandle
         ? nameOf(item, naming)
         : (readAccessibleName(item.element) ?? '');
@@ -352,7 +381,7 @@ export function attachReorderable(
           'so its handle and its moves are announced by position.',
       );
     }
-    if (!(handle instanceof HTMLButtonElement)) {
+    if (!isButton(handle)) {
       handle.setAttribute('role', 'button');
     }
     if (!handle.matches(FOCUSABLE_SELECTOR) || handle.tabIndex < 0) {
@@ -396,7 +425,7 @@ export function attachReorderable(
 
   // The handle `target` is in, if it is one of this container's.
   const handleOf = (target: EventTarget | null): HTMLElement | null => {
-    if (!(target instanceof Element)) {
+    if (!isElement(target)) {
       return null;
     }
     for (const handle of wired.keys()) {
@@ -426,11 +455,7 @@ export function attachReorderable(
     }
     if (hintRoot == null) {
       hintHost = doc.createElement('div');
-      // Out of flow and sizeless: the hint itself is in the top layer.
-      hintHost.style.position = 'fixed';
-      hintHost.style.inset = '0 auto auto 0';
-      hintHost.style.inlineSize = '0';
-      hintHost.style.blockSize = '0';
+      hintHost.className = stylex.props(styles.hintHost).className ?? '';
       ownedParentOf().append(hintHost);
       hintRoot = createRoot(hintHost);
       hintRoot.render(createElement(ListReorderModeHint, {controller}));
@@ -496,7 +521,7 @@ export function attachReorderable(
     sync();
     // A handle that is not a button takes a button's Space and Enter.
     if (
-      !(handle instanceof HTMLButtonElement) &&
+      !isButton(handle) &&
       (event.key === 'Enter' || event.key === ' ') &&
       !event.altKey &&
       !event.ctrlKey &&
@@ -552,8 +577,19 @@ export function attachReorderable(
         host?.remove();
       });
       instructions.remove();
+      for (const region of addedRegions) {
+        region.remove();
+      }
+      addedRegions.clear();
       restoreContainer?.();
       restoreContainer = null;
+      // Taking off what `attach` added can leave an empty attribute the
+      // container did not have.
+      for (const [name, had] of containerAttributes) {
+        if (!had && container.getAttribute(name) === '') {
+          container.removeAttribute(name);
+        }
+      }
     },
   };
 }
