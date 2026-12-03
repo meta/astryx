@@ -342,6 +342,25 @@ describe('useTruncation', () => {
       }
     });
 
+    // The text is slotted into a shadow tree whose box turns 20 degrees, so
+    // its parent element chain never meets the turned box.
+    it('keeps the content height comparison under a turned shadow-tree box', async () => {
+      const restore = stubLines([rect(3, 14), rect(-2, 22), rect(23, 14)], 45);
+      const host = document.createElement('div');
+      host.attachShadow({mode: 'open'}).innerHTML =
+        '<div style="transform: rotate(20deg)"><slot></slot></div>';
+      document.body.append(host);
+      try {
+        render(<ClampProbe />, {container: host});
+        await waitFor(() =>
+          expect(screen.getByTestId('truncated').textContent).toBe('true'),
+        );
+      } finally {
+        host.remove();
+        restore();
+      }
+    });
+
     it('counts a line below the clamp as overflow', async () => {
       const restore = stubLines([rect(3, 14), rect(23, 14), rect(43, 14)], 54);
       try {

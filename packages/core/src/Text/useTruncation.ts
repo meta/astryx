@@ -17,12 +17,10 @@
 import {useCallback, useRef, useState, type RefCallback} from 'react';
 import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 import {observeContent} from '../utils/sharedMutationObserver';
+import {parentAcrossShadow} from '../utils/flatTree';
 
 export interface UseTruncationOptions {
-  /**
-   * Maximum number of lines before truncation.
-   * 0 = no truncation, hook returns isTruncated: false
-   */
+  /** Maximum number of lines before truncation; 0 turns it off. */
   maxLines: number;
 
   /**
@@ -33,34 +31,24 @@ export interface UseTruncationOptions {
 }
 
 export interface UseTruncationReturn {
-  /**
-   * Ref callback to attach to the text element
-   */
+  /** Ref callback to attach to the text element */
   ref: RefCallback<HTMLElement>;
 
-  /**
-   * Whether the text is currently truncated (overflowing)
-   */
+  /** Whether the text is currently truncated (overflowing) */
   isTruncated: boolean;
 
-  /**
-   * Full text content for tooltip display
-   */
+  /** Full text content for tooltip display */
   fullText: string;
 }
 
 /**
- * Whether no box from the element up to the root turns, skews, flips or
- * tilts it. An engine reports a computed `transform` as `none`, `matrix()` or
- * `matrix3d()`; a `matrix3d()` or any value it cannot read counts as turned.
+ * Whether no box in the element's flat tree up to the root turns, skews,
+ * flips or tilts it. A `rotate`, a `matrix3d()` or any unread value counts.
  */
 function hasAxisAlignedFrame(element: HTMLElement): boolean {
-  for (
-    let node: Element | null = element;
-    node != null;
-    node = node.parentElement
-  ) {
-    const {rotate, scale, transform} = getComputedStyle(node);
+  let node: Node | null = element;
+  for (; node?.nodeType === 1; node = parentAcrossShadow(node)) {
+    const {rotate, scale, transform} = getComputedStyle(node as Element);
     if ((rotate && rotate !== 'none') || scale?.includes('-')) {
       return false;
     }
@@ -78,13 +66,10 @@ function hasAxisAlignedFrame(element: HTMLElement): boolean {
 }
 
 /**
- * Whether an element's text overflows its line clamp. Single-line text
- * overflows horizontally. Multi-line text overflows when its content is
- * taller than the box. With -webkit-line-clamp, browsers may report the
- * clamped size as scrollHeight, so the content's size comes from a Range.
- * In a box that no ancestor turns or flips, a line counts by its vertical
- * center, so the block padding of an inline child (a padded link) that
- * makes the content taller is not overflow.
+ * Whether an element's text overflows its line clamp. Multi-line content
+ * taller than the box overflows; a Range gives its size, since a line clamp
+ * can clamp scrollHeight. In an axis-aligned frame a line counts by its
+ * vertical center, so a padded inline child alone is not overflow.
  */
 function measureTruncation(element: HTMLElement, maxLines: number): boolean {
   if (maxLines === 1) {
@@ -100,9 +85,7 @@ function measureTruncation(element: HTMLElement, maxLines: number): boolean {
       if (contentBox.height <= element.offsetHeight) {
         return false;
       }
-      // The rects are in viewport pixels and the client sizes in layout
-      // pixels. In an axis-aligned box the ratio of the two heights maps one
-      // to the other.
+      // The height ratio maps layout pixels to the rects' viewport pixels.
       const box = element.getBoundingClientRect();
       const scaleY = box.height / element.offsetHeight;
       const paddingBottom =
@@ -115,9 +98,8 @@ function measureTruncation(element: HTMLElement, maxLines: number): boolean {
           return true;
         }
       }
-      // No line lies below the clamp. That holds only in a box whose lines
-      // run along its axes; in a turned or flipped box the content height
-      // decides.
+      // In a turned or flipped frame the line rects mean nothing, so the
+      // content height decides.
       return !hasAxisAlignedFrame(element);
     }
   } catch {
@@ -129,23 +111,17 @@ function measureTruncation(element: HTMLElement, maxLines: number): boolean {
 /**
  * Hook for detecting text overflow/truncation.
  *
- * Uses a shared ResizeObserver singleton (via observeResize) for size
- * changes and a shared MutationObserver singleton (via observeContent) for
- * content changes, so even hundreds of table cells create one observer of
- * each kind. Observing content matters because an element whose text changes
- * without resizing (a fixed-width status line) must still be re-measured for
- * the tooltip text and the truncated state to follow the current content.
+ * One shared ResizeObserver and one shared MutationObserver serve every
+ * instance. Content changes re-measure too, so a fixed-width line whose text
+ * changes keeps a current tooltip and truncated state.
  *
  * - Single-line: compares scrollWidth > offsetWidth
- * - Multi-line: reads the content's size with a Range, bypassing
- *   -webkit-line-clamp's clamped scrollHeight. In a box no ancestor turns
- *   or flips, a line whose vertical center lies below the clamp counts, so
- *   the block padding of an inline child does not
+ * - Multi-line: a Range's height against the box; in an axis-aligned
+ *   frame only a line whose vertical center lies below the clamp counts
  *
  * @example
  * ```
  * const truncation = useTruncation({ maxLines: 2 });
- *
  * <div ref={truncation.ref} style={{ WebkitLineClamp: 2 }}>
  *   {text}
  * </div>

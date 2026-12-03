@@ -162,6 +162,10 @@ Consumer migration instructions belong in consumer docs and release notes.
   the Tooltip itself mounts only on the first hover, completed tap or focus, so
   until that first interaction a page of clamped text mounts no closed tooltip
   layers.
+- **PR2 — The truncation measurement is private.** `useTruncation` keeps its
+  line-centre and frame checks in its own module: no shared engine reads
+  clamped lines, and `useOverflow` measures scroll overflow on one axis
+  (`architecture:react-component-runtime` INV19).
 
 ## Accessibility contract
 
