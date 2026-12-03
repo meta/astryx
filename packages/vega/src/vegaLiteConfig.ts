@@ -488,8 +488,8 @@ function withoutOverriddenAxisValues(
 
 /**
  * Whether the spec draws a filled point. A point mark is filled as Vega-Lite
- * resolves `filled`: its own value, then the named styles it reads (its
- * `style`, by default `point`), then the point config, then the mark config.
+ * resolves `filled`: its own value, then the named styles it reads (`point`,
+ * then its own `style`), then the point config, then the mark config.
  * A line, area, rule or trail mark draws a filled point through the point
  * overlay Vega-Lite adds (its `getPointOverlay`): the mark's `point`, else
  * that mark type's config `point` or a `shape` encoding. The overlay is filled
@@ -530,7 +530,11 @@ function drawsFilledPoint(
           return true;
         }
       } else if (type === 'point') {
-        const styleNames = [markDef.style ?? 'point'].flat() as string[];
+        // Vega-Lite reads the mark type's style first, then the mark's own.
+        const styleNames = [
+          'point',
+          ...[markDef.style ?? []].flat(),
+        ] as string[];
         const styleFilled = styleNames
           .map(name => styles[name]?.filled)
           .filter(value => value !== undefined)
@@ -559,6 +563,18 @@ function drawsFilledPoint(
   return false;
 }
 
+// Vega-Lite's numeric and discretizing scale types.
+const QUANTITATIVE_SCALES = new Set([
+  'linear',
+  'log',
+  'pow',
+  'sqrt',
+  'symlog',
+  'quantile',
+  'quantize',
+  'threshold',
+]);
+
 const DATE_TIME_KEYS = [
   'year',
   'quarter',
@@ -574,8 +590,9 @@ const DATE_TIME_KEYS = [
 /**
  * A position encoding's type as Vega-Lite infers it when none is set: an
  * array `sort` is ordinal; a `timeUnit` is temporal; a `bin` or an aggregate
- * other than argmin or argmax is quantitative; a `datum` takes its value's
- * type; any other field is nominal.
+ * other than argmin or argmax is quantitative; a numeric or discretizing
+ * `scale.type` is quantitative and a time one temporal; a `datum` takes its
+ * value's type; any other field is nominal.
  */
 function positionType(def: Record<string, unknown>): string {
   if (typeof def.type === 'string') {
@@ -607,6 +624,13 @@ function positionType(def: Record<string, unknown>): string {
     typeof aggregate === 'object' &&
     ('argmin' in aggregate || 'argmax' in aggregate);
   if (def.bin || (aggregate != null && !isArgAggregate)) {
+    return 'quantitative';
+  }
+  const scaleType = (def.scale as {type?: string} | null | undefined)?.type;
+  if (scaleType === 'time' || scaleType === 'utc') {
+    return 'temporal';
+  }
+  if (scaleType != null && QUANTITATIVE_SCALES.has(scaleType)) {
     return 'quantitative';
   }
   return 'nominal';

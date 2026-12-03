@@ -796,4 +796,37 @@ describe('mark and scale keys under the caller', () => {
       expect(leftGrid({field: 'a', type: 'quantitative'})).toBe(true);
     });
   });
+
+  it('keeps points that name a style in their color under a filled point style', () => {
+    const styled = {
+      ...lineSpec,
+      mark: {type: 'point', style: 'emphasis'},
+    } as TopLevelSpec;
+    const options = withAstryxConfig(
+      echo,
+      {config: {style: {point: {filled: true}}}},
+      styled,
+    );
+    expect(options.config?.point?.fill).toBeUndefined();
+  });
+
+  it("lets the caller's orient key beat the theme on an untyped log-scale axis", () => {
+    const logSpec = {
+      $schema: 'https://vega.github.io/schema/vega-lite/v6.json',
+      data: {values: [{a: 1, b: 10}]},
+      mark: 'line',
+      encoding: {
+        x: {field: 'a', type: 'quantitative'},
+        y: {field: 'b', scale: {type: 'log'}},
+      },
+    } as TopLevelSpec;
+    const options = withAstryxConfig(
+      echo,
+      {config: {axisLeft: {grid: false}}},
+      logSpec,
+    );
+    const config = options.config as Record<string, Record<string, unknown>>;
+    expect(config.axisYQuantitative?.grid).toBeUndefined();
+    expect(config.axisLeft?.grid).toBe(false);
+  });
 });
