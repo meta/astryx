@@ -34,8 +34,10 @@
 import {describe, it, expect} from 'vitest';
 import {readdirSync, readFileSync, existsSync, statSync} from 'node:fs';
 import {createRequire} from 'node:module';
-import {join, dirname, resolve, relative} from 'node:path';
+import {join, dirname, resolve, relative, basename} from 'node:path';
 import ts from 'typescript';
+import {execFileSync} from 'node:child_process';
+import {pathToFileURL} from 'node:url';
 
 const SRC_DIR = __dirname;
 const PKG_JSON = join(SRC_DIR, '..', 'package.json');
@@ -699,39 +701,80 @@ interface StaticRenderRecord {
   dir: string | null;
 }
 
+const CHECK_KNOWLEDGE = join(
+  SRC_DIR,
+  '..',
+  '..',
+  '..',
+  'scripts',
+  'check-knowledge.mjs',
+);
+
+/**
+ * The record files that claim a static render, read with the knowledge
+ * check's own claim parser. It runs in Node, outside this test's DOM
+ * environment, where the script cannot load.
+ */
+function staticRenderRecordFiles(files: string[]): string[] {
+  const script = `
+    import {readFileSync} from 'node:fs';
+    import {extractKnowledgeClaims} from ${JSON.stringify(pathToFileURL(CHECK_KNOWLEDGE).href)};
+    const files = JSON.parse(process.argv[1]);
+    const claiming = files.filter(file =>
+      [...extractKnowledgeClaims(readFileSync(file, 'utf-8'))].some(
+        ([id, title]) => /^PR\\d+$/.test(id) && /^Static render\\.?$/.test(title),
+      ),
+    );
+    process.stdout.write(JSON.stringify(claiming));
+  `;
+  return JSON.parse(
+    execFileSync(
+      process.execPath,
+      ['--input-type=module', '-e', script, JSON.stringify(files)],
+      {encoding: 'utf-8'},
+    ),
+  ) as string[];
+}
+
 /**
  * The components whose record claims a static render ("PRn — Static
  * render."). A record mirrors the source directory it governs: one named
  * after its root covers the root's barrel, another covers its own module.
  */
 function staticRenderRecords(): StaticRenderRecord[] {
-  const found: StaticRenderRecord[] = [];
+  const files: string[] = [];
   for (const root of readdirSync(SPECS_DIR)) {
     const rootDir = join(SPECS_DIR, root);
     if (!statSync(rootDir).isDirectory()) {
       continue;
     }
     for (const file of readdirSync(rootDir)) {
-      if (!file.endsWith('.spec.md')) {
-        continue;
+      if (file.endsWith('.spec.md')) {
+        files.push(join(rootDir, file));
       }
-      const text = readFileSync(join(rootDir, file), 'utf-8');
-      if (!/^- \*\*PR\d+ — Static render\.\*\*/m.test(text)) {
-        continue;
-      }
-      const name = file.slice(0, -'.spec.md'.length);
-      const ownsRoot = name === root;
-      found.push({
-        record: relative(join(SRC_DIR, '..', '..', '..'), join(rootDir, file)),
-        name,
-        module: ownsRoot
-          ? join(SRC_DIR, root, 'index.ts')
-          : (EXTENSIONS.map(ext => join(SRC_DIR, root, `${name}${ext}`)).find(
-              existsSync,
-            ) ?? join(SRC_DIR, root, `${name}.tsx`)),
-        dir: ownsRoot ? join(SRC_DIR, root) : null,
-      });
     }
+  }
+  const found = staticRenderRecordFiles(files).map(file => {
+    const root = basename(dirname(file));
+    const name = basename(file).slice(0, -'.spec.md'.length);
+    const ownsRoot = name === root;
+    return {
+      record: relative(join(SRC_DIR, '..', '..', '..'), file),
+      name,
+      module: ownsRoot
+        ? join(SRC_DIR, root, 'index.ts')
+        : (EXTENSIONS.map(ext => join(SRC_DIR, root, `${name}${ext}`)).find(
+            existsSync,
+          ) ?? join(SRC_DIR, root, `${name}.tsx`)),
+      dir: ownsRoot ? join(SRC_DIR, root) : null,
+    };
+  });
+  if (found.length === 0) {
+    throw new Error(
+      'staticRenderRecords: no record under docs/specs/components claims ' +
+        '"PRn — Static render.", so the static-render check would cover ' +
+        'nothing. Update the claim pattern if the wording changed.',
+    );
   }
   return found;
 }
@@ -740,6 +783,8 @@ describe('components a record declares a static render', () => {
   const records = staticRenderRecords();
 
   it('finds the records that claim a static render', () => {
+    // Eight records claim it today; a floor catches the set shrinking.
+    expect(records.length).toBeGreaterThanOrEqual(8);
     expect(records.map(record => record.name)).toContain('Stack');
   });
 
