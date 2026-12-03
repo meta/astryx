@@ -11,8 +11,8 @@
  * `astryx-base` they lose to one. Only the built artifact shows it, so this
  * builds one.
  *
- * Three shapes, because StyleX emits through two different paths and merges
- * all entries into one stylesheet:
+ * Four shapes, because StyleX emits through two different paths, merges all
+ * entries into one stylesheet, and every page must link that stylesheet:
  *
  *   `layer-split`           the app imports a stylesheet, so the bundle has a
  *                           CSS asset and StyleX appends in `generateBundle`
