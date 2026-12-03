@@ -31,6 +31,7 @@ import {
   parseCells,
   headFailures,
   renderReport,
+  resolveStory,
   storyPath,
 } from './chrome-macos-stills.mjs';
 import {publishStills, stillsToPublish} from './publish-stills.mjs';
@@ -222,6 +223,37 @@ describe('parseCells', () => {
     });
     expect(md).toContain(`## ${TITLE}`);
     expect(md).toContain('| `a-b--c__400x400` | captured | not run |');
+  });
+});
+
+describe('resolveStory', () => {
+  const ids = new Set([
+    'core-button--touch-targets',
+    'core-segmentedcontrol--default',
+    'core-textinput--default',
+  ]);
+
+  it.each([
+    ['core-segmented-control--default', 'core-segmentedcontrol--default'],
+    ['core-text-input--default', 'core-textinput--default'],
+    ['core-button--touch-targets', 'core-button--touch-targets'],
+  ])('resolves %s to %s', (requested, indexed) => {
+    expect(resolveStory(requested, ids)).toBe(indexed);
+  });
+
+  it('prefers an exact ID and rejects a fallback with multiple matches', () => {
+    const exact = 'core-text-input--default';
+    const variants = new Set([...ids, exact]);
+    expect(resolveStory(exact, variants)).toBe(exact);
+    expect(() => resolveStory('core-text-in-put--default', variants)).toThrow(
+      'Ambiguous Storybook story',
+    );
+  });
+
+  it('does not substitute a different story variant', () => {
+    expect(() => resolveStory('core-button--touchtargets', ids)).toThrow(
+      'is not in this build',
+    );
   });
 });
 
@@ -772,11 +804,14 @@ describe('focus is checked again just before the still', () => {
     }
     try {
       const page = await browser.newPage();
-      // Button A hands focus to button B 100 ms after it gets focus.
-      await page.setContent(
-        '<button id="a">A</button><button id="b">B</button><script>document.getElementById("a").addEventListener("focus", () => setTimeout(() => document.getElementById("b").focus(), 100));</script>',
-      );
+      await page.setContent('<button id="a">A</button><button id="b">B</button>');
       await runSteps(page, cell);
+      // Move focus inside the settle wait, so a slow runSteps cannot lose focus first.
+      const waitForTimeout = page.waitForTimeout.bind(page);
+      page.waitForTimeout = async ms => {
+        await waitForTimeout(ms);
+        await page.evaluate(() => document.getElementById('b').focus());
+      };
       await expect(settle(page, cell)).rejects.toThrow(
         'expected focus on button "A", but focus is on button "B"',
       );
