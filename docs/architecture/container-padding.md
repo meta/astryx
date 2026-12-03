@@ -540,14 +540,12 @@ member for the inset.
 
 A component that offers edge compensation publishes an internal-only inline
 inset variable pair, start and end, on its root from its default padding; Item
-publishes one variable for both edges of a List row. A theme's padding on the
-component's target is expanded into that variable by the same mechanism that
-expands a container's theme padding into the values container lowering
-publishes as `--container-padding-*`: the theme compiler
-(`generateThemeRules.ts`) reads the target's padding entry in
-`derivedVarRegistry.ts` and writes the variable. Edge compensation therefore
-adds no public theme-authoring name, and `outset` and `bleed` read only that
-variable (INV14). The variable stays implementation protocol under INV1.
+publishes one variable for both edges of a List row. The theme compiler expands
+a theme's padding on the component's target into that variable on the
+component's root (an ancestor-target expansion in `generateThemeRules.ts`,
+reusing its padding parser); no public theme-authoring name is added. `outset`
+and `bleed` read only that variable (INV14). The variable stays implementation
+protocol under INV1.
 
 Rejected: a new theme-authoring member that names the per-side inset, because
 the ordinary padding override already carries it.
