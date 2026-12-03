@@ -198,7 +198,7 @@ const STATIC_EXPORTS = {
 const DIRECTORY_MODULE_SUBPATH_EXPORTS = [
   'Markdown/plugins',
   'Markdown/plugin-renderer',
-  'Markdown/parser', 
+  'Markdown/parser',
 ];
 
 const UTIL_SUBPATH_DIRS = [
