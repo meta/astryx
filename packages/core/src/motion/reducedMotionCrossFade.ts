@@ -31,8 +31,8 @@ const PLACING_PROPERTIES = ['translate', 'transform', 'scale', 'rotate'];
  * Plays `fade` as a cross-fade of `element`, with `land` as the change. `clip`
  * is the box that clips the element, such as its scroll container, or null
  * when only the viewport clips it. Returns null when the element cannot be
- * copied (too large, or not laid out): the caller then plays its own form,
- * such as a dip.
+ * copied (over 1,500 elements, a canvas that reads back empty, or no box):
+ * the caller then plays its own form, such as a dip.
  *
  * A copy of the element as it shows now fades out where it is, and the
  * element changes at once and fades in. The two fades run together, so the

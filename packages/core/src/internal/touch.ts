@@ -129,7 +129,7 @@ export type {ActionGroupTrackingOptions} from '../hooks/useActionGroupTracking';
 export {measureLogicalScrollAxis} from '../hooks/scrollGeometry';
 
 // Lab's RefreshControl cross-fades its list through a copy under Reduce
-// Motion, so the list shows on every frame.
+// Motion, so the list shows on every frame where the copy covers it.
 export {playReducedMotionCrossFade} from '../motion/reducedMotionCrossFade';
 export type {ReducedMotionCrossFade} from '../motion/reducedMotionCrossFade';
 
