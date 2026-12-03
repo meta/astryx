@@ -237,12 +237,14 @@ then have contradictory winners.
   `#445564`, has the hue and chroma of `--color-icon-secondary` (`#4E606F`)
   and is the smallest drop in CIE L* that meets 4.5:1 on every default tint.
   The lowest pair is `--color-background-gray` over the page body (4.52:1).
-- **INV15 — Text on the inverted surface has its own roles.** Token-colored
-  content on `--color-background-inverted` (a tooltip) takes three roles:
+- **INV15 — Text on the inverted surface has its own roles.** Text and icons
+  colored by the primary, secondary or accent tokens on
+  `--color-background-inverted` (a tooltip) take three roles:
   `--color-text-primary-inverted`, `--color-text-secondary-inverted` and
   `--color-text-accent-inverted`. A theme that sets them keeps its values. A
   theme that sets none of them, but sets a colour they are computed from (its
-  surface, inverted surface, secondary text or accent), gets values computed
+  surface, inverted surface, secondary text or accent) in hex or `rgb()`, gets
+  values computed
   when the theme is generated: primary is the theme's surface colour, else
   white or black, whichever meets 4.5:1 on the inverted surface; secondary and
   accent are the theme's secondary text and accent at the nearest lightness

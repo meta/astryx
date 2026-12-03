@@ -61,7 +61,7 @@ export const colorDefaults = {
   '--color-background-error-inverted': 'light-dark(#AA071E, #E3193B)',
   // Text on the inverted surface (a tooltip): the surface's own text colour,
   // and the secondary text and the accent stepped to 4.5:1 on that surface.
-  // A theme's own values come from tooltipTextDerivation.
+  // A theme that sets none of them gets values from tooltipTextDerivation.
   '--color-text-primary-inverted': 'light-dark(#FFFFFF, #1F1F22)',
   '--color-text-secondary-inverted': 'light-dark(#6D8090, #71767C)',
   '--color-text-accent-inverted': 'light-dark(#2279F6, #0171E3)',
