@@ -33,7 +33,7 @@ interface Tag {
 const POUND: Argument = {kind: 'argument', name: '#'};
 const CHOICE_TYPES = new Set(['plural', 'selectordinal', 'select']);
 const SIMPLE_TYPES = new Set(['number', 'date', 'time']);
-const TAG_OPEN = /^<([\w-]+)>/;
+const TAG_OPEN = /^<([\w.-]+)>/;
 
 /** The option for `key`, else `other`, which the parser requires. */
 function optionFor(
@@ -235,7 +235,10 @@ function parse(message: string): Part[] {
           'An offset must come first, in a plural or selectordinal argument',
         );
       }
-      if (selector.startsWith('=') && !/^=[+-]?\d+$/.test(selector)) {
+      if (
+        selector.startsWith('=') &&
+        (type === 'select' || !/^=-?\d+$/.test(selector))
+      ) {
         fail(`Invalid selector "${selector}"`);
       }
       if (options.has(selector)) {
@@ -490,8 +493,8 @@ function formatNumber(
     () => new Intl.NumberFormat(locale, parsed.options),
   );
   // A numeric string or a bigint keeps every digit unless a scale applies.
-  if (parsed.scale === 1 && typeof value === 'bigint') {
-    return format.format(value);
+  if (typeof value === 'bigint' && Number.isInteger(parsed.scale)) {
+    return format.format(value * BigInt(parsed.scale));
   }
   if (parsed.scale === 1 && typeof value === 'string') {
     // ES2023 Intl formats a numeric string exactly; the ES2022 types do not

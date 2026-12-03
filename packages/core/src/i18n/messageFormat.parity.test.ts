@@ -153,6 +153,32 @@ const EDGE_MESSAGES: [string, Record<string, unknown>, string?][] = [
   ['{n, spellout}', {n: 1}],
   ['{n,}', {n: 1}],
   ['{n, number, }', {n: 1}],
+  ['{n, number, ::scientific}', {n: 12345}],
+  ['{n, number, ::engineering}', {n: 12345}],
+  ['{n, number, ::compact-long}', {n: 12345}],
+  ['{n, number, ::K}', {n: 12345}],
+  ['{n, number, ::.00}', {n: 1.5}],
+  ['{n, number, ::.0#}', {n: 1.234}],
+  ['{n, number, ::,_}', {n: 12345}],
+  ['{n, number, ::+!}', {n: 5}],
+  ['{n, number, ::sign-except-zero}', {n: 0}],
+  ['{n, number, ::currency/EUR unit-width-narrow}', {n: 3}],
+  ['{n, number, percent}', {n: 0.5}],
+  ['{n, number, ::scale/100}', {n: 12345678901234567890n}],
+  ['{d, date, medium}', {d: DAY}],
+  ['{d, date, long}', {d: DAY}],
+  ['{d, time, short}', {d: DAY}],
+  ['{d, time, long}', {d: DAY}],
+  ['{n, select, =1 {a} other {b}}', {n: 1}],
+  ['<a.b>x</a.b>', {'a.b': (chunks: string[]) => `[${chunks.join('')}]`}],
+  [
+    '<b>x</i>',
+    {
+      b: (chunks: string[]) => chunks.join(''),
+      i: (chunks: string[]) => chunks.join(''),
+    },
+  ],
+  ['<b>x', {b: (chunks: string[]) => chunks.join('')}],
 ];
 
 /** A formatter's result as text, or `throws`. */
@@ -213,6 +239,21 @@ describe('messageFormat differences from intl-messageformat', () => {
         new IntlMessageFormat('{d, date, ::w}', 'en').format({d: DAY}),
       ),
     ).toBe('throws');
+  });
+
+  it('reads punctuation in a selector key, which intl-messageformat rejects', () => {
+    const message = '{k, select, a:b {x} other {y}}';
+    expect(formatMessage(message, {k: 'a:b'}, 'en')).toBe('x');
+    expect(
+      outcome(() => new IntlMessageFormat(message, 'en').format({k: 'a:b'})),
+    ).toBe('throws');
+  });
+
+  it('prints a stray closing tag as text, which intl-messageformat rejects', () => {
+    expect(formatMessage('x</b>', {}, 'en')).toBe('x</b>');
+    expect(outcome(() => new IntlMessageFormat('x</b>', 'en').format({}))).toBe(
+      'throws',
+    );
   });
 
   it('reads an argument name with a dot, which intl-messageformat rejects', () => {
