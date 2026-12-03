@@ -11,10 +11,14 @@ import {
   band,
   bar,
   compactNumber,
+  currency,
   dot,
   line,
+  percent,
   referenceLine,
+  shortDate,
   useChartColors,
+  type ChartValueFormat,
   type LegendAlignment,
   type SeriesDef,
   type YBaseline,
@@ -22,6 +26,9 @@ import {
 import {Grid, VStack, useLocale} from '@astryxdesign/core';
 import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 import {
+  cpuUtilizationData,
+  dailyVisitorsByDateWithGapData,
+  departmentSpendData,
   latencyByConcurrencyData,
   monthlyData,
   monthlyRevenueData,
@@ -815,4 +822,146 @@ export const NarrowSideLegend: Story = {
       expect(lastMonth, `${label}: December label`).toBeDefined();
     }
   },
+};
+
+/**
+ * `formatValue` on a series sets how its values read in the tooltip and in the
+ * hidden data table that screen readers use. Both show the same text.
+ * `formatTick` on an axis sets the tick text on its own, so the axis and the
+ * values can each use the format that fits. Here both use `currency('$')`,
+ * which takes the locale that Chart supplies.
+ *
+ * To check: hover Engineering. The card reads "Engineering", "Budget $420K"
+ * and "Actual $436K". The left axis reads in dollars, from $0.
+ */
+export const ValueFormatCurrency: Story = {
+  name: 'Value format: currency',
+  parameters: fixedScenario,
+  render: () => (
+    <Chart
+      data={departmentSpendData}
+      xKey="department"
+      title="Q3 spend by department"
+      subtitle="Budget and actual spend, US dollars"
+      series={[
+        bar('budget', {
+          label: 'Budget',
+          group: 'spend',
+          formatValue: currency('$'),
+        }),
+        bar('actual', {
+          label: 'Actual',
+          group: 'spend',
+          formatValue: currency('$'),
+        }),
+      ]}
+      legend
+      tooltip
+      grid={<ChartGrid />}
+      axes={
+        <>
+          <ChartAxis position="bottom" />
+          <ChartAxis position="left" formatTick={currency('$')} />
+        </>
+      }
+      height={300}
+    />
+  ),
+};
+
+/**
+ * Reads a value on a 0–100 scale as a percent, such as 34 as 34%. Like the
+ * built-in formatters, it keeps an empty value empty and shows a value that is
+ * not a finite number as it is.
+ */
+const percentOf100: ChartValueFormat = (value, locale) => {
+  if (value == null) {
+    return undefined;
+  }
+  return Number.isFinite(Number(value))
+    ? percent(Number(value) / 100, locale)
+    : String(value);
+};
+
+/**
+ * The CPU data stores values on a 0–100 scale: 34 means 34%. The built-in
+ * `percent` formatter reads a ratio, where 0.34 means 34%. So this format
+ * divides by 100 and passes the locale on to `percent`. It returns
+ * `undefined` for a missing value, as the built-in formatters do, so a gap
+ * reads "No data". The same format serves the series and the axis.
+ *
+ * To check: hover 11:00. The card reads "11:00" and "81%". The left axis reads
+ * percents, here 20% to 90%.
+ */
+export const ValueFormatPercent: Story = {
+  name: 'Value format: percent',
+  parameters: fixedScenario,
+  render: () => (
+    <Chart
+      data={cpuUtilizationData}
+      xKey="hour"
+      title="Server CPU utilization"
+      subtitle="Percent of CPU in use, by hour of day"
+      series={[
+        line('cpu', {label: 'CPU', dots: true, formatValue: percentOf100}),
+      ]}
+      tooltip
+      grid={<ChartGrid />}
+      axes={
+        <>
+          <ChartAxis position="bottom" />
+          <ChartAxis position="left" formatTick={percentOf100} />
+        </>
+      }
+      height={300}
+    />
+  ),
+};
+
+/**
+ * `formatXValue` on Chart sets how x values read in the tooltip heading and in
+ * the row headers of the hidden data table. The data keys each day by its ISO
+ * date, and `shortDate` reads it as "Jun 10". A band axis shows its category
+ * strings, so the bottom axis gets the same format through `formatTick`.
+ *
+ * The ISO dates are ordered band categories, one per day. `shortDate` formats
+ * their text only. It does not space the days by elapsed time, and the chart
+ * has no time scale.
+ *
+ * There is no data for June 10 and 11. `compactNumber` returns `undefined` for
+ * a missing value, so the tooltip and the data table both read the translated
+ * "No data" there, not "0".
+ *
+ * To check: the bottom axis reads "Jun 2", not "2025-06-02". Hover Jun 10. The
+ * card reads "Jun 10" and "No data". Hover Jun 9. The card reads "Jun 9" and
+ * "12.9K".
+ */
+export const ValueFormatDates: Story = {
+  name: 'Value format: dates and missing values',
+  parameters: fixedScenario,
+  render: () => (
+    <Chart
+      data={dailyVisitorsByDateWithGapData}
+      xKey="date"
+      formatXValue={shortDate}
+      title="Daily website visitors"
+      subtitle="Unique visitors per day, June 2–15. No data for June 10–11 (tracking outage)"
+      series={[
+        line('visitors', {
+          label: 'Visitors',
+          dots: true,
+          formatValue: compactNumber,
+        }),
+      ]}
+      tooltip
+      grid={<ChartGrid />}
+      axes={
+        <>
+          <ChartAxis position="bottom" formatTick={shortDate} />
+          <ChartAxis position="left" formatTick={compactNumber} />
+        </>
+      }
+      height={300}
+    />
+  ),
 };
