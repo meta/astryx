@@ -71,7 +71,9 @@ test('a mouse press on an option or Select all keeps focus in the search input, 
   const listbox = page.getByRole('listbox');
   await expect(listbox).toBeVisible();
   expect(await focusedTag(page)).toBe('INPUT');
-  const search = page.locator(':focus');
+  // With the list open, the search input is the only combobox.
+  const search = page.getByRole('combobox');
+  await expect(search).toBeFocused();
   const canada = listbox.getByRole('option', {name: 'Canada'});
   await canada.click();
   await expect(canada).toHaveAttribute('aria-selected', 'true');
