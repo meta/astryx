@@ -42,6 +42,30 @@ afterEach(() => {
   __resetLiveRegionsForTest();
 });
 
+// React entangles each pending async transition with the others, so an
+// Action that never settles holds back every later transition: a later case's
+// optimistic value never reverts and its field stays busy. Each Action a case
+// leaves pending settles after the case: pendingAction makes one, and a case
+// that settles its own Action also adds its resolver here, in case an
+// assertion fails first.
+const pendingActionSettles = new Set<() => void>();
+function pendingAction() {
+  return vi.fn(
+    async () =>
+      new Promise<void>(resolve => {
+        pendingActionSettles.add(resolve);
+      }),
+  );
+}
+afterEach(async () => {
+  await act(async () => {
+    for (const settle of pendingActionSettles) {
+      settle();
+    }
+  });
+  pendingActionSettles.clear();
+});
+
 function generateThemeTestCSS(theme: Parameters<typeof generateThemeCSS>[0]) {
   const {prose, component} = generateThemeCSS(theme);
   return [prose, component].filter(Boolean).join('\n\n');
@@ -458,7 +482,7 @@ describe('DateTimeInput', () => {
         stylex.create({
           ring: {
             borderColor: {
-              default: colorVars['--color-border-emphasized'],
+              default: colorVars['--color-border-control'],
               ':focus-within': colorVars['--color-accent'],
             },
             boxShadow: {
@@ -1112,6 +1136,7 @@ describe('DateTimeInput', () => {
           const [value, setValue] = useState('2026-01-12T09:00');
           const save = async (next: ISODateTimeString | undefined) =>
             new Promise<void>(resolve => {
+              pendingActionSettles.add(resolve);
               settle = () => {
                 if (takes && next) {
                   setValue(next);
@@ -1147,6 +1172,7 @@ describe('DateTimeInput', () => {
         const [value] = useState('2026-01-12T09:00');
         const save = async () =>
           new Promise<void>(resolve => {
+            pendingActionSettles.add(resolve);
             fail = resolve;
           });
         return (
@@ -1591,7 +1617,7 @@ describe('DateTimeInput', () => {
     );
 
     it('hides a native time rejection while a changeAction is pending', () => {
-      const changeAction = vi.fn(async () => new Promise<void>(() => {}));
+      const changeAction = pendingAction();
       const {container} = render(field({presentation: 'native', changeAction}));
       const nativeTime =
         container.querySelector<HTMLInputElement>('input[type="time"]');

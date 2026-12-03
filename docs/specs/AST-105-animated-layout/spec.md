@@ -113,9 +113,11 @@ const animatedLayout = useAnimatedLayout({containerRef: scrollRef});
   not a visual boolean.
 - **FR7 — Documentation.** The hook's documentation reads: "Returns a handle
   to pass to a component whose size changes, such as TreeList or Collapsible.
-  When that component changes size, it and the content after it inside
-  `containerRef` animate together on one shared motion that follows the
-  theme's motion tokens and tempo. Fixed and stuck
+  When that component changes size, it and the content before and after it
+  inside `containerRef` animate together on one shared motion that follows the
+  theme's motion tokens and tempo. Inside an absolutely positioned, fixed,
+  stuck sticky or top-layer ancestor of the component, only the content after
+  it moves. Fixed and stuck
   sticky elements stay put, the glide never scrolls the area, and Reduce
   Motion is respected."
 - **FR8 — Two elements can swap in place.** An area can swap one element for

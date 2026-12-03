@@ -143,6 +143,17 @@ describe('Popover', () => {
     expect(screen.getByRole('button', {name: 'Open'})).toBeInTheDocument();
   });
 
+  it("paints the theme's text color on its surface, not the browser's", () => {
+    render(
+      <Popover isOpen content={<span>Popover content</span>} label="Notes">
+        <button type="button">Open</button>
+      </Popover>,
+    );
+    expect(
+      getComputedStyle(screen.getByRole('dialog', {hidden: true})).color,
+    ).toBe('var(--color-text-primary)');
+  });
+
   it('does not open from an aria-disabled trigger', () => {
     render(
       <Popover content={<span>Content</span>} label="Test">
@@ -1795,11 +1806,14 @@ describe('Popover touch presentation', () => {
   }
   let recorded: RecordedAnimation[] = [];
   let isCoarse = true;
-  const originalMatchMedia = window.matchMedia;
-  const originalShow = HTMLElement.prototype.showPopover;
-  const originalHide = HTMLElement.prototype.hidePopover;
-  const originalRequestFrame = window.requestAnimationFrame;
-  const originalCancelFrame = window.cancelAnimationFrame;
+  // Read in beforeAll, not here: this describe body runs before the file's
+  // beforeAll replaces the popover methods, and the restore must put back
+  // the file's replacements.
+  let originalMatchMedia: typeof window.matchMedia;
+  let originalShow: typeof HTMLElement.prototype.showPopover;
+  let originalHide: typeof HTMLElement.prototype.hidePopover;
+  let originalRequestFrame: typeof window.requestAnimationFrame;
+  let originalCancelFrame: typeof window.cancelAnimationFrame;
   // The animation frames asked for, run by `frame()`: the touch
   // presentation reads its geometry in the next one.
   const frames = new Map<number, FrameRequestCallback>();
@@ -1814,6 +1828,11 @@ describe('Popover touch presentation', () => {
     });
 
   beforeAll(() => {
+    originalMatchMedia = window.matchMedia;
+    originalShow = HTMLElement.prototype.showPopover;
+    originalHide = HTMLElement.prototype.hidePopover;
+    originalRequestFrame = window.requestAnimationFrame;
+    originalCancelFrame = window.cancelAnimationFrame;
     window.requestAnimationFrame = callback => {
       lastFrame += 1;
       frames.set(lastFrame, callback);

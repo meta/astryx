@@ -48,6 +48,7 @@ import {usePressFeedback} from '../hooks/usePressFeedback';
 import {cancelNestedPress} from '../hooks/useClickableContainer';
 import type {TokenColorMap} from './index';
 import {disabledInteractionProps} from '../utils/disabledInteraction';
+import {isSafeDestination} from '../utils/safeUrl';
 import {TokenNamingContext} from './TokenNamingContext';
 import {cutTextDirection, truncatedTextStyles} from '../utils/textDirection';
 import {
@@ -451,7 +452,10 @@ export function Token({
         ref={ref as React.Ref<HTMLAnchorElement>}
         role="link"
         aria-disabled={true}
-        tabIndex={0}
+        // Disabling keeps the tab order. A destination the shared link
+        // component rejects has no tab stop, so the anchor stays focusable
+        // but out of the tab order.
+        tabIndex={isSafeDestination(href) ? 0 : -1}
         {...mergeProps(
           themeProps('token', {color, size, disabled: 'disabled'}),
           focusOutlineProps.focusVisible(

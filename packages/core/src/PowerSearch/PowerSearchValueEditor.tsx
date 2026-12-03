@@ -31,6 +31,11 @@ import type {
   DateTimeRangePart,
 } from './types';
 import type {InternalConfig} from './useInternalConfig';
+import {
+  entityListValueOf,
+  stringListValueOf,
+  stringValueOf,
+} from './searchItemValues';
 import type {SearchableItem, SearchSource} from '../Typeahead/types';
 import type {ISODateString} from '../utils/dateTypes';
 import type {ISOTimeString} from '../utils';
@@ -179,7 +184,7 @@ function StringEditor({
         value={selectedItem}
         onChange={item => {
           if (item) {
-            onChange({type: 'string', value: item.label}, true);
+            onChange(stringValueOf(item), true);
           } else {
             onChange({type: 'string', value: ''});
           }
@@ -264,10 +269,7 @@ function StringListEditor({
       searchSource={source}
       value={currentValue}
       onChange={items => {
-        onChange({
-          type: 'string_list',
-          value: items.map(item => item.label),
-        });
+        onChange(stringListValueOf(items));
       }}
       placeholder={t('@astryx.powersearch.valueEditor.addValuesPlaceholder')}
       debounceMs={operatorValue.searchSource ? 150 : 0}
@@ -927,18 +929,7 @@ function EntityListEditor({
       searchSource={source}
       value={currentValue}
       onChange={items => {
-        onChange({
-          type: 'entity_list',
-          // Round-trip photo from auxiliaryData back to PowerSearchEntity (#1106).
-          value: items.map(item => {
-            const aux = item.auxiliaryData as {photo?: string} | undefined;
-            return {
-              id: item.id,
-              label: item.label,
-              ...(aux?.photo ? {photo: aux.photo} : {}),
-            };
-          }),
-        });
+        onChange(entityListValueOf(items));
       }}
       renderItem={operatorValue.renderItem}
       placeholder={t('@astryx.powersearch.valueEditor.searchPlaceholder')}

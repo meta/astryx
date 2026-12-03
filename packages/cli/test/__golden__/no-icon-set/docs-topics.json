@@ -103,7 +103,7 @@
         "token-utilities",
         "usetheme-hook"
       ],
-      "skeleton": "bb4dcd414d45a39dd4743c19e9975a818c4a14a6f6b755243167141d2d8bc936",
+      "skeleton": "ba37b49619ea6c9c1fe6151d2f5584d4f6bee0a5e473254ca089958757c132fc",
       "mentions": []
     },
     "browser-support": {
@@ -127,7 +127,7 @@
         "usage",
         "best-practices"
       ],
-      "skeleton": "904d7bbe31a404b5fc50f7e514f621cd49e51bb32f27e720cd40bd70b85157c2",
+      "skeleton": "52faf244c7e20708a32a8b1d458ecb2b1aa7243be32effe7faefcf2f03ee619f",
       "mentions": []
     },
     "elevation": {
@@ -259,7 +259,6 @@
         "look-after-each-change",
         "denser-or-roomier",
         "one-kind-of-part",
-        "values-a-part-shows",
         "no-app-yet",
         "share-with-other-teams",
         "quick-start",
@@ -268,7 +267,7 @@
         "light-dark-mode",
         "integration-themes"
       ],
-      "skeleton": "5a279841589fba38be44c2d05ef19f6d5f9002dd8d8bd538ead8b2907752a353",
+      "skeleton": "0265677164b16d22adfd3e60e3a7238e4c89b1f27f1a2aab9fcd0ad9bc4042ef",
       "mentions": []
     },
     "use-a-theme": {

@@ -6,8 +6,9 @@
  *   frame held until the test releases it, counting each request for it
  * @output Tests that a second press, Enter or Space made while an open waits
  *   for the sheet's frame keeps that open, picks nothing, and that the sheet
- *   then opens once; and that the keys that move the highlight leave it at
- *   the opening option
+ *   then opens once; and that the keys that move the highlight and a typed
+ *   letter leave it at the opening option, without the letter joining the
+ *   next type-to-select search
  * @position Tests; Selector's touch presentation on first open, alongside
  *   Selector.sheetActiveDescendant.test.tsx
  */
@@ -77,12 +78,12 @@ afterEach(() => {
 });
 
 describe('Selector inputs during a held sheet open', () => {
-  it('keeps the held open through a second press, Enter, Space and the highlight keys, and picks nothing', async () => {
+  it('keeps the held open through a second press, Enter, Space, the highlight keys and a typed letter, and picks nothing', async () => {
     const onChange = vi.fn();
     render(
       <Selector
         label="Color"
-        options={['Red', 'Blue']}
+        options={['Red', 'Blue', 'Lime']}
         presentation="bottom-sheet"
         onChange={onChange}
       />,
@@ -103,6 +104,8 @@ describe('Selector inputs during a held sheet open', () => {
       fireEvent.keyDown(trigger, {key});
     }
     fireEvent.keyDown(trigger, {key: 'End'});
+    // Type-to-select has no list to move across either.
+    fireEvent.keyDown(trigger, {key: 'b'});
     expect(onChange).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -114,12 +117,21 @@ describe('Selector inputs during a held sheet open', () => {
     );
     expect(screen.getAllByRole('dialog', {hidden: true})).toHaveLength(1);
     expect(onChange).not.toHaveBeenCalled();
-    // The sheet opens at its opening option, not where the keys would have
-    // taken the highlight.
+    // The sheet opens at its opening option, not where the keys or the typed
+    // letter would have taken the highlight.
     expect(
       document.getElementById(
         trigger.getAttribute('aria-activedescendant') ?? '',
       ),
     ).toHaveTextContent('Red');
+
+    // The held letter is not kept for the next search: `l` alone finds Lime,
+    // where `bl` would have found Blue.
+    fireEvent.keyDown(trigger, {key: 'l'});
+    expect(
+      document.getElementById(
+        trigger.getAttribute('aria-activedescendant') ?? '',
+      ),
+    ).toHaveTextContent('Lime');
   });
 });
