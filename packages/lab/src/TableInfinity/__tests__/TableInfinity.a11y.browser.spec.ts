@@ -110,3 +110,84 @@ test('inherits RTL for keyboard, wheel, and scrollbar drag', async ({page}) => {
   ).toBeInViewport({ratio: 0.99});
   await expect(horizontal).toBeFocused();
 });
+
+test('sizes rows and columns by index or by a measured column, keeping the header aligned', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await openStory(page, storybook(), 'lab-infinitytable--sizes');
+  const viewport = page.getByRole('group', {name: 'Table viewport'});
+  const readLayout = () =>
+    viewport.evaluate(node => {
+      const table = node.querySelector('table');
+      const head = table?.tHead?.rows[0];
+      if (!table || !head) {
+        return null;
+      }
+      const box = node.getBoundingClientRect();
+      const headBottom = head.getBoundingClientRect().bottom;
+      let alignment = 0;
+      let clipped = 0;
+      const heights: string[] = [];
+      for (const row of table.tBodies[0].rows) {
+        const rect = row.getBoundingClientRect();
+        if (rect.bottom <= headBottom || rect.top >= box.bottom) {
+          continue;
+        }
+        heights.push(
+          `${row.getAttribute('aria-rowindex')}:${Math.round(rect.height)}`,
+        );
+        for (const cell of row.cells) {
+          const cellRect = cell.getBoundingClientRect();
+          if (
+            cell.getAttribute('aria-hidden') === 'true' ||
+            cellRect.right <= box.left ||
+            cellRect.left >= box.right
+          ) {
+            continue;
+          }
+          const heading = head.querySelector(
+            `[aria-colindex="${cell.getAttribute('aria-colindex')}"]`,
+          );
+          if (heading) {
+            const headingRect = heading.getBoundingClientRect();
+            alignment = Math.max(
+              alignment,
+              Math.abs(headingRect.left - cellRect.left),
+              Math.abs(headingRect.width - cellRect.width),
+            );
+          }
+          if (cell.scrollHeight > cell.clientHeight + 1) {
+            clipped++;
+          }
+        }
+      }
+      return {alignment, clipped, heights};
+    });
+
+  await page.getByRole('radio', {name: 'By index'}).click();
+  await expect
+    .poll(async () => (await readLayout())?.heights.slice(0, 3))
+    .toEqual(['2:32', '3:48', '4:72']);
+
+  for (const sizing of ['By index', 'Measured', 'Fixed']) {
+    await page.getByRole('radio', {name: sizing}).click();
+    await viewport.hover();
+    for (const [dx, dy] of [
+      [0, 137],
+      [233, 0],
+      [-40, -95],
+    ] as const) {
+      await page.mouse.wheel(dx, dy);
+    }
+    await page.getByRole('button', {name: 'Middle'}).click();
+    await expect
+      .poll(async () => {
+        const layout = await readLayout();
+        return layout && {alignment: layout.alignment, clipped: layout.clipped};
+      })
+      .toEqual({alignment: 0, clipped: 0});
+  }
+  expect(errors).toEqual([]);
+});
