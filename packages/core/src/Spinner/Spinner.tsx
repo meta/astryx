@@ -187,16 +187,15 @@ const styles = stylex.create({
     [RESOLVED_STROKE]: 'var(--spinner-stroke-width)',
     // The size of the box, composed here and applied as an inline style at the
     // element, so that the box and the drawn ring come from the same two vars
-    // and a themed size moves both together — without the sizing moving from
-    // an inline style to a rule, which would hand a caller's `style={{width}}`
-    // a precedence over the box that it has never had.
+    // and a themed size moves both together. It stays an inline style: a rule
+    // would let a caller's `style={{width}}` override the box.
     [BOX_SIZE]: `calc(var(${RESOLVED_DIAMETER}) + var(${RESOLVED_STROKE}) * 2)`,
 
     // A flex host must not compress the box: the ring draws at its own size,
-    // so a compressed box cuts the ring off at its edge. Do not give the box
-    // a non-visible overflow, which removes its automatic minimum size. A
-    // host that sets `min-width: 0` on its items also removes it, so the box
-    // does not shrink. A spinner that does not fit overflows its host.
+    // so a compressed box cuts the ring off at its edge. A non-visible
+    // overflow, or a host that sets `min-width: 0` on its items, removes the
+    // automatic minimum size. `flex-shrink: 0` keeps the box at its size, and
+    // a spinner that does not fit overflows its host.
     flexShrink: 0,
   },
   ring: {
@@ -371,9 +370,10 @@ export interface SpinnerProps extends BaseProps<HTMLSpanElement> {
    * Visible content displayed below the spinner.
    * Accepts a string or ReactNode for rich content.
    *
-   * When `label` is a non-empty string, the visible text also provides the
-   * accessible name of the progressbar (via aria-labelledby, avoiding a
-   * duplicate announcement) unless a non-empty `aria-label` is set.
+   * When `label` is a string that is not empty or blank, the visible text
+   * also provides the accessible name of the progressbar (via
+   * aria-labelledby, avoiding a duplicate announcement) unless an
+   * `aria-label` that is not empty or blank is set.
    *
    * @example
    * ```

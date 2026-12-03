@@ -35,13 +35,13 @@ export const docs = {
       name: 'label',
       type: 'ReactNode',
       description:
-        'Visible content below the spinner. A non-empty string label names the indicator through aria-labelledby, unless a non-empty aria-label is set.',
+        'Visible content below the spinner. A string label names the indicator through aria-labelledby, unless an aria-label is set. An empty or blank value counts as unset.',
     },
     {
       name: 'aria-label',
       type: 'string',
       description:
-        'Accessible name for screen readers. An empty or blank value counts as unset. Defaults to a non-empty string label, else a translated "Loading" from the i18n catalog.',
+        'Accessible name for screen readers. An empty or blank value counts as unset. Defaults to a string label that is not empty or blank, else a translated "Loading" from the i18n catalog.',
       default: "'Loading'",
     },
     {
@@ -142,13 +142,13 @@ export const docsZh = {
       name: 'label',
       type: 'ReactNode',
       description:
-        '旋转器下方的可见内容。未设置非空的 aria-label 时，非空的字符串标签提供无障碍名称。',
+        '旋转器下方的可见内容。未设置 aria-label 时，字符串标签提供无障碍名称。空值或仅含空白的值视为未设置。',
     },
     {
       name: 'aria-label',
       type: 'string',
       description:
-        '屏幕阅读器的无障碍名称。空值或仅含空白的值视为未设置。默认为非空的字符串 label，否则为来自 i18n 词条的已翻译 "Loading"。',
+        '屏幕阅读器的无障碍名称。空值或仅含空白的值视为未设置。默认为非空且不全为空白的字符串 label，否则为来自 i18n 词条的已翻译 "Loading"。',
       default: "'Loading'",
     },
     {
@@ -265,9 +265,9 @@ export const docsDense = {
     size: 'Spinner size: ring diameter (10px, 14px, 18px, 28px).',
     shade: 'Color shade for light or dark backgrounds.',
     label:
-      'Visible content below spinner. A non-empty string provides its accessible name unless a non-empty aria-label is set.',
+      'Visible content below spinner. A string provides its accessible name unless aria-label is set. Empty or blank counts as unset.',
     'aria-label':
-      'A11y name for screen readers. Empty counts as unset. Defaults to a non-empty string label or a translated "Loading".',
+      'A11y name for screen readers. Empty or blank counts as unset. Defaults to a string label that is not empty or blank, or a translated "Loading".',
     xstyle:
       'StyleX styles for layout customization. Must be stylex.create() value, not inline style.',
   },

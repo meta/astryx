@@ -191,13 +191,10 @@ describe('Spinner', () => {
     expect(spinner.tagName.toLowerCase()).toBe('span');
   });
 
-  // The box has always been sized by an inline width/height written after the
-  // caller's `style`, so the component's own size wins over a `style={{width}}`
-  // passed in. Making the geometry themeable changed what that value is made
-  // of — a composed var rather than a number — and deliberately not where it is
-  // written: moving the sizing into a rule would have handed a caller's inline
-  // width a precedence over the box it has never had. This pins the precedence
-  // itself, which is the part a consumer could be depending on.
+  // The box is sized by an inline width/height written after the caller's
+  // `style`, so the component's own size wins over a `style={{width}}` passed
+  // in. A rule instead would let a caller's inline width override the box.
+  // These tests pin that precedence.
   describe('box sizing', () => {
     it.each(Object.entries(SIZES))(
       'falls back to the %s frame where no stylesheet has declared the var',
@@ -364,9 +361,8 @@ describe('Spinner ring', () => {
     expect(declaredValue(circles().arc, 'transform')).toBe('rotate(-90deg)');
   });
 
-  // The authored dash is the size's own absolute pattern, and stays that way:
-  // it is what a render with no stylesheet draws, and it is byte-for-byte the
-  // pattern this component drew before the geometry became themeable. Scaling
+  // The authored dash is the size's own absolute pattern: it is what a render
+  // with no stylesheet draws. Scaling
   // with a themed diameter is the rule's job — it composes the same two
   // lengths out of the resolved diameter — and deliberately not `pathLength`'s,
   // which rescales against the path length the UA measures on its own
