@@ -4,7 +4,7 @@
  * @file tooltipTextDerivation.ts
  * @input A theme's portable and local token maps
  * @output Concrete values for the text roles on the inverted surface that the
- *   theme does not set (architecture:theme-tokens INV15)
+ *   theme does not set
  * @position Theme generation step, called with the status-role derivation for
  *   the theme root. It reads the theme's resolved colours once, at
  *   generation, so a page measures nothing at runtime.
