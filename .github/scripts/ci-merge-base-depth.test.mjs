@@ -129,11 +129,83 @@ describe("build-storybook's merge base", () => {
         expect(run.status).toBe(0);
         expect(run.output).toBe('');
         expect(run.stdout).toContain('::notice title=No merge base::');
-        expect(run.stdout).toContain('skipping the size and API comparisons');
+        expect(run.stdout).toContain(
+          'the size and API comparisons are skipped and every component audit runs',
+        );
+        expect(run.stdout).toContain(
+          'cannot merge without its API changes: re-run this job',
+        );
         expect(run.summary).toContain(
-          'Size and API comparisons skipped: no merge base with main',
+          'Size and API comparisons skipped, and every component audit runs: no merge base with main was found.',
         );
       }
+    });
+  });
+
+  describe('the component analysis', () => {
+    const analyze = steps.find(step => step.name === 'Analyze components');
+    // Runs the step's own script with a fake node that records its arguments.
+    function runAnalyze(env) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'analyze-step-'));
+      const bin = path.join(dir, 'bin');
+      fs.mkdirSync(bin);
+      fs.writeFileSync(
+        path.join(bin, 'node'),
+        `#!/bin/bash\nprintf '%s\\n' "$@" > "${dir}/args"\n`,
+      );
+      fs.chmodSync(path.join(bin, 'node'), 0o755);
+      const result = spawnSync(
+        'bash',
+        ['-e', '-c', analyze.run.replaceAll('${{ github.base_ref }}', 'main')],
+        {
+          cwd: dir,
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            PATH: `${bin}:${process.env.PATH}`,
+            FULL_SUITE: 'false',
+            ...env,
+          },
+        },
+      );
+      const args = fs.existsSync(path.join(dir, 'args'))
+        ? fs.readFileSync(path.join(dir, 'args'), 'utf8').trim().split('\n')
+        : [];
+      fs.rmSync(dir, {recursive: true, force: true});
+      return {status: result.status, stdout: result.stdout, args};
+    }
+    const baseOf = args => args[args.indexOf('--base') + 1];
+
+    it('reads the merge base the search found', () => {
+      expect(analyze.env.MERGE_BASE).toBe(
+        '${{ steps.merge-base.outputs.sha }}',
+      );
+      expect(analyze.env.MERGE_BASE_SEARCH).toBe(
+        '${{ steps.merge-base.outcome }}',
+      );
+    });
+
+    it('diffs from that merge base, so the three-dot diff is exact', () => {
+      const run = runAnalyze({
+        MERGE_BASE: 'd'.repeat(40),
+        MERGE_BASE_SEARCH: 'success',
+      });
+      expect(run.status).toBe(0);
+      expect(baseOf(run.args)).toBe('d'.repeat(40));
+      expect(run.args).not.toContain('--force-full');
+    });
+
+    it('runs every component audit when the search ran and found no merge base', () => {
+      const run = runAnalyze({MERGE_BASE: '', MERGE_BASE_SEARCH: 'success'});
+      expect(run.status).toBe(0);
+      expect(run.args).toContain('--force-full');
+      expect(run.stdout).toContain('::notice title=No merge base::');
+    });
+
+    it("keeps the base branch when no search ran (an interaction check's throwaway base)", () => {
+      const run = runAnalyze({MERGE_BASE: '', MERGE_BASE_SEARCH: 'skipped'});
+      expect(baseOf(run.args)).toBe('origin/main');
+      expect(run.args).not.toContain('--force-full');
     });
   });
 
