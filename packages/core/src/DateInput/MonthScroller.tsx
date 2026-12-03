@@ -45,7 +45,6 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from 'react';
-import {flushSync} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
 import {useCalendarDays} from '../Calendar/hooks/useCalendarDays';
 import {useDirection} from '../i18n/useDirection';
@@ -68,11 +67,7 @@ import {
   plainDateToISO,
   DATE_FORMAT_WITH_WEEKDAY,
 } from '../utils/plainDate';
-import {
-  playReducedMotionDip,
-  reducedMotionFade,
-  type ReducedMotionDip,
-} from '../motion/reducedMotion';
+import {reducesMotion} from '../privateAttributes/reducedMotion.stylex';
 import {
   type CalendarSystem,
   calendarShiftMonths,
@@ -439,21 +434,8 @@ export function MonthScroller({
     );
   }, [paneSize, initialMonthIndex, minMonthIndex, isRTL]);
 
-  // The Reduced Motion dip of a step on a touch screen, owned here so a
-  // second step or the unmount clears it.
-  const dipRef = useRef<ReducedMotionDip | null>(null);
-  const stopDip = useCallback(() => {
-    dipRef.current?.cancel();
-    dipRef.current = null;
-  }, []);
-  // Synchronizes with the dip's animations: they do not outlive the scroller.
-  useEffect(() => stopDip, [stopDip]);
-
   const scrollToMonth = useCallback(
     (monthIndex: number, behavior: ScrollBehavior = 'smooth') => {
-      // Every step replaces a running dip, whichever way it moves. Otherwise
-      // the dip's landing would undo a jump or an immediate step made after it.
-      stopDip();
       const scroller = scrollerRef.current;
       if (scroller == null || paneSize === 0) {
         return;
@@ -480,47 +462,34 @@ export function MonthScroller({
         return;
       }
       const left = scrollOffsetForRow(row, paneSize, isRTL);
-      // Under reduced motion the month changes without travel: at once on a fine
-      // primary pointer, under an opacity dip on a coarse one (reducedMotionFade).
-      const fade = behavior === 'smooth' ? reducedMotionFade(scroller) : null;
-      if (fade != null) {
+      // Under reduced motion the month changes at once, without travel. This
+      // grid renders only under a fine primary pointer (a coarse one pages
+      // with MonthPager), so no step here dips its opacity.
+      if (behavior === 'smooth' && reducesMotion(scroller)) {
         // The window mounts around the target first, and the scroll lands in
         // the layout effect below, as a far jump does. So nothing moves the
         // window after the jump. If the window followed the jump, WebKit would
         // re-snap it one pane further on every frame. A scroll that lands on
         // the centre row reports nothing.
-        const land = () => {
-          // The landing is the newest steer. An earlier steer whose scroll
-          // never arrived would otherwise hide every scroll after it, a
-          // trackpad's included. Closing the wheels makes such a steer: it
-          // re-asserts the month already in view.
-          steer.end();
-          if (row === centerRowRef.current) {
-            scroller.scrollTo({left, behavior: 'auto'});
-            return;
-          }
-          pendingScrollRef.current = row;
-          centerRowRef.current = row;
-          setCenterRow(row);
-        };
-        if (fade.duration === 0) {
-          land();
+        //
+        // The landing is the newest steer. An earlier steer whose scroll
+        // never arrived would otherwise hide every scroll after it, a
+        // trackpad's included. Closing the wheels makes such a steer: it
+        // re-asserts the month already in view.
+        steer.end();
+        if (row === centerRowRef.current) {
+          scroller.scrollTo({left, behavior: 'auto'});
           return;
         }
-        // A newer step replaces this one: only its scroll lands.
-        dipRef.current = playReducedMotionDip(scroller, fade, () => {
-          dipRef.current = null;
-          // The fade-in starts as soon as this returns. So render now: the
-          // scroll lands in the layout effect, before the fade-in.
-          // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the month must change before the dip's fade-in starts
-          flushSync(land);
-        });
+        pendingScrollRef.current = row;
+        centerRowRef.current = row;
+        setCenterRow(row);
         return;
       }
       steer.start(row);
       scroller.scrollTo({left, behavior});
     },
-    [paneSize, minMonthIndex, rowCount, isRTL, recenter, stopDip, steer],
+    [paneSize, minMonthIndex, rowCount, isRTL, recenter, steer],
   );
 
   // Deliberately un-keyed: it runs after every render, costs a null check, and

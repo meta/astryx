@@ -704,6 +704,11 @@ test('in the sheet, a drag is decided once it has moved 10 px either way: slow 3
   page,
 }) => {
   const {driver, sheet, viewport, track, center} = await openCalendar(page);
+  // The track leaves vertical pans to the browser and keeps horizontal ones
+  // for the pager, so the sheet around it can take a steep drag.
+  expect(await track.evaluate(el => getComputedStyle(el).touchAction)).toBe(
+    'pan-y pinch-zoom',
+  );
   const sheetTop = async () =>
     sheet.evaluate(el => el.getBoundingClientRect().y);
   const topBefore = await sheetTop();
