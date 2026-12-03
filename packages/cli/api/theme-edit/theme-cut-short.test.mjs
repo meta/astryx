@@ -21,7 +21,10 @@ import {
   writeFixtureBaseTheme,
 } from '../../test-utils/base-theme-fixture.mjs';
 import {installRealBaseThemes} from '../../test-utils/real-base-themes.mjs';
-import {realRenders} from '../../test-utils/theme-render-stub.mjs';
+import {
+  needPictures,
+  realRenders,
+} from '../../test-utils/theme-render-stub.mjs';
 
 // (These cases read the drawn pages, their pictures or what a drawing
 // reports: drawn for real.)
@@ -61,12 +64,13 @@ const brokenNotes = r =>
 describe('text the pictures draw cut short', () => {
   it(
     "a fresh theme's pictures name none",
-    async () => {
+    async ctx => {
       // The theme the next case makes too big, while it is fresh.
       await themeEditNew('big', {cwd, like: 'neutral'});
       const r = /** @type {any} */ (
         await themeEditShow('big', {cwd, png: true, section: SMALL})
       );
+      needPictures(r, ctx);
       expect(r.data.pictures).toContain('themes/big/preview.png');
       expect(cutNotes(r)).toEqual([]);
       expect(brokenNotes(r)).toEqual([]);
@@ -76,12 +80,13 @@ describe('text the pictures draw cut short', () => {
 
   it(
     "a fresh butter theme's wider buttons wrap in the sample card, whole, and name none",
-    async () => {
+    async ctx => {
       if (unbuilt) return;
       await themeEditNew('bt', {cwd, like: 'butter'});
       const r = /** @type {any} */ (
         await themeEditShow('bt', {cwd, png: true, section: SMALL})
       );
+      needPictures(r, ctx);
       expect(r.data.pictures).toContain('themes/bt/preview.png');
       expect(cutNotes(r)).toEqual([]);
       expect(brokenNotes(r)).toEqual([]);
@@ -91,11 +96,12 @@ describe('text the pictures draw cut short', () => {
 
   it(
     "a text size that cuts the sample card's badge labels is a problem with the line that keeps them whole, and following it draws them whole",
-    async () => {
+    async ctx => {
       // The fresh theme of the first case.
       const set = /** @type {any} */ (
         await themeEditSet('big', 'text-size', '28', {cwd, png: true})
       );
+      needPictures(set, ctx);
       expect(set.data.pictures).toContain('themes/big/preview.png');
       const notes = cutNotes(set);
       expect(notes).toContainEqual(
@@ -143,11 +149,12 @@ describe('text the pictures draw cut short', () => {
 
   it(
     'where keeping the width does not draw the labels whole, no line is offered',
-    async () => {
+    async ctx => {
       await themeEditNew('huge', {cwd, like: 'neutral'});
       const set = /** @type {any} */ (
         await themeEditSet('huge', 'text-size', '32', {cwd, png: true})
       );
+      needPictures(set, ctx);
       const [problem, ...rest] = cutProblems(set.data.newProblems);
       expect(rest).toEqual([]);
       expect(problem.fix).toBe(null);

@@ -105,6 +105,11 @@ import {MediaTheme} from '../theme/MediaTheme';
 import {Text} from '../Text/Text';
 import {useTruncation} from '../Text/useTruncation';
 import {Link} from '../Link/Link';
+import {devMissingCallback} from '../utils/devWarning';
+
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
 registerEnglishFallback(english);
 /**
@@ -381,6 +386,16 @@ function hasMarker(element: Element, view: Window): boolean {
       style.listStyleImage !== 'none' ||
       !NO_CONTENT.has(view.getComputedStyle(element, '::marker').content))
   );
+}
+
+/**
+ * How far a flow's lines end below a grid of whole lines `line` tall. A line
+ * can be taller than the line height: an inline-block that clips its overflow
+ * sits on its bottom margin edge, so its line grows. Every later line then
+ * moves down by that much.
+ */
+function lineGridDrop(height: number, line: number): number {
+  return Math.max(0, height - Math.round(height / line) * line);
 }
 
 /**
@@ -852,11 +867,14 @@ const styles = stylex.create({
   // rounds line boxes to its own grid, and each engine rounds them its own
   // way. So the place ends exactly where the caption's last line ends. Only
   // its last line keeps the text away.
-  captionTogglePlaceShown: (width: number, lines: number) => ({
+  // A line taller than the line height moves the caption's later lines down
+  // (`drop`), and the place's own lines start that much lower too.
+  captionTogglePlaceShown: (width: number, lines: number, drop: number) => ({
     display: '-webkit-box',
     WebkitBoxOrient: 'vertical',
     WebkitLineClamp: lines,
     inlineSize: width,
+    paddingBlockStart: drop,
     shapeOutside: 'inset(calc(100% - 1lh + 0.5px) 0 0 0)',
   }),
   // The caption's link over its place: the caption's last line, inside the
@@ -1147,6 +1165,16 @@ export function Lightbox({
   onKeyDown: onKeyDownProp,
   ...props
 }: LightboxProps) {
+  if (
+    process.env.NODE_ENV !== 'production' &&
+    typeof onOpenChange !== 'function'
+  ) {
+    onOpenChange = devMissingCallback(
+      'Lightbox',
+      'onOpenChange',
+      'is required to close the lightbox, for example onOpenChange={setIsOpen}. Lightbox has no onClose prop.',
+    );
+  }
   const t = useComponentTranslator();
   const dialogRef = useRef<HTMLDialogElement>(null);
   // The last input in the viewer's own document, a Picture-in-Picture window's
@@ -1438,6 +1466,7 @@ export function Lightbox({
     captionTruncation.ref,
   );
   const [captionShownLines, setCaptionShownLines] = useState(0);
+  const [captionPlaceDrop, setCaptionPlaceDrop] = useState(0);
   // The current caption's lines, without its toggle's place.
   const bandCaptionFlowRef = useRef<HTMLDivElement | null>(null);
   const bandCaptionPlaceRef = useRef<HTMLSpanElement | null>(null);
@@ -1491,10 +1520,12 @@ export function Lightbox({
       // below it. The caption's height then counts the place's lines and the
       // block's, and that height lengthens the place again in each delivery.
       // So when the place has pushed a block down, the place leaves the flow.
-      const textLines =
-        hasLine && flow != null
-          ? Math.round(flow.getBoundingClientRect().height / line)
-          : 0;
+      const flowHeight =
+        hasLine && flow != null ? flow.getBoundingClientRect().height : 0;
+      const textLines = hasLine ? Math.round(flowHeight / line) : 0;
+      if (hasLine) {
+        setCaptionPlaceDrop(lineGridDrop(flowHeight, line));
+      }
       // The place stays off until the caption closes. A wider caption could
       // fit the block beside the place, but its height may not change, so no
       // delivery would turn the place back on.
@@ -1594,10 +1625,8 @@ export function Lightbox({
         const fit =
           textLines < lineCount ? placeFitsBesideLastLine(flow, line) : true;
         // A toggle that does not fit beside the text's last line takes a line
-        // of its own. That decides the count only when the caption shows one
-        // line more than its text.
-        const lines =
-          fit === false && lineCount === textLines + 1 ? lineCount : textLines;
+        // of its own, however many lines the caption showed at the old width.
+        const lines = fit === false ? textLines + 1 : textLines;
         if (lines < lineCount) {
           // Fewer lines shrink the caption. Inside this delivery that is a
           // resize loop, so they wait for the next frame. The caption's
@@ -1726,6 +1755,7 @@ export function Lightbox({
     }
     const flowBox = flow.getBoundingClientRect();
     const lines = Math.round(flowBox.height / line);
+    setCaptionPlaceDrop(lineGridDrop(flowBox.height, line));
     // The place's state is decided here, once per open, from this layout
     // without the place. A place that would push a block down stays off, so
     // the first resize delivery finds the caption at its final size.
@@ -2612,6 +2642,7 @@ export function Lightbox({
                                               styles.captionTogglePlaceShown(
                                                 captionToggleWidth,
                                                 captionShownLines,
+                                                captionPlaceDrop,
                                               ),
                                           )}
                                         />

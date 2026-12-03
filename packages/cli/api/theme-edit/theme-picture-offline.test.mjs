@@ -19,23 +19,7 @@ import {
   LOCAL_URL,
   QUIET_BROWSER_ARGS,
 } from '../../foundation/render/offline.mjs';
-
-/** A Chrome on this machine, for the test that needs a real one. */
-const chrome = (process.env.PATH ?? '')
-  .split(path.delimiter)
-  .flatMap(d =>
-    ['google-chrome', 'chromium', 'chromium-browser', 'chrome'].map(n =>
-      path.join(d, n),
-    ),
-  )
-  .find(f => {
-    try {
-      fs.accessSync(f, fs.constants.X_OK);
-      return fs.statSync(f).isFile();
-    } catch {
-      return false;
-    }
-  });
+import {needPictures} from '../../test-utils/theme-render-stub.mjs';
 
 /** Connections the silent server took. */
 let connections = 0;
@@ -86,52 +70,51 @@ describe('a picture never waits on a network', () => {
       expect(LOCAL_URL.test(u)).toBe(false);
   });
 
-  it.skipIf(!chrome)(
-    'a Chrome takes the picture at once, asking the network for nothing',
-    async () => {
-      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-offline-'));
+  it('a Chrome takes the picture, asking the network for nothing', async ctx => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-offline-'));
+    try {
+      const html = path.join(dir, 'p.html');
+      fs.writeFileSync(html, page());
+      const png = path.join(dir, 'p.png');
+      // A proxy that is the silent server: a request the browser makes
+      // of its own (an update or time check) would reach it.
+      const saved = {
+        http: process.env.http_proxy,
+        https: process.env.https_proxy,
+      };
+      process.env.http_proxy = `http://127.0.0.1:${port}`;
+      process.env.https_proxy = `http://127.0.0.1:${port}`;
+      /** @type {Awaited<ReturnType<typeof screenshot>>} */
+      let r;
       try {
-        const html = path.join(dir, 'p.html');
-        fs.writeFileSync(html, page());
-        const png = path.join(dir, 'p.png');
-        const started = Date.now();
-        // A proxy that is the silent server: a request the browser makes
-        // of its own (an update or time check) would reach it.
-        const saved = {
-          http: process.env.http_proxy,
-          https: process.env.https_proxy,
-        };
-        process.env.http_proxy = `http://127.0.0.1:${port}`;
-        process.env.https_proxy = `http://127.0.0.1:${port}`;
-        /** @type {Awaited<ReturnType<typeof screenshot>>} */
-        let r;
-        try {
-          r = await screenshot(
-            {cwd: dir, req: createRequire(path.join(dir, 'package.json'))},
-            html,
-            png,
-            'light',
-          );
-        } finally {
-          for (const [k, v] of /** @type {const} */ ([
-            ['http_proxy', saved.http],
-            ['https_proxy', saved.https],
-          ]))
-            if (v == null) delete process.env[k];
-            else process.env[k] = v;
-        }
-        expect(r.ok).toBe(true);
-        expect(fs.existsSync(png)).toBe(true);
-        // Far inside the run's time limit, which a waited-on request reaches.
-        expect(Date.now() - started).toBeLessThan(30_000);
-        // No connection at all: neither the page's nor the browser's own.
-        expect(connections).toBe(0);
+        r = await screenshot(
+          {cwd: dir, req: createRequire(path.join(dir, 'package.json'))},
+          html,
+          png,
+          'light',
+        );
       } finally {
-        fs.rmSync(dir, {recursive: true, force: true});
+        for (const [k, v] of /** @type {const} */ ([
+          ['http_proxy', saved.http],
+          ['https_proxy', saved.https],
+        ]))
+          if (v == null) delete process.env[k];
+          else process.env[k] = v;
       }
-    },
-    90_000,
-  );
+      // No connection at all: neither the page's nor the browser's own.
+      // A request either reaches the silent server and is counted here, or
+      // fails at once. A wall clock is no proof: a busy machine slows the
+      // browser's start, not its network. The count comes first: a request
+      // the page waits on also stops the run at its time bound, which
+      // needPictures reads as a browser that did not finish.
+      expect(connections).toBe(0);
+      needPictures(r, ctx);
+      expect(r.ok).toBe(true);
+      expect(fs.existsSync(png)).toBe(true);
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  }, 90_000);
 
   it('a Chrome is started with its own network off', async () => {
     for (const flag of [

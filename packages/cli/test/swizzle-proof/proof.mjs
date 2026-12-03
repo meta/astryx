@@ -570,7 +570,7 @@ export async function prove(
           `export function element() {`,
           `  const make = samples[${JSON.stringify(t.key)}];`,
           `  if (!make && C == null) throw new Error('the copy exports no ${t.name}');`,
-          `  return make ? make({C, mod: Copy, React, Core, Pkg}) : React.createElement(C, revive(defaults));`,
+          `  return make ? make({C, mod: Copy, React, Core, Pkg, defaults: revive(defaults)}) : React.createElement(C, revive(defaults));`,
           `}`,
           `export function render() {`,
           `  return renderToString(element());`,
@@ -867,7 +867,7 @@ async function playgroundDefaults(packages, t) {
  * The required props a doc names for one component that its playground
  * defaults do not give (children aside): without a sample, the proof renders
  * the copy without them. A multi-component doc keeps each component's props
- * on its `components` entry.
+ * on its `components` entry. A hook doc lists its arguments as `params`.
  * @param {any} doc
  * @param {string} [name] the component, for a multi-component doc
  * @returns {string[]}
@@ -875,7 +875,7 @@ async function playgroundDefaults(packages, t) {
 export function requiredWithoutDefault(doc, name) {
   const entry = doc?.components?.find(c => c?.name === name) ?? doc;
   const defaults = (entry?.playground ?? doc?.playground)?.defaults ?? {};
-  return (entry?.props ?? [])
+  return (entry?.props ?? entry?.params ?? [])
     .filter(prop => prop?.required && prop.name !== 'children')
     .map(prop => prop.name)
     .filter(prop => !(prop in defaults));
