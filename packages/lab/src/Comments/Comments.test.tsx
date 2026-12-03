@@ -1385,6 +1385,7 @@ describe('Comments resolved and inline threads', () => {
       );
     }
     render(<Host />);
+    await flush();
     const surface = threadSurface('open');
     const more = surface.querySelector<HTMLElement>(
       '[data-comment-more-menu] button',
