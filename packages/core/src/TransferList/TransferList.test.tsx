@@ -538,6 +538,29 @@ describe('TransferList', () => {
       expect(screen.getByRole('button', {name: 'Add Owner'})).toHaveFocus();
     });
 
+    it('moves focus after an Add that leaves focus in the search field or on nothing, and keeps focus outside the list (FR4)', () => {
+      render(
+        <>
+          <input aria-label="Outside" />
+          <ControlledTransferList hasSearch isUnordered />
+        </>,
+      );
+      const search = screen.getByRole('searchbox');
+      search.focus();
+      fireEvent.click(screen.getByRole('button', {name: 'Add Name'}));
+      expect(screen.getByRole('button', {name: 'Add Owner'})).toHaveFocus();
+
+      (document.activeElement as HTMLElement).blur();
+      expect(document.activeElement).toBe(document.body);
+      fireEvent.click(screen.getByRole('button', {name: 'Add Owner'}));
+      expect(screen.getByRole('button', {name: 'Add Status'})).toHaveFocus();
+
+      const outside = screen.getByRole('textbox', {name: 'Outside'});
+      outside.focus();
+      fireEvent.click(screen.getByRole('button', {name: 'Add Status'}));
+      expect(outside).toHaveFocus();
+    });
+
     it('filters both panels with the shared search field', async () => {
       const user = userEvent.setup();
       render(

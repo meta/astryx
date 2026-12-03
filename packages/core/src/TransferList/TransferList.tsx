@@ -69,6 +69,8 @@ import {
 import {Tooltip} from '../Tooltip/Tooltip';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
+  focusForLastInputTemporarily,
+  isFocusUnclaimed,
   moveFocusLeftBehind,
   noteFocusWithin,
   type FocusWithin,
@@ -558,7 +560,7 @@ export function TransferList<T extends string = string>({
       ),
     [normalizedQuery, options, selectedValues],
   );
-  // Ungrouped options come first, as in Selector and MultiSelector. Each row
+  // Ungrouped options come first, as in Typeahead and PowerSearch. Each row
   // keeps its index in rendered order, which the focus move after a transfer
   // counts in.
   const groupedAvailable = useMemo(() => {
@@ -585,9 +587,10 @@ export function TransferList<T extends string = string>({
     [onChange],
   );
 
-  // After a transfer, focus moves from the action that left its panel to the
-  // action now at its index in that panel, else to the search field, else to
-  // the panel. It is noted before the change and moved once it commits.
+  // After a transfer, focus moves to the action now at the pressed action's
+  // index in its panel, else to the search field, else to the panel. It moves
+  // when focus was in the list or on nothing, as after a click that does not
+  // focus a button. Focus elsewhere on the page stays.
   const transferRef = useRef<{
     side: 'selected' | 'available';
     index: number;
@@ -597,7 +600,12 @@ export function TransferList<T extends string = string>({
     () => {
       const transfer = transferRef.current;
       transferRef.current = null;
-      const focus = noteFocusWithin(rootRef.current);
+      const root = rootRef.current;
+      const focus =
+        noteFocusWithin(root) ??
+        (root != null && isFocusUnclaimed(root)
+          ? {element: root, container: root}
+          : null);
       return transfer == null || focus == null ? null : {transfer, focus};
     },
     ({
@@ -621,7 +629,13 @@ export function TransferList<T extends string = string>({
       const target =
         actions[Math.min(index, actions.length - 1)] ??
         (hasSearch ? searchRef.current : panel);
-      moveFocusLeftBehind(focus, target);
+      if (
+        !moveFocusLeftBehind(focus, target) &&
+        target != null &&
+        focus.container.contains(focus.container.ownerDocument.activeElement)
+      ) {
+        focusForLastInputTemporarily(target);
+      }
     },
   );
   const focusAfterTransfer = useCallback(
