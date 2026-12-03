@@ -362,9 +362,9 @@ describe('Spinner ring', () => {
   });
 
   // The authored dash is the size's own absolute pattern: it is what a render
-  // with no stylesheet draws. Scaling
-  // with a themed diameter is the rule's job — it composes the same two
-  // lengths out of the resolved diameter — and deliberately not `pathLength`'s,
+  // with no stylesheet draws. Scaling with a themed diameter is the rule's job
+  // — it composes the same two lengths out of the resolved diameter — and
+  // deliberately not `pathLength`'s,
   // which rescales against the path length the UA measures on its own
   // approximation of the circle and shortens the default arc by 0.64%.
   it.each(Object.entries(SIZES))(
