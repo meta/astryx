@@ -725,4 +725,75 @@ describe('mark and scale keys under the caller', () => {
     );
     expect(options.config?.point?.fill).toBeUndefined();
   });
+
+  it("keeps the hollow point fill under a caller's guide style fill", () => {
+    const pointSpec = {...lineSpec, mark: 'point'} as TopLevelSpec;
+    const options = withAstryxConfig(
+      echo,
+      {config: {style: {'guide-label': {fill: 'red'}}}},
+      pointSpec,
+    );
+    expect(options.config?.point?.fill).toBe('--color-background-card');
+  });
+
+  it("keeps the hollow point fill when a point mark's own filled: false wins", () => {
+    const hollow = {
+      ...lineSpec,
+      mark: {type: 'point', filled: false},
+    } as TopLevelSpec;
+    const options = withAstryxConfig(
+      echo,
+      {config: {point: {filled: true}}},
+      hollow,
+    );
+    expect(options.config?.point?.fill).toBe('--color-background-card');
+  });
+
+  describe('a dual-axis chart whose left y is not quantitative', () => {
+    const dualWith = (left: Record<string, unknown>) =>
+      ({
+        $schema: 'https://vega.github.io/schema/vega-lite/v6.json',
+        data: {values: [{a: 1, c: 2, category: 'x'}]},
+        layer: [
+          {
+            mark: 'bar',
+            encoding: {x: {field: 'a', type: 'quantitative'}, y: left},
+          },
+          {
+            mark: 'line',
+            encoding: {
+              x: {field: 'a', type: 'quantitative'},
+              y: {field: 'c', type: 'quantitative', axis: {orient: 'right'}},
+            },
+          },
+        ],
+        resolve: {scale: {y: 'independent'}},
+      }) as TopLevelSpec;
+    const leftGrid = (left: Record<string, unknown>) => {
+      const spec = dualWith(left);
+      const options = withAstryxConfig(
+        echo,
+        {config: {axisRight: {grid: false}}},
+        spec,
+      );
+      return (options.config as Record<string, Record<string, unknown>>)
+        .axisLeft?.grid;
+    };
+
+    it('reads an untyped field as nominal', () => {
+      expect(leftGrid({field: 'category'})).toBeUndefined();
+    });
+
+    it('reads an untyped field with an array sort as ordinal', () => {
+      expect(leftGrid({field: 'category', sort: ['y', 'x']})).toBeUndefined();
+    });
+
+    it('reads an untyped string datum as nominal', () => {
+      expect(leftGrid({datum: 'x'})).toBeUndefined();
+    });
+
+    it('still moves the quantitative grid to a typed quantitative left axis', () => {
+      expect(leftGrid({field: 'a', type: 'quantitative'})).toBe(true);
+    });
+  });
 });

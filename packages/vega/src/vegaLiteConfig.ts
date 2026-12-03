@@ -279,10 +279,7 @@ function axesIn(
     if (def === null || typeof def !== 'object') {
       continue;
     }
-    const {axis, type} = def as {
-      axis?: {orient?: AxisOrient} | null;
-      type?: string;
-    };
+    const {axis} = def as {axis?: {orient?: AxisOrient} | null};
     if (axis === null) {
       continue;
     }
@@ -290,7 +287,7 @@ function axesIn(
       channel,
       orient: axis?.orient ?? configOrient[channel],
       isExplicit: axis?.orient != null,
-      type: type ?? 'quantitative',
+      type: positionType(def as Record<string, unknown>),
     });
   }
   for (const [key, value] of Object.entries(node)) {
@@ -467,18 +464,21 @@ function withoutOverriddenAxisValues(
             Record<string, Record<string, unknown> | undefined> | undefined
         )?.[name],
     );
-  // A named style (`config.style`) can fill a point mark too.
-  const styleBlocks = blocks('style').flatMap(styles =>
-    Object.values(styles ?? {}),
-  ) as Array<Record<string, unknown> | undefined>;
-  const configFillsPoints = [
-    ...blocks('mark'),
-    ...blocks('point'),
-    ...styleBlocks,
-  ].some(block => block?.filled === true || block?.fill !== undefined);
   const markConfig = (name: string) =>
     Object.assign({}, ...blocks(name)) as Record<string, unknown>;
-  if (point && (configFillsPoints || drawsFilledPoint(spec, markConfig))) {
+  const styles: Record<string, Record<string, unknown>> = {};
+  for (const block of blocks('style')) {
+    for (const [name, style] of Object.entries(block ?? {})) {
+      styles[name] = {...styles[name], ...(style as Record<string, unknown>)};
+    }
+  }
+  // Without a spec, a config that fills points is the only sign.
+  const fills =
+    spec == null
+      ? markConfig('point').filled === true ||
+        markConfig('mark').filled === true
+      : drawsFilledPoint(spec, markConfig, styles);
+  if (point && fills) {
     result.point = Object.fromEntries(
       Object.entries(point).filter(([prop]) => prop !== 'fill'),
     );
@@ -487,17 +487,20 @@ function withoutOverriddenAxisValues(
 }
 
 /**
- * Whether the spec draws a filled point. A `point` mark draws one when it is
- * `filled`. A line, area, rule or trail mark draws one through the point
+ * Whether the spec draws a filled point. A point mark is filled as Vega-Lite
+ * resolves `filled`: its own value, then the named styles it reads (its
+ * `style`, by default `point`), then the point config, then the mark config.
+ * A line, area, rule or trail mark draws a filled point through the point
  * overlay Vega-Lite adds (its `getPointOverlay`): the mark's `point`, else
  * that mark type's config `point` or a `shape` encoding. The overlay is filled
  * unless it sets `filled: false`. Encodings pass down to layers. Inline data
- * and the spec's `config` are not walked; `markConfig` reads the caller's and
- * the spec's config.
+ * and the spec's `config` are not walked; `markConfig` and `styles` read the
+ * caller's and the spec's config.
  */
 function drawsFilledPoint(
   spec: unknown,
   markConfig: (name: string) => Record<string, unknown>,
+  styles: Record<string, Record<string, unknown>>,
 ): boolean {
   const seen = new WeakSet<object>();
   const stack: Array<[unknown, Record<string, unknown>]> = [[spec, {}]];
@@ -517,15 +520,26 @@ function drawsFilledPoint(
         typeof mark === 'string' ? {type: mark} : mark
       ) as Record<string, unknown>;
       const type = String(markDef.type);
-      const config = markConfig(type);
       if (['line', 'area', 'rule', 'trail'].includes(type)) {
-        const overlay = pointOverlay(markDef.point, config.point, encoding);
+        const overlay = pointOverlay(
+          markDef.point,
+          markConfig(type).point,
+          encoding,
+        );
         if (overlay != null && overlay.filled !== false) {
           return true;
         }
       } else if (type === 'point') {
+        const styleNames = [markDef.style ?? 'point'].flat() as string[];
+        const styleFilled = styleNames
+          .map(name => styles[name]?.filled)
+          .filter(value => value !== undefined)
+          .pop();
         const filled =
-          markDef.filled ?? config.filled ?? markConfig('mark').filled;
+          markDef.filled ??
+          styleFilled ??
+          markConfig('point').filled ??
+          markConfig('mark').filled;
         if (filled === true) {
           return true;
         }
@@ -543,6 +557,59 @@ function drawsFilledPoint(
     }
   }
   return false;
+}
+
+const DATE_TIME_KEYS = [
+  'year',
+  'quarter',
+  'month',
+  'date',
+  'day',
+  'hours',
+  'minutes',
+  'seconds',
+  'milliseconds',
+];
+
+/**
+ * A position encoding's type as Vega-Lite infers it when none is set: an
+ * array `sort` is ordinal; a `timeUnit` is temporal; a `bin` or an aggregate
+ * other than argmin or argmax is quantitative; a `datum` takes its value's
+ * type; any other field is nominal.
+ */
+function positionType(def: Record<string, unknown>): string {
+  if (typeof def.type === 'string') {
+    return def.type;
+  }
+  if ('datum' in def) {
+    const {datum} = def;
+    if (typeof datum === 'number') {
+      return 'quantitative';
+    }
+    if (
+      datum !== null &&
+      typeof datum === 'object' &&
+      DATE_TIME_KEYS.some(key => key in datum)
+    ) {
+      return 'temporal';
+    }
+    return 'nominal';
+  }
+  if (Array.isArray(def.sort)) {
+    return 'ordinal';
+  }
+  if (def.timeUnit != null) {
+    return 'temporal';
+  }
+  const aggregate = def.aggregate;
+  const isArgAggregate =
+    aggregate !== null &&
+    typeof aggregate === 'object' &&
+    ('argmin' in aggregate || 'argmax' in aggregate);
+  if (def.bin || (aggregate != null && !isArgAggregate)) {
+    return 'quantitative';
+  }
+  return 'nominal';
 }
 
 /** Vega-Lite's point overlay for a path mark, or null when it draws none. */
