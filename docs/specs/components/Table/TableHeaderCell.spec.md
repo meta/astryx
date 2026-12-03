@@ -136,7 +136,7 @@ Consumer migration instructions belong in consumer docs and release notes.
   only state is FR2's cut-heading tooltip: the heading it measured on
   keyboard focus. It measures nothing and mounts no tooltip at rest. Under
   `truncate`, the cut-text module loads at the first keyboard focus of the
-  cut heading, never after the first paint
+  cut heading, and no load waits for the first paint
   (`architecture:component-import-boundaries` INV1, INV2, DEC-6), and a
   wrapping header loads nothing. Implementation gap:
   `Text/cutTextOnKeyboardFocus.tsx` loads the cut-text measurement and

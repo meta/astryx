@@ -30,7 +30,7 @@ deciding_specs: [spec:AST-116/DEC-12]
 | Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Governing contract      | None. No prop, type, or behavior a person sees changes; each surface's own record keeps what it shows and when.                                                                                                                                                                                                                                                                                                                                                                                                                |
-| System behavior         | A public import carries what renders without interaction. Core loads its modules statically. Only the layer surfaces INV1 lists load on demand, on first intent or at a moment their own record names (INV1–INV6). Core adds no other deferred load: none after the first paint, none at idle time, and none on intent (INV11, DEC-6). Opt-in capabilities are reachable only through their own import (INV7). A failing check holds both per entry (INV9, DEC-3).                                                             |
+| System behavior         | A public import carries what renders without interaction. Core loads its modules statically. Only the layer surfaces INV1 lists load on demand, on first intent or at a moment their own record names (INV1–INV6). Core adds no other deferred load: none that waits for the first paint or for idle time, and none on intent (INV11, DEC-6). Opt-in capabilities are reachable only through their own import (INV7). A failing check holds both per entry (INV9, DEC-3).                                                      |
 | End-user impact         | People load less JavaScript on every page. A page that does not import a feature's module carries none of its code: a Table that never windows carries no windowing code. The first open of a listed layer surface can wait for its module; the trigger, its name, and focus are there before it loads.                                                                                                                                                                                                                        |
 | Builder impact          | A component author imports Core modules statically. A large feature goes in its own module (INV7); an optional feature inside a component stays within 0.3 KB gzip where it is unused (INV10). Only the surfaces INV1 lists use the shared module loader. An app that wants to split its code wraps Core components in `React.lazy` and `Suspense` itself. The check names the import chain that breaks a boundary.                                                                                                            |
 | Compatibility/readiness | Additive and internal: no public API changes. Current-state impact lists today's crossings; the allowlist records each one until it is fixed.                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -113,13 +113,17 @@ one pending load per module, caches a success, and resets after a failure.
   MultiSelector, which share one selector sheet; and the sheet presentations
   of Popover, Tokenizer, and PowerSearch. Also in Core, Text's
   shared truncation tooltip path: the truncation tooltip of Text and Heading, and the cut-text
-  tooltip of Button and TableHeaderCell. It loads at the first hover, tap or
-  focus of truncated text, or at the first keyboard focus of cut text, and
-  never after the first paint (DEC-6). In Lab: MediaPlayer's marker popover.
+  tooltip of Button and TableHeaderCell. In Lab, the same path serves
+  LineClamp through Core's internal line-clamp entry. The path loads at the
+  first hover, pointer down or focus of truncated text, or at the first
+  keyboard focus of cut text, and no load of it waits for the first paint
+  (INV2, DEC-6). In Lab: MediaPlayer's marker popover and LineClamp's
+  truncation tooltip.
   Tooltip and hover-card code outside this list loads statically, including
   the `tooltip` of Button and Link. A public import reaches one of these
   surface modules only through `import()` behind the shared module loader or
-  `React.lazy`, never statically. The eager part of such an entry holds only
+  `React.lazy`, never statically, except the Tooltip module that Button and
+  Link import statically for their `tooltip` (system model, INV10). The eager part of such an entry holds only
   the trigger contract: the ARIA attributes and ids INV3 requires, the intent
   listeners, and the loader call. A module inside a lazily loaded graph
   imports Core modules directly, never through a barrel
@@ -257,7 +261,7 @@ one pending load per module, caches a success, and resets after a failure.
 - **INV11 — Core adds no deferred load.** Outside INV1's list, a Core
   module reaches every module it uses through a static import. Core has no
   `import()`, `React.lazy`, or shared module-loader call outside that list.
-  No Core module loads after the page's first paint or at idle time, and no
+  No Core module load waits for the page's first paint or for idle time, and no
   module outside the list loads on intent. A feature keeps its cost down by
   slimming: it lives in its own module, which a page that does not import it
   does not pay for (INV7), or it stays within INV10's allowance. An app that
@@ -345,7 +349,9 @@ an allowlist row does.
   `component:Popover` DEC-8 names no such moment.
 - INV9 gap: the check does not fail on an `import()`, `React.lazy`, or
   module-loader call outside INV1's list. It treats every module in
-  its seven surface folders as a surface module: `Tooltip/`, `HoverCard/`,
+  its seven surface folders as a surface module, except the two base modules
+  the system model names (`Tooltip/tooltipPresentInterest`,
+  `Layer/layerScopedContext`). The seven folders are `Tooltip/`, `HoverCard/`,
   `Popover/`, `DropdownMenu/`, `ContextMenu/`, `BottomSheet/`, and `Layer/`.
   It labels the allowed Tooltip-path and cell-menu crossings INV1, not
   INV10, and it fails an allowed crossing that has no row. The bundle and
@@ -492,7 +498,7 @@ its own module, so a page that does not import it pays nothing (INV7). An
 optional feature inside a component adds at most 0.3 KB gzip where it is
 unused (INV10). Core loads its modules statically. The layer surfaces INV1
 lists load on demand, and the list does not grow (INV1).
-Core adds no new deferred load: no load after the first paint, no load at
+Core adds no new deferred load: no load that waits for the first paint, no load at
 idle time, and no load on intent outside that list (INV11). An app that
 wants to split its code wraps Core components in `React.lazy` and
 `Suspense` itself.
@@ -502,20 +508,22 @@ and hover-card surfaces; INV10's deferred-load route for a larger feature;
 `component:Text` PR1's after-paint load of the Tooltip module; and the
 after-paint load of the cut-text module in `component:Text`'s Owns list. It narrows DEC-1 and INV1–INV6 to
 the surfaces INV1 lists. Tooltip and hover-card code outside INV1's list
-loads statically, and no tooltip code loads after the first paint.
+loads statically, and no tooltip code waits for the first paint to load.
 
 Rejected: removing the listed layer surfaces' deferred loads too, because
 the owner keeps them.
 Rejected: keeping DEC-4's after-paint load, because the owner removes
 deferred loads outside the existing layers.
+
 **Amendment decider:** `cixzhang`, `2026-12-03 04:29:35 PT`
 
 > "Load on first hover, tap or focus" — Owner decision, 2026-12-03 04:29:35
 > PT (Cindy), on when Text's truncation tooltip loads
 
-Text's shared truncation tooltip path loads at the first hover, tap or
-focus of truncated text, or at the first keyboard focus of cut text, and
-never after the first paint (INV1, INV2).
+Text's shared truncation tooltip path, Lab's LineClamp included, loads at
+the first hover, pointer down or focus of truncated text, or at the first
+keyboard focus of cut text, and no load of it waits for the first paint
+(INV1, INV2).
 
 ## Open questions
 
