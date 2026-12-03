@@ -9,6 +9,7 @@
  */
 
 import {DEFAULT_SERIES_COLOR, isUtilityMarkType, type SeriesDef} from './types';
+import {formatValueText, type ValueTextContext} from './valueText';
 
 /**
  * One row of tooltip data — represents a single series' value at the
@@ -25,12 +26,17 @@ export interface TooltipSeriesValue {
   type: string;
   /** Raw value at the hovered x for this series */
   value: unknown;
+  /**
+   * The text the default tooltip shows for `value`: the series' `formatValue`
+   * result, or the chart's default text.
+   */
+  formattedValue: string;
 }
 
 /**
  * Build the ordered list of tooltip rows for a given hovered datum.
  * Skips utility marks, series that read no data key, and any series the
- * layout couldn't resolve.
+ * layout couldn't resolve. Each row's text uses its own series' format.
  *
  * Pure / synchronous — safe to memoize on the caller.
  */
@@ -38,6 +44,7 @@ export function deriveTooltipSeriesValues(
   series: readonly SeriesDef[],
   datum: Record<string, unknown> | undefined,
   resolvedKeys: ReadonlySet<string>,
+  textContext: ValueTextContext,
 ): TooltipSeriesValue[] {
   if (!datum) {
     return [];
@@ -51,6 +58,7 @@ export function deriveTooltipSeriesValues(
     if (!s._uid || !resolvedKeys.has(s._uid)) {
       continue;
     }
+    const value = datum[s.dataKeys[0]];
     out.push({
       key: s.key,
       label: s.label ?? s.key,
@@ -58,7 +66,8 @@ export function deriveTooltipSeriesValues(
       // swatch and legend swatch always match.
       color: s.color ?? s._resolvedColor ?? DEFAULT_SERIES_COLOR,
       type: s.type,
-      value: datum[s.dataKeys[0]],
+      value,
+      formattedValue: formatValueText(value, s.formatValue, textContext),
     });
   }
   return out;

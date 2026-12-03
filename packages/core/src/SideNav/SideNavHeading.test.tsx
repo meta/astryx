@@ -10,8 +10,8 @@
  */
 
 import React, {createRef, type ReactNode} from 'react';
-import {describe, it, expect} from 'vitest';
-import {render, screen, within} from '@testing-library/react';
+import {describe, it, expect, vi} from 'vitest';
+import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {SideNavHeading, type SideNavHeadingProps} from './SideNavHeading';
@@ -19,6 +19,16 @@ import {SideNavCollapseContext} from './SideNavCollapseContext';
 import {NavHeadingMenu, NavHeadingMenuItem} from '../NavMenu';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {__resetMenuPressForTest} from '../hooks/useMenuPress';
+
+/** The menu hover delay a first hover-open waits (FR5). */
+const MENU_HOVER_DELAY_MS = 150;
+
+/** Waits past the menu hover delay, so a hover that would open has opened. */
+async function afterHoverDelay(): Promise<void> {
+  await act(async () => {
+    await new Promise(resolve => setTimeout(resolve, MENU_HOVER_DELAY_MS + 50));
+  });
+}
 
 const TARGET = 'astryx-side-nav-heading';
 
@@ -294,6 +304,363 @@ describe('SideNavHeading', () => {
     );
   });
 
+  describe('open menu heading button', () => {
+    it('repeats the links-plus-trigger lines as text, with no link inside the button', async () => {
+      __resetMenuPressForTest();
+      const user = userEvent.setup();
+      render(
+        <SideNavHeading
+          heading="Acme"
+          headingHref="/home"
+          superheading="Suite"
+          superheadingHref="/suite"
+          subheading="Account"
+          subheadingHref="/account"
+          icon={icon}
+          menu={menu}
+        />,
+      );
+      await user.click(screen.getByRole('button', {name: /Open menu/}));
+      const menuRegion = screen.getByRole('menu', {name: 'Acme', hidden: true});
+      const headingButton = menuRegion.previousElementSibling;
+      expect(headingButton?.tagName).toBe('BUTTON');
+      expect(headingButton?.querySelector('a, [href]')).toBeNull();
+      for (const line of ['Suite', 'Acme', 'Account']) {
+        expect(headingButton).toHaveTextContent(line);
+      }
+    });
+  });
+
+  describe('DOM props', () => {
+    it.each([
+      ['collapsed link', {headingHref: '/'}, 'link'],
+      ['collapsed menu button', {menu}, 'button'],
+    ] as [string, Partial<SideNavHeadingProps>, 'link' | 'button'][])(
+      'keeps the heading as the icon-only name when the caller passes aria-labelledby: %s',
+      (_name, props, role) => {
+        render(
+          <Collapsed>
+            <span id="caller-name">Caller name</span>
+            <SideNavHeading
+              heading="Acme"
+              icon={icon}
+              {...props}
+              aria-labelledby="caller-name"
+            />
+          </Collapsed>,
+        );
+        expect(screen.getByRole(role, {name: 'Acme'})).toBeInTheDocument();
+      },
+    );
+
+    it.each([
+      ['collapsed link', {headingHref: '/'}, 'link'],
+      ['collapsed menu button', {menu}, 'button'],
+    ] as [string, Partial<SideNavHeadingProps>, 'link' | 'button'][])(
+      "keeps the icon-only control's own role and menu state over a caller's: %s",
+      (_name, props, role) => {
+        render(
+          <Collapsed>
+            <SideNavHeading
+              heading="Acme"
+              icon={icon}
+              {...props}
+              role="img"
+              aria-expanded
+              aria-haspopup="listbox"
+            />
+          </Collapsed>,
+        );
+        const control = screen.getByRole(role, {name: 'Acme'});
+        expect(control).not.toHaveAttribute('role');
+        if (role === 'button') {
+          expect(control).toHaveAttribute('aria-expanded', 'false');
+          expect(control).not.toHaveAttribute('aria-haspopup', 'listbox');
+        }
+      },
+    );
+
+    it.each([
+      ['whole trigger', {}],
+      ['links plus trigger', {headingHref: '/'}],
+    ] as [string, Partial<SideNavHeadingProps>][])(
+      "leaves the chevron trigger's own menu state alone when the caller passes ARIA to the root: %s",
+      (_name, props) => {
+        render(
+          <SideNavHeading
+            heading="Acme"
+            icon={icon}
+            menu={menu}
+            {...props}
+            aria-expanded
+            aria-haspopup="listbox"
+          />,
+        );
+        const chevron = screen.getByRole('button', {name: /Open menu/});
+        expect(chevron).toHaveAttribute('aria-expanded', 'false');
+        expect(chevron).not.toHaveAttribute('aria-haspopup', 'listbox');
+      },
+    );
+
+    it('passes props to the heading link when the whole heading is a link beside end content', () => {
+      const {container} = render(
+        <SideNavHeading
+          heading="Acme"
+          headingHref="/"
+          headerEndContent={<button type="button">Org</button>}
+          data-probe="link"
+          aria-details="hint"
+        />,
+      );
+      const link = screen.getByRole('link', {name: 'Acme'});
+      expect(link).toHaveAttribute('data-probe', 'link');
+      expect(link).toHaveAttribute('aria-details', 'hint');
+      expect(container.querySelector(`.${TARGET}`)).not.toHaveAttribute(
+        'data-probe',
+      );
+    });
+
+    it.each([
+      ['whole trigger', {}],
+      ['links plus trigger', {headingHref: '/'}],
+    ] as [string, Partial<SideNavHeadingProps>][])(
+      "gives the caller's click a press on the chevron button too, by mouse and by keyboard: %s",
+      async (_name, props) => {
+        __resetMenuPressForTest();
+        const user = userEvent.setup();
+        let clicks = 0;
+        render(
+          <SideNavHeading
+            heading="Acme"
+            icon={icon}
+            menu={menu}
+            {...props}
+            onClick={() => {
+              clicks += 1;
+            }}
+          />,
+        );
+        const chevron = screen.getByRole('button', {name: /Open menu/});
+        await user.click(chevron);
+        expect(clicks).toBe(1);
+        expect(chevron).toHaveAttribute('aria-expanded', 'true');
+        await user.keyboard('{Escape}');
+        chevron.focus();
+        await user.keyboard('{Enter}');
+        expect(clicks).toBe(2);
+        expect(chevron).toHaveAttribute('aria-expanded', 'true');
+      },
+    );
+
+    const forms: [string, Partial<SideNavHeadingProps>, boolean][] = [
+      ['plain', {}, false],
+      ['whole link', {headingHref: '/'}, false],
+      [
+        'independent links',
+        {superheading: 'Suite', superheadingHref: '/s'},
+        false,
+      ],
+      ['whole trigger', {menu}, false],
+      ['links plus trigger', {menu, headingHref: '/'}, false],
+      ['collapsed link', {headingHref: '/'}, true],
+      ['collapsed menu button', {menu}, true],
+      ['collapsed icon', {}, true],
+    ];
+
+    it.each(forms)(
+      'passes data, ARIA and event props to the root: %s',
+      async (_name, props, isCollapsed) => {
+        const user = userEvent.setup();
+        let entered = 0;
+        const heading = (
+          <SideNavHeading
+            heading="Acme"
+            icon={icon}
+            {...props}
+            data-probe="root"
+            aria-details="hint"
+            onMouseEnter={() => {
+              entered += 1;
+            }}
+          />
+        );
+        const {container} = render(
+          isCollapsed ? <Collapsed>{heading}</Collapsed> : heading,
+        );
+        const root = container.querySelector(`.${TARGET}`);
+        expect(root).not.toBeNull();
+        expect(root).toHaveAttribute('data-probe', 'root');
+        expect(root).toHaveAttribute('aria-details', 'hint');
+        await user.hover(root as Element);
+        expect(entered).toBe(1);
+      },
+    );
+
+    it.each([
+      ['whole trigger', {}, false],
+      ['links plus trigger', {headingHref: '/'}, false],
+      ['collapsed menu button', {}, true],
+    ] as [string, Partial<SideNavHeadingProps>, boolean][])(
+      "runs the menu's own click before the caller's, which cannot replace it: %s",
+      async (_name, props, isCollapsed) => {
+        __resetMenuPressForTest();
+        const user = userEvent.setup();
+        const calls: string[] = [];
+        const heading = (
+          <SideNavHeading
+            heading="Acme"
+            icon={icon}
+            menu={menu}
+            {...props}
+            aria-label="Caller name"
+            onClick={() => {
+              calls.push('caller');
+            }}
+          />
+        );
+        const {container} = render(
+          isCollapsed ? <Collapsed>{heading}</Collapsed> : heading,
+        );
+        const root = container.querySelector(`.${TARGET}`) as HTMLElement;
+        await user.click(root);
+        expect(calls).toEqual(['caller']);
+        const trigger = isCollapsed
+          ? root
+          : screen.getByRole('button', {name: /Open menu/});
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
+        if (isCollapsed) {
+          expect(root).toHaveAttribute('aria-label', 'Acme');
+        }
+      },
+    );
+  });
+
+  describe('menu trigger area', () => {
+    function openMenuButton() {
+      return screen.getByRole('button', {name: /Open menu/});
+    }
+
+    it('follows a heading link with a click, touch or keyboard and leaves the menu closed', async () => {
+      __resetMenuPressForTest();
+      const user = userEvent.setup();
+      render(
+        <SideNavHeading
+          heading="Acme"
+          headingHref="#home"
+          superheading="Suite"
+          superheadingHref="#suite"
+          icon={icon}
+          menu={menu}
+        />,
+      );
+      const links = screen.getAllByRole('link');
+      expect(links.length).toBeGreaterThan(1);
+      for (const link of links) {
+        await user.click(link);
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+        link.focus();
+        await user.keyboard('{Enter}');
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+      }
+    });
+
+    it.each([
+      ['whole trigger', {}],
+      ['links plus trigger', {headingHref: '#home'}],
+    ] as [string, Partial<SideNavHeadingProps>][])(
+      'runs an end content control alone and leaves the menu closed: %s',
+      async (_name, props) => {
+        __resetMenuPressForTest();
+        const user = userEvent.setup();
+        let pressed = 0;
+        render(
+          <SideNavHeading
+            heading="Acme"
+            icon={icon}
+            menu={menu}
+            {...props}
+            headerEndContent={
+              <button
+                type="button"
+                onClick={() => {
+                  pressed += 1;
+                }}>
+                Switch org
+              </button>
+            }
+          />,
+        );
+        const control = screen.getByRole('button', {name: 'Switch org'});
+        await user.click(control);
+        expect(pressed).toBe(1);
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+        control.focus();
+        await user.keyboard('{Enter}');
+        expect(pressed).toBe(2);
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+      },
+    );
+
+    it('opens the menu on a hover over the block, not over a link or end content', async () => {
+      __resetMenuPressForTest();
+      const user = userEvent.setup();
+      const {container} = render(
+        <SideNavHeading
+          heading="Acme"
+          headingHref="#home"
+          subheading="Account"
+          icon={icon}
+          menu={menu}
+          headerEndContent={<button type="button">Switch org</button>}
+        />,
+      );
+      for (const link of screen.getAllByRole('link', {name: 'Acme'})) {
+        await user.hover(link);
+        await afterHoverDelay();
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+      }
+      await user.hover(screen.getByRole('button', {name: 'Switch org'}));
+      await afterHoverDelay();
+      expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+      const root = container.querySelector(`.${TARGET}`) as HTMLElement;
+      await user.hover(within(root).getByText('Account'));
+      await afterHoverDelay();
+      expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('treats a heading line whose destination is rejected as a link, not as the trigger area', async () => {
+      __resetMenuPressForTest();
+      const user = userEvent.setup();
+      const {container} = render(
+        <SideNavHeading
+          heading="Acme"
+          headingHref="#home"
+          icon={icon}
+          menu={menu}
+        />,
+      );
+      const root = container.querySelector(`.${TARGET}`) as HTMLElement;
+      const anchor = within(root).getAllByText('Acme')[0].closest('a');
+      expect(anchor).not.toBeNull();
+      anchor?.removeAttribute('href');
+      await user.click(anchor as HTMLElement);
+      expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+      await user.hover(anchor as HTMLElement);
+      await afterHoverDelay();
+      expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('still opens the whole-trigger menu with a click on the block', async () => {
+      __resetMenuPressForTest();
+      const user = userEvent.setup();
+      const {container} = render(
+        <SideNavHeading heading="Acme" icon={icon} menu={menu} />,
+      );
+      await user.click(container.querySelector(`.${TARGET}`) as HTMLElement);
+      expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
+    });
+  });
+
   describe('focus ring', () => {
     it.each([
       [
@@ -347,5 +714,98 @@ describe('SideNavHeading', () => {
         expectSharedFocusRing(headingButton!);
       },
     );
+  });
+});
+
+describe('first hover-open delay', () => {
+  function openMenuButton() {
+    return screen.getByRole('button', {name: /Open menu/});
+  }
+
+  it.each([
+    ['whole trigger', {}],
+    ['links plus trigger', {headingHref: '#home'}],
+  ] as [string, Partial<SideNavHeadingProps>][])(
+    'waits the menu hover delay before a hover opens the menu: %s',
+    (_name, props) => {
+      __resetMenuPressForTest();
+      vi.useFakeTimers();
+      try {
+        const {container} = render(
+          <SideNavHeading
+            heading="Acme"
+            subheading="Account"
+            menu={menu}
+            {...props}
+          />,
+        );
+        const root = container.querySelector(`.${TARGET}`) as HTMLElement;
+        fireEvent.mouseOver(within(root).getByText('Account'));
+        act(() => {
+          vi.advanceTimersByTime(MENU_HOVER_DELAY_MS - 10);
+        });
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+        act(() => {
+          vi.advanceTimersByTime(10);
+        });
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it.each([
+    ['whole trigger', {}],
+    ['links plus trigger', {headingHref: '#home'}],
+  ] as [string, Partial<SideNavHeadingProps>][])(
+    'keeps a hover-opened menu open when a click lands on its heading row within the click guard: %s',
+    (_name, props) => {
+      __resetMenuPressForTest();
+      vi.useFakeTimers();
+      try {
+        const {container} = render(
+          <SideNavHeading
+            heading="Acme"
+            subheading="Account"
+            menu={menu}
+            {...props}
+          />,
+        );
+        const root = container.querySelector(`.${TARGET}`) as HTMLElement;
+        fireEvent.mouseOver(within(root).getByText('Account'));
+        act(() => {
+          vi.advanceTimersByTime(MENU_HOVER_DELAY_MS);
+        });
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
+        // The open panel covers the heading, so the click that confirms a
+        // hover-open lands on the panel's heading row.
+        const headingRow = screen.getByRole('menu', {
+          name: 'Acme',
+          hidden: true,
+        }).previousElementSibling as HTMLElement;
+        act(() => {
+          vi.advanceTimersByTime(100);
+        });
+        fireEvent.click(headingRow);
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
+        expect(
+          screen.getAllByRole('menuitem', {hidden: true})[0],
+        ).toHaveFocus();
+        // A later click on the row closes it, as before.
+        fireEvent.click(headingRow);
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it('opens at once on a click, with no hover delay', async () => {
+    __resetMenuPressForTest();
+    const user = userEvent.setup();
+    render(<SideNavHeading heading="Acme" menu={menu} />);
+    await user.click(openMenuButton());
+    expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
   });
 });
