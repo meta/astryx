@@ -114,6 +114,18 @@ export function parseCells(text) {
   });
 }
 
+/** The story URL (path and query) for one cell. */
+export function storyPath(cell) {
+  const globals = [
+    cell.theme && `astryxTheme:${cell.theme}`,
+    cell.mode && `colorMode:${cell.mode}`,
+    cell.dir && `direction:${cell.dir}`,
+  ].filter(Boolean);
+  const query = new URLSearchParams({id: cell.story, viewMode: 'story'});
+  if (globals.length) query.set('globals', globals.join(';'));
+  return `/iframe.html?${query}`;
+}
+
 /** Resolves the dispatch ID against the stories in this Storybook build. */
 export function resolveStory(id, storyIds) {
   if (storyIds.has(id)) return id;
@@ -132,18 +144,6 @@ export function resolveStory(id, storyIds) {
       ? `Ambiguous Storybook story "${id}"; use an exact ID: ${matches.join(', ')}`
       : `Storybook story "${id}" is not in this build's index.json`,
   );
-}
-
-/** The story URL (path and query) for one cell. */
-export function storyPath(cell) {
-  const globals = [
-    cell.theme && `astryxTheme:${cell.theme}`,
-    cell.mode && `colorMode:${cell.mode}`,
-    cell.dir && `direction:${cell.dir}`,
-  ].filter(Boolean);
-  const query = new URLSearchParams({id: cell.story, viewMode: 'story'});
-  if (globals.length) query.set('globals', globals.join(';'));
-  return `/iframe.html?${query}`;
 }
 
 const TYPES = {
