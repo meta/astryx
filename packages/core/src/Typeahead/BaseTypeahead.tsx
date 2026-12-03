@@ -1697,13 +1697,13 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         replaceResults(derived, derived.length);
         // A query the app sets must close the listbox before paint, as
         // emptying the field does. The layout effect shares this path.
-        // INV3: the same commit updates the popover layer and the live
+        // The same commit updates the popover layer and the live
         // region, and abandons the search source's timer and request.
-        // eslint-disable-next-line @eslint-react/set-state-in-effect -- INV3: close the popover layer in the same commit as the query the layout effect synchronized
+        // eslint-disable-next-line @eslint-react/set-state-in-effect -- close the popover layer in the same commit as the query the layout effect synchronized
         setHeldHeight(null);
-        // eslint-disable-next-line @eslint-react/set-state-in-effect -- INV3: drop the highlight with the popover layer in the same commit as the query
+        // eslint-disable-next-line @eslint-react/set-state-in-effect -- drop the highlight with the popover layer in the same commit as the query
         setHighlightedIndex(derived.length > 0 ? 0 : -1);
-        // eslint-disable-next-line @eslint-react/set-state-in-effect -- INV3: drop results and the live-region search state in the same commit as the query
+        // eslint-disable-next-line @eslint-react/set-state-in-effect -- drop results and the live-region search state in the same commit as the query
         setHasSearched(false);
         // Bumping the generation abandons any in-flight search, which means
         // its own `finally` will decline to clear this — so clear it here or
@@ -1757,7 +1757,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     ],
   );
 
-  // INV3: synchronize the `query` prop to the search source's timer and
+  // Synchronize the `query` prop to the search source's timer and
   // request, the popover layer, and the live region.
   useIsomorphicLayoutEffect(() => {
     if (query === lastAppliedQueryRef.current) {
