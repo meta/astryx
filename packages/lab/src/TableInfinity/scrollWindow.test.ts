@@ -226,6 +226,11 @@ describe('Variable item sizes', () => {
     expect(stepPosition(geometry, {index: 0, offset: 50}, -1)).toEqual(
       INITIAL_POSITION,
     );
+    // An offset that fits the next item stays, fractions included.
+    expect(stepPosition(geometry, {index: 0, offset: 19.5}, 1)).toEqual({
+      index: 1,
+      offset: 19.5,
+    });
     expect(stepPosition(geometry, endPosition(geometry), 1)).toEqual(
       endPosition(geometry),
     );

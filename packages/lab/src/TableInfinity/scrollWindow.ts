@@ -200,7 +200,8 @@ export function itemDistance(
 
 /**
  * The position one item forwards or backwards: the next or previous item at
- * the same offset, clamped to that item's size and to the axis.
+ * the same offset, or 1 px before that item's end when the offset does not
+ * fit, clamped to the axis ends.
  */
 export function stepPosition(
   geometry: ScrollGeometry,
@@ -218,10 +219,11 @@ export function stepPosition(
     return endPosition(geometry);
   }
   const size = itemSize(geometry, index);
+  // An offset the item cannot hold moves to 1 px before its end.
   return clampPosition(
     geometry,
     index,
-    Math.max(0, Math.min(position.offset, size - 1)),
+    position.offset < size ? position.offset : Math.max(0, size - 1),
   );
 }
 
