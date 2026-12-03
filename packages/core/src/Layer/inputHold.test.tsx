@@ -384,8 +384,8 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
   });
 
   /**
-   * The animator's shared curve ends (motion/curveEnds.ts), read by its key
-   * as another copy of Core would.
+   * The animator's shared curve ends, read by their registered name as
+   * another copy of Core would.
    */
   const curveEndsByKey = () =>
     realmValue(

@@ -32,14 +32,24 @@ import {
 import {timeOn} from '../utils/inputAge';
 import {isDocument, isElement, isHTMLElement, isNode} from '../utils/nodeType';
 import {observeMutations} from '../utils/sharedMutationObserver';
-import {realmValue, sharedKey} from '../utils/sharedRealm';
-import {curveEnds} from '../motion/curveEnds';
+import {realmValue, sharedKey, sharedWeakMap} from '../utils/sharedRealm';
 import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
 import {
   hasLayerRootWithin,
   isLayerRoot,
 } from '../privateAttributes/layerRoot.stylex';
 import {notifyTopLayerEntry} from './modalOutlet';
+
+/**
+ * When each animator animation's curves end, and each handle's once its start
+ * is known, on the motion clock. The motion animator (motion/animator.ts)
+ * writes this map by the same name. A read by name keeps the animator out of
+ * a page that only holds input.
+ */
+const curveEnds = sharedWeakMap<object, number>(
+  'motion/curve-ends/curve-ends',
+  1,
+);
 
 /**
  * What a hold does. `'viewport'` and `'layer'` add one shield over the whole
@@ -600,10 +610,10 @@ export function holdInput(
 /**
  * When the entrance on `layer` ends on screen: the latest end of the
  * animations on it and in it. An animator run ends where its curve ends, not
- * at the end of the held tail after it. Null while none runs, or while any
- * one has no end that can be read: one not started yet, one that repeats
- * without end (a spinner in the menu), or one played backward. Then the hold
- * waits for its own release.
+ * at the end of the held tail after it. Null while no animation runs. Null
+ * also while an animation has no readable end: it has not started, it
+ * repeats without end (a spinner in the menu), or it plays backward. Then
+ * the hold waits for its own release.
  */
 function entranceEndOf(layer: Element): number | null {
   const animations =

@@ -205,9 +205,21 @@ import {
 import {planReducedMotion, type ReducedMotionView} from './reducedMotionPlan';
 import {reducesMotion} from '../privateAttributes/reducedMotion.stylex';
 import {devWarn} from '../utils/devWarning';
-import {curveEnds} from './curveEnds';
+import {sharedWeakMap} from '../utils/sharedRealm';
 
 declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
+/**
+ * When each running animator animation's curve ends, and when each handle's
+ * curves end once its start is known, on the motion clock. An animation's
+ * effect runs on past that end, holding the end value, so its own timing does
+ * not tell. The input hold (Layer/inputHold.ts) reads this map by the same
+ * name, so it never imports the animator.
+ */
+const curveEnds = sharedWeakMap<object, number>(
+  'motion/curve-ends/curve-ends',
+  1,
+);
 
 /**
  * A value the animator can drive.
