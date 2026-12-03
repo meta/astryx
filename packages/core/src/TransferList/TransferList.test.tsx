@@ -589,6 +589,11 @@ describe('TransferList', () => {
       render(<RefusesTransfers />);
       const add = screen.getByRole('button', {name: 'Add Name'});
       await user.click(add);
+      await act(async () => {
+        await new Promise<void>(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        );
+      });
       expect(politeRegion()?.textContent ?? '').not.toContain('Name');
       expect(add).toHaveFocus();
 
@@ -598,7 +603,7 @@ describe('TransferList', () => {
       expect(handle).toHaveFocus();
     });
 
-    it('does not announce or move focus when a later owner change includes an option whose Add it refused (FR4, AR2)', async () => {
+    it('announces a refused Add when a later owner value shows it, without moving focus (FR4, AR2)', async () => {
       const user = userEvent.setup();
       function RefusesThenPresets() {
         const [value, setValue] = useState<ReadonlyArray<string>>(['status']);
@@ -623,8 +628,54 @@ describe('TransferList', () => {
       expect(
         screen.getByRole('button', {name: 'Remove Name'}),
       ).toBeInTheDocument();
-      expect(politeRegion()?.textContent ?? '').not.toContain('Name');
+      await waitFor(() =>
+        expect(politeRegion()).toHaveTextContent(
+          'Name added. 2 items selected.',
+        ),
+      );
       expect(preset).toHaveFocus();
+    });
+
+    it('announces and moves focus when the owner applies an Add in a later transition (FR4, AR2)', async () => {
+      const user = userEvent.setup();
+      function TransitionOwner() {
+        const [value, setValue] = useState<ReadonlyArray<string>>([]);
+        return (
+          <TransferList
+            label="Columns"
+            options={OPTIONS}
+            value={value}
+            onChange={next => startTransition(() => setValue(next))}
+          />
+        );
+      }
+      render(<TransitionOwner />);
+      await user.click(screen.getByRole('button', {name: 'Add Name'}));
+      await waitFor(() =>
+        expect(screen.getByRole('button', {name: 'Add Owner'})).toHaveFocus(),
+      );
+      await waitFor(() =>
+        expect(politeRegion()).toHaveTextContent(
+          'Name added. 1 item selected.',
+        ),
+      );
+    });
+
+    it('moves focus after an Add to the next enabled Add when a locked option comes first (FR4)', async () => {
+      const user = userEvent.setup();
+      render(
+        <ControlledTransferList
+          isUnordered
+          options={[
+            {value: 'id', label: 'Id', isTransferDisabled: true},
+            {value: 'name', label: 'Name'},
+            {value: 'status', label: 'Status'},
+            {value: 'owner', label: 'Owner'},
+          ]}
+        />,
+      );
+      await user.click(screen.getByRole('button', {name: 'Add Name'}));
+      expect(screen.getByRole('button', {name: 'Add Status'})).toHaveFocus();
     });
 
     it('moves focus after an Add in a list inside a shadow root (FR4)', async () => {
