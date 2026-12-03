@@ -246,9 +246,8 @@ export function expandColorScale(config: ColorScaleConfig): ColorScaleTokens {
   // under WCAG 1.4.11. The control edge outlines fields and checkbox and
   // radio boxes. The emphasized border reaches 3:1 against the surface; the
   // control edge reaches 3:1 against the surface and the page body. High
-  // contrast starts at a more aggressive tone (50 vs 70/30), guaranteeing a
-  // stronger result; standard contrast starts at 70/30 and walks toward
-  // mid-scale only as far as needed.
+  // contrast starts at tone 50. Standard contrast starts at tone 70 in light
+  // and 30 in dark, and walks toward mid-scale only as far as needed.
   const borderEmphasizedStartLight = isHigh ? 50 : 70;
   const borderEmphasizedStartDark = isHigh ? 50 : 30;
   const borderEmphasized = ld(
