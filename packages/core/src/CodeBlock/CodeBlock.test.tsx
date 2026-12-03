@@ -24,6 +24,7 @@ import {generateThemeCSS} from '../theme/generateThemeRules';
 import {Theme} from '../theme/Theme';
 import {resetThemes} from '../theme/themeRegistry';
 import {__resetDevWarnings} from '../utils/devWarning';
+import {tooltipTextOnHover} from '../__tests__/tooltipDescription';
 
 function generateThemeTestCSS(theme: Parameters<typeof generateThemeCSS>[0]) {
   const {prose, component} = generateThemeCSS(theme);
@@ -32,6 +33,10 @@ function generateThemeTestCSS(theme: Parameters<typeof generateThemeCSS>[0]) {
 
 function politeRegion(): HTMLElement | null {
   return document.querySelector('[data-astryx-live-region="polite"]');
+}
+
+function assertiveRegion(): HTMLElement | null {
+  return document.querySelector('[data-astryx-live-region="assertive"]');
 }
 
 // A code sample long enough to exceed the default collapsible threshold (10).
@@ -46,9 +51,12 @@ const rootContractStyles = stylex.create({
 
 describe('CodeBlock', () => {
   beforeEach(() => {
-    // jsdom does not implement the async Clipboard API.
-    Object.assign(navigator, {
-      clipboard: {writeText: vi.fn().mockResolvedValue(undefined)},
+    // jsdom does not implement the async Clipboard API. Define the stub, not
+    // assign it: an earlier user-event test leaves a getter-only clipboard,
+    // and the "copy icon slot" suite defines a read-only one.
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {writeText: vi.fn().mockResolvedValue(undefined)},
     });
   });
 
@@ -175,6 +183,18 @@ describe('CodeBlock', () => {
       expect(screen.getByText('tsx diff')).toBeInTheDocument();
     });
 
+    it('names a language diff with the provider catalog', () => {
+      render(
+        <InternationalizationProvider
+          locale="fr"
+          overrides={{fr: {'@astryx.codeBlock.diffLabel': 'diff {language}'}}}>
+          <CodeBlock code={diff} language="tsx" isDiff />
+        </InternationalizationProvider>,
+      );
+      expect(screen.getByRole('group', {name: 'diff tsx'})).toBeInTheDocument();
+      expect(screen.getByText('diff tsx')).toBeInTheDocument();
+    });
+
     it('copies the exact source, glyphs included', () => {
       render(<CodeBlock code={diff} language="typescript" isDiff />);
       fireEvent.click(screen.getByRole('button', {name: 'Copy code'}));
@@ -210,7 +230,7 @@ describe('CodeBlock', () => {
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith('const x = 1;');
   });
 
-  it('renders the copy button as a themeable target with a "Copy code" tooltip', () => {
+  it('renders the copy button as a themeable target with a "Copy code" tooltip', async () => {
     render(<CodeBlock code="const x = 1;" language="javascript" />);
     const copyButton = screen.getByRole('button', {name: 'Copy code'});
     // Theme seam: a design system can restyle the copy control via this class
@@ -218,12 +238,8 @@ describe('CodeBlock', () => {
     expect(copyButton).toHaveClass('astryx-code-block-copy-button');
     // The button carries a visible "Copy code" hover/focus hint (tooltip). It
     // repeats the name, so it adds no description (Button FR12).
-    expect(
-      screen
-        .getAllByRole('tooltip', {hidden: true})
-        .some(el => el.textContent === 'Copy code'),
-    ).toBe(true);
     expect(copyButton).not.toHaveAttribute('aria-describedby');
+    expect(await tooltipTextOnHover(copyButton)).toBe('Copy code');
   });
 
   it('keeps the copy button tooltip as "Copy code" after copying', async () => {
@@ -287,12 +303,16 @@ describe('CodeBlock', () => {
       // The tooltip says the same as the name, so Button does not repeat it
       // as a description.
       expect(failed).not.toHaveAttribute('aria-describedby');
+      // A failure is an error, so it goes to the assertive region.
       await waitFor(() => {
-        expect(politeRegion()).toHaveTextContent(
+        expect(assertiveRegion()).toHaveTextContent(
           'Failed to copy value to clipboard.',
         );
       });
-      expect(politeRegion()).not.toHaveTextContent('permission');
+      expect(assertiveRegion()).not.toHaveTextContent('permission');
+      expect(politeRegion()?.textContent ?? '').not.toContain(
+        'Failed to copy value to clipboard.',
+      );
     });
 
     it('calls onCopyError once with the rejection and never onCopy', async () => {

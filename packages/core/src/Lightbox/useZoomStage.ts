@@ -47,6 +47,7 @@ import {
   rawForDragged,
   releaseTarget,
   restRange,
+  restingTransform,
   transformKeepingPoint,
   type StagePoint,
   type ZoomGeometry,
@@ -221,13 +222,24 @@ export function useZoomStage(
     write,
     setTarget,
     setZoomed,
-    setAtFit,
     settleTo,
     isMoving,
     isAtEdgeOf,
   } = core;
   const pinchRef = useRef<PinchSession | null>(null);
   const panRef = useRef<PanSession | null>(null);
+  /** A zoom-out key pressed during a pan or pinch. It runs at the release. */
+  const zoomOutAtLiftRef = useRef(false);
+  // The pending zoom-out settles straight to the fitted size. The core's
+  // zoomOut reads its zoomed flag, which a pinch that started at the fitted
+  // size never sets.
+  const runZoomOutAtLift = (geometry: ZoomGeometry) => {
+    zoomOutAtLiftRef.current = false;
+    settleTo(
+      geometry,
+      restingTransform(geometry, {...IDENTITY, scale: geometry.minScale}),
+    );
+  };
   /** A drag to dismiss in progress: the geometry it started from. */
   const dismissRef = useRef<ZoomGeometry | null>(null);
   /** A dismissed photo is leaving: nothing catches it. */
@@ -429,6 +441,13 @@ export function useZoomStage(
         return;
       }
       // Ended (a finger lifted) or cancelled (the browser took the touches).
+      const pan = recognizers.pan;
+      const isPanHeld = pan.state === 'began' || pan.state === 'changed';
+      if (zoomOutAtLiftRef.current && !isPanHeld) {
+        panRef.current = null;
+        runZoomOutAtLift(geometry);
+        return;
+      }
       const shown = current();
       const target = releaseTarget(geometry, shown, session.centroid);
       if (target !== shown) {
@@ -453,8 +472,7 @@ export function useZoomStage(
         });
         return;
       }
-      const pan = recognizers.pan;
-      if (pan.state === 'began' || pan.state === 'changed') {
+      if (isPanHeld) {
         // The finger left down keeps panning from here, without a jump.
         const give = hasGive();
         panRef.current = {
@@ -527,7 +545,16 @@ export function useZoomStage(
       const session = panRef.current;
       panRef.current = null;
       const geometry = geometryRef.current;
-      if (pinchRef.current != null || session == null || geometry == null) {
+      if (pinchRef.current != null || geometry == null) {
+        return;
+      }
+      // Also after a pinch released past a limit, which ends the pan session
+      // while a finger stays down.
+      if (zoomOutAtLiftRef.current) {
+        runZoomOutAtLift(geometry);
+        return;
+      }
+      if (session == null) {
         return;
       }
       // The release carries the shared filter's velocity at the lift: a scroll
@@ -713,20 +740,12 @@ export function useZoomStage(
         {spring: settle},
         {touchRelease: fingerRef.current.dismiss},
       );
-      // Back in its box: the stage clips again, unless another drag began,
-      // and the photo is at its fitted size again once both springs land.
-      void Promise.all([position.finished, size.finished]).then(
-        ([moved, sized]) => {
-          if (dismissRef.current == null && !leavingRef.current) {
-            options.stageRef.current?.removeAttribute(
-              ZOOM_DISMISSING_ATTRIBUTE,
-            );
-            if (moved && sized) {
-              setAtFit(true);
-            }
-          }
-        },
-      );
+      // Back in its box: the stage clips again, unless another drag began.
+      void Promise.all([position.finished, size.finished]).then(() => {
+        if (dismissRef.current == null && !leavingRef.current) {
+          options.stageRef.current?.removeAttribute(ZOOM_DISMISSING_ATTRIBUTE);
+        }
+      });
     },
     {isEnabled: options.dismiss?.isEnabled === true, manageStyle: false},
   );
@@ -737,6 +756,7 @@ export function useZoomStage(
   useIsomorphicLayoutEffect(() => {
     dismissRef.current = null;
     leavingRef.current = false;
+    zoomOutAtLiftRef.current = false;
     stageRef.current?.removeAttribute(ZOOM_DISMISSING_ATTRIBUTE);
   }, [options.itemKey, stageRef]);
 
@@ -744,6 +764,15 @@ export function useZoomStage(
   return useMemo(
     () => ({
       ...api,
+      // A pan or pinch writes the photo at every move and would write over
+      // the zoom-out, so the zoom-out waits for the release.
+      zoomOut: () => {
+        if (panRef.current != null || pinchRef.current != null) {
+          zoomOutAtLiftRef.current = true;
+          return;
+        }
+        api.zoomOut();
+      },
       reset: () => {
         if (!leavingRef.current) {
           return;
@@ -753,10 +782,9 @@ export function useZoomStage(
         animator.stop();
         animator.set({x: 0, y: 0, scale: 1, opacity: 1});
         setTarget(IDENTITY);
-        setAtFit(true);
         stageRef.current?.removeAttribute(ZOOM_DISMISSING_ATTRIBUTE);
       },
     }),
-    [animator, api, setAtFit, setTarget, stageRef],
+    [animator, api, setTarget, stageRef],
   );
 }

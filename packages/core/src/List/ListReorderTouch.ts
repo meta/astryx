@@ -9,16 +9,16 @@
  *   selection lock (utils/selectionLock.ts)
  * @output The List reorder's touch layer. `attachTouchHold` is the list's one
  *   hold, which picks up a row from its handle under a finger. `touchMotion`
- *   moves the rows under a finger. It plays the shared settle role, the
- *   drop's glide at the release's velocity, the way home, and the
- *   continuation across the commit
- * @position Imported by List/listReorderEngine.tsx alone: what the reorder
- *   runs only under a finger sits behind this one import
+ *   is UIKit's row motion on the shared settle role: the drop's glide at the
+ *   release's velocity under every pointer, and, under a finger's
+ *   presentation, the way home and the continuation across the commit
+ * @position Imported by List/listReorderEngine.tsx alone: the finger's hold
+ *   and UIKit's row motion sit behind this one import
  *
  * UIKit's reorder control (iOS 26.2, measured): a finger held still on it for
  * the scroll view's content-touch delay (150 ms) claims the drag. A flick that
- * starts on it scrolls the table instead. So the handle lets the browser pan
- * vertically and pinch-zoom until the claim, through its own `touch-action`.
+ * starts on it scrolls the table instead. So until the claim, the handle
+ * leaves the browser its pans and pinch-zoom (`manipulation`).
  * The long press then holds the touch, through the gesture system's blocking
  * listener for a mid-gesture claim. A second finger before the claim makes
  * it the browser's pinch (WCAG 1.4.4). After the claim, extra fingers change

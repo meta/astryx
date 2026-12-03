@@ -45,9 +45,12 @@ vi.mock('@astryxdesign/core/hooks', async importOriginal => {
 vi.mock('@astryxdesign/core/OverflowList', async () => {
   const React = await import('react');
   type Item = {
-    child: React.ReactElement<{'data-comment-action'?: string}>;
+    child: React.ReactElement;
     index: number;
   };
+  // Each action is keyed by its id; `Children.toArray` prefixes the key.
+  const actionOf = (item: Item) =>
+    String(item.child.key ?? '').replace(/^\.\$/, '');
   return {
     OverflowList: ({
       children,
@@ -68,13 +71,9 @@ vi.mock('@astryxdesign/core/OverflowList', async () => {
         index,
       }));
       const collapsed = items.filter(item =>
-        overflowControl.collapsed.has(
-          item.child.props['data-comment-action'] ?? '',
-        ),
+        overflowControl.collapsed.has(actionOf(item)),
       );
-      const collapsedKey = collapsed
-        .map(item => item.child.props['data-comment-action'])
-        .join(',');
+      const collapsedKey = collapsed.map(actionOf).join(',');
       React.useLayoutEffect(() => {
         if (collapsed.length > 0) {
           onOverflowChange?.(collapsed);
@@ -961,6 +960,67 @@ describe('Comments threads', () => {
     ).toBeTruthy();
   });
 
+  it('names, shows and announces a failed link copy', async () => {
+    writeText.mockRejectedValueOnce(new Error('clipboard denied'));
+    render(
+      <Sized>
+        <Comments
+          comments={[{...COMMENTS[0], replies: []}]}
+          currentUser={OTHER}
+        />
+      </Sized>,
+    );
+    await click(screen.getByRole('button', {name: 'Copy comment link'}));
+    await flush();
+    expect(
+      screen.getByRole('button', {name: 'Failed to copy value to clipboard.'}),
+    ).toBeTruthy();
+    // A failure is an error, so it goes to the assertive region.
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-astryx-live-region="assertive"]'),
+      ).toHaveTextContent('Failed to copy value to clipboard.'),
+    );
+  });
+
+  it('stops the failed-copy reset when the comment unmounts', async () => {
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+    const setTimer = vi.spyOn(globalThis, 'setTimeout');
+    const clearTimer = vi.spyOn(globalThis, 'clearTimeout');
+    try {
+      writeText.mockRejectedValueOnce(new Error('clipboard denied'));
+      const {unmount} = render(
+        <Sized>
+          <Comments
+            comments={[{...COMMENTS[0], replies: []}]}
+            currentUser={OTHER}
+          />
+        </Sized>,
+      );
+      await click(screen.getByRole('button', {name: 'Copy comment link'}));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(
+        screen.getByRole('button', {
+          name: 'Failed to copy value to clipboard.',
+        }),
+      ).toBeTruthy();
+      unmount();
+      // The failure shows for two seconds, as a copied link does. After the
+      // unmount, only the shared live region's own two-second clear may still
+      // be pending: the comment's reset is stopped.
+      const cleared = new Set(clearTimer.mock.calls.map(call => call[0]));
+      const pending = setTimer.mock.calls.flatMap((call, index) => {
+        const id = setTimer.mock.results[index]?.value;
+        return call[1] === 2000 && !cleared.has(id) ? [id] : [];
+      });
+      expect(pending.length).toBeLessThanOrEqual(1);
+    } finally {
+      setTimer.mockRestore();
+      clearTimer.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps the copied label for the full time after a second copy', async () => {
     vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
     const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
@@ -1163,6 +1223,94 @@ describe('Comments resolved and inline threads', () => {
     expect(within(resolved).getByText('Resolved')).toBeTruthy();
     await click(within(resolved).getByRole('button', {name: 'Reopen'}));
     expect(onReopenThread).toHaveBeenCalledWith('done');
+  });
+
+  it('hands focus to Reopen after a keyboard resolve, and back after Reopen', async () => {
+    const user = userEvent.setup();
+    function Host() {
+      const [isResolved, setIsResolved] = useState(false);
+      return (
+        <Sized>
+          <Comments
+            comments={[
+              {
+                id: 'open',
+                author: OTHER,
+                body: 'Open thread',
+                createdAt: '2026-09-30T19:00:00Z',
+                isResolved,
+              },
+            ]}
+            currentUser={VIEWER}
+            onResolveThread={() => setIsResolved(true)}
+            onReopenThread={() => setIsResolved(false)}
+          />
+        </Sized>
+      );
+    }
+    render(<Host />);
+    within(threadSurface('open'))
+      .getByRole('button', {name: 'Mark as resolved'})
+      .focus();
+    await user.keyboard('{Enter}');
+    await flush();
+    expect(
+      within(threadSurface('open')).getByRole('button', {name: 'Reopen'}),
+    ).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await flush();
+    expect(
+      within(threadSurface('open')).getByRole('button', {
+        name: 'Mark as resolved',
+      }),
+    ).toHaveFocus();
+  });
+
+  it('leaves focus where the viewer moved it when the host resolves later', async () => {
+    const user = userEvent.setup();
+    let finishResolve = () => {};
+    function Host() {
+      const [isResolved, setIsResolved] = useState(false);
+      return (
+        <Sized>
+          <Comments
+            comments={[
+              {
+                id: 'open',
+                author: OTHER,
+                body: 'Open thread',
+                createdAt: '2026-09-30T19:00:00Z',
+                isResolved,
+              },
+            ]}
+            currentUser={VIEWER}
+            onResolveThread={() =>
+              new Promise<void>(resolve => {
+                finishResolve = () => {
+                  setIsResolved(true);
+                  resolve();
+                };
+              })
+            }
+            onReopenThread={() => {}}
+          />
+          <button type="button">Elsewhere</button>
+        </Sized>
+      );
+    }
+    render(<Host />);
+    within(threadSurface('open'))
+      .getByRole('button', {name: 'Mark as resolved'})
+      .focus();
+    await user.keyboard('{Enter}');
+    const elsewhere = screen.getByRole('button', {name: 'Elsewhere'});
+    elsewhere.focus();
+    await act(async () => finishResolve());
+    await flush();
+    expect(
+      within(threadSurface('open')).getByRole('button', {name: 'Reopen'}),
+    ).toBeTruthy();
+    expect(elsewhere).toHaveFocus();
   });
 
   it('quotes anchored passages and marks orphaned ones Outdated', () => {

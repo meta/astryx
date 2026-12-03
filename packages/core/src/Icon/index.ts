@@ -1,7 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-'use client';
-
 /**
  * @file index.ts
  * @input Imports Icon component/types, icon registry, and global registration
@@ -72,6 +70,8 @@ export interface ComponentIconSlotMap {
   };
   /** A Table row's expansion toggle (`useTableRowExpansion`), by whether the row is expanded. */
   'table-row-expand': {readonly expanded: boolean};
+  /** The grip on a reorderable List row's reorder handle. */
+  'list-reorder-handle': true;
 }
 
 /** A slot name from the augmentable {@link ComponentIconSlotMap}. */

@@ -40,8 +40,11 @@ const CLASSIFIER_FILES = new Set([
   '.github/scripts/knowledge-paths.cjs',
   'scripts/component-packages.cjs',
 ]);
+const RELEASE_PATHS_FILE = 'scripts/release/release-paths.mjs';
 const AUDIT_FILE = '.github/scripts/component-audit-scope.cjs';
-const OFFICIAL_PACKAGES = 'packages/cli/assets/discover/official-packages.json';
+// The CLI derives this list when it is packed; a branch cut while it was
+// committed may still edit it.
+const OLD_OFFICIAL_LIST = 'packages/cli/assets/discover/official-packages.json';
 
 function pullRequestContext(baseRef = 'main') {
   return {
@@ -104,8 +107,8 @@ async function decide({
         contentCalls.push({file, ref});
         const known =
           CLASSIFIER_FILES.has(file) ||
-          file === AUDIT_FILE ||
-          file === OFFICIAL_PACKAGES;
+          file === RELEASE_PATHS_FILE ||
+          file === AUDIT_FILE;
         const text = ref === BASE_SHA && known ? policyText(file) : null;
         repository[key] =
           text == null ? null : {text, isTruncated: truncated.includes(file)};
@@ -171,6 +174,7 @@ describe('per-job scope step', () => {
         'head_file_present',
         'changed_files_path',
         'decided',
+        'docs_only',
         'docsite_only',
         'force_full_component_audits',
         'full_suite',
@@ -181,6 +185,7 @@ describe('per-job scope step', () => {
         'lab_specs_path',
         'release_bump',
         'spec_only',
+        'times_only',
         'tooling_only',
         'touches',
         'truncated',
@@ -206,15 +211,72 @@ describe('per-job scope step', () => {
     expect(skipped.outputs.applies).toBe('false');
   });
 
-  it('marks a release-branch pull request as the generated version bump', async () => {
+  it('keeps a generated release-branch pull request on the narrow bump lane', async () => {
     const {outputs} = await decide({
       context: pullRequestContext('release/v1.2.3'),
+      files: changed(
+        '.changeset/frozen.md',
+        'packages/core/CHANGELOG.md',
+        'packages/core/package.json',
+        'packages/cli/assets/codemods/__tests__/registry.test.mjs',
+        'packages/cli/assets/codemods/transforms/v1.2.3/__tests__/upgrade.test.mjs',
+        'docs/specs/AST-057-row-actions/spec.md',
+      ),
     });
     expect(outputs).toMatchObject({
       release_bump: 'true',
       spec_only: 'true',
       tooling_only: 'true',
       applies: 'false',
+    });
+  });
+
+  it('runs every lane for a release-branch test-repair candidate', async () => {
+    const {outputs} = await decide({
+      context: pullRequestContext('release/v1.2.3'),
+      files: changed(
+        'packages/core/src/BottomSheet/__tests__/BottomSheetRelease.a11y.chromium.spec.ts',
+      ),
+      inputs: {'component-audit': 'true'},
+    });
+    expect(outputs).toMatchObject({
+      release_bump: 'true',
+      spec_only: 'false',
+      tooling_only: 'false',
+      full_suite: 'true',
+      vitest_full_suite: 'true',
+      has_components: 'true',
+      force_full_component_audits: 'true',
+      applies: 'true',
+    });
+    expect(fs.readFileSync(outputs.changed_files_path, 'utf8')).toBe(
+      'packages/core/src/BottomSheet/__tests__/BottomSheetRelease.a11y.chromium.spec.ts\n',
+    );
+  });
+
+  it.each([
+    ['an empty file list', []],
+    ['an API failure', new Error('unavailable')],
+    [
+      'a truncated file list',
+      Array.from({length: 3000}, (_, index) => ({
+        filename: `packages/core/src/Test${index}.test.ts`,
+        status: 'modified',
+      })),
+    ],
+  ])('runs every lane when release scope has %s', async (_, files) => {
+    const {outputs} = await decide({
+      context: pullRequestContext('release/v1.2.3'),
+      files,
+      inputs: {'component-audit': 'true'},
+    });
+    expect(outputs).toMatchObject({
+      release_bump: 'true',
+      decided: 'false',
+      full_suite: 'true',
+      vitest_full_suite: 'true',
+      force_full_component_audits: 'true',
+      applies: 'true',
     });
   });
 
@@ -249,7 +311,6 @@ describe('per-job scope step', () => {
       f1: `${BASE_SHA}:.github/scripts/knowledge-paths.cjs`,
       f2: `${BASE_SHA}:scripts/component-packages.cjs`,
       f3: `${BASE_SHA}:${AUDIT_FILE}`,
-      f4: `${BASE_SHA}:${OFFICIAL_PACKAGES}`,
     });
     expect(contentCalls.filter(call => call.rest)).toEqual([]);
   });
@@ -525,12 +586,16 @@ describe('per-job scope step', () => {
     });
 
     it('reports a head without the file whether or not touches holds', async () => {
-      for (const file of ['packages/core/src/Button/Button.tsx', 'README.md']) {
+      // crowdin.yml: outside the paths, and not a specialized lane.
+      for (const file of [
+        'packages/core/src/Button/Button.tsx',
+        'crowdin.yml',
+      ]) {
         const {outputs} = await decide({files: changed(file), inputs});
         expect(outputs.head_file_present, file).toBe('false');
       }
       const {outputs} = await decide({
-        files: changed('README.md'),
+        files: changed('crowdin.yml'),
         headFiles: ['playwright.interaction.config.ts'],
         inputs,
       });
@@ -598,9 +663,14 @@ describe('per-job scope step', () => {
       expect(contentCalls).toContainEqual({file: AUDIT_FILE, ref: BASE_SHA});
     });
 
-    it('applies no audit to a release-branch pull request', async () => {
+    it('applies no audit to the generated release-branch pull request', async () => {
       const {outputs} = await decide({
         context: pullRequestContext('release/v1.2.3'),
+        files: changed(
+          '.changeset/frozen.md',
+          'packages/core/CHANGELOG.md',
+          'packages/core/package.json',
+        ),
         inputs,
       });
       expect(outputs).toMatchObject({
@@ -700,34 +770,39 @@ describe('a new Lab component (spec:AST-030 FR26)', () => {
       "+import {Text} from '@astryxdesign/core/Text';",
     ].join('\n'),
   };
-  const officialLines = fs
-    .readFileSync(path.join(root, OFFICIAL_PACKAGES), 'utf8')
-    .split('\n');
-  const labLine =
-    officialLines.findIndex(line =>
-      line.includes('"package": "@astryxdesign/lab"'),
-    ) + 1;
-  const official = at => ({
-    filename: OFFICIAL_PACKAGES,
+  // An edit a branch cut before the list was derived may still carry.
+  const oldListEdit = {
+    filename: OLD_OFFICIAL_LIST,
     status: 'modified',
     patch: [
-      `@@ -${at},3 +${at},7 @@`,
-      ` ${officialLines[at - 1]}`,
+      '@@ -15,2 +15,6 @@',
       '+        {',
       '+          "kind": "component",',
       '+          "name": "CommentPin"',
       '+        },',
-      ` ${officialLines[at]}`,
-      ` ${officialLines[at + 1]}`,
     ].join('\n'),
-  });
+  };
 
-  it('stays in the Lab-only lane with its routes, discovery entry and story', async () => {
-    const {outputs} = await decide({
-      files: [...component, routes, labStory, official(labLine + 6)],
+  it('stays in the Lab-only lane with its routes and story, reading no CLI list from the base', async () => {
+    const {outputs, messages, graphqlCalls} = await decide({
+      files: [...component, routes, labStory],
     });
     expect(outputs.lab_only).toBe('true');
     expect(outputs.full_suite).toBe('false');
+    expect(JSON.stringify(graphqlCalls[0].variables)).not.toContain(
+      OLD_OFFICIAL_LIST,
+    );
+    expect(messages.warning.join('\n')).not.toContain('everything is in scope');
+    expect(messages.failed).toEqual([]);
+  });
+
+  it('runs full CI for a branch that still edits the old official list', async () => {
+    const {outputs, messages} = await decide({
+      files: [...component, routes, labStory, oldListEdit],
+    });
+    expect(outputs.lab_only).toBe('false');
+    expect(messages.warning.join('\n')).not.toContain('everything is in scope');
+    expect(messages.failed).toEqual([]);
   });
 
   it('runs full CI when a core story changes with it', async () => {
@@ -746,16 +821,13 @@ describe('a new Lab component (spec:AST-030 FR26)', () => {
     expect(outputs.lab_only).toBe('false');
   });
 
-  it("runs full CI when a route names another component, or the discovery edit is outside Lab's entry", async () => {
+  it('runs full CI when a route names another component', async () => {
     const otherRoute = {
       ...routes,
       patch: routes.patch.replaceAll('comment-pin', 'button'),
     };
     expect(
       (await decide({files: [...component, otherRoute]})).outputs.lab_only,
-    ).toBe('false');
-    expect(
-      (await decide({files: [...component, official(10)]})).outputs.lab_only,
     ).toBe('false');
   });
 

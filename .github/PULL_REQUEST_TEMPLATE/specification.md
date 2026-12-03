@@ -34,8 +34,13 @@
 - R4 rejected alternatives over one line or outside a decision:
 - R5 pull request or issue references remaining:
 - R6 ruled open questions still listing options:
+- R7 project status (build status or work order):
 
 ## Scope
+
+Components: <!-- the components and modules this PR changes, comma-separated -->
+
+<!-- Claim only what this change does, and check each claim you make against the case that would make it false. Do not list every path that keeps its earlier behavior: each path you list is one more claim that reviewers must verify. Where this template asks for a representative unchanged path, show one, and link a follow-up issue for the others. -->
 
 - [ ] This PR contains specification records only.
 - [ ] It records observable behavior and preserves equivalent internal implementations.

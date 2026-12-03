@@ -596,6 +596,29 @@ describe('useTableColumnResize', () => {
       expect(role).toHaveAttribute('aria-label', 'Resize column role');
     });
 
+    it("names a handle by its header's text as it reads, with inline markup joined", () => {
+      render(
+        <ResizeTable
+          columns={[
+            {
+              key: 'name',
+              header: (
+                <span>
+                  H<sub>2</sub>O level
+                </span>
+              ),
+            },
+            {key: 'role', header: 'Role'},
+            {key: 'id', header: 'ID'},
+          ]}
+        />,
+      );
+      expect(getResizeHandles()[0]).toHaveAttribute(
+        'aria-label',
+        'Resize column H2O level',
+      );
+    });
+
     it("the handle never adds to its column header's name (AR1)", () => {
       render(<ResizeTable />);
       const headers = screen.getAllByRole('columnheader');
@@ -623,6 +646,78 @@ describe('useTableColumnResize', () => {
       expect(handle).toHaveAttribute('aria-valuemax', '500');
       // A real maximum needs no stand-in, so no value text either.
       expect(handle).not.toHaveAttribute('aria-valuetext');
+    });
+
+    it("announces its column's rendered width before any resize, not the minimum", () => {
+      const original = HTMLElement.prototype.getBoundingClientRect;
+      HTMLElement.prototype.getBoundingClientRect = function (
+        this: HTMLElement,
+      ) {
+        if (this.tagName !== 'TH') {
+          return original.call(this);
+        }
+        const width = 180.4;
+        const height = 32;
+        return {
+          x: 0,
+          y: 0,
+          top: 0,
+          left: 0,
+          width,
+          height,
+          right: width,
+          bottom: height,
+          toJSON: () => ({}),
+        };
+      };
+      try {
+        render(<ResizeTable minWidth={60} />);
+        for (const handle of getResizeHandles()) {
+          expect(handle).toHaveAttribute('aria-valuenow', '180');
+          expect(handle).toHaveAttribute('aria-valuetext', '180 pixels');
+        }
+      } finally {
+        HTMLElement.prototype.getBoundingClientRect = original;
+      }
+    });
+
+    it('keeps the announced range holding a column rendered past its limits', () => {
+      const original = HTMLElement.prototype.getBoundingClientRect;
+      HTMLElement.prototype.getBoundingClientRect = function (
+        this: HTMLElement,
+      ) {
+        if (this.tagName !== 'TH') {
+          return original.call(this);
+        }
+        const width = 180.4;
+        const height = 32;
+        return {
+          x: 0,
+          y: 0,
+          top: 0,
+          left: 0,
+          width,
+          height,
+          right: width,
+          bottom: height,
+          toJSON: () => ({}),
+        };
+      };
+      try {
+        render(<ResizeTable minWidth={60} maxWidth={150} />);
+        for (const handle of getResizeHandles()) {
+          // The layout made the column 180 px, past its 150 px maximum.
+          expect(handle).toHaveAttribute('aria-valuenow', '180');
+          expect(
+            Number(handle.getAttribute('aria-valuemax')),
+          ).toBeGreaterThanOrEqual(180);
+          expect(
+            Number(handle.getAttribute('aria-valuemin')),
+          ).toBeLessThanOrEqual(180);
+        }
+      } finally {
+        HTMLElement.prototype.getBoundingClientRect = original;
+      }
     });
 
     it('an unbounded column announces a finite maximum, never below its value, and its width in words', () => {

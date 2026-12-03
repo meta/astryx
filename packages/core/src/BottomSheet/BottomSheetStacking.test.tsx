@@ -42,6 +42,14 @@ import {
 } from './bottomSheetStack';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 
+// A press that starts and ends on the scrim: the browser targets the dialog
+// element with the pointer events and with the click.
+function pressScrim(dialog: HTMLElement) {
+  fireEvent.pointerDown(dialog);
+  fireEvent.pointerUp(dialog);
+  fireEvent.click(dialog);
+}
+
 /**
  * Every native showModal/show/close, in order, with the dialog. The label is
  * read when a test asks, because a switcher labels its dialog from state its
@@ -1022,7 +1030,7 @@ describe('R5 dismissal', () => {
 
   it('a scrim tap closes only the top sheet', () => {
     render(<Pair />);
-    fireEvent.click(getDialog('B'));
+    pressScrim(getDialog('B'));
     expect(stackSummary()).toEqual(['A:top:0', 'B:exiting:0']);
     // Only the exiting sheet went; A is still open, and B's own callback was
     // the one called (A's state is untouched).
@@ -1111,7 +1119,7 @@ describe('R5 dismissal', () => {
       event = pressEscape();
     });
     expect(event.defaultPrevented).toBe(true);
-    fireEvent.click(getDialog('B'));
+    pressScrim(getDialog('B'));
     drag(getHandle(getDialog('B')), [{y: 0}, {y: 40}, {y: 120}]);
     fireCancel(getDialog('B'));
     expect(stackSummary()).toEqual(['A:covered:1', 'B:top:0']);
@@ -1119,7 +1127,7 @@ describe('R5 dismissal', () => {
 
   it('honours a form top sheet: Escape closes, scrim and swipe do not', () => {
     render(<Pair purposeB="form" />);
-    fireEvent.click(getDialog('B'));
+    pressScrim(getDialog('B'));
     drag(getHandle(getDialog('B')), [{y: 0}, {y: 40}, {y: 120}]);
     expect(stackSummary()).toEqual(['A:covered:1', 'B:top:0']);
     act(() => {
@@ -2162,6 +2170,68 @@ describe('R10 concurrent React', () => {
     expect(stackSummary()).toEqual(['A:top:0']);
     expect(openDialogs()).toEqual(['A']);
     expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalledTimes(1);
+  });
+
+  it('a sheet whose close waits in a suspended transition takes the scrim when the sheet beneath it closes', () => {
+    const never = new Promise<never>(() => {});
+    function Forever(): ReactNode {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- Suspense protocol: a thrown promise suspends the subtree
+      throw never;
+    }
+    // A keeps its own state, so an update to it renders only A.
+    let closeBeneath!: () => void;
+    function Beneath() {
+      const [isOpen, setIsOpen] = useState(true);
+      closeBeneath = () => setIsOpen(false);
+      return (
+        <BottomSheet isOpen={isOpen} onOpenChange={setIsOpen} label="A">
+          a
+        </BottomSheet>
+      );
+    }
+    let closeTopInTransition!: () => void;
+    function App() {
+      const [isTopOpen, setIsTopOpen] = useState(true);
+      const [isWaiting, setIsWaiting] = useState(false);
+      closeTopInTransition = () =>
+        startTransition(() => {
+          setIsTopOpen(false);
+          setIsWaiting(true);
+        });
+      return (
+        <>
+          <Beneath />
+          <Suspense fallback={null}>
+            <BottomSheet
+              isOpen={isTopOpen}
+              onOpenChange={setIsTopOpen}
+              label="B">
+              b
+            </BottomSheet>
+            {isWaiting ? <Forever /> : null}
+          </Suspense>
+        </>
+      );
+    }
+    render(<App />);
+    const a = getDialog('A');
+    const b = getDialog('B');
+    expect(scrim(a)).toBe('1');
+    expect(scrim(b)).toBe('0');
+    // B's close renders, then suspends for good: B stays open on screen.
+    act(() => {
+      closeTopInTransition();
+    });
+    expect(openDialogs()).toEqual(['A', 'B']);
+    // A closes from code beneath the open B. The dim is B's from here on.
+    act(() => {
+      closeBeneath();
+    });
+    expect(scrim(a)).toBe('0');
+    expect(scrim(b)).toBe('1');
+    finishExit(a);
+    expect(stackSummary()).toEqual(['B:top:0']);
+    expect(scrim(b)).toBe('1');
   });
 
   it('Suspense hide takes a sheet out of the stack; reveal re-presents it on top', async () => {

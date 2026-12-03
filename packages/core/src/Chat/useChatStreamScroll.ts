@@ -4,7 +4,9 @@
 
 /**
  * @file useChatStreamScroll.ts
- * @input Uses React refs, state, callbacks, useMediaQuery
+ * @input Uses React refs, state, callbacks, useReducesMotion, the page-scroller
+ *   rules, and the input stream's document scroll events when the page itself
+ *   scrolls
  * @output Exports useChatStreamScroll hook for AI chat scroll behavior
  * @position Utility hook — used by ChatLayout, also usable standalone
  *
@@ -15,8 +17,9 @@
  * - The first fill positions instantly (whether content is present at
  *   mount or arrives async); only subsequent growth springs
  * - `scrollToBottom({behavior: 'instant'})` jumps in one frame, no animation
- * - Under `prefers-reduced-motion`, every spring path falls back to the
- *   same instant jump — following still works, it just doesn't animate
+ * - Under reduced motion (the person's setting, or a theme's
+ *   `reducedMotion: 'always'`), every spring path falls back to the same
+ *   instant jump — following still works, it just doesn't animate
  * - Fractional spring position is retained between frames so browsers that
  *   round scrollTop do not strand the animation short of the bottom
  *
@@ -32,8 +35,14 @@
  */
 
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {useMediaQuery} from '../hooks/useMediaQuery';
+import {useReducesMotion} from '../privateAttributes/reducedMotion.stylex';
 import {setScrollAnchoringOff} from '../privateAttributes/scrollAnchoring.stylex';
+import {subscribeInput} from '../utils/inputStream';
+import {
+  scrollEventTarget,
+  scrollportTop,
+  scrollsPage,
+} from '../utils/pageScroller';
 
 // =============================================================================
 // Types
@@ -261,9 +270,7 @@ export function useChatStreamScroll({
     lastScrollTopRef.current = el.scrollTop;
   }, [scrollRef]);
 
-  const prefersReducedMotion = useMediaQuery(
-    '(prefers-reduced-motion: reduce)',
-  );
+  const reducesMotion = useReducesMotion();
 
   // Every spring entry point (scrollToBottom, lock, scrollIfLocked growth
   // follow) funnels through here, so this one branch covers them all.
@@ -271,7 +278,7 @@ export function useChatStreamScroll({
     if (!lockedRef.current) {
       return;
     }
-    if (prefersReducedMotion) {
+    if (reducesMotion) {
       jumpToBottom();
       return;
     }
@@ -281,7 +288,7 @@ export function useChatStreamScroll({
       springPositionRef.current = scrollRef.current?.scrollTop;
       rafRef.current = requestAnimationFrame(animate);
     }
-  }, [animate, jumpToBottom, prefersReducedMotion, scrollRef]);
+  }, [animate, jumpToBottom, reducesMotion, scrollRef]);
 
   // --- Public API ---
 
@@ -305,9 +312,8 @@ export function useChatStreamScroll({
       if (!container) {
         return;
       }
-      const containerRect = container.getBoundingClientRect();
-      const elRect = el.getBoundingClientRect();
-      const offset = elRect.top - containerRect.top + container.scrollTop;
+      const top = scrollportTop(container);
+      const offset = el.getBoundingClientRect().top - top + container.scrollTop;
       container.scrollTo({top: offset, behavior: 'instant'});
       lastScrollTopRef.current = container.scrollTop;
     },
@@ -363,8 +369,8 @@ export function useChatStreamScroll({
 
   // --- Event listeners ---
 
-  // Syncs scroll and scrollend listeners on the stream container with
-  // `enabled`.
+  // Syncs the scroll and scrollend listeners with `enabled`: the stream
+  // container's own, or the document's when the container scrolls the page.
   useEffect(() => {
     const el = scrollRef.current;
     if (!el || !enabled) {
@@ -373,10 +379,15 @@ export function useChatStreamScroll({
 
     lastScrollTopRef.current = el.scrollTop;
     markFollowing(el, lockedRef.current);
+    const doc = el.ownerDocument;
+    const isPage = scrollsPage(el);
+    // The root's offsetHeight is the page's height. Its clientHeight is the
+    // viewport's, which is what the reader sees.
+    const shownHeight = () => (isPage ? el.clientHeight : el.offsetHeight);
 
     const onScroll = () => {
-      const {scrollTop, scrollHeight, offsetHeight} = el;
-      const dist = scrollHeight - scrollTop - offsetHeight;
+      const {scrollTop, scrollHeight} = el;
+      const dist = scrollHeight - scrollTop - shownHeight();
 
       // Button visibility
       setIsScrolledUp(dist > buttonThreshold);
@@ -397,14 +408,30 @@ export function useChatStreamScroll({
     };
 
     const onScrollEnd = () => {
-      const dist = el.scrollHeight - el.scrollTop - el.offsetHeight;
+      const dist = el.scrollHeight - el.scrollTop - shownHeight();
       if (dist <= lockThreshold) {
         setLocked(true);
       }
     };
 
-    el.addEventListener('scroll', onScroll, {passive: true});
-    el.addEventListener('scrollend', onScrollEnd);
+    // A scroll of the page fires at the document, not at its root element.
+    const eventTarget = scrollEventTarget(el);
+    const view = eventTarget === doc ? doc.defaultView : null;
+    const stopPageListeners: (() => void)[] = [];
+    if (view != null) {
+      const atDocument = (listener: () => void) => (event: Event) => {
+        if (event.target === eventTarget) {
+          listener();
+        }
+      };
+      stopPageListeners.push(
+        subscribeInput(view, 'scroll', atDocument(onScroll)),
+        subscribeInput(view, 'scrollend', atDocument(onScrollEnd)),
+      );
+    } else {
+      el.addEventListener('scroll', onScroll, {passive: true});
+      el.addEventListener('scrollend', onScrollEnd);
+    }
 
     // Initial scroll to bottom — content already present at mount.
     requestAnimationFrame(() => {
@@ -416,6 +443,9 @@ export function useChatStreamScroll({
     });
 
     return () => {
+      for (const stop of stopPageListeners) {
+        stop();
+      }
       el.removeEventListener('scroll', onScroll);
       el.removeEventListener('scrollend', onScrollEnd);
       markFollowing(el, false);

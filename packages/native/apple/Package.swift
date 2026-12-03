@@ -35,5 +35,10 @@ let package = Package(
       // A tiny image that stands in for an app-shipped icon asset.
       resources: [.process("Resources")]
     ),
+    .testTarget(
+      name: "AstryxScreenshotTests",
+      dependencies: ["Astryx"],
+      path: "Tests/AstryxScreenshotTests"
+    ),
   ]
 )

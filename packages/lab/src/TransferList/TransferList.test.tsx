@@ -11,7 +11,7 @@
  * SYNC: When TransferList.tsx behavior changes, update these tests.
  */
 
-import {useMemo, useState} from 'react';
+import {Suspense, startTransition, use, useMemo, useState} from 'react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {
   act,
@@ -209,6 +209,25 @@ describe('TransferList', () => {
       expect(screen.queryByRole('option')).not.toBeInTheDocument();
     });
 
+    it('puts the panels in one layout wrapper that is no theme target', () => {
+      const {container} = render(
+        <ControlledTransferList initialValue={['name', 'status']} />,
+      );
+
+      const wrapper = container.querySelector(
+        '.astryx-transfer-list-panel',
+      )?.parentElement;
+      expect(wrapper).toBeInstanceOf(HTMLElement);
+      expect(
+        Array.from(wrapper?.classList ?? []).filter(name =>
+          name.startsWith('astryx-'),
+        ),
+      ).toEqual([]);
+      expect(
+        container.querySelector('.astryx-transfer-list-collection'),
+      ).toBeNull();
+    });
+
     it('uses one divided collection with direction-neutral row actions', () => {
       const {container} = render(
         <ControlledTransferList
@@ -218,13 +237,9 @@ describe('TransferList', () => {
         />,
       );
 
-      const collection = container.querySelector(
-        '.astryx-transfer-list-collection',
-      );
-      expect(collection).toBeInTheDocument();
-      expect(
-        collection?.querySelectorAll(':scope > .astryx-transfer-list-panel'),
-      ).toHaveLength(2);
+      const panels = container.querySelectorAll('.astryx-transfer-list-panel');
+      expect(panels).toHaveLength(2);
+      expect(panels[0]?.parentElement).toBe(panels[1]?.parentElement);
 
       expect(screen.queryByText('2 items')).not.toBeInTheDocument();
       expect(screen.getByRole('button', {name: 'Clear'})).toHaveAttribute(
@@ -258,6 +273,94 @@ describe('TransferList', () => {
       expect(rowButtons[0]).toHaveAccessibleName('Remove Name');
       expect(rowButtons[1]).toHaveAccessibleName('Reorder Name');
       expect(rowButtons[1]).toHaveAttribute('data-astryx-list-reorder');
+    });
+
+    it("puts the handle before the row's label when the owner's object places handles at the start", () => {
+      render(
+        <TransferList
+          label="Columns"
+          options={OPTIONS}
+          value={['name', 'status']}
+          onChange={() => {}}
+          reorderable={createReorderable<string>({
+            onReorder: () => {},
+            handle: {placement: 'start'},
+          })}
+        />,
+      );
+      const row = screen.getByText('Name').closest('li') as HTMLElement;
+      const buttons = within(row).getAllByRole('button');
+      expect(buttons).toHaveLength(2);
+      expect(buttons[0]).toHaveAccessibleName('Reorder Name');
+      expect(buttons[1]).toHaveAccessibleName('Remove Name');
+    });
+
+    it('keeps every Remove at the row end while a search pauses reordering, as without the option', async () => {
+      const user = userEvent.setup();
+      const removeClasses = () =>
+        screen
+          .getAllByRole('button', {name: /^Remove /})
+          .map(button => button.className);
+      const {unmount} = render(
+        <TransferList
+          label="Columns"
+          options={OPTIONS}
+          value={['name', 'owner', 'status']}
+          onChange={() => {}}
+          hasSearch
+        />,
+      );
+      await user.type(screen.getByRole('searchbox'), 'n');
+      const plain = removeClasses();
+      unmount();
+      render(
+        <TransferList
+          label="Columns"
+          options={OPTIONS}
+          value={['name', 'owner', 'status']}
+          onChange={() => {}}
+          hasSearch
+          reorderable={createReorderable<string>({
+            onReorder: () => {},
+            isReorderable: key => key !== 'owner',
+          })}
+        />,
+      );
+      await user.type(screen.getByRole('searchbox'), 'n');
+      expect(removeClasses()).toEqual(plain);
+    });
+
+    it("moves the selected panel's heading into its labels' column for handles at the start, and keeps it while a search pauses reordering", async () => {
+      const user = userEvent.setup();
+      // The panel's heading: the label element with an id, which names the
+      // panel.
+      const heading = () =>
+        screen
+          .getAllByText('Selected columns')
+          .find(element => element.id !== '')?.parentElement;
+      const {unmount} = render(
+        <ControlledTransferList initialValue={['name', 'owner', 'status']} />,
+      );
+      const atEnd = heading()?.className;
+      unmount();
+      render(
+        <TransferList
+          label="Columns"
+          selectedLabel="Selected columns"
+          options={OPTIONS}
+          value={['name', 'owner', 'status']}
+          onChange={() => {}}
+          hasSearch
+          reorderable={createReorderable<string>({
+            onReorder: () => {},
+            handle: {placement: 'start'},
+          })}
+        />,
+      );
+      const atStart = heading()?.className;
+      expect(atStart).not.toBe(atEnd);
+      await user.type(screen.getByRole('searchbox'), 'n');
+      expect(heading()?.className).toBe(atStart);
     });
 
     it('keeps support metadata out of rows while retaining search and groups', async () => {
@@ -346,6 +449,46 @@ describe('TransferList', () => {
   });
 
   describe('transfers and filtering', () => {
+    it('adds to the committed value when React discards a render', async () => {
+      // A transition that suspends for good: React renders the new props, then
+      // keeps the committed tree and never commits that render.
+      const pending = new Promise<never>(() => {});
+      function Pending(): null {
+        use(pending);
+        return null;
+      }
+      const onChange = vi.fn();
+      function Screen({
+        value,
+        isPending,
+      }: {
+        value: readonly string[];
+        isPending: boolean;
+      }) {
+        return (
+          <Suspense fallback={null}>
+            <TransferList
+              label="Columns"
+              selectedLabel="Selected columns"
+              availableLabel="Available columns"
+              options={OPTIONS}
+              value={value}
+              onChange={onChange}
+            />
+            {isPending ? <Pending /> : null}
+          </Suspense>
+        );
+      }
+      const {rerender} = render(<Screen value={['name']} isPending={false} />);
+      await act(async () => {
+        startTransition(() => {
+          rerender(<Screen value={['name', 'status']} isPending />);
+        });
+      });
+      fireEvent.click(screen.getByRole('button', {name: 'Add Owner'}));
+      expect(onChange).toHaveBeenLastCalledWith(['name', 'owner']);
+    });
+
     it('appends an added value and preserves selected order when removing', async () => {
       const user = userEvent.setup();
       const onValueChange = vi.fn();
@@ -375,7 +518,7 @@ describe('TransferList', () => {
           hasSearch
           searchLabel="Filter columns"
           searchPlaceholder="Find a column"
-          noResultsText="No matching columns"
+          emptySearchText="No matching columns"
         />,
       );
 
@@ -388,6 +531,27 @@ describe('TransferList', () => {
       expect(screen.getAllByText('No matching columns').length).toBeGreaterThan(
         0,
       );
+    });
+
+    it('shows an element given as emptySearchText in each panel the search empties', async () => {
+      const user = userEvent.setup();
+      render(
+        <ControlledTransferList
+          initialValue={['name']}
+          hasSearch
+          emptySearchText={
+            <>
+              No matching columns. <button type="button">Add a column</button>
+            </>
+          }
+        />,
+      );
+
+      await user.type(screen.getByRole('searchbox'), 'zzz');
+      expect(
+        screen.getAllByRole('button', {name: 'Add a column'}),
+      ).toHaveLength(2);
+      expect(screen.getAllByText(/No matching columns\./)).toHaveLength(2);
     });
 
     it('disables search by default, and shows a reorder handle with reorderable', () => {

@@ -30,7 +30,7 @@ const coreParts = event =>
 describe('release-check legs', () => {
   it.each([
     ['pr-a11y-shard', 6],
-    ['a11y-contracts-shard', 6],
+    ['a11y-contracts-shard', 7],
     ['visual-scout', 8],
   ])('%s runs %i legs on a release-check', (job, legs) => {
     const shards = ci.jobs[job].strategy.matrix.shard;
@@ -98,7 +98,7 @@ describe('release-check legs', () => {
     );
   });
 
-  it("keeps a release-check's widest wave at 32 legs, the room main's lane plans for", () => {
+  it("keeps a release-check's widest wave at 33 legs, the room main's lane plans for", () => {
     const legs = job =>
       job === 'pr-rtl-shard'
         ? matrixFor(ci.jobs[job].strategy.matrix.include, 'workflow_dispatch')
@@ -110,7 +110,7 @@ describe('release-check legs', () => {
         .map(legs)
         .reduce((sum, count) => sum + count, 0) +
       ['pr-a11y-guards', 'pr-a11y-specs'].length;
-    expect(wave).toBe(32);
+    expect(wave).toBe(33);
   });
 });
 
@@ -237,6 +237,7 @@ describe('release re-check trigger', () => {
           'release-branch': 'main',
           'expected-head': TIP,
           recheck: 'true',
+          evidence: 'true',
         },
       },
       {
@@ -358,7 +359,8 @@ describe('release re-check trigger', () => {
       main.jobs['main-commit'],
       "github.event_name == 'workflow_dispatch' && inputs.recheck",
     );
-    expect(ci['run-name']).toBeUndefined();
+    // ci.yml names only main's nightly interaction run.
+    expect(ci['run-name']).not.toContain('recheck');
     // Main names only a run that validates an older commit (FR22); a
     // re-check names none, so it keeps the default name.
     expect(main['run-name']).not.toContain('recheck');
