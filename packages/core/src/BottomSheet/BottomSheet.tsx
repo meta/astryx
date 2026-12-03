@@ -989,19 +989,27 @@ function StandaloneBottomSheet({
       }
       onCancel={handleCancel}
       onFocusCapture={event => {
-        focusedInSheetRef.current = event.target;
+        // Only a no-scrim close reads the note; a modal sheet always returns
+        // focus.
         const view = event.currentTarget.ownerDocument.defaultView;
-        if (stopFocusWatchRef.current == null && view != null) {
-          stopFocusWatchRef.current = subscribeInput(view, 'focusin', page => {
-            const dialog = dialogRef.current;
-            if (
-              dialog != null &&
-              isNode(page.target) &&
-              !dialog.contains(page.target)
-            ) {
-              forgetFocusInSheet();
-            }
-          });
+        if (!hasScrim) {
+          focusedInSheetRef.current = event.target;
+          if (stopFocusWatchRef.current == null && view != null) {
+            stopFocusWatchRef.current = subscribeInput(
+              view,
+              'focusin',
+              page => {
+                const dialog = dialogRef.current;
+                if (
+                  dialog != null &&
+                  isNode(page.target) &&
+                  !dialog.contains(page.target)
+                ) {
+                  forgetFocusInSheet();
+                }
+              },
+            );
+          }
         }
         const from = event.relatedTarget;
         if (
