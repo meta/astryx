@@ -34,9 +34,8 @@ const ROOT_THEME_ATTRS = ['data-theme', dataAttr('theme')] as const;
 // shown from inside a Theme draws under that Theme (CallerTheme). For other
 // toasts, this copies the theme attributes of <html> to the container, so the
 // theme's scoped CSS reaches them. The container lives as long as the app, so
-// the observer stays connected, unless the viewport fails to load. Returns
-// the function that disconnects it.
-function syncRootThemeAttrs(container: HTMLElement): () => void {
+// the observer stays connected.
+function syncRootThemeAttrs(container: HTMLElement): void {
   const sync = () => {
     let mirroredMode: string | null = null;
     for (const attr of ROOT_THEME_ATTRS) {
@@ -66,7 +65,6 @@ function syncRootThemeAttrs(container: HTMLElement): () => void {
     attributes: true,
     attributeFilter: [...ROOT_THEME_ATTRS],
   });
-  return () => observer.disconnect();
 }
 
 function getFallbackContext(): ToastContextValue {
@@ -91,7 +89,7 @@ function getFallbackContext(): ToastContextValue {
   const container = document.createElement('div');
   container.setAttribute('data-astryx-toast-fallback', '');
   document.body.appendChild(container);
-  const stopThemeSync = syncRootThemeAttrs(container);
+  syncRootThemeAttrs(container);
 
   // Toasts wait in the queue until the fallback viewport's context connects.
   const queue = createToastQueue();
