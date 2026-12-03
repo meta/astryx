@@ -243,13 +243,13 @@ export const docs = {
       {
         name: '--transfer-list-panel-min-block-size',
         description:
-          "Smallest block size of each panel's body, which scrolls, while the panels sit side by side. Set it through transferListVars.",
+          "Smallest block size of each panel's body, which scrolls, while the panels sit side by side. Set it on the `transfer-list` theme target, or on the list itself through its `xstyle`, `className` or `style` with transferListVars; the list declares its default on itself, so a value on an ancestor does not reach it.",
         default: '12rem',
       },
       {
         name: '--transfer-list-panel-max-block-size',
         description:
-          "Largest block size of each panel's body while the panels sit side by side; a longer list scrolls. Set it through transferListVars.",
+          "Largest block size of each panel's body while the panels sit side by side; a longer list scrolls. Set it on the `transfer-list` theme target, or on the list itself through its `xstyle`, `className` or `style` with transferListVars; the list declares its default on itself, so a value on an ancestor does not reach it.",
         default: '20rem',
       },
     ],
