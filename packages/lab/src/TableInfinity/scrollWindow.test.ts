@@ -369,6 +369,23 @@ describe('Variable item sizes', () => {
     );
   });
 
+  it('reads no size of the previous axis past a smaller count', () => {
+    const before = variable(1_000, index => {
+      if (index >= 512) {
+        throw new RangeError(`no item ${index}`);
+      }
+      return 32;
+    });
+    const after = variable(512, () => 32);
+    expect(resizePosition(before, after, {index: 501, offset: 4})).toEqual({
+      index: 501,
+      offset: 4,
+    });
+    expect(resizePosition(before, after, {index: 990, offset: 0})).toEqual(
+      endPosition(after),
+    );
+  });
+
   it('keeps the start of an axis that fitted when its items grow', () => {
     const fitted = variable(4, () => 20);
     expect(endPosition(fitted)).toEqual(INITIAL_POSITION);

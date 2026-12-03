@@ -333,15 +333,17 @@ export function resizePosition(
   next: ScrollGeometry,
   position: ScrollPosition,
 ): ScrollPosition {
-  const previousEnd = endPosition(previous);
-  const wasScrollable = previousEnd.index > 0 || previousEnd.offset > 0;
-  if (
-    wasScrollable &&
-    previous.itemCount === next.itemCount &&
-    position.index === previousEnd.index &&
-    position.offset === previousEnd.offset
-  ) {
-    return endPosition(next);
+  // The previous end is read only for the same count: a smaller count can
+  // leave a size function without the items past it.
+  if (previous.itemCount === next.itemCount) {
+    const previousEnd = endPosition(previous);
+    if (
+      (previousEnd.index > 0 || previousEnd.offset > 0) &&
+      position.index === previousEnd.index &&
+      position.offset === previousEnd.offset
+    ) {
+      return endPosition(next);
+    }
   }
   if (position.index >= next.itemCount) {
     return endPosition(next);
