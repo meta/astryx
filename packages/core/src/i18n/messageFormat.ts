@@ -237,7 +237,7 @@ function parse(message: string): Part[] {
       }
       if (
         selector.startsWith('=') &&
-        (type === 'select' || !/^=-?\d+$/.test(selector))
+        (type === 'select' || !/^=[+-]?\d+$/.test(selector))
       ) {
         fail(`Invalid selector "${selector}"`);
       }
@@ -492,8 +492,13 @@ function formatNumber(
     key,
     () => new Intl.NumberFormat(locale, parsed.options),
   );
-  // A numeric string or a bigint keeps every digit unless a scale applies.
-  if (typeof value === 'bigint' && Number.isInteger(parsed.scale)) {
+  // A bigint keeps every digit under an integer scale; a fractional scale
+  // cannot apply to it. A numeric string keeps every digit when no scale
+  // applies.
+  if (typeof value === 'bigint') {
+    if (!Number.isInteger(parsed.scale)) {
+      throw new TypeError('A bigint cannot take a fractional scale');
+    }
     return format.format(value * BigInt(parsed.scale));
   }
   if (parsed.scale === 1 && typeof value === 'string') {
