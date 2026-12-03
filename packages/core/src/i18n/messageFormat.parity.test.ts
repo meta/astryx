@@ -5,8 +5,9 @@
  * @input Every message of the 31 shipped locale catalogs, sample values for
  *   its arguments, and intl-messageformat and its parser (development
  *   dependencies only)
- * @output Proof that messageFormat.ts formats every shipped message exactly
- *   as intl-messageformat does
+ * @output Proof that messageFormat.ts formats every shipped message, and a
+ *   corpus of MessageFormat 1 the catalogs do not use, as intl-messageformat
+ *   does
  * @position Parity test for /packages/core/src/i18n/messageFormat.ts
  */
 
@@ -103,4 +104,70 @@ describe('messageFormat parity with intl-messageformat', () => {
     }
     expect(mismatches).toEqual([]);
   });
+});
+
+// MessageFormat 1 that the shipped catalogs do not use but an app's messages
+// may. Both formatters throw for the same messages; only the wording of the
+// error differs, so a throw compares as `throws`.
+const DAY = new Date(Date.UTC(2026, 0, 15, 13, 5, 9));
+const EDGE_MESSAGES: ReadonlyArray<
+  readonly [string, Record<string, unknown>, string?]
+> = [
+  ['{n, number, ::unit/meter}', {n: 3}],
+  ['{n, number, ::measure-unit/speed-kilometer-per-hour}', {n: 3}],
+  ['{n, number, ::currency/EUR unit-width-full-name}', {n: 3}],
+  ['{n, number, ::percent scale/100}', {n: 0.25}],
+  ['{n, number, ::percent .0}', {n: 0.123}],
+  ['{n, number, ::compact-short}', {n: 12345}],
+  ['{n, number, ::sign-always}', {n: 5}],
+  ['{n, number, ::integer}', {n: 2.6}],
+  ['{n, number, integer}', {n: 2.5}],
+  ['{n, number, currency}', {n: 3}],
+  ['{n, plural, offset: 1 one {#} other {# x}}', {n: 3}],
+  ['{n, plural, offset:1 =0 {a} other {# b}}', {n: 3}],
+  ['{n, plural, =-1 {neg} other {o}}', {n: -1}],
+  ['{n, plural, =1.5 {a} other {c}}', {n: 1.5}],
+  ['{n, plural, one {a} one {b} other {c}}', {n: 1}],
+  ['{n, select, offset:1 {a} other {b}}', {n: 'x'}],
+  ['{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}', {n: 22}],
+  ['a } b {n}', {n: 1}],
+  ["It''s '{'x'}'", {}],
+  ["'<b>' x", {}],
+  ['<b>bold {n}</b>', {n: 1, b: (chunks: string[]) => `[${chunks.join('')}]`}],
+  ['<b>bold</b>', {}],
+  ['<b/>', {}],
+  ['{x}', {x: null}],
+  ['{x}', {x: false}],
+  ['{x}', {x: 0}],
+  ['{x}', {x: true}],
+  ['{d, date}', {d: DAY}],
+  ['{d, date, short}', {d: DAY}, 'de-DE'],
+  ['{d, date, full}', {d: DAY}],
+  ['{d, time}', {d: DAY}],
+  ['{d, time, full}', {d: DAY}],
+  ['{d, date, ::yyyyMMdd}', {d: DAY}],
+  ['{d, date, ::EEEEMMMMdy}', {d: DAY}],
+  ['{d, time, ::Hms}', {d: DAY}],
+  ['{d, time, ::jmz}', {d: DAY}],
+];
+
+/** A formatter's result as text, or `throws`. */
+function outcome(format: () => unknown): string {
+  try {
+    const result = format();
+    return Array.isArray(result) ? result.join('') : String(result);
+  } catch {
+    return 'throws';
+  }
+}
+
+describe('messageFormat parity on messages the catalogs do not use', () => {
+  it.each(EDGE_MESSAGES)(
+    'formats %s the same',
+    (message, values, locale = 'en') => {
+      expect(outcome(() => formatMessage(message, values, locale))).toBe(
+        outcome(() => new IntlMessageFormat(message, locale).format(values)),
+      );
+    },
+  );
 });
