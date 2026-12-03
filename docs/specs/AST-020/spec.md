@@ -48,7 +48,7 @@ review. It does not claim that one automated pass proves complete accessibility.
 - Implementing the spec-test package or CI jobs.
 - Defining how existing component tests migrate; that is owned by
   [AST-021](../AST-021/spec.md).
-- Publishing the first implementation as a supported package.
+- Publishing the spec-test package as a supported package.
 - Reimplementing axe rules or replacing browser, visual, manual, or real-AT
   verification.
 - Treating WAI-ARIA Authoring Practices as a substitute for WCAG conformance.

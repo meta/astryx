@@ -11,7 +11,7 @@ approved_at: 2026-11-21
 owners: [rubyycheung, cixzhang]
 review_triggers: [visual, theming, accessibility]
 verified_by: [scripts/check-knowledge.mjs]
-architecture: [architecture:theme-authoring-contract]
+architecture: [architecture:theme-authoring-contract, architecture:theme-tokens]
 components: []
 families: []
 deciding_specs: []
