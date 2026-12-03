@@ -212,8 +212,8 @@ const styles = stylex.create({
     height: `var(${BOX_SIZE})`,
     // The svg is sized in CSS, 100% of the span, so one user unit is one CSS
     // pixel and the frame follows a themed diameter. An svg sized from the
-    // size constant is larger than the box when a theme changes the diameter,
-    // and an overflowing grid item aligns to start rather than centre.
+    // size constant is larger than the box when a theme changes the diameter.
+    // An overflowing grid item then aligns to start, not centre.
     overflow: 'visible',
   },
   // The rotor is the frame's size, so it turns about the ring's centre.
