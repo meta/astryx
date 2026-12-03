@@ -25,6 +25,8 @@ import {
   MAX_CELLS,
   MAX_STEPS,
   runSteps,
+  assertFocus,
+  focusTarget,
   settle,
   waitForStoryBox,
   TITLE,
@@ -779,6 +781,204 @@ describe('focus is checked again just before the still', () => {
       await runSteps(page, cell);
       await expect(settle(page, cell)).rejects.toThrow(
         'expected focus on button "A", but focus is on button "B"',
+      );
+    } finally {
+      await browser.close();
+    }
+  });
+});
+
+describe('a held press, and focus checked per side', () => {
+  const base = {story: 'core-clickablecard--default', viewport: '1280x800'};
+  const parse = cells => parseCells(JSON.stringify(cells));
+  const held = {
+    ...base,
+    state: 'pressed',
+    steps: [{pointerDown: {role: 'button', name: 'Open'}}],
+    expectFocus: {role: 'button', name: 'Open'},
+  };
+
+  it('takes a pointerDown step and a {body: true} focus target', () => {
+    const [cell] = parse([held]);
+    expect(cell.steps).toEqual([
+      {
+        kind: 'pointerDown',
+        target: {role: 'button', name: 'Open'},
+        modifiers: [],
+      },
+    ]);
+    const [lost] = parse([
+      {
+        ...held,
+        state: 'lost',
+        expectFocus: {role: 'button', name: 'Open'},
+        baseExpectFocus: {body: true},
+      },
+    ]);
+    expect(lost.baseExpectFocus).toEqual({body: true});
+    expect(lost.key).toBe('core-clickablecard--default__1280x800__lost');
+    const [none] = parse([
+      {...held, state: 'blurred', expectFocus: {body: true}},
+    ]);
+    expect(none.expectFocus).toEqual({body: true});
+  });
+
+  it.each([
+    [
+      'pointerDown with modifiers',
+      {...held, steps: [{pointerDown: {testId: 'x'}, modifiers: ['Shift']}]},
+      'unknown field: modifiers',
+    ],
+    [
+      'a body target in a step',
+      {...held, steps: [{click: {body: true}}]},
+      'only a focus check target',
+    ],
+    ['body: false', {...held, expectFocus: {body: false}}, 'body must be true'],
+    [
+      'body with another field',
+      {...held, expectFocus: {body: true, role: 'button'}},
+      'target must be',
+    ],
+    [
+      'baseExpectFocus without steps',
+      {...base, baseExpectFocus: {body: true}},
+      'baseExpectFocus only goes with steps',
+    ],
+    [
+      'a bad baseExpectFocus target',
+      {...held, baseExpectFocus: {selector: '#x'}},
+      'baseExpectFocus: target must be',
+    ],
+  ])('refuses %s', (_name, cell, message) => {
+    expect(() => parse([cell])).toThrow(message);
+  });
+
+  it('checks baseExpectFocus on the base side only', () => {
+    const [cell] = parse([
+      {...held, state: 'lost', baseExpectFocus: {body: true}},
+    ]);
+    expect(focusTarget(cell, 'head')).toEqual({role: 'button', name: 'Open'});
+    expect(focusTarget(cell, 'base')).toEqual({body: true});
+    const [plain] = parse([held]);
+    expect(focusTarget(plain, 'base')).toEqual({role: 'button', name: 'Open'});
+  });
+
+  it('presses at the target centre and does not release', async () => {
+    const calls = [];
+    const page = {
+      getByRole: () => ({
+        first: () => ({
+          boundingBox: async () => ({x: 10, y: 20, width: 100, height: 40}),
+          evaluate: async () => true,
+        }),
+      }),
+      mouse: {
+        move: async (x, y) => calls.push(['move', x, y]),
+        down: async () => calls.push(['down']),
+        up: async () => calls.push(['up']),
+      },
+      evaluate: async () => 'button "Open"',
+    };
+    await runSteps(page, parse([held])[0]);
+    expect(calls).toEqual([['move', 60, 40], ['down']]);
+  });
+
+  it('the capture passes its side on and releases a held press in teardown', () => {
+    const source = fs.readFileSync(
+      path.join(root, '.github/scripts/chrome-macos-stills.mjs'),
+      'utf8',
+    );
+    expect(source).toContain('await runSteps(page, cell, {side});');
+    expect(source).toContain('await settle(page, cell, {side});');
+    expect(source).toMatch(
+      /kind === 'pointerDown'\)\)\s*await page\.mouse\.up\(\)/,
+    );
+    expect(step(stills, 'Capture the head').run).toContain('--side head');
+    expect(step(stills, 'Capture the base').run).toContain('--side base');
+  });
+
+  async function realBrowser(ctx) {
+    let chromium;
+    try {
+      ({chromium} = await import('playwright'));
+    } catch {
+      console.warn('skipped: no browser (held press / focus side test)');
+      return ctx.skip('skipped: no browser');
+    }
+    const paths = [
+      process.env.STILLS_TEST_CHROMIUM,
+      '/usr/bin/chromium-browser',
+      '/usr/bin/chromium',
+    ].filter(p => p && fs.existsSync(p));
+    for (const options of [
+      launchOptions(),
+      {},
+      ...paths.map(executablePath => ({executablePath})),
+    ]) {
+      try {
+        return await chromium.launch(options);
+      } catch {
+        // Try the next browser.
+      }
+    }
+    console.warn('skipped: no browser (held press / focus side test)');
+    return ctx.skip('skipped: no browser');
+  }
+
+  it('in a real browser, pointerDown holds :active paint until the press is released', async ctx => {
+    const browser = await realBrowser(ctx);
+    try {
+      const page = await browser.newPage({viewport: {width: 400, height: 200}});
+      await page.setContent(
+        '<style>button{background:rgb(0,0,255)} button:active{background:rgb(255,0,0)}</style><button>Open</button>',
+      );
+      await runSteps(page, parse([held])[0]);
+      const paint = () =>
+        page.evaluate(() => {
+          const b = document.querySelector('button');
+          return [b.matches(':active'), getComputedStyle(b).backgroundColor];
+        });
+      expect(await paint()).toEqual([true, 'rgb(255, 0, 0)']);
+      await page.mouse.up();
+      expect(await paint()).toEqual([false, 'rgb(0, 0, 255)']);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  it('in a real browser, a base cell expecting the page body passes while a head cell expecting it fails on a ring', async ctx => {
+    const browser = await realBrowser(ctx);
+    try {
+      const page = await browser.newPage();
+      // Escape blurs the opener, as on a base where focus falls to the page body.
+      await page.setContent(
+        '<button>Open</button><script>document.addEventListener("keydown", e => { if (e.key === "Escape") document.activeElement.blur(); });</script>',
+      );
+      const [cell] = parse([
+        {
+          ...base,
+          state: 'lost',
+          steps: [{focus: {role: 'button', name: 'Open'}}, {press: 'Escape'}],
+          expectFocus: {role: 'button', name: 'Open'},
+          baseExpectFocus: {body: true},
+        },
+      ]);
+      await runSteps(page, cell, {side: 'base'});
+      await expect(runSteps(page, cell, {side: 'head'})).rejects.toThrow(
+        'expected focus on button "Open", but focus is on the page body',
+      );
+      // A head cell that expects the page body fails while the opener still has focus (its ring is present).
+      const [bodyHead] = parse([
+        {
+          ...base,
+          state: 'blurred',
+          steps: [{focus: {role: 'button', name: 'Open'}}],
+          expectFocus: {body: true},
+        },
+      ]);
+      await expect(runSteps(page, bodyHead, {side: 'head'})).rejects.toThrow(
+        'expected focus on the page body (nothing focused), but focus is on button "Open"',
       );
     } finally {
       await browser.close();

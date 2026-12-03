@@ -49,7 +49,14 @@ const DIRS = new Set(['ltr', 'rtl']);
 
 /** Scripted steps per cell: data from the dispatch input, checked against these lists; never script text. */
 export const MAX_STEPS = 12;
-const STEP_KINDS = ['press', 'click', 'hover', 'focus', 'waitForFocus'];
+const STEP_KINDS = [
+  'press',
+  'click',
+  'hover',
+  'focus',
+  'waitForFocus',
+  'pointerDown',
+];
 const KEYS = new Set([
   'Tab',
   'Enter',
@@ -101,11 +108,22 @@ const TEST_ID = /^[A-Za-z0-9_-]{1,64}$/;
 // Printable text without control characters (C0, DEL and C1), for an accessible name or label.
 const NAME = /^[^\u0000-\u001f\u007f-\u009f]{1,80}$/;
 
-/** A step's target, checked: {role, name?} | {testId} | {label}. */
-function parseTarget(target, where) {
+/**
+ * A target, checked: {role, name?} | {testId} | {label}; a focus check (expectFocus, baseExpectFocus) also takes
+ * {body: true}, which means no element has focus.
+ */
+function parseTarget(target, where, {allowBody = false} = {}) {
   if (!target || typeof target !== 'object' || Array.isArray(target))
     throw new Error(`${where}: target must be an object`);
   const keys = Object.keys(target).sort().join(',');
+  if (keys === 'body') {
+    if (target.body !== true) throw new Error(`${where}: body must be true`);
+    if (!allowBody)
+      throw new Error(
+        `${where}: {body: true} is only a focus check target (expectFocus, baseExpectFocus)`,
+      );
+    return {body: true};
+  }
   if (keys === 'role' || keys === 'name,role') {
     if (!ROLES.has(target.role))
       throw new Error(`${where}: role must be one of ${[...ROLES].join(', ')}`);
@@ -126,7 +144,7 @@ function parseTarget(target, where) {
     return {label: String(target.label)};
   }
   throw new Error(
-    `${where}: target must be {role, name?}, {testId} or {label}`,
+    `${where}: target must be {role, name?}, {testId} or {label}${allowBody ? ', or {body: true}' : ''}`,
   );
 }
 
@@ -210,6 +228,7 @@ export function parseCells(text) {
           'state',
           'steps',
           'expectFocus',
+          'baseExpectFocus',
         ].includes(k),
     );
     if (extra.length)
@@ -255,8 +274,20 @@ export function parseCells(text) {
       );
     const steps = scripted.length ? parseSteps(cell.steps, where) : undefined;
     const expectFocus = scripted.length
-      ? parseTarget(cell.expectFocus, `${where} expectFocus`)
+      ? parseTarget(cell.expectFocus, `${where} expectFocus`, {allowBody: true})
       : undefined;
+    // baseExpectFocus changes only the base side's focus check: steps, story and variants stay the same on both
+    // sides, so a before/after pair compares one scenario.
+    if (cell.baseExpectFocus !== undefined && !scripted.length)
+      throw new Error(
+        `${where}: baseExpectFocus only goes with steps, a state and expectFocus`,
+      );
+    const baseExpectFocus =
+      cell.baseExpectFocus === undefined
+        ? undefined
+        : parseTarget(cell.baseExpectFocus, `${where} baseExpectFocus`, {
+            allowBody: true,
+          });
     const key = [
       cell.story,
       `${width}x${height}`,
@@ -280,6 +311,7 @@ export function parseCells(text) {
       mode: cell.mode,
       dir: cell.dir,
       ...(steps ? {state: cell.state, steps, expectFocus} : {}),
+      ...(baseExpectFocus ? {baseExpectFocus} : {}),
     };
   });
 }
@@ -298,15 +330,21 @@ export function locate(page, target) {
 const describeTarget = t =>
   t.role
     ? `${t.role}${t.name === undefined ? '' : ` "${t.name}"`}`
-    : t.testId
-      ? `testId ${t.testId}`
-      : `label "${t.label}"`;
+    : t.body
+      ? 'the page body (nothing focused)'
+      : t.testId
+        ? `testId ${t.testId}`
+        : `label "${t.label}"`;
 
 /**
  * Runs a cell's steps on a page, then checks that its expectFocus target has focus. Throws, naming the step or the
  * focus that did not match, so a bad step fails the cell instead of capturing the wrong state.
  */
-export async function runSteps(page, cell, {timeout = 5_000} = {}) {
+export async function runSteps(
+  page,
+  cell,
+  {timeout = 5_000, side = 'head'} = {},
+) {
   for (const [i, step] of cell.steps.entries()) {
     const label = `step ${i + 1} (${step.kind}${step.key ? ` ${[...step.modifiers, step.key].join('+')}` : ` ${describeTarget(step.target)}`})`;
     try {
@@ -319,7 +357,13 @@ export async function runSteps(page, cell, {timeout = 5_000} = {}) {
         await target.click({modifiers: step.modifiers, timeout});
       else if (step.kind === 'hover') await target.hover({timeout});
       else if (step.kind === 'focus') await target.focus({timeout});
-      else {
+      else if (step.kind === 'pointerDown') {
+        // A held press: the button stays down until the capture's teardown, so the still shows :active paint.
+        const box = await target.boundingBox({timeout});
+        if (!box) throw new Error('the target has no box to press');
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+      } else {
         const handle = await target.elementHandle({timeout});
         await page.waitForFunction(
           el => el === el.ownerDocument.activeElement,
@@ -333,15 +377,32 @@ export async function runSteps(page, cell, {timeout = 5_000} = {}) {
       );
     }
   }
-  await assertFocus(page, cell, {timeout});
+  await assertFocus(page, cell, {timeout, side});
 }
 
-/** Throws, naming both elements, unless the cell's expectFocus target has focus now. */
-export async function assertFocus(page, cell, {timeout = 5_000} = {}) {
-  const expected = locate(page, cell.expectFocus).first();
-  const focused = await expected
-    .evaluate(el => el === el.ownerDocument.activeElement, null, {timeout})
-    .catch(() => false);
+/** The focus target a side checks: baseExpectFocus on the base when the cell has one, else expectFocus. */
+export function focusTarget(cell, side = 'head') {
+  return side === 'base' && cell.baseExpectFocus
+    ? cell.baseExpectFocus
+    : cell.expectFocus;
+}
+
+/** Throws, naming both elements, unless the side's focus target has focus now ({body: true}: nothing focused). */
+export async function assertFocus(
+  page,
+  cell,
+  {timeout = 5_000, side = 'head'} = {},
+) {
+  const target = focusTarget(cell, side);
+  const focused = target.body
+    ? await page.evaluate(
+        () =>
+          !document.activeElement || document.activeElement === document.body,
+      )
+    : await locate(page, target)
+        .first()
+        .evaluate(el => el === el.ownerDocument.activeElement, null, {timeout})
+        .catch(() => false);
   if (!focused) {
     const actual = await page.evaluate(() => {
       const el = document.activeElement;
@@ -352,7 +413,7 @@ export async function assertFocus(page, cell, {timeout = 5_000} = {}) {
       return `${el.tagName.toLowerCase()}${el.getAttribute('role') ? ` role=${el.getAttribute('role')}` : ''}${name ? ` "${name}"` : ''}`;
     });
     throw new Error(
-      `expected focus on ${describeTarget(cell.expectFocus)}, but focus is on ${actual}`,
+      `expected focus on ${describeTarget(target)}, but focus is on ${actual}`,
     );
   }
 }
@@ -361,9 +422,9 @@ export async function assertFocus(page, cell, {timeout = 5_000} = {}) {
  * Lets the page settle before the still, then checks focus again for a cell with steps, so focus that moves while the
  * page settles fails the cell instead of being captured.
  */
-export async function settle(page, cell, {ms = 300} = {}) {
+export async function settle(page, cell, {ms = 300, side = 'head'} = {}) {
   await page.waitForTimeout(ms);
-  if (cell.steps) await assertFocus(page, cell);
+  if (cell.steps) await assertFocus(page, cell, {side});
 }
 
 /** The story URL (path and query) for one cell. */
@@ -438,7 +499,7 @@ export function launchOptions() {
 }
 
 /** Screenshots every cell from one built Storybook; returns per-cell results and the Chrome version. */
-async function capture({dist, cells, out}) {
+async function capture({dist, cells, out, side = 'head'}) {
   const {chromium} = createRequire(path.join(process.cwd(), 'package.json'))(
     'playwright',
   );
@@ -460,8 +521,8 @@ async function capture({dist, cells, out}) {
         });
         await waitForStoryBox(page);
         await page.evaluate(() => document.fonts.ready);
-        if (cell.steps) await runSteps(page, cell);
-        await settle(page, cell);
+        if (cell.steps) await runSteps(page, cell, {side});
+        await settle(page, cell, {side});
         await page.screenshot({path: path.join(out, `${cell.key}.png`)});
         results.push({key: cell.key, result: 'captured'});
       } catch (error) {
@@ -471,6 +532,9 @@ async function capture({dist, cells, out}) {
           reason: String(error.message ?? error).split('\n')[0],
         });
       } finally {
+        // Release a held press before the page closes.
+        if (cell.steps?.some(st => st.kind === 'pointerDown'))
+          await page.mouse.up().catch(() => {});
         await page.close();
       }
     }
@@ -541,7 +605,15 @@ async function main(argv) {
   }
   if (command === 'capture') {
     const cells = JSON.parse(fs.readFileSync(flag('cells'), 'utf8'));
-    const got = await capture({dist: flag('dist'), cells, out: flag('out')});
+    const side = flag('side') ?? 'head';
+    if (side !== 'head' && side !== 'base')
+      throw new Error('--side must be head or base');
+    const got = await capture({
+      dist: flag('dist'),
+      cells,
+      out: flag('out'),
+      side,
+    });
     fs.writeFileSync(
       path.join(flag('out'), 'capture.json'),
       JSON.stringify(got, null, 2),
