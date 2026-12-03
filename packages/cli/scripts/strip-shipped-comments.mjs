@@ -2,20 +2,16 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file At `prepack`, takes the maintainer comments out of the CLI's shipped
- *   JavaScript (api, authoring, clients, foundation, host, the install script):
- *   every comment outside a function or a class, except a license note or a
- *   comment that starts with a tool marker (KEPT_COMMENTS). Docs, typedef
- *   modules, TypeScript files and assets ship whole. Line numbers, the syntax
- *   tree and every function's and class's source text (`String(fn)`) stay the
- *   same, or the pack stops before a file is written. The originals wait in
- *   `.shipped-comments/` until `--clean` (at `postpack`) puts each back, only
- *   while its file still holds the stripped text; an original whose file
- *   changed since moves to `.shipped-comments-kept/` and stops the run.
- *   `prepack` runs `--clean` first, so originals a stopped pack left go back
- *   before `sync:api-types` emits the declarations from the comments; then
- *   `--then prepack:stores` strips and runs the generators that record the
- *   shipped files, and puts every original back if one of them fails.
+ * @file At `prepack`, takes out the maintainer comments outside functions and
+ *   classes from the CLI's shipped JavaScript (api, authoring, clients,
+ *   foundation, host, the install script), keeping license notes and tool
+ *   directives (KEPT_COMMENTS); docs, typedef modules, TypeScript files and
+ *   assets ship whole. The syntax tree, line numbers and every function's and
+ *   class's text stay the same, or the pack stops before a file is written.
+ *   Each file is replaced whole, in one step. The originals wait in
+ *   `.shipped-comments/` until `--clean` puts each back while its file still
+ *   holds the stripped text; one whose file changed since moves to
+ *   `.shipped-comments-kept/`, and `--clean` fails.
  */
 
 import {spawnSync} from 'node:child_process';
@@ -56,9 +52,9 @@ const WHOLE_FILE = /\.doc(?:\.[\w-]+)?\.mjs$|\.type\.mjs$/;
 /**
  * Comments that stay: a license note (one whose text starts with a copyright
  * line, a `/*!` or `//!` comment, or any comment with `@license`, `@preserve`
- * or `@copyright`), or a comment that starts with a marker a tool reads: a
+ * or `@copyright`), or a comment that starts with a directive a tool reads: a
  * lone `#__PURE__`, `@__PURE__` or `__NO_SIDE_EFFECTS__` hint, a webpack
- * magic comment, `@vite-ignore`, `sourceMappingURL=` or `sourceURL=` (line or
+ * magic comment (block or line form), `@vite-ignore`, `sourceMappingURL=` or `sourceURL=` (line or
  * block), a triple-slash reference, an ESLint directive (`eslint`,
  * `eslint-disable`, `eslint-disable-line`, `eslint-disable-next-line`,
  * `eslint-enable`, `eslint-env`, `global`, `globals` or `exported` in a block;
@@ -71,7 +67,8 @@ const KEPT_COMMENTS = [
   /^\/[/*]!/,
   /@license\b|@preserve\b|@copyright\b/,
   /^\/\*\s*[#@]__(?:PURE|NO_SIDE_EFFECTS)__\s*\*\/$/,
-  /^\/\*\s*(?:webpack[A-Z]\w*\s*:|@vite-ignore\b)/,
+  /^\/[/*]\s*webpack[A-Z]\w*\s*:/,
+  /^\/\*\s*@vite-ignore\b/,
   /^\/[/*][#@]\s*source(?:Mapping)?URL=/,
   /^\/\/\/\s*</,
   /^\/\*\s*(?:eslint(?:-disable(?:-next-line|-line)?|-enable|-env)?|globals?|exported)(?:\s|\*\/)/,
@@ -338,7 +335,9 @@ export function restoreOriginals(packageDir) {
       if (!fs.existsSync(original)) continue;
       const now = fs.existsSync(file) ? fs.readFileSync(file) : null;
       if (now !== null && hashOf(now) === hash) {
-        fs.cpSync(original, file, {preserveTimestamps: true});
+        // The kept copy has the file's times and mode; it takes the file's
+        // place in one step.
+        fs.renameSync(original, file);
         restored++;
       } else if (now === null || !now.equals(fs.readFileSync(original))) {
         moveAside(rel);
@@ -396,9 +395,18 @@ export function stripPackage(packageDir) {
     ),
   );
   fs.renameSync(partial, path.join(originals, RECORD));
+  // Each stripped file is written whole beside the originals, then takes the
+  // file's place in one step (with its mode), so a stop never leaves half a
+  // file.
+  const temp = path.join(originals, 'temp');
+  fs.mkdirSync(temp, {recursive: true});
   let bytes = 0;
-  for (const {rel, text, stripped} of changes) {
-    fs.writeFileSync(path.join(packageDir, rel), stripped);
+  for (const [index, {rel, text, stripped}] of changes.entries()) {
+    const file = path.join(packageDir, rel);
+    const next = path.join(temp, String(index));
+    fs.writeFileSync(next, stripped);
+    fs.chmodSync(next, fs.statSync(file).mode);
+    fs.renameSync(next, file);
     bytes += Buffer.byteLength(text) - Buffer.byteLength(stripped);
   }
   return {files: changes.length, bytes};
@@ -406,9 +414,10 @@ export function stripPackage(packageDir) {
 
 /**
  * Strip, then run the next step (`runNext` returns its exit status, or null
- * when a signal stopped it). If the step fails or is stopped (Ctrl-C), every
- * original goes back before the failure is passed on; a pack killed outright
- * gets them back at its next `prepack`, or with `--clean`.
+ * when a signal stopped it). If the step fails, or is stopped (Ctrl-C) while
+ * it runs, every original goes back before the failure is passed on; a pack
+ * stopped at any other point, or killed outright, gets them back at its next
+ * `prepack`, or with `--clean`.
  * @param {string} packageDir
  * @param {(stripped: {files: number, bytes: number}) => number | null} runNext
  * @returns {{files: number, bytes: number, status: number, restored: number, kept: string[]}}
@@ -449,11 +458,12 @@ if (isMain && process.argv.includes('--clean')) {
       `Took the comments out of ${done.files} shipped file(s): ${done.bytes} bytes.`,
     );
     if (!then) return 0;
-    // Ctrl-C or a stop reaches the step too; this process waits for it, then
-    // puts the originals back.
+    // Ctrl-C, a stop or a closed terminal reaches the step too; this process
+    // waits for it, then puts the originals back.
     const wait = () => {};
     process.on('SIGINT', wait);
     process.on('SIGTERM', wait);
+    process.on('SIGHUP', wait);
     return spawnSync(command, args, {
       stdio: 'inherit',
       shell: !manager && process.platform === 'win32',

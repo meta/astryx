@@ -68,6 +68,7 @@ const KEPT = [
   '//! a legal note',
   '/** Built from x. @copyright Someone */',
   '/* eslint-disable-next-line no-console */',
+  '/* eslint-disable-line no-console */',
   '/** @license MIT */',
   '/** Built from x. @preserve */',
   '/*#__PURE__*/',
@@ -75,6 +76,7 @@ const KEPT = [
   '/* @__NO_SIDE_EFFECTS__ */',
   '/* webpackIgnore: true */',
   '/* webpackChunkName: "x" */',
+  '// webpackIgnore: true',
   '/* @vite-ignore */',
   '/// <reference types="node" />',
   '// eslint-disable-next-line no-console',
@@ -247,6 +249,22 @@ describe('stripPackage', () => {
     expect(fs.statSync(path.join(dir, 'api/code.mjs')).mtimeMs).toBe(before);
     expect(fs.existsSync(path.join(dir, ORIGINALS))).toBe(false);
   });
+
+  it.skipIf(process.platform === 'win32')(
+    "keeps each file's mode when it strips and puts files back",
+    () => {
+      const dir = standIn();
+      const file = path.join(dir, 'api/code.mjs');
+      fs.chmodSync(file, 0o755);
+      stripPackage(dir);
+      expect(fs.statSync(file).mode & 0o777).toBe(0o755);
+      restoreOriginals(dir);
+      expect(fs.statSync(file).mode & 0o777).toBe(0o755);
+      expect(fs.readFileSync(file, 'utf8')).toBe(
+        '/** A note. */\nexport const a = 1;\n',
+      );
+    },
+  );
 
   it('leaves a file changed after the strip as it is, and keeps its original aside', () => {
     const dir = standIn();
