@@ -17,6 +17,7 @@ import {
 import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 import {
   apiErrorRateData,
+  checkoutFlowByDeviceData,
   conversionTestData,
   cpuUtilizationData,
   dailyVisitorsWithGapData,
@@ -235,6 +236,59 @@ export const ErrorBars: StoryObj = {
       height={320}
     />
   ),
+};
+
+/**
+ * Error bars on grouped bars follow their own bar:
+ * `errorBar({series: follow(bar)})` draws each whisker on the bar it belongs
+ * to, not at the center of the group. The data is illustrative. On mobile, the One-page
+ * interval sits above the Current interval; on desktop and tablet the Current
+ * and One-page intervals overlap. Check: each of the nine bars has one
+ * whisker, centered on it.
+ *
+ * The chart's built-in data table lists the conversion estimates, not the
+ * interval bounds. When readers need every bound, provide a separate table
+ * beside the chart.
+ */
+export const GroupedErrorBars: StoryObj = {
+  parameters: {controls: {disable: true}},
+  render: () => {
+    const current = bar('current', {group: 'flow', label: 'Current'});
+    const onePage = bar('onePage', {group: 'flow', label: 'One-page'});
+    const express = bar('express', {group: 'flow', label: 'Express'});
+    return (
+      <Chart
+        data={checkoutFlowByDeviceData}
+        xKey="device"
+        title="Checkout conversion by device and flow"
+        subtitle="Illustrative checkout data, with 95% confidence intervals. On mobile, the One-page interval (3.4–3.8%) is above Current (2.7–3.1%); those two intervals overlap on desktop and tablet."
+        series={[
+          current,
+          onePage,
+          express,
+          errorBar({
+            series: follow(current),
+            high: 'currentHigh',
+            low: 'currentLow',
+          }),
+          errorBar({
+            series: follow(onePage),
+            high: 'onePageHigh',
+            low: 'onePageLow',
+          }),
+          errorBar({
+            series: follow(express),
+            high: 'expressHigh',
+            low: 'expressLow',
+          }),
+        ]}
+        legend
+        grid={<ChartGrid />}
+        axes={axes}
+        height={320}
+      />
+    );
+  },
 };
 
 // A least-squares fit of load time on page weight, computed here: the chart
