@@ -31,7 +31,9 @@ import {
   DEPENDENT_SHARE_MS,
   dependentSpecs,
   importerGraph,
+  isRenderedSource,
   renderingFolders,
+  SHARED_MODULE,
   valueImports,
   fileSeconds,
   kebab,
@@ -49,6 +51,7 @@ import {
   specOwners,
   withinBudget,
 } from './a11y-pr-contracts.mjs';
+import {sharedModules} from './touched-components.mjs';
 import {
   createRepository,
   importCommits,
@@ -600,6 +603,15 @@ describe('the folders that render a touched component (spec:AST-030 FR12)', () =
         "import {useAnnounce} from '../hooks';\n",
       'packages/core/src/Meter/Meter.tsx':
         "import {useSpin} from '../hooks';\n",
+      // Shared modules: a util one component imports, a hook nothing imports,
+      // and a test that imports both.
+      'packages/core/src/utils/clamp.ts': 'export function clamp() {}\n',
+      'packages/core/src/Slider/Slider.tsx':
+        "import {clamp} from '../utils/clamp';\n",
+      'packages/core/src/hooks/useLonely.ts':
+        'export function useLonely() {}\n',
+      'packages/core/src/Chip/__tests__/Chip.test.tsx':
+        "import {clamp} from '../../utils/clamp';\nimport {useAnnounce} from '../../hooks/useAnnounce';\n",
     };
     for (const [file, text] of Object.entries(files)) write(root, file, text);
     return root;
@@ -609,12 +621,12 @@ describe('the folders that render a touched component (spec:AST-030 FR12)', () =
     const root = repo();
     try {
       expect(renderingFolders(importerGraph(root), ['core/Spinner'])).toEqual([
-        {folder: 'core/Banner', depth: 1},
-        {folder: 'core/Meter', depth: 1},
-        {folder: 'core/TextInput', depth: 1},
-        {folder: 'core/Tooltip', depth: 1},
-        {folder: 'lab/Schedule', depth: 1},
-        {folder: 'core/CommandPalette', depth: 2},
+        {folder: 'core/Banner', depth: 1, via: 'component'},
+        {folder: 'core/Meter', depth: 1, via: 'component'},
+        {folder: 'core/TextInput', depth: 1, via: 'component'},
+        {folder: 'core/Tooltip', depth: 1, via: 'component'},
+        {folder: 'lab/Schedule', depth: 1, via: 'component'},
+        {folder: 'core/CommandPalette', depth: 2, via: 'component'},
       ]);
       // Nothing renders an untouched leaf.
       expect(
@@ -623,6 +635,113 @@ describe('the folders that render a touched component (spec:AST-030 FR12)', () =
     } finally {
       fs.rmSync(root, {recursive: true, force: true});
     }
+  });
+
+  it('lists the folders that import a touched shared hook, nearest first', () => {
+    const root = repo();
+    try {
+      // A hook-only change: Kbd imports useAnnounce through the hooks barrel.
+      expect(
+        renderingFolders(
+          importerGraph(root),
+          [],
+          ['packages/core/src/hooks/useAnnounce.ts'],
+        ),
+      ).toEqual([{folder: 'core/Kbd', depth: 1, via: 'shared'}]);
+    } finally {
+      fs.rmSync(root, {recursive: true, force: true});
+    }
+  });
+
+  it('lists the folders that import a touched shared util, and a test that imports it is not a component', () => {
+    const root = repo();
+    try {
+      expect(
+        renderingFolders(
+          importerGraph(root),
+          [],
+          ['packages/core/src/utils/clamp.ts'],
+        ),
+      ).toEqual([{folder: 'core/Slider', depth: 1, via: 'shared'}]);
+    } finally {
+      fs.rmSync(root, {recursive: true, force: true});
+    }
+  });
+
+  it('plans nothing for a shared hook no component imports', () => {
+    const root = repo();
+    try {
+      expect(
+        renderingFolders(
+          importerGraph(root),
+          [],
+          ['packages/core/src/hooks/useLonely.ts'],
+        ),
+      ).toEqual([]);
+    } finally {
+      fs.rmSync(root, {recursive: true, force: true});
+    }
+  });
+
+  it('counts a folder reached both ways once, at its nearest depth, as rendering', () => {
+    const root = repo();
+    try {
+      const both = renderingFolders(
+        importerGraph(root),
+        ['core/Spinner'],
+        ['packages/core/src/hooks/useSpin.ts'],
+      );
+      expect(both.filter(({folder}) => folder === 'core/Meter')).toEqual([
+        {folder: 'core/Meter', depth: 1, via: 'component'},
+      ]);
+    } finally {
+      fs.rmSync(root, {recursive: true, force: true});
+    }
+  });
+
+  it("names a shared importer's spec by why it runs, within the same one-minute share", () => {
+    const own =
+      'packages/core/src/Slider/__tests__/Slider.a11y.chromium.spec.ts';
+    const specs = [spec(own)];
+    const dependents = dependentSpecs(
+      specs,
+      [{folder: 'core/Slider', depth: 1, via: 'shared'}],
+      new Set(),
+    );
+    expect(dependents).toEqual([
+      {file: own, reason: 'imports a touched shared hook or util'},
+    ]);
+    const {notRun} = planDefaultCheck({
+      changed: [],
+      owned: [],
+      dependents,
+      seconds: {[own]: 400},
+      workers: 1,
+    });
+    expect(notRun[0].reason).toContain(
+      'imports a touched shared hook or util; its expected 400 s does not fit',
+    );
+    expect(DEPENDENT_SHARE_MS).toBe(60 * 1000);
+  });
+
+  it('agrees with the touched step on which changed files are shared modules', () => {
+    const files = [
+      'packages/core/src/hooks/useAnnounce.ts',
+      'packages/core/src/utils/clamp.ts',
+      'packages/core/src/hooks/__tests__/useAnnounce.test.ts',
+      'packages/core/src/utils/clamp.doc.mjs',
+      'packages/core/src/utils/types.d.ts',
+      'packages/core/src/Button/Button.tsx',
+      'packages/lab/src/hooks/useLab.ts',
+    ];
+    const here = files.filter(
+      file => SHARED_MODULE.test(file) && isRenderedSource(file),
+    );
+    expect(here).toEqual([
+      'packages/core/src/hooks/useAnnounce.ts',
+      'packages/core/src/utils/clamp.ts',
+    ]);
+    expect(sharedModules(files)).toEqual(here);
   });
 
   it('reads value imports and re-exports, never type-only ones', () => {
@@ -652,8 +771,8 @@ describe('the folders that render a touched component (spec:AST-030 FR12)', () =
       at('core/src/Spinner', 'SpinnerMotion'),
     ];
     const rendering = [
-      {folder: 'core/TextInput', depth: 1},
-      {folder: 'core/CommandPalette', depth: 2},
+      {folder: 'core/TextInput', depth: 1, via: 'component'},
+      {folder: 'core/CommandPalette', depth: 2, via: 'component'},
     ];
     expect(dependentSpecs(specs, rendering, new Set())).toEqual([
       {
@@ -722,7 +841,7 @@ describe('the folders that render a touched component (spec:AST-030 FR12)', () =
     expect(run.map(({file}) => file)).toEqual([own, deps[0].file]);
     expect(notRun.map(({file}) => file)).toEqual([deps[1].file, deps[2].file]);
     expect(notRun[0].reason).toContain(
-      '1-minute share for folders that render a touched component',
+      '1-minute share for folders that render a touched component or import a touched shared hook or util',
     );
     expect(DEPENDENT_SHARE_MS).toBe(60 * 1000);
   });
@@ -733,9 +852,11 @@ describe('the folders that render a touched component (spec:AST-030 FR12)', () =
         components: ['core/Spinner'],
         selected: [],
         notRun: [],
-        rendering: [{folder: 'core/TextInput', depth: 1}],
+        rendering: [{folder: 'core/TextInput', depth: 1, via: 'component'}],
       }),
-    ).toContain('Folders that render a touched component: 1');
+    ).toContain(
+      'Folders that render a touched component or import a touched shared hook or util: 1',
+    );
   });
 });
 

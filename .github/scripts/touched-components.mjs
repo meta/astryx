@@ -52,6 +52,24 @@ const FOUNDATION_PATTERNS = [
 /** A Storybook story file. */
 export const STORY_FILE = /\.stories\.(?:[cm]?[jt]sx?|mdx)$/;
 
+/**
+ * The changed shared hooks and utils that Core's components import (spec:AST-030
+ * FR12): source under `packages/core/src/hooks/` or `packages/core/src/utils/`,
+ * never a test, story, doc, spec or type declaration. The contract job runs the
+ * specs of the component folders that import them. a11y-pr-contracts.mjs keeps
+ * the same rule (`SHARED_MODULE` with `isRenderedSource`).
+ * @param {string[]} files
+ */
+export function sharedModules(files) {
+  return files.filter(
+    file =>
+      /^packages\/core\/src\/(?:hooks|utils)\/.+\.[cm]?[jt]sx?$/.test(file) &&
+      !/(?:^|\/)__tests__\/|\.(?:test|stories|doc)\.[^/]+$|\.spec\.[^/]+$|\.d\.ts$/.test(
+        file,
+      ),
+  );
+}
+
 // Tests, stories, docs and notes in a foundation folder style nothing.
 const NOT_A_STYLE =
   /(?:^|\/)__tests__\/|\.(?:test|spec|stories|doc)\.[^/]+$|\.md$/;
@@ -624,6 +642,7 @@ export function main(argv = process.argv.slice(2)) {
       // budget (spec:AST-030 FR12).
       contract_owners: scope.touched.join(','),
       contract_folders: scope.folders.join(','),
+      contract_shared: sharedModules(files).join(','),
       rtl_packages: Object.keys(scope.rtlOwnersByPackage).join(','),
       rtl_owners: scope.touched.join(','),
     });
