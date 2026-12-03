@@ -70,6 +70,14 @@ const styles = stylex.create({
     },
     transitionBehavior: 'allow-discrete',
   },
+  // The hint's own geometry: below the anchor, lined up with its start. It
+  // has no position-try fallbacks. Chrome 133 on Android crashes the renderer
+  // when it lays out this hint with the runtime's fallbacks.
+  anchored: {
+    insetBlockStart: 'anchor(end)',
+    insetInlineStart: 'anchor(start)',
+    marginBlockStart: spacingVars['--spacing-2'],
+  },
   // A hint that only teaches floats above the content without taking its
   // pointer events.
   passive: {
@@ -102,15 +110,9 @@ export function renderAnchoredHint(
   {isInteractive = false}: {isInteractive?: boolean} = {},
 ): ReactNode {
   return layer.render(content, {
-    placement: 'below',
-    alignment: 'start',
-    // The gap from the anchor goes through the layer's clearance, as every
-    // other anchored layer's does, so each position-try option carries it.
-    // An inline margin beside the options crashes the renderer in Chrome 133
-    // on Android.
-    offset: spacingVars['--spacing-2'],
+    positioning: 'custom',
     // A popover exposes a group even when its content is aria-hidden.
     role: isInteractive ? undefined : 'none',
-    xstyle: [styles.hint, !isInteractive && styles.passive],
+    xstyle: [styles.hint, styles.anchored, !isInteractive && styles.passive],
   });
 }
