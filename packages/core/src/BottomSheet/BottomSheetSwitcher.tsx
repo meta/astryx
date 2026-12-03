@@ -70,6 +70,7 @@ import {useBackdropPress} from '../Layer/useBackdropPress';
 import {composeEventHandlers} from '../utils';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {mergeRefs} from '../utils/mergeRefs';
+import {isElement, isHTMLElement} from '../utils/nodeType';
 import {useModalOutletWithoutRef} from '../Layer/modalOutlet';
 import {BottomSheetHostContext} from './BottomSheetHostContext';
 import {
@@ -355,6 +356,10 @@ export function BottomSheetSwitcher({
   const presentationCounterRef = useRef(0);
   const modalFlowRef = useRef(false);
   const triggerRef = useRef<HTMLElement | null>(null);
+  // A field with `autoFocus` takes focus while React commits it, before the
+  // flow records its opener. The focus event it fires names the element that
+  // lost focus, which is the opener.
+  const autoFocusOpenerRef = useRef<EventTarget | null>(null);
   const sheetElementsRef = useRef(new Map<string, HTMLElement>());
   const committedActiveSheetRef = useRef(activeSheet);
   const scrimOpacityRef = useRef(1);
@@ -562,23 +567,6 @@ export function BottomSheetSwitcher({
     hostSheet,
   );
 
-  // Focus return is native per dialog: each showModal() records the focused
-  // element and close() focuses it again. That serves a one-sheet flow, but
-  // the second sheet of a flow records a control inside the first, which is
-  // hidden by the time the flow ends, so the browser's return lands nowhere.
-  // The flow therefore remembers its own opener -- the page element focused
-  // before the first modal present -- and focuses it after the last dialog
-  // closes. Sheet hosts ask before presenting modally, so the capture sees
-  // the page element; hosts present in their own layout effects, which run
-  // before the one below, so the restore follows the last dialog's close.
-  const onBeforeSheetPresent = useCallback((sheetId: string) => {
-    if (triggerRef.current == null) {
-      triggerRef.current = document.activeElement as HTMLElement | null;
-    }
-    modalFlowRef.current = true;
-    presentationCounterRef.current += 1;
-    presentationOrderRef.current.set(sheetId, presentationCounterRef.current);
-  }, []);
   // The step dialogs can render outside the flow's element, so focus counts as
   // inside the flow when the flow or one of its step dialogs holds it.
   const holdsFocus = useCallback(
@@ -589,6 +577,36 @@ export function BottomSheetSwitcher({
           dialog.contains(active),
         )),
     [],
+  );
+  // Records a modal flow's opener once, as the flow first presents. When a
+  // step's autoFocus field has already taken focus, the opener is the element
+  // that focus left.
+  const captureOpener = useCallback(() => {
+    if (triggerRef.current == null) {
+      const focused = document.activeElement as HTMLElement | null;
+      const opener = autoFocusOpenerRef.current;
+      triggerRef.current =
+        holdsFocus(focused) && isHTMLElement(opener) ? opener : focused;
+    }
+    autoFocusOpenerRef.current = null;
+  }, [holdsFocus]);
+  // Focus return is native per dialog: each showModal() records the focused
+  // element and close() focuses it again. That serves a one-sheet flow, but
+  // the second sheet of a flow records a control inside the first, which is
+  // hidden by the time the flow ends, so the browser's return lands nowhere.
+  // The flow therefore remembers its own opener -- the page element focused
+  // before the first modal present -- and focuses it after the last dialog
+  // closes. Sheet hosts ask before presenting modally, so the capture sees
+  // the page element; hosts present in their own layout effects, which run
+  // before the one below, so the restore follows the last dialog's close.
+  const onBeforeSheetPresent = useCallback(
+    (sheetId: string) => {
+      captureOpener();
+      modalFlowRef.current = true;
+      presentationCounterRef.current += 1;
+      presentationOrderRef.current.set(sheetId, presentationCounterRef.current);
+    },
+    [captureOpener],
   );
   // Whether focus was in the flow when the flow closed. Read in the commit
   // that closes it: the closing step is marked inert in that commit, and the
@@ -665,6 +683,7 @@ export function BottomSheetSwitcher({
     }
     hadFocusAtCloseRef.current = false;
     triggerRef.current = null;
+    autoFocusOpenerRef.current = null;
     modalFlowRef.current = false;
     presentationOrderRef.current.clear();
   }, [hasScrim, holdsFocus, isFlowVisible]);
@@ -1199,6 +1218,17 @@ export function BottomSheetSwitcher({
     <BottomSheetSwitcherContext value={contextValue}>
       <div
         ref={flowRef}
+        onFocusCapture={event => {
+          const from = event.relatedTarget;
+          if (
+            activeSheet != null &&
+            triggerRef.current == null &&
+            autoFocusOpenerRef.current == null &&
+            !holdsFocus(isElement(from) ? from : null)
+          ) {
+            autoFocusOpenerRef.current = from;
+          }
+        }}
         {...stylex.props(
           styles.flow,
           !hasScrim && isFlowVisible && styles.flowNonModal,

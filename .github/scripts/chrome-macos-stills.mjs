@@ -3,8 +3,8 @@
 
 /**
  * @file chrome-macos-stills.mjs
- * @input The dispatch's cell list (CELLS, JSON), a built Storybook, and the
- *   Playwright install of the checkout under test
+ * @input The dispatch's cell list (CELLS, JSON), a built Storybook and its
+ *   story index, and the Playwright install of the checkout under test
  * @output `cells`: the checked cells with their keys; `capture`: one PNG per
  *   cell from branded Chrome (Playwright's `chrome` channel), after the cell's
  *   scripted steps when it has them and only when its expectFocus target then
@@ -49,7 +49,14 @@ const DIRS = new Set(['ltr', 'rtl']);
 
 /** Scripted steps per cell: data from the dispatch input, checked against these lists; never script text. */
 export const MAX_STEPS = 12;
-const STEP_KINDS = ['press', 'click', 'hover', 'focus', 'waitForFocus'];
+const STEP_KINDS = [
+  'press',
+  'click',
+  'hover',
+  'focus',
+  'waitForFocus',
+  'pointerDown',
+];
 const KEYS = new Set([
   'Tab',
   'Enter',
@@ -101,11 +108,22 @@ const TEST_ID = /^[A-Za-z0-9_-]{1,64}$/;
 // Printable text without control characters (C0, DEL and C1), for an accessible name or label.
 const NAME = /^[^\u0000-\u001f\u007f-\u009f]{1,80}$/;
 
-/** A step's target, checked: {role, name?} | {testId} | {label}. */
-function parseTarget(target, where) {
+/**
+ * A target, checked: {role, name?} | {testId} | {label}; a focus check (expectFocus, baseExpectFocus) also takes
+ * {body: true}, which means no element has focus.
+ */
+function parseTarget(target, where, {allowBody = false} = {}) {
   if (!target || typeof target !== 'object' || Array.isArray(target))
     throw new Error(`${where}: target must be an object`);
   const keys = Object.keys(target).sort().join(',');
+  if (keys === 'body') {
+    if (target.body !== true) throw new Error(`${where}: body must be true`);
+    if (!allowBody)
+      throw new Error(
+        `${where}: {body: true} is only a focus check target (expectFocus, baseExpectFocus)`,
+      );
+    return {body: true};
+  }
   if (keys === 'role' || keys === 'name,role') {
     if (!ROLES.has(target.role))
       throw new Error(`${where}: role must be one of ${[...ROLES].join(', ')}`);
@@ -126,7 +144,7 @@ function parseTarget(target, where) {
     return {label: String(target.label)};
   }
   throw new Error(
-    `${where}: target must be {role, name?}, {testId} or {label}`,
+    `${where}: target must be {role, name?}, {testId} or {label}${allowBody ? ', or {body: true}' : ''}`,
   );
 }
 
@@ -150,6 +168,14 @@ function parseSteps(steps, where) {
   if (steps.length > MAX_STEPS)
     throw new Error(
       `${where}: steps has ${steps.length} entries; at most ${MAX_STEPS}`,
+    );
+  // A step after a held press would release it (click) or move focus away (focus, press), so the press comes last.
+  const pressAt = steps.findIndex(
+    st => st && typeof st === 'object' && 'pointerDown' in st,
+  );
+  if (pressAt !== -1 && pressAt !== steps.length - 1)
+    throw new Error(
+      `${where} step ${pressAt + 2}: no step may follow pointerDown (it would release the press or move focus)`,
     );
   return steps.map((step, i) => {
     const at = `${where} step ${i + 1}`;
@@ -210,6 +236,7 @@ export function parseCells(text) {
           'state',
           'steps',
           'expectFocus',
+          'baseExpectFocus',
         ].includes(k),
     );
     if (extra.length)
@@ -255,8 +282,20 @@ export function parseCells(text) {
       );
     const steps = scripted.length ? parseSteps(cell.steps, where) : undefined;
     const expectFocus = scripted.length
-      ? parseTarget(cell.expectFocus, `${where} expectFocus`)
+      ? parseTarget(cell.expectFocus, `${where} expectFocus`, {allowBody: true})
       : undefined;
+    // baseExpectFocus changes only the base side's focus check: steps, story and variants stay the same on both
+    // sides, so a before/after pair compares one scenario.
+    if (cell.baseExpectFocus !== undefined && !scripted.length)
+      throw new Error(
+        `${where}: baseExpectFocus only goes with steps, a state and expectFocus`,
+      );
+    const baseExpectFocus =
+      cell.baseExpectFocus === undefined
+        ? undefined
+        : parseTarget(cell.baseExpectFocus, `${where} baseExpectFocus`, {
+            allowBody: true,
+          });
     const key = [
       cell.story,
       `${width}x${height}`,
@@ -280,6 +319,7 @@ export function parseCells(text) {
       mode: cell.mode,
       dir: cell.dir,
       ...(steps ? {state: cell.state, steps, expectFocus} : {}),
+      ...(baseExpectFocus ? {baseExpectFocus} : {}),
     };
   });
 }
@@ -298,15 +338,21 @@ export function locate(page, target) {
 const describeTarget = t =>
   t.role
     ? `${t.role}${t.name === undefined ? '' : ` "${t.name}"`}`
-    : t.testId
-      ? `testId ${t.testId}`
-      : `label "${t.label}"`;
+    : t.body
+      ? 'the page body (nothing focused)'
+      : t.testId
+        ? `testId ${t.testId}`
+        : `label "${t.label}"`;
 
 /**
  * Runs a cell's steps on a page, then checks that its expectFocus target has focus. Throws, naming the step or the
  * focus that did not match, so a bad step fails the cell instead of capturing the wrong state.
  */
-export async function runSteps(page, cell, {timeout = 5_000} = {}) {
+export async function runSteps(
+  page,
+  cell,
+  {timeout = 5_000, side = 'head'} = {},
+) {
   for (const [i, step] of cell.steps.entries()) {
     const label = `step ${i + 1} (${step.kind}${step.key ? ` ${[...step.modifiers, step.key].join('+')}` : ` ${describeTarget(step.target)}`})`;
     try {
@@ -319,7 +365,12 @@ export async function runSteps(page, cell, {timeout = 5_000} = {}) {
         await target.click({modifiers: step.modifiers, timeout});
       else if (step.kind === 'hover') await target.hover({timeout});
       else if (step.kind === 'focus') await target.focus({timeout});
-      else {
+      else if (step.kind === 'pointerDown') {
+        // A held press: hover scrolls the target into view and checks that it receives the pointer, then the button
+        // goes down and stays down until the capture's teardown, so the still shows :active paint.
+        await target.hover({timeout});
+        await page.mouse.down();
+      } else {
         const handle = await target.elementHandle({timeout});
         await page.waitForFunction(
           el => el === el.ownerDocument.activeElement,
@@ -333,15 +384,32 @@ export async function runSteps(page, cell, {timeout = 5_000} = {}) {
       );
     }
   }
-  await assertFocus(page, cell, {timeout});
+  await assertFocus(page, cell, {timeout, side});
 }
 
-/** Throws, naming both elements, unless the cell's expectFocus target has focus now. */
-export async function assertFocus(page, cell, {timeout = 5_000} = {}) {
-  const expected = locate(page, cell.expectFocus).first();
-  const focused = await expected
-    .evaluate(el => el === el.ownerDocument.activeElement, null, {timeout})
-    .catch(() => false);
+/** The focus target a side checks: baseExpectFocus on the base when the cell has one, else expectFocus. */
+export function focusTarget(cell, side = 'head') {
+  return side === 'base' && cell.baseExpectFocus
+    ? cell.baseExpectFocus
+    : cell.expectFocus;
+}
+
+/** Throws, naming both elements, unless the side's focus target has focus now ({body: true}: nothing focused). */
+export async function assertFocus(
+  page,
+  cell,
+  {timeout = 5_000, side = 'head'} = {},
+) {
+  const target = focusTarget(cell, side);
+  const focused = target.body
+    ? await page.evaluate(
+        () =>
+          !document.activeElement || document.activeElement === document.body,
+      )
+    : await locate(page, target)
+        .first()
+        .evaluate(el => el === el.ownerDocument.activeElement, null, {timeout})
+        .catch(() => false);
   if (!focused) {
     const actual = await page.evaluate(() => {
       const el = document.activeElement;
@@ -352,7 +420,7 @@ export async function assertFocus(page, cell, {timeout = 5_000} = {}) {
       return `${el.tagName.toLowerCase()}${el.getAttribute('role') ? ` role=${el.getAttribute('role')}` : ''}${name ? ` "${name}"` : ''}`;
     });
     throw new Error(
-      `expected focus on ${describeTarget(cell.expectFocus)}, but focus is on ${actual}`,
+      `expected focus on ${describeTarget(target)}, but focus is on ${actual}`,
     );
   }
 }
@@ -361,9 +429,9 @@ export async function assertFocus(page, cell, {timeout = 5_000} = {}) {
  * Lets the page settle before the still, then checks focus again for a cell with steps, so focus that moves while the
  * page settles fails the cell instead of being captured.
  */
-export async function settle(page, cell, {ms = 300} = {}) {
+export async function settle(page, cell, {ms = 300, side = 'head'} = {}) {
   await page.waitForTimeout(ms);
-  if (cell.steps) await assertFocus(page, cell);
+  if (cell.steps) await assertFocus(page, cell, {side});
 }
 
 /** The story URL (path and query) for one cell. */
@@ -376,6 +444,26 @@ export function storyPath(cell) {
   const query = new URLSearchParams({id: cell.story, viewMode: 'story'});
   if (globals.length) query.set('globals', globals.join(';'));
   return `/iframe.html?${query}`;
+}
+
+/** Resolves the dispatch ID against the stories in this Storybook build. */
+export function resolveStory(id, storyIds) {
+  if (storyIds.has(id)) return id;
+  // Storybook IDs can omit the word breaks in a component name.
+  const compact = value => {
+    const separator = value.indexOf('--');
+    return (
+      value.slice(0, separator).replaceAll('-', '') + value.slice(separator)
+    );
+  };
+  const requested = compact(id);
+  const matches = [...storyIds].filter(story => compact(story) === requested);
+  if (matches.length === 1) return matches[0];
+  throw new Error(
+    matches.length > 1
+      ? `Ambiguous Storybook story "${id}"; use an exact ID: ${matches.join(', ')}`
+      : `Storybook story "${id}" is not in this build's index.json`,
+  );
 }
 
 const TYPES = {
@@ -438,7 +526,13 @@ export function launchOptions() {
 }
 
 /** Screenshots every cell from one built Storybook; returns per-cell results and the Chrome version. */
-async function capture({dist, cells, out}) {
+async function capture({dist, cells, out, side = 'head'}) {
+  const {entries} = JSON.parse(
+    fs.readFileSync(path.join(dist, 'index.json'), 'utf8'),
+  );
+  const storyIds = new Set(
+    Object.keys(entries).filter(id => entries[id].type === 'story'),
+  );
   const {chromium} = createRequire(path.join(process.cwd(), 'package.json'))(
     'playwright',
   );
@@ -449,21 +543,27 @@ async function capture({dist, cells, out}) {
   const results = [];
   try {
     for (const cell of cells) {
-      const page = await browser.newPage({
-        viewport: {width: cell.width, height: cell.height},
-        reducedMotion: 'reduce',
-      });
+      let page;
       try {
-        await page.goto(origin + storyPath(cell), {
+        const story = resolveStory(cell.story, storyIds);
+        page = await browser.newPage({
+          viewport: {width: cell.width, height: cell.height},
+          reducedMotion: 'reduce',
+        });
+        await page.goto(origin + storyPath({...cell, story}), {
           waitUntil: 'networkidle',
           timeout: 60_000,
         });
         await waitForStoryBox(page);
         await page.evaluate(() => document.fonts.ready);
-        if (cell.steps) await runSteps(page, cell);
-        await settle(page, cell);
+        if (cell.steps) await runSteps(page, cell, {side});
+        await settle(page, cell, {side});
         await page.screenshot({path: path.join(out, `${cell.key}.png`)});
-        results.push({key: cell.key, result: 'captured'});
+        results.push({
+          key: cell.key,
+          result: 'captured',
+          ...(story !== cell.story && {story}),
+        });
       } catch (error) {
         results.push({
           key: cell.key,
@@ -471,7 +571,10 @@ async function capture({dist, cells, out}) {
           reason: String(error.message ?? error).split('\n')[0],
         });
       } finally {
-        await page.close();
+        // Release a held press before the page closes (no page when the story id did not resolve).
+        if (page && cell.steps?.some(st => st.kind === 'pointerDown'))
+          await page.mouse.up().catch(() => {});
+        await page?.close();
       }
     }
     return {chrome: browser.version(), results};
@@ -541,7 +644,15 @@ async function main(argv) {
   }
   if (command === 'capture') {
     const cells = JSON.parse(fs.readFileSync(flag('cells'), 'utf8'));
-    const got = await capture({dist: flag('dist'), cells, out: flag('out')});
+    const side = flag('side') ?? 'head';
+    if (side !== 'head' && side !== 'base')
+      throw new Error('--side must be head or base');
+    const got = await capture({
+      dist: flag('dist'),
+      cells,
+      out: flag('out'),
+      side,
+    });
     fs.writeFileSync(
       path.join(flag('out'), 'capture.json'),
       JSON.stringify(got, null, 2),

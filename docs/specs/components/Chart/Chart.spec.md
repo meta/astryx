@@ -16,7 +16,12 @@ verified_by:
     packages/charts/src/marks/marks.test.tsx,
     apps/storybook/stories/charts/Chart.stories.tsx,
   ]
-modules: [module:Chart/trendLine]
+modules:
+  [
+    module:Chart/referenceLine,
+    module:Chart/trendLine,
+    module:Chart/utilityMarks,
+  ]
 families: []
 design_specs: []
 architecture:
