@@ -403,25 +403,6 @@ function exampleShown(cmd, cli) {
  * @param {import('@astryxdesign/cli/authoring').CommandDoc} doc
  */
 export function addDocHelp(cmd, doc) {
-  // An experimental theme command's examples lead its help, before its
-  // options, so the first step is read without reading every option; the
-  // examples stay where every command's help has them, after the options.
-  const FIRST = 3;
-  if (
-    /^experimental theme\b/.test(String(doc.name ?? '')) &&
-    (doc.examples ?? []).length > FIRST
-  )
-    cmd.addHelpText('before', () => {
-      const lead = (doc.examples ?? [])
-        .filter(({cli}) => exampleShown(cmd, cli))
-        .slice(0, FIRST)
-        .flatMap(({label, cli}) => [
-          ...(label ? [`  # ${label}`] : []),
-          `  ${formatCliCommand(cli)}`,
-        ]);
-      if (lead.length === 0) return '';
-      return `${text(['Start here:', ...lead].join('\n')).toString()}\n`;
-    });
   addExitCodesHelp(cmd, doc.exitCodes);
   // Rendered when help is shown, so the run prefix (pnpm exec astryx, yarn
   // astryx, ...) is looked up then, not on every start.

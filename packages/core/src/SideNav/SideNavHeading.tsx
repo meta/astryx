@@ -474,12 +474,13 @@ export function SideNavHeading({
     menuRef,
     setTriggerEl,
     close: closeMenu,
+    confirmHoverOpen,
+    focusMenu,
   } = useMenuHover<HTMLDivElement>({
     show: popover.show,
     hide: popover.hide,
     isOpen: popover.isOpen,
     isEnabled: !!menu,
-    showDelay: 0,
     // Collapsed, the flyout opens beside the icon button, so a press on the
     // button lands outside the auto popover and the browser would light-dismiss
     // a hover-open before the click guard can confirm it. Expanded, the panel
@@ -550,7 +551,7 @@ export function SideNavHeading({
       }
       isHoveringTriggerAreaRef.current = isOverTriggerArea;
       if (isOverTriggerArea) {
-        triggerProps.onMouseEnter();
+        triggerProps.onMouseEnter(event);
       } else {
         triggerProps.onMouseLeave(event);
       }
@@ -828,8 +829,16 @@ export function SideNavHeading({
     <button
       type="button"
       {...focusOutlineProps.focusVisible(styles.popoverHeading)}
-      // A close affordance, not the trigger: dismiss only.
-      onClick={closeMenu}>
+      // A close affordance, not the trigger. The expanded panel covers the
+      // heading, so the click that confirms a hover-open lands here and keeps
+      // the menu open.
+      onClick={() => {
+        if (confirmHoverOpen()) {
+          focusMenu();
+        } else {
+          closeMenu();
+        }
+      }}>
       {isRenderable(icon) && <span {...stylex.props(styles.icon)}>{icon}</span>}
       {renderTextContent(
         <Icon

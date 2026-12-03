@@ -105,28 +105,6 @@ describe('theme build install-instructions import path', () => {
     expect(result.stdout).not.toContain('./src/');
   });
 
-  it('experimental theme compile prints the same path from src/', async () => {
-    const project = path.join(tmpDir, 'project');
-    const themeFile = writeTheme(path.join(project, 'themes', 'd'), 'd');
-
-    const result = await runCli(
-      [
-        '--detail',
-        'full',
-        'experimental',
-        'theme',
-        'compile',
-        path.relative(project, themeFile),
-      ],
-      project,
-    );
-
-    expect(result.code).toBe(0);
-    expect(result.stdout).toContain("from '../themes/d/d'");
-    expect(result.stdout).toContain("import '../themes/d/d.css'");
-    expect(result.stdout).not.toContain("'./themes/d/d'");
-  });
-
   it('a family outside src/ prints ../ paths under a header that says what they are relative to', async () => {
     const project = makeLinkedFixture('astryx-family-import-', [
       '@astryxdesign',

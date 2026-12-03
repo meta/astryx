@@ -62,7 +62,7 @@ export interface UseTableServerPaginationConfig<
     | 'pageSize'
   >;
   /**
-   * The words that screen readers hear, once, when a page starts to load,
+   * The words that screen readers hear, politely, when a page starts to load,
    * such as `page => \`Loading page ${page}\``.
    */
   formatLoadingLabel: (page: number) => string;

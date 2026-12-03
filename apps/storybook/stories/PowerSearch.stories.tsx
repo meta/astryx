@@ -1779,6 +1779,18 @@ export const ValueOnlyMatches: Story = {
   name: 'Value-only matches',
 };
 
+// The sheet presentation lists the same rows: the people source's rows join
+// below the others when it answers, and a people field with more than three
+// matches ends with a "More" row that opens its people search on the text.
+export const ValueOnlyMatchesSheet: Story = {
+  ...ValueOnlyMatches,
+  args: {
+    ...ValueOnlyMatches.args,
+    presentation: 'bottom-sheet',
+  },
+  name: 'Value-only matches (sheet)',
+};
+
 export const SizeVariants: Story = {
   render: () => {
     const [smFilters, setSmFilters] = useState<PowerSearchFilter[]>([
