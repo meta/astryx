@@ -43,6 +43,7 @@ import {
   resolveThemeModule,
   doctorStylesheetImportFile,
   fileMark,
+  declaredColorModes,
   isPrivateVarRefusal,
   missingThemePackage,
   dependencyInstallFor,
@@ -168,9 +169,10 @@ function refreshThemeCommand(projectDir, run, available, slug, owner) {
  * The fix for a local theme copy that an earlier CLI's theme editor wrote:
  * the working theme in `themes/<slug>/` builds the module the copy
  * re-exports into the copy's folder, then the copy's own entry builds its
- * outputs again, so their headers name the entry. Null for any other theme,
- * when the working theme is gone, or when the copy keeps a color mode that
- * the working theme does not say.
+ * outputs again, so their headers name the entry. A copy with one color mode
+ * re-exports the mode the editor gave its builds, so the working theme must
+ * declare it first. Null for any other theme, or when the working theme is
+ * gone.
  * @param {string} projectDir
  * @param {string} run
  * @param {string} source the copy's entry, project-relative
@@ -180,15 +182,23 @@ function refreshThemeCommand(projectDir, run, available, slug, owner) {
 function editorCopyRebuild(projectDir, run, source, slug) {
   const entry = readTextFileIfExists(path.join(projectDir, source));
   const working = projectPath(path.join('themes', slug, `${slug}.theme.ts`));
+  const workingFile = path.join(projectDir, working);
   if (
     entry == null ||
     fileMark(entry)?.kind !== 'editor' ||
-    /\bcolorModes\b/.test(entry) ||
-    readTextFileIfExists(path.join(projectDir, working)) == null
+    readTextFileIfExists(workingFile) == null
   )
     return null;
   const out = projectPath(path.join(path.dirname(source), `${slug}.css`));
-  return `${run} theme build ${working} --out ${out}; ${run} theme build ${source}; ${run} theme add ${slug}`;
+  const rebuild = `${run} theme build ${working} --out ${out}; ${run} theme build ${source}; ${run} theme add ${slug}`;
+  if (!/\bcolorModes\b/.test(entry) || declaredColorModes(workingFile))
+    return rebuild;
+  const mode = declaredColorModes(path.join(projectDir, source));
+  const modes =
+    mode === 'light' || mode === 'dark'
+      ? `['${mode}']`
+      : "['light'] or ['dark'], the copy's one mode,";
+  return `Add export const colorModes = ${modes} to ${working}, then run ${rebuild}`;
 }
 
 /** @param {unknown} value @param {(node: any) => void} visit */

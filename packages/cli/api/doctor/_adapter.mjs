@@ -187,6 +187,7 @@ export {
 } from '../../foundation/discovery/template-needs.mjs';
 export {addMatchingCore} from '../../foundation/release/notices.mjs';
 export {fontServiceFamilies} from '../../foundation/fonts/font-stylesheet.mjs';
+export {declaredColorModes} from '../../foundation/discovery/color-modes.mjs';
 export {
   nextFontFix,
   rootLayoutImportsNextFont,

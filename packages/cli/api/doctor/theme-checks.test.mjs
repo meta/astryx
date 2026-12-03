@@ -1462,19 +1462,44 @@ describe('app-theme doctor checks', () => {
     expect(check(after, 'theme-owners').status).toBe('pass');
   });
 
-  it('check 5 leaves a copy an earlier theme editor wrote with one color mode to a build of its own entry', async () => {
+  it('check 5 rebuilds a one-mode copy an earlier theme editor wrote when its working theme declares the mode, with a fix that clears both checks', async () => {
+    const {dir, localDir, sourceFile} = await editorCopy();
+    write(
+      path.join(dir, 'themes/ocean/ocean.theme.ts'),
+      "export const oceanTheme = {name: 'ocean', tokens: {'--color-bg': '#000'}};\nexport const colorModes = ['dark'];\nexport default oceanTheme;\n",
+    );
+    fs.writeFileSync(
+      sourceFile,
+      "// Written by `astryx experimental theme editor show ocean` after every build of themes/ocean/; do not edit it here.\nexport {oceanTheme, default, colorModes} from './ocean.js';\n",
+    );
+    fs.rmSync(path.join(localDir, 'ocean.js'));
+    const owners = check(await checkAppThemes(dir), 'theme-owners');
+    expect(owners.fix).toMatch(
+      / theme build themes\/ocean\/ocean\.theme\.ts --out src\/themes\/ocean\/ocean\.css; .* theme build src\/themes\/ocean\/oceanTheme\.ts; .* theme add ocean$/,
+    );
+    await themeBuild(
+      'themes/ocean/ocean.theme.ts',
+      {out: 'src/themes/ocean/ocean.css'},
+      {cwd: dir},
+    );
+    await themeBuild(sourceFile, {}, {cwd: dir});
+    await themeAdd('ocean', {cwd: dir, import: true});
+    const after = await checkAppThemes(dir);
+    expect(check(after, 'theme-owners').status).toBe('pass');
+    expect(check(after, 'theme-local-builds').status).toBe('pass');
+  });
+
+  it("check 5 asks for a one-mode copy's mode in its working theme before the rebuild", async () => {
     const {dir, localDir, sourceFile} = await editorCopy();
     fs.writeFileSync(
       sourceFile,
       "// Written by `astryx experimental theme editor show ocean` after every build of themes/ocean/; do not edit it here.\nexport {oceanTheme, default, colorModes} from './ocean.js';\n",
     );
-    const css = path.join(localDir, 'ocean.css');
-    fs.writeFileSync(
-      css,
-      `${fs.readFileSync(css, 'utf8')}\n.mine { color: red; }\n`,
+    fs.rmSync(path.join(localDir, 'ocean.js'));
+    const owners = check(await checkAppThemes(dir), 'theme-owners');
+    expect(owners.fix).toMatch(
+      /^Add export const colorModes = \['light'\] or \['dark'\], the copy's one mode, to themes\/ocean\/ocean\.theme\.ts, then run .* theme build themes\/ocean\/ocean\.theme\.ts --out /,
     );
-    const stale = check(await checkAppThemes(dir), 'theme-local-builds');
-    expect(stale.fix ?? '').not.toMatch(/ --out /);
   });
 
   it('check 5 leaves a local theme that sets a private var to the private-variables check', async () => {
