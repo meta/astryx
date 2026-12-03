@@ -8,8 +8,9 @@
  *   option-id resolver for the owning listbox
  * @output Exports useHighlightedOptionScroll: keeps the highlighted option
  *   scrolled into view for keyboard navigation while hover-driven highlights
- *   never scroll, and a hover after a keyboard move waits for the pointer to
- *   move or press; the hover callback is stable while `setHighlightedIndex` is
+ *   never scroll. Exports useHighlightedOptionHover: a hover after a keyboard
+ *   move waits for the pointer to move or press, and `holdHighlight` drops a
+ *   waiting hover; the hover callback is stable while `setHighlightedIndex` is
  * @position Internal hook; used by useCombobox, useMultiCombobox,
  *   BaseTypeahead, and DateTimeInput — the owners of combobox highlight state
  */
