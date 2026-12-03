@@ -153,11 +153,44 @@ const a = <Item label="A" swipeActions={{trailing: [{label: 'Archive', onActivat
   it('removes the deprecated props from a row that already sets swipe, and a lone swipeBehavior', async () => {
     const raw =
       await applyTransform(`import {Item} from '@astryxdesign/core/Item';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+const swipe = createSwipe({trailing: [{id: 'archive', label: 'Archive', onActivate: archive}]});
 const a = <Item label="A" swipe={swipe} swipeActions={old} swipeBehavior="commit" />;
 const b = <Item label="B" swipeBehavior="commit" />;`);
     const output = flat(raw);
     expect(output).toContain('<Item label="A" swipe={swipe} />');
     expect(output).toContain('<Item label="B" />');
+    await expectStable(raw);
+  });
+
+  it('keeps the deprecated props on a row whose swipe may be undefined', async () => {
+    const source = `import {Item} from '@astryxdesign/core/Item';
+const archive = () => {};
+export const literal = <Item label="A" swipe={undefined} swipeActions={{trailing: [{label: 'Archive', onActivate: archive}]}} />;
+export const unknown = (swipe) => <Item label="B" swipe={swipe} swipeActions={old} />;
+export const mixed = (c) => <Item label="C" swipe={c ? createSwipe({}) : undefined} swipeActions={old} />;`;
+    const output = await applyTransform(source);
+    expect(output).toContain('swipe={undefined} swipeActions=');
+    expect(output).toContain('swipe={swipe} swipeActions={old}');
+    expect(output).toContain('swipeActions={old}');
+    expect(output.match(/may be undefined, and Core then/g)).toHaveLength(3);
+    await expectStable(output);
+  });
+
+  it('still removes the deprecated props when swipe is a createSwipe call, a useMemo of one, or a const of either', async () => {
+    const raw =
+      await applyTransform(`import {Item} from '@astryxdesign/core/Item';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+export const direct = <Item label="A" swipe={createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]})} swipeActions={old} />;
+export const named = <Item label="B" swipe={fixed} swipeActions={old} />;
+export const either = (c) => <Item label="C" swipe={c ? fixed : fixed} swipeActions={old} />;
+export function Row({go}) {
+  const memo = useMemo(() => createSwipe({trailing: [{id: 'a', label: 'A', onActivate: go}]}), [go]);
+  return <Item label="D" swipe={memo} swipeActions={old} />;
+}`);
+    expect(raw).not.toContain('swipeActions');
+    expect(raw).not.toContain('TODO(astryx upgrade)');
     await expectStable(raw);
   });
 

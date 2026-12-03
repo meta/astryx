@@ -23,8 +23,10 @@
  * with an entry that spreads, or one entry against none on a side. Rows with
  * the same options in one place share one definition. A
  * `swipeBehavior={B}` joins the options; a static `'reveal'`, the default, is
- * dropped. On a row that already sets `swipe`, the deprecated props do
- * nothing, so they are removed, and so is a lone `swipeBehavior`. The
+ * dropped. On a row whose `swipe` is always set (a `createSwipe` call, or a
+ * `const` or `useMemo` that gives one), the deprecated props do nothing, so
+ * they are removed, and so is a lone `swipeBehavior`. Core uses them when
+ * `swipe` is nullish, so on any other `swipe` they stay, with a TODO. The
  * `ItemSwipe*` types stay as they are.
  *
  * It does not follow helpers, wrappers, or types. Where it cannot see every
@@ -63,6 +65,11 @@ const VALUE_COMMENT =
   'swipeBehavior})} instead, with an id on each action; this swipeActions ' +
   'value does not show every entry as an object literal, so it was left ' +
   'unchanged. ';
+const UNSET_SWIPE_COMMENT =
+  ' TODO(astryx upgrade): swipeActions and swipeBehavior are deprecated ' +
+  '(DEP-0017). This row sets swipe, but it may be undefined, and Core then ' +
+  'uses these props, so they were left unchanged. Remove them once swipe is ' +
+  'always set. ';
 const SPREAD_COMMENT =
   ' TODO(astryx upgrade): swipeActions and swipeBehavior are deprecated ' +
   '(DEP-0017), and this row spreads props that may carry them, so it was ' +
@@ -1734,6 +1741,62 @@ function carriesNoSwipeProps(spread, rowPath) {
 }
 
 /**
+ * Whether an expression is a swipe that is always set: a `createSwipe` call,
+ * a `useMemo` that returns one, a `const` bound to either, or a conditional
+ * whose branches are. Core falls back to the deprecated props when `swipe` is
+ * nullish, so anything else (`undefined`, a prop, a call to a helper) may not
+ * be set.
+ * @param {any} node @param {any} path @param {number} [depth]
+ */
+function isSetSwipe(node, path, depth = 0) {
+  const value = unwrap(node);
+  if (value == null || depth > 4) {
+    return false;
+  }
+  if (value.type === 'ConditionalExpression') {
+    return (
+      isSetSwipe(value.consequent, path, depth + 1) &&
+      isSetSwipe(value.alternate, path, depth + 1)
+    );
+  }
+  if (value.type === 'CallExpression' && value.callee.type === 'Identifier') {
+    const callee = value.callee.name;
+    const bound = path.scope?.lookup(callee)?.getBindings()[callee]?.[0]
+      ?.parent?.node;
+    if (
+      bound?.type === 'ImportSpecifier' &&
+      bound.imported?.name === 'createSwipe'
+    ) {
+      return true;
+    }
+    if (callee === 'useMemo') {
+      const factory = unwrap(value.arguments[0]);
+      return (
+        factory?.type === 'ArrowFunctionExpression' &&
+        factory.body.type !== 'BlockStatement' &&
+        isSetSwipe(factory.body, path, depth + 1)
+      );
+    }
+    return false;
+  }
+  if (value.type === 'Identifier') {
+    const bindings =
+      path.scope?.lookup(value.name)?.getBindings()[value.name] ?? [];
+    if (bindings.length !== 1) {
+      return false;
+    }
+    const declarator = bindings[0].parent?.node;
+    return (
+      declarator?.type === 'VariableDeclarator' &&
+      declarator.id === bindings[0].node &&
+      bindings[0].parent.parent?.node?.kind === 'const' &&
+      isSetSwipe(declarator.init, path, depth + 1)
+    );
+  }
+  return false;
+}
+
+/**
  * Whether a node is an object literal with no spread and no swipe key.
  * @param {any} node
  */
@@ -2006,6 +2069,12 @@ export default function transformer(file, api) {
         (/** @type {any} */ a) => a.type === 'JSXSpreadAttribute',
       );
       if (swipe != null) {
+        if (actions != null && !isSetSwipe(attributeValue(swipe), rowPath)) {
+          // Core uses `swipeActions` when `swipe` is nullish, and this one
+          // may be, so they stay.
+          hasChanges = addComment(j, swipe, UNSET_SWIPE_COMMENT) || hasChanges;
+          return;
+        }
         // `swipe` wins at run time: the deprecated props do nothing here.
         if (actions != null || behavior != null) {
           rewrites.push(() => {
