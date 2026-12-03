@@ -151,8 +151,7 @@ Consumer migration instructions belong in consumer docs and release notes.
   first hover, completed tap or focus, so until that first interaction a page of
   clamped text mounts no closed tooltip layers. Implementation gap:
   `Text/TruncationTooltip.tsx` still loads the Tooltip module on demand, once
-  text is truncated or after the first paint. The import becomes static in the
-  removal pull request.
+  text is truncated or after the first paint.
 
 ## Accessibility contract
 
