@@ -53,8 +53,10 @@ function CompactAxes() {
  * in December. This story also shows an explicit color: `color` takes any CSS
  * color, here the data token `--color-data-categorical-teal`. An explicit
  * color wins over the theme palette; most other chart stories omit `color`
- * and get palette colors in series order. Check: bars start at $0, every bar
- * is teal, and the tooltip shows each month's revenue.
+ * and get palette colors in series order. `formatValue: currency('$')` makes
+ * the tooltip and the hidden data table read in dollars, like the axis.
+ * Check: bars start at $0, every bar is teal, and the tooltip shows each
+ * month's revenue, such as "$152.3K" for December.
  */
 export const Default: StoryObj = {
   render: () => (
@@ -67,6 +69,7 @@ export const Default: StoryObj = {
         bar('revenue', {
           color: dataVars['--color-data-categorical-teal'],
           label: 'Revenue',
+          formatValue: currency('$'),
         }),
       ]}
       tooltip
@@ -114,8 +117,16 @@ export const Grouped: StoryObj = {
       title="Budget and actual spend"
       subtitle="US dollars by department, Q3"
       series={[
-        bar('budget', {group: 'compare', label: 'Budget'}),
-        bar('actual', {group: 'compare', label: 'Actual'}),
+        bar('budget', {
+          group: 'compare',
+          label: 'Budget',
+          formatValue: currency('$'),
+        }),
+        bar('actual', {
+          group: 'compare',
+          label: 'Actual',
+          formatValue: currency('$'),
+        }),
       ]}
       legend={{position: 'top', alignment: 'end'}}
       grid={<ChartGrid />}
@@ -184,7 +195,12 @@ export const NegativeValues: StoryObj = {
       xKey="month"
       title="Net cash flow"
       subtitle="US dollars per month, January to December"
-      series={[bar('netCashFlow', {label: 'Net cash flow'})]}
+      series={[
+        bar('netCashFlow', {
+          label: 'Net cash flow',
+          formatValue: currency('$'),
+        }),
+      ]}
       grid={<ChartGrid />}
       axes={<CurrencyAxes />}
       height={300}
