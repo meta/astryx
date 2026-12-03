@@ -785,9 +785,9 @@ function EdgeTabs({
  * TabList box ends at the last label, and a gap of the container's padding
  * keeps an action on either side reachable. In a Card, which clips at its
  * padding edge, a focused first tab keeps its whole ring visible. So does a
- * lone tab in a host that clips with less padding at the start than the end.
- * A last tab that ends before the row keeps the default ring, and at the end
- * of a scrolled strip the last tab's ring stays inside the strip's clip.
+ * lone tab in a host that clips with less padding at the start than the end,
+ * and a last tab mid-row, in a Card the tabs just fit, and at the end of a
+ * scrolled strip.
  *
  * Enforced by `.github/scripts/story-play-guard.js` in the `pr-a11y` job.
  */
@@ -933,6 +933,14 @@ export const EdgeOutsetGeometry: Story = {
         <div data-edge-fixture="card" style={{width: 480}}>
           <Card>
             <EdgeTabs label="Outset in a card" edge="outset" />
+          </Card>
+        </div>
+        <div data-edge-fixture="card-fit" style={{width: 'fit-content'}}>
+          <Card>
+            <EdgeTabs
+              label="Outset in a card the tabs just fit"
+              edge="outset"
+            />
           </Card>
         </div>
         <div data-edge-fixture="lone" style={OUTSET_LONE_HOST_STYLE}>
@@ -1221,21 +1229,41 @@ export const EdgeOutsetGeometry: Story = {
     }
     card.first.blur();
 
-    // The card's tabs end before the row does, so the last tab keeps the
-    // default ring, as a tab outside a padded container does.
-    const plain = fixture('noop').first;
-    plain.focus();
-    await nextFrame();
-    const defaultOffset = getComputedStyle(plain).outlineOffset;
-    plain.blur();
-    card.last.focus();
-    await nextFrame();
-    if (getComputedStyle(card.last).outlineOffset !== defaultOffset) {
+    // The last tab keeps its whole ring inside the Card's clip, both when the
+    // tabs end before the row and when they just fit a strip that does not
+    // scroll.
+    for (const name of ['card', 'card-fit']) {
+      const host = fixture(name);
+      const hostBox = host.root.querySelector<HTMLElement>('.astryx-card');
+      if (!hostBox) {
+        throw new Error(`${name} fixture did not render its Card`);
+      }
+      host.last.focus();
+      await nextFrame();
+      if (!host.last.matches(':focus-visible')) {
+        throw new Error(`${name}: the last tab did not take visible focus`);
+      }
+      const lastRing = getComputedStyle(host.last);
+      const ringEnd =
+        right(host.last) +
+        px(lastRing.outlineOffset) +
+        px(lastRing.outlineWidth);
+      const clipEnd =
+        hostBox.getBoundingClientRect().right -
+        px(getComputedStyle(hostBox).borderInlineEndWidth);
+      if (ringEnd > clipEnd + 0.5) {
+        throw new Error(
+          `${name}: the last tab's focus ring ends ${ringEnd - clipEnd}px past the Card's clip`,
+        );
+      }
+      host.last.blur();
+    }
+    const fit = fixture('card-fit');
+    if (Math.abs(right(fit.last) - right(fit.strip)) > 1) {
       throw new Error(
-        `card: the last tab's ring offset is ${getComputedStyle(card.last).outlineOffset}, not the default ${defaultOffset}, though the tabs end before the row`,
+        `card-fit: the tabs do not reach the strip's end (${right(fit.strip) - right(fit.last)}px short)`,
       );
     }
-    card.last.blur();
 
     // A lone tab is both first and last. In a host that clips with less
     // padding at the start, its ring takes the start's smaller offset.

@@ -23,11 +23,11 @@ const edgeStop = (side: 'start' | 'end') =>
 // It gets the room before that edge, less the ring width and one border
 // width. A host such as Card counts its border in its padding and clips
 // inside it. With no reach, the last term keeps the default offset, so
-// `padded` and `bleed` keep their ring. The end side reads the reach that
-// TabList gives the strip while it scrolls: in a strip that does not scroll,
-// the last stop ends before the row does and keeps the default ring.
-const ringOffset = (side: 'start' | 'end', reach: string) =>
-  `min(${focusVars['--focus-outline-offset']}, calc(max(${reach} - var(--_tab-inset-inline-${side}), 0px) - ${focusVars['--focus-outline-width']} - ${borderVars['--border-width']} + max(0px, 1px - ${reach}) * 1e3))`;
+// `padded` and `bleed` keep their ring. The last stop takes the end offset
+// wherever it sits: a strip that does not scroll can end at that stop, and
+// CSS cannot tell when, so the ring moves inward and the clip never cuts it.
+const ringOffset = (side: 'start' | 'end') =>
+  `min(${focusVars['--focus-outline-offset']}, calc(max(var(--_tab-reach-${side}) - var(--_tab-inset-inline-${side}), 0px) - ${focusVars['--focus-outline-width']} - ${borderVars['--border-width']} + max(0px, 1px - var(--_tab-reach-${side})) * 1e3))`;
 
 export const tabEdgeStyles = stylex.create({
   // A TabMenu keeps its layer's template after its trigger, so the last stop
@@ -45,15 +45,12 @@ export const tabEdgeStyles = stylex.create({
     outlineOffset: {
       default: '0',
       ':focus-visible': focusVars['--focus-outline-offset'],
-      ':first-child:focus-visible': ringOffset(
-        'start',
-        'var(--_tab-reach-start)',
-      ),
+      ':first-child:focus-visible': ringOffset('start'),
       ':nth-last-child(1 of [data-tab-value], [data-tab-menu]):focus-visible':
-        ringOffset('end', 'var(--_tab-ring-reach-end, 0px)'),
+        ringOffset('end'),
       // A lone stop is both first and last. One offset applies on every side,
       // so it takes the smaller one.
-      ':first-child:nth-last-child(1 of [data-tab-value], [data-tab-menu]):focus-visible': `min(${ringOffset('start', 'var(--_tab-reach-start)')}, ${ringOffset('end', 'var(--_tab-ring-reach-end, 0px)')})`,
+      ':first-child:nth-last-child(1 of [data-tab-value], [data-tab-menu]):focus-visible': `min(${ringOffset('start')}, ${ringOffset('end')})`,
     },
   },
 });

@@ -188,7 +188,9 @@ export interface TabListProps extends Omit<BaseProps<HTMLElement>, 'onChange'> {
    * padding, so leave that much space on both sides. Under `'outset'`, an edge
    * tab's focus ring stays one border width inside the container's padding
    * edge. Where the tab leaves less room than that, the ring moves inward, as
-   * far as inside the tab. `'padded'` and `'bleed'` keep their ring.
+   * far as inside the tab. The last tab takes the end edge's offset wherever
+   * it sits, so its ring can also move inward when the tabs end before the
+   * row. `'padded'` and `'bleed'` keep their ring.
    * @default 'padded'
    */
   edge?: TabListEdge;
@@ -365,24 +367,19 @@ const styles = stylex.create({
     },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
-  // A fade marks a strip that scrolls. Only then can the last stop sit at the
-  // strip's end, so only then does its focus ring take the end reach.
   fadeStart: {
-    '--_tab-ring-reach-end': 'var(--_tab-reach-end)',
     maskImage: {
       default: FADE_FROM_START,
       ':is([dir="rtl"] *)': FADE_FROM_END,
     },
   },
   fadeEnd: {
-    '--_tab-ring-reach-end': 'var(--_tab-reach-end)',
     maskImage: {
       default: FADE_FROM_END,
       ':is([dir="rtl"] *)': FADE_FROM_START,
     },
   },
   fadeBoth: {
-    '--_tab-ring-reach-end': 'var(--_tab-reach-end)',
     maskImage: `linear-gradient(to right, transparent ${BLEED}, black ${SCROLL_EDGE_INSET}, black calc(100% - ${SCROLL_EDGE_INSET}), transparent calc(100% - ${BLEED}))`,
   },
   arrow: {

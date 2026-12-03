@@ -178,7 +178,9 @@ notes.
   overflow control required to reach offscreen tabs. Under `outset`, an edge
   tab's focus ring stays one border width inside the host's padding edge, so a
   host that clips at that edge does not cut it; where the tab leaves less room,
-  the ring moves inward, as far as inside the tab.
+  the ring moves inward, as far as inside the tab. The last tab takes the end
+  edge's offset wherever it sits, because the strip cannot tell whether that
+  tab reaches its end.
 - **AR2 gap:** under `bleed`, a host that clips at its padding edge, such as a
   Card with its default padding, cuts an edge tab's focus ring.
 

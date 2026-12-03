@@ -396,7 +396,6 @@ const PRIVATE_SYSTEM_VARS = new Set([
   '--_tab-host-inset-end',
   '--_tab-reach-start',
   '--_tab-reach-end',
-  '--_tab-ring-reach-end',
 ]);
 
 const CROSS_COMPONENT_VARS: Record<string, string[]> = {

@@ -445,7 +445,8 @@ const TARGETS = [
       'toolbar but not in a dialog the toolbar holds, follows a theme tab ' +
       'inset, the end edge, RTL, an action on either side, a focused ' +
       'first tab in a Card, a focused lone tab in an unevenly padded host, ' +
-      'and a focused last tab mid-row and at the end of a scrolled strip',
+      'and a focused last tab mid-row, in a Card the tabs just fit and at ' +
+      'the end of a scrolled strip',
   },
   {
     component: 'Typeahead',
