@@ -99,7 +99,7 @@ they are separately named.
   | Surface             | Positive path ownership                                                                                                                                                          | Current check owners                                                                                                                                                                                                                                                                                 |
   | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
   | `knowledge`         | canonical system, family, design, theme, component, and module records                                                                                                           | knowledge validation, formatting of changed records, spec-owner approval of the current spec content, and the Vitest tests that read a changed record, directly or through a module they import                                                                                                      |
-  | `docsite`           | the docsite application                                                                                                                                                          | docsite generation and tests, and ESLint over its changed files                                                                                                                                                                                                                                      |
+  | `docsite`           | the docsite application                                                                                                                                                          | docsite generation and tests, and ESLint and formatting of its changed files                                                                                                                                                                                                                         |
   | `node-tooling`      | admitted operational Node tooling whose consumers are covered by Node contract tests                                                                                             | Node Vitest, repository guardrails, and ESLint                                                                                                                                                                                                                                                       |
   | `node-times`        | the recorded test times of the Node legs (`scripts/vitest-node-durations*.json`) and the interaction legs (`.github/playwright-leg-durations.json`)                              | the Node leg plan's check (budget, and a record it cannot read), the Vitest tests that read the times, and the test join                                                                                                                                                                             |
   | `docs`              | Markdown at the repository root, the license, documentation under `docs/` other than the knowledge schemas, templates and the component import-boundaries record, and Changesets | none: a change only to these, with or without spec records, builds and tests nothing, and `test`, `build` and `docsite-test` pass at once as not affected; knowledge validation, the repository guardrails, formatting of changed files, and the Vitest tests that read a changed document still run |
@@ -248,9 +248,12 @@ they are separately named.
   accessibility audit, new violations only, of each story file it adds or
   changes that no other audit in the pull request covers. Nothing starts a full suite on its own; a wide change's check
   is the full suites behind the labels. No required context depends on the
-  touched check, and it records each touched component's pass, fail, changed
-  or not-run result per suite, or that the change was wide and how many
-  components it touched, for the pull-request comment. Beside the default check, one contract job runs, in Chromium, the
+  touched check, and it records each touched component's pass, fail, changed,
+  reverify or not-run result per suite, or that the change was wide and how many
+  components it touched, for the pull-request comment. `reverify` marks an RTL
+  verified-not-applicable entry that an applicable RTL check now contradicts,
+  when every applicable check passes; a failing check and a coverage gap stay
+  `fail`. Beside the default check, one contract job runs, in Chromium, the
   browser accessibility contracts of the components the change touches. It
   needs only the pull request's Storybook build. First it runs the browser
   accessibility spec files the change adds or modifies, at most four, in path
@@ -1531,8 +1534,7 @@ access, as FR12's labels are (an applier who cannot be looked up counts as absen
 for the release pull request, a fix forward for a regression in the current
 release range, and a change that unblocks a consumer's upgrade. Such pull
 requests are rare, so admitting them at once costs little room, and a release
-or a fix forward never waits behind ordinary pull requests. The owner's words:
-"What is release critical? CI should just allow them they’re not that common".
+or a fix forward never waits behind ordinary pull requests.
 
 Rejected: queueing release-critical pull requests ahead of others inside
 DEC-16's wait (a full CI still delays them), and running a reduced suite for

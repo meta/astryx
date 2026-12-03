@@ -11,6 +11,7 @@
 
 import React from 'react';
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
+import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import {
   render,
   screen,
@@ -4372,6 +4373,12 @@ describe('SideNavItem collapsed-from-mount rail tooltip', () => {
 
   let showPopover: ReturnType<typeof vi.spyOn> | undefined;
 
+  // The modality tracker is document-wide: a pointer press in an earlier test
+  // reads as a pointer focus here, which opens no tooltip.
+  beforeEach(() => {
+    __resetInteractionModalityForTest();
+  });
+
   afterEach(() => {
     showPopover?.mockRestore();
     showPopover = undefined;
@@ -4460,6 +4467,12 @@ describe('SideNavItem collapsed-from-mount rail tooltip', () => {
     const button = screen.getByRole('button', {
       name: 'Analytics (Coming Soon)',
     });
+    // jsdom decides `:focus-visible` from the focus and key events of earlier
+    // tests in the file; stand in for a keyboard focus.
+    const realMatches = button.matches.bind(button);
+    vi.spyOn(button, 'matches').mockImplementation((selector: string) =>
+      selector === ':focus-visible' ? true : realMatches(selector),
+    );
 
     await user.tab();
     expect(button).toHaveFocus();
@@ -4954,6 +4967,76 @@ describe('SideNav keeps its items mounted across a collapse (FR6)', () => {
       rerender(rail(false));
       // The group the person opened is still open.
       expect(screen.getByRole('link', {name: 'Billing'})).toBeInTheDocument();
+    },
+  );
+});
+
+describe('SideNavSection end content while the header is hidden', () => {
+  function Sections({
+    isHeaderHidden = false,
+    isCollapsed = false,
+  }: {
+    isHeaderHidden?: boolean;
+    isCollapsed?: boolean;
+  }) {
+    return (
+      <SideNav
+        collapsible={{
+          isCollapsed,
+          onCollapsedChange: () => {},
+          hasButton: false,
+        }}>
+        <SideNavSection
+          title="Projects"
+          isHeaderHidden={isHeaderHidden}
+          endContent={<Button label="Add project" />}>
+          <SideNavItem label="Alpha" href="/alpha" />
+        </SideNavSection>
+      </SideNav>
+    );
+  }
+
+  it('keeps end content reachable by Tab while the header shows', async () => {
+    const user = userEvent.setup();
+    render(<Sections />);
+    await user.tab();
+    expect(screen.getByRole('button', {name: 'Add project'})).toHaveFocus();
+  });
+
+  it.each([
+    ['isHeaderHidden', {isHeaderHidden: true}],
+    ['a collapsed rail', {isCollapsed: true}],
+  ])(
+    'restores end content to the tab order when the header shows again after %s',
+    async (_case, props) => {
+      const user = userEvent.setup();
+      const {rerender} = render(<Sections {...props} />);
+      const action = screen.getByText('Add project').closest('button');
+      expect(action?.closest('[inert]')).not.toBeNull();
+      rerender(<Sections />);
+      // The header changes wrapper, so React renders a new button.
+      const shown = screen.getByText('Add project').closest('button');
+      expect(shown?.closest('[inert]')).toBeNull();
+      await user.tab();
+      expect(screen.getByRole('button', {name: 'Add project'})).toHaveFocus();
+    },
+  );
+
+  it.each([
+    ['isHeaderHidden', {isHeaderHidden: true}],
+    ['a collapsed rail', {isCollapsed: true}],
+  ])(
+    'renders end content inert, out of the tab order and the accessibility tree, with %s',
+    (_case, props) => {
+      render(<Sections {...props} />);
+      const action = screen.getByText('Add project').closest('button');
+      expect(action).not.toBeNull();
+      // Still rendered, so the hidden header keeps its layout and content.
+      expect(action).toBeInTheDocument();
+      expect(action?.closest('[inert]')).not.toBeNull();
+      expect(screen.getByRole('group')).toHaveAccessibleName('Projects');
+      // jsdom ignores `inert` for Tab and for roles. The Chromium spec
+      // SideNavSectionHiddenEndContent proves both.
     },
   );
 });

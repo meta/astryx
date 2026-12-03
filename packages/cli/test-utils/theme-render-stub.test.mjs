@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file needPictures: which theme editor results skip a picture case off CI
- * and fail it on CI, and which run it.
+ * @file needPictures: which theme editor results and picture results skip a
+ * picture case off CI and fail it on CI, and which run it.
  * @input results that took pictures, took none for want of a usable browser,
  *   or name another problem
  * @output Proof that a picture case skips off CI, and fails on CI with the
@@ -17,6 +17,8 @@ const BORDER =
   'the size change the added border makes on badge was not measured';
 const ADVICE =
   'Install Playwright with its browser (pnpm add playwright, then npx playwright install chromium), or check that /usr/bin/chromium starts on this machine. The HTML preview needs neither.';
+const NO_BROWSER =
+  'No browser was found to take the picture. Install Playwright with its browser (pnpm add playwright, then npx playwright install chromium), or install Google Chrome or Chromium. The HTML preview needs neither.';
 
 /**
  * A theme editor result with no pictures.
@@ -79,6 +81,14 @@ describe('needPictures off CI', () => {
         ],
       }),
     ],
+    ['a screenshot found no browser', {ok: false, reason: NO_BROWSER}],
+    [
+      'a screenshot found a browser that could not start',
+      {
+        ok: false,
+        reason: `/usr/bin/chromium could not take it: error while loading shared libraries: libnss3.so. ${ADVICE}`,
+      },
+    ],
   ])('skips when %s, and says why', (_, r) => {
     const ctx = context();
     needPictures(r, ctx);
@@ -103,6 +113,7 @@ describe('needPictures off CI', () => {
       }),
     ],
     ['the size was measured', result({notes: ['badge grows by 2px in width']})],
+    ['a screenshot took its picture', {ok: true, file: 'p.png'}],
   ])('runs the case when %s', (_, r) => {
     const ctx = context();
     needPictures(r, ctx);
@@ -128,6 +139,14 @@ describe('needPictures on CI', () => {
       ),
     ).toThrow(
       /^No picture on CI, where picture cases run: .*could not take it: error while loading shared libraries/,
+    );
+    expect(ctx.skip).not.toHaveBeenCalled();
+  });
+
+  it('fails a case whose screenshot found no browser, with the reason', () => {
+    const ctx = context();
+    expect(() => needPictures({ok: false, reason: NO_BROWSER}, ctx)).toThrow(
+      /^No picture on CI, where picture cases run: No browser was found to take the picture/,
     );
     expect(ctx.skip).not.toHaveBeenCalled();
   });
