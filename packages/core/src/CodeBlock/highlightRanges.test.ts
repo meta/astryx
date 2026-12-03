@@ -43,7 +43,11 @@ function createPlainCodeElement(lines: string[]): HTMLElement {
   for (let i = 0; i < lines.length; i++) {
     const div = document.createElement('div');
     div.setAttribute('data-line', String(i + 1));
-    div.textContent = lines[i] || '\u200b';
+    if (lines[i]) {
+      div.textContent = lines[i];
+    } else {
+      div.appendChild(document.createElement('br'));
+    }
     code.appendChild(div);
   }
   return code;
@@ -57,7 +61,11 @@ function createCodeElement(lines: string[]): HTMLElement {
     div.setAttribute('data-line', String(i + 1));
     const content = document.createElement('span');
     content.setAttribute('dir', 'auto');
-    content.textContent = lines[i] || '\u200b';
+    if (lines[i]) {
+      content.textContent = lines[i];
+    } else {
+      content.appendChild(document.createElement('br'));
+    }
     div.appendChild(content);
     code.appendChild(div);
   }
