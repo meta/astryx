@@ -7,8 +7,8 @@
  * @output Exports CodeDiff, CodeDiffProps, CodeDiffViewMode,
  *   CodeDiffChangeIndicator, CodeDiffInlineHighlight
  * @position Core component; read-only file diff for code review surfaces.
- *   Every hunk-area colour comes from a syntax-theme slot, so a syntax theme
- *   styles CodeDiff and a CodeBlock diff alike. Rows are plain DOM.
+ *   Every code and diff-marking colour comes from a syntax-theme slot, so a
+ *   syntax theme styles CodeDiff and a CodeBlock diff alike. Rows are plain DOM.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/CodeDiff/CodeDiff.doc.mjs
@@ -26,7 +26,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type MouseEvent,
   type ReactNode,
   type Ref,
@@ -1101,6 +1100,9 @@ const dynamicStyles = stylex.create({
   stickyAt: (offset: string) => ({
     insetInlineStart: offset,
   }),
+  maxHeight: (maxHeight: string) => ({
+    maxHeight,
+  }),
   splitRows: (count: number) => ({
     gridTemplateRows: `repeat(${count}, auto)`,
   }),
@@ -1387,13 +1389,6 @@ export function CodeDiff({
       label: displayPath ?? t('@astryx.codeDiff.label'),
     },
   });
-  const scrollStyle: CSSProperties | undefined =
-    maxHeight != null
-      ? {
-          maxHeight:
-            typeof maxHeight === 'number' ? `${maxHeight}px` : maxHeight,
-        }
-      : undefined;
 
   // --- cells ---------------------------------------------------------------
 
@@ -1948,8 +1943,15 @@ export function CodeDiff({
           <div
             {...withoutInlineOverscroll(
               getViewportProps<HTMLDivElement>({
-                ...stylex.props(styles.viewport),
-                style: scrollStyle,
+                ...stylex.props(
+                  styles.viewport,
+                  maxHeight != null &&
+                    dynamicStyles.maxHeight(
+                      typeof maxHeight === 'number'
+                        ? `${maxHeight}px`
+                        : maxHeight,
+                    ),
+                ),
               }),
             )}>
             <div {...getContentProps<HTMLDivElement>({})}>
