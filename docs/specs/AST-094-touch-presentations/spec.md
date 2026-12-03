@@ -1634,7 +1634,7 @@ gesture until i release".
 ### DEC-34 — An owner pass is the last owner step, and no later merge voids it
 
 **Reference:** `spec:AST-094/DEC-34`
-**Decider:** Cindy Zhang (cixzhang, system owner), `2026-12-02 21:13 PT`
+**Decider:** `cixzhang`, `2026-12-02 21:13 PT`
 
 An owner pass is the owner's own check of a pull request's behavior on a
 device, or her pass of that behavior on a review card. An owner pass is the
@@ -1662,8 +1662,8 @@ This decision supersedes these parts for an owner pass: DEC-27's exact-head
 rule; DEC-31's new take at a later head; and the return to the owner on a
 major difference in DEC-31's 2026-11-10 amendment. The owner's words: "Can you
 stop voiding my passes is annoying to keep reviewing the same thing and
-passing them. I'd they pass that should be that last step and they should
-immediately merge".
+passing them". She also said that a pass is the last step and that the pull
+request then merges at once.
 
 Rejected: an owner pass that expires when a later merge touches the same
 files.
