@@ -1264,6 +1264,32 @@ describe('CommandPalette', () => {
       expect(screen.queryByText('No results')).not.toBeInTheDocument();
       expect(spinner()).not.toBeInTheDocument();
     });
+
+    it('stops being busy when the current query settles while a superseded one still waits', async () => {
+      const pending = new Map<string, (items: SearchableItem[]) => void>();
+      renderInsideBoundary({
+        bootstrap: () => [],
+        search: async query =>
+          new Promise<SearchableItem[]>(resolve => {
+            pending.set(query, resolve);
+          }),
+      });
+
+      const input = screen.getByRole('combobox');
+      fireEvent.change(input, {target: {value: 'a'}});
+      await waitFor(() => expect(pending.has('a')).toBe(true));
+      fireEvent.change(input, {target: {value: 'ab'}});
+      await waitFor(() => expect(pending.has('ab')).toBe(true));
+
+      // Only the current query answers; the superseded one never does.
+      await act(async () => {
+        pending.get('ab')?.([{id: 'about', label: 'About'}]);
+      });
+
+      expect(await screen.findByText('About')).toBeInTheDocument();
+      expect(screen.getByRole('combobox')).toHaveValue('ab');
+      expect(spinner()).not.toBeInTheDocument();
+    });
   });
 
   describe('screen reader announcements', () => {
