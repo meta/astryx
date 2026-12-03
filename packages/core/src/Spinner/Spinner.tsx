@@ -88,9 +88,8 @@ const RESOLVED_GEOMETRY_VARS = [RESOLVED_DIAMETER, RESOLVED_STROKE];
  * It is deliberately NOT registered, unlike the pair above. The element reads
  * it through an inline `width`/`height`, with the size's own default as the
  * `var()` fallback. So a render with no stylesheet still sizes the box at that
- * default. A registered property always
- * has a value (its `initial-value`), which would swallow that fallback and
- * collapse the box to zero.
+ * default. A registered property always has a value (its `initial-value`),
+ * which would swallow that fallback and collapse the box to zero.
  */
 const BOX_SIZE = '--_spinner-box-size';
 
