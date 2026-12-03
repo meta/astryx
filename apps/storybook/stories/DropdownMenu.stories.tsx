@@ -24,7 +24,6 @@ import {TextInput} from '@astryxdesign/core/TextInput';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {Slider} from '@astryxdesign/core/Slider';
 import {createSwipe} from '@astryxdesign/core/Swipe';
-import {Switch} from '@astryxdesign/core/Switch';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {
   PencilIcon,

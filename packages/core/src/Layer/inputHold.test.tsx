@@ -1394,11 +1394,15 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
     clock.time += LATE_PRESS_MS + 200;
     vi.advanceTimersByTime(LATE_PRESS_MS + 200);
     expect(listening()).toBe(once);
-    pointer(button, 'pointerup', 'touch', 1, 0, clock.time);
+    const up = pointer(button, 'pointerup', 'touch', 1, 0, clock.time);
     const end = touch(button, 'touchend', [0], 0, clock.time);
     mouse(button, 'mousedown');
     mouse(button, 'mouseup');
     click(button, 'touch');
+    // Every hold hears a pointerup passively: it has no default action to
+    // cancel, and the canceled pointerdown already stops the compatibility
+    // mouse events. Nothing beneath hears it.
+    expect(up.defaultPrevented).toBe(false);
     expect(end.defaultPrevented).toBe(true);
     expect(reached).toEqual([]);
     // Its click window ends, and so do the subscriptions.
