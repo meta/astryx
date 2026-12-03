@@ -14,9 +14,9 @@ export const INACTIVE_ROW_LIMIT = 512;
  * Measured row heights, keyed by row key within one source. A source names the
  * data generation and the measured column: another source starts empty.
  * Each index maps to the key last measured there, so a lookup needs no row
- * data. An index loses its key when that key is measured at another index or
- * when the index leaves the index map. `trim` of the current source bounds
- * the heights kept.
+ * data. An index loses its key when that key is measured at another index,
+ * when the index leaves the index map, or when a `set` names another source.
+ * `trim` of the current source bounds the heights kept.
  */
 export class RowMeasurements {
   // In the order of the last change, oldest first.
@@ -75,11 +75,13 @@ export class RowMeasurements {
         this.unmapIndex(this.keys.keys().next().value as number);
       }
     }
-    if (this.heights.get(key) !== height) {
+    const isChanged = before !== height || isOldIndexCleared;
+    // A change makes the row the most recent in the trim order.
+    if (isChanged || this.heights.get(key) !== height) {
       this.heights.delete(key);
       this.heights.set(key, height);
     }
-    return before !== height || isOldIndexCleared;
+    return isChanged;
   }
 
   private unmapIndex(index: number): void {

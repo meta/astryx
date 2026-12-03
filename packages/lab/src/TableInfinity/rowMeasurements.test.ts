@@ -30,6 +30,17 @@ describe('RowMeasurements', () => {
     expect(cache.size).toBe(2);
   });
 
+  it('moves a row that moved index to the back of the trim order', () => {
+    const cache = new RowMeasurements();
+    cache.set('a', 0, 'moved', 40);
+    cache.set('a', 1, 'still', 40);
+    // A move at the same height is a change, so 'moved' is now the most recent.
+    expect(cache.set('a', 5, 'moved', 40)).toBe(true);
+    cache.trim('a', new Set(), 1);
+    expect(cache.heightAt('a', 5)).toBe(40);
+    expect(cache.heightAt('a', 1)).toBeUndefined();
+  });
+
   it('reads each index through the row last measured there after a sort', () => {
     const cache = new RowMeasurements();
     cache.set('a', 0, 'r0', 10);
