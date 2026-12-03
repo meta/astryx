@@ -7,8 +7,7 @@
  * @position Internal formatter for resolve.ts. It reads the MessageFormat 1
  *   syntax: simple, number, date, time, plural, selectordinal and select
  *   arguments, `#`, `offset:`, tags and apostrophe quoting. It formats
- *   through the platform's `Intl` objects, with the option sets
- *   intl-messageformat uses.
+ *   through the platform's `Intl` objects.
  */
 
 import {warnOnce} from '../utils/devWarning';

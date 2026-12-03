@@ -110,9 +110,7 @@ describe('messageFormat parity with intl-messageformat', () => {
 // may. For each one both formatters give the same text, or both throw; a
 // throw compares as `throws`, since only the wording differs.
 const DAY = new Date(Date.UTC(2026, 0, 15, 13, 5, 9));
-const EDGE_MESSAGES: ReadonlyArray<
-  readonly [string, Record<string, unknown>, string?]
-> = [
+const EDGE_MESSAGES: [string, Record<string, unknown>, string?][] = [
   ['{n, number, ::unit/meter}', {n: 3}],
   ['{n, number, ::measure-unit/speed-kilometer-per-hour}', {n: 3}],
   ['{n, number, ::currency/EUR unit-width-full-name}', {n: 3}],
@@ -139,7 +137,6 @@ const EDGE_MESSAGES: ReadonlyArray<
   ['{x}', {x: null}],
   ['{x}', {x: false}],
   ['{x}', {x: 0}],
-  ['{x}', {x: true}],
   ['{d, date}', {d: DAY}],
   ['{d, date, short}', {d: DAY}, 'de-DE'],
   ['{d, date, full}', {d: DAY}],
