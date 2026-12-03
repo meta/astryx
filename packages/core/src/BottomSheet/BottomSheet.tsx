@@ -70,6 +70,7 @@ import type {DialogPurpose} from '../Dialog';
 import type {SpacingStep} from '../utils/types';
 import {isHTMLElement, isNode} from '../utils/nodeType';
 import {subscribeInput} from '../utils/inputStream';
+import {isFocusDetached} from '../utils/isFocusDetached';
 import {
   colorVars,
   durationVars,
@@ -744,12 +745,12 @@ function StandaloneBottomSheet({
       if (dialog == null) {
         hadFocusAtCloseRef.current = false;
       } else {
-        const {activeElement, body} = dialog.ownerDocument;
+        const doc = dialog.ownerDocument;
         hadFocusAtCloseRef.current =
-          dialog.contains(activeElement) ||
+          dialog.contains(doc.activeElement) ||
           (focusedInSheet != null &&
             !focusedInSheet.isConnected &&
-            (activeElement == null || activeElement === body));
+            isFocusDetached(doc));
       }
     }
     if (shouldPresent) {
