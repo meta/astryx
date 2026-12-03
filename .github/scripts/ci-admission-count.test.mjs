@@ -142,9 +142,10 @@ describe('the count command', () => {
       // Two run listings, one CI run's jobs and the pull request's labels.
       calls: 4,
     });
-    // Reservations that fill CI leave no room.
+    // Reservations that fill CI leave no room: 20 + 18 + 90 is over the
+    // ceiling before the peak.
     const full = JSON.parse(
-      run(['--repo', 'o/r', '--pr', '7', '--reserved', '60']).stdout,
+      run(['--repo', 'o/r', '--pr', '7', '--reserved', '90']).stdout,
     );
     expect(full.fits).toBe(false);
     // `--peak` sets the peak instead of the pull request's labels.

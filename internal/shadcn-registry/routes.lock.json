@@ -3304,6 +3304,11 @@
       "aliases": []
     },
     {
+      "name": "example-table-custom-row",
+      "path": "examples/table/custom-row",
+      "aliases": []
+    },
+    {
       "name": "example-table-grid-dividers",
       "path": "examples/table/grid-dividers",
       "aliases": []
@@ -5426,6 +5431,11 @@
     {
       "name": "showcase-table-default",
       "path": "showcases/table/default",
+      "aliases": []
+    },
+    {
+      "name": "showcase-table-two-axis-archive",
+      "path": "showcases/table/two-axis-archive",
       "aliases": []
     },
     {

@@ -44,7 +44,11 @@ import {
   isEvidenceItem,
   listComponents,
 } from '../../../scripts/score-ledger.mjs';
-import {readRows, readSectionBlocks, readSectionIds} from './score-ledger-snapshot.mjs';
+import {
+  readRows,
+  readSectionBlocks,
+  readSectionIds,
+} from './score-ledger-snapshot.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
@@ -95,14 +99,18 @@ const KNOWN_ENTRY_KEYS = new Set([
  * same repo-wide red one layer down.
  */
 const ENTRY_KEY_SHAPES = {
-  evidence: {check: value => Array.isArray(value) && value.every(isEvidenceItem)},
+  evidence: {
+    check: value => Array.isArray(value) && value.every(isEvidenceItem),
+  },
   // `blocks` is a REQUIRED field of LedgerEntry, so dropping a malformed one
   // trades one tsc error for another. A bare array is the shape that has
   // actually occurred and it is losslessly repairable, so repair it.
   blocks: {
     check: isBlocksShape,
     repair: value =>
-      Array.isArray(value) ? {count: value.length, open: value} : {count: 0, open: []},
+      Array.isArray(value)
+        ? {count: value.length, open: value}
+        : {count: 0, open: []},
   },
 };
 
@@ -130,12 +138,24 @@ const skip = item => skipped.push(item);
 
 /** Prune each section object to the keys `LedgerSection` declares. */
 function pruneSections(sections, openBlocks, component) {
-  if (sections == null || typeof sections !== 'object' || Array.isArray(sections)) {
+  if (
+    sections == null ||
+    typeof sections !== 'object' ||
+    Array.isArray(sections)
+  ) {
     return sections;
   }
   const kept = {};
-  for (const [id, section] of readSectionIds(sections, `${component}: sections`, skip)) {
-    if (section == null || typeof section !== 'object' || Array.isArray(section)) {
+  for (const [id, section] of readSectionIds(
+    sections,
+    `${component}: sections`,
+    skip,
+  )) {
+    if (
+      section == null ||
+      typeof section !== 'object' ||
+      Array.isArray(section)
+    ) {
       kept[id] = section;
       continue;
     }
@@ -170,7 +190,11 @@ function pruneEntry(entry) {
   // After every key, so a section can repair a bare id from the entry's BLOCKs.
   if ('sections' in kept) {
     const openBlocks = isBlocksShape(kept.blocks) ? kept.blocks.open : [];
-    kept.sections = pruneSections(kept.sections, openBlocks, entry.component ?? '?');
+    kept.sections = pruneSections(
+      kept.sections,
+      openBlocks,
+      entry.component ?? '?',
+    );
   }
   return kept;
 }
@@ -196,7 +220,8 @@ try {
 } catch (e) {
   // Never fail the build over this — and never hang it either. The page
   // fetches the same URL at runtime and says which copy it is showing.
-  const why = e.name === 'TimeoutError' ? 'no response within 5000ms' : e.message;
+  const why =
+    e.name === 'TimeoutError' ? 'no response within 5000ms' : e.message;
   console.warn(
     `componentScores: could not snapshot the ledger (${why}) — the page will rely on its runtime fetch.`,
   );
@@ -206,9 +231,16 @@ try {
 // is a fault in this script, and it stops the build.
 if (fetched) {
   if (parsed == null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    skip({where: 'ledger', item: String(JSON.stringify(parsed)), reason: 'not a ledger object'});
+    skip({
+      where: 'ledger',
+      item: String(JSON.stringify(parsed)),
+      reason: 'not a ledger object',
+    });
   } else {
-    snapshot = {...parsed, components: readRows(parsed.components, skip).map(pruneEntry)};
+    snapshot = {
+      ...parsed,
+      components: readRows(parsed.components, skip).map(pruneEntry),
+    };
     snapshotFetchedAt = new Date().toISOString();
     console.log(
       `componentScores: snapshot of ${snapshot.components.length} audited component(s) from the wiki`,
@@ -219,7 +251,9 @@ if (fetched) {
 if (skipped.length > 0) {
   console.warn(
     `componentScores: skipped ${skipped.length} ledger item(s) the snapshot cannot carry: ` +
-      skipped.map(({where, item, reason}) => `${where} ${item} (${reason})`).join('; ') +
+      skipped
+        .map(({where, item, reason}) => `${where} ${item} (${reason})`)
+        .join('; ') +
       '. snapshotSkipped lists them. Fix each row in the wiki.',
   );
 }

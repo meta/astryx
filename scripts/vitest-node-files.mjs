@@ -32,6 +32,8 @@ export const NODE_TEST_INCLUDE = [
   'apps/docsite/scripts/lockfile-overrides.test.mjs',
   // The Sandbox score ledger's snapshot reader (a pure module, no DOM).
   'apps/sandbox/scripts/score-ledger-snapshot.test.mjs',
+  // The docs site's template gallery bundle check, over fixture build folders.
+  'apps/docsite/scripts/check-template-gallery-bundle.test.mjs',
 ];
 
 // Beside Vitest's own default excludes.

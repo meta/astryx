@@ -6,47 +6,63 @@
  *   frame held until the test releases it, counting each request for it
  * @output Tests that a mouse entering the trigger starts the bottom-sheet
  *   frame's load and a finger entering it does not, and that a closed trigger
- *   names no listbox after the frame has loaded
+ *   names no listbox after the frame has loaded. Each case loads a new copy
+ *   of Selector, so the cases pass in any order
  * @position Tests; Selector's touch presentation on first open, alongside
  *   Selector.sheetActiveDescendant.test.tsx
  */
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {act, fireEvent, render, screen} from '@testing-library/react';
+import type * as SelectorModule from './Selector';
+import type * as SheetModule from './SelectorBottomSheet';
 
+// Each test gets a frame that no test has loaded yet: `reset` makes a new
+// held load, and `beforeEach` registers the held frame and imports a new copy
+// of Selector, whose loader requests the frame again.
 const frameModule = vi.hoisted(() => {
-  let release: () => void = () => {};
-  const released = new Promise<void>(resolve => {
-    release = resolve;
-  });
-  let markReady: () => void = () => {};
-  const ready = new Promise<void>(resolve => {
-    markReady = resolve;
-  });
-  return {
+  const state = {
     requests: 0,
-    released,
-    release: () => release(),
-    ready,
-    markReady: () => markReady(),
+    released: Promise.resolve(),
+    release: () => {},
+    ready: Promise.resolve(),
+    markReady: () => {},
+    reset: () => {},
   };
+  state.reset = () => {
+    state.requests = 0;
+    state.released = new Promise<void>(resolve => {
+      state.release = resolve;
+    });
+    state.ready = new Promise<void>(resolve => {
+      state.markReady = resolve;
+    });
+  };
+  state.reset();
+  return state;
 });
 
-vi.mock('./SelectorBottomSheetFrame', async importOriginal => {
-  frameModule.requests += 1;
-  await frameModule.released;
-  const module = await importOriginal();
-  frameModule.markReady();
-  return module;
-});
-
-import {Selector} from './Selector';
+let Selector: typeof SelectorModule.Selector;
+let loadSelectorBottomSheet: (typeof SheetModule)['loadSelectorBottomSheet'];
 
 // The frame's first load under the test transform can take seconds on a busy
 // machine; load the real module first so that load counts against no wait.
 await vi.importActual('./SelectorBottomSheetFrame');
 
-beforeEach(() => {
+beforeEach(async () => {
+  frameModule.reset();
+  vi.resetModules();
+  vi.doMock('./SelectorBottomSheetFrame', async importOriginal => {
+    // This case's hold: a load that ends late cannot mark a later case ready.
+    const {released, markReady} = frameModule;
+    frameModule.requests += 1;
+    await released;
+    const module = await importOriginal();
+    markReady();
+    return module;
+  });
+  ({Selector} = await import('./Selector'));
+  ({loadSelectorBottomSheet} = await import('./SelectorBottomSheet'));
   HTMLDialogElement.prototype.showModal = vi.fn(function (
     this: HTMLDialogElement,
   ) {
@@ -70,8 +86,12 @@ beforeEach(() => {
   );
 });
 
-afterEach(() => {
-  frameModule.release();
+afterEach(async () => {
+  // Settle this case's load, so it cannot end inside the next case.
+  await act(async () => {
+    frameModule.release();
+    await loadSelectorBottomSheet();
+  });
   vi.unstubAllGlobals();
 });
 
