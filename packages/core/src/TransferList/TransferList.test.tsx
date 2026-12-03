@@ -661,6 +661,41 @@ describe('TransferList', () => {
       );
     });
 
+    it('announces and moves focus when the owner shows an equal value while it saves, then applies the Add (FR4, AR2)', async () => {
+      const user = userEvent.setup();
+      function SavingOwner() {
+        const [saved, setSaved] = useState<ReadonlyArray<string>>([]);
+        const [isSaving, setIsSaving] = useState(false);
+        return (
+          <>
+            {isSaving ? <span>Saving</span> : null}
+            <TransferList
+              label="Columns"
+              options={OPTIONS}
+              value={[...saved]}
+              onChange={next => {
+                setIsSaving(true);
+                setTimeout(() => {
+                  setSaved(next);
+                  setIsSaving(false);
+                }, 0);
+              }}
+            />
+          </>
+        );
+      }
+      render(<SavingOwner />);
+      await user.click(screen.getByRole('button', {name: 'Add Name'}));
+      await waitFor(() =>
+        expect(screen.getByRole('button', {name: 'Add Owner'})).toHaveFocus(),
+      );
+      await waitFor(() =>
+        expect(politeRegion()).toHaveTextContent(
+          'Name added. 1 item selected.',
+        ),
+      );
+    });
+
     it('moves focus after an Add to the next enabled Add when a locked option comes first (FR4)', async () => {
       const user = userEvent.setup();
       render(

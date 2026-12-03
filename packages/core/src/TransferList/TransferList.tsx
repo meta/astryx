@@ -112,6 +112,12 @@ interface PendingTransfer<T> {
   readonly isAdd: boolean;
   /** The announcement, by the committed selected count. */
   readonly message: (count: number) => string;
+  /** The value when the list asked for the transfer. */
+  readonly from: ReadonlyArray<T>;
+}
+
+function hasSameItems<T>(a: ReadonlyArray<T>, b: ReadonlyArray<T>): boolean {
+  return a.length === b.length && a.every((item, index) => item === b[index]);
 }
 
 /** The focused transfer action, by its index among its panel's enabled actions. */
@@ -642,10 +648,9 @@ export function TransferList<T extends string = string>({
     [onChange],
   );
 
-  // The owner's committed `value` decides. Its next change announces a
-  // transfer that it shows. When a committed change removes the focused
-  // action, focus moves to the action now at its index among that panel's
-  // enabled actions, else to the search field, else to the panel.
+  // The owner's `value` is the truth: an announcement waits for a value that
+  // shows the transfer, and a change that takes the focused action away keeps
+  // focus in the list.
   const announcementRef = useRef<PendingTransfer<T> | null>(null);
   const noteValueChange = useFocusLeavingChange(
     value,
@@ -672,6 +677,14 @@ export function TransferList<T extends string = string>({
         )
       ) {
         announce(announcement.message(committed.length));
+      } else if (
+        announcement != null &&
+        announcementRef.current == null &&
+        hasSameItems(committed, announcement.from)
+      ) {
+        // An owner that rebuilds an equal value, say for a saving state, has
+        // not answered yet.
+        announcementRef.current = announcement;
       }
       if (focus == null || focus.element.isConnected) {
         return;
@@ -690,11 +703,14 @@ export function TransferList<T extends string = string>({
     },
   );
   const requestTransfer = useCallback(
-    (nextValue: ReadonlyArray<T>, announcement: PendingTransfer<T>) => {
-      announcementRef.current = announcement;
+    (
+      nextValue: ReadonlyArray<T>,
+      announcement: Omit<PendingTransfer<T>, 'from'>,
+    ) => {
+      announcementRef.current = {...announcement, from: value};
       commit(nextValue);
     },
-    [commit],
+    [commit, value],
   );
 
   // A press that leaves focus on nothing, or elsewhere in the list, focuses
