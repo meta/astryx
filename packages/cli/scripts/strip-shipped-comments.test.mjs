@@ -74,6 +74,7 @@ const KEPT = [
   '/*#__PURE__*/',
   '/* @__PURE__ */',
   '/* @__NO_SIDE_EFFECTS__ */',
+  '/* #__NO_SIDE_EFFECTS__ */',
   '/* webpackIgnore: true */',
   '/* webpackChunkName: "x" */',
   '// webpackIgnore: true',
@@ -90,14 +91,20 @@ const KEPT = [
   '/* eslint no-console: off */',
   '// @ts-check',
   '// @ts-expect-error',
+  '// @ts-nocheck',
+  '// @ts-ignore',
   '// prettier-ignore',
   '/* istanbul ignore next */',
   '/* c8 ignore next */',
   '/** @jsxImportSource react */',
+  '/** @jsx h */',
+  '/** @jsxRuntime classic */',
+  '/** @jsxFrag Fragment */',
   '//# sourceMappingURL=x.js.map',
   '/*# sourceMappingURL=x.js.map */',
   '//# sourceURL=x.js',
   '/*# sourceURL=x.js */',
+  '//@ sourceMappingURL=x.js.map',
 ];
 
 /** Maintainer comments that only name a tool marker, so they go. */

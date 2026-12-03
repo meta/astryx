@@ -50,17 +50,25 @@ const STRIPPED_FOLDERS = new Set([
 const WHOLE_FILE = /\.doc(?:\.[\w-]+)?\.mjs$|\.type\.mjs$/;
 
 /**
- * Comments that stay: a license note (one whose text starts with a copyright
- * line, a `/*!` or `//!` comment, or any comment with `@license`, `@preserve`
- * or `@copyright`), or a comment that starts with a directive a tool reads: a
- * lone `#__PURE__`, `@__PURE__` or `__NO_SIDE_EFFECTS__` hint, a webpack
- * magic comment (block or line form), `@vite-ignore`, `sourceMappingURL=` or `sourceURL=` (line or
- * block), a triple-slash reference, an ESLint directive (`eslint`,
- * `eslint-disable`, `eslint-disable-line`, `eslint-disable-next-line`,
- * `eslint-enable`, `eslint-env`, `global`, `globals` or `exported` in a block;
- * `eslint-disable-line` or `eslint-disable-next-line` in a line), or a
- * `@ts-`, `prettier-ignore`, `istanbul ignore`, `c8 ignore` or `@jsx`
- * directive.
+ * Comments that stay, each pattern pinned by rows of the test's `KEPT` list:
+ * - a comment whose first word is "Copyright", in any case;
+ * - a `/*!` or `//!` comment, or any comment with `@license`, `@preserve` or
+ *   `@copyright`;
+ * - a block comment that holds only `#__PURE__`, `@__PURE__`,
+ *   `#__NO_SIDE_EFFECTS__` or `@__NO_SIDE_EFFECTS__`;
+ * - a block or line comment that starts with a webpack magic comment name and
+ *   a colon (`webpackIgnore:`, `webpackChunkName:` and the like);
+ * - a block comment that starts with `@vite-ignore`;
+ * - `//#`, `//@`, `/*#` or `/*@` followed by `sourceMappingURL=` or
+ *   `sourceURL=`;
+ * - a triple-slash reference (`/// <`);
+ * - a block comment that starts with `eslint`, `eslint-disable`,
+ *   `eslint-disable-line`, `eslint-disable-next-line`, `eslint-enable`,
+ *   `eslint-env`, `global`, `globals` or `exported`, or a line comment that
+ *   starts with `eslint-disable-line` or `eslint-disable-next-line`;
+ * - a comment that starts with `@ts-check`, `@ts-nocheck`, `@ts-ignore`,
+ *   `@ts-expect-error`, `prettier-ignore`, `istanbul ignore`, `c8 ignore`,
+ *   `@jsx`, `@jsxRuntime`, `@jsxImportSource` or `@jsxFrag`.
  */
 const KEPT_COMMENTS = [
   /^\/[/*][\s*]*copyright\b/i,
