@@ -4,8 +4,10 @@
  * @file Guards the RSC server/client boundary of every public component (#823).
  * @input Reads packages/core/package.json export map + every source file under
  *   packages/core/src, parsed with the TypeScript compiler API
- * @output Unit tests for the detection rules, plus two invariants tying the
- *   presence of `'use client'` to what a component's import graph actually needs
+ * @output Unit tests for the detection rules; two invariants tying the
+ *   presence of `'use client'` to what a component's import graph actually
+ *   needs; and a check that each component a record declares a static render
+ *   carries no `'use client'` and reaches no client-only surface
  * @position Cross-cutting meta-test; sibling of scripts/check-use-client.mjs
  *
  * `scripts/check-use-client.mjs` enforces one direction only, and only
@@ -674,6 +676,109 @@ describe('RSC server/client boundary (#823)', () => {
       `\nThese components ship without 'use client', so they are server modules —\n` +
         `but they reach a client-only surface. Either drop the client dependency or\n` +
         `restore the directive. scripts/check-use-client.mjs cannot see this:\n`,
+    ).toBe('');
+  });
+});
+
+const SPECS_DIR = join(
+  SRC_DIR,
+  '..',
+  '..',
+  '..',
+  'docs',
+  'specs',
+  'components',
+);
+
+interface StaticRenderRecord {
+  record: string;
+  name: string;
+  /** The component's entry: its root's barrel, or its own module. */
+  module: string;
+  /** The directory whose own directives are this component's. */
+  dir: string | null;
+}
+
+/**
+ * The components whose record claims a static render ("PRn — Static
+ * render."). A record mirrors the source directory it governs: one named
+ * after its root covers the root's barrel, another covers its own module.
+ */
+function staticRenderRecords(): StaticRenderRecord[] {
+  const found: StaticRenderRecord[] = [];
+  for (const root of readdirSync(SPECS_DIR)) {
+    const rootDir = join(SPECS_DIR, root);
+    if (!statSync(rootDir).isDirectory()) {
+      continue;
+    }
+    for (const file of readdirSync(rootDir)) {
+      if (!file.endsWith('.spec.md')) {
+        continue;
+      }
+      const text = readFileSync(join(rootDir, file), 'utf-8');
+      if (!/^- \*\*PR\d+ — Static render\.\*\*/m.test(text)) {
+        continue;
+      }
+      const name = file.slice(0, -'.spec.md'.length);
+      const ownsRoot = name === root;
+      found.push({
+        record: relative(join(SRC_DIR, '..', '..', '..'), join(rootDir, file)),
+        name,
+        module: ownsRoot
+          ? join(SRC_DIR, root, 'index.ts')
+          : (EXTENSIONS.map(ext => join(SRC_DIR, root, `${name}${ext}`)).find(
+              existsSync,
+            ) ?? join(SRC_DIR, root, `${name}.tsx`)),
+        dir: ownsRoot ? join(SRC_DIR, root) : null,
+      });
+    }
+  }
+  return found;
+}
+
+describe('components a record declares a static render', () => {
+  const records = staticRenderRecords();
+
+  it('finds the records that claim a static render', () => {
+    expect(records.map(record => record.name)).toContain('Stack');
+  });
+
+  // A component that adds a client API together with 'use client' passes the
+  // invariants above, which only tie the directive to what the code needs.
+  // The record's static-render claim is what such a change breaks.
+  it('keeps them free of "use client" and of client-only imports', () => {
+    const broken: string[] = [];
+    for (const record of records) {
+      if (!existsSync(record.module)) {
+        broken.push(
+          `  ${record.record}: no module at ${relative(SRC_DIR, record.module)}`,
+        );
+        continue;
+      }
+      const directives = record.dir
+        ? readdirSync(record.dir)
+            .filter(isSourceFile)
+            .filter(
+              name =>
+                parseModule(join(record.dir as string, name)).hasUseClient,
+            )
+        : parseModule(record.module).hasUseClient
+          ? [relative(SRC_DIR, record.module)]
+          : [];
+      if (directives.length > 0) {
+        broken.push(
+          `  ${record.record}: 'use client' in ${directives.join(', ')}`,
+        );
+      }
+      const problems = findClientSurfaces(record.module, null);
+      if (problems.length > 0) {
+        broken.push(`  ${record.record}:\n${format(problems)}`);
+      }
+    }
+    expect(
+      broken.join('\n'),
+      `\nThese records claim a static render, so their component must stay a\n` +
+        `server module: no 'use client' and no client-only surface.\n`,
     ).toBe('');
   });
 });
