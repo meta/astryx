@@ -100,11 +100,12 @@ one pending load per module, caches a success, and resets after a failure.
 ## Boundaries and invariants
 
 - **INV1 — Only the listed layer surfaces load on demand.** These surfaces
-  already load on demand, and they keep doing so: the truncation tooltip of
-  Text and Heading; the cut-text tooltip that Button and TableHeaderCell show
-  on keyboard focus; Timestamp's details card; ProgressBar's mark tooltips;
+  already load on demand, and they keep doing so: Timestamp's details card;
+  ProgressBar's mark tooltips; the date range picker's popover Calendar;
   MobileNav's drawer; and the sheet presentations of DropdownMenu, Popover,
-  Selector, Tokenizer, and PowerSearch. A public import reaches one of these
+  Selector, Tokenizer, and PowerSearch. Tooltip and hover-card code outside
+  this list loads statically, including the truncation tooltip of Text and
+  Heading and the cut-text tooltip of Button and TableHeaderCell. A public import reaches one of these
   surface modules only through `import()` behind the shared module loader or
   `React.lazy`, never statically. The eager part of such an entry holds only
   the trigger contract: the ARIA attributes and ids INV3 requires, the intent
@@ -309,7 +310,8 @@ an allowlist row does.
   which has no module of its own.
 - INV11 gap: some Core modules still load code after the first paint or on
   intent outside INV1's list. Each one moves to a static import or to its own
-  module.
+  module. Text's truncation tooltip is one of them; its tooltip path becomes
+  slim enough for INV10 before it becomes static.
 - INV9 gap: the check does not fail on an `import()`, `React.lazy`, or
   module-loader call outside INV1's list.
 
@@ -441,7 +443,11 @@ allowance, `usePopover`'s `tabBehavior: 'pageOrder'`. INV10 names it.
 > "I think we've had them for layers for some time and those are ok" —
 > Owner direction, 2026-12-02 21:12 PT (Cindy)
 
-The second direction narrows the first, and it takes precedence. Core keeps
+> "imgenerally i think thats how we should fix them" — Owner direction,
+> 2026-12-02 21:18 PT (Cindy), on fixing a feature's cost by slimming
+
+The second direction narrows the first, and it takes precedence. The third
+confirms slimming as the fix. Core keeps
 its size down by slimming, not by deferred loads. A feature's code lives in
 its own module, so a page that does not import it pays nothing (INV7). An
 optional feature inside a component adds at most 0.3 KB gzip where it is
@@ -456,13 +462,16 @@ This supersedes DEC-4 and the INV2 and INV4 clauses DEC-4 added for tooltip
 and hover-card surfaces; INV10's deferred-load route for a larger feature;
 and `component:Text` PR1's after-paint load of the Tooltip module and its
 after-paint load of the cut-text module. It narrows DEC-1 and INV1–INV6 to
-the surfaces INV1 lists. A listed tooltip surface that loaded after the
-first paint now loads on first intent (INV2).
+the surfaces INV1 lists. Tooltip and hover-card code that loaded after the
+first paint now loads statically, not on first intent. Text and Heading
+meet INV10 by slimming the tooltip path, not by a deferred load.
 
 Rejected: removing the listed layer surfaces' deferred loads too, because
 the owner keeps them.
 Rejected: keeping DEC-4's after-paint load, because the owner removes
 deferred loads outside the existing layers.
+Rejected: loading that tooltip code on first intent instead, because that
+is a new deferred load.
 
 ## Open questions
 
