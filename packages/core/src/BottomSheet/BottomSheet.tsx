@@ -463,6 +463,11 @@ function StandaloneBottomSheet({
   // sheet leaves the page interactive, so it returns focus to its opener
   // only if the person was still in the sheet; a modal sheet always does.
   const hadFocusAtCloseRef = useRef(false);
+  // The element in this sheet that last had focus, until focus moves out.
+  // Content that closes with the sheet is removed before the close's layout
+  // effect runs, and its focus falls to the page body. This element shows
+  // that the focus was in the sheet.
+  const focusedInSheetRef = useRef<Node | null>(null);
   // The committed `finalFocusRef`. The stack reads it when it closes the
   // sheet, which can happen in a layout effect.
   const finalFocusRefRef = useCommittedRef(finalFocusRef);
@@ -718,8 +723,18 @@ function StandaloneBottomSheet({
       // Where focus was when the person closed the sheet. The closing sheet
       // is not inert yet, so focus has not moved.
       const dialog = dialogRef.current;
-      hadFocusAtCloseRef.current =
-        dialog != null && dialog.contains(dialog.ownerDocument.activeElement);
+      const focusedInSheet = focusedInSheetRef.current;
+      focusedInSheetRef.current = null;
+      if (dialog == null) {
+        hadFocusAtCloseRef.current = false;
+      } else {
+        const {activeElement, body} = dialog.ownerDocument;
+        hadFocusAtCloseRef.current =
+          dialog.contains(activeElement) ||
+          (focusedInSheet != null &&
+            !focusedInSheet.isConnected &&
+            (activeElement == null || activeElement === body));
+      }
     }
     if (shouldPresent) {
       setBottomSheetOpen(stackKeyRef.current, isOpen);
@@ -958,6 +973,7 @@ function StandaloneBottomSheet({
       }
       onCancel={handleCancel}
       onFocusCapture={event => {
+        focusedInSheetRef.current = event.target;
         const from = event.relatedTarget;
         if (
           isOpenRef.current &&
@@ -967,6 +983,26 @@ function StandaloneBottomSheet({
         ) {
           autoFocusOpenerRef.current = from;
         }
+      }}
+      onBlurCapture={event => {
+        const to = event.relatedTarget;
+        if (isNode(to) && event.currentTarget.contains(to)) {
+          return;
+        }
+        const from = event.target;
+        if (to != null) {
+          if (focusedInSheetRef.current === from) {
+            focusedInSheetRef.current = null;
+          }
+          return;
+        }
+        // Focus went to the page body. An element that is still in the page
+        // lost focus to a press on the page; a removed element did not.
+        queueMicrotask(() => {
+          if (from.isConnected && focusedInSheetRef.current === from) {
+            focusedInSheetRef.current = null;
+          }
+        });
       }}
       // Presses inside the sheet do not reach handlers around where it is
       // written. The dialog, not the panel, is the root, as in a switcher.
