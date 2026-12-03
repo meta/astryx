@@ -10,9 +10,10 @@
  *   fitting and already scrolling containers, stays stable when a stale band
  *   first inflates the extent, drops a band when content after a wrapped
  *   control collapses, clamps a fixed or absolute control at each
- *   containing-block trigger and not at a near name, clamps a control in a
- *   shadow tree or a slot, keeps the reach of a control in an open popover,
- *   and reads no layout after a write in any frame
+ *   containing-block trigger and not at a near name or box-less/inline
+ *   wrapper, clamps a control in an open shadow tree or open slot, keeps the
+ *   reach of a control in an open popover, and reads no layout after a write
+ *   in any frame
  * @position Browser regression for hitArea.ts, run by test:interaction; the
  *   pure model is hitArea.test.ts
  */
@@ -59,20 +60,11 @@ test.beforeAll(async () => {
 
 // The ::after rule is the coarse hit band of internal/touchHitArea.stylex.ts.
 const HIT_BAND_CSS = `
-  button {
-    position: relative;
-    display: block;
-    width: 32px;
-    height: 32px;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    box-sizing: border-box;
-  }
+  button { position: relative; display: block; width: 32px; height: 32px;
+    margin: 0; padding: 0; border: 0; box-sizing: border-box; }
   @media (pointer: coarse) {
     button::after {
-      content: "";
-      position: absolute;
+      content: ""; position: absolute;
       inset: calc((var(--astryx-hit-inset-top, 0px) + var(--_hit-border-top, 0px)) * -1)
         calc((var(--astryx-hit-inset-right, 0px) + var(--_hit-border-right, 0px)) * -1)
         calc((var(--astryx-hit-inset-bottom, 0px) + var(--_hit-border-bottom, 0px)) * -1)
@@ -112,6 +104,34 @@ async function watchButtons(page: Page, selector = 'button'): Promise<void> {
   }, selector);
 }
 
+async function expectInset(
+  page: Page,
+  selector: string,
+  value: string,
+  side: 'top' | 'right' | 'bottom' | 'left' = 'bottom',
+): Promise<void> {
+  await expect(page.locator(selector)).toHaveCSS(
+    `--astryx-hit-inset-${side}`,
+    value,
+  );
+}
+
+async function scrollRatios(
+  page: Page,
+  selector: string,
+  axis: 'y' | 'x' = 'y',
+): Promise<string[]> {
+  return page.evaluate(
+    ({selector, axis}) =>
+      [...document.querySelectorAll<HTMLElement>(selector)].map(el =>
+        axis === 'x'
+          ? `${el.scrollWidth} / ${el.clientWidth}`
+          : `${el.scrollHeight} / ${el.clientHeight}`,
+      ),
+    {selector, axis},
+  );
+}
+
 test('a fitting ScrollableArea pattern stays clipped, unpromoted and tappable', async ({
   page,
 }) => {
@@ -124,11 +144,8 @@ test('a fitting ScrollableArea pattern stays clipped, unpromoted and tappable', 
      .spacer { height: 168px; }`,
   );
   await watchButtons(page);
-  await expect(page.locator('#control')).toHaveCSS(
-    '--astryx-hit-inset-bottom',
-    '0px',
-  );
-  await page.evaluate(() => {
+  await expectInset(page, '#control', '0px');
+  const state = await page.evaluate(() => {
     const viewport = document.getElementById('viewport') as HTMLElement;
     const style = getComputedStyle(viewport);
     const mapping = window.scrollGeometryProof.getLogicalAxisMapping(
@@ -150,9 +167,6 @@ test('a fitting ScrollableArea pattern stays clipped, unpromoted and tappable', 
       viewport.setAttribute('data-scrollable-block', 'true');
       viewport.tabIndex = 0;
     }
-  });
-  const state = await page.evaluate(() => {
-    const viewport = document.getElementById('viewport') as HTMLElement;
     return {
       scrollHeight: viewport.scrollHeight,
       clientHeight: viewport.clientHeight,
@@ -168,10 +182,7 @@ test('a fitting ScrollableArea pattern stays clipped, unpromoted and tappable', 
     scrollable: false,
     tabStop: false,
   });
-  await expect(page.locator('#control')).toHaveCSS(
-    '--astryx-hit-inset-top',
-    '6px',
-  );
+  await expectInset(page, '#control', '6px', 'top');
   await page.evaluate(() => {
     window.controlClicks = 0;
     document.getElementById('control')?.addEventListener('click', () => {
@@ -189,8 +200,8 @@ test('fitting overflow-y auto containers add zero overflow, including a sheet of
 }) => {
   await openPage(
     page,
-    `<div id="fitting"><div class="spacer"></div><button id="edge">Tap</button></div>
-     <div id="sheet">
+    `<div id="fitting" class="box"><div class="spacer"></div><button id="edge">Tap</button></div>
+     <div id="sheet" class="box">
        <div class="item">One</div><div class="item">Two</div>
        <div class="item">Three</div><div class="item">Four</div>
        <div class="item">Five</div><button id="last-row">Six</button>
@@ -201,27 +212,9 @@ test('fitting overflow-y auto containers add zero overflow, including a sheet of
      #sheet .item, #last-row { height: 32px; width: 200px; }`,
   );
   await watchButtons(page);
-  await expect(page.locator('#edge')).toHaveCSS(
-    '--astryx-hit-inset-bottom',
-    '0px',
-  );
-  await expect(page.locator('#last-row')).toHaveCSS(
-    '--astryx-hit-inset-bottom',
-    '0px',
-  );
-  const sizes = await page.evaluate(() =>
-    ['fitting', 'sheet'].map(id => {
-      const element = document.getElementById(id) as HTMLElement;
-      return {
-        scrollHeight: element.scrollHeight,
-        clientHeight: element.clientHeight,
-      };
-    }),
-  );
-  expect(sizes).toEqual([
-    {scrollHeight: 200, clientHeight: 200},
-    {scrollHeight: 192, clientHeight: 192},
-  ]);
+  await expectInset(page, '#edge', '0px');
+  await expectInset(page, '#last-row', '0px');
+  expect(await scrollRatios(page, '.box')).toEqual(['200 / 200', '192 / 192']);
 });
 
 test('an already scrolling overflow-y auto container keeps growth only before the content end', async ({
@@ -240,20 +233,12 @@ test('an already scrolling overflow-y auto container keeps growth only before th
     (document.getElementById('end') as HTMLElement).scrollTop = 200;
   });
   await watchButtons(page);
-  await expect(page.locator('#mid-button')).toHaveCSS(
-    '--astryx-hit-inset-bottom',
-    '6px',
-  );
-  await expect(page.locator('#end-button')).toHaveCSS(
-    '--astryx-hit-inset-bottom',
-    '0px',
-  );
-  const heights = await page.evaluate(() =>
-    ['mid', 'end'].map(
-      id => (document.getElementById(id) as HTMLElement).scrollHeight,
-    ),
-  );
-  expect(heights).toEqual([400, 400]);
+  await expectInset(page, '#mid-button', '6px');
+  await expectInset(page, '#end-button', '0px');
+  expect(await scrollRatios(page, '.scroller')).toEqual([
+    '400 / 200',
+    '400 / 200',
+  ]);
 });
 
 test('fitting horizontal overflow-x auto containers add zero overflow in LTR and RTL', async ({
@@ -270,26 +255,11 @@ test('fitting horizontal overflow-x auto containers add zero overflow in LTR and
      #rtl { direction: rtl; }`,
   );
   await watchButtons(page);
-  await expect(page.locator('#ltr-button')).toHaveCSS(
-    '--astryx-hit-inset-right',
-    '0px',
-  );
-  await expect(page.locator('#rtl-button')).toHaveCSS(
-    '--astryx-hit-inset-left',
-    '0px',
-  );
-  const widths = await page.evaluate(() =>
-    ['ltr', 'rtl'].map(id => {
-      const element = document.getElementById(id) as HTMLElement;
-      return {
-        scrollWidth: element.scrollWidth,
-        clientWidth: element.clientWidth,
-      };
-    }),
-  );
-  expect(widths).toEqual([
-    {scrollWidth: 200, clientWidth: 200},
-    {scrollWidth: 200, clientWidth: 200},
+  await expectInset(page, '#ltr-button', '0px', 'right');
+  await expectInset(page, '#rtl-button', '0px', 'left');
+  expect(await scrollRatios(page, '.horizontal', 'x')).toEqual([
+    '200 / 200',
+    '200 / 200',
   ]);
 });
 
@@ -304,18 +274,8 @@ test('a padded fitting scroll container leaves only its padding room', async ({
      .spacer { height: 164px; }`,
   );
   await watchButtons(page);
-  await expect(page.locator('#control')).toHaveCSS(
-    '--astryx-hit-inset-bottom',
-    '4px',
-  );
-  const size = await page.evaluate(() => {
-    const element = document.getElementById('padded') as HTMLElement;
-    return {
-      scrollHeight: element.scrollHeight,
-      clientHeight: element.clientHeight,
-    };
-  });
-  expect(size).toEqual({scrollHeight: 200, clientHeight: 200});
+  await expectInset(page, '#control', '4px');
+  expect(await scrollRatios(page, '#padded')).toEqual(['200 / 200']);
 });
 
 test('a stale circular measurement is removed when content shifts under the control', async ({
@@ -328,35 +288,18 @@ test('a stale circular measurement is removed when content shifts under the cont
      #spacer { height: 160px; }`,
   );
   await watchButtons(page);
-  await expect(page.locator('#control')).toHaveCSS(
-    '--astryx-hit-inset-bottom',
-    '6px',
-  );
+  await expectInset(page, '#control', '6px');
   await page.evaluate(() => {
     (document.getElementById('spacer') as HTMLElement).style.height = '168px';
   });
-  expect(
-    await page.evaluate(
-      () => (document.getElementById('scroller') as HTMLElement).scrollHeight,
-    ),
-  ).toBe(206);
+  expect(await scrollRatios(page, '#scroller')).toEqual(['206 / 200']);
   await page.evaluate(() => window.dispatchEvent(new Event('resize')));
-  await expect(page.locator('#control')).toHaveCSS(
-    '--astryx-hit-inset-bottom',
-    '0px',
-  );
+  await expectInset(page, '#control', '0px');
   await expect
-    .poll(async () =>
-      page.evaluate(
-        () => (document.getElementById('scroller') as HTMLElement).scrollHeight,
-      ),
-    )
-    .toBe(200);
+    .poll(async () => scrollRatios(page, '#scroller'))
+    .toEqual(['200 / 200']);
   await page.evaluate(() => window.dispatchEvent(new Event('resize')));
-  await expect(page.locator('#control')).toHaveCSS(
-    '--astryx-hit-inset-bottom',
-    '0px',
-  );
+  await expectInset(page, '#control', '0px');
 });
 
 test('a wrapped control at the content end drops its band when content after it collapses', async ({
@@ -372,26 +315,16 @@ test('a wrapped control at the content end drops its band when content after it 
      #tail { height: 10px; }`,
   );
   await watchButtons(page);
-  await expect(page.locator('#control')).toHaveCSS(
-    '--astryx-hit-inset-bottom',
-    '6px',
-  );
+  await expectInset(page, '#control', '6px');
   // Only the content box resizes: the scroller, the wrapper and the control
   // keep their size and place.
   await page.evaluate(() => {
     (document.getElementById('tail') as HTMLElement).style.height = '0px';
   });
-  await expect(page.locator('#control')).toHaveCSS(
-    '--astryx-hit-inset-bottom',
-    '0px',
-  );
+  await expectInset(page, '#control', '0px');
   await expect
-    .poll(async () =>
-      page.evaluate(
-        () => (document.getElementById('scroller') as HTMLElement).scrollHeight,
-      ),
-    )
-    .toBe(200);
+    .poll(async () => scrollRatios(page, '#scroller'))
+    .toEqual(['200 / 200']);
 });
 
 test('a fixed or absolute control clamps at a fitting scroller that is its containing block through any trigger', async ({
@@ -407,6 +340,11 @@ test('a fixed or absolute control clamps at a fitting scroller that is its conta
     ['fixed', 'will-change: offset-path'],
     ['fixed', 'will-change: offset-position'],
     ['fixed', 'will-change: opacity, rotate'],
+    ['fixed', 'will-change: -webkit-transform'],
+    ['fixed', 'will-change: -webkit-perspective'],
+    ['fixed', 'will-change: -webkit-filter'],
+    ['fixed', 'will-change: -webkit-transform-style'],
+    ['fixed', 'will-change: TRANSFORM'],
     ['fixed', 'transform-style: preserve-3d'],
     ['fixed', 'content-visibility: auto'],
     ['fixed', 'offset-path: ray(0deg); offset-rotate: 0deg'],
@@ -421,8 +359,7 @@ test('a fixed or absolute control clamps at a fitting scroller that is its conta
           `<div class="scroller" style="${trigger}"><div class="spacer"></div><button id="escape-${index}" class="${position}">Tap</button></div>`,
       )
       .join('')}</div>`,
-    `#grid { display: grid; grid-template-columns: repeat(5, 80px);
-       gap: 8px; }
+    `#grid { display: grid; grid-template-columns: repeat(5, 80px); gap: 8px; }
      .scroller { width: 80px; height: 80px; overflow-y: auto; }
      .scroller .spacer { height: 48px; }
      .scroller button { top: 48px; left: 0; }
@@ -431,17 +368,11 @@ test('a fixed or absolute control clamps at a fitting scroller that is its conta
   );
   await watchButtons(page);
   for (const index of triggers.keys()) {
-    await expect(page.locator(`#escape-${index}`)).toHaveCSS(
-      '--astryx-hit-inset-bottom',
-      '0px',
-    );
+    await expectInset(page, `#escape-${index}`, '0px');
   }
-  const heights = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.scroller')].map(
-      element => `${element.scrollHeight} / ${element.clientHeight}`,
-    ),
+  expect(await scrollRatios(page, '.scroller')).toEqual(
+    triggers.map(() => '80 / 80'),
   );
-  expect(heights).toEqual(triggers.map(() => '80 / 80'));
 });
 
 test('a fixed control keeps its reach past a scroller whose will-change names no containing-block trigger', async ({
@@ -452,18 +383,55 @@ test('a fixed control keeps its reach past a scroller whose will-change names no
     `<div id="scroller"><div class="spacer"></div><button id="control">Tap</button></div>`,
     `#scroller { width: 200px; height: 100px; overflow-y: auto;
        will-change: transform-origin, transform-box, perspective-origin,
-         offset-rotate, contain-intrinsic-size; }
+         offset-rotate, contain-intrinsic-size, -webkit-backdrop-filter; }
      #scroller .spacer { height: 68px; }
      #control { position: fixed; top: 68px; left: 0; }`,
   );
   await watchButtons(page);
-  await expect(page.locator('#control')).toHaveCSS(
-    '--astryx-hit-inset-bottom',
-    '6px',
+  await expectInset(page, '#control', '6px');
+});
+
+test('display: contents and non-replaced inline wrappers follow Chromium containing-block rules', async ({
+  page,
+}) => {
+  const cases: ReadonlyArray<[string, string, boolean, string]> = [
+    ['contents; will-change: transform', 'fixed', true, '6px'],
+    ['contents; filter: blur(0)', 'fixed', true, '6px'],
+    ['contents; position: relative', 'absolute', true, '6px'],
+    ['contents; position: fixed', 'static', false, '0px'],
+    ['inline; transform: translateZ(0)', 'fixed', true, '6px'],
+    ['inline; contain: layout', 'fixed', true, '6px'],
+    ['inline; filter: blur(0)', 'fixed', false, '0px'],
+    ['inline; position: relative', 'absolute', false, '0px'],
+  ];
+  await openPage(
+    page,
+    `<div id="grid">${cases
+      .map(([wrapperStyle, pos, escapes], index) => {
+        const top = Math.floor(index / 4) * 96 + 48;
+        const left = (index % 4) * 96;
+        const btnStyle = escapes
+          ? `position: ${pos}; top: ${top}px; left: ${left}px`
+          : pos === 'static'
+            ? 'position: relative'
+            : `position: ${pos}; top: 0; left: 0`;
+        return `<div class="scroller"><div class="spacer"></div><span style="display: ${wrapperStyle}"><button id="wrap-${index}" style="${btnStyle}">Tap</button></span></div>`;
+      })
+      .join('')}</div>`,
+    `#grid { display: grid; grid-template-columns: repeat(4, 80px); gap: 16px; }
+     .scroller { width: 80px; height: 80px; overflow-y: auto; line-height: 0; }
+     .scroller .spacer { height: 48px; }`,
+  );
+  await watchButtons(page);
+  for (const [index, [, , , expectedInset]] of cases.entries()) {
+    await expectInset(page, `#wrap-${index}`, expectedInset);
+  }
+  expect(await scrollRatios(page, '.scroller')).toEqual(
+    cases.map(() => '80 / 80'),
   );
 });
 
-test('a control in a shadow tree clamps at the fitting scroller around its host or its slot', async ({
+test('a control in an open shadow tree clamps at the fitting scroller around its host or its slot', async ({
   page,
 }) => {
   await openPage(
@@ -490,14 +458,8 @@ test('a control in a shadow tree clamps at the fitting scroller around its host 
       watchHitArea(control, insets => writeHitInsets(control, insets));
     }
   }, HIT_BAND_CSS);
-  await expect(page.locator('#shadowed')).toHaveCSS(
-    '--astryx-hit-inset-bottom',
-    '0px',
-  );
-  await expect(page.locator('#slotted')).toHaveCSS(
-    '--astryx-hit-inset-bottom',
-    '0px',
-  );
+  await expectInset(page, '#shadowed', '0px');
+  await expectInset(page, '#slotted', '0px');
   const heights = await page.evaluate(() =>
     [
       document.getElementById('outer') as HTMLElement,
@@ -524,10 +486,7 @@ test('a control in an open popover keeps its reach past a transformed scroller a
     (document.getElementById('layer') as HTMLElement).showPopover();
   });
   await watchButtons(page);
-  await expect(page.locator('#control')).toHaveCSS(
-    '--astryx-hit-inset-bottom',
-    '6px',
-  );
+  await expectInset(page, '#control', '6px');
 });
 
 test('a resize pass on a list scrolled to its end reads no layout after a write in any frame', async ({
@@ -544,15 +503,11 @@ test('a resize pass on a list scrolled to its end reads no layout after a write 
     (document.getElementById('list') as HTMLElement).scrollTop = 200;
   });
   await watchButtons(page);
-  await expect(page.locator('#last')).toHaveCSS(
-    '--astryx-hit-inset-bottom',
-    '4px',
-  );
+  await expectInset(page, '#last', '4px');
   await page.evaluate(() => {
     const log: string[] = [];
     window.passLog = log;
     const logCalls = (owner: object, name: string, entry: string): void => {
-      // Each wrapped call returns an object or nothing.
       type Call = (...args: unknown[]) => object | undefined;
       const record = owner as Record<string, Call>;
       const original = record[name];
@@ -565,16 +520,15 @@ test('a resize pass on a list scrolled to its end reads no layout after a write 
       for (const name of names) {
         const descriptor = Object.getOwnPropertyDescriptor(owner, name);
         const get = descriptor?.get;
-        if (descriptor == null || get == null) {
-          continue;
+        if (descriptor != null && get != null) {
+          Object.defineProperty(owner, name, {
+            ...descriptor,
+            get(this: unknown): number {
+              log.push('read');
+              return get.call(this) as number;
+            },
+          });
         }
-        Object.defineProperty(owner, name, {
-          ...descriptor,
-          get(this: unknown): number {
-            log.push('read');
-            return get.call(this) as number;
-          },
-        });
       }
     };
     logCalls(Element.prototype, 'getBoundingClientRect', 'read');
@@ -594,13 +548,8 @@ test('a resize pass on a list scrolled to its end reads no layout after a write 
     const requestFrame = window.requestAnimationFrame.bind(window);
     window.passFrames = async count =>
       new Promise(resolve => {
-        const step = (left: number): void => {
-          if (left === 0) {
-            resolve();
-          } else {
-            requestFrame(() => step(left - 1));
-          }
-        };
+        const step = (left: number): void =>
+          left === 0 ? resolve() : void requestFrame(() => step(left - 1));
         step(count);
       });
     window.requestAnimationFrame = callback =>
@@ -628,10 +577,7 @@ test('a resize pass on a list scrolled to its end reads no layout after a write 
   for (const frame of writing) {
     expect(frame.slice(frame.indexOf('write'))).not.toContain('read');
   }
-  await expect(page.locator('#last')).toHaveCSS(
-    '--astryx-hit-inset-bottom',
-    '4px',
-  );
+  await expectInset(page, '#last', '4px');
   const list = await page.evaluate(() => {
     const element = document.getElementById('list') as HTMLElement;
     return {scrollHeight: element.scrollHeight, scrollTop: element.scrollTop};

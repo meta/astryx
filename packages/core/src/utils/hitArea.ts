@@ -896,20 +896,51 @@ function isActiveCssValue(value: string | null | undefined): boolean {
   return value != null && value !== '' && value !== 'none';
 }
 
-const FIXED_CONTAINING_BLOCK_WILL_CHANGE: ReadonlySet<string> = new Set([
+const NO_CONTAINING_BLOCK_DISPLAY: ReadonlySet<string> = new Set([
+  'contents',
+  'none',
+  'table-column',
+  'table-column-group',
+]);
+
+const NON_TRANSFORMABLE_DISPLAY: ReadonlySet<string> = new Set([
+  'inline',
+  'ruby',
+  'ruby-text',
+]);
+
+const NO_CONTAIN_DISPLAY: ReadonlySet<string> = new Set([
+  'inline',
+  'ruby',
+  'ruby-text',
+  'table-row',
+  'table-row-group',
+  'table-header-group',
+  'table-footer-group',
+]);
+
+const FILTER_WILL_CHANGE: ReadonlySet<string> = new Set([
+  'filter',
+  'backdrop-filter',
+  '-webkit-filter',
+]);
+
+const TRANSFORM_WILL_CHANGE: ReadonlySet<string> = new Set([
   'transform',
   'translate',
   'scale',
   'rotate',
   'perspective',
   'transform-style',
-  'filter',
-  'backdrop-filter',
-  'contain',
   'offset',
   'offset-path',
   'offset-position',
+  '-webkit-transform',
+  '-webkit-perspective',
+  '-webkit-transform-style',
 ]);
+
+const CONTAIN_WILL_CHANGE: ReadonlySet<string> = new Set(['contain']);
 
 function willChanges(
   style: CSSStyleDeclaration,
@@ -917,45 +948,53 @@ function willChanges(
 ): boolean {
   return (style.willChange || '')
     .split(',')
-    .some(name => names.has(name.trim()));
+    .some(name => names.has(name.trim().toLowerCase()));
 }
 
 function isFixedContainingBlock(style: CSSStyleDeclaration): boolean {
+  if (NO_CONTAINING_BLOCK_DISPLAY.has(style.display)) {
+    return false;
+  }
   const backdropFilter = (
     style as CSSStyleDeclaration & {backdropFilter?: string}
   ).backdropFilter;
   if (
-    isActiveCssValue(style.transform) ||
-    isActiveCssValue(style.translate) ||
-    isActiveCssValue(style.scale) ||
-    isActiveCssValue(style.rotate) ||
     isActiveCssValue(style.filter) ||
     isActiveCssValue(backdropFilter) ||
-    isActiveCssValue(style.perspective) ||
-    style.transformStyle === 'preserve-3d' ||
-    isActiveCssValue(style.getPropertyValue('offset-path'))
+    willChanges(style, FILTER_WILL_CHANGE)
   ) {
     return true;
   }
-  const offsetPosition = style.getPropertyValue('offset-position');
-  if (
-    offsetPosition !== '' &&
-    offsetPosition !== 'normal' &&
-    offsetPosition !== 'auto'
-  ) {
-    return true;
+  if (!NON_TRANSFORMABLE_DISPLAY.has(style.display)) {
+    const offsetPosition = style.getPropertyValue('offset-position');
+    if (
+      isActiveCssValue(style.transform) ||
+      isActiveCssValue(style.translate) ||
+      isActiveCssValue(style.scale) ||
+      isActiveCssValue(style.rotate) ||
+      isActiveCssValue(style.perspective) ||
+      style.transformStyle === 'preserve-3d' ||
+      isActiveCssValue(style.getPropertyValue('offset-path')) ||
+      (offsetPosition !== '' &&
+        offsetPosition !== 'normal' &&
+        offsetPosition !== 'auto') ||
+      willChanges(style, TRANSFORM_WILL_CHANGE)
+    ) {
+      return true;
+    }
   }
-  if (
-    isActiveCssValue(style.contain) &&
-    /\b(paint|layout|strict|content)\b/.test(style.contain)
-  ) {
-    return true;
+  if (!NO_CONTAIN_DISPLAY.has(style.display)) {
+    const contentVisibility = style.getPropertyValue('content-visibility');
+    if (
+      (isActiveCssValue(style.contain) &&
+        /\b(paint|layout|strict|content)\b/.test(style.contain)) ||
+      (contentVisibility !== '' && contentVisibility !== 'visible') ||
+      willChanges(style, CONTAIN_WILL_CHANGE)
+    ) {
+      return true;
+    }
   }
-  const contentVisibility = style.getPropertyValue('content-visibility');
-  if (contentVisibility !== '' && contentVisibility !== 'visible') {
-    return true;
-  }
-  return willChanges(style, FIXED_CONTAINING_BLOCK_WILL_CHANGE);
+  return false;
 }
 
 const POSITION_WILL_CHANGE: ReadonlySet<string> = new Set(['position']);
@@ -975,6 +1014,9 @@ function isInTopLayer(node: Element): boolean {
 }
 
 function isAbsoluteContainingBlock(style: CSSStyleDeclaration): boolean {
+  if (NO_CONTAINING_BLOCK_DISPLAY.has(style.display)) {
+    return false;
+  }
   return (
     (style.position !== '' && style.position !== 'static') ||
     willChanges(style, POSITION_WILL_CHANGE) ||
@@ -1195,6 +1237,9 @@ function clampToScrollContainers(
     node = isInTopLayer(node) ? null : flatParentElement(node)
   ) {
     const style = getStyle(cache, node);
+    if (NO_CONTAINING_BLOCK_DISPLAY.has(style.display)) {
+      continue;
+    }
     if (escaping === 'fixed') {
       if (isFixedContainingBlock(style)) {
         escaping = 'none';
