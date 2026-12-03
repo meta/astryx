@@ -101,8 +101,7 @@ const styles = stylex.create({
     // (spec:AST-108 FR4).
     animationDuration: `var(--_astryx-pre-tempo-duration-medium-max, ${durationVars['--duration-medium-max']})`,
     animationIterationCount: 'infinite',
-    // Reduced motion removes the pulse. The static block still shows that
-    // content is loading.
+    // The static block still shows that content is loading.
     animationName: {
       default: skeletonFade,
       '@media (prefers-reduced-motion: reduce)': 'none',
