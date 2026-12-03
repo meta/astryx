@@ -319,7 +319,10 @@ export const docs = {
     label="Open annotation from Mira"
     participants={[{id: 'mira', name: 'Mira Patel'}]}
     xstyle={positions.marker}
-    onClick={openAnnotation}
+    isSelected={openAnnotationId === 'mira-1'}
+    onSelectedChange={isSelected =>
+      setOpenAnnotationId(isSelected ? 'mira-1' : null)
+    }
   />
 </div>`,
     },
