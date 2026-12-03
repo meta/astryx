@@ -86,11 +86,11 @@ Consumer migration instructions belong in consumer docs and release notes.
   an internal tooltip that adds no description (AR2).
 - The internal hook that shows a component's cut text in an undescribed
   tooltip on keyboard focus (`useCutTextOnKeyboardFocus` in
-  `Text/cutTextOnKeyboardFocus.tsx`; its measurement runs in that eager hook
-  at keyboard focus, and only the tooltip surface loads, at the first
-  keyboard focus of cut text; implementation gap: the measurement lives in
-  `Text/cutText.tsx` with the tooltip, and the code loads that module after
-  the first paint), which `component:Button` FR18 and
+  `Text/cutTextOnKeyboardFocus.tsx`, whose first-load part is its focus
+  handlers; its measurement and tooltip load together in `Text/cutText.tsx`
+  at the first keyboard focus of the anchor, which then measures and shows
+  the tooltip only when the text is cut; implementation gap: the code loads
+  that module after the first paint), which `component:Button` FR18 and
   `component:TableHeaderCell` FR2 use. It is not part of the package's public
   exports.
 - The clamp it provides to its content. A Link inside a clamped Text lays out

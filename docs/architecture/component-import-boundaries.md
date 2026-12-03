@@ -115,11 +115,14 @@ one pending load per module, caches a success, and resets after a failure.
   shared truncation tooltip path: the truncation tooltip of Text and Heading, and the cut-text
   tooltip of Button and TableHeaderCell. In Lab, the same path serves
   LineClamp through Core's internal line-clamp entry. The path loads at the
-  first hover, completed tap or focus of truncated text, or at the first
-  keyboard focus of cut text, and no load of it waits for the first paint
-  (INV2, DEC-6). Its measurements stay in eager code: the truncation
-  measure (`Text/useTruncation`) and the cut-text measure, which runs at
-  keyboard focus. Only the tooltip surface loads. In Lab: MediaPlayer's
+  first hover, completed tap or focus of truncated text, or, for cut text,
+  at the first keyboard focus of its anchor, and no load of it waits for the
+  first paint (INV2, DEC-6). For truncated text, the truncation measure
+  (`Text/useTruncation`) stays in eager code and only the Tooltip loads. For
+  cut text, the first keyboard focus loads one module, the cut-text measure
+  and its tooltip together (`Text/cutText.tsx`); it then measures and shows
+  the tooltip only when the text is cut, so a page with a Button carries no
+  cut-text measure in its first load. In Lab: MediaPlayer's
   marker popover.
   Tooltip and hover-card code outside this list loads statically, including
   the `tooltip` of Button and Link. A public import reaches one of these
@@ -344,8 +347,8 @@ an allowlist row does.
   INV1's list: PowerSearch's value-only matches and Toast's fallback root.
 - INV2 gap: the truncation tooltip loads the Tooltip module once text is
   truncated, before any interaction, and after the first paint for text
-  that measures on interest. The cut-text module, which also holds the
-  cut-text measure, loads after the first paint.
+  that measures on interest. The cut-text module loads after the first
+  paint.
 - INV2 gap: Timestamp's details card and ProgressBar's mark tooltips render
   a `React.lazy` component with no intent gate, so their import starts at
   render, server render and hydration included.
@@ -538,10 +541,12 @@ deferred loads outside the existing layers.
 > PT (Cindy), on when Text's truncation tooltip loads
 
 Text's shared truncation tooltip path, Lab's LineClamp included, loads at
-the first hover, completed tap or focus of truncated text, or at the first
-keyboard focus of cut text, and no load of it waits for the first paint
-(INV1, INV2). Its measurements stay in eager code and only the tooltip
-surface loads. A completed tap is the one the shared touch tap recognizer (`useTapRecognizer` in `Layer/gestureCounter`) reports (INV8).
+the first hover, completed tap or focus of truncated text, or, for cut
+text, at the first keyboard focus of its anchor, and no load of it waits
+for the first paint (INV1, INV2). Truncated text measures in eager code and
+loads only the Tooltip. Cut text loads its measure and tooltip together at
+that first keyboard focus, then measures, so its measure adds nothing to a
+page's first load. A completed tap is the one the shared touch tap recognizer (`useTapRecognizer` in `Layer/gestureCounter`) reports (INV8).
 
 ## Open questions
 

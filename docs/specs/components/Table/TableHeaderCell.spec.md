@@ -135,14 +135,14 @@ Consumer migration instructions belong in consumer docs and release notes.
 - **PR1 — Few resources.** TableHeaderCell reads the Table's appearance. Its
   only state is FR2's cut-heading tooltip: the heading it measured on
   keyboard focus. It measures nothing and mounts no tooltip at rest. Under
-  `truncate`, the heading is measured in eager code at keyboard focus, and
-  only the tooltip surface loads, at the first keyboard focus of the cut
-  heading; no load waits for the first paint
+  `truncate`, the first keyboard focus inside the cell loads the cut-text
+  module, its measure and tooltip together, which then measures the heading
+  and shows the tooltip only when the heading is cut; no load waits for the
+  first paint
   (`architecture:component-import-boundaries` INV1, INV2, DEC-6), and a
   wrapping header loads nothing. Implementation gap:
-  the cut-text measurement lives in `Text/cutText.tsx` with the Tooltip,
-  and `Text/cutTextOnKeyboardFocus.tsx` loads that module after the first
-  paint.
+  `Text/cutTextOnKeyboardFocus.tsx` loads the cut-text module after
+  the first paint.
 
 ## Accessibility contract
 
