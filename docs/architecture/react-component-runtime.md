@@ -336,8 +336,8 @@ those contracts, and one user-facing rule that no component owns: how a
   `createAnimator`'s options do not have it, and no public entry exports it.
   Components import
   them statically, and the bundler
-  keeps one copy per page however many components use them. A surface
-  revealed by interaction that a component loads with `import()` under
+  keeps one copy per page however many components use them. A listed
+  surface that a component loads with `import()` under
   `architecture:component-import-boundaries` INV1 imports these modules
   statically too; the bundler still keeps one copy per page. That `import()`
   targets the surface module, never one of these modules, and it is not a

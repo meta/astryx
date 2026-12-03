@@ -87,7 +87,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 - The internal hook that shows a component's cut text in an undescribed
   tooltip on keyboard focus (`useCutTextOnKeyboardFocus` in
   `Text/cutTextOnKeyboardFocus.tsx`, with its measurement in
-  `Text/cutText.tsx`, loaded after first paint), which `component:Button` FR18 and
+  `Text/cutText.tsx`, loaded at the first keyboard focus), which `component:Button` FR18 and
   `component:TableHeaderCell` FR2 use. It is not part of the package's public
   exports.
 - The clamp it provides to its content. A Link inside a clamped Text lays out
@@ -157,8 +157,9 @@ Consumer migration instructions belong in consumer docs and release notes.
   `maxLines` is positive and the tooltip is enabled; re-measuring follows size
   and content changes without a per-element observer, and text that measures
   on interest (a Table's default cells, `component:Table` FR2) measures at each
-  hover, completed tap or focus; the Tooltip module loads after the page's
-  first paint as `architecture:component-import-boundaries` DEC-4 decides, and
+  hover, completed tap or focus; for such text the Tooltip module loads at the
+  first hover, completed tap or focus, never after the page's first paint
+  (`architecture:component-import-boundaries` INV1, INV2, DEC-6), and
   the Tooltip itself mounts only on the first hover, completed tap or focus, so
   until that first interaction a page of clamped text mounts no closed tooltip
   layers.
