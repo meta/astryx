@@ -29,36 +29,47 @@ system_specs: [spec:AST-002/DEC-1, spec:AST-002/DEC-2, spec:AST-017/DEC-1]
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                                                                                           |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | Canonicalize the existing mode as `edge?: 'padded' \| 'bleed'` (default `'padded'`) from the shared `edge` vocabulary; deprecate `isFullBleed` as an alias of `edge="bleed"` and remove it in the next minor release.                                                              |
-| Behavior                | Move first and last visible tab content toward the host content line, reaching it when the host inset is at least the edge-tab padding, while preserving tab interaction padding, focus-ring room, overflow controls, selection-indicator geometry, and the optional divider rail. |
-| End-user impact         | Edge tabs lose unnecessary extra inset where host geometry permits and remain fully interactive without clipped focus, selection, overflow, or divider treatment.                                                                                                                  |
-| Builder impact          | Existing `isFullBleed` callsites keep working during the deprecation window and migrate mechanically to `edge="bleed"`.                                                                                                                                                            |
-| Compatibility/readiness | Current behavior is shipped; the canonical alias is additive, while removing the released legacy prop is a separately implemented breaking change in the next minor release.                                                                                                       |
-| Review checks           | Reject a behavior change disguised as a rename, directional values without overflow/indicator proof, or early removal of the legacy prop.                                                                                                                                          |
-| Governing rules         | `architecture:container-padding/INV9–INV11`; `spec:AST-002/DEC-1–DEC-2`; `spec:AST-017/DEC-1`.                                                                                                                                                                                     |
+| Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | `edge?: 'padded' \| 'outset' \| 'bleed'` (default `'padded'`) from the shared `edge` vocabulary; `isFullBleed` is a deprecated alias of `edge="bleed"` and is removed in the next minor release.                                                                                                                                                                                                                                                                                                                                                    |
+| Behavior                | `padded` applies no edge compensation. Under `outset`, the TabList box, its divider, and the edge tabs' paint reach past the content line by the smaller of the tab's own inline inset and the host's inline padding, and the edge labels stay on the content line. Under `bleed`, they reach the host's padding edge. No edge value moves paint past the host's padding edge. Both preserve tab interaction padding, focus-ring room, overflow controls, selection-indicator geometry, and the optional divider rail, and use List's edge amounts. |
+| End-user impact         | A tab bar lines up with the heading above it and the content below it, and its edge tabs remain fully interactive without clipped focus, selection, overflow, or divider treatment.                                                                                                                                                                                                                                                                                                                                                                 |
+| Builder impact          | One `edge` value replaces hand-written edge alignment. Existing `isFullBleed` callsites keep working during the deprecation window and migrate mechanically to `edge="bleed"`.                                                                                                                                                                                                                                                                                                                                                                      |
+| Compatibility/readiness | `edge` is additive and the omitted default is unchanged; removing the released legacy prop is a separately implemented breaking change in the next minor release (DEP-0019, CLN-0031).                                                                                                                                                                                                                                                                                                                                                              |
+| Review checks           | Reject a behavior change disguised as a rename, an `outset` amount taken from a spacing token instead of the tab's own inset, paint past the host's padding edge, `flush` or per-edge values without overflow/indicator proof, or early removal of the legacy prop.                                                                                                                                                                                                                                                                                 |
+| Governing rules         | `architecture:container-padding/DEC-1`, `INV9–INV11`, `INV13`; `spec:AST-002/DEC-1–DEC-2`; `spec:AST-017/DEC-1`, `FR28`.                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 This table is a review projection; the body below is authoritative.
 
 ## Intent
 
-TabList's current opt-in is the shared `bleed` edge treatment: it consumes the
-full inherited host inset, moves visible edge-tab content toward the surrounding content line,
-and retains Tab-owned interaction padding plus TabList-owned divider, overflow,
-and indicator geometry. Content reaches the host line only when that inset is at
-least the edge tab's own padding. The public `isFullBleed` name is misleading
-because the strip keeps a content line: it restores uncovered content inset
-after the outer box expands, which `architecture:container-padding` names `bleed`.
+TabList's edge treatments come from the shared `edge` vocabulary, whose
+amounts `architecture:container-padding/DEC-1` defines, with the same math as
+List (`component:List/FR4–FR5`). `padded` applies no compensation. `outset`
+moves the TabList box, its divider, and the edge tabs' paint past the content
+line by the tab inset TabList owns (FR8), never past the host's padding edge, so
+the edge labels stay on the content line. `bleed` consumes the full inherited host
+inset, read from the container's published padding, moves visible edge-tab
+content toward the surrounding content line, and retains Tab-owned interaction
+padding plus TabList-owned divider, overflow, and indicator geometry. In both,
+content reaches the host line only when that inset is at least the edge tab's
+own inset. The released `isFullBleed` name is misleading because
+the strip keeps a content line: it restores uncovered content inset after the
+outer box expands, which `architecture:container-padding` names `bleed`.
 
 ## Compatibility and migration
 
 - Released default preserved: `yes`; omission keeps current TabList geometry.
-- Compatibility class: the canonical alias is additive while the released
-  `isFullBleed` prop remains; removing that prop is a breaking change in the next
-  minor release under `spec:AST-017/DEC-1`.
+- Visual default: a theme that sets `paddingInline` on `tab` or `tab-menu` also
+  insets each selected indicator by that padding (FR8), a nonbreaking
+  visual-default change under `spec:AST-017/FR3`. A theme sets `insetInline` on
+  `tab-indicator` to choose another inset.
+- Compatibility class: `edge` is additive while the released `isFullBleed` prop
+  remains; removing that prop is a breaking change in the next minor release
+  under `spec:AST-017/DEC-1`.
 - Controlled/uncontrolled behavior: active-value control is unchanged.
-- Migration decision: `component:TabList/DEC-1`.
+- Migration decision: `component:TabList/DEC-1` and `component:TabList/DEC-4`
+  (DEP-0019); `outset` needs no migration (`component:TabList/DEC-3`).
 
 During the compatibility window:
 
@@ -68,99 +79,153 @@ During the compatibility window:
 - if both props are supplied, explicit `edge` is canonical and the legacy
   boolean cannot override it.
 
-The removal release MUST include a `[breaking]` Changeset for
-`@astryxdesign/core`, consumer release notes, and an `astryx upgrade` codemod that rewrites
-`isFullBleed` to `edge="bleed"`.
+The deprecating release ships an `astryx upgrade` codemod that rewrites
+`isFullBleed` to `edge="bleed"` (`spec:AST-017/FR28`). The removal release MUST
+include a `[breaking]` Changeset for `@astryxdesign/core` and consumer release
+notes.
+
+### DEP-0019 — Deprecate `isFullBleed` on TabList
+
+| Field            | Value                                                                                                                                                                                                                                                                                                                                                                                         |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id               | `DEP-0019`                                                                                                                                                                                                                                                                                                                                                                                    |
+| cleanup          | `CLN-0031`                                                                                                                                                                                                                                                                                                                                                                                    |
+| package          | `@astryxdesign/core`                                                                                                                                                                                                                                                                                                                                                                          |
+| surface          | The `isFullBleed` prop on `TabList`                                                                                                                                                                                                                                                                                                                                                           |
+| old contract     | `isFullBleed={true}` selects the `bleed` geometry of FR1–FR2; omitted or `false` selects `padded`                                                                                                                                                                                                                                                                                             |
+| replacement      | `edge="bleed"` (FR3)                                                                                                                                                                                                                                                                                                                                                                          |
+| direct authority | `component:TabList/DEC-4`. Owner: `cixzhang`                                                                                                                                                                                                                                                                                                                                                  |
+| warning          | Static `@deprecated` metadata on the prop names `edge="bleed"` and `astryx upgrade`; consumer docs and the release notes name `DEP-0019`. No production runtime warning (`spec:AST-017` FR29, FR29a). When `edge` and `isFullBleed` are both given, `edge` wins (FR4), and a development-only diagnostic names the ignored prop (`spec:AST-017` FR29's coexistence case)                      |
+| migration        | Mechanical: `isFullBleed` and `isFullBleed={true}` become `edge="bleed"`; `isFullBleed={false}` is removed; `isFullBleed` beside a fixed-string `edge` is removed                                                                                                                                                                                                                             |
+| codemod          | An `astryx upgrade` codemod, available in the release that deprecates the prop (`spec:AST-017` FR28). It rewrites the static cases above and keeps `isFullBleed`, marked for the caller, where it cannot prove the result: a computed `edge`, a dynamic `isFullBleed` value, or a `TabList` that also spreads props. It leaves `ScrollableArea`'s and `Divider`'s own `isFullBleed` unchanged |
+| downstream       | In the deprecating release, Core's docs, stories, templates, and examples teach only `edge` (`spec:AST-017` FR29b)                                                                                                                                                                                                                                                                            |
+| transition       | no prior transition                                                                                                                                                                                                                                                                                                                                                                           |
+| state            | `proposed`                                                                                                                                                                                                                                                                                                                                                                                    |
+| target plan      | `CLN-0031` in 0.8.0, the next minor release                                                                                                                                                                                                                                                                                                                                                   |
+
+### CLN-0031 — Remove `isFullBleed` from TabList
+
+| Field       | Value                                                                                                     |
+| ----------- | --------------------------------------------------------------------------------------------------------- |
+| id          | `CLN-0031`                                                                                                |
+| lifecycle   | `DEP-0019`                                                                                                |
+| delta       | `TabList` no longer accepts `isFullBleed`; `edge="bleed"` is the only spelling of FR1–FR2's geometry      |
+| replacement | `edge="bleed"` (FR3)                                                                                      |
+| codemod     | 0.8.0's `astryx upgrade` runs DEP-0019's rewrite over any remaining site and reports what it cannot prove |
+| rollback    | Restore the prop from the final-patch baseline                                                            |
+| state       | `pending` — lands in 0.8.0, a declared minor, with its `[breaking]` Changeset                             |
 
 ## Ownership boundary
 
 **Owns**
 
-- The TabList-wide `bleed` edge treatment and its compatibility alias.
+- The TabList-wide `padded`, `outset`, and `bleed` edge treatments and the
+  compatibility alias.
 - The relationship between the outer TabList box, inner strip padding, edge tabs,
   focus-ring room, overflow controls, and selection indicator.
-- Which logical edges are supported by the public mode.
+- The inset each Tab and TabMenu trigger keeps and corrects by at the strip's
+  edges.
+- Which logical edges are supported by the public modes.
 
 **Does not own / non-goals**
 
 - Host padding publication, nesting, or overlay resets — owned by
   `architecture:container-padding`.
 - Button or List edge projections.
-- The `flush` or `outset` values, or per-edge application, without separate
-  proof and owner approval.
+- The `flush` value, or per-edge application, without separate proof and owner
+  approval.
+- A toolbar's alignment of its own edge items, which `outset` defers to (FR9).
 - A change to navigation/tab semantics, selection state, keyboard behavior, or
   overflow ownership.
 
 ## Public concepts
 
-| Concept        | Closed values or states    | Meaning                                                                                                                                                                                           | Availability by variant/orientation/state                          | Default            | Owner               | Stability                       | Invalid-value behavior                       |
-| -------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------ | ------------------- | ------------------------------- | -------------------------------------------- |
-| Edge treatment | omitted, `padded`, `bleed` | `bleed`: consume both inherited inline host insets and move edge-tab content toward the host lines while retaining local interaction and strip-owned geometry; `padded`: current default geometry | Navigation and tabs patterns across current layout/overflow states | omitted (`padded`) | `component:TabList` | accepted; canonical API pending | Other values are rejected by the public type |
-| Legacy alias   | omitted, `false`, `true`   | Compatibility spelling for `padded` or `bleed`                                                                                                                                                    | Until the next minor release                                       | omitted/`false`    | `component:TabList` | deprecated                      | `true` maps to `bleed`; explicit `edge` wins |
+| Concept        | Closed values or states              | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                             | Availability by variant/orientation/state                                                              | Default            | Owner               | Stability  | Invalid-value behavior                       |
+| -------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------ | ------------------- | ---------- | -------------------------------------------- |
+| Edge treatment | omitted, `padded`, `outset`, `bleed` | `bleed`: consume both inherited inline host insets and move edge-tab content toward the host lines while retaining local interaction and strip-owned geometry; `outset`: the TabList box, its divider, and the edge tabs' paint reach past the content line by the smaller of the tab's own inline inset and the host inset, and the edge labels stay on the content line; `padded`: current default geometry, with no compensation | Navigation and tabs patterns across current layout/overflow states; `outset` equals `padded` under FR9 | omitted (`padded`) | `component:TabList` | accepted   | Other values are rejected by the public type |
+| Legacy alias   | omitted, `false`, `true`             | Compatibility spelling for `padded` or `bleed`                                                                                                                                                                                                                                                                                                                                                                                      | Until the next minor release (DEP-0019)                                                                | omitted/`false`    | `component:TabList` | deprecated | `true` maps to `bleed`; explicit `edge` wins |
 
 ## Behavioral and layout contract
 
-| ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                          | Basis                                                             | Status                                                   |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------- |
-| FR1 | The current opt-in MUST remain the `bleed` treatment: the outer TabList box consumes the full inherited inline host inset and any `hasDivider` rail spans that expanded width; the inner strip restores `max(host inset - edge-tab padding, 0)` at each logical edge. Visible edge-tab content reaches the host line only when the host inset is at least the tab padding; otherwise it moves toward that line without crossing the host boundary. | Current source and `component:TabList/DEC-1`                      | Shipped behavior                                         |
-| FR2 | Compensation MUST preserve Tab interaction padding, focus-ring room, overflow detection and controls, scroll access, selection-indicator geometry, and the optional divider rail's expanded inline span.                                                                                                                                                                                                                                           | Current source plus owner direction                               | Shipped behavior; expanded evidence required with rename |
-| FR3 | `edge?: 'padded' \| 'bleed'` MUST become the canonical API, with `bleed` selecting FR1–FR2 geometry and `padded` the omitted default, without changing either.                                                                                                                                                                                                                                                                                     | `architecture:container-padding/INV10`; `component:TabList/DEC-1` | Accepted contract; implementation pending                |
-| FR4 | During the deprecation window, omitted `edge` plus `isFullBleed={true}` MUST produce the canonical `bleed` behavior. Explicit `edge` MUST remain authoritative when both props are supplied.                                                                                                                                                                                                                                                       | Compatibility decision                                            | Accepted contract; implementation pending                |
-| FR5 | `isFullBleed` MUST be removed in the next minor release only after maintained docs/examples use `edge`, both paths have compatibility evidence, and the removal includes a `[breaking]` Changeset plus an `astryx upgrade` codemod for mechanical consumer migration.                                                                                                                                                                              | `component:TabList/DEC-1`; `spec:AST-017/DEC-1`                   | Accepted contract; implementation pending                |
-| FR6 | `flush`, `outset`, and per-edge application MUST remain rejected until overflow, clipping, scroll-control, focus-ring, indicator, direction, and theme-padding evidence receives owner approval.                                                                                                                                                                                                                                                   | Shared edge vocabulary and TabList boundary                       | Accepted boundary                                        |
+| ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Basis                                                                                        | Status            |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------- |
+| FR1 | The current opt-in MUST remain the `bleed` treatment: the outer TabList box consumes the full inherited inline host inset, read from the container's published padding, and any `hasDivider` rail spans that expanded width; the inner strip restores `max(host inset - edge-tab padding, 0)` at each logical edge. Visible edge-tab content reaches the host line only when the host inset is at least the tab padding; otherwise it moves toward that line without crossing the host boundary. This is List's `bleed` (`component:List/FR5`).                                                                                                                                                                                                                                                      | Current source; `architecture:container-padding/DEC-1`; `component:TabList/DEC-1`            | Shipped behavior  |
+| FR2 | Compensation MUST preserve Tab interaction padding, focus-ring room, overflow detection and controls, scroll access, selection-indicator geometry, and the optional divider rail's expanded inline span.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Current source plus owner direction                                                          | Shipped behavior  |
+| FR3 | `edge?: 'padded' \| 'outset' \| 'bleed'` MUST be the canonical API, with `bleed` selecting FR1–FR2 geometry, `outset` selecting FR7 geometry, and `padded` the omitted default, without changing any of them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | `architecture:container-padding/INV10`; `component:TabList/DEC-1`; `component:TabList/DEC-3` | Accepted contract |
+| FR4 | During the deprecation window, omitted `edge` plus `isFullBleed={true}` MUST produce the canonical `bleed` behavior. Explicit `edge` MUST remain authoritative when both props are supplied.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Compatibility decision; `component:TabList/DEC-4`                                            | Accepted contract |
+| FR5 | `isFullBleed` MUST be removed in the next minor release only after maintained docs/examples use `edge`, both paths have compatibility evidence, and the removal includes a `[breaking]` Changeset. The `astryx upgrade` codemod that rewrites existing usage ships with the deprecation (DEP-0019, CLN-0031).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | `component:TabList/DEC-1`; `component:TabList/DEC-4`; `spec:AST-017/DEC-1`, `FR28`           | Accepted contract |
+| FR6 | `flush` and per-edge application MUST remain rejected until overflow, clipping, scroll-control, focus-ring, indicator, direction, and theme-padding evidence receives owner approval.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Shared edge vocabulary and TabList boundary                                                  | Accepted boundary |
+| FR7 | Under `edge="outset"` the TabList box, its divider and the edge tabs' paint MUST reach past the content line by the smaller of the tab's own inline inset and the host's inline padding; the edge labels stay on the content line. Under `edge="bleed"` they reach the host's padding edge (the full host inline padding, via the container var). No edge value moves paint past the host's padding edge. When the host's inline padding is smaller than the tab's inset, each edge label sits that difference inside the content line. These are List's amounts (`component:List/FR4–FR5`). The inner strip, a scroll viewport TabList owns, may reach the host's padding edge and no further (`architecture:container-padding/INV13`); scroll fades and scroll controls cap the strip's own edges. | `architecture:container-padding/DEC-1`, `INV13`; `component:TabList/DEC-3`                   | Accepted contract |
+| FR8 | TabList MUST set `--_tab-inset-inline-start` and `--_tab-inset-inline-end`, its tabs' internal-only inline inset, on its root from the default tab padding. Each Tab and TabMenu trigger derives its inline padding, its selection indicator's inline inset, and its edge correction from them, and FR1 and FR7 place an edge label, its indicator, the TabList box, and its divider by them. The theme compiler expands a theme's `paddingInline` on `tab` or `tab-menu` into those variables, so no separate theme-authoring name exists. The edge correction reads them, never a spacing token.                                                                                                                                                                                                   | `architecture:container-padding/INV9`, `INV14`, `DEC-1`, `DEC-2`; `component:TabList/DEC-5`  | Accepted contract |
+| FR9 | `outset` geometry MUST equal `padded` geometry when the host publishes no inline inset, when `layout` is `fill`, and inside a toolbar, which aligns its own edge items. A nested TabList MUST NOT read an enclosing TabList's host inset.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `architecture:container-padding/INV11`; `component:TabList/DEC-3`                            | Accepted contract |
 
 ### Allowed variation
 
 - Layout, size, role, selected value, labels, tab content, and overflow mode may
-  vary while the same `bleed` meaning is preserved.
+  vary while each edge treatment keeps its meaning.
 - The implementation may retain the current outer-box/inner-strip technique or
-  replace it with equivalent geometry that satisfies FR1–FR2.
+  replace it with equivalent geometry that satisfies FR1–FR2 and FR7–FR9.
 - A host may be painted or bounded only where TabList's component-specific
   evidence proves the outer box, clipping, focus, and indicator behavior safe.
 
 ### Representative states
 
-| State             | Required invariant                                                                                                       | Allowed variation                                                                               |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| Default/omitted   | Current TabList box, strip, and tab geometry are unchanged.                                                              | Any current layout, role, or overflow mode.                                                     |
-| Canonical `bleed` | Outer box consumes each host inset; edge content reaches the host line only when that inset is at least the tab padding. | Host inset smaller than, equal to, or larger than edge-tab padding; asymmetric insets; LTR/RTL. |
-| Divider           | `hasDivider` rail spans the expanded outer inline width.                                                                 | Fitting or overflowing strips.                                                                  |
-| Legacy alias      | `isFullBleed={true}` matches canonical `bleed` geometry during the compatibility window.                                 | The canonical prop may also be present.                                                         |
-| Overflowing strip | Scroll access, edge fades, controls, and selected-tab reveal remain correct.                                             | Start/end overflow independently.                                                               |
-| Focused edge tab  | The focus ring remains visible and local to the tab.                                                                     | Keyboard or pointer focus.                                                                      |
+| State                             | Required invariant                                                                                                                                                                                               | Allowed variation                                                                               |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Default/omitted                   | Current TabList box, strip, and tab geometry are unchanged.                                                                                                                                                      | Any current layout, role, or overflow mode.                                                     |
+| Canonical `bleed`                 | Outer box consumes each host inset; edge content reaches the host line only when that inset is at least the tab padding.                                                                                         | Host inset smaller than, equal to, or larger than edge-tab padding; asymmetric insets; LTR/RTL. |
+| Canonical `outset`                | The TabList box, its rail, and edge-tab paint reach past the content line by the smaller of the tab inset and the host inset; edge content reaches the host line only when that inset is at least the tab inset. | Host inset smaller than, equal to, or larger than edge-tab inset; asymmetric insets; LTR/RTL.   |
+| Host inset smaller than tab inset | Under `outset` and `bleed`, edge-tab paint stops at the host's padding edge and the label keeps the remaining tab inset.                                                                                         | Either logical edge independently.                                                              |
+| `outset` without a move           | Geometry equals `padded`.                                                                                                                                                                                        | No published host inset; `layout="fill"`; a toolbar ancestor.                                   |
+| `outset` beside other content     | The TabList box and the edge tabs' paint reach past the first and last label by the smaller of the tab inset and the host inset.                                                                                 | A TabList that shares a row with other content, with at least that much space on each side.     |
+| Theme tab inset                   | Edge content and each selected indicator follow the tab's own inset.                                                                                                                                             | Any theme `paddingInline` on `tab` or `tab-menu`.                                               |
+| Divider                           | Under `bleed`, the `hasDivider` rail spans the expanded outer inline width; under `outset`, it spans the TabList box, which reaches past the content line by the smaller of the tab inset and the host inset.    | Fitting or overflowing strips.                                                                  |
+| Legacy alias                      | `isFullBleed={true}` matches canonical `bleed` geometry during the compatibility window.                                                                                                                         | The canonical prop may also be present.                                                         |
+| Overflowing strip                 | Scroll access, edge fades, controls, and selected-tab reveal remain correct.                                                                                                                                     | Start/end overflow independently.                                                               |
+| Focused edge tab                  | The focus ring remains visible and local to the tab.                                                                                                                                                             | Keyboard or pointer focus.                                                                      |
 
 ### Transformation and precedence order
 
 - **ORD1 — Public input.** Resolve explicit `edge`; otherwise map
   `isFullBleed={true}` to `bleed` during the compatibility window; otherwise use
-  `padded`.
-- **ORD2 — Host geometry.** Read the matching inherited logical host insets, with
-  missing values falling back to zero.
-- **ORD3 — Component geometry.** Resolve edge-tab padding and focus/indicator
-  allowances from TabList-owned sources, restore the non-overlapping portion of
-  each content inset, and preserve interaction padding and owned affordances.
+  `padded`. `outset` with `layout="fill"` resolves to `padded`.
+- **ORD2 — Host geometry.** Read the matching inherited logical host insets
+  from the container's published padding, with missing values falling back to
+  zero. Under `outset`, a toolbar ancestor sets
+  them to zero.
+- **ORD3 — Component geometry.** Resolve edge-tab insets from the inset each Tab
+  and TabMenu trigger derives its padding from (FR8), cap each edge's move at the
+  host inset, resolve focus/indicator allowances from TabList-owned sources, restore the
+  non-overlapping portion of each content inset, and preserve interaction padding
+  and owned affordances.
 
 ### Performance and resources
 
-- **PR1 — CSS-first geometry.** The rename MUST add no observer, listener,
-  state, Effect, or render pass. Existing overflow measurement remains unchanged.
+- **PR1 — CSS-first geometry.** The edge treatments MUST add no observer,
+  listener, state, Effect, or render pass. Existing overflow measurement remains
+  unchanged.
 
 ## Accessibility contract
 
-- **AR1 — Interaction remains stable.** The `bleed` treatment MUST NOT change the
-  tab/nav pattern, accessible names, selected state, keyboard movement, tab stop,
-  focus target, or controlled value behavior.
-- **AR2 — Overflow remains reachable.** `bleed` geometry MUST NOT clip or
-  hide a focus ring, selected indicator, visible tab content, or an overflow
-  control required to reach offscreen tabs.
+- **AR1 — Interaction remains stable.** The `outset` and `bleed` treatments MUST
+  NOT change the tab/nav pattern, accessible names, selected state, keyboard
+  movement, tab stop, focus target, or controlled value behavior.
+- **AR2 — Overflow remains reachable.** `outset` and `bleed` geometry MUST NOT
+  clip or hide a focus ring, selected indicator, visible tab content, or an
+  overflow control required to reach offscreen tabs. Under `outset`, an edge
+  tab's focus ring stays one border width inside the host's padding edge, so a
+  host that clips at that edge does not cut it; where the tab leaves less room,
+  the ring moves inward, as far as inside the tab.
+- **AR2 gap:** under `bleed`, a host that clips at its padding edge, such as a
+  Card with its default padding, cuts an edge tab's focus ring.
 
 ## Design relationships
 
-| Anatomy or state  | Design requirement                                                                                    | Representation authority  | Hierarchy role | Component contract |
-| ----------------- | ----------------------------------------------------------------------------------------------------- | ------------------------- | -------------- | ------------------ |
-| Outer TabList box | Consumes the full inherited inline host inset; with `hasDivider`, its rail spans that expanded width. | `component:TabList/DEC-1` | Supporting     | FR1–FR3            |
-| Inner strip       | Restores `max(host inset - edge-tab padding, 0)` and owns scrolling/fades.                            | Current TabList behavior  | Structural     | FR1–FR2            |
-| Edge Tab          | Retains interaction padding and visible focus/selection treatment.                                    | Tab composition           | Prominent      | FR1–FR2, AR1–AR2   |
+| Anatomy or state  | Design requirement                                                                                                                                                                                                                 | Representation authority                             | Hierarchy role | Component contract    |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | -------------- | --------------------- |
+| Outer TabList box | Under `bleed`, consumes the full inherited inline host inset, and its `hasDivider` rail spans that expanded width. Under `outset`, it and its rail reach past the content line by the smaller of the tab inset and the host inset. | `component:TabList/DEC-1`; `component:TabList/DEC-3` | Supporting     | FR1–FR3, FR7          |
+| Inner strip       | Restores `max(host inset - edge-tab inset, 0)` and owns scrolling/fades; under `outset`, its box also reaches the host's padding edges.                                                                                            | Current TabList behavior                             | Structural     | FR1–FR2, FR7          |
+| Edge Tab          | Retains interaction padding and visible focus/selection treatment, and corrects by its own inset.                                                                                                                                  | Tab composition                                      | Prominent      | FR1–FR2, FR8, AR1–AR2 |
 
 ## Family and system relationships
 
@@ -169,15 +234,19 @@ The removal release MUST include a `[breaking]` Changeset for
 - `architecture:public-component-api` and `spec:AST-002` own public API
   admission; `spec:AST-017/DEC-1` owns the breaking classification and migration
   evidence required when the released alias is removed.
+- `component:List` uses the same `outset` and `bleed` amounts, which
+  `architecture:container-padding/DEC-1` defines for every edge-compensation
+  API.
+- `spec:AST-017/FR28` owns the form of DEP-0019 and CLN-0031.
 - TabList owns its specialized host, overflow, focus, and indicator projection.
 
 ## Verification map
 
-| Contract         | Verification                                                                                                            | Representative states                                                                                                                           | Mutation or failure expectation                                                                            | Audit section          |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------- |
-| FR1–FR4          | `TabList.test.tsx` and type/docs tests                                                                                  | omitted, canonical, legacy, both props, and `hasDivider`                                                                                        | Alias drift, changed defaults, wrong precedence, or lost divider span fails                                | `audit:TabList/api`    |
-| FR1–FR6, AR1–AR2 | Real-browser TabList geometry and interaction evidence                                                                  | LTR/RTL; host inset smaller/equal/larger than edge-tab padding; asymmetric/zero inset; divider; fitting/overflowing; selected/focused edge tabs | Wrong bounded movement, clipped focus/indicator/divider, inaccessible overflow, or scroll regression fails | `audit:TabList/visual` |
-| FR5 and docs     | `TabList.doc.mjs`, Storybook, `[breaking]` Changeset, `astryx upgrade` codemod tests, and `scripts/check-knowledge.mjs` | canonical examples, deprecated alias, and removal migration                                                                                     | Missing migration guidance, wrong Changeset class, missing codemod rewrite, or stale canonical usage fails | `audit:TabList/docs`   |
+| Contract         | Verification                                                                                                                                                                | Representative states                                                                                                                                                                                             | Mutation or failure expectation                                                                                                                                              | Audit section          |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| FR1–FR4, FR7–FR9 | `TabList.test.tsx` and type/docs tests                                                                                                                                      | omitted, `outset`, `bleed`, legacy, both props, `layout="fill"`, a toolbar ancestor, and `hasDivider`                                                                                                             | Alias drift, changed defaults, wrong precedence, a host inset read in a toolbar or fill strip, or lost divider span fails                                                    | `audit:TabList/api`    |
+| FR1–FR9, AR1–AR2 | Real-browser TabList geometry and interaction evidence: the `FullBleedGeometry` and `EdgeOutsetGeometry` story play functions, which `story-play-guard` runs in required CI | LTR/RTL; host inset smaller/equal/larger than edge-tab inset; asymmetric/zero inset; divider; fitting/overflowing; a wider theme tab inset; fill; toolbar; a TabList beside an action; selected/focused edge tabs | Wrong bounded movement, clipped focus/indicator/divider, inaccessible overflow, a strip that does not reach the host padding edge under `outset`, or scroll regression fails | `audit:TabList/visual` |
+| FR5 and docs     | `TabList.doc.mjs`, Storybook, `[breaking]` Changeset, `astryx upgrade` codemod tests, and `scripts/check-knowledge.mjs`                                                     | canonical examples, deprecated alias, and removal migration                                                                                                                                                       | Missing migration guidance, wrong Changeset class, missing codemod rewrite, or stale canonical usage fails                                                                   | `audit:TabList/docs`   |
 
 ## Decision log
 
@@ -205,6 +274,55 @@ codemod and release evidence.
 the host's padding edge and content stays on the host content line, or at the
 edge tab's own padding when the host inset is smaller. `edge="bleed"` is the
 canonical spelling, so TabList and List share one prop name and one value set.
+
+### DEC-3 — TabList admits `outset`
+
+**Reference:** `component:TabList/DEC-3`
+
+**Decider:** cixzhang, 2026-12-03
+
+A tab bar usually sits between a heading and content that share one content
+line, and `padded` starts its first label one tab inset after that line. `outset`
+puts the label on the line, and the TabList box, its divider, and the edge tabs'
+paint reach past it by the tab inset, as List's rows do. Both edges move, as List's rows do, so a scrolled
+strip's last label also reaches the end line; a TabList that shares a row with
+other content leaves room for its edge tabs' paint. It stays opt-in, because a
+theme whose resting tab paints a box, such as a tray or a filled selected tab,
+aligns that box, not the label. The amount each edge tab moves is its own inset,
+capped at the host's padding edge (`architecture:container-padding/DEC-1`,
+`INV13`).
+
+Rejected: `outset` as the omitted default; `outset` at the start edge only.
+
+### DEC-4 — `isFullBleed` is deprecated in favour of `edge="bleed"`
+
+**Reference:** `component:TabList/DEC-4`
+
+**Decider:** cixzhang, 2026-12-03
+
+`isFullBleed` is deprecated in the release that ships `edge`: its declaration
+carries `@deprecated`, maintained docs teach `edge="bleed"`, and an
+`astryx upgrade` codemod rewrites static usage (DEP-0019). It keeps FR1–FR2
+geometry until CLN-0031 removes it in the next minor release. One name then
+spells each geometry TabList supports, and every edge treatment reads from one
+prop.
+
+Rejected: `isFullBleed` as a permanent synonym of `edge="bleed"`, because two
+spellings of one geometry split docs and review.
+
+### DEC-5 — TabList's tab inset is an internal variable that theme padding expands into
+
+**Reference:** `component:TabList/DEC-5`
+
+**Decider:** cixzhang, 2026-12-03
+
+TabList follows `architecture:container-padding/DEC-2`: it keeps its tabs'
+inline inset in internal-only variables on its root, and a theme's ordinary
+`tab` or `tab-menu` padding override expands into them (FR8). The TabList box,
+its divider, and the edge tabs under `outset` read that one inset.
+
+Rejected: a separate theme-authoring name for the per-side tab inset, because
+the ordinary padding override already carries it.
 
 ## Open questions
 
