@@ -11,6 +11,7 @@ import {
   ChartGrid,
   ChartAxis,
 } from '@astryxdesign/charts';
+import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 import {
   apiErrorRateData,
   conversionTestData,
@@ -55,7 +56,7 @@ export const ReferenceLine: StoryObj = {
       title="API error rate"
       subtitle="Percent of requests that failed, by hour of day"
       series={[
-        bar('errorRate', {color: '#3b82f6', label: 'Error rate'}),
+        bar('errorRate', {label: 'Error rate'}),
         referenceLine({y: 1, label: 'SLO 1%', color: '#ef4444'}),
       ]}
       grid={<ChartGrid />}
@@ -86,7 +87,7 @@ export const ReferenceRange: StoryObj = {
           color: '#22c55e',
           bandOpacity: 0.12,
         }),
-        line('cpu', {color: '#3b82f6', label: 'CPU'}),
+        line('cpu', {label: 'CPU'}),
       ]}
       grid={<ChartGrid />}
       axes={axes}
@@ -109,7 +110,6 @@ export const VerticalReferenceLine: StoryObj = {
       subtitle="95th-percentile response time (ms) by concurrent users"
       series={[
         line('p95LatencyMs', {
-          color: '#3b82f6',
           dots: true,
           label: 'p95 latency',
         }),
@@ -129,34 +129,46 @@ export const VerticalReferenceLine: StoryObj = {
  * the inner band stays inside the outer band.
  */
 export const ConfidenceBand: StoryObj = {
-  render: () => (
-    <Chart
-      data={signupForecastData}
-      xKey="week"
-      title="Weekly signups"
-      subtitle="Signups per week. Weeks 1–8 actual; weeks 9–20 forecast with 80% and 95% intervals"
-      series={[
-        band({
-          upper: 'upper95',
-          lower: 'lower95',
-          color: '#f59e0b',
-          opacity: 0.12,
-        }),
-        band({
-          upper: 'upper80',
-          lower: 'lower80',
-          color: '#f59e0b',
-          opacity: 0.22,
-        }),
-        line('actual', {color: '#3b82f6', strokeWidth: 2, label: 'Actual'}),
-        line('forecast', {color: '#f59e0b', strokeWidth: 2, label: 'Forecast'}),
-      ]}
-      legend
-      grid={<ChartGrid />}
-      axes={axes}
-      height={320}
-    />
-  ),
+  render: () => {
+    // The forecast line and its interval bands share one token.
+    const forecastColor = dataVars['--color-data-categorical-orange'];
+    return (
+      <Chart
+        data={signupForecastData}
+        xKey="week"
+        title="Weekly signups"
+        subtitle="Signups per week. Weeks 1–8 actual; weeks 9–20 forecast with 80% and 95% intervals"
+        series={[
+          band({
+            upper: 'upper95',
+            lower: 'lower95',
+            color: forecastColor,
+            opacity: 0.12,
+          }),
+          band({
+            upper: 'upper80',
+            lower: 'lower80',
+            color: forecastColor,
+            opacity: 0.22,
+          }),
+          line('actual', {
+            color: dataVars['--color-data-categorical-blue'],
+            strokeWidth: 2,
+            label: 'Actual',
+          }),
+          line('forecast', {
+            color: forecastColor,
+            strokeWidth: 2,
+            label: 'Forecast',
+          }),
+        ]}
+        legend
+        grid={<ChartGrid />}
+        axes={axes}
+        height={320}
+      />
+    );
+  },
 };
 
 /**
@@ -173,8 +185,8 @@ export const ErrorBars: StoryObj = {
       title="Checkout conversion by variant"
       subtitle="Percent of sessions that converted, with 95% confidence intervals"
       series={[
-        bar('conversionRate', {color: '#3b82f6', label: 'Conversion rate'}),
-        errorBar({high: 'ciHigh', low: 'ciLow', color: '#1e3a5f'}),
+        bar('conversionRate', {label: 'Conversion rate'}),
+        errorBar({high: 'ciHigh', low: 'ciLow'}),
       ]}
       grid={<ChartGrid />}
       axes={axes}
@@ -186,6 +198,8 @@ export const ErrorBars: StoryObj = {
 /** Many marks at once: bars, reference range, confidence band, reference line, line, error bars. */
 export const Layering: StoryObj = {
   render: () => {
+    // The running average and its band share one token.
+    const averageColor = dataVars['--color-data-categorical-orange'];
     const data = salesData.map((d, i, arr) => {
       const avg =
         arr.slice(0, i + 1).reduce((s, v) => s + v.sales, 0) / (i + 1);
@@ -202,17 +216,24 @@ export const Layering: StoryObj = {
         xKey="month"
         title="Kitchen sink"
         series={[
-          bar('sales', {color: '#3b82f6', label: 'Sales'}),
+          bar('sales', {
+            color: dataVars['--color-data-categorical-blue'],
+            label: 'Sales',
+          }),
           referenceLine({y: 40, y2: 60, color: '#22c55e', bandOpacity: 0.08}),
           band({
             upper: 'upper',
             lower: 'lower',
-            color: '#f59e0b',
+            color: averageColor,
             opacity: 0.15,
           }),
           referenceLine({y: 50, label: 'Target', color: '#ef4444'}),
-          line('runAvg', {color: '#f59e0b', strokeWidth: 2, label: 'Run avg'}),
-          errorBar({high: 'errorHigh', low: 'errorLow', color: '#1e3a5f'}),
+          line('runAvg', {
+            color: averageColor,
+            strokeWidth: 2,
+            label: 'Run avg',
+          }),
+          errorBar({high: 'errorHigh', low: 'errorLow'}),
         ]}
         grid={<ChartGrid />}
         axes={axes}
