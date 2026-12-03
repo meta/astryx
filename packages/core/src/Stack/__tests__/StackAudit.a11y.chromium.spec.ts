@@ -286,6 +286,23 @@ add('alignment', async (page, check, frame, direction) => {
     left: s.box.left + s.border.left + s.padding.left,
     right: s.box.right - s.border.right - s.padding.right,
   });
+  // A stretched child sits at the start, the centre and the end at once, so
+  // each child must also be narrower than the space inside its stack.
+  const checkNarrow = (s: StackRead, what: string) => {
+    const space = inner(s).right - inner(s).left;
+    for (const kid of s.children) {
+      check(kid.width < space - SLACK, `${what}: a child fills the stack`);
+    }
+  };
+  for (const [s, what] of [
+    [start, 'start'],
+    [center, 'center'],
+    [end, 'end'],
+  ] as const) {
+    if (s != null) {
+      checkNarrow(s, what);
+    }
+  }
   if (start != null) {
     for (const kid of start.children) {
       check(
@@ -345,11 +362,12 @@ add('wrap', async (page, check, frame) => {
     check(stack.flexWrap === 'wrap', `flex-wrap ${stack.flexWrap}`);
     const tops = new Set(stack.children.map(kid => Math.round(kid.top)));
     check(tops.size >= 2, `children sit on ${tops.size} row(s)`);
+    const left = stack.box.left + stack.border.left + stack.padding.left;
+    const right = stack.box.right - stack.border.right - stack.padding.right;
     for (const kid of stack.children) {
       check(
-        kid.left >= stack.box.left - SLACK &&
-          kid.right <= stack.box.right + SLACK,
-        'a child overflows the stack',
+        kid.left >= left - SLACK && kid.right <= right + SLACK,
+        'a child overflows the space inside the stack',
       );
     }
   }

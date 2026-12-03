@@ -574,10 +574,13 @@ describe('Stack padding precedence', () => {
   const blockClass = (
     styles: typeof paddingBlockStartStyles | typeof paddingBlockEndStyles,
     step: 1 | 2 | 8,
-  ) =>
-    (stylex.props(styles[step]).className ?? '')
+  ) => {
+    const classes = (stylex.props(styles[step]).className ?? '')
       .split(' ')
       .filter(c => c !== '' && !c.includes('__') && !c.includes('.'));
+    expect(classes).not.toHaveLength(0);
+    return classes;
+  };
 
   const inlineEdges = (el: HTMLElement) => ({
     inlineStart: declaredValue(el, 'padding-inline-start'),
@@ -668,9 +671,10 @@ describe('Stack sizing, ref and styling inputs', () => {
     expect(box()).toHaveClass('app-stack', 'astryx-stack');
   });
 
-  it('adds no role or tab stop on a vertical stack', () => {
+  it('adds no role, name or tab stop on a vertical stack', () => {
     render(<Stack data-testid="stack" />);
     expect(box()).not.toHaveAttribute('role');
+    expect(box()).not.toHaveAttribute('aria-label');
     expect(box()).not.toHaveAttribute('tabindex');
   });
 });
