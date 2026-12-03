@@ -49,7 +49,11 @@ const getColumn = (index: number): TableColumn<Row> =>
     ? {
         key: 'note',
         header: 'Note',
-        renderCell: row => `${row.id + 1}. ${NOTES[row.id % NOTES.length]}`,
+        // Every fifth note is empty, so its measured row is one line tall.
+        renderCell: row =>
+          row.id % 5 === 4
+            ? ''
+            : `${row.id + 1}. ${NOTES[row.id % NOTES.length]}`,
       }
     : {
         key: String(index),
