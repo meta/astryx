@@ -577,7 +577,7 @@ Rejected: one type that merges every platform's props, because it lets one
 platform's prop reach another platform's code and merges same-named props with
 different values.
 
-### DEC-7 — Native lives in its own package, `@astryxdesign/native`
+### DEC-7 — Native lives outside `@astryxdesign/core`
 
 **Reference:** `spec:AST-082/DEC-7`
 **Decider:** cixzhang, 2026-10-21
