@@ -84,7 +84,8 @@ export function useCutTextOnKeyboardFocus({
     }
     const loaded = cutTextModule.loaded();
     if (loaded == null) {
-      // The focus shows once the module lands, if it is still on the anchor.
+      // The tooltip shows once the module lands, if focus is still on the
+      // anchor.
       heldFocusRef.current = target;
       cutTextModule.load().then(
         module => {
