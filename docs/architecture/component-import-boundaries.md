@@ -331,13 +331,17 @@ an allowlist row does.
 - INV2 gap: Timestamp's details card and ProgressBar's mark tooltips render
   a `React.lazy` component with no intent gate, so their import starts at
   render, server render and hydration included.
-- INV2 gap: DropdownMenu preloads its touch sheet's action list on every
-  mount, pointer menus included, and `component:DropdownMenu` names no such
-  moment.
+- INV2 gap: a data-driven DropdownMenu whose presentation resolves to the
+  sheet loads the sheet and its rows at mount, with no intent, and
+  `component:DropdownMenu` names no such moment. A popover menu loads
+  neither.
 - INV9 gap: the check does not fail on an `import()`, `React.lazy`, or
-  module-loader call outside INV1's list. It still treats every module in
-  `Tooltip/` and `Layer/` as a surface module, and the bundle and after-paint tests still
-  expect the deferred loads.
+  module-loader call outside INV1's list. It treats every module in
+  its seven surface folders as a surface module: `Tooltip/`, `HoverCard/`,
+  `Popover/`, `DropdownMenu/`, `ContextMenu/`, `BottomSheet/`, and `Layer/`.
+  It labels the allowed Tooltip-path and cell-menu crossings INV1, not
+  INV10, and it fails an allowed crossing that has no row. The bundle and
+  after-paint tests expect the deferred loads.
 
 ## Change coupling
 
@@ -489,8 +493,8 @@ This supersedes DEC-4 and the INV2 and INV4 clauses DEC-4 added for tooltip
 and hover-card surfaces; INV10's deferred-load route for a larger feature;
 and `component:Text` PR1's after-paint load of the Tooltip module and its
 after-paint load of the cut-text module. It narrows DEC-1 and INV1–INV6 to
-the surfaces INV1 lists. Tooltip and hover-card code that loaded after the
-first paint now loads statically, not on first intent. Text and Heading
+the surfaces INV1 lists. Tooltip and hover-card code outside INV1's list
+loads statically: not after the first paint, and not on first intent. Text and Heading
 meet INV10 by slimming the tooltip path, not by a deferred load.
 
 Rejected: removing the listed layer surfaces' deferred loads too, because
@@ -520,6 +524,6 @@ is a new deferred load.
 | INV5       | Real-browser layout test: trigger box before and after load; no paint of a closed surface                                                                                                                                                                                                                                                                                                                                                                                          | Any trigger box change; a closed surface painted; a false state during load                                                                                                                                                                                                                                                             |
 | INV6       | Tests with a rejecting loader                                                                                                                                                                                                                                                                                                                                                                                                                                                      | The page unmounts or the trigger stops working; a held intent survives; a suppressed native behavior does not return; a later intent does not retry                                                                                                                                                                                     |
 | INV8       | `scripts/touch-support-bundle.test.mjs` extended over lazy chunks: two deferred surfaces and one base component on one page                                                                                                                                                                                                                                                                                                                                                        | A second copy of a touch module on one page; an `import()` whose target is a touch module; a touch module in an entry's eager graph only for a deferred surface                                                                                                                                                                         |
-| INV9       | The check's own tests: a stale allowlist row, an unlisted crossing, and the printed import chain                                                                                                                                                                                                                                                                                                                                                                                   | A crossing passes unlisted; a stale row passes; a failure without its import chain                                                                                                                                                                                                                                                      |
+| INV9       | The check's own tests: a stale allowlist row, an unlisted crossing, an allowed Tooltip-path or cell-menu crossing with no row, and the printed import chain                                                                                                                                                                                                                                                                                                                        | A crossing outside the allowed set passes unlisted; an allowed crossing fails; a stale row passes; a failure without its import chain                                                                                                                                                                                                   |
 | INV10      | The per-page first-load report from `pnpm size:pages` on INV10's four reference pages (docs, form, menu, table, each defined by its component set), base against head, for a page that renders each changed component without its optional feature; the entry-boundary check (INV9) against the "Must not reach" table, with its own tests: a fixture entry that reaches a listed module, a row for an entry the check does not build, and a removed row reported against the base | An unused optional feature with no named entry adds more than 0.3 KB gzip of first-load JavaScript, a named entry adds more than its stated bound, or a pull request that grows a shared module reports no per-page delta; an entry reaches a module its "Must not reach" row lists and the check passes; a removed row is not reported |
-| INV11      | Evidence gap: no check yet fails on an `import()`, `React.lazy`, or module-loader call outside INV1's list, or on a load scheduled after the first paint or at idle time. Review holds the rule; the entry-boundary check (INV9) does not                                                                                                                                                                                                                                          | A deferred load outside INV1's list merges; a load waits for the first paint or for idle time                                                                                                                                                                                                                                           |
+| INV11      | Evidence gap: no check fails on an `import()`, `React.lazy`, or module-loader call outside INV1's list, or on a load scheduled after the first paint or at idle time. Review holds the rule; the entry-boundary check (INV9) does not                                                                                                                                                                                                                                              | A deferred load outside INV1's list merges; a load waits for the first paint or for idle time                                                                                                                                                                                                                                           |

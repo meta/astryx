@@ -87,7 +87,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 - The internal hook that shows a component's cut text in an undescribed
   tooltip on keyboard focus (`useCutTextOnKeyboardFocus` in
   `Text/cutTextOnKeyboardFocus.tsx`, with its measurement in
-  `Text/cutText.tsx`, imported statically), which `component:Button` FR18 and
+  `Text/cutText.tsx`, imported statically; implementation gap: the code loads it after the first paint), which `component:Button` FR18 and
   `component:TableHeaderCell` FR2 use. It is not part of the package's public
   exports.
 - The clamp it provides to its content. A Link inside a clamped Text lays out
