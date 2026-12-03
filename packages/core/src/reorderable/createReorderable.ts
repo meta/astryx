@@ -127,8 +127,8 @@ export interface Reorderable<
    * named for its item. A move commits when `items()` reports the new order by
    * the end of the task that ran `onReorder`; otherwise it is refused and
    * announced. `start` reaches attached items whose handle is wired. A
-   * container inside a shadow root is not supported: the call warns in
-   * development and does nothing. Returns `detach`, which removes everything
+   * container inside a shadow root is not supported: it warns in development
+   * and its handles stay unwired while it is there. Returns `detach`, which removes everything
    * `attach` added, except a dialog live region that another component's message is in or waiting for.
    */
   attach(

@@ -795,6 +795,54 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     }
   });
 
+  it('unwires, with a development warning, a container moved into a shadow root after attach', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const container = document.createElement('ul');
+    const row = document.createElement('li');
+    row.textContent = 'Milk';
+    const handle = document.createElement('button');
+    row.append(handle);
+    container.append(row);
+    const reorderable = createReorderable({onReorder: () => {}});
+    const attachment = reorderable.attach(container, {
+      items: () => [{key: 'milk', element: row, handle}],
+    });
+    const host = document.createElement('div');
+    const root = host.attachShadow({mode: 'open'});
+    document.body.append(host);
+    try {
+      expect(handle.getAttribute('aria-pressed')).toBe('false');
+      root.append(container);
+      act(() => reorderable.start('milk'));
+      expect(handle.hasAttribute('aria-pressed')).toBe(false);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('inside a shadow root'),
+      );
+    } finally {
+      attachment.detach();
+      host.remove();
+      warn.mockRestore();
+    }
+  });
+
+  it('moves the hint into a dialog the list moved into between modes', () => {
+    const {handle, attachment, container} = renderPlainList(['Milk', 'Eggs']);
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('open', '');
+    document.body.append(dialog);
+    try {
+      act(() => handle('Milk').click());
+      act(() => handle('Milk').click());
+      dialog.append(container);
+      act(() => handle('Milk').click());
+      const done = screen.getByRole('button', {name: 'Done', hidden: true});
+      expect(dialog.contains(done)).toBe(true);
+    } finally {
+      attachment.detach();
+      dialog.remove();
+    }
+  });
+
   it('does nothing, with a development warning, on a container inside a shadow root', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const host = document.createElement('div');

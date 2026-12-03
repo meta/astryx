@@ -273,8 +273,8 @@ export function attachReorderable(
     container.parentElement?.closest<HTMLElement>('dialog') ??
     container.parentElement?.closest<HTMLElement>('[data-astryx-theme]') ??
     doc.body;
-  // The parent is chosen again at each `items()` read: a container attached
-  // before it is inserted gets its place once it is in the document.
+  // This picks the parent again at each `items()` read. A container attached
+  // before insertion gets its place at the first read after it.
   const placeInstructions = () => {
     const parent = ownedParentOf();
     if (instructions.parentNode !== parent) {
@@ -310,10 +310,24 @@ export function attachReorderable(
   // Reads the items again: wires each new handle, and puts back each one
   // that left or can no longer move. A replaced handle in reorder mode
   // hands the mode to the new one.
+  let warnedShadowRoot = false;
   const sync = () => {
-    placeInstructions();
     if (detached) {
       return;
+    }
+    // A container moved into a shadow root after `attach` is refused there
+    // too: its handles are unwired until it leaves the shadow root.
+    const inShadowRoot = isShadowRoot(container.getRootNode());
+    if (inShadowRoot && !warnedShadowRoot) {
+      warnedShadowRoot = true;
+      devWarn(
+        'createReorderable',
+        '`attach` does not support a container inside a shadow root. ' +
+          'Its handles stay unwired while it is there.',
+      );
+    }
+    if (!inShadowRoot) {
+      placeInstructions();
     }
     const modeHandle = controller.modeTarget;
     const modeKey = modeHandle == null ? undefined : wired.get(modeHandle)?.key;
@@ -342,6 +356,7 @@ export function attachReorderable(
         item.key != null &&
         hasHandle &&
         options.isReorderable?.(item.key) !== false &&
+        !inShadowRoot &&
         takesPress(item.handle, container)
       ) {
         current.set(item.handle, item);
@@ -505,9 +520,13 @@ export function attachReorderable(
     if (hintRoot == null) {
       hintHost = doc.createElement('div');
       hintHost.className = stylex.props(styles.hintHost).className ?? '';
-      ownedParentOf().append(hintHost);
       hintRoot = createRoot(hintHost);
       hintRoot.render(createElement(ListReorderModeHint, {controller}));
+    }
+    // The container can move, into a modal dialog for one, between modes.
+    const hintParent = ownedParentOf();
+    if (hintHost != null && hintHost.parentNode !== hintParent) {
+      hintParent.append(hintHost);
     }
     // The host sits outside the container's direction region. So it takes
     // the container's direction each time the mode starts. The hint's
