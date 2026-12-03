@@ -23,7 +23,11 @@ import {
 
 // jsdom has no layout, so the measuring OverflowList is replaced by one that
 // collapses exactly the comment actions a test names.
-const overflowControl = vi.hoisted(() => ({collapsed: new Set<string>()}));
+const overflowControl = vi.hoisted(() => ({
+  collapsed: new Set<string>(),
+  // Reports in a later commit, as the real OverflowList measures first.
+  reportsLate: false,
+}));
 const announce = vi.hoisted(() => vi.fn());
 // Records each announcement and still speaks it through the real channel, which
 // other tests here read back.
@@ -75,7 +79,12 @@ vi.mock('@astryxdesign/core/OverflowList', async () => {
       );
       const collapsedKey = collapsed.map(actionOf).join(',');
       React.useLayoutEffect(() => {
-        if (collapsed.length > 0) {
+        if (collapsed.length === 0) {
+          return;
+        }
+        if (overflowControl.reportsLate) {
+          setTimeout(() => onOverflowChange?.(collapsed), 0);
+        } else {
           onOverflowChange?.(collapsed);
         }
         // Re-run only when the collapsed set changes.
@@ -293,6 +302,7 @@ afterAll(() => {
 beforeEach(() => {
   announce.mockClear();
   overflowControl.collapsed = new Set();
+  overflowControl.reportsLate = false;
   writeText.mockReset();
   writeText.mockResolvedValue(undefined);
   vi.stubGlobal('ResizeObserver', ResizeObserverStub);
@@ -1308,6 +1318,50 @@ describe('Comments resolved and inline threads', () => {
     // Only Reopen collapses, so the more menu empties and unmounts once Mark
     // as resolved replaces it in the header.
     overflowControl.collapsed = new Set(['reopen']);
+    const user = userEvent.setup();
+    function Host() {
+      const [isResolved, setIsResolved] = useState(true);
+      return (
+        <Sized>
+          <Comments
+            comments={[
+              {
+                id: 'open',
+                author: OTHER,
+                body: 'Open thread',
+                createdAt: '2026-09-30T19:00:00Z',
+                isResolved,
+              },
+            ]}
+            currentUser={VIEWER}
+            onResolveThread={() => setIsResolved(true)}
+            onReopenThread={() => setIsResolved(false)}
+          />
+        </Sized>
+      );
+    }
+    render(<Host />);
+    const surface = threadSurface('open');
+    const more = surface.querySelector<HTMLElement>(
+      '[data-comment-more-menu] button',
+    );
+    expect(more).not.toBeNull();
+    await user.click(more!);
+    await user.click(
+      await screen.findByRole('menuitem', {name: 'Reopen', hidden: true}),
+    );
+    await flush();
+    expect(surface.querySelector('[data-comment-more-menu]')).toBeNull();
+    expect(
+      within(surface).getByRole('button', {name: 'Mark as resolved'}),
+    ).toHaveFocus();
+  });
+
+  it('hands focus to Mark as resolved after a menu pick when the list reports a commit later', async () => {
+    // Only Reopen collapses, so the more menu empties and unmounts once Mark
+    // as resolved replaces it in the header.
+    overflowControl.collapsed = new Set(['reopen']);
+    overflowControl.reportsLate = true;
     const user = userEvent.setup();
     function Host() {
       const [isResolved, setIsResolved] = useState(true);

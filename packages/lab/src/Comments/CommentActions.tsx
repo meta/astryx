@@ -5,7 +5,7 @@
 /**
  * @file CommentActions.tsx
  * @input Uses React, React DOM flushSync, StyleX, Core's internal
- *   useClipboardCopy, IconButton,
+ *   useClipboardCopy and isFocusLost, IconButton,
  *   Button, Tooltip, ToggleButton, OverflowList, DropdownMenu, Popover, Text
  * @output Exports CommentActions (a comment's header actions), ReactionSummary
  *   (its reaction toggles), and the action-lookup helpers rows use for focus
@@ -361,8 +361,8 @@ export function CommentActions({
     // A Mark as resolved or Reopen that had focus was replaced by its other
     // action, and the header had no room for it. The more menu now holds it,
     // so its trigger takes focus (the docs promise focus never drops to the
-    // page). The menu stays closed. The cluster's ref, which attaches after
-    // this list's layout, moves the focus.
+    // page). The cluster's ref, which attaches after this list's layout, moves
+    // the focus.
     if (
       resolveFocusDroppedRef.current &&
       (next.has('resolve') || next.has('reopen'))
@@ -374,7 +374,6 @@ export function CommentActions({
       });
     }
   }, []);
-  // Moves focus to the more menu's trigger once it is in the document.
   const takeMoreFocus = useCallback((root: HTMLElement | null) => {
     if (!isMoreFocusPendingRef.current || root == null) {
       return;
@@ -394,10 +393,29 @@ export function CommentActions({
   const attachMoreMenu = useCallback(
     (element: HTMLElement | null) => {
       const release = resolveControlRef?.(element);
-      if (element != null) {
-        takeMoreFocus(clusterRef.current ?? element);
+      if (element == null) {
+        return release;
       }
-      return release;
+      takeMoreFocus(clusterRef.current ?? element);
+      return () => {
+        const heldFocus = holdsFocus(element);
+        release?.();
+        if (heldFocus) {
+          // The header can show the replacing action one commit before the
+          // emptied menu goes, so no node attaches after it. The visible
+          // replacing control then takes focus.
+          queueMicrotask(() => {
+            const root = clusterRef.current;
+            if (root == null || !isFocusLost(null, root.ownerDocument)) {
+              return;
+            }
+            (
+              visibleCommentAction(root, 'resolve') ??
+              visibleCommentAction(root, 'reopen')
+            )?.focus({preventScroll: true});
+          });
+        }
+      };
     },
     [resolveControlRef, takeMoreFocus],
   );

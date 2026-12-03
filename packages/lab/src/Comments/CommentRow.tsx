@@ -180,14 +180,6 @@ const styles = stylex.create({
 // The header actions reveal instantly, with no fade or dwell.
 const INSTANT_REVEAL_STYLE = {transition: 'none'} as const;
 
-/**
- * A thread surface (a basic Card or Section) made selectable with
- * `useClickableContainer`: surface clicks toggle selection while inner
- * controls keep their own clicks, and a visually hidden toggle button carries
- * the accessible name and pressed state. Selection paints the container's own
- * muted fill, so no selectable component is restyled.
- */
-
 // The resolve control's focus swap includes the comment's more menu, whose
 // focus target is its trigger button.
 function resolveFocusTarget(node: HTMLElement): HTMLElement | null {
@@ -195,6 +187,14 @@ function resolveFocusTarget(node: HTMLElement): HTMLElement | null {
     ? node.querySelector<HTMLElement>('button')
     : node;
 }
+
+/**
+ * A thread surface (a basic Card or Section) made selectable with
+ * `useClickableContainer`: surface clicks toggle selection while inner
+ * controls keep their own clicks, and a visually hidden toggle button carries
+ * the accessible name and pressed state. Selection paints the container's own
+ * muted fill, so no selectable component is restyled.
+ */
 
 function ThreadSurface({
   children,
