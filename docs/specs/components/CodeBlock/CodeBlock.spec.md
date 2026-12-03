@@ -82,7 +82,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - The language value: what a `CodeLanguage` carries, the per-language modules under `@astryxdesign/core/CodeBlock/languages/<path>`, `createCodeLanguage`, and how each Astryx surface that colours code with CodeBlock's tokenizer accepts one, including `CodeDiff`'s `language` and `codeLanguages` (FR13).
 
-- The language inference from a file name or extension: a listed language value first, then a built-in, else none. `component:CodeDiff` calls it for a diffed file, so the two components infer a language the same way.
+- The language inference helper for a file name or extension: a listed language value first, then a built-in, else none. CodeBlock itself infers no language from a file name; `component:CodeDiff` calls the helper for a diffed file.
 
 **Does not own / non-goals**
 

@@ -91,9 +91,9 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 **Reuses**
 
-- CodeBlock's internal language inference from a file name or extension (a
-  listed language value first, then a built-in), so CodeDiff and CodeBlock
-  infer a language the same way (FR3).
+- CodeBlock's internal language inference helper for a file name or extension
+  (a listed language value first, then a built-in). CodeDiff calls it for a
+  diffed file; CodeBlock itself infers no language from a file name (FR3).
 
 **Does not own / non-goals**
 
