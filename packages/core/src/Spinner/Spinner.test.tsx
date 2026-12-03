@@ -229,12 +229,11 @@ describe('Spinner', () => {
     });
   });
 
-  // The themed geometry resolves in the cascade — jsdom implements no layout
+  // The themed geometry resolves in the cascade. jsdom implements no layout
   // and no custom-property registration, so no test here can reach what a
-  // theme actually draws; a browser spec verifies that. What IS a contract a
-  // unit test can hold is the routing: a theme
-  // writes an override against the documented key, and it has to come out on
-  // the selector the component reads from.
+  // theme draws, and no automated check covers it. A unit test can hold the
+  // routing: a theme writes an override against the documented key, and it
+  // comes out on the selector the component reads from.
   describe('a theme reaches the spinner through its public vars', () => {
     const cssFor = (
       components: Parameters<typeof defineTheme>[0]['components'],
@@ -836,6 +835,11 @@ describe('shared announcement lifecycle', () => {
     ]);
   });
 
+  it('announces the translated default for an empty aria-label', () => {
+    render(<Spinner aria-label="" />);
+    expect(announce).toHaveBeenCalledExactlyOnceWith('Loading', 'polite');
+  });
+
   it('uses the accessible-name fallback for a textless ReactNode label', () => {
     render(<Spinner label={<span aria-hidden="true">Decoration</span>} />);
     expect(announce).toHaveBeenCalledExactlyOnceWith('Loading', 'polite');
@@ -946,7 +950,7 @@ describe('Spinner shade paint', () => {
     ],
     ['inherit', 'currentColor', 'currentColor', '0.3'],
   ] as const)(
-    'paints the %s shade with its arc and track colors and track opacity',
+    'declares the %s shade arc and track colors and track opacity',
     (shade, arc, track, opacity) => {
       render(<Spinner shade={shade} data-testid="spinner" />);
       const indicator = screen.getByTestId('spinner');

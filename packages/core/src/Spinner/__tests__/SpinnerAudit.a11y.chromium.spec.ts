@@ -140,13 +140,22 @@ async function checkAxe(page: Page, check: Check) {
  */
 async function readSpinners(page: Page) {
   return page.evaluate(() => {
+    // Chromium may serialize a color as rgb(), oklch() or color(srgb ...).
+    // A canvas reads any of them back as sRGB bytes.
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext('2d', {willReadFrequently: true});
     const parse = (value: string) => {
-      const m = value.match(/rgba?\(([^)]+)\)/);
-      if (m == null) {
+      if (context == null || value === '' || value === 'none') {
         return null;
       }
-      const [r, g, b, a = '1'] = m[1].split(/[\s,/]+/).filter(Boolean);
-      return {r: Number(r), g: Number(g), b: Number(b), a: Number(a)};
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = '#000';
+      context.fillStyle = value;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+      return {r, g, b, a: a / 255};
     };
     const luminance = ({r, g, b}: {r: number; g: number; b: number}) => {
       const lin = (c: number) => {
@@ -155,7 +164,10 @@ async function readSpinners(page: Page) {
       };
       return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
     };
+    // Composites every painted ancestor layer over white, the canvas the
+    // page itself sits on.
     const backdropOf = (element: Element) => {
+      const layers: {r: number; g: number; b: number; a: number}[] = [];
       for (
         let node: Element | null = element;
         node != null;
@@ -163,10 +175,27 @@ async function readSpinners(page: Page) {
       ) {
         const color = parse(getComputedStyle(node).backgroundColor);
         if (color != null && color.a > 0) {
-          return color;
+          layers.push(color);
+          if (color.a >= 1) {
+            break;
+          }
         }
       }
-      return parse(getComputedStyle(document.body).backgroundColor);
+      let base = {r: 255, g: 255, b: 255};
+      for (const layer of layers.reverse()) {
+        base = {
+          r: layer.r * layer.a + base.r * (1 - layer.a),
+          g: layer.g * layer.a + base.g * (1 - layer.a),
+          b: layer.b * layer.a + base.b * (1 - layer.a),
+        };
+      }
+      return base;
+    };
+    const normalize = (value: string | null) => {
+      const color = value == null ? null : parse(value);
+      return color == null
+        ? null
+        : `${color.r},${color.g},${color.b},${color.a.toFixed(2)}`;
     };
     const resolve = (host: Element, value: string) => {
       const probe = document.createElement('span');
@@ -174,7 +203,7 @@ async function readSpinners(page: Page) {
       host.appendChild(probe);
       const color = getComputedStyle(probe).color;
       probe.remove();
-      return color;
+      return normalize(color);
     };
     return Array.from(
       document.querySelectorAll('#storybook-root [role="progressbar"]'),
@@ -188,9 +217,12 @@ async function readSpinners(page: Page) {
       const label =
         labelledBy == null ? null : document.getElementById(labelledBy);
       const labelBox = label?.getBoundingClientRect() ?? null;
-      const arcColor = arc == null ? null : getComputedStyle(arc).stroke;
+      const arcColor =
+        arc == null ? null : normalize(getComputedStyle(arc).stroke);
+      const trackColor =
+        track == null ? null : normalize(getComputedStyle(track).stroke);
       const backdrop = backdropOf(element);
-      const fg = arcColor == null ? null : parse(arcColor);
+      const fg = arc == null ? null : parse(getComputedStyle(arc).stroke);
       const contrast =
         fg == null || backdrop == null
           ? null
@@ -208,6 +240,7 @@ async function readSpinners(page: Page) {
       return {
         size: target?.getAttribute('data-size') ?? null,
         shade: target?.getAttribute('data-shade') ?? null,
+        hasTarget: target != null,
         targetIsIndicator: target === element,
         ariaLabel: element.getAttribute('aria-label'),
         labelledByText: label == null ? null : (label.textContent ?? '').trim(),
@@ -227,11 +260,13 @@ async function readSpinners(page: Page) {
           svgs[0].getAttribute('aria-hidden') === 'true' &&
           rotor?.getAttribute('aria-hidden') === 'true',
         arcColor,
+        trackColor,
         resolvedTokens: {
+          track: resolve(element, 'var(--color-track)'),
           accent: resolve(element, 'var(--color-accent)'),
           textSecondary: resolve(element, 'var(--color-text-secondary)'),
           onDark: resolve(element, 'var(--color-on-dark)'),
-          currentColor: getComputedStyle(element).color,
+          currentColor: normalize(getComputedStyle(element).color),
         },
         trackOpacity:
           track == null ? null : Number(getComputedStyle(track).strokeOpacity),
@@ -245,9 +280,19 @@ async function readSpinners(page: Page) {
 type SpinnerRead = Awaited<ReturnType<typeof readSpinners>>[number];
 
 function expectedArcColor(spinner: SpinnerRead): string | null {
-  const byShade: Record<string, string> = {
+  const byShade: Record<string, string | null> = {
     default: spinner.resolvedTokens.accent,
     subtle: spinner.resolvedTokens.textSecondary,
+    onMedia: spinner.resolvedTokens.onDark,
+    inherit: spinner.resolvedTokens.currentColor,
+  };
+  return spinner.shade == null ? null : (byShade[spinner.shade] ?? null);
+}
+
+function expectedTrackColor(spinner: SpinnerRead): string | null {
+  const byShade: Record<string, string | null> = {
+    default: spinner.resolvedTokens.track,
+    subtle: spinner.resolvedTokens.track,
     onMedia: spinner.resolvedTokens.onDark,
     inherit: spinner.resolvedTokens.currentColor,
   };
@@ -267,6 +312,7 @@ function checkRing(check: Check, spinner: SpinnerRead, what: string) {
       `${what}: box ${spinner.box.width}x${spinner.box.height}, expected ${frame}`,
     );
   }
+  check(spinner.hasTarget, `${what}: no spinner target`);
   check(!spinner.hasValueNow, `${what}: has aria-valuenow`);
   check(spinner.ringHidden, `${what}: the track or the rotor is not hidden`);
   const shade = spinner.shade as keyof typeof SHADES | null;
@@ -275,6 +321,10 @@ function checkRing(check: Check, spinner: SpinnerRead, what: string) {
     check(
       spinner.arcColor === expectedArcColor(spinner),
       `${what}: arc ${spinner.arcColor}, expected ${expectedArcColor(spinner)} (${SHADES[shade].arc})`,
+    );
+    check(
+      spinner.trackColor === expectedTrackColor(spinner),
+      `${what}: track ${spinner.trackColor}, expected ${expectedTrackColor(spinner)}`,
     );
     check(
       spinner.trackOpacity != null &&
@@ -376,6 +426,10 @@ add('label', async (page, check, frame) => {
   }
   if (richLabel != null) {
     checkRing(check, richLabel, 'rich label');
+    check(
+      !richLabel.targetIsIndicator,
+      'the rich-label wrapper carries no target',
+    );
     check(
       richLabel.ariaLabel === 'Fetching data',
       `rich label name "${richLabel.ariaLabel}"`,

@@ -88,7 +88,7 @@ const RESOLVED_GEOMETRY_VARS = [RESOLVED_DIAMETER, RESOLVED_STROKE];
  * It is deliberately NOT registered, unlike the pair above. The element reads
  * it through an inline `width`/`height` with the size's own default as the
  * `var()` fallback, so a render with no stylesheet — where nothing declares
- * it — still sizes the box the way it always did. A registered property always
+ * it — still sizes the box at the size's default. A registered property always
  * has a value (its `initial-value`), which would swallow that fallback and
  * collapse the box to zero.
  */
@@ -193,10 +193,10 @@ const styles = stylex.create({
     [BOX_SIZE]: `calc(var(${RESOLVED_DIAMETER}) + var(${RESOLVED_STROKE}) * 2)`,
 
     // A flex host must not compress the box: the ring draws at its own size,
-    // so a compressed box cuts the ring off at its edge. The box keeps
-    // `overflow: visible` and does not shrink, so a spinner that does not fit
-    // overflows its host visibly. A host that sets `min-width: 0` on its items
-    // removes the automatic minimum size, so `flex-shrink: 0` is necessary.
+    // so a compressed box cuts the ring off at its edge. Do not give the box
+    // a non-visible overflow, which removes its automatic minimum size. A
+    // host that sets `min-width: 0` on its items also removes it, so the box
+    // does not shrink. A spinner that does not fit overflows its host.
     flexShrink: 0,
   },
   ring: {
@@ -215,10 +215,9 @@ const styles = stylex.create({
     // The svg is sized in CSS (100% of the span) rather than from the size
     // constant, so one user unit is one CSS pixel AND the frame follows a
     // themed diameter: the span's box is `diameter + 2 x stroke`, both public
-    // vars, so ring and frame move together. Sizing it from the constant
-    // instead left the svg larger than the box the moment a theme changed the
-    // diameter — an overflowing grid item aligns to start rather than centre,
-    // which put the ring 1.5-3.3px off across the four sizes.
+    // vars, so ring and frame move together. An svg sized from the constant
+    // is larger than the box when a theme changes the diameter, and an
+    // overflowing grid item aligns to start rather than centre.
     overflow: 'visible',
   },
   // The rotor is the frame's size, so it turns about the ring's centre.
@@ -256,7 +255,7 @@ const styles = stylex.create({
   // pattern against the path length the UA measures on its own approximation
   // of the circle — 87.398 against the 87.965 of pi x 28 — which shortens the
   // default arc by 0.64% and moves the cap by half a pixel. Composing the
-  // lengths keeps the default byte-identical to what it drew before.
+  // lengths keeps the default arc exact.
   //
   // The fraction itself also rides a public var (`--spinner-arc-fraction`),
   // unregistered like the other three color/geometry public vars — it is
@@ -389,8 +388,8 @@ export interface SpinnerProps extends BaseProps<HTMLSpanElement> {
   'data-testid'?: string;
 }
 
-function hasText(value: string | undefined): value is string {
-  return value != null && value.trim() !== '';
+function hasText(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== '';
 }
 
 // =============================================================================
@@ -434,11 +433,10 @@ export function Spinner({
   // An empty or blank string gives no accessible name, so the next source
   // in the order applies.
   const callerAriaLabel = hasText(ariaLabel) ? ariaLabel : undefined;
-  const stringLabel =
-    typeof label === 'string' && hasText(label) ? label : undefined;
+  const stringLabel = hasText(label) ? label : undefined;
 
-  // A visible string label names the indicator through aria-labelledby. The
-  // same string as aria-label too makes screen readers say it twice.
+  // A visible string label names the indicator through aria-labelledby. Do
+  // not repeat it as aria-label: screen readers then say it twice.
   const namedByVisibleLabel = stringLabel != null && callerAriaLabel == null;
 
   // The translated default is assistive-technology text, so it comes from

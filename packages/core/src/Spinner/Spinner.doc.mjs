@@ -35,7 +35,7 @@ export const docs = {
       name: 'label',
       type: 'ReactNode',
       description:
-        'Visible content below the spinner. A string label names the indicator through aria-labelledby.',
+        'Visible content below the spinner. A non-empty string label names the indicator through aria-labelledby, unless a non-empty aria-label is set.',
     },
     {
       name: 'aria-label',
@@ -142,7 +142,7 @@ export const docsZh = {
       name: 'label',
       type: 'ReactNode',
       description:
-        '旋转器下方的可见内容。未设置 aria-label 时，字符串标签提供无障碍名称。',
+        '旋转器下方的可见内容。未设置非空的 aria-label 时，非空的字符串标签提供无障碍名称。',
     },
     {
       name: 'aria-label',
@@ -265,7 +265,7 @@ export const docsDense = {
     size: 'Spinner size: ring diameter (10px, 14px, 18px, 28px).',
     shade: 'Color shade for light or dark backgrounds.',
     label:
-      'Visible content below spinner. String provides its accessible name unless aria-label is set.',
+      'Visible content below spinner. A non-empty string provides its accessible name unless a non-empty aria-label is set.',
     'aria-label':
       'A11y name for screen readers. Empty counts as unset. Defaults to a non-empty string label or a translated "Loading".',
     xstyle:
