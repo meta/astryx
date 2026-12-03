@@ -169,6 +169,14 @@ function parseSteps(steps, where) {
     throw new Error(
       `${where}: steps has ${steps.length} entries; at most ${MAX_STEPS}`,
     );
+  // A step after a held press would release it (click) or move focus away (focus, press), so the press comes last.
+  const pressAt = steps.findIndex(
+    st => st && typeof st === 'object' && 'pointerDown' in st,
+  );
+  if (pressAt !== -1 && pressAt !== steps.length - 1)
+    throw new Error(
+      `${where} step ${pressAt + 2}: no step may follow pointerDown (it would release the press or move focus)`,
+    );
   return steps.map((step, i) => {
     const at = `${where} step ${i + 1}`;
     if (!step || typeof step !== 'object' || Array.isArray(step))
@@ -358,10 +366,9 @@ export async function runSteps(
       else if (step.kind === 'hover') await target.hover({timeout});
       else if (step.kind === 'focus') await target.focus({timeout});
       else if (step.kind === 'pointerDown') {
-        // A held press: the button stays down until the capture's teardown, so the still shows :active paint.
-        const box = await target.boundingBox({timeout});
-        if (!box) throw new Error('the target has no box to press');
-        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        // A held press: hover scrolls the target into view and checks that it receives the pointer, then the button
+        // goes down and stays down until the capture's teardown, so the still shows :active paint.
+        await target.hover({timeout});
         await page.mouse.down();
       } else {
         const handle = await target.elementHandle({timeout});
