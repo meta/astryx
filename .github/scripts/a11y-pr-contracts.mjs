@@ -408,7 +408,7 @@ export function ownedSpecs({specs, components, changedPaths}) {
 
 const SOURCE = /\.(?:[cm]?[jt]sx?)$/;
 const NOT_RENDERED =
-  /(?:^|\/)__tests__\/|\.(?:test|stories|doc)\.[^/]+$|\.spec\.[^/]+$|\.d\.[cm]?ts$/;
+  /(?:^|\/)__tests__\/|\.(?:test|stories|doc)\.[^/]+$|\.spec\.[^/]+$|\.d\.(?:[^/.]+\.)?[cm]?ts$/;
 const STATEMENT =
   /(?:^|[\n;])\s*(import|export)\s+(type\s+)?([^'";]*?)\s*from\s*['"]([^'"]+)['"]|(?:^|[\n;])\s*import\s*['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)/g;
 /** The suffixes an import specifier resolves through, in order. */
@@ -634,7 +634,7 @@ export function renderingFolders(importers, touched, shared = []) {
   );
 }
 
-/** A changed file that is a shared hook or util Core's components import. */
+/** A changed file under Core's `hooks/` or `utils/` folder, which Core's components import. */
 export const SHARED_MODULE = /^packages\/core\/src\/(?:hooks|utils)\//;
 
 /**

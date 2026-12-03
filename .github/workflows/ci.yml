@@ -7245,8 +7245,9 @@ jobs:
       # The same touched components as the touched-components job. Their own
       # specs run even for a wide change (more than five components, or shared
       # styles), and then the specs of the folders that render them or import
-      # a touched shared hook or util, inside this job's budget; what does not
-      # fit is reported as not run (spec:AST-030 FR12).
+      # a touched module under packages/core/src/hooks/ or utils/, inside this
+      # job's budget; what does not fit is reported as not run (spec:AST-030
+      # FR12).
       - name: Decide the touched components
         id: touched
         if: steps.scope.outputs.applies == 'true'

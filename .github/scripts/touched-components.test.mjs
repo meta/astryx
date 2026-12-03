@@ -1112,6 +1112,7 @@ describe('sharedModules (spec:AST-030 FR12)', () => {
         'packages/core/src/utils/types.d.ts',
         'packages/core/src/hooks/useThing.d.mts',
         'packages/core/src/utils/types.d.cts',
+        'packages/core/src/utils/theme.d.css.ts',
         'packages/core/src/Button/Button.tsx',
         'packages/lab/src/hooks/useLab.ts',
       ]),
