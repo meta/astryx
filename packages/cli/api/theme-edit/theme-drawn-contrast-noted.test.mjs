@@ -18,23 +18,7 @@ import {createRequire} from 'node:module';
 import {describe, expect, it} from 'vitest';
 import {screenshot} from './_preview.mjs';
 import {drawnContrastNotes} from './_edit.mjs';
-
-const chrome = [
-  ...(process.env.PATH ?? '')
-    .split(path.delimiter)
-    .flatMap(d =>
-      ['google-chrome', 'chromium', 'chromium-browser', 'chrome'].map(n =>
-        path.join(d, n),
-      ),
-    ),
-].find(f => {
-  try {
-    fs.accessSync(f, fs.constants.X_OK);
-    return fs.statSync(f).isFile();
-  } catch {
-    return false;
-  }
-});
+import {needPictures} from '../../test-utils/theme-render-stub.mjs';
 
 const PAGE = `<html><body style="margin:0;background:#ffffff">
 <div style="--color-text-disabled:#aaaaaa">
@@ -61,108 +45,102 @@ const PAGE = `<html><body style="margin:0;background:#ffffff">
 </div></body></html>`;
 
 describe('text a picture draws too faint to read', () => {
-  it.skipIf(!chrome)(
-    'is measured in its part, leaving out disabled text, media and text in no part',
-    async () => {
-      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-faint-'));
-      try {
-        const html = path.join(dir, 'p.html');
-        fs.writeFileSync(html, PAGE);
-        const r = /** @type {any} */ (
-          await screenshot(
-            {cwd: dir, req: createRequire(path.join(dir, 'package.json'))},
-            html,
-            path.join(dir, 'p.png'),
-            'light',
-          )
-        );
-        expect(r.ok, r.reason).toBe(true);
-        expect(r.lowContrast).toEqual([
-          {
-            part: 'top-nav-item',
-            text: 'Projects',
-            ratio: 4.3,
-            fg: '#5a5146',
-            bg: '#bcbee4',
-          },
-          // (A pressed state's flat tint, drawn as a one-color gradient
-          // over the box's color, is measured as the fill it is.)
-          {
-            part: 'button',
-            text: 'Pressed',
-            ratio: expect.any(Number),
-            fg: '#225bff',
-            bg: expect.stringMatching(/^#[0-9a-f]{6}$/),
-          },
-        ]);
-        expect(r.lowContrast[1].ratio).toBeLessThan(4.5);
-        // (A flat layer over part of its box (an underline, a layer placed
-        // off its edge, a size the browser keeps as calc()) leaves no one
-        // color behind the text, nor a tint on a box beside it, nor a stop
-        // the probe cannot read; a layer sized 0 draws nothing.)
-        expect(
-          r.lowContrast.filter((/** @type {{text: string}} */ x) =>
-            [
-              'Underlined',
-              'Unsized layer',
-              'Placed off its edge',
-              'Sized by calc',
-              'Under a tint',
-              'Unread stop',
-            ].includes(x.text),
-          ),
-        ).toEqual([]);
-      } finally {
-        fs.rmSync(dir, {recursive: true, force: true});
-      }
-    },
-    120_000,
-  );
-
-  it.skipIf(!chrome)(
-    'reports a faint copy of a text drawn earlier over a picture',
-    async () => {
-      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-faint-'));
-      try {
-        const html = path.join(dir, 'p.html');
-        // The same badge text in the same colors twice: first over a
-        // picture beside it (left out: no one color is behind it), then on
-        // the plain white page, where it is too faint to read.
-        fs.writeFileSync(
+  it('is measured in its part, leaving out disabled text, media and text in no part', async ctx => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-faint-'));
+    try {
+      const html = path.join(dir, 'p.html');
+      fs.writeFileSync(html, PAGE);
+      const r = /** @type {any} */ (
+        await screenshot(
+          {cwd: dir, req: createRequire(path.join(dir, 'package.json'))},
           html,
-          `<html><body style="margin:0;background:#ffffff">
+          path.join(dir, 'p.png'),
+          'light',
+        )
+      );
+      needPictures(r, ctx);
+      expect(r.ok, r.reason).toBe(true);
+      expect(r.lowContrast).toEqual([
+        {
+          part: 'top-nav-item',
+          text: 'Projects',
+          ratio: 4.3,
+          fg: '#5a5146',
+          bg: '#bcbee4',
+        },
+        // (A pressed state's flat tint, drawn as a one-color gradient
+        // over the box's color, is measured as the fill it is.)
+        {
+          part: 'button',
+          text: 'Pressed',
+          ratio: expect.any(Number),
+          fg: '#225bff',
+          bg: expect.stringMatching(/^#[0-9a-f]{6}$/),
+        },
+      ]);
+      expect(r.lowContrast[1].ratio).toBeLessThan(4.5);
+      // (A flat layer over part of its box (an underline, a layer placed
+      // off its edge, a size the browser keeps as calc()) leaves no one
+      // color behind the text, nor a tint on a box beside it, nor a stop
+      // the probe cannot read; a layer sized 0 draws nothing.)
+      expect(
+        r.lowContrast.filter((/** @type {{text: string}} */ x) =>
+          [
+            'Underlined',
+            'Unsized layer',
+            'Placed off its edge',
+            'Sized by calc',
+            'Under a tint',
+            'Unread stop',
+          ].includes(x.text),
+        ),
+      ).toEqual([]);
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  }, 120_000);
+
+  it('reports a faint copy of a text drawn earlier over a picture', async ctx => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-faint-'));
+    try {
+      const html = path.join(dir, 'p.html');
+      // The same badge text in the same colors twice: first over a
+      // picture beside it (left out: no one color is behind it), then on
+      // the plain white page, where it is too faint to read.
+      fs.writeFileSync(
+        html,
+        `<html><body style="margin:0;background:#ffffff">
   <div style="position:relative;width:200px;height:60px">
     <div style="position:absolute;inset:0;background:linear-gradient(135deg,#172554,#67e8f9)"></div>
     <span class="astryx-badge" style="position:relative;color:#9ca3af">Draft</span>
   </div>
   <span class="astryx-badge" style="color:#9ca3af">Draft</span>
 </body></html>`,
-        );
-        const r = /** @type {any} */ (
-          await screenshot(
-            {cwd: dir, req: createRequire(path.join(dir, 'package.json'))},
-            html,
-            path.join(dir, 'p.png'),
-            'light',
-          )
-        );
-        expect(r.ok, r.reason).toBe(true);
-        expect(r.lowContrast).toEqual([
-          {
-            part: 'badge',
-            text: 'Draft',
-            ratio: expect.any(Number),
-            fg: '#9ca3af',
-            bg: '#ffffff',
-          },
-        ]);
-        expect(r.lowContrast[0].ratio).toBeLessThan(4.5);
-      } finally {
-        fs.rmSync(dir, {recursive: true, force: true});
-      }
-    },
-    120_000,
-  );
+      );
+      const r = /** @type {any} */ (
+        await screenshot(
+          {cwd: dir, req: createRequire(path.join(dir, 'package.json'))},
+          html,
+          path.join(dir, 'p.png'),
+          'light',
+        )
+      );
+      needPictures(r, ctx);
+      expect(r.ok, r.reason).toBe(true);
+      expect(r.lowContrast).toEqual([
+        {
+          part: 'badge',
+          text: 'Draft',
+          ratio: expect.any(Number),
+          fg: '#9ca3af',
+          bg: '#ffffff',
+        },
+      ]);
+      expect(r.lowContrast[0].ratio).toBeLessThan(4.5);
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  }, 120_000);
 });
 
 describe('show', () => {
