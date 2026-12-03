@@ -491,11 +491,14 @@ function formatNumber(
     () => new Intl.NumberFormat(locale, parsed.options),
   );
   // A numeric string or a bigint keeps every digit unless a scale applies.
-  if (
-    parsed.scale === 1 &&
-    (typeof value === 'bigint' || typeof value === 'string')
-  ) {
-    return format.format(value as Intl.StringNumericLiteral | bigint);
+  if (parsed.scale === 1 && typeof value === 'bigint') {
+    return format.format(value);
+  }
+  if (parsed.scale === 1 && typeof value === 'string') {
+    // ES2023 Intl formats a numeric string exactly; the ES2022 types do not
+    // name that overload.
+    const formatText = format.format as unknown as (value: string) => string;
+    return formatText.call(format, value);
   }
   return format.format(Number(value) * parsed.scale);
 }
