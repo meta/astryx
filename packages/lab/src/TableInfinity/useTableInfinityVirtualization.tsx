@@ -291,7 +291,8 @@ export function useTableInfinityVirtualization<
   const table = useRef<HTMLTableElement>(null);
   const rowThumb = useRef<HTMLDivElement>(null);
   const columnThumb = useRef<HTMLDivElement>(null);
-  const rowThumbSize = thumbSize(axes.row);
+  // Measured rows change the axis length without new axes.
+  const rowThumbSize = thumbSize(measuredRows?.thumbAxis(axes.row) ?? axes.row);
   const columnThumbSize = thumbSize(axes.column);
   const paint: Parameters<typeof useTableInfinityScroll>[2] = useCallback(
     (position, range, sign) => {

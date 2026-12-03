@@ -22,7 +22,12 @@ import {
   readInfinityKey,
 } from '../privateAttributes/infinityKey.stylex';
 import {RowMeasurements} from './rowMeasurements';
-import {endPosition, itemSize, type ScrollGeometry} from './scrollWindow';
+import {
+  endPosition,
+  itemSize,
+  typicalSize,
+  type ScrollGeometry,
+} from './scrollWindow';
 
 const COPY_KEY = 'astryx-infinity-measured-copy';
 
@@ -52,13 +57,28 @@ export interface MeasuredRowsHost {
   generation: unknown;
   isRowAtEnd: () => boolean;
   refreshRows: (wasAtEnd: boolean) => void;
-  /** Renders again, so the row scrollbar can appear or go. */
+  /** Renders again, so the row scrollbar can appear, go or resize. */
   refreshScrollbars: () => void;
 }
 
-function isScrollable(axis: ScrollGeometry) {
+/** The row axis with its typical size read from the measurements so far. */
+function measuredAxis(axis: ScrollGeometry): ScrollGeometry {
+  return axis.itemSizes
+    ? {
+        ...axis,
+        itemHeight: typicalSize(
+          axis.itemCount,
+          axis.itemSizes.getSize,
+          axis.itemSizes.minimum,
+        ),
+      }
+    : axis;
+}
+
+// Whether the row axis scrolls, and the whole-pixel typical row size its thumb uses.
+function scrollbarState(axis: ScrollGeometry) {
   const end = endPosition(axis);
-  return end.index > 0 || end.offset > 0;
+  return `${end.index > 0 || end.offset > 0}|${Math.round(measuredAxis(axis).itemHeight)}`;
 }
 
 type Cell = {htmlProps: object; xstyle: StyleXStyles[]};
@@ -86,12 +106,12 @@ export class TableInfinityMeasuredRows {
   // The committed data generation, told apart with Object.is.
   private generation: unknown = {};
   private generationCount = 0;
-  private isRowScrollable = false;
+  private scrollbar = '';
   private rowAxis: ScrollGeometry | null = null;
   private writtenFor: object | null = null;
   private readonly observed = new Map<
     Element,
-    {key: string; source: string | null; stop: () => void}
+    {key: string; index: number; source: string | null; stop: () => void}
   >();
   private batch: {wasAtEnd: boolean; changed: boolean} | null = null;
   // Observing a copy during a delivery reports a ResizeObserver loop.
@@ -114,6 +134,11 @@ export class TableInfinityMeasuredRows {
         ? this.measurements.heightAt(this.source, index)
         : undefined) ??
       (typeof estimate === 'number' ? estimate : estimate(index));
+  }
+
+  /** The row axis the row thumb is sized from. */
+  thumbAxis(axis: ScrollGeometry): ScrollGeometry {
+    return measuredAxis(axis);
   }
 
   /** The window's columns and, after them, the measured column's copy. */
@@ -209,7 +234,7 @@ export class TableInfinityMeasuredRows {
     }
     this.host = host;
     this.source = `${this.generationCount}|${this.columnIndex}`;
-    this.isRowScrollable = isScrollable(host.rowAxis);
+    this.scrollbar = scrollbarState(host.rowAxis);
     if (isAttaching || isNewSource) {
       // A new observation reports each copy again, now for this source.
       this.observeMounted();
@@ -269,9 +294,17 @@ export class TableInfinityMeasuredRows {
     }
   }
 
+  // A row element that now shows another index, as rows without keys do when
+  // the window moves, needs a new measurement.
   private observe(copy: Element, key: string) {
+    const row = copy.closest('tr');
+    const index = row == null ? -1 : rowIndexOf(row);
     const observed = this.observed.get(copy);
-    if (observed?.key === key && observed.source === this.source) {
+    if (
+      observed?.key === key &&
+      observed.index === index &&
+      observed.source === this.source
+    ) {
       return;
     }
     if (this.isApplying) {
@@ -291,6 +324,7 @@ export class TableInfinityMeasuredRows {
     observed?.stop();
     this.observed.set(copy, {
       key,
+      index,
       source: this.source,
       stop: observeResize(copy, this.onResize),
     });
@@ -298,7 +332,7 @@ export class TableInfinityMeasuredRows {
 
   private readonly onResize = (entry: ResizeObserverEntry) => {
     // The registration call carries no size; the observer's own entries do.
-    // An empty cell measures 0 px, which the row axis floors at the minimum.
+    // A copy reported below the row minimum counts as the minimum.
     const height =
       entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect?.height;
     const row = entry.target.isConnected ? entry.target.closest('tr') : null;
@@ -341,8 +375,10 @@ export class TableInfinityMeasuredRows {
     try {
       if (batch.changed) {
         host.refreshRows(batch.wasAtEnd);
-        if (isScrollable(host.rowAxis) !== this.isRowScrollable) {
-          this.isRowScrollable = !this.isRowScrollable;
+        // The row scrollbar appears, goes or resizes with the measured length.
+        const scrollbar = scrollbarState(host.rowAxis);
+        if (scrollbar !== this.scrollbar) {
+          this.scrollbar = scrollbar;
           host.refreshScrollbars();
         }
         const mounted = new Set<string>();

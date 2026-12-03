@@ -357,6 +357,27 @@ describe('Table Infinity measured rows', () => {
     ).toHaveAttribute('aria-valuemax', String(8 - 360 / 80));
   });
 
+  it('sizes the row thumb from the measured rows', async () => {
+    render(
+      <Fixture measuredColumnIndex={0} rowCount={8} viewportHeight={360} />,
+    );
+    await measure(() => 220);
+    const thumb = screen.getByRole('scrollbar', {name: 'Scroll rows'});
+    // 360 px of 8 × 220 px rows: a 73.6 px thumb, not the whole 360 px track.
+    expect(thumb.getAttribute('style') ?? '').toContain('73.6');
+  });
+
+  it('measures rows again where the window moves row elements without row keys', async () => {
+    render(<Fixture measuredColumnIndex={0} hasRowKeys={false} />);
+    await measure(() => 50, {onlyFresh: true});
+    const element = body().rows[5];
+    expect(heightOf(element)).toBe('50px');
+    jump();
+    expect(body().rows[5]).toBe(element);
+    await measure(() => 44, {onlyFresh: true});
+    expect(heightOf(element)).toBe('44px');
+  });
+
   it('keeps the measured top row when measuring stops and starts again', async () => {
     const {rerender} = render(<Fixture measuredColumnIndex={0} />);
     jump();
@@ -374,7 +395,7 @@ describe('Table Infinity measured rows', () => {
     expect(rowBar()).toHaveAttribute('aria-valuenow', '1000.5');
   });
 
-  it('gives a row whose measured cell is empty the minimum height', async () => {
+  it('counts a copy reported at 0 px at the minimum row height', async () => {
     render(<Fixture measuredColumnIndex={0} />);
     await measure(index => (index === 1 ? 0 : 20));
     expect([...body().rows].slice(0, 3).map(heightOf)).toEqual([
