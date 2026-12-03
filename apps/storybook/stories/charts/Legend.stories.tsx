@@ -22,6 +22,13 @@ const sampleItems = [
   },
 ];
 
+/**
+ * `ChartLegend` pairs each series label with a color swatch. This page shows a
+ * standalone legend with controls for its position and alignment. By default
+ * the `legend` prop of `Chart` derives the items from the series, and
+ * `legend.items` replaces them. Render `ChartLegend` yourself to use a legend
+ * outside a chart.
+ */
 const meta: Meta<typeof ChartLegend> = {
   title: 'Charts/Chrome/Legend',
   component: ChartLegend,

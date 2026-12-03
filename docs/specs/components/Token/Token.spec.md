@@ -42,7 +42,7 @@ system_specs: [spec:AST-005, spec:AST-009, spec:AST-085]
 | Behavior                | `href` renders a link, `onClick` (or an enclosing trigger context) renders a container whose inner button wraps the label, and `onRemove` adds a separate remove button beside, never inside, them.           |
 | End-user impact         | Pointer users can activate the whole chip; keyboard and screen-reader users reach the chip's action and its remove action as separate, named controls.                                                        |
 | Builder impact          | None; the record describes shipped behavior.                                                                                                                                                                  |
-| Compatibility/readiness | Released behavior recorded as current; no API, default, or output changes. Three implementation gaps are listed under Current-state impact.                                                                   |
+| Compatibility/readiness | Released behavior recorded as current; no API, default, or output changes. Four implementation gaps are listed under Current-state impact.                                                                    |
 | Review checks           | Reject a remove button nested in the link or the inner button, a remove target smaller than 24 by 24 CSS pixels, a native `disabled` attribute, or a token that navigates around the shared destination rule. |
 | Governing rules         | `family:navigation-destinations`; `spec:AST-005`; `spec:AST-085/FR1,FR2,FR5`; `architecture:public-component-api/INV5,INV6,INV8`; `architecture:component-theming-surface/INV6,INV14`.                        |
 
@@ -79,6 +79,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 - **Small remove target (AR6).** At `size="sm"` the token's 20px block size and
   clipped overflow cut the Remove button's hit area to 24 by 20 CSS pixels,
   below the 24 by 24 of WCAG 2.2 2.5.8.
+- **Click and press disagree on a nested control (FR4, FR6).** In a clickable
+  token, a click on a form control in end content, or on that control's label,
+  also runs `onClick`, while a finger press there paints no press
+  (`architecture:press-feedback` INV7).
 
 ## Ownership boundary
 

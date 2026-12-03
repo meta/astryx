@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
+import {safeFetchError} from '../../../.github/scripts/lib/fetch-error.js';
 import {killAllAgents, runClaudeCode} from './lib/agent-claude-code.mjs';
 import {resolveArms} from './lib/arms.mjs';
 import {gradeWorkspace, launchBrowser} from './lib/grade.mjs';
@@ -249,6 +250,17 @@ export function sensitiveRootsFor(runDir) {
 }
 
 /** The agent facts a regrade needs, from a saved record. A run that timed out has no result. */
+/**
+ * Marks `record` as a harness error and returns the log line for it. Both keep
+ * the error without Playwright's call log, which can list request headers.
+ */
+export function recordHarnessError(record, error, label) {
+  const text = String(safeFetchError(error));
+  record.status = 'harness-error';
+  record.error = text;
+  return `${label}: harness error ${text}`;
+}
+
 export function agentFromRecord(record) {
   const agent = record.agent ?? {};
   return {initModel: agent.initModel ?? null, result: Array.isArray(agent.models) ? {models: agent.models} : null};
@@ -411,9 +423,7 @@ async function evaluate(options) {
         try {
           await work(job, record);
         } catch (error) {
-          log(`${job.task.id}/${job.arm.id}/r${job.rep}: harness error ${error}`);
-          record.status = 'harness-error';
-          record.error = String(error);
+          log(recordHarnessError(record, error, `${job.task.id}/${job.arm.id}/r${job.rep}`));
         }
         const recordPath = path.join(runDir, 'records', `${job.task.id}__${job.arm.id}__r${job.rep}.json`);
         fs.writeFileSync(recordPath, `${JSON.stringify(record, null, 2)}\n`);
