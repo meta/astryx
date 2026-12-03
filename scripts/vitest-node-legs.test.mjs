@@ -27,7 +27,6 @@ import {
   TIGHT_NODE_LEGS,
   WALL_SECONDS,
   WATCHDOG_MARGIN_SECONDS,
-  BESIDE_REAL_CHROME_SECONDS,
   takesOwnNodeLeg,
   drawsInRealChrome,
   nodeFileCost,
