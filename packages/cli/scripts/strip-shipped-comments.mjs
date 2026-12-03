@@ -55,20 +55,21 @@ const WHOLE_FILE = /\.doc(?:\.[\w-]+)?\.mjs$|\.type\.mjs$/;
 
 /**
  * Comments that stay: a license note (one whose text starts with a copyright
- * line, a `/*!` block, or any comment with `@license` or `@preserve`, as
- * minifiers keep them), or a comment that starts with a marker a tool reads:
- * a lone `#__PURE__`, `@__PURE__` or `__NO_SIDE_EFFECTS__` hint, a webpack
+ * line, a `/*!` or `//!` comment, or any comment with `@license`, `@preserve`
+ * or `@copyright`), or a comment that starts with a marker a tool reads: a
+ * lone `#__PURE__`, `@__PURE__` or `__NO_SIDE_EFFECTS__` hint, a webpack
  * magic comment, `@vite-ignore`, `sourceMappingURL=` or `sourceURL=` (line or
  * block), a triple-slash reference, an ESLint directive (`eslint`,
- * `eslint-disable`, `eslint-enable`, `eslint-env`, `global`, `globals` or
- * `exported` in a block; `eslint-disable-line` or `eslint-disable-next-line`
- * in a line), or a `@ts-`, `prettier-ignore`, `istanbul ignore`, `c8 ignore`
- * or `@jsx` directive.
+ * `eslint-disable`, `eslint-disable-line`, `eslint-disable-next-line`,
+ * `eslint-enable`, `eslint-env`, `global`, `globals` or `exported` in a block;
+ * `eslint-disable-line` or `eslint-disable-next-line` in a line), or a
+ * `@ts-`, `prettier-ignore`, `istanbul ignore`, `c8 ignore` or `@jsx`
+ * directive.
  */
 const KEPT_COMMENTS = [
   /^\/[/*][\s*]*copyright\b/i,
-  /^\/\*!/,
-  /@license\b|@preserve\b/,
+  /^\/[/*]!/,
+  /@license\b|@preserve\b|@copyright\b/,
   /^\/\*\s*[#@]__(?:PURE|NO_SIDE_EFFECTS)__\s*\*\/$/,
   /^\/\*\s*(?:webpack[A-Z]\w*\s*:|@vite-ignore\b)/,
   /^\/[/*][#@]\s*source(?:Mapping)?URL=/,
