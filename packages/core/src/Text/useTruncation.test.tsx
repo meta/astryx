@@ -380,6 +380,27 @@ describe('useTruncation', () => {
       }
     });
 
+    // A narrow box with a fractional width: offsetWidth rounds 20.45 px to 20.
+    it('does not count padding in a narrow box with a fractional width', async () => {
+      const restore = stubLines([rect(3, 14), rect(-2, 22), rect(23, 14)], 45, {
+        width: 20.45,
+        height: 40,
+      });
+      const width = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockReturnValue(20);
+      try {
+        render(<ClampProbe />);
+        await act(async () => {
+          await new Promise(resolve => setTimeout(resolve, 0));
+        });
+        expect(screen.getByTestId('truncated').textContent).toBe('false');
+      } finally {
+        width.mockRestore();
+        restore();
+      }
+    });
+
     // A turn no style walk reaches, such as one inside a closed shadow root:
     // the box's two axes scale differently on screen.
     it('keeps the content height comparison when the axes scale unequally', async () => {

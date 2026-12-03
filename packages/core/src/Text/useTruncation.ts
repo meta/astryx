@@ -42,12 +42,6 @@ export interface UseTruncationReturn {
   fullText: string;
 }
 
-// offsetWidth and offsetHeight round to whole pixels. The on-screen box does
-// not. So the two axis ratios of an unturned box can differ by half a pixel
-// on each axis, which is 2% for a 50 px box. A smaller difference is not a
-// turn.
-const AXIS_RATIO_TOLERANCE = 0.02;
-
 /**
  * Whether the walk finds no box that turns, skews, flips or tilts the element
  * through its `transform`, `rotate` or `scale`. A `rotate`, a `matrix3d()` or
@@ -79,8 +73,7 @@ function hasAxisAlignedFrame(element: HTMLElement): boolean {
  * taller than the box overflows; a Range gives its size, since a line clamp
  * can clamp scrollHeight. In an axis-aligned frame a line counts by its
  * vertical center, so padding that is even above and below an inline child,
- * or differs by less than a line, is not overflow. In a small box with a
- * fractional size, rounding can keep the content-height answer.
+ * or differs by less than a line, is not overflow.
  */
 function measureTruncation(element: HTMLElement, maxLines: number): boolean {
   if (maxLines === 1) {
@@ -93,16 +86,18 @@ function measureTruncation(element: HTMLElement, maxLines: number): boolean {
     const contentBox = range.getBoundingClientRect();
     range.detach();
     if (rects.length > 0) {
-      if (contentBox.height <= element.offsetHeight) {
+      const height = element.offsetHeight;
+      const width = element.offsetWidth;
+      if (contentBox.height <= height) {
         return false;
       }
       // A box with no height clips every line.
-      if (element.offsetHeight === 0) {
+      if (height === 0) {
         return true;
       }
       // The height ratio maps layout pixels to the rects' viewport pixels.
       const box = element.getBoundingClientRect();
-      const scaleY = box.height / element.offsetHeight;
+      const scaleY = box.height / height;
       const paddingBottom =
         Number.parseFloat(getComputedStyle(element).paddingBottom) || 0;
       const contentBottom =
@@ -114,11 +109,13 @@ function measureTruncation(element: HTMLElement, maxLines: number): boolean {
         }
       }
       // In a turned or flipped frame the line rects do not follow the lines,
-      // so the content height decides. Unequal axis ratios or lines that run
-      // upward show a turn the style walk cannot reach.
+      // so the content height decides. Two signs show a turn the style walk
+      // cannot reach: lines that run upward, or axes that cannot share one
+      // scale. Offset sizes round to whole pixels, so each axis's scale is a
+      // range: its size over its offset plus or minus half a pixel.
       return (
-        Math.abs(box.width / element.offsetWidth / scaleY - 1) >
-          AXIS_RATIO_TOLERANCE ||
+        box.width * (height - 0.5) > box.height * (width + 0.5) ||
+        box.height * (width - 0.5) > box.width * (height + 0.5) ||
         rects[0].top > rects[rects.length - 1].top ||
         !hasAxisAlignedFrame(element)
       );
