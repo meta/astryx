@@ -296,8 +296,8 @@ for all 30 shipped locales plus `pseudo`.
   The message syntax (names, keys, white space, `=N` and `offset:` values, tags,
   and quoting) reads as the reference implementation reads it. Outside the
   subset, other number skeleton tokens and date and time skeletons may format
-  differently; an unread number skeleton token is left out and warns once in
-  development.
+  differently; an unread number or date skeleton token is left out and warns
+  once in development.
   A value that is not text comes back as text. This applies to the result of a
   tag function and to a simple argument whose value is not a string or a
   number. For example, a React element that a tag function returns becomes
