@@ -366,3 +366,19 @@ describe('SelectableCard forced colors (FR3)', () => {
     expect(css).toMatch(/::after\s*\{[^}]*border-width: 2px/);
   });
 });
+
+describe("SelectableCard — a form control's label inside the card", () => {
+  it('toggles the control and does not change the selection', () => {
+    const onChange = vi.fn();
+    render(
+      <SelectableCard label="Plan" isSelected={false} onChange={onChange}>
+        <label>
+          <input type="checkbox" /> Auto-renew
+        </label>
+      </SelectableCard>,
+    );
+    fireEvent.click(screen.getByText('Auto-renew'));
+    expect(screen.getByRole('checkbox', {name: 'Auto-renew'})).toBeChecked();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});

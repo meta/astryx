@@ -95,7 +95,10 @@ describe('checksCell', () => {
     expect(checksCell({visual: 'pass', a11y: null, rtl: 'fail'})).toBe(
       '✓ · — · ✗',
     );
-    expect(checksCell({visual: 'changed'})).toBe('✗ · — · —');
+    // A changed shot is for review, not a failure: ✗ means only that something needs a fix.
+    expect(checksCell({visual: 'changed'})).toBe('Δ · — · —');
+    // A stale RTL verified-N/A reason needs a new look, not a fix.
+    expect(checksCell({rtl: 'reverify'})).toBe('— · — · ↻');
   });
 });
 
@@ -230,7 +233,10 @@ describe('buildComponentTable', () => {
         },
       ]),
     });
-    expect(table).toMatch(/^\| \[Chat\][^\n]* \| ✗ · ✓ · ✗ \|$/m);
+    expect(table).toMatch(/^\| \[Chat\][^\n]* \| Δ · ✓ · ✗ \|$/m);
+    expect(table).toContain(
+      '✓ passed · ✗ needs a fix · Δ changed, for review in the shots below · ↻ needs re-verify · — did not run',
+    );
     expect(table).toMatch(/^\| \[lab\/Chat\][^\n]* \| ✓ · ✓ · ✓ \|$/m);
   });
 
@@ -333,6 +339,25 @@ describe('buildComponentTable', () => {
       visualVerdict: {status: 'failed', changes: []},
     });
     expect(table).toContain('| ✗ · — · — |');
+  });
+
+  it('shows the marks legend only when the table has the checks column', () => {
+    const sizes = {'core/Card': {importGzipBytes: 2048, cssGzipBytes: null}};
+    const input = {
+      analysis: {
+        baseSha: 'a'.repeat(40),
+        componentSizes: sizes,
+        baseComponentSizes: sizes,
+      },
+      origin: '',
+    };
+    expect(buildComponentTable(input)).not.toContain('needs a fix');
+    expect(
+      buildComponentTable({
+        ...input,
+        visualVerdict: {status: 'passed', changes: []},
+      }),
+    ).toContain('✓ passed · ✗ needs a fix · Δ changed');
   });
 
   it('renders nothing when no component changed', () => {

@@ -94,7 +94,7 @@ export interface AstryxIntegration {
    *  in place of the package-manager command wherever it prints a step that
    *  adds packages the app lacks (template readiness, `astryx init`'s theme
    *  step, `astryx doctor` fixes, theme hints and errors, `astryx theme
-   *  eject`, the theme editor's notes, `astryx discover` add commands). A
+   *  eject`, `astryx discover` add commands). A
    *  step that moves Astryx's own packages to another release, or adds
    *  `@astryxdesign/cli` at the release of the project's Core, keeps the
    *  package-manager command. When two loaded integrations give different

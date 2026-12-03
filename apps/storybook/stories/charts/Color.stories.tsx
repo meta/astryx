@@ -16,6 +16,12 @@ import {Stack, Text, useLocale} from '@astryxdesign/core';
 import {useTheme} from '@astryxdesign/core/theme';
 import {monthlyData} from './_data';
 
+/**
+ * How charts get their colors. This page shows the automatic theme palette, a
+ * per-datum color accessor, and the `useChartColors()` API: categorical,
+ * sequential, diverging, semantic and structural colors. Use it to choose
+ * colors that follow the theme in light and dark mode.
+ */
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Color',
   component: Chart,
