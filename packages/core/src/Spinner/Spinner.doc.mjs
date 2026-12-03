@@ -41,7 +41,7 @@ export const docs = {
       name: 'aria-label',
       type: 'string',
       description:
-        'Accessible name for screen readers. An empty or blank value counts as unset. When it is unset, a string label with text names the indicator, else a translated "Loading" from the i18n catalog.',
+        'Accessible name for screen readers. An empty or blank value counts as unset. When it is unset, a string label with text names the indicator, else a translated "Loading" from the i18n catalog. Default: `\'Loading\'`.',
       default: "'Loading'",
     },
     {
@@ -267,7 +267,7 @@ export const docsDense = {
     label:
       'Visible content below spinner. A string provides its accessible name unless aria-label is set. Empty or blank counts as unset.',
     'aria-label':
-      'A11y name for screen readers. Empty or blank counts as unset. When unset: a string label with text, else a translated "Loading".',
+      'A11y name for screen readers. Empty or blank counts as unset. When unset: a string label with text, else a translated "Loading". Default: `\'Loading\'`.',
     xstyle:
       'StyleX styles for layout customization. Must be stylex.create() value, not inline style.',
   },
