@@ -988,10 +988,8 @@
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@types/babel__core": "^7.20.5",
+    "intl-messageformat": "^11.2.9",
     "tailwindcss": "^4.3.2",
     "temporal-polyfill": "^1.0.6"
-  },
-  "dependencies": {
-    "intl-messageformat": "^11.2.9"
   }
 }

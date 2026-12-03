@@ -83,10 +83,13 @@ Approved implementations:
   DateTimeInput: the locale's hour cycle, digits, separator, and day periods,
   formatted and parsed back
 - `packages/core/src/i18n/useCollator.ts`
+- `packages/core/src/i18n/messageFormat.ts` — catalog message formatting:
+  number, date, plural and ordinal arguments in the message's locale
 - `packages/charts/src/formatters.ts`
 
 Named test oracles:
 
+- `packages/core/src/i18n/messageFormat.test.ts`
 - `packages/charts/src/formatters.test.ts`
 - `packages/charts/src/ChartAxis.test.tsx`
 - `packages/charts/src/valueFormat.test.tsx`
