@@ -355,7 +355,10 @@ const MAX_GROUP_CIRCLES = 3;
  * <CommentPin
  *   label="Open annotation from Ada"
  *   participants={[{id: 'ada', name: 'Ada Lovelace'}]}
- *   onClick={() => openThread('thread-1')}
+ *   isSelected={openThreadId === 'thread-1'}
+ *   onSelectedChange={isSelected =>
+ *     setOpenThreadId(isSelected ? 'thread-1' : null)
+ *   }
  * />
  * ```
  *

@@ -242,7 +242,8 @@ export const docs = {
       code: `<CommentPin
   label="Open annotation from Ada"
   participants={[{id: 'ada', name: 'Ada Lovelace', src: '/ada.jpg'}]}
-  onClick={() => openThread('thread-1')}
+  isSelected={openThreadId === 'thread-1'}
+  onSelectedChange={isSelected => setOpenThreadId(isSelected ? 'thread-1' : null)}
 />`,
     },
     {
@@ -285,7 +286,9 @@ export const docs = {
     },
     {
       label: 'Resolved threads leave the content',
-      code: `{threads
+      code: `// Before a resolve removes the focused pin, move focus where the
+// reader continues ("Focus when a pin goes away" in Accessibility).
+{threads
   .filter(thread => !thread.isResolved)
   .map(thread => (
     <CommentPin
