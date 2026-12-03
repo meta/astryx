@@ -203,7 +203,11 @@ describe('useTruncation', () => {
       const truncation = useTruncation({maxLines: 2});
       return (
         <>
-          <span ref={truncation.ref}>clamped text</span>
+          <span
+            ref={truncation.ref}
+            style={{display: 'block', width: '80px', height: '40px'}}>
+            clamped text
+          </span>
           <output data-testid="truncated">
             {String(truncation.isTruncated)}
           </output>
@@ -224,20 +228,35 @@ describe('useTruncation', () => {
     // Two 20 px lines in a 40 px clamp box, as a browser lays them out. The
     // padded link's box reaches 4 px past each edge of its line, so the
     // bounding box of the content is 45 px tall.
+    // The box is 80 by 40 layout px; `screen` is its size on screen.
     function stubLines(
       lineRects: DOMRect[],
       boundingHeight: number,
-      boxHeight = 40,
+      screen = {width: 80, height: 40},
+      scrollHeight = 40,
     ) {
       const box = vi
         .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-        .mockReturnValue(rect(0, boxHeight));
+        .mockReturnValue({
+          top: 0,
+          left: 0,
+          right: screen.width,
+          bottom: screen.height,
+          width: screen.width,
+          height: screen.height,
+        } as DOMRect);
       const clientHeight = vi
         .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
         .mockReturnValue(40);
       const offsetHeight = vi
         .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
         .mockReturnValue(40);
+      const offsetWidth = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockReturnValue(80);
+      const scrollHeightSpy = vi
+        .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+        .mockReturnValue(scrollHeight);
       const proto = Range.prototype as Range & {
         getClientRects?: () => DOMRectList;
         getBoundingClientRect?: () => DOMRect;
@@ -250,6 +269,8 @@ describe('useTruncation', () => {
         box.mockRestore();
         clientHeight.mockRestore();
         offsetHeight.mockRestore();
+        offsetWidth.mockRestore();
+        scrollHeightSpy.mockRestore();
         proto.getClientRects = originalRects;
         proto.getBoundingClientRect = originalBox;
       };
@@ -273,7 +294,26 @@ describe('useTruncation', () => {
       const restore = stubLines(
         [rect(2.25, 10.5), rect(17.25, 10.5), rect(32.25, 10.5)],
         40.5,
-        30,
+        {width: 60, height: 30},
+      );
+      try {
+        render(<ClampProbe />);
+        await waitFor(() =>
+          expect(screen.getByTestId('truncated').textContent).toBe('true'),
+        );
+      } finally {
+        restore();
+      }
+    });
+
+    // An ancestor rotated 10 degrees: the box's bounding rect grows by two
+    // different ratios, so the line rects do not follow the lines.
+    it('keeps the layout comparison inside a rotated ancestor', async () => {
+      const restore = stubLines(
+        [rect(10, 14), rect(26, 14), rect(42, 14)],
+        60,
+        {width: 85.7, height: 53.3},
+        60,
       );
       try {
         render(<ClampProbe />);

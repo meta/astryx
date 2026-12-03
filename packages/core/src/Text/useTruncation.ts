@@ -17,6 +17,7 @@
 import {useCallback, useRef, useState, type RefCallback} from 'react';
 import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 import {observeContent} from '../utils/sharedMutationObserver';
+import {screenScale, type ScreenScaleTolerance} from '../utils/hitArea';
 
 export interface UseTruncationOptions {
   /**
@@ -57,6 +58,9 @@ export interface UseTruncationReturn {
  * content. A line counts by its vertical center. Thus the block padding of an
  * inline child (a padded link) does not count as overflow.
  */
+/** Within a pixel of its layout size a text box reads as unscaled. */
+const TEXT_SCALE_TOLERANCE: ScreenScaleTolerance = {pixels: 1, ratio: 1e-3};
+
 function measureTruncation(element: HTMLElement, maxLines: number): boolean {
   if (maxLines === 1) {
     return element.scrollWidth > element.offsetWidth;
@@ -68,21 +72,24 @@ function measureTruncation(element: HTMLElement, maxLines: number): boolean {
     range.detach();
     if (rects.length > 0) {
       const box = element.getBoundingClientRect();
-      const paddingBottom =
-        Number.parseFloat(getComputedStyle(element).paddingBottom) || 0;
       // The rects are in viewport pixels, which a scaled ancestor changes;
-      // the client sizes and padding are in layout pixels.
-      const scale =
-        element.offsetHeight > 0 ? box.height / element.offsetHeight : 1;
-      const contentBottom =
-        box.top +
-        (element.clientTop + element.clientHeight - paddingBottom) * scale;
-      for (const rect of rects) {
-        if (rect.height > 0 && rect.top + rect.height / 2 > contentBottom) {
-          return true;
+      // the client sizes and padding are in layout pixels. A rotated or
+      // skewed box reads as two different scales. Its rects do not follow its
+      // lines, so it keeps the layout comparison below.
+      const scale = screenScale(element, box, TEXT_SCALE_TOLERANCE);
+      if (Math.abs(scale.x - scale.y) <= TEXT_SCALE_TOLERANCE.ratio) {
+        const paddingBottom =
+          Number.parseFloat(getComputedStyle(element).paddingBottom) || 0;
+        const contentBottom =
+          box.top +
+          (element.clientTop + element.clientHeight - paddingBottom) * scale.y;
+        for (const rect of rects) {
+          if (rect.height > 0 && rect.top + rect.height / 2 > contentBottom) {
+            return true;
+          }
         }
+        return false;
       }
-      return false;
     }
   } catch {
     // Fallback to scrollHeight (e.g. jsdom in tests)
