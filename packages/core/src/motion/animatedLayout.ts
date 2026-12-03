@@ -98,7 +98,6 @@ import {
   sharedWeakSet,
 } from '../utils/sharedRealm';
 import {paintedBackground} from './inertClone';
-import {LIST_LAYOUT} from './listLayoutKey';
 import {
   inertCopy,
   isCopyable,
@@ -1276,6 +1275,13 @@ function readArea(handle: AnimatedLayout): Element | null {
   const read = (handle as {readonly [AREA]?: unknown})[AREA];
   return typeof read === 'function' ? (read as () => Element | null)() : null;
 }
+
+/**
+ * The registered key under which a handle carries the layout calls a List
+ * makes. List/listLayoutUpdates.ts names the same key itself, so a List given
+ * no handle imports none of this module.
+ */
+export const LIST_LAYOUT = sharedKey('animated-layout/list-layout', 1);
 
 /**
  * A handle over `area` (the container element, read when a change runs). A

@@ -67,3 +67,13 @@ describe('List layout state shared by the package and a swizzled copy', () => {
     row.remove();
   });
 });
+
+describe('the layout-call key', () => {
+  // List names the key itself so it imports none of the layout engine; a
+  // drift between the two names would leave every handle's calls unread.
+  it('is the same registered symbol in List and in the layout engine', async () => {
+    const {LIST_LAYOUT: listKey} = await import('./listLayoutUpdates');
+    const {LIST_LAYOUT: engineKey} = await import('../motion/animatedLayout');
+    expect(listKey).toBe(engineKey);
+  });
+});
