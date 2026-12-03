@@ -715,4 +715,14 @@ describe('mark and scale keys under the caller', () => {
     );
     expect(options.config?.point?.fill).toBe('--color-background-card');
   });
+
+  it('keeps points a named style fills in their color', () => {
+    const pointSpec = {...lineSpec, mark: 'point'} as TopLevelSpec;
+    const options = withAstryxConfig(
+      echo,
+      {config: {style: {point: {filled: true}}}},
+      pointSpec,
+    );
+    expect(options.config?.point?.fill).toBeUndefined();
+  });
 });

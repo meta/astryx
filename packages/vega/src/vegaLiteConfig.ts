@@ -467,9 +467,15 @@ function withoutOverriddenAxisValues(
             Record<string, Record<string, unknown> | undefined> | undefined
         )?.[name],
     );
-  const configFillsPoints = [...blocks('mark'), ...blocks('point')].some(
-    block => block?.filled === true || block?.fill !== undefined,
-  );
+  // A named style (`config.style`) can fill a point mark too.
+  const styleBlocks = blocks('style').flatMap(styles =>
+    Object.values(styles ?? {}),
+  ) as Array<Record<string, unknown> | undefined>;
+  const configFillsPoints = [
+    ...blocks('mark'),
+    ...blocks('point'),
+    ...styleBlocks,
+  ].some(block => block?.filled === true || block?.fill !== undefined);
   const markConfig = (name: string) =>
     Object.assign({}, ...blocks(name)) as Record<string, unknown>;
   if (point && (configFillsPoints || drawsFilledPoint(spec, markConfig))) {
