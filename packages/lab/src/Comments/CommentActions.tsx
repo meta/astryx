@@ -5,7 +5,7 @@
 /**
  * @file CommentActions.tsx
  * @input Uses React, React DOM flushSync, StyleX, Core's internal
- *   useClipboardCopy, IconButton,
+ *   useClipboardCopy and isFocusLost, IconButton,
  *   Button, Tooltip, ToggleButton, OverflowList, DropdownMenu, Popover, Text
  * @output Exports CommentActions (a comment's header actions), ReactionSummary
  *   (its reaction toggles), and the action-lookup helpers rows use for focus
@@ -30,6 +30,7 @@ import {
 import {Icon} from '@astryxdesign/core/Icon';
 import {useClipboardCopy} from '@astryxdesign/core/internal/clipboard-copy';
 import {IconButton} from '@astryxdesign/core/IconButton';
+import {isFocusLost} from '@astryxdesign/core/internal/touch';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {OverflowList, type OverflowItem} from '@astryxdesign/core/OverflowList';
 import {Popover} from '@astryxdesign/core/Popover';
@@ -82,6 +83,13 @@ export function visibleCommentAction(
       `[data-comment-actions-list] [data-comment-action="${action}"]`,
     ) ?? null
   );
+}
+
+/** Whether focus is on `node` or inside it, in its own document or shadow root. */
+function holdsFocus(node: HTMLElement): boolean {
+  const root = node.getRootNode() as Document | ShadowRoot;
+  const active = root.activeElement ?? null;
+  return active != null && node.contains(active);
 }
 
 export function commentMoreMenuTrigger(
@@ -281,6 +289,31 @@ export function CommentActions({
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(NO_COLLAPSED_ACTIONS);
   const clusterRef = useRef<HTMLElement | null>(null);
+  // True from the commit that removed a focused Mark as resolved or Reopen
+  // until the end of that commit's work.
+  const resolveFocusDroppedRef = useRef(false);
+  // True from that overflow report until the more menu's trigger takes focus,
+  // at most until the end of that commit's work.
+  const isMoreFocusPendingRef = useRef(false);
+  const resolveControlRef = resolveAction?.controlRef;
+  const trackResolveControl = useCallback(
+    (node: HTMLElement | null) => {
+      const release = resolveControlRef?.(node);
+      if (node == null) {
+        return undefined;
+      }
+      return () => {
+        if (holdsFocus(node)) {
+          resolveFocusDroppedRef.current = true;
+          queueMicrotask(() => {
+            resolveFocusDroppedRef.current = false;
+          });
+        }
+        release?.();
+      };
+    },
+    [resolveControlRef],
+  );
   const href = `#${commentAnchorId(comment.id)}`;
   const linkLabel = isLinkCopyFailed
     ? linkCopyFailedLabel
@@ -318,15 +351,72 @@ export function CommentActions({
     )?.focus();
   };
   const changeOverflow = useCallback((items: OverflowItem[]) => {
-    setCollapsed(
-      new Set(
-        items.flatMap(item => {
-          const action = commentActionOf(item);
-          return action == null ? [] : [action];
-        }),
-      ),
+    const next = new Set(
+      items.flatMap(item => {
+        const action = commentActionOf(item);
+        return action == null ? [] : [action];
+      }),
     );
+    setCollapsed(next);
+    // The header had no room for the action that replaced a focused Mark as
+    // resolved or Reopen. The more menu now holds it, so its trigger takes
+    // focus. The cluster's ref, which attaches after this list's layout,
+    // moves the focus.
+    if (
+      resolveFocusDroppedRef.current &&
+      (next.has('resolve') || next.has('reopen'))
+    ) {
+      resolveFocusDroppedRef.current = false;
+      isMoreFocusPendingRef.current = true;
+      queueMicrotask(() => {
+        isMoreFocusPendingRef.current = false;
+      });
+    }
   }, []);
+  const takeMoreFocus = useCallback((root: HTMLElement | null) => {
+    if (!isMoreFocusPendingRef.current || root == null) {
+      return;
+    }
+    const trigger = commentMoreMenuTrigger(root);
+    if (trigger == null) {
+      return;
+    }
+    isMoreFocusPendingRef.current = false;
+    if (isFocusLost(null, root.ownerDocument)) {
+      trigger.focus({preventScroll: true});
+    }
+  }, []);
+  // The more menu joins the resolve control's focus swap. When a menu pick
+  // empties the menu, the header button that replaces the pick takes focus.
+  const attachMoreMenu = useCallback(
+    (element: HTMLElement | null) => {
+      const release = resolveControlRef?.(element);
+      if (element == null) {
+        return release;
+      }
+      takeMoreFocus(clusterRef.current ?? element);
+      return () => {
+        const heldFocus = holdsFocus(element);
+        release?.();
+        if (heldFocus) {
+          // The header can show the replacing action one commit before the
+          // emptied menu goes. Then no node attaches after the menu, and the
+          // visible replacing control takes focus.
+          queueMicrotask(() => {
+            const root = clusterRef.current;
+            if (root == null || !isFocusLost(null, root.ownerDocument)) {
+              return;
+            }
+            (
+              visibleCommentAction(root, 'resolve') ??
+              visibleCommentAction(root, 'reopen')
+            )?.focus({preventScroll: true});
+          });
+        }
+      };
+    },
+    [resolveControlRef, takeMoreFocus],
+  );
 
   const collapsedItems: DropdownMenuOption[] = [];
   if (resolveAction != null && collapsed.has(resolveAction.kind)) {
@@ -397,6 +487,7 @@ export function CommentActions({
       ref={(element: HTMLElement | null) => {
         clusterRef.current = element;
         anchorRef?.(element);
+        takeMoreFocus(element);
       }}
       gap={0.5}
       align="center"
@@ -412,7 +503,7 @@ export function CommentActions({
         {resolveAction?.kind === 'resolve' ? (
           <IconButton
             key="resolve"
-            ref={resolveAction.controlRef}
+            ref={trackResolveControl}
             label={resolveLabel}
             tooltip={resolveLabel}
             variant="ghost"
@@ -425,7 +516,7 @@ export function CommentActions({
         ) : resolveAction?.kind === 'reopen' ? (
           <Button
             key="reopen"
-            ref={resolveAction.controlRef}
+            ref={trackResolveControl}
             label={reopenLabel}
             variant="ghost"
             size="sm"
@@ -490,7 +581,7 @@ export function CommentActions({
       </OverflowList>
       {additionalActions}
       {items.length > 0 && (
-        <HStack data-comment-more-menu="true">
+        <HStack ref={attachMoreMenu} data-comment-more-menu="true">
           <DropdownMenu
             items={items}
             menuWidth={MORE_MENU_MIN_WIDTH}
