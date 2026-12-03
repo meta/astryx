@@ -62,12 +62,13 @@ const styles = stylex.create({
     insetBlock: 0,
     insetInlineStart: 0,
     inlineSize: '100%',
-    // No native pan on either axis: horizontal drags are the pager's and
-    // vertical ones the sheet's, both in JavaScript, as on the sheet's own
-    // surface. The pager leaves the viewport `pan-y`. In a sheet that lets the
-    // browser start a vertical scroll and throttle the sheet's drag moves.
-    // Pinch-zoom stays the browser's.
-    touchAction: 'pinch-zoom',
+    // A horizontal pager: horizontal drags are the pager's, in JavaScript.
+    // Vertical pans stay native (`pan-y`), as the pager's gesture host also
+    // declares on the viewport. So the sheet around the calendar still takes
+    // a vertical drag that starts on the grid: a sheet leaves a finger alone
+    // on content that allows no one-finger pan. Pinch-zoom stays the
+    // browser's.
+    touchAction: 'pan-y pinch-zoom',
   },
   /** Each pane on its own layer. */
   paneLayer: {

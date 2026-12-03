@@ -497,6 +497,28 @@ test('past the range’s last and first months the calendar rubber-bands, then r
   await expect(title).toHaveText('January 2026');
 });
 
+test('a swipe to the range’s last month moves focus from Next month, which hides, to Previous month', async ({
+  page,
+}) => {
+  const {driver, track, title, width, center} = await openCalendar(page);
+  // November by the arrow, from the keyboard, so that the arrow holds focus.
+  const next = page.getByRole('button', {name: 'Next month'});
+  await next.focus();
+  await page.keyboard.press('Enter');
+  await expect(title).toHaveText('November 2026');
+  await waitForRest(track);
+  await expect(next).toBeFocused();
+  // A swipe to December, the story's last month: Next month hides, and focus
+  // moves to the other arrow. It does not fall out of the sheet.
+  await driver.play(slowDrag(center, -0.7 * width));
+  await waitForRest(track);
+  await expect(title).toHaveText('December 2026');
+  await expect(page.getByRole('button', {name: 'Next month'})).toHaveCount(0);
+  await expect(
+    page.getByRole('button', {name: 'Previous month'}),
+  ).toBeFocused();
+});
+
 test('in RTL a drag to the right pages to the next month, and the arrows follow the reading direction', async ({
   page,
 }) => {
@@ -756,7 +778,7 @@ test('in the sheet, a drag is decided once it has moved 10 px either way: slow 3
 
   // 35°, slow (4 px steps): the sideways travel reaches 10 px first. The
   // grid follows the finger, the sheet stays, and the slow release settles
-  // back on September.
+  // back on October.
   const shallow = await play(
     drag(center, along(35, 145), {durationMs: 500, restMs: 150}),
   );
