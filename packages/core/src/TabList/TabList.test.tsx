@@ -582,6 +582,14 @@ describe('TabList edge', () => {
     );
   });
 
+  it('gives the last stop the end reach for its ring only while the strip scrolls', () => {
+    const {strip} = renderEdge({edge: 'outset'});
+    // jsdom lays out nothing, so the strip never scrolls and carries no fade.
+    expect(
+      getComputedStyle(strip).getPropertyValue('--_tab-ring-reach-end'),
+    ).toBe('');
+  });
+
   it('insets each selected indicator by its own stop inset, so the line spans the label', () => {
     const {container} = render(
       <TabList value="c" onChange={() => {}}>

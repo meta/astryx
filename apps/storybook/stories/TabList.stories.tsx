@@ -786,6 +786,8 @@ function EdgeTabs({
  * keeps an action on either side reachable. In a Card, which clips at its
  * padding edge, a focused first tab keeps its whole ring visible. So does a
  * lone tab in a host that clips with less padding at the start than the end.
+ * A last tab that ends before the row keeps the default ring, and at the end
+ * of a scrolled strip the last tab's ring stays inside the strip's clip.
  *
  * Enforced by `.github/scripts/story-play-guard.js` in the `pr-a11y` job.
  */
@@ -1219,6 +1221,22 @@ export const EdgeOutsetGeometry: Story = {
     }
     card.first.blur();
 
+    // The card's tabs end before the row does, so the last tab keeps the
+    // default ring, as a tab outside a padded container does.
+    const plain = fixture('noop').first;
+    plain.focus();
+    await nextFrame();
+    const defaultOffset = getComputedStyle(plain).outlineOffset;
+    plain.blur();
+    card.last.focus();
+    await nextFrame();
+    if (getComputedStyle(card.last).outlineOffset !== defaultOffset) {
+      throw new Error(
+        `card: the last tab's ring offset is ${getComputedStyle(card.last).outlineOffset}, not the default ${defaultOffset}, though the tabs end before the row`,
+      );
+    }
+    card.last.blur();
+
     // A lone tab is both first and last. In a host that clips with less
     // padding at the start, its ring takes the start's smaller offset.
     const lone = fixture('lone');
@@ -1258,6 +1276,21 @@ export const EdgeOutsetGeometry: Story = {
         right(scrolled.strip),
         scrolled.rect.right,
       );
+      // At the end of a scrolled strip, the last tab's ring stays inside the
+      // strip's clip.
+      scrolled.last.focus();
+      await nextFrame();
+      const lastRing = getComputedStyle(scrolled.last);
+      const ringEnd =
+        right(scrolled.last) +
+        px(lastRing.outlineOffset) +
+        px(lastRing.outlineWidth);
+      if (ringEnd > right(scrolled.strip) + 0.5) {
+        throw new Error(
+          `${name}: the last tab's focus ring ends ${ringEnd - right(scrolled.strip)}px past the strip's clip`,
+        );
+      }
+      scrolled.last.blur();
     }
   },
 };

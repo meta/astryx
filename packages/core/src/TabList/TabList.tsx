@@ -365,19 +365,24 @@ const styles = stylex.create({
     },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
+  // A fade marks a strip that scrolls. Only then can the last stop sit at the
+  // strip's end, so only then does its focus ring take the end reach.
   fadeStart: {
+    '--_tab-ring-reach-end': 'var(--_tab-reach-end)',
     maskImage: {
       default: FADE_FROM_START,
       ':is([dir="rtl"] *)': FADE_FROM_END,
     },
   },
   fadeEnd: {
+    '--_tab-ring-reach-end': 'var(--_tab-reach-end)',
     maskImage: {
       default: FADE_FROM_END,
       ':is([dir="rtl"] *)': FADE_FROM_START,
     },
   },
   fadeBoth: {
+    '--_tab-ring-reach-end': 'var(--_tab-reach-end)',
     maskImage: `linear-gradient(to right, transparent ${BLEED}, black ${SCROLL_EDGE_INSET}, black calc(100% - ${SCROLL_EDGE_INSET}), transparent calc(100% - ${BLEED}))`,
   },
   arrow: {
