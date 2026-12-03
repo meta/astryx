@@ -474,7 +474,7 @@ allowance, `usePopover`'s `tabBehavior: 'pageOrder'`. INV10 names it.
 ### DEC-6 — Core loads statically; only the existing layer surfaces load on demand
 
 **Reference:** `architecture:component-import-boundaries/DEC-6`
-**Decider:** `cixzhang`, `2026-12-02` — Cindy Zhang, system owner
+**Decider:** `cixzhang`, `2026-12-02`
 
 > "Yeah maybe we focus on skimming instead and remove all deferred load" —
 > Owner direction, 2026-12-02 21:10 PT (Cindy)
@@ -508,10 +508,10 @@ Rejected: removing the listed layer surfaces' deferred loads too, because
 the owner keeps them.
 Rejected: keeping DEC-4's after-paint load, because the owner removes
 deferred loads outside the existing layers.
-**Amendment decider:** `cixzhang`, `2026-12-03`
+**Amendment decider:** `cixzhang`, `2026-12-03 04:29:35 PT`
 
-> Option B, "load on first hover, tap or focus" — Owner decision,
-> 2026-12-03 04:29 PT (Cindy), on when Text's truncation tooltip loads
+> "Load on first hover, tap or focus" — Owner decision, 2026-12-03 04:29:35
+> PT (Cindy), on when Text's truncation tooltip loads
 
 Text's shared truncation tooltip path loads at the first hover, tap or
 focus of truncated text, or at the first keyboard focus of cut text, and
