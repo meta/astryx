@@ -133,11 +133,6 @@ function withClassNamePrefix(plugins, prefix) {
 function createPlugin() {
   const isDev = process.env.NODE_ENV === 'development';
 
-  // Separate rule maps for library and product
-  const libraryRulesMap = new Map();
-  const productRulesMap = new Map();
-  const fileModifiedMap = new Map();
-
   const plugin = ({
     cwd = process.cwd(),
     appDir = 'src',
@@ -152,6 +147,10 @@ function createPlugin() {
     libraryPatterns = LIBRARY_PATTERNS,
     exclude = [],
   }) => {
+    // Concurrent builds must keep separate caches.
+    const libraryRulesMap = new Map();
+    const productRulesMap = new Map();
+    const fileModifiedMap = new Map();
     const appInclude = `${appDir}/**/*.{js,jsx,ts,tsx}`;
 
     const excludeWithDefaults = ['**/*.d.ts', '**/*.flow', ...exclude];

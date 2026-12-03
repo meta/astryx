@@ -5,7 +5,8 @@
  * @input The documented `postcss(rootDir)` config and its PostCSS plugin, run
  *   from an app directory that carries its own root `babel.config.js`
  * @output Proves the plugin compiles Astryx library source without the app's
- *   Babel config, while the app's own files still get it
+ *   Babel config, while the app's own files still get it, and keeps concurrent
+ *   projects' rules separate
  * @position Regression test for @astryxdesign/build's PostCSS plugin
  */
 
@@ -41,7 +42,7 @@ beforeAll(() => {
       '    () => ({',
       '      visitor: {',
       '        Program(_, state) {',
-      '          globalThis.appBabelConfigFiles.push(state.filename);',
+      '          globalThis.appBabelConfigFiles?.push(state.filename);',
       '        },',
       '      },',
       '    }),',
@@ -99,12 +100,8 @@ function createCompile() {
   return compile;
 }
 
-/**
- * Run the documented config's StyleX plugin over the app the way `next build`
- * does: from the app directory, on a stylesheet holding `@stylex;`. Returns the
- * CSS that replaces the at-rule.
- */
-async function compileApp(compile = createCompile()) {
+/** Return the CSS that replaces the stylesheet's `@stylex;` at-rule. */
+async function compileStylesheet(compile, from) {
   let css = null;
   const atRule = {
     name: 'stylex',
@@ -114,18 +111,22 @@ async function compileApp(compile = createCompile()) {
     },
   };
   const root = {walkAtRules: visit => visit(atRule)};
-  const result = {
-    opts: {from: path.join(appDir, 'src/globals.css')},
-    messages: [],
-  };
+  await compile(root, {opts: {from}, messages: []});
+  return css;
+}
+
+/** Run the configured plugin from the app directory, as `next build` does. */
+async function compileApp(compile = createCompile()) {
   const cwd = process.cwd();
   process.chdir(appDir);
   try {
-    await compile(root, result);
+    return await compileStylesheet(
+      compile,
+      path.join(appDir, 'src/globals.css'),
+    );
   } finally {
     process.chdir(cwd);
   }
-  return css;
 }
 
 describe('the PostCSS plugin and the app Babel config', () => {
@@ -164,6 +165,41 @@ describe('the PostCSS plugin and relations', () => {
     );
     expect(css).not.toMatch(/[\s>+~]\*\s*\)/);
   });
+});
+
+it('keeps concurrent PostCSS builds isolated by project', async () => {
+  const root = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'astryx-postcss-projects-'),
+  );
+  const plugin = require('./index.js');
+  const babelPlugins = [
+    [require.resolve('@stylexjs/babel-plugin'), {dev: false}],
+  ];
+  const compile = color => {
+    const cwd = path.join(root, color);
+    const src = path.join(cwd, 'src');
+    fs.mkdirSync(src, {recursive: true});
+    fs.writeFileSync(
+      path.join(src, 'styles.ts'),
+      `import * as stylex from '@stylexjs/stylex';
+export const styles = stylex.create({body: {color: '${color}'}});`,
+    );
+    const [compile] = plugin({cwd, babelPlugins}).plugins;
+    return compileStylesheet(compile, path.join(src, 'globals.css'));
+  };
+  try {
+    const [orange, blue] = await Promise.all([
+      compile('orange'),
+      compile('blue'),
+    ]);
+
+    expect(orange).toMatch(/color:\s*orange/);
+    expect(orange).not.toMatch(/color:\s*blue/);
+    expect(blue).toMatch(/color:\s*blue/);
+    expect(blue).not.toMatch(/color:\s*orange/);
+  } finally {
+    fs.rmSync(root, {recursive: true, force: true});
+  }
 });
 
 describe('the PostCSS plugin and a swizzled copy', () => {
