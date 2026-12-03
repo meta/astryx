@@ -312,8 +312,8 @@ an allowlist row does.
 - INV10 gap: Link's import reaches the Tooltip component and the layer
   runtime, 21.6 KB gzip, with or without a `tooltip` prop.
 - INV10 gap: Table's import reaches the cell context menu, 88.5 KB gzip, for
-  cells with no actions, while `component:TableCell` PR1 loads a menu only
-  when actions are given.
+  cells with no actions, while `component:TableCell` PR1 says a cell without
+  actions reaches no menu module.
 - INV3 gap: no record says how a tooltip's description reaches assistive
   technology before its surface loads, for the triggers whose tooltip is
   their description.
