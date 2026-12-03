@@ -41,8 +41,8 @@ of the platform they build for, in TypeScript and in each native language, and a
 prop from another platform is an error rather than a silent no-op. Documentation
 and the CLI show the same split.
 
-`@astryxdesign/core` serves the web. `@astryxdesign/native` serves the native
-platforms and reads core in one direction only, so web users install nothing
+`@astryxdesign/core` serves the web. Native packages serve the native
+platforms and read core in one direction only, so web users install nothing
 native and native apps load nothing web. A team defines its visual identity once,
 in one Astryx theme; native-only visual intent is written as durable outcomes
 that keep their meaning as platforms change, and anything tied to one platform or
@@ -109,8 +109,8 @@ depends only on runtimes it can maintain.
     prop. Moving a released prop from the core to the web contract changes no
     web caller's types, because the web types are the core contract plus the web
     contract; native contracts stop offering it.
-  - Every public prop has one definition, which every surface's contract builds
-    in; a consumer installs nothing extra for it, and `@astryxdesign/core` still
+  - Every public prop has one definition, which every contract that carries the
+    prop builds in; a consumer installs nothing extra for it, and `@astryxdesign/core` still
     exposes the core contracts (FR5, DEC-7). Astryx manages each prop in that one
     definition for every surface at once. A new prop is a permanent part of every contract that
     carries it, so admitting one is a high bar (`spec:AST-002/DEC-1`): when a
@@ -440,10 +440,6 @@ depends only on runtimes it can maintain.
 
 ## Current-state impact
 
-- **DEC-7 gap:** FR5, FR6, FR9, FR10, FR15, FR16 and FR19, and `spec:AST-093`
-  FR1 and FR6, assign their roles and native implementations to
-  `@astryxdesign/native`, which DEC-7 deprecates, and the canary still
-  publishes.
 - **FR3 gap:** the contracts live in `packages/native` (`@astryxdesign/native`);
   Core's published types do not build them in.
 - `architecture:public-component-api` gains the shared base props, the web base
@@ -479,7 +475,7 @@ depends only on runtimes it can maintain.
 | Contract | Verification                                                                                                                                                  | Representative states                                                                                                                                                                                                                                                                                                                                                                                            | Mutation or failure expectation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | FR1, FR3 | Component documentation metadata check, plus type and build tests importing a platform-specific component, plus a per-platform prop check over every contract | a shared component; a web-only component; a component on some native platforms; an unsupported platform; a prop every offering platform honors; a prop only some platforms honor; a released prop moved from the core to the web contract; a prop that adapts across one language’s platforms; a single-platform prop                                                                                            | A component declares no platforms, claims an unsupported native platform, or an unsupported import type-checks, builds, or renders a substitute, a platform type accepts a prop that platform cannot honor, a core prop is missing on a platform that offers the component, or moving a prop to the web contract changes a web caller’s types, or a single-platform prop has no stated reason or makes an app branch by platform for behavior that could adapt                                                                                                                     |
-| FR4      | Contract generation to TypeScript and Swift, compiled in each language                                                                                        | every core prop kind; a boolean combined with a closed string set; a string combined with a boolean; an open string set with a built-in name, a theme-declared name, and a name the platform has no rule for; a projected prop at each portable value and at a web-only value; a text, icon, and content slot, and a web call site passing a wider form; a free-form content or render-function prop in the core | A core prop has no Swift or Kotlin form, a non-portable prop enters the core, a named state collapses into `true` or `false`, a theme-declared name is rejected by a platform type, an unknown open-set name fails instead of drawing the base look, a wire value differs from the web value, a projected value maps to a different web value or a web-only value reaches a native type, or a slot accepts a wider form on a platform that cannot render it                                                                                                                        |
+| FR4      | Contract generation to TypeScript and Swift, compiled in each language                                                                                        | every core prop kind; a boolean combined with a closed string set; a string combined with a boolean; an open string set with a built-in name, a theme-declared name, and a name the platform has no rule for; a projected prop at each portable value and at a web-only value; a text, icon, and content slot, and a web call site passing a wider form; a free-form content or render-function prop in the core | A core prop has no Swift form (or no Kotlin form once an Android package exists), a non-portable prop enters the core, a named state collapses into `true` or `false`, a theme-declared name is rejected by a platform type, an unknown open-set name fails instead of drawing the base look, a wire value differs from the web value, a projected value maps to a different web value or a web-only value reaches a native type, or a slot accepts a wider form on a platform that cannot render it                                                                               |
 | FR5, FR6 | Type checks of fixture apps against each package and condition                                                                                                | core default (web); each native condition; `shared`; a platform prop in another platform's file and in a shared file                                                                                                                                                                                                                                                                                             | A platform prop type-checks under another platform's condition or under `shared`, a core prop is missing under any condition, or web types change                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | FR7      | Generated base-prop surfaces per platform, plus runtime targeting tests                                                                                       | shared base props; a core-owned concept; a core prop that reuses a base name; each targeted part                                                                                                                                                                                                                                                                                                                 | A shared base prop differs by platform, an owned concept's base prop overrides the core prop, or base props reach a different part on another platform                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | FR8      | Contract name check over every component                                                                                                                      | core prop vs platform prop; Swift keywords; platform toolkit names; reclaimed names; one name in two platform contracts                                                                                                                                                                                                                                                                                          | A collision passes, a reclaimed name is undeclared, or a same-named platform prop appears in a merged type                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -598,7 +594,7 @@ contracts package.
 
 Amended 2026-11-18 (**Decider:** `cixzhang`, `2026-11-18 13:23 PT`): the
 contracts no longer live in `@astryxdesign/native`. Every public prop has one
-definition, which every surface's contract builds in. A consumer installs
+definition, which every contract that carries the prop builds in. A consumer installs
 nothing extra for it, web pages gain 0 bytes, and no published package depends
 on where it lives. `@astryxdesign/native` is deprecated. Its remaining roles in
 FR5, FR6, FR9, FR10, FR15, FR16 and FR19 (the native contracts' bindings,
@@ -607,8 +603,7 @@ FR5, FR6, FR9, FR10, FR15, FR16 and FR19 (the native contracts' bindings,
 changes name.
 Core never imports or depends on `@astryxdesign/native` (FR14).
 Amended 2026-12-01 (**Decider:** `cixzhang`): contracts are generated only for
-consumers that exist today: the Core and React Native types, and Swift for
-`packages/native/apple`. Kotlin generation and its compile check wait for an
+consumers that exist. Kotlin generation and its compile check wait for an
 Android package.
 
 Rejected: native types and implementations inside `@astryxdesign/core`, because
@@ -624,7 +619,7 @@ compatibility promise, a release slot, and one more install for every app.
 The core contracts, the theme definition, and token resolution already live in
 core, so a portable entry inside core moves no existing code while native is
 canary-only. Native depends on core's exact version, as other canary-only
-packages do. This decision is revisited before `@astryxdesign/native` joins the
+packages do. This decision is revisited before a native package joins the
 stable release group (FR15).
 
 Rejected: a separate shared package now, because it moves code and adds a
