@@ -26,6 +26,56 @@ export const docs = {
 
   sections: [
     {
+      id: 'make-or-change',
+      title: 'Make or change a theme',
+      content: [
+        {
+          type: 'prose',
+          text: 'Make or change a theme in its theme file, never in page code. To change an installed theme, extend it (`extends` in `defineTheme`); to start a new one, `{@command theme template <path>}` writes an annotated theme file that explains every field. Build it with `{@command theme build <file>}` after every edit. Steps: {@link generic:author-a-theme}.',
+        },
+      ],
+    },
+    {
+      id: 'look-after-each-change',
+      title: 'Look after each change',
+      content: [
+        {
+          type: 'prose',
+          text: 'After each change, rebuild and look at the app in both color modes, including the states you did not write: a theme change is not done until you have looked. `{@command doctor}` checks that every setting of an added local theme shows as written.',
+        },
+      ],
+    },
+    {
+      id: 'denser-or-roomier',
+      title: 'A denser or roomier app',
+      content: [
+        {
+          type: 'prose',
+          text: 'A denser or roomier app is a theme change too, not page code: change the spacing and control-height tokens in the theme (`--spacing-*`, `--size-element-*` in `tokens`), or `padding` on a container in `components`, then rebuild and look again. See {@link generic:layout-spacing}.',
+        },
+      ],
+    },
+    {
+      id: 'one-kind-of-part',
+      title: 'One kind of part',
+      content: [
+        {
+          type: 'prose',
+          text: "A change to one kind of part (the sidebar, its selected item, the gaps in a form) is a theme change too, not props or styles on one page: style that component in the theme's `components` block (`base`, a `variant:<value>`, a state such as `:hover`), then rebuild. `{@command component <Name> --detail full}` lists the public CSS vars a component reads.",
+        },
+      ],
+    },
+    {
+      id: 'no-app-yet',
+      title: 'No app yet',
+      content: [
+        {
+          type: 'prose',
+          text: 'A theme shows only inside an app. Make a React app, run `{@command init}` in it, scaffold a page with `{@command template <name> <path>}`, and wrap the page in the theme. How to use and create themes: see Use a theme for applying themes, and Author a theme for creating and customizing them.',
+        },
+      ],
+    },
+    {
       id: 'share-with-other-teams',
       title: 'Share a theme with other teams',
       content: [

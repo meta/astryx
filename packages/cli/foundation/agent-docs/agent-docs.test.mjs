@@ -212,6 +212,8 @@ describe('generateCompressedIndex', () => {
     expect(result).toContain('astryx theme add <slug>');
     expect(result).toContain('theme eject <slug>');
     expect(result).toMatch(/extend an imported theme/);
+    expect(result).toContain('so does a denser or roomier app');
+    expect(result).toContain('A change to one kind of part');
     expect(result).not.toMatch(/experimental theme/);
   });
 

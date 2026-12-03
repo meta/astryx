@@ -255,6 +255,11 @@
     },
     "theme": {
       "sections": [
+        "make-or-change",
+        "look-after-each-change",
+        "denser-or-roomier",
+        "one-kind-of-part",
+        "no-app-yet",
         "share-with-other-teams",
         "quick-start",
         "creating-a-custom-theme",
@@ -262,7 +267,7 @@
         "light-dark-mode",
         "integration-themes"
       ],
-      "skeleton": "a27fe754b86835ad64fc0b4c87648edc1a5584a6e3d7b5c8d8a1a864a68b62c7",
+      "skeleton": "0265677164b16d22adfd3e60e3a7238e4c89b1f27f1a2aab9fcd0ad9bc4042ef",
       "mentions": []
     },
     "use-a-theme": {

@@ -166,9 +166,11 @@ function refreshThemeCommand(projectDir, run, available, slug, owner) {
 
 /**
  * The fix for a local theme copy that an earlier CLI's theme editor wrote:
- * the copy re-exports the module its build of `themes/<slug>/` made, so that
- * theme source rebuilds the module into the copy's folder. Null for any
- * other theme, or when that theme source is gone.
+ * the working theme in `themes/<slug>/` builds the module the copy
+ * re-exports into the copy's folder, then the copy's own entry builds its
+ * outputs again, so their headers name the entry. Null for any other theme,
+ * when the working theme is gone, or when the copy keeps a color mode that
+ * the working theme does not say.
  * @param {string} projectDir
  * @param {string} run
  * @param {string} source the copy's entry, project-relative
@@ -176,15 +178,17 @@ function refreshThemeCommand(projectDir, run, available, slug, owner) {
  * @returns {string | null}
  */
 function editorCopyRebuild(projectDir, run, source, slug) {
+  const entry = readTextFileIfExists(path.join(projectDir, source));
   const working = projectPath(path.join('themes', slug, `${slug}.theme.ts`));
   if (
-    fileMark(readTextFileIfExists(path.join(projectDir, source)) ?? '')
-      ?.kind !== 'editor' ||
+    entry == null ||
+    fileMark(entry)?.kind !== 'editor' ||
+    /\bcolorModes\b/.test(entry) ||
     readTextFileIfExists(path.join(projectDir, working)) == null
   )
     return null;
   const out = projectPath(path.join(path.dirname(source), `${slug}.css`));
-  return `${run} theme build ${working} --out ${out}; ${run} theme add ${slug}`;
+  return `${run} theme build ${working} --out ${out}; ${run} theme build ${source}; ${run} theme add ${slug}`;
 }
 
 /** @param {unknown} value @param {(node: any) => void} visit */

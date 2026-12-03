@@ -640,6 +640,10 @@ export async function createProgram({argv} = {}) {
 
   describeCommand(program, [
     'Design system CLI — components, themes, and tooling',
+    {
+      commands: ['docs'],
+      text: '\n\nMaking or changing a theme? Read astryx docs author-a-theme.',
+    },
   ]);
 
   program

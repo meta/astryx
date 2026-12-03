@@ -1387,7 +1387,12 @@ describe('app-theme doctor checks', () => {
     expect(broken.fix).not.toMatch(/theme add (?!ocean\b)/);
   });
 
-  it('check 5 rebuilds a copy an earlier theme editor wrote from its working theme, with a fix that works', async () => {
+  /**
+   * A local copy as an earlier CLI's theme editor wrote it: outputs built
+   * from the copy's entry, an entry that re-exports the built module, and
+   * the editor's working theme in themes/ocean/.
+   */
+  const editorCopy = async () => {
     const {dir} = await fixture();
     await themeEject('ocean', {cwd: dir, package: '@acme/themes'});
     const localDir = path.join(dir, 'src/themes/ocean');
@@ -1398,34 +1403,78 @@ describe('app-theme doctor checks', () => {
     );
     await themeBuild(sourceFile, {}, {cwd: dir});
     await themeAdd('ocean', {cwd: dir, import: true});
-    // The copy re-exports its built module, as the editor wrote it, and the
-    // editor's working theme is still in themes/ocean/.
     fs.writeFileSync(
       sourceFile,
       "// Written by `astryx experimental theme editor show ocean` after every build of themes/ocean/; do not edit it here.\nexport {oceanTheme, default} from './ocean.js';\n",
     );
     write(
       path.join(dir, 'themes/ocean/ocean.theme.ts'),
-      "export const oceanTheme = {name: 'ocean', tokens: {'--color-bg': '#012'}};\nexport default oceanTheme;\n",
+      "export const oceanTheme = {name: 'ocean', tokens: {'--color-bg': '#000'}};\nexport default oceanTheme;\n",
     );
+    return {dir, localDir, sourceFile};
+  };
+
+  it('check 5 rebuilds a copy an earlier theme editor wrote when its module is gone, with a fix that clears both checks', async () => {
+    const {dir, localDir, sourceFile} = await editorCopy();
     fs.rmSync(path.join(localDir, 'ocean.js'));
     const owners = check(await checkAppThemes(dir), 'theme-owners');
     expect(owners.status).toBe('fail');
     expect(owners.fix).toMatch(
-      / theme build themes\/ocean\/ocean\.theme\.ts --out src\/themes\/ocean\/ocean\.css; .* theme add ocean$/,
+      / theme build themes\/ocean\/ocean\.theme\.ts --out src\/themes\/ocean\/ocean\.css; .* theme build src\/themes\/ocean\/oceanTheme\.ts; .* theme add ocean$/,
     );
     expect(owners.fix).not.toMatch(/experimental/);
-    // The fix works: the build writes the module the copy re-exports.
+    // The fix works: the working theme writes the module the copy re-exports,
+    // and the copy's own build makes its outputs name the copy again.
     await themeBuild(
       'themes/ocean/ocean.theme.ts',
       {out: 'src/themes/ocean/ocean.css'},
       {cwd: dir},
     );
     expect(fs.existsSync(path.join(localDir, 'ocean.js'))).toBe(true);
+    await themeBuild(sourceFile, {}, {cwd: dir});
     await themeAdd('ocean', {cwd: dir, import: true});
-    expect(check(await checkAppThemes(dir), 'theme-owners').status).toBe(
-      'pass',
+    const after = await checkAppThemes(dir);
+    expect(check(after, 'theme-owners').status).toBe('pass');
+    expect(check(after, 'theme-local-builds').status).toBe('pass');
+  });
+
+  it('check 5 rebuilds a stale copy an earlier theme editor wrote from its working theme, with a fix that clears the check', async () => {
+    const {dir, localDir, sourceFile} = await editorCopy();
+    const css = path.join(localDir, 'ocean.css');
+    fs.writeFileSync(
+      css,
+      `${fs.readFileSync(css, 'utf8')}\n.mine { color: red; }\n`,
     );
+    const stale = check(await checkAppThemes(dir), 'theme-local-builds');
+    expect(stale.status).toBe('fail');
+    expect(stale.fix).toMatch(
+      / theme build themes\/ocean\/ocean\.theme\.ts --out src\/themes\/ocean\/ocean\.css; .* theme build src\/themes\/ocean\/oceanTheme\.ts; .* theme add ocean$/,
+    );
+    await themeBuild(
+      'themes/ocean/ocean.theme.ts',
+      {out: 'src/themes/ocean/ocean.css'},
+      {cwd: dir},
+    );
+    await themeBuild(sourceFile, {}, {cwd: dir});
+    await themeAdd('ocean', {cwd: dir, import: true});
+    const after = await checkAppThemes(dir);
+    expect(check(after, 'theme-local-builds').status).toBe('pass');
+    expect(check(after, 'theme-owners').status).toBe('pass');
+  });
+
+  it('check 5 leaves a copy an earlier theme editor wrote with one color mode to a build of its own entry', async () => {
+    const {dir, localDir, sourceFile} = await editorCopy();
+    fs.writeFileSync(
+      sourceFile,
+      "// Written by `astryx experimental theme editor show ocean` after every build of themes/ocean/; do not edit it here.\nexport {oceanTheme, default, colorModes} from './ocean.js';\n",
+    );
+    const css = path.join(localDir, 'ocean.css');
+    fs.writeFileSync(
+      css,
+      `${fs.readFileSync(css, 'utf8')}\n.mine { color: red; }\n`,
+    );
+    const stale = check(await checkAppThemes(dir), 'theme-local-builds');
+    expect(stale.fix ?? '').not.toMatch(/ --out /);
   });
 
   it('check 5 leaves a local theme that sets a private var to the private-variables check', async () => {

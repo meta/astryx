@@ -6,6 +6,56 @@ export const docsDense = {
   description: 'use + create themes: see use-a-theme and author-a-theme.',
   sections: [
     {
+      section: 'Make or change a theme',
+      title: 'Make or change a theme',
+      content: [
+        {
+          type: 'prose',
+          text: 'make/change a theme in its theme file, never page code: extend an installed one (`extends` in `defineTheme`); new one: `{@command theme template <path>}` writes an annotated file; `{@command theme build <file>}` after every edit. Steps: {@link generic:author-a-theme}.',
+        },
+      ],
+    },
+    {
+      section: 'Look after each change',
+      title: 'Look after each change',
+      content: [
+        {
+          type: 'prose',
+          text: 'after each change: rebuild, look in both color modes, states you did not write too; not done until you have looked. `{@command doctor}` checks every setting of an added local theme shows as written.',
+        },
+      ],
+    },
+    {
+      section: 'A denser or roomier app',
+      title: 'A denser or roomier app',
+      content: [
+        {
+          type: 'prose',
+          text: 'denser/roomier app = theme change, not page code: spacing + control-height tokens (`--spacing-*`, `--size-element-*` in `tokens`) or container `padding` in `components`; rebuild, look again. See {@link generic:layout-spacing}.',
+        },
+      ],
+    },
+    {
+      section: 'One kind of part',
+      title: 'One kind of part',
+      content: [
+        {
+          type: 'prose',
+          text: "one kind of part (sidebar, its selected item, form gaps) = theme change, not props/styles on one page: style it in the theme's `components` (`base`, `variant:<value>`, `:hover`), rebuild. `{@command component <Name> --detail full}` lists its public CSS vars.",
+        },
+      ],
+    },
+    {
+      section: 'No app yet',
+      title: 'No app yet',
+      content: [
+        {
+          type: 'prose',
+          text: 'a theme shows only inside an app: make a React app, `{@command init}`, `{@command template <name> <path>}`, wrap the page in the theme. Use: use-a-theme; create/customize: author-a-theme.',
+        },
+      ],
+    },
+    {
       section: 'Share a theme with other teams',
       title: 'Share a theme with other teams',
       content: [

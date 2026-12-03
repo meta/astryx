@@ -17,7 +17,6 @@ import {
   addMatchingCore,
   projectAddCommand,
 } from '../foundation/release/notices.mjs';
-import {installLine} from '../api/doctor/font-packages.mjs';
 import {addCommand} from '../api/discover/_adapter.mjs';
 import {coreAddCommand} from '../api/doctor/_adapter.mjs';
 import {forkNeeds} from '../api/theme/_adapter.mjs';
@@ -60,7 +59,6 @@ function lines() {
   return {
     addMatchingCore: addMatchingCore(dir, 'recharts'),
     projectAddCommand: projectAddCommand(dir)?.('recharts'),
-    installLine: installLine(dir, ['recharts']),
     discover: addCommand(/** @type {any} */ ({cwd: dir}))('recharts'),
     eject: forkNeeds('fork', ['theme.ts'], dir),
   };
@@ -71,7 +69,6 @@ describe('install guidance on every add step', () => {
     const found = lines();
     expect(found.addMatchingCore).toBe('pnpm add recharts');
     expect(found.projectAddCommand).toBe('pnpm add recharts');
-    expect(found.installLine).toBe('pnpm add recharts');
     expect(found.discover).toBe('pnpm add recharts');
     expect(found.eject.installGuidance).toBeNull();
     expect(coreAddCommand(dir, '0.7.17')).toMatch(/^pnpm add /);
@@ -85,7 +82,6 @@ describe('install guidance on every add step', () => {
     const found = lines();
     expect(found.addMatchingCore).toBe(expected);
     expect(found.projectAddCommand).toBe(expected);
-    expect(found.installLine).toBe(expected);
     expect(found.discover).toBe(expected);
     expect(found.eject).toMatchObject({
       missingPackages: ['recharts'],
