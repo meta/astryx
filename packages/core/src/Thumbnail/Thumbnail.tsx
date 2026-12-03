@@ -99,7 +99,8 @@ export interface ThumbnailProps extends BaseProps<HTMLDivElement> {
   /**
    * Whether the thumbnail is in a loading state.
    * Without a `src`, shows a pulsing skeleton; with a `src`, shows the
-   * image under an upload overlay. Use while uploading or processing.
+   * image, or the placeholder if it failed to load, under an upload overlay.
+   * Use while uploading or processing.
    * @default false
    */
   isLoading?: boolean;
