@@ -4,9 +4,16 @@ import type {Meta, StoryObj} from '@storybook/react';
 import {Chart, dot, ChartGrid, ChartAxis} from '@astryxdesign/charts';
 import {pageWeightLoadTimeData, ticketResolutionData} from './_data';
 
+/**
+ * `dot()` draws one SVG dot for each valid data point. This page shows a
+ * scatter plot of two numeric values, and dodged dots that share a category.
+ * Use dots to show a relationship, outliers or individual values. For tens of
+ * thousands of points, see Charts/Marks/WebGL.
+ */
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/Dot',
   component: Chart,
+  tags: ['autodocs'],
 };
 export default meta;
 
@@ -32,7 +39,6 @@ export const Scatter: StoryObj = {
       subtitle="Load time (ms) against page weight (KB), 60 pages of one site"
       series={[
         dot('loadTimeMs', {
-          color: '#3b82f6',
           radius: 4,
           opacity: 0.7,
           label: 'Load time',
