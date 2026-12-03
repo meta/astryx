@@ -75,10 +75,14 @@ const KEPT = [
   '/* @__PURE__ */',
   '/* @__NO_SIDE_EFFECTS__ */',
   '/* #__NO_SIDE_EFFECTS__ */',
+  '/** @__PURE__ */',
+  '/* #__PURE__ keeps the call */',
   '/* webpackIgnore: true */',
   '/* webpackChunkName: "x" */',
   '// webpackIgnore: true',
+  '/** webpackIgnore: true */',
   '/* @vite-ignore */',
+  '// @vite-ignore',
   '/// <reference types="node" />',
   '// eslint-disable-next-line no-console',
   '/* eslint-disable */',
@@ -93,6 +97,8 @@ const KEPT = [
   '// @ts-expect-error',
   '// @ts-nocheck',
   '// @ts-ignore',
+  '/// @ts-check',
+  '/// @ts-expect-error',
   '// prettier-ignore',
   '/* istanbul ignore next */',
   '/* c8 ignore next */',
@@ -100,6 +106,9 @@ const KEPT = [
   '/** @jsx h */',
   '/** @jsxRuntime classic */',
   '/** @jsxFrag Fragment */',
+  '/**\n * @jsxImportSource preact\n */',
+  '/** @format */',
+  '/**\n * @prettier\n */',
   '//# sourceMappingURL=x.js.map',
   '/*# sourceMappingURL=x.js.map */',
   '//# sourceURL=x.js',
@@ -115,6 +124,7 @@ const NAMING = [
   '/* A note on @__PURE__ markers in the bundle. */',
   '// eslint runs in CI on this file.',
   '// global state for the run',
+  '/**\n * Uses @ts-expect-error to prove the type fails.\n */',
 ];
 
 describe('stripComments', () => {
@@ -154,8 +164,10 @@ describe('stripComments', () => {
   it('takes out a maintainer comment that names a directive later in its text', () => {
     for (const comment of NAMING) {
       const source = `${comment}\nexport const a = 1;\n`;
+      // Only the comment's own line breaks stay.
+      const breaks = comment.replace(/[^\n]/g, '');
       expect(stripComments(source).text, comment).toBe(
-        '\nexport const a = 1;\n',
+        `${breaks}\nexport const a = 1;\n`,
       );
     }
   });

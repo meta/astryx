@@ -54,34 +54,44 @@ const WHOLE_FILE = /\.doc(?:\.[\w-]+)?\.mjs$|\.type\.mjs$/;
  * - a comment whose first word is "Copyright", in any case;
  * - a `/*!` or `//!` comment, or any comment with `@license`, `@preserve` or
  *   `@copyright`;
- * - a block comment that holds only `#__PURE__`, `@__PURE__`,
+ * - a `/*` or `/**` comment that starts with `#__PURE__`, `@__PURE__`,
  *   `#__NO_SIDE_EFFECTS__` or `@__NO_SIDE_EFFECTS__`;
- * - a block or line comment that starts with a webpack magic comment name and
- *   a colon (`webpackIgnore:`, `webpackChunkName:` and the like);
- * - a block comment that starts with `@vite-ignore`;
+ * - a `//`, `/*` or `/**` comment that starts with a webpack magic comment
+ *   name and a colon (`webpackIgnore:`, `webpackChunkName:` and the like), or
+ *   with `@vite-ignore`;
  * - `//#`, `//@`, `/*#` or `/*@` followed by `sourceMappingURL=` or
  *   `sourceURL=`;
  * - a triple-slash reference (`/// <`);
  * - a block comment that starts with `eslint`, `eslint-disable`,
  *   `eslint-disable-line`, `eslint-disable-next-line`, `eslint-enable`,
  *   `eslint-env`, `global`, `globals` or `exported`, or a line comment that
- *   starts with `eslint-disable-line` or `eslint-disable-next-line`;
- * - a comment that starts with `@ts-check`, `@ts-nocheck`, `@ts-ignore`,
- *   `@ts-expect-error`, `prettier-ignore`, `istanbul ignore`, `c8 ignore`,
- *   `@jsx`, `@jsxRuntime`, `@jsxImportSource` or `@jsxFrag`.
+ *   starts with `eslint-disable-line` or `eslint-disable-next-line`, as
+ *   ESLint reads them;
+ * - a `//`, `///`, `/*` or `/**` comment that starts with `@ts-check`,
+ *   `@ts-nocheck`, `@ts-ignore`, `@ts-expect-error`, `prettier-ignore`,
+ *   `istanbul ignore`, `c8 ignore`, `@jsx`, `@jsxRuntime`, `@jsxImportSource`,
+ *   `@jsxFrag`, `@format` or `@prettier`;
+ * - a block comment with a later line that starts, after an optional `*`,
+ *   with one of those `@ts-`, `@jsx`, `@format` or `@prettier` pragmas.
  */
+const PRAGMA =
+  '@ts-(?:check|nocheck|ignore|expect-error)\\b|@jsx(?:Runtime|ImportSource|Frag)?\\b|@format\\b|@prettier\\b';
 const KEPT_COMMENTS = [
   /^\/[/*][\s*]*copyright\b/i,
   /^\/[/*]!/,
   /@license\b|@preserve\b|@copyright\b/,
-  /^\/\*\s*[#@]__(?:PURE|NO_SIDE_EFFECTS)__\s*\*\/$/,
-  /^\/[/*]\s*webpack[A-Z]\w*\s*:/,
-  /^\/\*\s*@vite-ignore\b/,
+  /^\/\*\*?\s*[#@]__(?:PURE|NO_SIDE_EFFECTS)__/,
+  /^\/(?:\/|\*\*?)\s*(?:webpack[A-Z]\w*\s*:|@vite-ignore\b)/,
   /^\/[/*][#@]\s*source(?:Mapping)?URL=/,
   /^\/\/\/\s*</,
   /^\/\*\s*(?:eslint(?:-disable(?:-next-line|-line)?|-enable|-env)?|globals?|exported)(?:\s|\*\/)/,
   /^\/\/\s*eslint-disable(?:-next-line|-line)\b/,
-  /^\/[/*]\*?\s*(?:@ts-(?:check|nocheck|ignore|expect-error)\b|prettier-ignore\b|istanbul\s+ignore\b|c8\s+ignore\b|@jsx(?:Runtime|ImportSource|Frag)?\b)/,
+  new RegExp(
+    `^\\/(?:\\/\\/?|\\*\\*?)\\s*(?:${PRAGMA}|prettier-ignore\\b|istanbul\\s+ignore\\b|c8\\s+ignore\\b)`,
+  ),
+  new RegExp(
+    `^\\/\\*[^]*?[\\r\\n\\u2028\\u2029][\\t ]*\\*?[\\t ]*(?:${PRAGMA})`,
+  ),
 ];
 
 /** The nodes whose source text a program can read (`String(fn)`). */
