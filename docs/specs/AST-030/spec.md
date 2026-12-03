@@ -1359,11 +1359,6 @@ the required checks are green, so it would not have stopped the Switch change);
 release-check-only owned contracts (each miss holds a release until a
 fix-forward lands).
 
-Amended 2026-12-03 by the specification owner: a touched module under
-`packages/core/src/hooks/` or `packages/core/src/utils/` no longer keeps its
-scope for the contract job; the job also runs the specs of the component folders
-that import it, inside the same one-minute share (FR12).
-
 ### DEC-23 — The contract job also runs for a wide change, and for the folders that render a touched component
 
 **Reference:** `spec:AST-030/DEC-23`
