@@ -1963,18 +1963,16 @@ describe('watchHitArea', () => {
       },
     );
 
+    const propPairs = (s: string, out: number): [string, string, number][] =>
+      s.split('|').map(p => {
+        const [k, v] = p.split(':');
+        return [k, v, out];
+      });
     const fixedCases: [string, string, number][] = [
-      ['transform', 'translateZ(0)', 0],
-      ['translate', '1px', 0],
-      ['scale', '1', 0],
-      ['rotate', '1deg', 0],
-      ['perspective', '100px', 0],
-      ['transform-style', 'preserve-3d', 0],
-      ['filter', 'blur(0)', 0],
-      ['backdrop-filter', 'blur(0)', 0],
-      ['content-visibility', 'auto', 0],
-      ['offset-path', 'ray(0deg)', 0],
-      ['offset-position', '10px 10px', 0],
+      ...propPairs(
+        'transform:translateZ(0)|translate:1px|scale:1|rotate:1deg|perspective:100px|transform-style:preserve-3d|filter:blur(0)|backdrop-filter:blur(0)|content-visibility:auto|offset-path:ray(0deg)|offset-position:10px 10px',
+        0,
+      ),
       ...'layout paint strict content'
         .split(' ')
         .map((v): [string, string, number] => ['contain', v, 0]),
@@ -1985,10 +1983,10 @@ describe('watchHitArea', () => {
       ...'opacity container-type position offset-rotate contain-intrinsic-size transform-origin transform-box perspective-origin -webkit-backdrop-filter'
         .split(' ')
         .map((v): [string, string, number] => ['will-change', v, 6]),
-      ['container-type', 'inline-size', 6],
-      ['content-visibility', 'visible', 6],
-      ['offset-position', 'normal', 6],
-      ['offset-position', 'auto', 6],
+      ...propPairs(
+        'container-type:inline-size|content-visibility:visible|offset-position:normal|offset-position:auto',
+        6,
+      ),
     ];
     it.each(fixedCases)(
       'handles fixed-position control under %s: %s (bottom %i)',
@@ -2183,17 +2181,25 @@ describe('watchHitArea', () => {
       }
     });
 
-    it('clamps in layout px inside an opening layer at half scale', () => {
-      const {scroller, control} = scrollPage();
-      Object.assign(control.style, {
-        width: '32px',
-        height: '32px',
-        boxSizing: 'border-box',
-      });
-      place(scroller, rect(0, 0, 100, 100));
-      place(control, rect(0, 84, 16, 16));
-      expect(measureOnce(control)).toMatchObject({top: 6, bottom: 0});
-    });
+    it.each([
+      ['an opening layer at half scale', 100, 84, 16, {top: 6, bottom: 0}],
+      ['a half-scaled subtree with room', 200, 130, 16, {top: 6, bottom: 6}],
+      ['a 2x subtree at the content end', 200, 136, 64, {top: 6, bottom: 0}],
+      ['a 2x subtree with 4 screen px room', 200, 132, 64, {top: 6, bottom: 2}],
+    ])(
+      'clamps in layout px inside %s',
+      (_label, scrollerHeight, top, height, expected) => {
+        const {scroller, control} = scrollPage();
+        layOut(scroller, 200, 200);
+        scroller.style.cssText +=
+          ';width:200px;height:200px;box-sizing:border-box';
+        control.style.cssText +=
+          ';width:32px;height:32px;box-sizing:border-box';
+        place(scroller, rect(0, 0, scrollerHeight, scrollerHeight));
+        place(control, rect(0, top, height, height));
+        expect(measureOnce(control)).toMatchObject(expected);
+      },
+    );
 
     it('re-measures a control when a constraining scroll container resizes, even when its parent does not', () => {
       const {observed, notify} = stubResizeObserver();

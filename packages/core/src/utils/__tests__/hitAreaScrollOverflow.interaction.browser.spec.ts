@@ -3,17 +3,11 @@
 /**
  * @file hitAreaScrollOverflow.interaction.browser.spec.ts
  * @input The hit-area runtime and logical scroll geometry bundled for a
- *   phone-sized touch page, with controls at the content edge of fitting and
- *   scrolling containers
- * @output Proves that a coarse hit band never adds scrollable overflow: it
- *   clamps at the scroll content edge in vertical, horizontal, RTL, padded,
- *   fitting and already scrolling containers, stays stable when a stale band
- *   first inflates the extent, drops a band when content after a wrapped
- *   control collapses, clamps a fixed or absolute control at each
- *   containing-block trigger and not at a near name or box-less/inline
- *   wrapper, clamps a control in an open shadow tree or open slot, keeps the
- *   reach of a control in an open popover, and reads no layout after a write
- *   in any frame
+ *   phone-sized touch page
+ * @output Proves a coarse hit band stops at reachable scroll container edges
+ *   (vertical, horizontal, RTL, padded, fitting, scrolling, stale-band,
+ *   collapsing content, fixed/absolute triggers, box-less/inline wrappers,
+ *   open shadow/slot, open popover, scale/zoom) with no read after a write
  * @position Browser regression for hitArea.ts, run by test:interaction; the
  *   pure model is hitArea.test.ts
  */
@@ -81,15 +75,9 @@ const HIT_BAND_CSS = `
 
 async function openPage(page: Page, body: string, css = ''): Promise<void> {
   await page.goto('about:blank');
-  await page.setContent(`<!doctype html>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <style>
-      html, body { margin: 0; padding: 0; }
-      .spacer, .row, .item { margin: 0; padding: 0; }
-      ${HIT_BAND_CSS}
-      ${css}
-    </style>
-    ${body}`);
+  await page.setContent(
+    `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>html, body, .spacer, .row, .item { margin: 0; padding: 0; } ${HIT_BAND_CSS} ${css}</style>${body}`,
+  );
   await page.addScriptTag({content: hitAreaBundle});
   await page.addScriptTag({content: scrollGeometryBundle});
 }
@@ -139,30 +127,21 @@ test('a fitting ScrollableArea pattern stays clipped, unpromoted and tappable', 
     page,
     `<div id="viewport"><div data-scroll-content><div class="spacer"></div><button id="control">Tap</button></div></div>`,
     `#viewport { width: 200px; height: 200px; overflow: clip; }
-     [data-scroll-content] { min-width: 100%; min-height: 100%;
-       box-sizing: border-box; }
+     [data-scroll-content] { min-width: 100%; min-height: 100%; box-sizing: border-box; }
      .spacer { height: 168px; }`,
   );
   await watchButtons(page);
   await expectInset(page, '#control', '0px');
   const state = await page.evaluate(() => {
     const viewport = document.getElementById('viewport') as HTMLElement;
-    const style = getComputedStyle(viewport);
-    const mapping = window.scrollGeometryProof.getLogicalAxisMapping(
-      style.writingMode,
-      style.direction,
-    );
-    const overflows = window.scrollGeometryProof.measureLogicalOverflowGeometry(
-      viewport,
-      'block',
-      mapping,
-    );
-    const axis = window.scrollGeometryProof.measureLogicalScrollAxis(
-      viewport,
-      'block',
-      mapping,
-    );
-    if (overflows === true || axis?.isScrollable === true) {
+    const {writingMode, direction} = getComputedStyle(viewport);
+    const sg = window.scrollGeometryProof;
+    const mapping = sg.getLogicalAxisMapping(writingMode, direction);
+    if (
+      sg.measureLogicalOverflowGeometry(viewport, 'block', mapping) === true ||
+      sg.measureLogicalScrollAxis(viewport, 'block', mapping)?.isScrollable ===
+        true
+    ) {
       viewport.style.overflowY = 'auto';
       viewport.setAttribute('data-scrollable-block', 'true');
       viewport.tabIndex = 0;
@@ -185,9 +164,9 @@ test('a fitting ScrollableArea pattern stays clipped, unpromoted and tappable', 
   await expectInset(page, '#control', '6px', 'top');
   await page.evaluate(() => {
     window.controlClicks = 0;
-    document.getElementById('control')?.addEventListener('click', () => {
-      window.controlClicks++;
-    });
+    document
+      .getElementById('control')
+      ?.addEventListener('click', () => window.controlClicks++);
   });
   await page.touchscreen.tap(16, 165);
   await expect
@@ -331,18 +310,10 @@ test('a fixed or absolute control clamps at a fitting scroller that is its conta
   page,
 }) => {
   const fixedTriggers = [
-    'transform: translateZ(0)',
-    'translate: 1px',
-    'scale: 1',
-    'rotate: 1deg',
-    'perspective: 100px',
-    'transform-style: preserve-3d',
-    'filter: blur(0)',
-    'backdrop-filter: blur(0)',
+    ...'transform: translateZ(0)|translate: 1px|scale: 1|rotate: 1deg|perspective: 100px|transform-style: preserve-3d|filter: blur(0)|backdrop-filter: blur(0)|content-visibility: auto|offset-path: ray(0deg); offset-rotate: 0deg|offset-position: 10px 10px'.split(
+      '|',
+    ),
     ...'layout paint strict content'.split(' ').map(v => `contain: ${v}`),
-    'content-visibility: auto',
-    'offset-path: ray(0deg); offset-rotate: 0deg',
-    'offset-position: 10px 10px',
     ...'transform translate scale rotate perspective transform-style filter backdrop-filter contain offset offset-path offset-position -webkit-transform -webkit-perspective -webkit-filter -webkit-transform-style TRANSFORM'
       .split(' ')
       .concat('opacity, rotate')
@@ -496,6 +467,36 @@ test('a control in an open popover keeps its reach past a transformed scroller a
   await expectInset(page, '#control', '6px');
 });
 
+test('scale and zoom on a container or a subtree between container and control clamp in screen px', async ({
+  page,
+}) => {
+  const cases: ReadonlyArray<[string, string, number, string]> = [
+    ['', 'transform: scale(0.5); transform-origin: 0 0;', 100, '6px'],
+    ['', 'transform: scale(2); transform-origin: 0 0;', 68, '0px'],
+    ['', 'zoom: 0.5;', 100, '6px'],
+    ['', 'zoom: 2;', 68, '0px'],
+    ['transform: scale(0.5); transform-origin: 0 0;', '', 168, '0px'],
+  ];
+  await openPage(
+    page,
+    cases
+      .map(
+        ([outerCss, wrapCss, spacerH], i) =>
+          `<div class="cell" style="${outerCss}"><div class="scroller"><div style="${wrapCss}"><div style="height:${spacerH}px"></div><button id="sc-${i}">Tap</button></div></div></div>`,
+      )
+      .join(''),
+    `body { display: grid; grid-template-columns: repeat(2, 160px); gap: 8px; }
+     .scroller { width: 150px; height: 200px; overflow-y: auto; }`,
+  );
+  await watchButtons(page);
+  for (const [i, [, , , expected]] of cases.entries()) {
+    await expectInset(page, `#sc-${i}`, expected);
+  }
+  expect(await scrollRatios(page, '.scroller')).toEqual(
+    cases.map(() => '200 / 200'),
+  );
+});
+
 test('a resize pass on a list scrolled to its end reads no layout after a write in any frame', async ({
   page,
 }) => {
@@ -525,11 +526,11 @@ test('a resize pass on a list scrolled to its end reads no layout after a write 
     };
     const logGets = (owner: object, names: string[]): void => {
       for (const name of names) {
-        const descriptor = Object.getOwnPropertyDescriptor(owner, name);
-        const get = descriptor?.get;
-        if (descriptor != null && get != null) {
+        const d = Object.getOwnPropertyDescriptor(owner, name);
+        const get = d?.get;
+        if (d != null && get != null) {
           Object.defineProperty(owner, name, {
-            ...descriptor,
+            ...d,
             get(this: unknown): number {
               log.push('read');
               return get.call(this) as number;
@@ -555,26 +556,21 @@ test('a resize pass on a list scrolled to its end reads no layout after a write 
           left === 0 ? resolve() : void requestFrame(() => step(left - 1));
         step(count);
       });
-    window.requestAnimationFrame = callback =>
-      requestFrame(time => {
-        log.push('frame');
-        callback(time);
-      });
+    window.requestAnimationFrame = cb =>
+      requestFrame(time => (log.push('frame'), cb(time)));
     window.dispatchEvent(new Event('resize'));
   });
   // The pass and its next-frame read both land within these frames.
   await page.evaluate(async () => window.passFrames(4));
-  const frames = await page.evaluate(() => {
-    const split: string[][] = [];
-    for (const entry of window.passLog) {
-      if (entry === 'frame') {
-        split.push([]);
-      } else {
-        split.at(-1)?.push(entry);
-      }
-    }
-    return split;
-  });
+  const frames = await page.evaluate(() =>
+    window.passLog.reduce<string[][]>(
+      (split, entry) => (
+        entry === 'frame' ? split.push([]) : split.at(-1)?.push(entry),
+        split
+      ),
+      [],
+    ),
+  );
   const writing = frames.filter(frame => frame.includes('write'));
   expect(writing.length).toBeGreaterThan(0);
   for (const frame of writing) {

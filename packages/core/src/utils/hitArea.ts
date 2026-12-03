@@ -804,6 +804,7 @@ interface PassCache {
   readonly view: Window;
   readonly styles: Map<Element, CSSStyleDeclaration>;
   readonly rects: Map<Element, HitRect>;
+  readonly scales: Map<Element, {x: number; y: number}>;
   readonly scrollWidth: Map<Element, number>;
   readonly scrollHeight: Map<Element, number>;
 }
@@ -832,6 +833,7 @@ function createPassCache(view: Window): PassCache {
     view,
     styles: new Map(),
     rects: new Map(),
+    scales: new Map(),
     scrollWidth: new Map(),
     scrollHeight: new Map(),
   };
@@ -853,6 +855,15 @@ function getRect(cache: PassCache, element: Element): HitRect {
     cache.rects.set(element, rect);
   }
   return rect;
+}
+
+function getScale(cache: PassCache, element: Element): {x: number; y: number} {
+  let scale = cache.scales.get(element);
+  if (scale == null) {
+    scale = screenScale(element, getRect(cache, element), HIT_AREA_TOLERANCE);
+    cache.scales.set(element, scale);
+  }
+  return scale;
 }
 
 function getScrollExtent(
@@ -896,12 +907,9 @@ function isActiveCssValue(value: string | null | undefined): boolean {
   return value != null && value !== '' && value !== 'none';
 }
 
-const NO_CONTAINING_BLOCK_DISPLAY: ReadonlySet<string> = new Set([
-  'contents',
-  'none',
-  'table-column',
-  'table-column-group',
-]);
+const NO_CONTAINING_BLOCK_DISPLAY: ReadonlySet<string> = new Set(
+  'contents none table-column table-column-group'.split(' '),
+);
 
 const NON_TRANSFORMABLE_DISPLAY: ReadonlySet<string> = new Set([
   'inline',
@@ -912,32 +920,20 @@ const NON_TRANSFORMABLE_DISPLAY: ReadonlySet<string> = new Set([
 
 const NO_CONTAIN_DISPLAY: ReadonlySet<string> = new Set([
   ...NON_TRANSFORMABLE_DISPLAY,
-  'table-row',
-  'table-row-group',
-  'table-header-group',
-  'table-footer-group',
+  ...'table-row table-row-group table-header-group table-footer-group'.split(
+    ' ',
+  ),
 ]);
 
-const FILTER_WILL_CHANGE: ReadonlySet<string> = new Set([
-  'filter',
-  'backdrop-filter',
-  '-webkit-filter',
-]);
+const FILTER_WILL_CHANGE: ReadonlySet<string> = new Set(
+  'filter backdrop-filter -webkit-filter'.split(' '),
+);
 
-const TRANSFORM_WILL_CHANGE: ReadonlySet<string> = new Set([
-  'transform',
-  'translate',
-  'scale',
-  'rotate',
-  'perspective',
-  'transform-style',
-  'offset',
-  'offset-path',
-  'offset-position',
-  '-webkit-transform',
-  '-webkit-perspective',
-  '-webkit-transform-style',
-]);
+const TRANSFORM_WILL_CHANGE: ReadonlySet<string> = new Set(
+  'transform translate scale rotate perspective transform-style offset offset-path offset-position -webkit-transform -webkit-perspective -webkit-transform-style'.split(
+    ' ',
+  ),
+);
 
 const CONTAIN_WILL_CHANGE: ReadonlySet<string> = new Set(['contain']);
 
@@ -1072,7 +1068,7 @@ function bandsIn(
   return bands;
 }
 
-/** In layout px. */
+/** In screen px. */
 function contentEdges(
   padStart: number,
   padEnd: number,
@@ -1103,20 +1099,24 @@ function clampScrollAxis(
   padStart: number,
   padEnd: number,
   scrollBefore: number,
+  nodeScale: number,
   target: HitRect,
-  targetLayout: HitRect,
-  scale: {x: number; y: number},
+  targetScale: number,
   insets: MutableHitInsets,
   cache: PassCache,
   endBands: EndBand[],
 ): void {
   const endSide: keyof HitInsets =
     axis === 'y' ? (reversed ? 'top' : 'bottom') : reversed ? 'left' : 'right';
-  const rawExtent = getScrollExtent(cache, node, axis);
-  const clientExtent = axis === 'x' ? node.clientWidth : node.clientHeight;
+  const rawExtent = getScrollExtent(cache, node, axis) * nodeScale;
+  const clientExtent =
+    (axis === 'x' ? node.clientWidth : node.clientHeight) * nodeScale;
   let extent = rawExtent;
   if (rawExtent > clientExtent && insets[endSide] > 0) {
-    const bands = bandsIn(node, endSide);
+    const bands = bandsIn(node, endSide).map(({element, inset}) => ({
+      element,
+      inset: inset * getScale(cache, element)[axis],
+    }));
     const raw = contentEdges(
       padStart,
       padEnd,
@@ -1125,20 +1125,21 @@ function clampScrollAxis(
       reversed,
     );
     const rawEnd = reversed ? raw.start : raw.end;
-    const targetEnd = targetLayout[endSide];
+    const targetEnd = target[endSide];
     const room = reversed ? targetEnd - rawEnd : rawEnd - targetEnd;
     const maxInset = bands.reduce(
       (maximum, band) => Math.max(maximum, band.inset),
       0,
     );
+    const tolerance = SCROLL_OVERFLOW_TOLERANCE * nodeScale;
     // No band reaches more than `maxInset` past the content end. With room
     // for the growth and that reach, the raw extent gives the same clamp.
-    if (room < insets[endSide] + maxInset) {
+    if (room < insets[endSide] * targetScale + maxInset) {
       const reaching = bands.filter(({element, inset}) => {
-        const edge = inLayout(getRect(cache, element), target, scale)[endSide];
+        const edge = getRect(cache, element)[endSide];
         return reversed
-          ? edge - inset <= rawEnd + SCROLL_OVERFLOW_TOLERANCE
-          : edge + inset >= rawEnd - SCROLL_OVERFLOW_TOLERANCE;
+          ? edge - inset <= rawEnd + tolerance
+          : edge + inset >= rawEnd - tolerance;
       });
       if (reaching.length > 0) {
         // Each reaching band's control is content. So the content ends no
@@ -1165,20 +1166,20 @@ function clampScrollAxis(
   if (axis === 'y') {
     insets.top = Math.min(
       insets.top,
-      Math.max(0, targetLayout.top - content.start),
+      Math.max(0, (target.top - content.start) / targetScale),
     );
     insets.bottom = Math.min(
       insets.bottom,
-      Math.max(0, content.end - targetLayout.bottom),
+      Math.max(0, (content.end - target.bottom) / targetScale),
     );
   } else {
     insets.left = Math.min(
       insets.left,
-      Math.max(0, targetLayout.left - content.start),
+      Math.max(0, (target.left - content.start) / targetScale),
     );
     insets.right = Math.min(
       insets.right,
-      Math.max(0, content.end - targetLayout.right),
+      Math.max(0, (content.end - target.right) / targetScale),
     );
   }
 }
@@ -1192,7 +1193,6 @@ function clampScrollAxis(
 function clampToScrollContainers(
   element: Element,
   target: HitRect,
-  targetLayout: HitRect,
   insets: HitInsets,
   scale: {x: number; y: number},
   cache: PassCache,
@@ -1213,6 +1213,8 @@ function clampToScrollContainers(
   if (!hasSizedAncestor(element, doc)) {
     return result;
   }
+  cache.rects.set(element, target);
+  cache.scales.set(element, scale);
   const elementStyle = getStyle(cache, element);
   let escaping: 'none' | 'absolute' | 'fixed' =
     elementStyle.position === 'fixed'
@@ -1264,11 +1266,12 @@ function clampToScrollContainers(
         if (child !== element) {
           clampBoxes.add(child);
         }
-        const ancestorLayout = inLayout(getRect(cache, node), target, scale);
-        const padTop = ancestorLayout.top + node.clientTop;
-        const padBottom = padTop + node.clientHeight;
-        const padLeft = ancestorLayout.left + node.clientLeft;
-        const padRight = padLeft + node.clientWidth;
+        const ancestorRect = getRect(cache, node);
+        const nodeScale = getScale(cache, node);
+        const padTop = ancestorRect.top + node.clientTop * nodeScale.y;
+        const padBottom = padTop + node.clientHeight * nodeScale.y;
+        const padLeft = ancestorRect.left + node.clientLeft * nodeScale.x;
+        const padRight = padLeft + node.clientWidth * nodeScale.x;
         const mapping = getLogicalAxisMapping(
           style.writingMode || '',
           style.direction,
@@ -1288,10 +1291,10 @@ function clampToScrollContainers(
             reversedY,
             padTop,
             padBottom,
-            node.scrollTop,
+            node.scrollTop * nodeScale.y,
+            nodeScale.y,
             target,
-            targetLayout,
-            scale,
+            scale.y,
             mutable,
             cache,
             endBands,
@@ -1305,10 +1308,10 @@ function clampToScrollContainers(
             reversedX,
             padLeft,
             padRight,
-            node.scrollLeft,
+            node.scrollLeft * nodeScale.x,
+            nodeScale.x,
             target,
-            targetLayout,
-            scale,
+            scale.x,
             mutable,
             cache,
             endBands,
@@ -1380,7 +1383,6 @@ function measureOne(
       : clampToScrollContainers(
           watch.element,
           target,
-          targetLayout,
           hitInsets,
           scale,
           passCache,
