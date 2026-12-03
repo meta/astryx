@@ -36,7 +36,7 @@ const HINT_FADE_DURATION = '150ms';
 
 const styles = stylex.create({
   hint: {
-    // Top layer + anchor positioned. The layer runtime owns the insets.
+    // Top layer + anchor positioned. The `anchored` style owns the insets.
     position: 'fixed',
     margin: 0,
     borderWidth: 0,
@@ -71,20 +71,18 @@ const styles = stylex.create({
     },
     transitionBehavior: 'allow-discrete',
   },
-  // The hint's own geometry: below the anchor, lined up with its start, and
-  // held off the viewport's edges by the layer gutter. It has no
-  // position-try fallbacks: Chrome 133 on Android crashes the renderer when it
-  // lays out this hint with them. A hint too wide for the room after its
-  // anchor's start overflows that inset box, and the browser shifts it back
-  // inside the viewport.
+  // No position-try fallbacks: Chrome 133 on Android crashes the renderer
+  // when it lays out this hint with them. A hint too wide for the room after
+  // its anchor's start overflows this inset box, and the browser shifts it
+  // back inside the viewport.
   anchored: {
     insetBlockStart: 'anchor(end)',
     insetInlineStart: stylex.firstThatWorks(
-      `max(${layerViewportInset.gutterInline}, anchor(start))`,
-      `max(${layerViewportInset.gutterInlineFallback}, anchor(start))`,
+      `max(${layerViewportInset.gutterInline}, anchor(inside))`,
+      `max(${layerViewportInset.gutterInlineFallback}, anchor(inside))`,
     ),
     insetInlineEnd: 0,
-    justifySelf: 'start',
+    justifySelf: 'self-start',
     width: 'max-content',
     marginBlockStart: spacingVars['--spacing-2'],
     marginInlineEnd: stylex.firstThatWorks(
