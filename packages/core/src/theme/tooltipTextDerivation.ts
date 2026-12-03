@@ -3,19 +3,11 @@
 /**
  * @file tooltipTextDerivation.ts
  * @input A theme's portable and local token maps
- * @output Concrete values for the tooltip text roles the theme does not set
+ * @output Concrete values for the text roles on the inverted surface that the
+ *   theme does not set (architecture:theme-tokens INV15)
  * @position Theme generation step, called with the status-role derivation for
  *   the theme root. It reads the theme's resolved colours once, at
  *   generation, so a page measures nothing at runtime.
- *
- * The tooltip surface is `--color-background-inverted`. Its content gets:
- * - `--color-text-primary-inverted`: the surface's own text colour
- *   (`--color-background-surface`), or pure white or black when that misses
- *   4.5:1;
- * - `--color-text-secondary-inverted`: the page's secondary text at the
- *   nearest lightness that reaches 4.5:1 on the surface;
- * - `--color-text-accent-inverted`: the accent at the nearest lightness that
- *   reaches 4.5:1 on the surface.
  */
 
 import {
