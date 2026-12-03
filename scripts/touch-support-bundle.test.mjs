@@ -556,6 +556,19 @@ export const Holder = holdInput;
     }
   });
 
+  it('leaves the selection lock out of what DropdownMenu loads at once: the keyboard height reads only the caret query', () => {
+    const menu = entryWith(
+      'Menu.ts',
+      `export {DropdownMenu} from ${JSON.stringify(
+        path.join(CORE_SRC, 'DropdownMenu/DropdownMenu.tsx'),
+      )};
+`,
+    );
+    expect(bytesOf(eagerBytesOf(menu), /utils\/selectionLock\.ts$/)).toEqual(
+      [],
+    );
+  });
+
   it('is one copy that two components importing it share', () => {
     const component = name =>
       entryWith(
