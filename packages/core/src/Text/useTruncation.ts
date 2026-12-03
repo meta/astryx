@@ -69,13 +69,14 @@ function measureTruncation(element: HTMLElement, maxLines: number): boolean {
     const range = document.createRange();
     range.selectNodeContents(element);
     const rects = range.getClientRects();
+    const contentBox = range.getBoundingClientRect();
     range.detach();
     if (rects.length > 0) {
       const box = element.getBoundingClientRect();
       // The rects are in viewport pixels, which a scaled ancestor changes;
       // the client sizes and padding are in layout pixels. A rotated or
       // skewed box reads as two different scales. Its rects do not follow its
-      // lines, so it keeps the layout comparison below.
+      // lines, so it compares the content's height with the box's.
       const scale = screenScale(element, box, TEXT_SCALE_TOLERANCE);
       if (Math.abs(scale.x - scale.y) <= TEXT_SCALE_TOLERANCE.ratio) {
         const paddingBottom =
@@ -90,6 +91,7 @@ function measureTruncation(element: HTMLElement, maxLines: number): boolean {
         }
         return false;
       }
+      return contentBox.height > element.offsetHeight;
     }
   } catch {
     // Fallback to scrollHeight (e.g. jsdom in tests)

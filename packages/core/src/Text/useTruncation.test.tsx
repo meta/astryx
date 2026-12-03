@@ -308,12 +308,11 @@ describe('useTruncation', () => {
 
     // An ancestor rotated 10 degrees: the box's bounding rect grows by two
     // different ratios, so the line rects do not follow the lines.
-    it('keeps the layout comparison inside a rotated ancestor', async () => {
+    it('keeps the content height comparison inside a rotated ancestor', async () => {
       const restore = stubLines(
         [rect(10, 14), rect(26, 14), rect(42, 14)],
         60,
         {width: 85.7, height: 53.3},
-        60,
       );
       try {
         render(<ClampProbe />);
