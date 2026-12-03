@@ -52,9 +52,9 @@ export interface UseTruncationReturn {
 /**
  * Whether an element's text overflows its line clamp. Single-line text
  * overflows horizontally. Multi-line text overflows when a line of its
- * content lies below the clamp: with -webkit-line-clamp, browsers may report
- * the clamped size as scrollHeight, so the lines come from a Range over the
- * content. A line counts by its vertical center, so the block padding of an
+ * content lies below the clamp. With -webkit-line-clamp, browsers may report
+ * the clamped size as scrollHeight. So the lines come from a Range over the
+ * content. A line counts by its vertical center. Thus the block padding of an
  * inline child (a padded link) does not count as overflow.
  */
 function measureTruncation(element: HTMLElement, maxLines: number): boolean {
@@ -70,8 +70,13 @@ function measureTruncation(element: HTMLElement, maxLines: number): boolean {
       const box = element.getBoundingClientRect();
       const paddingBottom =
         Number.parseFloat(getComputedStyle(element).paddingBottom) || 0;
+      // The rects are in viewport pixels, which a scaled ancestor changes;
+      // the client sizes and padding are in layout pixels.
+      const scale =
+        element.offsetHeight > 0 ? box.height / element.offsetHeight : 1;
       const contentBottom =
-        box.top + element.clientTop + element.clientHeight - paddingBottom;
+        box.top +
+        (element.clientTop + element.clientHeight - paddingBottom) * scale;
       for (const rect of rects) {
         if (rect.height > 0 && rect.top + rect.height / 2 > contentBottom) {
           return true;
@@ -96,8 +101,10 @@ function measureTruncation(element: HTMLElement, maxLines: number): boolean {
  * the tooltip text and the truncated state to follow the current content.
  *
  * - Single-line: compares scrollWidth > offsetWidth
- * - Multi-line: uses Range.getBoundingClientRect() to measure actual content
- *   height, bypassing -webkit-line-clamp's clamped scrollHeight
+ * - Multi-line: reads the content's line boxes with a Range, bypassing
+ *   -webkit-line-clamp's clamped scrollHeight. A line whose vertical center
+ *   lies below the clamp counts, so the block padding of an inline child
+ *   does not
  *
  * @example
  * ```
