@@ -49,50 +49,27 @@ export interface UseTruncationReturn {
   fullText: string;
 }
 
-const AXIS_ALIGNED_EPSILON = 1e-6;
-
 /**
- * Whether a computed `transform`, `rotate` or `scale` value keeps the box's
- * axes in place and unflipped. A value it cannot read counts as turned.
+ * Whether no box from the element up to the root turns, skews, flips or
+ * tilts it. An engine reports a computed `transform` as `none`, `matrix()` or
+ * `matrix3d()`; a `matrix3d()` or any value it cannot read counts as turned.
  */
-function keepsAxes(property: string, value: string): boolean {
-  if (value === '' || value === 'none') {
-    return true;
-  }
-  if (property === 'rotate') {
-    return Number.parseFloat(value) === 0 && !/[xyz]/.test(value);
-  }
-  if (property === 'scale') {
-    return value.split(/\s+/).every(part => Number.parseFloat(part) > 0);
-  }
-  const match = /^matrix(3d)?\((.*)\)$/.exec(value);
-  if (match == null) {
-    return false;
-  }
-  const m = match[2].split(',').map(Number);
-  // The terms that turn, skew, flip or tilt a box: the off-diagonal and
-  // perspective terms, and a scale that is not positive.
-  const [scaleX, scaleY, offAxis] =
-    match[1] == null
-      ? [m[0], m[3], [m[1], m[2]]]
-      : [m[0], m[5], [m[1], m[2], m[3], m[4], m[6], m[7], m[8], m[9]]];
-  return (
-    scaleX > 0 &&
-    scaleY > 0 &&
-    offAxis.every(term => Math.abs(term) < AXIS_ALIGNED_EPSILON)
-  );
-}
-
-/** Whether no box from the element up to the root turns, skews or flips it. */
 function hasAxisAlignedFrame(element: HTMLElement): boolean {
   for (
     let node: Element | null = element;
     node != null;
     node = node.parentElement
   ) {
-    const style = getComputedStyle(node);
-    for (const property of ['transform', 'rotate', 'scale']) {
-      if (!keepsAxes(property, style.getPropertyValue(property))) {
+    const {rotate, scale, transform} = getComputedStyle(node);
+    if ((rotate && rotate !== 'none') || scale?.includes('-')) {
+      return false;
+    }
+    if (transform && transform !== 'none') {
+      const [a, b, c, d] = /^matrix\((.*)\)$/
+        .exec(transform)?.[1]
+        .split(',')
+        .map(Number) ?? [0];
+      if (!(a > 0 && d > 0) || b || c) {
         return false;
       }
     }
