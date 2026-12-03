@@ -1110,6 +1110,8 @@ describe('sharedModules (spec:AST-030 FR12)', () => {
         'packages/core/src/utils/clamp.doc.mjs',
         'packages/core/src/hooks/useAnnounce.a11y.chromium.spec.ts',
         'packages/core/src/utils/types.d.ts',
+        'packages/core/src/hooks/useThing.d.mts',
+        'packages/core/src/utils/types.d.cts',
         'packages/core/src/Button/Button.tsx',
         'packages/lab/src/hooks/useLab.ts',
       ]),

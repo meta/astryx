@@ -408,7 +408,7 @@ export function ownedSpecs({specs, components, changedPaths}) {
 
 const SOURCE = /\.(?:[cm]?[jt]sx?)$/;
 const NOT_RENDERED =
-  /(?:^|\/)__tests__\/|\.(?:test|stories|doc)\.[^/]+$|\.spec\.[^/]+$|\.d\.ts$/;
+  /(?:^|\/)__tests__\/|\.(?:test|stories|doc)\.[^/]+$|\.spec\.[^/]+$|\.d\.[cm]?ts$/;
 const STATEMENT =
   /(?:^|[\n;])\s*(import|export)\s+(type\s+)?([^'";]*?)\s*from\s*['"]([^'"]+)['"]|(?:^|[\n;])\s*import\s*['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)/g;
 /** The suffixes an import specifier resolves through, in order. */

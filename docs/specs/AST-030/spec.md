@@ -338,8 +338,8 @@ they are separately named.
   touched-components check audits only the touched components, and the
   contract job runs the browser accessibility spec files the change adds or
   modifies, those the touched components own, and, for at most one minute of the time left, those of the component folders that render a touched
-  component (FR12, DEC-23); neither
-  widens to shared modules or to a full suite. Shared infrastructure runs the full suite of the owners the
+  component or import a touched Core hook or util (FR12, DEC-23); neither
+  widens to a full suite. Shared infrastructure runs the full suite of the owners the
   pull request runs (visual, accessibility and RTL only with their `ci:run-*`
   labels, FR12): root
   dependency manifests and lockfile, root configuration, a package's manifest,
@@ -1357,6 +1357,10 @@ Rejected: an advisory result (a red advisory check does not stop a merge when
 the required checks are green, so it would not have stopped the Switch change);
 release-check-only owned contracts (each miss holds a release until a
 fix-forward lands).
+
+Amended 2026-12-03 by the specification owner: a touched Core hook or util no
+longer keeps its scope for the contract job; the job also runs the specs of the
+component folders that import it, inside the same one-minute share (FR12).
 
 ### DEC-23 — The contract job also runs for a wide change, and for the folders that render a touched component
 
