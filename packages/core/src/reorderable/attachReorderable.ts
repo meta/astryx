@@ -70,6 +70,17 @@ function takesPress(handle: HTMLElement, container: HTMLElement): boolean {
   return !isDisabledControl(handle) && container.contains(handle);
 }
 
+/** Whether `target` takes typed text: a form field or editable content. */
+function isEditable(target: EventTarget | null): boolean {
+  return (
+    isHTMLElement(target) &&
+    (target.isContentEditable ||
+      target.closest('[contenteditable]:not([contenteditable="false"])') !=
+        null ||
+      ['input', 'textarea', 'select'].includes(target.localName))
+  );
+}
+
 /** Whether `element` is a button, from this window or another one. */
 function isButton(element: HTMLElement): boolean {
   return element.localName === 'button' && isHTMLElement(element);
@@ -99,7 +110,7 @@ export interface ReorderableAttachOptions<
 export interface ReorderableAttachment {
   /**
    * Ends any reorder mode in progress, calling nothing, and removes every
-   * listener, element and attribute `attach` added, except a dialog live region that another component's message is in or waiting for.
+   * listener, element and attribute `attach` added, except the page's shared live regions, which other components announce through too, and a dialog live region that another component's message is in or waiting for.
    */
   detach(): void;
 }
@@ -220,6 +231,16 @@ export function attachReorderable(
     );
     return {detach: () => {}};
   }
+  // The body is where the owned elements go when nothing nearer holds them,
+  // so a body container would gain them.
+  if (container === container.ownerDocument.body) {
+    devWarn(
+      'createReorderable',
+      '`attach` does not support the document body as a container. ' +
+        'This call does nothing.',
+    );
+    return {detach: () => {}};
+  }
   attachedContainers.add(container);
   const doc = container.ownerDocument;
   const t = getResolve('en', {});
@@ -253,12 +274,12 @@ export function attachReorderable(
   instructions.hidden = true;
   instructions.textContent = t('@astryx.list.reorderHintKeyboard', {});
   // The elements this module owns go in the nearest dialog or theme scope,
-  // not in or beside the container. A list holds only its items. An editable
-  // container would take them as content. The container's parent keeps its
-  // children. The theme scope gives the hint its theme. Inside a dialog they
-  // go in the dialog, because a modal one makes everything outside it inert.
-  // The search starts above the container, which gains no element itself,
-  // unless it is a dialog.
+  // else the body, never in the container. A list holds only its items. An
+  // editable container would take them as content. The theme scope gives the
+  // hint its theme. Inside a dialog they go in the dialog, because a modal one
+  // makes everything outside it inert. The search starts above the container,
+  // which gains no element itself, unless it is a dialog. They sit beside the
+  // container only when its parent is that dialog, theme scope or body.
   const ownedParentOf = (): HTMLElement =>
     (container.matches('dialog') ? container : null) ??
     container.parentElement?.closest<HTMLElement>('dialog') ??
@@ -348,6 +369,8 @@ export function attachReorderable(
         hasHandle &&
         options.isReorderable?.(item.key) !== false &&
         !inShadowRoot &&
+        isHTMLElement(item.element) &&
+        item.element.contains(item.handle) &&
         takesPress(item.handle, container)
       ) {
         current.set(item.handle, item);
@@ -576,6 +599,10 @@ export function attachReorderable(
     }
   };
   const onKeyDown = (event: KeyboardEvent) => {
+    // Typing in an editable item is not a key on a handle, so it reads nothing.
+    if (isEditable(event.target)) {
+      return;
+    }
     sync();
     const handle = handleOf(event.target);
     if (handle == null) {

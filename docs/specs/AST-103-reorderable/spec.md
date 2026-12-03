@@ -288,7 +288,7 @@ const {detach} = reorderable.attach(listElement, {
   when both are empty; it puts each handle in the Tab order; a
   rejected item's handle, or a keyless item's, gets none of this and starts no
   drag, nor does a handle that is disabled, marked `aria-disabled`, or
-  outside the container (one in another shadow tree included), since its
+  outside its item or the container (one in another shadow tree included), since its
   press and keys cannot reach the container's listeners; `start(key)` reaches attached items whose
   handle is wired, as it reaches a collection's; and it renders FR4's hint as an element it owns. The elements `attach`
   owns, the hint and the handles' hidden instructions, sit in the nearest
@@ -298,7 +298,9 @@ const {detach} = reorderable.attach(listElement, {
   gains them only when it is that dialog, theme scope or body. `attach` reads `items()` when it attaches, at each press, key
   or `start` on a handle, and after each move. Implementation gap: an item
   the app adds after `attach` gets no handle role, name, or Tab stop until
-  the next such read. Implementation gap: a container inside a shadow root is
+  the next such read. Implementation gap: the document body is not supported
+  as a container; `attach` warns in development and does nothing there.
+  Implementation gap: a container inside a shadow root is
   not supported; `attach` warns in development and leaves its handles unwired
   while it is there, whether it was there at `attach` or moved there later.
   `attach` drives List's reorder engine: it reuses the
@@ -319,8 +321,9 @@ const {detach} = reorderable.attach(listElement, {
   `attach` uses the shipped English catalog for every string. `detach` ends any drag or reorder
   mode in progress, calling nothing, and
   removes every listener, observer, timer, element (that container included),
-  and attribute `attach` added, except a dialog live region that another
-  component's message is in or waiting for, restoring each handle's own role, name, and tab order; and creating or importing the object does no DOM
+  and attribute `attach` added, except the page's shared live regions, which
+  other components announce through too, and a dialog live region that
+  another component's message is in or waiting for, restoring each handle's own role, name, and tab order; and creating or importing the object does no DOM
   work, so it is safe on the server.
 - **FR5 — Reordering adds one control to a row.** The added control is the
   handle, the interactive drag target, with its role. It is the only element

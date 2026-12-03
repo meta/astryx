@@ -819,6 +819,77 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     }
   });
 
+  it('leaves a grip inside the container but outside its item unwired', () => {
+    const container = document.createElement('div');
+    const row = document.createElement('div');
+    row.textContent = 'Milk';
+    const grip = document.createElement('button');
+    grip.type = 'button';
+    container.append(grip, row);
+    document.body.append(container);
+    const reorderable = createReorderable({onReorder: () => {}});
+    const attachment = reorderable.attach(container, {
+      items: () => [{key: 'milk', element: row, handle: grip}],
+    });
+    try {
+      expect(grip.hasAttribute('aria-pressed')).toBe(false);
+      act(() => reorderable.start('milk'));
+      expect(grip.hasAttribute('aria-pressed')).toBe(false);
+    } finally {
+      attachment.detach();
+      container.remove();
+    }
+  });
+
+  it('does nothing, with a development warning, on the document body', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const row = document.createElement('div');
+    row.textContent = 'Milk';
+    const grip = document.createElement('button');
+    grip.type = 'button';
+    row.append(grip);
+    document.body.append(row);
+    const reorderable = createReorderable({onReorder: () => {}});
+    const attachment = reorderable.attach(document.body, {
+      items: () => [{key: 'milk', element: row, handle: grip}],
+    });
+    try {
+      expect(grip.hasAttribute('aria-pressed')).toBe(false);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('document body'),
+      );
+    } finally {
+      attachment.detach();
+      row.remove();
+      warn.mockRestore();
+    }
+  });
+
+  it('reads no items while someone types in an editable item', () => {
+    const container = document.createElement('ul');
+    const row = document.createElement('li');
+    const editor = document.createElement('div');
+    editor.setAttribute('contenteditable', 'true');
+    editor.textContent = 'Milk';
+    const grip = document.createElement('button');
+    grip.type = 'button';
+    row.append(editor, grip);
+    container.append(row);
+    document.body.append(container);
+    const items = vi.fn(() => [{key: 'milk', element: row, handle: grip}]);
+    const reorderable = createReorderable({onReorder: () => {}});
+    const attachment = reorderable.attach(container, {items});
+    try {
+      const reads = items.mock.calls.length;
+      fireEvent.keyDown(editor, {key: 'a'});
+      fireEvent.keyDown(editor, {key: 'b'});
+      expect(items.mock.calls.length).toBe(reads);
+    } finally {
+      attachment.detach();
+      container.remove();
+    }
+  });
+
   it('wires a grip added since the last read at the first key on it', () => {
     const {container, attachment} = renderPlainList(['Milk']);
     const row = document.createElement('li');
