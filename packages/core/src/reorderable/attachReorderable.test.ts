@@ -795,6 +795,51 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     }
   });
 
+  it('leaves a grip outside the container unwired, and start skips it', () => {
+    const container = document.createElement('ul');
+    const row = document.createElement('li');
+    row.textContent = 'Milk';
+    container.append(row);
+    const outside = document.createElement('button');
+    outside.type = 'button';
+    document.body.append(container, outside);
+    const reorderable = createReorderable({onReorder: () => {}});
+    const attachment = reorderable.attach(container, {
+      items: () => [{key: 'milk', element: row, handle: outside}],
+    });
+    try {
+      expect(outside.hasAttribute('aria-pressed')).toBe(false);
+      expect(outside.hasAttribute('aria-label')).toBe(false);
+      act(() => reorderable.start('milk'));
+      expect(outside.hasAttribute('aria-pressed')).toBe(false);
+    } finally {
+      attachment.detach();
+      container.remove();
+      outside.remove();
+    }
+  });
+
+  it('wires a grip added since the last read at the first key on it', () => {
+    const {container, attachment} = renderPlainList(['Milk']);
+    const row = document.createElement('li');
+    row.dataset.key = 'eggs';
+    const text = document.createElement('span');
+    text.textContent = 'Eggs';
+    const grip = document.createElement('button');
+    grip.type = 'button';
+    grip.className = 'grip';
+    row.append(text, grip);
+    container.append(row);
+    try {
+      expect(grip.hasAttribute('aria-pressed')).toBe(false);
+      fireEvent.keyDown(grip, {key: 'Tab'});
+      expect(grip.getAttribute('aria-pressed')).toBe('false');
+      expect(grip.getAttribute('aria-label')).toContain('Eggs');
+    } finally {
+      attachment.detach();
+    }
+  });
+
   it('unwires, with a development warning, a container moved into a shadow root after attach', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const container = document.createElement('ul');

@@ -121,10 +121,10 @@ export interface Reorderable<
    * Makes the items of `container`, plain elements the app renders, reorder
    * without a collection component. `items()` returns each item's key,
    * element and handle, in order; it is read again after each move. As of the
-   * latest `items()` read, the handle of each item with a key that
-   * `isReorderable` accepts, unless it is disabled, marked `aria-disabled` or
-   * in another shadow tree, becomes a reorder mode toggle in the Tab order,
-   * named for its item. A move commits when `items()` reports the new order by
+   * latest `items()` read, while `container` is not inside a shadow root, the
+   * handle of each item with a key that `isReorderable` accepts, unless it is
+   * disabled, marked `aria-disabled` or outside `container`, becomes a reorder
+   * mode toggle in the Tab order, named for its item. A move commits when `items()` reports the new order by
    * the end of the task that ran `onReorder`; otherwise it is refused and
    * announced. `start` reaches attached items whose handle is wired. A
    * container inside a shadow root is not supported: it warns in development

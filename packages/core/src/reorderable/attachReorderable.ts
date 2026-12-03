@@ -38,7 +38,8 @@ import type {ListReorderOptions, ReorderRows} from '../List/listReorderContext';
 import {markReorderHandle} from '../privateAttributes/listReorder.stylex';
 import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
 import {readAccessibleName} from '../utils/accessibleName';
-import {isElement, isHTMLElement} from '../utils/nodeType';
+import {isElement, isHTMLElement, isShadowRoot} from '../utils/nodeType';
+import {isDisabledControl} from '../utils/pressDisabled';
 import {sharedSequence, sharedWeakSet} from '../utils/sharedRealm';
 import {devWarn} from '../utils/devWarning';
 
@@ -62,21 +63,11 @@ const attachedContainers = sharedWeakSet<HTMLElement>(
 );
 
 /**
- * Whether `handle` can take a press in `container`: not disabled, not marked
- * `aria-disabled`, and in the container's own tree, where its listeners
- * see the press and the keys.
+ * Whether `handle` can take a press in `container`: not disabled, and inside
+ * the container, where its listeners see the press and the keys.
  */
 function takesPress(handle: HTMLElement, container: HTMLElement): boolean {
-  return (
-    !handle.matches(':disabled') &&
-    handle.getAttribute('aria-disabled') !== 'true' &&
-    handle.getRootNode() === container.getRootNode()
-  );
-}
-
-/** Whether `node` is a shadow root, from this window or another one. */
-function isShadowRoot(node: Node): boolean {
-  return node.nodeType === 11 && 'host' in node;
+  return !isDisabledControl(handle) && container.contains(handle);
 }
 
 /** Whether `element` is a button, from this window or another one. */
@@ -315,8 +306,8 @@ export function attachReorderable(
     if (detached) {
       return;
     }
-    // A container moved into a shadow root after `attach` is refused there
-    // too: its handles are unwired until it leaves the shadow root.
+    // `attach` refuses a container that moves into a shadow root later too.
+    // Its handles stay unwired until it leaves.
     const inShadowRoot = isShadowRoot(container.getRootNode());
     if (inShadowRoot && !warnedShadowRoot) {
       warnedShadowRoot = true;
@@ -585,11 +576,11 @@ export function attachReorderable(
     }
   };
   const onKeyDown = (event: KeyboardEvent) => {
+    sync();
     const handle = handleOf(event.target);
     if (handle == null) {
       return;
     }
-    sync();
     // A handle that is not a button takes a button's Space and Enter.
     if (
       !isButton(handle) &&
