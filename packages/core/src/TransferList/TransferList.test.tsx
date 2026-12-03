@@ -561,6 +561,63 @@ describe('TransferList', () => {
       expect(outside).toHaveFocus();
     });
 
+    it('does not announce or move focus for a transfer the owner refuses, and keeps the handle focused through a later reorder (FR4, AR2)', async () => {
+      const user = userEvent.setup();
+      function RefusesTransfers() {
+        const [value, setValue] = useState<ReadonlyArray<string>>([
+          'status',
+          'updated',
+        ]);
+        const reorderable = useMemo(
+          () =>
+            createReorderable<string>({
+              onReorder: ({key, to}) =>
+                setValue(current => moveValue(current, key, to)),
+            }),
+          [],
+        );
+        return (
+          <TransferList
+            label="Columns"
+            options={OPTIONS}
+            value={value}
+            onChange={() => {}}
+            reorderable={reorderable}
+          />
+        );
+      }
+      render(<RefusesTransfers />);
+      const add = screen.getByRole('button', {name: 'Add Name'});
+      await user.click(add);
+      expect(politeRegion()?.textContent ?? '').not.toContain('Name');
+      expect(add).toHaveFocus();
+
+      const handle = screen.getByRole('button', {name: 'Reorder Status'});
+      handle.focus();
+      await user.keyboard('{Enter}{ArrowDown}{Escape}');
+      expect(handle).toHaveFocus();
+    });
+
+    it('moves focus after an Add in a list inside a shadow root (FR4)', async () => {
+      const host = document.createElement('div');
+      document.body.append(host);
+      const shadow = host.attachShadow({mode: 'open'});
+      const container = document.createElement('div');
+      shadow.append(container);
+      const {unmount} = render(<ControlledTransferList isUnordered />, {
+        container,
+      });
+      const add = within(container).getByRole('button', {name: 'Add Name'});
+      add.focus();
+      expect(shadow.activeElement).toBe(add);
+      fireEvent.click(add);
+      expect(shadow.activeElement).toBe(
+        within(container).getByRole('button', {name: 'Add Owner'}),
+      );
+      unmount();
+      host.remove();
+    });
+
     it('filters both panels with the shared search field', async () => {
       const user = userEvent.setup();
       render(

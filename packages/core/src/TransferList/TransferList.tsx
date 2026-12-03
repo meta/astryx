@@ -33,6 +33,7 @@ import type {BaseProps} from '../BaseProps';
 import {useAnnounce} from '../hooks/useAnnounce';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
 import {useCommittedRefInto} from '../hooks/useCommittedRef';
+import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {
   registerEnglishFallback,
@@ -71,9 +72,6 @@ import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
   focusForLastInputTemporarily,
   isFocusUnclaimed,
-  moveFocusLeftBehind,
-  noteFocusWithin,
-  type FocusWithin,
 } from '../utils/focusReturn';
 import {groupItems} from '../utils/groupItems';
 import {useInteractionModalityTracking} from '../utils/interactionModality';
@@ -81,7 +79,6 @@ import {mergeProps} from '../utils/mergeProps';
 import {isHTMLElement} from '../utils/nodeType';
 import {isRenderable} from '../utils/isRenderable';
 import {themeProps} from '../utils/themeProps';
-import {useFocusLeavingChange} from '../utils/useFocusLeavingChange';
 import {VisuallyHidden} from '../VisuallyHidden/VisuallyHidden';
 import {moveValue} from './moveValue';
 import {transferListVars} from './tokens.stylex';
@@ -105,6 +102,20 @@ function PlusIcon(props: SVGProps<SVGSVGElement>) {
       <path d="M12 5v14" />
     </svg>
   );
+}
+
+/** A transfer the list made, waiting for the owner's committed value. */
+interface PendingTransfer<T> {
+  /** The values the transfer adds or removes. */
+  readonly values: ReadonlyArray<T>;
+  readonly isAdd: boolean;
+  /** The announcement, by the committed selected count. */
+  readonly message: (count: number) => string;
+  /** Where focus goes after an Add or Remove, or null when it stays. */
+  readonly focusMove: {
+    readonly side: 'selected' | 'available';
+    readonly index: number;
+  } | null;
 }
 
 // The phone layout: one column, and the page, not each panel, scrolls.
@@ -332,8 +343,8 @@ const styles = stylex.create({
     borderBlockEndStyle: 'solid',
     borderBlockEndColor: colorVars['--color-border'],
   },
-  // Clear and Add all stand alone in the header, so each keeps a target of at
-  // least 24 px (WCAG 2.5.8) without moving its text off the heading's line.
+  // Clear and Add all stand alone in the header. Each keeps a target of at
+  // least 24 px (WCAG 2.5.8), and its text stays on the heading's line.
   headerAction: {
     minBlockSize: sizeVars['--size-element-sm'],
   },
@@ -587,63 +598,70 @@ export function TransferList<T extends string = string>({
     [onChange],
   );
 
-  // After a transfer, focus moves to the action now at the pressed action's
-  // index in its panel, else to the search field, else to the panel. It moves
-  // when focus was in the list or on nothing, as after a click that does not
-  // focus a button. Focus elsewhere on the page stays.
-  const transferRef = useRef<{
-    side: 'selected' | 'available';
-    index: number;
-  } | null>(null);
-  const noteTransfer = useFocusLeavingChange(
-    value,
-    () => {
-      const transfer = transferRef.current;
-      transferRef.current = null;
-      const root = rootRef.current;
-      const focus =
-        noteFocusWithin(root) ??
-        (root != null && isFocusUnclaimed(root)
-          ? {element: root, container: root}
-          : null);
-      return transfer == null || focus == null ? null : {transfer, focus};
+  // A transfer waits for the owner's committed `value`. When that value shows
+  // the move, the list announces it and, after an Add or Remove, moves focus.
+  // A refused transfer, or one the next change does not show, does nothing.
+  const pendingRef = useRef<PendingTransfer<T> | null>(null);
+  const requestTransfer = useCallback(
+    (nextValue: ReadonlyArray<T>, pending: PendingTransfer<T>) => {
+      pendingRef.current = pending;
+      commit(nextValue);
     },
-    ({
-      transfer: {side, index},
-      focus,
-    }: {
-      transfer: {side: 'selected' | 'available'; index: number};
-      focus: FocusWithin;
-    }) => {
-      const panel =
-        side === 'selected'
-          ? selectedPanelRef.current
-          : availablePanelRef.current;
-      const actions = (
-        panel == null ? [] : transferActionsIn(panel, side)
-      ).filter(
-        action =>
-          action.getAttribute('aria-disabled') !== 'true' ||
-          action.getAttribute('aria-busy') === 'true',
-      );
-      const target =
-        actions[Math.min(index, actions.length - 1)] ??
-        (hasSearch ? searchRef.current : panel);
-      if (
-        !moveFocusLeftBehind(focus, target) &&
-        target != null &&
-        focus.container.contains(focus.container.ownerDocument.activeElement)
-      ) {
-        focusForLastInputTemporarily(target);
-      }
-    },
+    [commit],
   );
-  const focusAfterTransfer = useCallback(
-    (side: 'selected' | 'available', index: number) => {
-      transferRef.current = {side, index};
-      noteTransfer(currentValueRef.current);
+  // Effect: syncs the live region and focus with the owner's committed value.
+  useIsomorphicLayoutEffect(() => {
+    const pending = pendingRef.current;
+    pendingRef.current = null;
+    if (
+      pending == null ||
+      !pending.values.every(item => value.includes(item) === pending.isAdd)
+    ) {
+      return;
+    }
+    announce(pending.message(value.length));
+    const focusMove = pending.focusMove;
+    if (focusMove == null) {
+      return;
+    }
+    const panel =
+      focusMove.side === 'selected'
+        ? selectedPanelRef.current
+        : availablePanelRef.current;
+    const actions = (
+      panel == null ? [] : transferActionsIn(panel, focusMove.side)
+    ).filter(
+      action =>
+        action.getAttribute('aria-disabled') !== 'true' ||
+        action.getAttribute('aria-busy') === 'true',
+    );
+    const target =
+      actions[Math.min(focusMove.index, actions.length - 1)] ??
+      (hasSearch ? searchRef.current : panel);
+    if (target != null) {
+      focusForLastInputTemporarily(target);
+    }
+  }, [announce, hasSearch, value]);
+
+  // Focus moves after an Add or Remove only when it was in the list, or on
+  // nothing, as after a click that does not focus a button. Focus elsewhere
+  // on the page stays.
+  const focusMoveAfter = useCallback(
+    (
+      side: 'selected' | 'available',
+      index: number,
+    ): PendingTransfer<T>['focusMove'] => {
+      const root = rootRef.current;
+      if (root == null) {
+        return null;
+      }
+      const focusRoot = root.getRootNode() as Document | ShadowRoot;
+      const active = focusRoot.activeElement;
+      return (active != null && root.contains(active)) || isFocusUnclaimed(root)
+        ? {side, index}
+        : null;
     },
-    [noteTransfer],
+    [],
   );
 
   const addOption = useCallback(
@@ -655,17 +673,15 @@ export function TransferList<T extends string = string>({
       ) {
         return;
       }
-      const nextValue = [...currentValueRef.current, option.value];
-      focusAfterTransfer('available', index);
-      commit(nextValue);
-      announce(
-        t('@astryx.transferList.announceAdded', {
-          label: option.label,
-          count: nextValue.length,
-        }),
-      );
+      requestTransfer([...currentValueRef.current, option.value], {
+        values: [option.value],
+        isAdd: true,
+        message: count =>
+          t('@astryx.transferList.announceAdded', {label: option.label, count}),
+        focusMove: focusMoveAfter('available', index),
+      });
     },
-    [announce, commit, focusAfterTransfer, isBusy, t],
+    [focusMoveAfter, isBusy, requestTransfer, t],
   );
 
   const removeOption = useCallback(
@@ -673,19 +689,21 @@ export function TransferList<T extends string = string>({
       if (isBusy || option.isTransferDisabled) {
         return;
       }
-      const nextValue = currentValueRef.current.filter(
-        item => item !== option.value,
-      );
-      focusAfterTransfer('selected', index);
-      commit(nextValue);
-      announce(
-        t('@astryx.transferList.announceRemoved', {
-          label: option.label,
-          count: nextValue.length,
-        }),
+      requestTransfer(
+        currentValueRef.current.filter(item => item !== option.value),
+        {
+          values: [option.value],
+          isAdd: false,
+          message: count =>
+            t('@astryx.transferList.announceRemoved', {
+              label: option.label,
+              count,
+            }),
+          focusMove: focusMoveAfter('selected', index),
+        },
       );
     },
-    [announce, commit, focusAfterTransfer, isBusy, t],
+    [focusMoveAfter, isBusy, requestTransfer, t],
   );
 
   const addAll = useCallback(() => {
@@ -700,29 +718,41 @@ export function TransferList<T extends string = string>({
       )
       .map(option => option.value);
     if (additions.length > 0) {
-      commit([...currentValueRef.current, ...additions]);
-      announce(
-        t('@astryx.transferList.announceBulkAdded', {
-          count: additions.length,
-        }),
-      );
+      requestTransfer([...currentValueRef.current, ...additions], {
+        values: additions,
+        isAdd: true,
+        message: () =>
+          t('@astryx.transferList.announceBulkAdded', {
+            count: additions.length,
+          }),
+        focusMove: null,
+      });
     }
-  }, [announce, commit, isBusy, options, t]);
+  }, [isBusy, options, requestTransfer, t]);
 
   const clearSelected = useCallback(() => {
     if (isBusy) {
       return;
     }
-    const nextValue = currentValueRef.current.filter(optionValue => {
+    const removals = currentValueRef.current.filter(optionValue => {
       const option = optionByValue.get(optionValue);
-      return option == null || option.isTransferDisabled;
+      return option != null && !option.isTransferDisabled;
     });
-    const removed = currentValueRef.current.length - nextValue.length;
-    if (removed > 0) {
-      commit(nextValue);
-      announce(t('@astryx.transferList.announceBulkRemoved', {count: removed}));
+    if (removals.length > 0) {
+      requestTransfer(
+        currentValueRef.current.filter(item => !removals.includes(item)),
+        {
+          values: removals,
+          isAdd: false,
+          message: () =>
+            t('@astryx.transferList.announceBulkRemoved', {
+              count: removals.length,
+            }),
+          focusMove: null,
+        },
+      );
     }
-  }, [announce, commit, isBusy, optionByValue, t]);
+  }, [isBusy, optionByValue, requestTransfer, t]);
 
   // Reordering is off while a search filters the panel. A hidden row could
   // otherwise move past the shown rows.
