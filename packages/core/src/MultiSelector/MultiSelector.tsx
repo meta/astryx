@@ -32,6 +32,7 @@ import React, {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {isolatedText, withTextDirection} from '../utils/textDirection';
+import {isElement} from '../utils/nodeType';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useTooltip} from '../Tooltip';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
@@ -2584,6 +2585,19 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
     surface.activePresentation === 'bottom-sheet'
       ? {'aria-label': label}
       : listboxLabelProps;
+  // A press on a row keeps focus in the field (the trigger or the search
+  // input): the keyboard drives the list from there through
+  // aria-activedescendant. A grid's action cell takes its own focus.
+  const keepFieldFocus = listboxOwnsKeyboard
+    ? undefined
+    : (event: React.MouseEvent) => {
+        if (
+          !isElement(event.target) ||
+          event.target.closest('[data-multi-selector-action-cell]') == null
+        ) {
+          event.preventDefault();
+        }
+      };
 
   const panelContent = hasSearch ? (
     <div {...stylex.props(styles.searchPanel)}>
@@ -2595,6 +2609,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           id={listboxId}
           {...listboxRoleProps}
           {...panelListboxLabelProps}
+          onMouseDown={keepFieldFocus}
           {...stylex.props(styles.listbox)}>
           {renderOptions()}
         </div>
@@ -2610,6 +2625,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
         aria-activedescendant={activeDescendantId}
         tabIndex={listboxOwnsKeyboard ? 0 : undefined}
         onKeyDown={listboxOwnsKeyboard ? onKeyDown : undefined}
+        onMouseDown={keepFieldFocus}
         {...stylex.props(styles.listbox)}>
         {renderOptions()}
       </div>
