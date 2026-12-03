@@ -143,6 +143,25 @@ describe.each(CASES)('$name', testCase => {
     },
   );
 
+  it.each([
+    ['mouse', 1],
+    ['mouse', 2],
+    ['pen', 2],
+  ] as const)(
+    'turns off its press paint for a %s press with button %i on a nested control',
+    (pointerType, button) => {
+      render(testCase.render());
+      const nested = nestedOf(testCase.name);
+      const container = testCase.container(nested);
+      fireEvent.pointerDown(nested, {pointerType, button});
+      expect(container.style.getPropertyValue(PAINT)).toBe(
+        'var(--_nested-press-rest)',
+      );
+      fireEvent.pointerUp(nested, {pointerType, button});
+      expect(container.style.getPropertyValue(PAINT)).toBe('');
+    },
+  );
+
   it('paints no press on the container for a finger press on a nested control, and paints one for a finger on its surface', () => {
     vi.useFakeTimers();
     render(testCase.render());
@@ -205,22 +224,6 @@ describe.each(CASES)('$name', testCase => {
 });
 
 describe('the press rule’s other edges', () => {
-  it('leaves a secondary button press on a nested control alone', () => {
-    render(
-      <ClickableCard label="Open billing" onClick={() => {}}>
-        <Nested />
-      </ClickableCard>,
-    );
-    const nested = screen.getByRole('button', {name: 'Nested'});
-    fireEvent.pointerDown(nested, {pointerType: 'mouse', button: 2});
-    expect(
-      closestOrThrow(
-        nested,
-        '[data-pressable-container]',
-      ).style.getPropertyValue(PAINT),
-    ).toBe('');
-  });
-
   it('keeps the press paint of an Item row for a press on its delegated control', () => {
     function DelegatingRow() {
       const ref = useRef<HTMLInputElement>(null);

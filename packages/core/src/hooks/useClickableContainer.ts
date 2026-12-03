@@ -215,8 +215,8 @@ function markNestedPress(container: HTMLElement): void {
 /**
  * The press half of a container's press rule. A press that starts on a nested
  * interactive element, other than the container's own action, does not
- * activate the container. So the container shows no press for it: a mouse, a
- * pen, or a finger where the primary pointer is coarse. The press
+ * activate the container. So the container shows no press for it: a mouse or a
+ * pen with any button, or a finger where the primary pointer is coarse. The press
  * controller's paint on `container` ends. For a mouse or a pen, the
  * container's `:active` paint also stays off until the press ends. A press on
  * the container's surface or on `ownAction` is left alone. `belongsToControl`
@@ -240,7 +240,6 @@ export function cancelNestedPress(
   }
   if (
     container == null ||
-    event.button !== 0 ||
     !isElement(target) ||
     target === event.currentTarget ||
     !belongsToControl(target, container) ||
@@ -317,7 +316,8 @@ export interface ClickableContainerResult {
    * Spread on the container with `onClick`. A press that starts on a nested
    * interactive element does not activate the container, so the container
    * shows no press for it: this drops the press controller's paint and, for
-   * a mouse or a pen, the `:active` paint of the shared press styles.
+   * a mouse or a pen press with any button, the `:active` paint of the shared
+   * press styles.
    */
   onPointerDown: (event: PointerEvent<HTMLElement>) => void;
 }

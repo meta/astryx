@@ -80,7 +80,7 @@ export const docs = {
       name: 'onPointerDown',
       type: '(event: PointerEvent<HTMLElement>) => void',
       description:
-        'Pointer down handler to attach to the container. A press that starts on a nested interactive element does not activate the container, so the container shows no press for it: for a finger it drops the usePressFeedback press, and for a mouse or a pen it turns off the :active paint of the shared press styles (interactionOverlayStyles and the press styles). A press on the container itself paints as before. Without it, the container keeps its click rules and its pressed state for every press.',
+        'Pointer down handler to attach to the container. A press that starts on a nested interactive element does not activate the container, so the container shows no press for it: for a finger where the primary pointer is coarse it drops the usePressFeedback press, and for a mouse or a pen press with any button it turns off the :active paint of the shared press styles (interactionOverlayStyles and the press styles). A press on the container itself paints as before. Without it, the container keeps its click rules and its pressed state for every press.',
     },
   ],
   usage: {
@@ -90,7 +90,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Attach onClick, onMouseUp and onPointerDown to the container element: full click handling including middle-click, and no pressed state on the container for a press on a nested control.',
+          'Attach onClick, onMouseUp and onPointerDown to the container element: full click handling including middle-click, and no pressed state on the container for a mouse or pen press, or a finger press where the primary pointer is coarse, on a nested control.',
       },
       {
         guidance: true,
@@ -137,7 +137,7 @@ export const docsDense = {
     onMouseUp:
       'mouse up handler for container (handles middle-click navigation for href).',
     onPointerDown:
-      'pointer down handler for container: a press starting on a nested interactive element shows no container press (finger: drops usePressFeedback press; mouse or pen: turns off shared press styles :active paint).',
+      'pointer down handler for container: a press starting on a nested interactive element shows no container press (finger on a coarse primary pointer: drops usePressFeedback press; mouse or pen, any button: turns off shared press styles :active paint).',
   },
   usage: {
     description:
@@ -146,7 +146,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Attach onClick + onMouseUp + onPointerDown to container element: full click handling incl. middle-click, no container pressed state for press on nested control.',
+          'Attach onClick + onMouseUp + onPointerDown to container element: full click handling incl. middle-click, no container pressed state for mouse/pen press or coarse-pointer finger press on nested control.',
       },
       {
         guidance: true,
