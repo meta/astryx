@@ -56,7 +56,7 @@ describe("build-storybook's merge base", () => {
       );
       script(
         path.join(bin, 'curl'),
-        `echo curl >> "${dir}/calls"; ${compare === null ? 'exit 22' : `printf '%s' '${JSON.stringify(compare)}'`}`,
+        `echo curl >> "${dir}/calls"; ${compare === null ? 'exit 22' : `printf '%s' '${typeof compare === 'string' ? compare : JSON.stringify(compare)}'`}`,
       );
       script(
         path.join(bin, 'git'),
@@ -124,6 +124,8 @@ describe("build-storybook's merge base", () => {
     it('without any merge base, passes, skips the comparisons and says so in a notice and the job summary', () => {
       for (const options of [
         {compare: null},
+        // A body cut off part way (a timeout or a dropped connection).
+        {compare: '{"merge_base_commit": {"sha": "cut'},
         {compare: {merge_base_commit: {sha: 'c'.repeat(40)}}, fetchOk: false},
       ]) {
         const run = runStep(options);

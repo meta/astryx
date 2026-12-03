@@ -2820,7 +2820,7 @@ jobs:
           if [ -z "$sha" ]; then
             sha=$(curl -fsS --max-time 60 -H "Authorization: Bearer $GH_TOKEN" \
               "https://api.github.com/repos/$REPO/compare/$BASE_REF...$HEAD_SHA" |
-              node -e 'let d = ""; process.stdin.on("data", c => (d += c)).on("end", () => process.stdout.write(d ? JSON.parse(d).merge_base_commit?.sha ?? "" : ""))' ||
+              node -e 'let d = ""; process.stdin.on("data", c => (d += c)).on("end", () => { try { process.stdout.write(JSON.parse(d).merge_base_commit?.sha ?? "") } catch {} })' ||
               true)
             if [ -n "$sha" ] && git fetch -q --depth=1 origin "$sha"; then
               echo "::notice title=Merge base::The merge base ${sha:0:8} is beyond the fetched history; GitHub's compare named it and it was fetched."
