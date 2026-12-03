@@ -7,24 +7,26 @@ import {Selector, SelectorOption} from '@astryxdesign/core/Selector';
 import {InputGroup} from '@astryxdesign/core/InputGroup';
 import {Button} from '@astryxdesign/core/Button';
 import {Stack} from '@astryxdesign/core/Layout';
-import {LockClosedIcon, GlobeAltIcon} from '@heroicons/react/24/outline';
+import {LockIcon, GlobeIcon} from '@astryxdesign/template-icons';
+import {useToast} from '@astryxdesign/core/Toast';
 
 const VISIBILITY = [
   {
     value: 'private',
     label: 'Private',
-    icon: LockClosedIcon,
+    icon: LockIcon,
     description: 'Only members can access this space and its content.',
   },
   {
     value: 'public',
     label: 'Public',
-    icon: GlobeAltIcon,
+    icon: GlobeIcon,
     description: 'Anyone at the company can find and join this space.',
   },
 ];
 
 export default function SelectorOptionDescriptions() {
+  const showToast = useToast();
   const [condensed, setCondensed] = useState<string | undefined>('private');
   const [full, setFull] = useState<string | undefined>('private');
   const [grouped, setGrouped] = useState<string | undefined>('private');
@@ -32,7 +34,7 @@ export default function SelectorOptionDescriptions() {
   return (
     <Stack direction="vertical" gap={6}>
       <Selector
-        style={{width: 320}}
+        controlStyle={{width: 320}}
         label="Visibility"
         description="Default trigger: one line at the size token."
         options={VISIBILITY}
@@ -40,7 +42,7 @@ export default function SelectorOptionDescriptions() {
         onChange={setCondensed}
       />
       <Selector
-        style={{width: 320}}
+        controlStyle={{width: 320}}
         label="Visibility"
         description="A stacked SelectorOption: the description gets its own line, and the trigger grows by exactly one line."
         options={VISIBILITY}
@@ -69,7 +71,12 @@ export default function SelectorOptionDescriptions() {
             />
           )}
         />
-        <Button label="Save" />
+        <Button
+          onClick={() =>
+            showToast({body: 'Demo: your choice would be saved here'})
+          }
+          label="Save"
+        />
       </InputGroup>
     </Stack>
   );

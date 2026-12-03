@@ -2,27 +2,11 @@
 
 'use client';
 
-import type {ComponentProps} from 'react';
 import {Breadcrumbs, BreadcrumbItem} from '@astryxdesign/core/Breadcrumbs';
+import {Icon} from '@astryxdesign/core/Icon';
 import {VStack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
-
-function HomeIcon(props: ComponentProps<'svg'>) {
-  return (
-    <svg
-      fill="none"
-      viewBox="0 0 24 24"
-      strokeWidth={2}
-      stroke="currentColor"
-      {...props}>
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z"
-      />
-    </svg>
-  );
-}
+import {HomeIcon} from '@astryxdesign/template-icons';
 
 export default function BreadcrumbItemShowcase() {
   return (
@@ -31,8 +15,10 @@ export default function BreadcrumbItemShowcase() {
         <Text type="supporting" color="secondary">
           With start icon
         </Text>
-        <Breadcrumbs>
-          <BreadcrumbItem href="/" startIcon={<HomeIcon />}>
+        <Breadcrumbs label="Breadcrumb with a start icon">
+          <BreadcrumbItem
+            href="/"
+            startIcon={<Icon icon={HomeIcon} size="sm" />}>
             Home
           </BreadcrumbItem>
           <BreadcrumbItem href="/docs">Docs</BreadcrumbItem>
@@ -43,7 +29,7 @@ export default function BreadcrumbItemShowcase() {
         <Text type="supporting" color="secondary">
           As current page (non-link)
         </Text>
-        <Breadcrumbs>
+        <Breadcrumbs label="Breadcrumb ending on the current page">
           <BreadcrumbItem href="/">Home</BreadcrumbItem>
           <BreadcrumbItem href="/settings">Settings</BreadcrumbItem>
           <BreadcrumbItem isCurrent>Profile</BreadcrumbItem>
@@ -53,7 +39,7 @@ export default function BreadcrumbItemShowcase() {
         <Text type="supporting" color="secondary">
           Supporting variant
         </Text>
-        <Breadcrumbs variant="supporting">
+        <Breadcrumbs label="Supporting breadcrumb" variant="supporting">
           <BreadcrumbItem href="/">Home</BreadcrumbItem>
           <BreadcrumbItem href="/admin">Admin</BreadcrumbItem>
           <BreadcrumbItem href="/admin/users">Users</BreadcrumbItem>
@@ -64,7 +50,7 @@ export default function BreadcrumbItemShowcase() {
         <Text type="supporting" color="secondary">
           With onClick handler (no href)
         </Text>
-        <Breadcrumbs>
+        <Breadcrumbs label="Breadcrumb with click handlers">
           <BreadcrumbItem onClick={() => {}}>Dashboard</BreadcrumbItem>
           <BreadcrumbItem onClick={() => {}}>Projects</BreadcrumbItem>
           <BreadcrumbItem isCurrent>Project Alpha</BreadcrumbItem>

@@ -5,7 +5,9 @@ export const doc = {
   type: 'page',
   name: 'Kanban Board',
   displayName: 'Kanban Board',
-  description: 'Horizontal lanes of draggable cards where the column itself is the status, so drag and drop between lanes is the state change. Fixed columns, variable-height cards. Kanban, board, swimlane, sprint, backlog, tasks, or pipeline.',
+  description:
+    'Horizontal lanes of draggable cards where the column itself is the status, so drag and drop between lanes is the state change. Fixed columns, variable-height cards.',
+  keywords: ['kanban', 'board', 'sprint', 'tasks', 'pipeline'],
   isReady: true,
   category: 'Tools - Kanban Board',
 };

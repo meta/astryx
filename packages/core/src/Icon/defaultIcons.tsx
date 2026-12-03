@@ -24,7 +24,7 @@
  */
 
 import type {ReactNode} from 'react';
-import type {IconRegistry, NamespacedIconName} from './globalIconRegistry';
+import type {IconName, NamespacedIconName} from './globalIconRegistry';
 
 const svgProps = {
   xmlns: 'http://www.w3.org/2000/svg',
@@ -54,7 +54,7 @@ const solidSvgProps = {
   'aria-hidden': true as const,
 };
 
-export const defaultIcons: IconRegistry &
+export const defaultIcons: Record<IconName, ReactNode> &
   Partial<Record<NamespacedIconName, ReactNode>> = {
   /** ✕ — two diagonal lines */
   close: (
@@ -205,6 +205,13 @@ export const defaultIcons: IconRegistry &
     </svg>
   ),
 
+  /** ⇧ — upload into a tray */
+  upload: (
+    <svg {...svgProps}>
+      <path d="M12 16V4m0 0L7 9m5-5l5 5M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4" />
+    </svg>
+  ),
+
   /** ↑ — arrow up (sort ascending) */
   arrowUp: (
     <svg {...svgProps}>
@@ -282,6 +289,18 @@ export const defaultIcons: IconRegistry &
       <path d="M12 2a3 3 0 00-3 3v6a3 3 0 006 0V5a3 3 0 00-3-3z" />
       <path d="M19 10v1a7 7 0 01-14 0v-1" />
       <path d="M12 18v4m-4 0h8" />
+    </svg>
+  ),
+
+  /** ⠿ — six dots in two columns (drag handle) */
+  drag: (
+    <svg {...solidSvgProps}>
+      <circle cx="9" cy="5" r="1.5" />
+      <circle cx="15" cy="5" r="1.5" />
+      <circle cx="9" cy="12" r="1.5" />
+      <circle cx="15" cy="12" r="1.5" />
+      <circle cx="9" cy="19" r="1.5" />
+      <circle cx="15" cy="19" r="1.5" />
     </svg>
   ),
 };

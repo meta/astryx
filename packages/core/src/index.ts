@@ -1,7 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-'use client';
-
 /**
  * @file index.ts
  * @input Imports from component directories (Button/, Card/, Layout/, Layer/, Toast/)
@@ -30,6 +28,7 @@ export * from './IconButton';
 export * from './Card';
 export * from './ClickableCard';
 export * from './Carousel';
+export * from './SnapPaging';
 export * from './Calendar';
 export * from './Center';
 export * from './CodeBlock';
@@ -43,6 +42,7 @@ export * from './CheckboxList';
 export * from './Collapsible';
 export * from './RadioList';
 export * from './Resizable';
+export * from './ScrollableArea';
 export * from './Divider';
 export * from './VisuallyHidden';
 export * from './EmptyState';
@@ -70,9 +70,11 @@ export * from './SelectableCard';
 export * from './Selector';
 export * from './MultiSelector';
 export * from './Icon';
+export * from './InfoTip';
 export * from './Indicator';
 export * from './InputGroup';
 export * from './Item';
+export * from './Swipe';
 export * from './Text';
 export * from './TextInput';
 export * from './TabList';
@@ -94,6 +96,7 @@ export * from './AlertDialog';
 export * from './Dialog';
 export * from './ContextMenu';
 export * from './DropdownMenu';
+export * from './Drawer';
 export * from './MoreMenu';
 export * from './InteractiveRoleContext';
 export * from './SizeContext';
@@ -122,7 +125,7 @@ export type {
 
 // Layer provider
 export {LayerProvider} from './Layer';
-export type {LayerProviderProps, LayerToastConfig} from './Layer';
+export type {LayerProviderProps, LayerInset, LayerToastConfig} from './Layer';
 
 // Toast
 export {Toast, useToast} from './Toast';
@@ -160,6 +163,9 @@ export * from './Spinner';
 // Timestamp display
 export * from './Timestamp';
 
+// Elapsed timer display
+export * from './Timer';
+
 // Overlay
 export * from './Overlay';
 export * from './Outline';
@@ -167,8 +173,40 @@ export * from './Outline';
 // Overflow list
 export * from './OverflowList';
 
+// Animating one element: from the package root only, since one API has one
+// entry. Its hook ships from './hooks'.
+export {
+  createAnimator,
+  type Animator,
+  type AnimatorAnimateOptions,
+  type AnimatorChannel,
+  type AnimatorDecayVelocity,
+  type AnimatorHandle,
+  type AnimatorSnapshot,
+  type AnimatorValues,
+} from './animator/createAnimator';
+
+// Settling an element on snap points: from the package root only, since one
+// API has one entry. Its hook ships from './hooks'.
+export {
+  createDragToSnapPoints,
+  type DragToSnapPoints,
+  type DragToSnapPointsOptions,
+} from './dragToSnapPoints/createDragToSnapPoints';
+
+// Reorder (a collection's `reorderable` prop)
+export {
+  createReorderable,
+  type Reorderable,
+  type ReorderableOptions,
+  type ReorderHandleOptions,
+  type ReorderMove,
+} from './reorderable/createReorderable';
+
 // Hooks
 export * from './hooks';
+
+export {createPanGesture} from './gestures/createPanGesture';
 
 // Utilities
 export * from './utils';

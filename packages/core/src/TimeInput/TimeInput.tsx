@@ -4,8 +4,9 @@
 
 /**
  * @file TimeInput.tsx
- * @input Uses React, Field, NativeTimeSegment, InputGroupContext, pointer media queries, and shared time utilities
- * @output Exports TimeInput, TimeInputProps, and TimeInputNativePicker
+ * @input Uses React, Field, NativeTimeSegment, useTypedTime, useEntryErrorBehavior, InputGroupContext, pointer media queries, and shared time utilities
+ * @output Exports TimeInput, TimeInputProps, TimeInputNativePicker,
+ *   TimeInputEntryError, and EntryErrorBehavior
  * @position Core implementation; consumed by index.ts, tested by TimeInput.test.tsx
  *
  * SYNC: When modified, update these files to stay in sync:
@@ -18,6 +19,7 @@
  */
 
 import {
+  use,
   useId,
   useState,
   useCallback,
@@ -30,12 +32,11 @@ import {
   type FocusEvent,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {
-  colorVars,
-  sizeVars,
-  typographyVars,
-  typeScaleVars,
-} from '../theme/tokens.stylex';
+import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
+import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {useEntryErrorBehavior} from '../Field/useEntryErrorBehavior';
+import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
+import {colorVars, typographyVars, typeScaleVars} from '../theme/tokens.stylex';
 import {
   Field,
   InputClearButton,
@@ -44,16 +45,12 @@ import {
   inputStatusBorderStyles,
   inputStatusHoverShadowStyles,
   inputStatusFocusWithinStyles,
-  type FieldStatusVariant,
 } from '../Field';
 import {Icon} from '../Icon';
 import {Spinner} from '../Spinner';
 import {VisuallyHidden} from '../VisuallyHidden';
 import {
   type ISOTimeString,
-  parseTimeInput,
-  formatDisplayTime12h,
-  formatDisplayTime24h,
   formatISOTime,
   adjustTime,
   isImeKeyEvent,
@@ -61,22 +58,49 @@ import {
   mergeProps,
   getInputARIA,
 } from '../utils';
-import type {BaseProps} from '../BaseProps';
+import {type TimeInputEntryError, useTypedTime} from './useTypedTime';
+import {chainEventHandlers} from '../utils/chainEventHandlers';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
+import {joinAriaIDs} from '../utils/inputAria';
+import {
+  useFieldInputStyling,
+  type FieldInputBaseProps,
+} from '../Field/fieldParts';
 import type {SizeValue} from '../utils/types';
 import {useSize} from '../SizeContext/SizeContext';
 import {useAnnounce} from '../hooks/useAnnounce';
+import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
 import {useInputContainer} from '../hooks/useInputContainer';
 import {useMediaQuery} from '../hooks/useMediaQuery';
 import {useInputStatusIcon} from '../hooks/useInputStatusIcon';
 import {useResolvedRequired} from '../hooks/useResolvedRequired';
 import {useInputGroup} from '../InputGroup/InputGroupContext';
-import {groupStyles} from '../InputGroup/groupStyles';
+import {InputGroupInternalContext} from '../InputGroup/InputGroupInternalContext';
+import {groupStyles, inputGroupItemProps} from '../InputGroup/groupStyles';
 import {useTooltip} from '../Tooltip';
 import {themeProps} from '../utils/themeProps';
-import {useTranslator} from '../i18n';
+import {useLocale} from '../i18n';
+import {formatLocaleTime, resolveHourFormat} from '../utils/timeFormat';
+import {getLocaleDirection} from '../i18n/getLocaleDirection';
+import {localeTextStyles} from '../utils/textDirection';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {NativeTimeSegment} from '../DateTimeInput/NativeTimeSegment';
+import {TouchTimeField} from './TouchTimeField';
+import {
+  effectiveInputPresentation,
+  resolveInputPresentation,
+  type InputPresentation,
+} from '../utils/inputPresentation';
+import {useDevWarning} from '../hooks/useDevWarning';
+import type {FieldStatusPlacement} from '../Field/fieldStatusPlacement';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../i18n/useComponentTranslator';
+import english from '../i18n/generated-english/TimeInput/TimeInput.generated';
+
+registerEnglishFallback(english);
 
 const TOUCH_POINTER_QUERY = '(pointer: coarse)';
 
@@ -95,9 +119,14 @@ const styles = stylex.create({
     borderStyle: 'none',
     padding: 0,
     fontFamily: typographyVars['--font-family-body'],
+    // The 16px floor is iOS-only: iOS Safari zooms the page when a focused
+    // control sits under 16px, and only iOS WebKit implements
+    // -webkit-touch-callout to key the coarse-pointer floor to it.
     fontSize: {
       default: typeScaleVars['--text-body-size'],
-      '@media (pointer: coarse)': `max(1rem, ${typeScaleVars['--text-body-size']})`,
+      '@media (pointer: coarse)': {
+        '@supports (-webkit-touch-callout: none)': `max(1rem, ${typeScaleVars['--text-body-size']})`,
+      },
     },
     lineHeight: typeScaleVars['--text-body-leading'],
     color: colorVars['--color-text-primary'],
@@ -117,15 +146,12 @@ const styles = stylex.create({
 
 const sizeStyles = stylex.create({
   sm: {
-    height: sizeVars['--size-element-sm'],
     minWidth: 120,
   },
   md: {
-    height: sizeVars['--size-element-md'],
     minWidth: 120,
   },
   lg: {
-    height: sizeVars['--size-element-lg'],
     minWidth: 120,
   },
 });
@@ -134,8 +160,11 @@ export type TimeInputSize = keyof typeof sizeStyles;
 
 export type TimeInputHourFormat = '12h' | '24h';
 
-/** Which surface TimeInput uses for time selection. */
+/** @deprecated Use {@link TimeInputPresentation} via the `presentation` prop. */
 export type TimeInputNativePicker = 'touch' | 'always' | 'never';
+
+/** Which surface TimeInput uses for time selection (`spec:AST-043` FR1). */
+export type TimeInputPresentation = InputPresentation;
 
 // Re-export shared types for convenience
 
@@ -143,12 +172,14 @@ export type {
   InputStatus as TimeInputStatus,
   InputStatusType as TimeInputStatusType,
 } from '../Field';
+export type {TimeInputEntryError} from './useTypedTime';
+export type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
 
 export interface TimeInputProps extends Omit<
-  BaseProps,
+  FieldInputBaseProps<HTMLInputElement>,
   'onChange' | 'defaultValue'
 > {
-  /** Ref forwarded to the root element */
+  /** Ref forwarded to the time input (the field's semantic control) */
   ref?: React.Ref<HTMLInputElement>;
   /**
    * Label text for the input (required for accessibility).
@@ -187,12 +218,12 @@ export interface TimeInputProps extends Omit<
   /**
    * Explains why the input is disabled. When set together with
    * `isDisabled`, the input shows a tooltip with this text on hover and
-   * keyboard focus, and the field stays focusable (via `aria-disabled`)
-   * so the reason is discoverable by keyboard and assistive technology.
-   * Typing and arrow-key adjustment stay blocked.
+   * keyboard focus, and the input is described by it, so the reason is
+   * discoverable by keyboard and assistive technology. Typing and arrow-key
+   * adjustment stay blocked.
    *
-   * Use this instead of wrapping a disabled input in `Tooltip` — disabled
-   * controls don't emit the pointer events an external tooltip needs.
+   * Use this instead of wrapping a disabled input in `Tooltip`, so the
+   * reason is tied to the field.
    *
    * @example
    * ```
@@ -210,7 +241,7 @@ export interface TimeInputProps extends Omit<
   /**
    * The selected time in ISO format (HH:MM or HH:MM:SS).
    */
-  value?: ISOTimeString;
+  value?: ISOTimeString | undefined;
 
   /**
    * Callback fired when the time changes.
@@ -259,14 +290,19 @@ export interface TimeInputProps extends Omit<
 
   /**
    * Hour format for display.
-   * - '12h': Display as 12-hour with AM/PM (e.g., "2:30 PM")
+   * - '12h': Display as 12-hour with the locale's day period (e.g., "2:30 PM")
    * - '24h': Display as 24-hour (e.g., "14:30")
-   * @default '12h'
+   *
+   * When unset, follows the `InternationalizationProvider` locale's hour
+   * cycle: `en-US` reads 12-hour, `en-GB` and `de-DE` read 24-hour. A
+   * per-user preference rides on the locale tag (`en-US-u-hc-h23`).
+   * @default the locale's hour cycle
    */
   hourFormat?: TimeInputHourFormat;
 
   /**
-   * Increment in minutes when using arrow keys.
+   * Increment in minutes when using arrow keys. Steps are whole minutes: a
+   * fractional value leaves the time unchanged.
    * @default 1
    */
   increment?: number;
@@ -282,8 +318,31 @@ export interface TimeInputProps extends Omit<
    * Native time pickers cannot preserve seconds or Astryx's arrow-key cadence,
    * so `hasSeconds` or `increment !== 1` keeps the typed field.
    * @default 'touch'
+   * @deprecated Use `presentation` (`spec:AST-043` FR3):
+   * `'touch'` → `'adaptive-native'`, `'always'` → `'native'`,
+   * `'never'` → `'text-input'`. Still works exactly as released;
+   * `presentation` wins when both are set.
    */
   nativePicker?: TimeInputNativePicker;
+
+  /**
+   * Which surface selects the time (`spec:AST-043` FR1).
+   *
+   * - `'text-input'`: Astryx's typed field only (today's `nativePicker="never"`)
+   * - `'popover'`: no distinct popover exists for TimeInput; resolves to the
+   *   typed field (FR1 surface table)
+   * - `'bottom-sheet'`: Astryx's bottom-sheet time wheels on every pointer
+   * - `'native'`: the browser/OS `<input type="time">` on every pointer, with
+   *   no Astryx fallback (FR2)
+   * - `'adaptive-bottom-sheet'`: typed field on a fine pointer, bottom sheet
+   *   on a coarse pointer
+   * - `'adaptive-native'` (default): typed field on a fine pointer, browser/OS
+   *   picker on a coarse pointer, keeping the released Astryx fallback
+   *   (`hasSeconds` or `increment !== 1`) where native cannot express it (FR2)
+   *
+   * @default 'adaptive-native'
+   */
+  presentation?: TimeInputPresentation;
 
   /**
    * Placeholder text shown when no time is selected.
@@ -303,8 +362,68 @@ export interface TimeInputProps extends Omit<
    * Status indicator for the input.
    * When set, displays a colored border and status icon.
    * If message is provided, displays below the input.
+   *
+   * For a typed time the field rejects, and for an edit of the native time
+   * control outside `min` or `max`, the field shows its own error message in
+   * place of `status`. An `error` status with a message shows instead, and
+   * the rejection is still announced. A `warning` or `success` status never
+   * replaces a rejection.
    */
   status?: InputStatus;
+
+  /**
+   * Called each time the field's rejection of typed text changes, with `null`
+   * when the rejection ends. `kind` is `'unreadable'` (text that is not a
+   * time) or `'outOfRange'` (a time before `min` or after `max`). `text` is
+   * the typed text, and `value` is the ISO time the text names, for
+   * `'outOfRange'`.
+   *
+   * A rejection shows when `entryErrorBehavior` shows it. The callback also
+   * runs when a new `min`, `max`, or `value`, or disabling the field, changes
+   * the rejection, and never twice for the same rejection. It reports `null` when the field unmounts while its rejection
+   * stands. The native and bottom-sheet surfaces take no typed text, so they
+   * report no rejection.
+   *
+   * @example
+   * ```
+   * const [entryError, setEntryError] = useState<TimeInputEntryError | null>(null);
+   * <TimeInput
+   *   label="Start time"
+   *   value={time}
+   *   onChange={setTime}
+   *   min="09:00"
+   *   max="17:00"
+   *   onEntryErrorChange={setEntryError}
+   *   status={
+   *     entryError?.kind === 'outOfRange'
+   *       ? {type: 'error', message: 'Pick a time during office hours'}
+   *       : undefined
+   *   }
+   * />
+   * ```
+   */
+  onEntryErrorChange?: (error: TimeInputEntryError | null) => void;
+
+  /**
+   * When the field shows its own entry error: a typed time that it rejects,
+   * which `onEntryErrorChange` reports, or a native edit outside `min` or
+   * `max`. It sets when the error shows, not when validation runs, so it is
+   * not React Aria's `validationBehavior` (native versus ARIA validation). It
+   * does not change a caller's `status`.
+   *
+   * - `'complete'` — a complete typed time outside `min` or `max` shows at
+   *   once, as does a native edit outside them. Other rejected text shows at
+   *   Enter or blur.
+   * - `'blur-or-enter'` — every rejection waits for Enter or blur. The
+   *   message, `aria-invalid`, the invalid styling, the announcement, and the
+   *   `onEntryErrorChange` report then appear together. An edit that the
+   *   field accepts or empties clears the error at once. An edit that leaves
+   *   the entry wrong keeps the shown error until the next Enter or blur.
+   *
+   * @default the nearest FormLayout's `defaultEntryErrorBehavior`, else `'complete'`
+   */
+  entryErrorBehavior?: EntryErrorBehavior;
+
   /**
    * How the status message is placed relative to the input.
    * - 'attached': message overlaps directly below the input (bordered treatment)
@@ -312,12 +431,12 @@ export interface TimeInputProps extends Omit<
    * - 'tooltip': no message box; the status icon becomes a focusable info-tip button that reveals the message on hover, keyboard focus, or tap
    * @default 'attached'
    */
-  statusVariant?: FieldStatusVariant;
+  statusVariant?: FieldStatusPlacement;
 
   /**
    * Width of the field. Numbers are treated as pixels, strings are used as-is
    * (e.g. `'100%'`). Sizes the whole field (label, control, and status) so they
-   * stay aligned, unlike setting width via `xstyle`/`className`/`style`.
+   * stay aligned, unlike setting width via `containerXstyle` or `controlXstyle`.
    */
   width?: SizeValue;
   /**
@@ -340,7 +459,7 @@ export interface TimeInputProps extends Omit<
  * />
  * ```
  */
-export function TimeInput({
+function TimeField({
   label,
   isLabelHidden = false,
   description,
@@ -359,32 +478,66 @@ export function TimeInput({
   hasAutoFocus = false,
   hourFormat = '12h',
   increment = 1,
-  nativePicker = 'touch',
   placeholder: placeholderFromProps,
   size: sizeProp,
   status,
+  onEntryErrorChange,
+  entryErrorBehavior,
   statusVariant = 'attached',
   labelTooltip,
   width,
-  xstyle,
-  className,
-  style,
+  containerXstyle,
+  containerClassName,
+  containerStyle,
+  controlXstyle,
+  controlClassName,
+  controlStyle,
   ref,
-}: TimeInputProps) {
-  const t = useTranslator();
+  nativeMode = 'off',
+  ...restProps
+}: TimeInputProps & {nativeMode?: 'off' | 'adaptive' | 'forced' | 'legacy'}) {
+  const {rest, container} = useFieldInputStyling('TimeInput', restProps, {
+    containerXstyle,
+    containerClassName,
+    containerStyle,
+  });
+  const {
+    id: idProp,
+    'aria-describedby': ariaDescribedByProp,
+    'aria-labelledby': ariaLabelledByProp,
+    onFocus: onFocusProp,
+    onBlur: onBlurProp,
+    onKeyDown: onKeyDownProp,
+    ...restControlProps
+  } = withholdCallerHandlers(rest, isDisabled);
+  // `name` and `form` are not typed props. Form libraries spread them, and a
+  // form posts the named input.
+  const {name, ...controlProps} =
+    restControlProps as typeof restControlProps & {
+      name?: string;
+      form?: string;
+    };
+  const t = useComponentTranslator();
+  const locale = useLocale();
+  const textDirection = getLocaleDirection(locale);
   const isEffectivelyRequired = useResolvedRequired({isRequired, isOptional});
   const placeholder =
     placeholderFromProps ?? t('@astryx.timeInput.placeholder');
   const size = useSize(sizeProp, 'md');
-  const isTouch = useMediaQuery(TOUCH_POINTER_QUERY);
-  const requestsNativePicker =
-    nativePicker === 'always' || (nativePicker === 'touch' && isTouch);
-  // iOS has no seconds wheel and treats step as validation rather than wheel
-  // cadence. Preserve those explicit Astryx contracts instead of degrading them.
+  // `forced` (explicit `presentation="native"`, FR2): always native, no
+  // fallback. `adaptive` (`adaptive-native` coarse) and `legacy` (deprecated
+  // `nativePicker="always"`): iOS has no seconds wheel and treats step as
+  // validation rather than wheel cadence, so those keep the typed field —
+  // `legacy` on every pointer, exactly as released.
   const usesNativeTimePicker =
-    requestsNativePicker && !hasSeconds && increment === 1;
+    nativeMode === 'forced' ||
+    ((nativeMode === 'adaptive' || nativeMode === 'legacy') &&
+      !hasSeconds &&
+      increment === 1);
 
-  const id = useId();
+  const generatedID = useId();
+  const id = idProp ?? generatedID;
+  const fieldLabelID = useId();
   const inputLabelID = useId();
   const descriptionID = useId();
   const statusMessageID = useId();
@@ -396,6 +549,9 @@ export function TimeInput({
   const [, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isBusy = isLoading || optimisticValue !== value;
+  // The busy Spinner is decorative; this control announces its busy start
+  // (spec:AST-086 FR8).
+  useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), containerRef);
 
   // In grouped mode the status message renders as a visually-hidden node that
   // exists only for aria-describedby. Announce it through the persistent
@@ -403,6 +559,8 @@ export function TimeInput({
   // region mounted together with its content is not reliably announced.
   // Ungrouped mode delegates to Field -> FieldStatus, which announces itself.
   const announce = useAnnounce();
+  // Syncs the live region with `status.message` when the field is in an
+  // InputGroup.
   useEffect(() => {
     if (inputGroup && status?.message) {
       announce(
@@ -412,10 +570,10 @@ export function TimeInput({
     }
   }, [announce, inputGroup, status?.message, status?.type]);
 
-  // Disabled-reason tooltip. Disabled controls swallow pointer events, so the
-  // tooltip listeners attach to the input container (which already exists) and
-  // the input stays perceivable via aria-disabled instead of the disabled
-  // attribute. Typing is blocked with readOnly and value mutation guards.
+  // A disabled field never renders native `disabled` (spec:AST-085 FR1): the
+  // input stays focusable via aria-disabled, and readOnly plus the value
+  // mutation guards block typing. The disabled-reason tooltip's listeners
+  // attach to the input container.
   const showsDisabledMessage = isDisabled && !!disabledMessage;
   const disabledMessageTooltip = useTooltip({
     placement: 'above',
@@ -425,10 +583,32 @@ export function TimeInput({
     isEnabled: showsDisabledMessage,
   });
 
+  const resolvedEntryErrorBehavior = useEntryErrorBehavior(entryErrorBehavior);
+  const typedTime = useTypedTime({
+    value,
+    hourFormat,
+    hasSeconds,
+    min,
+    max,
+    isDisabled,
+    isLocked: isDisabled || isBusy,
+    hasTypedField: !usesNativeTimePicker,
+    errorMessage: t('@astryx.timeInput.invalidTime'),
+    // Inside an InputGroup the field shows no status of its own; the group's
+    // status channel announces a caller status message.
+    isStatusAnnounced:
+      !inputGroup || (status?.type === 'error' && !!status.message),
+    status,
+    onEntryErrorChange,
+    entryErrorBehavior: resolvedEntryErrorBehavior,
+  });
+  const {pendingInput} = typedTime;
+  const fieldStatus = inputGroup ? status : typedTime.fieldStatus;
+
   // Status icon mapping
   const {statusIcon, describedBy: statusTooltipDescribedBy} =
     useInputStatusIcon({
-      status,
+      status: fieldStatus,
       statusVariant,
       isInGroup: !!inputGroup,
     });
@@ -437,22 +617,31 @@ export function TimeInput({
     inputLabelID,
     [
       description ? descriptionID : null,
-      statusVariant !== 'tooltip' && status?.message ? statusMessageID : null,
+      statusVariant !== 'tooltip' && fieldStatus?.message
+        ? statusMessageID
+        : null,
       // The tooltip variant renders no message box; describe the input by the
       // tooltip's content instead so the status is still announced.
       statusTooltipDescribedBy,
       showsDisabledMessage ? disabledMessageTooltip.describedBy : null,
+      ariaDescribedByProp,
     ],
     inputGroup,
   );
+  // A caller aria-labelledby names the control together with the field's own
+  // label (the Field label standalone, the group and input labels in a group).
+  const controlLabelledBy =
+    ariaLabelledByProp != null
+      ? joinAriaIDs(ariaLabelledBy ?? fieldLabelID, ariaLabelledByProp)
+      : ariaLabelledBy;
 
-  // Pending input while user is typing (null = show formatted value)
-  const [pendingInput, setPendingInput] = useState<string | null>(null);
   const [isFocused, setIsFocused] = useState(false);
 
-  // Format function based on hourFormat
-  const formatDisplayTime =
-    hourFormat === '12h' ? formatDisplayTime12h : formatDisplayTime24h;
+  const formatDisplayTime = useCallback(
+    (time: ISOTimeString, includeSeconds: boolean) =>
+      formatLocaleTime(time, locale, hourFormat, includeSeconds),
+    [locale, hourFormat],
+  );
 
   // Unified change handler that fires both onChange and changeAction
   const fireChange = useCallback(
@@ -478,47 +667,22 @@ export function TimeInput({
       : '';
   }, [pendingInput, optimisticValue, formatDisplayTime, hasSeconds]);
 
-  // Check if current input is valid (for styling purposes)
-  const isInputValid = useMemo(() => {
-    // Only check pending input for validity styling
-    if (pendingInput === null || !pendingInput.trim()) {
-      return true;
-    }
-    const parsed = parseTimeInput(pendingInput, hasSeconds);
-    if (!parsed) {
-      return false;
-    }
-    // Also check min/max range
-    return isTimeInRange(parsed, min, max);
-  }, [pendingInput, hasSeconds, min, max]);
-
   // Placeholder that shows format hint when focused and empty
   const displayPlaceholder = useMemo(() => {
     if (isFocused && !displayValue) {
-      return hourFormat === '12h' ? 'e.g., 2:30 PM' : 'e.g., 14:30';
+      return hourFormat === '12h'
+        ? t('@astryx.dateTimeInput.timeHint12h')
+        : t('@astryx.dateTimeInput.timeHint24h');
     }
     return placeholder;
-  }, [isFocused, displayValue, hourFormat, placeholder]);
+  }, [isFocused, displayValue, hourFormat, placeholder, t]);
 
-  // Handle input text change - update immediately if valid
-  const handleInputChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      // With a disabledMessage the input drops `disabled` for focusability, so
-      // guard value mutation explicitly (readOnly also blocks typing).
-      if (isDisabled) {
-        return;
-      }
-      const newValue = e.target.value;
-      setPendingInput(newValue);
-
-      // If the input is valid, update immediately (don't wait for blur)
-      const parsed = parseTimeInput(newValue, hasSeconds);
-      if (parsed && isTimeInRange(parsed, min, max) && parsed !== value) {
-        fireChange(parsed);
-      }
-    },
-    [hasSeconds, min, max, value, fireChange, isDisabled],
-  );
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const time = typedTime.handleChange(e.target.value);
+    if (time != null) {
+      fireChange(time);
+    }
+  };
 
   // Handle focus
   const handleFocus = useCallback(() => {
@@ -531,38 +695,23 @@ export function TimeInput({
     setIsFocused(true);
   }, [isDisabled]);
 
-  // Handle blur - validate and clear pending input
-  const handleBlur = useCallback(
-    (_e: FocusEvent<HTMLInputElement>) => {
-      setIsFocused(false);
-
-      if (pendingInput === null) {
-        return;
-      }
-
-      if (!pendingInput.trim()) {
-        // Empty input clears the value
-        if (value !== undefined) {
-          fireChange(undefined);
-        }
-        setPendingInput(null);
-        return;
-      }
-
-      const parsed = parseTimeInput(pendingInput, hasSeconds);
-      if (parsed && isTimeInRange(parsed, min, max)) {
-        // Valid time - update if different
-        if (parsed !== value) {
-          fireChange(parsed);
-        }
-      }
-      // Clear pending input - display will revert to formatted value
-      setPendingInput(null);
-    },
-    [pendingInput, value, fireChange, hasSeconds, min, max],
-  );
+  // Blur commits the draft; a rejected draft stays in the field.
+  const handleBlur = (_e: FocusEvent<HTMLInputElement>) => {
+    setIsFocused(false);
+    const time = typedTime.commit('blur');
+    if (time !== null) {
+      fireChange(time);
+    }
+  };
 
   // Handle keyboard navigation on input
+  // Enter in a focused disabled field would submit a surrounding form (FR2).
+  const preventDisabledEnter = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (isDisabled && e.key === 'Enter') {
+      e.preventDefault();
+    }
+  };
+
   const handleInputKeyDown = useCallback(
     (e: KeyboardEvent<HTMLInputElement>) => {
       // ArrowUp/ArrowDown step the time and preventDefault; an IME candidate
@@ -572,9 +721,16 @@ export function TimeInput({
       if (isImeKeyEvent(e.nativeEvent)) {
         return;
       }
-      // Arrow-key adjustment mutates the value; block it while showing a
-      // disabled reason (the input keeps focusability via aria-disabled).
+      // Arrow-key adjustment mutates the value; block it while disabled.
       if (isDisabled) {
+        return;
+      }
+      // Enter commits the draft without preventing a form's submission.
+      if (e.key === 'Enter') {
+        const time = typedTime.commit('enter');
+        if (time !== null) {
+          fireChange(time);
+        }
         return;
       }
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
@@ -599,6 +755,10 @@ export function TimeInput({
 
         // Check if within range
         if (isTimeInRange(newTime, min, max)) {
+          // The step is the committed value now: drop any typed draft so the
+          // box shows the stepped time and blur cannot re-commit stale text
+          // over it.
+          typedTime.reset();
           fireChange(newTime);
           // Stepping programmatically rewrites a plain textbox's value, and
           // screen readers do not announce programmatic textbox changes — the
@@ -618,17 +778,29 @@ export function TimeInput({
       isDisabled,
       announce,
       formatDisplayTime,
+      typedTime,
     ],
   );
 
   // Handle clear button click
-  const handleClear = useCallback(() => {
-    fireChange(undefined);
-    // Focusing a native time control reopens the OS picker on iOS.
-    if (!usesNativeTimePicker) {
-      inputRef.current?.focus();
-    }
-  }, [fireChange, usesNativeTimePicker]);
+  const handleClear = useCallback(
+    (e?: React.MouseEvent<HTMLButtonElement>) => {
+      fireChange(undefined);
+      // Focusing a native time control reopens the OS picker on iOS.
+      if (!usesNativeTimePicker) {
+        if (!e || e.detail === 0) {
+          inputRef.current?.focus();
+        } else {
+          // Defer focus restoration past the button's unmount task so iOS Safari
+          // and touch browsers don't jump the page scroll to 0 on tap.
+          requestAnimationFrame(() => {
+            inputRef.current?.focus({preventScroll: true});
+          });
+        }
+      }
+    },
+    [fireChange, usesNativeTimePicker],
+  );
 
   // Focus input when clicking anywhere on the wrapper (icons, padding, etc.)
   const {onClick: handleWrapperClick, onMouseUp: handleWrapperMouseUp} =
@@ -649,24 +821,30 @@ export function TimeInput({
       }}
       onClick={usesNativeTimePicker ? undefined : handleWrapperClick}
       onMouseUp={usesNativeTimePicker ? undefined : handleWrapperMouseUp}
+      {...(inputGroup ? inputGroupItemProps : undefined)}
       {...mergeProps(
         themeProps('time-input', {
           size,
-          status: status?.type ?? null,
+          status: fieldStatus?.type ?? null,
           disabled: isDisabled ? 'disabled' : null,
         }),
         stylex.props(
           inputWrapperStyles.base,
+          inputWrapperStyles.textField,
           sizeStyles[size],
+          inputRowSizeStyles[size],
           isDisabled && inputWrapperStyles.disabled,
-          status && inputStatusBorderStyles[status.type],
-          status && !isDisabled && inputStatusHoverShadowStyles[status.type],
-          status && inputStatusFocusWithinStyles[status.type],
+          isDisabled && inputDisabledFocusStyles.withinRing,
+          fieldStatus && inputStatusBorderStyles[fieldStatus.type],
+          fieldStatus &&
+            !isDisabled &&
+            inputStatusHoverShadowStyles[fieldStatus.type],
+          fieldStatus && inputStatusFocusWithinStyles[fieldStatus.type],
           inputGroup && groupStyles.inGroup,
-          xstyle,
+          controlXstyle,
         ),
-        className,
-        style,
+        controlClassName,
+        controlStyle,
       )}>
       {inputGroup && <VisuallyHidden id={inputLabelID}>{label}</VisuallyHidden>}
       {inputGroup && description && (
@@ -687,17 +865,28 @@ export function TimeInput({
           onChange={fireChange}
           placeholder={placeholder}
           openPickerLabel={t('@astryx.timeInput.openPicker', {label})}
-          ariaLabelledBy={ariaLabelledBy}
+          ariaLabelledBy={controlLabelledBy}
           hasAutoFocus={hasAutoFocus}
           min={min}
           max={max}
           hourFormat={hourFormat}
           isEffectivelyDisabled={isDisabled}
-          hasDisabledMessage={showsDisabledMessage}
+          isFocusableDisabled
           isEffectivelyRequired={isEffectivelyRequired}
           isBusy={isBusy}
-          statusType={status?.type}
+          statusType={fieldStatus?.type}
           ariaDescribedBy={ariaDescribedBy}
+          isRejected={typedTime.isSurfaceRejectionShown}
+          onRejectedChange={typedTime.setSurfaceRejected}
+          onCommit={typedTime.commitSurface}
+          alertMessage={typedTime.alertMessage}
+          controlProps={{
+            ...restControlProps,
+            onFocus: onFocusProp,
+            onBlur: onBlurProp,
+            onKeyDown: chainEventHandlers(preventDisabledEnter, onKeyDownProp),
+            onClick: isDisabled ? undefined : controlProps.onClick,
+          }}
         />
       ) : (
         <>
@@ -705,47 +894,69 @@ export function TimeInput({
             <Icon icon="clock" size="sm" color="secondary" />
           </div>
           <input
+            {...controlProps}
             ref={mergedInputRef}
             id={id}
             type="text"
+            // While blur keeps a rejected draft, the hidden input below posts
+            // the committed time in its place.
+            name={typedTime.isNameOnHiddenInput ? undefined : name}
             value={displayValue}
             onChange={handleInputChange}
-            onFocus={handleFocus}
-            onBlur={handleBlur}
-            onKeyDown={handleInputKeyDown}
+            onFocus={chainEventHandlers(handleFocus, onFocusProp)}
+            onBlur={chainEventHandlers(handleBlur, onBlurProp)}
+            onKeyDown={chainEventHandlers(
+              preventDisabledEnter,
+              handleInputKeyDown,
+              onKeyDownProp,
+            )}
             placeholder={displayPlaceholder}
-            // With a disabledMessage the input keeps focusability via
-            // aria-disabled so the reason is focus-discoverable; typing and
-            // arrow-key adjustment are blocked with readOnly and the guards.
-            disabled={isDisabled && !showsDisabledMessage}
-            aria-disabled={showsDisabledMessage ? 'true' : undefined}
-            readOnly={showsDisabledMessage || undefined}
+            aria-disabled={isDisabled ? 'true' : undefined}
+            readOnly={isDisabled || undefined}
+            // The browser still dispatches a click on an aria-disabled input,
+            // so a caller's onClick is skipped too (spec:AST-085 FR2).
+            onClick={isDisabled ? undefined : controlProps.onClick}
             autoFocus={hasAutoFocus}
             data-autofocus={hasAutoFocus || undefined}
             aria-describedby={ariaDescribedBy}
             aria-required={isEffectivelyRequired ? 'true' : undefined}
             aria-invalid={
-              status?.type === 'error' || !isInputValid ? 'true' : undefined
+              fieldStatus?.type === 'error' || typedTime.isRejected
+                ? 'true'
+                : undefined
             }
             aria-busy={isBusy || undefined}
-            aria-labelledby={ariaLabelledBy}
+            aria-labelledby={controlLabelledBy}
+            dir={controlProps.dir ?? textDirection}
             {...stylex.props(
               styles.input,
+              localeTextStyles.pageAlign,
               isDisabled && styles.inputDisabled,
-              !isInputValid && styles.inputInvalid,
+              typedTime.isRejected && styles.inputInvalid,
             )}
           />
+          {name != null && typedTime.isNameOnHiddenInput && (
+            <input
+              type="hidden"
+              name={name}
+              form={controlProps.form}
+              value={
+                optimisticValue
+                  ? formatDisplayTime(optimisticValue, hasSeconds)
+                  : ''
+              }
+            />
+          )}
           {/*
-              Live region announcing invalid typed input to assistive technology.
-              The value silently reverts on blur, so without this a screen-reader
-              user would get no feedback that their entry was rejected (WCAG 3.3.1).
+              Announces the rejection message that the field status does not
+              announce. The field status announces the rest.
             */}
           <VisuallyHidden as="div" role="alert" aria-live="assertive">
-            {!isInputValid ? t('@astryx.timeInput.invalidTime') : ''}
+            {typedTime.alertMessage}
           </VisuallyHidden>
         </>
       )}
-      {isBusy && <Spinner size="sm" />}
+      {isBusy && <Spinner size="sm" aria-hidden="true" />}
       {hasClear && optimisticValue && !isDisabled && (
         <InputClearButton
           label={t('@astryx.timeInput.clearLabel', {label})}
@@ -768,20 +979,22 @@ export function TimeInput({
 
   return (
     <Field
+      {...container}
       label={label}
       isLabelHidden={isLabelHidden}
       description={description}
       inputID={id}
+      labelID={ariaLabelledByProp != null ? fieldLabelID : undefined}
       descriptionID={description ? descriptionID : undefined}
       isOptional={isOptional}
       isRequired={isRequired}
       isDisabled={isDisabled}
       status={
-        status
+        fieldStatus
           ? {
-              type: status.type,
-              message: status.message,
-              messageID: status.message ? statusMessageID : undefined,
+              type: fieldStatus.type,
+              message: fieldStatus.message,
+              messageID: fieldStatus.message ? statusMessageID : undefined,
             }
           : undefined
       }
@@ -793,6 +1006,80 @@ export function TimeInput({
         disabledMessageTooltip.renderTooltip(disabledMessage)}
     </Field>
   );
+}
+
+TimeField.displayName = 'TimeField';
+
+/**
+ * A time input whose `presentation` prop chooses the selection surface
+ * (`spec:AST-043`); the deprecated `nativePicker` maps to the same surfaces
+ * (FR3).
+ *
+ * Base props (`ref`, `id`, `data-*`, `aria-*`, DOM event handlers) go to the time input.
+ * A DOM handler runs after the component's own handler for the same event
+ * and still receives events the component handled, even ones it called
+ * `preventDefault` on, so it cannot cancel built-in behavior.
+ */
+export function TimeInput(props: TimeInputProps) {
+  const inputGroupState = use(InputGroupInternalContext);
+  const isDisabled = props.isDisabled || inputGroupState.isDisabled;
+  const isTouch = useMediaQuery(TOUCH_POINTER_QUERY);
+  useDevWarning(
+    'TimeInput',
+    '`nativePicker` is deprecated; use `presentation` instead (`touch` → `adaptive-native`, `always` → `native`, `never` → `text-input`). `presentation` wins when both are set.',
+    props.nativePicker !== undefined,
+  );
+  const effective = effectiveInputPresentation(
+    props.presentation,
+    props.nativePicker,
+    'time',
+  );
+  const locale = useLocale();
+  const {
+    presentation: _presentation,
+    nativePicker: _nativePicker,
+    ...surfaceProps
+  } = props;
+  // Every surface gets the resolved hour format, so the typed text, the
+  // native field's resting text, and the sheet wheels agree.
+  const rest = {
+    ...surfaceProps,
+    hourFormat: resolveHourFormat(locale, props.hourFormat),
+  };
+  if (effective === 'native') {
+    // Deprecated `always` keeps released fallbacks (FR2 legacy); only an
+    // explicit `presentation="native"` is forced.
+    return (
+      <TimeField
+        {...rest}
+        isDisabled={isDisabled}
+        nativeMode={
+          props.presentation === undefined && props.nativePicker === 'always'
+            ? 'legacy'
+            : 'forced'
+        }
+      />
+    );
+  }
+  switch (resolveInputPresentation(effective, isTouch)) {
+    case 'native':
+      // Only `adaptive-native` on a coarse pointer resolves here (FR2).
+      return (
+        <TimeField {...rest} isDisabled={isDisabled} nativeMode="adaptive" />
+      );
+    case 'sheet': {
+      // The sheet takes no typed text.
+      const {
+        onEntryErrorChange: _onEntryErrorChange,
+        entryErrorBehavior: _entryErrorBehavior,
+        ...sheetProps
+      } = rest;
+      return <TouchTimeField {...sheetProps} isDisabled={isDisabled} />;
+    }
+    case 'text-input':
+    case 'desktop':
+      return <TimeField {...rest} isDisabled={isDisabled} />;
+  }
 }
 
 TimeInput.displayName = 'TimeInput';

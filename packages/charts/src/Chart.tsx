@@ -2,6 +2,7 @@
 
 /**
  * @file Chart.tsx (v2)
+ * @input Data, scale configuration, series definitions, optional chrome, and root DOM props
  * @output Root chart — coordinates layout, rendering, and events
  * @position Top-level; delegates everything to series configs and interaction slots
  *
@@ -19,6 +20,7 @@
 
 import {
   type ReactNode,
+  type Ref,
   useId,
   useMemo,
   useRef,
@@ -26,27 +28,54 @@ import {
   useCallback,
   useLayoutEffect,
 } from 'react';
-import type {SeriesDef, YBaseline} from './types';
+import type {ChartValueFormat, SeriesDef, YBaseline} from './types';
 import type {ChartContext, ChartMargin, ChartPointerEvent} from './types';
 import {computeLayout} from './layout';
-import {ChartProvider} from './ChartContext';
-import {Text} from '@astryxdesign/core';
-import {VStack, HStack} from '@astryxdesign/core';
-import {VisuallyHidden} from '@astryxdesign/core';
+import {ChartProvider, ChartValueTextContext} from './ChartContext';
+import {
+  Text,
+  VStack,
+  HStack,
+  VisuallyHidden,
+  useLocale,
+  useTranslator,
+  type BaseProps,
+} from '@astryxdesign/core';
+import {useMergedRefs} from '@astryxdesign/core/hooks';
+import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
+import {mergeProps, observeResize} from '@astryxdesign/core/utils';
+import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import {ChartLegend, type ChartLegendProps} from './ChartLegend';
 import {deriveLegendItems} from './legend';
 import {ChartTooltip, type ChartTooltipProps} from './ChartTooltip';
 import {useChartColors} from './useChartColors';
+import {formatList} from './formatters';
 import {isUtilityMarkType} from './types';
+import {formatValueText, type ValueTextContext} from './valueText';
 
-export interface ChartProps {
+export interface ChartProps extends BaseProps<HTMLDivElement> {
+  /** Ref forwarded to the root chart container. */
+  ref?: Ref<HTMLDivElement>;
+  /** Rows to visualize. Each row may contain the x field and one or more series fields. */
   data: Record<string, unknown>[];
+  /** Field name read from each data row for the shared x scale. */
   xKey: string;
+  /**
+   * How the value under `xKey` reads in the tooltip heading and the hidden
+   * data table's row headers. It receives each x value, empty values
+   * included, with the provider locale and calendar. A `null` or `undefined`
+   * result reads "No data". Without it, a present x value reads
+   * `String(value)`.
+   */
+  formatXValue?: ChartValueFormat;
+  /** Mark definitions rendered against the chart's shared scales. */
   series: SeriesDef[];
+  /** Chart height in CSS pixels. Non-finite and negative values resolve to 0. @default 300 */
   height?: number;
+  /** Partial plot inset override in CSS pixels. */
   margin?: Partial<ChartMargin>;
-  /** How the y-domain is derived when `yDomain` is not set. Default `'auto'`. */
+  /** How the y-domain is derived when `yDomain` is not set. @default 'auto' */
   yBaseline?: YBaseline;
   /** Explicit y-domain [min, max]. Authoritative — disables baseline/headroom. */
   yDomain?: [number, number];
@@ -55,13 +84,21 @@ export interface ChartProps {
    * is empty (stable streaming window). Ignored for categorical (band) scales.
    */
   xDomain?: [number, number];
+  /** Grid content rendered behind the series, normally `ChartGrid`. */
   grid?: ReactNode;
+  /** Axis content rendered after the series, normally one or more `ChartAxis` elements. */
   axes?: ReactNode;
+  /** Show the derived legend, or configure its items and layout. @default false */
   legend?: boolean | ChartLegendProps;
+  /** Show the grouped pointer tooltip, or configure its presentation. @default false */
   tooltip?: boolean | Omit<ChartTooltipProps, 'series'>;
+  /** Interaction overlays rendered above the pointer-capture layer. */
   interactions?: ReactNode;
+  /** Additional SVG content rendered after the built-in tooltip. */
   children?: ReactNode;
+  /** Visible chart heading and accessible name for the SVG image. */
   title?: string;
+  /** Visible supporting text and accessible description for the SVG image. */
   subtitle?: string;
 }
 
@@ -74,28 +111,89 @@ const DEFAULT_MARGIN: ChartMargin = {top: 24, right: 24, bottom: 32, left: 48};
  */
 const MAX_TABLE_POINTS = 100;
 
-/** Stringify a cell value for the hidden data table. */
-function tableCell(value: unknown): string {
-  return value == null ? '' : String(value);
-}
-
 const styles = stylex.create({
   container: {
     width: '100%',
   },
   title: {
-    marginBottom: 16,
+    marginBlockEnd: spacingVars['--spacing-4'],
   },
   chartArea: {
     flex: 1,
     minWidth: 0,
-    overflow: 'hidden',
+    overflow: 'clip',
   },
+  reservedHeight: (height: number) => ({
+    height,
+  }),
 });
 
+type MeasureTarget = 'root' | 'chartArea';
+
+interface MeasuredWidth {
+  target: MeasureTarget;
+  width: number;
+}
+
+/**
+ * Reports the content-box width of the chart root on each resize. The root
+ * has its own observer: an app can observe the root through the forwarded
+ * ref with the shared resize observer, and the shared observer gives no first
+ * notification to a second subscriber of an element it already observes. On
+ * the shared observer, the plot would then wait for the next resize.
+ */
+function observeRootWidth(
+  element: Element,
+  onWidth: (width: number) => void,
+): () => void {
+  const observer = new ResizeObserver(entries => {
+    const entry = entries[0];
+    if (entry) {
+      onWidth(entry.contentRect.width);
+    }
+  });
+  observer.observe(element);
+  return () => observer.disconnect();
+}
+
+/**
+ * Reports the content-box width of the chart area on each resize, through the
+ * shared resize observer. Only Chart observes this element.
+ */
+function observeChartAreaWidth(
+  element: Element,
+  onWidth: (width: number) => void,
+): () => void {
+  return observeResize(element, entry => {
+    // The call made on registration carries no size. The browser's first
+    // notification after layout brings the first width.
+    if (entry.contentRect) {
+      onWidth(entry.contentRect.width);
+    }
+  });
+}
+
+/**
+ * Renders several series against one responsive x/y coordinate system.
+ *
+ * @example
+ * ```
+ * <Chart
+ *   data={monthlyRevenue}
+ *   xKey="month"
+ *   series={[bar('revenue'), line('trend')]}
+ *   title="Monthly revenue"
+ *   grid={<ChartGrid horizontal />}
+ *   axes={<><ChartAxis position="bottom" /><ChartAxis position="left" /></>}
+ *   legend
+ *   tooltip
+ * />
+ * ```
+ */
 export function Chart({
   data,
   xKey,
+  formatXValue,
   series,
   height = 300,
   margin: marginOverride,
@@ -110,31 +208,84 @@ export function Chart({
   children,
   title,
   subtitle,
+  ref,
+  xstyle,
+  className,
+  style,
+  ...rest
 }: ChartProps) {
   const chartId = useId();
   const descId = `${chartId}-desc`;
   // useId() can contain ':' which is invalid in an SVG url(#id) reference.
   const clipId = `plot-${chartId.replace(/:/g, '')}`;
   const containerRef = useRef<HTMLDivElement>(null);
+  const mergedContainerRef = useMergedRefs(containerRef, ref);
   const svgRef = useRef<SVGSVGElement>(null);
-  const [containerWidth, setContainerWidth] = useState(0);
+  const t = useTranslator();
+  const locale = useLocale();
+  const calendar = useCalendarSystem(undefined, 'Chart');
+  const noDataText = t('@astryx.chart.noData');
+  const textContext = useMemo<ValueTextContext>(
+    () => ({noDataText, locale, calendar}),
+    [noDataText, locale, calendar],
+  );
   const pointerHandlers = useRef<Set<(e: ChartPointerEvent) => void>>(
     new Set(),
   );
 
+  const legendConfig = legend === true ? {} : legend || null;
+  const legendPosition = legendConfig?.position ?? 'bottom';
+  const isLegendHorizontal =
+    legendPosition === 'start' || legendPosition === 'end';
+  const hasSideLegend = legendConfig != null && isLegendHorizontal;
+
+  // The plot takes the width of the element that holds the svg. That is the
+  // root, or the chart area beside a start or end legend, which takes part of
+  // the root's width. When the legend
+  // moves between a side and the top or bottom, the observed element changes,
+  // and the render that moves it drops the old width. The plot then waits for
+  // the new observer's first width, so it never uses a width from an earlier
+  // observer, of either element.
+  const measureTarget: MeasureTarget = hasSideLegend ? 'chartArea' : 'root';
+  const [measured, setMeasured] = useState<MeasuredWidth>({
+    target: measureTarget,
+    width: 0,
+  });
+  if (measured.target !== measureTarget) {
+    setMeasured({target: measureTarget, width: 0});
+  }
+  const plotAreaWidth = measured.target === measureTarget ? measured.width : 0;
+
+  const recordWidth = useCallback(
+    (target: MeasureTarget, width: number) =>
+      setMeasured(previous =>
+        previous.target === target && previous.width === width
+          ? previous
+          : {target, width},
+      ),
+    [],
+  );
+
   useLayoutEffect(() => {
-    if (!containerRef.current) {
+    if (hasSideLegend || !containerRef.current) {
       return;
     }
-    const observer = new ResizeObserver(entries => {
-      const entry = entries[0];
-      if (entry) {
-        setContainerWidth(entry.contentRect.width);
+    return observeRootWidth(containerRef.current, width =>
+      recordWidth('root', width),
+    );
+  }, [hasSideLegend, recordWidth]);
+
+  const chartAreaRef = useCallback(
+    (element: HTMLDivElement | null) => {
+      if (!element) {
+        return;
       }
-    });
-    observer.observe(containerRef.current);
-    return () => observer.disconnect();
-  }, []);
+      return observeChartAreaWidth(element, width =>
+        recordWidth('chartArea', width),
+      );
+    },
+    [recordWidth],
+  );
 
   const margin = useMemo(
     () => ({...DEFAULT_MARGIN, ...marginOverride}),
@@ -143,9 +294,9 @@ export function Chart({
   // Clamp plot dimensions to finite, non-negative values. layout.ts hardens
   // against NaN in the *data*, but a non-finite `height` prop or margin override
   // would still collapse every scale range — and the clipPath/event-rect
-  // geometry — into NaN. `containerWidth` is always finite (from ResizeObserver).
+  // geometry — into NaN. Measured widths are always finite (from ResizeObserver).
   const safeHeight = Number.isFinite(height) ? Math.max(0, height) : 0;
-  const rawInnerWidth = containerWidth - margin.left - margin.right;
+  const rawInnerWidth = plotAreaWidth - margin.left - margin.right;
   const rawInnerHeight = safeHeight - margin.top - margin.bottom;
   const innerWidth = Number.isFinite(rawInnerWidth)
     ? Math.max(0, rawInnerWidth)
@@ -261,32 +412,54 @@ export function Chart({
       yScale: layout.yScale,
       yBandScale: layout.yBandScale,
       resolved: layout.resolved,
+      formatXValue,
       onPointer,
       svgRef,
     }),
-    [innerWidth, innerHeight, margin, data, xKey, layout, onPointer],
+    [
+      innerWidth,
+      innerHeight,
+      margin,
+      data,
+      xKey,
+      layout,
+      formatXValue,
+      onPointer,
+    ],
   );
 
   // ─── Accessibility ─────────────────────────────────────────────────────
   // The svg is exposed as a named image. `title` (when given) is the name;
-  // otherwise an English default is derived from the primary series + x key.
+  // otherwise a localized default is derived from the primary series + x key.
   const primarySeries = series.filter(s => !isUtilityMarkType(s.type));
   const accessibleLabel =
     title ??
     (primarySeries.length > 0
-      ? `Chart of ${primarySeries
-          .map(s => s.label ?? s.key)
-          .join(', ')} by ${xKey}`
-      : 'Chart');
-  const tableKeys = Array.from(new Set(primarySeries.flatMap(s => s.dataKeys)));
+      ? t('@astryx.chart.labelWithSeries', {
+          series: formatList(
+            primarySeries.map(s => s.label ?? s.key),
+            locale,
+          ),
+          xKey,
+        })
+      : t('@astryx.chart.label'));
+  // Two series can read one key. The column takes the first series' format,
+  // so a later series' tooltip row can differ.
+  const tableColumnFormats = new Map<string, ChartValueFormat | undefined>();
+  for (const s of primarySeries) {
+    for (const key of s.dataKeys) {
+      if (!tableColumnFormats.has(key)) {
+        tableColumnFormats.set(key, s.formatValue);
+      }
+    }
+  }
+  const tableKeys = Array.from(tableColumnFormats.keys());
   const showDataTable =
     data.length > 0 &&
     tableKeys.length > 0 &&
     data.length * tableKeys.length <= MAX_TABLE_POINTS;
 
   // ─── Legend ────────────────────────────────────────────────────────────
-  const legendConfig = legend === true ? {} : legend || null;
-
   const legendElement = legendConfig ? (
     <ChartLegend
       items={legendConfig.items ?? deriveLegendItems(series)}
@@ -295,23 +468,27 @@ export function Chart({
     />
   ) : null;
 
-  const legendPosition = legendConfig?.position ?? 'bottom';
-  const isLegendHorizontal =
-    legendPosition === 'start' || legendPosition === 'end';
-
   // ─── Render ───────────────────────────────────────────────────────────
-  if (containerWidth === 0) {
+  if (plotAreaWidth === 0 && !hasSideLegend) {
     return (
       <div
-        ref={containerRef}
-        {...stylex.props(styles.container)}
-        style={{height: safeHeight}}
+        ref={mergedContainerRef}
+        {...mergeProps(
+          stylex.props(styles.container, xstyle),
+          {style: {height: safeHeight}},
+          className,
+          style,
+        )}
+        {...rest}
       />
     );
   }
 
   return (
-    <div ref={containerRef} {...stylex.props(styles.container)}>
+    <div
+      ref={mergedContainerRef}
+      {...mergeProps(stylex.props(styles.container, xstyle), className, style)}
+      {...rest}>
       {(title || subtitle) && (
         <div {...stylex.props(styles.title)}>
           {title && (
@@ -327,21 +504,29 @@ export function Chart({
         </div>
       )}
       <ChartProvider value={ctx}>
-        {legendConfig == null ? (
-          renderSvg()
-        ) : isLegendHorizontal ? (
-          <HStack gap={4}>
-            {legendPosition === 'start' && legendElement}
-            <div {...stylex.props(styles.chartArea)}>{renderSvg()}</div>
-            {legendPosition === 'end' && legendElement}
-          </HStack>
-        ) : (
-          <VStack gap={4}>
-            {legendPosition === 'top' && legendElement}
-            {renderSvg()}
-            {legendPosition === 'bottom' && legendElement}
-          </VStack>
-        )}
+        <ChartValueTextContext.Provider value={textContext}>
+          {legendConfig == null ? (
+            renderSvg()
+          ) : isLegendHorizontal ? (
+            <HStack gap={4}>
+              {legendPosition === 'start' && legendElement}
+              <div ref={chartAreaRef} {...stylex.props(styles.chartArea)}>
+                {plotAreaWidth > 0 ? (
+                  renderSvg()
+                ) : (
+                  <div {...stylex.props(styles.reservedHeight(safeHeight))} />
+                )}
+              </div>
+              {legendPosition === 'end' && legendElement}
+            </HStack>
+          ) : (
+            <VStack gap={4}>
+              {legendPosition === 'top' && legendElement}
+              {renderSvg()}
+              {legendPosition === 'bottom' && legendElement}
+            </VStack>
+          )}
+        </ChartValueTextContext.Provider>
       </ChartProvider>
       {renderDataTable()}
     </div>
@@ -417,7 +602,9 @@ export function Chart({
     return (
       <VisuallyHidden as="div">
         <table>
-          <caption>{`${accessibleLabel} data`}</caption>
+          <caption>
+            {t('@astryx.chart.dataTableCaption', {label: accessibleLabel})}
+          </caption>
           <thead>
             <tr>
               <th scope="col">{xKey}</th>
@@ -431,9 +618,17 @@ export function Chart({
           <tbody>
             {data.map((d, i) => (
               <tr key={i}>
-                <th scope="row">{tableCell(d[xKey])}</th>
+                <th scope="row">
+                  {formatValueText(d[xKey], formatXValue, textContext)}
+                </th>
                 {tableKeys.map(key => (
-                  <td key={key}>{tableCell(d[key])}</td>
+                  <td key={key}>
+                    {formatValueText(
+                      d[key],
+                      tableColumnFormats.get(key),
+                      textContext,
+                    )}
+                  </td>
                 ))}
               </tr>
             ))}
@@ -443,3 +638,5 @@ export function Chart({
     );
   }
 }
+
+Chart.displayName = 'Chart';

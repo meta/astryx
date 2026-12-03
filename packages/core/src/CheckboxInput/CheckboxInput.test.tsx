@@ -12,10 +12,19 @@
  * SYNC: When CheckboxInput.tsx changes, update tests to match new behavior
  */
 
+import {readFileSync} from 'node:fs';
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import {render, screen, fireEvent, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {
+  hasPressedArm,
+  hasReleaseFade,
+  readsPressStrength,
+  rulesDeclaredFor,
+  rulesWithSelector,
+} from '../__tests__/pressState';
 import {CheckboxInput} from './CheckboxInput';
+import * as publicMarkers from '../Indicator/indicator.markers.stylex';
 import {Theme} from '../theme/Theme';
 import {defineTheme} from '../theme/defineTheme';
 import {getForcedColorsRules} from '../__tests__/forcedColors';
@@ -77,7 +86,55 @@ beforeEach(() => {
   };
 });
 
+/** A pointer press on `target`, as the press controller and React read it. */
+function pointerDown(
+  target: Element,
+  init: {pointerType: string; button: number; ctrlKey?: boolean},
+): void {
+  fireEvent.pointerDown(target, {pointerId: 1, ...init});
+  fireEvent.pointerUp(target, {pointerId: 1, ...init});
+}
+
+/** Runs `check` on macOS, where a ctrl-click is the context click. */
+function onApplePlatform(check: () => void): void {
+  Object.defineProperty(navigator, 'platform', {
+    configurable: true,
+    get: () => 'MacIntel',
+  });
+  try {
+    check();
+  } finally {
+    Reflect.deleteProperty(navigator, 'platform');
+  }
+}
+
 describe('CheckboxInput', () => {
+  it("paints a primary mouse press at once, and none for a macOS ctrl-click or a pen's barrel button", () => {
+    render(<CheckboxInput label="Accept" value={false} onChange={() => {}} />);
+    const target = screen.getByRole('checkbox');
+    const row = target.closest('[data-astryx-pressable]');
+    if (row == null) {
+      throw new Error('the control has no press surface');
+    }
+    onApplePlatform(() =>
+      pointerDown(target, {pointerType: 'mouse', button: 0, ctrlKey: true}),
+    );
+    expect(row).not.toHaveAttribute('data-astryx-press');
+    pointerDown(target, {pointerType: 'pen', button: 2});
+    expect(row).not.toHaveAttribute('data-astryx-press');
+    fireEvent.pointerDown(target, {
+      pointerId: 1,
+      pointerType: 'mouse',
+      button: 0,
+    });
+    expect(row).toHaveAttribute('data-astryx-press', 'on');
+    fireEvent.pointerUp(target, {
+      pointerId: 1,
+      pointerType: 'mouse',
+      button: 0,
+    });
+  });
+
   it('calls onChange with new checked state when clicked', async () => {
     const user = userEvent.setup();
     const handleChange = vi.fn();
@@ -109,6 +166,25 @@ describe('CheckboxInput', () => {
     const checkbox = screen.getByRole('checkbox');
     await user.click(checkbox);
     expect(handleChange).toHaveBeenCalledWith(false, expect.any(Object));
+  });
+
+  it('keeps a changeAction-only checkbox editable', async () => {
+    const user = userEvent.setup();
+    const changeAction = vi.fn();
+    render(
+      <CheckboxInput
+        label="Accept terms"
+        value={false}
+        changeAction={changeAction}
+      />,
+    );
+
+    const checkbox = screen.getByRole('checkbox');
+    expect(checkbox).not.toHaveAttribute('aria-readonly');
+    await user.click(checkbox);
+    await waitFor(() =>
+      expect(changeAction).toHaveBeenCalledWith(true, expect.any(Object)),
+    );
   });
 
   it('works when clicking on the label', async () => {
@@ -185,6 +261,40 @@ describe('CheckboxInput', () => {
     );
   });
 
+  it('preserves a caller-provided id on the input and its label', () => {
+    render(
+      <CheckboxInput
+        id="accept-terms"
+        label="Accept terms"
+        value={false}
+        onChange={() => {}}
+      />,
+    );
+
+    const checkbox = screen.getByRole('checkbox');
+    expect(checkbox).toHaveAttribute('id', 'accept-terms');
+    expect(screen.getByText('Accept terms').closest('label')).toHaveAttribute(
+      'for',
+      'accept-terms',
+    );
+    expect(screen.getByLabelText('Accept terms')).toBe(checkbox);
+  });
+
+  it('generates an id the label resolves when the caller passes an empty id', () => {
+    render(
+      <CheckboxInput
+        id=""
+        label="Accept terms"
+        value={false}
+        onChange={() => {}}
+      />,
+    );
+
+    const checkbox = screen.getByRole('checkbox');
+    expect(checkbox.id).not.toBe('');
+    expect(screen.getByLabelText('Accept terms')).toBe(checkbox);
+  });
+
   it('forwards arbitrary data-* attributes to the input', () => {
     render(
       <CheckboxInput
@@ -220,7 +330,7 @@ describe('CheckboxInput', () => {
     );
     const checkbox = screen.getByRole('checkbox');
     expect(checkbox).toBeChecked();
-    expect(checkbox).toBeDisabled();
+    expect(checkbox).toHaveAttribute('aria-disabled', 'true');
     expect(checkbox).toHaveAttribute('type', 'checkbox');
   });
 
@@ -342,6 +452,19 @@ describe('CheckboxInput', () => {
     expect(container.querySelector('.astryx-icon')).toBeInTheDocument();
   });
 
+  it('renders custom labelIcon content', () => {
+    render(
+      <CheckboxInput
+        label="Accept terms"
+        value={false}
+        onChange={() => {}}
+        labelIcon={<span data-testid="custom-label-icon">Custom</span>}
+      />,
+    );
+
+    expect(screen.getByTestId('custom-label-icon')).toHaveTextContent('Custom');
+  });
+
   it('renders the status message for an error', () => {
     render(
       <CheckboxInput
@@ -380,6 +503,65 @@ describe('CheckboxInput', () => {
     });
   });
 
+  describe('caller handlers', () => {
+    const h = {hidden: true} as const;
+
+    it('does not run a disabled checkbox’s caller handlers other than focus and blur', () => {
+      const onKeyDown = vi.fn();
+      const onKeyUp = vi.fn();
+      const onPointerDown = vi.fn();
+      const onMouseDown = vi.fn();
+      const onFocus = vi.fn();
+      const onBlur = vi.fn();
+      render(
+        <CheckboxInput
+          label="Accept terms"
+          value={false}
+          onChange={() => {}}
+          isDisabled
+          onKeyDown={onKeyDown}
+          onKeyUp={onKeyUp}
+          onPointerDown={onPointerDown}
+          onMouseDown={onMouseDown}
+          onFocus={onFocus}
+          onBlur={onBlur}
+        />,
+      );
+      const checkbox = screen.getByRole('checkbox', h);
+      fireEvent.pointerDown(checkbox);
+      fireEvent.mouseDown(checkbox);
+      fireEvent.keyDown(checkbox, {key: 'x'});
+      fireEvent.keyUp(checkbox, {key: 'x'});
+      expect(onPointerDown).not.toHaveBeenCalled();
+      expect(onMouseDown).not.toHaveBeenCalled();
+      expect(onKeyDown).not.toHaveBeenCalled();
+      expect(onKeyUp).not.toHaveBeenCalled();
+      fireEvent.focus(checkbox);
+      fireEvent.blur(checkbox);
+      expect(onFocus).toHaveBeenCalledTimes(1);
+      expect(onBlur).toHaveBeenCalledTimes(1);
+    });
+
+    it('still runs an enabled checkbox’s caller handlers', () => {
+      const onKeyDown = vi.fn();
+      const onPointerDown = vi.fn();
+      render(
+        <CheckboxInput
+          label="Accept terms"
+          value={false}
+          onChange={() => {}}
+          onKeyDown={onKeyDown}
+          onPointerDown={onPointerDown}
+        />,
+      );
+      const checkbox = screen.getByRole('checkbox', h);
+      fireEvent.pointerDown(checkbox);
+      fireEvent.keyDown(checkbox, {key: 'x'});
+      expect(onPointerDown).toHaveBeenCalledTimes(1);
+      expect(onKeyDown).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('disabledMessage', () => {
     const h = {hidden: true} as const;
 
@@ -397,14 +579,50 @@ describe('CheckboxInput', () => {
           disabledMessage="Terms are managed by your administrator"
         />,
       );
-      const tooltip = screen.getByRole('tooltip', h);
-      expect(tooltip).toHaveTextContent(
+      // The tooltip's layer mounts at its first show.
+      const tooltip = () => screen.getByRole('tooltip', h);
+      fireEvent.mouseEnter(getRow());
+      fireEvent.pointerMove(getRow());
+      await waitFor(() => expect(tooltip()).toHaveAttribute('popover-open'));
+      expect(tooltip()).toHaveTextContent(
         'Terms are managed by your administrator',
       );
-      fireEvent.mouseEnter(getRow());
-      await waitFor(() => expect(tooltip).toHaveAttribute('popover-open'));
       fireEvent.mouseLeave(getRow());
-      await waitFor(() => expect(tooltip).not.toHaveAttribute('popover-open'));
+      await waitFor(() =>
+        expect(tooltip()).not.toHaveAttribute('popover-open'),
+      );
+    });
+
+    it('renders the reason once before and after its tooltip first shows, and the checkbox reads it once', async () => {
+      const REASON = 'Terms are managed by your administrator';
+      const holders = () =>
+        Array.from(document.body.querySelectorAll<HTMLElement>('*')).filter(
+          element =>
+            Array.from(element.childNodes).some(
+              node =>
+                node.nodeType === Node.TEXT_NODE && node.textContent === REASON,
+            ),
+        );
+      render(
+        <CheckboxInput
+          label="Accept terms"
+          value={false}
+          onChange={() => {}}
+          isDisabled
+          disabledMessage={REASON}
+        />,
+      );
+      const checkbox = screen.getByRole('checkbox', h);
+      expect(holders()).toHaveLength(1);
+      expect(checkbox).toHaveAccessibleDescription(REASON);
+      fireEvent.mouseEnter(getRow());
+      fireEvent.pointerMove(getRow());
+      await waitFor(() =>
+        expect(screen.getByRole('tooltip', h)).toHaveAttribute('popover-open'),
+      );
+      expect(holders()).toHaveLength(1);
+      expect(screen.getByRole('tooltip', h)).toContainElement(holders()[0]);
+      expect(checkbox).toHaveAccessibleDescription(REASON);
     });
 
     it('shows the reason tooltip on keyboard focus', async () => {
@@ -418,10 +636,11 @@ describe('CheckboxInput', () => {
           disabledMessage="Terms are managed by your administrator"
         />,
       );
-      const tooltip = screen.getByRole('tooltip', h);
       await user.tab();
       expect(screen.getByRole('checkbox', h)).toHaveFocus();
-      await waitFor(() => expect(tooltip).toHaveAttribute('popover-open'));
+      await waitFor(() =>
+        expect(screen.getByRole('tooltip', h)).toHaveAttribute('popover-open'),
+      );
     });
 
     it('does not render a tooltip when not disabled', () => {
@@ -451,10 +670,11 @@ describe('CheckboxInput', () => {
         </>,
       );
       const checkbox = screen.getByRole('checkbox');
-      const tooltip = screen.getByRole('tooltip', h);
       const ids = checkbox.getAttribute('aria-describedby')!.split(' ');
       expect(ids).toContain('terms-hint');
-      expect(ids).toContain(tooltip.id);
+      expect(checkbox).toHaveAccessibleDescription(
+        'Required before checkout Terms are managed by your administrator',
+      );
     });
 
     it('does not render a tooltip when disabled without a reason', () => {
@@ -484,7 +704,7 @@ describe('CheckboxInput', () => {
       expect(checkbox).toHaveAttribute('aria-disabled', 'true');
     });
 
-    it('links the reason tooltip via aria-describedby', () => {
+    it('describes the checkbox with the reason exactly once', () => {
       render(
         <CheckboxInput
           label="Accept terms"
@@ -495,8 +715,35 @@ describe('CheckboxInput', () => {
         />,
       );
       const checkbox = screen.getByRole('checkbox', h);
-      const tooltip = screen.getByRole('tooltip', h);
-      expect(checkbox.getAttribute('aria-describedby')).toContain(tooltip.id);
+      expect(checkbox).toHaveAccessibleDescription(
+        'Terms are managed by your administrator',
+      );
+    });
+
+    it('describes the input with the reason once, before and after the tooltip shows', async () => {
+      render(
+        <CheckboxInput
+          label="Accept terms"
+          value={false}
+          onChange={() => {}}
+          isDisabled
+          disabledMessage="Terms are managed by your administrator"
+        />,
+      );
+      const checkbox = screen.getByRole('checkbox', h);
+      // No layer before the first show; the hidden reason describes the input.
+      expect(screen.queryByRole('tooltip', h)).toBeNull();
+      expect(checkbox).toHaveAccessibleDescription(
+        'Terms are managed by your administrator',
+      );
+      fireEvent.mouseEnter(getRow());
+      fireEvent.pointerMove(getRow());
+      await waitFor(() =>
+        expect(screen.getByRole('tooltip', h)).toHaveAttribute('popover-open'),
+      );
+      expect(checkbox).toHaveAccessibleDescription(
+        'Terms are managed by your administrator',
+      );
     });
 
     it('blocks toggling while focusable-disabled', async () => {
@@ -517,18 +764,95 @@ describe('CheckboxInput', () => {
       expect(checkbox).not.toBeChecked();
     });
 
-    it('remains natively disabled when disabled without a reason', () => {
+    it('stays focusable via aria-disabled when disabled without a reason', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      const onClick = vi.fn();
+      render(
+        <form>
+          <CheckboxInput
+            label="Accept terms"
+            value={false}
+            onChange={onChange}
+            onClick={onClick}
+            htmlName="terms"
+            isRequired
+            isDisabled
+          />
+        </form>,
+      );
+      const checkbox = screen.getByRole('checkbox');
+      expect(checkbox).not.toHaveAttribute('disabled');
+      expect(checkbox).toHaveAttribute('aria-disabled', 'true');
+      await user.tab();
+      expect(checkbox).toHaveFocus();
+      await user.keyboard(' ');
+      await user.click(checkbox);
+      expect(onChange).not.toHaveBeenCalled();
+      expect(onClick).not.toHaveBeenCalled();
+      expect(checkbox).not.toBeChecked();
+      const form = checkbox.closest('form')!;
+      expect(form.checkValidity()).toBe(true);
+      expect([...new FormData(form).keys()]).toEqual([]);
+    });
+
+    it('keeps a disabled indeterminate checkbox mixed after Space or a click', async () => {
+      const user = userEvent.setup();
       render(
         <CheckboxInput
-          label="Accept terms"
-          value={false}
+          label="Select all"
+          value="indeterminate"
           onChange={() => {}}
           isDisabled
         />,
       );
-      expect(screen.getByRole('checkbox')).toBeDisabled();
+      const checkbox = screen.getByRole<HTMLInputElement>('checkbox');
+      expect(checkbox.indeterminate).toBe(true);
+      await user.tab();
+      await user.keyboard(' ');
+      fireEvent.click(checkbox);
+      expect(checkbox.indeterminate).toBe(true);
+      expect(checkbox).not.toBeChecked();
     });
   });
+  describe('required invalid state', () => {
+    it('exposes invalid only with an error status, while required still blocks submission', () => {
+      const {rerender} = render(
+        <form>
+          <CheckboxInput
+            label="Accept terms"
+            value={false}
+            onChange={() => {}}
+            isRequired
+          />
+        </form>,
+      );
+      const checkbox = screen.getByRole('checkbox');
+      expect(checkbox).toHaveAttribute('aria-invalid', 'false');
+      expect(checkbox).toBeRequired();
+      expect(checkbox.closest('form')!.checkValidity()).toBe(false);
+      rerender(
+        <form>
+          <CheckboxInput
+            label="Accept terms"
+            value={false}
+            onChange={() => {}}
+            isRequired
+            status={{type: 'error', message: 'Accept the terms to go on'}}
+          />
+        </form>,
+      );
+      expect(checkbox).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('leaves the invalid state unset on a box that is not required', () => {
+      render(
+        <CheckboxInput label="Newsletter" value={false} onChange={() => {}} />,
+      );
+      expect(screen.getByRole('checkbox')).not.toHaveAttribute('aria-invalid');
+    });
+  });
+
   describe('form participation', () => {
     it('submits under htmlName when checked', () => {
       const {container} = render(
@@ -761,5 +1085,142 @@ describe('label theme target', () => {
     const label = screen.getByText('Notify me').closest('label');
     expect(label).toHaveClass('astryx-field-label');
     expect(label).toHaveClass('astryx-checkbox-label');
+  });
+});
+
+describe('pressed state', () => {
+  it('paints the pressed overlay over the indicator while the row is pressed', () => {
+    const {container} = render(
+      <CheckboxInput label="Accept terms" value={false} onChange={() => {}} />,
+    );
+    const box = container.querySelector('.astryx-checkbox-indicator');
+    const wrapper = box?.parentElement?.parentElement;
+    if (wrapper == null) {
+      throw new Error('the checkbox has no indicator wrapper to press');
+    }
+    // The owner paints over the resolved indicator, so the treatment survives a
+    // theme replacement that does not forward style props.
+    expect(hasPressedArm(wrapper)).toBe(true);
+  });
+
+  it('does not expose a pressed arm on a disabled checkbox', () => {
+    const {container} = render(
+      <CheckboxInput
+        label="Unavailable"
+        value={false}
+        onChange={() => {}}
+        isDisabled
+      />,
+    );
+    const box = container.querySelector('.astryx-checkbox-indicator');
+    const wrapper = box?.parentElement?.parentElement;
+    if (wrapper == null) {
+      throw new Error('the checkbox has no indicator wrapper');
+    }
+    expect(hasPressedArm(wrapper)).toBe(false);
+  });
+
+  it('fades the touch press out from the row, with the overlay reading its strength', () => {
+    const {container} = render(
+      <CheckboxInput label="Accept terms" value={false} onChange={() => {}} />,
+    );
+    const box = container.querySelector('.astryx-checkbox-indicator');
+    const wrapper = box?.parentElement?.parentElement;
+    const row = box?.closest('[data-astryx-pressable]');
+    if (wrapper == null || row == null) {
+      throw new Error('the checkbox has no pressable row or indicator wrapper');
+    }
+    // The controller writes the row; the row owns the strength and its
+    // release, and the owner-drawn layer over the indicator paints the pressed
+    // token at that strength on both touch arms.
+    expect(hasReleaseFade(row)).toBe(true);
+    expect(readsPressStrength(wrapper, '[data-astryx-press="on"]')).toBe(true);
+    expect(readsPressStrength(wrapper)).toBe(true);
+  });
+});
+
+describe('an indicator that paints its own press', () => {
+  it('keeps its marker internal: no public entry exports it', () => {
+    expect(Object.keys(publicMarkers)).not.toContain('indicatorPressScope');
+    // The marker's module is under src/internal, which the API surface leaves
+    // out, and the package barrel does not name it.
+    expect(
+      readFileSync('packages/core/src/CheckboxInput/CheckboxInput.tsx', 'utf8'),
+    ).toContain("from '../internal/indicatorPress.stylex'");
+    expect(readFileSync('packages/core/src/index.ts', 'utf8')).not.toContain(
+      'indicatorPress',
+    );
+  });
+
+  const partsOf = (container: HTMLElement) => {
+    const box = container.querySelector('.astryx-checkbox-indicator');
+    const wrapper = box?.parentElement?.parentElement;
+    const row = wrapper?.parentElement;
+    if (wrapper == null || row == null) {
+      throw new Error('the checkbox has no indicator wrapper or row');
+    }
+    return {wrapper, row};
+  };
+
+  it('hands its touch press image down only in its own press states, as a private property only the row declares', () => {
+    const {container} = render(
+      <CheckboxInput label="Accept terms" value={false} onChange={() => {}} />,
+    );
+    const {row} = partsOf(container);
+    const rules = rulesDeclaredFor(row).filter(rule =>
+      rule.includes('--_indicator-press-image'),
+    );
+    const handing = rules.filter(rule =>
+      /--_indicator-press-image:\s*var\(--_press-paint-image\)/.test(rule),
+    );
+    expect(handing.length).toBeGreaterThan(0);
+    // A pressed ancestor row hands nothing down: only the row's own states do.
+    expect(
+      handing.every(rule => /\[data-astryx-press="(on|fading)"\]/.test(rule)),
+    ).toBe(true);
+    // No default of its own: a layered stylesheet ranks a default above arms.
+    expect(
+      rules.every(rule => /\[data-astryx-press="(on|fading)"\]/.test(rule)),
+    ).toBe(true);
+  });
+
+  it('hands nothing down from a disabled checkbox', () => {
+    const {container} = render(
+      <CheckboxInput
+        label="Unavailable"
+        value={false}
+        onChange={() => {}}
+        isDisabled
+      />,
+    );
+    const {row} = partsOf(container);
+    expect(
+      rulesDeclaredFor(row).some(rule =>
+        rule.includes('--_indicator-press-image'),
+      ),
+    ).toBe(false);
+  });
+
+  it('leaves its rounded-square press layer off over an indicator marked as painting its own press', () => {
+    const {container} = render(
+      <CheckboxInput label="Accept terms" value={false} onChange={() => {}} />,
+    );
+    const {wrapper} = partsOf(container);
+    // The layer reads the marked indicator as a descendant (`:has()`).
+    const off = rulesWithSelector(wrapper, ':has(');
+    expect(
+      off.some(
+        rule => rule.includes('::after') && /content:\s*none/.test(rule),
+      ),
+    ).toBe(true);
+    // Without such an indicator the layer stays on.
+    expect(
+      rulesDeclaredFor(wrapper).some(
+        rule =>
+          rule.includes('::after') &&
+          !rule.includes(':has(') &&
+          /content:\s*("")/.test(rule),
+      ),
+    ).toBe(true);
   });
 });

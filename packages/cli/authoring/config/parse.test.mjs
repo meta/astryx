@@ -56,9 +56,49 @@ describe('parseConfig (load boundary)', () => {
     expect(msg).toContain('packages');
   });
 
+  it('accepts the project gap-report handler shape', () => {
+    const handle = () => ({status: 'filed', message: 'ok'});
+    expect(
+      parseConfig({gapReport: {audience: 'internal', handle}}).gapReport,
+    ).toEqual({audience: 'internal', handle});
+  });
+
+  it('accepts a discover source function and refuses anything else', () => {
+    const discover = async () => ({});
+    expect(parseConfig({discover}).discover).toBe(discover);
+    expect(reason({discover: 'https://example.com/catalog.json'})).toContain(
+      'discover',
+    );
+  });
+
+  it('rejects obsolete or extended gap-report handler shapes', () => {
+    expect(reason({gapReport: {command: './report.mjs'}})).toContain(
+      'gapReport',
+    );
+    expect(
+      reason({
+        gapReport: {
+          audience: 'internal',
+          handle: () => ({status: 'skipped'}),
+          extra: true,
+        },
+      }),
+    ).toContain('gapReport');
+  });
+
   it('rejects a non-array integrations field', () => {
     expect(reason({integrations: '@acme/widgets'})).toContain('expected array');
     expect(reason({integrations: [1]})).toContain('integrations.0');
+  });
+
+  it('accepts the skill places a project saves, and refuses any other value', () => {
+    expect(parseConfig({skills: {to: 'skills'}})).toEqual({skills: {to: 'skills'}});
+    expect(parseConfig({skills: {to: ['agents-md', './team']}}).skills?.to).toEqual(['agents-md', './team']);
+    expect(reason({skills: {to: 'skils'}})).toContain('"skils" is not a place');
+    expect(reason({skills: {to: 'user'}})).toContain('settings file');
+    expect(reason({skills: {to: './../out'}})).toContain('leaves the project');
+    expect(reason({skills: {to: []}})).toContain('skills.to');
+    expect(reason({skills: {where: 'skills'}})).toContain('skills');
   });
 
   it('rejects a non-URL issuesUrl', () => {
@@ -72,9 +112,9 @@ describe('parseConfig (load boundary)', () => {
   });
 
   it('rejects a non-function postCodemod.buildCommand', () => {
-    expect(reason({hooks: {postCodemod: [{buildCommand: 'notAFn'}]}})).toContain(
-      'buildCommand',
-    );
+    expect(
+      reason({hooks: {postCodemod: [{buildCommand: 'notAFn'}]}}),
+    ).toContain('buildCommand');
   });
 
   it('rejects unknown nested keys inside experimental.xle.components', () => {

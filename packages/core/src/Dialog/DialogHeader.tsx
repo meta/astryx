@@ -4,7 +4,7 @@
 
 /**
  * @file DialogHeader.tsx
- * @input Uses React, useEffect, useRef, LayoutHeader, Button, Icon, Heading, Text, DialogContext
+ * @input Uses React, StyleX, LayoutHeader, Button, Icon, Heading, Text, DialogContext, isRenderable, mergeProps, themeProps
  * @output Exports DialogHeader component and DialogHeaderProps
  * @position Dialog header component; used with Dialog and Layout
  *
@@ -16,17 +16,37 @@
  * - /packages/cli/assets/templates/blocks/components/Dialog/ (showcase blocks)
  */
 
-import {useEffect, useRef, type ReactNode} from 'react';
+import {useCallback, useEffect, useRef, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {spacingVars, sizeVars, typeScaleVars} from '../theme/tokens.stylex';
 import {LayoutHeader} from '../Layout/LayoutHeader';
-import {Button} from '../Button';
-import {Icon} from '../Icon';
+import {Button} from '../Button/Button';
+import {Icon} from '../Icon/Icon';
 import {Heading} from '../Heading/Heading';
 import {Text} from '../Text/Text';
 import type {BaseProps} from '../BaseProps';
+import {isRenderable} from '../utils/isRenderable';
+import {mergeProps} from '../utils/mergeProps';
+import {themeProps} from '../utils/themeProps';
 import {useDialogContext} from './DialogContext';
-import {useTranslator} from '../i18n';
+import {useMergedRefs} from '../hooks/useMergedRefs';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../i18n/useComponentTranslator';
+import english from '../i18n/generated-english/Dialog/DialogHeader.generated';
+
+registerEnglishFallback(english);
+
+// Each slot keeps its released block offset from the header row. The title
+// is centred on the medium close action. The close action bleeds by
+// spacing-2. A negative margin on a slot makes the row shorter than that
+// slot, so a painted row (a title bar) would not contain its title. The row
+// takes the most negative offset instead. Each slot takes its own offset
+// less the row's, which is never negative.
+const TITLE_OFFSET = '--_dialog-header-title-offset';
+const END_OFFSET = '--_dialog-header-end-offset';
+const ROW_OFFSET = `min(var(${TITLE_OFFSET}), var(${END_OFFSET}), 0px)`;
 
 const styles = stylex.create({
   container: {
@@ -34,20 +54,27 @@ const styles = stylex.create({
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: spacingVars['--spacing-3'],
+    // The title's centre on the close action's centre: half the medium
+    // action, less its spacing-2 bleed, less half the title's line.
+    [TITLE_OFFSET]: `calc(${sizeVars['--size-element-md']} / 2 - ${spacingVars['--spacing-2']} - ${typeScaleVars['--text-heading-2-size']} * ${typeScaleVars['--text-heading-2-leading']} / 2)`,
+    [END_OFFSET]: '0px',
+    marginBlock: ROW_OFFSET,
   },
-  // Compensate for the icon button's visual padding on the actions area
-  actionsCompensation: {
-    marginBlock: `calc(-1 * ${spacingVars['--spacing-2']})`,
+  // Compensate for the medium icon button's visual padding on the end slot.
+  // Set on the row as well, whose own offset reads it.
+  endBlockEdgeCompensation: {
+    [END_OFFSET]: `calc(-1 * ${spacingVars['--spacing-2']})`,
+  },
+  endInlineEdgeCompensation: {
     marginInlineEnd: `calc(-1 * ${spacingVars['--spacing-2']})`,
   },
   titleWrapper: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: spacingVars['--spacing-0'],
     flex: 1,
     minWidth: 0,
-    // Visual centering: align title center with close button center
-    // buttonCenter = size-element-md/2 = 16px (close button midpoint relative to edge)
-    // titleCenter = heading-2-size * heading-2-leading / 2 = 14px
-    // adjustment = 8 - 14 = -6px
-    marginBlock: `calc(${sizeVars['--size-element-md']} / 2 - ${spacingVars['--spacing-2']} - ${typeScaleVars['--text-heading-2-size']} * ${typeScaleVars['--text-heading-2-leading']} / 2)`,
+    marginBlock: `calc(var(${TITLE_OFFSET}) - ${ROW_OFFSET})`,
   },
   titleFocusable: {
     outline: 'none',
@@ -58,6 +85,12 @@ const styles = stylex.create({
     gap: spacingVars['--spacing-2'],
     flexShrink: 0,
   },
+  startSlot: {
+    marginBlock: `calc(0px - ${ROW_OFFSET})`,
+  },
+  endSlot: {
+    marginBlock: `calc(var(${END_OFFSET}) - ${ROW_OFFSET})`,
+  },
 });
 
 export interface DialogHeaderProps extends BaseProps<HTMLDivElement> {
@@ -65,16 +98,23 @@ export interface DialogHeaderProps extends BaseProps<HTMLDivElement> {
   ref?: React.Ref<HTMLDivElement>;
   /**
    * The title of the dialog.
+   * Rendered inside the dialog's focusable h2, so rich inline content (for
+   * example a styled span) keeps the heading semantics. Keep it inline,
+   * non-interactive, and non-empty: its text becomes the dialog's name.
    * This title receives focus when the dialog opens for screen reader
    * accessibility, and names the parent Dialog via aria-labelledby unless the
-   * consumer passes an explicit aria-label/aria-labelledby to the Dialog.
+   * consumer passes an explicit aria-label/aria-labelledby to the Dialog. The
+   * accessible name is the rendered title's text content.
    */
-  title: string;
+  title: ReactNode;
 
   /**
    * Optional subtitle displayed below the title in smaller, secondary text.
+   * Accepts inline content such as a Link; it renders inside a span, so
+   * avoid block elements. Nothing renders for `null`, `undefined`, booleans,
+   * or an empty string.
    */
-  subtitle?: string;
+  subtitle?: ReactNode;
 
   /**
    * Callback fired when the dialog visibility changes.
@@ -92,6 +132,14 @@ export interface DialogHeaderProps extends BaseProps<HTMLDivElement> {
    * Content to render after the title, before the close button (e.g., action buttons).
    */
   endContent?: ReactNode;
+
+  /**
+   * Overrides automatic end-slot compensation. When omitted, the slot keeps its
+   * existing behavior: rendering the close action applies block and logical
+   * inline-end compensation. Use `inline`, `block`, or `all` to select the axes
+   * explicitly.
+   */
+  endContentEdgeCompensation?: 'inline' | 'block' | 'all';
 
   /**
    * Adds a themed border at the bottom edge.
@@ -129,6 +177,7 @@ export function DialogHeader({
   onOpenChange,
   startContent,
   endContent,
+  endContentEdgeCompensation,
   hasDivider,
   xstyle,
   className,
@@ -136,20 +185,53 @@ export function DialogHeader({
   ref,
   ...rest
 }: DialogHeaderProps) {
-  const t = useTranslator();
+  const t = useComponentTranslator();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const dialogContext = useDialogContext();
   const shouldAutoFocus = dialogContext?.isInline !== true;
   const titleId = dialogContext?.titleId;
+  const syncDefaultName = dialogContext?.syncDefaultName;
+  // The title names its dialog while it is mounted, also when the header
+  // mounts after the dialog. On the dialog's first commit the dialog finds
+  // the title itself.
+  const nameDialog = useCallback(
+    (node: HTMLHeadingElement | null) => {
+      if (node == null) {
+        return;
+      }
+      syncDefaultName?.(true);
+      return () => syncDefaultName?.(false);
+    },
+    [syncDefaultName],
+  );
+  const titleRefs = useMergedRefs(titleRef, nameDialog);
+  const hasSubtitle = isRenderable(subtitle);
+  const hasStartContent = isRenderable(startContent);
+  const hasEndContent = isRenderable(endContent);
+  const shouldCompensateEndBlock =
+    endContentEdgeCompensation == null
+      ? onOpenChange != null
+      : endContentEdgeCompensation === 'block' ||
+        endContentEdgeCompensation === 'all';
+  const shouldCompensateEndInline =
+    endContentEdgeCompensation == null
+      ? onOpenChange != null
+      : endContentEdgeCompensation === 'inline' ||
+        endContentEdgeCompensation === 'all';
 
   // Auto-focus the title when mounted for screen reader accessibility.
   // Inline dialogs are documentation/showcase previews, so suppress focus to
   // avoid stealing scroll position from the surrounding page.
-  // The parent Dialog detects this title (by `titleId`) via a callback ref to
-  // set its default aria-labelledby — no registration handshake needed here.
+  // The native dialog is not modal yet when the header mounts in its opening
+  // render. Dialog focuses the title after showModal().
   useEffect(() => {
-    if (shouldAutoFocus && titleRef.current) {
-      titleRef.current.focus();
+    const title = titleRef.current;
+    if (!shouldAutoFocus || title == null) {
+      return;
+    }
+    const nativeDialog = title.closest('dialog');
+    if (nativeDialog == null || nativeDialog.open) {
+      title.focus();
     }
   }, [shouldAutoFocus]);
 
@@ -161,30 +243,55 @@ export function DialogHeader({
       className={className}
       style={style}
       {...rest}>
-      <div {...stylex.props(styles.container)}>
-        {startContent && (
-          <div {...stylex.props(styles.actions)}>{startContent}</div>
+      <div
+        {...mergeProps(
+          themeProps('dialog-header'),
+          stylex.props(
+            styles.container,
+            shouldCompensateEndBlock &&
+              (hasEndContent || onOpenChange != null) &&
+              styles.endBlockEdgeCompensation,
+          ),
+        )}>
+        {hasStartContent && (
+          <div
+            {...mergeProps(
+              themeProps('dialog-header-start-content'),
+              stylex.props(styles.actions, styles.startSlot),
+            )}>
+            {startContent}
+          </div>
         )}
-        <div {...stylex.props(styles.titleWrapper)}>
+        <div
+          {...mergeProps(
+            themeProps('dialog-header-title-block'),
+            stylex.props(styles.titleWrapper),
+          )}>
           <Heading
-            ref={titleRef}
+            ref={titleRefs}
             id={titleId}
             level={2}
             tabIndex={-1}
+            data-autofocus={shouldAutoFocus ? 'dialog-title' : undefined}
             xstyle={styles.titleFocusable}>
             {title}
           </Heading>
-          {subtitle && (
+          {hasSubtitle && (
             <Text type="body" size="sm" color="secondary">
               {subtitle}
             </Text>
           )}
         </div>
-        {(endContent || onOpenChange) && (
+        {(hasEndContent || onOpenChange != null) && (
           <div
-            {...stylex.props(
-              styles.actions,
-              onOpenChange && styles.actionsCompensation,
+            {...mergeProps(
+              themeProps('dialog-header-end-content'),
+              stylex.props(
+                styles.actions,
+                styles.endSlot,
+                shouldCompensateEndBlock && styles.endBlockEdgeCompensation,
+                shouldCompensateEndInline && styles.endInlineEdgeCompensation,
+              ),
             )}>
             {endContent}
             {onOpenChange && (
@@ -192,7 +299,13 @@ export function DialogHeader({
                 variant="ghost"
                 label={t('@astryx.dialog.close')}
                 tooltip={t('@astryx.dialog.close')}
-                icon={<Icon icon="close" color="inherit" />}
+                icon={
+                  <Icon
+                    icon="close"
+                    color="inherit"
+                    {...themeProps('dialog-header-close-icon')}
+                  />
+                }
                 onClick={() => {
                   onOpenChange?.(false);
                 }}

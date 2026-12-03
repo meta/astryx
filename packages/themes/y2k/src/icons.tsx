@@ -21,6 +21,7 @@ import {
   Menu,
   MoreHorizontal,
   Search,
+  Upload,
   ArrowUp,
   ArrowDown,
   ArrowUpDown,
@@ -32,6 +33,7 @@ import {
   Wrench,
   Square,
   Mic,
+  GripVertical,
 } from 'lucide-react';
 
 const iconProps = {
@@ -57,6 +59,7 @@ export const y2kIconRegistry: IconRegistry = {
   menu: <Menu {...iconProps} />,
   moreHorizontal: <MoreHorizontal {...iconProps} />,
   search: <Search {...iconProps} />,
+  upload: <Upload {...iconProps} />,
   arrowUp: <ArrowUp {...iconProps} />,
   arrowDown: <ArrowDown {...iconProps} />,
   arrowsUpDown: <ArrowUpDown {...iconProps} />,
@@ -68,4 +71,5 @@ export const y2kIconRegistry: IconRegistry = {
   wrench: <Wrench {...iconProps} />,
   stop: <Square {...iconProps} />,
   microphone: <Mic {...iconProps} />,
+  drag: <GripVertical {...iconProps} />,
 };

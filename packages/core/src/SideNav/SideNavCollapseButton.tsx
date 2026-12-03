@@ -17,7 +17,13 @@
  * - /packages/cli/assets/templates/blocks/components/SideNav/ (showcase blocks)
  */
 
-import React, {useCallback, type ReactNode} from 'react';
+import React, {
+  use,
+  useCallback,
+  useLayoutEffect,
+  useState,
+  type ReactNode,
+} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {durationVars, easeVars} from '../theme/tokens.stylex';
 import {Icon} from '../Icon';
@@ -25,14 +31,25 @@ import {Button} from '../Button';
 import type {BaseProps} from '../BaseProps';
 import {composeEventHandlers, rtlStyles} from '../utils';
 import {
+  subscribeSideNavHandle,
   useSideNavCollapse,
   type SideNavCollapseState,
   type SideNavControlledCollapsible,
+  type SideNavHandleSnapshot,
   type SideNavImperativeCollapseHandle,
 } from './SideNavCollapseContext';
 import {useAppShellMobile} from '../AppShell/AppShellMobileContext';
-import {useTranslator} from '../i18n';
+import {useMergedRefs} from '../hooks/useMergedRefs';
+import {SideNavFocusTargetsContext} from './SideNavFocusTargetsContext';
 import type {ElementSize} from '../SizeContext/SizeContext';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../i18n/useComponentTranslator';
+import english from '../i18n/generated-english/SideNav/SideNavCollapseButton.generated';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+
+registerEnglishFallback(english);
 
 // =============================================================================
 // Styles
@@ -52,7 +69,7 @@ const styles = stylex.create({
     alignItems: 'center',
     transitionProperty: 'transform',
     transitionDuration: {
-      default: durationVars['--duration-fast'],
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
       '@media (prefers-reduced-motion: reduce)': '0s',
     },
     transitionTimingFunction: easeVars['--ease-standard'],
@@ -69,9 +86,10 @@ const styles = stylex.create({
 export interface SideNavCollapseButtonProps extends BaseProps<HTMLButtonElement> {
   ref?: React.Ref<HTMLButtonElement>;
   /**
-   * The same controlled `collapsible` config given to SideNav
-   * (`{isCollapsed, onCollapsedChange}`). Needed only when the button is
-   * rendered outside the sidenav, where collapse context cannot reach it.
+   * The same controlled `collapsible` config given to SideNav, with all its
+   * keys (`isCollapsed` and `onCollapsedChange` are required). Needed only
+   * when the button is rendered outside the sidenav, where collapse context
+   * cannot reach it.
    */
   collapsible?: SideNavControlledCollapsible;
 
@@ -83,8 +101,8 @@ export interface SideNavCollapseButtonProps extends BaseProps<HTMLButtonElement>
   handleRef?: React.RefObject<SideNavImperativeCollapseHandle | null>;
 
   /**
-   * Custom button label text. When provided, renders as a text button
-   * with the chevron icon. When omitted, renders as an icon-only button.
+   * Accessible name for the icon-only button, used in both states. The
+   * label is not shown as text.
    */
   label?: string;
 
@@ -96,7 +114,8 @@ export interface SideNavCollapseButtonProps extends BaseProps<HTMLButtonElement>
   size?: ElementSize;
 
   /**
-   * Custom button content. Overrides the default chevron icon and label.
+   * Replaces the chevron icon; the button stays icon-only and keeps its
+   * name.
    */
   children?: ReactNode;
 }
@@ -138,12 +157,35 @@ export function SideNavCollapseButton({
   onClick: onClickProp,
   ...props
 }: SideNavCollapseButtonProps) {
-  const t = useTranslator();
+  const t = useComponentTranslator();
+  const handleSnapshot = useSideNavHandleSnapshot(handleRef);
   const {isCollapsed, toggle, isCollapsible} = useSideNavCollapseState(
     collapsible,
     handleRef,
+    handleSnapshot,
   );
   const {isMobile} = useAppShellMobile();
+  // A toggle inside its SideNav registers there, so a collapse that removes
+  // the focused row can hand focus to it (`component:SideNav` AR3). One wired
+  // to state outside the SideNav (`collapsible`, `handleRef`) does not.
+  const focusTargets = use(SideNavFocusTargetsContext);
+  const isInSideNav =
+    focusTargets != null && collapsible == null && handleRef == null;
+  // Under its own `collapsible` config the button does not know the rail.
+  const railId =
+    collapsible != null
+      ? undefined
+      : handleRef != null
+        ? handleSnapshot?.railId
+        : focusTargets?.railId;
+  const registerToggle = useCallback(
+    (element: HTMLButtonElement | null) =>
+      element == null || !isInSideNav || focusTargets == null
+        ? undefined
+        : focusTargets.registerToggle(element),
+    [focusTargets, isInSideNav],
+  );
+  const mergedRef = useMergedRefs(ref, registerToggle);
 
   // Hide when not collapsible, or when in mobile mode (sidenav is in
   // the mobile drawer — collapse doesn't apply there)
@@ -153,7 +195,7 @@ export function SideNavCollapseButton({
 
   return (
     <Button
-      ref={ref}
+      ref={mergedRef}
       label={
         label ??
         (isCollapsed
@@ -162,6 +204,8 @@ export function SideNavCollapseButton({
       }
       variant="ghost"
       size={size}
+      aria-expanded={!isCollapsed}
+      aria-controls={railId}
       {...props}
       onClick={composeEventHandlers(onClickProp, toggle)}
       icon={
@@ -190,10 +234,28 @@ export function SideNavCollapseButton({
 
 SideNavCollapseButton.displayName = 'SideNavCollapseButton';
 
+/** What the SideNav behind the deprecated `handleRef` last committed. */
+function useSideNavHandleSnapshot(
+  handleRef:
+    React.RefObject<SideNavImperativeCollapseHandle | null> | undefined,
+): SideNavHandleSnapshot | null {
+  const [snapshot, setSnapshot] = useState<SideNavHandleSnapshot | null>(null);
+  // Syncs with the `handleRef` channel that SideNav publishes on. It runs in
+  // the layout phase, so a toggle shows before the next paint.
+  useLayoutEffect(() => {
+    if (handleRef == null) {
+      return undefined;
+    }
+    return subscribeSideNavHandle(handleRef, setSnapshot);
+  }, [handleRef]);
+  return snapshot;
+}
+
 function useSideNavCollapseState(
   collapsible: SideNavControlledCollapsible | undefined,
   handleRef:
     React.RefObject<SideNavImperativeCollapseHandle | null> | undefined,
+  handleSnapshot: SideNavHandleSnapshot | null,
 ): SideNavCollapseState {
   const contextCollapseState = useSideNavCollapse();
 
@@ -203,9 +265,10 @@ function useSideNavCollapseState(
     [isCollapsed, onCollapsedChange],
   );
 
+  const handleState = handleSnapshot?.state ?? null;
   const toggleHandle = useCallback(() => {
-    handleRef?.current?.getCollapseState()?.toggle();
-  }, [handleRef]);
+    handleState?.toggle();
+  }, [handleState]);
 
   if (collapsible != null) {
     return {
@@ -219,11 +282,9 @@ function useSideNavCollapseState(
     return contextCollapseState;
   }
 
-  const externalCollapseState = handleRef.current?.getCollapseState() ?? null;
-
   return {
-    isCollapsed: externalCollapseState?.isCollapsed ?? false,
+    isCollapsed: handleState?.isCollapsed ?? false,
     toggle: toggleHandle,
-    isCollapsible: externalCollapseState?.isCollapsible ?? true,
+    isCollapsible: handleState?.isCollapsible ?? true,
   };
 }

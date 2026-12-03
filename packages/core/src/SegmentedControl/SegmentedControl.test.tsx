@@ -12,15 +12,27 @@
  * SYNC: When SegmentedControl components change, update tests to match new behavior
  */
 
-import {describe, it, expect, vi, beforeEach} from 'vitest';
-import {render, screen, fireEvent, waitFor} from '@testing-library/react';
+import {StrictMode, useState} from 'react';
+import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {hasPressedArm} from '../__tests__/pressState';
+import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import {SegmentedControl} from './SegmentedControl';
 import {SegmentedControlItem} from './SegmentedControlItem';
+import {SizeProvider} from '../SizeContext/SizeContext';
 import {
   getAllInjectedCss,
   getForcedColorsRules,
 } from '../__tests__/forcedColors';
+import {getTooltip, tooltipTextOnHover} from '../__tests__/tooltipDescription';
 
 // Mock showPopover/hidePopover (not implemented in jsdom) so the tooltip layer
 // reflects its open state via a `popover-open` attribute the tests can assert.
@@ -50,6 +62,22 @@ beforeEach(() => {
 });
 
 describe('SegmentedControl', () => {
+  it('gives a Latin label its own direction, so a cut label keeps its start, and gives a right-to-left label its own right-to-left direction', () => {
+    render(
+      <div dir="rtl">
+        <SegmentedControl value="month" onChange={() => {}} label="Range">
+          <SegmentedControlItem value="month" label="Monthly" />
+          <SegmentedControlItem value="week" label="שבועי" />
+          <SegmentedControlItem value="new" label="iPhone جديد" />
+        </SegmentedControl>
+      </div>,
+    );
+    expect(screen.getByText('Monthly')).toHaveAttribute('dir', 'ltr');
+    expect(screen.getByText('שבועי')).toHaveAttribute('dir', 'rtl');
+    expect(screen.getByText('iPhone جديد')).not.toHaveAttribute('dir');
+    expect(screen.getByRole('radio', {name: 'Monthly'})).toBeTruthy();
+  });
+
   it('calls onChange when an item is clicked', async () => {
     const user = userEvent.setup();
     const handleChange = vi.fn();
@@ -63,6 +91,32 @@ describe('SegmentedControl', () => {
 
     await user.click(screen.getByRole('radio', {name: 'List'}));
     expect(handleChange).toHaveBeenCalledWith('list');
+  });
+
+  it('keeps a clicked later segment selected where nothing has layout, as in a unit test', async () => {
+    const user = userEvent.setup();
+    function View() {
+      const [value, setValue] = useState('list');
+      return (
+        <SegmentedControl value={value} onChange={setValue} label="View mode">
+          <SegmentedControlItem value="grid" label="Grid" />
+          <SegmentedControlItem value="list" label="List" />
+          <SegmentedControlItem value="board" label="Board" />
+        </SegmentedControl>
+      );
+    }
+    render(<View />);
+    await user.click(screen.getByRole('radio', {name: 'Board'}));
+    expect(screen.getByRole('radio', {name: 'Board'})).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    // Past the wait for the browser's own click.
+    await act(async () => new Promise(resolve => setTimeout(resolve, 400)));
+    expect(screen.getByRole('radio', {name: 'Board'})).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
   });
 
   it('does not call onChange when clicking the already-selected item', async () => {
@@ -167,6 +221,36 @@ describe('SegmentedControl', () => {
     expect(screen.queryByText('Grid view')).not.toBeInTheDocument();
   });
 
+  it('keeps hug layout content-sized inside a stretching flex parent', () => {
+    render(
+      <div style={{display: 'flex', flexDirection: 'column'}}>
+        <SegmentedControl value="grid" onChange={() => {}} label="View mode">
+          <SegmentedControlItem value="grid" label="Grid" />
+          <SegmentedControlItem value="list" label="List" />
+        </SegmentedControl>
+      </div>,
+    );
+
+    expect(getComputedStyle(screen.getByRole('radiogroup')).width).toBe(
+      'fit-content',
+    );
+  });
+
+  it('fill layout overrides the intrinsic control width', () => {
+    render(
+      <SegmentedControl
+        value="grid"
+        onChange={() => {}}
+        label="View mode"
+        layout="fill">
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>,
+    );
+
+    expect(getComputedStyle(screen.getByRole('radiogroup')).width).toBe('100%');
+  });
+
   it('fill items can shrink and truncate long labels', () => {
     render(
       <SegmentedControl
@@ -198,6 +282,122 @@ describe('SegmentedControl', () => {
     expect(labelStyle.textOverflow).toBe('ellipsis');
   });
 
+  it('caps the hug layout at its container and lets segments truncate', () => {
+    render(
+      <SegmentedControl value="grid" onChange={() => {}} label="View mode">
+        <SegmentedControlItem
+          value="grid"
+          label="A very long segment label that should truncate"
+        />
+        <SegmentedControlItem value="list" label="List" />
+        <SegmentedControlItem
+          value="icon"
+          label="Icon"
+          icon={<span>*</span>}
+          isLabelHidden
+        />
+      </SegmentedControl>,
+    );
+
+    const group = getComputedStyle(screen.getByRole('radiogroup'));
+    expect(group.width).toBe('fit-content');
+    expect(group.maxWidth).toBe('100%');
+    expect(group.minWidth).toBe('0');
+
+    const segment = screen.getByRole('radio', {name: /very long/});
+    expect(getComputedStyle(segment).minWidth).toBe('0');
+    expect(getComputedStyle(segment).flexShrink).not.toBe('0');
+
+    // Icon-only segments have nothing to truncate and keep their size.
+    const iconOnly = screen.getByRole('radio', {name: 'Icon'});
+    expect(getComputedStyle(iconOnly).flexShrink).toBe('0');
+  });
+
+  it('keeps the content-sized hug layout from #6643 while adding the cap', () => {
+    // #6643 stops a stretching column from widening hug; the cap must not
+    // undo that. Both declarations coexist: fit-content sizes it, the cap
+    // only applies when the container is narrower than the content.
+    render(
+      <div style={{display: 'flex', flexDirection: 'column'}}>
+        <SegmentedControl value="grid" onChange={() => {}} label="View mode">
+          <SegmentedControlItem value="grid" label="Grid" />
+          <SegmentedControlItem value="list" label="List" />
+        </SegmentedControl>
+      </div>,
+    );
+    const group = getComputedStyle(screen.getByRole('radiogroup'));
+    expect(group.width).toBe('fit-content');
+    expect(group.maxWidth).toBe('100%');
+    expect(group.display).toBe('inline-flex');
+  });
+
+  it('lets a fill control yield to a narrow row too', () => {
+    render(
+      <SegmentedControl
+        value="grid"
+        onChange={() => {}}
+        label="View mode"
+        layout="fill">
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>,
+    );
+    const group = getComputedStyle(screen.getByRole('radiogroup'));
+    expect(group.width).toBe('100%');
+    expect(group.minWidth).toBe('0');
+    expect(group.maxWidth).toBe('100%');
+  });
+
+  it('truncates the label of an icon-and-label segment but keeps its icon', () => {
+    render(
+      <SegmentedControl value="grid" onChange={() => {}} label="View mode">
+        <SegmentedControlItem
+          value="grid"
+          label="Grid with thumbnails and captions"
+          icon={<span data-testid="grid-icon">#</span>}
+        />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>,
+    );
+    const segment = screen.getByRole('radio', {name: /Grid with/});
+    expect(getComputedStyle(segment).minWidth).toBe('0');
+    // Icon + label is not icon-only: the segment itself still shrinks.
+    expect(getComputedStyle(segment).flexShrink).not.toBe('0');
+    const iconWrapper = screen.getByTestId('grid-icon').parentElement!;
+    expect(getComputedStyle(iconWrapper).flexShrink).toBe('0');
+    const label = screen.getByText('Grid with thumbnails and captions');
+    expect(getComputedStyle(label).textOverflow).toBe('ellipsis');
+  });
+
+  it('does not cap a control whose segments are all icon-only', () => {
+    // Nothing in it can shrink, so a cap would only leave the last segments
+    // hanging outside the control's track in a too-narrow container.
+    render(
+      <SegmentedControl value="list" onChange={() => {}} label="View mode">
+        <SegmentedControlItem
+          value="list"
+          label="List"
+          icon={<span>=</span>}
+          isLabelHidden
+        />
+        <SegmentedControlItem
+          value="board"
+          label="Board"
+          icon={<span>#</span>}
+          isLabelHidden
+        />
+      </SegmentedControl>,
+    );
+    const group = getComputedStyle(screen.getByRole('radiogroup'));
+    expect(group.width).toBe('fit-content');
+    expect(group.maxWidth).toBe('none');
+    // No min-size reset either, so a flex row cannot squeeze it.
+    expect(group.minWidth).toBe('auto');
+    for (const radio of screen.getAllByRole('radio')) {
+      expect(getComputedStyle(radio).flexShrink).toBe('0');
+    }
+  });
+
   it('promotes the first enabled item when the value matches no item and the first is disabled', () => {
     render(
       <SegmentedControl
@@ -215,6 +415,104 @@ describe('SegmentedControl', () => {
       'tabIndex',
       '0',
     );
+  });
+});
+
+describe('SegmentedControl Tab stop (spec:AST-085 FR1)', () => {
+  function tabStops() {
+    return screen
+      .getAllByRole('radio')
+      .filter(radio => radio.tabIndex === 0)
+      .map(radio => radio.textContent);
+  }
+
+  it('keeps one Tab stop on the selected segment of a control disabled without a reason', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <>
+        <button type="button">Before</button>
+        <SegmentedControl
+          label="View"
+          value="list"
+          onChange={onChange}
+          isDisabled>
+          <SegmentedControlItem value="grid" label="Grid" />
+          <SegmentedControlItem value="list" label="List" />
+        </SegmentedControl>
+      </>,
+    );
+    expect(tabStops()).toEqual(['List']);
+    screen.getByRole('button', {name: 'Before'}).focus();
+    await user.tab();
+    const list = screen.getByRole('radio', {name: 'List'});
+    expect(list).toHaveFocus();
+    expect(list).toHaveAttribute('aria-disabled', 'true');
+    await user.keyboard('{ArrowLeft}');
+    await user.click(screen.getByRole('radio', {name: 'Grid'}));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('keeps the Tab stop on a selected segment that is disabled in an enabled control', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <>
+        <button type="button">Before</button>
+        <SegmentedControl label="View" value="list" onChange={onChange}>
+          <SegmentedControlItem value="grid" label="Grid" />
+          <SegmentedControlItem value="list" label="List" isDisabled />
+          <SegmentedControlItem value="table" label="Table" />
+        </SegmentedControl>
+      </>,
+    );
+    expect(tabStops()).toEqual(['List']);
+    screen.getByRole('button', {name: 'Before'}).focus();
+    await user.tab();
+    expect(screen.getByRole('radio', {name: 'List'})).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+    // Arrows move from it to the enabled segment beside it and select it.
+    await user.keyboard('{ArrowRight}');
+    expect(onChange).toHaveBeenCalledWith('table');
+    expect(screen.getByRole('radio', {name: 'Table'})).toHaveFocus();
+    expect(tabStops()).toHaveLength(1);
+  });
+
+  it('moves left from a disabled selected segment to the enabled segment beside it', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <SegmentedControl label="View" value="list" onChange={onChange}>
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" isDisabled />
+        <SegmentedControlItem value="table" label="Table" />
+      </SegmentedControl>,
+    );
+    screen.getByRole('radio', {name: 'List'}).focus();
+    await user.keyboard('{ArrowLeft}');
+    expect(onChange).toHaveBeenCalledWith('grid');
+    expect(screen.getByRole('radio', {name: 'Grid'})).toHaveFocus();
+  });
+
+  it('moves a fallen-back Tab stop to the segment selected later', () => {
+    const props = {label: 'View', onChange: () => {}};
+    const items = [
+      <SegmentedControlItem key="grid" value="grid" label="Grid" />,
+      <SegmentedControlItem key="list" value="list" label="List" />,
+      <SegmentedControlItem key="table" value="table" label="Table" />,
+    ];
+    const {rerender} = render(
+      <SegmentedControl {...props} value="archived">
+        {items}
+      </SegmentedControl>,
+    );
+    expect(tabStops()).toEqual(['Grid']);
+    rerender(
+      <SegmentedControl {...props} value="table">
+        {items}
+      </SegmentedControl>,
+    );
+    expect(tabStops()).toEqual(['Table']);
   });
 });
 
@@ -400,6 +698,182 @@ describe('SegmentedControl disabled state', () => {
     expect(handleChange).not.toHaveBeenCalled();
   });
 
+  it('never calls onChange while disabled, whatever the input', async () => {
+    const user = userEvent.setup({pointerEventsCheck: 0});
+    const handleChange = vi.fn();
+    render(
+      <SegmentedControl
+        value="grid"
+        onChange={handleChange}
+        label="View mode"
+        isDisabled>
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" />
+        <SegmentedControlItem value="board" label="Board" />
+      </SegmentedControl>,
+    );
+    const grid = screen.getByRole('radio', {name: 'Grid'});
+    const list = screen.getByRole('radio', {name: 'List'});
+    const board = screen.getByRole('radio', {name: 'Board'});
+
+    // Keyboard: Tab in, then every navigation key.
+    await user.tab();
+    expect(grid).toHaveFocus();
+    await user.keyboard('{ArrowRight}{ArrowLeft}{End}{Home}{ArrowDown}');
+    // Mouse and touch taps on other segments.
+    await user.click(list);
+    fireEvent.pointerDown(board, {pointerType: 'touch'});
+    fireEvent.pointerUp(board, {pointerType: 'touch'});
+    fireEvent.click(board);
+
+    expect(handleChange).not.toHaveBeenCalled();
+    expect(grid).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('runs only a caller onFocus and onBlur on the radiogroup while disabled (spec:AST-085 FR2)', () => {
+    const handlers = {
+      onClick: vi.fn(),
+      onKeyDown: vi.fn(),
+      onKeyUp: vi.fn(),
+      onPaste: vi.fn(),
+      onPointerDown: vi.fn(),
+      onFocus: vi.fn(),
+      onBlur: vi.fn(),
+    };
+    render(
+      <SegmentedControl
+        value="grid"
+        onChange={() => {}}
+        label="View mode"
+        isDisabled
+        {...handlers}>
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>,
+    );
+    const grid = screen.getByRole('radio', {name: 'Grid'});
+    fireEvent.focus(grid);
+    fireEvent.pointerDown(grid);
+    fireEvent.click(grid);
+    fireEvent.keyDown(grid, {key: 'a'});
+    fireEvent.keyUp(grid, {key: 'a'});
+    fireEvent.paste(grid);
+    fireEvent.blur(grid);
+    expect(handlers.onClick).not.toHaveBeenCalled();
+    expect(handlers.onKeyDown).not.toHaveBeenCalled();
+    expect(handlers.onKeyUp).not.toHaveBeenCalled();
+    expect(handlers.onPaste).not.toHaveBeenCalled();
+    expect(handlers.onPointerDown).not.toHaveBeenCalled();
+    expect(handlers.onFocus).toHaveBeenCalledOnce();
+    expect(handlers.onBlur).toHaveBeenCalledOnce();
+  });
+
+  it('runs only a caller onFocus and onBlur on a segment of a disabled control (spec:AST-085 FR2)', () => {
+    const handlers = {
+      onClick: vi.fn(),
+      onKeyDown: vi.fn(),
+      onKeyUp: vi.fn(),
+      onPaste: vi.fn(),
+      onPointerDown: vi.fn(),
+      onFocus: vi.fn(),
+      onBlur: vi.fn(),
+    };
+    render(
+      <SegmentedControl
+        value="grid"
+        onChange={() => {}}
+        label="View mode"
+        isDisabled>
+        <SegmentedControlItem value="grid" label="Grid" {...handlers} />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>,
+    );
+    const grid = screen.getByRole('radio', {name: 'Grid'});
+    fireEvent.focus(grid);
+    fireEvent.pointerDown(grid);
+    fireEvent.click(grid);
+    fireEvent.keyDown(grid, {key: 'a'});
+    fireEvent.keyUp(grid, {key: 'a'});
+    fireEvent.paste(grid);
+    fireEvent.blur(grid);
+    expect(handlers.onClick).not.toHaveBeenCalled();
+    expect(handlers.onKeyDown).not.toHaveBeenCalled();
+    expect(handlers.onKeyUp).not.toHaveBeenCalled();
+    expect(handlers.onPaste).not.toHaveBeenCalled();
+    expect(handlers.onPointerDown).not.toHaveBeenCalled();
+    expect(handlers.onFocus).toHaveBeenCalledOnce();
+    expect(handlers.onBlur).toHaveBeenCalledOnce();
+  });
+
+  it('runs a caller onKeyDown, onPaste and onPointerDown on a segment of an enabled control', () => {
+    const handlers = {
+      onKeyDown: vi.fn(),
+      onPaste: vi.fn(),
+      onPointerDown: vi.fn(),
+    };
+    render(
+      <SegmentedControl value="grid" onChange={() => {}} label="View mode">
+        <SegmentedControlItem value="grid" label="Grid" {...handlers} />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>,
+    );
+    const grid = screen.getByRole('radio', {name: 'Grid'});
+    fireEvent.pointerDown(grid);
+    fireEvent.keyDown(grid, {key: 'a'});
+    fireEvent.paste(grid);
+    expect(handlers.onKeyDown).toHaveBeenCalledOnce();
+    expect(handlers.onPaste).toHaveBeenCalledOnce();
+    expect(handlers.onPointerDown).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a caller className and style on a segment', () => {
+    render(
+      <SegmentedControl value="grid" onChange={() => {}} label="View mode">
+        <SegmentedControlItem
+          value="grid"
+          label="Grid"
+          className="caller-segment"
+          style={{marginInlineStart: 3}}
+        />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>,
+    );
+    const grid = screen.getByRole('radio', {name: 'Grid'});
+    expect(grid).toHaveClass('caller-segment');
+    expect(grid.style.marginInlineStart).toBe('3px');
+  });
+
+  it('runs every caller handler on the radiogroup while enabled', () => {
+    const handlers = {
+      onClick: vi.fn(),
+      onKeyDown: vi.fn(),
+      onKeyUp: vi.fn(),
+      onPaste: vi.fn(),
+      onPointerDown: vi.fn(),
+    };
+    render(
+      <SegmentedControl
+        value="grid"
+        onChange={() => {}}
+        label="View mode"
+        {...handlers}>
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>,
+    );
+    const grid = screen.getByRole('radio', {name: 'Grid'});
+    fireEvent.pointerDown(grid);
+    fireEvent.click(grid);
+    fireEvent.keyDown(grid, {key: 'a'});
+    fireEvent.keyUp(grid, {key: 'a'});
+    fireEvent.paste(grid);
+    expect(handlers.onClick).toHaveBeenCalledOnce();
+    expect(handlers.onKeyDown).toHaveBeenCalledOnce();
+    expect(handlers.onKeyUp).toHaveBeenCalledOnce();
+    expect(handlers.onPaste).toHaveBeenCalledOnce();
+    expect(handlers.onPointerDown).toHaveBeenCalledOnce();
+  });
+
   it('disables individual items', async () => {
     const user = userEvent.setup();
     const handleChange = vi.fn();
@@ -413,6 +887,90 @@ describe('SegmentedControl disabled state', () => {
 
     await user.click(screen.getByRole('radio', {name: 'List'}));
     expect(handleChange).not.toHaveBeenCalled();
+  });
+
+  it("does not run a caller's onClick on a disabled segment", async () => {
+    const user = userEvent.setup({pointerEventsCheck: 0});
+    const handleClick = vi.fn();
+    const handleChange = vi.fn();
+
+    render(
+      <SegmentedControl value="grid" onChange={handleChange} label="View mode">
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem
+          value="list"
+          label="List"
+          isDisabled
+          onClick={handleClick}
+        />
+      </SegmentedControl>,
+    );
+
+    await user.click(screen.getByRole('radio', {name: 'List'}));
+    expect(handleClick).not.toHaveBeenCalled();
+    expect(handleChange).not.toHaveBeenCalled();
+  });
+
+  it("does not run a caller's onClick when the whole group is disabled", async () => {
+    const user = userEvent.setup({pointerEventsCheck: 0});
+    const handleClick = vi.fn();
+
+    render(
+      <SegmentedControl
+        value="grid"
+        onChange={() => {}}
+        label="View mode"
+        isDisabled>
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" onClick={handleClick} />
+      </SegmentedControl>,
+    );
+
+    await user.click(screen.getByRole('radio', {name: 'List'}));
+    expect(handleClick).not.toHaveBeenCalled();
+  });
+
+  it("does not run a caller's onClick on a focusable disabled segment", async () => {
+    // A group disabled with a reason keeps its selected segment in the tab
+    // order, so Enter and Space can reach it and synthesize a click.
+    const user = userEvent.setup({pointerEventsCheck: 0});
+    const handleClick = vi.fn();
+
+    render(
+      <SegmentedControl
+        value="grid"
+        onChange={() => {}}
+        label="View mode"
+        isDisabled
+        disabledMessage="Choose a project to switch views">
+        <SegmentedControlItem value="grid" label="Grid" onClick={handleClick} />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>,
+    );
+
+    const selected = screen.getByRole('radio', {name: 'Grid'});
+    selected.focus();
+    expect(selected).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    expect(handleClick).not.toHaveBeenCalled();
+  });
+
+  it("still runs a caller's onClick on an enabled segment", async () => {
+    const user = userEvent.setup({pointerEventsCheck: 0});
+    const handleClick = vi.fn();
+    const handleChange = vi.fn();
+
+    render(
+      <SegmentedControl value="grid" onChange={handleChange} label="View mode">
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" onClick={handleClick} />
+      </SegmentedControl>,
+    );
+
+    await user.click(screen.getByRole('radio', {name: 'List'}));
+    expect(handleClick).toHaveBeenCalledTimes(1);
+    expect(handleChange).toHaveBeenCalledWith('list');
   });
 
   it('skips disabled items during keyboard navigation', async () => {
@@ -438,6 +996,11 @@ describe('SegmentedControl disabled state', () => {
   describe('disabledMessage', () => {
     const h = {hidden: true} as const;
 
+    // The input modality is document-global; each case starts without one.
+    beforeEach(() => {
+      __resetInteractionModalityForTest();
+    });
+
     function renderControl(props?: {onChange?: (v: string) => void}) {
       return render(
         <SegmentedControl
@@ -454,21 +1017,24 @@ describe('SegmentedControl disabled state', () => {
 
     it('shows the reason tooltip on hover when the control is disabled with a reason', async () => {
       renderControl();
-      const tooltip = screen.getByRole('tooltip', h);
-      expect(tooltip).toHaveTextContent('Choose a project to switch views');
+      const tooltip = () => getTooltip();
+      expect(tooltip()).toHaveTextContent('Choose a project to switch views');
       const group = screen.getByRole('radiogroup');
       fireEvent.mouseEnter(group);
-      await waitFor(() => expect(tooltip).toHaveAttribute('popover-open'));
+      fireEvent.pointerMove(group);
+      await waitFor(() => expect(tooltip()).toHaveAttribute('popover-open'));
       fireEvent.mouseLeave(group);
-      await waitFor(() => expect(tooltip).not.toHaveAttribute('popover-open'));
+      await waitFor(() =>
+        expect(tooltip()).not.toHaveAttribute('popover-open'),
+      );
     });
 
     it('shows the reason tooltip on keyboard focus', async () => {
       const user = userEvent.setup();
       renderControl();
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = () => getTooltip();
       await user.tab();
-      await waitFor(() => expect(tooltip).toHaveAttribute('popover-open'));
+      await waitFor(() => expect(tooltip()).toHaveAttribute('popover-open'));
     });
 
     it('does not render a tooltip when not disabled', () => {
@@ -502,6 +1068,127 @@ describe('SegmentedControl disabled state', () => {
       renderControl({onChange});
       const list = screen.getByRole('radio', {name: 'List', hidden: true});
       fireEvent.click(list);
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    // spec:AST-085 FR5: the reason describes the segment that has focus.
+    it('describes the focused segment with the reason', async () => {
+      const user = userEvent.setup();
+      renderControl();
+      await user.tab();
+      const grid = screen.getByRole('radio', {name: 'Grid'});
+      expect(grid).toHaveFocus();
+      expect(grid).toHaveAccessibleDescription(
+        'Choose a project to switch views',
+      );
+      expect(
+        screen.getByRole('radio', {name: 'List'}),
+      ).toHaveAccessibleDescription('Choose a project to switch views');
+    });
+
+    it('keeps a caller description ahead of the reason', () => {
+      render(
+        <>
+          <span id="grid-hint">Shows thumbnails</span>
+          <SegmentedControl
+            value="grid"
+            onChange={() => {}}
+            label="View mode"
+            isDisabled
+            disabledMessage="Choose a project to switch views">
+            <SegmentedControlItem
+              value="grid"
+              label="Grid"
+              aria-describedby="grid-hint"
+            />
+          </SegmentedControl>
+        </>,
+      );
+      expect(
+        screen.getByRole('radio', {name: 'Grid'}),
+      ).toHaveAccessibleDescription(
+        'Shows thumbnails Choose a project to switch views',
+      );
+    });
+
+    it('adds no reason to the segments of a control that is not disabled', () => {
+      render(
+        <SegmentedControl
+          value="grid"
+          onChange={() => {}}
+          label="View mode"
+          disabledMessage="Choose a project to switch views">
+          <SegmentedControlItem value="grid" label="Grid" />
+        </SegmentedControl>,
+      );
+      expect(screen.getByRole('radio', {name: 'Grid'})).not.toHaveAttribute(
+        'aria-describedby',
+      );
+    });
+
+    // FR7: the control keeps one Tab stop while disabled with a reason, even
+    // when no enabled segment is selected.
+    it.each([
+      ['the value matches no segment', 'none', undefined, 'Grid'],
+      ['the selected segment is itself disabled', 'grid', 'grid', 'Grid'],
+      [
+        'the value matches no segment and the first is itself disabled',
+        'none',
+        'grid',
+        'List',
+      ],
+    ] as const)(
+      'keeps one Tab stop when %s',
+      async (_case, value, disabledSegment, expectedStop) => {
+        const user = userEvent.setup();
+        render(
+          <>
+            <button type="button">Before</button>
+            <SegmentedControl
+              value={value}
+              onChange={() => {}}
+              label="View mode"
+              isDisabled
+              disabledMessage="Choose a project to switch views">
+              <SegmentedControlItem
+                value="grid"
+                label="Grid"
+                isDisabled={disabledSegment === 'grid'}
+              />
+              <SegmentedControlItem value="list" label="List" />
+            </SegmentedControl>
+            <button type="button">After</button>
+          </>,
+        );
+        const stops = screen
+          .getAllByRole('radio')
+          .filter(radio => radio.tabIndex === 0);
+        expect(stops.map(radio => radio.textContent)).toEqual([expectedStop]);
+        await user.tab();
+        expect(screen.getByRole('button', {name: 'Before'})).toHaveFocus();
+        await user.tab();
+        const stop = screen.getByRole('radio', {name: expectedStop});
+        expect(stop).toHaveFocus();
+        expect(stop).toHaveAccessibleDescription(
+          'Choose a project to switch views',
+        );
+        await user.tab();
+        expect(screen.getByRole('button', {name: 'After'})).toHaveFocus();
+      },
+    );
+
+    it('opens the reason on a tap and selects nothing', async () => {
+      const onChange = vi.fn();
+      renderControl({onChange});
+      const tooltip = () => getTooltip();
+      const list = screen.getByRole('radio', {name: 'List'});
+      // A tap, in the order a browser dispatches it.
+      fireEvent.pointerEnter(list, {pointerType: 'touch'});
+      fireEvent.pointerDown(list, {pointerType: 'touch'});
+      fireEvent.pointerUp(list, {pointerType: 'touch'});
+      fireEvent.mouseEnter(list);
+      fireEvent.click(list);
+      await waitFor(() => expect(tooltip()).toHaveAttribute('popover-open'));
       expect(onChange).not.toHaveBeenCalled();
     });
   });
@@ -567,6 +1254,130 @@ describe('SegmentedControl data-testid forwarding', () => {
       'role',
       'radiogroup',
     );
+  });
+});
+
+describe('SegmentedControl resource budget (PR1)', () => {
+  type Registration = [EventTarget, string, EventListenerOrEventListenerObject];
+
+  /** The listeners currently attached to window and document. */
+  function trackGlobalListeners(): {
+    current: () => number;
+    restore: () => void;
+  } {
+    const live: Registration[] = [];
+    const spies = [window, document].flatMap(target => {
+      const add = target.addEventListener.bind(target);
+      const remove = target.removeEventListener.bind(target);
+      return [
+        vi
+          .spyOn(target, 'addEventListener')
+          .mockImplementation((type, listener, options) => {
+            if (listener != null) {
+              live.push([target, type, listener]);
+            }
+            add(type, listener, options);
+          }),
+        vi
+          .spyOn(target, 'removeEventListener')
+          .mockImplementation((type, listener, options) => {
+            const index = live.findIndex(
+              ([t, ty, l]) => t === target && ty === type && l === listener,
+            );
+            if (index !== -1) {
+              live.splice(index, 1);
+            }
+            remove(type, listener, options);
+          }),
+      ];
+    });
+    return {
+      current: () => live.length,
+      restore: () => spies.forEach(spy => spy.mockRestore()),
+    };
+  }
+
+  function Controls({
+    count,
+    disabledMessage,
+  }: {
+    count: number;
+    disabledMessage?: string;
+  }) {
+    return (
+      <>
+        {Array.from({length: count}, (_, index) => (
+          <SegmentedControl
+            key={index}
+            value="grid"
+            onChange={() => {}}
+            label={`View mode ${index}`}
+            isDisabled={disabledMessage != null}
+            disabledMessage={disabledMessage}>
+            <SegmentedControlItem value="grid" label="Grid" />
+            <SegmentedControlItem value="list" label="List" />
+          </SegmentedControl>
+        ))}
+      </>
+    );
+  }
+
+  it('adds no window or document listener per control', () => {
+    const listeners = trackGlobalListeners();
+    try {
+      const {rerender} = render(<Controls count={1} />);
+      const withOne = listeners.current();
+      rerender(<Controls count={6} />);
+      expect(listeners.current()).toBe(withOne);
+    } finally {
+      listeners.restore();
+    }
+  });
+
+  it('adds no window or document listener per control disabled with a reason', async () => {
+    const reason = 'Choose a project to switch views';
+    const listeners = trackGlobalListeners();
+    try {
+      const {rerender} = render(
+        <Controls count={1} disabledMessage={reason} />,
+      );
+      const withOne = listeners.current();
+      rerender(<Controls count={6} disabledMessage={reason} />);
+      expect(listeners.current()).toBe(withOne);
+      // The first reason tooltip to mount may install the page's shared
+      // listeners; the ones after it add none.
+      const [first, ...rest] = screen.getAllByRole('radiogroup');
+      expect(await tooltipTextOnHover(first)).toBe(reason);
+      const shared = listeners.current();
+      for (const group of rest) {
+        expect(await tooltipTextOnHover(group)).toBe(reason);
+      }
+      expect(listeners.current()).toBe(shared);
+    } finally {
+      listeners.restore();
+    }
+  });
+
+  it('leaves no window or document listener behind after a press', () => {
+    const listeners = trackGlobalListeners();
+    try {
+      render(<Controls count={3} />);
+      const press = (segment: HTMLElement) => {
+        fireEvent.pointerDown(segment, {pointerType: 'mouse', button: 0});
+        fireEvent.pointerUp(segment, {pointerType: 'mouse', button: 0});
+        fireEvent.click(segment);
+      };
+      const segments = screen.getAllByRole('radio', {name: 'List'});
+      // The first press installs the page's shared listeners, once.
+      press(segments[0]);
+      const shared = listeners.current();
+      for (const segment of [...segments, segments[0]]) {
+        press(segment);
+      }
+      expect(listeners.current()).toBe(shared);
+    } finally {
+      listeners.restore();
+    }
   });
 });
 
@@ -670,5 +1481,475 @@ describe('forced colors (WCAG 1.4.11)', () => {
     // HighlightText text on a white surface. forced-color-adjust: none makes
     // both render as authored.
     expect(getAllInjectedCss()).toContain('forced-color-adjust: none;');
+  });
+});
+
+describe('pressed state', () => {
+  it('paints the pressed overlay on a segment while it is pressed', () => {
+    render(
+      <SegmentedControl value="grid" onChange={() => {}} label="View mode">
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>,
+    );
+    // The unselected segment is the one a press can change; it carries the
+    // system's hover and pressed overlay.
+    expect(hasPressedArm(screen.getByRole('radio', {name: 'List'}))).toBe(true);
+    // The selected segment keeps its raised surface as it is.
+    expect(hasPressedArm(screen.getByRole('radio', {name: 'Grid'}))).toBe(
+      false,
+    );
+  });
+
+  it('does not press a disabled segment', () => {
+    render(
+      <SegmentedControl value="grid" onChange={() => {}} label="View mode">
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" isDisabled />
+      </SegmentedControl>,
+    );
+    expect(hasPressedArm(screen.getByRole('radio', {name: 'List'}))).toBe(
+      false,
+    );
+  });
+});
+
+describe('selection motion', () => {
+  /** A finger is the primary pointer: a touch device. */
+  function mockCoarsePointer() {
+    return vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: query === '(pointer: coarse)',
+          media: query,
+          onchange: null,
+          addListener: () => {},
+          removeListener: () => {},
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          dispatchEvent: () => false,
+        }) as MediaQueryList,
+    );
+  }
+
+  function renderControl(onChange = vi.fn()) {
+    return render(
+      <SegmentedControl value="grid" onChange={onChange} label="View mode">
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" />
+        <SegmentedControlItem
+          value="icon"
+          label="Icon"
+          icon={<span>*</span>}
+          isLabelHidden
+        />
+      </SegmentedControl>,
+    );
+  }
+
+  it('keeps the pointer presentation as it was: no lens, the theme’s transitions', () => {
+    renderControl();
+    expect(
+      screen
+        .getByRole('radiogroup')
+        .style.getPropertyValue('--_segmented-lens-visibility'),
+    ).toBe('');
+    expect(
+      getComputedStyle(screen.getByRole('radio', {name: 'List'}))
+        .transitionProperty,
+    ).toContain('background-color');
+  });
+
+  it('one touch model: a finger on any engine (no iOS check) gets the touch presentation, and a tap still selects', async () => {
+    const spy = mockCoarsePointer();
+    try {
+      const onChange = vi.fn();
+      renderControl(onChange);
+      // The lens is the radiogroup's own pseudo-elements, so the touch
+      // presentation shows as its styles: no CSS transition on the segments.
+      expect(
+        getComputedStyle(screen.getByRole('radio', {name: 'List'}))
+          .transitionProperty,
+      ).toBe('none');
+      await userEvent.setup().click(screen.getByRole('radio', {name: 'List'}));
+      expect(onChange).toHaveBeenCalledWith('list');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('touch presentation: as many elements as under a mouse; selection unchanged', async () => {
+    // A fine pointer for the first render.
+    expect(window.matchMedia('(pointer: coarse)').matches).toBe(false);
+    const mouse = renderControl().container.querySelectorAll('*').length;
+    cleanup();
+    const spy = mockCoarsePointer();
+    try {
+      const onChange = vi.fn();
+      const {container} = renderControl(onChange);
+      expect(container.querySelectorAll('*').length).toBe(mouse);
+      await userEvent.setup().click(screen.getByRole('radio', {name: 'List'}));
+      expect(onChange).toHaveBeenCalledWith('list');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('touch presentation: the segments a press can change keep the shared press paint, and nothing dims (the record owner’s decision)', () => {
+    const spy = mockCoarsePointer();
+    try {
+      renderControl();
+      for (const name of ['List', 'Icon']) {
+        const segment = screen.getByRole('radio', {name});
+        expect(segment).toHaveAttribute('data-astryx-pressable');
+        expect(hasPressedArm(segment)).toBe(true);
+      }
+      // The selected segment never paints a press.
+      expect(screen.getByRole('radio', {name: 'Grid'})).not.toHaveAttribute(
+        'data-astryx-pressable',
+      );
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('a mouse keeps the shared press paint on the segments a press can change', () => {
+    expect(window.matchMedia('(pointer: coarse)').matches).toBe(false);
+    renderControl();
+    for (const name of ['List', 'Icon']) {
+      expect(screen.getByRole('radio', {name})).toHaveAttribute(
+        'data-astryx-pressable',
+      );
+    }
+    // The selected segment never paints a press.
+    expect(screen.getByRole('radio', {name: 'Grid'})).not.toHaveAttribute(
+      'data-astryx-pressable',
+    );
+  });
+
+  it('touch presentation: a value change starts the slide, StrictMode included', () => {
+    const spy = mockCoarsePointer();
+    const boxes: Record<string, [number, number]> = {
+      grid: [2, 96],
+      list: [102, 96],
+    };
+    const rects = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        const [left, width] =
+          this.getAttribute('role') === 'radiogroup'
+            ? [0, 200]
+            : (boxes[this.dataset.value ?? ''] ?? [0, 0]);
+        return {
+          left,
+          top: 2,
+          width,
+          height: 28,
+          right: left + width,
+          bottom: 30,
+          x: left,
+          y: 2,
+          toJSON: () => ({}),
+        };
+      });
+    try {
+      const ui = (value: string) => (
+        <StrictMode>
+          <SegmentedControl value={value} onChange={() => {}} label="View">
+            <SegmentedControlItem value="grid" label="Grid" />
+            <SegmentedControlItem value="list" label="List" />
+          </SegmentedControl>
+        </StrictMode>
+      );
+      const {rerender} = render(ui('grid'));
+      rerender(ui('list'));
+      const group = screen.getByRole('radiogroup');
+      // After StrictMode's extra unmount and remount, the lens (the
+      // radiogroup's ::before) still takes the destination's box, painted
+      // from the selected surface.
+      expect(group.style.getPropertyValue('--_segmented-lens-visibility')).toBe(
+        'visible',
+      );
+      expect(group.style.getPropertyValue('--_segmented-lens-width')).toBe(
+        '96px',
+      );
+      // Laid out on the destination's box, where it lands centered.
+      expect(group.style.getPropertyValue('--_segmented-lens-left')).toBe(
+        '102px',
+      );
+    } finally {
+      rects.mockRestore();
+      spy.mockRestore();
+    }
+  });
+
+  it('starts no animation in the commit that mounts it; the first change holds the leaving surface', () => {
+    // jsdom has no Web Animations. This records each animation that starts.
+    const started: {element: HTMLElement; pseudoElement?: string | null}[] = [];
+    HTMLElement.prototype.animate = function (
+      this: HTMLElement,
+      _keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
+      options?: number | KeyframeAnimationOptions,
+    ) {
+      started.push({
+        element: this,
+        pseudoElement:
+          typeof options === 'object' ? options.pseudoElement : undefined,
+      });
+      return {
+        finished: new Promise<void>(() => {}),
+        cancel: () => {},
+        startTime: null,
+      } as unknown as Animation;
+    };
+    try {
+      const ui = (value: string) => (
+        <SegmentedControl value={value} onChange={() => {}} label="View">
+          <SegmentedControlItem value="grid" label="Grid" />
+          <SegmentedControlItem value="list" label="List" />
+        </SegmentedControl>
+      );
+      const {rerender} = render(ui('grid'));
+      // A new animation resolves style, which the mount commit must not do.
+      expect(started).toEqual([]);
+
+      rerender(ui('list'));
+      const group = screen.getByRole('radiogroup');
+      expect(
+        started.filter(
+          ({element, pseudoElement}) =>
+            element === group && pseudoElement === '::after',
+        ),
+      ).toHaveLength(1);
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+    }
+  });
+});
+
+describe("SegmentedControl keeps a caller's aria-describedby", () => {
+  it('describes the radiogroup by the caller ids', () => {
+    render(
+      <>
+        <span id="caller-help">Applies to every board</span>
+        <SegmentedControl
+          value="grid"
+          onChange={() => {}}
+          label="View mode"
+          aria-describedby="caller-help">
+          <SegmentedControlItem value="grid" label="Grid" />
+        </SegmentedControl>
+      </>,
+    );
+    expect(screen.getByRole('radiogroup')).toHaveAccessibleDescription(
+      'Applies to every board',
+    );
+  });
+
+  it('describes the disabled radiogroup by the caller ids and then the reason', () => {
+    render(
+      <>
+        <span id="caller-help">Applies to every board</span>
+        <SegmentedControl
+          value="grid"
+          onChange={() => {}}
+          label="View mode"
+          isDisabled
+          disabledMessage="Choose a project to switch views"
+          aria-describedby="caller-help">
+          <SegmentedControlItem value="grid" label="Grid" />
+        </SegmentedControl>
+      </>,
+    );
+    const ids = screen
+      .getByRole('radiogroup')
+      .getAttribute('aria-describedby')
+      ?.split(' ');
+    expect(ids).toHaveLength(2);
+    expect(ids?.[0]).toBe('caller-help');
+    expect(document.getElementById(ids?.[1] ?? '')).toHaveTextContent(
+      'Choose a project to switch views',
+    );
+  });
+});
+
+describe('SegmentedControl target, size and ref (FR1, FR6, FR8)', () => {
+  function Control(props: {size?: 'sm' | 'md' | 'lg'}) {
+    return (
+      <SegmentedControl
+        value="grid"
+        onChange={() => {}}
+        label="View mode"
+        {...props}>
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>
+    );
+  }
+
+  function sizes() {
+    return [
+      screen.getByRole('radiogroup').getAttribute('data-size'),
+      ...screen
+        .getAllByRole('radio')
+        .map(segment => segment.getAttribute('data-size')),
+    ];
+  }
+
+  it('puts the segmented-control target and data-size on the radiogroup', () => {
+    render(<Control />);
+    const group = screen.getByRole('radiogroup', {name: 'View mode'});
+    expect(group.className).toContain('astryx-segmented-control');
+    expect(group).toHaveAttribute('data-size', 'md');
+  });
+
+  it('resolves size from the prop, then the nearest provider, then md, and gives it to every segment', () => {
+    const {rerender} = render(<Control />);
+    expect(sizes()).toEqual(['md', 'md', 'md']);
+    rerender(
+      <SizeProvider value="lg">
+        <Control />
+      </SizeProvider>,
+    );
+    expect(sizes()).toEqual(['lg', 'lg', 'lg']);
+    rerender(
+      <SizeProvider value="lg">
+        <Control size="sm" />
+      </SizeProvider>,
+    );
+    expect(sizes()).toEqual(['sm', 'sm', 'sm']);
+  });
+
+  it('connects ref to the radiogroup', () => {
+    const ref = {current: null as HTMLDivElement | null};
+    render(
+      <SegmentedControl
+        ref={ref}
+        value="grid"
+        onChange={() => {}}
+        label="View mode">
+        <SegmentedControlItem value="grid" label="Grid" />
+      </SegmentedControl>,
+    );
+    expect(ref.current).toBe(screen.getByRole('radiogroup'));
+  });
+});
+
+describe('SegmentedControl focus handlers cannot cancel built-in focus behavior (FR4)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function treatFocusAsKeyboardFocus() {
+    const matches = HTMLElement.prototype.matches;
+    vi.spyOn(HTMLElement.prototype, 'matches').mockImplementation(function (
+      this: HTMLElement,
+      selector: string,
+    ) {
+      return selector === ':focus-visible'
+        ? true
+        : matches.call(this, selector);
+    });
+  }
+
+  function hintIsOpen() {
+    return document.querySelector('[popover="manual"][popover-open]') != null;
+  }
+
+  it('runs a caller onFocus before selection follows focus', async () => {
+    const user = userEvent.setup();
+    const calls: string[] = [];
+    render(
+      <SegmentedControl
+        value="grid"
+        onChange={value => calls.push(`change ${value}`)}
+        label="View mode"
+        onFocus={() => calls.push('focus')}>
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>,
+    );
+    screen.getByRole('radio', {name: 'Grid'}).focus();
+    calls.length = 0;
+    await user.keyboard('{ArrowRight}');
+    expect(calls).toEqual(['focus', 'change list']);
+  });
+
+  it('keeps selection following focus when a caller onFocus calls preventDefault', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <SegmentedControl
+        value="grid"
+        onChange={onChange}
+        label="View mode"
+        onFocus={e => e.preventDefault()}>
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>,
+    );
+    screen.getByRole('radio', {name: 'Grid'}).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(onChange).toHaveBeenCalledWith('list');
+  });
+
+  it('keeps selection following focus when a segment onFocus calls preventDefault', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <SegmentedControl value="grid" onChange={onChange} label="View mode">
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem
+          value="list"
+          label="List"
+          onFocus={e => e.preventDefault()}
+        />
+      </SegmentedControl>,
+    );
+    screen.getByRole('radio', {name: 'Grid'}).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(onChange).toHaveBeenCalledWith('list');
+  });
+
+  it('still shows the keyboard hint when a caller onFocus calls preventDefault', () => {
+    treatFocusAsKeyboardFocus();
+    render(
+      <>
+        <button type="button">before</button>
+        <SegmentedControl
+          value="grid"
+          onChange={() => {}}
+          label="View mode"
+          onFocus={e => e.preventDefault()}>
+          <SegmentedControlItem value="grid" label="Grid" />
+          <SegmentedControlItem value="list" label="List" />
+        </SegmentedControl>
+      </>,
+    );
+    screen.getByText('before').focus();
+    act(() => screen.getByRole('radio', {name: 'Grid'}).focus());
+    expect(hintIsOpen()).toBe(true);
+  });
+
+  it('still closes the keyboard hint on blur when a caller onBlur calls preventDefault', () => {
+    treatFocusAsKeyboardFocus();
+    render(
+      <>
+        <button type="button">before</button>
+        <SegmentedControl
+          value="grid"
+          onChange={() => {}}
+          label="View mode"
+          onBlur={e => e.preventDefault()}>
+          <SegmentedControlItem value="grid" label="Grid" />
+          <SegmentedControlItem value="list" label="List" />
+        </SegmentedControl>
+      </>,
+    );
+    screen.getByText('before').focus();
+    act(() => screen.getByRole('radio', {name: 'Grid'}).focus());
+    expect(hintIsOpen()).toBe(true);
+    act(() => screen.getByText('before').focus());
+    expect(hintIsOpen()).toBe(false);
   });
 });

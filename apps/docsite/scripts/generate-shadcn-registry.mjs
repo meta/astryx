@@ -11,14 +11,34 @@
  * items create public re-exports; blocks and pages copy app-level composition
  * source that already imports published package paths and add adjacent receipts
  * so Astryx can reconcile later releases without taking ownership of user edits.
+ * An install is a copy: it replaces demo content and demo media as `template
+ * copy` does. The item description discloses that; the receipt keeps its shape.
  */
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import babel from '@babel/core';
+import presetTypeScript from '@babel/preset-typescript';
 import stylexPlugin from '@stylexjs/babel-plugin';
 import ts from 'typescript';
 import {registryItemSchema, registrySchema} from 'shadcn/schema';
+import {stripCopyrightHeader} from '../../../packages/cli/foundation/text/copyright-header.mjs';
+import {fillTemplatePlaceholders} from '../../../packages/cli/foundation/discovery/template-placeholders.mjs';
+import {
+  missingPublishedImport,
+  packageExportsSpecifier,
+  packageNameFromSpecifier,
+} from './published-exports.mjs';
+import {
+  MARKED_VIDEO_PLACEHOLDER,
+  replaceTemplateDemos,
+} from '../../../packages/cli/foundation/discovery/template-adapter.mjs';
+import {
+  createShadcnPrecompiledDeclaration,
+  shadcnJavaScriptTarget,
+  shadcnPrecompiledDeclarationTarget,
+  transformShadcnJavaScriptSource,
+} from '../../../packages/cli/authoring/shadcn/source-variants.mjs';
 import {
   createRegistryReceipt,
   registryReceiptTarget,
@@ -28,6 +48,7 @@ import {
   blockRegistryIdentity,
   componentRegistryIdentity,
   pageRegistryIdentity,
+  registryNameForPath,
 } from '../src/lib/shadcnRegistry.mjs';
 
 const REGISTRY_SCHEMA = 'https://ui.shadcn.com/schema/registry.json';
@@ -44,13 +65,6 @@ class UnpublishedAstryxDependencyError extends Error {
     this.name = 'UnpublishedAstryxDependencyError';
     this.packageName = packageName;
   }
-}
-
-function packageNameFromSpecifier(specifier) {
-  if (specifier.startsWith('@')) {
-    return specifier.split('/').slice(0, 2).join('/');
-  }
-  return specifier.split('/')[0];
 }
 
 function readImportSpecifiers(source, fileName) {
@@ -85,7 +99,11 @@ function readImportSpecifiers(source, fileName) {
   return [...specifiers].sort();
 }
 
-function dependencySpec(packageName, packageDependencies) {
+function dependencySpec(
+  packageName,
+  packageDependencies,
+  fallbackRange = null,
+) {
   const spec = packageDependencies.get(packageName);
   if (spec) {
     return spec;
@@ -93,7 +111,7 @@ function dependencySpec(packageName, packageDependencies) {
   if (packageName.startsWith('@astryxdesign/')) {
     throw new UnpublishedAstryxDependencyError(packageName);
   }
-  return packageName;
+  return fallbackRange ? `${packageName}@${fallbackRange}` : packageName;
 }
 
 function precompileStylexSource(source, fileName) {
@@ -105,7 +123,10 @@ function precompileStylexSource(source, fileName) {
     filename: fileName,
     babelrc: false,
     configFile: false,
-    presets: [['@babel/preset-typescript', {allExtensions: true, isTSX: true}]],
+    // Imported, not named: Babel resolves a string preset from `cwd`, and CI
+    // runs this script from the repo root, where only a hoisted node_modules
+    // would carry docsite's own Babel presets.
+    presets: [[presetTypeScript, {allExtensions: true, isTSX: true}]],
     plugins: [
       [
         stylexPlugin,
@@ -126,14 +147,61 @@ function precompileStylexSource(source, fileName) {
   if (result.code.includes('stylex.create')) {
     throw new Error(`Uncompiled stylex.create remains in ${fileName}`);
   }
+  const precompiled = `${result.code}\n`;
   return {
-    source: `${result.code}\n`,
+    // Normalize once through the pinned client's JavaScript printer. That
+    // transform is idempotent, so tsx=true and tsx=false write identical JSX.
+    source: transformShadcnJavaScriptSource(precompiled),
+    // Babel strips the source's types while precompiling StyleX, so publish the
+    // result honestly as JSX and add a narrow declaration beside the catalog.
     extension: 'jsx',
     precompiledStylex: true,
   };
 }
 
-function dependenciesForSource(source, fileName, packageDependencies) {
+function dependenciesForPackages(
+  packageNames,
+  packageDependencies,
+  packagePeerDependencies,
+) {
+  const dependencies = new Set();
+  const visited = new Set();
+  const queue = [
+    ...packageNames.map(name => ({name, range: null})),
+    {name: '@astryxdesign/core', range: null},
+    {name: '@stylexjs/stylex', range: null},
+  ];
+
+  while (queue.length > 0) {
+    const {name, range} = queue.shift();
+    if (
+      visited.has(name) ||
+      name === 'react' ||
+      name.startsWith('react/') ||
+      name === 'react-dom' ||
+      name.startsWith('react-dom/')
+    ) {
+      continue;
+    }
+    visited.add(name);
+    dependencies.add(dependencySpec(name, packageDependencies, range));
+
+    for (const [peerName, peerRange] of Object.entries(
+      packagePeerDependencies.get(name) ?? {},
+    )) {
+      queue.push({name: peerName, range: peerRange});
+    }
+  }
+
+  return [...dependencies].sort();
+}
+
+function dependenciesForSource(
+  source,
+  fileName,
+  packageDependencies,
+  packagePeerDependencies,
+) {
   const packages = new Set();
   for (const specifier of readImportSpecifiers(source, fileName)) {
     if (specifier.startsWith('.')) {
@@ -153,22 +221,19 @@ function dependenciesForSource(source, fileName, packageDependencies) {
     }
     packages.add(packageNameFromSpecifier(specifier));
   }
-  return [...packages]
-    .map(packageName => dependencySpec(packageName, packageDependencies))
-    .sort();
+  return dependenciesForPackages(
+    [...packages],
+    packageDependencies,
+    packagePeerDependencies,
+  );
 }
 
-function withCoreDependency(dependencies, packageDependencies) {
-  return [
-    ...new Set([
-      ...dependencies,
-      dependencySpec('@astryxdesign/core', packageDependencies),
-      dependencySpec('@stylexjs/stylex', packageDependencies),
-    ]),
-  ].sort();
-}
-
-function componentItem(packageName, component, packageDependencies) {
+function componentItem(
+  packageName,
+  component,
+  packageDependencies,
+  packagePeerDependencies,
+) {
   if (!component.importPath) {
     throw new Error(
       `${packageName}/${component.name} has no public import path`,
@@ -195,9 +260,10 @@ function componentItem(packageName, component, packageDependencies) {
       component.description ||
       `Public ${isHook ? 'hook' : 'component'} entry for ${component.name}.`,
     author: 'Astryx',
-    dependencies: withCoreDependency(
-      [dependencySpec(packageName, packageDependencies)],
+    dependencies: dependenciesForPackages(
+      [packageName],
       packageDependencies,
+      packagePeerDependencies,
     ),
     css: ASTRYX_CSS,
     files: [
@@ -219,9 +285,70 @@ function componentItem(packageName, component, packageDependencies) {
   };
 }
 
+function precompiledDeclarationFile(itemName, sourceTarget) {
+  const target = shadcnPrecompiledDeclarationTarget(sourceTarget);
+  return {
+    path: `registry/${itemName}/astryx-types.d.mts`,
+    type: 'registry:file',
+    target,
+    content: createShadcnPrecompiledDeclaration(sourceTarget),
+  };
+}
+
+/**
+ * The item description, plus a sentence that discloses the replaced demo
+ * content when there is any. The install writes into a project and returns no
+ * response, so the description and the marked placeholders are the disclosure.
+ * @param {string} description
+ * @param {{demoMediaReplaced: number, demoContentReplaced: number}} replaced
+ */
+export function withReplacementNote(description, replaced) {
+  const {demoMediaReplaced, demoContentReplaced} = replaced;
+  if (demoMediaReplaced + demoContentReplaced === 0) return description;
+  const counts = [
+    demoMediaReplaced > 0 &&
+      `${demoMediaReplaced} demo media ${demoMediaReplaced === 1 ? 'reference' : 'references'}`,
+    demoContentReplaced > 0 &&
+      `${demoContentReplaced} demo content ${demoContentReplaced === 1 ? 'element' : 'elements'}`,
+  ].filter(Boolean);
+  const lead = /[.!?]$/u.test(description.trimEnd())
+    ? description.trimEnd()
+    : `${description.trimEnd()}.`;
+  return `${lead} Astryx replaced ${counts.join(' and ')} with marked placeholders; put your own content there.`;
+}
+
+/**
+ * The entry with the source a copy starts from, its icon placeholders
+ * filled. An entry whose `source` is already a copy, such as `template show`
+ * output, names its authored file in `authoredSourcePath`; the install applies
+ * every other copy replacement to that file.
+ * @template {{source: string, authoredSourcePath?: string | null}} T
+ * @param {T} entry
+ * @returns {T}
+ */
+function withAuthoredSource(entry) {
+  // An icon placeholder imports a private package, so the registry ships
+  // the library import a copy writes instead.
+  const source = entry.authoredSourcePath
+    ? fs.readFileSync(entry.authoredSourcePath, 'utf-8')
+    : entry.source;
+  return {...entry, source: fillTemplatePlaceholders(source).source};
+}
+
 function withCompositionReceipt(item, identity, sourceVersion) {
-  const sourceFile = item.files[0];
+  const [sourceFile, ...supportFiles] = item.files;
   const receiptTarget = registryReceiptTarget(sourceFile.target, item.name);
+  const javascriptTarget = shadcnJavaScriptTarget(sourceFile.target);
+  const variants =
+    javascriptTarget === sourceFile.target
+      ? []
+      : [
+          {
+            format: 'javascript',
+            target: javascriptTarget,
+            content: transformShadcnJavaScriptSource(sourceFile.content),
+          },
+        ];
   const receipt = createRegistryReceipt({
     item: {
       name: item.name,
@@ -237,7 +364,15 @@ function withCompositionReceipt(item, identity, sourceVersion) {
         target: sourceFile.target,
         registryPath: sourceFile.path,
         content: sourceFile.content,
+        variants,
       },
+      ...supportFiles.map(file => ({
+        id: 'types',
+        target: file.target,
+        registryPath: file.path,
+        content: file.content,
+        variants: [],
+      })),
     ],
   });
 
@@ -245,6 +380,7 @@ function withCompositionReceipt(item, identity, sourceVersion) {
     ...item,
     files: [
       sourceFile,
+      ...supportFiles,
       {
         path: `registry/${item.name}/astryx-receipt.json`,
         type: 'registry:file',
@@ -262,7 +398,13 @@ function withCompositionReceipt(item, identity, sourceVersion) {
   };
 }
 
-function blockItem(block, packageDependencies, cliRoot, sourceVersion) {
+function blockItem(
+  block,
+  packageDependencies,
+  packagePeerDependencies,
+  cliRoot,
+  sourceVersion,
+) {
   const identity = blockRegistryIdentity(
     block.name,
     block.exampleFor,
@@ -279,27 +421,43 @@ function blockItem(block, packageDependencies, cliRoot, sourceVersion) {
     block.category,
     `${block.dirName}.tsx`,
   );
-  const compiled = precompileStylexSource(block.source, fileName);
+  const {source: copiedSource, ...replaced} = replaceTemplateDemos(
+    block.source,
+    {videoPlaceholder: MARKED_VIDEO_PLACEHOLDER},
+  );
+  const compiled = precompileStylexSource(
+    stripCopyrightHeader(copiedSource),
+    fileName,
+  );
+  const sourceTarget = `components/astryx/${kind === 'block' ? 'blocks' : `${kind}s`}/${block.dirName}.${compiled.extension}`;
   return withCompositionReceipt(
     {
       $schema: REGISTRY_ITEM_SCHEMA,
       name: itemName,
       type: 'registry:block',
       title: block.displayName || block.name,
-      description: block.description || `Astryx ${kind}: ${block.name}.`,
+      description: withReplacementNote(
+        block.description || `Astryx ${kind}: ${block.name}.`,
+        replaced,
+      ),
       author: 'Astryx',
-      dependencies: withCoreDependency(
-        dependenciesForSource(compiled.source, fileName, packageDependencies),
+      dependencies: dependenciesForSource(
+        compiled.source,
+        fileName,
         packageDependencies,
+        packagePeerDependencies,
       ),
       css: ASTRYX_CSS,
       files: [
         {
           path: `registry/${itemName}/${block.dirName}.${compiled.extension}`,
           type: 'registry:block',
-          target: `components/astryx/${kind === 'block' ? 'blocks' : `${kind}s`}/${block.dirName}.${compiled.extension}`,
+          target: sourceTarget,
           content: compiled.source,
         },
+        ...(compiled.precompiledStylex
+          ? [precompiledDeclarationFile(itemName, sourceTarget)]
+          : []),
       ],
       astryx: {
         kind,
@@ -316,7 +474,13 @@ function blockItem(block, packageDependencies, cliRoot, sourceVersion) {
   );
 }
 
-function pageItem(template, packageDependencies, cliRoot, sourceVersion) {
+function pageItem(
+  template,
+  packageDependencies,
+  packagePeerDependencies,
+  cliRoot,
+  sourceVersion,
+) {
   const identity = pageRegistryIdentity(template.slug, template.registry);
   const itemName = identity.name;
   const fileName = path.join(
@@ -327,18 +491,31 @@ function pageItem(template, packageDependencies, cliRoot, sourceVersion) {
     template.slug,
     'page.tsx',
   );
-  const compiled = precompileStylexSource(template.source, fileName);
+  const {source: copiedSource, ...replaced} = replaceTemplateDemos(
+    template.source,
+    {videoPlaceholder: MARKED_VIDEO_PLACEHOLDER},
+  );
+  const compiled = precompileStylexSource(
+    stripCopyrightHeader(copiedSource),
+    fileName,
+  );
+  const sourceTarget = `app/astryx/${template.slug}/page.${compiled.extension}`;
   return withCompositionReceipt(
     {
       $schema: REGISTRY_ITEM_SCHEMA,
       name: itemName,
       type: 'registry:page',
       title: template.name,
-      description: template.description || `Astryx page: ${template.name}.`,
+      description: withReplacementNote(
+        template.description || `Astryx page: ${template.name}.`,
+        replaced,
+      ),
       author: 'Astryx',
-      dependencies: withCoreDependency(
-        dependenciesForSource(compiled.source, fileName, packageDependencies),
+      dependencies: dependenciesForSource(
+        compiled.source,
+        fileName,
         packageDependencies,
+        packagePeerDependencies,
       ),
       css: ASTRYX_CSS,
       files: [
@@ -347,9 +524,12 @@ function pageItem(template, packageDependencies, cliRoot, sourceVersion) {
           // shadcn 4.19.0 silently skips files typed registry:page. The item
           // remains registry:page while its source file uses the working type.
           type: 'registry:block',
-          target: `app/astryx/${template.slug}/page.${compiled.extension}`,
+          target: sourceTarget,
           content: compiled.source,
         },
+        ...(compiled.precompiledStylex
+          ? [precompiledDeclarationFile(itemName, sourceTarget)]
+          : []),
       ],
       astryx: {
         kind: 'page',
@@ -376,10 +556,30 @@ function assertUniqueItemNames(items) {
   }
 }
 
+/**
+ * Every file an item is written to, without `.json`: its organized path and
+ * aliases, plus the root name route standard clients derive from an index
+ * name (`shadcn search`, `@namespace/<name>`). An alias path also keeps the
+ * name it stood for, so a renamed item still answers at its old name.
+ */
+export function itemRoutes(item) {
+  if (registryNameForPath(item.astryx.path) !== item.name) {
+    throw new Error(
+      `${item.name} does not match the name of its path ${item.astryx.path}`,
+    );
+  }
+  const organized = [item.astryx.path, ...item.astryx.aliases];
+  return [...organized, ...organized.map(registryNameForPath)];
+}
+
 function assertUniqueItemPaths(items) {
+  // Names are kind-prefixed slugs with no slash and every organized path
+  // starts with a kind folder, so a name route can meet neither a path route
+  // nor the `registry.json` index; checking every route in one set still
+  // fails generation if any two items would write the same file.
   const paths = new Map();
   for (const item of items) {
-    for (const itemPath of [item.astryx.path, ...item.astryx.aliases]) {
+    for (const itemPath of itemRoutes(item)) {
       const existing = paths.get(itemPath);
       if (existing) {
         throw new Error(
@@ -408,6 +608,8 @@ export function buildShadcnRegistry({
   cliRoot = process.cwd(),
   dependencyTag = null,
   externalDependencySpecs = {},
+  skipBlocksWithUnavailableComponents = false,
+  publishedImports = null,
 }) {
   const cliPackage = packages.find(pkg => pkg.name === '@astryxdesign/cli');
   const sourceVersion = dependencyTag ?? cliPackage?.version;
@@ -426,6 +628,9 @@ export function buildShadcnRegistry({
     ]),
     ...Object.entries(externalDependencySpecs),
   ]);
+  const packagePeerDependencies = new Map(
+    packages.map(pkg => [pkg.name, pkg.peerDependencies ?? {}]),
+  );
   const componentEntries = Object.entries(allComponents);
   const skippedComponents = componentEntries
     .filter(([packageName]) => !packageDependencies.has(packageName))
@@ -434,19 +639,117 @@ export function buildShadcnRegistry({
     .filter(([packageName]) => packageDependencies.has(packageName))
     .flatMap(([packageName, components]) =>
       components.map(component =>
-        componentItem(packageName, component, packageDependencies),
+        componentItem(
+          packageName,
+          component,
+          packageDependencies,
+          packagePeerDependencies,
+        ),
       ),
     )
     .sort((a, b) => a.name.localeCompare(b.name));
+  const availableComponentNames = new Set(
+    componentEntries
+      .filter(([packageName]) => packageDependencies.has(packageName))
+      .flatMap(([, components]) => components.map(component => component.name)),
+  );
+  const packageCatalog = new Map(packages.map(pkg => [pkg.name, pkg]));
   const blockItems = [];
   let skippedUnpublishedBlocks = 0;
-  for (const block of blocks) {
+  // Every item left out, with why, and every one kept unchecked, so a "not
+  // run" never reads as a pass.
+  const skippedItems = [];
+  const unreadImports = [];
+  function releaseOf(specifier) {
+    const pkg = packageCatalog.get(packageNameFromSpecifier(specifier));
+    return pkg == null
+      ? null
+      : {packageName: pkg.name, version: pkg.version ?? null};
+  }
+  // Whether every name an item imports from its own packages is published.
+  // A published subpath can lack a name a later release adds there, such as a
+  // new function; the item returns once a release exports it. An item whose
+  // own packages' declarations cannot be read stays, and the build names it.
+  function exportsPublished(kind, name, source) {
+    if (publishedImports == null) return true;
+    const {missing, unread} = missingPublishedImport(source, publishedImports);
+    if (missing != null) {
+      skippedItems.push({
+        kind,
+        name,
+        reason: 'export',
+        ...missing,
+        ...releaseOf(missing.specifier),
+      });
+      return false;
+    }
+    for (const specifier of unread) {
+      const release = releaseOf(specifier);
+      if (release != null) {
+        unreadImports.push({kind, name, specifier, ...release});
+      }
+    }
+    return true;
+  }
+  for (const block of blocks.map(withAuthoredSource)) {
+    // A released subpath can still lack a named component added after the last
+    // package release. Production blocks must satisfy both contracts: the
+    // imported subpath below and the published component snapshot here.
+    const unavailable = skipBlocksWithUnavailableComponents
+      ? (block.componentsUsed ?? []).filter(
+          component => !availableComponentNames.has(component),
+        )
+      : [];
+    if (unavailable.length > 0) {
+      skippedItems.push({
+        kind: 'block',
+        name: block.dirName,
+        reason: 'component',
+        names: unavailable,
+      });
+      skippedUnpublishedBlocks++;
+      continue;
+    }
+    const undeclared = readImportSpecifiers(
+      block.source,
+      `${block.dirName}.tsx`,
+    ).find(specifier => {
+      const pkg = packageCatalog.get(packageNameFromSpecifier(specifier));
+      return pkg != null && !packageExportsSpecifier(pkg, specifier);
+    });
+    if (undeclared != null) {
+      skippedItems.push({
+        kind: 'block',
+        name: block.dirName,
+        reason: 'subpath',
+        specifier: undeclared,
+        ...releaseOf(undeclared),
+      });
+      skippedUnpublishedBlocks++;
+      continue;
+    }
+    if (!exportsPublished('block', block.dirName, block.source)) {
+      skippedUnpublishedBlocks++;
+      continue;
+    }
     try {
       blockItems.push(
-        blockItem(block, packageDependencies, cliRoot, sourceVersion),
+        blockItem(
+          block,
+          packageDependencies,
+          packagePeerDependencies,
+          cliRoot,
+          sourceVersion,
+        ),
       );
     } catch (error) {
       if (error instanceof UnpublishedAstryxDependencyError) {
+        skippedItems.push({
+          kind: 'block',
+          name: block.dirName,
+          reason: 'package',
+          packageName: error.packageName,
+        });
         skippedUnpublishedBlocks++;
         continue;
       }
@@ -457,13 +760,29 @@ export function buildShadcnRegistry({
 
   const pageItems = [];
   let skippedUnpublishedPages = 0;
-  for (const template of templates) {
+  for (const template of templates.map(withAuthoredSource)) {
+    if (!exportsPublished('page', template.slug, template.source)) {
+      skippedUnpublishedPages++;
+      continue;
+    }
     try {
       pageItems.push(
-        pageItem(template, packageDependencies, cliRoot, sourceVersion),
+        pageItem(
+          template,
+          packageDependencies,
+          packagePeerDependencies,
+          cliRoot,
+          sourceVersion,
+        ),
       );
     } catch (error) {
       if (error instanceof UnpublishedAstryxDependencyError) {
+        skippedItems.push({
+          kind: 'page',
+          name: template.slug,
+          reason: 'package',
+          packageName: error.packageName,
+        });
         skippedUnpublishedPages++;
         continue;
       }
@@ -496,6 +815,8 @@ export function buildShadcnRegistry({
   return {
     registry,
     items,
+    skippedItems,
+    unreadImports,
     counts: {
       components: componentItems.filter(
         item => item.astryx.kind === 'component',
@@ -515,9 +836,101 @@ export function buildShadcnRegistry({
   };
 }
 
+function releaseText({packageName, version}) {
+  return version ? `${packageName} ${version}` : packageName;
+}
+
+const SKIP_NOTICES = {
+  component: skip =>
+    `uses ${skip.names.join(', ')}, which the published components do not include`,
+  subpath: skip =>
+    `imports ${skip.specifier}, a subpath ${releaseText(skip)} does not export`,
+  package: skip => `needs ${skip.packageName}, which has no published release`,
+  export: skip =>
+    `imports ${skip.names.join(', ')} from ${skip.specifier}, which ` +
+    `${releaseText(skip)} does not export`,
+};
+
+/** The order notices print in: GitHub's run page shows only the first ten. */
+const NOTICE_ORDER = ['export', 'unread', 'subpath', 'package', 'component'];
+
+/** One line per item the registry leaves out or keeps unchecked. */
+export function registrySkipNotices({skippedItems, unreadImports}) {
+  const lines = [
+    ...skippedItems.map(skip => ({
+      reason: skip.reason,
+      line:
+        `not run until a release has it: ${skip.kind} ${skip.name} ` +
+        SKIP_NOTICES[skip.reason](skip),
+    })),
+    ...unreadImports.map(kept => ({
+      reason: 'unread',
+      line:
+        `could not read what ${kept.specifier} exports in ` +
+        `${releaseText(kept)}; kept ${kept.kind} ${kept.name}`,
+    })),
+  ];
+  return lines
+    .sort(
+      (a, b) => NOTICE_ORDER.indexOf(a.reason) - NOTICE_ORDER.indexOf(b.reason),
+    )
+    .map(({line}) => line);
+}
+
+function workflowCommandText(text) {
+  return text
+    .replaceAll('%', '%25')
+    .replaceAll('\r', '%0D')
+    .replaceAll('\n', '%0A');
+}
+
+/**
+ * Prints each notice, and in GitHub Actions also as an annotation and a job
+ * summary list, so a "not run" never reads as a pass.
+ */
+export function reportRegistrySkips(
+  notices,
+  {env = process.env, log = console.log, appendFile = fs.appendFileSync} = {},
+) {
+  const heading = `${notices.length} not run or unchecked`;
+  if (notices.length > 0 && env.GITHUB_ACTIONS === 'true') {
+    log(
+      `::notice title=ShadCN registry::${heading}; the job summary lists them all`,
+    );
+  }
+  for (const notice of notices) {
+    log(`  ShadCN registry: ${notice}`);
+    if (env.GITHUB_ACTIONS === 'true') {
+      log(`::notice title=ShadCN registry::${workflowCommandText(notice)}`);
+    }
+  }
+  if (notices.length > 0 && env.GITHUB_STEP_SUMMARY) {
+    appendFile(
+      env.GITHUB_STEP_SUMMARY,
+      `### ShadCN registry: ${heading}\n\n` +
+        notices.map(notice => `- ${notice}`).join('\n') +
+        '\n',
+    );
+  }
+}
+
 function writeJson(filePath, value) {
   fs.mkdirSync(path.dirname(filePath), {recursive: true});
   fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+}
+
+export function generateShadcnRegistryForTarget({target, outDir, ...options}) {
+  if (target !== 'canary' && target !== 'latest') {
+    fs.rmSync(outDir, {recursive: true, force: true});
+    throw new Error(`Unsupported ShadCN registry target: ${String(target)}`);
+  }
+  return generateShadcnRegistry({
+    outDir,
+    ...options,
+    skipBlocksWithUnavailableComponents: target === 'latest',
+    publishedImports:
+      target === 'latest' ? (options.publishedImports ?? null) : null,
+  });
 }
 
 export function generateShadcnRegistry({
@@ -529,6 +942,8 @@ export function generateShadcnRegistry({
   cliRoot,
   dependencyTag,
   externalDependencySpecs,
+  skipBlocksWithUnavailableComponents,
+  publishedImports,
 }) {
   const result = buildShadcnRegistry({
     packages,
@@ -538,17 +953,21 @@ export function generateShadcnRegistry({
     cliRoot,
     dependencyTag,
     externalDependencySpecs,
+    skipBlocksWithUnavailableComponents,
+    publishedImports,
   });
   fs.rmSync(outDir, {recursive: true, force: true});
   fs.mkdirSync(outDir, {recursive: true});
   writeJson(path.join(outDir, 'registry.json'), result.registry);
   for (const item of result.items) {
-    for (const itemPath of [item.astryx.path, ...item.astryx.aliases]) {
+    for (const itemPath of itemRoutes(item)) {
       writeJson(path.join(outDir, `${itemPath}.json`), item);
     }
   }
   return {
     ...result.counts,
+    skippedItems: result.skippedItems,
+    unreadImports: result.unreadImports,
     itemNames: new Set(result.items.map(item => item.name)),
     itemPaths: new Set(result.items.map(item => item.astryx.path)),
     routes: result.items.flatMap(item => [

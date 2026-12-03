@@ -21,6 +21,7 @@
 import React, {useState, useCallback, useId, type ReactNode} from 'react';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
+import {cutText} from '../utils/textDirection';
 import {
   colorVars,
   spacingVars,
@@ -30,6 +31,7 @@ import {
   radiusVars,
   durationVars,
   easeVars,
+  focusVars,
 } from '../theme/tokens.stylex';
 import {getKey, mergeProps} from '../utils';
 import {Badge} from '../Badge';
@@ -37,7 +39,20 @@ import {Icon, type IconName} from '../Icon';
 import {Spinner} from '../Spinner';
 import {VisuallyHidden} from '../VisuallyHidden';
 import {themeProps} from '../utils/themeProps';
-import {useTranslator} from '../i18n';
+import {focusOutlineProps} from '../utils/focusOutline.stylex';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../i18n/useComponentTranslator';
+import english from '../i18n/generated-english/Chat/ChatToolCalls.generated';
+import {devPropError} from '../utils/devWarning';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
+registerEnglishFallback(english);
 
 // =============================================================================
 // Types
@@ -63,14 +78,14 @@ export interface ChatToolCallItem {
   /** Additional info rendered after the label. Free-form ReactNode. */
   stats?: ReactNode;
   /**
-   * Error message when status is 'error'. Rendered as visually hidden text in
-   * the row (so screen readers and keyboard users perceive it) and echoed in a
-   * hover tooltip on the status icon.
+   * Error message when status is 'error'. Exposed as visually hidden text in
+   * the row for assistive technology and echoed in a hover tooltip on the
+   * status icon.
    */
   errorMessage?: string;
   /** Unique key for React list rendering. Derived from stable metadata if omitted. */
   key?: string;
-  /** Arbitrary data passed through to renderDetail. Store tool args, result, etc. */
+  /** Arbitrary caller data retained with the call item. */
   data?: unknown;
   /** Inline detail content shown when the row is expanded (e.g. code diff, command output). */
   resultDetail?: ReactNode;
@@ -80,11 +95,11 @@ export interface ChatToolCallsProps extends BaseProps<HTMLDivElement> {
   ref?: React.Ref<HTMLDivElement>;
   /** Array of tool call data. */
   calls: ChatToolCallItem[];
-  /** Custom summary label for groups. Auto-generated from count if omitted. */
+  /** Custom summary label shown for an expanded group. */
   label?: string;
   /** Whether the group is expanded. Uncontrolled by default. */
   isExpanded?: boolean;
-  /** Default expanded state. @default true for ≤3 calls, false for >3. */
+  /** Default expanded state when uncontrolled. @default false */
   defaultIsExpanded?: boolean;
   /** Callback when expanded state changes. */
   onExpandedChange?: (isExpanded: boolean) => void;
@@ -99,6 +114,10 @@ const styles = stylex.create({
   root: {
     display: 'flex',
     flexDirection: 'column',
+    // A message column aligns its children to the start, so the root sizes
+    // to its content and a long target never shrinks. The cap lets each row
+    // shrink to the column, so its target truncates.
+    maxWidth: '100%',
     marginBlockStart: spacingVars['--spacing-2'],
   },
   groupHeader: {
@@ -136,13 +155,13 @@ const styles = stylex.create({
     flexShrink: 0,
     width: '14px',
     height: '14px',
-    color: colorVars['--color-text-disabled'],
+    color: colorVars['--color-text-secondary'],
   },
   // Rides on the chevron <Icon> (via `xstyle`), next to the rotation it
   // animates, so one element carries both the transform and the theme target.
   chevronTransition: {
     transition: {
-      default: `transform ${durationVars['--duration-fast']} ${easeVars['--ease-standard']}`,
+      default: `transform calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor}) ${easeVars['--ease-standard']}`,
       '@media (prefers-reduced-motion: reduce)': 'none',
     },
   },
@@ -194,6 +213,12 @@ const styles = stylex.create({
     minHeight: '24px',
     paddingBlock: spacingVars['--spacing-0-5'],
   },
+  callRowFocusInset: {
+    outlineOffset: {
+      default: null,
+      ':focus-visible': `calc(-1 * ${focusVars['--focus-outline-width']})`,
+    },
+  },
   callRowClickable: {
     cursor: {
       default: 'pointer',
@@ -240,7 +265,7 @@ const styles = stylex.create({
     fontSize: typeScaleVars['--text-supporting-size'],
     lineHeight: typeScaleVars['--text-supporting-leading'],
     fontFamily: typographyVars['--font-family-body'],
-    color: colorVars['--color-text-disabled'],
+    color: colorVars['--color-text-secondary'],
     whiteSpace: 'nowrap',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
@@ -251,7 +276,7 @@ const styles = stylex.create({
     fontSize: typeScaleVars['--text-supporting-size'],
     lineHeight: typeScaleVars['--text-supporting-leading'],
     fontFamily: typographyVars['--font-family-body'],
-    color: colorVars['--color-text-disabled'],
+    color: colorVars['--color-text-secondary'],
     whiteSpace: 'nowrap',
     flexShrink: 0,
   },
@@ -265,17 +290,17 @@ const styles = stylex.create({
     fontSize: typeScaleVars['--text-supporting-size'],
     lineHeight: typeScaleVars['--text-supporting-leading'],
     fontFamily: typographyVars['--font-family-body'],
-    color: colorVars['--color-text-disabled'],
+    color: colorVars['--color-text-secondary'],
     flexShrink: 0,
   },
   statsAdditions: {
-    color: colorVars['--color-success'],
+    color: colorVars['--color-text-success'],
   },
   statsDeletions: {
-    color: colorVars['--color-error'],
+    color: colorVars['--color-text-error'],
   },
   errorText: {
-    color: colorVars['--color-error'],
+    color: colorVars['--color-text-error'],
   },
 
   // Inline result detail
@@ -286,7 +311,7 @@ const styles = stylex.create({
     flexShrink: 0,
     width: '14px',
     height: '14px',
-    color: colorVars['--color-text-disabled'],
+    color: colorVars['--color-text-secondary'],
     marginInlineStart: 'auto',
   },
   callDetailContent: {
@@ -300,7 +325,7 @@ const styles = stylex.create({
     fontSize: typeScaleVars['--text-supporting-size'],
     lineHeight: typeScaleVars['--text-supporting-leading'],
     fontFamily: typographyVars['--font-family-body'],
-    color: colorVars['--color-text-disabled'],
+    color: colorVars['--color-text-secondary'],
     flexShrink: 0,
   },
 
@@ -329,8 +354,8 @@ const styles = stylex.create({
   // Status colors
   colorPending: {color: colorVars['--color-text-disabled']},
   colorRunning: {color: colorVars['--color-accent']},
-  colorComplete: {color: colorVars['--color-success']},
-  colorError: {color: colorVars['--color-error']},
+  colorComplete: {color: colorVars['--color-icon-success']},
+  colorError: {color: colorVars['--color-icon-error']},
 });
 
 // =============================================================================
@@ -355,7 +380,7 @@ const STATUS_STYLES: Record<
 };
 
 function getStatusAnnouncement(
-  t: ReturnType<typeof useTranslator>,
+  t: ReturnType<typeof useComponentTranslator>,
   status: ChatToolCallStatus,
   errorMessage?: string,
 ): string {
@@ -393,8 +418,14 @@ function getToolCallKey(call: ChatToolCallItem): string {
 // Internal: single call row
 // =============================================================================
 
-function CallRow({call}: {call: ChatToolCallItem}) {
-  const t = useTranslator();
+function CallRow({
+  call,
+  hasClippedFocusRing = false,
+}: {
+  call: ChatToolCallItem;
+  hasClippedFocusRing?: boolean;
+}) {
+  const t = useComponentTranslator();
   const status = call.status ?? 'complete';
   const hasDetail = call.resultDetail != null;
   const [isDetailOpen, setIsDetailOpen] = useState(false);
@@ -426,7 +457,11 @@ function CallRow({call}: {call: ChatToolCallItem}) {
             }
           : undefined
       }
-      {...stylex.props(styles.callRow, hasDetail && styles.callRowClickable)}>
+      {...focusOutlineProps.focusVisible(
+        styles.callRow,
+        hasDetail && styles.callRowClickable,
+        hasDetail && hasClippedFocusRing && styles.callRowFocusInset,
+      )}>
       <span
         title={status === 'error' ? call.errorMessage : undefined}
         {...stylex.props(styles.statusIcon, STATUS_STYLES[status])}>
@@ -443,22 +478,22 @@ function CallRow({call}: {call: ChatToolCallItem}) {
         )}
         <VisuallyHidden>{statusAnnouncement}</VisuallyHidden>
       </span>
-      <span {...stylex.props(styles.callName)}>{call.name}</span>
+      {cutText(call.name, styles.callName)}
       {call.node != null && (
         <Badge label={call.node} variant="neutral" xstyle={styles.nodePill} />
       )}
-      {call.target != null && (
-        <span {...stylex.props(styles.callLabel)}>{call.target}</span>
-      )}
+      {call.target != null && cutText(call.target, styles.callLabel)}
       {(call.additions != null ||
         call.deletions != null ||
         call.stats != null) && (
         <span {...stylex.props(styles.stats)}>
+          {/* eslint-disable-next-line @astryx/no-nullish-jsx-guard -- `additions` is a count: 0 renders "+0" */}
           {call.additions != null && (
             <span {...stylex.props(styles.statsAdditions)}>
               +{call.additions}
             </span>
           )}
+          {/* eslint-disable-next-line @astryx/no-nullish-jsx-guard -- `deletions` is a count: 0 renders "-0" */}
           {call.deletions != null && (
             <span {...stylex.props(styles.statsDeletions)}>
               -{call.deletions}
@@ -467,6 +502,7 @@ function CallRow({call}: {call: ChatToolCallItem}) {
           {call.stats}
         </span>
       )}
+      {/* eslint-disable-next-line @astryx/no-nullish-jsx-guard -- `duration` is a string field, not a slot */}
       {call.duration != null && status === 'complete' && (
         <span {...stylex.props(styles.callDuration)}>{call.duration}</span>
       )}
@@ -520,18 +556,16 @@ function CallRow({call}: {call: ChatToolCallItem}) {
  *     name: tc.toolName,
  *     status: tc.state,
  *     duration: tc.duration,
+ *     resultDetail: <CodeBlock code={tc.args} language="json" />,
  *   }))}
- *   renderDetail={(call) => (
- *     <CodeBlock code={call.args} language="json" />
- *   )}
  * />
  * ```
  */
 export function ChatToolCalls(props: ChatToolCallsProps) {
-  const t = useTranslator();
+  const t = useComponentTranslator();
   const {
     calls,
-    label: _customLabel,
+    label: customLabel,
     isExpanded: controlledExpanded,
     defaultIsExpanded,
     onExpandedChange,
@@ -541,6 +575,13 @@ export function ChatToolCalls(props: ChatToolCallsProps) {
     ref,
     ...rest
   } = props;
+  if (process.env.NODE_ENV !== 'production' && !Array.isArray(calls)) {
+    throw devPropError(
+      'ChatToolCalls',
+      'calls',
+      "must be an array of tool calls, for example calls={[{name: 'search', status: 'complete'}]}.",
+    );
+  }
 
   const autoDefault = defaultIsExpanded ?? false;
   const [internalExpanded, setInternalExpanded] = useState(autoDefault);
@@ -609,14 +650,18 @@ export function ChatToolCalls(props: ChatToolCallsProps) {
             toggle();
           }
         }}
-        {...stylex.props(styles.callRow, styles.callRowToggle)}>
+        {...focusOutlineProps.focusVisible(
+          styles.callRow,
+          styles.callRowToggle,
+        )}>
         {isExpanded ? (
           <>
             <span {...stylex.props(styles.groupIcon)}>
               <Icon icon="wrench" size="sm" color="inherit" />
             </span>
             <span {...stylex.props(styles.groupLabel)}>
-              {t('@astryx.chatToolCalls.groupLabel', {count: calls.length})}
+              {customLabel ??
+                t('@astryx.chatToolCalls.groupLabel', {count: calls.length})}
             </span>
           </>
         ) : (
@@ -636,12 +681,9 @@ export function ChatToolCalls(props: ChatToolCallsProps) {
               )}
               <VisuallyHidden>{latestStatusAnnouncement}</VisuallyHidden>
             </span>
-            <span {...stylex.props(styles.callName)}>{latestCall.name}</span>
-            {latestCall.target != null && (
-              <span {...stylex.props(styles.callLabel)}>
-                {latestCall.target}
-              </span>
-            )}
+            {cutText(latestCall.name, styles.callName)}
+            {latestCall.target != null &&
+              cutText(latestCall.target, styles.callLabel)}
           </>
         )}
         <span {...stylex.props(styles.callCount)}>
@@ -668,6 +710,7 @@ export function ChatToolCalls(props: ChatToolCallsProps) {
       {/* Expanded: all calls with full metadata */}
       <div
         id={contentId}
+        inert={isExpanded ? undefined : true}
         {...stylex.props(
           styles.groupContent,
           isExpanded && styles.groupContentExpanded,
@@ -675,7 +718,11 @@ export function ChatToolCalls(props: ChatToolCallsProps) {
         <div {...stylex.props(styles.groupContentInner)}>
           <div {...stylex.props(styles.list)}>
             {calls.map(call => (
-              <CallRow key={getToolCallKey(call)} call={call} />
+              <CallRow
+                key={getToolCallKey(call)}
+                call={call}
+                hasClippedFocusRing
+              />
             ))}
           </div>
         </div>

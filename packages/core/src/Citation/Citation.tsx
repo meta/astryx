@@ -4,8 +4,8 @@
 
 /**
  * @file Citation.tsx
- * @input Uses React, StyleX, theme tokens
- * @output Exports Citation component for inline citation references
+ * @input Uses React, StyleX, theme tokens, and the shared navigation policy
+ * @output Exports Citation with safe navigation and named inert-reference states
  * @position Core implementation; consumed by index.ts
  *
  * SYNC: When modified, update these files to stay in sync:
@@ -30,10 +30,22 @@ import {
   easeVars,
 } from '../theme/tokens.stylex';
 import {mergeProps} from '../utils';
+import {isSafeUrl} from '../utils/safeUrl';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
-import {useTranslator} from '../i18n';
 import {renderIconSlot} from '../Icon';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../i18n/useComponentTranslator';
+import english from '../i18n/generated-english/Citation/Citation.generated';
+import {devPropError} from '../utils/devWarning';
+
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
+registerEnglishFallback(english);
 
 export interface CitationSource {
   title?: string;
@@ -70,8 +82,13 @@ const styles = stylex.create({
     display: 'inline-flex',
     alignItems: 'center',
     gap: spacingVars['--spacing-1'],
-    verticalAlign: 'baseline',
-    height: spacingVars['--spacing-5'],
+    // A flex chip takes its baseline from its first item. An icon has no text
+    // baseline, so its bottom edge sat on the line and the chip rode above
+    // it. Centred, it sits on the line with or without an icon.
+    verticalAlign: 'middle',
+    // A min-height would add the borders to the line and make the default
+    // pill 22 px tall. A taller line grows the pill.
+    height: `max(${spacingVars['--spacing-5']}, 1lh)`,
     fontSize: typeScaleVars['--text-supporting-size'],
     fontWeight: typeScaleVars['--text-supporting-weight'],
     lineHeight: typeScaleVars['--text-supporting-leading'],
@@ -132,7 +149,11 @@ const styles = stylex.create({
     backgroundColor: colorVars['--color-accent-muted'],
     borderRadius: radiusVars['--radius-full'],
     minWidth: spacingVars['--spacing-5'],
-    height: spacingVars['--spacing-5'],
+    // Its spacing size at the default text size, where one line is shorter.
+    // A taller line grows the badge, but only to 1.5em, which holds the text
+    // box of common UI fonts (Noto Sans needs about 1.4em). A superscript
+    // badge as tall as the line raises the line more.
+    height: `max(${spacingVars['--spacing-5']}, min(1lh, 1.5em))`,
     paddingInline: spacingVars['--spacing-1'],
     textDecoration: 'none',
     transitionProperty: 'background-color',
@@ -187,9 +208,17 @@ export function Citation({
   'data-testid': testId,
   ...rest
 }: CitationProps): React.ReactElement {
-  const t = useTranslator();
+  if (process.env.NODE_ENV !== 'production' && source == null) {
+    throw devPropError(
+      'Citation',
+      'source',
+      "is required, for example source={{title: 'Annual report', url: 'https://example.com/report'}}. Citation does not read children.",
+    );
+  }
+  const t = useComponentTranslator();
   const title = source.title ?? String(number);
-  const href = source.url;
+  const href =
+    source.url != null && isSafeUrl(source.url) ? source.url : undefined;
 
   // Resolve the source icon. A non-string `icon` node renders as-is (an Astryx
   // <Icon>, SVG, avatar, etc.). Otherwise fall back to an image URL: `src`, or
@@ -203,10 +232,10 @@ export function Citation({
   const hasIcon = iconNode != null || imageSrc != null;
 
   const Tag = href ? 'a' : 'span';
-  // `doc-noteref` is a reference role — only appropriate on the interactive
-  // link form. On a plain (unlinked) span it is not a permitted role
-  // (axe: aria-allowed-role), so omit it there; the aria-label still names it.
-  const noteRole = href ? ('doc-noteref' as const) : undefined;
+  // `doc-noteref` is a link role and is not permitted on the inert span. Give
+  // that span a supported naming role so the component-authored aria-label
+  // still identifies number-only citations to assistive technology.
+  const noteRole = href ? ('doc-noteref' as const) : ('group' as const);
   const linkProps = href
     ? {
         href,

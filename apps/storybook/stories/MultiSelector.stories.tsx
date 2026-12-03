@@ -1,9 +1,16 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import type {Meta, StoryObj} from '@storybook/react';
+import {expect, userEvent, waitFor, within} from 'storybook/test';
 import {useState} from 'react';
 import {Button} from '@astryxdesign/core/Button';
+import {Icon} from '@astryxdesign/core/Icon';
+import {IconButton} from '@astryxdesign/core/IconButton';
+import {InputGroup, InputGroupText} from '@astryxdesign/core/InputGroup';
+import {InternationalizationProvider} from '@astryxdesign/core/i18n';
 import {MultiSelector} from '@astryxdesign/core/MultiSelector';
+import {VStack} from '@astryxdesign/core/Layout';
+import {TextInput} from '@astryxdesign/core/TextInput';
 import {Theme, defineTheme} from '@astryxdesign/core/theme';
 
 const meta: Meta<typeof MultiSelector> = {
@@ -26,7 +33,7 @@ const meta: Meta<typeof MultiSelector> = {
     description: {control: 'text'},
     placeholder: {control: 'text'},
     size: {control: 'radio', options: ['sm', 'md', 'lg']},
-    variant: {control: 'radio', options: ['input', 'ghost']},
+    variant: {control: 'radio', options: ['input', 'secondary', 'ghost']},
     presentation: {
       control: 'radio',
       options: ['popover', 'bottom-sheet', 'adaptive'],
@@ -304,6 +311,53 @@ export const TriggerModes: Story = {
   decorators: [Story => <Story />],
 };
 
+// Labels in two directions: each label and the overflow count keep their own order.
+export const MixedDirectionLabels: Story = {
+  render: () => {
+    const [value, setValue] = useState<string[]>([
+      'Design',
+      'עיצוב',
+      'שיווק',
+      'Sales',
+      'Support',
+    ]);
+    return (
+      <MultiSelector
+        label="Team"
+        options={['Design', 'עיצוב', 'שיווק', 'Sales', 'Support']}
+        value={value}
+        onChange={setValue}
+        triggerDisplay="labels"
+      />
+    );
+  },
+};
+
+// The same labels under a right-to-left locale: the overflow count keeps the
+// locale's form.
+export const MixedDirectionLabelsHebrew: Story = {
+  render: () => {
+    const [value, setValue] = useState<string[]>([
+      'Design',
+      'עיצוב',
+      'שיווק',
+      'Sales',
+      'Support',
+    ]);
+    return (
+      <InternationalizationProvider locale="he-IL">
+        <MultiSelector
+          label="Team"
+          options={['Design', 'עיצוב', 'שיווק', 'Sales', 'Support']}
+          value={value}
+          onChange={setValue}
+          triggerDisplay="labels"
+        />
+      </InternationalizationProvider>
+    );
+  },
+};
+
 // Disabled items
 export const DisabledItems: Story = {
   render: () => {
@@ -395,6 +449,97 @@ export const GhostVariant: Story = {
   decorators: [Story => <Story />],
 };
 
+// Secondary variant for toolbar composition beside secondary buttons
+export const SecondaryVariant: Story = {
+  render: () => {
+    const [columns, setColumns] = useState<string[]>(['Name', 'Email']);
+    return (
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          width: 'max-content',
+        }}>
+        <Button label="Refresh" variant="secondary" />
+        <MultiSelector
+          label="Columns"
+          isLabelHidden
+          variant="secondary"
+          size="md"
+          width={180}
+          options={['Name', 'Email', 'Role', 'Status', 'Created']}
+          value={columns}
+          onChange={setColumns}
+          triggerDisplay="labels"
+          placeholder="Columns"
+        />
+        <Button label="Export" variant="secondary" />
+      </div>
+    );
+  },
+  decorators: [Story => <Story />],
+  play: async ({canvasElement}) => {
+    await document.fonts.ready;
+    const canvas = within(canvasElement);
+    const trigger = canvas.getByRole('combobox', {name: 'Columns'});
+    const root = canvasElement.querySelector<HTMLElement>(
+      '.astryx-multi-selector[data-variant="secondary"]',
+    );
+    if (root == null) {
+      throw new Error('Secondary MultiSelector root not found');
+    }
+    const widthBefore = root.getBoundingClientRect().width;
+    expect(widthBefore).toBeCloseTo(180, 0);
+
+    await userEvent.click(trigger);
+    const listbox = within(document.body).getByRole('listbox');
+    await userEvent.click(within(listbox).getByRole('option', {name: /Role/}));
+    await waitFor(() =>
+      expect(root.getBoundingClientRect().width).toBeCloseTo(widthBefore, 0),
+    );
+    await userEvent.keyboard('{Escape}');
+    trigger.blur();
+  },
+};
+
+// Secondary trigger as the first, middle, and last member of an InputGroup:
+// it keeps its neutral fill and takes the group's row height and seam edges.
+export const SecondaryInInputGroup: Story = {
+  render: () => {
+    const selector = (label: string) => (
+      <MultiSelector
+        label={label}
+        isLabelHidden
+        variant="secondary"
+        options={['Name', 'Email', 'Role']}
+        value={['Name']}
+        onChange={() => {}}
+      />
+    );
+    return (
+      <div
+        data-secondary-input-group-matrix
+        style={{display: 'grid', gap: 16, width: 320}}>
+        <InputGroup label="Secondary first" isLabelHidden>
+          {selector('Columns first')}
+          <InputGroupText>cols</InputGroupText>
+        </InputGroup>
+        <InputGroup label="Secondary middle" isLabelHidden>
+          <InputGroupText>#</InputGroupText>
+          {selector('Columns middle')}
+          <InputGroupText>cols</InputGroupText>
+        </InputGroup>
+        <InputGroup label="Secondary last" isLabelHidden>
+          <InputGroupText>#</InputGroupText>
+          {selector('Columns last')}
+        </InputGroup>
+      </div>
+    );
+  },
+  decorators: [Story => <Story />],
+};
+
 // Status variants
 export const Status: Story = {
   render: () => {
@@ -433,6 +578,16 @@ export const Status: Story = {
 };
 
 // Size variants
+const compactSizingTheme = defineTheme({
+  name: 'multi-selector-compact-sizing',
+  tokens: {
+    '--spacing-5': '10px',
+    '--size-element-sm': '24px',
+    '--size-element-md': '28px',
+    '--size-element-lg': '32px',
+  },
+});
+
 export const Sizes: Story = {
   render: () => {
     const [value1, setValue1] = useState<string[]>([]);
@@ -465,10 +620,71 @@ export const Sizes: Story = {
           onChange={setValue3}
           placeholder="Large (36px)"
         />
+        <Theme theme={compactSizingTheme}>
+          {(['sm', 'md', 'lg'] as const).map(size => (
+            <div key={size} style={{display: 'grid', gap: 8}}>
+              {(
+                [
+                  'plain',
+                  'start',
+                  'option',
+                  'status',
+                  'tooltip',
+                  'clear',
+                  'loading',
+                  'readonly',
+                ] as const
+              ).map(state => (
+                <MultiSelector
+                  key={state}
+                  label={`Compact ${size} ${state}`}
+                  size={size}
+                  options={[
+                    {
+                      value: 'name',
+                      label: 'Name',
+                      icon: state === 'option' ? 'search' : undefined,
+                    },
+                  ]}
+                  value={['name']}
+                  onChange={() => {}}
+                  startIcon={state === 'start' ? 'search' : undefined}
+                  status={
+                    state === 'status' || state === 'tooltip'
+                      ? {type: 'warning', message: 'Check selection'}
+                      : undefined
+                  }
+                  statusVariant={state === 'tooltip' ? 'tooltip' : 'attached'}
+                  hasClear={state === 'clear'}
+                  isLoading={state === 'loading'}
+                  isReadOnly={state === 'readonly'}
+                />
+              ))}
+            </div>
+          ))}
+        </Theme>
       </div>
     );
   },
   decorators: [Story => <Story />],
+  play: async ({canvasElement}) => {
+    await document.fonts.ready;
+    const triggers = canvasElement.querySelectorAll<HTMLElement>(
+      '.astryx-multi-selector',
+    );
+    expect(triggers).toHaveLength(27);
+    for (const trigger of triggers) {
+      const size = Number.parseFloat(
+        getComputedStyle(trigger).getPropertyValue(
+          `--size-element-${trigger.dataset.size}`,
+        ),
+      );
+      expect(
+        trigger.getBoundingClientRect().height,
+        trigger.textContent ?? '',
+      ).toBeCloseTo(size, 1);
+    }
+  },
 };
 
 // Form composition
@@ -603,8 +819,8 @@ export const StatusVariantComparison: Story = {
 /**
  * Theme the clear and chevron glyphs precisely via `defineTheme`.
  *
- * - `components['multi-selector-clear-icon'].base` scopes overrides to the
- *   clear icon itself (via the `astryx-multi-selector-clear-icon` target), so a
+ * - `components['input-clear-icon'].base` scopes overrides to the
+ *   clear icon itself (via the `astryx-input-clear-icon` target), so a
  *   theme can recolor it, morph its color on hover, and resize it — without a
  *   fragile descendant selector or raw CSS.
  * - `components['multi-selector-indicator-icon']` scopes overrides to the
@@ -617,7 +833,7 @@ export const StatusVariantComparison: Story = {
 const iconTheme = defineTheme({
   name: 'multi-selector-icon-demo',
   components: {
-    'multi-selector-clear-icon': {
+    'input-clear-icon': {
       base: {
         width: '12px',
         height: '12px',
@@ -678,4 +894,170 @@ export const EndIndicatorPosition: Story = {
       />
     );
   },
+};
+
+export const CreateFromQuery: Story = {
+  render: () => {
+    const [options, setOptions] = useState([
+      {value: 'bug', label: 'Bug'},
+      {value: 'feature', label: 'Feature'},
+      {value: 'docs', label: 'Docs'},
+    ]);
+    const [value, setValue] = useState<string[]>(['bug']);
+    return (
+      <MultiSelector
+        label="Labels"
+        options={options}
+        value={value}
+        onChange={(next, change) => {
+          if (change?.type === 'create') {
+            setOptions(current => [
+              ...current,
+              {value: change.query, label: change.query},
+            ]);
+          }
+          setValue(next);
+        }}
+        hasSearch
+        hasCreate
+        triggerDisplay="badges"
+        isDefaultOpen
+      />
+    );
+  },
+};
+
+export const RowActions: Story = {
+  render: () => {
+    const [value, setValue] = useState<string[]>(['feature']);
+    const [lastEdited, setLastEdited] = useState<string | null>(null);
+    const action = (label: string) => (
+      <IconButton
+        label={`Edit ${label}`}
+        icon={<Icon icon="moreHorizontal" />}
+        variant="ghost"
+        size="sm"
+        tooltip={`Edit ${label}`}
+        onClick={() => setLastEdited(label)}
+      />
+    );
+    return (
+      <>
+        <MultiSelector
+          label="Labels"
+          options={[
+            {
+              type: 'section',
+              title: 'Type',
+              options: [
+                {value: 'feature', label: 'Feature'},
+                {value: 'bug', label: 'Bug', action: action('Bug')},
+                {value: 'docs', label: 'Docs'},
+                {
+                  value: 'review',
+                  label: 'Design review',
+                  action: action('Design review'),
+                },
+              ],
+            },
+            {
+              type: 'section',
+              title: 'Priority',
+              options: [
+                {value: 'p0', label: 'P0', action: action('P0')},
+                {value: 'p1', label: 'P1', action: action('P1')},
+              ],
+            },
+          ]}
+          value={value}
+          onChange={setValue}
+          hasSearch
+          hasSelectAll
+          hasClear
+          triggerDisplay="badges"
+          isDefaultOpen
+        />
+        <output data-testid="last-edited">{lastEdited ?? ''}</output>
+      </>
+    );
+  },
+};
+
+export const RowActionsRtl: Story = {
+  render: () => {
+    const [value, setValue] = useState<string[]>([]);
+    return (
+      <div dir="rtl">
+        <MultiSelector
+          label="Labels"
+          options={[
+            {
+              value: 'bug',
+              label: 'Bug',
+              action: (
+                <IconButton
+                  label="Edit Bug"
+                  icon={<Icon icon="moreHorizontal" />}
+                  variant="ghost"
+                  size="sm"
+                />
+              ),
+            },
+            {value: 'feature', label: 'Feature'},
+          ]}
+          value={value}
+          onChange={setValue}
+          isDefaultOpen
+        />
+      </div>
+    );
+  },
+};
+
+/**
+ * A Notes field, a button that is no Tab stop, as an unselected tab in a
+ * roving group is, and a MultiSelector, inside a container that takes focus.
+ */
+function MultiSelectorInContainer({tabIndex}: {tabIndex: number}) {
+  const [value, setValue] = useState<string[]>([]);
+  const [notes, setNotes] = useState('');
+  return (
+    <div
+      tabIndex={tabIndex}
+      data-testid="focusable-container"
+      style={{padding: 32}}>
+      <VStack gap={4}>
+        <TextInput label="Notes" value={notes} onChange={setNotes} />
+        <button type="button" tabIndex={-1}>
+          Next tab
+        </button>
+        <MultiSelector
+          label="Fruits"
+          options={['Apple', 'Banana', 'Cherry']}
+          value={value}
+          onChange={setValue}
+        />
+      </VStack>
+    </div>
+  );
+}
+
+/**
+ * A MultiSelector inside a container that takes focus but is no control,
+ * such as a dialog's content box with `tabIndex={-1}`, below another field.
+ * A press inside the open list, or on the container, moves the browser's
+ * focus to that container.
+ */
+export const InsideFocusableContainer: Story = {
+  tags: ['!autodocs'],
+  render: () => <MultiSelectorInContainer tabIndex={-1} />,
+};
+
+/**
+ * A MultiSelector inside a container that is a Tab stop, such as a card with
+ * `tabIndex={0}`. A press on the container's padding focuses the container.
+ */
+export const InsideTabStopContainer: Story = {
+  tags: ['!autodocs'],
+  render: () => <MultiSelectorInContainer tabIndex={0} />,
 };

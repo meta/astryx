@@ -9,7 +9,9 @@
 
 import {describe, it, expect, vi, beforeAll, afterAll} from 'vitest';
 import {render, screen, fireEvent, act} from '@testing-library/react';
+import {FormLayout} from '../FormLayout/FormLayout';
 import {PowerSearchValueEditor} from './PowerSearchValueEditor';
+import {InternationalizationProvider} from '../i18n';
 import type {
   FilterValueEntityList,
   OperatorValue,
@@ -17,6 +19,12 @@ import type {
 } from './types';
 import type {InternalConfig} from './useInternalConfig';
 import type {SearchableItem, SearchSource} from '../Typeahead/types';
+import {loadDateRangeCalendar} from '../DateRangeInput/DateRangeCalendar';
+// DateRangeInput loads its Calendar on the first intent. Loading it up front
+// lets these cases find the calendar's days right after the open.
+beforeAll(async () => {
+  await loadDateRangeCalendar();
+});
 
 // =============================================================================
 // Test infrastructure
@@ -79,6 +87,77 @@ function createSearchSource(
     bootstrap: () => items.slice(0, 5),
   };
 }
+
+describe('isDisabled reaches every built-in value editor', () => {
+  const items = [
+    {id: 'a', label: 'Alpha'},
+    {id: 'b', label: 'Beta'},
+  ];
+  const enumValues = [
+    {value: 'a', label: 'Alpha'},
+    {value: 'b', label: 'Beta'},
+  ];
+  const cases: ReadonlyArray<[string, OperatorValue]> = [
+    ['string', {type: 'string'}],
+    [
+      'string with a search source',
+      {type: 'string', searchSource: createSearchSource(items)},
+    ],
+    [
+      'string_list',
+      {type: 'string_list', searchSource: createSearchSource(items)},
+    ],
+    ['integer', {type: 'integer'}],
+    ['float', {type: 'float'}],
+    ['time', {type: 'time'}],
+    ['date_absolute', {type: 'date_absolute'}],
+    ['date_relative', {type: 'date_relative'}],
+    ['date_range', {type: 'date_range'}],
+    ['enum', {type: 'enum', values: enumValues}],
+    ['enum_list', {type: 'enum_list', values: enumValues}],
+    [
+      'entity_list',
+      {type: 'entity_list', searchSource: createSearchSource(items)},
+    ],
+  ];
+
+  // Every form control the editor renders outside a closed popover (a date
+  // input's calendar stays mounted while closed, and its disabled trigger
+  // cannot open it), so a disabled built-in editor leaves nothing a person
+  // can type into, press, or open.
+  function controlsOf(container: HTMLElement): HTMLElement[] {
+    return Array.from(
+      container.querySelectorAll<HTMLElement>(
+        'input, textarea, button, select, [role="combobox"], [contenteditable="true"]',
+      ),
+    ).filter(element => {
+      const popover = element.closest<HTMLElement>('[popover]');
+      return (
+        element.getAttribute('aria-hidden') !== 'true' &&
+        (popover == null || popover.matches(':popover-open'))
+      );
+    });
+  }
+
+  const isUnavailable = (element: HTMLElement) =>
+    (element as HTMLInputElement).disabled === true ||
+    element.getAttribute('aria-disabled') === 'true';
+
+  it.each(cases)('%s', (_name, operatorValue) => {
+    const {container} = render(
+      <PowerSearchValueEditor
+        operatorValue={operatorValue}
+        filterValue={undefined}
+        onChange={() => {}}
+        config={stubConfig}
+        isDisabled
+      />,
+    );
+    const controls = controlsOf(container);
+    expect(controls.length).toBeGreaterThan(0);
+    expect(controls.filter(element => !isUnavailable(element))).toEqual([]);
+  });
+});
 
 // =============================================================================
 // #1103 — StringEditor ignores searchSource
@@ -628,5 +707,100 @@ describe('maxMenuItems', () => {
 
   it('caps entity-list suggestions', async () => {
     await expectCapped({type: 'entity_list', searchSource: source});
+  });
+});
+
+// =============================================================================
+// EnumListEditor shows the whole closed vocabulary
+// =============================================================================
+
+describe('EnumListEditor', () => {
+  const values = Array.from({length: 12}, (_, index) => ({
+    value: `option-${index}`,
+    label: `Option ${index}`,
+  }));
+
+  it('shows every value on focus instead of the typeahead default of 10', async () => {
+    render(
+      <PowerSearchValueEditor
+        operatorValue={{type: 'enum_list', values}}
+        filterValue={undefined}
+        onChange={vi.fn()}
+        config={stubConfig}
+      />,
+    );
+
+    fireEvent.focus(screen.getByRole('combobox'));
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+
+    expect(screen.getAllByRole('option', {hidden: true})).toHaveLength(12);
+    expect(screen.getByText('Option 11')).toBeInTheDocument();
+  });
+
+  it('shows every matching value when searching', async () => {
+    render(
+      <PowerSearchValueEditor
+        operatorValue={{type: 'enum_list', values}}
+        filterValue={undefined}
+        onChange={vi.fn()}
+        config={stubConfig}
+      />,
+    );
+
+    await act(async () => {
+      fireEvent.change(screen.getByRole('combobox'), {
+        target: {value: 'Option'},
+      });
+      await new Promise(resolve => setTimeout(resolve, 200));
+    });
+
+    expect(screen.getAllByRole('option', {hidden: true})).toHaveLength(12);
+    expect(screen.getByText('Option 11')).toBeInTheDocument();
+  });
+});
+
+describe('date editors inside a FormLayout', () => {
+  it.each([true, false])(
+    'keep their own entry error timing under a blur-or-enter form default (date only: %s)',
+    isDateOnly => {
+      render(
+        <FormLayout defaultEntryErrorBehavior="blur-or-enter">
+          <PowerSearchValueEditor
+            operatorValue={{type: 'date_absolute', isDateOnly}}
+            filterValue={undefined}
+            onChange={() => {}}
+            config={stubConfig}
+          />
+        </FormLayout>,
+      );
+      const input = screen.getByRole('combobox');
+      fireEvent.change(input, {target: {value: '02/31/2026'}});
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+    },
+  );
+});
+
+describe('relative-date editor', () => {
+  it('lists its choices in the provider language', () => {
+    render(
+      <InternationalizationProvider
+        locale="fr"
+        overrides={{
+          fr: {
+            '@astryx.powersearch.sheet.relativeDaysAgo':
+              'il y a {count, number} {count, plural, one {jour} other {jours}}',
+          },
+        }}>
+        <PowerSearchValueEditor
+          operatorValue={{type: 'date_relative', isFutureAllowed: false}}
+          filterValue={{type: 'date_relative', value: '7d_ago'}}
+          onChange={() => {}}
+          config={stubConfig}
+        />
+      </InternationalizationProvider>,
+    );
+    expect(screen.getByRole('combobox')).toHaveTextContent('il y a 7 jours');
   });
 });

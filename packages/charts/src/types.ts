@@ -8,6 +8,7 @@
 
 import type {ReactNode} from 'react';
 import type {ScaleLinear, ScaleBand} from 'd3-scale';
+import type {CalendarSystem, Locale} from '@astryxdesign/core/i18n';
 
 export type ChartScale = ScaleLinear<number, number> | ScaleBand<string>;
 
@@ -19,12 +20,33 @@ export type ColorAccessor =
   string | ((datum: Record<string, unknown>, index: number) => string);
 
 /**
+ * Turns one value into its display text.
+ *
+ * It receives the value, a locale, and a calendar. It returns the text for the
+ * value, an empty value included, or `null` or `undefined` to ask for the
+ * chart's default text. A format may ignore `locale` and `calendar`. The
+ * built-in formatters are formats.
+ *
+ * @example
+ * ```
+ * const format: ChartValueFormat = compactNumber;
+ * const custom: ChartValueFormat = value => `${String(value)} ms`;
+ * ```
+ */
+export type ChartValueFormat = (
+  value: unknown,
+  locale: Locale,
+  calendar: CalendarSystem,
+) => string | null | undefined;
+
+/**
  * Fallback series color used when a mark has neither an explicit color nor a
- * palette color assigned by the chart root. Uses an EMITTED core token
- * (`--color-accent`) — the data-viz `--color-data-*` tokens are JS-only values
- * (resolved via useChartColors), not CSS custom properties, so `var(--color-data-*)`
- * would render nothing. The chart root normally assigns a resolved palette color,
- * so this is only a last-resort fallback.
+ * palette color assigned by the chart root. Keeps `--color-accent` as its
+ * semantic fallback. CSS-capable code can also use the public `dataVars` group;
+ * Core's prebuilt stylesheet defines its `--color-data-*` custom properties.
+ * Canvas and other non-CSS paths need concrete colors from resolveThemeToken()
+ * or useTheme().token(). The chart root normally assigns a resolved palette
+ * color, so this is only a last-resort fallback.
  */
 export const DEFAULT_SERIES_COLOR = 'var(--color-accent)';
 
@@ -114,6 +136,12 @@ export interface SeriesDef {
   _resolvedColor?: string;
   /** Human-readable label for legend. Falls back to key if not provided. */
   readonly label?: string;
+  /**
+   * How the values of this series read in the tooltip and the hidden data
+   * table. It applies to every data key the series reads. Without it, a
+   * present value reads `String(value)`.
+   */
+  readonly formatValue?: ChartValueFormat;
   /** Layout hints the chart root uses for cross-series coordination */
   readonly layout: {
     /** Stack group — series with same stack accumulate */
@@ -131,6 +159,13 @@ export interface SeriesDef {
      * the (now unused) linear y-domain.
      */
     yBandKey?: string;
+    /**
+     * How far, in CSS pixels, the mark draws past a point's x position (a
+     * dot's radius). The layout pass insets a linear x range by the largest
+     * value, so marks at the first and last x draw whole inside the clipped
+     * plot. Band scales already center points inside their bands.
+     */
+    xOverhang?: number;
   };
   /**
    * Resolve pixel positions for each data point.
@@ -177,6 +212,8 @@ export interface ChartContext {
    */
   yBandScale?: ScaleBand<string>;
   resolved: Map<string, ResolvedPoint[]>;
+  /** How the value under `xKey` reads, as set on `Chart`. */
+  formatXValue?: ChartValueFormat;
   onPointer: (handler: (e: ChartPointerEvent) => void) => () => void;
   svgRef: React.RefObject<SVGSVGElement | null>;
 }

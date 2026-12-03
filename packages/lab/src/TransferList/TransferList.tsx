@@ -4,7 +4,11 @@
 
 /**
  * @file TransferList.tsx
- * @input Controlled option data, React DOM portals, local action glyphs, shared Lab reorder styles, and the core i18n catalog
+ * @input Controlled option data, local action glyphs, core's reorder (List
+ *   `reorderable` and ListItem `itemKey`), the core i18n catalog, and the
+ *   busy state a TransferListSelector provides. The owner's createReorderable
+ *   object is adapted through Core's internal reorder entry, which loads no
+ *   reorder code of its own
  * @output Exports TransferList with immediate transfers, vertical reordering, and responsive scroll ownership
  * @position Lab collection input; consumed by index.ts, TransferListSelector, docs, and tests
  *
@@ -17,28 +21,31 @@
 import {
   Fragment,
   useCallback,
-  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
+  use,
   type ReactNode,
+  type RefObject,
   type SVGProps,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {flushSync} from 'react-dom';
 import type {BaseProps} from '@astryxdesign/core';
 import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
 import {IconButton} from '@astryxdesign/core/IconButton';
 import {Item} from '@astryxdesign/core/Item';
-import {useLayer} from '@astryxdesign/core/Layer';
-import {List} from '@astryxdesign/core/List';
+import {List, ListItem} from '@astryxdesign/core/List';
+import {type Reorderable, type ReorderMove} from '@astryxdesign/core';
+import {
+  adaptReorderable,
+  reorderableOptions,
+} from '@astryxdesign/core/internal/reorder';
 import {Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
+import {Tooltip} from '@astryxdesign/core/Tooltip';
 import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
 import {useAnnounce} from '@astryxdesign/core/hooks';
 import {useTranslator} from '@astryxdesign/core/i18n';
@@ -55,11 +62,12 @@ import {
   mergeRefs,
   themeProps,
 } from '@astryxdesign/core/utils';
-import {reorderStyles} from '../reorderStyles';
+import {reorderHandle} from '@astryxdesign/core/internal/reorderHandle.stylex';
 import {transferListVars} from './tokens.stylex';
+import {TransferListBusyContext} from './transferListBusy';
 
-// Lucide glyphs the shared icon registry does not carry (there is no `add` or
-// `grip` semantic name). Typed as icon components and rendered through `Icon`
+// A Lucide glyph the shared icon registry does not carry (there is no `add`
+// semantic name). Typed as icon components and rendered through `Icon`
 // so sizing, colour and a11y come from the icon pipeline rather than a raw
 // inline `<svg>`. Removal reuses the registry `close` glyph instead.
 function PlusIcon(props: SVGProps<SVGSVGElement>) {
@@ -78,26 +86,6 @@ function PlusIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-function GripVerticalIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.5}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}>
-      <circle cx="9" cy="5" r="1" />
-      <circle cx="9" cy="12" r="1" />
-      <circle cx="9" cy="19" r="1" />
-      <circle cx="15" cy="5" r="1" />
-      <circle cx="15" cy="12" r="1" />
-      <circle cx="15" cy="19" r="1" />
-    </svg>
-  );
-}
-
 export interface TransferListOption<T extends string = string> {
   /** Stable value written to the controlled value array. */
   value: T;
@@ -109,9 +97,7 @@ export interface TransferListOption<T extends string = string> {
   group?: string;
   /** Prevents moving the option between the selected and available lists. */
   isTransferDisabled?: boolean;
-  /** Prevents reordering the selected option and keeps its position fixed. */
-  isReorderDisabled?: boolean;
-  /** Explains why a transfer or reorder action is unavailable. */
+  /** Explains why a transfer is unavailable. */
   disabledMessage?: string;
 }
 
@@ -129,6 +115,11 @@ export interface TransferListProps<T extends string = string> extends Omit<
   description?: string;
   /** Complete option catalog. Option values must be unique. */
   options: readonly TransferListOption<T>[];
+  /**
+   * Disables every transfer, reorder, Clear, Add all and search control. The
+   * row controls and the search field stay focusable. @default false
+   */
+  isDisabled?: boolean;
   /** Ordered selected values. This array is the single source of truth. */
   value: readonly T[];
   /** Called with the next ordered selection after a committed change. */
@@ -143,8 +134,17 @@ export interface TransferListProps<T extends string = string> extends Omit<
   searchLabel?: string;
   /** Search input placeholder. @default 'Search…' */
   searchPlaceholder?: string;
-  /** Enables pointer and keyboard ordering on selected options. @default true */
-  isReorderable?: boolean;
+  /**
+   * Makes the selected options reorderable through core List's reorder
+   * handle (touch hold, mouse drag, keys, reorder mode): pass the object
+   * `createReorderable` makes. Its `isReorderable(value)` decides which
+   * options move. One it rejects at either end of the list also keeps the
+   * others from moving past it. Each move goes to its `onReorder({key, to})`,
+   * `to` being the value's index in `value` after the move. Paused while a
+   * search filters the panel. Without it, the selected options keep their
+   * order.
+   */
+  reorderable?: Reorderable<T>;
   /** Shows an Add all action. @default false */
   hasSelectAll?: boolean;
   /** Shows a Clear action. Transfer-disabled selected options are retained. */
@@ -155,39 +155,82 @@ export interface TransferListProps<T extends string = string> extends Omit<
   selectedEmptyText?: string;
   /** Empty copy for the available panel. */
   availableEmptyText?: string;
-  /** Empty copy while a search query is active. */
-  noResultsText?: string;
+  /**
+   * Shown in a panel while a search matches none of its options. An element
+   * can carry a link or an action. @default 'No results'
+   */
+  emptySearchText?: ReactNode;
 }
 
-interface ReorderSession<T extends string> {
-  value: T;
-  label: string;
-  mode: 'keyboard' | 'pointer';
-  originalValue: readonly T[];
-  fromIndex: number;
-  toIndex: number;
-  pointerId?: number;
-  pointerStartY?: number;
-  pointerOffsetY?: number;
-  pointerClientY?: number;
-  previewX?: number;
-  previewWidth?: number;
-  hasPointerMoved?: boolean;
-}
-
-type PointerGeometry = Required<
-  Pick<
-    ReorderSession<string>,
-    | 'pointerId'
-    | 'pointerStartY'
-    | 'pointerOffsetY'
-    | 'pointerClientY'
-    | 'previewX'
-    | 'previewWidth'
-  >
->;
+// Core List's handle is its grip alone. It stays clear of its row's edge by
+// its target's reach, less the row's inset: the compact rows keep Item's
+// inset, `--spacing-2`. Under a coarse pointer a finger's target reaches
+// further.
+const GRIP = reorderHandle.grip;
+const TARGET_REACH = reorderHandle.targetReach;
+// The panel's heading is not a row, so it reads the compact rows' inset.
+const INSET = `var(--_item-inset-inline, ${spacingVars['--spacing-2']})`;
+const GUARD = `max(0px, calc(${TARGET_REACH} - ${INSET}))`;
+const TOUCH_GUARD = `max(0px, calc(${reorderHandle.touchReach} - ${INSET}))`;
+// A hanging handle sits its grip and its target's reach outside its row's
+// content, and its target reaches past that. The row's own inset holds part
+// of that room.
+const HANG_ROOM = `calc(${GRIP} + 2 * ${TARGET_REACH} - ${spacingVars['--spacing-2']})`;
+// A handle in its row at the start takes its grip and the row's gap.
+const START_ROOM = `calc(${GUARD} + ${GRIP} + ${spacingVars['--spacing-2']})`;
+const TOUCH_START_ROOM = `calc(${TOUCH_GUARD} + ${GRIP} + ${spacingVars['--spacing-2']})`;
 
 const styles = stylex.create({
+  // Core List's reorder handle sits at its row's end, or its start (the
+  // owner's `handle.placement`). Where the handles hang outside their rows
+  // (`revealBehavior: 'adaptive'`), core List keeps their room while it
+  // reorders. The panel's heading moves in by the same room, and so does
+  // every row while a search pauses reordering, so nothing moves as the query
+  // changes. Under a coarse pointer the handles sit in their rows. A row
+  // without a handle keeps its label, or its Remove, clear of where the
+  // handles sit in their rows, so every label and every Remove keeps its
+  // column.
+  hangRoomAtStart: {
+    paddingInlineStart: {
+      default: `calc(${spacingVars['--spacing-3']} + ${HANG_ROOM})`,
+      '@media (pointer: coarse)': `calc(${spacingVars['--spacing-3']} + ${TOUCH_START_ROOM})`,
+    },
+  },
+  hangRoomAtEnd: {
+    paddingInlineEnd: {
+      default: `calc(${spacingVars['--spacing-3']} + ${HANG_ROOM})`,
+      '@media (pointer: coarse)': spacingVars['--spacing-3'],
+    },
+  },
+  // While core List keeps the hanging handles' room, a row without a handle
+  // needs none of its own, except under a coarse pointer.
+  clearsHandleAtStart: {
+    paddingInlineStart: {
+      default: spacingVars['--spacing-3'],
+      '@media (pointer: coarse)': `calc(${spacingVars['--spacing-3']} + ${TOUCH_START_ROOM})`,
+    },
+  },
+  clearsShownHandleAtStart: {
+    paddingInlineStart: {
+      default: `calc(${spacingVars['--spacing-3']} + ${START_ROOM})`,
+      '@media (pointer: coarse)': `calc(${spacingVars['--spacing-3']} + ${TOUCH_START_ROOM})`,
+    },
+  },
+  // At the end, a handle that always shows sits against Remove, in its end
+  // slot. One that shows on hover sits after the end slot, past the row's
+  // gap, where it takes a place only under a coarse pointer.
+  clearsShownHandleAtEnd: {
+    marginInlineEnd: {
+      default: `calc(${GRIP} + ${GUARD})`,
+      '@media (pointer: coarse)': `calc(${GRIP} + ${TOUCH_GUARD})`,
+    },
+  },
+  clearsHandleAtEnd: {
+    marginInlineEnd: {
+      default: 0,
+      '@media (pointer: coarse)': `calc(${spacingVars['--spacing-2']} + ${GRIP} + ${TOUCH_GUARD})`,
+    },
+  },
   root: {
     display: 'flex',
     flexDirection: 'column',
@@ -222,7 +265,13 @@ const styles = stylex.create({
     display: 'flex',
     flexDirection: 'column',
     minWidth: 0,
-    overflow: 'hidden',
+    // In the phone layout the body does not scroll, so the panel does not
+    // clip. On iOS, that clip around the list's own clip draws the row at its
+    // edge one point off while rows glide.
+    overflow: {
+      default: 'hidden',
+      '@container (max-width: 40rem)': 'visible',
+    },
     // Inset, not the shared offset: the panel's own edge is the container
     // boundary, so an outset ring would fall outside the component.
     outlineOffset: {default: '0', ':focus-visible': -2},
@@ -312,15 +361,20 @@ const styles = stylex.create({
       ':first-child': 0,
     },
   },
+  // A disabled row still takes the pointer, so its disabled controls show
+  // their tooltips on hover.
+  disabledItem: {
+    pointerEvents: 'auto',
+  },
+  // A disabled row already dims its end content, Remove included. Remove's
+  // own disabled dim would make it fainter than the list's other controls.
+  removeInDisabledRow: {
+    opacity: 1,
+  },
   item: {
     minWidth: 0,
     paddingInline: spacingVars['--spacing-3'],
   },
-  reorderHandle: {
-    marginInlineStart: `calc(-1 * ${spacingVars['--spacing-1-5']})`,
-  },
-  draggingItem: {backgroundColor: colorVars['--color-accent-muted']},
-  dragPreviewContainer: {listStyleType: 'none'},
   empty: {
     display: 'flex',
     alignItems: 'center',
@@ -333,24 +387,6 @@ const styles = stylex.create({
     textAlign: 'center',
   },
 });
-
-const dynamicStyles = stylex.create({
-  // Only the width is dynamic here. The layer owns the placement: it reads the
-  // same viewport coordinates as `position: fixed` insets, which is what
-  // getBoundingClientRect gives us.
-  dragPreview: (width: number) => ({width}),
-});
-
-function moveItem<T>(
-  value: readonly T[],
-  fromIndex: number,
-  toIndex: number,
-): T[] {
-  const nextValue = [...value];
-  const [item] = nextValue.splice(fromIndex, 1);
-  nextValue.splice(toIndex, 0, item);
-  return nextValue;
-}
 
 // Case folding is locale-independent here, matching Selector, MultiSelector,
 // and CommandPalette. Locale-sensitive folding would mean raw Intl access,
@@ -367,6 +403,44 @@ function matchesQuery<T extends string>(
   return [option.label, description, option.group ?? ''].some(part =>
     part.toLowerCase().includes(query),
   );
+}
+
+interface DisabledHandleTooltipProps {
+  rootRef: RefObject<HTMLElement | null>;
+  value: string;
+  content: string;
+  /** The handle starts its row (the owner's `handle.placement` is `'start'`). */
+  isAtStart: boolean;
+}
+
+/**
+ * The tooltip and description of a disabled list's reorder handle, which say
+ * why the row does not move. Core List renders the handle. So the tooltip
+ * finds it in its row when it attaches. It takes the row's last toggle
+ * button, or its first when the handle starts the row: the handle comes after
+ * or before the row's own content.
+ */
+function DisabledHandleTooltip({
+  rootRef,
+  value,
+  content,
+  isAtStart,
+}: DisabledHandleTooltipProps) {
+  const anchorRef = useMemo(
+    () => ({
+      get current() {
+        const toggles = rootRef.current?.querySelectorAll<HTMLElement>(
+          `[data-transfer-list-row="${CSS.escape(value)}"] button[aria-pressed]`,
+        );
+        if (toggles == null || toggles.length === 0) {
+          return null;
+        }
+        return isAtStart ? toggles[0] : toggles[toggles.length - 1];
+      },
+    }),
+    [rootRef, value, isAtStart],
+  );
+  return <Tooltip anchorRef={anchorRef} content={content} />;
 }
 
 /**
@@ -389,7 +463,8 @@ export function TransferList<T extends string = string>({
   label,
   isLabelHidden = false,
   description,
-  options,
+  options: optionsFromProps,
+  isDisabled = false,
   value,
   onChange,
   selectedLabel: selectedLabelFromProps,
@@ -397,13 +472,13 @@ export function TransferList<T extends string = string>({
   hasSearch = false,
   searchLabel,
   searchPlaceholder: searchPlaceholderFromProps,
-  isReorderable = true,
+  reorderable: reorderableProp,
   hasSelectAll = false,
   hasClear = false,
   renderOption,
   selectedEmptyText: selectedEmptyTextFromProps,
   availableEmptyText: availableEmptyTextFromProps,
-  noResultsText: noResultsTextFromProps,
+  emptySearchText: emptySearchTextFromProps,
   xstyle,
   className,
   style,
@@ -424,40 +499,39 @@ export function TransferList<T extends string = string>({
     selectedEmptyTextFromProps ?? t('@astryx.transferList.selectedEmpty');
   const availableEmptyText =
     availableEmptyTextFromProps ?? t('@astryx.transferList.availableEmpty');
-  const noResultsText =
-    noResultsTextFromProps ?? t('@astryx.transferList.noResults');
+  const emptySearchText =
+    emptySearchTextFromProps ?? t('@astryx.transferList.noResults');
   const labelId = useId();
   const descriptionId = useId();
   const selectedHeadingId = useId();
   const availableHeadingId = useId();
-  const reorderInstructionsId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const selectedPanelRef = useRef<HTMLDivElement | null>(null);
   const availablePanelRef = useRef<HTMLDivElement | null>(null);
-  const selectedRowRefs = useRef(new Map<T, HTMLElement>());
-  const dragPreviewRef = useRef<HTMLDivElement | null>(null);
-  // The ghost that follows the pointer is a layer, not a portal into body.
-  // Its coordinates come from getBoundingClientRect, so they are viewport
-  // relative; the top layer is the only host that reads them that way from
-  // any scroll position and still paints above a Popover or open dialog.
-  const dragPreviewLayer = useLayer({mode: 'fixed'});
   const currentValueRef = useRef<readonly T[]>(value);
-  const reorderSessionRef = useRef<ReorderSession<T> | null>(null);
-  const suppressClickRef = useRef(false);
   const [query, setQuery] = useState('');
-  const [reorderSession, setReorderSessionState] =
-    useState<ReorderSession<T> | null>(null);
   const announce = useAnnounce();
+  const isBusy = use(TransferListBusyContext);
 
-  currentValueRef.current = value;
+  // Syncs the handlers' ref with the committed `value`. A render React
+  // discards, as a suspended transition does, must not leave its value.
+  useLayoutEffect(() => {
+    currentValueRef.current = value;
+  });
 
-  const setReorderSession = useCallback(
-    (nextSession: ReorderSession<T> | null) => {
-      reorderSessionRef.current = nextSession;
-      setReorderSessionState(nextSession);
-    },
-    [],
+  // An option's own message names its own constraint.
+  // It does not apply to a disabled list.
+  const options = useMemo(
+    () =>
+      isDisabled
+        ? optionsFromProps.map(option => ({
+            ...option,
+            isTransferDisabled: true,
+            disabledMessage: undefined,
+          }))
+        : optionsFromProps,
+    [isDisabled, optionsFromProps],
   );
 
   const optionByValue = useMemo(() => {
@@ -500,63 +574,6 @@ export function TransferList<T extends string = string>({
     return Array.from(groups.entries());
   }, [availableOptions]);
 
-  const pointerPlacement = useMemo(() => {
-    if (
-      reorderSession?.mode !== 'pointer' ||
-      !reorderSession.hasPointerMoved ||
-      reorderSession.toIndex === reorderSession.fromIndex
-    ) {
-      return null;
-    }
-    const remainingValues = reorderSession.originalValue.filter(
-      optionValue => optionValue !== reorderSession.value,
-    );
-    const beforeValue = remainingValues[reorderSession.toIndex];
-    if (beforeValue != null) {
-      return {value: beforeValue, position: 'before' as const};
-    }
-    const afterValue = remainingValues.at(-1);
-    return afterValue == null
-      ? null
-      : {value: afterValue, position: 'after' as const};
-  }, [reorderSession]);
-
-  const previewCloneValue =
-    reorderSession?.mode === 'pointer' ? reorderSession.value : null;
-
-  useLayoutEffect(() => {
-    const previewHost = dragPreviewRef.current;
-    if (previewHost == null || previewCloneValue == null) {
-      return;
-    }
-    const sourceRow = selectedRowRefs.current.get(previewCloneValue);
-    if (sourceRow == null) {
-      return;
-    }
-    const clone = sourceRow.cloneNode(true) as HTMLElement;
-    previewHost.style.direction = getComputedStyle(sourceRow).direction;
-    clone.style.opacity = '1';
-    clone.setAttribute('aria-hidden', 'true');
-    const clonedElements = [clone, ...clone.querySelectorAll<HTMLElement>('*')];
-    for (const element of clonedElements) {
-      element.removeAttribute('id');
-      element.removeAttribute('aria-describedby');
-      element.removeAttribute('aria-labelledby');
-      element.removeAttribute('name');
-      for (const attribute of Array.from(element.attributes)) {
-        if (attribute.name.startsWith('data-transfer-list-')) {
-          element.removeAttribute(attribute.name);
-        }
-      }
-      element.setAttribute('tabindex', '-1');
-    }
-    previewHost.replaceChildren(clone);
-    return () => {
-      previewHost.replaceChildren();
-      previewHost.style.removeProperty('direction');
-    };
-  }, [previewCloneValue]);
-
   const commit = useCallback(
     (nextValue: readonly T[]) => {
       currentValueRef.current = nextValue;
@@ -572,10 +589,16 @@ export function TransferList<T extends string = string>({
           side === 'selected'
             ? selectedPanelRef.current
             : availablePanelRef.current;
-        const actions = panel?.querySelectorAll<HTMLButtonElement>(
-          `[data-transfer-list-action="${side}"]:not([disabled]):not([aria-disabled="true"])`,
+        const actions = Array.from(
+          panel?.querySelectorAll<HTMLButtonElement>(
+            `[data-transfer-list-action="${side}"]:not([disabled])`,
+          ) ?? [],
+        ).filter(
+          action =>
+            action.getAttribute('aria-disabled') !== 'true' ||
+            action.getAttribute('aria-busy') === 'true',
         );
-        if (actions && actions.length > 0) {
+        if (actions.length > 0) {
           actions[Math.min(index, actions.length - 1)]?.focus();
         } else if (hasSearch) {
           searchRef.current?.focus();
@@ -595,6 +618,7 @@ export function TransferList<T extends string = string>({
   const addOption = useCallback(
     (option: TransferListOption<T>, index: number) => {
       if (
+        isBusy ||
         option.isTransferDisabled ||
         currentValueRef.current.includes(option.value)
       ) {
@@ -610,12 +634,12 @@ export function TransferList<T extends string = string>({
       );
       focusAfterTransfer('available', index);
     },
-    [announce, commit, focusAfterTransfer, t],
+    [announce, commit, focusAfterTransfer, isBusy, t],
   );
 
   const removeOption = useCallback(
     (option: TransferListOption<T>, index: number) => {
-      if (option.isTransferDisabled) {
+      if (isBusy || option.isTransferDisabled) {
         return;
       }
       const nextValue = currentValueRef.current.filter(
@@ -630,10 +654,13 @@ export function TransferList<T extends string = string>({
       );
       focusAfterTransfer('selected', index);
     },
-    [announce, commit, focusAfterTransfer, t],
+    [announce, commit, focusAfterTransfer, isBusy, t],
   );
 
   const addAll = useCallback(() => {
+    if (isBusy) {
+      return;
+    }
     const additions = options
       .filter(
         option =>
@@ -649,9 +676,12 @@ export function TransferList<T extends string = string>({
         }),
       );
     }
-  }, [announce, commit, options, t]);
+  }, [announce, commit, isBusy, options, t]);
 
   const clearSelected = useCallback(() => {
+    if (isBusy) {
+      return;
+    }
     const nextValue = currentValueRef.current.filter(optionValue => {
       const option = optionByValue.get(optionValue);
       return option == null || option.isTransferDisabled;
@@ -661,337 +691,83 @@ export function TransferList<T extends string = string>({
       commit(nextValue);
       announce(t('@astryx.transferList.announceBulkRemoved', {count: removed}));
     }
-  }, [announce, commit, optionByValue, t]);
+  }, [announce, commit, isBusy, optionByValue, t]);
 
-  const movableRange = useCallback(
-    (optionValue: T, orderedValue: readonly T[]) => {
-      const index = orderedValue.indexOf(optionValue);
-      let start = 0;
-      let end = orderedValue.length - 1;
-      for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
-        const option = optionByValue.get(orderedValue[cursor] as T);
-        if (option == null || option.isReorderDisabled) {
-          start = cursor + 1;
-          break;
-        }
-      }
-      for (let cursor = index + 1; cursor < orderedValue.length; cursor += 1) {
-        const option = optionByValue.get(orderedValue[cursor] as T);
-        if (option == null || option.isReorderDisabled) {
-          end = cursor - 1;
-          break;
-        }
-      }
-      return {index, start, end};
-    },
-    [optionByValue],
+  // Reordering is off while a search filters the panel. A hidden row could
+  // otherwise move past the shown rows.
+  const isOrdering = reorderableProp != null && normalizedQuery === '';
+  const keepsHandleRoom = reorderableProp != null;
+  // The owner's object decides which values move and takes each move.
+  const owner =
+    reorderableProp == null ? undefined : reorderableOptions(reorderableProp);
+  const canMove = useCallback(
+    (optionValue: T) => owner?.isReorderable?.(optionValue) ?? true,
+    [owner],
   );
-
-  const moveOption = useCallback(
-    (optionValue: T, requestedIndex: number) => {
-      const nextValue = [...currentValueRef.current];
-      const {index, start, end} = movableRange(optionValue, nextValue);
-      if (index < 0) {
-        return false;
-      }
-      const target = Math.max(start, Math.min(end, requestedIndex));
-      if (target === index) {
-        return false;
-      }
-      nextValue.splice(index, 1);
-      nextValue.splice(target, 0, optionValue);
-      commit(nextValue);
-      return true;
-    },
-    [commit, movableRange],
-  );
-
-  const beginReorder = useCallback(
-    (
-      option: TransferListOption<T>,
-      mode: 'keyboard' | 'pointer',
-      pointerGeometry?: PointerGeometry,
-    ) => {
-      if (option.isReorderDisabled || !isReorderable) {
+  const isHandleAtStart = owner?.handle?.placement === 'start';
+  // An ordering list is read for its order, so its handles show by default.
+  const isHandleAlwaysVisible =
+    (owner?.handle?.revealBehavior ?? 'always') === 'always';
+  const hangRoom =
+    keepsHandleRoom && !isHandleAlwaysVisible
+      ? isHandleAtStart
+        ? styles.hangRoomAtStart
+        : styles.hangRoomAtEnd
+      : null;
+  // The selected panel's heading starts in its labels' column.
+  const headingRoom =
+    keepsHandleRoom && isHandleAtStart && isHandleAlwaysVisible
+      ? styles.clearsShownHandleAtStart
+      : hangRoom;
+  // At the start, where a row without a handle keeps its label: in the
+  // movable rows' column while the list reorders, and in the hanging
+  // handles' room while a search pauses it.
+  const startRoomWithoutHandle =
+    keepsHandleRoom && isHandleAtStart
+      ? isHandleAlwaysVisible
+        ? styles.clearsShownHandleAtStart
+        : isOrdering
+          ? styles.clearsHandleAtStart
+          : styles.hangRoomAtStart
+      : null;
+  const reorderSelected = useCallback(
+    ({key, to: toIndex}: ReorderMove) => {
+      const shown = selectedOptions.map(option => option.value);
+      const fromIndex = shown.indexOf(key as T);
+      if (fromIndex < 0 || fromIndex === toIndex || shown[toIndex] == null) {
         return;
       }
-      const index = currentValueRef.current.indexOf(option.value);
-      if (index < 0 || (mode === 'pointer' && pointerGeometry == null)) {
-        return;
-      }
-      setReorderSession({
-        value: option.value,
-        label: option.label,
-        mode,
-        originalValue: [...currentValueRef.current],
-        fromIndex: index,
-        toIndex: index,
-        ...pointerGeometry,
-        hasPointerMoved: false,
-      });
-      if (mode === 'keyboard') {
-        announce(
-          t('@astryx.transferList.announceGrabbed', {
-            label: option.label,
-            position: index + 1,
-            total: currentValueRef.current.length,
-          }),
-        );
-      }
-    },
-    [announce, isReorderable, setReorderSession, t],
-  );
-
-  const finishReorder = useCallback(
-    (cancelled: boolean) => {
-      const session = reorderSessionRef.current;
-      if (!session) {
-        return;
-      }
-      if (session.mode === 'pointer') {
-        if (cancelled || !session.hasPointerMoved) {
-          setReorderSession(null);
-          if (cancelled) {
-            announce(
-              t('@astryx.transferList.announceMoveCancelled', {
-                label: session.label,
-              }),
-            );
-          }
-          return;
-        }
-        const hasChanged = session.fromIndex !== session.toIndex;
-        const nextValue = moveItem(
-          session.originalValue,
-          session.fromIndex,
-          session.toIndex,
-        );
-        flushSync(() => setReorderSession(null));
-        if (hasChanged) {
-          commit(nextValue);
-          announce(
-            t('@astryx.transferList.announceDropped', {
-              label: session.label,
-              position: session.toIndex + 1,
-              total: session.originalValue.length,
-            }),
-          );
-        } else {
-          announce(
-            t('@astryx.transferList.announceReturned', {
-              label: session.label,
-              position: session.fromIndex + 1,
-            }),
-          );
-        }
-        return;
-      }
-      if (cancelled) {
-        commit(session.originalValue);
-        announce(
-          t('@astryx.transferList.announceMoveCancelled', {
-            label: session.label,
-          }),
-        );
-      } else {
-        const index = currentValueRef.current.indexOf(session.value);
-        announce(
-          t('@astryx.transferList.announceDropped', {
-            label: session.label,
-            position: index + 1,
-            total: currentValueRef.current.length,
-          }),
-        );
-      }
-      setReorderSession(null);
-    },
-    [announce, commit, setReorderSession, t],
-  );
-
-  const handleReorderClick = useCallback(
-    (option: TransferListOption<T>) => {
-      if (suppressClickRef.current) {
-        suppressClickRef.current = false;
-        return;
-      }
-      if (reorderSessionRef.current?.value === option.value) {
-        finishReorder(false);
-      } else {
-        beginReorder(option, 'keyboard');
-      }
-    },
-    [beginReorder, finishReorder],
-  );
-
-  const handleReorderKeyDown = useCallback(
-    (
-      event: ReactKeyboardEvent<HTMLButtonElement>,
-      option: TransferListOption<T>,
-    ) => {
-      const session = reorderSessionRef.current;
-      if (session?.value !== option.value || session.mode !== 'keyboard') {
-        return;
-      }
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        finishReorder(true);
-        return;
-      }
-      if (event.key === ' ' || event.key === 'Enter') {
-        event.preventDefault();
-        finishReorder(false);
-        return;
-      }
-      const {index, start, end} = movableRange(
-        option.value,
-        currentValueRef.current,
+      const order = [...shown];
+      const [moved] = order.splice(fromIndex, 1);
+      order.splice(toIndex, 0, moved);
+      // The shown rows' new order goes back into the places the shown values
+      // held. So a value without an option keeps its place in this order.
+      const isShown = new Set(shown);
+      let next = 0;
+      const nextValue = currentValueRef.current.map(item =>
+        isShown.has(item) ? order[next++] : item,
       );
-      const targets: Record<string, number> = {
-        ArrowUp: index - 1,
-        ArrowDown: index + 1,
-        Home: start,
-        End: end,
-      };
-      const target = targets[event.key];
-      if (target == null) {
+      if (owner == null) {
         return;
       }
-      event.preventDefault();
-      if (moveOption(option.value, target)) {
-        const nextIndex = currentValueRef.current.indexOf(option.value);
-        announce(
-          t('@astryx.transferList.announceMovedToPosition', {
-            label: option.label,
-            position: nextIndex + 1,
-            total: currentValueRef.current.length,
-          }),
-        );
-      }
+      // In the value's terms: where the moved value lands. The owner moving
+      // it there keeps the shown rows in this order.
+      owner.onReorder({key: key as T, to: nextValue.indexOf(key as T)});
     },
-    [announce, finishReorder, movableRange, moveOption, t],
+    [owner, selectedOptions],
   );
-
-  const handlePointerDown = useCallback(
-    (
-      event: ReactPointerEvent<HTMLButtonElement>,
-      option: TransferListOption<T>,
-    ) => {
-      if (event.button !== 0 || option.isReorderDisabled) {
-        return;
-      }
-      const sourceRow = selectedRowRefs.current.get(option.value);
-      if (sourceRow == null) {
-        return;
-      }
-      const bounds = sourceRow.getBoundingClientRect();
-      suppressClickRef.current = true;
-      event.currentTarget.setPointerCapture?.(event.pointerId);
-      beginReorder(option, 'pointer', {
-        pointerId: event.pointerId,
-        pointerStartY: event.clientY,
-        pointerOffsetY: event.clientY - bounds.top,
-        pointerClientY: event.clientY,
-        previewX: bounds.left,
-        previewWidth: bounds.width,
-      });
-    },
-    [beginReorder],
-  );
-
-  const handlePointerMove = useCallback(
-    (
-      event: ReactPointerEvent<HTMLButtonElement>,
-      option: TransferListOption<T>,
-    ) => {
-      const session = reorderSessionRef.current;
-      if (
-        session?.value !== option.value ||
-        session.mode !== 'pointer' ||
-        session.pointerId !== event.pointerId
-      ) {
-        return;
-      }
-      const verticalDistance =
-        event.clientY - (session.pointerStartY ?? event.clientY);
-      const hasCrossedThreshold =
-        session.hasPointerMoved || Math.abs(verticalDistance) >= 5;
-      let targetIndex = session.fromIndex;
-      if (hasCrossedThreshold) {
-        event.preventDefault();
-        const {start, end} = movableRange(session.value, session.originalValue);
-        const remainingValues = session.originalValue.filter(
-          optionValue => optionValue !== session.value,
-        );
-        const candidates = session.originalValue
-          .map((optionValue, originalIndex) => ({optionValue, originalIndex}))
-          .filter(
-            candidate =>
-              candidate.optionValue !== session.value &&
-              candidate.originalIndex >= start &&
-              candidate.originalIndex <= end,
-          )
-          .map(candidate => ({
-            row: selectedRowRefs.current.get(candidate.optionValue),
-            targetIndex: remainingValues.indexOf(candidate.optionValue),
-          }))
-          .filter(
-            (candidate): candidate is {row: HTMLElement; targetIndex: number} =>
-              candidate.row != null,
-          );
-        if (candidates.length > 0) {
-          targetIndex = candidates[candidates.length - 1].targetIndex + 1;
-          for (const candidate of candidates) {
-            const bounds = candidate.row.getBoundingClientRect();
-            if (event.clientY < bounds.top + bounds.height / 2) {
-              targetIndex = candidate.targetIndex;
-              break;
-            }
-          }
-          targetIndex = Math.max(start, Math.min(end, targetIndex));
-        }
-      }
-      const nextSession = {
-        ...session,
-        pointerClientY: event.clientY,
-        hasPointerMoved: hasCrossedThreshold,
-        toIndex: targetIndex,
-      };
-      setReorderSession(nextSession);
-      if (hasCrossedThreshold && session.toIndex !== targetIndex) {
-        announce(
-          t('@astryx.transferList.announceMovedToPosition', {
-            label: option.label,
-            position: targetIndex + 1,
-            total: session.originalValue.length,
-          }),
-        );
-      }
-    },
-    [announce, movableRange, setReorderSession, t],
-  );
-
-  const handlePointerEnd = useCallback(
-    (event: ReactPointerEvent<HTMLButtonElement>, cancelled: boolean) => {
-      const session = reorderSessionRef.current;
-      if (
-        session?.mode !== 'pointer' ||
-        session.pointerId !== event.pointerId
-      ) {
-        return;
-      }
-      if (cancelled) {
-        suppressClickRef.current = false;
-      } else {
-        setTimeout(() => {
-          suppressClickRef.current = false;
-        }, 0);
-      }
-      finishReorder(cancelled);
-      if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
-        event.currentTarget.releasePointerCapture?.(event.pointerId);
-      }
-    },
-    [finishReorder],
+  // The owner's object, adapted so List's moves among the shown rows reach
+  // the owner in the value's terms. Its engine is the owner's, so nothing
+  // here loads the reorder, and the owner's `start(key)` finds this list.
+  const reorderable = useMemo(
+    () =>
+      isOrdering && reorderableProp != null
+        ? adaptReorderable<string, number>(reorderableProp, {
+            onReorder: reorderSelected,
+            isReorderable: key => canMove(key as T),
+          })
+        : undefined,
+    [canMove, isOrdering, reorderSelected, reorderableProp],
   );
 
   const handleSearch = useCallback(
@@ -1027,89 +803,57 @@ export function TransferList<T extends string = string>({
           size="sm"
           variant="ghost"
           isDisabled={isTransferDisabled}
+          aria-disabled={isBusy || undefined}
+          aria-busy={(isBusy && !isTransferDisabled) || undefined}
           tooltip={isTransferDisabled ? disabledReason : undefined}
           data-transfer-list-action="available"
           onClick={() => addOption(option, index)}
         />
       );
     }
-    return (
+    const remove = (
       <IconButton
         label={t('@astryx.transferList.removeOption', {label: option.label})}
         icon={<Icon icon="close" size="sm" />}
         size="sm"
         variant="ghost"
         isDisabled={isTransferDisabled}
+        aria-disabled={isBusy || undefined}
+        aria-busy={(isBusy && !isTransferDisabled) || undefined}
         tooltip={isTransferDisabled ? disabledReason : undefined}
         data-transfer-list-action="selected"
         onClick={() => removeOption(option, index)}
+        // A row that keeps its place has no handle: its Remove keeps the
+        // movable rows' column, clear of where their handles sit. While a
+        // search pauses reordering, no row has a handle, so every Remove
+        // keeps the row's end, as without the option.
+        xstyle={[
+          keepsHandleRoom &&
+            !isHandleAtStart &&
+            isOrdering &&
+            !canMove(option.value) &&
+            (isHandleAlwaysVisible
+              ? styles.clearsShownHandleAtEnd
+              : styles.clearsHandleAtEnd),
+          isDisabled && styles.removeInDisabledRow,
+        ]}
       />
     );
-  };
-
-  const dragPreviewPosition =
-    reorderSession?.mode === 'pointer' &&
-    reorderSession.pointerClientY != null &&
-    reorderSession.pointerOffsetY != null &&
-    reorderSession.previewX != null &&
-    reorderSession.previewWidth != null
-      ? {
-          x: reorderSession.previewX,
-          y: reorderSession.pointerClientY - reorderSession.pointerOffsetY,
-          width: reorderSession.previewWidth,
-        }
-      : null;
-  const isDraggingPreview = dragPreviewPosition != null;
-  const {show: showDragPreview, hide: hideDragPreview} = dragPreviewLayer;
-  useEffect(() => {
-    if (!isDraggingPreview) {
-      return undefined;
+    if (!isDisabled || !isOrdering || !canMove(option.value)) {
+      return remove;
     }
-    showDragPreview();
-    return hideDragPreview;
-  }, [isDraggingPreview, showDragPreview, hideDragPreview]);
-
-  const reorderControl = (option: TransferListOption<T>) => {
-    if (!isReorderable) {
-      return undefined;
-    }
-    const active = reorderSession?.value === option.value;
-    const isReorderDisabled = option.isReorderDisabled === true;
-    const disabledReason =
-      option.disabledMessage ??
-      t('@astryx.transferList.reorderDisabled', {label: option.label});
     return (
-      <IconButton
-        label={t('@astryx.transferList.reorderOption', {label: option.label})}
-        aria-describedby={reorderInstructionsId}
-        aria-pressed={active}
-        icon={<Icon icon={GripVerticalIcon} size="sm" />}
-        size="sm"
-        variant="ghost"
-        isDisabled={isReorderDisabled}
-        tooltip={isReorderDisabled ? disabledReason : undefined}
-        xstyle={[
-          styles.reorderHandle,
-          reorderStyles.handle,
-          active && reorderStyles.handleActive,
-        ]}
-        onClick={() => handleReorderClick(option)}
-        onKeyDown={event => handleReorderKeyDown(event, option)}
-        onPointerDown={event => handlePointerDown(event, option)}
-        onPointerMove={event => handlePointerMove(event, option)}
-        onPointerUp={event => handlePointerEnd(event, false)}
-        onPointerCancel={event => handlePointerEnd(event, true)}
-        onLostPointerCapture={event => {
-          const session = reorderSessionRef.current;
-          if (
-            session?.mode === 'pointer' &&
-            session.pointerId === event.pointerId
-          ) {
-            suppressClickRef.current = false;
-            finishReorder(true);
-          }
-        }}
-      />
+      <>
+        {remove}
+        <DisabledHandleTooltip
+          rootRef={rootRef}
+          isAtStart={isHandleAtStart}
+          value={option.value}
+          content={t('@astryx.transferList.reorderDisabled', {
+            label: option.label,
+          })}
+        />
+      </>
     );
   };
 
@@ -1118,56 +862,65 @@ export function TransferList<T extends string = string>({
     side: 'selected' | 'available',
     index: number,
   ) => {
-    const active = reorderSession?.value === option.value;
-    const isPointerSource = active && reorderSession?.mode === 'pointer';
-    const dropPosition =
-      pointerPlacement?.value === option.value
-        ? pointerPlacement.position
-        : null;
-    const orderedIndex = currentValueRef.current.indexOf(option.value);
+    // Transfer and reorder are separate states of the row's own target. A
+    // row the owner keeps in place is `fixed`.
+    const theme = themeProps('transfer-list-item', {
+      side,
+      state: option.isTransferDisabled ? 'disabled' : 'enabled',
+      reorder:
+        side === 'selected' && isOrdering
+          ? canMove(option.value)
+            ? 'movable'
+            : 'fixed'
+          : undefined,
+    });
+    if (side === 'selected') {
+      return (
+        <ListItem
+          key={option.value}
+          itemKey={option.value}
+          label={renderOption?.(option) ?? option.label}
+          endContent={optionActions(option, side, index)}
+          // A disabled list keeps each handle as a focusable disabled
+          // control. Core List ends its reorder mode and sends a drag home.
+          isDisabled={isDisabled}
+          xstyle={[
+            styles.item,
+            // While a search pauses reordering, core List keeps no room for
+            // hanging handles, so each row keeps it.
+            !isOrdering && hangRoom,
+            // A row without a handle keeps its label clear of where the
+            // handles sit. While a search pauses reordering, no row has a
+            // handle, and every row keeps that place, so nothing moves as the
+            // query changes.
+            (!isOrdering || !canMove(option.value)) && startRoomWithoutHandle,
+            isDisabled && styles.disabledItem,
+          ]}
+          data-transfer-list-row={option.value}
+          data-transfer-list-index={String(value.indexOf(option.value))}
+          {...theme}
+        />
+      );
+    }
     return (
       <Item
         key={option.value}
         as="li"
-        ref={node => {
-          if (side !== 'selected') {
-            return;
-          }
-          if (node == null) {
-            selectedRowRefs.current.delete(option.value);
-          } else {
-            selectedRowRefs.current.set(option.value, node);
-          }
-        }}
         density="compact"
-        startContent={side === 'selected' ? reorderControl(option) : undefined}
         label={renderOption?.(option) ?? option.label}
         endContent={optionActions(option, side, index)}
-        xstyle={[
-          styles.item,
-          active && reorderSession?.mode === 'keyboard' && styles.draggingItem,
-          isPointerSource && reorderStyles.source,
-          dropPosition === 'before' && reorderStyles.dropBefore,
-          dropPosition === 'after' && reorderStyles.dropAfter,
-        ]}
-        data-transfer-list-row={side === 'selected' ? option.value : undefined}
-        data-transfer-list-reorder-source={isPointerSource || undefined}
-        data-transfer-list-drop-target={dropPosition ?? undefined}
-        data-transfer-list-index={
-          side === 'selected' ? String(orderedIndex) : undefined
-        }
-        {...themeProps('transfer-list-item', {
-          side,
-          state:
-            option.isTransferDisabled || option.isReorderDisabled
-              ? 'disabled'
-              : active
-                ? 'reordering'
-                : 'enabled',
-        })}
+        xstyle={styles.item}
+        {...theme}
       />
     );
   };
+
+  const canClear = value.some(
+    optionValue => !optionByValue.get(optionValue)?.isTransferDisabled,
+  );
+  const canAddAll = options.some(
+    option => !option.isTransferDisabled && !value.includes(option.value),
+  );
 
   const describedBy =
     [ariaDescribedBy, description != null ? descriptionId : undefined]
@@ -1216,21 +969,14 @@ export function TransferList<T extends string = string>({
             startIcon={<Icon icon="search" size="sm" color="secondary" />}
             hasClear
             width="100%"
-            xstyle={styles.search}
+            controlXstyle={styles.search}
+            isDisabled={isDisabled}
             onChange={handleSearch}
           />
         </div>
       )}
 
-      <VisuallyHidden id={reorderInstructionsId}>
-        {t('@astryx.transferList.reorderInstructions')}
-      </VisuallyHidden>
-
-      <div
-        {...mergeProps(
-          themeProps('transfer-list-collection'),
-          stylex.props(styles.panels),
-        )}>
+      <div {...stylex.props(styles.panels)}>
         <div
           ref={selectedPanelRef}
           role="group"
@@ -1240,7 +986,7 @@ export function TransferList<T extends string = string>({
             themeProps('transfer-list-panel', {side: 'selected'}),
             stylex.props(focusOutlineStyles.focusVisible, styles.panel),
           )}>
-          <div {...stylex.props(styles.panelHeader)}>
+          <div {...stylex.props(styles.panelHeader, headingRoom)}>
             <Text id={selectedHeadingId} type="label" color="secondary">
               {selectedLabel}
             </Text>
@@ -1251,12 +997,9 @@ export function TransferList<T extends string = string>({
                 variant="ghost"
                 xstyle={styles.headerAction}
                 data-transfer-list-header-action="true"
-                isDisabled={
-                  !value.some(
-                    optionValue =>
-                      !optionByValue.get(optionValue)?.isTransferDisabled,
-                  )
-                }
+                isDisabled={!canClear}
+                aria-disabled={isBusy || undefined}
+                aria-busy={(isBusy && canClear) || undefined}
                 onClick={clearSelected}
               />
             )}
@@ -1267,7 +1010,8 @@ export function TransferList<T extends string = string>({
             {selectedOptions.length > 0 ? (
               <List
                 density="compact"
-                header={<VisuallyHidden>{selectedLabel}</VisuallyHidden>}>
+                header={<VisuallyHidden>{selectedLabel}</VisuallyHidden>}
+                reorderable={reorderable}>
                 {selectedOptions.map((option, index) =>
                   transferItem(option, 'selected', index),
                 )}
@@ -1277,7 +1021,7 @@ export function TransferList<T extends string = string>({
                 data-transfer-list-empty="selected"
                 {...stylex.props(styles.empty)}>
                 <Text type="supporting" color="secondary">
-                  {normalizedQuery === '' ? selectedEmptyText : noResultsText}
+                  {normalizedQuery === '' ? selectedEmptyText : emptySearchText}
                 </Text>
               </div>
             )}
@@ -1308,13 +1052,9 @@ export function TransferList<T extends string = string>({
                 variant="ghost"
                 xstyle={styles.headerAction}
                 data-transfer-list-header-action="true"
-                isDisabled={
-                  !options.some(
-                    option =>
-                      !option.isTransferDisabled &&
-                      !currentValueRef.current.includes(option.value),
-                  )
-                }
+                isDisabled={!canAddAll}
+                aria-disabled={isBusy || undefined}
+                aria-busy={(isBusy && canAddAll) || undefined}
                 onClick={addAll}
               />
             )}
@@ -1352,28 +1092,15 @@ export function TransferList<T extends string = string>({
                 data-transfer-list-empty="available"
                 {...stylex.props(styles.empty)}>
                 <Text type="supporting" color="secondary">
-                  {normalizedQuery === '' ? availableEmptyText : noResultsText}
+                  {normalizedQuery === ''
+                    ? availableEmptyText
+                    : emptySearchText}
                 </Text>
               </div>
             )}
           </div>
         </div>
       </div>
-      {dragPreviewPosition != null
-        ? dragPreviewLayer.render(
-            <div
-              ref={dragPreviewRef}
-              aria-hidden="true"
-              data-transfer-list-drag-preview=""
-              {...stylex.props(
-                reorderStyles.preview,
-                styles.dragPreviewContainer,
-                dynamicStyles.dragPreview(dragPreviewPosition.width),
-              )}
-            />,
-            {x: dragPreviewPosition.x, y: dragPreviewPosition.y},
-          )
-        : null}
     </div>
   );
 }

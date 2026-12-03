@@ -2,19 +2,47 @@
 
 /**
  * @file vite.test.ts
- * @description Verifies CSS layer-order injection in the XDS Vite plugin.
+ * @description Verifies CSS layer-order injection in the Astryx Vite plugin.
  *   The library layer name is configurable (default `astryx-base`); the
  *   theme layer name is fixed at `astryx-theme`.
  */
 
 import {describe, it, expect, beforeAll, afterAll, vi} from 'vitest';
-import {mkdtempSync, mkdirSync, rmSync} from 'node:fs';
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {astryxStylex} from './vite';
+import stylex from '@stylexjs/unplugin';
+import {astryxStylex, LIGHTNINGCSS_TARGETS} from './vite';
+import {undefinedGeneratedVariables} from './undefinedVariables';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+function getInjectedConfig(rootDir: string): any {
+  const plugins = astryxStylex({rootDir});
+  const configPlugin = plugins.find(p => p.name === 'astryx-config');
+  expect(configPlugin, 'astryx-config plugin should exist').toBeTruthy();
+  const config = (configPlugin as any).config;
+  return typeof config === 'function' ? config() : config.handler();
+}
+
+function applyAlias(aliases: any[], id: string): string {
+  for (const alias of aliases) {
+    if (
+      (typeof alias.find === 'string' && id.startsWith(alias.find)) ||
+      (alias.find instanceof RegExp && alias.find.test(id))
+    ) {
+      return id.replace(alias.find, alias.replacement);
+    }
+  }
+  return id;
+}
 
 /** Pull the injected `@layer ...;` order statement out of the plugin set. */
 function getLayerOrder(plugins: ReturnType<typeof astryxStylex>): string {
@@ -50,6 +78,44 @@ describe('astryxStylex layer order (legacy API)', () => {
   it('uses the astryx-* layer names (theme layer is astryx-theme)', () => {
     const order = getLayerOrder(astryxStylex({stylexOptions: {}}));
     expect(order).toBe('@layer reset, astryx-base, astryx-theme, product;');
+  });
+});
+
+describe('astryxStylex Lightning CSS defaults (modern API)', () => {
+  type StylexOptions = {
+    lightningcssOptions: {
+      targets: Record<string, number>;
+      drafts?: {nesting: boolean};
+    };
+  };
+
+  function getStylexOptions(
+    options: Parameters<typeof astryxStylex>[0] = {},
+  ): StylexOptions {
+    const vite = vi.spyOn(stylex, 'vite');
+    try {
+      astryxStylex(options);
+      return vite.mock.calls.at(-1)?.[0] as StylexOptions;
+    } finally {
+      vite.mockRestore();
+    }
+  }
+
+  it('preserves native light-dark() at the supported browser floor', () => {
+    expect(getStylexOptions().lightningcssOptions.targets).toEqual(
+      LIGHTNINGCSS_TARGETS,
+    );
+  });
+
+  it('keeps the floor when a consumer supplies another Lightning CSS option', () => {
+    const options = getStylexOptions({
+      stylexOverrides: {lightningcssOptions: {drafts: {nesting: true}}},
+    }).lightningcssOptions;
+
+    expect(options).toEqual({
+      targets: LIGHTNINGCSS_TARGETS,
+      drafts: {nesting: true},
+    });
   });
 });
 
@@ -96,6 +162,97 @@ describe('astryxStylex build-time layer split', () => {
       ),
     ).not.toThrow();
     expect(error).not.toHaveBeenCalled();
+  });
+});
+
+describe('astryxStylex locale aliases', () => {
+  it('routes generated and rich locale imports to their real package files', () => {
+    const rootDir = path.join(tmpdir(), 'astryx-vite-alias');
+    const aliases = getInjectedConfig(rootDir).resolve.alias;
+    const corePackage = path.join(rootDir, 'node_modules/@astryxdesign/core');
+
+    expect(
+      applyAlias(aliases, '@astryxdesign/core/locales/fr-FR.generated.js'),
+    ).toBe(
+      path.join(corePackage, 'src/i18n/generated-locales/fr-FR.generated.ts'),
+    );
+    expect(applyAlias(aliases, '@astryxdesign/core/locales/fr-FR.json')).toBe(
+      path.join(corePackage, 'locales/fr-FR.json'),
+    );
+    expect(applyAlias(aliases, '@astryxdesign/core/Button')).toBe(
+      path.join(corePackage, 'src/Button'),
+    );
+  });
+});
+
+describe('astryxStylex stylesheet subpaths', () => {
+  let rootDir: string;
+  let corePackage: string;
+
+  beforeAll(() => {
+    rootDir = mkdtempSync(path.join(tmpdir(), 'astryx-vite-sheets-'));
+    corePackage = path.join(rootDir, 'node_modules/@astryxdesign/core');
+    mkdirSync(corePackage, {recursive: true});
+    writeFileSync(
+      path.join(corePackage, 'package.json'),
+      JSON.stringify({
+        name: '@astryxdesign/core',
+        exports: {
+          '.': './src/index.ts',
+          './reset.css': {
+            types: './src/reset.css.d.ts',
+            default: './src/reset.css',
+          },
+          './astryx.css': {
+            types: './src/astryx.css.d.ts',
+            default: './dist/astryx.css',
+          },
+          './theme': './src/theme/index.ts',
+        },
+      }),
+    );
+  });
+
+  afterAll(() => {
+    rmSync(rootDir, {recursive: true, force: true});
+  });
+
+  it('resolves reset.css to its file in the source', () => {
+    const aliases = getInjectedConfig(rootDir).resolve.alias;
+    expect(applyAlias(aliases, '@astryxdesign/core/reset.css')).toBe(
+      path.join(corePackage, 'src/reset.css'),
+    );
+  });
+
+  it('resolves the prebuilt stylesheet to an empty stylesheet, since StyleX compiles its rules', () => {
+    const aliases = getInjectedConfig(rootDir).resolve.alias;
+    const replaced = applyAlias(aliases, '@astryxdesign/core/astryx.css');
+    expect(replaced).not.toContain(corePackage);
+    expect(path.basename(replaced)).toBe('replaced-stylesheet.css');
+    const css = readFileSync(replaced, 'utf8');
+    expect(css.replace(/\/\*[\s\S]*?\*\//g, '').trim()).toBe('');
+  });
+
+  it('keeps every other subpath on the source alias', () => {
+    const aliases = getInjectedConfig(rootDir).resolve.alias;
+    expect(applyAlias(aliases, '@astryxdesign/core/theme')).toBe(
+      path.join(corePackage, 'src/theme'),
+    );
+    expect(applyAlias(aliases, '@astryxdesign/core/Button')).toBe(
+      path.join(corePackage, 'src/Button'),
+    );
+  });
+
+  it('aliases only the prebuilt stylesheet, even when Core is not installed', () => {
+    const aliases = getInjectedConfig(path.join(tmpdir(), 'astryx-vite-none'))
+      .resolve.alias;
+    expect(
+      aliases
+        .filter(
+          (a: any) => typeof a.find === 'string' && a.find.endsWith('.css'),
+        )
+        .map((a: any) => a.find),
+    ).toEqual(['@astryxdesign/core/astryx.css']);
   });
 });
 
@@ -171,6 +328,15 @@ describe('astryxStylex optimizeDeps package discovery', () => {
           'node:url',
         ],
       });
+      // SYNC: the same path rewrites build.mjs applies to dist/vite.mjs.
+      let bundled = readFileSync(outfile, 'utf8');
+      for (const file of ['source-stylesheet.js', 'replaced-stylesheet.css']) {
+        bundled = bundled.replaceAll(
+          `resolve(__dirname, "${file}")`,
+          `resolve(__dirname, "../src/${file}")`,
+        );
+      }
+      writeFileSync(outfile, bundled);
       const script = [
         `const {astryxStylex} = await import(${JSON.stringify(pathToFileURL(outfile).href)});`,
         `const plugin = astryxStylex({rootDir: ${JSON.stringify(rootDir)}})`,
@@ -191,5 +357,59 @@ describe('astryxStylex optimizeDeps package discovery', () => {
     } finally {
       rmSync(outfile, {force: true});
     }
+  });
+});
+
+describe('undefinedGeneratedVariables', () => {
+  it('reports a generated variable that is read but never declared', () => {
+    expect(
+      undefinedGeneratedVariables(
+        '.a{min-height:var(--astryx1abc2)}.b{color:var(--x9zz9z, red)}',
+        ['astryx', 'x'],
+      ),
+    ).toEqual(['--astryx1abc2', '--x9zz9z']);
+  });
+
+  it('accepts a variable declared anywhere in the stylesheet', () => {
+    expect(
+      undefinedGeneratedVariables(
+        ':root{--astryx1abc2:4px}.a{padding:var(--astryx1abc2)}',
+        ['astryx', 'x'],
+      ),
+    ).toEqual([]);
+  });
+
+  it('ignores dynamic-style and component variables, which carry a dash', () => {
+    expect(
+      undefinedGeneratedVariables(
+        '.a{width:var(--x-width)}.b{padding:var(--astryx-card-padding,8px)}',
+        ['astryx', 'x'],
+      ),
+    ).toEqual([]);
+  });
+
+  it('counts a declaration in any other stylesheet the build emits', () => {
+    expect(
+      undefinedGeneratedVariables(
+        '.a{padding:var(--xlarge)}',
+        ['astryx', 'x'],
+        [':root{--xlarge:24px}'],
+      ),
+    ).toEqual([]);
+  });
+
+  it('reports only hash-shaped names: four to seven characters after the prefix', () => {
+    expect(
+      undefinedGeneratedVariables(
+        '.a{margin:var(--xl)}.b{gap:var(--xs1)}.c{inset:var(--x1abc2de)}.d{top:var(--x1abc2def)}',
+        ['astryx', 'x'],
+      ),
+    ).toEqual(['--x1abc2de']);
+  });
+
+  it('checks only the prefixes it is given', () => {
+    expect(
+      undefinedGeneratedVariables('.a{color:var(--x1abc2)}', ['astryx']),
+    ).toEqual([]);
   });
 });

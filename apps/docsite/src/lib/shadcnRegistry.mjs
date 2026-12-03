@@ -13,6 +13,10 @@ const RELATIVE_PATH_PATTERN =
   /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/;
 const REGISTRY_IDENTITY_KEYS = new Set(['slug', 'aliases']);
 
+// SYNC: apps/docsite/package.json. Receipt JavaScript variants mirror this
+// client's transform, so generated install commands must pin the tested client.
+export const SHADCN_CLI_VERSION = '4.19.0';
+
 export function resolveShadcnRegistryOrigin(env = process.env) {
   const explicitOrigin = env.NEXT_PUBLIC_ASTRYX_REGISTRY_ORIGIN;
   if (explicitOrigin) {
@@ -212,6 +216,32 @@ export function pageRegistryIdentity(templateSlug, registry = null) {
   };
 }
 
+const NAME_PREFIX_BY_ROOT = {
+  components: 'component',
+  hooks: 'hook',
+  showcases: 'showcase',
+  examples: 'example',
+  blocks: 'block',
+  templates: 'template',
+};
+
+/**
+ * The item name an organized path stands for: the singular kind root followed
+ * by the remaining path segments, joined with hyphens. Every item's name equals
+ * the name of its canonical path, and an alias path names the item it used to
+ * be, so a renamed item keeps answering at its old `<name>.json` too.
+ */
+export function registryNameForPath(registryPath) {
+  const [root, ...rest] = registryPath.split('/');
+  const prefix = NAME_PREFIX_BY_ROOT[root];
+  if (prefix == null || rest.length === 0) {
+    throw new Error(
+      `registry path ${JSON.stringify(registryPath)} does not start with a kind folder`,
+    );
+  }
+  return `${prefix}-${rest.join('-')}`;
+}
+
 export function shadcnComponentItemName(
   packageName,
   componentName,
@@ -264,5 +294,5 @@ export function shadcnInstallCommand(
   itemPath,
   registryOrigin = SHADCN_REGISTRY_ORIGIN,
 ) {
-  return `npx shadcn@latest add ${registryOrigin}/${itemPath}.json`;
+  return `npx shadcn@${SHADCN_CLI_VERSION} add ${registryOrigin}/${itemPath}.json`;
 }

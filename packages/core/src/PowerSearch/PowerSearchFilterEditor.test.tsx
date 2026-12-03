@@ -14,6 +14,12 @@ import {describe, it, expect, vi, beforeAll} from 'vitest';
 import {render, screen, fireEvent} from '@testing-library/react';
 import {PowerSearchFilterEditor} from './PowerSearchFilterEditor';
 import type {PowerSearchConfig, PartialFilter} from './types';
+import {loadDateRangeCalendar} from '../DateRangeInput/DateRangeCalendar';
+// DateRangeInput loads its Calendar on the first intent. Loading it up front
+// lets these cases find the calendar's days right after the open.
+beforeAll(async () => {
+  await loadDateRangeCalendar();
+});
 
 // =============================================================================
 // Test infrastructure
@@ -370,7 +376,8 @@ describe('PowerSearchFilterEditor', () => {
 
     expect(screen.queryByRole('button', {name: 'Delete'})).toBeNull();
     const [fieldTrigger, operatorTrigger] = selectorTriggers();
-    expect(fieldTrigger).toBeDisabled();
-    expect(operatorTrigger).toBeDisabled();
+    // Disabled triggers stay focusable (spec:AST-085 FR1).
+    expect(fieldTrigger).toHaveAttribute('aria-disabled', 'true');
+    expect(operatorTrigger).toHaveAttribute('aria-disabled', 'true');
   });
 });

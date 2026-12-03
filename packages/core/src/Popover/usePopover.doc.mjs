@@ -17,6 +17,12 @@ export const docs = {
   ],
   params: [
     {
+      name: 'anchorRef',
+      type: 'React.RefObject<Element | null>',
+      description:
+        'External ref to use as the popover anchor: the element the popover sits on when it is not the trigger. Any element with a CSS box works (an HTML element or an <svg> element; a shape inside an <svg> warns in development). The trigger keeps its toggle and ARIA; the anchor gets neither and is never a trigger. While the popover is open, a press does not scale a Button or a selector trigger that is the anchor or holds it, so the popover does not move. The ref is read on open, on each render of your component, and on each show(). To move an open popover, set anchorRef.current and call show(). A show() while the ref holds no element waits, and opens when the ref is next read and holds one. With no trigger attached, open it with show(). Omit it and the trigger is the anchor.',
+    },
+    {
       name: 'onShow',
       type: '() => void',
       description: 'Callback fired when the popover becomes visible.',
@@ -25,7 +31,7 @@ export const docs = {
       name: 'onHide',
       type: '() => void',
       description:
-        'Callback fired when the popover is hidden. Use this to return focus to the trigger when needed.',
+        'Callback fired when the popover is hidden. Focus returns on its own as the popover closes, and there is no option to turn that off; to send focus somewhere else, focus that element here.',
     },
     {
       name: 'xstyle',
@@ -43,7 +49,7 @@ export const docs = {
       name: 'hasEscapeDismiss',
       type: 'boolean',
       description:
-        'Whether pressing Escape dismisses the popover. Only takes full effect together with hasLightDismiss: false, since native light dismiss also closes on Escape.',
+        "Whether pressing Escape dismisses the popover. Only takes full effect together with hasLightDismiss: false, since native light dismiss also closes on Escape. A popover with tabBehavior: 'pageOrder' does not use native light dismiss, so false always turns its Escape off.",
       default: 'true',
     },
     {
@@ -83,21 +89,34 @@ export const docs = {
       name: 'isModal',
       type: 'boolean',
       description:
-        'Whether a dialog-role popover is modal (aria-modal). Only applies when role is "dialog".',
+        'Whether a dialog-role popover is modal (aria-modal). Only applies when role is "dialog". Tab stays inside the popover either way; tabBehavior decides that.',
       default: 'true',
+    },
+    {
+      name: 'tabBehavior',
+      type: "'contain' | 'pageOrder'",
+      description:
+        "Where Tab and Shift+Tab go while the popover is open. 'contain' cycles them inside the popover. 'pageOrder' holds nothing: Tab moves through the page. Where the browser supports popover invokers, the popover's controls come after its trigger, or after an anchor that can take focus when it has no trigger. When another layer opened from the same trigger or anchor closes (a menu, a hover card), the popover's controls leave the Tab order until the popover opens again. Escape closes it only while focus is inside it, or on or inside its anchor or trigger; and it never carries aria-modal. Use 'pageOrder' for a coachmark or a tour step, whose reader must reach the control it describes. isModal: true with 'pageOrder' is a type error.",
+      default: "'contain'",
     },
     {
       name: 'hasSurface',
       type: 'boolean',
       description:
-        'Whether to apply the default popover surface background, radius, and shadow.',
+        'Whether to apply the default popover surface background, text color, radius, and shadow.',
       default: 'true',
+    },
+    {
+      name: 'padding',
+      type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10',
+      description:
+        'Inner padding of the painted surface on the spacing scale (0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10). Omit it and the hook paints no padding of its own; Popover passes 3 by default and 0 for a flush surface.',
     },
     {
       name: 'surfaceTarget',
       type: 'string',
       description:
-        'Optional component-owned refinement target on the painted surface, without the astryx- prefix. Use and document one when a direct hook composition needs distinct theme reachability. Do not use popover-surface; it is a deprecated compatibility alias of the canonical popover target.',
+        'Optional component-owned refinement target on the painted surface, without the astryx- prefix. Use and document one when a direct hook composition needs distinct theme reachability.',
     },
   ],
   returns: [
@@ -159,7 +178,7 @@ export const docs = {
   ],
   usage: {
     description:
-      'Headless hook for click-triggered popovers with focus trapping. Combines useLayer with useFocusTrap, auto-focus, light dismiss, Escape handling, and an optional hidden close button for accessible dialog-like popover behavior. Use for custom interactive floating content that needs keyboard navigation. The canonical broad surface target is popover; automatic hook-wide emission is separate migration work, so current direct compositions needing a distinct stable seam should pass and document their own surfaceTarget instead of depending on deprecated popover-surface.',
+      'Headless hook for click-triggered popovers with focus trapping. Combines useLayer with useFocusTrap, auto-focus, light dismiss, Escape handling, and an optional hidden close button for accessible dialog-like popover behavior. Every painted surface emits the canonical popover target. A custom composition needing a distinct stable seam should pass and document its own surfaceTarget.',
     bestPractices: [
       {
         guidance: true,
@@ -174,7 +193,11 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Use popover as the broad surface target. During migration, popover-surface remains compatibility output only; do not create new theme dependencies on it.',
+          'Do not add your own focus return: the hook returns focus as the popover closes, to the opener or a stand-in, and has no option to turn that off.',
+      },
+      {
+        guidance: true,
+        description: 'Use popover as the broad canonical surface target.',
       },
       {
         guidance: true,
@@ -197,24 +220,31 @@ export const docs = {
 /** @type {import('@astryxdesign/cli/authoring').HookTranslationDoc} */
 export const docsDense = {
   description:
-    'Headless click-triggered popovers w/ focus trap, auto-focus, light dismiss, Escape, optional hidden close button. Canonical broad target is popover; automatic hook-wide emission is separate migration work. Current direct compositions needing a distinct seam pass/document an owned surfaceTarget; do not depend on deprecated popover-surface.',
+    'Headless click-triggered popovers w/ focus trap, auto-focus, light dismiss, Escape, optional hidden close button. Every surface emits the canonical popover target. Custom compositions needing a distinct seam pass/document an owned surfaceTarget.',
   paramDescriptions: {
+    anchorRef:
+      'ref to the element popover sits on when not the trigger; read on open, each render and each show(); position only, no trigger ARIA or handlers; while open, a press does not scale a Button or selector trigger that is or holds it.',
     onShow: 'fires when popover becomes visible.',
-    onHide: 'fires when popover hides; use to return focus when needed.',
+    onHide:
+      'fires when popover hides; focus a specific element here to send focus there (focus return then leaves it).',
     xstyle: 'StyleX styles for content wrapper, after default surface.',
     hasLightDismiss: 'whether outside click dismisses popover.',
     hasEscapeDismiss:
-      'whether Escape dismisses; full effect only w/ hasLightDismiss false.',
+      "whether Escape dismisses; full effect only w/ hasLightDismiss false or tabBehavior 'pageOrder'.",
     hasAutoFocus:
       'focus genuine content on open; dialog surface fallback; generated close excluded.',
     hasCloseButton: 'whether hidden keyboard close button is included.',
     closeButtonLabel: 'label for hidden close button.',
     dialogLabel: 'accessible label for popover dialog (role="dialog" only).',
     role: 'content wrapper ARIA role; "none" for listbox/menu popups.',
-    isModal: 'whether a dialog-role popover is modal (aria-modal).',
-    hasSurface: 'apply default surface background/radius/shadow.',
+    isModal:
+      'whether a dialog-role popover is modal (aria-modal); Tab stays inside either way.',
+    tabBehavior:
+      "'contain' cycles Tab inside; 'pageOrder' lets Tab pass through in page order (popover after its trigger, or after a focusable anchor when it has no trigger; needs browser popover invokers; lost until it reopens when another layer opened from the same element closes), scopes Escape to focus in the popover or on its trigger/anchor, never aria-modal.",
+    hasSurface: 'apply default surface background/text color/radius/shadow.',
+    padding: 'spacing-scale padding on the painted surface; omit for none.',
     surfaceTarget:
-      'optional owned refinement target; document it and do not use deprecated popover-surface.',
+      'optional owned refinement target; document it when distinct reachability is needed.',
   },
   returnDescriptions: {
     triggerRef: 'trigger ref for CSS anchor positioning.',
@@ -230,7 +260,7 @@ export const docsDense = {
   },
   usage: {
     description:
-      'Headless click-triggered popovers w/ focus trap, auto-focus, light dismiss, Escape, optional hidden close button. Canonical broad target is popover; automatic hook-wide emission is separate migration work. Current direct compositions needing a distinct seam pass/document an owned surfaceTarget; do not depend on deprecated popover-surface.',
+      'Headless click-triggered popovers w/ focus trap, auto-focus, light dismiss, Escape, optional hidden close button. Every surface emits the canonical popover target. Custom compositions needing a distinct seam pass/document an owned surfaceTarget.',
     bestPractices: [
       {
         guidance: true,
@@ -245,7 +275,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Use canonical popover for broad surface theming; deprecated popover-surface is compatibility output only.',
+          'Use the canonical popover target for broad surface theming.',
       },
       {
         guidance: true,

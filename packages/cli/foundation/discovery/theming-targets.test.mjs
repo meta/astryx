@@ -23,8 +23,19 @@
 
 import {describe, it, expect} from 'vitest';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import {findCoreDir} from '../fs/paths.mjs';
+import {recordReads} from '../fs/read-record.mjs';
+const promotedThemeSurfaceTransform = new URL(
+  '../../assets/codemods/transforms/v0.7.0/migrate-deprecated-theme-surface.mjs',
+  import.meta.url,
+);
+const {DEPRECATED_THEME_TARGETS} = await import(
+  fs.existsSync(promotedThemeSurfaceTransform)
+    ? promotedThemeSurfaceTransform.href
+    : '../../assets/codemods/transforms/next/migrate-deprecated-theme-surface.mjs'
+);
 import {
   discoverComponents,
   findComponentReadme,
@@ -35,16 +46,13 @@ import {
   collectThemingVars,
   targetsByKey,
 } from './theming-targets.mjs';
+import {compareText} from '../text/compare-text.mjs';
 
 const coreDir = /** @type {string} */ (findCoreDir(process.cwd()));
 const coreSrc = path.join(coreDir, 'src');
 
 /** @type {Promise<import('./theming-targets.mjs').ThemingTarget[]>} */
 const enumerated = collectThemingTargets(coreSrc);
-/** @type {Promise<import('./theming-targets.mjs').ThemingTarget[]>} */
-const activeEnumerated = collectThemingTargets(coreSrc, {
-  includeDeprecated: false,
-});
 
 describe('collectThemingTargets', () => {
   it('enumerates the whole surface, not a handful', async () => {
@@ -60,37 +68,13 @@ describe('collectThemingTargets', () => {
     }
   });
 
-  it('can limit ownership checks to active targets', async () => {
-    const all = await enumerated;
-    const active = await activeEnumerated;
-    expect(
-      all.some(t => t.component === 'CodeBlock' && t.key === 'codeblock'),
-    ).toBe(true);
-    expect(
-      active.some(t => t.component === 'CodeBlock' && t.key === 'codeblock'),
-    ).toBe(false);
-    expect(
-      active.some(t => t.component === 'CodeBlock' && t.key === 'code-block'),
-    ).toBe(true);
-  });
-
-  it('keeps the deprecated Popover alias enumerable but out of active ownership', async () => {
-    const allPopoverKeys = (await enumerated)
-      .filter(target => target.component === 'Popover')
-      .map(target => target.key);
-    const activePopoverKeys = (await activeEnumerated)
-      .filter(target => target.component === 'Popover')
-      .map(target => target.key);
-    const doc = await loadComponentDoc(
-      path.join(coreSrc, 'Popover', 'Popover.doc.mjs'),
-    );
-
-    expect(allPopoverKeys).toEqual(['popover', 'popover-surface']);
-    expect(activePopoverKeys).toEqual(['popover']);
-    expect(doc.theming.targets).toContainEqual({
-      className: 'astryx-popover-surface',
-      deprecatedFor: 'popover',
-    });
+  it('does not enumerate any removed target alias', async () => {
+    const keys = new Set((await enumerated).map(target => target.key));
+    for (const removed of Object.keys(DEPRECATED_THEME_TARGETS)) {
+      expect(keys, `${removed} must not remain discoverable`).not.toContain(
+        removed,
+      );
+    }
   });
 
   it('carries the props and states a target reflects', async () => {
@@ -119,6 +103,39 @@ describe('collectThemingTargets', () => {
     },
   );
 
+  it('keeps DialogHeader theming metadata available in its direct doc', async () => {
+    const doc = await loadComponentDoc(
+      path.join(coreSrc, 'Dialog', 'DialogHeader.doc.mjs'),
+    );
+    expect(doc.subComponentOf).toBe('Dialog');
+    expect(doc.theming.targets).toEqual([
+      {className: 'astryx-dialog-header'},
+      {className: 'astryx-dialog-header-start-content'},
+      {className: 'astryx-dialog-header-title-block'},
+      {className: 'astryx-dialog-header-end-content'},
+      {className: 'astryx-dialog-header-close-icon'},
+    ]);
+  });
+
+  it.each([
+    'dialog-header',
+    'dialog-header-start-content',
+    'dialog-header-title-block',
+    'dialog-header-end-content',
+    'dialog-header-close-icon',
+  ])('enumerates %s once under its canonical Dialog owner', async key => {
+    const matches = (await enumerated).filter(target => target.key === key);
+    expect(matches).toEqual([
+      {
+        key,
+        className: `astryx-${key}`,
+        component: 'Dialog',
+        props: [],
+        states: [],
+      },
+    ]);
+  });
+
   it.each(['table-header', 'table-body', 'table-footer'])(
     'enumerates %s once under its canonical Table owner',
     async key => {
@@ -137,7 +154,7 @@ describe('collectThemingTargets', () => {
 
   it('is sorted by key, so a diff of two runs is readable', async () => {
     const keys = (await enumerated).map(t => t.key);
-    expect(keys).toEqual([...keys].sort((a, b) => a.localeCompare(b)));
+    expect(keys).toEqual([...keys].sort((a, b) => compareText(a, b)));
   });
 
   // The listing and `theme build`'s override validation read this one
@@ -146,13 +163,13 @@ describe('collectThemingTargets', () => {
   it('collapses to the override keys, merging the components that share one', async () => {
     const byKey = targetsByKey(await enumerated);
     expect(byKey['switch']).toEqual(['size', 'checked', 'disabled']);
-    // `radio` is documented by two unrelated owners. Parent/child
+    // `radio-indicator` is documented by two unrelated owners. Parent/child
     // canonicalization must not collapse a shared target across families.
-    const radio = (await enumerated).filter(t => t.key === 'radio');
+    const radio = (await enumerated).filter(t => t.key === 'radio-indicator');
     expect(radio.map(t => t.component)).toEqual(['Indicator', 'RadioList']);
     for (const t of radio) {
       for (const name of [...t.props, ...t.states]) {
-        expect(byKey['radio']).toContain(name);
+        expect(byKey['radio-indicator']).toContain(name);
       }
     }
   });
@@ -248,12 +265,84 @@ function inlineStyleText(src) {
   return chunks.join('\n');
 }
 
+describe('a Core scan', () => {
+  /**
+   * Writes a Widget doc whose theming targets are `classes`.
+   * @param {string} src
+   * @param {string[]} classes
+   */
+  function writeWidgetDoc(src, classes) {
+    const dir = path.join(src, 'Widget');
+    fs.mkdirSync(dir, {recursive: true});
+    const doc = {
+      type: 'component',
+      name: 'Widget',
+      displayName: 'Widget',
+      description: 'A small widget.',
+      props: [],
+      theming: {targets: classes.map(className => ({className}))},
+    };
+    fs.writeFileSync(
+      path.join(dir, 'Widget.doc.mjs'),
+      `export default ${JSON.stringify(doc)};\n`,
+    );
+  }
+
+  it('reads a doc again once it changes', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-targets-'));
+    const src = path.join(root, 'src');
+    try {
+      writeWidgetDoc(src, ['astryx-widget']);
+      const before = await collectThemingTargets(src);
+      expect(before.map(target => target.key)).toEqual(['widget']);
+      writeWidgetDoc(src, ['astryx-widget', 'astryx-widget-label']);
+      const after = await collectThemingTargets(src);
+      expect(after.map(target => target.key)).toEqual([
+        'widget',
+        'widget-label',
+      ]);
+    } finally {
+      fs.rmSync(root, {recursive: true, force: true});
+    }
+  });
+
+  it("gives a src reached through a symlink the scan of its real path, as a project's node_modules reaches Core", async () => {
+    const project = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-targets-'));
+    try {
+      const scope = path.join(project, 'node_modules', '@astryxdesign');
+      fs.mkdirSync(scope, {recursive: true});
+      fs.symlinkSync(coreDir, path.join(scope, 'core'), 'dir');
+      /** @type {Map<string, string>} */
+      const seen = new Map();
+      const linked = await recordReads(seen, () =>
+        collectThemingTargets(path.join(scope, 'core', 'src')),
+      );
+      expect(linked).toEqual(await enumerated);
+      // No doc was read through the link: the call reused the real path's scan.
+      const readThroughLink = [...seen.keys()].filter(
+        file => file.startsWith(project) && file.endsWith('.doc.mjs'),
+      );
+      expect(readThroughLink).toEqual([]);
+    } finally {
+      fs.rmSync(project, {recursive: true, force: true});
+    }
+  });
+
+  it('gives each call its own rows: a caller that changes its rows leaves the next call unchanged', async () => {
+    const expected = structuredClone(await collectThemingTargets(coreSrc));
+    const first = await collectThemingTargets(coreSrc);
+    first[0].props.push('changed');
+    first.length = 0;
+    expect(await collectThemingTargets(coreSrc)).toEqual(expected);
+  });
+});
+
 describe('collectThemingVars', () => {
   it('enumerates the public vars and drops the private plumbing', async () => {
     const names = (await enumeratedVars).map(v => v.name);
     expect(names.length).toBeGreaterThan(0);
     expect(names.every(n => !n.startsWith('--_'))).toBe(true);
-    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+    expect(names).toEqual([...names].sort((a, b) => compareText(a, b)));
     expect(names).toEqual([...new Set(names)]);
   });
 

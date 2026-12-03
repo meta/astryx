@@ -176,8 +176,8 @@ export interface DebugEventEnv {
   /** Legacy broad detector, retained for compatibility with existing consumers. */
   agent: string | null;
   /**
-   * Coding-agent identity from `ASTRYX_AGENT_ID`, `AGENT`,
-   * `ASTRYX_AGENT_METADATA`, or a known public agent signal. Scrubbed.
+   * Coding-agent identity from `AGENT` or a known public agent signal.
+   * Scrubbed.
    */
   agentIdentity: string | null;
   /**
@@ -215,6 +215,10 @@ export interface DebugEventProject {
   hasConfig: boolean | null;
   /** Whether `astryx init` has been run (the agent-docs marker is present). */
   initialized: boolean | null;
+  /**
+   * How many integrations the project's astryx.config names. Integrations
+   * loaded from dependencies the config does not name are not counted.
+   */
   integrationCount: number | null;
 }
 

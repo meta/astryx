@@ -3,21 +3,29 @@
 /**
  * @file Banner.test.tsx
  * @input Uses vitest, @testing-library/react, Banner component
- * @output Unit tests for Banner component behavior, including the
- *   'banner-frame' theme target on the outer elevation/radius painter and the
- *   'banner-icon' theme target on the status icon glyph (#4166)
+ * @output Unit tests for Banner component behavior, including default and
+ *   explicit live-region roles, augmented-status color fallback, scoped status
+ *   foregrounds that do not recolor consumer content or tooltips, the
+ *   'banner-frame' theme target on the outer elevation/radius painter, and the
+ *   'banner-icon' theme target on the status icon glyph, and the
+ *   'banner-message' and 'banner-title' targets
  * @position Testing; validates Banner.tsx implementation
  *
  * SYNC: When modified, update this header
  */
 
 import {describe, it, expect, vi, afterEach} from 'vitest';
-import {render, screen} from '@testing-library/react';
+import {render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {Banner} from './Banner';
+import {Banner, type BannerStatus} from './Banner';
 import {defineTheme, generateThemeCSS} from '../theme';
 import {registerIcons, resetIcons} from '../Icon';
 import {InternationalizationProvider} from '../i18n';
+import {getForcedColorsRules} from '../__tests__/forcedColors';
+import {
+  getTooltipDescriptions,
+  tooltipTextOnHover,
+} from '../__tests__/tooltipDescription';
 
 describe('Banner', () => {
   afterEach(() => {
@@ -29,24 +37,77 @@ describe('Banner', () => {
     expect(screen.getByText('Test Banner')).toBeInTheDocument();
   });
 
-  it('renders info status with role="status"', () => {
-    render(<Banner status="info" title="Info" />);
-    expect(screen.getByRole('status')).toBeInTheDocument();
+  it('does not infer a live-region role from visual status', () => {
+    const statuses = ['info', 'warning', 'error', 'success'] as const;
+    for (const status of statuses) {
+      const {container, unmount} = render(
+        <Banner status={status} title={`${status} banner`} />,
+      );
+      expect(container.firstElementChild).not.toHaveAttribute('role');
+      expect(container.firstElementChild).not.toHaveAttribute('aria-live');
+      unmount();
+    }
   });
 
-  it('renders warning status with role="alert"', () => {
-    render(<Banner status="warning" title="Warning" />);
-    expect(screen.getByRole('alert')).toBeInTheDocument();
+  it('forwards an explicit non-alert role to the frame', () => {
+    const {container} = render(
+      <Banner status="info" title="Saved" role="status" />,
+    );
+    expect(screen.getByRole('status')).toBe(container.firstElementChild);
   });
 
-  it('renders error status with role="alert"', () => {
-    render(<Banner status="error" title="Error" />);
-    expect(screen.getByRole('alert')).toBeInTheDocument();
+  it('puts an urgent role="alert" on the message: the title and the description only', () => {
+    const {container} = render(
+      <Banner
+        status="error"
+        title="Upload failed"
+        description="Check your network and try again."
+        role="alert"
+        isDismissable
+        endContent={<button type="button">Retry</button>}
+        collapsible={{defaultIsOpen: true}}>
+        Supporting details
+      </Banner>,
+    );
+    const alert = screen.getByRole('alert');
+    expect(container.firstElementChild).not.toHaveAttribute('role');
+    expect(alert.textContent).toBe(
+      'Upload failed Check your network and try again.',
+    );
+    expect(alert).not.toContainElement(
+      screen.getByRole('button', {name: 'Retry'}),
+    );
+    expect(alert).not.toHaveTextContent('Supporting details');
   });
 
-  it('renders success status with role="status"', () => {
-    render(<Banner status="success" title="Success" />);
-    expect(screen.getByRole('status')).toBeInTheDocument();
+  it("moves an urgent alert's ARIA attributes onto the message with the role", () => {
+    const {container} = render(
+      <Banner
+        status="error"
+        title="Upload failed"
+        role="alert"
+        aria-label="Upload error"
+      />,
+    );
+    expect(screen.getByRole('alert', {name: 'Upload error'})).toHaveTextContent(
+      'Upload failed',
+    );
+    expect(container.firstElementChild).not.toHaveAttribute('aria-label');
+  });
+
+  it('keeps ARIA attributes on the frame without an urgent alert', () => {
+    const {container} = render(
+      <Banner status="info" title="Saved" aria-label="Save status" />,
+    );
+    expect(container.firstElementChild).toHaveAttribute(
+      'aria-label',
+      'Save status',
+    );
+  });
+
+  it('reads an urgent title without a description as the title alone', () => {
+    render(<Banner status="error" title="Upload failed" role="alert" />);
+    expect(screen.getByRole('alert').textContent).toBe('Upload failed');
   });
 
   it('renders default icon per status with aria-hidden', () => {
@@ -96,6 +157,101 @@ describe('Banner', () => {
     // Title renders; no description text is present.
     expect(screen.getByText('Title Only')).toBeInTheDocument();
     expect(screen.queryByText('This is a description')).not.toBeInTheDocument();
+  });
+
+  it('keeps base title and description colors for an augmented status', () => {
+    const augmentedStatus = 'neutral' as unknown as BannerStatus;
+    const {rerender} = render(
+      <Banner
+        status={augmentedStatus}
+        title="Neutral title"
+        description="Neutral description"
+      />,
+    );
+
+    const customTitleClass = screen.getByText('Neutral title').className;
+    const customDescriptionClass = screen.getByText(
+      'Neutral description',
+    ).className;
+
+    rerender(
+      <Banner
+        status="info"
+        title="Info title"
+        description="Info description"
+      />,
+    );
+
+    expect(screen.getByText('Info title').className).not.toBe(customTitleClass);
+    expect(screen.getByText('Info description').className).not.toBe(
+      customDescriptionClass,
+    );
+  });
+
+  it.each([
+    ['info', 'var(--color-on-info-muted)'],
+    ['success', 'var(--color-on-success-muted)'],
+    ['warning', 'var(--color-on-warning-muted)'],
+    ['error', 'var(--color-on-error-muted)'],
+  ] as const)(
+    'routes %s built-in controls to the matching on-muted role without recoloring tooltips',
+    async (status, expectedRole) => {
+      render(
+        <Banner
+          status={status}
+          title={`${status} banner`}
+          collapsible={{defaultIsOpen: true}}
+          isDismissable>
+          <div>Details</div>
+        </Banner>,
+      );
+
+      for (const button of [
+        screen.getByRole('button', {name: 'Collapse'}),
+        screen.getByRole('button', {name: `Dismiss ${status} banner`}),
+      ]) {
+        expect(
+          getComputedStyle(button).getPropertyValue('--color-text-primary'),
+        ).toBe(expectedRole);
+        // The tooltip's layer mounts at its first show. A tooltip that
+        // repeats the name does not describe the button (Button FR12), so
+        // find it by its text.
+        await userEvent.hover(button);
+        const tooltip = await waitFor(() => {
+          const describedBy = button.getAttribute('aria-describedby');
+          const shown =
+            describedBy != null
+              ? document.getElementById(
+                  describedBy.replace(/-description$/, ''),
+                )
+              : screen
+                  .getAllByRole('tooltip', {hidden: true})
+                  .find(el =>
+                    (button.getAttribute('aria-label') ?? '').includes(
+                      el.textContent ?? '',
+                    ),
+                  );
+          expect(shown).toHaveAttribute('role', 'tooltip');
+          return shown as HTMLElement;
+        });
+        await userEvent.unhover(button);
+        expect(
+          getComputedStyle(tooltip).getPropertyValue('--color-text-primary'),
+        ).not.toBe(expectedRole);
+      }
+    },
+  );
+
+  it('names the dismiss button "Dismiss {title}" once: its "Dismiss" tooltip shows but adds no description', async () => {
+    render(
+      <Banner status="info" title="Project A was archived" isDismissable />,
+    );
+    const button = screen.getByRole('button', {
+      name: 'Dismiss Project A was archived',
+    });
+    expect(button).toHaveAccessibleDescription('');
+    expect(getTooltipDescriptions()).toHaveLength(0);
+    expect(await tooltipTextOnHover(button)).toBe('Dismiss');
   });
 
   it('renders dismiss button when isDismissable', () => {
@@ -159,19 +315,42 @@ describe('Banner', () => {
     expect(screen.queryByRole('button', {name: /^Dismiss/})).toBeNull();
   });
 
-  it('renders endContent', () => {
+  it('leaves consumer endContent outside the built-in status foreground', () => {
     render(
-      <Banner
-        status="info"
-        title="With Action"
-        endContent={
-          <button type="button" data-testid="end-btn">
-            Action
-          </button>
-        }
-      />,
+      <>
+        <style>{'dialog { color: inherit; }'}</style>
+        <Banner
+          status="warning"
+          title="Warning action"
+          endContent={
+            <dialog open data-testid="warning-dialog">
+              Consumer dialog
+            </dialog>
+          }
+        />
+        <Banner
+          status="error"
+          title="Error action"
+          endContent={
+            <dialog open data-testid="error-dialog">
+              Consumer dialog
+            </dialog>
+          }
+        />
+      </>,
     );
-    expect(screen.getByTestId('end-btn')).toBeInTheDocument();
+
+    const warningTitle = screen.getByText('Warning action');
+    const errorTitle = screen.getByText('Error action');
+    const warningDialog = screen.getByTestId('warning-dialog');
+    const errorDialog = screen.getByTestId('error-dialog');
+
+    expect(getComputedStyle(warningTitle).color).not.toBe(
+      getComputedStyle(errorTitle).color,
+    );
+    expect(getComputedStyle(warningDialog).color).toBe(
+      getComputedStyle(errorDialog).color,
+    );
   });
 
   it('renders card container by default', () => {
@@ -459,7 +638,7 @@ describe('Banner', () => {
     const target = container.querySelector(
       '.astryx-banner-icon[data-status="info"]',
     );
-    expect(target).toHaveAttribute('data-color', 'accent');
+    expect(target).toHaveAttribute('data-color', 'inherit');
   });
 
   it("keeps the 'banner-icon' target on the wrapper for a custom icon node", () => {
@@ -480,6 +659,84 @@ describe('Banner', () => {
     const custom = container.querySelector('[data-testid="custom-glyph"]');
     expect(custom).not.toBeNull();
     expect(custom?.className).toBe('');
+  });
+
+  it('places the default status icon directly in the header, so hiding it leaves no gap', () => {
+    // The header lays its items out with a column gap. With no wrapper box,
+    // a theme rule that hides 'banner-icon' removes the only flex item the
+    // icon adds, and the gap before the message goes with it.
+    const {container} = render(<Banner status="info" title="Saved" />);
+    const header = container.querySelector('.astryx-banner');
+    const icon = container.querySelector('.astryx-banner-icon');
+    expect(icon?.parentElement).toBe(header);
+    expect(header?.firstElementChild).toBe(icon);
+    expect(icon).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('renders no icon box when the status has no default glyph', () => {
+    const augmentedStatus = 'neutral' as unknown as BannerStatus;
+    const {container} = render(
+      <Banner status={augmentedStatus} title="Plain" />,
+    );
+    const header = container.querySelector('.astryx-banner');
+    expect(header?.firstElementChild).toHaveClass('astryx-banner-message');
+  });
+
+  // =========================================================================
+  // Message and title theme targets
+  // =========================================================================
+
+  it("carries 'banner-message' on the title-and-description column and 'banner-title' on the title", () => {
+    const {container} = render(
+      <Banner
+        status="warning"
+        title="Heads up"
+        description="Check the form."
+      />,
+    );
+    const message = container.querySelector('.astryx-banner-message');
+    const title = container.querySelector('.astryx-banner-title');
+    const description = container.querySelector('.astryx-banner-description');
+    expect(title).toHaveTextContent('Heads up');
+    expect(title?.parentElement).toBe(message);
+    expect(description?.parentElement).toBe(message);
+    expect(container.querySelectorAll('.astryx-banner-message')).toHaveLength(
+      1,
+    );
+    expect(container.querySelectorAll('.astryx-banner-title')).toHaveLength(1);
+  });
+
+  it('separates the title and the description by one space in every banner', () => {
+    // A theme that lays the message out on one line gets the same gap for
+    // an urgent banner and any other one.
+    for (const role of [undefined, 'alert'] as const) {
+      const {container, unmount} = render(
+        <Banner
+          status="error"
+          title="Upload failed"
+          description="Retry."
+          role={role}
+        />,
+      );
+      expect(
+        container.querySelector('.astryx-banner-message')?.textContent,
+      ).toBe('Upload failed Retry.');
+      unmount();
+    }
+  });
+
+  it('keeps role="alert" on the \'banner-message\' element', () => {
+    const {container} = render(
+      <Banner
+        status="error"
+        title="Upload failed"
+        description="Retry."
+        role="alert"
+      />,
+    );
+    expect(screen.getByRole('alert')).toBe(
+      container.querySelector('.astryx-banner-message'),
+    );
   });
 
   // =========================================================================
@@ -531,7 +788,9 @@ describe('Banner', () => {
           );
           const frame = container.firstElementChild;
           expect(frame).toHaveClass('astryx-banner-frame');
-          expect(frame).not.toHaveClass(containerType, elevation);
+          // Visual axes are reflected only as canonical data attributes.
+          expect(frame).not.toHaveClass(containerType);
+          expect(frame).not.toHaveClass(elevation);
           expect(frame).toHaveAttribute('data-container', containerType);
           expect(frame).toHaveAttribute('data-elevation', elevation);
           expect(frame?.firstElementChild).toHaveClass('astryx-banner');
@@ -713,7 +972,7 @@ describe('Banner', () => {
   });
 
   describe('dismiss control naming', () => {
-    it('names stacked string-title banners distinctly', () => {
+    it('names stacked string-title banners distinctly', async () => {
       render(
         <>
           <Banner status="error" title="Upload invoice failed" isDismissable />
@@ -725,20 +984,28 @@ describe('Banner', () => {
         'Dismiss Upload invoice failed',
         'Dismiss Delete report failed',
       ]);
+      // Each name already contains the "Dismiss" tooltip, so the tooltip
+      // shows but adds no description.
+      expect(getTooltipDescriptions()).toHaveLength(0);
       for (const button of buttons) {
-        expect(button).toHaveAccessibleDescription('Dismiss');
+        expect(button).toHaveAccessibleDescription('');
+        expect(await tooltipTextOnHover(button)).toBe('Dismiss');
+        expect(button).toHaveAccessibleDescription('');
       }
     });
 
-    it('keeps the bare name and tooltip for a rich title', () => {
+    it('keeps the bare name and tooltip for a rich title', async () => {
       render(
         <Banner status="info" title={<span>Rich title</span>} isDismissable />,
       );
       const button = screen.getByRole('button', {name: 'Dismiss'});
-      expect(button).toHaveAccessibleDescription('Dismiss');
+      // The tooltip repeats the name, so it shows but adds no description.
+      expect(button).not.toHaveAttribute('aria-describedby');
+      expect(getTooltipDescriptions()).toHaveLength(0);
+      expect(await tooltipTextOnHover(button)).toBe('Dismiss');
     });
 
-    it('uses a translated dismissLabel for a rich title and its tooltip', () => {
+    it('uses a translated dismissLabel for a rich title and its tooltip', async () => {
       render(
         <Banner
           status="info"
@@ -750,10 +1017,13 @@ describe('Banner', () => {
       const button = screen.getByRole('button', {
         name: 'Wartungshinweis schließen',
       });
-      expect(button).toHaveAccessibleDescription('Wartungshinweis schließen');
+      expect(button).not.toHaveAttribute('aria-describedby');
+      expect(await tooltipTextOnHover(button)).toBe(
+        'Wartungshinweis schließen',
+      );
     });
 
-    it('keeps a translated verb when the titled message falls back to English', () => {
+    it('keeps a translated verb when the titled message falls back to English', async () => {
       render(
         <InternationalizationProvider
           locale="de-DE"
@@ -766,7 +1036,20 @@ describe('Banner', () => {
       const button = screen.getByRole('button', {
         name: 'Schließen Wartungshinweis',
       });
-      expect(button).toHaveAccessibleDescription('Schließen');
+      expect(button).toHaveAccessibleDescription('');
+      expect(await tooltipTextOnHover(button)).toBe('Schließen');
     });
+  });
+});
+
+// jsdom cannot emulate forced colors, so this asserts the compiled rule the
+// status fill relies on (architecture:theme-tokens INV11): the fill becomes
+// Canvas, and a CanvasText boundary keeps its shape.
+describe('Banner forced colors', () => {
+  it('keeps a visible boundary on the status fill', () => {
+    render(<Banner status="error" title="Upload failed" />);
+    const css = getForcedColorsRules();
+    expect(css).toContain('outline-style: solid;');
+    expect(css).toContain('outline-color: canvastext;');
   });
 });

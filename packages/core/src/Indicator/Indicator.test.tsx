@@ -2,7 +2,9 @@
 
 import {describe, expect, it} from 'vitest';
 import {render, renderHook, screen} from '@testing-library/react';
-import type {PropsWithChildren, ReactNode} from 'react';
+import {createRef, type PropsWithChildren, type ReactNode} from 'react';
+import * as stylex from '@stylexjs/stylex';
+import {declaredValue} from '../__tests__/stylexDeclarations';
 import {Theme} from '../theme/Theme';
 import {defineTheme} from '../theme/defineTheme';
 import {CheckboxIndicator} from './CheckboxIndicator';
@@ -23,7 +25,7 @@ describe('default indicators', () => {
   it('renders the checkbox theme target with state and size', () => {
     render(<CheckboxIndicator state="indeterminate" size="sm" />);
 
-    const box = document.querySelector('.astryx-checkbox');
+    const box = document.querySelector('.astryx-checkbox-indicator');
     expect(box).toBeInTheDocument();
     expect(box).toHaveAttribute('data-checked', 'indeterminate');
     expect(box).toHaveAttribute('data-size', 'sm');
@@ -36,12 +38,18 @@ describe('default indicators', () => {
 
     // The circle draws in the unchecked state — this is what lets a radio act
     // as a selection indicator where an icon would render nothing.
-    expect(document.querySelector('.astryx-radio')).toBeInTheDocument();
-    expect(document.querySelector('.astryx-radio-dot')).not.toBeInTheDocument();
+    expect(
+      document.querySelector('.astryx-radio-indicator'),
+    ).toBeInTheDocument();
+    expect(
+      document.querySelector('.astryx-radio-indicator-dot'),
+    ).not.toBeInTheDocument();
 
     rerender(<RadioIndicator state="checked" />);
-    expect(document.querySelector('.astryx-radio-dot')).toBeInTheDocument();
-    expect(document.querySelector('.astryx-radio')).toHaveAttribute(
+    expect(
+      document.querySelector('.astryx-radio-indicator-dot'),
+    ).toBeInTheDocument();
+    expect(document.querySelector('.astryx-radio-indicator')).toHaveAttribute(
       'data-checked',
       'checked',
     );
@@ -60,7 +68,7 @@ describe('default indicators', () => {
   it('reflects the disabled state for theme targeting', () => {
     render(<RadioIndicator state="checked" isDisabled />);
 
-    expect(document.querySelector('.astryx-radio')).toHaveAttribute(
+    expect(document.querySelector('.astryx-radio-indicator')).toHaveAttribute(
       'data-disabled',
       'disabled',
     );
@@ -314,6 +322,156 @@ describe('the decorative contract (#4918)', () => {
   }
 });
 
+const radioTestStyles = stylex.create({
+  offset: {marginInlineStart: '4px'},
+});
+
+/** The circle and its dot. */
+function radioParts(container: HTMLElement) {
+  const circle = container.querySelector(
+    '.astryx-radio-indicator',
+  ) as HTMLElement;
+  const dot = container.querySelector('.astryx-radio-indicator-dot');
+  return {circle, dot};
+}
+
+/** Injected rules, whole, that name one of the element's classes. */
+function rulesFor(el: Element): string[] {
+  const rules: string[] = [];
+  for (const sheet of Array.from(document.styleSheets)) {
+    for (const rule of Array.from(sheet.cssRules)) {
+      const text = rule.cssText;
+      const names = Array.from(el.classList);
+      if (
+        names.some(name =>
+          new RegExp(`\\.${CSS.escape(name)}(?![\\w-])`).test(text),
+        )
+      ) {
+        rules.push(text);
+      }
+    }
+  }
+  return rules;
+}
+
+describe('RadioIndicator presentation', () => {
+  it.each([
+    ['sm', '20px'],
+    ['md', '24px'],
+  ] as const)(
+    'draws a %s circle %s square and reflects the size on the circle and the dot',
+    (size, px) => {
+      const {container} = render(
+        <RadioIndicator state="checked" size={size} />,
+      );
+      const {circle, dot} = radioParts(container);
+      expect(declaredValue(circle, 'width')).toBe(px);
+      expect(declaredValue(circle, 'height')).toBe(px);
+      expect(declaredValue(circle, 'border-radius')).toBe('50%');
+      expect(circle).toHaveAttribute('data-size', size);
+      expect(dot).toHaveAttribute('data-size', size);
+    },
+  );
+
+  it('draws an emphasized border on the surface when unchecked', () => {
+    const {container} = render(<RadioIndicator state="unchecked" />);
+    const {circle} = radioParts(container);
+    expect(declaredValue(circle, 'border-color')).toContain(
+      '--color-border-emphasized',
+    );
+    expect(declaredValue(circle, 'background-color')).toContain(
+      '--color-background-surface',
+    );
+  });
+
+  it('fills the circle with the accent and draws an on-accent dot when checked', () => {
+    const {container} = render(<RadioIndicator state="checked" />);
+    const {circle, dot} = radioParts(container);
+    expect(declaredValue(circle, 'border-color')).toContain('--color-accent');
+    expect(declaredValue(circle, 'background-color')).toContain(
+      '--color-accent',
+    );
+    expect(declaredValue(dot as Element, 'background-color')).toContain(
+      '--color-on-accent',
+    );
+  });
+
+  it('halves the opacity and mutes the border when disabled, and the fill only when unchecked', () => {
+    const {container: off} = render(
+      <RadioIndicator state="unchecked" isDisabled />,
+    );
+    const {container: on} = render(
+      <RadioIndicator state="checked" isDisabled />,
+    );
+    const unchecked = radioParts(off).circle;
+    const checked = radioParts(on).circle;
+    for (const circle of [unchecked, checked]) {
+      expect(declaredValue(circle, 'opacity')).toBe('0.5');
+      expect(declaredValue(circle, 'border-color')).toContain(
+        '--color-border)',
+      );
+    }
+    expect(declaredValue(unchecked, 'background-color')).toContain(
+      '--color-background-muted',
+    );
+    expect(declaredValue(checked, 'background-color')).toContain(
+      '--color-accent',
+    );
+  });
+
+  it('changes its colors at once under reduced motion', () => {
+    const {container} = render(<RadioIndicator state="checked" />);
+    const {circle} = radioParts(container);
+    expect(declaredValue(circle, 'transition-duration')).toContain(
+      '--duration-fast',
+    );
+    const reduced = rulesFor(circle).filter(rule =>
+      rule.includes('prefers-reduced-motion: reduce'),
+    );
+    expect(reduced.some(rule => /transition-duration:\s*0s/.test(rule))).toBe(
+      true,
+    );
+  });
+
+  it('keeps the dot visible under forced colors', () => {
+    const {container} = render(<RadioIndicator state="checked" />);
+    const {dot} = radioParts(container);
+    const forced = rulesFor(dot as Element).filter(rule =>
+      rule.includes('forced-colors: active'),
+    );
+    expect(
+      forced.some(rule => /background-color:\s*canvastext/i.test(rule)),
+    ).toBe(true);
+  });
+
+  it('treats a 0 child as content that replaces the dot', () => {
+    const {container} = render(
+      <RadioIndicator state="checked">{0}</RadioIndicator>,
+    );
+    const {circle, dot} = radioParts(container);
+    expect(circle).toHaveTextContent('0');
+    expect(dot).toBeNull();
+  });
+
+  it('puts ref, className, style, and xstyle on the circle', () => {
+    const ref = createRef<HTMLSpanElement>();
+    const {container} = render(
+      <RadioIndicator
+        state="checked"
+        ref={ref}
+        className="caller-class"
+        style={{marginBlockStart: '2px'}}
+        xstyle={radioTestStyles.offset}
+      />,
+    );
+    const {circle} = radioParts(container);
+    expect(ref.current).toBe(circle);
+    expect(circle).toHaveClass('astryx-radio-indicator', 'caller-class');
+    expect(circle.style.marginBlockStart).toBe('2px');
+    expect(declaredValue(circle, 'margin-inline-start')).toBe('4px');
+  });
+});
+
 describe('useIndicator', () => {
   it('returns the built-in indicator without a theme override', () => {
     const {result} = renderHook(() => useIndicator('checkbox'));
@@ -340,54 +498,44 @@ describe('useIndicator', () => {
   });
 });
 
-/**
- * A theme target is public API. Renaming one to follow the
- * `<component>-kebab` convention (`checkbox` → `checkbox-indicator`) would
- * silently break every theme styling the old name — the CSS still compiles, it
- * just stops matching. So both names are emitted for a deprecation window, and
- * these tests pin that promise from both ends: the new name exists, and the
- * old one has not quietly disappeared.
- */
-describe('renamed theme targets stay non-breaking', () => {
+/** Canonical target names are the only component classes emitted in 0.7. */
+describe('indicator theme target names', () => {
   const cases = [
     {
       name: 'CheckboxIndicator',
       render: () => <CheckboxIndicator state="checked" />,
       current: 'astryx-checkbox-indicator',
-      legacy: 'astryx-checkbox',
+      removed: 'astryx-checkbox',
     },
     {
       name: 'RadioIndicator',
       render: () => <RadioIndicator state="checked" />,
       current: 'astryx-radio-indicator',
-      legacy: 'astryx-radio',
+      removed: 'astryx-radio',
     },
   ] as const;
 
-  for (const {name, render: renderCase, current, legacy} of cases) {
-    it(`${name} emits both the current and the legacy target`, () => {
+  for (const {name, render: renderCase, current, removed} of cases) {
+    it(`${name} emits only the canonical target`, () => {
       const {container} = render(renderCase());
       const el = container.querySelector(`.${current}`);
       expect(el, `${name} should render ${current}`).toBeInTheDocument();
-      expect(el, `${name} must keep emitting ${legacy}`).toHaveClass(legacy);
+      expect(el, `${name} must not render ${removed}`).not.toHaveClass(removed);
     });
   }
 
-  it('keeps the legacy dot target on the radio mark', () => {
+  it('uses only the canonical dot target on the radio mark', () => {
     const {container} = render(<RadioIndicator state="checked" />);
     const dot = container.querySelector('.astryx-radio-indicator-dot');
     expect(dot).toBeInTheDocument();
-    expect(dot).toHaveClass('astryx-radio-dot');
+    expect(dot).not.toHaveClass('astryx-radio-dot');
   });
 
-  it('puts both names on ONE element, so either selector wins equally', () => {
-    // If the legacy class were moved to a wrapper instead, an old theme's
-    // rules would land on a different box than a new theme's — same-element
-    // is what makes the two names interchangeable.
+  it('renders one canonical checkbox target element', () => {
     const {container} = render(<CheckboxIndicator state="unchecked" />);
-    expect(container.querySelectorAll('.astryx-checkbox')).toHaveLength(1);
-    expect(container.querySelector('.astryx-checkbox')).toBe(
-      container.querySelector('.astryx-checkbox-indicator'),
-    );
+    expect(
+      container.querySelectorAll('.astryx-checkbox-indicator'),
+    ).toHaveLength(1);
+    expect(container.querySelector('.astryx-checkbox')).toBeNull();
   });
 });

@@ -14,7 +14,12 @@
  */
 
 import {describe, it, expect} from 'vitest';
-import {collectUnloadedFonts, formatFontLoadingHelp} from './font-warning.mjs';
+import {
+  appleFaceGeneric,
+  collectUnloadedFonts,
+  formatFontLoadingHelp,
+} from './font-warning.mjs';
+import {formatCliCommand} from '../../../foundation/env/package-manager.mjs';
 
 describe('collectUnloadedFonts', () => {
   it('returns webfont families from font-family tokens, skipping known fallbacks', () => {
@@ -40,6 +45,17 @@ describe('collectUnloadedFonts', () => {
   it('treats bare system keywords like ui-monospace as loaded', () => {
     expect(
       collectUnloadedFonts({tokens: {'--font-family-code': 'ui-monospace'}}),
+    ).toEqual([]);
+  });
+
+  it("treats SFMono-Regular, SF Mono's PostScript name, as Apple's face", () => {
+    expect(
+      collectUnloadedFonts({
+        tokens: {
+          '--font-family-code':
+            'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+        },
+      }),
     ).toEqual([]);
   });
 
@@ -223,14 +239,28 @@ describe('collectUnloadedFonts', () => {
   });
 });
 
+describe('appleFaceGeneric', () => {
+  it("reaches SFMono-Regular, SF Mono's PostScript name, by SF Mono's generic", () => {
+    expect(appleFaceGeneric('SF Mono')).toBe('ui-monospace');
+    expect(appleFaceGeneric('SFMono-Regular')).toBe('ui-monospace');
+  });
+
+  it('gives no generic for a family that is not one of the faces', () => {
+    expect(appleFaceGeneric('Menlo')).toBeNull();
+  });
+});
+
 describe('formatFontLoadingHelp', () => {
   const help = formatFontLoadingHelp('ocean', ['Fraunces', 'JetBrains Mono']);
 
   it('names the theme and every family in the headline', () => {
-    expect(help).toContain('⚠');
-    expect(help).toContain('ocean');
+    expect(help).toContain('[note] Theme "ocean"');
     expect(help).toContain('"Fraunces"');
     expect(help).toContain('"JetBrains Mono"');
+  });
+
+  it('is plain ASCII', () => {
+    expect(help).not.toMatch(/[\u0080-\uffff]/);
   });
 
   it('includes the Google Fonts recipe: preconnect pair + the exact css2 URL', () => {
@@ -252,7 +282,7 @@ describe('formatFontLoadingHelp', () => {
   });
 
   it('points at the docs recipe', () => {
-    expect(help).toContain('astryx docs typography');
+    expect(help).toContain(formatCliCommand('docs typography'));
   });
 
   it('percent-encodes family names in the css2 URL', () => {

@@ -228,13 +228,10 @@ export const ProgressPastMark: Story = {
 };
 
 export const MarksAcrossVariants: Story = {
-  // A mark takes its color from what it sits on: inside the filled area it
-  // uses the fill variant's on-color (on-accent / on-success / on-warning /
-  // on-error), out on the bare track it uses the primary text color.
-  // Neutral and disabled fill with the muted gray, which has no on-token, so
-  // their marks keep one plain foreground on both sides — the primary text
-  // color for a live neutral bar, the secondary one for a disabled bar, which
-  // dims everything it draws.
+  // A mark takes its color from what it sits on. On the accent fill it takes
+  // the on-accent color, and on every other fill the surface color; a theme
+  // may map its own. On the bare track it takes the primary text color, or
+  // the secondary one on a disabled bar.
   //
   // Every fill style is covered here: each semantic variant, the disabled
   // fill, both fill extremes (nothing filled / fully filled), and the
@@ -314,7 +311,7 @@ export const MarksAcrossVariants: Story = {
 };
 
 export const ThemedMarks: Story = {
-  // Marks are themeable directly via the `progressbar-mark` target: a theme sets
+  // Marks are themeable directly via the `progress-bar-mark` target: a theme sets
   // `backgroundColor`, `width`, and `height` on it with `defineTheme`. A taller
   // height overhangs the bar symmetrically above and below. The style block below
   // stands in for a full theme, in the shape `astryx theme build` emits — the

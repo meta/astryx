@@ -10,10 +10,11 @@ export const docs = {
   usage: {
     description: 'A card that toggles between selected and unselected states with an accent border. For navigation use ClickableCard.',
     bestPractices: [
-      {guidance: true, description: 'Use for plan pickers, filter chips, or option grids.'},
-      {guidance: true, description: 'For single-select track one ID; for multi-select use a Set.'},
+      {guidance: true, description: 'Use for multi-select choices: filter chips, feature add-ons, or option grids where several can be on.'},
+      {guidance: true, description: 'Use for multi-select groups; track the selected IDs in a Set.'},
       {guidance: true, description: 'When focused, toggle selection with Space or Enter.'},
       {guidance: false, description: 'Use for navigation; use ClickableCard for that.'},
+      {guidance: false, description: 'Use for a single-select group: each card is a checkbox, so assistive technology announces a multi-select group with one tab stop per card.'},
     ],
     anatomy: [
       {name: 'Container', required: true, description: 'Interactive div with accent border on selection.'},
@@ -21,7 +22,7 @@ export const docs = {
     ],
   },
   props: [
-    {name: 'label', type: 'string', description: 'Accessibility label.', required: true},
+    {name: 'label', type: 'string', description: "Accessible name of the card's checkbox. Name the option the card stands for: a screen reader announces it with the checked state.", required: true},
     {name: 'isSelected', type: 'boolean', description: 'Controlled selection state.', required: true},
     {name: 'onChange', type: '(isSelected: boolean) => void', description: 'Called when toggled.', required: true},
     {name: 'isDisabled', type: 'boolean', description: 'Disables the card.', default: 'false'},
@@ -36,9 +37,10 @@ export const docs = {
   ],
   theming: {
     container: true,
-    targets: [{className: 'astryx-selectable-card', visualProps: ['selected', 'variant']}],
+    targets: [{className: 'astryx-selectable-card', visualProps: ['selected', 'variant'], states: ['disabled']}],
     vars: [
       {name: '--selectable-card-ring-color', description: 'Colour of the selection ring drawn for a variant a theme added. The built-in variants each ring in their own border token and ignore this; a theme that adds a variant sets it in the same rule as that variant\'s `backgroundColor`, because no token the component could pick is guaranteed to contrast with a fill it cannot know.', default: 'var(--color-accent)'},
+      {name: '--_press-overlay', description: 'Colour of the ::after interaction overlay for the hover and mouse states: transparent at rest, the hover overlay token on hover (hover-capable pointers), the pressed overlay token while a mouse holds `:active`. A press the touch press controller paints (`data-astryx-press`) is the overlay\'s image instead, at the press\'s strength, and the colour yields to it. Set on the card element by its own interaction arms.', default: 'transparent', private: true},
     ],
   },
   playground: {
@@ -64,14 +66,15 @@ export const docsDense = {
   usage: {
     description: 'Card toggling between selected/unselected states w/ accent border. For navigation use ClickableCard instead.',
     bestPractices: [
-      {guidance: true, description: 'Use for plan pickers, filter chips, option grids.'},
-      {guidance: true, description: 'For single-select track one ID; for multi-select use a Set.'},
+      {guidance: true, description: 'Use for multi-select choices: filter chips, add-ons, option grids.'},
+      {guidance: true, description: 'Use for multi-select groups; track selected IDs in a Set.'},
       {guidance: true, description: 'When focused, toggle selection with Space or Enter.'},
       {guidance: false, description: 'Use for navigation; use ClickableCard instead.'},
+      {guidance: false, description: 'Use for single-select: each card is a checkbox, so screen readers announce multi-select.'},
     ],
   },
   propDescriptions: {
-    label: 'accessibility label',
+    label: "checkbox's accessible name; name the option",
     isSelected: 'controlled selection state',
     onChange: 'called when toggled',
     isDisabled: 'disables card',

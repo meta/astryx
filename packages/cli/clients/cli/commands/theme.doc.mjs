@@ -1,10 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file CommandDoc for the `astryx theme` command group. A parent group with no
- * behavior of its own; it dispatches to the build/add/list subcommands, which
- * carry the actual args, flags, and wrapped functions.
- * @position packages/cli/clients/cli/commands — command documentation
+ * @file CommandDoc for the `astryx theme` command group. It is a real group,
+ * not a compatibility alias. Its subcommands own the work.
  */
 
 /** @type {import('@astryxdesign/cli/authoring').CommandDoc} */
@@ -12,18 +10,36 @@ export const doc = {
   type: 'command',
   name: 'theme',
   displayName: 'astryx theme',
-  namespace: 'cli',
-  summary: 'Theme tools: build, export, and manage themes',
+  namespace: 'cli/commands',
+  summary: 'Add, switch, build, and author themes',
+  pointers: [
+    {
+      commands: ['experimental theme editor'],
+      text: 'to make or change one, use experimental theme editor',
+    },
+  ],
   description:
-    'The theme command group. Running astryx theme with no subcommand prints the ' +
-    'subcommand list; the work happens in the subcommands: compile a theme (build), ' +
-    'scaffold one into your project (add), start a custom one from the annotated template (template), ' +
-    'list the bundled themes (list), generate a palette candidate (palette), or list the ' +
-    'component theming targets a theme can override (targets).',
-  subcommands: ['build', 'add', 'list', 'template', 'palette', 'targets'],
+    'To make or change a theme (colors, fonts, corners, spacing, a look from a picture), use the experimental theme editor: `astryx experimental theme editor new <name> --like neutral`, then `editor set` and `editor how`; it writes and checks the theme, and `astryx theme add <name>` wires it. Look at every change with `astryx experimental theme editor show <name> --png` (takes pictures of real components): a theme change is not done until you have looked. The theme command group. Add built themes to an app, choose its default, remove them, list available and added themes, or eject source to make a local fork. The authoring commands build themes, generate palettes, write the annotated template, and list component theme targets.',
+  subcommands: [
+    'build',
+    'list',
+    'add',
+    'remove',
+    'use',
+    'eject',
+    'template',
+    'palette',
+    'targets',
+  ],
   examples: [
-    {label: 'List bundled themes', cli: 'astryx theme list'},
-    {label: 'Scaffold a theme', cli: 'astryx theme add matcha'},
+    {
+      label: 'Make or change a theme (the experimental theme editor)',
+      cli: 'astryx experimental theme editor new brand --like neutral',
+    },
+    {label: 'List available and added themes', cli: 'astryx theme list'},
+    {label: 'Import a theme into the app', cli: 'astryx theme add ocean'},
+    {label: 'Choose the default', cli: 'astryx theme use ocean'},
+    {label: 'Fork source to customize', cli: 'astryx theme eject ocean'},
     {
       label: 'Generate a palette candidate',
       cli: 'astryx theme palette generate palette.config.json',
@@ -31,8 +47,8 @@ export const doc = {
     {label: 'See what a theme can override', cli: 'astryx theme targets'},
   ],
   exitCodes: [
-    {code: 0, when: 'success (help shown, or a subcommand succeeded)'},
-    {code: 1, when: 'an unknown subcommand'},
+    {code: 0, when: 'help is shown or a subcommand succeeds'},
+    {code: 1, when: 'an unknown subcommand or a subcommand failure'},
   ],
   related: ['init'],
 };

@@ -12,6 +12,13 @@ import * as path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {mergeDiff3} from 'node-diff3';
 import {
+  createShadcnPrecompiledDeclaration,
+  shadcnJavaScriptTarget,
+  shadcnPrecompiledDeclarationTarget,
+  shadcnJavaScriptSourcesEquivalent,
+  transformShadcnJavaScriptSource,
+} from '../../../authoring/shadcn/source-variants.mjs';
+import {
   PUBLIC_SHADCN_REGISTRY_ORIGIN,
   parseRegistryReceipt,
   parseRegistryUpgradeItem,
@@ -26,7 +33,11 @@ import {
 import {ERROR_CODES} from '../../../foundation/response/error-codes.mjs';
 import {AstryxError} from '../../error.mjs';
 import {logger} from '../../logger.mjs';
-import {detectInstalledTargetVersion} from '../_adapter.mjs';
+import {
+  detectInstalledTargetVersion,
+  upgradeBase,
+  upgradeReadsCore,
+} from '../_adapter.mjs';
 
 const SKIP_DIRS = new Set([
   '.cache',
@@ -202,6 +213,55 @@ function sourceVersionMatches(sourceVersion, expectedVersion) {
 }
 
 /**
+ * Flatten the canonical receipt file and each format-specific install variant.
+ * Version 1 receipts did not carry variants; derive the stock-ShadCN JavaScript
+ * form so early canary installs can repair themselves on their first upgrade.
+ * @param {ReturnType<typeof parseRegistryReceipt>} receipt
+ * @param {any} file
+ */
+function receiptFileCandidates(receipt, file) {
+  const canonical = {...file, format: 'typescript'};
+  /** @type {Array<{format: 'javascript', target: string, registryTarget: string, sha256: string, content: string}>} */
+  let variants = receipt.schemaVersion === 2 ? file.variants : [];
+  if (receipt.schemaVersion === 1) {
+    const target = shadcnJavaScriptTarget(file.target);
+    const registryTarget = shadcnJavaScriptTarget(file.registryTarget);
+    if (target !== file.target || registryTarget !== file.registryTarget) {
+      try {
+        const content = transformShadcnJavaScriptSource(file.content);
+        variants = [
+          {
+            format: 'javascript',
+            target,
+            registryTarget,
+            sha256: registryContentHash(content),
+            content,
+          },
+        ];
+      } catch {
+        // A version 1 receipt may describe a non-code file. Its canonical form
+        // remains valid; it simply has no derivable JavaScript variant.
+      }
+    }
+  }
+  return [
+    canonical,
+    ...variants.map(variant => ({
+      ...variant,
+      id: file.id,
+      registryPath: file.registryPath,
+    })),
+  ];
+}
+
+/** @param {ReturnType<typeof parseRegistryReceipt>} receipt @param {any} file @param {string} format */
+function receiptFileForFormat(receipt, file, format) {
+  return receiptFileCandidates(receipt, file).find(
+    candidate => candidate.format === format,
+  );
+}
+
+/**
  * @param {string} itemPath
  * @param {{fetchImpl: typeof fetch, registryOrigin: string, expectedVersion?: string}} options
  */
@@ -288,6 +348,38 @@ async function fetchLatestReceipt(
     );
   }
 
+  const primaryFile = receipt.files.find(file => file.id === 'primary');
+  const typesFile = receipt.files.find(file => file.id === 'types');
+  const typesVariants =
+    receipt.schemaVersion === 2
+      ? receipt.files.find(file => file.id === 'types')?.variants
+      : undefined;
+  if (typesFile) {
+    let expectedTypesTarget;
+    let expectedTypesContent;
+    try {
+      expectedTypesTarget = shadcnPrecompiledDeclarationTarget(
+        primaryFile?.registryTarget ?? '',
+      );
+      expectedTypesContent = createShadcnPrecompiledDeclaration(
+        primaryFile?.registryTarget ?? '',
+      );
+    } catch {
+      expectedTypesTarget = null;
+      expectedTypesContent = null;
+    }
+    if (
+      primaryFile == null ||
+      typesFile.registryTarget !== expectedTypesTarget ||
+      typesFile.content !== expectedTypesContent ||
+      typesVariants?.length !== 0
+    ) {
+      throw new Error(
+        `Registry item ${url} has an invalid TypeScript declaration`,
+      );
+    }
+  }
+
   for (const file of receipt.files) {
     const source = parsed.files.find(
       candidate => candidate.path === file.registryPath,
@@ -306,6 +398,19 @@ async function fetchLatestReceipt(
         `Registry item ${url} receipt has a corrupt hash for ${file.registryPath}`,
       );
     }
+    for (const variant of receiptFileCandidates(receipt, file).slice(1)) {
+      if (
+        variant.target !== shadcnJavaScriptTarget(file.target) ||
+        variant.registryTarget !==
+          shadcnJavaScriptTarget(file.registryTarget) ||
+        variant.content !== transformShadcnJavaScriptSource(file.content) ||
+        registryContentHash(variant.content) !== variant.sha256
+      ) {
+        throw new Error(
+          `Registry item ${url} has an invalid ${variant.format} variant for ${file.registryPath}`,
+        );
+      }
+    }
   }
   return receipt;
 }
@@ -313,8 +418,9 @@ async function fetchLatestReceipt(
 /**
  * @param {string} receiptPath
  * @param {string} root
+ * @param {string} [display] the folder reported paths are relative to
  */
-function loadInstalledReceipt(receiptPath, root) {
+function loadInstalledReceipt(receiptPath, root, display = root) {
   let receipt;
   let receiptText;
   try {
@@ -335,34 +441,45 @@ function loadInstalledReceipt(receiptPath, root) {
     }
   } catch (error) {
     throw new Error(
-      `Invalid receipt ${relativePath(receiptPath, root)}: ${error instanceof Error ? error.message : String(error)}`,
+      `Invalid receipt ${relativePath(receiptPath, display)}: ${error instanceof Error ? error.message : String(error)}`,
       {cause: error},
     );
   }
 
   const files = receipt.files.map(file => {
-    if (registryContentHash(file.content) !== file.sha256) {
-      throw new Error(
-        `Invalid receipt ${relativePath(receiptPath, root)}: stored hash does not match ${file.registryPath}`,
-      );
-    }
-    let sourcePath;
-    try {
-      sourcePath = assertWithin(
-        path.resolve(path.dirname(receiptPath), file.target),
-        root,
-        {allowAbsolute: true, label: 'registry composition source'},
-      );
-    } catch (error) {
-      if (error instanceof PathSafetyError) {
+    const candidates = receiptFileCandidates(receipt, file).map(candidate => {
+      if (registryContentHash(candidate.content) !== candidate.sha256) {
         throw new Error(
-          `Invalid receipt ${relativePath(receiptPath, root)}: ${error.message}`,
-          {cause: error},
+          `Invalid receipt ${relativePath(receiptPath, display)}: stored hash does not match ${file.registryPath} (${candidate.format})`,
         );
       }
-      throw error;
+      let sourcePath;
+      try {
+        sourcePath = assertWithin(
+          path.resolve(path.dirname(receiptPath), candidate.target),
+          root,
+          {allowAbsolute: true, label: 'registry composition source'},
+        );
+      } catch (error) {
+        if (error instanceof PathSafetyError) {
+          throw new Error(
+            `Invalid receipt ${relativePath(receiptPath, display)}: ${error.message}`,
+            {cause: error},
+          );
+        }
+        throw error;
+      }
+      return {...candidate, sourcePath};
+    });
+    const existing = candidates.filter(candidate =>
+      fs.existsSync(candidate.sourcePath),
+    );
+    if (existing.length > 1) {
+      throw new Error(
+        `Invalid receipt ${relativePath(receiptPath, display)}: multiple install variants exist for ${file.registryPath}`,
+      );
     }
-    return {...file, sourcePath};
+    return existing[0] ?? candidates[0];
   });
 
   return {receipt, files, receiptText};
@@ -371,12 +488,14 @@ function loadInstalledReceipt(receiptPath, root) {
 /**
  * @param {string} receiptPath
  * @param {string} root
- * @param {{fetchImpl: typeof fetch, registryOrigin: string, expectedVersion?: string}} options
+ * @param {{fetchImpl: typeof fetch, registryOrigin: string, expectedVersion?: string, display?: string}} options
+ *   `display` is the folder reported paths are relative to, `root` by default
  */
 async function planReceipt(receiptPath, root, options) {
+  const display = options.display ?? root;
   let installed;
   try {
-    installed = loadInstalledReceipt(receiptPath, root);
+    installed = loadInstalledReceipt(receiptPath, root, display);
   } catch (error) {
     return {
       receiptPath,
@@ -422,7 +541,19 @@ async function planReceipt(receiptPath, root, options) {
   }
   const oldIds = oldReceipt.files.map(file => file.id).sort();
   const newIds = newReceipt.files.map(file => file.id).sort();
-  if (JSON.stringify(oldIds) !== JSON.stringify(newIds)) {
+  const removedIds = oldIds.filter(id => !newIds.includes(id));
+  const addedIds = newIds.filter(id => !oldIds.includes(id));
+  const addsOnlyGeneratedTypes =
+    removedIds.length === 0 &&
+    addedIds.length === 1 &&
+    addedIds[0] === 'types' &&
+    oldReceipt.files.some(
+      file => file.id === 'primary' && /\.jsx?$/.test(file.registryTarget),
+    );
+  if (
+    JSON.stringify(oldIds) !== JSON.stringify(newIds) &&
+    !addsOnlyGeneratedTypes
+  ) {
     return {
       receiptPath,
       item: oldReceipt.item.name,
@@ -436,15 +567,98 @@ async function planReceipt(receiptPath, root, options) {
   }
 
   const plannedFiles = [];
+  if (addsOnlyGeneratedTypes) {
+    const newReceiptFile = newReceipt.files.find(file => file.id === 'types');
+    const newFile = newReceiptFile
+      ? receiptFileCandidates(newReceipt, newReceiptFile)[0]
+      : null;
+    if (newFile) {
+      let sourcePath;
+      try {
+        sourcePath = assertWithin(
+          path.resolve(path.dirname(receiptPath), newFile.target),
+          root,
+          {allowAbsolute: true, label: 'registry composition declaration'},
+        );
+      } catch (error) {
+        return {
+          receiptPath,
+          item: oldReceipt.item.name,
+          itemPath: oldReceipt.item.path,
+          action: 'invalid',
+          message: error instanceof Error ? error.message : String(error),
+          files: [],
+          oldReceiptText,
+        };
+      }
+      const displayPath = relativePath(sourcePath, display);
+      try {
+        if (!fs.existsSync(sourcePath)) {
+          plannedFiles.push({
+            id: newFile.id,
+            path: displayPath,
+            sourcePath,
+            action: 'create',
+            content: newFile.content,
+          });
+        } else if (fs.lstatSync(sourcePath).isSymbolicLink()) {
+          plannedFiles.push({
+            id: newFile.id,
+            path: displayPath,
+            sourcePath,
+            action: 'invalid',
+            message:
+              'Generated declaration is a symbolic link; it will not be replaced',
+          });
+        } else {
+          const current = fs.readFileSync(sourcePath, 'utf8');
+          const currentHash = registryContentHash(current);
+          plannedFiles.push({
+            id: newFile.id,
+            path: displayPath,
+            sourcePath,
+            currentContent: current,
+            action: currentHash === newFile.sha256 ? 'current' : 'conflict',
+            message:
+              currentHash === newFile.sha256
+                ? undefined
+                : 'Generated declaration already exists with different content',
+          });
+        }
+      } catch (error) {
+        plannedFiles.push({
+          id: newFile.id,
+          path: displayPath,
+          sourcePath,
+          action: 'invalid',
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+  }
   for (const oldFile of oldFiles) {
-    const newFile = newReceipt.files.find(file => file.id === oldFile.id);
-    const displayPath = relativePath(oldFile.sourcePath, root);
-    if (!newFile) {
+    const newReceiptFile = newReceipt.files.find(
+      file => file.id === oldFile.id,
+    );
+    const newFile = newReceiptFile
+      ? receiptFileForFormat(newReceipt, newReceiptFile, oldFile.format)
+      : null;
+    const displayPath = relativePath(oldFile.sourcePath, display);
+    if (!newReceiptFile) {
       plannedFiles.push({
         id: oldFile.id,
         path: displayPath,
         action: 'target-changed',
         message: `Latest item removed source id ${oldFile.id}`,
+      });
+      continue;
+    }
+    if (!newFile) {
+      plannedFiles.push({
+        id: oldFile.id,
+        path: displayPath,
+        action: 'target-changed',
+        message: `Latest item removed the ${oldFile.format} install variant`,
       });
       continue;
     }
@@ -501,6 +715,10 @@ async function planReceipt(receiptPath, root, options) {
     const currentHash = registryContentHash(currentCanonical);
     const oldHash = registryContentHash(oldCanonical);
     const newHash = registryContentHash(newCanonical);
+    const currentMatchesOld =
+      currentHash === oldHash ||
+      (/\.jsx?$/.test(oldFile.target) &&
+        shadcnJavaScriptSourcesEquivalent(currentCanonical, oldCanonical));
     if (oldHash === newHash) {
       plannedFiles.push({
         id: oldFile.id,
@@ -508,11 +726,11 @@ async function planReceipt(receiptPath, root, options) {
         sourcePath: oldFile.sourcePath,
         currentContent: current,
         conflictPath,
-        action: currentHash === oldHash ? 'current' : 'user-modified',
+        action: currentMatchesOld ? 'current' : 'user-modified',
       });
       continue;
     }
-    if (currentHash === oldHash) {
+    if (currentMatchesOld) {
       plannedFiles.push({
         id: oldFile.id,
         path: displayPath,
@@ -563,7 +781,9 @@ async function planReceipt(receiptPath, root, options) {
     action = 'conflict';
   } else if (plannedFiles.some(file => file.action === 'merge')) {
     action = 'merge';
-  } else if (plannedFiles.some(file => file.action === 'update')) {
+  } else if (
+    plannedFiles.some(file => ['update', 'create'].includes(file.action))
+  ) {
     action = 'update';
   } else if (
     plannedFiles.some(file => file.action === 'receipt-only') ||
@@ -635,6 +855,7 @@ function emptySummary(apply) {
 /** @param {string} action @param {boolean} apply */
 function publicAction(action, apply) {
   if (action === 'update') return apply ? 'updated' : 'would-update';
+  if (action === 'create') return apply ? 'created' : 'would-create';
   if (action === 'merge') return apply ? 'merged' : 'would-merge';
   if (action === 'receipt-only') {
     return apply ? 'receipt-refreshed' : 'would-refresh-receipt';
@@ -642,8 +863,12 @@ function publicAction(action, apply) {
   return action;
 }
 
-/** @param {any} item @param {string} root @param {boolean} apply */
-function publicItem(item, root, apply) {
+/**
+ * @param {any} item
+ * @param {string} display the folder reported paths are relative to
+ * @param {boolean} apply
+ */
+function publicItem(item, display, apply) {
   return {
     item: item.item,
     path: item.itemPath,
@@ -656,7 +881,7 @@ function publicItem(item, root, apply) {
         action: publicAction(file.action, apply),
         ...(file.message ? {message: file.message} : {}),
         ...(file.action === 'conflict' && file.conflictPath
-          ? {conflictFile: relativePath(file.conflictPath, root)}
+          ? {conflictFile: relativePath(file.conflictPath, display)}
           : {}),
       }),
     ),
@@ -675,6 +900,9 @@ function applyPlan(plan) {
     throw new Error('Receipt changed while the upgrade was running');
   }
   for (const file of plan.files) {
+    if (file.action === 'create' && fs.existsSync(file.sourcePath)) {
+      throw new Error(`${file.path} appeared while the upgrade was running`);
+    }
     if (
       file.sourcePath &&
       file.currentContent != null &&
@@ -699,20 +927,37 @@ function applyPlan(plan) {
 
   const writable = plan.files.filter(
     /** @param {any} file */
-    file => ['update', 'merge'].includes(file.action),
+    file => ['update', 'merge', 'create'].includes(file.action),
   );
-  const originals = writable.map(
-    /** @param {any} file */
-    file => ({
-      path: file.sourcePath,
-      content: fs.readFileSync(file.sourcePath, 'utf8'),
-    }),
-  );
+  const originals = writable
+    .filter(
+      /** @param {any} file */
+      file => file.action !== 'create',
+    )
+    .map(
+      /** @param {any} file */
+      file => ({
+        path: file.sourcePath,
+        content: fs.readFileSync(file.sourcePath, 'utf8'),
+      }),
+    );
+  /** @type {string[]} */
+  const created = [];
   const oldReceiptText = fs.readFileSync(plan.receiptPath, 'utf8');
   try {
-    for (const file of writable) atomicWrite(file.sourcePath, file.content);
+    for (const file of writable) {
+      atomicWrite(file.sourcePath, file.content);
+      if (file.action === 'create') created.push(file.sourcePath);
+    }
     atomicWrite(plan.receiptPath, serializeRegistryReceipt(plan.newReceipt));
   } catch (error) {
+    for (const createdPath of created) {
+      try {
+        fs.rmSync(createdPath, {force: true});
+      } catch {
+        // Preserve the first failure.
+      }
+    }
     for (const original of originals) {
       try {
         atomicWrite(original.path, original.content);
@@ -734,17 +979,24 @@ function applyPlan(plan) {
 }
 
 /**
+ * Reported paths are relative to the scanned source folder, or, when `origin`
+ * names the folder the command ran in below the project root `cwd`, to that
+ * folder, so they resolve from where the command ran. Copied compositions
+ * come from Core, so with `readsCore` false (a run on another base) none is
+ * checked, once the source folder passes its check.
  * @param {{apply?: boolean, path?: string}} options
- * @param {{cwd?: string, fetchImpl?: typeof fetch, registryOrigin?: string, expectedVersion?: string, requireExpectedVersion?: boolean}} [ctx]
+ * @param {{cwd?: string, origin?: string, fetchImpl?: typeof fetch, registryOrigin?: string, expectedVersion?: string, requireExpectedVersion?: boolean, readsCore?: boolean}} [ctx]
  */
 export async function reconcileRegistryCompositions(
   options = {},
   {
     cwd = process.cwd(),
+    origin,
     fetchImpl = globalThis.fetch,
     registryOrigin = PUBLIC_SHADCN_REGISTRY_ORIGIN,
     expectedVersion,
     requireExpectedVersion = false,
+    readsCore = true,
   } = {},
 ) {
   let root;
@@ -764,9 +1016,11 @@ export async function reconcileRegistryCompositions(
     throw error;
   }
 
+  const display = origin ?? root;
   const apply = options.apply ?? false;
-  const receipts = discoverRegistryReceipts(root);
   const summary = emptySummary(apply);
+  if (!readsCore) return {summary, writtenFiles: []};
+  const receipts = discoverRegistryReceipts(root);
   summary.found = receipts.length;
   if (receipts.length === 0) return {summary, writtenFiles: []};
   if (requireExpectedVersion && !expectedVersion) {
@@ -785,6 +1039,7 @@ export async function reconcileRegistryCompositions(
         fetchImpl,
         registryOrigin,
         expectedVersion,
+        display,
       }),
   );
 
@@ -797,14 +1052,17 @@ export async function reconcileRegistryCompositions(
         summary.invalid++;
       }
     }
-    recordItem(summary, publicItem(plan, root, apply), plan.action, apply);
+    recordItem(summary, publicItem(plan, display, apply), plan.action, apply);
     if (!apply) continue;
 
     try {
       applyPlan(plan);
       if (['update', 'merge'].includes(plan.action)) {
         for (const file of plan.files) {
-          if (file.sourcePath && ['update', 'merge'].includes(file.action)) {
+          if (
+            file.sourcePath &&
+            ['update', 'merge', 'create'].includes(file.action)
+          ) {
             writtenFiles.push(file.sourcePath);
           }
         }
@@ -870,8 +1128,13 @@ export function logRegistryCompositionSummary(summary) {
         ) {
           continue;
         }
+        // Only an apply writes the conflict file; a dry run names where it
+        // would go, so it does not send the reader to review a file that is
+        // not there.
         const detail = file.conflictFile
-          ? ` Review ${file.conflictFile}.`
+          ? summary.applied
+            ? ` Review ${file.conflictFile}.`
+            : ` Re-run with --apply to write ${file.conflictFile} for review.`
           : file.message
             ? ` ${file.message}.`
             : '';
@@ -882,14 +1145,20 @@ export function logRegistryCompositionSummary(summary) {
 }
 
 /**
- * Standalone `astryx upgrade --registry` leaf.
+ * Standalone `astryx upgrade --registry` leaf. `ctx.origin` is the folder the
+ * command ran in, when `ctx.cwd` is the project root above it.
  * @param {{apply?: boolean, path?: string}} options
- * @param {{cwd?: string, fetchImpl?: typeof fetch, registryOrigin?: string, expectedVersion?: string, requireExpectedVersion?: boolean}} [ctx]
+ * @param {{cwd?: string, origin?: string, fetchImpl?: typeof fetch, registryOrigin?: string, expectedVersion?: string, requireExpectedVersion?: boolean}} [ctx]
  * @returns {Promise<import('../upgrade.type.mjs').UpgradeRegistryResponse>}
  */
 export async function registryUpgrade(options = {}, ctx = {}) {
   const cwd = ctx.cwd ?? process.cwd();
-  const installed = detectInstalledTargetVersion(cwd);
+  if (ctx.origin != null) {
+    logger.log(`Project root: ${path.relative(ctx.origin, cwd) || '.'}`);
+  }
+  const base = await upgradeBase(cwd);
+  const readsCore = upgradeReadsCore(base);
+  const installed = detectInstalledTargetVersion(cwd, base);
   const expectedVersion =
     ctx.expectedVersion ??
     (installed?.packageName === '@astryxdesign/core'
@@ -900,8 +1169,13 @@ export async function registryUpgrade(options = {}, ctx = {}) {
     cwd,
     expectedVersion,
     requireExpectedVersion: true,
+    readsCore,
   });
-  if (summary.found === 0) {
+  if (!readsCore) {
+    logger.log(
+      'No ShadCN composition receipts checked: they come from Core, and the active base is not Core.',
+    );
+  } else if (summary.found === 0) {
     logger.log('No ShadCN composition receipts found.');
   } else {
     logRegistryCompositionSummary(summary);

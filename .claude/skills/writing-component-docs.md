@@ -110,8 +110,8 @@ The CLI merges this onto `docs`: compressed descriptions replace English ones, b
 ## CLI Flags
 
 ```bash
-astryx component Button                       # Full docs (default)
-astryx --detail compact component Button       # Token-optimized format
+astryx component Button                       # Short answer (default, same as --detail compact)
+astryx --detail full component Button          # Full docs
 astryx --detail brief component Button         # Minimal one-line summary
 astryx --lang zh component Button              # Chinese prose, same structure
 astryx --lang dense component Button           # Compressed prose, same structure
@@ -138,7 +138,8 @@ To add a new reference doc: create `packages/cli/assets/docs/mytopic.doc.mjs` ex
 ```bash
 astryx docs                          # list topics
 astryx docs tokens                   # full output
-astryx docs tokens spacing           # single section
+astryx docs tokens --index           # section index, one key per section
+astryx docs tokens spacing           # single section, by key or title
 astryx --detail compact docs tokens  # agent-friendly
 astryx --lang dense docs tokens      # compressed prose
 ```

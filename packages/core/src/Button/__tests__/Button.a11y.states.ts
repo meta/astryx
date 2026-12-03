@@ -8,7 +8,8 @@
  *   BUTTON_PATTERN_EXCLUSIONS, the parts deliberately left to another pattern.
  * @position The binding inventory required before any assertion moves
  *   (`docs/specs/AST-021/spec.md` FR2, FR4), and the single definition of what
- *   each state IS.
+ *   each state IS. Disabled ClickableCard remains focusable and inert under
+ *   `docs/specs/AST-085-focusable-disabled/spec.md` FR1 and FR2.
  *
  * A state earns a row when it can change what the button pattern promises: a
  * different name source, a different operability, a different exposure of
@@ -92,6 +93,13 @@ export interface ButtonBindingState {
    * typo here is reported as a stale inventory, not as a standards failure.
    */
   readonly visibleLabel: string | null;
+  /**
+   * The surface that receives pointer input when it is not the role-bearing
+   * element. ClickableCard keeps its button/link hidden for role, name, and
+   * keyboard focus, and takes the pointer on the card surface; a binding that
+   * aimed the pointer at the hidden control would be testing the wrong surface.
+   */
+  readonly pointerTargetSelector?: string;
   /** The checked-in Storybook story the Chromium lane drives. */
   readonly storyId: string;
   /**
@@ -151,8 +159,9 @@ export const BUTTON_BINDING_STATES = [
   {
     id: 'button-disabled',
     binding: 'Button',
-    summary: 'a hard-disabled button: unavailable, and out of the tab sequence',
-    facts: facts({operable: false, focusable: false, unavailable: true}),
+    summary:
+      'a hard-disabled button: unavailable, but still in the tab sequence (spec:AST-085 FR1)',
+    facts: facts({operable: false, unavailable: true}),
     visibleLabel: 'Save changes',
     storyId: 'a11y-button-pattern--button-disabled',
   },
@@ -170,16 +179,9 @@ export const BUTTON_BINDING_STATES = [
     binding: 'Button',
     summary:
       'a button waiting on the action it started: the action is unavailable, and it is meant to stay focusable so the user can see that and interrupt it',
-    // `focusable: true` is the declaration, and the component does not deliver
-    // it — see the known-failure records. Declaring what the component does
-    // instead would make the expectations that catch it not-applicable, which
-    // is how a contract quietly stops noticing a defect.
     facts: facts({operable: false, unavailable: true}),
     visibleLabel: null,
     storyId: 'a11y-button-pattern--button-loading',
-    declaredNotDelivered: [
-      {fact: 'focusable', owned: 'button.focus.reachable-and-escapable'},
-    ],
   },
 
   // ---- IconButton ---------------------------------------------------------
@@ -195,7 +197,7 @@ export const BUTTON_BINDING_STATES = [
     id: 'icon-button-disabled',
     binding: 'IconButton',
     summary: 'a disabled icon button',
-    facts: facts({operable: false, focusable: false, unavailable: true}),
+    facts: facts({operable: false, unavailable: true}),
     visibleLabel: null,
     storyId: 'a11y-button-pattern--icon-button-disabled',
   },
@@ -207,9 +209,6 @@ export const BUTTON_BINDING_STATES = [
     facts: facts({operable: false, unavailable: true}),
     visibleLabel: null,
     storyId: 'a11y-button-pattern--icon-button-loading',
-    declaredNotDelivered: [
-      {fact: 'focusable', owned: 'button.focus.reachable-and-escapable'},
-    ],
   },
 
   // ---- ClickableCard ------------------------------------------------------
@@ -220,14 +219,16 @@ export const BUTTON_BINDING_STATES = [
       "a card whose whole surface performs an action, through the hidden button that carries the card's role and name",
     facts: facts(),
     visibleLabel: null,
+    pointerTargetSelector: '[data-a11y-pointer-target]',
     storyId: 'a11y-button-pattern--clickable-card-default',
   },
   {
     id: 'clickable-card-disabled',
     binding: 'ClickableCard',
-    summary: 'a disabled action card',
-    facts: facts({operable: false, focusable: false, unavailable: true}),
+    summary: 'a disabled action card: focusable, unavailable, and inert',
+    facts: facts({operable: false, focusable: true, unavailable: true}),
     visibleLabel: null,
+    pointerTargetSelector: '[data-a11y-pointer-target]',
     storyId: 'a11y-button-pattern--clickable-card-disabled',
   },
 
@@ -264,7 +265,7 @@ export const BUTTON_BINDING_STATES = [
     id: 'chat-send-disabled',
     binding: 'ChatSendButton',
     summary: 'the send control with nothing to send',
-    facts: facts({operable: false, focusable: false, unavailable: true}),
+    facts: facts({operable: false, unavailable: true}),
     visibleLabel: null,
     storyId: 'a11y-button-pattern--chat-send-disabled',
   },

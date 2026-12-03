@@ -12,15 +12,18 @@
  * @position api/hook/detail/detail.mjs — dispatched from ../hook.mjs
  */
 
-import {resolveCoreDir, resolveHookDoc} from '../_adapter.mjs';
+import {CORE_PACKAGE, resolveCoreDir, resolveHookDoc} from '../_adapter.mjs';
 
 /**
  * @param {string} name
  * @param {{cwd?: string, zh?: boolean, lang?: string|null}} [options]
  * @returns {Promise<import('../hook.type.mjs').HookDetailResponse>}
  */
-export async function detail(name, {cwd = process.cwd(), zh = false, lang = null} = {}) {
+export async function detail(
+  name,
+  {cwd = process.cwd(), zh = false, lang = null} = {},
+) {
   const coreDir = resolveCoreDir(cwd);
-  const docs = await resolveHookDoc(coreDir, name, {zh, lang});
-  return {type: 'hook.detail', data: docs};
+  const docs = await resolveHookDoc(coreDir, name, {zh, lang, cwd});
+  return {type: 'hook.detail', package: CORE_PACKAGE, data: docs};
 }

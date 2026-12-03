@@ -69,8 +69,12 @@ export interface ComputedNode {
   readonly readOnly: boolean | null;
   /** Whether the engine exposes the control as required. */
   readonly required: boolean | null;
+  /** Computed pressed state for toggle buttons, or null when none is exposed. */
+  readonly pressed: 'true' | 'false' | 'mixed' | null;
   /** Computed checked state, or null when the node exposes none. */
   readonly checked: 'true' | 'false' | 'mixed' | null;
+  /** Computed selected state, or null when the node exposes none. */
+  readonly selected: boolean | null;
   readonly disabled: boolean;
   readonly invalid: boolean;
 }
@@ -93,6 +97,12 @@ export interface Subject {
   textValue(): Promise<string | null>;
   /** DOM layer: the subject's authored text content, whitespace-normalized. */
   textContent(): Promise<string>;
+  /**
+   * DOM layer: how many descendants match a CSS selector (`:scope` names the
+   * subject). Structure contracts count rows and cells with it; it never
+   * reaches into component-private markup beyond ARIA roles and attributes.
+   */
+  descendantCount(selector: string): Promise<number>;
   /** DOM layer: whether a current semantic subject resolves after an update. */
   currentExists(): Promise<boolean>;
   /** DOM layer: whether the originally designated subject is still connected. */
@@ -116,6 +126,8 @@ export interface Subject {
    * a design system's private structure.
    */
   visibleLabelText(): Promise<string | null>;
+  /** Real-browser layer: whether this node is rendered and visible. */
+  isVisible(): Promise<boolean>;
   /** Real-browser layer: whether this node currently holds focus. */
   isFocused(): Promise<boolean>;
   /** Real-browser layer: whether focus is on this node or one of its descendants. */
@@ -136,7 +148,12 @@ export type Key =
   | 'ArrowLeft'
   | 'ArrowRight'
   | 'ArrowUp'
-  | 'ArrowDown';
+  | 'ArrowDown'
+  | 'Home'
+  | 'End'
+  | 'PageUp'
+  | 'PageDown'
+  | 'Escape';
 
 /**
  * A mounted binding, observed at whatever layers this runtime can honestly see.
@@ -144,6 +161,11 @@ export type Key =
 export interface Harness {
   /** Short runtime name, e.g. `jsdom` or `chromium`. Appears in every report row. */
   readonly name: string;
+  /**
+   * The engine build this harness drives, e.g. `151.0.7889.0`, when it drives
+   * one. An engine-scoped known failure (`KnownFailure.engine`) reads it.
+   */
+  readonly version?: string;
   /** The layers this harness can observe. Anything else is reported `unrun`. */
   readonly observes: readonly EvidenceLayer[];
   /** The element the binding designates as the pattern's control. */
@@ -154,6 +176,19 @@ export interface Harness {
    * contracts never query component-private structure.
    */
   related(name: string): Promise<Subject>;
+  /** DOM layer: whether one semantic subject contains another. */
+  contains(container: Subject, candidate: Subject): Promise<boolean>;
+  /** Accessibility-tree layer: whether one semantic subject owns another. */
+  containsSemantically(
+    container: Subject,
+    candidate: Subject,
+  ): Promise<boolean>;
+  /** DOM layer: whether an IDREF attribute resolves to the exact target subject. */
+  references(
+    source: Subject,
+    attribute: string,
+    target: Subject,
+  ): Promise<boolean>;
   /**
    * Real-browser layer: click the subject the way a pointer user would,
    * including the browser's own judgement that the control is there to be
@@ -171,6 +206,23 @@ export interface Harness {
    * press, slide off, let go.
    */
   abortedPress(subject: Subject): Promise<void>;
+  /**
+   * Real-browser layer: click just outside the subject's box, the way a
+   * person clicks the dimmed page beside a modal surface. What that click
+   * lands on (a backdrop, an inert page) is the subject's own business; the
+   * harness only puts the pointer there.
+   */
+  clickBeside(subject: Subject): Promise<void>;
+  /**
+   * Real-browser layer: move a mouse pointer onto the subject and leave it
+   * resting there, the way a mouse user hovers a control to see its hint.
+   */
+  hover(subject: Subject): Promise<void>;
+  /**
+   * Real-browser layer: move the pointer to a point in the viewport that is
+   * off the subject and every related subject, the way a mouse user moves on.
+   */
+  pointerAway(): Promise<void>;
   /** Real-browser layer: type text into the focused subject. */
   typeText(subject: Subject, text: string): Promise<void>;
   /** Real-browser layer: select and delete all text from the subject. */

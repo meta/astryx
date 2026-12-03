@@ -7,7 +7,21 @@ export const docs = {
   subComponentOf: 'Chat',
   displayName: 'Chat Composer',
   description:
-    'Layout shell for a chat composer. Arranges named slots (drawer, header, input, footer, send) with page-radius container, elevation, a keyboard-only editor focus ring, and concentric inner radius for child elements.',
+    'Layout shell for a chat composer. Arranges named slots (drawer, header, input, footer, send) with chat-radius container, elevation, a keyboard-only editor focus ring, and concentric inner radius for child elements.',
+  usage: {
+    description:
+      'ChatComposer is the message-entry shell for a chat surface. It coordinates a controlled or uncontrolled draft, provides a default token-capable input and send/stop action, and arranges optional drawer, header, footer, and status content. Custom inputs and send controls can join the same value, submission, disabled, stop, and focus contract through useChatComposerContext().',
+    anatomy: [
+      {name: 'Composer frame', required: true, description: 'Outer composition root that groups the body with an optional status message above or below it.'},
+      {name: 'Composer body', required: true, description: 'Rounded, elevated surface containing the header, input, and footer.'},
+      {name: 'Drawer', required: false, description: 'Content before the body for attachments or other expandable context, typically ChatComposerDrawer.'},
+      {name: 'Header', required: false, description: 'Row for start-aligned actions and end-aligned contextual information.'},
+      {name: 'Input', required: true, description: 'Default ChatComposerInput or a custom editor connected through useChatComposerContext().'},
+      {name: 'Footer', required: true, description: 'Row for caller-supplied footer and send actions plus the primary action.'},
+      {name: 'Send or stop action', required: true, description: 'Default ChatSendButton or a custom sendButton; it submits the current draft or requests interruption.'},
+      {name: 'Status message', required: false, description: 'Error or warning feedback rendered before or after the composer body.'},
+    ],
+  },
   playground: {
     wrapper: {component: 'Stack', props: {width: 480}},
   },
@@ -183,7 +197,7 @@ export const docs = {
 export const docsZh = {
   name: 'ChatComposer',
   displayName: 'Chat Composer',
-  description: '聊天编写器布局外壳。排列命名插槽（附件、标题栏、输入、页脚、发送），带有页面圆角容器和同心内圆角。',
+  description: '聊天编写器布局外壳。排列命名插槽（附件、标题栏、输入、页脚、发送），带有聊天圆角容器和同心内圆角。',
   propDescriptions: {
     onSubmit: '用户提交消息时调用。',
     onStop: '用户请求停止生成时调用。',
@@ -210,7 +224,7 @@ export const docsZh = {
 export const docsDense = {
   name: 'ChatComposer',
   displayName: 'Chat Composer',
-  description: 'composer layout shell; named slots (drawer/header/input/footer/send) w/ page-radius + concentric inner radius',
+  description: 'composer layout shell; named slots (drawer/header/input/footer/send) w/ chat-radius + concentric inner radius',
   propDescriptions: {
     onSubmit: 'submit msg handler',
     onStop: 'stop generation handler',

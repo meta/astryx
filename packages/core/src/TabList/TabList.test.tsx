@@ -9,9 +9,16 @@
  * SYNC: When TabList components change, update tests to match new behavior
  */
 
+import {useLayoutEffect, useState, type ReactNode} from 'react';
 import {describe, it, expect, vi, beforeAll, afterAll} from 'vitest';
-import {render, screen, fireEvent} from '@testing-library/react';
+import {act, render, screen, fireEvent, waitFor} from '@testing-library/react';
+import {__resetMenuPressForTest} from '../hooks/useMenuPress';
 import userEvent from '@testing-library/user-event';
+import {
+  hasPressedArm,
+  hasReleaseFade,
+  readsPressStrength,
+} from '../__tests__/pressState';
 import {TabList} from './TabList';
 import type {TabListProps} from './TabList';
 import {Tab} from './Tab';
@@ -61,6 +68,23 @@ afterAll(() => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (HTMLElement.prototype as any).matches = originalMatches;
 });
+
+/**
+ * Runs `onCommit` in the commit that mounts its children: after their layout
+ * effects, and before any passive effect.
+ */
+function AtCommit({
+  onCommit,
+  children,
+}: {
+  onCommit: () => void;
+  children: ReactNode;
+}) {
+  useLayoutEffect(() => {
+    onCommit();
+  }, [onCommit]);
+  return <>{children}</>;
+}
 
 describe('TabList', () => {
   it('renders a nav element with tab buttons', () => {
@@ -729,6 +753,32 @@ describe('TabMenu', () => {
     expect(heading).toHaveTextContent('More');
   });
 
+  it('picks the option a press slid across the menu lifts on, once (family:action-groups FR1, FR2, FR5)', async () => {
+    __resetMenuPressForTest();
+    const user = userEvent.setup();
+    const handleChange = vi.fn();
+    render(
+      <TabList value="home" onChange={handleChange}>
+        <Tab value="home" label="Home" />
+        <TabMenu label="More" options={menuOptions} />
+      </TabList>,
+    );
+    await user.click(screen.getByRole('button', {name: /More/}));
+    const option = (name: string) =>
+      screen.getByRole('menuitemradio', {name, hidden: true});
+    for (const pointer of [
+      {pointerType: 'touch', pointerId: 1},
+      {pointerType: 'mouse', pointerId: 2, button: 0},
+    ]) {
+      handleChange.mockClear();
+      fireEvent.pointerDown(option('Analytics'), pointer);
+      fireEvent.pointerMove(option('Reports'), pointer);
+      fireEvent.pointerUp(option('Reports'), pointer);
+      expect(handleChange).toHaveBeenCalledTimes(1);
+      expect(handleChange).toHaveBeenCalledWith('reports');
+    }
+  });
+
   it('selects a menu item and calls onChange', async () => {
     const user = userEvent.setup();
     const handleChange = vi.fn();
@@ -775,6 +825,73 @@ describe('TabMenu', () => {
       hidden: true,
     });
     expect(reportsItem).toHaveAttribute('aria-checked', 'false');
+  });
+});
+
+describe('TabMenu host attributes', () => {
+  const menuOptions = [
+    {value: 'analytics', label: 'Analytics'},
+    {value: 'reports', label: 'Reports'},
+  ];
+
+  it('forwards host attributes to the trigger, not the popup', () => {
+    render(
+      <TabList value="home" onChange={() => {}}>
+        <Tab value="home" label="Home" />
+        <TabMenu
+          label="More"
+          options={menuOptions}
+          id="more-tabs"
+          aria-label="More views"
+          data-view="overflow"
+        />
+      </TabList>,
+    );
+
+    const trigger = screen.getByRole('button', {name: 'More views'});
+    expect(trigger).toHaveAttribute('id', 'more-tabs');
+    expect(trigger).toHaveAttribute('data-view', 'overflow');
+    const menu = screen.getByRole('menu', {name: 'More', hidden: true});
+    expect(trigger).toHaveAttribute('aria-controls', menu.id);
+  });
+
+  it('runs drag-and-drop handlers on the trigger', () => {
+    const onDragOver = vi.fn();
+    const onDrop = vi.fn();
+    render(
+      <TabList value="home" onChange={() => {}}>
+        <Tab value="home" label="Home" />
+        <TabMenu
+          label="More"
+          options={menuOptions}
+          onDragOver={onDragOver}
+          onDrop={onDrop}
+        />
+      </TabList>,
+    );
+    const trigger = screen.getByRole('button', {name: 'More'});
+    fireEvent.dragOver(trigger);
+    fireEvent.drop(trigger);
+    expect(onDragOver).toHaveBeenCalledTimes(1);
+    expect(onDrop).toHaveBeenCalledTimes(1);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('onClick preserves the toggle', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn((event: React.MouseEvent<HTMLButtonElement>) => {
+      event.preventDefault();
+    });
+    render(
+      <TabList value="home" onChange={() => {}}>
+        <Tab value="home" label="Home" />
+        <TabMenu label="More" options={menuOptions} onClick={onClick} />
+      </TabList>,
+    );
+    const trigger = screen.getByRole('button', {name: 'More'});
+    await user.click(trigger);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
   });
 });
 
@@ -834,14 +951,59 @@ describe('TabMenu keyboard navigation (roving tabindex)', () => {
       hidden: true,
     });
 
-    fireEvent.keyDown(menu, {key: 'ArrowDown'});
-    expect(analytics).toHaveFocus();
+    // Opening moves focus to the first item a frame later (APG menu-button
+    // focus-on-open): wait for it, since a key pressed before that frame
+    // starts from no item and one pressed after it starts from the first.
+    await waitFor(() => expect(analytics).toHaveFocus());
 
     fireEvent.keyDown(menu, {key: 'ArrowDown'});
     expect(reports).toHaveFocus();
 
     fireEvent.keyDown(menu, {key: 'ArrowUp'});
     expect(analytics).toHaveFocus();
+  });
+
+  it('still navigates when the tablist is inside a popover', async () => {
+    const user = userEvent.setup();
+    render(
+      <div popover="manual">
+        <TabList value="home" onChange={() => {}} role="tablist">
+          <Tab value="home" label="Home" panelId="home-panel" />
+          <Tab value="settings" label="Settings" panelId="settings-panel" />
+        </TabList>
+      </div>,
+    );
+
+    screen.getByRole('tab', {name: 'Home', hidden: true}).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(
+      screen.getByRole('tab', {name: 'Settings', hidden: true}),
+    ).toHaveFocus();
+  });
+
+  it('leaves horizontal arrows to the open menu', async () => {
+    const user = userEvent.setup();
+    render(
+      <TabList value="home" onChange={() => {}}>
+        <Tab value="home" label="Home" />
+        <TabMenu label="More" options={menuOptions} />
+      </TabList>,
+    );
+
+    const trigger = screen.getByRole('button', {name: 'More'});
+    await user.click(trigger);
+    const item = screen.getByRole('menuitemradio', {
+      name: 'Reports',
+      hidden: true,
+    });
+    item.focus();
+
+    fireEvent.keyDown(item, {key: 'ArrowRight'});
+    expect(item).toHaveFocus();
+
+    fireEvent.keyDown(item, {key: 'ArrowLeft'});
+    expect(item).toHaveFocus();
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('moves the roving tab stop with arrow navigation', async () => {
@@ -864,7 +1026,8 @@ describe('TabMenu keyboard navigation (roving tabindex)', () => {
       hidden: true,
     });
 
-    fireEvent.keyDown(menu, {key: 'ArrowDown'}); // focus analytics
+    // Focus lands on the first item a frame after opening (see above).
+    await waitFor(() => expect(analytics).toHaveFocus());
     fireEvent.keyDown(menu, {key: 'ArrowDown'}); // focus reports
 
     // The tab stop follows focus, so it is still a single stop after moving.
@@ -1103,6 +1266,179 @@ describe('TabList overflow (scroll)', () => {
     Element.prototype.getBoundingClientRect = originalRect;
   });
 
+  it('reads no layout as it mounts, and reveals the selected tab at the first resize notification', () => {
+    // A browser's ResizeObserver reports each element after it lays it out.
+    // jsdom has none, so this one hands the test that first notification.
+    let notifyFirstLayout = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      vi.fn(function (callback: ResizeObserverCallback) {
+        const observed = new Set<Element>();
+        notifyFirstLayout = () =>
+          callback(
+            [...observed].map(target => ({target}) as ResizeObserverEntry),
+            {} as ResizeObserver,
+          );
+        return {
+          observe: (element: Element) => observed.add(element),
+          unobserve: (element: Element) => observed.delete(element),
+          disconnect: () => observed.clear(),
+        };
+      }),
+    );
+    const scrollBy = vi.fn();
+    const originalScrollBy = Element.prototype.scrollBy;
+    const originalRect = Element.prototype.getBoundingClientRect;
+    Element.prototype.scrollBy = scrollBy;
+    const readRect = vi.fn(function (this: Element) {
+      return (
+        this.classList.contains('astryx-tab-strip')
+          ? {left: 0, right: 300, width: 300}
+          : {left: 420, right: 500, width: 80}
+      ) as DOMRect;
+    });
+    Element.prototype.getBoundingClientRect = readRect;
+    const readStyle = vi.spyOn(window, 'getComputedStyle');
+    try {
+      const {unmount} = render(
+        <TabList value="c" onChange={() => {}}>
+          <Tab value="a" label="Alpha" />
+          <Tab value="b" label="Beta" />
+          <Tab value="c" label="Gamma" />
+        </TabList>,
+      );
+      // The mount's effects run in the task that commits it.
+      expect(readRect).not.toHaveBeenCalled();
+      expect(readStyle).not.toHaveBeenCalled();
+      expect(scrollBy).not.toHaveBeenCalled();
+
+      act(() => notifyFirstLayout());
+      expect(scrollBy).toHaveBeenCalledTimes(1);
+      expect(scrollBy).toHaveBeenCalledWith(
+        expect.objectContaining({behavior: 'instant'}),
+      );
+      expect(scrollBy.mock.calls[0][0].left).toBeGreaterThan(0);
+      unmount();
+    } finally {
+      readStyle.mockRestore();
+      Element.prototype.scrollBy = originalScrollBy;
+      Element.prototype.getBoundingClientRect = originalRect;
+      vi.unstubAllGlobals();
+    }
+  });
+
+  // A mount that no event caused can paint before its passive effects run.
+  // The browser's first notification then comes before them.
+  it.each([
+    ['after', false],
+    ['before', true],
+  ])(
+    "commits the edges of the revealed offset before the first frame when the selected tab starts off screen and the first notification comes %s the mount's passive effects",
+    async (_when, isBeforePassiveEffects) => {
+      // A browser's ResizeObserver reports each element after it lays it out,
+      // in the order they were observed: the strip, then the wrapper.
+      let notifyFirstLayout = () => {};
+      vi.stubGlobal(
+        'ResizeObserver',
+        vi.fn(function (callback: ResizeObserverCallback) {
+          const observed = new Set<Element>();
+          notifyFirstLayout = () =>
+            callback(
+              [...observed].map(target => ({target}) as ResizeObserverEntry),
+              {} as ResizeObserver,
+            );
+          return {
+            observe: (element: Element) => observed.add(element),
+            unobserve: (element: Element) => observed.delete(element),
+            disconnect: () => observed.clear(),
+          };
+        }),
+      );
+      // A 300 px strip over 600 px of tabs, with the selected tab 200 px past
+      // its end edge. A scroll moves the offset, as in a browser.
+      const offsets = new WeakMap<Element, number>();
+      const isStrip = (element: Element) =>
+        element.classList.contains('astryx-tab-strip');
+      const stubbed = ['scrollLeft', 'scrollWidth', 'clientWidth'] as const;
+      const originals = stubbed.map(name =>
+        Object.getOwnPropertyDescriptor(Element.prototype, name),
+      );
+      const define = (
+        name: (typeof stubbed)[number],
+        get: (el: Element) => number,
+      ) =>
+        Object.defineProperty(Element.prototype, name, {
+          configurable: true,
+          get(this: Element) {
+            return get(this);
+          },
+        });
+      define('scrollLeft', element => offsets.get(element) ?? 0);
+      define('scrollWidth', element => (isStrip(element) ? 600 : 0));
+      define('clientWidth', element => (isStrip(element) ? 300 : 0));
+      const originalScrollBy = Element.prototype.scrollBy;
+      const originalRect = Element.prototype.getBoundingClientRect;
+      Element.prototype.scrollBy = function (
+        this: Element,
+        options?: ScrollToOptions | number,
+      ) {
+        const left = typeof options === 'object' ? (options.left ?? 0) : 0;
+        offsets.set(this, (offsets.get(this) ?? 0) + left);
+      };
+      Element.prototype.getBoundingClientRect = function (this: Element) {
+        return (
+          isStrip(this)
+            ? {left: 0, right: 300, width: 300}
+            : {left: 420, right: 500, width: 80}
+        ) as DOMRect;
+      };
+      try {
+        const onCommit = () => {
+          if (isBeforePassiveEffects) {
+            notifyFirstLayout();
+          }
+        };
+        const {container, unmount} = render(
+          <AtCommit onCommit={onCommit}>
+            <TabList value="c" onChange={() => {}}>
+              <Tab value="a" label="Alpha" />
+              <Tab value="b" label="Beta" />
+              <Tab value="c" label="Gamma" />
+            </TabList>
+          </AtCommit>,
+        );
+        expect(container.querySelectorAll(ARROW)).toHaveLength(0);
+
+        let arrowsBeforePaint = -1;
+        await act(async () => {
+          if (!isBeforePassiveEffects) {
+            notifyFirstLayout();
+          }
+          await Promise.resolve();
+          // No frame and no timer has run: only the microtask.
+          arrowsBeforePaint = container.querySelectorAll(ARROW).length;
+        });
+        // The reveal scrolled 200 px, so content overflows both edges. Edges
+        // read before the reveal would give the end arrow alone.
+        expect(container.querySelector<HTMLElement>(STRIP)?.scrollLeft).toBe(
+          200,
+        );
+        expect(arrowsBeforePaint).toBe(2);
+        unmount();
+      } finally {
+        stubbed.forEach((name, index) => {
+          const original = originals[index];
+          if (original != null) {
+            Object.defineProperty(Element.prototype, name, original);
+          }
+        });
+        Element.prototype.scrollBy = originalScrollBy;
+        Element.prototype.getBoundingClientRect = originalRect;
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
   it('keeps the selected tab in view when the host changes value without focus', () => {
     const {strip, rerender} = renderStrip({value: 'a'});
     const scrollBy = vi.fn();
@@ -1136,6 +1472,56 @@ describe('TabList overflow (scroll)', () => {
     );
 
     expect(scrollBy).not.toHaveBeenCalled();
+  });
+
+  it('measures a pressed tab after the press, in the next frame, and still shows it whole', async () => {
+    function Controlled() {
+      const [value, setValue] = useState('a');
+      return (
+        <TabList value={value} onChange={setValue}>
+          <Tab value="a" label="Alpha" />
+          <Tab value="b" label="Beta" />
+          <Tab value="c" label="Gamma" />
+        </TabList>
+      );
+    }
+    const {container} = render(<Controlled />);
+    const strip = container.querySelector<HTMLElement>(STRIP);
+    const tab = container.querySelector<HTMLElement>('[data-tab-value="c"]');
+    if (!strip || !tab) {
+      throw new Error('no tab strip');
+    }
+    const scrollBy = vi.fn();
+    strip.scrollBy = scrollBy;
+    const stripRect = vi.fn(
+      () => ({left: 0, right: 300, width: 300}) as DOMRect,
+    );
+    strip.getBoundingClientRect = stripRect;
+    tab.getBoundingClientRect = () =>
+      ({left: 240, right: 320, width: 80}) as DOMRect;
+
+    // Pressing a tab focuses it first, and focusing it reveals it.
+    fireEvent.focus(tab);
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+    expect(scrollBy.mock.calls[0][0].left).toBe(20);
+    const readsBeforePress = stripRect.mock.calls.length;
+
+    // The selection itself reads no geometry inside the press...
+    fireEvent.click(tab);
+    expect(tab).toHaveAttribute('aria-current', 'true');
+    expect(stripRect.mock.calls.length).toBe(readsBeforePress);
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+
+    // ...and the next frame measures the selected tab, now wider, so it still
+    // ends fully inside the strip.
+    tab.getBoundingClientRect = () =>
+      ({left: 220, right: 306, width: 86}) as DOMRect;
+    await act(
+      async () =>
+        new Promise<void>(resolve => requestAnimationFrame(() => resolve())),
+    );
+    expect(scrollBy).toHaveBeenCalledTimes(2);
+    expect(scrollBy.mock.calls[1][0].left).toBe(6);
   });
 
   it('reveals on a selection change, not on an unrelated overflow change', () => {
@@ -1316,7 +1702,7 @@ describe('TabList ARIA pattern — role="tablist"', () => {
     return vi.spyOn(console, 'warn').mockImplementation(() => {});
   }
 
-  it('speaks the tabs pattern: a labelled tablist of tabs with aria-selected', () => {
+  it('does not mix navigation semantics into explicit Tabs', () => {
     render(
       <TabList value="b" onChange={() => {}} role="tablist" aria-label="Views">
         <Tab value="a" label="Alpha" panelId="panel-a" />
@@ -1324,14 +1710,10 @@ describe('TabList ARIA pattern — role="tablist"', () => {
       </TabList>,
     );
 
-    const tablist = screen.getByRole('tablist', {name: 'Views'});
-    const tabs = screen.getAllByRole('tab');
-    expect(tabs).toHaveLength(2);
-    expect(tabs.every(tab => tablist.contains(tab))).toBe(true);
-    expect(tabs[0]).toHaveAttribute('aria-selected', 'false');
-    expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
-    expect(tabs[1]).toHaveAttribute('aria-controls', 'panel-b');
-    expect(tabs[1]).not.toHaveAttribute('aria-current');
+    expect(screen.queryByRole('navigation')).toBeNull();
+    for (const tab of screen.getAllByRole('tab')) {
+      expect(tab).not.toHaveAttribute('aria-current');
+    }
   });
 
   it('lets the consumer name the tablist from another element', () => {
@@ -1517,5 +1899,175 @@ describe('TabList ARIA pattern — any other role', () => {
       'aria-current',
       'true',
     );
+  });
+});
+
+describe('pressed state', () => {
+  it('paints the pressed overlay on the tab surface while the tab is pressed', () => {
+    render(
+      <TabList value="home" onChange={() => {}}>
+        <Tab value="home" label="Home" />
+        <Tab value="settings" label="Settings" />
+      </TabList>,
+    );
+    const tab = screen.getByRole('button', {name: 'Settings'});
+    // The hover surface is a child layer read off the tab; the press paints
+    // the same layer, so the assertion is on that layer.
+    const surface = tab.querySelector('span[aria-hidden="true"]');
+    if (surface == null) {
+      throw new Error('the tab has no hover surface to press');
+    }
+    expect(hasPressedArm(surface)).toBe(true);
+  });
+
+  it('does not activate a disabled button tab or call its handler', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onClick = vi.fn();
+    render(
+      <TabList value="home" onChange={onChange}>
+        <Tab value="home" label="Home" />
+        <Tab
+          value="settings"
+          label="Settings"
+          aria-disabled="true"
+          onClick={onClick}
+        />
+      </TabList>,
+    );
+    const tab = screen.getByRole('button', {name: 'Settings'});
+    await user.click(tab);
+    expect(onClick).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('does not run a disabled tab’s caller handlers other than focus and blur', () => {
+    const onKeyDown = vi.fn();
+    const onPointerDown = vi.fn();
+    const onMouseDown = vi.fn();
+    const onFocus = vi.fn();
+    const onBlur = vi.fn();
+    render(
+      <TabList value="home" onChange={() => {}}>
+        <Tab value="home" label="Home" />
+        <Tab
+          value="settings"
+          label="Settings"
+          aria-disabled="true"
+          onKeyDown={onKeyDown}
+          onPointerDown={onPointerDown}
+          onMouseDown={onMouseDown}
+          onFocus={onFocus}
+          onBlur={onBlur}
+        />
+      </TabList>,
+    );
+    const tab = screen.getByRole('button', {name: 'Settings'});
+    fireEvent.pointerDown(tab);
+    fireEvent.mouseDown(tab);
+    fireEvent.keyDown(tab, {key: 'x'});
+    expect(onPointerDown).not.toHaveBeenCalled();
+    expect(onMouseDown).not.toHaveBeenCalled();
+    expect(onKeyDown).not.toHaveBeenCalled();
+    fireEvent.focus(tab);
+    fireEvent.blur(tab);
+    expect(onFocus).toHaveBeenCalledTimes(1);
+    expect(onBlur).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not run a disabled link tab’s caller handlers', () => {
+    const onKeyDown = vi.fn();
+    const onPointerDown = vi.fn();
+    const onMouseDown = vi.fn();
+    const {container} = render(
+      <TabList value="home" onChange={() => {}}>
+        <Tab value="home" label="Home" />
+        <Tab
+          value="settings"
+          label="Settings"
+          href="/settings"
+          aria-disabled="true"
+          onKeyDown={onKeyDown}
+          onPointerDown={onPointerDown}
+          onMouseDown={onMouseDown}
+        />
+      </TabList>,
+    );
+    const tab = container.querySelector('a[aria-disabled="true"]');
+    if (tab == null) {
+      throw new Error('the disabled link tab did not render an anchor');
+    }
+    fireEvent.pointerDown(tab);
+    fireEvent.mouseDown(tab);
+    fireEvent.keyDown(tab, {key: 'x'});
+    expect(onPointerDown).not.toHaveBeenCalled();
+    expect(onMouseDown).not.toHaveBeenCalled();
+    expect(onKeyDown).not.toHaveBeenCalled();
+  });
+
+  it('still runs an enabled tab’s caller handlers', () => {
+    const onKeyDown = vi.fn();
+    const onPointerDown = vi.fn();
+    render(
+      <TabList value="home" onChange={() => {}}>
+        <Tab value="home" label="Home" />
+        <Tab
+          value="settings"
+          label="Settings"
+          onKeyDown={onKeyDown}
+          onPointerDown={onPointerDown}
+        />
+      </TabList>,
+    );
+    const tab = screen.getByRole('button', {name: 'Settings'});
+    fireEvent.pointerDown(tab);
+    fireEvent.keyDown(tab, {key: 'x'});
+    expect(onPointerDown).toHaveBeenCalledTimes(1);
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
+  });
+
+  it('removes navigation from a disabled link tab', () => {
+    const onChange = vi.fn();
+    const {container} = render(
+      <LinkProvider component={CustomLink}>
+        <TabList value="home" onChange={onChange}>
+          <Tab value="home" label="Home" />
+          <Tab
+            value="settings"
+            label="Settings"
+            href="/settings"
+            aria-disabled="true"
+          />
+        </TabList>
+      </LinkProvider>,
+    );
+    const tab = container.querySelector('a');
+    if (tab == null) {
+      throw new Error('the disabled link tab did not render an anchor');
+    }
+    expect(tab).not.toHaveAttribute('data-custom-link');
+    expect(tab).not.toHaveAttribute('href');
+    fireEvent.click(tab);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('fades the touch press out from the tab, with the surface reading its strength', () => {
+    render(
+      <TabList value="home" onChange={() => {}}>
+        <Tab value="home" label="Home" />
+        <Tab value="settings" label="Settings" />
+      </TabList>,
+    );
+    const tab = screen.getByRole('button', {name: 'Settings'});
+    const surface = tab.querySelector('span[aria-hidden="true"]');
+    if (surface == null) {
+      throw new Error('the tab has no hover surface to press');
+    }
+    // The controller writes the tab; the tab owns the strength and its
+    // release, and the surface paints the pressed token at that strength on
+    // both touch arms.
+    expect(hasReleaseFade(tab)).toBe(true);
+    expect(readsPressStrength(surface, '[data-astryx-press="on"]')).toBe(true);
+    expect(readsPressStrength(surface)).toBe(true);
   });
 });

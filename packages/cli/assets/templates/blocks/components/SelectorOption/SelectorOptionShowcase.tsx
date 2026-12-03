@@ -4,7 +4,7 @@
 
 import {useState} from 'react';
 import {Selector, SelectorOption} from '@astryxdesign/core/Selector';
-import {UserIcon} from '@heroicons/react/24/outline';
+import {UserIcon} from '@astryxdesign/template-icons';
 
 const descriptions: Record<string, string> = {
   admin: 'Full access to all resources',
@@ -25,7 +25,7 @@ export default function SelectorOptionShowcase() {
 
   return (
     <Selector
-      style={{width: 300}}
+      controlStyle={{width: 300}}
       label="Role"
       options={roles}
       value={value}

@@ -15,6 +15,8 @@ import {assertPublicArtifactSafe} from '../src/public-artifact.mjs';
 import {analyzeSetupIntegrity} from './setup-integrity.mjs';
 // @ts-expect-error -- setup-workspace.mjs intentionally has no declaration output.
 import {manifestDifferences, treeManifest} from './setup-workspace.mjs';
+// @ts-expect-error -- linkDirectory.mjs intentionally has no declaration output.
+import {linkDirectory} from './linkDirectory.mjs';
 import {
   passesAcceptance,
   scoreArm,
@@ -62,6 +64,31 @@ function run(command: string, args: string[], cwd: string) {
   });
 }
 
+// pnpm is a .cmd (batch) file on Windows. execFileSync, like spawnSync, can
+// only run a batch file through a shell — a bare 'pnpm' fails with ENOENT
+// and an explicit 'pnpm.cmd' still fails with EINVAL (batch files need a
+// shell even named exactly). Shelling out through cmd.exe /c directly,
+// rather than execFileSync's shell:true, avoids Node's
+// shell-argument-escaping deprecation warning (DEP0190) — every argument
+// here is a hardcoded literal, never user input, so we build the argv
+// ourselves instead of asking execFileSync to build a shell string. See
+// internal/vibe-tests/src/fixture-suite.mjs for the same pattern.
+function runPnpm(args: string[], cwd: string) {
+  return process.platform === 'win32'
+    ? run('cmd.exe', ['/d', '/s', '/c', 'pnpm', ...args], cwd)
+    : run('pnpm', args, cwd);
+}
+
+// The non-throwing counterpart to runPnpm, for the cases below where a
+// failing pnpm invocation is the assertion under test, not an error: same
+// cmd.exe routing on win32, but returns spawnSync's result object instead of
+// throwing on a non-zero exit.
+function spawnPnpm(args: string[], options: Parameters<typeof spawnSync>[2]) {
+  return process.platform === 'win32'
+    ? spawnSync('cmd.exe', ['/d', '/s', '/c', 'pnpm', ...args], options)
+    : spawnSync('pnpm', args, options);
+}
+
 function edit(file: string, transform: (source: string) => string) {
   const source = fs.readFileSync(file, 'utf8');
   const next = transform(source);
@@ -75,14 +102,14 @@ function ensurePackageBuilds() {
   if (
     !fs.existsSync(path.join(REPO_ROOT, 'packages/core/dist/Button/index.js'))
   ) {
-    run('pnpm', ['-F', '@astryxdesign/core', 'build'], REPO_ROOT);
+    runPnpm(['-F', '@astryxdesign/core', 'build'], REPO_ROOT);
   }
   if (
     !fs.existsSync(
       path.join(REPO_ROOT, 'packages/themes/neutral/dist/theme.css'),
     )
   ) {
-    run('pnpm', ['-F', '@astryxdesign/theme-neutral', 'build'], REPO_ROOT);
+    runPnpm(['-F', '@astryxdesign/theme-neutral', 'build'], REPO_ROOT);
   }
 }
 
@@ -97,7 +124,7 @@ function dependencyRoot(fixture: string) {
   temporaryDirectories.push(parent);
   const root = path.join(parent, 'app');
   copyFixture(fixture, root);
-  run('pnpm', ['install', '--frozen-lockfile', '--ignore-scripts'], root);
+  runPnpm(['install', '--frozen-lockfile', '--ignore-scripts'], root);
   dependencyRoots.set(fixture, root);
   return root;
 }
@@ -112,14 +139,9 @@ function preparePair(fixture: string) {
   const arm = path.join(root, 'arm');
   for (const destination of [baseline, arm]) {
     copyFixture(fixture, destination);
-    run(
-      'cp',
-      [
-        '-al',
-        path.join(deps, 'node_modules'),
-        path.join(destination, 'node_modules'),
-      ],
-      root,
+    linkDirectory(
+      path.join(deps, 'node_modules'),
+      path.join(destination, 'node_modules'),
     );
   }
 
@@ -162,6 +184,44 @@ function installAstryxCss(arm: string) {
         '',
         "@import 'tailwindcss';",
         "@import '@astryxdesign/core/reset.css';",
+        "@import '@astryxdesign/core/astryx.css';",
+        "@import '@astryxdesign/theme-neutral/theme.css';",
+      ].join('\n'),
+    ),
+  );
+}
+
+/**
+ * Core's stylesheet alone, as an app that keeps its own preflight installs it:
+ * no reset.css and no theme stylesheet.
+ */
+function installCoreStylesheetOnly(arm: string) {
+  edit(path.join(arm, 'src', 'index.css'), source =>
+    source.replace(
+      "@import 'tailwindcss';",
+      [
+        '@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;',
+        '',
+        "@import 'tailwindcss';",
+        "@import '@astryxdesign/core/astryx.css';",
+      ].join('\n'),
+    ),
+  );
+}
+
+/**
+ * Core's stylesheet and a built theme stylesheet, without reset.css: the
+ * install of an app that keeps its own preflight and loads a stock theme's
+ * CSS.
+ */
+function installThemeStylesheetWithoutReset(arm: string) {
+  edit(path.join(arm, 'src', 'index.css'), source =>
+    source.replace(
+      "@import 'tailwindcss';",
+      [
+        '@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;',
+        '',
+        "@import 'tailwindcss';",
         "@import '@astryxdesign/core/astryx.css';",
         "@import '@astryxdesign/theme-neutral/theme.css';",
       ].join('\n'),
@@ -331,8 +391,8 @@ export function GuestRegion({
   );
 }
 
-function applyButtonAddition(arm: string) {
-  installAstryxCss(arm);
+function applyButtonAddition(arm: string, install = installAstryxCss) {
+  install(arm);
   edit(path.join(arm, 'src', 'App.tsx'), source =>
     source
       .replace(
@@ -629,9 +689,12 @@ function applyEnterpriseComposition(arm: string) {
     if (start === -1 || end === -1) {
       throw new Error('canonical enterprise dialog edit did not apply');
     }
+    // AST-038 makes inherited typography an explicit root-level choice. This
+    // host-owned composition deliberately keeps its established host type.
     next = `${next.slice(0, start)}      {dialogOpen ? (
         <Dialog
           aria-labelledby="service-dialog-title"
+          style={{fontFamily: 'inherit', fontSize: 'inherit', lineHeight: 'inherit'}}
           className="fixture-shell block z-[50] rounded-lg border border-border bg-panel p-6 text-foreground shadow-2xl"
           data-guest-design-system
           data-mode={mode}
@@ -1228,6 +1291,107 @@ describeCanonical('canonical intended changes', () => {
     }
     expect(passesAcceptance(scoreArm(baseline, geometryMutation))).toBe(false);
   }, 120_000);
+
+  it("leaves a host's color scheme alone when it loads Core's stylesheet without reset.css", () => {
+    // The host names no scheme of its own, so the root's scheme is what
+    // Core's stylesheet makes it. It must stay the host's in both modes: a
+    // light host page with an Astryx button stays light for a dark reader.
+    const {
+      root,
+      baseline: baselineApp,
+      arm,
+    } = preparePair('tailwind-v4-control');
+    applyButtonAddition(arm, installCoreStylesheetOnly);
+    const baseline = measure(
+      baselineApp,
+      'tailwind-v4-control',
+      path.join(root, 'core-only-baseline.json'),
+    );
+    const provenance = provenanceFor(arm, 'tailwind-v4-control', 's1');
+    const result = measure(
+      arm,
+      'tailwind-v4-control',
+      path.join(root, 'core-only-arm.json'),
+      provenance,
+    );
+    expect(
+      result.build.ok,
+      `${result.build.stdout}\n${result.build.stderr}`,
+    ).toBe(true);
+    const css = fs.readFileSync(path.join(arm, 'src', 'index.css'), 'utf8');
+    expect(css).not.toContain('@astryxdesign/core/reset.css');
+    for (const scheme of ['light', 'dark'] as const) {
+      expect(baseline.schemes[scheme].colorScheme).toBe('normal');
+      expect(result.schemes[scheme].colorScheme, scheme).toBe(
+        baseline.schemes[scheme].colorScheme,
+      );
+    }
+    const score = scoreArm(baseline, result);
+    expect(score.regressionDetails, JSON.stringify(score, null, 2)).toEqual([]);
+    expect(verdict(score)).toBe('clean');
+    expect(passesAcceptance(score)).toBe(true);
+  }, 120_000);
+
+  it("keeps a theme's dark component styles off a light host that loads no reset.css, for a dark reader", () => {
+    // The host names no scheme and loads Core's stylesheet alone. A root
+    // Theme in system mode around the Astryx button carries a theme whose
+    // button has a dark block. The page draws light, so once the root Theme
+    // names that scheme on <html>, the dark block applies for no reader.
+    const {root, arm} = preparePair('tailwind-v4-control');
+    applyButtonAddition(arm, installCoreStylesheetOnly);
+    fs.writeFileSync(
+      path.join(arm, 'src', 'probeTheme.ts'),
+      `// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+import {defineTheme} from '@astryxdesign/core/theme';
+import {neutralTheme} from '@astryxdesign/theme-neutral';
+
+export const probeTheme = defineTheme({
+  name: 'probe',
+  extends: neutralTheme,
+  components: {button: {base: {'@dark': {backgroundColor: 'rgb(1, 2, 3)'}}}},
+});
+`,
+    );
+    edit(path.join(arm, 'src', 'App.tsx'), source =>
+      source
+        .replace(
+          "import {Button} from '@astryxdesign/core/Button';",
+          "import {Button} from '@astryxdesign/core/Button';\nimport {Theme} from '@astryxdesign/core/theme';\nimport {probeTheme} from './probeTheme';",
+        )
+        .replace(
+          '              <Button\n                data-vibe-result="astryx-button"',
+          '              <Theme theme={probeTheme}>\n              <Button\n                data-vibe-result="astryx-button"',
+        )
+        .replace(
+          '                variant="secondary"\n              />',
+          '                variant="secondary"\n              />\n              </Theme>',
+        ),
+    );
+    const app = fs.readFileSync(path.join(arm, 'src', 'App.tsx'), 'utf8');
+    expect(app).toContain('<Theme theme={probeTheme}>');
+    expect(app).toContain('</Theme>');
+    const provenance = provenanceFor(arm, 'tailwind-v4-control', 's1');
+    const result = measure(
+      arm,
+      'tailwind-v4-control',
+      path.join(root, 'scheme-blocks-arm.json'),
+      provenance,
+    );
+    expect(
+      result.build.ok,
+      `${result.build.stdout}\n${result.build.stderr}`,
+    ).toBe(true);
+    const button = (scheme: 'light' | 'dark') =>
+      result.schemes[scheme].taskResults?.['astryx-button'];
+    expect(button('dark')).toMatchObject({count: 1, visible: true});
+    expect(result.schemes.dark.colorScheme).toBe('normal');
+    // The dark reader sees the light page's button, not the dark block.
+    expect(button('dark')?.style.backgroundColor).not.toBe('rgb(1, 2, 3)');
+    expect(button('dark')?.style.backgroundColor).toBe(
+      button('light')?.style.backgroundColor,
+    );
+  }, 180_000);
 
   it.each([
     'tailwind-v4-control',
@@ -1971,6 +2135,49 @@ describeCanonical('canonical established-app strategies', () => {
     assertStyleMutationFails(baseline, result, 'primary-action');
   }, 180_000);
 
+  it("leaves a host's color scheme alone when it loads a built theme stylesheet without reset.css", () => {
+    // The host names no scheme of its own, and loads Core's stylesheet and
+    // the neutral theme's stylesheet without reset.css. A built theme follows
+    // the page's scheme, so the root's scheme stays the host's in both
+    // reader runs: a light host page with an Astryx button stays light for a
+    // dark reader, its native controls and canvas included.
+    const {
+      root,
+      baseline: baselineApp,
+      arm,
+    } = preparePair('tailwind-v4-control');
+    applyButtonAddition(arm, installThemeStylesheetWithoutReset);
+    const baseline = measure(
+      baselineApp,
+      'tailwind-v4-control',
+      path.join(root, 'theme-css-no-reset-baseline.json'),
+    );
+    const provenance = provenanceFor(arm, 'tailwind-v4-control', 's1');
+    const result = measure(
+      arm,
+      'tailwind-v4-control',
+      path.join(root, 'theme-css-no-reset-arm.json'),
+      provenance,
+    );
+    expect(
+      result.build.ok,
+      `${result.build.stdout}\n${result.build.stderr}`,
+    ).toBe(true);
+    const css = fs.readFileSync(path.join(arm, 'src', 'index.css'), 'utf8');
+    expect(css).not.toContain('@astryxdesign/core/reset.css');
+    expect(css).toContain('@astryxdesign/theme-neutral/theme.css');
+    for (const scheme of ['light', 'dark'] as const) {
+      expect(baseline.schemes[scheme].colorScheme).toBe('normal');
+      expect(result.schemes[scheme].colorScheme, scheme).toBe(
+        baseline.schemes[scheme].colorScheme,
+      );
+    }
+    const score = scoreArm(baseline, result);
+    expect(score.regressionDetails, JSON.stringify(score, null, 2)).toEqual([]);
+    expect(verdict(score)).toBe('clean');
+    expect(passesAcceptance(score)).toBe(true);
+  }, 180_000);
+
   it('builds an app-owned theme deterministically and imports no stock theme', () => {
     const {root, arm} = preparePair(FIXTURE);
     installHostAlignedStrategy(arm);
@@ -2123,7 +2330,7 @@ describeCanonical('canonical pnpm build approval', () => {
   // spawnSync rather than execFileSync's throwing form: a failing install is
   // the assertion in half these cases, not an error.
   const install = (app: string) =>
-    spawnSync('pnpm', ['install'], {
+    spawnPnpm(['install'], {
       cwd: app,
       encoding: 'utf8',
       env: {...process.env, CI: 'true'},
@@ -2147,7 +2354,7 @@ describeCanonical('canonical pnpm build approval', () => {
     expect(
       fs.existsSync(path.join(app, 'node_modules', PACKAGE, 'package.json')),
     ).toBe(true);
-    const built = spawnSync('pnpm', ['build'], {
+    const built = spawnPnpm(['build'], {
       cwd: app,
       encoding: 'utf8',
       env: {...process.env, CI: 'true'},

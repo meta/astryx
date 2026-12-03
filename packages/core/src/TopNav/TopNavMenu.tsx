@@ -5,7 +5,7 @@
 /**
  * @file TopNavMenu.tsx
  * @input Uses React, StyleX, usePopover, useMenuHover, useListFocus,
- *   useTypeahead, TopNavItem tokens
+ *   useTypeahead, TopNavItem tokens, and the shared navigation policy
  * @output Exports TopNavMenu component and related types
  * @position Navigation item with hover-triggered overflow menu for TopNav
  *
@@ -24,8 +24,12 @@ import React, {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {usePopover} from '../Popover/usePopover';
+import {usePopoverInternal} from '../Popover/usePopover';
 import {useMenuHover} from '../hooks/useMenuHover';
+import {useMenuPress} from '../hooks/useMenuPress';
+import {pressOnItemsOnly} from '../hooks/menuPressOnItems';
+import {menuTouchActionStyles} from '../DropdownMenu/menuTouchAction.stylex';
+import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
 import {useListFocus} from '../hooks/useListFocus';
 import {useTypeahead} from '../hooks/useTypeahead';
 import {Icon} from '../Icon';
@@ -33,13 +37,15 @@ import {mergeProps, composeEventHandlers} from '../utils';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import type {BaseProps} from '../BaseProps';
 import {navItemStyles} from '../NavItem/navItemStyles.stylex';
-import {useTopNavSlot} from './TopNavContext';
+import {pickCloses, useTopNavSlot} from './TopNavContext';
 import {useTopNavRenderMode} from './TopNavRenderContext';
-import {useAppShellMobile} from '../AppShell/AppShellMobileContext';
+import {useCloseMobileDrawerOnActivate} from '../AppShell/useCloseMobileDrawerOnActivate';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {isSafeUrl} from '../utils/safeUrl';
 import {themeProps} from '../utils/themeProps';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
+import {usePressFeedback} from '../hooks/usePressFeedback';
 import {
   colorVars,
   spacingVars,
@@ -49,6 +55,13 @@ import {
   fontWeightVars,
   typeScaleVars,
 } from '../theme/tokens.stylex';
+import {isRenderable} from '../utils/isRenderable';
+import {devPropError} from '../utils/devWarning';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
 // =============================================================================
 // Styles
@@ -80,7 +93,8 @@ const styles = stylex.create({
         '@media (hover: hover)': colorVars['--color-overlay-hover'],
       },
     },
-    border: 'none',
+    borderWidth: 0,
+    borderStyle: 'none',
     fontFamily: 'inherit',
   },
   triggerOpen: {
@@ -99,13 +113,18 @@ const styles = stylex.create({
     height: '1em',
     fontSize: 'inherit',
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   chevronOpen: {
     transform: 'rotate(180deg)',
   },
   menuContainer: {
+    // A held pointer slides across the items; it selects no text.
+    userSelect: 'none',
     display: 'flex',
     flexDirection: 'column',
     gap: spacingVars['--spacing-1'],
@@ -133,7 +152,8 @@ const styles = stylex.create({
         '@media (hover: hover)': colorVars['--color-overlay-hover'],
       },
     },
-    border: 'none',
+    borderWidth: 0,
+    borderStyle: 'none',
   },
   menuItemIcon: {
     display: 'flex',
@@ -172,8 +192,9 @@ const drawerStyles = stylex.create({
   },
   header: {
     justifyContent: 'space-between',
-    border: 'none',
-    background: 'none',
+    borderWidth: 0,
+    borderStyle: 'none',
+    backgroundColor: 'transparent',
   },
   chevron: {
     display: 'inline-flex',
@@ -183,24 +204,35 @@ const drawerStyles = stylex.create({
     height: '1em',
     fontSize: 'inherit',
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   chevronExpanded: {
     transform: 'rotate(180deg)',
   },
+  // The section clips its items only for the 0fr collapse animation: a
+  // permanent clip cuts off the focus ring, which paints outside the item.
+  // `overflow` is discrete, so it rides the transition with `allow-discrete`
+  // and switches to `visible` only after the open has finished. Collapsing
+  // clips again at once.
   items: {
     display: 'grid',
     gridTemplateRows: '0fr',
-    transitionProperty: 'grid-template-rows',
-    transitionDuration: durationVars['--duration-medium'],
+    overflow: 'hidden',
+    transitionProperty: 'grid-template-rows, overflow',
+    transitionBehavior: 'allow-discrete',
+    transitionDuration: `${durationVars['--duration-medium']}, 0s`,
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   itemsExpanded: {
     gridTemplateRows: '1fr',
+    overflow: 'visible',
+    transitionDelay: `0s, ${durationVars['--duration-medium']}`,
   },
   itemsInner: {
-    overflow: 'hidden',
     minHeight: 0,
   },
   item: {
@@ -219,6 +251,7 @@ const drawerStyles = stylex.create({
   },
   itemDescription: {
     fontSize: typeScaleVars['--text-supporting-size'],
+    lineHeight: typeScaleVars['--text-supporting-leading'],
     color: colorVars['--color-text-secondary'],
     fontWeight: fontWeightVars['--font-weight-normal'],
   },
@@ -256,6 +289,15 @@ export interface TopNavMenuItemData {
    * Callback when item is clicked.
    */
   onClick?: () => void;
+
+  /**
+   * Whether a keyboard, finger or pen pick on the item closes the menu and
+   * returns focus to the trigger (a mouse pick leaves it open). Set `false`
+   * for an action that reports its result on the item itself, as with
+   * DropdownMenuItem.
+   * @default true
+   */
+  hasCloseOnSelect?: boolean;
 }
 
 function getMenuItemKey(item: TopNavMenuItemData): string {
@@ -341,8 +383,18 @@ export function TopNavMenu({
   onMouseLeave: onMouseLeaveProp,
   ...rest
 }: TopNavMenuProps) {
+  if (process.env.NODE_ENV !== 'production' && !Array.isArray(items)) {
+    throw devPropError(
+      'TopNavMenu',
+      'items',
+      "must be an array of menu items, for example items={[{title: 'Docs', href: '/docs'}]}. TopNavMenu does not read children.",
+    );
+  }
+  const pressable = usePressFeedback();
   const renderMode = useTopNavRenderMode();
-  const {closeMobileNav} = useAppShellMobile();
+  const closeDrawerAfter = useCloseMobileDrawerOnActivate(
+    renderMode === 'drawer',
+  );
   const LinkComponent = useLinkComponent();
   const [drawerExpanded, setDrawerExpanded] = useState(false);
   const menuId = useId();
@@ -350,7 +402,9 @@ export function TopNavMenu({
   const slot = useTopNavSlot();
   const triggerButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  const popover = usePopover({
+  const popover = usePopoverInternal({
+    // The menu, not the layer, owns what a touch outside that pans does.
+    ownsOutsidePan: true,
     // The popup's own role="menu" is the exposed semantics; a modal dialog
     // wrapper would announce an unnamed dialog around the menu and make the
     // trigger claim aria-haspopup="dialog" for menu content (see TabMenu).
@@ -437,6 +491,16 @@ export function TopNavMenu({
   // focus management) and the list-focus ref (for roving tabindex/typeahead).
   const setMenuRef = useMergedRefs<HTMLDivElement>(menuRef, listRef);
 
+  // A press that slides across the items acts on the item it lifts on, the
+  // highlight following the pointer, as every menu does
+  // (`family:action-groups` FR1-FR3); a mouse released outside closes it.
+  const menuPress = useMenuPress({
+    menuRef: listRef,
+    itemSelector: '[role="menuitem"]',
+    onDismiss: close,
+  });
+  const hasOverflow = useMenuOverflow(listRef, items.length, popover.isOpen);
+
   // Mobile bar: hide menus entirely
   if (renderMode === 'mobile-bar') {
     return null;
@@ -447,6 +511,7 @@ export function TopNavMenu({
     return (
       <div {...stylex.props(drawerStyles.section)}>
         <button
+          ref={ref}
           type="button"
           {...rest}
           onMouseEnter={onMouseEnterProp}
@@ -456,6 +521,7 @@ export function TopNavMenu({
           )}
           aria-expanded={drawerExpanded}
           aria-controls={`${menuId}-items`}
+          {...pressable}
           {...mergeProps(
             focusOutlineProps.focusVisible(
               navItemStyles.item,
@@ -479,39 +545,46 @@ export function TopNavMenu({
         </button>
         <div
           id={`${menuId}-items`}
+          aria-hidden={!drawerExpanded}
+          inert={!drawerExpanded ? true : undefined}
           {...stylex.props(
             drawerStyles.items,
             drawerExpanded && drawerStyles.itemsExpanded,
           )}>
           <div {...stylex.props(drawerStyles.itemsInner)}>
-            {items.map(item => (
-              <LinkComponent
-                key={getMenuItemKey(item)}
-                href={item.href}
-                onClick={(_e: React.MouseEvent) => {
-                  item.onClick?.();
-                  closeMobileNav();
-                }}
-                {...focusOutlineProps.focusVisible(
-                  navItemStyles.item,
-                  interactionOverlayStyles.backgroundColor,
-                  drawerStyles.item,
-                )}>
-                {item.icon && (
-                  <span {...stylex.props(drawerStyles.itemIcon)}>
-                    {item.icon}
-                  </span>
-                )}
-                <span {...stylex.props(drawerStyles.itemText)}>
-                  {item.title}
-                  {item.description && (
-                    <span {...stylex.props(drawerStyles.itemDescription)}>
-                      {item.description}
+            {items.map(item => {
+              const Element =
+                item.href == null && item.onClick ? 'button' : LinkComponent;
+              return (
+                <Element
+                  key={getMenuItemKey(item)}
+                  type={Element === 'button' ? 'button' : undefined}
+                  href={item.href}
+                  {...pressable}
+                  onClick={closeDrawerAfter((_e: React.MouseEvent) => {
+                    item.onClick?.();
+                  })}
+                  {...focusOutlineProps.focusVisible(
+                    navItemStyles.item,
+                    interactionOverlayStyles.backgroundColor,
+                    drawerStyles.item,
+                  )}>
+                  {isRenderable(item.icon) && (
+                    <span {...stylex.props(drawerStyles.itemIcon)}>
+                      {item.icon}
                     </span>
                   )}
-                </span>
-              </LinkComponent>
-            ))}
+                  <span {...stylex.props(drawerStyles.itemText)}>
+                    {item.title}
+                    {item.description && (
+                      <span {...stylex.props(drawerStyles.itemDescription)}>
+                        {item.description}
+                      </span>
+                    )}
+                  </span>
+                </Element>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -560,12 +633,22 @@ export function TopNavMenu({
           role="menu"
           aria-label={label}
           {...contentProps}
+          {...menuPress.menuProps}
+          onPointerDown={pressOnItemsOnly(
+            menuPress.menuProps.onPointerDown,
+            '[role="menuitem"]',
+          )}
           // After the contentProps spread so the full APG composition (roving
           // tabindex + typeahead + Enter/Space activation) replaces the hover
           // hook's basic arrow-key handler.
           onKeyDown={menuKeyDown}
           onFocus={handleFocus}
-          {...stylex.props(styles.menuContainer)}>
+          {...stylex.props(
+            styles.menuContainer,
+            hasOverflow
+              ? menuTouchActionStyles.scrolls
+              : menuTouchActionStyles.fits,
+          )}>
           {items.map(item => {
             const Element = item.href ? 'a' : 'div';
             return (
@@ -575,8 +658,25 @@ export function TopNavMenu({
                 // Single tab stop: useListFocus owns the roving tabindex and
                 // promotes exactly one item to 0.
                 tabIndex={-1}
-                href={item.href}
-                onClick={item.onClick}
+                href={
+                  item.href != null && isSafeUrl(item.href)
+                    ? item.href
+                    : undefined
+                }
+                // A menu row is never a draggable link: a mouse press that
+                // slides to another item would start a drag instead.
+                draggable={item.href != null ? false : undefined}
+                // A keyboard, finger or pen pick ends the menu; a mouse pick
+                // leaves it open.
+                onClick={event => {
+                  item.onClick?.();
+                  if (
+                    item.hasCloseOnSelect !== false &&
+                    pickCloses(event.currentTarget)
+                  ) {
+                    close();
+                  }
+                }}
                 {...focusOutlineProps.focusVisible(styles.menuItem)}>
                 <div {...stylex.props(styles.menuItemIcon)}>{item.icon}</div>
                 <div {...stylex.props(styles.menuItemContent)}>

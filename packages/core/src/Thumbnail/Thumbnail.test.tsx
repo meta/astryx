@@ -2,8 +2,34 @@
 
 import {describe, it, expect, vi} from 'vitest';
 import {render, screen, fireEvent} from '@testing-library/react';
+import {InternationalizationProvider} from '../i18n/InternationalizationProvider';
 import userEvent from '@testing-library/user-event';
 import {Thumbnail} from './Thumbnail';
+import {
+  afterPaintsPress,
+  hasReleaseFade,
+  pressArmsShadowedByDefault,
+  readsPressStrength,
+} from '../__tests__/pressState';
+
+/** The outline-style values `element`'s classes set with no focus condition. */
+function outlineStylesAtRest(element: Element): string[] {
+  const classes = Array.from(element.classList, name => `.${name}`);
+  const values: string[] = [];
+  for (const sheet of Array.from(document.styleSheets)) {
+    for (const rule of Array.from(sheet.cssRules)) {
+      if (
+        rule instanceof CSSStyleRule &&
+        classes.some(cls => rule.selectorText.startsWith(cls)) &&
+        !rule.selectorText.includes('focus') &&
+        rule.style.getPropertyValue('outline-style') !== ''
+      ) {
+        values.push(rule.style.getPropertyValue('outline-style'));
+      }
+    }
+  }
+  return values;
+}
 
 describe('Thumbnail', () => {
   it('renders an image when src is provided', () => {
@@ -37,7 +63,12 @@ describe('Thumbnail', () => {
     );
     const img = screen.getByRole('img');
     expect(img).toHaveAttribute('src', '/local.jpg');
-    expect(screen.getByRole('status')).toBeInTheDocument();
+    // The upload Spinner is decorative; the thumbnail announces its busy
+    // start instead (spec:AST-086 FR8).
+    expect(document.querySelector('.astryx-spinner')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
   });
 
   it('exposes the label as an accessible name via a valid group role', () => {
@@ -78,6 +109,19 @@ describe('Thumbnail', () => {
     ).toBeInTheDocument();
   });
 
+  it('joins the label and alt through one catalog message', () => {
+    render(
+      <InternationalizationProvider
+        locale="ja"
+        overrides={{ja: {'@astryx.thumbnail.nameWithAlt': '{alt}（{label}）'}}}>
+        <Thumbnail src="/img.jpg" alt="表紙" label="file.png" />
+      </InternationalizationProvider>,
+    );
+    expect(
+      screen.getByRole('group', {name: '表紙（file.png）'}),
+    ).toBeInTheDocument();
+  });
+
   it('marks the image as explicitly decorative when no alt is provided', () => {
     render(
       <Thumbnail src="/photo.jpg" label="photo.png" data-testid="thumb" />,
@@ -113,6 +157,19 @@ describe('Thumbnail', () => {
     warnSpy.mockRestore();
   });
 
+  it('describes a label-only thumbnail with nothing, since the label is its whole name', () => {
+    render(<Thumbnail src="/img.jpg" label="file.png" />);
+    const group = screen.getByRole('group', {name: 'file.png'});
+    expect(group).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('describes a thumbnail with a label and alt with its label', () => {
+    render(<Thumbnail src="/img.jpg" alt="Cover" label="file.png" />);
+    expect(
+      screen.getByRole('group', {name: 'file.png — Cover'}),
+    ).toHaveAccessibleDescription('file.png');
+  });
+
   it('label is shown via tooltip, not as inline text', () => {
     render(<Thumbnail label="photo.png" data-testid="thumb" />);
     // Label should exist in DOM (tooltip) but not as a direct child text node
@@ -138,30 +195,149 @@ describe('Thumbnail', () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
-  it('does not render remove button when disabled', () => {
+  it('keeps a disabled Remove mounted, focusable and announced as disabled, without calling onRemove', async () => {
+    const user = userEvent.setup();
     const onRemove = vi.fn();
     render(<Thumbnail label="file.png" onRemove={onRemove} isDisabled />);
-    expect(screen.queryByRole('button', {name: /Remove/})).toBeNull();
+    const remove = screen.getByRole('button', {name: /Remove/});
+    expect(remove).toHaveAttribute('aria-disabled', 'true');
+    expect(remove).not.toBeDisabled();
+    remove.focus();
+    await user.keyboard('{Enter}');
+    expect(onRemove).not.toHaveBeenCalled();
+    // A click that reaches it (assistive technology dispatching one; the
+    // disabled thumbnail takes no pointer events) calls nothing either.
+    fireEvent.click(remove);
+    expect(onRemove).not.toHaveBeenCalled();
   });
 
-  it('does not render onClick button when disabled', () => {
+  it('keeps a disabled Open mounted, focusable and announced as disabled, without calling onClick', async () => {
+    const user = userEvent.setup();
     const onClick = vi.fn();
     render(
       <Thumbnail src="/img.jpg" alt="Test" onClick={onClick} isDisabled />,
     );
-    expect(screen.queryByRole('button')).toBeNull();
+    const open = screen.getByRole('button', {name: 'Open Test'});
+    expect(open).toHaveAttribute('aria-disabled', 'true');
+    open.focus();
+    await user.keyboard('{Enter}');
+    expect(onClick).not.toHaveBeenCalled();
   });
 
-  it('is not interactive when isLoading', () => {
+  it('keeps Open mounted but inert while loading', async () => {
+    const user = userEvent.setup();
     const onClick = vi.fn();
     render(<Thumbnail src="/img.jpg" alt="Test" onClick={onClick} isLoading />);
-    expect(screen.queryByRole('button')).toBeNull();
+    const open = screen.getByRole('button', {name: 'Open Test'});
+    expect(open).toHaveAttribute('aria-disabled', 'true');
+    await user.click(open);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['disabled', {isDisabled: true}],
+    ['loading', {isLoading: true}],
+  ])(
+    'stops a press on a %s Open before it reaches an ancestor (spec:AST-085 FR2)',
+    async (_state, stateProps) => {
+      const user = userEvent.setup();
+      const onClick = vi.fn();
+      const onAncestorClick = vi.fn();
+      render(
+        <div onClick={onAncestorClick}>
+          <Thumbnail
+            src="/img.jpg"
+            alt="Test"
+            onClick={onClick}
+            {...stateProps}
+          />
+        </div>,
+      );
+      const open = screen.getByRole('button', {name: 'Open Test'});
+      open.focus();
+      await user.keyboard('{Enter}');
+      await user.keyboard(' ');
+      // A disabled thumbnail takes no pointer events, so the click is
+      // dispatched directly, as assistive technology may.
+      fireEvent.click(open);
+      expect(onClick).not.toHaveBeenCalled();
+      expect(onAncestorClick).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['a disabled Open', {isDisabled: true}, 'Open Test'],
+    ['a loading Open', {isLoading: true}, 'Open Test'],
+    ['a disabled Remove', {isDisabled: true}, /Remove/],
+  ] as const)(
+    'Enter and Space on %s dispatch no click to any listener (spec:AST-085 FR2)',
+    async (_name, stateProps, buttonName) => {
+      const user = userEvent.setup();
+      const clicks = vi.fn();
+      document.addEventListener('click', clicks, {capture: true});
+      try {
+        render(
+          <Thumbnail
+            src="/img.jpg"
+            alt="Test"
+            onClick={vi.fn()}
+            onRemove={vi.fn()}
+            {...stateProps}
+          />,
+        );
+        screen.getByRole('button', {name: buttonName}).focus();
+        await user.keyboard('{Enter}');
+        await user.keyboard(' ');
+        expect(clicks).not.toHaveBeenCalled();
+      } finally {
+        document.removeEventListener('click', clicks, {capture: true});
+      }
+    },
+  );
+
+  it('keeps focus on Open and Remove when the thumbnail becomes loading or disabled (spec:AST-085 FR4)', () => {
+    const props = {
+      src: '/img.jpg',
+      alt: 'Test',
+      onClick: vi.fn(),
+      onRemove: vi.fn(),
+    };
+    const {rerender} = render(<Thumbnail {...props} />);
+    const open = screen.getByRole('button', {name: 'Open Test'});
+    open.focus();
+    rerender(<Thumbnail {...props} isLoading />);
+    expect(document.activeElement).toBe(open);
+    rerender(<Thumbnail {...props} isDisabled />);
+    expect(document.activeElement).toBe(open);
+
+    rerender(<Thumbnail {...props} />);
+    const remove = screen.getByRole('button', {name: /Remove/});
+    remove.focus();
+    rerender(<Thumbnail {...props} isDisabled />);
+    expect(document.activeElement).toBe(remove);
+    expect(remove).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('forwards ref to root element', () => {
     const ref = vi.fn();
     render(<Thumbnail ref={ref} data-testid="thumb" />);
     expect(ref).toHaveBeenCalled();
+  });
+
+  it('draws no ring of its own on Open, inside the image container ring', () => {
+    render(
+      <Thumbnail
+        src="/photo.jpg"
+        alt="Photo"
+        onClick={() => {}}
+        onRemove={() => {}}
+        showRemoveOn="always"
+      />,
+    );
+    const open = screen.getByRole('button', {name: 'Open Photo'});
+    const atRest = outlineStylesAtRest(open);
+    expect(atRest.length).toBeGreaterThan(0);
+    expect(atRest.every(value => value === 'none')).toBe(true);
   });
 
   describe('showRemoveOn', () => {
@@ -241,5 +417,30 @@ describe('Thumbnail', () => {
 
     const img = screen.getByRole('img');
     expect(img).toHaveAttribute('src', '/fixed.jpg');
+  });
+});
+
+describe('Thumbnail pressed state (touch)', () => {
+  it('fades the touch press out on the interactive container, whose overlay layer reads its strength', () => {
+    const {container} = render(
+      <Thumbnail src="/img.jpg" alt="Clickable" onClick={vi.fn()} />,
+    );
+    const surface = container.querySelector('[data-astryx-pressable]');
+    if (surface == null) {
+      throw new Error('the interactive thumbnail carries no pressable marker');
+    }
+    expect(hasReleaseFade(surface)).toBe(true);
+    expect(readsPressStrength(surface, '[data-astryx-press="on"]')).toBe(true);
+    expect(readsPressStrength(surface)).toBe(true);
+    expect(afterPaintsPress(surface, '[data-astryx-press="on"]')).toBe(true);
+    expect(afterPaintsPress(surface)).toBe(true);
+    // In a layered stylesheet a press arm on a custom property the container
+    // also declares without it never applies.
+    expect(pressArmsShadowedByDefault(surface)).toEqual([]);
+  });
+
+  it('carries none of it when not interactive', () => {
+    const {container} = render(<Thumbnail src="/img.jpg" alt="Static" />);
+    expect(container.querySelector('[data-astryx-pressable]')).toBeNull();
   });
 });

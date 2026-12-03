@@ -14,24 +14,33 @@
 
 import React, {useCallback, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {renderIconSlot, type IconType} from '../Icon';
-import {Text} from '../Text';
+import {renderIconSlot, type IconType} from '../Icon/Icon';
+import {Text} from '../Text/Text';
 import {
   colorVars,
-  spacingVars,
-  typographyVars,
-  typeScaleVars,
+  focusVars,
   radiusVars,
+  spacingVars,
+  typeScaleVars,
+  typographyVars,
 } from '../theme/tokens.stylex';
-import {mergeProps} from '../utils';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
+import {mergeProps} from '../utils/mergeProps';
+import {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
 import type {BaseProps} from '../BaseProps';
 import {useNavHeadingMenuContext} from './NavMenuContext';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import {themeProps} from '../utils/themeProps';
+import {isRenderable} from '../utils/isRenderable';
+import {keepDisabledRowUnfocused} from '../DropdownMenu/menuItemRoles';
+import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 
 const styles = stylex.create({
   root: {
     boxSizing: 'border-box',
+    // A held pointer slides across the items; it selects no item text.
+    // Caller content beside the items stays selectable.
+    userSelect: 'none',
     display: 'flex',
     alignItems: 'center',
     gap: spacingVars['--spacing-2'],
@@ -39,6 +48,7 @@ const styles = stylex.create({
     borderRadius: radiusVars['--radius-element'],
     fontFamily: typographyVars['--font-family-body'],
     fontSize: typeScaleVars['--text-label-size'],
+    lineHeight: typeScaleVars['--text-label-leading'],
     color: colorVars['--color-text-primary'],
     backgroundColor: {
       default: 'transparent',
@@ -47,13 +57,17 @@ const styles = stylex.create({
         '@media (hover: hover)': colorVars['--color-overlay-hover'],
       },
     },
-    border: 'none',
+    borderWidth: 0,
+    borderStyle: 'none',
     cursor: {
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
     textAlign: 'start',
-    outline: 'none',
+    // The fill alone does not reach 3:1 against the menu. The standard focus
+    // ring (focusOutlineStyles), drawn inside the row by its own width, marks
+    // the focused row after keyboard input.
+    outlineOffset: `calc(-1 * ${focusVars['--focus-outline-width']})`,
     textDecoration: 'none',
   },
   content: {
@@ -82,6 +96,10 @@ const sizeStyles = stylex.create({
     paddingInline: spacingVars['--spacing-3'],
   },
 });
+
+function getMenuItemFromContent(node: HTMLSpanElement) {
+  return node.closest<HTMLElement>('[role="menuitem"]');
+}
 
 export interface NavHeadingMenuItemProps extends Omit<
   BaseProps<HTMLElement>,
@@ -129,6 +147,7 @@ export function NavHeadingMenuItem({
   className,
   style,
   'data-testid': testId,
+  ...restProps
 }: NavHeadingMenuItemProps) {
   const ctx = useNavHeadingMenuContext();
   const size = ctx?.size ?? 'md';
@@ -142,20 +161,41 @@ export function NavHeadingMenuItem({
   }, [isDisabled, onClick, ctx]);
 
   const LinkComponent = useLinkComponent();
-  const Element = href ? LinkComponent : 'div';
+  // A disabled link item must not navigate (spec:AST-085 FR2). Cancelling the
+  // click would leave the destination live for middle-click, assistive
+  // technology activation, and "open in new tab", so the item drops its href
+  // instead. The router LinkComponent is skipped too: some routers reject a
+  // missing destination. A plain anchor keeps the row's element shape.
+  // (Mirrors the disabled paths of Link, Tab, and TopNavItem.)
+  const Element = href ? (isDisabled ? 'a' : LinkComponent) : 'div';
+
+  // The element type above changes when `isDisabled` flips, so React replaces
+  // the row; focus follows to the replacement (spec:AST-085 FR4).
+  const contentRef = useFocusAcrossSwap<HTMLSpanElement>(undefined, {
+    getFocusTarget: getMenuItemFromContent,
+  });
 
   return (
     <Element
+      {...withholdCallerHandlers(restProps, isDisabled)}
+      onMouseDown={
+        isDisabled ? keepDisabledRowUnfocused : restProps.onMouseDown
+      }
       ref={ref}
       role="menuitem"
-      tabIndex={isDisabled ? undefined : -1}
+      // Every row, disabled included, takes focus but is not a Tab stop.
+      tabIndex={-1}
       aria-disabled={isDisabled || undefined}
-      href={href}
+      href={isDisabled ? undefined : href}
+      // A menu row is never a draggable link: a mouse press that slides to
+      // another row would start a drag and cancel the press.
+      draggable={href != null ? false : undefined}
       onClick={handleClick}
       data-testid={testId}
       {...mergeProps(
         themeProps('nav-heading-menu-item', {size}),
         stylex.props(
+          focusOutlineStyles.focusVisible,
           styles.root,
           sizeStyles[size],
           isDisabled && styles.disabled,
@@ -165,7 +205,7 @@ export function NavHeadingMenuItem({
         style,
       )}>
       {icon && renderIconSlot(icon, {size: 'sm', color: 'secondary'})}
-      <span {...stylex.props(styles.content)}>
+      <span ref={contentRef} {...stylex.props(styles.content)}>
         {typeof label === 'string' ? (
           <Text type="body" maxLines={1}>
             {label}
@@ -173,7 +213,7 @@ export function NavHeadingMenuItem({
         ) : (
           label
         )}
-        {description && (
+        {isRenderable(description) && (
           <Text type="supporting" maxLines={1}>
             {description}
           </Text>

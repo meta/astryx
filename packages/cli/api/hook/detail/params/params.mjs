@@ -12,15 +12,22 @@
  * @position api/hook/detail/params/params.mjs — dispatched from ../../hook.mjs
  */
 
-import {resolveCoreDir, resolveHookDoc} from '../../_adapter.mjs';
+import {CORE_PACKAGE, resolveCoreDir, resolveHookDoc} from '../../_adapter.mjs';
 
 /**
  * @param {string} name
  * @param {{cwd?: string, zh?: boolean, lang?: string|null}} [options]
  * @returns {Promise<import('../../hook.type.mjs').HookDetailParamsResponse>}
  */
-export async function params(name, {cwd = process.cwd(), zh = false, lang = null} = {}) {
+export async function params(
+  name,
+  {cwd = process.cwd(), zh = false, lang = null} = {},
+) {
   const coreDir = resolveCoreDir(cwd);
-  const docs = await resolveHookDoc(coreDir, name, {zh, lang});
-  return {type: 'hook.detail.params', data: docs.params || []};
+  const docs = await resolveHookDoc(coreDir, name, {zh, lang, cwd});
+  return {
+    type: 'hook.detail.params',
+    package: CORE_PACKAGE,
+    data: docs.params || [],
+  };
 }

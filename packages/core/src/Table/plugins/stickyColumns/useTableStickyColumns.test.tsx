@@ -13,12 +13,23 @@
  * jsdom-visible, plugin-owned signal that a column is pinned and at what offset.
  */
 
-import {describe, it, expect} from 'vitest';
+import {afterEach, describe, it, expect, vi} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import {Table} from '../../Table';
 import {useTableStickyColumns} from './useTableStickyColumns';
-import {pixel} from '../../columnUtils';
+import {useTableColumnResize} from '../columnResize/useTableColumnResize';
+import {useTableRowIndex} from '../rowIndex/useTableRowIndex';
+import {pixel, proportional, resolveColumnFloorWidths} from '../../columnUtils';
 import type {TableColumn} from '../../types';
+import type * as ColumnUtils from '../../columnUtils';
+
+vi.mock('../../columnUtils', async importOriginal => {
+  const actual = await importOriginal<typeof ColumnUtils>();
+  return {
+    ...actual,
+    resolveColumnFloorWidths: vi.fn(actual.resolveColumnFloorWidths),
+  };
+});
 
 // =============================================================================
 // Test Data
@@ -53,6 +64,34 @@ function getHeader(name: string): HTMLElement {
 // =============================================================================
 
 describe('useTableStickyColumns', () => {
+  it('resolves the column widths for the pinned offsets once per render, not once per cell', () => {
+    function Harness({rows}: {rows: Row[]}) {
+      const sticky = useTableStickyColumns<Row>({startKeys: ['name']});
+      return (
+        <Table
+          data={rows}
+          columns={columns}
+          idKey="id"
+          plugins={{stickyColumns: sticky}}
+        />
+      );
+    }
+    const many = Array.from({length: 20}, (_, index) => ({
+      ...data[index % 2],
+      id: String(index + 1),
+    }));
+    const resolve = vi.mocked(resolveColumnFloorWidths);
+    resolve.mockClear();
+    const {unmount} = render(<Harness rows={data} />);
+    const forTwoRows = resolve.mock.calls.length;
+    unmount();
+    resolve.mockClear();
+    render(<Harness rows={many} />);
+    // Twenty rows resolve the widths as often as two rows do.
+    expect(resolve.mock.calls.length).toBe(forTwoRows);
+    expect(getHeader('Name').style.insetInlineStart).toBe('0px');
+  });
+
   it('pins a start column at inset-inline-start: 0', () => {
     function Harness() {
       const sticky = useTableStickyColumns<Row>({startKeys: ['name']});
@@ -67,6 +106,30 @@ describe('useTableStickyColumns', () => {
     }
     render(<Harness />);
     expect(getHeader('Name').style.insetInlineStart).toBe('0px');
+  });
+
+  it("adds a row-number column's windowed extra width to the pinned offsets after it", () => {
+    function Harness() {
+      const rowIndex = useTableRowIndex<Row>();
+      const sticky = useTableStickyColumns<Row>({startKeys: ['name']});
+      return (
+        <Table
+          data={data}
+          columns={columns}
+          idKey="id"
+          plugins={{rowIndex, stickyColumns: sticky}}
+        />
+      );
+    }
+    render(<Harness />);
+    // The number column comes first, so Name sits after its 48px floor plus
+    // whatever extra width a windowed table gives it (none here).
+    expect(getHeader('Name').getAttribute('style')).toContain(
+      'calc(48px + var(--_table-logical-extra-0, 0px))',
+    );
+    expect(screen.getByRole('table').getAttribute('style') ?? '').not.toContain(
+      '--_table-logical-extra',
+    );
   });
 
   it('computes cumulative start offsets for contiguous pinned columns', () => {
@@ -87,6 +150,60 @@ describe('useTableStickyColumns', () => {
     // name is first → offset 0; email follows → offset = name width (180px)
     expect(getHeader('Name').style.insetInlineStart).toBe('0px');
     expect(getHeader('Email').style.insetInlineStart).toBe('180px');
+  });
+
+  it('uses the width-less floor for cumulative pinned offsets', () => {
+    const widthLessColumns: TableColumn<Row>[] = [
+      {key: 'name', header: 'Name'},
+      {key: 'email', header: 'Email'},
+      {key: 'team', header: 'Team'},
+    ];
+
+    function Harness() {
+      const sticky = useTableStickyColumns<Row>({
+        startKeys: ['name', 'email'],
+      });
+      return (
+        <Table
+          data={data}
+          columns={widthLessColumns}
+          idKey="id"
+          plugins={{stickyColumns: sticky}}
+        />
+      );
+    }
+
+    render(<Harness />);
+    expect(getHeader('Name').style.insetInlineStart).toBe('0px');
+    expect(getHeader('Email').style.insetInlineStart).toBe('60px');
+  });
+
+  it('offsets a pinned column by the rendered width of a width-less neighbor', () => {
+    // At overflow the table sits at its minimum width (3 × 120px here), so the
+    // width-less Name column renders at 120px, not its own 60px floor.
+    const mixedColumns: TableColumn<Row>[] = [
+      {key: 'name', header: 'Name'},
+      {key: 'email', header: 'Email', width: proportional(1)},
+      {key: 'team', header: 'Team', width: proportional(1)},
+    ];
+
+    function Harness() {
+      const sticky = useTableStickyColumns<Row>({
+        startKeys: ['name', 'email'],
+      });
+      return (
+        <Table
+          data={data}
+          columns={mixedColumns}
+          idKey="id"
+          plugins={{stickyColumns: sticky}}
+        />
+      );
+    }
+
+    render(<Harness />);
+    expect(getHeader('Name').style.insetInlineStart).toBe('0px');
+    expect(getHeader('Email').style.insetInlineStart).toBe('120px');
   });
 
   it('pins an end column at inset-inline-end: 0', () => {
@@ -159,5 +276,185 @@ describe('useTableStickyColumns', () => {
     expect(getHeader('Name').style.insetInlineStart).toBe('0px');
     expect(getHeader('Team').style.insetInlineStart).toBe('');
     expect(getHeader('Team').style.insetInlineEnd).toBe('');
+  });
+
+  /**
+   * Composition with the resize plugin. Both plugins contribute `position` to
+   * the same header cell — resize appends `relative` for its handle's
+   * containing block — so the pin has to survive either insertion order. The
+   * plugin writes `position` inline for exactly that reason, which also makes
+   * it the jsdom-visible signal.
+   */
+  describe('composition with the column-resize plugin', () => {
+    /**
+     * With the resize plugin mounted, each header cell also contains the
+     * handle's own labelled element, so the cell's accessible name is no
+     * longer just its header text. Address the cell by its column key.
+     */
+    function getHeaderCell(key: string): HTMLElement {
+      const cell = document.querySelector<HTMLElement>(
+        `th[data-column-key="${key}"]`,
+      );
+      if (!cell) {
+        throw new Error(`header cell not found: ${key}`);
+      }
+      return cell;
+    }
+
+    function StickyResizeHarness({
+      resizeFirst,
+    }: {
+      resizeFirst: boolean;
+    }): React.ReactElement {
+      const sticky = useTableStickyColumns<Row>({startKeys: ['name']});
+      const resize = useTableColumnResize<Row>({
+        columns: columns as TableColumn<Record<string, unknown>>[],
+      });
+      return (
+        <Table
+          data={data}
+          columns={columns}
+          idKey="id"
+          plugins={
+            resizeFirst
+              ? {resize, stickyColumns: sticky}
+              : {stickyColumns: sticky, resize}
+          }
+        />
+      );
+    }
+
+    it('keeps a pinned column sticky with resize declared first', () => {
+      render(<StickyResizeHarness resizeFirst={true} />);
+      expect(getHeaderCell('name').style.position).toBe('sticky');
+      expect(getHeaderCell('name').style.insetInlineStart).toBe('0px');
+    });
+
+    it('keeps a pinned column sticky with sticky declared first', () => {
+      render(<StickyResizeHarness resizeFirst={false} />);
+      expect(getHeaderCell('name').style.position).toBe('sticky');
+      expect(getHeaderCell('name').style.insetInlineStart).toBe('0px');
+    });
+
+    it('leaves unpinned columns to the resize plugin', () => {
+      render(<StickyResizeHarness resizeFirst={true} />);
+      // Only pinned cells get an inline position; the rest keep whatever the
+      // resize plugin's own styles give them.
+      expect(getHeaderCell('team').style.position).toBe('');
+    });
+  });
+
+  describe('the scroll container attaches once', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it.each([true, false])(
+      'keeps one attach across renders with column resize composed (resize first: %s)',
+      resizeFirst => {
+        let observers = 0;
+        vi.stubGlobal(
+          'ResizeObserver',
+          class {
+            constructor() {
+              observers += 1;
+            }
+            observe() {}
+            unobserve() {}
+            disconnect() {}
+          },
+        );
+        function Harness({tick}: {tick: number}) {
+          const sticky = useTableStickyColumns<Row>({startKeys: ['name']});
+          const resize = useTableColumnResize<Row>({
+            columns: columns as TableColumn<Record<string, unknown>>[],
+          });
+          return (
+            <Table
+              data={data}
+              columns={columns}
+              idKey="id"
+              aria-describedby={`tick-${tick}`}
+              plugins={
+                resizeFirst
+                  ? {resize, stickyColumns: sticky}
+                  : {stickyColumns: sticky, resize}
+              }
+            />
+          );
+        }
+        const {rerender} = render(<Harness tick={0} />);
+        const attached = observers;
+        rerender(<Harness tick={1} />);
+        rerender(<Harness tick={2} />);
+        rerender(<Harness tick={3} />);
+        // Three plain re-renders: no plugin's scroll container re-attaches.
+        expect(observers).toBe(attached);
+      },
+    );
+  });
+});
+
+describe('useTableStickyColumns key changes', () => {
+  const pinColumns: TableColumn<Record<string, string>>[] = Array.from(
+    {length: 6},
+    (_, index) => ({key: `c${index}`, header: `Column ${index}`}),
+  );
+  const pinData = Array.from({length: 3}, (_, row) => {
+    const item: Record<string, string> = {id: `r${row}`};
+    for (const column of pinColumns) {
+      item[column.key] = `${row}:${column.key}`;
+    }
+    return item;
+  });
+  function Pinned({startKeys}: {startKeys?: string[]}) {
+    const sticky = useTableStickyColumns<Record<string, string>>({startKeys});
+    return (
+      <Table
+        aria-label="Pinned"
+        data={pinData}
+        columns={pinColumns}
+        idKey="id"
+        plugins={{sticky}}
+      />
+    );
+  }
+  function firstColumnPinned(container: HTMLElement) {
+    const header = container.querySelector('thead [data-column-key="c0"]');
+    return {
+      header: header?.hasAttribute('data-astryx-table-pinned'),
+      body: Array.from(container.querySelectorAll('tbody tr')).map(row =>
+        (row as HTMLTableRowElement).cells[0].hasAttribute(
+          'data-astryx-table-pinned',
+        ),
+      ),
+    };
+  }
+
+  it('pins and unpins body cells with their header when the keys change', () => {
+    const {container, rerender} = render(<Pinned />);
+    rerender(<Pinned startKeys={['c0']} />);
+    expect(firstColumnPinned(container)).toEqual({
+      header: true,
+      body: [true, true, true],
+    });
+    rerender(<Pinned />);
+    expect(firstColumnPinned(container)).toEqual({
+      header: false,
+      body: [false, false, false],
+    });
+  });
+
+  it('keeps one plugin object while the keys keep their values', () => {
+    const seen = new Set<unknown>();
+    function Recorder({startKeys}: {startKeys: string[]}) {
+      seen.add(useTableStickyColumns({startKeys}));
+      return null;
+    }
+    const {rerender} = render(<Recorder startKeys={['c0']} />);
+    rerender(<Recorder startKeys={['c0']} />);
+    expect(seen.size).toBe(1);
+    rerender(<Recorder startKeys={['c0', 'c1']} />);
+    expect(seen.size).toBe(2);
   });
 });

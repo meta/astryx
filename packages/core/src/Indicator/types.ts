@@ -56,6 +56,10 @@ export interface IndicatorFamilyMap {
   singleSelection: 'unchecked' | 'checked';
   /** Which of these are chosen? Checkboxes, including the partial state. */
   multiSelection: 'unchecked' | 'checked' | 'indeterminate';
+  /** Is work in progress? A busy indicator has one state. */
+  activity: 'busy';
+  /** Is this branch open? The `aria-expanded` words. */
+  disclosure: 'collapsed' | 'expanded';
 }
 
 export type IndicatorFamily = keyof IndicatorFamilyMap & string;
@@ -101,10 +105,12 @@ export type IndicatorPosition = 'start' | 'end';
  * excess-property checking, so a LITERAL `role=` is a compile error while
  * `aria-hidden` and `aria-label` are not — and a spread (`{...props}`, the
  * ordinary host idiom) bypasses the check for every member, `role` included.
- * Measured, not assumed. So the components also emit their own `aria-hidden`
- * AFTER `{...rest}` and drop a forwarded `tabIndex`: that ordering, not the
- * type, is what enforces the contract. Nothing else is stripped — a forwarded
- * `aria-label` still reaches the DOM, inert inside an `aria-hidden` subtree.
+ * Measured, not assumed. So the components emit their own `aria-hidden` AFTER
+ * `{...rest}`; that ordering, not the type, prevents a caller from un-hiding the
+ * root. A spread can still forward `tabIndex`, so callers must keep focus props
+ * on the owning control; the supported typed indicator API rejects them. Nothing
+ * else is stripped — a forwarded `aria-label` remains inert inside the hidden
+ * subtree.
  *
  * Interaction state is deliberately *not* a prop. Hover and focus reach an
  * indicator through the CSS ancestor marker ({@link indicatorScope}) applied
@@ -174,6 +180,16 @@ export interface IndicatorMap {
   radio: 'singleSelection';
   /** The box of a checkbox control, including its partial state. */
   checkbox: 'multiSelection';
+  /**
+   * The picture a Spinner turns. No built-in: with no theme entry, Spinner
+   * draws its own ring.
+   */
+  spinner: 'activity';
+  /**
+   * The open/closed mark of a TreeList branch. No built-in: with no theme
+   * entry, the row draws its rotating chevron.
+   */
+  'tree-disclosure': 'disclosure';
 }
 
 export type IndicatorName = keyof IndicatorMap & string;

@@ -7,12 +7,18 @@
  * @input Uses React, @lexical/react (composer context), @lexical/rich-text,
  *   @lexical/selection, @lexical/list, @lexical/utils, and the lexical core
  *   command constants, plus Astryx Toolbar / IconButton / Selector /
- *   ToggleButton / Divider / Dialog / TextInput / Button / Layout primitives.
+ *   ToggleButton / Divider / Layout primitives, and the link popover in
+ *   ToolbarLinkPopover.
  * @output Exports RichTextEditorToolbar (a compact formatting toolbar with a
- *   horizontally scrollable action row) and RichTextEditorToolbarProps.
- * @position Experimental (richtext). Drop into RichTextEditor's `toolbar` slot to
+ *   RichText-owned 4px control gutter, a horizontally scrollable action row,
+ *   and a link popover anchored to its Link button) and
+ *   RichTextEditorToolbarProps, plus format and glyph helpers RichText shares
+ *   internally.
+ * @position @astryxdesign/richtext. Drop into RichTextEditor's `toolbar` slot to
  *   add a flush top formatting toolbar. Themed via Astryx Toolbar, Selector,
- *   IconButton, and ToggleButton, so it inherits the active theme.
+ *   IconButton, and ToggleButton, so it inherits the active theme. Base props
+ *   pass through to the Astryx Toolbar exactly as Toolbar places them
+ *   (spec:AST-061/DEC-8).
  *
  * SYNC: When modified, update:
  * - /packages/richtext/src/index.ts (exports)
@@ -20,17 +26,17 @@
  * - /packages/richtext/src/RichTextEditor.test.tsx (tests)
  * - /apps/storybook/stories/RichTextEditor.stories.tsx (WithToolbar story)
  *
- * NOTE: Experimental `@astryxdesign/richtext` component (canary). `lexical` and
- * `@lexical/*` are OPTIONAL peer dependencies — install them to use this.
+ * NOTE: `lexical` and `@lexical/*` are OPTIONAL peer dependencies — install them
+ * to use this.
  * Behavior mirrors the Lexical playground toolbar (selection sync + format
  * commands); the UI is built from Astryx primitives so it matches the theme.
  *
- * ICONS: Each control resolves its glyph through the core icon registry under a
- * stable `richtext:*` key (see {@link RICHTEXT_ICON_KEYS}), falling back to the
- * bundled inline SVGs below. A theme can restyle any glyph by registering its
- * own icon for that key — no need to fork the toolbar:
- *   import {registerIcons} from '@astryxdesign/core/Icon';
- *   registerIcons({'richtext:bold': <MyBoldIcon />});
+ * ICONS: Each control resolves its glyph by a `richtext:*` key (see
+ * {@link RICHTEXT_ICON_KEYS}). The theme's icons win, then `registerIcons()`,
+ * then the bundled SVGs below. A theme restyles any glyph by naming its key:
+ *   defineTheme({icons: {'richtext:bold': <MyBoldIcon />}});
+ * Undo and redo point backward and forward in time, so they mirror under RTL
+ * whichever glyph draws them.
  */
 
 import {
@@ -38,8 +44,8 @@ import {
   useEffect,
   useRef,
   useState,
-  type FormEvent,
   type ReactNode,
+  type Ref,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
@@ -58,23 +64,23 @@ import {
   INSERT_UNORDERED_LIST_COMMAND,
 } from '@lexical/list';
 import {$getNearestNodeOfType, mergeRegister} from '@lexical/utils';
-import {TOGGLE_LINK_COMMAND, $isLinkNode, $createLinkNode} from '@lexical/link';
+import {$isLinkNode} from '@lexical/link';
+import type {BaseProps} from '@astryxdesign/core';
 import {Toolbar} from '@astryxdesign/core/Toolbar';
 import {IconButton} from '@astryxdesign/core/IconButton';
 import {Selector, type SelectorOptionType} from '@astryxdesign/core/Selector';
 import {ToggleButton} from '@astryxdesign/core/ToggleButton';
 import {Divider} from '@astryxdesign/core/Divider';
-import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
-import {TextInput} from '@astryxdesign/core/TextInput';
-import {Button} from '@astryxdesign/core/Button';
-import {Stack} from '@astryxdesign/core/Stack';
-import {
-  HStack,
-  Layout,
-  LayoutContent,
-  LayoutFooter,
-} from '@astryxdesign/core/Layout';
+import {HStack} from '@astryxdesign/core/Layout';
 import {getExtendedIcon} from '@astryxdesign/core/Icon';
+import {useThemeName} from '@astryxdesign/core/theme';
+import {isRenderable, rtlStyles} from '@astryxdesign/core/utils';
+import {
+  fontWeightVars,
+  spacingVars,
+  typeScaleVars,
+} from '@astryxdesign/core/theme/tokens.stylex';
+import {useTranslator, type TranslatorFn} from '@astryxdesign/core/i18n';
 import {
   FORMAT_TEXT_COMMAND,
   UNDO_COMMAND,
@@ -85,39 +91,39 @@ import {
   KEY_DOWN_COMMAND,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_NORMAL,
-  IS_APPLE,
-  isExactShortcutMatch,
   $getSelection,
-  $isRangeSelection,
-  $setSelection,
-  $createParagraphNode,
-  $createTextNode,
+  $isNodeSelection,
+  type LexicalEditor,
+  type NodeSelection,
   type RangeSelection,
+  $isRangeSelection,
+  $createParagraphNode,
 } from 'lexical';
-import {sanitizeUrl} from './linkUtils';
+import {
+  ToolbarLinkPopover,
+  isInsertLink,
+  useToolbarLink,
+} from './internal/ToolbarLinkPopover';
+import {$selectedExtensionNodesOnly} from './markdownExtensionNode';
+
+const DEFAULT_HEADING_LEVELS: ReadonlyArray<'h1' | 'h2' | 'h3'> = [
+  'h1',
+  'h2',
+  'h3',
+];
 
 /** Block types exposed by the toolbar's format selector. */
 type BlockType =
   'paragraph' | 'h1' | 'h2' | 'h3' | 'quote' | 'bullet' | 'number';
 
-const HEADING_LABELS: Record<'h1' | 'h2' | 'h3', string> = {
-  h1: 'Heading 1',
-  h2: 'Heading 2',
-  h3: 'Heading 3',
-};
-
-/**
- * The platform-primary modifier for shortcuts: Cmd on Apple, Ctrl elsewhere.
- * Mirrors the Lexical playground's `CONTROL_OR_META`
- * (packages/lexical-playground/src/plugins/ShortcutsPlugin/shortcuts.ts).
- */
-const CONTROL_OR_META = {ctrlKey: !IS_APPLE, metaKey: IS_APPLE};
-
-interface LinkContext {
-  selectedText: string;
-  url: string;
-  isLink: boolean;
-}
+// The link popover's anchor: a box around the Link button that takes no
+// space of its own.
+const linkAnchorStyles = stylex.create({
+  wrapper: {
+    display: 'inline-flex',
+    flexShrink: 0,
+  },
+});
 
 // A vertical Divider's default 100% height needs a definite parent height.
 // Toolbar slots are sized by their controls instead, so let flexbox stretch
@@ -129,7 +135,35 @@ const toolbarDividerStyles = stylex.create({
   },
 });
 
+const glyphStyles = stylex.create({
+  // A transform needs a box: the wrapper is inline-flex so the mirror applies.
+  directional: {
+    display: 'inline-flex',
+  },
+  text: {
+    fontSize: typeScaleVars['--text-supporting-size'],
+    fontWeight: fontWeightVars['--font-weight-bold'],
+    fontVariantNumeric: 'tabular-nums',
+  },
+});
+
 const toolbarScrollStyles = stylex.create({
+  // Core Toolbar owns an 8px block inset. This transparent RichText-only
+  // surface overlaps 4px of that inset at each block edge, so its controls and
+  // following editor body retain a 4px visual gutter.
+  compactToolbar: {
+    '--astryx-section-padding-inline-start': spacingVars['--spacing-1'],
+    '--astryx-section-padding-inline-end': spacingVars['--spacing-1'],
+    marginBlockStart: `calc(-1 * ${spacingVars['--spacing-1']})`,
+    marginBlockEnd: `calc(-1 * ${spacingVars['--spacing-1']})`,
+  },
+  // The row scrolls when it runs out of room, so a control keeps its own
+  // width. A Selector's field may shrink, which squeezes its label to a
+  // sliver, so it sits in a slot that may not.
+  fixedSlot: {
+    display: 'flex',
+    flexShrink: 0,
+  },
   actions: {
     flex: '1 1 0%',
     width: 0,
@@ -143,20 +177,10 @@ const toolbarScrollStyles = stylex.create({
 });
 
 /**
- * Whether `event` is the insert-link shortcut (Cmd/Ctrl+K). Uses Lexical's
- * `isExactShortcutMatch`, which — unlike a loose `metaKey || ctrlKey` check —
- * requires exactly the primary modifier and rejects the combo when other
- * modifiers (Shift/Alt) are also held. Matches the playground's `isInsertLink`.
- */
-function isInsertLink(event: KeyboardEvent): boolean {
-  return isExactShortcutMatch(event, 'k', CONTROL_OR_META);
-}
-
-/**
- * Stable icon-registry keys for the toolbar's controls. Themes can override any
- * of these via `registerIcons({'richtext:bold': <MyIcon />})` from
- * `@astryxdesign/core/Icon`. Keys are namespaced (`richtext:*`) to avoid
- * collisions with the core semantic icon set.
+ * Stable icon-registry keys for the toolbar's controls. A theme overrides any
+ * of these by key: `defineTheme({icons: {'richtext:bold': <MyIcon />}})`.
+ * Keys are namespaced (`richtext:*`) to avoid collisions with the core
+ * semantic icon set.
  */
 export const RICHTEXT_ICON_KEYS = {
   bold: 'richtext:bold',
@@ -176,19 +200,61 @@ export const RICHTEXT_ICON_KEYS = {
   redo: 'richtext:redo',
 } as const;
 
-const INLINE_FORMAT_ACTIONS = [
-  {format: 'bold', label: 'Bold', icon: 'bold'},
-  {format: 'italic', label: 'Italic', icon: 'italic'},
-  {format: 'underline', label: 'Underline', icon: 'underline'},
-  {
-    format: 'strikethrough',
-    label: 'Strikethrough',
-    icon: 'strikethrough',
-  },
-  {format: 'code', label: 'Inline code', icon: 'code'},
+/** The inline formats, in the order a toolbar offers them. */
+export const INLINE_FORMAT_ACTIONS = [
+  {format: 'bold', icon: 'bold'},
+  {format: 'italic', icon: 'italic'},
+  {format: 'underline', icon: 'underline'},
+  {format: 'strikethrough', icon: 'strikethrough'},
+  {format: 'code', icon: 'code'},
 ] as const;
 
-type InlineFormat = (typeof INLINE_FORMAT_ACTIONS)[number]['format'];
+export type InlineFormat = (typeof INLINE_FORMAT_ACTIONS)[number]['format'];
+
+/** The inline formats' button labels. */
+export function inlineFormatLabels(
+  t: TranslatorFn,
+): Record<InlineFormat, string> {
+  // Literal keys, so the catalog gate can verify every one.
+  return {
+    bold: t('@astryx.richTextEditor.toolbar.bold'),
+    italic: t('@astryx.richTextEditor.toolbar.italic'),
+    underline: t('@astryx.richTextEditor.toolbar.underline'),
+    strikethrough: t('@astryx.richTextEditor.toolbar.strikethrough'),
+    code: t('@astryx.richTextEditor.toolbar.inlineCode'),
+  };
+}
+
+/**
+ * The inline formats a range or node selection carries, which their buttons
+ * show pressed. A selection of Markdown plugin nodes alone (a range around
+ * them, or a node selection from a click) shows their formats. Any other
+ * node selection, such as a rule, has none.
+ */
+export function $inlineFormatsOf(
+  selection: RangeSelection | NodeSelection,
+): Set<InlineFormat> {
+  const formats = new Set<InlineFormat>();
+  const nodesOnly = $selectedExtensionNodesOnly(selection);
+  for (const {format} of INLINE_FORMAT_ACTIONS) {
+    if (
+      nodesOnly != null
+        ? nodesOnly.every(node => node.hasFormat(format))
+        : $isRangeSelection(selection) && selection.hasFormat(format)
+    ) {
+      formats.add(format);
+    }
+  }
+  return formats;
+}
+
+/** Toggles an inline format over the editor's selection. */
+export function formatSelection(
+  editor: LexicalEditor,
+  format: InlineFormat,
+): void {
+  editor.dispatchCommand(FORMAT_TEXT_COMMAND, format);
+}
 
 /**
  * Bundled 16px inline default icons — no external icon dependency. These are
@@ -386,30 +452,59 @@ const defaultToolbarIcons: Record<string, ReactNode> = {
 /** Renders a short text label as a toolbar glyph (for heading buttons). */
 function TextGlyph({label}: {label: string}) {
   return (
-    <span
-      aria-hidden="true"
-      style={{
-        fontSize: '0.75rem',
-        fontWeight: 700,
-        fontVariantNumeric: 'tabular-nums',
-      }}>
+    <span aria-hidden="true" {...stylex.props(glyphStyles.text)}>
       {label}
     </span>
   );
 }
 
+export type ToolbarIconName = keyof typeof RICHTEXT_ICON_KEYS;
+
 /**
- * Resolve a toolbar glyph: prefer a theme-registered icon for the stable
- * `richtext:*` key, otherwise fall back to the bundled inline default.
+ * Resolve a toolbar glyph for the active theme: the theme's icon for the
+ * stable `richtext:*` key, then a globally registered one, then the bundled
+ * inline default.
  */
-function resolveIcon(name: keyof typeof RICHTEXT_ICON_KEYS): ReactNode {
-  return getExtendedIcon(RICHTEXT_ICON_KEYS[name], defaultToolbarIcons[name]);
+function resolveIcon(
+  name: ToolbarIconName,
+  themeName: string | null | undefined,
+): ReactNode {
+  return getExtendedIcon(
+    RICHTEXT_ICON_KEYS[name],
+    defaultToolbarIcons[name],
+    themeName,
+  );
 }
 
-export interface RichTextEditorToolbarProps {
+/** The glyph resolver for the active theme, as the toolbars draw glyphs. */
+export function useToolbarIcon(): (name: ToolbarIconName) => ReactNode {
+  const themeName = useThemeName();
+  return (name: ToolbarIconName) => resolveIcon(name, themeName);
+}
+
+/** A glyph that points along the reading direction, mirrored under RTL. */
+function DirectionalGlyph({children}: {children: ReactNode}) {
+  return (
+    <span
+      aria-hidden="true"
+      {...stylex.props(glyphStyles.directional, rtlStyles.mirror)}>
+      {children}
+    </span>
+  );
+}
+
+export interface RichTextEditorToolbarProps extends BaseProps<HTMLDivElement> {
+  /**
+   * Ref to the toolbar's root element. Base props pass through to the
+   * underlying Astryx `Toolbar`: the ref, `className`, `style`, and `xstyle`
+   * reach its root, and `data-*`, other `aria-*` attributes, and DOM
+   * handlers reach the `role="toolbar"` element inside it. The toolbar names
+   * itself, so pass `label` rather than `aria-label`.
+   */
+  ref?: Ref<HTMLDivElement>;
   /**
    * Accessible label for the toolbar element.
-   * @default 'Text formatting'
+   * @default 'Text formatting', translated for the active locale
    */
   label?: string;
   /**
@@ -424,9 +519,14 @@ export interface RichTextEditorToolbarProps {
    */
   size?: 'sm' | 'md' | 'lg';
   /**
-   * Whether to show the insert/edit-link button. By default, pressing it opens
-   * an Astryx Dialog. The form can add, update, or remove a link without
-   * losing the editor selection.
+   * Whether to show the insert/edit-link button. By default, pressing it (or
+   * Cmd/Ctrl+K in the editor) opens an Astryx Popover anchored to the button:
+   * one URL field, applied with Enter, with Remove when the selection is in a
+   * link. The popover is not modal. Escape or Cancel closes it and returns
+   * focus and the selection to the editor; a URL that cannot be linked shows
+   * an error under the field, which keeps focus. With a collapsed selection,
+   * applying inserts the entered URL as link text at the caret; with a
+   * non-empty selection it links the selected text.
    *
    * Requires `LinkNode` to be registered (it is, by default) — no extra setup.
    * The entered URL is sanitized (see `sanitizeUrl`) so only
@@ -438,7 +538,7 @@ export interface RichTextEditorToolbarProps {
    * Called to obtain a URL when the link button is pressed on a non-link
    * selection. Return the URL string to link, or `null`/`''` to cancel.
    * Receives the currently selected text as a hint. When omitted, the built-in
-   * Astryx Dialog is used. This synchronous override is retained
+   * link popover is used. This synchronous override is retained
    * for consumers that already provide their own URL UI.
    */
   promptForUrl?: (selectedText: string) => string | null | undefined;
@@ -450,7 +550,7 @@ export interface RichTextEditorToolbarProps {
    * create same-tab links.
    * @default true
    */
-  linkOpensInNewTab?: boolean;
+  hasNewTabLinks?: boolean;
   /**
    * Extra items rendered at the end of the toolbar (after a divider). Use this
    * to compose product-specific controls (e.g. mentions, AI) alongside the
@@ -480,70 +580,60 @@ export interface RichTextEditorToolbarProps {
  * ```
  */
 export function RichTextEditorToolbar({
-  label = 'Text formatting',
-  headingLevels = ['h1', 'h2', 'h3'],
+  label: labelFromProps,
+  headingLevels = DEFAULT_HEADING_LEVELS,
   size = 'sm',
   hasLink = true,
   promptForUrl,
-  linkOpensInNewTab = true,
+  hasNewTabLinks = true,
   endContent,
+  xstyle,
+  ref,
+  ...rest
 }: RichTextEditorToolbarProps) {
   const [editor] = useLexicalComposerContext();
-  const [activeFormats, setActiveFormats] = useState<Set<string>>(new Set());
+  const icon = useToolbarIcon();
+  const t = useTranslator();
+  const label = labelFromProps ?? t('@astryx.richTextEditor.toolbar.label');
+  // Literal keys, so the catalog gate can verify every one.
+  const headingLabels = {
+    h1: t('@astryx.richTextEditor.toolbar.heading1'),
+    h2: t('@astryx.richTextEditor.toolbar.heading2'),
+    h3: t('@astryx.richTextEditor.toolbar.heading3'),
+  };
+  const formatLabels = inlineFormatLabels(t);
+  const [activeFormats, setActiveFormats] = useState<Set<InlineFormat>>(
+    () => new Set(),
+  );
   const [blockType, setBlockType] = useState<BlockType>('paragraph');
   const [isLink, setIsLink] = useState(false);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const [isEditable, setIsEditable] = useState(() => editor.isEditable());
-  const savedSelectionRef = useRef<RangeSelection | null>(null);
-  const lastLinkContextRef = useRef<LinkContext>({
-    selectedText: '',
-    url: '',
-    isLink: false,
+  const linkButtonRef = useRef<HTMLButtonElement>(null);
+  const linkAnchorRef = useRef<HTMLSpanElement>(null);
+  const link = useToolbarLink(editor, {
+    buttonRef: linkButtonRef,
+    hasNewTabLinks,
+    promptForUrl,
   });
-  const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false);
-  const [isEditingLink, setIsEditingLink] = useState(false);
-  const [linkUrl, setLinkUrl] = useState('');
-  const [linkError, setLinkError] = useState('');
+  const {toggle: toggleLink} = link;
 
   const $syncToolbar = useCallback(() => {
     const selection = $getSelection();
+    if (!$isRangeSelection(selection) && !$isNodeSelection(selection)) {
+      return;
+    }
+    setActiveFormats($inlineFormatsOf(selection));
     if (!$isRangeSelection(selection)) {
       return;
     }
-    const formats = new Set<string>();
-    for (const fmt of [
-      'bold',
-      'italic',
-      'underline',
-      'strikethrough',
-      'code',
-    ] as const) {
-      if (selection.hasFormat(fmt)) {
-        formats.add(fmt);
-      }
-    }
-    setActiveFormats(formats);
 
     // Link active state — a link is "active" when the caret/selection anchor
-    // sits inside a LinkNode (or its immediate parent is one). Mirrors the EPS
-    // eps-lexical toolbar (`$isLinkNode(parent) || $isLinkNode(node)`), which is
-    // the implementation astryx aims to be swappable with.
+    // sits inside a LinkNode (or its immediate parent is one):
+    // `$isLinkNode(parent) || $isLinkNode(node)`.
     const node = selection.anchor.getNode();
-    const parent = node.getParent();
-    const linkNode = $isLinkNode(node)
-      ? node
-      : $isLinkNode(parent)
-        ? parent
-        : null;
-    const selectionIsLink = linkNode != null;
-    setIsLink(selectionIsLink);
-    savedSelectionRef.current = selection.clone();
-    lastLinkContextRef.current = {
-      selectedText: selection.getTextContent(),
-      url: linkNode?.getURL() ?? '',
-      isLink: selectionIsLink,
-    };
+    setIsLink($isLinkNode(node) || $isLinkNode(node.getParent()));
     const anchorNode = selection.anchor.getNode();
     const element =
       anchorNode.getKey() === 'root'
@@ -563,139 +653,6 @@ export function RichTextEditorToolbar({
       setBlockType('paragraph');
     }
   }, []);
-
-  const readLinkContext = useCallback((): LinkContext => {
-    let context = lastLinkContextRef.current;
-    editor.getEditorState().read(() => {
-      const selection = $getSelection();
-      if (!$isRangeSelection(selection)) {
-        return;
-      }
-      const node = selection.anchor.getNode();
-      const parent = node.getParent();
-      const linkNode = $isLinkNode(node)
-        ? node
-        : $isLinkNode(parent)
-          ? parent
-          : null;
-      savedSelectionRef.current = selection.clone();
-      context = {
-        selectedText: selection.getTextContent(),
-        url: linkNode?.getURL() ?? '',
-        isLink: linkNode != null,
-      };
-      lastLinkContextRef.current = context;
-    });
-    return context;
-  }, [editor]);
-
-  const restoreLinkSelection = useCallback(() => {
-    const savedSelection = savedSelectionRef.current;
-    if (!savedSelection) {
-      return;
-    }
-    editor.update(() => {
-      $setSelection(savedSelection.clone());
-    });
-  }, [editor]);
-
-  const applyLinkValue = useCallback(
-    (entered: string): boolean => {
-      const trimmed = entered.trim();
-      const url = sanitizeUrl(trimmed);
-      if (url === 'about:blank') {
-        return false;
-      }
-
-      restoreLinkSelection();
-      const linkAttributes = linkOpensInNewTab
-        ? {target: '_blank', rel: 'noopener noreferrer'}
-        : {};
-      const handled = editor.dispatchCommand(TOGGLE_LINK_COMMAND, {
-        url,
-        ...linkAttributes,
-      });
-      if (!handled) {
-        editor.update(() => {
-          const selection = $getSelection();
-          if ($isRangeSelection(selection) && selection.isCollapsed()) {
-            const linkNode = $createLinkNode(url, linkAttributes);
-            linkNode.append($createTextNode(trimmed));
-            selection.insertNodes([linkNode]);
-          }
-        });
-      }
-      return true;
-    },
-    [editor, linkOpensInNewTab, restoreLinkSelection],
-  );
-
-  const toggleLink = useCallback(() => {
-    if (!editor.isEditable()) {
-      return;
-    }
-
-    const context = readLinkContext();
-    if (promptForUrl) {
-      // Preserve the existing synchronous extension point for consumers that
-      // already provide their own URL UI.
-      if (context.isLink) {
-        restoreLinkSelection();
-        editor.dispatchCommand(TOGGLE_LINK_COMMAND, null);
-        return;
-      }
-      const entered = promptForUrl(context.selectedText);
-      if (entered != null && entered.trim() !== '') {
-        applyLinkValue(entered);
-      }
-      return;
-    }
-
-    setLinkUrl(
-      context.url ||
-        (context.selectedText.startsWith('http')
-          ? context.selectedText
-          : 'https://'),
-    );
-    setIsEditingLink(context.isLink);
-    setLinkError('');
-    setIsLinkDialogOpen(true);
-  }, [
-    applyLinkValue,
-    editor,
-    promptForUrl,
-    readLinkContext,
-    restoreLinkSelection,
-  ]);
-
-  const handleLinkDialogOpenChange = useCallback((open: boolean) => {
-    setIsLinkDialogOpen(open);
-    setLinkError('');
-  }, []);
-
-  const closeLinkDialogToEditor = useCallback(() => {
-    setIsLinkDialogOpen(false);
-    setLinkError('');
-    requestAnimationFrame(() => editor.focus());
-  }, [editor]);
-
-  const handleLinkSubmit = useCallback(
-    (event: FormEvent<HTMLElement>) => {
-      event.preventDefault();
-      if (!applyLinkValue(linkUrl)) {
-        setLinkError('Enter a valid http, https, mailto, or tel URL.');
-        return;
-      }
-      closeLinkDialogToEditor();
-    },
-    [applyLinkValue, closeLinkDialogToEditor, linkUrl],
-  );
-
-  const removeLink = useCallback(() => {
-    restoreLinkSelection();
-    editor.dispatchCommand(TOGGLE_LINK_COMMAND, null);
-    closeLinkDialogToEditor();
-  }, [closeLinkDialogToEditor, editor, restoreLinkSelection]);
 
   useEffect(() => {
     return mergeRegister(
@@ -752,16 +709,6 @@ export function RichTextEditorToolbar({
     );
   }, [editor, $syncToolbar, hasLink, toggleLink]);
 
-  const toggleInlineFormat = (format: InlineFormat) => {
-    // FORMAT_TEXT_COMMAND payload is a TextFormatType; the values we pass are
-    // all valid members.
-    editor.dispatchCommand(
-      FORMAT_TEXT_COMMAND,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      format as any,
-    );
-  };
-
   const setBlock = (next: BlockType) => {
     // Selector choices are idempotent: choosing the active block format keeps
     // it active instead of toggling it back to paragraph.
@@ -796,172 +743,134 @@ export function RichTextEditorToolbar({
   const blockOptions: SelectorOptionType[] = [
     {
       value: 'paragraph',
-      label: 'Paragraph',
-      icon: resolveIcon('paragraph'),
+      label: t('@astryx.richTextEditor.toolbar.paragraph'),
+      icon: icon('paragraph'),
     },
     ...headingLevels.map(level => ({
       value: level,
-      label: HEADING_LABELS[level],
-      icon: resolveIcon(level),
+      label: headingLabels[level],
+      icon: icon(level),
     })),
     {
       value: 'bullet',
-      label: 'Bulleted list',
-      icon: resolveIcon('bullet'),
+      label: t('@astryx.richTextEditor.toolbar.bulletedList'),
+      icon: icon('bullet'),
     },
     {
       value: 'number',
-      label: 'Numbered list',
-      icon: resolveIcon('number'),
+      label: t('@astryx.richTextEditor.toolbar.numberedList'),
+      icon: icon('number'),
     },
-    {value: 'quote', label: 'Block quote', icon: resolveIcon('quote')},
+    {
+      value: 'quote',
+      label: t('@astryx.richTextEditor.toolbar.blockQuote'),
+      icon: icon('quote'),
+    },
   ];
 
   return (
     <>
       <Toolbar
+        {...rest}
+        ref={ref}
         label={label}
         size={size}
+        xstyle={[toolbarScrollStyles.compactToolbar, xstyle]}
         startContent={
           <HStack
             gap={1}
             role="group"
-            aria-label="Formatting actions"
+            aria-label={t('@astryx.richTextEditor.toolbar.actions')}
             xstyle={toolbarScrollStyles.actions}>
             <IconButton
-              label="Undo"
-              icon={resolveIcon('undo')}
+              label={t('@astryx.richTextEditor.toolbar.undo')}
+              icon={<DirectionalGlyph>{icon('undo')}</DirectionalGlyph>}
               variant="ghost"
-              tooltip="Undo"
+              tooltip={t('@astryx.richTextEditor.toolbar.undo')}
               isDisabled={!isEditable || !canUndo}
               onClick={() => editor.dispatchCommand(UNDO_COMMAND, undefined)}
             />
             <IconButton
-              label="Redo"
-              icon={resolveIcon('redo')}
+              label={t('@astryx.richTextEditor.toolbar.redo')}
+              icon={<DirectionalGlyph>{icon('redo')}</DirectionalGlyph>}
               variant="ghost"
-              tooltip="Redo"
+              tooltip={t('@astryx.richTextEditor.toolbar.redo')}
               isDisabled={!isEditable || !canRedo}
               onClick={() => editor.dispatchCommand(REDO_COMMAND, undefined)}
             />
             <Divider
               orientation="vertical"
-              aria-label="History and block formats"
+              aria-label={t('@astryx.richTextEditor.toolbar.historyDivider')}
               xstyle={toolbarDividerStyles.vertical}
             />
-            <Selector
-              label="Block format"
-              isLabelHidden
-              variant="ghost"
-              size={size}
-              value={blockType}
-              options={blockOptions}
-              startIcon={resolveIcon(blockType)}
-              isDisabled={!isEditable}
-              onChange={value => setBlock(value as BlockType)}
-            />
+            <div {...stylex.props(toolbarScrollStyles.fixedSlot)}>
+              <Selector
+                label={t('@astryx.richTextEditor.toolbar.blockFormat')}
+                isLabelHidden
+                variant="ghost"
+                size={size}
+                value={blockType}
+                options={blockOptions}
+                startIcon={icon(blockType)}
+                isDisabled={!isEditable}
+                onChange={value => setBlock(value as BlockType)}
+              />
+            </div>
             <Divider
               orientation="vertical"
-              aria-label="Block and inline formats"
+              aria-label={t('@astryx.richTextEditor.toolbar.formatDivider')}
               xstyle={toolbarDividerStyles.vertical}
             />
             {INLINE_FORMAT_ACTIONS.map(action => (
               <ToggleButton
                 key={action.format}
-                label={action.label}
-                icon={resolveIcon(action.icon)}
+                label={formatLabels[action.format]}
+                icon={icon(action.icon)}
                 size={size}
                 isIconOnly
                 isPressed={activeFormats.has(action.format)}
                 isDisabled={!isEditable}
-                onPressedChange={() => toggleInlineFormat(action.format)}
+                onPressedChange={() => formatSelection(editor, action.format)}
               />
             ))}
             {hasLink && (
-              <ToggleButton
+              // The popover anchors to this wrapper, which a press never
+              // scales, and finds the button inside it for its handlers.
+              <span
                 key="link"
-                label="Link"
-                icon={resolveIcon('link')}
-                size={size}
-                isIconOnly
-                isPressed={isLink || isLinkDialogOpen}
-                isDisabled={!isEditable}
-                aria-haspopup="dialog"
-                aria-expanded={isLinkDialogOpen}
-                onMouseDown={event => event.preventDefault()}
-                onPressedChange={toggleLink}
-              />
+                ref={linkAnchorRef}
+                {...stylex.props(linkAnchorStyles.wrapper)}>
+                <ToggleButton
+                  ref={linkButtonRef}
+                  label={t('@astryx.richTextEditor.toolbar.link')}
+                  icon={icon('link')}
+                  size={size}
+                  isIconOnly
+                  isPressed={isLink || link.isOpen}
+                  isDisabled={!isEditable}
+                  onMouseDown={event => event.preventDefault()}
+                  // The link popover owns a press on the button, and with it
+                  // the button's popup state; `promptForUrl` replaces both.
+                  onPressedChange={promptForUrl ? toggleLink : undefined}
+                />
+              </span>
             )}
-            {endContent != null && (
+            {isRenderable(endContent) && (
               <>
-                <Divider orientation="vertical" />
+                <Divider
+                  orientation="vertical"
+                  xstyle={toolbarDividerStyles.vertical}
+                />
                 {endContent}
               </>
             )}
           </HStack>
         }
       />
-      {hasLink && (
-        <Dialog
-          isOpen={isLinkDialogOpen}
-          onOpenChange={handleLinkDialogOpenChange}
-          purpose="form"
-          width={400}>
-          <Stack as="form" onSubmit={handleLinkSubmit}>
-            <Layout
-              height="auto"
-              header={
-                <DialogHeader
-                  title={isEditingLink ? 'Edit link' : 'Insert link'}
-                  onOpenChange={handleLinkDialogOpenChange}
-                />
-              }
-              content={
-                <LayoutContent>
-                  <TextInput
-                    label="URL"
-                    value={linkUrl}
-                    width="100%"
-                    hasAutoFocus
-                    status={
-                      linkError
-                        ? {type: 'error', message: linkError}
-                        : undefined
-                    }
-                    statusVariant="detached"
-                    onChange={value => {
-                      setLinkUrl(value);
-                      setLinkError('');
-                    }}
-                  />
-                </LayoutContent>
-              }
-              footer={
-                <LayoutFooter>
-                  <HStack gap={2} hAlign="end">
-                    {isEditingLink && (
-                      <Button
-                        label="Remove link"
-                        variant="destructive"
-                        onClick={removeLink}
-                      />
-                    )}
-                    <Button
-                      label="Cancel"
-                      variant="secondary"
-                      onClick={() => handleLinkDialogOpenChange(false)}
-                    />
-                    <Button
-                      label={isEditingLink ? 'Update link' : 'Add link'}
-                      variant="primary"
-                      type="submit"
-                    />
-                  </HStack>
-                </LayoutFooter>
-              }
-            />
-          </Stack>
-        </Dialog>
+      {/* A sibling of the toolbar, not inside it: the toolbar is one roving
+          tab stop, which would leave the form's controls out of Tab. */}
+      {hasLink && promptForUrl == null && (
+        <ToolbarLinkPopover link={link} anchorRef={linkAnchorRef} size={size} />
       )}
     </>
   );

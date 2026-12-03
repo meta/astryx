@@ -4,9 +4,12 @@
  * @file Template doc types.
  */
 
-import type {RegistryDocIdentity} from '../base/type';
+import type {
+  AuthoredDocGraphFields,
+  RegistryDocIdentity,
+} from '../base/type.js';
 
-export interface BaseTemplateDoc {
+export interface BaseTemplateDoc extends AuthoredDocGraphFields {
   /** Identifier name for the template. For block templates this matches
    *  the React component import name (e.g. `"ChatMessageMetadata"`); for
    *  page templates it's a human-readable label that doubles as the
@@ -23,11 +26,52 @@ export interface BaseTemplateDoc {
   /** One-sentence description of what the template provides. */
   description?: string;
 
+  /** Search keywords for CLI discovery: the ideas, domains, and other names a
+   *  builder might use for what this template serves (e.g. `['monitoring',
+   *  'uptime', 'on-call']` for a service-health dashboard). Lowercase.
+   *  One keyword names one concept: write a list of words as separate
+   *  keywords (`['kpi', 'tiles']`, not `'kpi tiles'`). Write several words as
+   *  one keyword only for a term the words do not mean apart, such as
+   *  `'table of contents'` or `'reading pane'`: when `astryx build` chooses
+   *  the start and its alternatives, such a keyword counts only when the
+   *  request names the whole phrase, in order, never through its words
+   *  alone. Inside a phrase, build skips search's
+   *  stopwords and one-letter words, so `'sign in'` matches as `'sign'` and
+   *  `'on-call'` as `'call'`.
+   *  `astryx search` matches them as it matches the description, and
+   *  `astryx build` ranks page templates on them, so the `description` can
+   *  stay a description of the layout. Integration templates need
+   *  `@astryxdesign/cli` 0.6.6 or later: earlier CLIs reject the field and
+   *  drop that template, and CLIs before 0.6.4 also hide the package's doc
+   *  topics. */
+  keywords?: string[];
+
   /** Optional stable slug override and prior aliases for registry output. */
   registry?: RegistryDocIdentity;
+
+  /** Integration templates only: the exact id of the Core template this one
+   *  replaces for unqualified lookup (find it with
+   *  `astryx --json template --list --package @astryxdesign/core`). The Core
+   *  original stays selectable with `--package @astryxdesign/core`. Needs
+   *  `@astryxdesign/cli` 0.6.4 or later: earlier CLIs reject the field,
+   *  drop that template, and hide the package's doc topics. */
+  replaces?: string;
   /** Whether this template is ready for use. Templates with
-   *  isReady: false show as "(WIP)" in the gallery and CLI. */
+   *  isReady: false show as "(not ready)" in the CLI; the gallery hides them. */
   isReady?: boolean;
+
+  /** The icon definition each icon the source imports draws
+   *  (`{TrashIcon: 'delete'}`), keyed by the name a named import reads
+   *  (`{Trash as TrashIcon}` is `Trash`) or a default import's local name
+   *  (`import DeleteIcon from …` is `DeleteIcon`). When the project has an
+   *  icon set, each declared icon is replaced by the icon for that
+   *  definition (`astryx docs cli/experimental/icon-definitions`) from the
+   *  first set in the project's list that maps it, or by a placeholder the
+   *  copied file declares when no set does, and every key is reported as mapped, a
+   *  placeholder, or kept. A name imported from two modules
+   *  (`TrashIcon` from an outline and a solid module) needs one key.
+   *  @experimental May change or be removed in a patch release. */
+  icons?: Record<string, string>;
 
   /** Whether this template is a scaffolding tool only (e.g. blank page).
    *  Scaffold templates are available via the CLI but hidden from
@@ -111,6 +155,7 @@ export type TemplateCategory =
   | 'Table - Filtering'
   | 'Table - Tree/Hierarchical List'
   | 'Table - Frozen Column'
+  | 'Table - Comparison'
   | 'Table - Chart'
   | 'Table - Heatmap'
   // Form
@@ -138,6 +183,7 @@ export type TemplateCategory =
   | 'Login - SSO'
   | 'Login - Split'
   // Tools
+  | 'Tools - Canvas Editor'
   | 'Tools - File Explorer'
   | 'Tools - Page Editor'
   | 'Tools - IDE'
@@ -151,6 +197,7 @@ export type TemplateCategory =
   | 'Content - Order Detail'
   | 'Content - Product Detail'
   | 'Content - Work Item Detail'
+  | 'Content - Course Detail'
   | 'Content - Product List'
   | 'Content - Documentation Catalog'
   | 'Content - Documentation Design'
@@ -177,3 +224,25 @@ export type TemplateCategory =
   | 'Shell - Blank';
 
 export type TemplateDoc = PageTemplateDoc | BlockTemplateDoc;
+
+/** A page template an integration package ships, with its own `category`. */
+export interface IntegrationPageTemplateDoc extends Omit<
+  PageTemplateDoc,
+  'category'
+> {
+  category?: string;
+}
+
+/** A block template an integration package ships, with its own `category`. */
+export interface IntegrationBlockTemplateDoc extends Omit<
+  BlockTemplateDoc,
+  'category'
+> {
+  category?: string;
+}
+
+/** The doc-type for an integration package's template metadata: TemplateDoc,
+ *  with `category` the package's own string (bare `astryx template` groups
+ *  the package's templates by it) instead of a TemplateCategory value. */
+export type IntegrationTemplateDoc =
+  IntegrationPageTemplateDoc | IntegrationBlockTemplateDoc;

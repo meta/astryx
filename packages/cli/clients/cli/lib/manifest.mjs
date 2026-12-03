@@ -7,18 +7,20 @@
  * lets an AI agent drive the entire CLI WITHOUT scraping `--help` text. It is
  * to the CLI what an OpenAPI spec is to an HTTP API.
  *
- * Most of the manifest is DERIVED from Commander metadata (program.commands,
- * cmd.options, cmd.registeredArguments, cmd.description()) so it cannot drift
- * out of sync with the real command definitions. The two pieces Commander does
- * not know about — whether a command supports `--json`, and which response
- * `type` discriminators it can emit — are layered on from:
+ * Its per-command facts come from the command's own definitions: names,
+ * arguments and options from Commander metadata (program.commands, cmd.options,
+ * cmd.registeredArguments, cmd.description()); examples, exit codes, and what
+ * it does outside a project from its CommandDoc;
+ * response `type` discriminators from the returns of the FunctionDoc it wraps
+ * (both attached by `defineCommand`); `--json` support from the JSON_SUPPORTED
+ * allowlist in index.mjs. The hand-kept lists are CLI_LAYER_RESPONSE_TYPES,
+ * for envelopes no API function returns, and ROOT_RESPONSE_TYPES, for the two
+ * (help and version) that no single command owns.
  *
- *   - JSON_SUPPORTED  (the allowlist in index.mjs), and
- *   - RESPONSE_TYPES  (the declarative map below).
- *
- * A drift-guard test (manifest.test.mjs) asserts every registered command
- * appears in the manifest and every JSON-supported command has a response-type
- * entry, so adding a command without describing it fails CI.
+ * Drift-guard tests (manifest.test.mjs) assert every registered command appears
+ * in the manifest, every JSON-supported command has response types, and the
+ * examples and response types equal the docs, so adding a command without
+ * describing it fails CI.
  *
  * DESIGN DECISION — manifest stays CLI-special; there is intentionally NO
  * `api/manifest`. It describes the CLI's own Commander tree, so it takes the live
@@ -34,132 +36,66 @@
  * @position consumed by the bare `astryx --json` action and the `manifest` command
  */
 
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {API_VERSION} from '../../../foundation/response/json.mjs';
+import {commandDocsOf} from './define-command.mjs';
+import {doc as manifestDoc} from '../commands/manifest.doc.mjs';
+import {compareText} from '../../../foundation/text/compare-text.mjs';
+import {commandAvailable, helpBase} from './base-gate.mjs';
+import {
+  isAvailable,
+  longFlag,
+} from '../../../foundation/bases/requirements.mjs';
+import {coreBase} from '../../../foundation/bases/core.mjs';
+import {answeredBy} from '../../../foundation/release/run-context.mjs';
+import {commandPath} from './command-path.mjs';
 
 /**
- * Response `type` discriminators each fully-qualified command can emit in
- * `--json` mode. Keyed by the same name Commander reports (parent + leaf,
- * space-joined), e.g. `theme build`. Commander has no knowledge of these —
- * they come from each command's `jsonOut(...)` call sites — so we keep them
- * here, close to the JSON_SUPPORTED allowlist, and guard them with a test.
- *
+ * What a run may do beyond the command it was asked for (spec AST-081;
+ * `spec:AST-017` FR14), and where it is explained.
+ */
+export const GLOBAL_MODE = Object.freeze({
+  docs: 'astryx docs global',
+  summary:
+    "In a folder that belongs to a project, the project's own CLI answers: this copy hands the run to it. In a project with no CLI of its own, and outside any project, this copy answers. A copy installed for the computer checks the registry for a newer release once a day in the background, and keeps one agent skill file in the home folder.",
+});
+
+/**
+ * Envelopes the CLI layer builds itself, so the wrapped FunctionDoc cannot
+ * declare them: `manifest` wraps no API function, `theme build` batches several
+ * `themeBuild()` receipts, and `theme add` with no slug (or `--list`) answers
+ * with `themeListAvailable()`'s `theme.list` instead of calling `themeAdd()`,
+ * and an `experimental icon` subcommand typed alone may answer the search's
+ * `icon.search` instead of calling its own function.
+ * manifest.test.mjs fails once the wrapped FunctionDoc declares one of these, so
+ * the list only shrinks.
  * @type {Record<string, string[]>}
  */
-export const RESPONSE_TYPES = {
-  init: ['init.run', 'init.remove'],
-  component: [
-    'component.list',
-    'component.detail',
-    'component.detail.props',
-    'component.detail.source',
-    'component.detail.showcase',
-    'component.detail.blocks',
-  ],
-  docs: ['docs.list', 'docs.detail', 'docs.detail.section'],
-  blog: ['blog.list', 'blog.detail'],
-  discover: [
-    'discover.list',
-    'discover.detail',
-    'discover.detail.doc',
-    'discover.search',
-  ],
-  search: ['search'],
-  build: ['build.help', 'build.kit'],
-  swizzle: ['swizzle.list', 'swizzle.copy'],
-  template: [
-    'template.list',
-    'template.show',
-    'template.skeleton',
-    'template.copy',
-    'template.cdn',
-  ],
-  hook: ['hook.list', 'hook.detail', 'hook.detail.params'],
-  'theme build': ['theme.build', 'theme.build.check', 'theme.build.batch'],
-  'theme list': ['theme.list'],
-  'theme add': ['theme.list', 'theme.add'],
-  'theme template': ['theme.template'],
-  'theme targets': ['theme.targets'],
-  'theme palette generate': ['theme.palette.generate'],
-  upgrade: ['upgrade.list', 'upgrade.status', 'upgrade.run'],
+const CLI_LAYER_RESPONSE_TYPES = {
   manifest: ['manifest'],
-  doctor: ['doctor'],
-  'doctor integration validate': ['integration.validate'],
-  'doctor integration templates': ['integration.template-conflicts'],
-  'doctor integration components': ['integration.component-conflicts'],
-  'doctor integration docs': ['integration.doc-conflicts'],
-  'layout expand': ['layout.expand'],
-  'layout check': ['layout.check'],
-  'layout grammar': ['layout.grammar'],
+  'theme build': ['theme.build.batch'],
+  'theme add': ['theme.list'],
+  // The experimental theme groups answer a bare --json with their help.
+  'experimental theme': ['help'],
+  'experimental theme editor': ['help'],
+  'experimental theme preview': ['help'],
+  // An icon subcommand typed alone answers the icon search for its name.
+  'experimental icon add': ['icon.search'],
+  'experimental icon map': ['icon.search'],
+  'experimental icon use': ['icon.search'],
+  'experimental icon new-set': ['icon.search'],
+  'experimental icon new-definition': ['icon.search'],
 };
 
 /**
- * Example invocations per fully-qualified command. Optional, agent-facing.
- * @type {Record<string, string[]>}
+ * Response types no single command owns: `help` (a bare `astryx --json`, and
+ * `--help --json` on any command) and `version` (`astryx --version --json`).
+ * The response-types enum lists them beside the per-command response types.
+ * @type {readonly string[]}
  */
-const EXAMPLES = {
-  component: [
-    'astryx component',
-    'astryx component XDSButton',
-    'astryx component XDSButton --props --json',
-  ],
-  docs: ['astryx docs', 'astryx docs spacing --json'],
-  discover: ['astryx discover --json'],
-  search: [
-    'astryx search modal --json',
-    'astryx search button --type component --json',
-  ],
-  build: ['astryx build', 'astryx build "analytics dashboard" --json'],
-  swizzle: ['astryx swizzle XDSButton'],
-  template: [
-    'astryx template --json',
-    'astryx template dashboard ./src/app',
-    'astryx template --cdn',
-  ],
-  hook: ['astryx hook', 'astryx hook useFocusTrap --json'],
-  'theme build': [
-    'astryx theme build ./src/themes/ocean.ts --out ./dist/ocean.css',
-    'astryx theme build ./src/themes/ocean.ts --check',
-  ],
-  'theme list': ['astryx theme list --json'],
-  'theme add': [
-    'astryx theme add matcha',
-    'astryx theme add matcha ./src/themes/matcha',
-  ],
-  'theme template': ['astryx theme template', 'astryx theme template --json'],
-  'theme targets': [
-    'astryx theme targets Switch',
-    'astryx --json theme targets',
-  ],
-  'theme palette generate': [
-    'astryx theme palette generate palette.config.json',
-    'astryx theme palette generate palette.config.json --out ocean.palette.json',
-  ],
-  upgrade: ['astryx upgrade --json'],
-  manifest: ['astryx manifest --json', 'astryx --json'],
-  doctor: ['astryx doctor', 'astryx doctor --json'],
-  'doctor integration validate': [
-    'astryx doctor integration validate',
-    'astryx doctor integration validate @acme/widgets --json',
-  ],
-  'doctor integration templates': [
-    'astryx doctor integration templates',
-    'astryx doctor integration templates @acme/widgets --json',
-  ],
-  'doctor integration components': [
-    'astryx doctor integration components',
-    'astryx doctor integration components @acme/widgets --json',
-  ],
-  'doctor integration docs': [
-    'astryx doctor integration docs',
-    'astryx doctor integration docs @acme/widgets --json',
-  ],
-  init: ['astryx init', 'astryx init --all --json'],
-  'layout expand': [
-    `astryx layout expand 'V[g6] > C{card-callout}*4' ./src/Page.tsx`,
-  ],
-  'layout check': [`astryx layout check 'A[cp6] > L > LC > S[p6]' --json`],
-  'layout grammar': ['astryx layout grammar'],
-};
+export const ROOT_RESPONSE_TYPES = Object.freeze(['help', 'version']);
 
 /**
  * Map a Commander Option to a flag descriptor. Derives type from whether the
@@ -203,21 +139,15 @@ function describeArgument(arg) {
 }
 
 /**
- * Compute the fully-qualified command name relative to the root program,
- * e.g. `theme build`. The root program itself maps to ''.
+ * The docs a command was built from. `manifest` is registered by hand in
+ * index.mjs, so its CommandDoc is read here.
  * @param {import('commander').Command} cmd
- * @param {import('commander').Command} root
- * @returns {string}
+ * @param {string} name
  */
-function fullName(cmd, root) {
-  const parts = [];
-  /** @type {import('commander').Command | null} */
-  let c = cmd;
-  while (c && c !== root) {
-    parts.unshift(c.name());
-    c = c.parent;
-  }
-  return parts.join(' ');
+function docsOf(cmd, name) {
+  return (
+    commandDocsOf(cmd) ?? (name === 'manifest' ? {doc: manifestDoc} : undefined)
+  );
 }
 
 /**
@@ -226,18 +156,21 @@ function fullName(cmd, root) {
  * @param {import('commander').Command} cmd
  * @param {import('commander').Command} root
  * @param {Set<string>} jsonSupported  fully-qualified names that support --json
+ * @param {import('../../../foundation/bases/resolve.mjs').ActiveBase | null} [base]  the run's base
  * @returns {import('./manifest').ManifestCommand | null}  null for hidden/internal commands
  */
-function describeCommand(cmd, root, jsonSupported) {
-  const name = fullName(cmd, root);
+function describeCommand(cmd, root, jsonSupported, base = null) {
+  const name = commandPath(cmd);
   // Skip the auto-generated help command and any hidden/internal commands
   // (e.g. the postinstall shim) — agents never invoke these directly.
   // `_hidden` is a Commander internal not present on its public types.
   if (!name || /** @type {any} */ (cmd)._hidden || name === 'help') return null;
 
+  const docs = docsOf(cmd, name);
+
   const subcommands = /** @type {object[]} */ (
     (cmd.commands || [])
-      .map(sub => describeCommand(sub, root, jsonSupported))
+      .map(sub => describeCommand(sub, root, jsonSupported, base))
       .filter(Boolean)
   );
 
@@ -258,14 +191,46 @@ function describeCommand(cmd, root, jsonSupported) {
     json: jsonSupported.has(name),
   };
 
+  // The steps the command, its options, and its argument values cannot run
+  // without, and whether the run's base serves the command.
+  if (docs?.doc.requires?.length) entry.requires = [...docs.doc.requires];
+  for (const option of entry.options) {
+    const declared = (docs?.doc.options ?? []).find(
+      o => longFlag(o.flag) === longFlag(option.flag),
+    );
+    if (declared?.requires?.length) option.requires = [...declared.requires];
+    option.available = isAvailable(base ?? coreBase(), option.requires);
+  }
+  for (const argument of entry.arguments) {
+    const declared = (docs?.doc.args ?? []).find(a => a.name === argument.name);
+    if (declared?.requires) argument.requires = {...declared.requires};
+  }
+  entry.available = commandAvailable(cmd, base);
+
   const aliases = cmd.aliases ? cmd.aliases() : [];
   if (aliases && aliases.length > 0) entry.aliases = [...aliases];
 
-  // Response types this command can emit in --json mode (only meaningful for
-  // JSON-supported leaves). Subcommand groups (e.g. bare `theme`) have none.
-  if (RESPONSE_TYPES[name]) entry.responseTypes = [...RESPONSE_TYPES[name]];
+  // Response types this command can emit in --json mode: the returns of the
+  // FunctionDoc it wraps, then any envelope the CLI layer builds. Subcommand
+  // groups (e.g. bare `theme`) have none.
+  const responseTypes = [
+    ...(docs?.fn?.returns ?? []).map(r => r.type),
+    ...(CLI_LAYER_RESPONSE_TYPES[name] ?? []),
+  ];
+  if (responseTypes.length > 0) entry.responseTypes = responseTypes;
 
-  if (EXAMPLES[name]) entry.examples = [...EXAMPLES[name]];
+  const examples = (docs?.doc.examples ?? []).map(e => e.cli);
+  if (examples.length > 0) entry.examples = examples;
+
+  const exitCodes = (docs?.doc.exitCodes ?? []).map(({code, when}) => ({
+    code,
+    when,
+  }));
+  if (exitCodes.length > 0) entry.exitCodes = exitCodes;
+
+  // What the command does outside a project (spec AST-081 FR4). Every command
+  // declares it in its CommandDoc; a group that only holds subcommands does not.
+  if (docs?.doc.outsideProject) entry.outsideProject = docs.doc.outsideProject;
 
   // Sort subcommands by name for a stable, agent-facing contract — the same
   // guarantee the top-level command list makes. Otherwise Commander
@@ -273,7 +238,7 @@ function describeCommand(cmd, root, jsonSupported) {
   // `.command()` calls silently changes the output.
   if (subcommands.length > 0) {
     entry.subcommands = subcommands.sort((a, b) =>
-      /** @type {any} */ (a).name.localeCompare(/** @type {any} */ (b).name),
+      compareText(/** @type {any} */ (a).name, /** @type {any} */ (b).name),
     );
   }
 
@@ -303,6 +268,90 @@ function describeGlobalOptions(program) {
 }
 
 /**
+ * Every command in a described tree, depth first.
+ * @param {any[]} commands
+ * @returns {any[]}
+ */
+function flattenCommands(commands) {
+  return commands.flatMap(c => [c, ...flattenCommands(c.subcommands || [])]);
+}
+
+/**
+ * Where the published package keeps its manifest: the `data` of `astryx
+ * manifest --json` as the fully loaded CLI builds it. `prepack` writes it
+ * (scripts/generate-manifest.mjs), so the published `manifest` needs no other
+ * command loaded. A checkout has none and builds it.
+ */
+export const MANIFEST_FILE = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  'manifest.generated.json',
+);
+
+/** @type {import('./manifest').CLIManifest | null | undefined} */
+let storedManifestData;
+
+/**
+ * The stored manifest, or null when there is none or it cannot be read.
+ * @returns {import('./manifest').CLIManifest | null}
+ */
+export function storedManifest() {
+  if (storedManifestData === undefined) {
+    try {
+      storedManifestData = JSON.parse(fs.readFileSync(MANIFEST_FILE, 'utf-8'));
+    } catch {
+      storedManifestData = null;
+    }
+  }
+  return storedManifestData ?? null;
+}
+
+/**
+ * A stored manifest as a run on `base` reads it: each command's and option's
+ * `available` and the manifest's `base` follow that base, Core included.
+ * @param {import('./manifest').CLIManifest} manifest
+ * @param {import('../../../foundation/bases/resolve.mjs').ActiveBase | null} base
+ * @returns {import('./manifest').CLIManifest}
+ */
+export function rebaseManifest(manifest, base) {
+  const shown = base ?? coreBase();
+  /** @param {import('./manifest').ManifestCommand[]} cmds @returns {import('./manifest').ManifestCommand[]} */
+  const rebase = cmds =>
+    cmds.map(cmd => {
+      const subcommands = cmd.subcommands ? rebase(cmd.subcommands) : undefined;
+      const available = isAvailable(
+        shown,
+        cmd.requires,
+        subcommands?.map(sub => Boolean(sub.available)),
+      );
+      const options = (cmd.options ?? []).map(option => ({
+        ...option,
+        available: isAvailable(shown, option.requires),
+      }));
+      return {...cmd, options, ...(subcommands ? {subcommands} : {}), available};
+    });
+  return {
+    ...manifest,
+    commands: rebase(manifest.commands),
+    base: manifestBase(shown),
+  };
+}
+
+/**
+ * The manifest's `base`: the run's base and the steps it serves. On Core the
+ * version is the Core the run pairs with, as `meta.answeredBy` names it.
+ * @param {import('../../../foundation/bases/resolve.mjs').ActiveBase} base
+ * @returns {import('./manifest').CLIManifest['base']}
+ */
+function manifestBase(base) {
+  return {
+    name: base.name,
+    version: base.core ? answeredBy().core : base.version,
+    steps: [...base.steps],
+  };
+}
+
+/**
  * Build the full capability manifest from a configured Commander program.
  *
  * @param {import('commander').Command} program  the root program
@@ -314,12 +363,14 @@ function describeGlobalOptions(program) {
 export function buildManifest(program, opts = {}) {
   const jsonSupported = opts.jsonSupported || new Set();
   const version = opts.version || /** @type {any} */ (program)._version || '';
+  const base = helpBase();
+  const shown = base ?? coreBase();
 
   const commands = /** @type {any[]} */ (
     (program.commands || [])
-      .map(cmd => describeCommand(cmd, program, jsonSupported))
+      .map(cmd => describeCommand(cmd, program, jsonSupported, base))
       .filter(Boolean)
-  ).sort((a, b) => a.name.localeCompare(b.name));
+  ).sort((a, b) => compareText(a.name, b.name));
 
   return {
     name: 'astryx',
@@ -329,10 +380,15 @@ export function buildManifest(program, opts = {}) {
     globalOptions: describeGlobalOptions(program),
     commands,
     jsonSupported: [...jsonSupported].sort(),
+    globalMode: GLOBAL_MODE,
+    // The run's base and the steps it serves.
+    base: manifestBase(shown),
     // Flat index of every response `type` discriminator the CLI can emit,
     // keyed by command — lets an agent know what to expect back per call.
     responseTypes: Object.fromEntries(
-      Object.entries(RESPONSE_TYPES).map(([k, v]) => [k, [...v]]),
+      flattenCommands(commands)
+        .filter(c => c.responseTypes)
+        .map(c => [c.name, [...c.responseTypes]]),
     ),
   };
 }
