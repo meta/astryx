@@ -189,6 +189,32 @@ export const AsLink: Story = {
   ),
 };
 
+/**
+ * Link tokens whose destination the shared link rule rejects, between two
+ * buttons. Disabling them must leave the tab order as it was; the Chromium
+ * suite tabs through this row.
+ */
+export const RejectedDestination: Story = {
+  args: {isDisabled: false},
+  render: ({isDisabled}) => {
+    // Spread so the JSX stays lint-clean: the story is about this URL.
+    const rejected = {href: 'javascript:void(0)'};
+    return (
+      <div style={{display: 'flex', gap: '8px', alignItems: 'center'}}>
+        <button type="button">Before</button>
+        <Token label="Script link" {...rejected} isDisabled={isDisabled} />
+        <Token
+          label="Removable script link"
+          {...rejected}
+          isDisabled={isDisabled}
+          onRemove={() => {}}
+        />
+        <button type="button">After</button>
+      </div>
+    );
+  },
+};
+
 export const WithEndContent: Story = {
   render: () => (
     <div style={{display: 'flex', gap: '8px', alignItems: 'center'}}>
