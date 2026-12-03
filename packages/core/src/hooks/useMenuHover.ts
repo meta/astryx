@@ -33,6 +33,7 @@ import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 import {useListFocus} from './useListFocus';
 import {useMediaQuery} from './useMediaQuery';
 import {focusForLastInput} from '../utils/focusReturn';
+import {isElement, isNode} from '../utils/nodeType';
 
 const DEFAULT_CLICK_GUARD_MS = 500;
 
@@ -403,7 +404,7 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
 
   const handleMouseEnter = useCallback(
     (event?: React.MouseEvent) => {
-      if (event?.currentTarget instanceof Element) {
+      if (isElement(event?.currentTarget)) {
         hoverRootRef.current = event.currentTarget;
       }
       if (!hasHover) {
@@ -515,7 +516,7 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
       if (
         !prevIsOpenRef.current &&
         hoverRoot != null &&
-        landsOn instanceof Node &&
+        isNode(landsOn) &&
         hoverRoot.contains(landsOn)
       ) {
         return;
