@@ -128,12 +128,18 @@ function FallbackExample({
   return (
     <div>
       {placement === 'resolve' || placement === 'both' ? (
-        <button ref={ref}>Resolve</button>
+        <button type="button" ref={ref}>
+          Resolve
+        </button>
       ) : null}
       {placement === 'reopen' || placement === 'both' ? (
-        <button ref={ref}>Reopen</button>
+        <button type="button" ref={ref}>
+          Reopen
+        </button>
       ) : null}
-      <button id="fallback-menu">Menu</button>
+      <button type="button" id="fallback-menu">
+        Menu
+      </button>
     </div>
   );
 }
