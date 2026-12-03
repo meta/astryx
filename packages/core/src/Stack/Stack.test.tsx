@@ -481,7 +481,12 @@ describe('Stack', () => {
 });
 
 const contractStyles = stylex.create({
-  caller: {columnGap: '13px', marginInlineStart: '5px'},
+  caller: {
+    columnGap: '13px',
+    marginInlineStart: '5px',
+    paddingInlineStart: '9px',
+    overflow: 'hidden',
+  },
 });
 
 const box = () => screen.getByTestId('stack');
@@ -666,6 +671,7 @@ describe('Stack padding precedence', () => {
       '--container-padding-block-end',
     ]) {
       expect(declaredValue(box(), name)).toBeNull();
+      expect(box().style.getPropertyValue(name)).toBe('');
     }
   });
 });
@@ -697,6 +703,8 @@ describe('Stack sizing, ref and styling inputs', () => {
     render(
       <Stack
         gap={2}
+        padding={2}
+        isScrollable
         xstyle={contractStyles.caller}
         className="app-stack"
         data-testid="stack"
@@ -704,6 +712,11 @@ describe('Stack sizing, ref and styling inputs', () => {
     );
     expect(declaredValue(box(), 'column-gap')).toBe('13px');
     expect(declaredValue(box(), 'row-gap')).toBe(spacingVars['--spacing-2']);
+    expect(declaredValue(box(), 'padding-inline-start')).toBe('9px');
+    expect(declaredValue(box(), 'padding-inline-end')).toBe(
+      spacingVars['--spacing-2'],
+    );
+    expect(declaredValue(box(), 'overflow')).toBe('hidden');
     expect(declaredValue(box(), 'margin-inline-start')).toBe('5px');
     expect(box()).toHaveClass('app-stack', 'astryx-stack');
   });
