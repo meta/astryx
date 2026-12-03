@@ -26,6 +26,7 @@ import {
   use,
   type ReactNode,
   type RefObject,
+  type SVGProps,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
@@ -85,6 +86,24 @@ import {transferListVars} from './tokens.stylex';
 import {TransferListBusyContext} from './transferListBusy';
 
 registerEnglishFallback(english);
+
+// The registry has no shared add icon, so Add draws this plus glyph through
+// `Icon`, which still gives it the icon pipeline's size and colour.
+function PlusIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}>
+      <path d="M5 12h14" />
+      <path d="M12 5v14" />
+    </svg>
+  );
+}
 
 // The phone layout: one column, and the page, not each panel, scrolls.
 const NARROW = '@container (max-width: 40rem)';
@@ -539,21 +558,24 @@ export function TransferList<T extends string = string>({
       ),
     [normalizedQuery, options, selectedValues],
   );
-  // Each option keeps its index among the shown options, for the focus move
-  // after a transfer.
-  const groupedAvailable = useMemo(
-    () =>
-      groupItems(
-        availableOptions.map((option, index) => ({
-          id: option.value,
-          label: option.label,
-          auxiliaryData: {group: option.group || undefined},
-          option,
-          index,
-        })),
-      ),
-    [availableOptions],
-  );
+  // Ungrouped options come first, as in Selector and MultiSelector. Each row
+  // keeps its index in rendered order, which the focus move after a transfer
+  // counts in.
+  const groupedAvailable = useMemo(() => {
+    let index = 0;
+    return groupItems(
+      availableOptions.map(option => ({
+        id: option.value,
+        label: option.label,
+        auxiliaryData: {group: option.group || undefined},
+        option,
+      })),
+      {ungroupedFirst: true},
+    ).map(({heading, items}) => ({
+      heading,
+      items: items.map(({option}) => ({option, index: index++})),
+    }));
+  }, [availableOptions]);
 
   const commit = useCallback(
     (nextValue: ReadonlyArray<T>) => {
@@ -811,7 +833,7 @@ export function TransferList<T extends string = string>({
             : '@astryx.transferList.removeOption',
           {label: option.label},
         )}
-        icon={<Icon icon={isAdd ? 'transferList:add' : 'close'} size="sm" />}
+        icon={<Icon icon={isAdd ? PlusIcon : 'close'} size="sm" />}
         size="sm"
         variant="ghost"
         isDisabled={isTransferDisabled}

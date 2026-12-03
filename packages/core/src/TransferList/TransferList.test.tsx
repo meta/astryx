@@ -512,6 +512,32 @@ describe('TransferList', () => {
       expect(onValueChange).toHaveBeenLastCalledWith(['status', 'owner']);
     });
 
+    it('moves focus after an Add to the next Add in rendered order, with ungrouped options first (FR3, FR4)', async () => {
+      const user = userEvent.setup();
+      render(
+        <ControlledTransferList
+          options={[
+            {value: 'name', label: 'Name', group: 'Identity'},
+            {value: 'notes', label: 'Notes'},
+            {value: 'owner', label: 'Owner', group: 'Identity'},
+          ]}
+          isUnordered
+        />,
+      );
+      const adds = screen
+        .getAllByRole('button')
+        .filter(button =>
+          button.getAttribute('aria-label')?.startsWith('Add '),
+        );
+      expect(adds.map(button => button.getAttribute('aria-label'))).toEqual([
+        'Add Notes',
+        'Add Name',
+        'Add Owner',
+      ]);
+      await user.click(screen.getByRole('button', {name: 'Add Name'}));
+      expect(screen.getByRole('button', {name: 'Add Owner'})).toHaveFocus();
+    });
+
     it('filters both panels with the shared search field', async () => {
       const user = userEvent.setup();
       render(

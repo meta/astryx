@@ -86,7 +86,7 @@ export const docs = {
       name: 'hasSearch',
       type: 'boolean',
       description:
-        'Shows a shared search field that filters both lists by label and description.',
+        'Shows a shared search field that filters both lists by label, description and group.',
       default: 'false',
     },
     {

@@ -77,14 +77,6 @@ export const defaultIcons: Record<IconName, ReactNode> &
     </svg>
   ),
 
-  /** + — TransferList's Add action */
-  'transferList:add': (
-    <svg {...svgProps}>
-      <path d="M5 12h14" />
-      <path d="M12 5v14" />
-    </svg>
-  ),
-
   /** ‹ — left chevron */
   chevronLeft: (
     <svg {...svgProps}>
