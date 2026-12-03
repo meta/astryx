@@ -4,7 +4,8 @@
 
 /**
  * @file useTruncation.ts
- * @input Uses React hooks, sharedResizeObserver, sharedMutationObserver
+ * @input Uses React hooks, sharedResizeObserver, sharedMutationObserver,
+ *   flatTree
  * @output Exports useTruncation hook for detecting text overflow, and
  *   useTruncationMeasure, its internal form with Core's measure-on-interest
  *   mode
@@ -48,8 +49,9 @@ export interface UseTruncationReturn {
 const AXIS_RATIO_TOLERANCE = 0.02;
 
 /**
- * Whether no box in the element's flat tree up to the root turns, skews,
- * flips or tilts it. A `rotate`, a `matrix3d()` or any unread value counts.
+ * Whether no box up to the root turns, skews, flips or tilts the element.
+ * The walk follows the flat tree. A `rotate`, a `matrix3d()` or any unread
+ * value counts as a turn.
  */
 function hasAxisAlignedFrame(element: HTMLElement): boolean {
   let node: Node | null = element;
@@ -103,9 +105,9 @@ function measureTruncation(element: HTMLElement, maxLines: number): boolean {
           return true;
         }
       }
-      // In a turned or flipped frame the line rects mean nothing, so the
-      // content height decides. Unequal axis ratios or lines that run upward
-      // show a turn no style walk reaches (a closed shadow root).
+      // In a turned or flipped frame the line rects do not follow the lines,
+      // so the content height decides. Unequal axis ratios or lines that run
+      // upward show a turn the style walk cannot reach.
       return (
         Math.abs(box.width / element.offsetWidth / scaleY - 1) >
           AXIS_RATIO_TOLERANCE ||

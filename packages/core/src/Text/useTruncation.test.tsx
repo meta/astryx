@@ -233,7 +233,6 @@ describe('useTruncation', () => {
       lineRects: DOMRect[],
       boundingHeight: number,
       screen = {width: 80, height: 40},
-      scrollHeight = 40,
     ) {
       const box = vi
         .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
@@ -256,7 +255,7 @@ describe('useTruncation', () => {
         .mockReturnValue(80);
       const scrollHeightSpy = vi
         .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
-        .mockReturnValue(scrollHeight);
+        .mockReturnValue(40);
       const proto = Range.prototype as Range & {
         getClientRects?: () => DOMRectList;
         getBoundingClientRect?: () => DOMRect;
@@ -388,6 +387,36 @@ describe('useTruncation', () => {
           expect(screen.getByTestId('truncated').textContent).toBe('true'),
         );
       } finally {
+        restore();
+      }
+    });
+
+    // A turning transform with equal screen ratios (a square box turned 90
+    // degrees): only the style walk sees it.
+    it('keeps the content height comparison under a turning matrix with equal ratios', async () => {
+      const restore = stubLines([rect(3, 14), rect(-2, 22), rect(23, 14)], 45);
+      document.body.style.transform = 'matrix(0, 1, -1, 0, 0, 0)';
+      try {
+        render(<ClampProbe />);
+        await waitFor(() =>
+          expect(screen.getByTestId('truncated').textContent).toBe('true'),
+        );
+      } finally {
+        document.body.style.transform = '';
+        restore();
+      }
+    });
+
+    it('keeps the content height comparison under a rotate value', async () => {
+      const restore = stubLines([rect(3, 14), rect(-2, 22), rect(23, 14)], 45);
+      document.body.style.setProperty('rotate', '90deg');
+      try {
+        render(<ClampProbe />);
+        await waitFor(() =>
+          expect(screen.getByTestId('truncated').textContent).toBe('true'),
+        );
+      } finally {
+        document.body.style.removeProperty('rotate');
         restore();
       }
     });
