@@ -105,6 +105,7 @@
  *   | 'ERR_RENDER_NOT_ASTRYX'
  *   | 'ERR_RENDER_SOURCE_DAMAGED'
  *   | 'ERR_RENDER_NEWER_FORMAT'
+ *   | 'ERR_RENDER_SCRIPT'
  *   | 'ERR_THEME_BAD_VALUE'
  *   | 'ERR_THEME_NO_MODE'
  *   | 'ERR_THEME_UNKNOWN_PART'
@@ -239,7 +240,7 @@ export const ERROR_CODES = Object.freeze({
   ERR_VERSION_DETECT: 'ERR_VERSION_DETECT',
   /** A `--from`/`--to` value was not a valid semver string. */
   ERR_INVALID_VERSION: 'ERR_INVALID_VERSION',
-  /** A required external dependency (e.g. jscodeshift) is missing. */
+  /** A required external dependency (e.g. jscodeshift) is missing, or an installed package needs a package it declares that is not installed (a broken install). */
   ERR_DEP_MISSING: 'ERR_DEP_MISSING',
 
   // ── GitHub CLI ───────────────────────────────────────────────────
@@ -306,7 +307,7 @@ export const ERROR_CODES = Object.freeze({
 
   // ── Render (experimental) ────────────────────────────────────────
   /**
-   * The page given to `astryx experimental render` does not compile (a syntax
+   * The page given to `astryx experimental export` does not compile (a syntax
    * or type-syntax error). Nothing was written.
    */
   ERR_RENDER_COMPILE: 'ERR_RENDER_COMPILE',
@@ -315,8 +316,9 @@ export const ERROR_CODES = Object.freeze({
    */
   ERR_RENDER_NO_DEFAULT_EXPORT: 'ERR_RENDER_NO_DEFAULT_EXPORT',
   /**
-   * The page imports a package that is not installed where the page is.
-   * Nothing was written.
+   * The page imports a package that is not installed where the page is, or
+   * the esbuild the CLI depends on to build the page's script is missing from
+   * the CLI's install. Nothing was written.
    */
   ERR_RENDER_MISSING_DEPENDENCY: 'ERR_RENDER_MISSING_DEPENDENCY',
   /**
@@ -339,13 +341,16 @@ export const ERROR_CODES = Object.freeze({
    */
   ERR_RENDER_FAILED: 'ERR_RENDER_FAILED',
   /**
-   * `render --reverse` was given an HTML file that a render did not write and
-   * that holds no Astryx markup and no embedded source, so there is nothing
-   * to rebuild. Nothing was written.
+   * Not an Astryx page. `export` was given a page whose script holds no
+   * module of an Astryx package and that imports no Astryx stylesheet: the
+   * command writes a page built with Astryx components, and the app's own
+   * build shares any other. `export --reverse` was given an HTML file that a
+   * render did not write and that holds no Astryx markup and no embedded
+   * source, so there is nothing to rebuild. Nothing was written.
    */
   ERR_RENDER_NOT_ASTRYX: 'ERR_RENDER_NOT_ASTRYX',
   /**
-   * `render --reverse` refused the received file: its embedded source is
+   * `export --reverse` refused the received file: its embedded source is
    * damaged (not valid, or a file does not match its checksum), lists a path
    * twice, carries a module, stylesheet or JSON file the page does not
    * import or an image, font or media file whose bytes are not one, or
@@ -357,61 +362,67 @@ export const ERROR_CODES = Object.freeze({
    */
   ERR_RENDER_SOURCE_DAMAGED: 'ERR_RENDER_SOURCE_DAMAGED',
   /**
-   * `render --reverse` was given a file in a newer render format than this
+   * `export --reverse` was given a file in a newer render format than this
    * CLI reads. Nothing was written. The message names the CLI version that
    * wrote the file, which reads it.
    */
   ERR_RENDER_NEWER_FORMAT: 'ERR_RENDER_NEWER_FORMAT',
   /**
-   * A value does not fit what it sets: not a color for a color token, not a size for a size, a step (`more`/`less`) on something that is not a dial, or a word a dial does not take. Nothing was changed. Raised only by `experimental theme`.
+   * `render` could not build the page's script for the browser: a module
+   * the page loads needs Node (`fs`, `path`), or cannot be found or compiled
+   * for the browser. Nothing was written. The message names the module.
+   */
+  ERR_RENDER_SCRIPT: 'ERR_RENDER_SCRIPT',
+  /**
+   * A value does not fit what it sets: not a color for a color token, not a size for a size, a step (`more`/`less`) on something that is not a dial, or a word a dial does not take. Nothing was changed. No command uses it now: the experimental theme editor that used it was removed.
    */
   ERR_THEME_BAD_VALUE: 'ERR_THEME_BAD_VALUE',
   /**
-   * `--mode light|dark` was given for something that cannot differ between light and dark: a size, a number, a font, or a property that is not a plain color, or a theme that has only one mode. Nothing was changed. Raised only by `experimental theme`.
+   * `--mode light|dark` was given for something that cannot differ between light and dark: a size, a number, a font, or a property that is not a plain color, or a theme that has only one mode. Nothing was changed. No command uses it now: the experimental theme editor that used it was removed.
    */
   ERR_THEME_NO_MODE: 'ERR_THEME_NO_MODE',
   /**
-   * `--on` names something that is not a themeable part or a family. Nothing was changed. Raised only by `experimental theme`.
+   * `--on` names something that is not a themeable part or a family. Nothing was changed. No command uses it now: the experimental theme editor that used it was removed.
    */
   ERR_THEME_UNKNOWN_PART: 'ERR_THEME_UNKNOWN_PART',
   /**
-   * `--when` names a prop the part does not have, or a value that prop does not take. Nothing was changed. Raised only by `experimental theme`.
+   * `--when` names a prop the part does not have, or a value that prop does not take. Nothing was changed. No command uses it now: the experimental theme editor that used it was removed.
    */
   ERR_THEME_UNKNOWN_VARIANT: 'ERR_THEME_UNKNOWN_VARIANT',
   /**
-   * `--state` names a state the part does not have. Nothing was changed. Raised only by `experimental theme`.
+   * `--state` names a state the part does not have. Nothing was changed. No command uses it now: the experimental theme editor that used it was removed.
    */
   ERR_THEME_UNKNOWN_STATE: 'ERR_THEME_UNKNOWN_STATE',
   /**
-   * The setting names a variable private to a component (`--_...`), which a theme cannot set. Nothing was changed. Raised only by `experimental theme`.
+   * The setting names a variable private to a component (`--_...`), which a theme cannot set. Nothing was changed. No command uses it now: the experimental theme editor that used it was removed.
    */
   ERR_THEME_PRIVATE_TOKEN: 'ERR_THEME_PRIVATE_TOKEN',
   /**
-   * The setting names a design token that does not exist. Nothing was changed. Raised only by `experimental theme`.
+   * The setting names a design token that does not exist. Nothing was changed. No command uses it now: the experimental theme editor that used it was removed.
    */
   ERR_THEME_UNKNOWN_TOKEN: 'ERR_THEME_UNKNOWN_TOKEN',
   /**
-   * The change could not take effect: neither the part nor any part inside it reads the token (or, for the whole theme, no part reads it). The suggestions name the token the part really reads and the property that sets it directly. Nothing was changed. Raised only by `experimental theme`.
+   * The change could not take effect: neither the part nor any part inside it reads the token (or, for the whole theme, no part reads it). The suggestions name the token the part really reads and the property that sets it directly. Nothing was changed. No command uses it now: the experimental theme editor that used it was removed.
    */
   ERR_THEME_NO_EFFECT: 'ERR_THEME_NO_EFFECT',
   /**
-   * Not an error: the change is saved, but the components could not be rendered, so it was not checked and has no preview. The result's `notChecked` carries this code and the cause, such as two copies of React. Reported only by `experimental theme`.
+   * Not an error: the change is saved, but the components could not be rendered, so it was not checked and has no preview. The result's `notChecked` carries this code and the cause, such as two copies of React. No command uses it now: the experimental theme editor that used it was removed.
    */
   ERR_THEME_NOT_CHECKED: 'ERR_THEME_NOT_CHECKED',
   /**
-   * Another command is changing the same theme (or preview) and did not finish in time. Nothing was changed; run the command again. Raised only by `experimental theme`.
+   * Another command is changing the same theme (or preview) and did not finish in time. Nothing was changed; run the command again. No command uses it now: the experimental theme editor that used it was removed.
    */
   ERR_THEME_BUSY: 'ERR_THEME_BUSY',
   /**
-   * The thing to change is not a dial, a design token, or a CSS property. Nothing was changed. Raised only by `experimental theme`.
+   * The thing to change is not a dial, a design token, or a CSS property. Nothing was changed. No command uses it now: the experimental theme editor that used it was removed.
    */
   ERR_THEME_UNKNOWN_THING: 'ERR_THEME_UNKNOWN_THING',
   /**
-   * `editor undo <theme> <thing>` names a setting the theme does not have (with those `--on`, `--when`, `--state` and `--mode`). Nothing was changed. Raised only by `experimental theme`.
+   * `editor undo <theme> <thing>` names a setting the theme does not have (with those `--on`, `--when`, `--state` and `--mode`). Nothing was changed. No command uses it now: the experimental theme editor that used it was removed.
    */
   ERR_THEME_NOT_SET: 'ERR_THEME_NOT_SET',
   /**
-   * `undo` found no earlier change to step back to. Nothing was changed. Raised only by `experimental theme`.
+   * `undo` found no earlier change to step back to. Nothing was changed. No command uses it now: the experimental theme editor that used it was removed.
    */
   ERR_THEME_NOTHING_TO_UNDO: 'ERR_THEME_NOTHING_TO_UNDO',
 });

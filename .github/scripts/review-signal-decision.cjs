@@ -55,15 +55,58 @@ function normalizeReviewApp(value) {
   return /^[a-z0-9][a-z0-9-]*\[bot\]$/.test(login) ? login : '';
 }
 
+/**
+ * When a head was pushed: the later of its commit's committer date and the
+ * creation of its first check suite, as GitHub reports them; null when either
+ * cannot be read. GitHub re-binds older reviews to a new head (their
+ * `commit_id` names the new head), so only a review submitted at or after
+ * this time reviewed the head.
+ * @param {{github: any, owner: string, repo: string, sha: string}} input
+ * @returns {Promise<string | null>}
+ */
+async function readHeadPushedAt({github, owner, repo, sha}) {
+  try {
+    const {data: commit} = await github.rest.repos.getCommit({
+      owner,
+      repo,
+      ref: sha,
+    });
+    const committed = commit?.commit?.committer?.date;
+    if (!committed || !Number.isFinite(Date.parse(committed))) return null;
+    const {data: suites} = await github.rest.checks.listSuitesForRef({
+      owner,
+      repo,
+      ref: sha,
+      per_page: 100,
+    });
+    const created = (suites?.check_suites ?? [])
+      .map(suite => suite.created_at)
+      .filter(at => Number.isFinite(Date.parse(at ?? '')))
+      .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+    return created && Date.parse(created) > Date.parse(committed)
+      ? created
+      : committed;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The code and design review state of a head from its reviews. A review
+ * counts only when it names the head and was submitted at or after
+ * `headPushedAt` (readHeadPushedAt); without a push time no review counts.
+ */
 function resolveReviewApprovals({
   reviews,
   headSha,
+  headPushedAt,
   engOwners,
   designOwners,
   reviewApp = '',
   authorHasWrite = false,
 }) {
   const app = normalizeReviewApp(reviewApp);
+  const pushedAt = Date.parse(headPushedAt ?? '');
   const latestByUser = new Map();
   let appState = null;
   for (const review of reviews) {
@@ -71,6 +114,10 @@ function resolveReviewApprovals({
     if (
       !login ||
       review.commit_id !== headSha ||
+      // A review submitted before the head was pushed is a re-bound review
+      // of an older head.
+      !Number.isFinite(pushedAt) ||
+      !(Date.parse(review.submitted_at ?? '') >= pushedAt) ||
       review.state === 'COMMENTED' ||
       !['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(review.state)
     ) {
@@ -121,6 +168,85 @@ function resolveReviewApprovals({
   };
 }
 
+/**
+ * Whether an owner removed an advisory label at the current head: since the
+ * head reached the pull request, the last add or removal of `label` is a
+ * removal by an engineering or design owner. A pushed commit carries its
+ * committer date, not its push time, so the head's arrival is the earliest
+ * trusted `review-required` status on it, which review-signal writes for every
+ * new head, or a later force push that names it. With no such status the
+ * head's arrival is unknown, and the removal does not count. Then the owner
+ * has seen this head, and the label is not added back to it. A later head is
+ * judged again from its own arrival. A head another pull request already gated
+ * has an earlier status than its arrival here, so it relies on the run that
+ * brings it adding the label (see the label step in review-signal.yml).
+ * @param {object} options
+ * @param {Array<{event?: string, actor?: {login?: string}, label?: {name?: string}, created_at?: string}>} options.events
+ *   the pull request's timeline
+ * @param {Array<{context?: string, creator?: {login?: string}, created_at?: string}>} options.headStatuses
+ *   the commit statuses on the current head
+ * @param {string} options.label
+ * @param {string[]} options.owners lowercase logins
+ * @param {string} options.headSha the current head commit
+ * @returns {{removedAtHead: boolean, by: string | null}}
+ */
+function ownerRemovedLabelAtHead({
+  events,
+  headStatuses,
+  label,
+  owners,
+  headSha,
+}) {
+  const arrivals = trustedStatuses(headStatuses, REVIEW_GATE_CONTEXT)
+    .map(status => Date.parse(status.created_at ?? ''))
+    .filter(Number.isFinite);
+  if (arrivals.length === 0) return {removedAtHead: false, by: null};
+  // A head that left and came back (A, then B, then A again) arrived again
+  // when it came back; its first status is from its first time. A force push
+  // to this head says when. When the newest force push since that status
+  // names another commit, the head came back by a plain push, which leaves no
+  // event, so its arrival is unknown and the removal does not count.
+  const firstArrival = Math.min(...arrivals);
+  const forcePushes = events
+    .filter(event => event.event === 'head_ref_force_pushed')
+    .map(event => ({
+      at: Date.parse(event.created_at ?? ''),
+      sha: event.commit_id,
+    }))
+    .filter(({at}) => Number.isFinite(at) && at > firstArrival)
+    .sort((a, b) => a.at - b.at);
+  const lastForcePush = forcePushes.at(-1);
+  if (lastForcePush && lastForcePush.sha !== headSha) {
+    return {removedAtHead: false, by: null};
+  }
+  const arrived = lastForcePush?.at ?? firstArrival;
+  // The last add or removal of the label since the head arrived decides: an
+  // owner's removal holds it off; any later add, an owner's included, ends
+  // that, so a later removal by someone who is not an owner adds it again.
+  const changes = events
+    .filter(
+      event =>
+        (event.event === 'labeled' || event.event === 'unlabeled') &&
+        event.label?.name === label,
+    )
+    .map(event => ({event, at: Date.parse(event.created_at ?? '')}))
+    .filter(({at}) => Number.isFinite(at) && at > arrived)
+    .sort((a, b) => a.at - b.at);
+  let removedAtHead = false;
+  let by = null;
+  for (const {event} of changes) {
+    const login = event.actor?.login?.toLowerCase();
+    if (event.event === 'labeled') {
+      removedAtHead = false;
+      by = null;
+    } else if (login && owners.includes(login)) {
+      removedAtHead = true;
+      by = login;
+    }
+  }
+  return {removedAtHead, by};
+}
+
 // A pull request the review app opens is the app's own work, which it cannot
 // approve: its code review is a trainer pass, an engineering owner's approval
 // of its exact head. Other bots stay exempt.
@@ -138,10 +264,11 @@ function needsTrainerPass({author, reviewApp}) {
 }
 
 /** Whether an engineering owner's latest exact-head review approves. */
-function trainerPassed({reviews, headSha, engOwners}) {
+function trainerPassed({reviews, headSha, headPushedAt, engOwners}) {
   return resolveReviewApprovals({
     reviews,
     headSha,
+    headPushedAt,
     engOwners,
     designOwners: [],
   }).codeApproved;
@@ -369,6 +496,8 @@ module.exports = {
   isSafeSpace,
   needsTrainerPass,
   normalizeReviewApp,
+  ownerRemovedLabelAtHead,
+  readHeadPushedAt,
   resolveReviewApprovals,
   trainerPassed,
 };
