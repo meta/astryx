@@ -18,7 +18,7 @@ verified_by:
     packages/core/src/Field/fieldInputFamily.test.tsx,
     packages/core/src/ListInput/__tests__/ListInputReorder.a11y.chromium.spec.ts,
     packages/lab/src/__tests__/ReorderGripPinchZoom.a11y.chromium.spec.ts,
-    packages/lab/src/ListInput/index.test.ts,
+    packages/lab/src/__tests__/listInputPromotion.test.ts,
     packages/core/src/theme/themingTargets.test.ts,
     scripts/check-knowledge.mjs,
   ]
@@ -37,14 +37,6 @@ system_specs: [spec:AST-017, spec:AST-085, spec:AST-086, spec:AST-103]
 
 # ListInput component contract
 
-<!-- path-applicability:v1 -->
-
-```json
-{
-  "paths": ["packages/lab/src/ListInput/index.ts"]
-}
-```
-
 ## Contract at a glance
 
 | Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -52,8 +44,8 @@ system_specs: [spec:AST-017, spec:AST-085, spec:AST-086, spec:AST-103]
 | Public contract         | `ListInput` and the types `ListInputProps`, `ListInputChange`, `ListInputColumn`, `ListInputRenderContext`, and `ListInputValueContext` from `@astryxdesign/core`. Props: `label`, `description`, a controlled `value` and `onChange`, `getItemKey`, `createItem`, `columns`, `itemName`, the three status inputs, `reorderable`, `animatedLayout`, `isDisabled`, `isLoading`, `maxItems`, `isLabelHidden`, `isOptional`, `isRequired`, a `ref`, and the `container*` and `control*` styling props. |
 | Behavior                | A Field-labelled `role="group"` holds an ordered list of records and an Add action. Each record renders one caller control per column and a Remove action. Add, Remove, and edits go to `onChange` with a change descriptor. With `reorderable`, each record takes core List's reorder handle, and moves go to the object's `onReorder`, never to `onChange`.                                                                                                                                       |
 | End-user impact         | Keyboard and screen-reader users hear each add and removal once the app applies it, and focus goes to the record that the change concerns. Disabled and busy controls stay focusable.                                                                                                                                                                                                                                                                                                               |
-| Builder impact          | Keep `value` in state, give each record a stable key, and render each field with an Astryx input. A Lab import reaches the Core component.                                                                                                                                                                                                                                                                                                                                                          |
-| Compatibility/readiness | Additive Core export. The `@astryxdesign/lab` exports re-export the Core ones (FR12); whether they carry `@deprecated` is open (OQ1).                                                                                                                                                                                                                                                                                                                                                               |
+| Builder impact          | Keep `value` in state, give each record a stable key, and render each field with an Astryx input. Import it from `@astryxdesign/core`; Lab no longer exports it.                                                                                                                                                                                                                                                                                                                                    |
+| Compatibility/readiness | A new Core export. `@astryxdesign/lab` no longer exports ListInput or its types (FR12).                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Review checks           | Reject a move that reaches `onChange`, an announcement or focus move for a change the value does not apply, root styling props, a disabled or busy control that leaves the tab order, or an English literal in a label or announcement.                                                                                                                                                                                                                                                             |
 | Governing rules         | `family:input-fields` FR10; `spec:AST-103` FR1, FR2, FR5; `spec:AST-085` FR1, FR2, FR4; `spec:AST-086` FR9; `architecture:internationalization` INV1a; `design:ordered-collection-reordering`.                                                                                                                                                                                                                                                                                                      |
 
@@ -70,13 +62,14 @@ field with an Astryx input. Consumer usage lives in `ListInput.doc.mjs`.
 ## Compatibility and migration
 
 - Released default preserved: the Lab component's props keep their meaning
-  and defaults, except that add and remove motion takes an `animatedLayout`
-  handle (FR11); without one the list changes at once
-- Compatibility class: additive Core export; the Lab exports re-export the Core
-  ones (FR12)
+  and defaults in Core, except that add and remove motion takes an
+  `animatedLayout` handle (FR11); without one the list changes at once
+- Compatibility class: a new Core export; Lab callers move their imports to
+  Core, since Lab no longer exports ListInput (FR12)
 - Controlled/uncontrolled behavior: controlled only; the component holds no
   records of its own
-- Migration decision: open (OQ1)
+- Migration decision: Lab callers import ListInput from `@astryxdesign/core`
+  (FR12)
 
 Consumer migration instructions belong in consumer docs and release notes.
 
@@ -133,7 +126,7 @@ intentional decision. A `current` contract contains no unresolved rows.
 | FR9  | Every label and announcement ListInput shows or speaks is a catalog message (`architecture:internationalization` INV1a). Without `itemName`, the record noun is the catalog message `@astryx.listInput.defaultItemName`. The messages use the noun as given, with no plural ending or article, so any noun reads right.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `architecture:internationalization` INV1a; current source and tests              | settled            |
 | FR10 | The props type takes no root `xstyle`, `className`, or `style`; an untyped one is ignored and warns in development. `containerXstyle`, `containerClassName`, and `containerStyle` reach the Field box; `controlXstyle`, `controlClassName`, and `controlStyle` reach the group element after its own styles; and `ref`, `id`, DOM, and ARIA props reach the group element (`family:input-fields` FR10).                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `family:input-fields` FR10; current source and tests                             | settled            |
 | FR11 | With an `animatedLayout` handle from `useAnimatedLayout`, an add and a removal play on Core's shared layout motion as List's rows do (`component:List` FR12): ListInput marks each record with its item key and reports the change through List's layout updates, so an added record enters, a removed record collapses in place, and the records and the content after them glide. Without a handle the list changes at once. The motion never delays `onChange`, focus, or an announcement, and under reduced motion the shared module follows `design:reduced-motion` DR1–DR3.                                                                                                                                                                                                                                                                          | `component:List` FR12; `design:reduced-motion` DR1–DR3; current source and tests | settled            |
-| FR12 | The `@astryxdesign/lab` exports `ListInput`, `ListInputChange`, `ListInputColumn`, `ListInputProps`, `ListInputRenderContext`, and `ListInputValueContext` re-export the Core ones, so a Lab import renders the Core component and takes the Core types.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Current source and tests                                                         | settled            |
+| FR12 | `@astryxdesign/lab` exports no `ListInput`, `ListInputChange`, `ListInputColumn`, `ListInputProps`, `ListInputRenderContext`, or `ListInputValueContext`: a component promoted under the same name leaves Lab, with no alias (owner decision, 2026-12-03).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Owner decision, 2026-12-03; current source and tests                             | settled            |
 
 ### Allowed variation
 
@@ -219,7 +212,7 @@ durable constraints and their verification target.
 | FR9           | `ListInput.test.tsx` catalog-noun and empty-state cases                                                                                                                      | No `itemName`; an override under another locale; an irregular noun                                                                                                                                                                                                                                                                                                                                                 | An English literal, or a message that adds a plural ending or an article to the noun, fails.                                                      | `audit:ListInput/i18n`     |
 | FR10          | `ListInput.fr10.test.tsx`, the shared input-fields FR10 suite; `fieldInputFamily.test.tsx` coverage                                                                          | An untyped `className`; `container*` and `control*`; a caller `ref`, `id`, and `data-*`; a horizontal-labels FormLayout                                                                                                                                                                                                                                                                                            | A root styling prop that reaches the group, a `container*` prop that misses the Field box, or base props that miss the group fail.                | `audit:ListInput/api`      |
 | FR11          | `ListInput.test.tsx` item-key and animatedLayout-handle cases; List's update-motion tests for the shared motion                                                              | An add and a removal with and without a handle                                                                                                                                                                                                                                                                                                                                                                     | A change that reaches the handle without one, no report with one, or motion that delays `onChange` or focus, fails.                               | `audit:ListInput/design`   |
-| FR12          | Lab `index.test.ts` identity and type cases                                                                                                                                  | Lab imports                                                                                                                                                                                                                                                                                                                                                                                                        | A Lab export that is not the Core component, or Lab types that differ from Core's, fail.                                                          | `audit:ListInput/api`      |
+| FR12          | Lab `listInputPromotion.test.ts`                                                                                                                                             | The Lab entry's exports                                                                                                                                                                                                                                                                                                                                                                                            | A Lab export named `ListInput…` fails.                                                                                                            | `audit:ListInput/api`      |
 
 ## Decision log
 
@@ -227,8 +220,7 @@ None recorded.
 
 ## Open questions
 
-- **OQ1 — Do the `@astryxdesign/lab` re-exports carry `@deprecated`, and in
-  which release are they removed?** (`human-api`)
+None.
 
 ## Content boundary
 
