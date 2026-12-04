@@ -76,7 +76,8 @@ Consumer usage lives in `InfoTip.doc.mjs`.
   instead of opening through `touchTrigger="tap"`
 - Controlled/uncontrolled behavior: uncontrolled only; open state is Tooltip's
 - Migration decision: DEC-1; `@astryxdesign/lab` exports no `InfoTip`, and a
-  Lab caller imports it from `@astryxdesign/core` (FR4)
+  Lab caller imports it from `@astryxdesign/core` (FR4):
+  `import {InfoTip} from '@astryxdesign/core'`
 
 Consumer migration instructions belong in consumer docs and release notes.
 
