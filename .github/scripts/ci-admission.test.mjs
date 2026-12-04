@@ -362,9 +362,9 @@ describe('where runs wait', () => {
       }),
     ]);
     // Room's only other steps: its checkout, its head check and stop for a
-    // superseded head (superseded-runs.test.mjs), the Node leg plan, which
-    // never fails the job, and its name for other runs' count (below), and
-    // its stop when it found no room (above).
+    // superseded head (superseded-runs.test.mjs), the Node leg plan and the
+    // swizzle leg plan, which never fail the job, and their names for other
+    // runs' count (below), and its stop when it found no room (above).
     expect(
       withoutCheckoutRetries(ci.jobs.room.steps).filter(
         step => step.name !== STEP,
@@ -378,6 +378,13 @@ describe('where runs wait', () => {
         'continue-on-error': true,
       }),
       expect.objectContaining({name: WIDEN_MARKER}),
+      expect.objectContaining({
+        name: 'Plan the swizzle legs',
+        'continue-on-error': true,
+      }),
+      expect.objectContaining({
+        name: expect.stringMatching(/ more jobs for the swizzle proof$/),
+      }),
       expect.objectContaining({name: 'Stop when CI is full'}),
     ]);
   });
