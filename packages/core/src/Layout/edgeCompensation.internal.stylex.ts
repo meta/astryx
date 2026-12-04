@@ -1,0 +1,113 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file edgeCompensation.internal.stylex.ts
+ * @input StyleX and the spacing token
+ * @output The edge-compensation styles that components keep internal:
+ *   `tabListEdge` for TabList's root and strip, `tabEdgeStop` for its stops
+ * @position Layout internals, not a package export. The public
+ *   edgeCompensation.stylex.ts keeps the edge marker and `edgeCompSlot`
+ */
+
+import * as stylex from '@stylexjs/stylex';
+import {spacingVars} from '../theme/tokens.stylex';
+
+// TabList's edge values set these variables on its root, per logical side:
+// - `--_tab-host-inset-*`: the host inset that the edge stops move into.
+//   Under an outset value it is capped at the inset of the stops.
+// - `--_tab-list-inset-*`: the inset of the stops. A theme's padding on the
+//   base `tab` target sets it, so the edge math follows that padding.
+// - `--_tab-reach-*`: how far the strip reaches past the TabList box.
+// The values are literals or functions, so a bundle keeps no constant for
+// them once StyleX has compiled the styles.
+
+/**
+ * The padding that the strip gives back: the part of the host inset that the
+ * inset of the stops does not cover. It is zero under an outset value, whose
+ * host inset never exceeds that inset.
+ */
+const padBack = (side: 'start' | 'end') =>
+  `max(var(--_tab-host-inset-${side}) - var(--_tab-list-inset-${side}), 0px)`;
+
+/**
+ * The inline margin of an edge stop: how far the strip moves the stops, less
+ * how far this stop moves. A stop whose own inset is smaller moves back by the
+ * difference, so its label lands on the content line. Under `bleed`, a stop
+ * whose own inset is larger moves out into the pad-back. Under an outset
+ * value there is no pad-back, and such a stop stays where the strip puts it.
+ */
+const edgeStop = (side: 'start' | 'end') =>
+  `calc(min(var(--_tab-list-inset-${side}), var(--_tab-host-inset-${side})) - min(var(--_tab-inset-inline-${side}), var(--_tab-host-inset-${side})))`;
+
+export const tabListEdge = stylex.create({
+  // The root sets every variable for every edge value, so a strip in a
+  // nested TabList never reads the outer one's.
+  root: {
+    '--_tab-host-inset-start': '0px',
+    '--_tab-host-inset-end': '0px',
+    '--_tab-reach-start': '0px',
+    '--_tab-reach-end': '0px',
+    '--_tab-list-inset-start': spacingVars['--spacing-3'],
+    '--_tab-list-inset-end': spacingVars['--spacing-3'],
+  },
+  // The TabList box reaches the host's padding edges, and the strip gives
+  // back what the inset of the stops does not cover.
+  bleed: {
+    marginInlineStart: 'calc(-1 * var(--container-padding-inline-start, 0px))',
+    marginInlineEnd: 'calc(-1 * var(--container-padding-inline-end, 0px))',
+    maxWidth: 'none',
+    width:
+      'calc(100% + var(--container-padding-inline-start, 0px) + var(--container-padding-inline-end, 0px))',
+    '--_tab-host-inset-start': 'var(--container-padding-inline-start, 0px)',
+    '--_tab-host-inset-end': 'var(--container-padding-inline-end, 0px)',
+  },
+  // The strip reaches past the TabList box by the inset of the stops, capped
+  // at the host inset, so it ends where the edge tab ends. A toolbar aligns
+  // its own edge items (`edgeCompSlot`), so a TabList in one moves nothing
+  // itself. A dialog or popover that the toolbar holds is a container of its
+  // own.
+  outsetStart: {
+    '--_tab-host-inset-start': {
+      default:
+        'min(var(--_tab-list-inset-start), var(--container-padding-inline-start, 0px))',
+      ':is([role="toolbar"] *):not(:is([role="toolbar"] :is(dialog, [popover]) *))':
+        '0px',
+    },
+    '--_tab-reach-start': 'var(--_tab-host-inset-start)',
+  },
+  outsetEnd: {
+    '--_tab-host-inset-end': {
+      default:
+        'min(var(--_tab-list-inset-end), var(--container-padding-inline-end, 0px))',
+      ':is([role="toolbar"] *):not(:is([role="toolbar"] :is(dialog, [popover]) *))':
+        '0px',
+    },
+    '--_tab-reach-end': 'var(--_tab-host-inset-end)',
+  },
+  // The strip's inline padding and margin: the focus-ring bleed that the
+  // strip always has, plus the pad-back and the reach of the edge value.
+  strip: {
+    paddingInlineStart: `calc(var(--_tab-strip-bleed, 0px) + ${padBack('start')})`,
+    paddingInlineEnd: `calc(var(--_tab-strip-bleed, 0px) + ${padBack('end')})`,
+    marginInlineStart:
+      'calc(-1 * (var(--_tab-strip-bleed, 0px) + var(--_tab-reach-start)))',
+    marginInlineEnd:
+      'calc(-1 * (var(--_tab-strip-bleed, 0px) + var(--_tab-reach-end)))',
+  },
+});
+
+export const tabEdgeStop = stylex.create({
+  // A TabMenu keeps its layer's template after its trigger, so the last stop
+  // is the last tab or menu trigger, not the last child.
+  stop: {
+    marginInlineStart: {
+      default: null,
+      ':first-child': edgeStop('start'),
+    },
+    marginInlineEnd: {
+      default: null,
+      ':nth-last-child(1 of [data-tab-value], [data-tab-menu])':
+        edgeStop('end'),
+    },
+  },
+});

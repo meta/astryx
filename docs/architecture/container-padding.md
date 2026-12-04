@@ -16,6 +16,7 @@ applies_to:
     packages/core/src/Layout/containerBlockBleed.stylex.ts,
     packages/core/src/Layout/padding.stylex.ts,
     packages/core/src/Layout/edgeCompensation.stylex.ts,
+    packages/core/src/Layout/edgeCompensation.internal.stylex.ts,
     packages/core/src/Card/,
     packages/core/src/Dialog/,
     packages/core/src/BottomSheet/,
@@ -127,16 +128,16 @@ The protocol has four layers:
 | Container publisher        | Card, Section, Dialog, BottomSheet, Drawer, ScrollableArea     | Resolve component padding or publish explicit content-box padding as logical-edge and Layout inset variables                                                                                           |
 | Region publisher           | LayoutHeader, LayoutContent, LayoutFooter, LayoutPanel         | Publish the padding each region applies, on every edge, on the automatic and explicit-padding paths; LayoutContent's content-width gutter is applied but not published (`component:LayoutContent` FR2) |
 | Bleed consumer             | Section, ScrollableArea, Layout, Divider, Table, TabList, List | Subtract inherited inset on the edges each component is designed to escape; ScrollableArea does so only with `isFullBleed`, TabList and List only with `edge="bleed"`                                  |
-| Edge-compensation consumer | List/ListItem rows with `edge="outset"`                        | Move visible content toward the container content line while retaining component-owned interaction padding; exact alignment depends on each component's bounded geometry                               |
+| Edge-compensation consumer | List/ListItem rows and TabList edge tabs with `edge="outset"`  | Move visible content toward the container content line while retaining component-owned interaction padding; exact alignment depends on each component's bounded geometry                               |
 | Alignment consumer         | Toolbar and edge-compensating child components                 | Read the current inline inset to align visible content rather than stacked touch-target padding                                                                                                        |
 | Boundary owner             | Layer surfaces and dialog-based overlay roots; AppShell's root | Apply `overlayPaddingReset`, or at AppShell's root Layout's `layoutReset`, before descendants read inherited page geometry                                                                             |
 
 The participant list is the shared container system, not a Layout-owned family:
 Section and ScrollableArea publish content inset, Section and opt-in full-bleed
 ScrollableArea instances consume inherited inset, Layout redistributes inset,
-Table and Divider consume bleed geometry, TabList consumes bleed geometry with
-`edge="bleed"`, List consumes edge-compensation geometry with
-`edge="outset"` and bleed geometry with `edge="bleed"`, and Toolbar consumes
+Table and Divider consume bleed geometry, TabList and List consume
+edge-compensation geometry with `edge="outset"` and bleed geometry with
+`edge="bleed"`, and Toolbar consumes
 alignment geometry. Participation here does not by itself make any of those
 components a member of `family:layout-regions`.
 
@@ -235,17 +236,16 @@ is decided.
 
 ### Edge-compensation ledger
 
-| Participant                       | Source requirement                                                                                                                                                                                      | Canonical owner                  | Why it belongs                                                                                                                                                             | Done criteria                                                                                                                                                                                           | Status                                                    |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| Container and region publishers   | The host owns the actual padding available at each logical edge                                                                                                                                         | `architecture:container-padding` | A consumer cannot compensate safely without a per-edge upper bound from the host                                                                                           | Eligible states publish values matching applied padding, nesting, and the overlay and layout-root resets; missing values resolve to zero; known mismatch states remain excluded                         | current where conformant                                  |
-| TabList / Tab                     | The strip moves its first and last visible tab content toward the host lines while retaining tab interaction padding, focus-ring room, overflow controls, its divider rail, and its selection indicator | `component:TabList`              | The shipped behavior is `bleed` under the released name `isFullBleed`                                                                                                      | Preserve bounded content movement, full host-inset consumption, divider span, overflow, clipping, scroll controls, indicator geometry, logical direction, compatibility, and defaults                   | current behavior; `edge="bleed"` canonical, alias pending |
-| List / ListItem, using Item inset | An optional List header is not horizontally inset, while every row keeps Item's density- and theme-aware inline padding                                                                                 | `component:List`                 | The caller knows whether the List sits in a neutral container beside content that should share its logical content line, and whether its rows need room around their paint | `padded` unchanged by default; `outset` respects each row's own inset and the available host padding; `bleed` reaches the host's padding edge; header stays in place; required geometry evidence passes | current through `edge`; `edgeCompensation` deprecated     |
-| Button                            | An uncontained ghost Button may need its icon or label aligned while retaining its interaction inset                                                                                                    | No current component projection  | Its transparent interaction padding can create the same alignment need                                                                                                     | Exclude filled and bordered presentations; prove composition, focus/hover paint, logical direction, and unchanged defaults; obtain owner approval                                                       | candidate only                                            |
+| Participant                       | Source requirement                                                                                                                                                                                      | Canonical owner                  | Why it belongs                                                                                                                                                                     | Done criteria                                                                                                                                                                                                                                                     | Status                                                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Container and region publishers   | The host owns the actual padding available at each logical edge                                                                                                                                         | `architecture:container-padding` | A consumer cannot compensate safely without a per-edge upper bound from the host                                                                                                   | Eligible states publish values matching applied padding, nesting, and the overlay and layout-root resets; missing values resolve to zero; known mismatch states remain excluded                                                                                   | current where conformant                                                                                   |
+| TabList / Tab                     | The strip moves its first and last visible tab content toward the host lines while retaining tab interaction padding, focus-ring room, overflow controls, its divider rail, and its selection indicator | `component:TabList`              | The caller knows whether the strip sits on its container's content line (`outset`) and whether its divider should reach the container's edges (`bleed`, released as `isFullBleed`) | Preserve bounded content movement, host-inset consumption under `bleed` and the content-line box and rail under `outset`, divider span, overflow, clipping, scroll controls, indicator geometry, theme tab insets, logical direction, compatibility, and defaults | current through `edge` (`padded`, `outset`, `outsetStart`, `outsetEnd`, `bleed`); `isFullBleed` deprecated |
+| List / ListItem, using Item inset | An optional List header is not horizontally inset, while every row keeps Item's density- and theme-aware inline padding                                                                                 | `component:List`                 | The caller knows whether the List sits in a neutral container beside content that should share its logical content line, and whether its rows need room around their paint         | `padded` unchanged by default; `outset` respects each row's own inset and the available host padding; `bleed` reaches the host's padding edge; header stays in place; required geometry evidence passes                                                           | current through `edge`; `edgeCompensation` deprecated                                                      |
+| Button                            | An uncontained ghost Button may need its icon or label aligned while retaining its interaction inset                                                                                                    | No current component projection  | Its transparent interaction padding can create the same alignment need                                                                                                             | Exclude filled and bordered presentations; prove composition, focus/hover paint, logical direction, and unchanged defaults; obtain owner approval                                                                                                                 | candidate only                                                                                             |
 
-`component:List` owns the only new API projection admitted by this revision,
-its `edge` prop.
-`component:TabList` owns its existing behavior and its `edge="bleed"` rename and
-deprecation path. Button remains a candidate and cannot authorize
+`component:List` and `component:TabList` own the `edge` projections admitted by
+this revision. `component:TabList` also owns the deprecation path of
+`isFullBleed`. Button remains a candidate and cannot authorize
 implementation; a future projection requires a component contract, evidence, and
 the named owner's explicit approval.
 
@@ -432,9 +432,9 @@ without dropping the active theme's Section default.
 - A component other than BottomSheet that wants a new public full-bleed mode or
   padding prop follows its component/family API review; this architecture does
   not authorize that API. `component:List` owns List's `edge` projection,
-  including its full-bleed `bleed` value, and `component:TabList` owns its
-  existing behavior and migration. This record does
-  not authorize another component projection.
+  including its full-bleed `bleed` value, and `component:TabList` owns
+  TabList's `edge` projection and its migration. This record does not
+  authorize another component projection.
 
 ## Owning code
 
@@ -449,13 +449,16 @@ without dropping the active theme's Section default.
   logical-edge setters, Section propagation, and the overlay reset.
 - `packages/core/src/Layout/edgeCompensation.stylex.ts` — owns the container-side
   alignment adjustment for marked edge content.
+- `packages/core/src/Layout/edgeCompensation.internal.stylex.ts` — holds the
+  edge-compensation styles a component keeps to itself, such as TabList's
+  `edge` values; the package does not export it.
 - Card, Section, Dialog, BottomSheet, Drawer, ScrollableArea, and Layout region
   implementations — publish their current geometry.
 - Section, ScrollableArea, Layout, Divider, Table, TabList, List, and Toolbar
   implementations — consume the current geometry for bleed or alignment.
-- TabList currently lowers its component-owned projection; List lowers its
-  `edge` projection. `component:TabList` and `component:List` define their local
-  padding, row/strip geometry, and private propagation.
+- TabList and List lower their `edge` projections. `component:TabList` and
+  `component:List` define their local padding, row/strip geometry, and private
+  propagation.
 - Card and Dialog implementations — set the radius at each block edge for the
   shared corner publication.
 - Table and List implementations — mark themselves as readers and take the
@@ -473,8 +476,9 @@ without dropping the active theme's Section default.
   contrasting full-bleed contract: ScrollableArea consumes the full inherited
   inset only through explicit `isFullBleed`, with no content line of its own to
   keep. List's `edge="outset"` cancels at most its own Item inset and may stop
-  inside the container padding. List's `edge="bleed"` and TabList's
-  `isFullBleed` consume the full host inset with their paint and pad back in by
+  inside the container padding. TabList's outset values move only its strip
+  and edge tabs into that padding, as far as the edge tabs reach. List's `edge="bleed"` and TabList's
+  `edge="bleed"` consume the full host inset with their paint and pad back in by
   `max(host inset - own inset, 0)`, so their content lands on the host line, or
   further in when the host inset is smaller than their own.
 
@@ -490,7 +494,7 @@ without dropping the active theme's Section default.
 | INV5, INV6        | `AppShellLayoutRoot.interaction.browser.spec.ts` and the `AppShell.test.tsx` "AppShell layout root (FR18)" suite                                                                                                                      | AppShell's regions inside a padded Card, Section, or Layout differ from its page-root render, or a reset value or context leaks into the shell                                                                                                            |
 | INV3, INV7        | `Layout/__tests__/edgeCompensation.test.tsx` plus component tests                                                                                                                                                                     | An unmarked child is compensated, or marked edge content loses direct-child discoverability                                                                                                                                                               |
 | INV9, INV10       | `List.test.tsx` plus real-browser geometry evidence                                                                                                                                                                                   | The header moves; a row reads the wrong logical edge, diverges from themed/density padding, applies the wrong bounded movement, or loses paint inset                                                                                                      |
-| INV10, INV11      | `TabList.test.tsx` plus real-browser overflow, divider, and indicator evidence                                                                                                                                                        | Full host-inset consumption, bounded content movement, divider span, interaction, focus, overflow, scroll controls, or indicator geometry regresses                                                                                                       |
+| INV10, INV11      | `TabList.test.tsx` plus the `FullBleedGeometry` and `EdgeOutsetGeometry` story play functions in real Chromium                                                                                                                        | Host-inset consumption under `bleed`, the content-line box under `outset`, bounded content movement, divider span, interaction, focus, overflow, scroll controls, theme tab insets, or indicator geometry regresses                                       |
 | INV3, INV12       | `ContainerCorners.a11y.chromium.spec.ts`                                                                                                                                                                                              | A Table or bleeding List row that is a Card's or Dialog's first or last child stays square, or its ring is cut at the corner; or a reader between other content, inside a wrapper, past the container's padding, or below a BottomSheet's grab bar rounds |
 | INV3, INV8, INV12 | `ContainerBlockBleed.a11y.chromium.spec.ts`                                                                                                                                                                                           | A Table that is a Card's, Section's, or Dialog's only child stops short of a block edge; or a Table inside a Stack in a Section or Card cancels block padding, or the content after that Stack overlaps the Table                                         |
 
