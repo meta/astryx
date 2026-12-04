@@ -5,8 +5,8 @@
 /**
  * @input One comment pin, its lead commenter, and the thread it opens
  * @output A document passage with a comment pin in its trailing margin;
- *   activating the pin opens its thread in a popover, which sets the pin's
- *   aria-expanded and points its aria-controls at the thread
+ *   activating the pin opens its thread in a popover, and the pin is
+ *   highlighted while the thread is open
  * @position Copyable CommentPin placement example
  */
 
@@ -35,6 +35,7 @@ export default function CommentPinInMargin() {
           <CommentPin
             label="Open comment from Maya Chen"
             participants={[{id: 'maya', name: 'Maya Chen'}]}
+            isHighlighted={thread.isOpen}
             ref={thread.triggerRef}
             onClick={thread.toggle}
             {...thread.triggerProps}

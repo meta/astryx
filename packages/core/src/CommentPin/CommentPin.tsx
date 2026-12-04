@@ -4,8 +4,8 @@
 
 /**
  * @file CommentPin.tsx
- * @input Participants, thread counts, size, disabled state, and button props,
- *   including the caller's disclosure trigger props
+ * @input Participants, thread counts, size, highlight and disabled state, and
+ *   button props, including an open area's trigger props
  * @output Exports the avatar-first CommentPin button, its props type, and
  *   the CommentUser person record its participants share with Comments
  * @position Core collaboration primitive for annotation anchors over content
@@ -119,6 +119,13 @@ export interface CommentPinProps extends Omit<
    * @default 0
    */
   unreadCount?: number;
+  /**
+   * Whether the pin is drawn as the current annotation target: a solid 2px
+   * accent outline outside the pin. Visual only; it sets no ARIA. Pass the
+   * open state of the area the pin opens, such as `isHighlighted={thread.isOpen}`.
+   * @default false
+   */
+  isHighlighted?: boolean;
   /** Whether activation is unavailable. */
   isDisabled?: boolean;
 }
@@ -166,11 +173,11 @@ const styles = stylex.create({
     justifyContent: 'flex-start',
     gap: spacingVars['--spacing-1'],
   },
-  expanded: {
+  highlighted: {
     // Native buttons keep ButtonFace/ButtonText under forced colors unless the
-    // expanded state opts out of UA remapping; author both sides together.
+    // highlighted state opts out of UA remapping; author both sides together.
     forcedColorAdjust: 'none',
-    // The border stays transparent so the open thread reads as exactly one 2px
+    // The border stays transparent so the highlight reads as exactly one 2px
     // accent outline: the box-shadow ring below, drawn outside the pin.
     borderColor: {
       default: 'transparent',
@@ -202,10 +209,10 @@ const styles = stylex.create({
   },
   // An aria-disabled button gets no system disabled paint in forced colors;
   // GrayText is the platform's disabled affordance there. Defaults repeat the
-  // base values, since StyleX merges per property. Only collapsed pins take
-  // it — the expanded treatment keeps its forced-colors Highlight, so an
-  // expanded disabled pin stays prominent.
-  disabledCollapsed: {
+  // base values, since StyleX merges per property. Only pins without the
+  // highlight take it — the highlighted treatment keeps its forced-colors
+  // Highlight, so a highlighted disabled pin stays prominent.
+  disabledUnhighlighted: {
     borderColor: {
       default: 'transparent',
       '@media (forced-colors: active)': 'GrayText',
@@ -357,11 +364,11 @@ const MAX_GROUP_CIRCLES = 3;
  * The caller owns grouping, representative selection, coordinates, collision
  * handling, which pins render, and the thread that activation opens. Absolute
  * placement maps the host anchor to the pin's logical bottom-start corner.
- * The pin owns its compact button surface and keeps no open state of its
- * own: the caller's disclosure trigger props, such as `usePopover`'s
- * `triggerProps`, give it `aria-expanded` and `aria-controls`, and the pin
- * paints its open treatment while `aria-expanded` is true. `size` sets its
- * height on the element-size scale.
+ * The pin owns its compact button surface and keeps no state of its own.
+ * `isHighlighted` draws it as the current target, and `onClick` opens the
+ * area it annotates. A `usePopover` thread's `triggerProps` give the button
+ * its expanded state.
+ * `size` sets its height on the element-size scale.
  *
  * @example
  * ```
@@ -370,6 +377,7 @@ const MAX_GROUP_CIRCLES = 3;
  * <CommentPin
  *   label="Open comment from Ada"
  *   participants={[{id: 'ada', name: 'Ada Lovelace'}]}
+ *   isHighlighted={thread.isOpen}
  *   ref={thread.triggerRef}
  *   onClick={thread.toggle}
  *   {...thread.triggerProps}
@@ -383,6 +391,7 @@ export function CommentPin({
   size = 'sm',
   threadCount = 1,
   unreadCount = 0,
+  isHighlighted = false,
   isDisabled = false,
   ref,
   xstyle,
@@ -392,9 +401,6 @@ export function CommentPin({
 }: CommentPinProps): React.ReactNode {
   const resolvedSize: ElementSize =
     size === 'md' || size === 'lg' ? size : 'sm';
-  // The caller's disclosure decides whether the pin's thread is open.
-  const ariaExpanded = rest['aria-expanded'];
-  const isExpanded = ariaExpanded === true || ariaExpanded === 'true';
   const avatarSize = AVATAR_SIZE[resolvedSize];
   const validThreadCount = isValidThreadCount(threadCount);
   const resolvedThreadCount = validThreadCount ? threadCount : 1;
@@ -474,7 +480,7 @@ export function CommentPin({
           size: resolvedSize,
           grouped: isGrouped ? 'grouped' : null,
           unread: hasUnread ? 'unread' : null,
-          expanded: isExpanded ? 'expanded' : null,
+          highlighted: isHighlighted ? 'highlighted' : null,
           disabled: isDisabled ? 'disabled' : null,
         }),
         focusOutlineProps.focusVisible(
@@ -482,9 +488,9 @@ export function CommentPin({
           sizeStyles[resolvedSize],
           interactionOverlayStyles.backgroundImage,
           (isGrouped || hasUnread) && styles.withCount,
-          isExpanded && styles.expanded,
+          isHighlighted && styles.highlighted,
           isDisabled && styles.disabled,
-          isDisabled && !isExpanded && styles.disabledCollapsed,
+          isDisabled && !isHighlighted && styles.disabledUnhighlighted,
           xstyle,
         ),
         className,

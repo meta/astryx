@@ -149,17 +149,17 @@ const SIZE_ROWS = [
     },
   },
   {
-    name: 'Expanded group',
+    name: 'Highlighted group',
     props: {
       label: 'Current group of 12 annotations from Ada, Lin, and 3 others',
       participants: EVERYONE,
       threadCount: 12,
-      'aria-expanded': true,
+      isHighlighted: true,
     },
   },
 ] as const;
 
-function FocusedExpandedPin() {
+function FocusedHighlightedPin() {
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     ref.current?.focus();
@@ -169,7 +169,7 @@ function FocusedExpandedPin() {
       ref={ref}
       label="Focused current annotation from Ada"
       participants={[PEOPLE.ada]}
-      aria-expanded
+      isHighlighted
     />
   );
 }
@@ -242,19 +242,19 @@ export const StateMatrix: Story = {
       </HStack>
       <HStack gap={4} xstyle={styles.row}>
         <Text type="supporting" xstyle={styles.stateLabel}>
-          Expanded
+          Highlighted
         </Text>
         <CommentPin
           label="Current annotation from Ada"
           participants={[PEOPLE.ada]}
-          aria-expanded
+          isHighlighted
         />
       </HStack>
       <HStack gap={4} xstyle={styles.row}>
         <Text type="supporting" xstyle={styles.stateLabel}>
-          Expanded + focus
+          Highlighted + focus
         </Text>
-        <FocusedExpandedPin />
+        <FocusedHighlightedPin />
       </HStack>
       <HStack gap={4} xstyle={styles.row}>
         <Text type="supporting" xstyle={styles.stateLabel}>
@@ -268,13 +268,13 @@ export const StateMatrix: Story = {
       </HStack>
       <HStack gap={4} xstyle={styles.row}>
         <Text type="supporting" xstyle={styles.stateLabel}>
-          Expanded group
+          Highlighted group
         </Text>
         <CommentPin
           label="Current group of 12 annotations from Ada, Lin, and Mira"
           participants={[PEOPLE.ada, PEOPLE.lin, PEOPLE.mira]}
           threadCount={12}
-          aria-expanded
+          isHighlighted
         />
       </HStack>
       <HStack gap={4} xstyle={styles.row}>
@@ -327,7 +327,7 @@ export const StateMatrix: Story = {
         <CommentPin
           label="Pending annotation from Ada"
           participants={[PEOPLE.ada]}
-          aria-expanded
+          isHighlighted
           isDisabled
         />
       </HStack>
@@ -350,6 +350,7 @@ export const OverContentAndInMargin: Story = {
           label="Open 4 grouped annotations over the image"
           participants={[PEOPLE.ada, PEOPLE.lin]}
           threadCount={4}
+          isHighlighted={contentThread.isOpen}
           ref={contentThread.triggerRef}
           onClick={contentThread.toggle}
           {...contentThread.triggerProps}
@@ -360,6 +361,7 @@ export const OverContentAndInMargin: Story = {
           <CommentPin
             label="Open margin annotation from Mira"
             participants={[PEOPLE.mira]}
+            isHighlighted={marginThread.isOpen}
             ref={marginThread.triggerRef}
             onClick={marginThread.toggle}
             {...marginThread.triggerProps}

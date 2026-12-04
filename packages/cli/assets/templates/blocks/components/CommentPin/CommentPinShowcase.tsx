@@ -6,9 +6,8 @@
  * @input Two caller-positioned comment pins over an image, each with the
  *   thread it opens
  * @output A grouped pin with a three-circle participant cap, its total and an
- *   unread dot, and a single pin; each opens its thread in a popover, which
- *   sets the pin's aria-expanded and points its aria-controls at the thread,
- *   and opening one thread closes the other
+ *   unread dot, and a single pin; each opens its thread in a popover and is
+ *   highlighted while it is open, and opening one thread closes the other
  * @position CommentPin docsite showcase and copyable CLI block
  */
 
@@ -84,6 +83,7 @@ export default function CommentPinShowcase() {
             participants={[AMI, DREW, NAM, JIHOO]}
             threadCount={5}
             unreadCount={2}
+            isHighlighted={groupThread.isOpen}
             ref={groupThread.triggerRef}
             onClick={groupThread.toggle}
             {...groupThread.triggerProps}
@@ -98,6 +98,7 @@ export default function CommentPinShowcase() {
           <CommentPin
             label="Open comment from Nam"
             participants={[NAM]}
+            isHighlighted={singleThread.isOpen}
             ref={singleThread.triggerRef}
             onClick={singleThread.toggle}
             {...singleThread.triggerProps}

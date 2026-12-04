@@ -235,12 +235,12 @@ describe('CommentPin', () => {
     );
   });
 
-  it('reflects expanded and disabled state on the owning target', () => {
+  it('reflects highlighted and disabled state on the owning target', () => {
     render(
       <CommentPin
         label="Open pending annotation"
         participants={[ADA]}
-        aria-expanded
+        isHighlighted
         isDisabled
       />,
     );
@@ -248,30 +248,37 @@ describe('CommentPin', () => {
     const marker = screen.getByRole('button', {
       name: 'Open pending annotation',
     });
-    expect(marker).toHaveAttribute('aria-expanded', 'true');
     expect(marker).not.toBeDisabled();
     expect(marker).toHaveAttribute('aria-disabled', 'true');
-    expect(marker).toHaveAttribute('data-expanded', 'expanded');
+    expect(marker).toHaveAttribute('data-highlighted', 'highlighted');
     expect(marker).toHaveAttribute('data-disabled', 'disabled');
   });
 
-  it("follows the caller's aria-expanded for its open paint and theme state", () => {
+  it('sets no aria-pressed on a highlighted pin', () => {
+    render(
+      <CommentPin label="Open annotation" participants={[ADA]} isHighlighted />,
+    );
+    expect(
+      screen.getByRole('button', {name: 'Open annotation'}),
+    ).not.toHaveAttribute('aria-pressed');
+  });
+
+  it('paints its highlight from isHighlighted, and sets no ARIA for it', () => {
     const {rerender} = render(
-      <CommentPin
-        label="Open annotation"
-        participants={[ADA]}
-        aria-expanded={false}
-      />,
+      <CommentPin label="Open annotation" participants={[ADA]} />,
     );
     const pin = screen.getByRole('button', {name: 'Open annotation'});
-    const collapsedClass = pin.className;
-    expect(pin).not.toHaveAttribute('data-expanded');
+    const plainClass = pin.className;
+    expect(pin).not.toHaveAttribute('data-highlighted');
 
     rerender(
-      <CommentPin label="Open annotation" participants={[ADA]} aria-expanded />,
+      <CommentPin label="Open annotation" participants={[ADA]} isHighlighted />,
     );
-    expect(pin).toHaveAttribute('data-expanded', 'expanded');
-    expect(pin.className).not.toBe(collapsedClass);
+    expect(pin).toHaveAttribute('data-highlighted', 'highlighted');
+    expect(pin.className).not.toBe(plainClass);
+    expect(pin).not.toHaveAttribute('aria-pressed');
+    expect(pin).not.toHaveAttribute('aria-expanded');
+    expect(pin).not.toHaveAttribute('aria-selected');
   });
 
   it('opens its thread through usePopover and points aria-controls at it', async () => {
@@ -283,6 +290,7 @@ describe('CommentPin', () => {
           <CommentPin
             label="Open comment from Ada"
             participants={[ADA]}
+            isHighlighted={thread.isOpen}
             ref={thread.triggerRef}
             onClick={thread.toggle}
             {...thread.triggerProps}
@@ -301,14 +309,19 @@ describe('CommentPin', () => {
     expect(pin).not.toHaveAttribute('aria-pressed');
 
     await user.click(pin);
+    // A screen reader hears the button as expanded, and the pin is
+    // highlighted with its open thread.
     expect(pin).toHaveAttribute('aria-expanded', 'true');
-    expect(pin).toHaveAttribute('data-expanded', 'expanded');
+    expect(pin).toHaveAttribute('data-highlighted', 'highlighted');
+    await user.click(pin);
+    expect(pin).toHaveAttribute('aria-expanded', 'false');
+    expect(pin).not.toHaveAttribute('data-highlighted');
     expect(document.getElementById(threadId ?? '')?.textContent).toContain(
       'Ship the pricing page first.',
     );
   });
 
-  it('keeps a focused pin mounted and focused when its caller collapses it', async () => {
+  it('keeps a focused pin mounted and focused when its caller clears the highlight', async () => {
     const user = userEvent.setup();
     function Host() {
       const [isOpen, setIsOpen] = useState(true);
@@ -316,7 +329,7 @@ describe('CommentPin', () => {
         <CommentPin
           label="Open annotation from Ada"
           participants={[ADA]}
-          aria-expanded={isOpen}
+          isHighlighted={isOpen}
           onClick={() => setIsOpen(open => !open)}
         />
       );
@@ -329,7 +342,7 @@ describe('CommentPin', () => {
 
     expect(pin).toBeInTheDocument();
     expect(pin).toHaveFocus();
-    expect(pin).toHaveAttribute('aria-expanded', 'false');
+    expect(pin).not.toHaveAttribute('data-highlighted');
   });
 
   it('calls the forwarded click handler when enabled', () => {
@@ -399,7 +412,6 @@ describe('CommentPin', () => {
         label="Pending annotation"
         participants={[ADA]}
         isDisabled
-        aria-expanded={false}
         onClick={onClick}
       />,
     );
@@ -407,7 +419,6 @@ describe('CommentPin', () => {
     const pin = screen.getByRole('button', {name: 'Pending annotation'});
     fireEvent.click(pin);
     expect(onClick).not.toHaveBeenCalled();
-    expect(pin).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('runs no caller pointer or key handler when disabled, except focus and blur', () => {
@@ -508,7 +519,7 @@ describe('CommentPin', () => {
     expect(pin).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('paints a collapsed disabled pin GrayText in forced colors (AST-085 FR6)', () => {
+  it('paints a disabled pin without the highlight GrayText in forced colors (AST-085 FR6)', () => {
     // The same declarations as the component's styles compile to the same
     // atomic classes. Null defaults emit no atom of their own, so these are
     // exactly the forced-colors arms — the shared default-mode atoms
@@ -539,14 +550,14 @@ describe('CommentPin', () => {
       expect(pin).toHaveClass(name);
     }
 
-    // An expanded pin keeps its forced-colors Highlight treatment instead; the
-    // disabled affordance rides on the expanded presentation staying intact.
+    // A highlighted pin keeps its forced-colors Highlight treatment instead;
+    // the disabled affordance rides on the highlight staying intact.
     rerender(
       <CommentPin
         label="Pending annotation"
         participants={[ADA]}
         isDisabled
-        aria-expanded
+        isHighlighted
       />,
     );
     for (const name of forcedAtoms) {
@@ -554,8 +565,8 @@ describe('CommentPin', () => {
     }
   });
 
-  it('keeps the root text colour on a collapsed disabled pin outside forced colors', () => {
-    // disabledCollapsed must repeat the root's colour token as its default:
+  it('keeps the root text colour on a disabled pin without the highlight outside forced colors', () => {
+    // disabledUnhighlighted must repeat the root's colour token as its default:
     // a null default would replace it under StyleX's per-property merge and
     // the count would fall back to the raw theme text colour.
     const atoms = (style: stylex.StyleXStyles) =>

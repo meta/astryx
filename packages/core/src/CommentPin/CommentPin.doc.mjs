@@ -14,7 +14,7 @@ const anatomy = [
     name: 'Marker surface',
     required: true,
     description:
-      'The compact speech-bubble button surface, with a fixed 2px logical bottom-start corner, 28, 32, or 36px tall by size and padded equally on every side. It owns expanded, disabled, hover, press, focus-visible, and grouped presentation, but no coordinates and no open state.',
+      'The compact speech-bubble button surface, with a fixed 2px logical bottom-start corner, 28, 32, or 36px tall by size and padded equally on every side. It owns highlighted, disabled, hover, press, focus-visible, and grouped presentation, but no coordinates and no open state.',
   },
   {
     name: 'Representative avatars',
@@ -63,7 +63,7 @@ export const docs = {
     'margin comment',
   ],
   description:
-    'Avatar-first button for opening one anchored annotation thread or a caller-defined group. A single marker shows its lead participant; a grouped marker shows up to three participant circles (two plus an ellipsis beyond three) and the total thread count. Whenever any represented thread is unread, an accent status dot appears after the count. Three sizes follow the element-size scale. Activation runs the caller’s disclosure: pass a trigger’s props, such as those of `usePopover`, and the pin exposes `aria-expanded` and `aria-controls` for the thread it opens and paints its open treatment while expanded. The host owns anchors, coordinates, grouping, collision handling, which pins render, and the comments surface.',
+    'Avatar-first button for opening one anchored annotation thread or a caller-defined group. A single marker shows its lead participant; a grouped marker shows up to three participant circles (two plus an ellipsis beyond three) and the total thread count. Whenever any represented thread is unread, an accent status dot appears after the count. Three sizes follow the element-size scale. Activation opens the area the pin annotates through `onClick`, and `isHighlighted` marks the pin while that area is open. With a `usePopover` thread, its `triggerProps` give the button its expanded state. The host owns anchors, coordinates, grouping, collision handling, which pins render, and the comments surface.',
   props: [
     {
       name: 'label',
@@ -101,16 +101,11 @@ export const docs = {
       default: '0',
     },
     {
-      name: 'aria-expanded',
+      name: 'isHighlighted',
       type: 'boolean',
       description:
-        "Whether the pin's thread is open, from the caller's disclosure: spread `usePopover`'s `triggerProps`, or pass it yourself. While true the pin draws a solid 2px accent outline outside itself, keeping its elevation; the shared offset focus outline remains farther outside for keyboard focus. The pin keeps no open state of its own and sets no aria-pressed.",
-    },
-    {
-      name: 'aria-controls',
-      type: 'string',
-      description:
-        "The id of the thread the pin opens, from the caller's disclosure (`usePopover`'s `triggerProps` sets it to the popover it renders).",
+        'Draws the pin as the current annotation target: a solid 2px accent outline outside the pin, keeping its elevation; the shared offset focus outline remains farther outside for keyboard focus. Visual only. Pass the open state of the area the pin opens, such as `isHighlighted={thread.isOpen}`.',
+      default: 'false',
     },
     {
       name: 'isDisabled',
@@ -123,7 +118,7 @@ export const docs = {
       name: 'onClick',
       type: 'MouseEventHandler<HTMLButtonElement>',
       description:
-        "Product-owned activation handler: open or close the represented thread or group here, for example `usePopover`'s `toggle`. CommentPin owns no comments or popover state.",
+        'Opens or closes the area the pin annotates: the `toggle` of `usePopover`, or a setter for an inline thread or a side panel. CommentPin owns no comments, open state, or panel.',
     },
     {
       name: 'xstyle',
@@ -136,7 +131,7 @@ export const docs = {
     targets: [
       {
         className: 'astryx-comment-pin',
-        visualProps: ['size', 'grouped', 'unread', 'expanded', 'disabled'],
+        visualProps: ['size', 'grouped', 'unread', 'highlighted', 'disabled'],
       },
     ],
   },
@@ -153,11 +148,11 @@ export const docs = {
           'CommentPin is one native button. Tab reaches an enabled pin; Enter and Space activate it. A disabled pin stays in the tab order and is announced as disabled through aria-disabled, and every activation path is blocked.',
       },
       {
-        name: 'Expanded state and name',
+        name: 'Name and open state',
         category: 'Semantics',
         criterion: '4.1.2 Name, Role, Value',
         description:
-          "The required label is the button name and tooltip. aria-expanded and aria-controls, from the caller's disclosure, tell assistive technology whether the thread is open and which element it is; participant Avatars, the overflow circle, the visible thread total, and the unread dot remain decorative, so repeat grouped and unread context in label.",
+          'The required label is the button name and tooltip. isHighlighted is visual only. With a usePopover thread, its triggerProps tell assistive technology whether the thread is open and which element it is; participant Avatars, the overflow circle, the visible thread total, and the unread dot remain decorative, so repeat grouped and unread context in label.',
       },
       {
         name: 'Focus when a pin goes away',
@@ -167,11 +162,11 @@ export const docs = {
           'A pin never removes itself. Before your host stops rendering a pin that has focus, for example after its thread is resolved, move focus to where the reader continues: the thread’s entry in your comments list when one shows, otherwise the next pin in reading order, or the annotated content when no pin is left.',
       },
       {
-        name: 'Open thread and focus',
+        name: 'Highlight and focus',
         category: 'Color contrast',
         criterion: '1.4.11 Non-text Contrast',
         description:
-          'The solid 2px accent outline hugs the pin while the shared focus-visible outline sits farther outside it, so an open thread and keyboard focus remain distinguishable; forced colors uses the platform Highlight treatment. Verify both expanded and expanded-plus-focused states against the host surface.',
+          'The solid 2px accent outline hugs the pin while the shared focus-visible outline sits farther outside it, so the highlight and keyboard focus remain distinguishable; forced colors uses the platform Highlight treatment. Verify both highlighted and highlighted-plus-focused states against the host surface.',
       },
     ],
     bestPractices: [
@@ -198,7 +193,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          "Open each pin's thread with a disclosure such as `usePopover`, spreading its `triggerProps` on the pin, so aria-expanded and aria-controls always describe the real thread. A light-dismiss popover closes when another pin opens its own.",
+          'Open each pin’s area through onClick and pass its open state to isHighlighted. For a usePopover thread, also spread its triggerProps and triggerRef on the pin; a light-dismiss popover closes when another pin opens its own.',
       },
       {
         guidance: true,
@@ -234,7 +229,7 @@ export const docs = {
   },
   examples: [
     {
-      label: 'Single thread in a popover',
+      label: 'Thread in a popover',
       code: `import {CommentPin} from '@astryxdesign/core/CommentPin';
 import {usePopover} from '@astryxdesign/core/Popover';
 import {Text} from '@astryxdesign/core/Text';
@@ -246,6 +241,7 @@ function ReviewNote() {
       <CommentPin
         label="Open comment from Ada Lovelace"
         participants={[{id: 'ada', name: 'Ada Lovelace', src: '/ada.jpg'}]}
+        isHighlighted={thread.isOpen}
         ref={thread.triggerRef}
         onClick={thread.toggle}
         {...thread.triggerProps}
@@ -254,6 +250,77 @@ function ReviewNote() {
         <Text type="body">Ship the pricing page before Thursday.</Text>,
         {placement: 'below', alignment: 'start'},
       )}
+    </>
+  );
+}`,
+    },
+    {
+      label: 'Thread inline, below the passage',
+      code: `import {useState} from 'react';
+import {Card} from '@astryxdesign/core/Card';
+import {CommentPin} from '@astryxdesign/core/CommentPin';
+import {HStack, StackItem, VStack} from '@astryxdesign/core/Layout';
+import {Text} from '@astryxdesign/core/Text';
+
+function InlineNote() {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <VStack gap={2}>
+      <HStack gap={3} align="start">
+        <StackItem size="fill">
+          <Text type="body">Keep the old plans for customers mid-renewal.</Text>
+        </StackItem>
+        <CommentPin
+          label="Show comment from Lin Chen"
+          participants={[{id: 'lin', name: 'Lin Chen'}]}
+          isHighlighted={isOpen}
+          onClick={() => setIsOpen(open => !open)}
+        />
+      </HStack>
+      {isOpen ? (
+        <Card padding={3}>
+          <Text type="body">Lin: for one more renewal cycle.</Text>
+        </Card>
+      ) : null}
+    </VStack>
+  );
+}`,
+    },
+    {
+      label: 'Threads in a side panel',
+      code: `import {useState} from 'react';
+import {CommentPin} from '@astryxdesign/core/CommentPin';
+import {Drawer, DrawerHeader} from '@astryxdesign/core/Drawer';
+import {Layout, LayoutContent} from '@astryxdesign/core/Layout';
+import {Text} from '@astryxdesign/core/Text';
+
+function ReviewPanel({threads}) {
+  const [openId, setOpenId] = useState(null);
+  const open = threads.find(thread => thread.id === openId);
+  const close = isOpen => {
+    if (!isOpen) setOpenId(null);
+  };
+  return (
+    <>
+      {threads.map(thread => (
+        <CommentPin
+          key={thread.id}
+          label={\`Open comment from \${thread.author.name}\`}
+          participants={[thread.author]}
+          isHighlighted={openId === thread.id}
+          onClick={() => setOpenId(thread.id)}
+        />
+      ))}
+      <Drawer isOpen={open != null} onOpenChange={close} label="Comment thread">
+        <Layout
+          header={<DrawerHeader title="Comment thread" onOpenChange={close} />}
+          content={
+            <LayoutContent>
+              <Text type="body">{open?.body}</Text>
+            </LayoutContent>
+          }
+        />
+      </Drawer>
     </>
   );
 }`,
@@ -269,6 +336,7 @@ function ReviewNote() {
     {id: 'lin', name: 'Lin Chen', src: '/lin.jpg'},
   ]}
   threadCount={4}
+  isHighlighted={cluster.isOpen}
   ref={cluster.triggerRef}
   onClick={cluster.toggle}
   {...cluster.triggerProps}
@@ -283,6 +351,7 @@ function ReviewNote() {
   participants={[ada, lin, mira, noah, sam]}
   threadCount={6}
   unreadCount={2}
+  isHighlighted={cluster.isOpen}
   ref={cluster.triggerRef}
   onClick={cluster.toggle}
   {...cluster.triggerProps}
@@ -290,10 +359,35 @@ function ReviewNote() {
     },
     {
       label: 'Sizes',
-      code: `<HStack gap={3}>
-  <CommentPin size="sm" label="Open annotation from Ada" participants={[ada]} />
-  <CommentPin size="md" label="Open annotation from Ada" participants={[ada]} />
-  <CommentPin size="lg" label="Open annotation from Ada" participants={[ada]} />
+      code: `// Each pin opens its own thread, as in the examples above.
+<HStack gap={3}>
+  <CommentPin
+    size="sm"
+    label="Open comment from Ada"
+    participants={[ada]}
+    isHighlighted={small.isOpen}
+    ref={small.triggerRef}
+    onClick={small.toggle}
+    {...small.triggerProps}
+  />
+  <CommentPin
+    size="md"
+    label="Open comment from Ada"
+    participants={[ada]}
+    isHighlighted={medium.isOpen}
+    ref={medium.triggerRef}
+    onClick={medium.toggle}
+    {...medium.triggerProps}
+  />
+  <CommentPin
+    size="lg"
+    label="Open comment from Ada"
+    participants={[ada]}
+    isHighlighted={large.isOpen}
+    ref={large.triggerRef}
+    onClick={large.toggle}
+    {...large.triggerProps}
+  />
 </HStack>`,
     },
     {
@@ -305,11 +399,10 @@ function ReviewNote() {
   .map(thread => (
     <CommentPin
       key={thread.id}
-      label={\`Open annotation from \${thread.author.name}\`}
+      label={\`Open comment from \${thread.author.name}\`}
       participants={[thread.author]}
-      onClick={() => openThread(thread.id)}
-      aria-expanded={openThreadId === thread.id}
-      aria-controls={threadPanelId(thread.id)}
+      isHighlighted={openId === thread.id}
+      onClick={() => setOpenId(thread.id)}
     />
   ))}`,
     },
@@ -329,13 +422,15 @@ const thread = usePopover({dialogLabel: 'Comment from Mira Patel'});
 <div className="annotated-content">
   <img src="/diagram.png" alt="System diagram" />
   <CommentPin
-    label="Open annotation from Mira"
+    label="Open comment from Mira"
     participants={[{id: 'mira', name: 'Mira Patel'}]}
     xstyle={positions.marker}
+    isHighlighted={thread.isOpen}
     ref={thread.triggerRef}
     onClick={thread.toggle}
     {...thread.triggerProps}
   />
+  {thread.render(<Text type="body">Mira: label the queue.</Text>)}
 </div>`,
     },
   ],
@@ -344,7 +439,7 @@ const thread = usePopover({dialogLabel: 'Comment from Mira Patel'});
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
 export const docsZh = {
   description:
-    '用于打开单个锚定批注线程或调用方定义线程组的头像优先按钮。单线程显示主要参与者头像；分组标记最多显示三个圆形（超过三人时显示两个头像和省略号圆形），并显示线程总数；有未读线程时在末尾（总数或单个头像之后）显示强调色状态点。三种尺寸遵循元素尺寸刻度。激活会运行调用方的展开控件：传入 usePopover 等触发器的属性后，标记会暴露 aria-expanded 和 aria-controls，并在展开时绘制打开样式。',
+    '用于打开单个锚定批注线程或调用方定义线程组的头像优先按钮。单线程显示主要参与者头像；分组标记最多显示三个圆形（超过三人时显示两个头像和省略号圆形），并显示线程总数；有未读线程时在末尾（总数或单个头像之后）显示强调色状态点。三种尺寸遵循元素尺寸刻度。激活通过 onClick 打开它批注的区域，isHighlighted 在该区域打开时标记它；与 usePopover 线程组合时，其 triggerProps 为按钮提供展开状态。',
   propDescriptions: {
     label: '必填的无障碍操作名称及悬停/聚焦提示；包含分组或未读上下文。',
     participants:
@@ -353,12 +448,11 @@ export const docsZh = {
     threadCount: '所代表的线程总数；大于 1 时使用分组样式并显示准确数量。',
     unreadCount:
       '有未读活动的线程数；大于 0 时在总数之后（单线程时在头像之后）显示强调色状态点，不显示该数字。',
-    'aria-expanded':
-      '线程是否打开，来自调用方的展开控件（例如 usePopover 的 triggerProps）；为 true 时绘制强调色外框。标记不保存自己的打开状态，也不设置 aria-pressed。',
-    'aria-controls': '标记打开的线程元素 id，来自调用方的展开控件。',
+    isHighlighted:
+      '把标记绘制为当前批注目标：标记外的 2px 强调色外框。仅为视觉效果；传入它打开的区域的打开状态，例如 isHighlighted={thread.isOpen}。',
     isDisabled:
       '通过 aria-disabled 禁用激活：保留 Tab 焦点，拦截所有激活路径。',
-    onClick: '由产品拥有的激活处理函数，例如 usePopover 的 toggle。',
+    onClick: '打开或关闭标记批注的区域，例如 usePopover 的 toggle。',
     xstyle: '根按钮的 StyleX 布局样式；由宿主决定内容上方或边距中的位置。',
   },
 };
@@ -369,7 +463,7 @@ export const docsDense = {
     'avatar-first annotation anchor; 1 lead Avatar for one thread; groups show max 3 circles (2 Avatars + ellipsis beyond 3) + exact total; accent StatusDot after the total (or the avatar on a single pin) when unreadCount > 0; sm/md/lg = 28/32/36px; host owns placement/grouping',
   usage: {
     description:
-      'Interactive anchor for comments over content or in margins. Pass every distinct participant, the total thread count, and the unread thread count; keep coordinates, clustering, collisions, thread state, which pins render, and opened UI in the host. Absolute coordinates map to the logical bottom-start corner. Activation runs the caller’s disclosure: spread the triggerProps of usePopover (aria-expanded, aria-controls) plus ref={triggerRef} and onClick={toggle}; the pin keeps no open state. Hide resolved threads by not rendering their pins, moving focus first if the removed pin has it.',
+      'Interactive anchor for comments over content or in margins. Pass every distinct participant, the total thread count, and the unread thread count; keep coordinates, clustering, collisions, thread state, which pins render, and opened UI in the host. Absolute coordinates map to the logical bottom-start corner. onClick opens the annotated area (popover, inline thread, side panel) and isHighlighted={area.isOpen} marks the pin; with usePopover also spread triggerProps and ref={triggerRef}; the pin keeps no state. Hide resolved threads by not rendering their pins, moving focus first if the removed pin has it.',
     bestPractices: [
       {
         guidance: true,
@@ -398,12 +492,11 @@ export const docsDense = {
       'positive integer total; >1 selects grouped presentation; default 1',
     unreadCount:
       'unread represented threads; >0 shows an accent dot after the total (or the avatar on a single pin); capped at threadCount; default 0',
-    'aria-expanded':
-      "from the caller's disclosure (usePopover triggerProps); true draws the 2px accent outline; no aria-pressed",
-    'aria-controls': "id of the thread it opens, from the caller's disclosure",
+    isHighlighted:
+      'visual only: 2px accent outline outside the pin; pass the open state of the area it opens; default false',
     isDisabled:
       'disabled marker: aria-disabled, keeps its tab stop, blocks every activation path',
-    onClick: 'host activation handler, e.g. usePopover toggle',
+    onClick: 'opens/closes the annotated area, e.g. usePopover toggle',
     xstyle: 'root layout/positioning styles; marker owns no coordinates',
   },
 };
