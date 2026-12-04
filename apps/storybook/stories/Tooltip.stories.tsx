@@ -164,25 +164,14 @@ export const WithHook: Story = {
  */
 export const CustomToggleTrigger: Story = {
   render: function CustomToggleTriggerExample() {
-    const [isPinned, setIsPinned] = useState(false);
-    const tooltip = useTooltip({onHide: () => setIsPinned(false)});
+    const tooltip = useTooltip({clickTrigger: 'toggle'});
 
     return (
       <div style={{padding: 100}}>
         <Button
           label="About billing"
           variant="secondary"
-          ref={tooltip.ref}
-          aria-describedby={tooltip.describedBy}
-          aria-expanded={isPinned}
-          onClick={() => {
-            if (isPinned) {
-              tooltip.hide();
-            } else {
-              tooltip.show();
-            }
-            setIsPinned(!isPinned);
-          }}>
+          {...tooltip.triggerProps}>
           ?
         </Button>
         {tooltip.renderTooltip('Billed monthly, on the first day')}
