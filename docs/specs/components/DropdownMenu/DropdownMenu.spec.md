@@ -599,6 +599,42 @@ listbox, keep their own navigation. Rejected: skipping disabled rows, which
 hides an unavailable action and its reason from keyboard and screen-reader
 users.
 
+### DEC-12 — Every pointer-menu row takes the menu's corner shape
+
+**Reference:** `component:DropdownMenu/DEC-12`
+**Decider:** `josephfarina`, engineering owner decision, 2026-11-18
+
+When a theme gives a menu corners of different radii, every row of the pointer
+menu takes the menu's shape, each corner less the menu's padding: with only the
+bottom corners rounded, each row is rounded at the bottom. This keeps the rows
+predictable and matches the uniform corners themes already give. A theme that
+wants other row corners styles the row part directly. The rule covers the item,
+checkbox, radio and sub-menu rows of DropdownMenu's popover and its sub-menu
+flyouts, and so ContextMenu, whose caller-rendered rows in its touch sheet are
+these rows too. DropdownMenu's touch sheet, and a ContextMenu built from
+`items`, draw their rows as List rows (FR4), which keep their own corners. A
+drilled-in sub-menu view with its own header or footer keeps the default
+corners. The menu's `derived` radius entry sets
+`corners: true` (`ComponentThemingDerivedVar.corners` in the authoring types),
+so the theme writes each corner to its own variable.
+
+Rejected: only the rows at a menu corner take that corner.
+
+Superseded by DEC-13: pointer-menu rows take one radius again, and the menu's
+radius entry no longer writes corner variables.
+
+### DEC-13 — Pointer-menu rows take one radius
+
+**Reference:** `component:DropdownMenu/DEC-13`
+**Decider:** `cixzhang`, `2026-12-04`
+
+Every row of the pointer menu takes one radius, the menu's radius less its
+padding. Menus are outside the container corner geometry
+(`architecture:container-padding` INV15), so the menu's radius entry writes no
+corner variables. Under a menu theme whose corners differ, that value is not
+one length, and the rows draw square. A drilled-in sub-menu view with its own
+header or footer keeps the default corners.
+
 ## Open questions
 
 - **OQ2 — Rich sheet heading for caller-rendered triggers.** (`human-api`)
