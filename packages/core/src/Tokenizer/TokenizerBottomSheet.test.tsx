@@ -2693,10 +2693,11 @@ describe('Tokenizer sheet presentation (single-sheet touch flow)', () => {
           : matches.call(this, selector);
       });
     try {
-      const search = vi.fn(async (q: string) =>
-        new Promise<SearchableItem[]>(resolve =>
-          setTimeout(() => resolve(source.search(q)), 300),
-        ),
+      const search = vi.fn(
+        async (q: string) =>
+          new Promise<SearchableItem[]>(resolve =>
+            setTimeout(() => resolve(source.search(q)), 300),
+          ),
       );
       const onChangeQuery = vi.fn();
       const controlled = (query: string) => (
