@@ -157,7 +157,7 @@ Read from source, with no focused test yet:
 ### DEC-1 — Text in a Theme follows the theme's line-height variable
 
 **Reference:** `component:Theme/DEC-1`
-**Decider:** `cixzhang`, `2026-12-04`
+**Decider:** `cixzhang`, `2026-12-04 05:46 PT`
 
 > "Not 20px but the intention is to follow css cars" (that is, CSS variables).
 
