@@ -301,8 +301,8 @@ and keeps the page's own text only when that reads at least as well as both
 (FR14). The pick before measurement follows the same rule (FR13).
 
 Rejected: keeping the page's text whenever it reads at 3:1 on the card, which
-left dark-mode error toast text below normal-text AA in several first-party
-themes while an on-color read better.
+leaves dark-mode error toast text below normal-text AA in several first-party
+themes while an on-color reads better.
 
 ## Open questions
 
