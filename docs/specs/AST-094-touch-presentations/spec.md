@@ -1687,6 +1687,8 @@ space. In empty space where bands overlap, the target whose box is nearest the
 finger takes the tap. A tap that works without the band works the same with
 it.
 
+Applied within the pressed control's own container (FR42).
+
 The press check shares five internal exports across component folders; they
 replace the page-watch exports, because `useTouchHitArea` and
 `touchHitAreaStyles` give their callers no group state, no box geometry, no
