@@ -319,12 +319,18 @@ var(--text-body-leading)` for its own theme (`component:Theme` FR1), so text
   root color-mode block follows the dark-page side inside the surface the
   same way. The compiler
   picks each side by the rule the painted surface is measured with, from the
-  theme's tokens for each mode, and writes these rules only for a theme whose
-  surfaces take different sides in the two page modes. Toast is the first
-  user: its card's fill is `--color-background-inverted` or
-  `--color-background-error-inverted`, and its attribute's owner is
-  `privateAttributes/mediaDarkPage.ts`, which MediaTheme writes beside its
-  own side when `theme/MediaDarkPage` gives it one.
+  theme's tokens for each mode, and writes the side for each inverted
+  surface, the same side in both modes where the theme's tokens put it there:
+  where a theme puts `--color-background-inverted` on the light side in both
+  page modes, the pair of the dark side and the light dark-page side takes
+  the light side's rules. On an inverted surface, the pair's rules follow the
+  theme's tokens for each page mode, so `data-astryx-media` names the
+  requested side, not the painted one. Toast and Tooltip use these rules:
+  Toast's card's fill is `--color-background-inverted` or
+  `--color-background-error-inverted`, Tooltip's surface is
+  `--color-background-inverted`, and the attribute's owner is
+  `privateAttributes/mediaDarkPage.ts`, which MediaTheme's fixed-mode surface
+  writes beside its own side when `theme/MediaDarkPage` gives it one.
 
 This record does not own:
 
