@@ -8,7 +8,8 @@
  * @output onClick, onMouseUp and onPointerDown handlers for the container;
  *   INTERACTIVE_SELECTORS list; hasInteractiveAncestor, pressBelongsToControl
  *   and the shared innermostInteractive walk; the internal useClickableContainerProxy, the
- *   handlers without the marker
+ *   handlers without the marker, and delegatePressToRow, which gives a press
+ *   on a delegated control to its row
  * @position Core hook for clickable containers with nested interactive
  *   elements. A click on a nested button or link does not run the card's
  *   action. A mouse or pen press there shows no press on the card, and so
@@ -38,7 +39,11 @@ import {isLayerSurface} from '../Layer/layerSurfacePress';
 import {isSafeUrl} from '../utils/safeUrl';
 import {cancelPress} from '../utils/pressFeedback';
 import {subscribeInput} from '../utils/inputStream';
-import {isElement} from '../utils/nodeType';
+import {
+  pressDelegateRow,
+  setPressDelegate,
+} from '../privateAttributes/pressDelegate.stylex';
+import {isElement, isHTMLElement} from '../utils/nodeType';
 
 /**
  * The attribute this hook sets on the container it makes clickable. A click
@@ -213,6 +218,21 @@ function markNestedPress(container: HTMLElement): void {
 }
 
 /**
+ * Makes a press on `control`, the control a row delegates to, the row's
+ * press: it activates the row, so the row paints it and the control does not.
+ * The press controller paints the row for a finger. For any pointer,
+ * {@link cancelNestedPress} turns off the control's `:active` paint for that
+ * press only, so a key press on the control keeps its own paint. Returns the
+ * cleanup. Not part of the package's public API.
+ */
+export function delegatePressToRow(control: HTMLElement): () => void {
+  setPressDelegate(control, true);
+  return () => {
+    setPressDelegate(control, false);
+  };
+}
+
+/**
  * The press half of a container's press rule. A press that starts on a nested
  * interactive element, other than the container's own action, does not
  * activate the container. So the container shows no press for it: a mouse or a
@@ -242,12 +262,22 @@ export function cancelNestedPress(
     container == null ||
     !isElement(target) ||
     target === event.currentTarget ||
-    !belongsToControl(target, container) ||
-    // The container's own action, such as the control it delegates to: a
-    // press on it, or on a label that names it, activates the container.
-    ownAction?.contains(target) === true ||
-    isLabelOfOwnAction(target, container, ownAction)
+    !belongsToControl(target, container)
   ) {
+    return;
+  }
+  // The container's own action, such as the control it delegates to: a press
+  // on it, or on a label that names it, activates the container.
+  if (ownAction?.contains(target) === true) {
+    // A pointer's press on a delegated control is the row's press, so the
+    // control's own `:active` paint gives way to its rest paint. This covers a
+    // finger where the primary pointer is fine, which matches `:active`.
+    if (isHTMLElement(ownAction) && pressDelegateRow(ownAction) != null) {
+      markNestedPress(ownAction);
+    }
+    return;
+  }
+  if (isLabelOfOwnAction(target, container, ownAction)) {
     return;
   }
   if (event.pointerType !== 'touch') {
