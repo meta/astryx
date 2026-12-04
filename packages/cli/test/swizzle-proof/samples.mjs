@@ -168,6 +168,39 @@ function mediaPart(React, mod, Pkg, part) {
     part,
   );
 }
+function measuredRowsSample(React, Core, useVirtualization, useMeasuredRows) {
+  const getRow = index => ({id: index});
+  const getColumn = index => ({
+    key: String(index),
+    header: `Column ${index + 1}`,
+    renderCell: row => `R${row.id + 1} C${index + 1}`,
+  });
+  function Sample() {
+    const measuredRows = useMeasuredRows({columnIndex: 0});
+    const infinity = useVirtualization({
+      rowCount: 100,
+      columnCount: 10,
+      rowHeight: 32,
+      columnWidth: 112,
+      viewportHeight: 320,
+      viewportWidth: 448,
+      headerHeight: 36,
+      viewportLabel: 'Table viewport',
+      rowScrollbarLabel: 'Scroll rows',
+      columnScrollbarLabel: 'Scroll columns',
+      getRow,
+      getColumn,
+      measuredRows,
+    });
+    return React.createElement(Core.Table, {
+      ...infinity.tableProps,
+      idKey: 'id',
+      'aria-label': 'Archive',
+    });
+  }
+  return React.createElement(Sample);
+}
+
 export const samples = {
   core__AlertDialog: ({C, React}) =>
     React.createElement(C, {
@@ -837,6 +870,8 @@ export const samples = {
         },
       },
     }),
+  lab__useTableInfinityMeasuredRows: ({C, React, Core, Pkg}) =>
+    measuredRowsSample(React, Core, Pkg.useTableInfinityVirtualization, C),
   // The hook needs root rows and a loadChildren that returns a Promise, so
   // the sample gives both, as an app does. The rows and callbacks stay
   // outside the component, so the tree is not flattened again on each render.
