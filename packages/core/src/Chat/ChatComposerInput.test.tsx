@@ -2,11 +2,19 @@
 
 import {createRef, StrictMode, useLayoutEffect, useState} from 'react';
 import {describe, it, expect, vi, afterEach, beforeEach} from 'vitest';
-import {render, screen, fireEvent, waitFor, act} from '@testing-library/react';
+import {
+  render,
+  renderHook,
+  screen,
+  fireEvent,
+  waitFor,
+  act,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {ChatComposer} from './ChatComposer';
 import {useChatComposerContext} from './ChatContext';
 import {ChatComposerInput} from './ChatComposerInput';
+import {useChatComposerTokens} from './useChatComposerTokens';
 import type {
   ChatComposerTrigger,
   ChatComposerInputHandle,
@@ -67,6 +75,24 @@ function createCommandTrigger(
 // =============================================================================
 // Tests
 // =============================================================================
+
+describe('useChatComposerTokens', () => {
+  it('returns only the public token-management handle', () => {
+    const editableRef = createRef<HTMLDivElement>();
+    const {result} = renderHook(() =>
+      useChatComposerTokens({editableRef, onEmitChange: () => {}}),
+    );
+
+    expect(result.current).toEqual({
+      tokenPortals: [],
+      expandToken: expect.any(Function),
+      insertToken: expect.any(Function),
+      handleKeyDown: expect.any(Function),
+      handlePaste: expect.any(Function),
+      cleanupPortals: expect.any(Function),
+    });
+  });
+});
 
 describe('ChatComposerInput', () => {
   describe('basic rendering', () => {
@@ -623,6 +649,228 @@ describe('ChatComposerInput', () => {
       // The effect must apply this — the stale marker is gone.
       rerender(<ChatComposerInput value="hello" onChange={onChange} />);
       expect(textbox.textContent).toBe('hello');
+    });
+  });
+
+  describe('token deserialization', () => {
+    const mentionTrigger = createMentionTrigger({
+      deserialize: value =>
+        value === '@cindy' ? {value, label: 'Cindy Zhang'} : null,
+      onSelect: item => ({value: `@${item.id}`, label: item.label}),
+      hasMultiWordQuery: true,
+    });
+
+    it('shows a saved mention without changing the draft and sends its serialized value', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      const onSubmit = vi.fn();
+      render(
+        <ChatComposerInput
+          value={'Hi @cindy  @unknown\n'}
+          triggers={[mentionTrigger]}
+          onChange={onChange}
+          onSubmit={onSubmit}
+        />,
+      );
+
+      const editor = screen.getByRole('combobox');
+      expect(editor.textContent).toBe('Hi Cindy Zhang  @unknown\n');
+      expect(onChange).not.toHaveBeenCalled();
+
+      await user.click(editor);
+      await user.keyboard('{Enter}');
+
+      expect(onSubmit).toHaveBeenCalledWith('Hi @cindy  @unknown');
+      expect(editor).toBeEmptyDOMElement();
+    });
+
+    it('lets a user select another multi-word mention without losing a saved mention', async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      const view = (value: string) => (
+        <ChatComposerInput
+          value={value}
+          triggers={[mentionTrigger]}
+          onSubmit={onSubmit}
+          debounceMs={0}
+        />
+      );
+      const {rerender} = render(view(''));
+      const editor = screen.getByRole('combobox');
+      await user.click(editor);
+      rerender(view('@cindy Ping @Cindy Zh'));
+
+      await user.keyboard('a');
+      await screen.findByRole('option', {name: 'Cindy Zhang', hidden: true});
+      await user.keyboard('{Enter}');
+      expect(editor).toHaveTextContent('Cindy Zhang Ping Cindy Zhang');
+
+      await user.keyboard('{Enter}');
+      expect(onSubmit).toHaveBeenCalledWith('@cindy Ping @cindy');
+    });
+
+    it('keeps text after a loaded no-break space literal instead of selecting a mention', async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      const view = (value: string) => (
+        <ChatComposerInput
+          value={value}
+          triggers={[mentionTrigger]}
+          onSubmit={onSubmit}
+          debounceMs={0}
+        />
+      );
+      const {rerender} = render(view(''));
+      const editor = screen.getByRole('combobox');
+      await user.click(editor);
+      rerender(view('Hello\u00a0@'));
+
+      await user.keyboard('c');
+      expect(editor).toHaveAttribute('aria-expanded', 'false');
+      expect(
+        screen.queryByRole('option', {hidden: true}),
+      ).not.toBeInTheDocument();
+
+      await user.keyboard('{Enter}');
+      expect(onSubmit).toHaveBeenCalledWith('Hello\u00a0@c');
+    });
+
+    it('keeps the typed draft when a lagging parent re-applies an older emitted value', () => {
+      const onChange = vi.fn();
+      const view = (value: string) => (
+        <ChatComposerInput
+          value={value}
+          triggers={[mentionTrigger]}
+          onChange={onChange}
+        />
+      );
+      const {rerender} = render(view(''));
+      const editor = screen.getByRole('combobox');
+      editor.focus();
+      // The user types `@cindy`, then ` x`: two emissions.
+      editor.textContent = '@cindy';
+      fireEvent.input(editor);
+      editor.textContent = '@cindy x';
+      fireEvent.input(editor);
+      expect(onChange).toHaveBeenLastCalledWith('@cindy x');
+      const textNodeBefore = editor.firstChild;
+
+      // The parent's state lags: it commits the older emission last.
+      rerender(view('@cindy'));
+
+      expect(editor.firstChild).toBe(textNodeBefore);
+      expect(editor.textContent).toBe('@cindy x');
+      expect(editor.querySelectorAll('[data-astryx-token]')).toHaveLength(0);
+    });
+
+    it('keeps the next message when a parent commits the clear after a send late', async () => {
+      const user = userEvent.setup();
+      const view = (value: string) => (
+        <ChatComposerInput
+          value={value}
+          onChange={() => {}}
+          onSubmit={() => {}}
+        />
+      );
+      const {rerender} = render(view('hi'));
+      const editor = screen.getByRole('textbox');
+      await user.click(editor);
+      await user.keyboard('{Enter}');
+      expect(editor.textContent).toBe('');
+      // The user starts the next message before the parent commits the clear.
+      editor.textContent = 'n';
+      fireEvent.input(editor);
+
+      rerender(view(''));
+
+      expect(editor.textContent).toBe('n');
+    });
+
+    it('keeps the draft when the first emission equals the value the parent already holds', () => {
+      const view = (value: string) => (
+        <ChatComposerInput value={value} onChange={() => {}} />
+      );
+      const {rerender} = render(view(''));
+      const editor = screen.getByRole('textbox');
+      editor.focus();
+      // Whitespace alone emits '', the value the parent already holds.
+      for (const typed of [' ', ' a', ' ab']) {
+        editor.textContent = typed;
+        fireEvent.input(editor);
+      }
+
+      rerender(view(' a'));
+
+      expect(editor.textContent).toBe(' ab');
+    });
+
+    it('applies an empty value the parent sets after it skipped the emissions, even one the user once emptied to', () => {
+      // A parent that commits only some emissions switches threads.
+      const view = (value: string) => (
+        <ChatComposerInput value={value} onChange={() => {}} />
+      );
+      const {rerender} = render(view('hello'));
+      const editor = screen.getByRole('textbox');
+      editor.focus();
+      for (const typed of ['hello!', '', 'half a draft']) {
+        editor.textContent = typed;
+        fireEvent.input(editor);
+      }
+
+      rerender(view(''));
+
+      expect(editor.textContent).toBe('');
+    });
+
+    it('still restores a new value the parent sets after the user typed', () => {
+      const view = (value: string) => (
+        <ChatComposerInput
+          value={value}
+          triggers={[mentionTrigger]}
+          onChange={() => {}}
+        />
+      );
+      const {rerender} = render(view(''));
+      const editor = screen.getByRole('combobox');
+      editor.focus();
+      editor.textContent = 'draft';
+      fireEvent.input(editor);
+
+      // A value this input never emitted is the parent's own.
+      rerender(view('Hi @cindy'));
+
+      expect(editor.textContent).toBe('Hi Cindy Zhang');
+      expect(editor.querySelectorAll('[data-astryx-token]')).toHaveLength(1);
+    });
+
+    it('lets a user select, send, recall, and resend a mention', async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      render(
+        <ChatComposer
+          onSubmit={onSubmit}
+          input={
+            <ChatComposerInput triggers={[mentionTrigger]} debounceMs={0} />
+          }
+        />,
+      );
+      const editor = screen.getByRole('combobox');
+
+      await user.type(editor, '@cindy');
+      await screen.findByRole('option', {name: 'Cindy Zhang', hidden: true});
+      await user.keyboard('{Enter}');
+      expect(editor).toHaveTextContent('Cindy Zhang');
+
+      await user.keyboard('{Enter}');
+      expect(onSubmit).toHaveBeenCalledWith('@cindy');
+      expect(editor).toBeEmptyDOMElement();
+
+      await user.keyboard('{ArrowUp}');
+      expect(editor).toHaveTextContent('Cindy Zhang');
+
+      await user.keyboard('{Enter}');
+      expect(onSubmit).toHaveBeenNthCalledWith(2, '@cindy');
+      expect(editor).toBeEmptyDOMElement();
     });
   });
 

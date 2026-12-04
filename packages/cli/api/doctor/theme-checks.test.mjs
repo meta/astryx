@@ -1338,7 +1338,7 @@ describe('app-theme doctor checks', () => {
     });
   });
 
-  it('check 5 compares a local theme another command generates, and its fix is that exact command', async () => {
+  it('check 5 compares a local theme whose source an earlier theme editor wrote, and its fix builds that source', async () => {
     const {dir} = await fixture();
     await themeEject('ocean', {cwd: dir, package: '@acme/themes'});
     const localDir = path.join(dir, 'src/themes/ocean');
@@ -1349,8 +1349,7 @@ describe('app-theme doctor checks', () => {
     );
     await themeBuild(sourceFile, {}, {cwd: dir});
     await themeAdd('ocean', {cwd: dir, import: true});
-    // The source now carries another command's generated mark, naming the
-    // exact command that writes it.
+    // The source now carries the mark an earlier CLI's theme editor wrote.
     fs.writeFileSync(
       sourceFile,
       `// Written by \`astryx experimental theme editor show ocean\` after every build; do not edit it here.\n${fs.readFileSync(sourceFile, 'utf8')}`,
@@ -1359,8 +1358,7 @@ describe('app-theme doctor checks', () => {
       check(await checkAppThemes(dir), 'theme-local-builds'),
     ).toMatchObject({status: 'pass'});
 
-    // A hand-edited output is still found stale; the fix runs the command
-    // the mark names, never a `theme build` of the generated source.
+    // A hand-edited output is still found stale; the fix builds the source.
     const css = path.join(localDir, 'ocean.css');
     fs.writeFileSync(
       css,
@@ -1370,18 +1368,16 @@ describe('app-theme doctor checks', () => {
     expect(fresh.status).toBe('fail');
     expect(fresh.message).toContain('ocean');
     expect(fresh.fix).toMatch(
-      / experimental theme editor show ocean; .* theme add ocean$/,
+      / theme build src\/themes\/ocean\/oceanTheme\.ts; .* theme add ocean$/,
     );
-    expect(fresh.fix).not.toMatch(/theme build/);
+    expect(fresh.fix).not.toMatch(/experimental/);
 
-    // Its built module gone: the owners fix is the same exact command.
+    // Its built module gone: the owners fix builds the source too.
     fs.rmSync(path.join(localDir, 'ocean.js'));
     const owners = check(await checkAppThemes(dir), 'theme-owners');
     expect(owners.status).toBe('fail');
-    expect(owners.fix).toMatch(
-      / experimental theme editor show ocean; .* theme add ocean$/,
-    );
-    expect(owners.fix).not.toMatch(/theme build/);
+    expect(owners.fix).toMatch(/ theme build .*; .* theme add ocean$/);
+    expect(owners.fix).not.toMatch(/experimental/);
 
     // A themes folder discovery refuses: the fix names the theme only when
     // the message does.
@@ -1391,61 +1387,210 @@ describe('app-theme doctor checks', () => {
     expect(broken.fix).not.toMatch(/theme add (?!ocean\b)/);
   });
 
-  it('check 5 names the generating command when a marked source that re-exports its built module has none', async () => {
-    for (const mark of [
-      'Written by `astryx experimental theme editor show ocean`',
-      // A copy written before files named their exact command.
-      'Written by `astryx experimental theme editor`',
-    ]) {
-      const {dir} = await fixture();
-      await themeEject('ocean', {cwd: dir, package: '@acme/themes'});
-      const localDir = path.join(dir, 'src/themes/ocean');
-      const sourceFile = path.join(localDir, 'oceanTheme.ts');
-      fs.writeFileSync(
-        sourceFile,
-        "const oceanTheme = {name: 'ocean', tokens: {'--color-bg': '#000'}};\nexport {oceanTheme};\nexport default oceanTheme;\n",
-      );
-      await themeBuild(sourceFile, {}, {cwd: dir});
-      await themeAdd('ocean', {cwd: dir, import: true});
-      // The source re-exports its built module, as a generated copy does.
-      fs.writeFileSync(
-        sourceFile,
-        `// ${mark} after every build; do not edit it here.\nexport {oceanTheme, default} from './ocean.js';\n`,
-      );
-      fs.rmSync(path.join(localDir, 'ocean.js'));
-      const owners = check(await checkAppThemes(dir), 'theme-owners');
-      expect(owners.status, mark).toBe('fail');
-      expect(owners.fix, mark).toMatch(
-        / experimental theme editor show ocean; .* theme add ocean$/,
-      );
-      expect(owners.fix, mark).not.toMatch(/theme build/);
-      expect(owners.message, mark).not.toMatch(/Run `[^`]*theme build/);
-    }
-    // A theme whose name has a dash: its source is named by the theme's
-    // identifier (myThemeTheme.ts), as the editor and eject write it.
-    const {dir} = await fixture([
-      {slug: 'my-theme', exportName: 'myThemeTheme'},
-    ]);
-    await themeEject('my-theme', {cwd: dir, package: '@acme/themes'});
-    const localDir = path.join(dir, 'src/themes/my-theme');
-    const sourceFile = path.join(localDir, 'myThemeTheme.ts');
-    expect(fs.existsSync(sourceFile)).toBe(true);
+  /**
+   * A local copy as an earlier CLI's theme editor wrote it: outputs built
+   * from the copy's entry, an entry that re-exports the built module, and
+   * the editor's working theme in themes/ocean/.
+   */
+  const editorCopy = async () => {
+    const {dir} = await fixture();
+    await themeEject('ocean', {cwd: dir, package: '@acme/themes'});
+    const localDir = path.join(dir, 'src/themes/ocean');
+    const sourceFile = path.join(localDir, 'oceanTheme.ts');
     fs.writeFileSync(
       sourceFile,
-      "const myThemeTheme = {name: 'my-theme', tokens: {'--color-bg': '#000'}};\nexport {myThemeTheme};\nexport default myThemeTheme;\n",
+      "const oceanTheme = {name: 'ocean', tokens: {'--color-bg': '#000'}};\nexport {oceanTheme};\nexport default oceanTheme;\n",
     );
     await themeBuild(sourceFile, {}, {cwd: dir});
-    await themeAdd('my-theme', {cwd: dir, import: true});
+    await themeAdd('ocean', {cwd: dir, import: true});
     fs.writeFileSync(
       sourceFile,
-      "// Written by `astryx experimental theme editor show my-theme` after every build; do not edit it here.\nexport {myThemeTheme, default} from './my-theme.js';\n",
+      "// Written by `astryx experimental theme editor show ocean` after every build of themes/ocean/; do not edit it here.\nexport {oceanTheme, default} from './ocean.js';\n",
     );
-    fs.rmSync(path.join(localDir, 'my-theme.js'));
+    write(
+      path.join(dir, 'themes/ocean/ocean.theme.ts'),
+      "export const oceanTheme = {name: 'ocean', tokens: {'--color-bg': '#000'}};\nexport default oceanTheme;\n",
+    );
+    return {dir, localDir, sourceFile};
+  };
+
+  it('check 5 rebuilds a copy an earlier theme editor wrote when its module is gone, with a fix that clears both checks', async () => {
+    const {dir, localDir, sourceFile} = await editorCopy();
+    fs.rmSync(path.join(localDir, 'ocean.js'));
     const owners = check(await checkAppThemes(dir), 'theme-owners');
     expect(owners.status).toBe('fail');
     expect(owners.fix).toMatch(
-      / experimental theme editor show my-theme; .* theme add my-theme$/,
+      / theme build themes\/ocean\/ocean\.theme\.ts --out src\/themes\/ocean\/ocean\.css; .* theme build src\/themes\/ocean\/oceanTheme\.ts; .* theme add ocean$/,
     );
+    expect(owners.fix).not.toMatch(/experimental/);
+    // The fix works: the working theme writes the module the copy re-exports,
+    // and the copy's own build makes its outputs name the copy again.
+    await themeBuild(
+      'themes/ocean/ocean.theme.ts',
+      {out: 'src/themes/ocean/ocean.css'},
+      {cwd: dir},
+    );
+    expect(fs.existsSync(path.join(localDir, 'ocean.js'))).toBe(true);
+    await themeBuild(sourceFile, {}, {cwd: dir});
+    await themeAdd('ocean', {cwd: dir, import: true});
+    const after = await checkAppThemes(dir);
+    expect(check(after, 'theme-owners').status).toBe('pass');
+    expect(check(after, 'theme-local-builds').status).toBe('pass');
+  });
+
+  it('check 5 rebuilds a stale copy an earlier theme editor wrote from its working theme, with a fix that clears the check', async () => {
+    const {dir, localDir, sourceFile} = await editorCopy();
+    const css = path.join(localDir, 'ocean.css');
+    fs.writeFileSync(
+      css,
+      `${fs.readFileSync(css, 'utf8')}\n.mine { color: red; }\n`,
+    );
+    const stale = check(await checkAppThemes(dir), 'theme-local-builds');
+    expect(stale.status).toBe('fail');
+    expect(stale.fix).toMatch(
+      / theme build themes\/ocean\/ocean\.theme\.ts --out src\/themes\/ocean\/ocean\.css; .* theme build src\/themes\/ocean\/oceanTheme\.ts; .* theme add ocean$/,
+    );
+    await themeBuild(
+      'themes/ocean/ocean.theme.ts',
+      {out: 'src/themes/ocean/ocean.css'},
+      {cwd: dir},
+    );
+    await themeBuild(sourceFile, {}, {cwd: dir});
+    await themeAdd('ocean', {cwd: dir, import: true});
+    const after = await checkAppThemes(dir);
+    expect(check(after, 'theme-local-builds').status).toBe('pass');
+    expect(check(after, 'theme-owners').status).toBe('pass');
+  });
+
+  it('check 5 rebuilds a one-mode copy an earlier theme editor wrote, with a fix that clears both checks once its working theme declares the mode', async () => {
+    const {dir, localDir, sourceFile} = await editorCopy();
+    write(
+      path.join(dir, 'themes/ocean/ocean.theme.ts'),
+      "export const oceanTheme = {name: 'ocean', tokens: {'--color-bg': '#000'}};\nexport const colorModes = ['dark'];\nexport default oceanTheme;\n",
+    );
+    fs.writeFileSync(
+      sourceFile,
+      "// Written by `astryx experimental theme editor show ocean` after every build of themes/ocean/; do not edit it here.\nexport {oceanTheme, default, colorModes} from './ocean.js';\n",
+    );
+    fs.rmSync(path.join(localDir, 'ocean.js'));
+    const owners = check(await checkAppThemes(dir), 'theme-owners');
+    expect(owners.fix).toMatch(
+      / theme build themes\/ocean\/ocean\.theme\.ts --out src\/themes\/ocean\/ocean\.css; .* theme build src\/themes\/ocean\/oceanTheme\.ts; .* theme add ocean$/,
+    );
+    await themeBuild(
+      'themes/ocean/ocean.theme.ts',
+      {out: 'src/themes/ocean/ocean.css'},
+      {cwd: dir},
+    );
+    await themeBuild(sourceFile, {}, {cwd: dir});
+    await themeAdd('ocean', {cwd: dir, import: true});
+    const after = await checkAppThemes(dir);
+    expect(check(after, 'theme-owners').status).toBe('pass');
+    expect(check(after, 'theme-local-builds').status).toBe('pass');
+  });
+
+  it("check 5 asks for a one-mode copy's mode in its working theme before the rebuild", async () => {
+    const {dir, localDir, sourceFile} = await editorCopy();
+    fs.writeFileSync(
+      sourceFile,
+      "// Written by `astryx experimental theme editor show ocean` after every build of themes/ocean/; do not edit it here.\nexport {oceanTheme, default, colorModes} from './ocean.js';\n",
+    );
+    fs.rmSync(path.join(localDir, 'ocean.js'));
+    // No file says the copy's mode: the fix names both choices.
+    const unknown = check(await checkAppThemes(dir), 'theme-owners');
+    expect(unknown.fix).toMatch(
+      /^Make sure themes\/ocean\/ocean\.theme\.ts declares export const colorModes = \['light'\] or \['dark'\], the copy's one mode, then run .* theme build themes\/ocean\/ocean\.theme\.ts --out /,
+    );
+    // The module the editor built beside the working theme says it.
+    write(
+      path.join(dir, 'themes/ocean/ocean.js'),
+      'export const colorModes = ["dark"];\n',
+    );
+    const named = check(await checkAppThemes(dir), 'theme-owners');
+    expect(named.fix).toMatch(
+      /^Make sure themes\/ocean\/ocean\.theme\.ts declares export const colorModes = \['dark'\], then run /,
+    );
+    // A working theme that declares another mode is asked for the copy's.
+    write(
+      path.join(dir, 'themes/ocean/ocean.theme.ts'),
+      "export const oceanTheme = {name: 'ocean', tokens: {'--color-bg': '#000'}};\nexport const colorModes = ['light'];\nexport default oceanTheme;\n",
+    );
+    const other = check(await checkAppThemes(dir), 'theme-owners');
+    expect(other.fix).toMatch(
+      /declares export const colorModes = \['dark'\], then run /,
+    );
+  });
+
+  it("check 5 reads a one-mode copy's mode from its declaration file", async () => {
+    const {dir, localDir, sourceFile} = await editorCopy();
+    fs.writeFileSync(
+      sourceFile,
+      "// Written by `astryx experimental theme editor show ocean` after every build of themes/ocean/; do not edit it here.\nexport {oceanTheme, default, colorModes} from './ocean.js';\n",
+    );
+    const types = path.join(localDir, 'ocean.d.ts');
+    fs.writeFileSync(
+      types,
+      `${fs.readFileSync(types, 'utf8')}export declare const colorModes: readonly ["dark"];\n`,
+    );
+    fs.rmSync(path.join(localDir, 'ocean.js'));
+    const named = check(await checkAppThemes(dir), 'theme-owners');
+    expect(named.fix).toMatch(
+      /^Make sure themes\/ocean\/ocean\.theme\.ts declares export const colorModes = \['dark'\], then run /,
+    );
+    // The fix names the mode whatever the working theme declares; following
+    // it clears both checks.
+    write(
+      path.join(dir, 'themes/ocean/ocean.theme.ts'),
+      "export const oceanTheme = {name: 'ocean', tokens: {'--color-bg': '#000'}};\nexport const colorModes = ['dark'] as const;\nexport default oceanTheme;\n",
+    );
+    await themeBuild(
+      'themes/ocean/ocean.theme.ts',
+      {out: 'src/themes/ocean/ocean.css'},
+      {cwd: dir},
+    );
+    await themeBuild(sourceFile, {}, {cwd: dir});
+    await themeAdd('ocean', {cwd: dir, import: true});
+    const after = await checkAppThemes(dir);
+    expect(check(after, 'theme-owners').status).toBe('pass');
+    expect(check(after, 'theme-local-builds').status).toBe('pass');
+  });
+
+  it("check 5 asks for a one-mode copy's mode when no file states it, even beside a two-mode working theme", async () => {
+    const {dir, localDir, sourceFile} = await editorCopy();
+    fs.writeFileSync(
+      sourceFile,
+      "// Written by `astryx experimental theme editor show ocean` after every build of themes/ocean/; do not edit it here.\nexport {oceanTheme, default, colorModes} from './ocean.js';\n",
+    );
+    write(
+      path.join(dir, 'themes/ocean/ocean.theme.ts'),
+      "export const oceanTheme = {name: 'ocean', tokens: {'--color-bg': '#000'}};\nexport const colorModes = ['light', 'dark'];\nexport default oceanTheme;\n",
+    );
+    fs.rmSync(path.join(localDir, 'ocean.js'));
+    const owners = check(await checkAppThemes(dir), 'theme-owners');
+    expect(owners.fix).toMatch(
+      /^Make sure themes\/ocean\/ocean\.theme\.ts declares export const colorModes = \['light'\] or \['dark'\], the copy's one mode, then run /,
+    );
+  });
+
+  it('check 5 names no plain build in the message of an editor copy whose outputs are half gone', async () => {
+    const {dir, localDir, sourceFile} = await editorCopy();
+    fs.rmSync(path.join(localDir, 'ocean.css'));
+    const owners = check(await checkAppThemes(dir), 'theme-owners');
+    expect(owners.status).toBe('fail');
+    expect(owners.message).not.toMatch(/and try again/);
+    expect(owners.fix).toMatch(
+      / theme build themes\/ocean\/ocean\.theme\.ts --out src\/themes\/ocean\/ocean\.css; .* theme build src\/themes\/ocean\/oceanTheme\.ts; .* theme add ocean$/,
+    );
+    await themeBuild(
+      'themes/ocean/ocean.theme.ts',
+      {out: 'src/themes/ocean/ocean.css'},
+      {cwd: dir},
+    );
+    await themeBuild(sourceFile, {}, {cwd: dir});
+    await themeAdd('ocean', {cwd: dir, import: true});
+    const after = await checkAppThemes(dir);
+    expect(check(after, 'theme-owners').status).toBe('pass');
+    expect(check(after, 'theme-local-builds').status).toBe('pass');
   });
 
   it('check 5 leaves a local theme that sets a private var to the private-variables check', async () => {
@@ -1842,6 +1987,51 @@ describe('app-theme doctor checks', () => {
     expect(check(await checkAppThemes(dir), 'theme-fonts')).toMatchObject({
       status: 'pass',
     });
+  });
+
+  it("check 9 names the next/font fix for a local theme in a next/font app, and keeps a package theme's <link> fix", async () => {
+    const nextFontLayout = from =>
+      `import {Geist} from '${from}';\nconst geist = Geist({subsets: ['latin'], variable: '--font-geist-sans'});\nexport default function RootLayout({children}) {\n  return <html className={geist.variable}><body>{children}</body></html>;\n}\n`;
+
+    // A package theme's family is not the app's to change, so its fix stays.
+    const pkg = await fixture([{slug: 'ocean', fontFamily: 'Ocean Sans'}]);
+    write(
+      path.join(pkg.dir, 'app/layout.tsx'),
+      nextFontLayout('next/font/google'),
+    );
+    const pkgCheck = check(await checkAppThemes(pkg.dir), 'theme-fonts');
+    expect(pkgCheck.status).toBe('warn');
+    expect(pkgCheck.fix).toContain('fonts.googleapis.com');
+    expect(pkgCheck.fix).not.toContain('next/font');
+
+    // The app owns a local theme's family: the next/font fix replaces the
+    // font stylesheet step.
+    const local = await fixture([{slug: 'ocean', fontFamily: 'Ocean Sans'}]);
+    write(
+      path.join(local.dir, 'src/app/layout.tsx'),
+      nextFontLayout('next/font/local'),
+    );
+    await themeEject('ocean', {cwd: local.dir, package: '@acme/themes'});
+    await themeBuild(
+      path.join(local.dir, 'src/themes/ocean/oceanTheme.ts'),
+      {},
+      {cwd: local.dir},
+    );
+    await themeAdd('ocean', {cwd: local.dir, import: true});
+    const localCheck = check(await checkAppThemes(local.dir), 'theme-fonts');
+    expect(localCheck.status).toBe('warn');
+    expect(localCheck.fix).toContain('This app loads fonts with next/font');
+    expect(localCheck.fix).toContain('docs font-setup');
+    expect(localCheck.fix).not.toContain('.fonts.css');
+
+    // A commented import is no next/font app: the stylesheet step comes back.
+    write(
+      path.join(local.dir, 'src/app/layout.tsx'),
+      "// import {Geist} from 'next/font/local';\nexport default function RootLayout({children}) {\n  return <html><body>{children}</body></html>;\n}\n",
+    );
+    const plain = check(await checkAppThemes(local.dir), 'theme-fonts');
+    expect(plain.fix).toContain('.fonts.css');
+    expect(plain.fix).not.toContain('next/font');
   });
 
   it('check 9 reads a Next.js root layout, and never a commented link or a preload', async () => {
