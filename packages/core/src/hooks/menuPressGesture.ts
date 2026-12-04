@@ -119,7 +119,13 @@ export type MenuPressInput<T> =
    * does.
    * @internal Not public contract.
    */
-  | {type: 'withdraw'};
+  | {type: 'withdraw'}
+  /**
+   * The menu showed under a mouse press that it did not see begin. It takes
+   * that press as its own press-open, from the show on.
+   * @internal Not public contract.
+   */
+  | {type: 'adopt'; time: number};
 
 /** @internal */
 export type MenuPressOutcome<T> =
@@ -296,6 +302,7 @@ function stepWithdrawn<T>(
     case 'move':
     case 'opened':
     case 'withdraw':
+    case 'adopt':
       return {gesture, effect: NONE};
   }
 }
@@ -304,6 +311,13 @@ function stepIdle<T>(
   gesture: Extract<MenuPressState<T>, {phase: 'idle'}>,
   event: MenuPressInput<T>,
 ): MenuPressTransition<T> {
+  if (event.type === 'adopt') {
+    // The menu is already open, as after a mouse's press-open on the trigger.
+    return {
+      gesture: {phase: 'open', pointerType: 'mouse', openedAt: event.time},
+      effect: NONE,
+    };
+  }
   if (event.type !== 'down') {
     return {gesture, effect: NONE};
   }
@@ -366,6 +380,7 @@ function stepTriggerPress<T>(
       return withdraw<T>(gesture.pointerType, null, true);
     case 'down':
     case 'move':
+    case 'adopt':
       return {gesture, effect: NONE};
   }
 }
@@ -436,6 +451,7 @@ function stepOpen<T>(
       return withdraw<T>(gesture.pointerType, null);
     case 'down':
     case 'opened':
+    case 'adopt':
       return {gesture, effect: NONE};
   }
 }
@@ -472,6 +488,7 @@ function stepTracking<T>(
       return withdraw(gesture.pointerType, gesture.row);
     case 'down':
     case 'opened':
+    case 'adopt':
       return {gesture, effect: NONE};
   }
 }

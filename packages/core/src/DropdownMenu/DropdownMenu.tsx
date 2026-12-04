@@ -1068,6 +1068,7 @@ function DropdownMenuPopover({
   // popover exists.
   const openingPressRef = useRef<{gesture: number} | null>(null);
   const holdOpeningPressRef = useRef<() => void>(() => {});
+  const adoptPressRef = useRef<() => void>(() => {});
 
   // Submenu flyouts are `popover="manual"` elements nested inside the menu's
   // `popover="auto"` element, so the browser's light dismiss of the menu never
@@ -1204,6 +1205,7 @@ function DropdownMenuPopover({
   const handleLayerShow = useCallback(() => {
     acceptedOpenRef.current = true;
     holdOpeningPressRef.current();
+    adoptPressRef.current();
     presentSurfaceRef.current();
     touchOpenRef.current = null;
     holdEntranceRef.current();
@@ -1681,7 +1683,11 @@ function DropdownMenuPopover({
   // The press model: the row under a release acts, the highlight follows a
   // held pointer. A mouse released outside the menu dismisses it; a finger
   // released outside leaves it open, so the hook never calls onDismiss then.
-  const {press: menuPress, triggerClickPointerType} = useMenuPressInternal({
+  const {
+    press: menuPress,
+    triggerClickPointerType,
+    adoptPressInFlight,
+  } = useMenuPressInternal({
     menuRef: listRef,
     triggerRef: buttonRef,
     itemSelector: MENU_ITEM_SELECTOR,
@@ -1695,6 +1701,20 @@ function DropdownMenuPopover({
   // The hide's gesture cancel, written at commit before any layout effect.
   // The controlled-open layout effect above can hide the menu then.
   useCommittedRefInto(cancelMenuPressRef, menuPress.cancel);
+  // A show under a mouse press that the menu did not see begin takes that
+  // press. The layer claims it, as the trigger's press-open does, so its
+  // release outside reaches the press model, not the browser's light dismiss.
+  const adoptPress = useCallback(() => {
+    adoptPressInFlight(() => {
+      const layer = listRef.current?.closest('[popover]');
+      if (isHTMLElement(layer)) {
+        claimPress(layer, {releaseTarget: buttonRef.current});
+      }
+    });
+  }, [adoptPressInFlight, listRef]);
+  // Written at commit before any layout effect, as the show above can run in
+  // the controlled-open layout effect.
+  useCommittedRefInto(adoptPressRef, adoptPress);
 
   const handleButtonClick = useCallback(
     (e: React.MouseEvent<HTMLElement>) => {

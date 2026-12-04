@@ -28,7 +28,11 @@ import {
   useState,
   type RefObject,
 } from 'react';
-import {currentGesture} from '../Layer/gestureCounter';
+import {
+  afterUnseenMousePress,
+  currentGesture,
+  unclaimedMousePressInFlight,
+} from '../Layer/gestureCounter';
 import {useCommittedRef} from './useCommittedRef';
 import {isInputShield} from '../Layer/inputHold';
 import {
@@ -456,6 +460,14 @@ export function useMenuPressInternal(
 ): {
   press: UseMenuPressReturn;
   triggerClickPointerType: () => MenuPressPointerType | null;
+  /**
+   * Takes the mouse press in flight that no layer claimed, when the menu
+   * shows under it. When no press was recorded, the menu takes the press at
+   * its first move with the button down or at its release. `onTake` runs
+   * when a press still down is taken, so the caller can claim it. Returns
+   * whether it took a recorded press at once.
+   */
+  adoptPressInFlight: (onTake?: () => void) => boolean;
 } {
   // The touch model and `ownsPress` are the hook's own: an untyped caller's
   // `touchModel` or `ownsPress` does not reach the model.
@@ -1106,11 +1118,72 @@ export function useMenuPressInternal(
         : null;
     }, []);
 
+  // Stops the wait for a press the menu did not see begin, while one is set.
+  const stopPendingAdoptRef = useRef<(() => void) | null>(null);
+
   const cancel = useCallback(() => {
     // The host closed the menu under the gesture: end it with no effect of
     // its own.
+    stopPendingAdoptRef.current?.();
     endGesture();
   }, [endGesture]);
+
+  // A menu that shows under a mouse press it did not see begin takes that
+  // press, as its own press-open would: a controlled menu its parent opens
+  // during the press, or a menu that mounts open under it. When the gesture
+  // counter saw the press begin, the menu takes it at the show. A press made
+  // before any reader started the counter is taken at its first move with the
+  // button down, or at its release. A new press means none was in flight.
+  const adoptPressInFlight = useCallback(
+    (onTake?: () => void): boolean => {
+      stopPendingAdoptRef.current?.();
+      const {isEnabled = true} = optionsRef.current;
+      if (!isEnabled || gestureRef.current.phase !== 'idle') {
+        return false;
+      }
+      const shownAt = Date.now();
+      const press = unclaimedMousePressInFlight();
+      if (press != null) {
+        attach(press.pointerId);
+        step({type: 'adopt', time: shownAt});
+        onTake?.();
+        return true;
+      }
+      const doc = getDocument();
+      stopPendingAdoptRef.current = afterUnseenMousePress(doc, event => {
+        stopPendingAdoptRef.current = null;
+        if (gestureRef.current.phase !== 'idle') {
+          return;
+        }
+        attach(event.pointerId);
+        step({type: 'adopt', time: shownAt});
+        if (event.type === 'pointermove') {
+          onTake?.();
+        }
+        lastPointerEventRef.current = event;
+        const point = resolvePoint(event);
+        step(
+          event.type === 'pointermove'
+            ? {
+                type: 'move',
+                row: point.row,
+                isInMenu: point.isInMenu,
+                time: Date.now(),
+              }
+            : {
+                type: 'up',
+                row: point.row,
+                isInMenu: point.isInMenu,
+                isOnTrigger: point.isOnTrigger,
+                time: Date.now(),
+              },
+          event,
+        );
+      });
+      return false;
+    },
+    [attach, getDocument, optionsRef, resolvePoint, step],
+  );
 
   // Syncs the document listeners of the menu gesture counter with this mount.
   // Unmount ends the gesture.
@@ -1118,6 +1191,7 @@ export function useMenuPressInternal(
     // Install the gesture counter's listeners before the first press.
     currentGesture();
     return () => {
+      stopPendingAdoptRef.current?.();
       endGesture();
     };
   }, [endGesture]);
@@ -1251,7 +1325,7 @@ export function useMenuPressInternal(
     [surface, triggerProps],
   );
   return useMemo(
-    () => ({press, triggerClickPointerType}),
-    [press, triggerClickPointerType],
+    () => ({press, triggerClickPointerType, adoptPressInFlight}),
+    [press, triggerClickPointerType, adoptPressInFlight],
   );
 }

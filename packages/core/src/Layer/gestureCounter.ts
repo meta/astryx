@@ -46,6 +46,8 @@ const state = sharedState('layer/gesture-counter/state', 1, () => ({
   clickedGesture: null as number | null,
   contextMenuGesture: null as number | null,
   pressPointerId: null as number | null,
+  // The pointer type of the press in flight; empty between presses.
+  pressPointerType: '',
   // The gesture whose release is being handled: from its pointerup until
   // its click, or the next task when no click comes.
   releasingGesture: null as number | null,
@@ -86,6 +88,9 @@ function ensureFields(): void {
   }
   if (state.releasingPointerType === undefined) {
     state.releasingPointerType = '';
+  }
+  if (state.pressPointerType === undefined) {
+    state.pressPointerType = '';
   }
   if (state.listenedDocuments === undefined) {
     state.listenedDocuments = new WeakSet();
@@ -132,6 +137,7 @@ function startPress(event: PointerEvent) {
   clearTouchEndMark();
   advance(event);
   state.pressPointerId = event.pointerId;
+  state.pressPointerType = event.pointerType;
   state.pressPoint = {x: event.clientX, y: event.clientY};
   const view = event.view ?? document.defaultView;
   if (state.unsubscribePress != null || view == null) {
@@ -172,6 +178,7 @@ function endPress(event: PointerEvent) {
     }, 0);
   }
   state.pressPointerId = null;
+  state.pressPointerType = '';
   state.unsubscribePress?.();
   state.unsubscribePress = null;
   const bringsNoClick =
@@ -385,6 +392,76 @@ export function afterPressEnd(
 export function isPressInFlight(): boolean {
   listen();
   return state.pressPointerId !== null;
+}
+
+/**
+ * The mouse press in flight that no layer has claimed, or null. A menu that
+ * shows under it can take it as its own press.
+ */
+export function unclaimedMousePressInFlight(): {pointerId: number} | null {
+  listen();
+  ensureFields();
+  const {pressPointerId, pressPointerType, claimedPress} = state;
+  if (pressPointerId === null || pressPointerType !== 'mouse') {
+    return null;
+  }
+  if (claimedPress !== null && claimedPress.gesture === state.gesture) {
+    return null;
+  }
+  return {pointerId: pressPointerId};
+}
+
+/**
+ * Records a press already down that the page did not see begin, from its
+ * first move with the button down, so it counts as the press in flight and
+ * a layer can claim it.
+ */
+function notePressInFlight(event: PointerEvent): void {
+  listen();
+  ensureFields();
+  if (state.pressPointerId === null) {
+    startPress(event);
+  }
+}
+
+/**
+ * Calls `onPress` once with the first event of a mouse press the page did not
+ * see begin: its first move with the button down, or its release. A move
+ * records the press first, so a layer can claim it. A hover, a finger and a
+ * pen do nothing, and a new press ends the wait. Returns a function that ends
+ * the wait.
+ */
+export function afterUnseenMousePress(
+  doc: Document,
+  onPress: (event: PointerEvent) => void,
+): () => void {
+  const stopWaiting = () => {
+    doc.removeEventListener('pointerdown', stopWaiting, true);
+    doc.removeEventListener('pointermove', takeFirstInput, true);
+    doc.removeEventListener('pointerup', takeFirstInput, true);
+  };
+  function takeFirstInput(event: PointerEvent) {
+    if (event.pointerType !== 'mouse') {
+      return;
+    }
+    const isPrimaryDown = Math.floor(event.buttons) % 2 === 1;
+    if (event.type === 'pointermove' && !isPrimaryDown) {
+      // A hover: the button is up, so no press is in flight yet.
+      return;
+    }
+    stopWaiting();
+    if (event.type === 'pointerup' && event.button !== 0) {
+      return;
+    }
+    if (event.type === 'pointermove') {
+      notePressInFlight(event);
+    }
+    onPress(event);
+  }
+  doc.addEventListener('pointerdown', stopWaiting, true);
+  doc.addEventListener('pointermove', takeFirstInput, true);
+  doc.addEventListener('pointerup', takeFirstInput, true);
+  return stopWaiting;
 }
 
 /**

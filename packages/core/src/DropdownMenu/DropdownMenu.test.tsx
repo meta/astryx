@@ -4216,11 +4216,11 @@ describe('DropdownMenu press model', () => {
       }
     });
 
-    it('a show that waits for another popover operation keeps the trigger as the invoker while the press is down, and claims nothing', async () => {
+    it('a show that waits for another popover operation takes the press back: the trigger stays the invoker and holds the pointer, as for a show accepted at once', async () => {
       const trigger = renderMenu();
       // The press lands inside another layer's show or hide, so the show
-      // waits for that operation and replays after it. The press model has
-      // ended that press, so a settled release outside must still close it.
+      // waits for that operation and replays after it. At that show the menu
+      // takes the press back, so the press model decides its release.
       runPopoverOperation(document, () => {
         fireEvent.pointerDown(trigger, mouse);
       });
@@ -4228,7 +4228,7 @@ describe('DropdownMenu press model', () => {
         await Promise.resolve();
       });
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
-      expect(captured).toEqual([]);
+      expect(captured).toEqual([trigger]);
       expect(trigger).toHaveAttribute('popovertarget');
     });
 
