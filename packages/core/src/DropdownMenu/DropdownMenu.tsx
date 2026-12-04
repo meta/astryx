@@ -1418,9 +1418,11 @@ function DropdownMenuPopover({
   useCommittedRefInto(holdEntranceRef, holdEntrance);
 
   // Under the touch presentation, a finger's or pen's tap outside the entered
-  // menu closes it at its lift, as a native menu's does. Nothing else in the
-  // document gets that touch, and a pan still scrolls the page. A press inside
-  // a closed shadow root that holds the menu counts as inside.
+  // menu closes it at its lift, as a native menu's does. No control beneath
+  // that acts on a click gets that tap, and a pan still scrolls the page. A
+  // native control that acts on the touch itself, such as a range input, still
+  // can. A press inside a closed shadow root that holds the menu counts as
+  // inside.
   const closeMenuRef = useCommittedRef(closeMenu);
   const holdOutside = useCallback(() => {
     releaseOutsideRef.current?.();

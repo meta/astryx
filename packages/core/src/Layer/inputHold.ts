@@ -81,7 +81,9 @@ export interface InputHoldOptions {
  * outside the layer, its owner, any live shield and any closed shadow root
  * that holds the layer is held to its end. None of its events reaches the rest
  * of the layer's document. Its moves are never canceled, so a pan still
- * scrolls the page and a pinch still zooms it. The layer closes, through
+ * scrolls the page and a pinch still zooms it. Its `touchstart` is not
+ * canceled either, so a native control whose default action runs on the touch
+ * itself, such as a range input, can still act on it. The layer closes, through
  * `onOutside`, as the press begins to pan or at its lift. The scope ends when
  * its release runs.
  */
