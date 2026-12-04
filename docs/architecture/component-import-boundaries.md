@@ -30,7 +30,7 @@ deciding_specs: [spec:AST-116/DEC-12]
 | Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Governing contract      | None. No prop, type, or behavior a person sees changes; each surface's own record keeps what it shows and when.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| System behavior         | A public import carries what renders without interaction. Core loads its modules statically. Only the layer surfaces INV1 lists load on demand, on first intent or at a moment their own record names (INV1–INV6). Core adds no other deferred load: none that waits for the first paint or for idle time, and none on intent (INV11, DEC-6). Opt-in capabilities are reachable only through their own import (INV7). A failing check holds both per entry (INV9, DEC-3).                                                                                                                                                                             |
+| System behavior         | A public import carries what renders without interaction. Core loads its modules statically. Only the layer surfaces INV1 lists load on demand, on first intent or at a moment their own record names (INV1–INV6). Core adds no other deferred load: none that waits for the first paint or for idle time, and none on intent, except `Item`'s deprecated swipe `import()` until CLN-0025 (INV1, INV11, DEC-6). Opt-in capabilities are reachable only through their own import (INV7). A failing check holds both per entry (INV9, DEC-3).                                                                                                           |
 | End-user impact         | People load less JavaScript on every page. A page that does not import a feature's module carries none of its code: a Table that never windows carries no windowing code. The first open of a listed layer surface can wait for its module; the trigger, its name, and focus are there before it loads.                                                                                                                                                                                                                                                                                                                                               |
 | Builder impact          | A component author imports Core modules statically. A large feature goes in its own module (INV7); an optional feature inside a component stays within 0.3 KB gzip where it is unused (INV10). Only the surfaces INV1 lists use the shared module loader. An app that wants to split its code wraps Core components in `React.lazy` and `Suspense` itself. A load-timing problem is solved by cutting cost, never by deferring (INV11). The check names the import chain that breaks a boundary.                                                                                                                                                      |
 | Compatibility/readiness | Additive and internal: no public API changes. Current-state impact lists today's crossings; the allowlist records each one until it is fixed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -117,7 +117,9 @@ one pending load per module, caches a success, and resets after a failure.
   surfaces. Every other Core module loads statically, Tooltip and HoverCard code
   included, and so does Text's truncation tooltip path: the truncation
   tooltip of Text and Heading, the cut-text tooltip of Button and
-  TableHeaderCell, and Lab's LineClamp (DEC-6). A load-timing problem
+  TableHeaderCell, and Lab's LineClamp (DEC-6). The one exception is
+  `Item`'s deprecated swipe path, which keeps one `import()` until CLN-0025
+  removes it in 0.8.0; see INV11. A load-timing problem
   outside this list is solved by cutting cost, never by deferring (INV11).
   INV11 governs Core modules; a Lab module's own data load, such as the
   emoji picker's data, is outside it. For a surface on this list, a public import reaches the
@@ -316,8 +318,8 @@ an allowlist row does.
   recognizer (`useTapRecognizer` in `Layer/gestureCounter`) through the
   truncation tooltip, 1.7 KB gzip each, on pages whose text never
   truncates. The crossing is an allowlist row (INV1, INV8), not one of the
-  system model's allowed crossings. The truncation tooltip path's Tooltip
-  code is over INV10's allowance for a page that renders only Text. Button, IconButton, Link, and Table reach it the same way
+  system model's allowed crossings. This 1.7 KB is over INV10's allowance on
+  a page that renders only Text. Button, IconButton, Link, and Table reach it the same way
   through Text.
 - INV10 gap: Button's and IconButton's imports reach the tooltip hook and the
   layer runtime, 19.5 KB gzip, with or without a `tooltip` prop. Through
@@ -556,10 +558,11 @@ page.
 > "I think we’ve had them for layers for some time and those are ok" —
 > Owner direction, 2026-12-02 21:12 PT (Cindy)
 
-Only the long-standing layer surfaces INV1 lists load on demand. Every
-other module loads statically, Text's truncation tooltip path included,
-and a load-timing problem is solved by cutting cost, never by deferring
-(INV1, INV11).
+Only the long-standing layer surfaces INV1 lists load on demand, and
+`Item`'s deprecated swipe path keeps its one `import()` until CLN-0025
+removes it in 0.8.0 (INV1, INV11). Every other module loads statically,
+Text's truncation tooltip path included, and a load-timing problem is
+solved by cutting cost, never by deferring (INV1, INV11).
 
 ## Open questions
 
