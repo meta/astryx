@@ -65,15 +65,17 @@ export function darkPageSides(
 }
 
 /**
- * The side Core's default inverted surface (`--color-background-inverted`)
- * takes in both page modes, when the theme's tokens put it on the same side
- * in both; otherwise null. Core's own tokens put it on the dark side on a
- * light page and the light side on a dark page.
+ * The sides Core's default inverted surface (`--color-background-inverted`)
+ * takes on a light page and on a dark page, or null where a side cannot be
+ * read. Core's own tokens put it on the dark side on a light page and the
+ * light side on a dark page.
  */
-export function invertedSurfaceSameSide(
+export function invertedSurfaceSides(
   resolved: Record<MediaSide, Record<string, string>>,
-): MediaSide | null {
+): Record<MediaSide, MediaSide> | null {
   const onLight = invertedSideIn(resolved.light, '--color-background-inverted');
   const onDark = invertedSideIn(resolved.dark, '--color-background-inverted');
-  return onLight !== null && onLight === onDark ? onLight : null;
+  return onLight === null || onDark === null
+    ? null
+    : {light: onLight, dark: onDark};
 }

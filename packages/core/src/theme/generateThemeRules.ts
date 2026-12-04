@@ -71,7 +71,7 @@ import {withoutUnsetComponents} from './mergeComponents';
 import {PRESS_BELIEVED_SELECTOR} from '../privateAttributes/press';
 import {ROOT_SCHEME_UNNAMED, rootSchemeIs} from '../privateAttributes/scheme';
 import {mediaDarkPageIs} from '../privateAttributes/mediaDarkPage';
-import {darkPageSides, invertedSurfaceSameSide} from './invertedSurfaceSide';
+import {darkPageSides, invertedSurfaceSides} from './invertedSurfaceSide';
 
 /**
  * Theme @scope selectors.
@@ -94,16 +94,16 @@ function themeScopeStart(name: string): string {
 const INVERTED_PAIR = `[data-${dataAttrNamespace}-media="dark"]${mediaDarkPageIs('light')}`;
 
 /**
- * 'light' where a theme puts its inverted surface on the light side in both
- * page modes, else null. The inverted pair already names the dark side, so
- * only a light side needs its own selectors.
+ * The sides the inverted pair takes on a light page and on a dark page, where
+ * the theme puts its inverted surface on the light side on a light page; else
+ * null. The pair names the dark side, and the light side for a dark page, so
+ * every other theme needs no selectors of its own for it.
  */
-type InvertedPairSide = 'light' | null;
+type InvertedPairSide = Readonly<Record<MediaSide, MediaSide>> | null;
 
 function invertedPairSideOf(tokens: Record<string, unknown>): InvertedPairSide {
-  return invertedSurfaceSameSide(resolveModes(tokens)) === 'light'
-    ? 'light'
-    : null;
+  const sides = invertedSurfaceSides(resolveModes(tokens));
+  return sides?.light === 'light' ? sides : null;
 }
 
 /** Scope limit matching the theme attribute (nested-theme boundary). */
@@ -127,9 +127,15 @@ function mediaSelector(
   const own =
     pairSide === null
       ? plain
-      : pairSide === side
+      : pairSide.light === side
         ? `:is(${plain}, ${INVERTED_PAIR})`
         : `${plain}:where(:not(${INVERTED_PAIR}))`;
+  // Where the pair changes side on a dark page, the dark page's conditions
+  // move it from its light-page side to the other one.
+  const pairTurnsTo =
+    pairSide !== null && pairSide.dark !== pairSide.light
+      ? pairSide.dark
+      : null;
   if (page === undefined) {
     return own;
   }
@@ -137,16 +143,29 @@ function mediaSelector(
     // The side a surface names for a light page, except where a dark page
     // takes the other side on it: there, none of this side's rules applies.
     const other: MediaSide = side === 'dark' ? 'light' : 'dark';
-    const flipped = [
+    const conditions = [
       ...darkPageConditions(false),
       ...(page === 'unflipped-preference' ? darkPageConditions(true) : []),
-    ].map(condition => `${condition} ${mediaDarkPageIs(other)}`);
+    ];
+    const flipped = conditions.map(
+      condition => `${condition} ${mediaDarkPageIs(other)}`,
+    );
+    if (pairTurnsTo === other) {
+      flipped.push(
+        ...conditions.map(condition => `${condition} ${INVERTED_PAIR}`),
+      );
+    }
     return `${own}:where(:not(${flipped.join(', ')}))`;
   }
   // The page's conditions add no specificity, as a root color-mode block's
   // do: the copy weighs what the surface's own side selector weighs.
   return darkPageConditions(page === 'dark-page-preference')
-    .map(condition => `:where(${condition}) ${mediaDarkPageIs(side)}`)
+    .flatMap(condition => [
+      `:where(${condition}) ${mediaDarkPageIs(side)}`,
+      ...(pairTurnsTo === side
+        ? [`:where(${condition}) ${INVERTED_PAIR}`]
+        : []),
+    ])
     .join(', ');
 }
 

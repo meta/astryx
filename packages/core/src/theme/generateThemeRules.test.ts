@@ -2792,6 +2792,24 @@ describe('a media surface that flips with the page', () => {
     expect(css).toContain(`[data-astryx-media="dark"]:where(:not(${pair}))`);
   });
 
+  it('moves the inverted pair to the dark side on a dark page where the theme puts that surface on the light side on a light page and the dark side on a dark page', () => {
+    const css = surfaces({
+      '--color-background-inverted': ['#e8f1f6', '#0a1317'],
+      '--color-on-dark': ['#ffffff', '#ffffff'],
+      '--color-on-light': ['#111111', '#111111'],
+    });
+    const pair =
+      '[data-astryx-media="dark"][data-astryx-media-dark-page="light"]';
+    // The light side's rules hold the pair on a light page only, and the
+    // dark page's copies of the dark side's rules take it there.
+    expect(css).toContain(`:is([data-astryx-media="light"], ${pair})`);
+    expect(css).toMatch(
+      new RegExp(
+        `:where\\([^)]*\\) \\[data-astryx-media="dark"\\]\\[data-astryx-media-dark-page="light"\\]`,
+      ),
+    );
+  });
+
   it('leaves the inverted pair to the flipped rules where the surface changes side with the page', () => {
     const css = surfaces({
       '--color-background-inverted': ['#0a1317', '#e8f1f6'],

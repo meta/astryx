@@ -113,6 +113,7 @@ const styles = stylex.create({
     [colorVars['--color-icon-primary']]: colorVars['--color-text-primary'],
     [colorVars['--color-icon-secondary']]: colorVars['--color-text-primary'],
     [colorVars['--color-icon-accent']]: colorVars['--color-text-primary'],
+    [colorVars['--color-accent']]: colorVars['--color-text-primary'],
   },
   // Position-based margin styles
   // Content wrapper for padding

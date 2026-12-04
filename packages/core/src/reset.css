@@ -410,16 +410,13 @@
 
   /*
    * A surface on Core's inverted surface names the dark side and, for a dark
-   * page, the light side (Toast before it measures its card, Tooltip). On a
-   * dark page it draws on the light side.
+   * page, the light side (Toast before it measures its card, Tooltip). With no
+   * theme, no rule knows the page's mode, so the surface keeps the page's
+   * color scheme and its text takes the page surface's color, the inverted
+   * surface's opposite in either scheme.
    */
-  :where(html[data-theme="dark"] [data-astryx-media="dark"][data-astryx-media-dark-page="light"]) {
-    color-scheme: light;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :where(html:not([data-theme]) [data-astryx-media="dark"][data-astryx-media-dark-page="light"]) {
-      color-scheme: light;
-    }
+  :where([data-astryx-media="dark"][data-astryx-media-dark-page="light"]:not([data-astryx-theme] *)) {
+    color-scheme: inherit;
+    --color-text-primary: var(--color-background-surface);
   }
 }
