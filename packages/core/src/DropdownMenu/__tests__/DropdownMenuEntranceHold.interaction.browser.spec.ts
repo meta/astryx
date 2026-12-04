@@ -442,6 +442,64 @@ test("once the menu is drawn at rest, a tap outside dismisses it while the page'
   await releaseLateTimers(page);
 });
 
+test("once the menu is drawn at rest, a tap outside dismisses it while the page's timers run late, though an animation in the menu never starts (spec:AST-094 FR35)", async ({
+  page,
+}) => {
+  await installLateTimers(page);
+  await openStory(page, storybook(), 'core-dropdownmenu--default');
+  test.skip(
+    !(await page.evaluate(() => 'ScrollTimeline' in window)),
+    'this engine has no scroll-driven animations',
+  );
+  // As the menu opens, its content gains an animation on a scroll timeline
+  // whose source cannot scroll: it waits to start for good.
+  await page.evaluate(() => {
+    document.addEventListener(
+      'beforetoggle',
+      event => {
+        const layer = event.target;
+        if (
+          !(layer instanceof HTMLElement) ||
+          !layer.matches('[popover]') ||
+          event.newState !== 'open'
+        ) {
+          return;
+        }
+        const content = document.createElement('span');
+        layer.append(content);
+        const {ScrollTimeline} = window as unknown as {
+          ScrollTimeline: new (init: {source: Element}) => AnimationTimeline;
+        };
+        new Animation(
+          new KeyframeEffect(content, [{opacity: 1}, {opacity: 1}], {
+            duration: 1000,
+          }),
+          new ScrollTimeline({source: content}),
+        ).play();
+      },
+      {capture: true, once: true},
+    );
+  });
+  const driver = await touchDriver(page);
+  const trigger = page.getByRole('button', {name: 'Actions'});
+  const box = await boxOf(trigger);
+  await driver.tap({
+    x: Math.round(box.x + box.width / 2),
+    y: Math.round(box.y + box.height / 2),
+  });
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  const layer = menuLayer(page);
+  await untilEntering(page, layer);
+  await holdLateTimers(page);
+  await untilDrawnAtRest(page, layer);
+  const viewport = page.viewportSize() ?? {width: 402, height: 714};
+  await driver.tap({x: 20, y: viewport.height - 20});
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false', {
+    timeout: 2000,
+  });
+  await releaseLateTimers(page);
+});
+
 test("once the menu is drawn at rest, a pan outside scrolls the page while the page's timers run late (spec:AST-094 FR35)", async ({
   page,
   browserName,

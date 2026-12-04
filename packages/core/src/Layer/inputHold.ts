@@ -74,11 +74,10 @@ export interface InputHoldOptions {
    */
   scope: InputHoldScope;
   /**
-   * While presenting: what the entrance is, when it is not the animations on
-   * the layer itself. Either the entrance's animations, which still give
-   * their end once they finish and leave the element's list, or the element
-   * whose own animations are the entrance (a menu's surface in its layer).
-   * The animations of its content are not the entrance.
+   * While presenting: the entrance, when it is not the layer's own animations.
+   * Name its animations or the element that runs them (a menu's surface in its
+   * layer). Named animations still give their end after they finish and leave
+   * the element's list. The animations of its content are not the entrance.
    * @default the layer
    */
   entrance?: Element | ReadonlyArray<Animation> | null;
@@ -647,16 +646,8 @@ function entranceEndOf(
   entrance: Element | ReadonlyArray<Animation>,
   doc: Document,
 ): number | null {
-  const animations = isAnimationList(entrance)
-    ? entrance
-    : typeof entrance.getAnimations === 'function'
-      ? entrance.getAnimations()
-      : [];
   let latest: number | null = null;
-  for (const animation of animations) {
-    if (animation.timeline !== doc.timeline || !endsOnItsOwn(animation)) {
-      continue;
-    }
+  for (const animation of entranceAnimationsOf(entrance, doc)) {
     // An animation the browser has not started yet has not begun to enter.
     const end =
       animation.startTime == null
@@ -668,6 +659,25 @@ function entranceEndOf(
     latest = latest == null ? end : Math.max(latest, end);
   }
   return latest;
+}
+
+/**
+ * The entrance's own animations that end on their own on the page's
+ * timeline: the animations a hold names, or those on the entering element
+ * itself.
+ */
+function entranceAnimationsOf(
+  entrance: Element | ReadonlyArray<Animation>,
+  doc: Document,
+): Animation[] {
+  const animations = isAnimationList(entrance)
+    ? entrance
+    : typeof entrance.getAnimations === 'function'
+      ? entrance.getAnimations()
+      : [];
+  return animations.filter(
+    animation => animation.timeline === doc.timeline && endsOnItsOwn(animation),
+  );
 }
 
 /** Whether a hold names its entrance's animations, not an element. */
@@ -784,12 +794,17 @@ function armEntranceEnd(
       // An engine without a full Web Animations API: a press ends the hold.
     }
   };
-  // The entrance's start times are known once its animations are ready. A
-  // cancelled entrance rejects, and its hold's own release ends the hold.
-  const ready = layer
-    .getAnimations({subtree: true})
-    .map(async animation => animation.ready);
-  void Promise.all(ready).then(look, () => {});
+  // The end is known once what decides it has started: an animator handle's
+  // start, or the entrance's own animations. One that never starts is not
+  // the entrance, and one that a close cancels settles too: the hold's own
+  // release then ends the hold.
+  const decides =
+    typeof until === 'object' && 'started' in until
+      ? [until.started]
+      : entranceAnimationsOf(entrance, layer.ownerDocument).map(
+          async animation => animation.ready,
+        );
+  void Promise.allSettled(decides).then(look);
 }
 
 /** The keys a dismissing layer that keeps focus lets through. */

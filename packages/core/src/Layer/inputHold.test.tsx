@@ -401,6 +401,8 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
     playbackRate?: number;
     /** A timeline other than the page's, as a scroll-driven animation has. */
     timeline?: object;
+    /** When the browser starts it; resolved at once by default. */
+    ready?: Promise<unknown>;
   }
 
   /**
@@ -421,13 +423,14 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
       playState = 'running',
       playbackRate = 1,
       timeline,
+      ready = Promise.resolve(),
     }: FakeAnimation) => {
       const animation = {
         startTime,
         endTime,
         playState,
         playbackRate,
-        ready: Promise.resolve(),
+        ready,
         effect: {getComputedTiming: () => ({endTime: animation.endTime})},
         get timeline() {
           return timeline ?? document.timeline;
@@ -528,6 +531,105 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
       expect(below.reached).toEqual([]);
       pointer(below.button, 'pointerup', 'touch', 1, 0, 360);
       clock.time = 500;
+      finishMarkers();
+      expect(layer.querySelector('[aria-hidden="true"]')).toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
+  it('ends a presenting hold in the frame past its entrance’s end, with no press, though an animation in its content never starts (spec:AST-094 FR35)', async () => {
+    const clock = clockAt(0);
+    const {finishMarkers, restore} = fakeMarkers(clock);
+    try {
+      const {layer} = mountLayer();
+      // A scroll timeline whose source cannot scroll leaves its animation
+      // waiting to start for good.
+      entering(
+        layer,
+        [{startTime: 0, endTime: 300}],
+        [{startTime: null, endTime: 900, ready: new Promise(() => {})}],
+      );
+      hold(layer);
+      await settle();
+      clock.time = 300;
+      finishMarkers();
+      expect(layer.querySelector('[aria-hidden="true"]')).toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
+  it('ends a presenting hold in the frame past its entrance’s end, with no press, though an animation in its content was cancelled before it started (spec:AST-094 FR35)', async () => {
+    const clock = clockAt(0);
+    const {finishMarkers, restore} = fakeMarkers(clock);
+    try {
+      const {layer} = mountLayer();
+      const cancelled = Promise.reject(
+        new DOMException('cancel', 'AbortError'),
+      );
+      cancelled.catch(() => {});
+      entering(
+        layer,
+        [{startTime: 0, endTime: 300}],
+        [{startTime: null, endTime: 900, ready: cancelled}],
+      );
+      hold(layer);
+      await settle();
+      clock.time = 300;
+      finishMarkers();
+      expect(layer.querySelector('[aria-hidden="true"]')).toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
+  it('ends a presenting hold in the frame past its entrance’s end, with no press, though one of its own animations was cancelled before it started (spec:AST-094 FR35)', async () => {
+    const clock = clockAt(0);
+    const {finishMarkers, restore} = fakeMarkers(clock);
+    try {
+      const {layer} = mountLayer();
+      let cancel = () => {};
+      const cancelled = new Promise<never>((_resolve, reject) => {
+        cancel = () => {
+          reject(new DOMException('cancel', 'AbortError'));
+        };
+      });
+      cancelled.catch(() => {});
+      const [, second] = entering(layer, [
+        {startTime: 0, endTime: 300},
+        {startTime: null, endTime: 300, ready: cancelled},
+      ]);
+      hold(layer);
+      // The browser cancels the second animation before it starts.
+      second.playState = 'idle';
+      cancel();
+      await settle();
+      clock.time = 300;
+      finishMarkers();
+      expect(layer.querySelector('[aria-hidden="true"]')).toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
+  it('ends a presenting hold in the frame past its entrance’s end, with no press, though a scroll-driven animation on the layer never starts (spec:AST-094 FR35)', async () => {
+    const clock = clockAt(0);
+    const {finishMarkers, restore} = fakeMarkers(clock);
+    try {
+      const {layer} = mountLayer();
+      entering(layer, [
+        {startTime: 0, endTime: 300},
+        {
+          startTime: null,
+          endTime: 100,
+          timeline: {},
+          ready: new Promise(() => {}),
+        },
+      ]);
+      hold(layer);
+      await settle();
+      clock.time = 300;
       finishMarkers();
       expect(layer.querySelector('[aria-hidden="true"]')).toBeNull();
     } finally {
