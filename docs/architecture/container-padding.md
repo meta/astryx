@@ -423,9 +423,11 @@ without dropping the active theme's Section default.
   published padding (DEC-1, DEC-2).
 
 INV14 gap: Button publishes no internal inset variable, so DialogHeader,
-DrawerHeader, Banner, and Toolbar cancel a ghost or icon Button's padding with
-spacing tokens; TabList computes its tab inset from a spacing token; and a
-theme's `tab` or `tab-menu` padding does not reach TabList's edge math.
+DrawerHeader, and Banner cancel a ghost or icon Button's padding with spacing
+tokens, and Toolbar's slot moves its edge item by the inherited container
+padding less its block padding rather than by that item's own inset; TabList
+computes its tab inset from a spacing token; and a theme's `tab` or `tab-menu`
+padding does not reach TabList's edge math.
 
 ## Current-state impact
 
