@@ -466,6 +466,12 @@ export function checkSharedSlots(slots, listed = {}) {
     }
     const want = [...new Set(entry?.files ?? [])].sort();
     const have = [...new Set(group.map(slot => slot.file))].sort();
+    if (want.length < 2) {
+      result.files.push(
+        `${name}: lists ${want.length} distinct file${want.length === 1 ? '' : 's'}; a slot shared across modules lists two or more`,
+      );
+      continue;
+    }
     if (group.length < 2) {
       result.stale.push(
         `${name}: listed, but declared ${group.length === 0 ? 'nowhere' : `only at ${group.map(where).join(', ')}`}`,

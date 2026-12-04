@@ -218,6 +218,19 @@ describe('cross-module identity in module scope (spec:AST-110 FR3)', () => {
       expect(checkSharedSlots([], listed).stale).toHaveLength(1);
     });
 
+    it('fails an entry that lists fewer than two distinct files', () => {
+      expect(
+        checkSharedSlots([at(animator, 4), at(animator, 9)], {
+          'motion/curve-ends/curve-ends': {
+            files: [animator, animator],
+            reason: entry.reason,
+          },
+        }).files,
+      ).toEqual([
+        'motion/curve-ends/curve-ends: lists 1 distinct file; a slot shared across modules lists two or more',
+      ]);
+    });
+
     it('fails listed declarations made with another helper', () => {
       expect(
         checkSharedSlots(
@@ -260,7 +273,7 @@ describe('cross-module identity in module scope (spec:AST-110 FR3)', () => {
     const file = JSON.parse(fs.readFileSync(BASELINE, 'utf8'));
     for (const [name, entry] of Object.entries(file.sharedSlots)) {
       expect(entry.reason, name).toMatch(/\S/);
-      expect(entry.files?.length ?? 0, name).toBeGreaterThanOrEqual(2);
+      expect(new Set(entry.files ?? []).size, name).toBeGreaterThanOrEqual(2);
     }
     const baseline = file.entries;
     for (const [key, entry] of Object.entries(baseline)) {
