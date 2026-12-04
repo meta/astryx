@@ -80,14 +80,6 @@ Consumer syntax and examples belong in `TableHeaderCell.doc.mjs`.
 
 Consumer migration instructions belong in consumer docs and release notes.
 
-## Current-state impact
-
-- **Touch band clipped by the cell.** A header control such as the column
-  filter trigger is a 20 px Button with a 44 px touch band (`spec:AST-094`
-  FR42), but the cell's `overflow: hidden` clips the band to the cell. The
-  header row is 28.5 px at compact density, so a tap just above or below the
-  button misses it.
-
 ## Ownership boundary
 
 **Owns**
