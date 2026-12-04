@@ -67,12 +67,9 @@ with a mouse, trackpad, or keyboard the change is immediate.
 
 ## Responsive and input behavior
 
-- **DR2 — Reduced motion cross-fades.** Under reduced motion each DR1
-  transition MUST change opacity only and MUST finish in 200 ms or less, under
-  every pointer (`architecture:public-component-api` INV32). DR2 gap: the
-  cross-fade applies only when the primary pointer is coarse (`pointer: coarse`)
-  or when the release of a touch drag starts the transition; with a fine pointer
-  the transition is immediate. An entering element
+- **DR2 — Touch presentations cross-fade.** Under reduced motion, when the
+  primary pointer is coarse (`pointer: coarse`), or when the release of a touch
+  drag starts the transition, each DR1 transition MUST change opacity only and MUST finish in 200 ms or less. An entering element
   appears in its final place and fades in; a leaving element fades out where it
   is. Momentum that continues a throw after release, a decay coast and its
   settle at an edge, is direct movement and does not cross-fade, as scrolling
@@ -163,10 +160,6 @@ with no component able to keep its motion, means the preference is honored
 everywhere the same way.
 
 Rejected: a per-component setting that keeps full motion under reduced motion.
-
-Amended 2026-12-04: `architecture:public-component-api` INV32 (DEC-15) applies
-the cross-fade under every pointer; DR2's gap records the fine-pointer immediate
-transition.
 
 ### DEC-2 — Momentum after a throw continues, as on iOS
 

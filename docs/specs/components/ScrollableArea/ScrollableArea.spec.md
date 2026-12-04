@@ -91,13 +91,13 @@ shared behavior hook, not the exclusive owner of that behavior.
 
 ### Representative states
 
-| State                          | Required invariant                                                                                      | Allowed variation          |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------- | -------------------------- |
-| fitting                        | `clip` on both axes; no tab stop; Sticky passes outward unless containment is `always`; both edges true | viewport size and content  |
-| overflowing                    | named tab stop; per-axis logical edge state                                                             | one or both requested axes |
-| overflow removed while focused | remove future tab stop without moving focus                                                             | current focus remains      |
-| forced colors                  | native platform scrollbar presentation                                                                  | platform rendering         |
-| coarse primary pointer         | native platform scroll indicator                                                                        | platform rendering         |
+| State                          | Required invariant                                                                                        | Allowed variation          |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------- | -------------------------- |
+| fitting                        | `clip` on both axes; no tab stop; Sticky passes outward unless containment is `always`; both edges true   | viewport size and content  |
+| overflowing                    | named tab stop; per-axis logical edge state                                                               | one or both requested axes |
+| overflow removed while focused | remove future tab stop without moving focus                                                               | current focus remains      |
+| forced colors                  | native platform scrollbar presentation                                                                    | platform rendering         |
+| coarse primary pointer         | native platform scroll indicator (FR3 gap: keyed on the pointer, not on the platform's overlay indicator) | platform rendering         |
 
 ### Transformation and precedence order
 
@@ -117,10 +117,10 @@ shared behavior hook, not the exclusive owner of that behavior.
 
 ## Design relationships
 
-| Anatomy or state | Design requirement                                                                 | Representation authority | Hierarchy role | Component contract |
-| ---------------- | ---------------------------------------------------------------------------------- | ------------------------ | -------------- | ------------------ |
-| Viewport         | platform scrollbar; with a fine pointer, token-colored thumb and transparent track | `spec:AST-025`           | supporting     | FR1, FR3           |
-| Content box      | no independent paint by default                                                    | caller content           | structural     | FR2                |
+| Anatomy or state | Design requirement                                                                                                                                   | Representation authority | Hierarchy role | Component contract |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | -------------- | ------------------ |
+| Viewport         | platform scrollbar; where the platform draws a classic scrollbar, token-colored thumb and transparent track (FR3 gap: keyed on a fine pointer today) | `spec:AST-025`           | supporting     | FR1, FR3           |
+| Content box      | no independent paint by default                                                                                                                      | caller content           | structural     | FR2                |
 
 ### Theming anatomy
 

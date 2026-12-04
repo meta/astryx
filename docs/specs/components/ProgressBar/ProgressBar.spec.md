@@ -105,6 +105,9 @@ Consumer migration instructions belong in consumer docs and release notes.
   exported for themes to extend, but an added variant matches no built-in fill
   or on-fill mark color, so the fill paints nothing until a theme styles it, where
   `architecture:component-theming-surface` INV14 asks for a safe baseline.
+- **Touch fill keeps a minimum (FR4).** Under a coarse primary pointer a nonzero
+  value draws at least 16 px of fill and a zero value draws none, where FR4 draws
+  the true value the same under every pointer.
 - **Touch fill still plays the measured timing (FR4).** Under a coarse
   primary pointer a value change still moves the fill linearly for
   `progress.fillTrackMs` times the share of the track moved, where
