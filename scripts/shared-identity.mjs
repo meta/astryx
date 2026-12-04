@@ -432,8 +432,8 @@ export function sharedSlots() {
           ts.isNoSubstitutionTemplateLiteral(node.arguments[0])) &&
         node.arguments[0].text.startsWith('@astryxdesign/')
       ) {
-        // A registered key written out, for a package that cannot use Core's
-        // helpers: the literal is the slot.
+        // A registered key written out in full, as Core does where a key keeps
+        // its own symbol type: the literal is the slot.
         slots.push({
           file,
           line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1,

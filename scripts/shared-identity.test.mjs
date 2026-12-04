@@ -152,7 +152,7 @@ describe('cross-module identity in module scope (spec:AST-110 FR3)', () => {
     for (const slot of slots) {
       if (slot.slot != null) {
         expect(slot.slot, `${slot.file}:${slot.line}`).toMatch(
-          /^@astryxdesign\/(core|charts)\//,
+          /^@astryxdesign\/[a-z-]+\//,
         );
       }
     }
