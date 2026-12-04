@@ -167,6 +167,33 @@ describe('Markdown plugin nodes in RichText (spec:AST-064 FR8, FR11)', () => {
     }
   });
 
+  it('draws the nodes of an extension written by hand, in the view and the editor', async () => {
+    const source = 'Hi @{ada}.\n';
+    const handWritten = [{name: 'demo-mentions', plugin: mentions}];
+    const value = markdownToEditorStateJSON(source, {extensions: handWritten});
+    for (const surface of [
+      <RichTextView
+        key="view"
+        value={value}
+        markdownExtensions={handWritten}
+      />,
+      <RichTextEditor
+        key="editor"
+        label="Notes"
+        defaultValue={value}
+        markdownExtensions={handWritten}
+      />,
+    ]) {
+      const {container, unmount} = render(surface);
+      await waitFor(() =>
+        expect(richTextNodes(container)).toEqual([
+          '<mark data-mention="ada">@ada</mark>',
+        ]),
+      );
+      unmount();
+    }
+  });
+
   it('draws a node inside the marks around it, as core Markdown does', async () => {
     const source = 'See *thanks to @{ada}* and **ask @{ada}**.\n';
     const core = render(<Markdown plugins={[mentions]}>{source}</Markdown>);

@@ -625,10 +625,6 @@
       "status": "open",
       "group": "F12 RichText extensions"
     },
-    "packages/richtext/src/markdownExtensions.ts:extensionPlugin": {
-      "status": "open",
-      "group": "F12 RichText extensions"
-    },
     "packages/richtext/src/markdownExtensions.ts:withExport": {
       "status": "allowed",
       "reason": "A memo cache keyed by the transformers array; a second cache per copy changes no result."

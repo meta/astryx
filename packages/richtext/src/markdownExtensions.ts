@@ -47,17 +47,18 @@ import {
   RichTextExtensionNode,
 } from './markdownExtensionNode';
 
-const extensionPlugin = Symbol('RichTextMarkdownExtension.plugin');
-
 /**
- * One Markdown plugin adopted by RichText. Opaque: create it with
- * `createRichTextExtension`, and pass it to the surfaces and serializers that
- * should recognize the plugin's syntax.
+ * One Markdown plugin adopted by RichText, as a plain object. Create it with
+ * `createRichTextExtension`, which refuses a plugin RichText cannot honor at
+ * once, and pass it to the surfaces and serializers that should recognize the
+ * plugin's syntax. Any object of this shape is accepted, a swizzled copy's
+ * included: the surfaces and serializers check its plugin when they use it.
  */
 export interface RichTextMarkdownExtension {
   /** The adopted plugin's name. */
   readonly name: string;
-  readonly [extensionPlugin]: MarkdownPluginEntry;
+  /** The plugin, as core's `createMarkdownPlugin` returns it. */
+  readonly plugin: MarkdownPluginEntry;
 }
 
 /** Why RichText refused a plugin or a configuration (spec:AST-064 FR4, FR6). */
@@ -98,32 +99,43 @@ export class RichTextExtensionError extends Error {
 export function createRichTextExtension(
   plugin: MarkdownPluginEntry,
 ): RichTextMarkdownExtension {
-  const capabilities = getMarkdownPluginCapabilities(plugin);
-  if (capabilities.transform) {
+  refuseTransform(plugin);
+  return Object.freeze({name: plugin.name, plugin});
+}
+
+/**
+ * Throws a `RichTextExtensionError` for a plugin that declares a transform,
+ * which RichText never runs. Core's capability read also refuses an entry
+ * that did not come from `createMarkdownPlugin`.
+ */
+function refuseTransform(plugin: MarkdownPluginEntry): void {
+  if (getMarkdownPluginCapabilities(plugin).transform) {
     throw new RichTextExtensionError(plugin.name, 'transform', null);
   }
-  return Object.freeze({name: plugin.name, [extensionPlugin]: plugin});
 }
 
 /**
  * The plugins behind `extensions`, after checking that the configuration is
  * one RichText can honor (spec:AST-064 FR6): no plugin adopted twice, and no
- * transformer that imports or exports plugin nodes.
+ * transformer that imports or exports plugin nodes. A plugin that declares a
+ * transform is refused here too, so an extension written by hand gets the
+ * check `createRichTextExtension` makes.
  */
 export function pluginsOf(
   extensions: ReadonlyArray<RichTextMarkdownExtension>,
   transformers: ReadonlyArray<Transformer>,
 ): ReadonlyArray<MarkdownPluginEntry> {
   const seen = new Set<string>();
-  for (const extension of extensions) {
-    if (seen.has(extension.name)) {
+  for (const {plugin} of extensions) {
+    refuseTransform(plugin);
+    if (seen.has(plugin.name)) {
       throw new RichTextExtensionError(
-        extension.name,
+        plugin.name,
         'syntax',
-        `a second extension for "${extension.name}"`,
+        `a second extension for "${plugin.name}"`,
       );
     }
-    seen.add(extension.name);
+    seen.add(plugin.name);
   }
   const [first] = extensions;
   if (first != null) {
@@ -133,14 +145,14 @@ export function pluginsOf(
         transformer.dependencies.includes(RichTextExtensionNode)
       ) {
         throw new RichTextExtensionError(
-          first.name,
+          first.plugin.name,
           'nodes',
           `transformer ${index} (${transformer.type})`,
         );
       }
     });
   }
-  return extensions.map(extension => extension[extensionPlugin]);
+  return extensions.map(extension => extension.plugin);
 }
 
 // ---------------------------------------------------------------------------
