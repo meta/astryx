@@ -22,6 +22,15 @@ describe('VisuallyHidden docs', () => {
     }
   });
 
+  it('teach no hand-written live region in the component JSDoc', () => {
+    const source = readFileSync(
+      join(import.meta.dirname, 'VisuallyHidden.tsx'),
+      'utf8',
+    );
+    expect(source).not.toMatch(/aria-live/u);
+    expect(source).toContain('useAnnounce');
+  });
+
   it('show no aria attributes or roles in the blocks', () => {
     for (const file of readdirSync(BLOCKS).filter(name =>
       name.endsWith('.tsx'),

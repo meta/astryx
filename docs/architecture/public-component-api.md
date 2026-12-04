@@ -536,8 +536,9 @@ author `aria-*`, and each family moves it into Core:
   AvatarGroup interactive, the `useCalendarNavigation`, `useInputContainer`,
   `useLongPress`, `useMergedRefs`, `useScrollLock`, `useScrollOverflow`,
   `useTypeahead`, `useSyntaxTheme` and `useTheme` examples, Item document tabs,
-  the SideNavHeading showcase, Spinner with label, and the animator,
-  drag-to-snap-points and pan-gesture cards.
+  the SideNavHeading showcase, Spinner with label, the animator,
+  drag-to-snap-points and pan-gesture cards, and the inline form wizard
+  page's hand-written live region.
 - Docs that ask a caller for `aria-*`: AppShell renames SideNav through
   `aria-label`, Skeleton has the caller set `aria-busy` on the region and
   `aria-hidden={false}` to expose a Skeleton, and a replacement Indicator must
