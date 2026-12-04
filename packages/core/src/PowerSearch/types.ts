@@ -120,6 +120,13 @@ export interface CustomOperatorValue {
   readonly Editor: React.ComponentType<{
     isDisabled?: boolean;
     onChange: (value: string | null) => void;
+    /**
+     * Sets the value and saves the filter in one step, as Enter does in a
+     * built-in value editor. Call it from your editor's own Enter or commit
+     * action. A null value saves nothing. In the sheet presentation it stages
+     * the value, and the sheet's confirm action applies it.
+     */
+    onSave?: (value: string | null) => void;
     placeholder: string;
     value: string | null;
   }>;

@@ -949,7 +949,7 @@ function CustomEditor({
 }: {
   operatorValue: OperatorValue & {type: 'custom'};
   filterValue: FilterValue | undefined;
-  onChange: (value: FilterValue) => void;
+  onChange: (value: FilterValue, shouldSave?: boolean) => void;
   isDisabled?: boolean;
 }) {
   const t = useComponentTranslator();
@@ -963,6 +963,11 @@ function CustomEditor({
       onChange={value => {
         if (value != null) {
           onChange({type: 'custom', value});
+        }
+      }}
+      onSave={value => {
+        if (value != null) {
+          onChange({type: 'custom', value}, true);
         }
       }}
       placeholder={t('@astryx.powersearch.valueEditor.enterValuePlaceholder')}
