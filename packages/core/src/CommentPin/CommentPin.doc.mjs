@@ -124,14 +124,15 @@ export const docs = {
       name: 'xstyle',
       type: 'StyleXStyles',
       description:
-        'StyleX layout customization for the button root. Hosts may position it over content or in a margin; absolute anchors map to the logical bottom-start corner by placing the inline-start edge at the anchor and translating the pin upward by its full height.',
+        'StyleX layout customization for the button root. Hosts may position it over content or in a margin. In a margin, an anchor maps to the logical bottom-start corner: place the inline-start edge at the anchor and translate the pin upward by its full height. Over media such as an image, which does not mirror, use physical `left` and `top` for the anchor, and in right-to-left also translate the pin back by its own width, so its bottom-start corner stays on the same point.',
     },
   ],
   theming: {
     targets: [
       {
         className: 'astryx-comment-pin',
-        visualProps: ['size', 'grouped', 'unread', 'highlighted', 'disabled'],
+        visualProps: ['size'],
+        states: ['grouped', 'unread', 'highlighted', 'disabled'],
       },
     ],
   },
@@ -188,7 +189,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Map an absolute anchor coordinate to the pin’s logical bottom-start corner, not its center. Place the pin’s inline-start edge at the anchor and translate it upward by its full height.',
+          'Map an absolute anchor coordinate to the pin’s logical bottom-start corner, not its center. In a margin, place the pin’s inline-start edge at the anchor and translate it upward by its full height. Over media, which does not mirror, place it with physical `left` and `top` and, in right-to-left, translate it back by its own width too.',
       },
       {
         guidance: true,
@@ -414,6 +415,8 @@ const large = usePopover({dialogLabel: 'Comment from Ada'});
       label: 'Resolved threads leave the content',
       code: `// Before a resolve removes the focused pin, move focus where the
 // reader continues ("Focus when a pin goes away" in Accessibility).
+// The open thread shows in the side panel named by panelId, as in
+// "Threads in a side panel".
 {threads
   .filter(thread => !thread.isResolved)
   .map(thread => (
@@ -423,17 +426,25 @@ const large = usePopover({dialogLabel: 'Comment from Ada'});
       participants={[thread.author]}
       isHighlighted={openId === thread.id}
       onClick={() => setOpenId(thread.id)}
+      aria-expanded={openId === thread.id}
+      aria-controls={panelId}
     />
   ))}`,
     },
     {
       label: 'Host-owned placement',
-      code: `const positions = stylex.create({
+      code: `// An image does not mirror in right-to-left, so the anchor is physical,
+// and the pin moves back by its own width to keep its bottom-start corner
+// on the same point.
+const positions = stylex.create({
   marker: {
     position: 'absolute',
-    insetInlineStart: '42%',
-    insetBlockStart: '28%',
-    transform: 'translateY(-100%)',
+    left: '42%',
+    top: '28%',
+    transform: {
+      default: 'translateY(-100%)',
+      ':dir(rtl)': 'translate(-100%, -100%)',
+    },
   },
 });
 

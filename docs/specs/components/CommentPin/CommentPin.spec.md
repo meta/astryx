@@ -77,7 +77,9 @@ margin.
 ## Compatibility and migration
 
 - Released default preserved: the Lab component's props keep their meaning
-  and defaults in Core
+  and defaults in Core, except the selection props `isSelected`,
+  `defaultIsSelected`, and `onSelectedChange`, which `isHighlighted` and
+  `onClick` replace (DEC-2)
 - Compatibility class: Core export; `@astryxdesign/lab` exports no
   `CommentPin` (FR13, DEC-1)
 - Controlled/uncontrolled behavior: the pin keeps no state; the caller owns
