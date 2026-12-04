@@ -368,6 +368,36 @@ describe('analyzeTemplateNeeds', () => {
       expect(receipt.installCommand).toContain(`${verb} recharts`);
     });
 
+    it.runIf(process.platform === 'win32').each(['web! app', 'web% app'])(
+      'double quotes the Windows destination %s',
+      folder => {
+        write('package.json', '{}');
+        write(`${folder}/package.json`, '{}');
+        const receipt = analyzeTemplateNeeds(
+          source,
+          dir,
+          path.join(dir, folder),
+        );
+        expect(receipt.installCommand).toContain(
+          `npm --prefix "${folder}" install recharts`,
+        );
+      },
+    );
+
+    it.runIf(process.platform === 'win32')(
+      'keeps shell-specific quoting when two Windows paths contain percent signs',
+      () => {
+        write('package.json', '{}');
+        write('root% folder/package.json', '{"workspaces":["apps/*"]}');
+        write('root% folder/apps/web/package.json', '{}');
+        const target = path.join(dir, 'root% folder', 'apps', 'web');
+        const {installCommand} = analyzeTemplateNeeds(source, dir, target);
+        expect(installCommand).toContain(
+          `npm --prefix 'root% folder' --workspace '${target.split(path.sep).join('/')}' install recharts`,
+        );
+      },
+    );
+
     it('uses npm when no directory up to the workspace root has a field or lockfile, whatever runs the CLI', () => {
       write('package.json', '{}');
       process.env.npm_config_user_agent = 'pnpm/11.10.0 npm/? node/v22.0.0';

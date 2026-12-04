@@ -335,13 +335,22 @@ function installPlan(packages, cwd) {
   return {resolved: resolveInstallVerb(cwd), ...installSpecs(packages, cwd)};
 }
 
-/** @param {string} dir */
-function installDirectoryArgument(dir) {
+/**
+ * @param {string} dir
+ * @param {boolean} [otherPathHasPercent]
+ */
+function installDirectoryArgument(dir, otherPathHasPercent = false) {
   const folder = dir.split(path.sep).join('/') || '.';
   const argument = folder.startsWith('-') ? `./${folder}` : folder;
   if (/^[\w@./:-]+$/u.test(argument)) return argument;
-  // Plain double quotes also work in cmd.exe for paths with spaces.
-  if (!/["“”„‟$`%!\\]/u.test(argument)) return `"${argument}"`;
+  // cmd.exe can expand a percent pair across separate quoted paths.
+  const hasPercentPair =
+    /%[^%]*%/u.test(argument) ||
+    (otherPathHasPercent && argument.includes('%'));
+  const shellPunctuation =
+    process.platform === 'win32' ? hasPercentPair : /[!%]/u.test(argument);
+  if (!shellPunctuation && !/["“”„‟$`\\]/u.test(argument))
+    return `"${argument}"`;
   return quoteCommandArgument(argument);
 }
 
@@ -359,8 +368,10 @@ function installVerbInPackage(pm, from, target) {
   // Selecting the app as a workspace keeps its lockfile at the root.
   const root = findWorkspaceRoot(target);
   if (isWorkspaceMember(target, root, {includePnpm: false})) {
-    const prefix = installDirectoryArgument(path.relative(from, root));
-    return `npm --prefix ${prefix} --workspace ${installDirectoryArgument(target)} install`;
+    const relativeRoot = path.relative(from, root);
+    const prefix = installDirectoryArgument(relativeRoot, target.includes('%'));
+    const member = installDirectoryArgument(target, relativeRoot.includes('%'));
+    return `npm --prefix ${prefix} --workspace ${member} install`;
   }
   return `npm --prefix ${dir} install`;
 }
