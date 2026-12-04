@@ -915,6 +915,36 @@ describe('ToastViewport keyboard reach + focus', () => {
     expect(document.activeElement).toBe(screen.getByText('Sync details'));
   });
 
+  it('F6 skips a menu checkbox that takes no focus and moves focus to the next control', () => {
+    renderViewport(
+      <ShowToastButton
+        options={{
+          body: 'Synced',
+          endContent: (
+            <>
+              <span role="menuitemcheckbox" aria-checked="false">
+                Pin
+              </span>
+              <Button label="Undo" size="sm" />
+            </>
+          ),
+        }}
+        triggerLabel="Trigger A"
+      />,
+    );
+    const trigger = screen.getByText('Trigger A');
+    trigger.focus();
+    act(() => {
+      fireEvent.click(trigger);
+    });
+    act(() => {
+      fireEvent.keyDown(document, {key: 'F6'});
+    });
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', {name: 'Undo'}),
+    );
+  });
+
   it('keeps focus in the replacement when a control inside a toast raises its repeat and dismisses it', () => {
     function OfflineFlow() {
       const toast = useToast();
