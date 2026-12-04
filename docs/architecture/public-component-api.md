@@ -539,7 +539,7 @@ author `aria-*`, and each family moves it into Core:
   the SideNavHeading showcase, Spinner with label, and the animator,
   drag-to-snap-points and pan-gesture cards.
 - Page templates that write their own live region: the inline form wizard
-  page.
+  page, and the table filter page's loading region.
 - Docs that ask a caller for `aria-*`: AppShell renames SideNav through
   `aria-label`, Skeleton has the caller set `aria-busy` on the region and
   `aria-hidden={false}` to expose a Skeleton, and a replacement Indicator must
