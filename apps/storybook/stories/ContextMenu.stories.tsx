@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 import type {Meta, StoryObj} from '@storybook/react';
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
+import {createRoot} from 'react-dom/client';
 import {
   ContextMenu,
   ContextMenuItem,
@@ -646,4 +647,428 @@ export const BottomSheetSubmenu: Story = {
       await new Promise(resolve => setTimeout(resolve, 50));
     }
   },
+};
+
+const touchStyles = stylex.create({
+  card: {
+    width: '200px',
+    height: '120px',
+    display: 'grid',
+    placeItems: 'center',
+    borderRadius: '12px',
+    backgroundColor: '#e5e7eb',
+    color: '#374151',
+    userSelect: 'none',
+  },
+});
+
+export const TouchLongPress: Story = {
+  name: 'Touch / long press',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Where the primary pointer is coarse (a touch screen), hold a finger on the card. As on iOS, it starts to grow after 150 ms, a haptic plays at 400 ms where the device can play one, and the menu opens at 735 ms, or as soon as the finger lifts after 400 ms. A finger that lifts before 400 ms, or drifts more than 11.5 px on either axis before the menu opens, gets no menu, and the card springs back to its size. While the menu is up, the page still scrolls: a touch outside the menu closes it as it begins to pan. The card returns to its size when the menu closes.',
+      },
+    },
+  },
+  render: () => (
+    <ContextMenu
+      data-testid="touch-context-menu"
+      label="Photo actions"
+      items={[
+        {label: 'Copy', icon: ClipboardIcon, onClick: () => {}},
+        {label: 'Share', icon: ShareIcon, onClick: () => {}},
+        {label: 'Save to Files', icon: ArrowDownTrayIcon, onClick: () => {}},
+        {type: 'divider'},
+        {
+          label: 'Delete',
+          icon: TrashIcon,
+          variant: 'destructive',
+          onClick: () => {},
+        },
+      ]}>
+      <div {...stylex.props(touchStyles.card)}>Hold for actions</div>
+    </ContextMenu>
+  ),
+};
+
+/**
+ * A label that renders inside an open shadow root, as a web component's does.
+ * The shadow content fills the host, so a finger on the host lands inside it.
+ */
+function ShadowLabel() {
+  const hostRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const host = hostRef.current;
+    if (host == null) {
+      return;
+    }
+    const shadow = host.shadowRoot ?? host.attachShadow({mode: 'open'});
+    const label = host.ownerDocument.createElement('div');
+    label.style.cssText =
+      'display: grid; place-items: center; width: 100%; height: 100%;';
+    label.textContent = 'Hold for actions';
+    shadow.replaceChildren(label);
+  }, []);
+  return (
+    <div
+      ref={hostRef}
+      data-testid="shadow-label"
+      {...stylex.props(touchStyles.card)}
+    />
+  );
+}
+
+export const TouchShadowChild: Story = {
+  name: 'Touch / child in a shadow root',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The card’s label renders inside an open shadow root, as a web component’s does. Where the primary pointer is coarse, a finger held on the label grows the card, as on any other child.',
+      },
+    },
+  },
+  render: () => (
+    <ContextMenu
+      data-testid="touch-context-menu"
+      label="Photo actions"
+      items={[
+        {label: 'Copy', icon: ClipboardIcon, onClick: () => {}},
+        {label: 'Share', icon: ShareIcon, onClick: () => {}},
+      ]}>
+      <ShadowLabel />
+    </ContextMenu>
+  ),
+};
+
+/**
+ * A web component whose open shadow root renders a ContextMenu card around a
+ * `<slot>`: the card's label is the component's own child, slotted into the
+ * trigger. The page's StyleX sheet does not reach into the shadow root, so the
+ * card's size is inline.
+ */
+function SlottedCard() {
+  const hostRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const host = hostRef.current;
+    if (host == null) {
+      return;
+    }
+    const shadow = host.shadowRoot ?? host.attachShadow({mode: 'open'});
+    const container = host.ownerDocument.createElement('div');
+    shadow.replaceChildren(container);
+    const root = createRoot(container);
+    root.render(
+      <ContextMenu
+        data-testid="touch-context-menu"
+        label="Photo actions"
+        items={[
+          {label: 'Copy', icon: ClipboardIcon, onClick: () => {}},
+          {label: 'Share', icon: ShareIcon, onClick: () => {}},
+        ]}>
+        <div style={{display: 'grid', width: 200, height: 120}}>
+          <slot />
+        </div>
+      </ContextMenu>,
+    );
+    return () => {
+      root.unmount();
+    };
+  }, []);
+  return (
+    <div ref={hostRef}>
+      <div
+        data-testid="slotted-label"
+        style={{display: 'grid', placeItems: 'center', height: '100%'}}>
+        Hold for actions
+      </div>
+    </div>
+  );
+}
+
+export const TouchSlottedChild: Story = {
+  name: 'Touch / child slotted into a shadow root',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A web component renders the card inside its open shadow root, around a slot. Its own child, the label, is slotted into the card. Where the primary pointer is coarse, a finger held on the label grows the card, as on any other child.',
+      },
+    },
+  },
+  render: () => <SlottedCard />,
+};
+
+const layoutStyles = stylex.create({
+  page: {
+    display: 'grid',
+    gap: '24px',
+  },
+  pair: {
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr',
+    gap: '24px',
+  },
+  block: {
+    padding: '12px',
+    borderRadius: '12px',
+    backgroundColor: '#f3f4f6',
+  },
+  row: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+    padding: '8px 16px',
+    backgroundColor: '#f3f4f6',
+  },
+  grid: {
+    display: 'grid',
+    gridTemplateColumns: '40px 1fr',
+    gridTemplateRows: 'auto auto',
+    columnGap: '12px',
+    rowGap: '4px',
+    padding: '8px',
+    backgroundColor: '#f3f4f6',
+  },
+  swatch: {
+    width: '40px',
+    height: '40px',
+    borderRadius: '8px',
+    backgroundColor: '#9ca3af',
+    gridRow: '1 / 3',
+  },
+  tall: {
+    height: '160px',
+    padding: '8px',
+    backgroundColor: '#f3f4f6',
+  },
+  fill: {
+    height: '100%',
+    borderRadius: '8px',
+    backgroundColor: '#d1d5db',
+  },
+  cutPair: {
+    display: 'grid',
+    gridTemplateColumns: '160px 160px',
+    gap: '24px',
+  },
+  truncate: {
+    padding: '8px',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    backgroundColor: '#f3f4f6',
+  },
+  clip: {
+    padding: '12px',
+    overflow: 'hidden',
+    borderRadius: '12px',
+    backgroundColor: '#f3f4f6',
+  },
+  bleed: {
+    height: '24px',
+    margin: '-12px -12px 8px',
+    backgroundColor: '#6b7280',
+  },
+  nowrap: {
+    display: 'block',
+    whiteSpace: 'nowrap',
+  },
+  ring: {
+    padding: '12px',
+    overflow: 'hidden',
+    backgroundColor: '#f3f4f6',
+  },
+  ringed: {
+    width: '64px',
+    height: '24px',
+    borderRadius: '6px',
+    backgroundColor: '#d1d5db',
+    boxShadow: '0 0 0 8px #6366f1',
+  },
+  lines: {
+    height: '52px',
+    padding: '8px',
+    overflow: 'hidden',
+    backgroundColor: '#f3f4f6',
+  },
+  badge: {
+    position: 'relative',
+    padding: '12px',
+    backgroundColor: '#f3f4f6',
+  },
+  badgeDot: {
+    position: 'absolute',
+    top: '-6px',
+    insetInlineEnd: '-6px',
+    width: '16px',
+    height: '16px',
+    borderRadius: '8px',
+    backgroundColor: '#ef4444',
+  },
+  scroll: {
+    height: '48px',
+    padding: '8px',
+    overflow: 'auto',
+    scrollbarWidth: 'none',
+    backgroundColor: '#f3f4f6',
+  },
+  scrollContent: {
+    height: '120px',
+    backgroundImage: 'linear-gradient(#d1d5db, #374151)',
+  },
+  narrowCut: {
+    padding: '8px',
+    overflow: 'hidden',
+    textOverflow: {
+      default: 'clip',
+      '@media (max-width: 480px)': 'ellipsis',
+    },
+    whiteSpace: 'nowrap',
+    backgroundColor: '#f3f4f6',
+  },
+});
+
+/** Triggers that clip, cut, scroll or overflow their content, by name. */
+const CUT_CASES = {
+  truncate: () => <>Quarterly report for the whole design team</>,
+  clip: () => (
+    <>
+      <div {...stylex.props(layoutStyles.bleed)} />
+      <span {...stylex.props(layoutStyles.nowrap)}>
+        Quarterly report for the team
+      </span>
+    </>
+  ),
+  ring: () => <div {...stylex.props(layoutStyles.ringed)} />,
+  lines: () => (
+    <>
+      Quarterly report for the whole design team, edited today by three people
+    </>
+  ),
+  badge: () => (
+    <>
+      Inbox
+      <span {...stylex.props(layoutStyles.badgeDot)} />
+    </>
+  ),
+  scroll: () => <div {...stylex.props(layoutStyles.scrollContent)} />,
+  narrowCut: () => <>Quarterly report for the whole design team</>,
+} as const;
+
+const LAYOUTS = ['block', 'row', 'grid'] as const;
+
+function TallContent() {
+  return <div {...stylex.props(layoutStyles.fill)}>Fills the trigger</div>;
+}
+
+function LayoutContent() {
+  return (
+    <>
+      <div {...stylex.props(layoutStyles.swatch)} />
+      <span>Quarterly report</span>
+      <span>Edited today</span>
+    </>
+  );
+}
+
+export const TouchTriggerLayouts: Story = {
+  name: 'Touch / trigger layouts',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The press grows only the trigger’s own visual, an inner box that lays the children out as the trigger would. Each trigger here sits beside a plain box with the same style, and both lay out the same, a set-height trigger with a full-height child too. Below them, triggers that cut their text, clip a header pulled into their padding, clip a child’s ring, cut a multi-line label, let a badge overflow, or scroll draw their content as the plain box does. The last one cuts its text only in a narrow viewport.',
+      },
+    },
+  },
+  render: () => (
+    <div {...stylex.props(layoutStyles.page)}>
+      {LAYOUTS.map(layout => (
+        <div key={layout} {...stylex.props(layoutStyles.pair)}>
+          <ContextMenu
+            data-testid={`layout-${layout}`}
+            label="Report actions"
+            triggerXstyle={layoutStyles[layout]}
+            items={[
+              {label: 'Copy', icon: ClipboardIcon, onClick: () => {}},
+              {label: 'Share', icon: ShareIcon, onClick: () => {}},
+            ]}>
+            <LayoutContent />
+          </ContextMenu>
+          <div
+            data-testid={`layout-${layout}-reference`}
+            {...stylex.props(layoutStyles[layout])}>
+            <LayoutContent />
+          </div>
+        </div>
+      ))}
+      <div {...stylex.props(layoutStyles.pair)}>
+        <ContextMenu
+          data-testid="layout-tall"
+          label="Report actions"
+          triggerXstyle={layoutStyles.tall}
+          items={[
+            {label: 'Copy', icon: ClipboardIcon, onClick: () => {}},
+            {label: 'Share', icon: ShareIcon, onClick: () => {}},
+          ]}>
+          <TallContent />
+        </ContextMenu>
+        <div
+          data-testid="layout-tall-reference"
+          {...stylex.props(layoutStyles.tall)}>
+          <TallContent />
+        </div>
+      </div>
+      {(Object.keys(CUT_CASES) as (keyof typeof CUT_CASES)[]).map(name => {
+        const Content = CUT_CASES[name];
+        return (
+          <div key={name} {...stylex.props(layoutStyles.cutPair)}>
+            <ContextMenu
+              data-testid={`layout-${name}`}
+              label="Report actions"
+              triggerXstyle={layoutStyles[name]}
+              items={[
+                {label: 'Copy', icon: ClipboardIcon, onClick: () => {}},
+                {label: 'Share', icon: ShareIcon, onClick: () => {}},
+              ]}>
+              <Content />
+            </ContextMenu>
+            <div
+              data-testid={`layout-${name}-reference`}
+              {...stylex.props(layoutStyles[name])}>
+              <Content />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  ),
+};
+
+export const TouchLongPressPopover: Story = {
+  name: 'Touch / long press, presentation="popover"',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'With `presentation="popover"`, ContextMenu keeps today’s menu on every device: a finger held for 500 ms opens it at the finger, with no growth and no iOS timeline. A finger on a device whose primary pointer is fine (a mouse or a trackpad) gets the same long press.',
+      },
+    },
+  },
+  render: () => (
+    <ContextMenu
+      data-testid="touch-context-menu"
+      label="Photo actions"
+      presentation="popover"
+      items={[
+        {label: 'Copy', icon: ClipboardIcon, onClick: () => {}},
+        {label: 'Share', icon: ShareIcon, onClick: () => {}},
+        {label: 'Save to Files', icon: ArrowDownTrayIcon, onClick: () => {}},
+      ]}>
+      <div {...stylex.props(touchStyles.card)}>Hold for actions</div>
+    </ContextMenu>
+  ),
 };

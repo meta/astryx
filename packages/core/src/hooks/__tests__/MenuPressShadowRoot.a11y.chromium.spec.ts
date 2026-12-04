@@ -8,7 +8,8 @@
  * @output Real-engine proof that a menu rendered inside a shadow root acts on
  *   the row under a released pointer (module:DropdownMenu/useMenuPress FR1),
  *   and that a ContextMenu there tells a press on its own rows from a press
- *   outside it, a mouse's at once and a finger's on its lift.
+ *   outside it, a mouse's at once and a finger's on its lift. For the finger,
+ *   touch emulation is on from the first paint.
  * @position Run with `pnpm test:a11y-contract`. Only a real engine resolves a
  *   point inside a shadow root to the shadow host at the document level.
  */
@@ -103,16 +104,17 @@ test('a ContextMenu inside a shadow root picks a clicked item, and a press on it
 test('a ContextMenu inside a shadow root stays open as its opening long press lifts, and a tap on its host closes it', async ({
   page,
 }) => {
-  await page.goto(
-    `${storybook.origin}/iframe.html?id=${CONTEXT_STORY}&viewMode=story`,
-  );
-  const {trigger, hostPadding} = await points(page);
-  const menu = page.getByRole('menu');
+  // Touch emulation makes the primary pointer coarse from the first paint.
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setTouchEmulationEnabled', {
     enabled: true,
     maxTouchPoints: 1,
   });
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=${CONTEXT_STORY}&viewMode=story`,
+  );
+  const {trigger, hostPadding} = await points(page);
+  const menu = page.getByRole('menu');
 
   await cdp.send('Input.dispatchTouchEvent', {
     type: 'touchStart',
