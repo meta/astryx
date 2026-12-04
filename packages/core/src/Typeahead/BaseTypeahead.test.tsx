@@ -90,6 +90,27 @@ const testStyles = stylex.create({
   input: {textTransform: 'uppercase'},
 });
 
+// A controlled field whose app strips digits from every report, so a
+// keystroke that only adds a digit keeps the text already shown.
+function StrippingDigitsTypeahead({
+  searchSource,
+}: {
+  searchSource: SearchSource<SearchableItem>;
+}) {
+  const [query, setQuery] = useState('');
+  return (
+    <Typeahead
+      label="Fruit"
+      searchSource={searchSource}
+      value={null}
+      onChange={() => {}}
+      query={query}
+      onChangeQuery={next => setQuery(next.replace(/[0-9]/g, ''))}
+      debounceMs={0}
+    />
+  );
+}
+
 describe('BaseTypeahead', () => {
   it('marks only the active option highlighted on its typeahead-option row', async () => {
     const user = userEvent.setup();
@@ -571,23 +592,7 @@ describe('BaseTypeahead', () => {
       vi.useFakeTimers();
       try {
         const search = vi.fn(source.search);
-        // The app strips digits from every report, so a keystroke that only
-        // adds a digit keeps the text already shown.
-        function StrippingDigits() {
-          const [query, setQuery] = useState('');
-          return (
-            <Typeahead
-              label="Fruit"
-              searchSource={{...source, search}}
-              value={null}
-              onChange={() => {}}
-              query={query}
-              onChangeQuery={next => setQuery(next.replace(/[0-9]/g, ''))}
-              debounceMs={0}
-            />
-          );
-        }
-        render(<StrippingDigits />);
+        render(<StrippingDigitsTypeahead searchSource={{...source, search}} />);
         const input = screen.getByRole('combobox');
         fireEvent.focus(input);
         fireEvent.change(input, {target: {value: 'Ap'}});
