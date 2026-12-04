@@ -2,7 +2,7 @@
 // @pr-a11y scope ^packages/core/src/theme/ ^packages/themes/
 /**
  * @file CodeInMediaSurface.a11y.chromium.spec.ts
- * @input The built `Core/Code` InMediaSurface story in every shipped theme and
+ * @input The built `Core/Code` InMediaSurface and InToast stories in every shipped theme and
  *   Core's base tokens, light and dark: default and `color="inherit"` inline
  *   code in Text on an inverted surface
  * @output Chromium proof that each text part on the media surface, the code
@@ -11,7 +11,7 @@
  *   code text there takes the chip's own primary text.
  *
  * SYNC: Fixture lives in /apps/storybook/stories/Code.stories.tsx
- *   (InMediaSurface).
+ *   (InMediaSurface, InToast).
  */
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
@@ -33,7 +33,8 @@ test.afterAll(async () => {
   await storybook?.close();
 });
 
-const STORY = 'core-code--in-media-surface';
+// A plain media surface, and a Toast, whose card applies its side itself.
+const STORIES = ['core-code--in-media-surface', 'core-code--in-toast'];
 // 'none' is Core's base tokens with no theme.
 const SHIPPED_THEMES = [
   'none',
@@ -151,21 +152,25 @@ async function lowContrastParts(page: Page): Promise<string[]> {
   });
 }
 
-for (const theme of SHIPPED_THEMES) {
-  test(`inline code on a media surface reaches 4.5:1 in ${theme}, light and dark`, async ({
-    page,
-  }) => {
-    const failures: string[] = [];
-    for (const mode of MODES) {
-      await page.goto(
-        `${storybook.origin}/iframe.html?id=${STORY}&viewMode=story&globals=astryxTheme:${theme};colorMode:${mode}`,
-      );
-      await holdMotionStill(page);
-      await expect(page.getByText('pnpm test')).toBeVisible();
-      failures.push(
-        ...(await lowContrastParts(page)).map(failure => `${mode}: ${failure}`),
-      );
-    }
-    expect(failures).toEqual([]);
-  });
+for (const story of STORIES) {
+  for (const theme of SHIPPED_THEMES) {
+    test(`inline code reaches 4.5:1 in ${story} in ${theme}, light and dark`, async ({
+      page,
+    }) => {
+      const failures: string[] = [];
+      for (const mode of MODES) {
+        await page.goto(
+          `${storybook.origin}/iframe.html?id=${story}&viewMode=story&globals=astryxTheme:${theme};colorMode:${mode}`,
+        );
+        await holdMotionStill(page);
+        await expect(page.getByText('pnpm test')).toBeVisible();
+        failures.push(
+          ...(await lowContrastParts(page)).map(
+            failure => `${mode}: ${failure}`,
+          ),
+        );
+      }
+      expect(failures).toEqual([]);
+    });
+  }
 }
