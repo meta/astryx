@@ -331,19 +331,24 @@ export function findAll() {
   return sourceFiles().flatMap(findInFile);
 }
 
-/** The helpers that name a shared slot, and the prefix each puts before the name. */
+/**
+ * The helpers that name a shared slot, and the prefix of each one's key after
+ * `@astryxdesign/`: Core's helpers register under Core, Charts' under Charts.
+ */
 const SLOT_HELPERS = {
-  sharedKey: '',
-  sharedState: '',
-  sharedMap: '',
-  sharedWeakMap: '',
-  sharedWeakSet: '',
-  sharedStore: '',
-  sharedBrand: '',
-  sharedSequence: '',
-  createSharedContext: 'context/',
-  sharedForReact: 'react/',
-  createLayerScopedContext: 'context/',
+  sharedKey: 'core/',
+  sharedState: 'core/',
+  sharedMap: 'core/',
+  sharedWeakMap: 'core/',
+  sharedWeakSet: 'core/',
+  sharedStore: 'core/',
+  sharedBrand: 'core/',
+  sharedSequence: 'core/',
+  createSharedContext: 'core/context/',
+  sharedForReact: 'core/react/',
+  createLayerScopedContext: 'core/context/',
+  chartsKey: 'charts/',
+  chartsSlot: 'charts/',
 };
 /**
  * Registered keys without a version that a release already shipped, matched
@@ -364,13 +369,14 @@ const HELPER_FILES = new Set([
   'packages/core/src/utils/sharedContext.ts',
   'packages/core/src/utils/sharedForReact.ts',
   'packages/core/src/Layer/layerScopedContext.tsx',
+  'packages/charts/src/sharedSlot.ts',
 ]);
 
 /**
  * Every call that names a shared slot. A slot's name and version are its
  * identity, so each call must spell both as literals.
  * @returns {Array<{file: string, line: number, helper: string, slot: string|null}>}
- *   `slot` is the registered key, `@astryxdesign/core/<prefix><name>/v<version>`
+ *   `slot` is the registered key, `@astryxdesign/<prefix><name>/v<version>`
  *   for a helper call, or null when either part is not a literal
  */
 export function sharedSlots() {
@@ -380,7 +386,7 @@ export function sharedSlots() {
     if (HELPER_FILES.has(file)) continue;
     const code = fs.readFileSync(path.join(REPO, file), 'utf8');
     if (
-      !/\b(?:shared[A-Z]\w*|create(?:Shared|LayerScoped)Context)\b|Symbol\.for\(\s*['"`]@astryxdesign\//.test(
+      !/\b(?:shared[A-Z]\w*|create(?:Shared|LayerScoped)Context|charts(?:Key|Slot))\b|Symbol\.for\(\s*['"`]@astryxdesign\//.test(
         code,
       )
     ) {
@@ -411,7 +417,7 @@ export function sharedSlots() {
           line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1,
           helper,
           slot: literal
-            ? `@astryxdesign/core/${SLOT_HELPERS[helper]}${name.text}/v${version.text}`
+            ? `@astryxdesign/${SLOT_HELPERS[helper]}${name.text}/v${version.text}`
             : null,
         });
       } else if (

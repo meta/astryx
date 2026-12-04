@@ -4,11 +4,10 @@
 
 /**
  * @file ListInput.tsx
- * @input React, StyleX, Astryx field/list/button/icon/empty-state
- *   primitives, the container-reveal hook, compact size context, browser
- *   scroll geometry, and programmatic theme tokens. Also core List's reorder
- *   session and handle, run by the owner's createReorderable object through
- *   Core's internal entry `@astryxdesign/core/internal/reorder`
+ * @input React, StyleX, Astryx Field, list, button, icon, and empty-state
+ *   primitives, size context, scroll geometry, theme tokens, and, through
+ *   Core's internal `reorder` and `selectable-card` entries, List's reorder
+ *   session and handle and Field's shared styling rule
  * @output Exports ListInput and its controlled data, column, renderer, and change types
  * @position Lab experiment (RFC meta/astryx#4531) for editing compact repeated records
  *
@@ -29,16 +28,20 @@ import {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import type {BaseProps} from '@astryxdesign/core';
 import {Button} from '@astryxdesign/core/Button';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
-import {Field, type InputStatus} from '@astryxdesign/core/Field';
+import {
+  Field,
+  type FieldInputBaseProps,
+  type InputStatus,
+} from '@astryxdesign/core/Field';
 import {FieldStatus} from '@astryxdesign/core/FieldStatus';
 import {Icon} from '@astryxdesign/core/Icon';
 import {
   useAnnounce,
   useContainerReveal,
   useMediaQuery,
+  useMergedRefs,
 } from '@astryxdesign/core/hooks';
 import {IconButton} from '@astryxdesign/core/IconButton';
 import {useTranslator} from '@astryxdesign/core/i18n';
@@ -47,6 +50,7 @@ import {
   ListReorderScope,
   useListReorderScope,
 } from '@astryxdesign/core/internal/reorder';
+import {useFieldInputStyling} from '@astryxdesign/core/internal/selectable-card';
 import type {Reorderable} from '@astryxdesign/core';
 import {reorderHandle} from '@astryxdesign/core/internal/reorderHandle.stylex';
 import {SizeProvider} from '@astryxdesign/core/SizeContext';
@@ -59,7 +63,11 @@ import {
   spacingVars,
   typeScaleVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
-import {mergeProps, themeProps} from '@astryxdesign/core/utils';
+import {
+  isFocusDetached,
+  mergeProps,
+  themeProps,
+} from '@astryxdesign/core/utils';
 
 // Bundlers replace this value at build time. The declaration lets a product
 // without Node's types type-check this file.
@@ -115,10 +123,10 @@ export interface ListInputColumn<T> {
 }
 
 export interface ListInputProps<T> extends Omit<
-  BaseProps<HTMLDivElement>,
+  FieldInputBaseProps<HTMLDivElement>,
   'onChange'
 > {
-  /** Ref forwarded to the outer field element. */
+  /** Ref forwarded to the `role="group"` element. */
   ref?: React.Ref<HTMLDivElement>;
   /** Visible and accessible label for the list. */
   label: string;
@@ -134,7 +142,10 @@ export interface ListInputProps<T> extends Omit<
   createItem: () => T;
   /** Column definitions and cell renderers. */
   columns: ListInputColumn<T>[];
-  /** Singular name used in action labels and announcements. @default 'item' */
+  /**
+   * Singular noun for one record, used in action labels and announcements.
+   * @default A translated "item"
+   */
   itemName?: string;
   /** Validation status for the whole list. */
   status?: InputStatus;
@@ -170,9 +181,18 @@ export interface ListInputProps<T> extends Omit<
   isRequired?: boolean;
 }
 
-interface PendingFocus {
-  itemKey?: string;
-  target: 'first-field' | 'remove' | 'add';
+type PendingFocus =
+  | {target: 'add'}
+  | {target: 'first-field'; itemKey: string}
+  | {target: 'remove'; itemKey: string; removedIndex: number};
+
+/** A change that ListInput asked its owner for, until a value applies it. */
+interface PendingChange {
+  type: 'add' | 'remove';
+  announcement: (keys: string[]) => string;
+  focusedBefore: Element | null;
+  /** Null when the Add anchor moved it. */
+  focus: PendingFocus | null;
 }
 
 interface PendingAddScrollAnchor {
@@ -509,6 +529,10 @@ function joinIDs(...ids: Array<string | undefined>): string | undefined {
 const focusableFieldSelector =
   '[data-list-input-cell] input, [data-list-input-cell] select, [data-list-input-cell] textarea, [data-list-input-cell] button, [data-list-input-cell] [tabindex]:not([tabindex="-1"])';
 
+function ownerDocumentOf(node: Node | null): Document {
+  return node?.ownerDocument ?? document;
+}
+
 /** A record's first field control. The reorder handle in its cell is not one. */
 function firstFieldIn(
   record: ParentNode | null | undefined,
@@ -710,7 +734,7 @@ export function ListInput<T>({
   getItemKey,
   createItem,
   columns,
-  itemName = 'item',
+  itemName: itemNameProp,
   status,
   getItemStatus,
   getFieldStatus,
@@ -721,29 +745,46 @@ export function ListInput<T>({
   isLabelHidden = false,
   isOptional = false,
   isRequired = false,
+  id,
+  containerXstyle,
+  containerClassName,
+  containerStyle,
+  controlXstyle,
+  controlClassName,
+  controlStyle,
+  'aria-labelledby': ariaLabelledBy,
+  'aria-describedby': ariaDescribedBy,
   ref,
-  ...rest
+  ...restProps
 }: ListInputProps<T>): ReactNode {
+  const {rest, container} = useFieldInputStyling('ListInput', restProps, {
+    containerXstyle,
+    containerClassName,
+    containerStyle,
+  });
   const generatedID = useId();
-  const groupID = `list-input-${generatedID}`;
-  const labelID = `${groupID}-label`;
-  const descriptionID = description ? `${groupID}-description` : undefined;
-  const statusID = status?.message ? `${groupID}-status` : undefined;
-  const reorderInstructionsID = `${groupID}-reorder-instructions`;
+  const baseID = `list-input-${generatedID}`;
+  const groupID = id ?? baseID;
+  const labelID = `${baseID}-label`;
+  const descriptionID = description ? `${baseID}-description` : undefined;
+  const statusID = status?.message ? `${baseID}-status` : undefined;
+  const reorderInstructionsID = `${baseID}-reorder-instructions`;
   const rowRefs = useRef(new Map<string, HTMLDivElement>());
   const groupRef = useRef<HTMLDivElement>(null);
+  const mergedGroupRef = useMergedRefs(ref, groupRef);
   const listRef = useRef<HTMLOListElement>(null);
   const addActionRef = useRef<HTMLDivElement>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const addPointerAnchorTopRef = useRef<number | null>(null);
   const addAnchorFrameRef = useRef<number | null>(null);
-  const pendingFocusRef = useRef<PendingFocus | null>(null);
+  const pendingChangesRef = useRef(new Map<string, PendingChange>());
   const pendingAddScrollAnchorRef = useRef<PendingAddScrollAnchor | null>(null);
   const pendingMutationMotionRef = useRef<PendingMutationMotion<T> | null>(
     null,
   );
   const activeMutationAnimationsRef = useRef(new Map<HTMLElement, Animation>());
   const t = useTranslator();
+  const itemName = itemNameProp ?? t('@astryx.listInput.defaultItemName');
   const announce = useAnnounce();
   const {tokens: themeTokens} = useTheme();
   const mutationDuration = parseDuration(
@@ -855,16 +896,15 @@ export function ListInput<T>({
     if (addAction == null) {
       return;
     }
-    const pendingFocus = pendingFocusRef.current;
+    const pendingChange = pendingChangesRef.current.get(pendingAnchor.itemKey);
     const addedRow = rowRefs.current.get(pendingAnchor.itemKey);
     const focusTarget =
-      pendingFocus?.target === 'first-field' &&
-      pendingFocus.itemKey === pendingAnchor.itemKey
+      pendingChange?.focus?.target === 'first-field'
         ? firstFieldIn(addedRow)
         : null;
-    if (focusTarget != null) {
+    if (focusTarget != null && pendingChange != null) {
       focusTarget.focus({preventScroll: true});
-      pendingFocusRef.current = null;
+      pendingChange.focus = null;
     }
 
     // Resolve after insertion: the new record may make a nearer overflow
@@ -978,30 +1018,62 @@ export function ListInput<T>({
     }
   }, [value]);
 
+  // Syncs focus and the live region with the owner's value. Each change that
+  // ListInput asked for waits on its own record. An add applies once its key
+  // is in the value. A removal applies once its key is gone. The owner may
+  // apply changes later, in any order, and may order or replace other records.
   useLayoutEffect(() => {
-    const pendingFocus = pendingFocusRef.current;
-    if (pendingFocus == null) {
+    const pendingChanges = pendingChangesRef.current;
+    if (pendingChanges.size === 0) {
+      return;
+    }
+    const keys = value.map(item => String(getItemKey(item)));
+    let latestApplied: PendingChange | null = null;
+    for (const [itemKey, pendingChange] of pendingChanges) {
+      if (keys.includes(itemKey) === (pendingChange.type === 'add')) {
+        pendingChanges.delete(itemKey);
+        announce(pendingChange.announcement(keys));
+        latestApplied = pendingChange;
+      }
+    }
+    const pendingFocus = latestApplied?.focus;
+    if (latestApplied == null || pendingFocus == null) {
+      return;
+    }
+    const doc = ownerDocumentOf(groupRef.current);
+    // Focus that the user moved elsewhere in the list's document stays there.
+    if (
+      doc.activeElement !== latestApplied.focusedBefore &&
+      !isFocusDetached(doc)
+    ) {
       return;
     }
     let target: HTMLElement | null = null;
-    if (pendingFocus.target === 'add') {
-      target = addButtonRef.current;
-    } else if (pendingFocus.itemKey != null) {
-      const row = rowRefs.current.get(pendingFocus.itemKey);
+    if (pendingFocus.target === 'first-field') {
+      target = firstFieldIn(rowRefs.current.get(pendingFocus.itemKey));
+    } else if (pendingFocus.target === 'remove') {
+      // The planned record can leave in the same value. Then the record now in
+      // the removed record's place takes focus.
+      const neighborKey =
+        keys[Math.min(pendingFocus.removedIndex, keys.length - 1)];
+      const row =
+        rowRefs.current.get(pendingFocus.itemKey) ??
+        (neighborKey == null ? undefined : rowRefs.current.get(neighborKey));
       target =
-        pendingFocus.target === 'remove'
-          ? (row?.querySelector<HTMLElement>('[data-list-input-remove]') ??
-            null)
-          : firstFieldIn(row);
+        row?.querySelector<HTMLElement>('[data-list-input-remove]') ?? null;
     }
-    if (target != null) {
-      target.focus();
-      pendingFocusRef.current = null;
-    }
-  }, [value]);
+    (target ?? addButtonRef.current)?.focus();
+  }, [announce, getItemKey, value]);
 
   const mutationsDisabled = isDisabled || isLoading;
   const hasReachedMax = maxItems != null && value.length >= maxItems;
+
+  const requestChange = (itemKey: string, change: PendingChange) => {
+    const pendingChanges = pendingChangesRef.current;
+    // A record keeps one request. The newest request is last in the map.
+    pendingChanges.delete(itemKey);
+    pendingChanges.set(itemKey, change);
+  };
 
   const prepareMutationMotion = (nextValue: T[]) => {
     const root = groupRef.current;
@@ -1087,10 +1159,16 @@ export function ListInput<T>({
     const item = createItem();
     const nextValue = [...value, item];
     const itemKey = String(getItemKey(item));
-    pendingFocusRef.current = {
-      itemKey,
-      target: 'first-field',
-    };
+    requestChange(itemKey, {
+      type: 'add',
+      announcement: keys =>
+        t('@astryx.listInput.announceAdded', {
+          itemName,
+          position: keys.indexOf(itemKey) + 1,
+        }),
+      focusedBefore: ownerDocumentOf(groupRef.current).activeElement,
+      focus: {itemKey, target: 'first-field'},
+    });
     if (event.detail > 0) {
       prepareAddScrollAnchor(
         nextValue,
@@ -1103,12 +1181,6 @@ export function ListInput<T>({
     addPointerAnchorTopRef.current = null;
     prepareMutationMotion(nextValue);
     onChange(nextValue, {type: 'add', item, index: value.length});
-    announce(
-      t('@astryx.listInput.announceAdded', {
-        itemName,
-        position: value.length + 1,
-      }),
-    );
   };
 
   const handleUpdate = (
@@ -1145,15 +1217,25 @@ export function ListInput<T>({
     const removedItem = value[index];
     const nextValue = value.filter((_, itemIndex) => itemIndex !== index);
     const nextFocusItem = nextValue[Math.min(index, nextValue.length - 1)];
-    pendingFocusRef.current =
-      nextFocusItem == null
-        ? {target: 'add'}
-        : {itemKey: String(getItemKey(nextFocusItem)), target: 'remove'};
+    requestChange(itemKey, {
+      type: 'remove',
+      announcement: () =>
+        t('@astryx.listInput.announceRemoved', {
+          itemName,
+          position: index + 1,
+        }),
+      focusedBefore: ownerDocumentOf(groupRef.current).activeElement,
+      focus:
+        nextFocusItem == null
+          ? {target: 'add'}
+          : {
+              itemKey: String(getItemKey(nextFocusItem)),
+              target: 'remove',
+              removedIndex: index,
+            },
+    });
     prepareMutationMotion(nextValue);
     onChange(nextValue, {type: 'remove', item: removedItem, index});
-    announce(
-      t('@astryx.listInput.announceRemoved', {itemName, position: index + 1}),
-    );
   };
 
   const rowLayoutStyle = showEndHandle
@@ -1182,7 +1264,6 @@ export function ListInput<T>({
   return (
     <SizeProvider value="md">
       <Field
-        ref={ref}
         label={label}
         description={description}
         inputID={groupID}
@@ -1195,15 +1276,18 @@ export function ListInput<T>({
         isDisabled={isDisabled}
         status={status == null ? undefined : {...status, messageID: statusID}}
         statusVariant="detached"
-        {...rest}>
+        xstyle={container.xstyle}
+        className={container.className}
+        style={container.style}>
         <div
-          ref={groupRef}
+          {...rest}
+          ref={mergedGroupRef}
           id={groupID}
           role="group"
-          aria-labelledby={labelID}
-          aria-describedby={joinIDs(descriptionID, statusID)}
-          aria-disabled={isDisabled || undefined}
-          aria-busy={isLoading || undefined}
+          aria-labelledby={joinIDs(labelID, ariaLabelledBy)}
+          aria-describedby={joinIDs(ariaDescribedBy, descriptionID, statusID)}
+          aria-disabled={isDisabled || rest['aria-disabled']}
+          aria-busy={isLoading || rest['aria-busy']}
           {...mergeProps(
             themeProps('list-input', {
               state: isLoading
@@ -1219,7 +1303,10 @@ export function ListInput<T>({
                 (isHandleAlwaysVisible
                   ? styles.groupWithShownStartHandles
                   : styles.groupWithHangingHandles),
+              controlXstyle,
             ),
+            controlClassName,
+            controlStyle,
           )}>
           <ListReorderScope reorder={reorderScope}>
             <ol
@@ -1254,7 +1341,7 @@ export function ListInput<T>({
                     showReorderHandle && (canReorder?.(itemKey) ?? true);
                   const itemStatus = getItemStatus?.(item, index);
                   const itemStatusID = itemStatus?.message
-                    ? `${groupID}-item-${index}-status`
+                    ? `${baseID}-item-${index}-status`
                     : undefined;
                   return (
                     <li

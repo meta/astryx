@@ -83,3 +83,63 @@ it('keeps the row marked as a pressable container while a finger on another cont
   expect(row.getAttribute('data-pressable-container')).toBe('true');
   fireEvent.pointerUp(more, {pointerType: 'touch', pointerId: 1});
 });
+
+function LabelledDelegatingRow() {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <Item
+      label="Row"
+      interactiveRef={ref}
+      startContent={
+        <label>
+          <input ref={ref} type="checkbox" /> Pick row
+        </label>
+      }
+      endContent={
+        <label>
+          <input type="checkbox" /> Mute
+        </label>
+      }
+    />
+  );
+}
+
+it("paints the row for a finger on the label of the control it delegates to: that press is the row's action", () => {
+  render(<LabelledDelegatingRow />);
+  const label = screen.getByText('Pick row');
+  fingerOn(label);
+  expect(rowOf(label).getAttribute(PRESSED_ATTRIBUTE)).toBe('on');
+  fireEvent.pointerUp(label, {pointerType: 'touch', pointerId: 1});
+});
+
+it('paints no press on the row for a finger on the label of another control inside it', () => {
+  render(<LabelledDelegatingRow />);
+  const label = screen.getByText('Mute');
+  fingerOn(label);
+  expect(rowOf(label).hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+  fireEvent.pointerUp(label, {pointerType: 'touch', pointerId: 1});
+});
+
+function RowWithLinkInOwnLabel() {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <Item
+      label="Row"
+      interactiveRef={ref}
+      startContent={
+        <label>
+          <input ref={ref} type="checkbox" /> Accept the{' '}
+          <a href="#terms">terms</a>
+        </label>
+      }
+    />
+  );
+}
+
+it('paints no press on the row for a finger on a link inside the label of the control it delegates to', () => {
+  render(<RowWithLinkInOwnLabel />);
+  const link = screen.getByRole('link', {name: 'terms'});
+  fingerOn(link);
+  expect(rowOf(link).hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+  fireEvent.pointerUp(link, {pointerType: 'touch', pointerId: 1});
+});

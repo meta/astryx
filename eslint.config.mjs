@@ -21,14 +21,19 @@ import {scope as commentProvenanceScope} from './internal/eslint-plugin-astryx/n
 /**
  * Astryx ESLint Configuration
  *
- * Two-tier linting philosophy:
- * - CI/Agents: Strict mode (errors) - Set ASTRYX_STRICT_LINT=1 or CI=true
- * - Humans: Recommended mode (warnings) - Default for local development
+ * Two tiers:
+ * - CI and agents: strict mode, set by ASTRYX_STRICT_LINT=1 or CI=true. The
+ *   plugin's strict config applies, and each rule below that reads
+ *   `isStrictMode` reports an error. A rule the repository has not yet cleared
+ *   stays a warning in both tiers; it reads `isStrictMode` once its last
+ *   warning is fixed (scripts/lint-strict-promotions.test.mjs lists those).
+ * - People: recommended mode, the default for local development, where the
+ *   same rules warn.
  *
  * Usage:
- *   pnpm lint                    # Human mode (warnings)
- *   ASTRYX_STRICT_LINT=1 pnpm lint  # Strict mode (errors)
- *   CI=true pnpm lint            # Also triggers strict mode
+ *   pnpm lint                       # Recommended mode
+ *   ASTRYX_STRICT_LINT=1 pnpm lint  # Strict mode
+ *   CI=true pnpm lint               # Also strict mode
  */
 
 const isStrictMode =
@@ -283,8 +288,11 @@ export default defineConfig(
           caughtErrorsIgnorePattern: '^_',
         },
       ],
-      'no-console': ['warn', {allow: ['warn', 'error']}],
-      curly: 'warn',
+      'no-console': [
+        isStrictMode ? 'error' : 'warn',
+        {allow: ['warn', 'error']},
+      ],
+      curly: isStrictMode ? 'error' : 'warn',
       '@typescript-eslint/no-non-null-assertion': 'warn',
       '@typescript-eslint/consistent-type-assertions': [
         'warn',
@@ -344,7 +352,8 @@ export default defineConfig(
     },
   },
   // Core's internal subpaths (`@astryxdesign/core/internal/*`) and its
-  // gesture, motion and touch-support source are for Core and Lab only.
+  // gesture, motion and touch-support source are for Core and Lab. Charts
+  // may import the one internal subpath that the next block allows.
   {
     files: ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
     ignores: ['packages/core/**', 'packages/lab/**', '**/dist/**'],
@@ -353,6 +362,21 @@ export default defineConfig(
     },
     rules: {
       '@astryx/no-core-internal-import': 'error',
+    },
+  },
+  // Charts reads the calendar that Core resolves, the one its date
+  // components show, from Core's calendar entry.
+  {
+    files: ['packages/charts/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
+    ignores: ['**/dist/**'],
+    plugins: {
+      '@astryx': astryxEslintPlugin,
+    },
+    rules: {
+      '@astryx/no-core-internal-import': [
+        'error',
+        {allow: ['@astryxdesign/core/internal/calendar-system']},
+      ],
     },
   },
   // Copyright header — all source files must have the Meta copyright notice
@@ -1092,11 +1116,8 @@ export default defineConfig(
     files: ['packages/richtext/src/**/*.{ts,tsx}'],
     rules: {
       // React 19 ref-in-props migration for the editor's public props.
-      '@astryx/require-ref-prop': 'warn',
       '@eslint-react/no-forward-ref': 'warn',
-      '@eslint-react/naming-convention-ref-name': 'warn',
       // Public API shape, settled with the package's stable-API decision.
-      '@astryx/require-base-props': 'warn',
       '@astryx/boolean-prop-naming': 'warn',
       '@eslint-react/no-unstable-default-props': 'warn',
     },

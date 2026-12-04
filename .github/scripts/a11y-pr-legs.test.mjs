@@ -194,12 +194,18 @@ describe('the browser-specs job', () => {
           cwd: root,
           encoding: 'utf8',
           // Outside a pull request the count needs no pull request's files.
+          // The spec listing runs `pnpm exec`, and pnpm checks the install
+          // before it runs. In a checkout installed outside CI, the case
+          // that sets GITHUB_ACTIONS makes pnpm 11 read a changed setting,
+          // and the check then reinstalls the checkout while other tests
+          // use it. The test turns the check off.
           env: {
             ...process.env,
             GITHUB_EVENT_NAME: 'workflow_dispatch',
             GITHUB_OUTPUT: output,
             WORKFLOW_SHA: '',
             BASE_SHA: '',
+            pnpm_config_verify_deps_before_run: 'false',
             ...env,
           },
         },
