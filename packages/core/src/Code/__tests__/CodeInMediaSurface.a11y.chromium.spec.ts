@@ -7,7 +7,7 @@
  *   code in Text on an inverted surface
  * @output Chromium proof that each text part on the media surface, the code
  *   chips included, meets WCAG AA (4.5:1) against what it paints on
- * @position Inline code keeps the page's chip in a media surface; inherited
+ * @position A media surface does not restyle the inline code chip; inherited
  *   code text there takes the chip's own primary text.
  *
  * SYNC: Fixture lives in /apps/storybook/stories/Code.stories.tsx

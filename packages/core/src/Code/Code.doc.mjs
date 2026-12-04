@@ -59,7 +59,7 @@ export const docs = {
       name: 'color',
       type: "'primary' | 'secondary' | 'inherit'",
       description:
-        "Text color. Use 'inherit' to take the surrounding text color. Inside a MediaTheme surface, such as a Toast, inline code keeps the page's chip, so 'inherit' takes the chip's primary text color there.",
+        "Text color. Use 'inherit' to take the surrounding text color. Inside a MediaTheme surface, such as a Toast, the surface does not restyle the code chip, so 'inherit' takes the chip's primary text color there.",
       default: "'primary'",
     },
     {
