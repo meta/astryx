@@ -51,7 +51,7 @@ A tree expansion button identifies the row it controls at every depth, row meta 
 
 ## Compatibility and migration
 
-- Released default preserved: yes for naming; an omitted callback keeps generic localized expansion names. No for the accessibility pattern: a data-mode tree table is a tree grid (FR6, `module:Table/TableAccessibility` DEC-2).
+- Released default preserved: yes for naming; an omitted callback keeps generic localized expansion names. No for the accessibility pattern: a data-mode tree table that `module:Table/TableAccessibility` FR5 admits is a tree grid (FR6, `module:Table/TableAccessibility` DEC-2).
 - Compatibility class: optional additive API with no tree-data, row-key or expansion-state change; one deliberate interaction default change (FR6).
 - Migration decision: DEC-1 for naming; DEC-2 for the accessibility default. Consumer usage belongs in `useTableTreeData.doc.mjs`.
 - Accessibility pattern: a data-mode tree table follows the tree grid pattern of `module:Table/TableAccessibility` (FR6). A tree table in the default mode (`accessibility={null}`, an explicit Table `role`, or an inert tree grid module) keeps table semantics and the disclosure pattern: body rows carry no `aria-level` or `aria-expanded`, each parent row's expansion button carries `aria-expanded` (AR1) and, while expanded, `aria-controls` naming its child rows, and indentation stays visual. Both patterns meet WCAG 2.2 success criteria 1.3.1 (Info and Relationships) and 4.1.2 (Name, Role, Value).
