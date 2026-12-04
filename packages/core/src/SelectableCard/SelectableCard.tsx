@@ -356,8 +356,8 @@ export interface SelectableCardProps extends Omit<BaseProps, 'onChange'> {
    * Set to true to disable the card.
    * Disabled cards remain focusable (tabIndex 0) with aria-disabled
    * so screen reader users can discover them.
-   * In a card group, a disabled group disables every card, and an enabled
-   * group does not enable a card that disables itself.
+   * In a card group, a disabled group disables every member card, and an
+   * enabled group does not enable a card that disables itself.
    */
   isDisabled?: boolean;
 
