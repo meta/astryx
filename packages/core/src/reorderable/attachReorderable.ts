@@ -269,13 +269,10 @@ export function attachReorderable(
   instructions.id = hintId;
   instructions.hidden = true;
   instructions.textContent = t('@astryx.list.reorderHintKeyboard', {});
-  // The elements this module owns go in the nearest dialog or theme scope,
-  // else the body, never in the container. A list holds only its items. An
-  // editable container would take them as content. The theme scope gives the
-  // hint its theme. Inside a dialog they go in the dialog, because a modal one
-  // makes everything outside it inert. The search starts above the container,
-  // which gains no element itself, unless it is a dialog. They sit beside the
-  // container only when its parent is that dialog, theme scope or body.
+  // The owned elements stay out of the container: a list holds only its
+  // items, and an editable container would take them as content. A modal
+  // dialog makes everything outside it inert, and the theme scope themes the
+  // hint.
   const ownedParentOf = (): HTMLElement =>
     (container.matches('dialog') ? container : null) ??
     container.parentElement?.closest<HTMLElement>('dialog') ??
@@ -441,6 +438,7 @@ export function attachReorderable(
   const wire = (item: ReorderableItem): WiredHandle => {
     const {handle, element, key} = item;
     const restore = snapshot(handle, HANDLE_ATTRIBUTES);
+    const hadStyle = handle.hasAttribute('style');
     naming.set(handle, {
       label: handle.getAttribute('aria-label'),
       labelledBy: handle.getAttribute('aria-labelledby'),
@@ -480,6 +478,10 @@ export function attachReorderable(
         controller.release(handle);
         unmark();
         restore();
+        // The hint's anchor leaves an empty style on a handle that had none.
+        if (!hadStyle && handle.getAttribute('style') === '') {
+          handle.removeAttribute('style');
+        }
         // Take back only the hint, so the description the app set since
         // stays.
         const description = (handle.getAttribute('aria-describedby') ?? '')
@@ -603,13 +605,15 @@ export function attachReorderable(
     const handle = handleOf(event.target);
     // A click on a control inside an item that is its own handle, such as
     // the click a checkbox's Space fires, belongs to that control.
-    if (
-      handle != null &&
-      isElement(event.target) &&
-      event.target !== handle &&
-      hasInteractiveAncestor(event.target, handle)
-    ) {
-      return;
+    if (handle != null && isElement(event.target) && event.target !== handle) {
+      const inner = event.target.closest(FOCUSABLE_SELECTOR);
+      if (
+        (inner != null && inner !== handle && handle.contains(inner)) ||
+        takesTyping(event.target) ||
+        hasInteractiveAncestor(event.target, handle)
+      ) {
+        return;
+      }
     }
     if (handle != null && !controller.takeDrag(handle)) {
       controller.toggleMode(handle);

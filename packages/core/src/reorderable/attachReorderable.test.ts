@@ -345,12 +345,21 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     });
     const milk = handle('Milk');
     expect(milk.getAttribute('aria-describedby')).toMatch(/^own \S+$/);
+    // Reorder mode anchors the hint to the handle, then leaves it.
+    act(() => milk.click());
+    act(() => milk.click());
     const nodes = document.body.children.length;
     attachment.detach();
     expect(document.body.children.length).toBe(nodes - 1);
     // The description the app set before attach stays.
     expect(milk).toHaveAttribute('aria-describedby', 'own');
-    for (const name of ['role', 'tabindex', 'aria-pressed', 'aria-label']) {
+    for (const name of [
+      'role',
+      'tabindex',
+      'aria-pressed',
+      'aria-label',
+      'style',
+    ]) {
       expect(milk).not.toHaveAttribute(name);
     }
     expect(milk).not.toHaveAttribute('data-astryx-list-reorder');
@@ -422,7 +431,14 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     row.dataset.key = 'milk';
     const box = document.createElement('input');
     box.type = 'checkbox';
-    row.append(box);
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = 'More';
+    details.append(summary);
+    const note = document.createElement('span');
+    note.setAttribute('contenteditable', 'true');
+    note.textContent = 'note';
+    row.append(box, details, note);
     container.append(row);
     const reorderable = createReorderable({onReorder: () => {}});
     attachments.push(
@@ -438,6 +454,11 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
       expect(row).toHaveAttribute('aria-pressed', 'false');
       // A checkbox's Space fires a click on it, which belongs to it too.
       act(() => box.click());
+      expect(row).toHaveAttribute('aria-pressed', 'false');
+      // So does a disclosure's Enter, and a click into editable text.
+      act(() => summary.click());
+      expect(row).toHaveAttribute('aria-pressed', 'false');
+      act(() => note.click());
       expect(row).toHaveAttribute('aria-pressed', 'false');
       act(() => row.focus());
       fireEvent.keyDown(row, {key: 'Enter'});
