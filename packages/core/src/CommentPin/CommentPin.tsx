@@ -3,21 +3,15 @@
 'use client';
 
 /**
- * @file CommentPin.tsx
  * @input Participants, thread counts, size, highlight and disabled state, and
  *   button props, including an open area's trigger props
- * @output Exports the avatar-first CommentPin button, its props type, and
- *   the CommentUser person record its participants share with Comments
- * @position Core collaboration primitive for annotation anchors over content
- *   or in content margins; callers own grouping, coordinates, and opened
- *   content
+ * @output The avatar-first CommentPin button, its props type, and the
+ *   CommentUser record its participants share with Comments
+ * @position Core annotation anchor over content or in a margin; callers own
+ *   grouping, coordinates, and opened content
  *
- * SYNC: When modified, update these files to stay in sync:
- * - /packages/core/src/CommentPin/CommentPin.doc.mjs
- * - /docs/specs/components/CommentPin/CommentPin.spec.md
- * - /packages/core/src/CommentPin/CommentPin.test.tsx
- * - /packages/core/src/CommentPin/index.ts
- * - /apps/storybook/stories/CommentPin.stories.tsx
+ * SYNC: When modified, also update CommentPin.doc.mjs, its tests, index.ts,
+ * its spec record, its stories, and:
  * - /packages/cli/assets/templates/blocks/components/CommentPin/CommentPinShowcase.tsx
  */
 

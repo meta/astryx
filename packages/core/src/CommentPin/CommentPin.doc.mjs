@@ -340,12 +340,15 @@ function ReviewPanel({threads}) {
   ref={cluster.triggerRef}
   onClick={cluster.toggle}
   {...cluster.triggerProps}
-/>`,
+/>
+{cluster.render(<Text type="body">Ada and Lin: 4 comments on the lighting.</Text>)}`,
     },
     {
       label: 'Unread threads with participant overflow',
       code: `// Five distinct people: two Avatars plus an ellipsis circle.
 // Two unread threads: an accent dot after the total.
+const cluster = usePopover({dialogLabel: '6 comments, 2 unread'});
+
 <CommentPin
   label="Open 6 grouped annotations from Ada, Lin, and 3 others, 2 unread"
   participants={[ada, lin, mira, noah, sam]}
@@ -355,11 +358,16 @@ function ReviewPanel({threads}) {
   ref={cluster.triggerRef}
   onClick={cluster.toggle}
   {...cluster.triggerProps}
-/>`,
+/>
+{cluster.render(<Text type="body">6 comments from Ada, Lin, and 3 others.</Text>)}`,
     },
     {
       label: 'Sizes',
       code: `// Each pin opens its own thread, as in the examples above.
+const small = usePopover({dialogLabel: 'Comment from Ada'});
+const medium = usePopover({dialogLabel: 'Comment from Ada'});
+const large = usePopover({dialogLabel: 'Comment from Ada'});
+
 <HStack gap={3}>
   <CommentPin
     size="sm"
@@ -388,6 +396,9 @@ function ReviewPanel({threads}) {
     onClick={large.toggle}
     {...large.triggerProps}
   />
+  {small.render(<Text type="body">Ada: small pin.</Text>)}
+  {medium.render(<Text type="body">Ada: medium pin.</Text>)}
+  {large.render(<Text type="body">Ada: large pin.</Text>)}
 </HStack>`,
     },
     {
