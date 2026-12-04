@@ -1049,6 +1049,9 @@ Public lifecycle classification remains in force with these operational effects:
 FR27a gap: Lab exports `InfoTip`, `InfoTipProps`, and `InfoTipSize` as deprecated
 re-exports of Core's `InfoTip`.
 
+FR27a gap: Lab exports `tokenize`, `tokenizeAsync`, `SYNC_TOKENIZE_THRESHOLD`, and
+`SyntaxToken` as re-exports of Core's `CodeBlock` entry.
+
 FR27a gap: no automated check compares Lab's exports with Core's, so review applies
 FR27a to each promotion and removal change.
 
