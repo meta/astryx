@@ -7,16 +7,10 @@
  * @input A ref to the element, and createContextMenu's options with a
  *   ReactNode `menuContent`
  * @output useContextMenu: the React wrapper over createContextMenu,
- *   returning `{open, close}`; exported from the hooks entry point
- *   (@astryxdesign/core/hooks) and from ContextMenu's
- * @position Public hook over the public factory: it hands createContextMenu
- *   a `render` that portals `menuContent` into the menu's container, carries
- *   the caller's Core providers (theme, layer, link, i18n) into the menu, and
- *   passes later options through updateContextMenu. `menuContent` renders
- *   at the menu's first open, as the factory fills the menu, in a root the
- *   hook owns, into a host the menu's container adopts (contextMenuRows.tsx),
- *   and stays rendered after; its rows read the menu's own row context, open
- *   state, layer and layer depth
+ *   returning `{open, close}`
+ * @position Public hook, exported from the hooks and ContextMenu entry
+ *   points. It portals `menuContent` into the menu's container at the first
+ *   open (contextMenuRows.tsx) and carries the caller's Core providers there
  */
 
 import {

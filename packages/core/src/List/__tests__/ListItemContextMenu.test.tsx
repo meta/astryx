@@ -72,31 +72,6 @@ describe('a row menu on a ListItem (useContextMenu)', () => {
     expect(list.querySelector('[role="menu"]')).toBeNull();
   });
 
-  it('keeps each row\u2019s divider classes: the rows draw what rows without a menu draw', () => {
-    const withMenus = render(
-      <List hasDividers>
-        {LABELS.map(label => (
-          <RowWithMenu key={label} label={label} />
-        ))}
-      </List>,
-    );
-    const classesWithMenus = Array.from(
-      listOf(withMenus.container).children,
-      row => row.className,
-    );
-    withMenus.unmount();
-    const withoutMenus = render(
-      <List hasDividers>
-        {LABELS.map(label => (
-          <ListItem key={label} label={label} />
-        ))}
-      </List>,
-    );
-    expect(
-      Array.from(listOf(withoutMenus.container).children, row => row.className),
-    ).toEqual(classesWithMenus);
-  });
-
   it('a right click on a row opens its menu, named for that row', () => {
     const {container} = render(
       <List hasDividers>

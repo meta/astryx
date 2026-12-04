@@ -4,29 +4,12 @@
 
 /**
  * @file createContextMenu.tsx
- * @input An element, its menu (`items`, or a `render` callback that fills
- *   it), and the menu's label, enablement, open-state callback and
- *   presentation
- * @output createContextMenu: attaches a context menu to any element. It opens
- *   on the element's context request (a held finger or pen, a right click,
- *   Shift+F10 or the context-menu key) or on open(at); destroy removes every
- *   listener, observer, container and attribute it added. The page-wide
- *   listeners Core and React share across components stay
- * @position Public factory, framework-agnostic for its caller: ContextMenu's
- *   own menu (ContextMenuAttached) renders in an internal React root, so a
- *   page without React can attach one. useContextMenu is its React wrapper.
- *
- * The options mean what ContextMenu's props of the same names mean, and the
- * menu is ContextMenu's: its rows, keys, typeahead, sub-menus, presentations,
- * dismissal and focus return. It lives in a container outside the element,
- * in the element's nearest dialog or popover, or its shadow root or the
- * body, and the container carries the theme attributes of the
- * element's themed ancestor. So the menu adds no wrapper or child to the
- * element (a `li` row keeps its list valid), an event inside the menu never
- * passes through the element, a modal dialog around the element leaves the
- * menu usable, opening it leaves an open popover around the element open, and
- * a shadow root's styles reach it. While attached, the element carries the
- * long press's touch-action mark.
+ * @input An element and its menu options: ContextMenu's, or a `render`
+ *   callback that fills the menu
+ * @output createContextMenu: attaches ContextMenu's menu to any element and
+ *   returns `{open, close, destroy}`
+ * @position Public factory, framework-agnostic for its caller: the menu
+ *   renders in an internal React root. useContextMenu is its React wrapper.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/ContextMenu/createContextMenu.doc.mjs
@@ -217,7 +200,6 @@ export function destroyContextMenuFromReact(
   wrapperAccess.get(controller)?.destroyFromReact();
 }
 
-/** Whether two option objects hold the same values under the same keys. */
 function isShallowEqual(a: object, b: object): boolean {
   const aRecord = a as Record<string, unknown>;
   const bRecord = b as Record<string, unknown>;
@@ -377,6 +359,15 @@ function AttachedMenu({
  * context-menu key), or at `open(at)`'s point, and `destroy` removes every
  * listener, observer, container and attribute it added. The page-wide
  * listeners Core and React share across components stay.
+ *
+ * The options mean what ContextMenu's props of the same names mean. The menu
+ * lives in a container outside the element: in the element's nearest dialog
+ * or popover, or its shadow root or the body, with the theme attributes of
+ * the element's themed ancestor. So it adds no wrapper or child to the
+ * element, an event inside the menu never passes through the element, a modal
+ * dialog around the element leaves the menu usable, and a shadow root's
+ * styles reach it. While attached, the element carries the long press's
+ * touch-action mark.
  *
  * @example
  * ```

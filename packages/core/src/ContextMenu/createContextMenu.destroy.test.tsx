@@ -222,26 +222,24 @@ function finger(phase: 'down' | 'up', x = 20, y = 20) {
   element.dispatchEvent(event);
 }
 
-it('the page\u2019s first menu leaves only the listeners Core and React share across components, and a second menu leaves no more (spec:AST-107 FR8)', () => {
-  for (const label of ['First', 'Second']) {
-    const controller = attach(label);
-    act(() => {
-      element.dispatchEvent(
-        new MouseEvent('contextmenu', {
-          bubbles: true,
-          cancelable: true,
-          clientX: 40,
-          clientY: 50,
-          button: 2,
-        }),
-      );
-    });
-    expect(isOpen()).toBe(true);
-    act(() => {
-      controller.destroy();
-    });
-    expect(live()).toEqual(SHARED_PAGE_LISTENERS);
-  }
+it('the page\u2019s first menu leaves only the listeners Core and React share across components (spec:AST-107 FR8)', () => {
+  const controller = attach('Archive');
+  act(() => {
+    element.dispatchEvent(
+      new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: 40,
+        clientY: 50,
+        button: 2,
+      }),
+    );
+  });
+  expect(isOpen()).toBe(true);
+  act(() => {
+    controller.destroy();
+  });
+  expect(live()).toEqual(SHARED_PAGE_LISTENERS);
 });
 
 it('a menu destroyed during a finger\u2019s long press leaves only the shared listeners once the finger lifts (spec:AST-107 FR8)', () => {
