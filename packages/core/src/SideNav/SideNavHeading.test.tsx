@@ -628,6 +628,50 @@ describe('SideNavHeading', () => {
       expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
     });
 
+    it.each([
+      [
+        'a disclosure summary',
+        <details key="summary">
+          <summary>Org details</summary>
+          Plan
+        </details>,
+      ],
+      [
+        'a menu checkbox',
+        <span
+          key="checkbox"
+          role="menuitemcheckbox"
+          aria-checked="false"
+          tabIndex={0}>
+          Org details
+        </span>,
+      ],
+      [
+        'an editable text box',
+        <div key="editable" role="textbox" contentEditable>
+          Org details
+        </div>,
+      ],
+    ])(
+      'does not open the menu on a hover over %s in end content',
+      async (_name, endContent) => {
+        __resetMenuPressForTest();
+        const user = userEvent.setup();
+        render(
+          <SideNavHeading
+            heading="Acme"
+            subheading="Account"
+            icon={icon}
+            menu={menu}
+            headerEndContent={endContent}
+          />,
+        );
+        await user.hover(screen.getByText('Org details'));
+        await afterHoverDelay();
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+      },
+    );
+
     it('treats a heading line whose destination is rejected as a link, not as the trigger area', async () => {
       __resetMenuPressForTest();
       const user = userEvent.setup();

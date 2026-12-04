@@ -884,6 +884,42 @@ describe('useTableRowExpansion (detail panel)', () => {
       expect(screen.queryByTestId('panel')).not.toBeInTheDocument();
     });
 
+    it.each([
+      ['a disclosure summary', 'summary'],
+      ['a menu checkbox', 'menuitemcheckbox'],
+      ['a menu radio', 'menuitemradio'],
+    ] as const)('yields to %s in a cell', (_name, kind) => {
+      render(
+        <Harness
+          hasRowClickExpansion
+          columnsOverride={[
+            {
+              key: 'name',
+              header: 'Name',
+              renderCell: item =>
+                kind === 'summary' ? (
+                  <details>
+                    <summary data-testid={`control-${item.id}`}>
+                      {item.name}
+                    </summary>
+                  </details>
+                ) : (
+                  <span
+                    role={kind}
+                    aria-checked="false"
+                    tabIndex={0}
+                    data-testid={`control-${item.id}`}>
+                    {item.name}
+                  </span>
+                ),
+            },
+          ]}
+        />,
+      );
+      fireEvent.click(screen.getByTestId('control-a'));
+      expect(screen.queryByTestId('panel')).not.toBeInTheDocument();
+    });
+
     it('yields to a nested element inside a contenteditable cell', () => {
       render(
         <Harness

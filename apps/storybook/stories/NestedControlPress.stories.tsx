@@ -9,11 +9,14 @@
  *   TreeList row with an end-content Button, and a Token with a remove
  *   button, and a standalone Button. A press on the nested control paints
  *   only that control; a press on the container's own surface paints the
- *   container
+ *   container. A second story holds an Item row per nested control kind (a
+ *   disclosure summary, a menu checkbox, a menu radio, an editable text box)
+ *   with a count of the row's own runs
  * @position Fixture for __tests__/NestedControlPress.a11y.chromium.spec.ts
+ *   and __tests__/NestedControlKinds.a11y.chromium.spec.ts
  */
 
-import type {ReactNode} from 'react';
+import {useState, type ReactNode} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {ClickableCard} from '@astryxdesign/core/ClickableCard';
 import {SelectableCard} from '@astryxdesign/core/SelectableCard';
@@ -89,6 +92,62 @@ export const Containers: Story = {
       <Case id="button">
         <Button label="Standalone" onClick={() => {}} />
       </Case>
+    </VStack>
+  ),
+};
+
+function KindRow({id, control}: {id: string; control: ReactNode}) {
+  const [runs, setRuns] = useState(0);
+  return (
+    <Case id={id}>
+      <Item
+        label="Open row"
+        onClick={() => setRuns(count => count + 1)}
+        endContent={control}
+      />
+      <Text type="body" data-testid={`${id}-runs`}>
+        {`Row ran ${runs}`}
+      </Text>
+    </Case>
+  );
+}
+
+export const ControlKinds: Story = {
+  render: () => (
+    <VStack gap={4}>
+      <KindRow
+        id="summary"
+        control={
+          <details>
+            <summary>Nested</summary>
+            Details
+          </details>
+        }
+      />
+      <KindRow
+        id="menuitemcheckbox"
+        control={
+          <span role="menuitemcheckbox" aria-checked="false" tabIndex={0}>
+            Nested
+          </span>
+        }
+      />
+      <KindRow
+        id="menuitemradio"
+        control={
+          <span role="menuitemradio" aria-checked="false" tabIndex={0}>
+            Nested
+          </span>
+        }
+      />
+      <KindRow
+        id="contenteditable"
+        control={
+          <div role="textbox" contentEditable suppressContentEditableWarning>
+            Nested
+          </div>
+        }
+      />
     </VStack>
   ),
 };

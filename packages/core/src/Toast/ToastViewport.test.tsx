@@ -891,6 +891,30 @@ describe('ToastViewport keyboard reach + focus', () => {
     expect(document.activeElement).toBe(dismiss);
   });
 
+  it('F6 moves focus to a disclosure summary in the newest toast body, its first control', () => {
+    renderViewport(
+      <ShowToastButton
+        options={{
+          body: (
+            <details>
+              <summary>Sync details</summary>3 files failed
+            </details>
+          ),
+        }}
+        triggerLabel="Trigger A"
+      />,
+    );
+    const trigger = screen.getByText('Trigger A');
+    trigger.focus();
+    act(() => {
+      fireEvent.click(trigger);
+    });
+    act(() => {
+      fireEvent.keyDown(document, {key: 'F6'});
+    });
+    expect(document.activeElement).toBe(screen.getByText('Sync details'));
+  });
+
   it('keeps focus in the replacement when a control inside a toast raises its repeat and dismisses it', () => {
     function OfflineFlow() {
       const toast = useToast();

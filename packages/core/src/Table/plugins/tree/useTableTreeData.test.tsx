@@ -381,6 +381,59 @@ describe('useTableTreeData — row-click expansion', () => {
     expect(screen.queryByText('components')).toBeNull();
   });
 
+  it.each([
+    ['a disclosure summary', 'summary'],
+    ['a menu checkbox', 'menuitemcheckbox'],
+    ['a menu radio', 'menuitemradio'],
+  ] as const)(
+    'does not toggle when %s inside the row is clicked',
+    async (_name, kind) => {
+      const user = userEvent.setup();
+      function TreeWithControl() {
+        const {visibleData, treeConfig} = useTableTreeState<FileRow>({
+          data: fileTree,
+          idKey: 'id',
+        });
+        const tree = useTableTreeData({
+          ...treeConfig,
+          hasRowClickExpansion: true,
+        });
+        return (
+          <Table
+            data={visibleData}
+            columns={[
+              {
+                key: 'name',
+                header: 'Name',
+                renderCell: item =>
+                  kind === 'summary' ? (
+                    <details>
+                      <summary data-testid={`control-${item.id}`}>
+                        {item.name}
+                      </summary>
+                    </details>
+                  ) : (
+                    <span
+                      role={kind}
+                      aria-checked="false"
+                      tabIndex={0}
+                      data-testid={`control-${item.id}`}>
+                      {item.name}
+                    </span>
+                  ),
+              },
+            ]}
+            idKey="id"
+            plugins={{tree}}
+          />
+        );
+      }
+      render(<TreeWithControl />);
+      await user.click(screen.getByTestId('control-src'));
+      expect(screen.queryByText('components')).toBeNull();
+    },
+  );
+
   it('does not toggle when a nested element inside contenteditable is clicked', async () => {
     const user = userEvent.setup();
     function TreeWithNestedEditable() {
