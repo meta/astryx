@@ -52,11 +52,18 @@ async function readLayout(group: Locator) {
       cutLabels: Array.from(
         track.querySelectorAll<HTMLElement>('[role="radio"] > span'),
       ).filter(label => label.scrollWidth > label.clientWidth + 0.5).length,
-      inTrack: segments.every(
-        segment =>
-          segment.offsetLeft >= 0 &&
-          segment.offsetLeft + segment.offsetWidth <= track.scrollWidth + 0.5,
-      ),
+      // The segments, gaps and padding fit the track's scroll range, so no
+      // segment hangs outside the track in either direction.
+      inTrack: (() => {
+        const boxes = segments.map(segment => segment.getBoundingClientRect());
+        const span =
+          Math.max(...boxes.map(box => box.right)) -
+          Math.min(...boxes.map(box => box.left));
+        const style = getComputedStyle(track);
+        const padding =
+          parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+        return span + padding <= track.scrollWidth + 1;
+      })(),
     };
   });
 }
@@ -72,14 +79,18 @@ async function focusedInView(page: Page) {
     if (track == null) {
       return false;
     }
-    const view = track.getBoundingClientRect();
+    // The track keeps its inline padding clear when it reveals a segment.
+    const style = getComputedStyle(track);
+    const outer = track.getBoundingClientRect();
+    const start = outer.left + parseFloat(style.paddingLeft);
+    const end = outer.right - parseFloat(style.paddingRight);
     const box = segment.getBoundingClientRect();
-    if (box.width <= view.width) {
-      return box.left >= view.left - 0.5 && box.right <= view.right + 0.5;
+    if (box.width <= end - start) {
+      return box.left >= start - 0.5 && box.right <= end + 0.5;
     }
-    return getComputedStyle(track).direction === 'rtl'
-      ? Math.abs(box.right - view.right) <= 3
-      : Math.abs(box.left - view.left) <= 3;
+    return style.direction === 'rtl'
+      ? Math.abs(box.right - end) <= 1
+      : Math.abs(box.left - start) <= 1;
   });
 }
 
@@ -127,11 +138,19 @@ test('a fill control wider than its box scrolls with every label whole', async (
 
 test('icon-only segments keep their size and do not scroll', async ({page}) => {
   const group = await openStory(page, 'ltr', 'min-target-icons-48');
+  // Every icon shows: nothing clips it, so the page hits it at its center.
   const read = await group.evaluate(track => ({
     overflowX: getComputedStyle(track).overflowX,
     shown: Array.from(
       track.querySelectorAll<HTMLElement>('[role="radio"]'),
-    ).every(segment => segment.offsetWidth >= 24),
+    ).every(segment => {
+      const box = segment.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        box.left + box.width / 2,
+        box.top + box.height / 2,
+      );
+      return segment.offsetWidth >= 24 && hit != null && segment.contains(hit);
+    }),
   }));
   expect(read).toEqual({overflowX: 'visible', shown: true});
 });
@@ -204,13 +223,17 @@ test('a mouse press dragged off a scrolling track selects nothing', async ({
   });
   const box = await weekly.boundingBox();
   const trackBox = await group.boundingBox();
-  if (box == null || trackBox == null) {
+  const hidden = await group
+    .getByRole('radio', {name: 'Monthly summary'})
+    .boundingBox();
+  if (box == null || trackBox == null || hidden == null) {
     throw new Error('The control has no box.');
   }
   const y = box.y + box.height / 2;
   await page.mouse.move(Math.max(box.x + 8, trackBox.x + 8), y);
   await page.mouse.down();
-  await page.mouse.move(trackBox.x + trackBox.width + 300, y, {steps: 8});
+  // The lift lands where the hidden Monthly segment lies, off the track.
+  await page.mouse.move(hidden.x + hidden.width / 2, y, {steps: 8});
   await page.mouse.up();
   await expect(
     group.getByRole('radio', {name: 'Daily summary'}),
