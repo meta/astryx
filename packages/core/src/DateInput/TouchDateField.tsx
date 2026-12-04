@@ -63,6 +63,7 @@ import {moveFocusLeftBehind, noteFocusWithin} from '../utils/focusReturn';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {useKeyboardFocus} from '../hooks/useKeyboardFocus';
 import {BottomSheet} from '../BottomSheet';
 import {Button} from '../Button';
 import {useCalendarConstraints} from '../Calendar';
@@ -1332,9 +1333,15 @@ export function TouchDateField({
     </div>
   );
 
+  // Browsers match `:focus-visible` on a text field after a click or a tap,
+  // so the disabled field's ring asks how focus came.
+  const disabledRingFocus = useKeyboardFocus();
   const inputWrapper = (
     <div
+      onFocusCapture={disabledRingFocus.onFocus}
+      onBlurCapture={disabledRingFocus.onBlur}
       ref={el => {
+        disabledRingFocus.ref(el);
         // Anchor + hover/focus listeners for the disabled-message tooltip.
         // Gated internally by isEnabled, so attaching unconditionally is safe.
         disabledMessageTooltip.ref(el);
@@ -1356,7 +1363,9 @@ export function TouchDateField({
           // keeps its ordinary paint and shows the Spinner (spec:AST-085
           // FR6, family:buttons FR4).
           isDisabled && inputWrapperStyles.disabled,
-          isEffectivelyDisabled && inputDisabledFocusStyles.inputFocusRing,
+          isEffectivelyDisabled &&
+            disabledRingFocus.isKeyboardFocus &&
+            inputDisabledFocusStyles.inputFocusRing,
           status && inputStatusBorderStyles[status.type],
           status &&
             !isEffectivelyDisabled &&

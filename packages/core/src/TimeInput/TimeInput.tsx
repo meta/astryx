@@ -34,6 +34,7 @@ import {
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {useKeyboardFocus} from '../hooks/useKeyboardFocus';
 import {useEntryErrorBehavior} from '../Field/useEntryErrorBehavior';
 import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
 import {colorVars, typographyVars, typeScaleVars} from '../theme/tokens.stylex';
@@ -810,9 +811,15 @@ function TimeField({
       disabled: isDisabled,
     });
 
+  // Browsers match `:focus-visible` on a text field after a click or a tap,
+  // so the disabled field's ring asks how focus came.
+  const disabledRingFocus = useKeyboardFocus();
   const inputWrapper = (
     <div
+      onFocusCapture={disabledRingFocus.onFocus}
+      onBlurCapture={disabledRingFocus.onBlur}
       ref={el => {
+        disabledRingFocus.ref(el);
         containerRef.current = el;
         // Anchor + hover/focus listeners for the disabled-message tooltip.
         // Handlers are gated internally by isEnabled, so attaching
@@ -834,7 +841,9 @@ function TimeField({
           sizeStyles[size],
           inputRowSizeStyles[size],
           isDisabled && inputWrapperStyles.disabled,
-          isDisabled && inputDisabledFocusStyles.withinRing,
+          isDisabled &&
+            disabledRingFocus.isKeyboardFocus &&
+            inputDisabledFocusStyles.withinRing,
           fieldStatus && inputStatusBorderStyles[fieldStatus.type],
           fieldStatus &&
             !isDisabled &&

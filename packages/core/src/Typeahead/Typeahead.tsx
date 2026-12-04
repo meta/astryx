@@ -75,6 +75,7 @@ import {
   useFieldInputStyling,
 } from '../Field/fieldParts';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {useKeyboardFocus} from '../hooks/useKeyboardFocus';
 import type {SizeValue} from '../utils/types';
 import type {SearchableItem, SearchSource} from './types';
 import {themeProps} from '../utils/themeProps';
@@ -730,10 +731,20 @@ export function Typeahead<T extends SearchableItem>({
 
   const sizeStyle = wrapperSizeStyles[size];
 
+  // Browsers match `:focus-visible` on a text field after a click or a tap,
+  // so the disabled field's ring asks how focus came.
+  const disabledRingFocus = useKeyboardFocus();
+  const wrapperRefs = useMergedRefs(
+    wrapperRef,
+    disabledMessageTooltip.ref,
+    disabledRingFocus.ref,
+  );
   const typeaheadContent = (
     <>
       <div
-        ref={useMergedRefs(wrapperRef, disabledMessageTooltip.ref)}
+        ref={wrapperRefs}
+        onFocusCapture={disabledRingFocus.onFocus}
+        onBlurCapture={disabledRingFocus.onBlur}
         onClick={handleWrapperClick}
         onBlur={handleBlur}
         // Keys on the field's other controls (clear button, tokens) reach a
@@ -756,7 +767,9 @@ export function Typeahead<T extends SearchableItem>({
             status && !isDisabled && inputStatusHoverShadowStyles[status.type],
             status && inputStatusFocusWithinStyles[status.type],
             isDisabled && inputWrapperStyles.disabled,
-            isDisabled && inputDisabledFocusStyles.nestedRing,
+            isDisabled &&
+              disabledRingFocus.isKeyboardFocus &&
+              inputDisabledFocusStyles.nestedRing,
             inputGroup && groupStyles.inGroup,
             controlXstyle,
           ),
