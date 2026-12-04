@@ -506,12 +506,6 @@ export interface ComponentThemingDerivedVar {
    *  `<var>-start-start`, … (from a logical longhand), so a radius of
    *  different corners reaches what the component hands each corner to. */
   corners?: boolean;
-  /** On a `paddingInline` entry whose component reads each inline side on
-   *  its own: the two `vars` take the start and the end side. One value
-   *  sets both, two values set each, and `paddingInlineStart` or
-   *  `paddingInlineEnd` sets its own side. No variable takes the value as
-   *  written. */
-  inlineSides?: boolean;
 }
 
 /**

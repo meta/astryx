@@ -470,6 +470,13 @@ describe('TabList edge', () => {
     'var(--container-padding-inline-start,0px)',
     'var(--container-padding-inline-end,0px)',
   ];
+  // Under an outset value the host inset is capped at the inset of the stops,
+  // so the strip reaches as far as the edge tabs and gives nothing back.
+  const OUTSET_INSET = [
+    'min(var(--_tab-list-inset-start),var(--container-padding-inline-start,0px))',
+    'min(var(--_tab-list-inset-end),var(--container-padding-inline-end,0px))',
+  ];
+  const REACH = ['var(--_tab-host-inset-start)', 'var(--_tab-host-inset-end)'];
 
   it('reads no host inset and leaves the TabList box and the strip in place by default', () => {
     const {nav, strip} = renderEdge();
@@ -477,29 +484,29 @@ describe('TabList edge', () => {
     expect(reach(nav)).toEqual(['0px', '0px']);
     expect(getComputedStyle(nav).marginInlineStart).toBe('');
     // Both read zero here, so the strip keeps its place.
-    expect(getComputedStyle(strip).marginInlineStart).toContain(
-      'var(--_tab-reach-start)',
-    );
-    expect(getComputedStyle(strip).paddingInlineStart).toContain(
-      PAD_BACK_START,
-    );
+    const cs = getComputedStyle(strip);
+    expect(cs.marginInlineStart).toContain('var(--_tab-reach-start)');
+    expect(cs.paddingInlineStart).toContain(PAD_BACK_START);
   });
 
-  it('outset: the strip reaches the host padding and pads back, while the TabList box stays', () => {
+  it('outset: the strip reaches as far as the edge tabs, while the TabList box stays', () => {
     const {nav, strip} = renderEdge({edge: 'outset'});
-    expect(hostInset(nav)).toEqual(CONTAINER_INSET);
-    expect(reach(nav)).toEqual([
-      'var(--_tab-host-inset-start)',
-      'var(--_tab-host-inset-end)',
-    ]);
+    expect(hostInset(nav)).toEqual(OUTSET_INSET);
+    expect(reach(nav)).toEqual(REACH);
     expect(getComputedStyle(nav).marginInlineStart).toBe('');
     const cs = getComputedStyle(strip);
     expect(cs.marginInlineStart).toContain('var(--_tab-reach-start)');
     expect(cs.marginInlineEnd).toContain('var(--_tab-reach-end)');
-    expect(cs.paddingInlineStart).toContain(PAD_BACK_START);
-    expect(cs.paddingInlineEnd).toContain(
-      'max(var(--_tab-host-inset-end) - var(--_tab-list-inset-end),0px)',
-    );
+  });
+
+  it('outsetStart and outsetEnd: only that edge reaches', () => {
+    const start = renderEdge({edge: 'outsetStart'});
+    expect(hostInset(start.nav)).toEqual([OUTSET_INSET[0], '0px']);
+    expect(reach(start.nav)).toEqual([REACH[0], '0px']);
+    start.unmount();
+    const end = renderEdge({edge: 'outsetEnd'});
+    expect(hostInset(end.nav)).toEqual(['0px', OUTSET_INSET[1]]);
+    expect(reach(end.nav)).toEqual(['0px', REACH[1]]);
   });
 
   it('bleed: the TabList box reaches the host padding and the strip pads back', () => {
@@ -538,14 +545,17 @@ describe('TabList edge', () => {
     warn.mockRestore();
   });
 
-  it('outset: takes no host inset in a toolbar, which aligns its own edge items', () => {
-    const {nav} = renderEdge({edge: 'outset'}, node => (
-      <div role="toolbar" aria-label="Actions">
-        {node}
-      </div>
-    ));
-    expect(hostInset(nav)).toEqual(['0px', '0px']);
-  });
+  it.each(['outset', 'outsetStart', 'outsetEnd'] as const)(
+    '%s: takes no host inset in a toolbar, which aligns its own edge items',
+    edge => {
+      const {nav} = renderEdge({edge}, node => (
+        <div role="toolbar" aria-label="Actions">
+          {node}
+        </div>
+      ));
+      expect(hostInset(nav)).toEqual(['0px', '0px']);
+    },
+  );
 
   it('outset: keeps the host inset in a dialog that a toolbar holds', () => {
     const {nav} = renderEdge({edge: 'outset'}, node => (
@@ -553,16 +563,22 @@ describe('TabList edge', () => {
         <dialog open>{node}</dialog>
       </div>
     ));
-    expect(hostInset(nav)).toEqual(CONTAINER_INSET);
+    expect(hostInset(nav)).toEqual(OUTSET_INSET);
   });
 
-  it('outset: a fill strip renders as padded, since no label sits on the content line', () => {
-    const outset = renderEdge({edge: 'outset', layout: 'fill'});
-    const outsetClasses = [classes(outset.nav), classes(outset.strip)];
-    outset.unmount();
-    const padded = renderEdge({layout: 'fill'});
-    expect(outsetClasses).toEqual([classes(padded.nav), classes(padded.strip)]);
-  });
+  it.each(['outset', 'outsetStart', 'outsetEnd'] as const)(
+    '%s: a fill strip renders as padded, since no label sits on the content line',
+    edge => {
+      const outset = renderEdge({edge, layout: 'fill'});
+      const outsetClasses = [classes(outset.nav), classes(outset.strip)];
+      outset.unmount();
+      const padded = renderEdge({layout: 'fill'});
+      expect(outsetClasses).toEqual([
+        classes(padded.nav),
+        classes(padded.strip),
+      ]);
+    },
+  );
 });
 
 describe('TabList keyboard navigation (roving tabindex)', () => {

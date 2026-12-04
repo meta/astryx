@@ -1557,6 +1557,41 @@ describe('derived var expansion', () => {
       expect(css).toContain('--_tab-inset-inline-start: 8px');
       expect(css).toContain('--_tab-inset-inline-end: 16px');
     });
+
+    const rootRule = (name: string, components: Record<string, unknown>) =>
+      generateThemeRules(
+        defineTheme({
+          name,
+          components: components as Parameters<
+            typeof defineTheme
+          >[0]['components'],
+        }),
+      ).find(r => r.includes('.astryx-tab-list')) ?? '';
+
+    it('writes the base padding to the TabList root too, so its edge follows the tabs', () => {
+      const css = rootRule('test-tab-root-sides', {
+        tab: {base: {paddingInline: '8px 16px'}},
+      });
+      expect(css).toContain('--_tab-list-inset-start: 8px');
+      expect(css).toContain('--_tab-list-inset-end: 16px');
+      expect(css).not.toContain('padding-inline');
+    });
+
+    it('writes a side longhand on the base block to that side of the root', () => {
+      const css = rootRule('test-tab-root-longhand', {
+        tab: {base: {paddingInlineEnd: '10px'}},
+      });
+      expect(css).toContain('--_tab-list-inset-end: 10px');
+      expect(css).not.toContain('--_tab-list-inset-start');
+    });
+
+    it('leaves the root to the base block: a state or TabMenu padding sets only its own stop', () => {
+      const css = rootRule('test-tab-root-state', {
+        tab: {selected: {paddingInline: '20px'}},
+        'tab-menu': {base: {paddingInline: '16px'}},
+      });
+      expect(css).toBe('');
+    });
   });
 
   it('reads the inline sides of a padding declaration', () => {

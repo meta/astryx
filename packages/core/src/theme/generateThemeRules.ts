@@ -42,6 +42,7 @@ import {
   LOGICAL_RADIUS_CORNERS,
   PHYSICAL_RADIUS_CORNERS,
   getDerivedVars,
+  inlineSideVars,
 } from './derivedVarRegistry';
 import {
   STATUS_NAMES,
@@ -409,8 +410,8 @@ export function radiusCorners(value: string): string[] | null {
 }
 
 /**
- * The inline sides that a padding declaration gives, for a derived entry that
- * reads each side on its own (`inlineSides`). A `paddingInline` of one value
+ * The inline sides that a padding declaration gives, for a component whose
+ * parts read each side on its own (`inlineSideVars`). A `paddingInline` of one value
  * gives both sides, and one of two values gives each. `paddingInlineStart`
  * and `paddingInlineEnd` give their own side. Any other declaration gives
  * none, and so does a `paddingInline` of more than two values. A side
@@ -1257,6 +1258,34 @@ interface ComponentRuleOptions {
 }
 
 /**
+ * The declarations that a base block's inline padding gives the root target
+ * of its component's `inlineSideVars`, such as TabList's root for a tab.
+ */
+function rootSideDeclarations(
+  component: string,
+  props: [string, string][],
+): {target: string; declarations: [string, string][]} | null {
+  const root = inlineSideVars[component]?.root;
+  if (!root) {
+    return null;
+  }
+  const [startVar, endVar] = root.vars;
+  const sides = new Map<string, string>();
+  for (const [prop, value] of props) {
+    const side = inlinePaddingSides(prop, value);
+    if (side?.start !== undefined) {
+      sides.set(startVar, side.start);
+    }
+    if (side?.end !== undefined) {
+      sides.set(endVar, side.end);
+    }
+  }
+  return sides.size > 0
+    ? {target: root.target, declarations: [...sides]}
+    : null;
+}
+
+/**
  * Generate component override rules using stable `.astryx-*` target classes
  * and reflected `data-*` selectors for prop/state keys. Handles derived var
  * expansion and container padding mapping for every theme layer.
@@ -1322,6 +1351,25 @@ function generateComponentRules(
             toKebabCase,
           );
           parts.push(wrap(`  ${selector} {\n${declarations}\n  }`));
+        }
+        // The base block's inline padding also reaches the root target whose
+        // edge math reads it.
+        const root =
+          withModes && key === 'base'
+            ? rootSideDeclarations(component, props)
+            : null;
+        if (root) {
+          const declarations = joinDeclarations(
+            root.declarations,
+            location,
+            sink,
+            toKebabCase,
+          );
+          parts.push(
+            wrap(
+              `  ${componentSelector(root.target, '', surface)} {\n${declarations}\n  }`,
+            ),
+          );
         }
         for (const [pseudo, pseudoStyles] of nested) {
           // A pseudo-class block expands like its resting rule. A hovered
@@ -1572,12 +1620,12 @@ function expandComponentDeclarations(
     .flatMap(entry => entry.vars ?? []);
 
   // Each inline side of a padding, written to the start and end variables
-  // of an `inlineSides` entry. A later declaration in the block replaces
-  // what an earlier one gave a side, as the cascade does on the element.
+  // of the component's `inlineSideVars`. A later declaration in the block
+  // replaces what an earlier one gave a side, as the cascade does on the
+  // element.
   const sideProps = new Map<string, string>();
-  const sideVarPairs = getDerivedVars(component, 'paddingInline')
-    .filter(entry => entry.inlineSides && entry.vars?.length === 2)
-    .map(entry => entry.vars as string[]);
+  const sideVars = inlineSideVars[component]?.vars;
+  const sideVarPairs = sideVars ? [sideVars] : [];
 
   for (const [prop, value] of props) {
     if (cornerVarRoots.length > 0) {
@@ -1636,10 +1684,9 @@ function expandComponentDeclarations(
       if (entry.replaces) {
         replacedProps.add(prop);
       }
-      // An `inlineSides` entry takes each side above, never the value as
-      // written.
-      if (entry.vars && !entry.inlineSides) {
-        for (const varName of entry.vars) {
+      // A side variable takes its side above, never the value as written.
+      for (const varName of entry.vars ?? []) {
+        if (!sideVars?.includes(varName)) {
           derivedProps.push([varName, value]);
         }
       }

@@ -40,7 +40,7 @@ import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
 import {useTabListContext} from './TabListContext';
 import type {TabListSize} from './TabListContext';
 import {tabScope} from './tab.markers.stylex';
-import {tabEdgeStyles} from './tab.edge.stylex';
+import {tabEdgeStop} from '../Layout/edgeCompensation.internal.stylex';
 import {composeEventHandlers, mergeProps} from '../utils';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import type {BaseProps} from '../BaseProps';
@@ -89,7 +89,7 @@ const styles = stylex.create({
     justifyContent: 'center',
     gap: spacingVars['--spacing-1'],
     // The inline inset of each side, one value per side for the padding, the
-    // indicator inset and the edge correction (tab.edge.stylex.ts). A theme
+    // indicator inset and the edge correction (`tabEdgeStop`). A theme
     // sets them too, with `paddingInline` (one value or two),
     // `paddingInlineStart` or `paddingInlineEnd` on `tab-menu`.
     '--_tab-inset-inline-start': spacingVars['--spacing-3'],
@@ -400,7 +400,7 @@ export function TabMenu({
           themeProps('tab-menu'),
           focusOutlineProps.focusVisible(
             styles.trigger,
-            tabEdgeStyles.stop,
+            tabEdgeStop.stop,
             sizeStyles[size],
             hasSelectedOption && styles.triggerSelected,
             tabScope,

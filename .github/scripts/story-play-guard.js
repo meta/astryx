@@ -439,15 +439,14 @@ const TARGETS = [
     component: 'TabList',
     story: 'core-tablist--edge-outset-geometry',
     guards:
-      'edge="outset" puts the first label and indicator on the content ' +
-      'line while the TabList box and divider stay there, keeps the tab ' +
-      'inset below it, matches padded outside a container, in fill and in a ' +
-      'toolbar but not in a dialog the toolbar holds, follows a theme tab ' +
-      'inset and an edge stop with its own inset, the end edge, RTL, an ' +
-      'action on either side, a focused ' +
-      'first tab in a Card, a focused lone tab in an unevenly padded host, ' +
-      'and a focused last tab mid-row, in a Card the tabs just fit and at ' +
-      'the end of a scrolled strip',
+      'the outset values of edge put the first label and indicator on the ' +
+      'content line while the TabList box and divider stay there, reach the ' +
+      'strip only as far as the edge tabs, keep the tab inset below it, ' +
+      'match padded outside a container, in fill and in a toolbar but not in ' +
+      'a dialog the toolbar holds, follow a theme tab padding of one value, ' +
+      'two values or side longhands under outset and outsetStart, capped at ' +
+      'the padding, a narrower TabMenu inset and a wider selected one, the ' +
+      'end edge, RTL, and an action after outsetStart or before outsetEnd',
   },
   {
     component: 'Typeahead',

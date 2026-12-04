@@ -31,6 +31,7 @@ import {describe, it, expect} from 'vitest';
 import {
   derivedVarRegistry,
   getDerivedVars,
+  inlineSideVars,
   radiusCornerVars,
 } from './derivedVarRegistry';
 import {readdirSync, readFileSync} from 'node:fs';
@@ -396,7 +397,8 @@ const PRIVATE_SYSTEM_VARS = new Set([
   '--_tab-host-inset-end',
   '--_tab-reach-start',
   '--_tab-reach-end',
-  // The stops' default inset, which TabList's edge math reads.
+  // The inset of the stops, which TabList's edge math reads. A theme's padding
+  // on the base tab target sets it (inlineSideVars).
   '--_tab-list-inset-start',
   '--_tab-list-inset-end',
 ]);
@@ -780,6 +782,19 @@ function readAllSource(dir: string): string {
 
 describe('registered derived vars are read by component styles', () => {
   const source = readAllSource(SRC_DIR);
+
+  for (const [component, {vars, root}] of Object.entries(inlineSideVars)) {
+    for (const varName of [...vars, ...(root?.vars ?? [])]) {
+      it(`${component}: inline side ${varName} is read via var()`, () => {
+        expect(
+          source.includes(`var(${varName})`) ||
+            source.includes(`var(${varName},`),
+          `${varName} takes a side of \`${component}\`'s padding, but no ` +
+            `component reads it.`,
+        ).toBe(true);
+      });
+    }
+  }
 
   for (const [component, entries] of Object.entries(derivedVarRegistry)) {
     for (const varName of entries.flatMap(e => e.vars ?? [])) {

@@ -656,8 +656,7 @@ export const FullBleedGeometry: Story = {
       fill.headerRect.right - fill.padEnd,
     );
 
-    // `bleed` keeps the default focus ring in a padded host: only `outset`
-    // keeps an edge tab's ring inside the host's padding edge. The no-op
+    // `bleed` keeps the default focus ring in a padded host. The no-op
     // fixture has no host inset, so its ring is the default.
     const focusedRingOffset = async (name: string) => {
       const tab = canvasElement.querySelector<HTMLElement>(
@@ -687,7 +686,7 @@ export const FullBleedGeometry: Story = {
 
 /**
  * A theme that gives every tab a wider inline inset than the default. Its
- * `paddingInline` also sets the inset that an edge tab corrects by.
+ * padding on the base `tab` target also sets how far the edge tabs move.
  */
 const wideTabTheme = defineTheme({
   name: 'wide-tab-inset',
@@ -698,13 +697,13 @@ const wideTabTheme = defineTheme({
 });
 
 // A theme where an edge stop's own inset differs from the base tab padding:
-// a selected tab and a TabMenu trigger set their own.
+// a selected tab sets a wider one, and a TabMenu trigger a narrower one.
 const stopInsetTheme = defineTheme({
   name: 'stop-own-inset',
   extends: neutralTheme,
   components: {
     tab: {selected: {paddingInline: '20px'}},
-    'tab-menu': {base: {paddingInline: '16px'}},
+    'tab-menu': {base: {paddingInline: '8px'}},
   },
 });
 
@@ -717,29 +716,25 @@ const sidedTabTheme = defineTheme({
   },
 });
 
+// A theme that sets each side with its own longhand.
+const longhandTabTheme = defineTheme({
+  name: 'longhand-tab-inset',
+  extends: neutralTheme,
+  components: {
+    tab: {base: {paddingInlineStart: '20px', paddingInlineEnd: '10px'}},
+  },
+});
+
 const OUTSET_FIXTURE_PADDING = 16;
 // Below a tab's own 12px inset, so the tab keeps its inset.
 const OUTSET_CLAMP_PADDING = 8;
 // Above the wide theme's 16px inset, so the label reaches the line.
 const OUTSET_THEME_PADDING = 24;
+// Below the wide theme's 16px inset, so the themed tab keeps part of it.
+const OUTSET_THEME_CLAMP_PADDING = 12;
 const OUTSET_OVERFLOW_WIDTH = 320;
-// The room `outset` asks for beside other content: the container's padding.
-const OUTSET_ROW_GAP = OUTSET_FIXTURE_PADDING;
-// A host with less padding at the start than at the end, for a lone tab.
-const OUTSET_LONE_START = 12;
-const OUTSET_LONE_END = 24;
-const OUTSET_LONE_HOST_STYLE: CSSProperties & {
-  '--container-padding-inline-start': string;
-  '--container-padding-inline-end': string;
-} = {
-  boxSizing: 'border-box',
-  width: 480,
-  overflow: 'clip',
-  paddingInlineStart: OUTSET_LONE_START,
-  paddingInlineEnd: OUTSET_LONE_END,
-  '--container-padding-inline-start': `${OUTSET_LONE_START}px`,
-  '--container-padding-inline-end': `${OUTSET_LONE_END}px`,
-};
+// The usual space between a tab bar and an action beside it.
+const OUTSET_ROW_GAP = 8;
 const OUTSET_OVERFLOW_TABS = [
   'Activity',
   'Members',
@@ -782,30 +777,36 @@ function EdgeTabs({
 }
 
 /**
- * Browser geometry guard for `edge="outset"`. In a padded wrapper the first
- * label and the selected indicator land on the content line. The strip's box
- * reaches the padding edge. The TabList box and its divider stay on the
- * content line. Where the padding is smaller than the tab's inset, the tab
- * keeps its inset. Outside a padded container, in a fill strip, and in a
- * toolbar, the tabs sit where a plain TabList puts them. A dialog that a
- * toolbar holds is a container of its own, so its tabs move again. A theme
- * that widens the tab inset keeps the label, and the selected line, on the
- * line, with one inset or another on each side, and so does an edge stop
- * whose own inset differs from the base tab padding. An overflowing strip
- * scrolled to its end puts the last label on the end line, with either inset.
- * Right to left mirrors the start edge. Beside an action in a row, the
- * TabList box ends at the last label, and a gap of the container's padding
- * keeps an action on either side reachable. In a Card, which clips at its
- * padding edge, a focused first tab keeps its whole ring visible. So does a
- * lone tab in a host that clips with less padding at the start than the end,
- * and a last tab mid-row, in a Card the tabs just fit, and at the end of a
- * scrolled strip.
+ * Browser geometry guard for the outset values of `edge`. In a padded wrapper
+ * the first label and the selected indicator land on the content line. The
+ * strip reaches past the TabList box only as far as the edge tabs, so a press
+ * in the padding beyond them reaches the container. The TabList box and its
+ * divider stay on the content line. Where the padding is smaller than the
+ * tab's inset, the tab keeps its inset. Outside a padded container, in a fill
+ * strip, and in a toolbar, the tabs sit where a plain TabList puts them. A
+ * dialog that a toolbar holds is a container of its own, so its tabs move
+ * again. A theme's padding on the base tab target sets how far the edge tabs
+ * move: one value, two values, or the side longhands, under `outset` and
+ * `outsetStart`, capped at the container's padding. A TabMenu trigger with a
+ * narrower inset of its own still lands on the line, and a selected tab with
+ * a wider one moves only as far as the base padding. An overflowing strip
+ * scrolled to its end puts the last label on the end line. Right to left
+ * mirrors the start edge. With an action after the tabs, `outsetStart` keeps
+ * the end in place, and with one before them `outsetEnd` keeps the start, so
+ * a normal gap keeps the action reachable. In a Card the first label lands on
+ * the Card's content line.
  *
  * Enforced by `.github/scripts/story-play-guard.js` in the `pr-a11y` job.
  */
 export const EdgeOutsetGeometry: Story = {
   render: () => {
     const {mode} = useTheme();
+    const rowStyle: CSSProperties = {
+      ...fullBleedFixtureStyle(OUTSET_FIXTURE_PADDING),
+      display: 'flex',
+      alignItems: 'center',
+      gap: OUTSET_ROW_GAP,
+    };
     return (
       <div style={{display: 'flex', flexDirection: 'column', gap: 24}}>
         <div
@@ -886,6 +887,28 @@ export const EdgeOutsetGeometry: Story = {
             <EdgeTabs label="Outset with a wide tab inset" edge="outset" />
           </div>
           <div
+            data-edge-fixture="theme-start"
+            style={{
+              ...fullBleedFixtureStyle(OUTSET_THEME_PADDING),
+              display: 'flex',
+              alignItems: 'center',
+              gap: OUTSET_ROW_GAP,
+            }}>
+            <EdgeTabs
+              label="Outset start with a wide tab inset"
+              edge="outsetStart"
+            />
+            <Button label="New" size="sm" />
+          </div>
+          <div
+            data-edge-fixture="theme-clamp"
+            style={fullBleedFixtureStyle(OUTSET_THEME_CLAMP_PADDING)}>
+            <EdgeTabs
+              label="Outset with a wide tab inset in less padding"
+              edge="outset"
+            />
+          </div>
+          <div
             data-edge-fixture="theme-overflow"
             style={{
               ...fullBleedFixtureStyle(OUTSET_FIXTURE_PADDING),
@@ -931,6 +954,20 @@ export const EdgeOutsetGeometry: Story = {
             />
           </div>
         </Theme>
+        <Theme theme={longhandTabTheme} mode={mode}>
+          <div
+            data-edge-fixture="theme-longhands"
+            style={{
+              ...fullBleedFixtureStyle(OUTSET_THEME_PADDING),
+              width: OUTSET_OVERFLOW_WIDTH,
+            }}>
+            <EdgeTabs
+              label="Outset with a side longhand inset"
+              edge="outset"
+              hasOverflow
+            />
+          </div>
+        </Theme>
         <div
           data-edge-fixture="overflow"
           style={{
@@ -943,49 +980,18 @@ export const EdgeOutsetGeometry: Story = {
             hasOverflow
           />
         </div>
-        <div
-          data-edge-fixture="row"
-          style={{
-            ...fullBleedFixtureStyle(OUTSET_FIXTURE_PADDING),
-            display: 'flex',
-            alignItems: 'center',
-            gap: OUTSET_ROW_GAP,
-          }}>
-          <EdgeTabs label="Outset beside an action" edge="outset" />
+        <div data-edge-fixture="row" style={rowStyle}>
+          <EdgeTabs label="Outset start beside an action" edge="outsetStart" />
           <Button label="New" size="sm" />
         </div>
-        <div
-          data-edge-fixture="row-before"
-          style={{
-            ...fullBleedFixtureStyle(OUTSET_FIXTURE_PADDING),
-            display: 'flex',
-            alignItems: 'center',
-            gap: OUTSET_ROW_GAP,
-          }}>
+        <div data-edge-fixture="row-before" style={rowStyle}>
           <Button label="Back" size="sm" />
-          <EdgeTabs label="Outset after an action" edge="outset" />
+          <EdgeTabs label="Outset end after an action" edge="outsetEnd" />
         </div>
         <div data-edge-fixture="card" style={{width: 480}}>
           <Card>
             <EdgeTabs label="Outset in a card" edge="outset" />
           </Card>
-        </div>
-        <div data-edge-fixture="card-fit" style={{width: 'fit-content'}}>
-          <Card>
-            <EdgeTabs
-              label="Outset in a card the tabs just fit"
-              edge="outset"
-            />
-          </Card>
-        </div>
-        <div data-edge-fixture="lone" style={OUTSET_LONE_HOST_STYLE}>
-          <TabList
-            value="home"
-            onChange={() => {}}
-            aria-label="Outset with one tab"
-            edge="outset">
-            <Tab value="home" label="Home" />
-          </TabList>
         </div>
       </div>
     );
@@ -1043,6 +1049,21 @@ export const EdgeOutsetGeometry: Story = {
     const left = (element: HTMLElement) => element.getBoundingClientRect().left;
     const right = (element: HTMLElement) =>
       element.getBoundingClientRect().right;
+    // The element that a press at a point reaches. Hit testing reads only
+    // what is in view, so the element scrolls there first.
+    const pressAt = (element: HTMLElement, x: () => number) => {
+      element.scrollIntoView({block: 'center', behavior: 'instant'});
+      const rect = element.getBoundingClientRect();
+      return document.elementFromPoint(x(), rect.top + rect.height / 2);
+    };
+    // Whether a press `inset` px inside the element's edge reaches it.
+    const hits = (element: HTMLElement, edge: 'start' | 'end', inset = 1) => {
+      const target = pressAt(element, () => {
+        const rect = element.getBoundingClientRect();
+        return edge === 'start' ? rect.left + inset : rect.right - inset;
+      });
+      return target != null && element.contains(target);
+    };
 
     const outset = fixture('outset');
     const contentStart = outset.rect.left + OUTSET_FIXTURE_PADDING;
@@ -1063,14 +1084,14 @@ export const EdgeOutsetGeometry: Story = {
       contentStart - outset.firstPad,
     );
     assertGeometry(
-      'outset: strip box start on the padding edge',
+      'outset: strip box starts with the first tab',
       left(outset.strip),
-      outset.rect.left,
+      left(outset.first),
     );
     assertGeometry(
-      'outset: strip box end on the padding edge',
+      'outset: strip box ends a tab inset past the end line',
       right(outset.strip),
-      outset.rect.right,
+      contentEnd + Math.min(outset.lastPad, OUTSET_FIXTURE_PADDING),
     );
     assertGeometry(
       'outset: TabList box and divider start on the content line',
@@ -1082,6 +1103,14 @@ export const EdgeOutsetGeometry: Story = {
       right(outset.nav),
       contentEnd,
     );
+    {
+      const target = pressAt(outset.first, () => left(outset.first) - 2);
+      if (target == null || outset.strip.contains(target)) {
+        throw new Error(
+          'outset: a press in the padding before the first tab reaches the strip',
+        );
+      }
+    }
 
     const clamp = fixture('clamp');
     if (clamp.firstPad <= OUTSET_CLAMP_PADDING) {
@@ -1141,11 +1170,13 @@ export const EdgeOutsetGeometry: Story = {
       rtl.rect.right - OUTSET_FIXTURE_PADDING,
     );
     assertGeometry(
-      'rtl: strip box start on the padding edge',
+      'rtl: strip box starts with the first tab',
       right(rtl.strip),
-      rtl.rect.right,
+      right(rtl.first),
     );
 
+    // A theme's padding on the base tab target sets how far the strip moves
+    // the edge tabs, so the label and the selected line land on the line.
     const themed = fixture('theme');
     if (Math.abs(themed.firstPad - 16) > 0.5) {
       throw new Error(
@@ -1158,8 +1189,8 @@ export const EdgeOutsetGeometry: Story = {
       themed.rect.left + OUTSET_THEME_PADDING,
     );
     assertGeometry(
-      'theme: first tab keeps its wider inset into the padding',
-      left(themed.first),
+      'theme: the strip reaches the wider inset past the content line',
+      left(themed.strip),
       themed.rect.left + OUTSET_THEME_PADDING - themed.firstPad,
     );
     assertGeometry(
@@ -1168,9 +1199,46 @@ export const EdgeOutsetGeometry: Story = {
       left(themed.firstLabel),
     );
 
-    // A selected first tab and a TabMenu last stop set their own insets,
-    // which differ from the base tab padding. Each lands its content on the
-    // content line by its own inset.
+    const themedStart = fixture('theme-start');
+    const themedAction = themedStart.root.lastElementChild;
+    if (
+      !(themedAction instanceof HTMLElement) ||
+      themedAction === themedStart.nav
+    ) {
+      throw new Error('theme-start fixture did not render its action');
+    }
+    assertGeometry(
+      'theme-start: first label on the content line',
+      left(themedStart.firstLabel),
+      themedStart.rect.left + OUTSET_THEME_PADDING,
+    );
+    assertGeometry(
+      'theme-start: the last tab ends at the TabList box',
+      right(themedStart.last),
+      right(themedStart.nav),
+    );
+    if (!hits(themedAction, 'start')) {
+      throw new Error(
+        'theme-start: the strip covers the start of the action after it',
+      );
+    }
+
+    const themedClamp = fixture('theme-clamp');
+    assertGeometry(
+      'theme-clamp: first tab stops on the padding edge',
+      left(themedClamp.first),
+      themedClamp.rect.left,
+    );
+    assertGeometry(
+      'theme-clamp: first label keeps the inset the padding cannot take',
+      left(themedClamp.firstLabel),
+      themedClamp.rect.left + themedClamp.firstPad,
+    );
+
+    // A TabMenu trigger with a narrower inset of its own moves back, so its
+    // content lands on the end line. A selected tab with a wider inset of its
+    // own moves only as far as the base tab padding, so its label stays the
+    // difference inside the line.
     {
       const root = canvasElement.querySelector<HTMLElement>(
         '[data-edge-fixture="stop-insets"]',
@@ -1186,15 +1254,23 @@ export const EdgeOutsetGeometry: Story = {
         throw new Error('stop-insets fixture did not render as expected');
       }
       const box = root.getBoundingClientRect();
-      if (Math.abs(px(getComputedStyle(first).paddingInlineStart) - 20) > 0.5) {
+      const firstPad = px(getComputedStyle(first).paddingInlineStart);
+      if (Math.abs(firstPad - 20) > 0.5) {
         throw new Error(
           'stop-insets: the selected tab did not take its own 20px inset',
         );
       }
+      // The second tab is not selected, so it keeps the base tab padding.
+      const baseTab =
+        strip.querySelectorAll<HTMLElement>('[data-tab-value]')[1];
+      if (!baseTab) {
+        throw new Error('stop-insets: the second tab did not render');
+      }
+      const baseInset = px(getComputedStyle(baseTab).paddingInlineStart);
       assertGeometry(
-        'stop-insets: selected first label on the content line',
+        'stop-insets: selected first label stays the difference inside the line',
         left(firstLabel),
-        box.left + OUTSET_THEME_PADDING,
+        box.left + OUTSET_THEME_PADDING + (firstPad - baseInset),
       );
       assertGeometry(
         'stop-insets: selected line starts with the label',
@@ -1204,9 +1280,9 @@ export const EdgeOutsetGeometry: Story = {
       strip.scrollTo({left: strip.scrollWidth, behavior: 'instant'});
       await nextFrame();
       const triggerPad = px(getComputedStyle(trigger).paddingInlineEnd);
-      if (Math.abs(triggerPad - 16) > 0.5) {
+      if (Math.abs(triggerPad - 8) > 0.5) {
         throw new Error(
-          `stop-insets: the TabMenu trigger did not take its own 16px inset: ${triggerPad}px`,
+          `stop-insets: the TabMenu trigger did not take its own 8px inset: ${triggerPad}px`,
         );
       }
       assertGeometry(
@@ -1240,19 +1316,8 @@ export const EdgeOutsetGeometry: Story = {
       right(sided.firstLabel),
     );
 
-    // Beside other content, the TabList box ends at the last label, and the
-    // last tab's paint reaches past it by the tab's inset. The strip reaches
-    // past it by the container's padding, so a gap of that padding keeps the
-    // action reachable on either side.
-    // Whether a press `inset` px inside the action's edge reaches it. Hit
-    // testing reads only what is in view, so the action scrolls there first.
-    const hits = (element: HTMLElement, edge: 'start' | 'end', inset = 1) => {
-      element.scrollIntoView({block: 'center', behavior: 'instant'});
-      const rect = element.getBoundingClientRect();
-      const x = edge === 'start' ? rect.left + inset : rect.right - inset;
-      const target = document.elementFromPoint(x, rect.top + rect.height / 2);
-      return target != null && element.contains(target);
-    };
+    // Beside other content, the outset value for one edge keeps the other
+    // edge in place, so a normal gap keeps the action reachable.
     const row = fixture('row');
     const rowAction = row.root.lastElementChild;
     if (!(rowAction instanceof HTMLElement) || rowAction === row.nav) {
@@ -1264,14 +1329,9 @@ export const EdgeOutsetGeometry: Story = {
       row.rect.left + OUTSET_FIXTURE_PADDING,
     );
     assertGeometry(
-      'row: TabList box ends at the last label',
-      right(row.nav),
-      right(row.lastLabel),
-    );
-    assertGeometry(
-      'row: last tab reaches past the TabList box by its inset',
+      'row: the last tab ends at the TabList box',
       right(row.last),
-      right(row.nav) + row.lastPad,
+      right(row.nav),
     );
     if (!hits(rowAction, 'start')) {
       throw new Error('row: the strip covers the start of the action after it');
@@ -1281,96 +1341,43 @@ export const EdgeOutsetGeometry: Story = {
     if (!(beforeAction instanceof HTMLElement) || beforeAction === before.nav) {
       throw new Error('row-before fixture did not render its action');
     }
+    assertGeometry(
+      'row-before: the first tab starts at the TabList box',
+      left(before.first),
+      left(before.nav),
+    );
+    assertGeometry(
+      'row-before: TabList box ends at the last label',
+      right(before.nav),
+      right(before.lastLabel),
+    );
     if (!hits(beforeAction, 'end')) {
       throw new Error(
         'row-before: the strip covers the end of the action before it',
       );
     }
 
-    // A Card clips at its padding edge, and its default padding leaves the
-    // first tab no room for an outset ring, so the ring is drawn inside.
     const card = fixture('card');
     const cardBox = card.root.querySelector<HTMLElement>('.astryx-card');
     if (!cardBox) {
       throw new Error('card fixture did not render its Card');
     }
-    card.first.focus();
-    await nextFrame();
-    if (!card.first.matches(':focus-visible')) {
-      throw new Error('card: the first tab did not take visible focus');
-    }
-    const ring = getComputedStyle(card.first);
-    const ringStart =
-      left(card.first) - px(ring.outlineOffset) - px(ring.outlineWidth);
-    const clipStart =
+    const cardStyle = getComputedStyle(cardBox);
+    assertGeometry(
+      "card: first label on the Card's content line",
+      left(card.firstLabel),
       cardBox.getBoundingClientRect().left +
-      px(getComputedStyle(cardBox).borderInlineStartWidth);
-    if (ringStart < clipStart - 0.5) {
-      throw new Error(
-        `card: the focus ring starts ${clipStart - ringStart}px outside the Card's clip`,
-      );
-    }
-    card.first.blur();
-
-    // The last tab keeps its whole ring inside the Card's clip, both when the
-    // tabs end before the row and when they just fit a strip that does not
-    // scroll.
-    for (const name of ['card', 'card-fit']) {
-      const host = fixture(name);
-      const hostBox = host.root.querySelector<HTMLElement>('.astryx-card');
-      if (!hostBox) {
-        throw new Error(`${name} fixture did not render its Card`);
-      }
-      host.last.focus();
-      await nextFrame();
-      if (!host.last.matches(':focus-visible')) {
-        throw new Error(`${name}: the last tab did not take visible focus`);
-      }
-      const lastRing = getComputedStyle(host.last);
-      const ringEnd =
-        right(host.last) +
-        px(lastRing.outlineOffset) +
-        px(lastRing.outlineWidth);
-      const clipEnd =
-        hostBox.getBoundingClientRect().right -
-        px(getComputedStyle(hostBox).borderInlineEndWidth);
-      if (ringEnd > clipEnd + 0.5) {
-        throw new Error(
-          `${name}: the last tab's focus ring ends ${ringEnd - clipEnd}px past the Card's clip`,
-        );
-      }
-      host.last.blur();
-    }
-    const fit = fixture('card-fit');
-    if (Math.abs(right(fit.last) - right(fit.strip)) > 1) {
-      throw new Error(
-        `card-fit: the tabs do not reach the strip's end (${right(fit.strip) - right(fit.last)}px short)`,
-      );
-    }
-
-    // A lone tab is both first and last. In a host that clips with less
-    // padding at the start, its ring takes the start's smaller offset.
-    const lone = fixture('lone');
-    lone.first.focus();
-    await nextFrame();
-    if (!lone.first.matches(':focus-visible')) {
-      throw new Error('lone: the tab did not take visible focus');
-    }
-    const loneRing = getComputedStyle(lone.first);
-    const loneReach = px(loneRing.outlineOffset) + px(loneRing.outlineWidth);
-    if (left(lone.first) - loneReach < lone.rect.left - 0.5) {
-      throw new Error(
-        `lone: the focus ring starts ${lone.rect.left - (left(lone.first) - loneReach)}px outside the host's clip`,
-      );
-    }
-    if (right(lone.first) + loneReach > lone.rect.right + 0.5) {
-      throw new Error("lone: the focus ring ends outside the host's clip");
-    }
-    lone.first.blur();
+        px(cardStyle.borderInlineStartWidth) +
+        px(cardStyle.paddingInlineStart),
+    );
 
     // Scrolled to its end, the last label lands on the end line, with the
-    // default tab inset and with a wider one.
-    for (const name of ['overflow', 'theme-overflow']) {
+    // default tab inset, a wider one, and an end longhand.
+    for (const [name, padding] of [
+      ['overflow', OUTSET_FIXTURE_PADDING],
+      ['theme-overflow', OUTSET_FIXTURE_PADDING],
+      ['theme-longhands', OUTSET_THEME_PADDING],
+    ] as const) {
       const scrolled = fixture(name);
       scrolled.strip.scrollTo({
         left: scrolled.strip.scrollWidth,
@@ -1380,12 +1387,12 @@ export const EdgeOutsetGeometry: Story = {
       assertGeometry(
         `${name}: last label on the end line`,
         right(scrolled.lastLabel),
-        scrolled.rect.right - OUTSET_FIXTURE_PADDING,
+        scrolled.rect.right - padding,
       );
       assertGeometry(
-        `${name}: strip box end on the padding edge`,
+        `${name}: strip box ends a tab inset past the end line`,
         right(scrolled.strip),
-        scrolled.rect.right,
+        scrolled.rect.right - padding + Math.min(scrolled.lastPad, padding),
       );
       // At the end of a scrolled strip, the last tab's ring stays inside the
       // strip's clip.
@@ -1403,6 +1410,19 @@ export const EdgeOutsetGeometry: Story = {
       }
       scrolled.last.blur();
     }
+    const longhands = fixture('theme-longhands');
+    longhands.strip.scrollTo({left: 0, behavior: 'instant'});
+    await nextFrame();
+    if (Math.abs(longhands.firstPad - 20) > 0.5) {
+      throw new Error(
+        `theme-longhands fixture did not set the start inset: measured ${longhands.firstPad}px`,
+      );
+    }
+    assertGeometry(
+      'theme-longhands: first label on the content line',
+      left(longhands.firstLabel),
+      longhands.rect.left + OUTSET_THEME_PADDING,
+    );
   },
 };
 

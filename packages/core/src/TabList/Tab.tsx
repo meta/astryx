@@ -33,7 +33,7 @@ import type {BaseProps} from '../BaseProps';
 import {useTabListContext} from './TabListContext';
 import type {TabListSize} from './TabListContext';
 import {tabScope} from './tab.markers.stylex';
-import {tabEdgeStyles} from './tab.edge.stylex';
+import {tabEdgeStop} from '../Layout/edgeCompensation.internal.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {useLinkComponent} from '../Link/useLinkComponent';
@@ -120,7 +120,7 @@ const styles = stylex.create({
     justifyContent: 'center',
     gap: spacingVars['--spacing-1'],
     // The inline inset of each side, one value per side for the padding, the
-    // indicator inset and the edge correction (tab.edge.stylex.ts). A theme
+    // indicator inset and the edge correction (`tabEdgeStop`). A theme
     // sets them too, with `paddingInline` (one value or two),
     // `paddingInlineStart` or `paddingInlineEnd` on `tab`.
     '--_tab-inset-inline-start': spacingVars['--spacing-3'],
@@ -424,7 +424,7 @@ export function Tab({
       }),
       focusOutlineProps.focusVisible(
         styles.base,
-        tabEdgeStyles.stop,
+        tabEdgeStop.stop,
         sizeStyles[size],
         isSelected && styles.selected,
         isFill ? layoutStyles.fill : layoutStyles.hug,
