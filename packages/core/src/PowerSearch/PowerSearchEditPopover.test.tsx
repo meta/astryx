@@ -945,6 +945,46 @@ describe('custom operator editor save', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
+  it('saves once when an editor saves from an Enter it does not prevent', async () => {
+    function ChangeAndSaveEditor({
+      onChange,
+      onSave,
+      placeholder,
+      value,
+    }: {
+      onChange: (value: string | null) => void;
+      onSave?: (value: string | null) => void;
+      placeholder: string;
+      value: string | null;
+    }) {
+      return (
+        <input
+          aria-label="Code"
+          placeholder={placeholder}
+          value={value ?? ''}
+          onChange={event => onChange(event.target.value)}
+          onKeyDown={event => {
+            if (event.key === 'Enter') {
+              onSave?.(event.currentTarget.value.toUpperCase());
+            }
+          }}
+        />
+      );
+    }
+    const onSave = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness Editor={ChangeAndSaveEditor} onSave={onSave} />);
+    await user.type(screen.getByRole('textbox', {name: 'Code'}), 'ab12');
+    await user.keyboard('{Enter}');
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith({
+      field: 'code',
+      operator: 'is',
+      value: {type: 'custom', value: 'AB12'},
+    });
+  });
+
   it('saves on Enter, as before, for an editor that does not use onSave', async () => {
     const onSave = vi.fn();
     const user = userEvent.setup();

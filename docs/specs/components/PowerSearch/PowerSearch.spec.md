@@ -1023,16 +1023,18 @@ stands in for them).
 A person who types a value into a `custom` operator's editor and presses Enter
 expects the filter to save, as it does in every built-in value editor. An
 editor that takes Enter itself, a combobox that keeps its own draft above all,
-had no way to say so: it reported a value only through `onChange`, and the
-popover's own Enter handler sees a key the editor already handled. The editor
-now receives an optional `onSave(value)`, the same shape the per-type
+needs a way to say so: `onChange` only reports a value, and the popover's own
+Enter handler skips a key the editor already handled. The editor receives an
+optional `onSave(value)`, the same shape the per-type
 `components.Editor` override already uses to finish an edit (`onSave(filter)`),
-so a caller writes one kind of editor contract, not two. It is a prop, not a
-context, because the operator's `Editor` is a component the config names and
-its props are its whole contract (`architecture:public-component-api` INV2).
+so a caller writes one kind of editor contract, not two, and the shared name
+carries the same meaning in both (`architecture:public-component-api` INV2).
+It is a prop, not a context, because the operator's `Editor` is a component
+the config names, and its props are the whole of what it receives.
 It sets the value and saves in one step through the same path a built-in
 editor's commit takes, and a `null` value saves nothing, as the disabled Save
-does. In the sheet presentation it stages the value, because the sheet's
+does. The filter saves once: an Enter that the editor saved from does not save
+again through the popover's own Enter handler. In the sheet presentation it stages the value, because the sheet's
 confirm action applies a value and there is no Enter-to-save there (DEC-7). It
 is additive: an editor that never calls it works as before. Rejected: an
 exported context that provides the save action around the editor (a second

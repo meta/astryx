@@ -826,6 +826,11 @@ export function PowerSearchEditPopover({
     ],
   );
 
+  // Whether a value editor saved during the key event that the container
+  // sees now. A custom editor can save from an Enter it does not prevent;
+  // that Enter must not save a second time.
+  const savedDuringKeyRef = useRef(false);
+
   const handleValueChange = useCallback(
     (value: FilterValue, shouldSave?: boolean) => {
       setPartialFilter(prev => ({...prev, value}));
@@ -833,6 +838,7 @@ export function PowerSearchEditPopover({
       // an updater more than once (StrictMode does), which would save twice.
       const {field, operator} = partialFilter;
       if (shouldSave && field && operator && value) {
+        savedDuringKeyRef.current = true;
         onSave({field, operator, value});
       }
     },
@@ -870,6 +876,10 @@ export function PowerSearchEditPopover({
       if (e.key === 'Enter' && e.target instanceof HTMLButtonElement) {
         return;
       }
+      if (e.key === 'Enter' && savedDuringKeyRef.current) {
+        e.preventDefault();
+        return;
+      }
       if (e.key === 'Enter' && !isSaveDisabled && !e.defaultPrevented) {
         e.preventDefault();
         handleSave();
@@ -880,6 +890,12 @@ export function PowerSearchEditPopover({
     },
     [isSaveDisabled, handleSave, onCancel],
   );
+
+  // Runs before the value editor's own key handlers, so the flag covers only
+  // the key event in progress.
+  const handleKeyDownCapture = useCallback(() => {
+    savedDuringKeyRef.current = false;
+  }, []);
 
   const operatorValue: OperatorValue | undefined = currentOperator?.value;
   const isEmptyType = operatorValue?.type === 'empty';
@@ -896,6 +912,7 @@ export function PowerSearchEditPopover({
       <div
         {...dataAttributes}
         {...stylex.props(styles.container)}
+        onKeyDownCapture={handleKeyDownCapture}
         onKeyDown={handleKeyDown}>
         <div {...stylex.props(styles.content)}>
           <VStack gap={2}>
@@ -961,7 +978,8 @@ export function PowerSearchEditPopover({
     <div
       {...dataAttributes}
       {...stylex.props(styles.container)}
-      onKeyDown={handleKeyDown}>
+      onKeyDownCapture={handleKeyDownCapture}
+        onKeyDown={handleKeyDown}>
       <div {...stylex.props(styles.content)}>
         <HStack
           gap={2}
