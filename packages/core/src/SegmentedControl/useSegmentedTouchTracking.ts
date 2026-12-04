@@ -249,6 +249,7 @@ export function useSegmentedTouchTracking(
   trackRef: RefObject<HTMLElement | null>,
   motion: SegmentedSelectionMotion,
   isEnabled: boolean,
+  isDraggable: boolean = true,
 ): ClickWait {
   /** The horizontal pan began for this touch: it is a drag, not a tap. */
   const isDraggingRef = useRef(false);
@@ -441,7 +442,8 @@ export function useSegmentedTouchTracking(
         tracker.move(x, y);
       }
     },
-    {isEnabled},
+    // While the track scrolls, a swipe scrolls it, so nothing drags.
+    {isEnabled: isEnabled && isDraggable},
   );
   return clickWait;
 }

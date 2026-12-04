@@ -1645,6 +1645,7 @@ export function useSegmentedSelectionMotion(
   value: string,
   isPresenting: boolean,
   isTracking: boolean,
+  isDraggable: boolean = true,
 ): {
   readonly selection: SegmentedSelection;
   /** The radiogroup's callback ref: it gives the motion the node. */
@@ -1678,7 +1679,12 @@ export function useSegmentedSelectionMotion(
 
   // Every pointer's press is tracked. The lift commits the segment nearest
   // the pointer, through that segment's click.
-  const clickWait = useSegmentedTouchTracking(trackRef, motion, isTracking);
+  const clickWait = useSegmentedTouchTracking(
+    trackRef,
+    motion,
+    isTracking,
+    isDraggable,
+  );
 
   // The motion holds the radiogroup while enabled. The lens aims at boxes
   // measured when its motion began, so a resize hands the surface back.

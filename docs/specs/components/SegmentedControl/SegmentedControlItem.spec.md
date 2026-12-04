@@ -145,8 +145,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   state, disabled state, and a name (FR1, FR3).
 - **AR2 — Target size.** The smallest segment is 24 CSS px tall. A labelled
   segment that truncates under `component:SegmentedControl` FR5 stays at least
-  24 CSS px wide (WCAG 2.5.8); where the segments cannot fit at that width, the
-  minimum wins over the container.
+  24 CSS px wide (WCAG 2.5.8); where the segments cannot fit at that width,
+  they scroll inside the control (`component:SegmentedControl` FR15).
 - **AR3 — Non-color state.** FR5.
 
 ## Design relationships

@@ -146,6 +146,15 @@ const styles = stylex.create({
   minimumTarget: {
     minWidth: 24,
   },
+  // In a scrolling track, a labelled segment holds its minimum target.
+  scrollTarget: {
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: 24,
+    width: 24,
+    maxWidth: 24,
+    scrollSnapAlign: 'start',
+  },
   // An icon-only segment has no label to truncate, so it keeps its size.
   iconOnly: {
     flexShrink: 0,
@@ -284,6 +293,7 @@ export function SegmentedControlItem({
           sizeStyles[size],
           isFill && styles.fill,
           isLabelHidden ? styles.iconOnly : styles.minimumTarget,
+          ctx.isScrolling === true && !isLabelHidden && styles.scrollTarget,
           isSelected && styles.selected,
           // The shared hover and pressed overlay, on the segments a press can
           // change: the selected segment keeps its raised surface as it is.
