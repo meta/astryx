@@ -6,8 +6,10 @@
  *   one button that opens an inline area and one that opens a Drawer, both
  *   through useCollapsible with no caller aria-*
  * @output Real-Chromium proof of `component:Collapsible` FR11–FR12 and
- *   `component:Drawer` FR22: each button is announced as a collapsed, then
- *   expanded, button, and its aria-controls names the area it opens
+ *   `component:Drawer` FR22: each button is announced as a collapsed button,
+ *   its aria-controls names the area it opens, and it is expanded while that
+ *   area is open. The inline button is reachable expanded; the Drawer button
+ *   is inert while its modal Drawer is open, so its state is read from the DOM
  * @position Testing; the unit cases are in useCollapsible.test.tsx and
  *   Drawer.test.tsx
  *
