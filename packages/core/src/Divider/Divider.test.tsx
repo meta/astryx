@@ -11,7 +11,8 @@
 
 import {describe, it, expect, vi} from 'vitest';
 import {render, screen} from '@testing-library/react';
-import {Divider} from './Divider';
+import {Divider, type DividerVariant} from './Divider';
+import {declaredValue} from '../__tests__/stylexDeclarations';
 
 describe('Divider', () => {
   it('renders horizontal by default', () => {
@@ -63,6 +64,26 @@ describe('Divider', () => {
     render(<Divider variant="strong" data-testid="divider" />);
     const element = screen.getByTestId('divider');
     expect(element).toBeInTheDocument();
+  });
+
+  it('draws a theme-added variant the theme does not paint exactly as subtle, still reflecting it', () => {
+    render(
+      <>
+        <Divider data-testid="subtle" />
+        <Divider variant={'hairline' as DividerVariant} data-testid="custom" />
+      </>,
+    );
+    const subtleRule = screen.getByTestId('subtle').firstElementChild;
+    const rule = screen.getByTestId('custom').firstElementChild;
+    expect(rule).not.toBeNull();
+    expect(rule?.className).toBe(subtleRule?.className);
+    expect(
+      declaredValue(rule as HTMLElement, 'background-color'),
+    ).not.toBeNull();
+    expect(screen.getByTestId('custom')).toHaveAttribute(
+      'data-variant',
+      'hairline',
+    );
   });
 
   it('forwards ref correctly', () => {

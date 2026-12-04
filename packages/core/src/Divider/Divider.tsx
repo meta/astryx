@@ -131,6 +131,14 @@ const fullBleedStyles = stylex.create({
 });
 
 /**
+ * The rule's paint for a variant. A theme-added variant the active theme
+ * does not paint draws exactly as `subtle`, so the line never disappears.
+ */
+function ruleStyle(variant: DividerVariant) {
+  return variant === 'strong' ? lineStyles.strong : lineStyles.subtle;
+}
+
+/**
  * Divider component for visual separation of content.
  *
  * Provides horizontal and vertical dividers with optional labels.
@@ -189,7 +197,7 @@ export function Divider({
       <div
         {...stylex.props(
           isHorizontal ? lineStyles.horizontalLine : lineStyles.verticalLine,
-          lineStyles[variant],
+          ruleStyle(variant),
         )}
       />
       {hasLabel && (
@@ -206,7 +214,7 @@ export function Divider({
         <div
           {...stylex.props(
             isHorizontal ? lineStyles.horizontalLine : lineStyles.verticalLine,
-            lineStyles[variant],
+            ruleStyle(variant),
           )}
         />
       )}
