@@ -382,9 +382,9 @@ function resolveCloseDelay(dialog: HTMLDialogElement): number {
  * Focus is left alone when there was no real opener (activeElement was <body>)
  * or the opener has since left the DOM: focusing <body> would blur whatever a
  * router moved focus to, and a detached node cannot take focus. Inside
- * AppShell, a drawer that hidden regions left empty always sends focus to
- * main, also when its opener never had focus (Safari does not focus a
- * pressed button).
+ * AppShell, focus goes to main when hidden regions leave the drawer empty and
+ * no connected opener is left. Safari does not focus a pressed button, so the
+ * opener can be the page body.
  */
 function closeAndRestoreFocus(
   dialog: HTMLDialogElement,
@@ -396,10 +396,13 @@ function closeAndRestoreFocus(
   openerRef.current = null;
   const hasRealOpener = opener != null && opener !== document.body;
   // Inside AppShell, a drawer that has nothing left to show also removes its
-  // menu button, so focus goes to main. An opener that is still connected but
-  // hidden, such as the menu button of a navigation region the app hid,
-  // cannot take focus either.
-  const isEmptiedByHiding = shellFocus?.isDrawerEmpty() === true;
+  // menu button, so with no connected opener focus goes to main. A visible
+  // opener, such as an app's own button for its own drawer, gets focus back.
+  // An opener that is still connected but hidden, such as the menu button of
+  // a navigation region the app hid, cannot take focus either.
+  const isEmptiedByHiding =
+    (!hasRealOpener || !opener.isConnected) &&
+    shellFocus?.isDrawerEmpty() === true;
   const isHidden =
     hasRealOpener &&
     opener.isConnected &&

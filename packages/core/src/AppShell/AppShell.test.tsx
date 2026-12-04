@@ -2529,6 +2529,47 @@ describe('AppShell hiddenRegions', () => {
     }
   });
 
+  function OwnDrawerShell() {
+    const [isOpen, setIsOpen] = useState(false);
+    return (
+      <AppShell
+        hiddenRegions={['sideNav']}
+        sideNav={<TestSideNav />}
+        mobileNav={
+          <MobileNav isOpen={isOpen} onOpenChange={setIsOpen}>
+            <button type="button" onClick={() => setIsOpen(false)}>
+              Close own drawer
+            </button>
+          </MobileNav>
+        }>
+        <button type="button" onClick={() => setIsOpen(true)}>
+          Open own drawer
+        </button>
+      </AppShell>
+    );
+  }
+
+  it("on a phone, gives focus back to the visible button that opened an app's own drawer while the side nav is hidden", async () => {
+    stubPhone();
+    vi.useFakeTimers({shouldAdvanceTime: true});
+    try {
+      const user = userEvent.setup({advanceTimers: vi.advanceTimersByTime});
+      render(<OwnDrawerShell />);
+      const opener = screen.getByRole('button', {name: 'Open own drawer'});
+      act(() => opener.focus());
+      await user.click(opener);
+      await user.click(
+        screen.getByRole('button', {name: 'Close own drawer', hidden: true}),
+      );
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(opener).toHaveFocus();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('on a phone, keeps a banner landmark on the side nav bar when only the top nav hides', () => {
     stubPhone();
     render(
