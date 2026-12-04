@@ -165,6 +165,22 @@ describe('a timer that fires late', () => {
     arena.ended([{id: 1, x: 0, y: 0, time: 820}]);
   });
 
+  it('runs a finger’s deadline whose timer fires on time at once, with no wait', () => {
+    const {clock, arena, log} = pressArena();
+    clock.runTask(500);
+    expect(log).toContain('press:began@500');
+    arena.ended([{id: 1, x: 0, y: 0, time: 520}]);
+  });
+
+  it('runs a finger’s deadline whose timer is at most 17 ms late after the next task, with no wait', () => {
+    const {clock, arena, log} = pressArena();
+    clock.runTask(517);
+    expect(log.some(entry => entry.startsWith('press:began'))).toBe(false);
+    clock.runTask(517);
+    expect(log).toContain('press:began@500');
+    arena.ended([{id: 1, x: 0, y: 0, time: 540}]);
+  });
+
   it('waits for a pen’s late deadline as for a finger’s', () => {
     const {clock, arena, log} = pressArena('pen');
     clock.runTask(800);
