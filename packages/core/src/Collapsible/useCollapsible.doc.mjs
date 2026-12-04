@@ -59,7 +59,7 @@ export const docs = {
       name: 'triggerProps',
       type: "{onClick?: () => void; 'aria-expanded'?: boolean; 'aria-controls': string}",
       description:
-        'Spread on a separate button that opens the region. The button then says whether the region is open and points at it, with no aria-* of your own. While the hook is not collapsible, the region always shows, so they carry only aria-controls.',
+        'Spread on a separate button that opens the region. The button then says whether the region is open and points at it, with no aria-* of your own. While the hook is not collapsible, they carry only aria-controls, with no open state and no click.',
     },
     {
       name: 'regionProps',

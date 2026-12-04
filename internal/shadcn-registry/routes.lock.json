@@ -3869,6 +3869,11 @@
       "aliases": []
     },
     {
+      "name": "example-use-collapsible-side-panel-trigger",
+      "path": "examples/use-collapsible/side-panel-trigger",
+      "aliases": []
+    },
+    {
       "name": "example-use-collator-locale-aware-name-sort",
       "path": "examples/use-collator/locale-aware-name-sort",
       "aliases": []

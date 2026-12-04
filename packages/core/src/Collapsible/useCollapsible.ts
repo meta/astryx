@@ -55,8 +55,8 @@ export interface UseCollapsibleOptions {
 
 /**
  * Props for a separate button that opens and closes the region. While the
- * hook isn't collapsible, the region always shows, so they carry only the
- * pointer.
+ * hook isn't collapsible, they carry only the pointer: the button gives no
+ * open state and no click.
  */
 export interface CollapsibleTriggerProps {
   /** Toggles the region. Absent while the hook isn't collapsible. */
@@ -165,10 +165,6 @@ export function useCollapsible(
   // fire the callback; only in controlled mode do we defer entirely to the
   // parent via the callback.
   const setIsOpen = (next: boolean) => {
-    // A hook that isn't collapsible keeps its region shown.
-    if (!isEnabled) {
-      return;
-    }
     if (isControlledByGroup && value != null) {
       if (next !== isOpen) {
         group.toggle(value);
