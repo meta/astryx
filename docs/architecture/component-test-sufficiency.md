@@ -389,9 +389,9 @@ document (INV12). A page embedded in a viewer's chrome or an inner scroller
 changes iOS bounce, momentum and URL-bar behavior, so it cannot show what a
 real app does.
 
-### DEC-2 — Change evidence stays in the pull request
+### DEC-3 — Change evidence stays in the pull request
 
-**Reference:** `architecture:component-test-sufficiency/DEC-2`
+**Reference:** `architecture:component-test-sufficiency/DEC-3`
 **Decider:** `cixzhang`, `2026-11-30`
 
 The owner said that many tests are added because an agent checks its own work,
