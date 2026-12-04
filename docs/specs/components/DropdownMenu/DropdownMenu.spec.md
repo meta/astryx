@@ -633,7 +633,8 @@ padding. Menus are outside the container corner geometry
 (`architecture:container-padding` INV15), so the menu's radius entry writes no
 corner variables. A menu `borderRadius` of more than one value, even equal
 ones, is not one length, so the rows draw square; a corner longhand such as
-`borderStartStartRadius` leaves the rows at the default radius. A drilled-in sub-menu view with its own
+`borderStartStartRadius` on its own, with no `borderRadius`, leaves the rows at
+the default radius. A drilled-in sub-menu view with its own
 header or footer keeps the default corners.
 
 ## Open questions
