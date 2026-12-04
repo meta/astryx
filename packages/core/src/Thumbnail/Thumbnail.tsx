@@ -8,8 +8,8 @@
  * @output Exports Thumbnail component, ThumbnailProps
  * @position Core implementation; consumed by index.ts
  *
- * Square preview card for image attachments. Shows a skeleton shimmer while
- * the image loads, the image on success, or a placeholder on failure.
+ * Square preview card for image attachments. Shows a pulsing skeleton while
+ * loading with no src, the image on success, or a placeholder on failure.
  * The overlaid remove button sits on a fixed --color-overlay scrim with an
  * --color-on-dark icon so it always has sufficient contrast against the image.
  *
@@ -98,8 +98,9 @@ export interface ThumbnailProps extends BaseProps<HTMLDivElement> {
    */
   /**
    * Whether the thumbnail is in a loading state.
-   * Shows a skeleton shimmer regardless of `src`. Use while uploading
-   * or processing before an image URL is available.
+   * Without a `src`, shows a pulsing skeleton; with a `src`, shows the
+   * image, or the placeholder if it failed to load, under an upload overlay.
+   * Use while uploading or processing.
    * @default false
    */
   isLoading?: boolean;
@@ -349,8 +350,8 @@ function ImagePlaceholder() {
 /**
  * A square thumbnail preview for image attachments.
  *
- * Shows a skeleton shimmer while the image loads, the image on success, or
- * a placeholder icon on failure / when no src is provided. An overlaid
+ * Shows a pulsing skeleton while loading with no src, the image on success,
+ * or a placeholder icon on failure / when no src is provided. An overlaid
  * remove button appears when `onRemove` is set — revealed on hover or
  * keyboard focus by default (`showRemoveOn`), or always shown.
  *
@@ -413,7 +414,7 @@ export function Thumbnail({
   });
   const accessibleName =
     label && alt
-      ? `${label} — ${alt}`
+      ? t('@astryx.thumbnail.nameWithAlt', {label, alt})
       : (label ?? alt ?? t('@astryx.thumbnail.fallbackName'));
 
   // Without `alt`, the image is explicitly decorative rather than silently
@@ -522,7 +523,8 @@ export function Thumbnail({
             onKeyDown={isInteractive ? undefined : suppressActivationKeys}
             aria-label={t('@astryx.thumbnail.open', {accessibleName})}
             aria-disabled={isInteractive ? undefined : 'true'}
-            {...stylex.props(styles.interactiveButton)}>
+            // The container draws Open's ring.
+            {...focusOutlineProps.suppressed(styles.interactiveButton)}>
             {imageContent}
           </button>
         ) : (

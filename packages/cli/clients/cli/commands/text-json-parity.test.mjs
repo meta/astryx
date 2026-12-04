@@ -33,21 +33,6 @@ import * as crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {runCli} from '../../../test-utils/run-cli.mjs';
 import {writeIconPackage} from '../../../test-utils/icon-set-fixture.mjs';
-import {
-  makeLinkedFixture,
-  removeLinkedFixture,
-} from '../../../test-utils/linked-fixture.mjs';
-import {
-  FIXTURE_PACKAGES,
-  writeFixtureBaseTheme,
-} from '../../../test-utils/base-theme-fixture.mjs';
-import {
-  themeEditNew,
-  themeEditPreviewAdd,
-  themeEditPreviewRemove,
-  themeEditSet,
-  themeEditUndo,
-} from '../../../api/theme-edit/theme-edit.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../../../../..');
@@ -323,35 +308,17 @@ function jsonContainsKey(obj, target) {
  * @property {(dir: string) => void} [setup] - Prepare a tmpDir before the run.
  * @property {string[]} [jsonFieldAllowlist] - JSON keys forgiven from text.
  * @property {boolean} [skipFieldChecks] - Skip both record-key and field checks.
+ * @property {string} [dir] - The tmpDir folder `setup` writes, when cases
+ *   of one command each need their own (default: the name).
+ * @property {string[]} [textBlockAllowlist] - Text blocks forgiven from the
+ *   JSON, each `<block> — why` (a code line the text shows: the JSON carries
+ *   its parts).
+ * @property {string[]} [expectData] - Data fields the JSON must carry: the
+ *   command succeeds, so the field checks run on its receipt.
  * @property {boolean} [errorExpected] - The command is expected to error.
  * @property {() => Promise<string>} [prepare] - Make the working directory (instead of `cwd`).
  * @property {(cwd: string) => Promise<void>} [beforeEachRun] - Run before the text run and before the JSON run.
  */
-
-/** @type {Promise<string> | null} */
-let themeProjectMade = null;
-/**
- * One app with Core and a theme `brand` made by the editor, shared by the
- * editor and preview cases, and a routes folder for the preview.
- * @returns {Promise<string>}
- */
-function themeProject() {
-  themeProjectMade ??= (async () => {
-    const dir = makeLinkedFixture('astryx-parity-theme-', FIXTURE_PACKAGES);
-    // CI builds only Core, so the base theme is a fixture, not a built package.
-    writeFixtureBaseTheme(dir, 'neutral');
-    fs.mkdirSync(path.join(dir, 'src', 'app'), {recursive: true});
-    // A routes folder has a root layout, which loads Core's stylesheet.
-    if (!fs.existsSync(path.join(dir, 'src/app/layout.tsx')))
-      fs.writeFileSync(
-        path.join(dir, 'src/app/layout.tsx'),
-        "import '@astryxdesign/core/astryx.css';\nexport default function RootLayout({children}) { return children; }\n",
-      );
-    await themeEditNew('brand', {cwd: dir, like: 'neutral'});
-    return dir;
-  })();
-  return themeProjectMade;
-}
 
 /** @type {ParityCase[]} */
 const CASES = [
@@ -474,13 +441,6 @@ const CASES = [
     args: ['integration', 'pack', '--check'],
     skipFieldChecks: true,
   },
-  // A bare experimental theme group answers --json with its help: the
-  // text is the group's --help.
-  ...[
-    'experimental theme',
-    'experimental theme editor',
-    'experimental theme preview',
-  ].map(name => ({name, args: name.split(' '), skipFieldChecks: true})),
   {
     name: 'experimental icon',
     args: ['experimental', 'icon', 'remove'],
@@ -502,11 +462,12 @@ const CASES = [
     ],
   },
   {
-    name: 'experimental render',
-    args: ['experimental', 'render', 'page.jsx'],
+    name: 'experimental export',
+    args: ['experimental', 'export', 'page.jsx'],
     cwd: '__TMP__',
-    // A page with no imports, in a folder that can resolve React and Core, so
-    // the page gets Core's stylesheets in every runner.
+    // A page that imports only Core's stylesheet (export refuses a page with
+    // no Astryx), in a folder that can resolve React and Core, so the page
+    // gets Core's stylesheets in every runner.
     setup: dir => {
       fs.mkdirSync(path.join(dir, 'node_modules', '@astryxdesign'), {
         recursive: true,
@@ -523,17 +484,69 @@ const CASES = [
       );
       fs.writeFileSync(
         path.join(dir, 'page.jsx'),
-        'export default function Page() { return <h1>Hello</h1>; }\n',
+        "import '@astryxdesign/core/astryx.css';\nexport default function Page() { return <h1>Hello</h1>; }\n",
       );
     },
     jsonFieldAllowlist: ['warnings — listed under Warnings when present'],
+    textBlockAllowlist: [
+      "The file's markup and stylesheets load nothing from outside the file. — the text form of an empty checks.outside",
+    ],
+  },
+  {
+    // A page that names an https image: the text names the images not
+    // fetched under the JSON's own key. `.invalid` never resolves. It shares
+    // the folder of the case above, which links React and Core.
+    name: 'experimental export',
+    args: ['experimental', 'export', 'remote.jsx'],
+    cwd: '__TMP__',
+    setup: dir => {
+      fs.writeFileSync(
+        path.join(dir, 'remote.jsx'),
+        'export default function Page() { return <img src="https://images.example.invalid/a.png" alt="" />; }\nimport "@astryxdesign/core/astryx.css";\n',
+      );
+    },
+    jsonFieldAllowlist: [
+      'warnings — listed under Warnings when present',
+      "code — each warning's kind; the text prints its message",
+    ],
+  },
+  {
+    // A page that gives a Core component a prop it does not take: the text
+    // prints the unknown-prop warning the JSON carries. It shares the folder
+    // of the cases above; TypeScript and React's types let the export read
+    // Core's.
+    name: 'experimental export',
+    args: ['experimental', 'export', 'wrong-prop.tsx'],
+    cwd: '__TMP__',
+    setup: dir => {
+      fs.mkdirSync(path.join(dir, 'node_modules', '@types'), {recursive: true});
+      fs.symlinkSync(
+        path.join(REPO_ROOT, 'node_modules', '@types', 'react'),
+        path.join(dir, 'node_modules', '@types', 'react'),
+      );
+      fs.symlinkSync(
+        path.join(REPO_ROOT, 'node_modules', 'typescript'),
+        path.join(dir, 'node_modules', 'typescript'),
+      );
+      fs.writeFileSync(
+        path.join(dir, 'wrong-prop.tsx'),
+        'import {AlertDialog} from \'@astryxdesign/core/AlertDialog\';\nexport default function Page() { return <AlertDialog isOpen onOpenChange={() => {}} title="Delete?" description="Gone for good." actionLabel="Delete" onAction={() => {}} onConfirm={() => {}} />; }\n',
+      );
+    },
+    jsonFieldAllowlist: [
+      'warnings — listed under Warnings when present',
+      "code — each warning's kind; the text prints its message",
+    ],
+    textBlockAllowlist: [
+      "The file's markup and stylesheets load nothing from outside the file. — the text form of an empty checks.outside",
+    ],
   },
   {
     // The --reverse projection (same command, same folder as the case above).
-    name: 'experimental render',
+    name: 'experimental export',
     args: [
       'experimental',
-      'render',
+      'export',
       '--reverse',
       'carried.html',
       '--out',
@@ -544,7 +557,40 @@ const CASES = [
     // A rendered file that carries its page.
     setup: dir => {
       const source = Buffer.from(
-        'export default function Page() { return <h1>Hello</h1>; }\n',
+        'export default function Page() { return <h1>Hello</h1>; }\nimport "@astryxdesign/core/astryx.css";\n',
+      );
+      const json = JSON.stringify({
+        version: 1,
+        entry: 'page.jsx',
+        files: [
+          {
+            path: 'page.jsx',
+            sha256: crypto.createHash('sha256').update(source).digest('hex'),
+            base64: source.toString('base64'),
+          },
+        ],
+      });
+      fs.writeFileSync(
+        path.join(dir, 'carried.html'),
+        `<!doctype html><html><body><h1 class="astryx-heading">Hello</h1><script type="application/x-astryx-source">${json}</script></body></html>`,
+      );
+    },
+  },
+  {
+    // The way back as its own command: the --reverse projection above.
+    name: 'experimental import',
+    args: [
+      'experimental',
+      'import',
+      'carried.html',
+      '--out',
+      'back.tsx',
+      '--overwrite',
+    ],
+    cwd: '__TMP__',
+    setup: dir => {
+      const source = Buffer.from(
+        'export default function Page() { return <h1>Hello</h1>; }\nimport "@astryxdesign/core/astryx.css";\n',
       );
       const json = JSON.stringify({
         version: 1,
@@ -578,6 +624,7 @@ const CASES = [
       'score — only shown with --verbose',
       'reason — only shown with --verbose',
       'kind — internal domain subtype, not shown in default text',
+      'isReady — an unready template\'s kind reads "(not ready)"',
     ],
   },
   {
@@ -592,7 +639,7 @@ const CASES = [
     skipFieldChecks: true,
     jsonFieldAllowlist: [
       'id — not shown in text records (#6265)',
-      'isReady — folded into name as "(WIP)" suffix (#6265)',
+      'isReady — folded into name as "(not ready)" suffix (#6265)',
     ],
   },
   {
@@ -600,6 +647,81 @@ const CASES = [
     args: ['theme', 'add', '--list'],
     // Themes are rendered as list items, not records.
     skipFieldChecks: true,
+  },
+  {
+    // The receipt of a first add in an app whose installed package names
+    // the provider that wires its themes (AST-017 FR13): its note in text
+    // and JSON.
+    name: 'theme add',
+    args: ['theme', 'add', 'brand', '--package', '@acme/ui'],
+    cwd: '__TMP__',
+    dir: 'theme add provider',
+    setup: providerApp,
+    expectData: ['appProvider'],
+    textBlockAllowlist: [
+      '</Theme> — the closing tag of the wiring the text shows',
+    ],
+    // Each run is a first add.
+    beforeEachRun: cwd => {
+      fs.rmSync(cwd, {recursive: true, force: true});
+      providerApp(cwd);
+    },
+  },
+  {
+    // The same, when the provider takes the theme through a prop: the one
+    // change that passes it, in text and JSON.
+    name: 'theme add',
+    args: ['theme', 'add', 'brand', '--package', '@acme/ui'],
+    cwd: '__TMP__',
+    dir: 'theme add provider theme prop',
+    setup: dir => providerApp(dir, 'theme'),
+    expectData: ['appProvider'],
+    textBlockAllowlist: [
+      '</AcmeThemeProvider> — the closing tag of the wiring the text shows; its opening tag is appProvider.line',
+    ],
+    beforeEachRun: cwd => {
+      fs.rmSync(cwd, {recursive: true, force: true});
+      providerApp(cwd, 'theme');
+    },
+  },
+  {
+    // And for a theme with one color mode, when the provider takes the mode.
+    name: 'theme add',
+    args: ['theme', 'add', 'brand', '--package', '@acme/ui'],
+    cwd: '__TMP__',
+    setup: dir =>
+      providerApp(dir, 'theme', {modeProp: 'themeMode', oneMode: true}),
+    dir: 'theme add provider mode prop',
+    expectData: ['appProvider'],
+    textBlockAllowlist: [
+      '</AcmeThemeProvider> — the closing tag of the wiring the text shows; its opening tag is appProvider.line',
+    ],
+    beforeEachRun: cwd => {
+      fs.rmSync(cwd, {recursive: true, force: true});
+      providerApp(cwd, 'theme', {modeProp: 'themeMode', oneMode: true});
+    },
+  },
+  {
+    // The removal of the last theme in an app whose one provider takes the
+    // theme (and names a mode prop the module never used): its receipt.
+    name: 'theme remove',
+    args: ['theme', 'remove', 'brand'],
+    cwd: '__TMP__',
+    dir: 'theme remove provider',
+    jsonFieldAllowlist: [
+      "default — '' once the last theme is removed: the text says the module was deleted",
+    ],
+    setup: dir => providerApp(dir, 'theme', {modeProp: 'themeMode'}),
+    expectData: ['appProvider'],
+    textBlockAllowlist: [
+      '</AcmeThemeProvider> — the closing tag of the wiring the text shows; its opening tag is appProvider.line',
+    ],
+    // Each run removes the theme a fresh add put there.
+    beforeEachRun: async cwd => {
+      fs.rmSync(cwd, {recursive: true, force: true});
+      providerApp(cwd, 'theme', {modeProp: 'themeMode'});
+      await runCli(['theme', 'add', 'brand', '--package', '@acme/ui'], {cwd});
+    },
   },
   {
     name: 'theme remove',
@@ -686,231 +808,6 @@ const CASES = [
       'alternative — the path in the suggested template command; null when --overwrite works',
     ],
   },
-  // The experimental copies of the theme commands: the same cases.
-  {
-    name: 'experimental theme add',
-    args: ['experimental', 'theme', 'add', '--list'],
-    skipFieldChecks: true,
-  },
-  {
-    name: 'experimental theme remove',
-    args: ['experimental', 'theme', 'remove', 'does-not-exist'],
-    errorExpected: true,
-    skipFieldChecks: true,
-  },
-  {
-    name: 'experimental theme use',
-    args: ['experimental', 'theme', 'use', 'does-not-exist'],
-    errorExpected: true,
-    skipFieldChecks: true,
-  },
-  {
-    name: 'experimental theme eject',
-    args: ['experimental', 'theme', 'eject', 'does-not-exist'],
-    errorExpected: true,
-    skipFieldChecks: true,
-  },
-  {
-    name: 'experimental theme compile',
-    args: ['experimental', 'theme', 'compile', 'nonexistent.ts'],
-    errorExpected: true,
-    skipFieldChecks: true,
-  },
-  {
-    name: 'experimental theme list',
-    args: ['experimental', 'theme', 'list'],
-    skipFieldChecks: true,
-  },
-  {
-    name: 'experimental theme targets',
-    args: ['experimental', 'theme', 'targets'],
-    jsonFieldAllowlist: [
-      'filter — null when no filter given; not shown',
-      'componentCount — shown in section heading subtitle',
-    ],
-  },
-  {
-    name: 'experimental theme template',
-    args: ['experimental', 'theme', 'template'],
-    cwd: '__TMP__',
-    jsonFieldAllowlist: [
-      'written — stated in status token ([ok] / [skip])',
-      'path — stated in the "[ok] Wrote ..." line',
-      'reason — absent; only in skip envelopes',
-      'overwritable — stated by the hint after [skip]: --overwrite, or a new path',
-      'alternative — the path in the suggested template command; null when --overwrite works',
-    ],
-  },
-  // The theme editor: refusals before any build, and a list.
-  {
-    name: 'experimental theme editor new',
-    args: ['experimental', 'theme', 'editor', 'new', 'Not-Kebab'],
-    errorExpected: true,
-    skipFieldChecks: true,
-  },
-  {
-    name: 'experimental theme editor new',
-    args: [
-      'experimental',
-      'theme',
-      'editor',
-      'new',
-      'fresh',
-      '--like',
-      'neutral',
-    ],
-    prepare: themeProject,
-    // The theme and its app copy go, so each run is the same first write.
-    beforeEachRun: async cwd => {
-      for (const dir of [
-        path.join(cwd, 'themes', 'fresh'),
-        path.join(cwd, 'src', 'themes', 'fresh'),
-      ])
-        fs.rmSync(dir, {recursive: true, force: true});
-    },
-  },
-  {
-    name: 'experimental theme editor new',
-    args: [
-      'experimental',
-      'theme',
-      'editor',
-      'new',
-      'flagged',
-      '--like',
-      'neutral',
-      '--accent',
-      '#7c3aed',
-      '--corners',
-      'round',
-    ],
-    prepare: themeProject,
-    // The theme and its app copy go, so each run is the same first write.
-    beforeEachRun: async cwd => {
-      for (const dir of [
-        path.join(cwd, 'themes', 'flagged'),
-        path.join(cwd, 'src', 'themes', 'flagged'),
-      ])
-        fs.rmSync(dir, {recursive: true, force: true});
-    },
-  },
-  {
-    name: 'experimental theme editor set',
-    args: [
-      'experimental',
-      'theme',
-      'editor',
-      'set',
-      'brand',
-      'corners',
-      'pill',
-    ],
-    prepare: themeProject,
-    // Both runs start from the same theme, so both make the same change.
-    beforeEachRun: async cwd => {
-      await themeEditUndo('brand', {cwd, thing: 'corners'}).catch(() => null);
-    },
-  },
-  {
-    name: 'experimental theme editor show',
-    args: ['experimental', 'theme', 'editor', 'show', 'brand'],
-    prepare: themeProject,
-  },
-  {
-    name: 'experimental theme editor undo',
-    args: ['experimental', 'theme', 'editor', 'undo', 'brand'],
-    prepare: themeProject,
-    beforeEachRun: async cwd => {
-      await themeEditSet('brand', 'spacing', 'roomy', {cwd});
-    },
-  },
-  {
-    name: 'experimental theme editor undo',
-    args: ['experimental', 'theme', 'editor', 'undo', 'brand', 'accent'],
-    prepare: themeProject,
-    beforeEachRun: async cwd => {
-      await themeEditSet('brand', 'accent', '#7c3aed', {cwd});
-    },
-  },
-  {
-    name: 'experimental theme editor how',
-    args: ['experimental', 'theme', 'editor', 'how', 'banner'],
-    prepare: themeProject,
-  },
-  {
-    name: 'experimental theme editor how',
-    args: [
-      'experimental',
-      'theme',
-      'editor',
-      'how',
-      'white text in the banner',
-    ],
-    prepare: themeProject,
-  },
-  {
-    name: 'experimental theme editor how',
-    args: ['experimental', 'theme', 'editor', 'how', '--color-accent'],
-    prepare: themeProject,
-  },
-  {
-    name: 'experimental theme editor how',
-    args: ['experimental', 'theme', 'editor', 'how', 'corners'],
-    prepare: themeProject,
-  },
-  {
-    name: 'experimental theme editor how',
-    args: ['experimental', 'theme', 'editor', 'how', '--list', 'dials'],
-    prepare: themeProject,
-  },
-  {
-    name: 'experimental theme editor how',
-    args: ['experimental', 'theme', 'editor', 'how', '--list', 'parts'],
-    prepare: themeProject,
-  },
-  {
-    name: 'experimental theme preview add',
-    args: ['experimental', 'theme', 'preview', 'add'],
-    cwd: '__TMP__',
-    errorExpected: true,
-    skipFieldChecks: true,
-  },
-  {
-    name: 'experimental theme preview app',
-    args: [
-      'experimental',
-      'theme',
-      'preview',
-      'app',
-      'theme-app',
-      '--theme',
-      'nope',
-    ],
-    cwd: '__TMP__',
-    errorExpected: true,
-    skipFieldChecks: true,
-  },
-  {
-    name: 'experimental theme preview add',
-    args: ['experimental', 'theme', 'preview', 'add'],
-    prepare: themeProject,
-    beforeEachRun: async cwd => {
-      await themeEditPreviewRemove(undefined, {cwd}).catch(() => null);
-    },
-  },
-  {
-    name: 'experimental theme preview list',
-    args: ['experimental', 'theme', 'preview', 'list'],
-    prepare: themeProject,
-  },
-  {
-    name: 'experimental theme preview remove',
-    args: ['experimental', 'theme', 'preview', 'remove'],
-    prepare: themeProject,
-    beforeEachRun: async cwd => {
-      await themeEditPreviewAdd(undefined, {cwd});
-    },
-  },
   {
     name: 'upgrade',
     args: ['upgrade', '--list'],
@@ -920,6 +817,70 @@ const CASES = [
     ],
   },
 ];
+
+/**
+ * An app whose installed package, `@acme/ui`, names the provider that wires
+ * its one theme, `brand`, and, with `themeProp`, the prop it takes a theme
+ * object through.
+ * @param {string} dir
+ * @param {string} [themeProp]
+ * @param {{modeProp?: string, oneMode?: boolean}} [more] the provider's mode
+ *   prop, and a theme with one color mode
+ */
+function providerApp(dir, themeProp, more = {}) {
+  /** @param {string} rel @param {string} content */
+  const put = (rel, content) => {
+    const file = path.join(dir, rel);
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.writeFileSync(file, content);
+  };
+  put('tsconfig.json', '{}\n');
+  put(
+    'package.json',
+    JSON.stringify({
+      name: 'provider-app',
+      private: true,
+      dependencies: {'@acme/ui': '1.0.0'},
+    }),
+  );
+  put(
+    'node_modules/@acme/ui/package.json',
+    JSON.stringify({
+      name: '@acme/ui',
+      version: '1.0.0',
+      type: 'module',
+      exports: {
+        './theme': './dist/theme.js',
+        './themes/brand': './dist/brand.js',
+        './themes/brand.css': './dist/brand.css',
+      },
+    }),
+  );
+  put(
+    'node_modules/@acme/ui/astryx.integration.mjs',
+    `export default {themes: './themes', themeProvider: ${JSON.stringify({export: 'AcmeThemeProvider', from: '@acme/ui/theme', ...(themeProp ? {themeProp} : {}), ...(more.modeProp ? {modeProp: more.modeProp} : {})})}};\n`,
+  );
+  put(
+    'node_modules/@acme/ui/dist/theme.js',
+    'export function AcmeThemeProvider({children}) { return children; }\n',
+  );
+  put(
+    'node_modules/@acme/ui/themes/brand/brandTheme.doc.mjs',
+    "/** @type {import('@astryxdesign/cli/authoring').ThemeDoc} */\nexport default {type: 'theme', name: 'brand', displayName: 'brand', description: 'brand theme.', maintained: true};\n",
+  );
+  put(
+    'node_modules/@acme/ui/themes/brand/brandTheme.ts',
+    "export const brandTheme = {name: 'brand', tokens: {}};\n",
+  );
+  put(
+    'node_modules/@acme/ui/dist/brand.js',
+    `export const brandTheme = {name: 'brand', tokens: {}};\n${more.oneMode ? 'export const colorModes = ["dark"];\n' : ''}`,
+  );
+  put(
+    'node_modules/@acme/ui/dist/brand.css',
+    '[data-astryx-theme="brand"] { --color-text: black; }\n',
+  );
+}
 
 // ─── Suite ──────────────────────────────────────────────────────────────────
 
@@ -938,7 +899,6 @@ describe('text-json-parity', () => {
 
   afterAll(async () => {
     fs.rmSync(tmpDir, {recursive: true, force: true});
-    if (themeProjectMade) removeLinkedFixture(await themeProjectMade);
   });
 
   // ── Gate: every JSON-capable command has a parity case ──────────────
@@ -963,42 +923,40 @@ describe('text-json-parity', () => {
       /** @type {{text: string, json: any, textStatus: number, jsonStatus: number}} */
       let run;
 
-      beforeAll(
-        async () => {
-          let cwd = tc.cwd === '__TMP__' ? tmpDir : tc.cwd || REPO_ROOT;
-          if (tc.cwd === '__TMP__') {
-            const sub = path.join(tmpDir, tc.name.replace(/\s+/g, '-'));
-            fs.mkdirSync(sub, {recursive: true});
-            if (tc.setup) tc.setup(sub);
-            cwd = sub;
-          }
-          if (tc.prepare) cwd = await tc.prepare();
+      beforeAll(async () => {
+        let cwd = tc.cwd === '__TMP__' ? tmpDir : tc.cwd || REPO_ROOT;
+        if (tc.cwd === '__TMP__') {
+          const sub = path.join(
+            tmpDir,
+            (tc.dir ?? tc.name).replace(/\s+/g, '-'),
+          );
+          fs.mkdirSync(sub, {recursive: true});
+          if (tc.setup) tc.setup(sub);
+          cwd = sub;
+        }
+        if (tc.prepare) cwd = await tc.prepare();
 
-          // Run sequentially: runCli uses process.chdir, which is global
-          // state and races under Promise.all.
-          await tc.beforeEachRun?.(cwd);
-          const textResult = await runCli(tc.args, {cwd});
-          await tc.beforeEachRun?.(cwd);
-          const jsonResult = await runCli([...tc.args, '--json'], {cwd});
+        // Run sequentially: runCli uses process.chdir, which is global
+        // state and races under Promise.all.
+        await tc.beforeEachRun?.(cwd);
+        const textResult = await runCli(tc.args, {cwd});
+        await tc.beforeEachRun?.(cwd);
+        const jsonResult = await runCli([...tc.args, '--json'], {cwd});
 
-          let jsonData;
-          try {
-            jsonData = JSON.parse(jsonResult.stdout);
-          } catch {
-            jsonData = null;
-          }
+        let jsonData;
+        try {
+          jsonData = JSON.parse(jsonResult.stdout);
+        } catch {
+          jsonData = null;
+        }
 
-          run = {
-            text: textResult.stdout,
-            json: jsonData,
-            textStatus: textResult.status,
-            jsonStatus: jsonResult.status,
-          };
-          // The editor commands build and render a theme twice here, which can
-          // pass the default hook budget on a loaded CI runner.
-        },
-        tc.name.startsWith('experimental theme editor') ? 120_000 : undefined,
-      );
+        run = {
+          text: textResult.stdout,
+          json: jsonData,
+          textStatus: textResult.status,
+          jsonStatus: jsonResult.status,
+        };
+      });
 
       it('JSON output is a valid envelope', () => {
         expect(run.json).not.toBeNull();
@@ -1019,6 +977,13 @@ describe('text-json-parity', () => {
         if (VERBATIM_TYPES.has(run.json.type)) return;
         expect(run.text).toContain(run.json.package);
       });
+
+      if (tc.expectData)
+        it('returns the receipt with its fields', () => {
+          expect(run.json?.error).toBeUndefined();
+          for (const field of tc.expectData ?? [])
+            expect(run.json?.data, field).toHaveProperty(field);
+        });
 
       if (!tc.skipFieldChecks && !tc.errorExpected) {
         it('every text record key exists in the JSON data', () => {
@@ -1086,6 +1051,8 @@ describe('text-json-parity', () => {
           const items = extractListItems(run.text);
           const textBlocks = extractTextBlocks(run.text);
           const violations = [];
+          /** @type {Set<string>} */
+          const usedBlocks = new Set();
           for (const item of items) {
             // Each list item should match (or be a substring of) some JSON value.
             const found = [...jsonValues].some(
@@ -1107,9 +1074,20 @@ describe('text-json-parity', () => {
               [...jsonValues].some(jv => jv.includes(w)),
             );
             if (!anyOverlap && words.length > 0) {
-              violations.push(`[text] ${block.slice(0, 80)}`);
+              const forgiven = (tc.textBlockAllowlist ?? []).find(
+                a => a.split(' — ')[0] === block,
+              );
+              if (forgiven) usedBlocks.add(forgiven);
+              else violations.push(`[text] ${block.slice(0, 80)}`);
             }
           }
+          const staleBlocks = (tc.textBlockAllowlist ?? []).filter(
+            a => !usedBlocks.has(a),
+          );
+          expect(
+            staleBlocks,
+            `Stale text block allowlist entries — remove them:\n${staleBlocks.join('\n')}`,
+          ).toEqual([]);
           expect(
             violations,
             `Text content not found in JSON data:\n${violations.join('\n')}`,
