@@ -19,12 +19,26 @@ import {createRequire} from 'node:module';
 const require = createRequire(import.meta.url);
 const {postcss} = require('./config.js');
 
+// The plugin scans installed Astryx packages through their manifests.
+const libraryPackageFiles = {
+  'node_modules/@astryxdesign/core/package.json': JSON.stringify({
+    name: '@astryxdesign/core',
+  }),
+};
 const LIBRARY_FILE = 'node_modules/@astryxdesign/core/src/Box/Box.tsx';
 const PRODUCT_FILE = 'src/page.tsx';
 /** A copy `astryx swizzle` wrote: its output folder holds the marker. */
 const SWIZZLED_FILE = 'src/components/astryx/Badge/Badge.tsx';
 
 let appDir;
+
+function writeFixtureFiles(root, files) {
+  for (const [file, contents] of Object.entries(files)) {
+    const target = path.join(root, file);
+    fs.mkdirSync(path.dirname(target), {recursive: true});
+    fs.writeFileSync(target, contents);
+  }
+}
 
 /**
  * An app laid out like the documented Next.js setup: a root Babel config (here
@@ -35,7 +49,7 @@ beforeAll(() => {
   appDir = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-postcss-')),
   );
-  const files = {
+  writeFixtureFiles(appDir, {
     'babel.config.js': [
       'module.exports = {',
       '  plugins: [',
@@ -50,11 +64,7 @@ beforeAll(() => {
       '};',
       '',
     ].join('\n'),
-    // An installed Astryx package has a manifest; the plugin scans what each
-    // one publishes, so without it the module would count as app code.
-    'node_modules/@astryxdesign/core/package.json': JSON.stringify({
-      name: '@astryxdesign/core',
-    }),
+    ...libraryPackageFiles,
     [LIBRARY_FILE]: [
       "import * as stylex from '@stylexjs/stylex';",
       "export const styles = stylex.create({box: {color: 'red'}, label: {color: {default: null, [stylex.when.ancestor(':hover')]: 'orange'}}});",
@@ -73,11 +83,7 @@ beforeAll(() => {
       "export const styles = stylex.create({badge: {color: 'green'}});",
       '',
     ].join('\n'),
-  };
-  for (const [file, contents] of Object.entries(files)) {
-    fs.mkdirSync(path.dirname(path.join(appDir, file)), {recursive: true});
-    fs.writeFileSync(path.join(appDir, file), contents);
-  }
+  });
   // The documented config names `@stylexjs/babel-plugin`, which Babel resolves
   // from the app, so install it there the way an app's devDependency would be.
   const stylexPluginDir = path.dirname(
@@ -175,28 +181,32 @@ it('keeps concurrent PostCSS builds isolated by project', async () => {
   const babelPlugins = [
     [require.resolve('@stylexjs/babel-plugin'), {dev: false}],
   ];
-  const compile = color => {
-    const cwd = path.join(root, color);
-    const src = path.join(cwd, 'src');
-    fs.mkdirSync(src, {recursive: true});
-    fs.writeFileSync(
-      path.join(src, 'styles.ts'),
-      `import * as stylex from '@stylexjs/stylex';
-export const styles = stylex.create({body: {color: '${color}'}});`,
-    );
+  const styleSource = color => `import * as stylex from '@stylexjs/stylex';
+export const styles = stylex.create({body: {color: '${color}'}});`;
+  const compile = (productColor, libraryColor) => {
+    const cwd = path.join(root, productColor);
+    writeFixtureFiles(cwd, {
+      ...libraryPackageFiles,
+      [LIBRARY_FILE]: styleSource(libraryColor),
+      [PRODUCT_FILE]: styleSource(productColor),
+    });
     const [compile] = plugin({cwd, babelPlugins}).plugins;
-    return compileStylesheet(compile, path.join(src, 'globals.css'));
+    return compileStylesheet(compile, path.join(cwd, 'src/globals.css'));
   };
   try {
     const [orange, blue] = await Promise.all([
-      compile('orange'),
-      compile('blue'),
+      compile('orange', 'red'),
+      compile('blue', 'green'),
     ]);
 
-    expect(orange).toMatch(/color:\s*orange/);
+    expect(layer(orange, 'product')).toMatch(/color:\s*orange/);
+    expect(layer(orange, 'astryx-base')).toMatch(/color:\s*red/);
     expect(orange).not.toMatch(/color:\s*blue/);
-    expect(blue).toMatch(/color:\s*blue/);
+    expect(orange).not.toMatch(/color:\s*green/);
+    expect(layer(blue, 'product')).toMatch(/color:\s*blue/);
+    expect(layer(blue, 'astryx-base')).toMatch(/color:\s*green/);
     expect(blue).not.toMatch(/color:\s*orange/);
+    expect(blue).not.toMatch(/color:\s*red/);
   } finally {
     fs.rmSync(root, {recursive: true, force: true});
   }
