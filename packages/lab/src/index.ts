@@ -336,8 +336,8 @@ export {
 // It is no longer re-exported from @astryxdesign/lab.
 export * from './CircularProgress';
 
-// ListInput — compact editor for short collections of simple records
-export * from './ListInput';
+// ListInput moved to @astryxdesign/core. It is no longer exported from
+// @astryxdesign/lab.
 
 export {useTableInfinityVirtualization} from './TableInfinity/useTableInfinityVirtualization';
 export {

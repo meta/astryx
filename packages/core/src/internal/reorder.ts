@@ -9,11 +9,11 @@
  *   as a staged selector that aims them at its draft. The owner's `start`
  *   still finds its list. Neither loads the reorder engine: it comes with the
  *   owner's object.
- *   It also gives List's reorder session for rows that are not ListItems,
- *   for Lab's ListInput: `useListReorderScope` and `ListReorderScope`. The
+ *   It also gives List's reorder session for rows that are not ListItems:
+ *   `useListReorderScope` and `ListReorderScope`. The
  *   handle each row ends with is the session's `Handle`: it comes with the
- *   owner's object, so this entry loads no reorder code. A Lab collection
- *   tells the handle from its own controls with `isReorderHandle`
+ *   owner's object, so this entry loads no reorder code. `isReorderHandle`
+ *   tells the handle from a row's own controls
  * @position `@astryxdesign/core/internal/reorder`: an internal entry reserved
  *   for Core and Lab. It is undocumented, outside the public API and its
  *   compatibility promise, and versioned in lockstep with Core.

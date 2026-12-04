@@ -4,22 +4,24 @@
 
 /**
  * @file ListInput.tsx
- * @input React, StyleX, Astryx Field, list, button, icon, and empty-state
- *   primitives, size context, scroll geometry, theme tokens, and, through
- *   Core's internal `reorder` and `selectable-card` entries, List's reorder
- *   session and handle and Field's shared styling rule
+ * @input React, StyleX, Field and its styling rule, the list, button, icon,
+ *   and empty-state primitives, size context, scroll geometry, theme tokens,
+ *   the component translator, List's reorder session and handle, and List's
+ *   layout updates through an `animatedLayout` handle
  * @output Exports ListInput and its controlled data, column, renderer, and change types
- * @position Lab experiment (RFC meta/astryx#4531) for editing compact repeated records
+ * @position Core implementation; edits compact repeated records
  *
  * SYNC: When modified, update these files to stay in sync:
- * - /packages/lab/src/ListInput/ListInput.doc.mjs
- * - /packages/lab/src/ListInput/ListInput.test.tsx
- * - /packages/lab/src/ListInput/index.ts
+ * - /packages/core/src/ListInput/ListInput.doc.mjs
+ * - /docs/specs/components/ListInput/ListInput.spec.md
+ * - /packages/core/src/ListInput/ListInput.test.tsx
+ * - /packages/core/src/ListInput/index.ts
  * - /apps/storybook/stories/ListInput.stories.tsx
+ * - /packages/cli/assets/templates/blocks/components/ListInput/ (showcase and example blocks)
  */
 
 import {
-  useEffect,
+  useCallback,
   useId,
   useLayoutEffect,
   useMemo,
@@ -28,46 +30,49 @@ import {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {Button} from '@astryxdesign/core/Button';
-import {EmptyState} from '@astryxdesign/core/EmptyState';
+import {Button} from '../Button/Button';
+import {EmptyState} from '../EmptyState/EmptyState';
+import {Field} from '../Field/Field';
 import {
-  Field,
   type FieldInputBaseProps,
-  type InputStatus,
-} from '@astryxdesign/core/Field';
-import {FieldStatus} from '@astryxdesign/core/FieldStatus';
-import {Icon} from '@astryxdesign/core/Icon';
+  useFieldInputStyling,
+} from '../Field/fieldParts';
+import type {InputStatus} from '../Field/types';
+import {FieldStatus} from '../FieldStatus/FieldStatus';
+import {useAnnounce} from '../hooks/useAnnounce';
+import {useContainerReveal} from '../hooks/useContainerReveal';
+import {useDevWarningPerMessage} from '../hooks/useDevWarning';
+import {useMergedRefs} from '../hooks/useMergedRefs';
+import english from '../i18n/generated-english/ListInput/ListInput.generated';
 import {
-  useAnnounce,
-  useContainerReveal,
-  useMediaQuery,
-  useMergedRefs,
-} from '@astryxdesign/core/hooks';
-import {IconButton} from '@astryxdesign/core/IconButton';
-import {useTranslator} from '@astryxdesign/core/i18n';
-import {
-  isReorderHandle,
-  ListReorderScope,
-  useListReorderScope,
-} from '@astryxdesign/core/internal/reorder';
-import {useFieldInputStyling} from '@astryxdesign/core/internal/selectable-card';
-import type {Reorderable} from '@astryxdesign/core';
-import {reorderHandle} from '@astryxdesign/core/internal/reorderHandle.stylex';
-import {SizeProvider} from '@astryxdesign/core/SizeContext';
-import type {ColumnWidth} from '@astryxdesign/core/Table';
-import {useTheme} from '@astryxdesign/core/theme';
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../i18n/useComponentTranslator';
+import {Icon} from '../Icon/Icon';
+import {IconButton} from '../IconButton/IconButton';
+import {reorderHandle} from '../internal/reorderHandle.stylex';
+import {useListLayoutUpdates} from '../List/listLayoutUpdates';
+import {ListReorderScope, useListReorderScope} from '../List/ListReorderScope';
+import type {AnimatedLayout} from '../motion/animatedLayout';
+import {itemKeyProps} from '../privateAttributes/itemKey.stylex';
+import {isReorderHandle} from '../privateAttributes/listReorder.stylex';
+import type {Reorderable} from '../reorderable/createReorderable';
+import {SizeProvider} from '../SizeContext/SizeContext';
+import type {ColumnWidth} from '../Table/types';
 import {
   colorVars,
   fontWeightVars,
   sizeVars,
   spacingVars,
   typeScaleVars,
-} from '@astryxdesign/core/theme/tokens.stylex';
-import {
-  isFocusDetached,
-  mergeProps,
-  themeProps,
-} from '@astryxdesign/core/utils';
+} from '../theme/tokens.stylex';
+import {joinAriaIDs} from '../utils/inputAria';
+import {isFocusDetached} from '../utils/isFocusDetached';
+import {mergeProps} from '../utils/mergeProps';
+import {scrollingAncestors} from '../utils/scrollingAncestor';
+import {themeProps} from '../utils/themeProps';
+
+registerEnglishFallback(english);
 
 // Bundlers replace this value at build time. The declaration lets a product
 // without Node's types type-check this file.
@@ -167,6 +172,14 @@ export interface ListInputProps<T> extends Omit<
    * the move. Without it, the records keep their order.
    */
   reorderable?: Reorderable;
+  /**
+   * The handle from `useAnimatedLayout({containerRef})`. With it, the list
+   * animates an add or a removal on Core's shared layout motion, as `List`
+   * does: an added record enters, a removed record collapses in place, and
+   * the records and the content after them glide to their new places.
+   * Without a handle the list changes at once.
+   */
+  animatedLayout?: AnimatedLayout;
   /** Disables fields and mutation controls. @default false */
   isDisabled?: boolean;
   /** Marks the list busy and prevents mutations. @default false */
@@ -201,19 +214,6 @@ interface PendingAddScrollAnchor {
   itemKey: string;
 }
 
-interface LayoutSnapshot {
-  element: HTMLElement;
-  rect: DOMRect;
-}
-
-interface PendingMutationMotion<T> {
-  before: Map<string, LayoutSnapshot>;
-  duration: number;
-  easing: string;
-  entryOffset: string;
-  matchesValue: (nextValue: T[]) => boolean;
-}
-
 // Core List's reorder handle is its grip alone. A record has no inset, so the
 // handle stays clear of the record's end by its target's reach, or a finger's
 // reach under a coarse pointer.
@@ -237,6 +237,9 @@ const HANG_REACH = `min(${HANG_ROOM}, var(--container-padding-inline-start, 0px)
 // Past a handle's track at the record's start, and the cell's gap.
 const PAST_HANDLE = `calc(${HANDLE_ROOM} + ${spacingVars['--spacing-1']})`;
 const PAST_TOUCH_HANDLE = `calc(${TOUCH_HANDLE_ROOM} + ${spacingVars['--spacing-1']})`;
+
+// The width under which a record stacks its fields.
+const NARROW = '@container list-input (max-width: 640px)';
 
 const styles = stylex.create({
   group: {
@@ -289,7 +292,7 @@ const styles = stylex.create({
     flexDirection: 'column',
     gap: {
       default: spacingVars['--spacing-2'],
-      '@container list-input (max-width: 640px)': spacingVars['--spacing-8'],
+      [NARROW]: spacingVars['--spacing-8'],
     },
     listStyleType: 'none',
     margin: 0,
@@ -307,7 +310,7 @@ const styles = stylex.create({
     columnGap: spacingVars['--spacing-1'],
     rowGap: {
       default: 0,
-      '@container list-input (max-width: 640px)': spacingVars['--spacing-2'],
+      [NARROW]: spacingVars['--spacing-2'],
     },
     minWidth: 0,
     // Core's reorder handle reaches into a ListItem row's inline inset. A
@@ -404,7 +407,7 @@ const styles = stylex.create({
   stackedAfterHandle: {
     paddingInlineStart: {
       default: 0,
-      '@container list-input (max-width: 640px)': {
+      [NARROW]: {
         default: 0,
         '@media (pointer: coarse)': PAST_TOUCH_HANDLE,
       },
@@ -413,7 +416,7 @@ const styles = stylex.create({
   stackedAfterShownHandle: {
     paddingInlineStart: {
       default: 0,
-      '@container list-input (max-width: 640px)': {
+      [NARROW]: {
         default: PAST_HANDLE,
         '@media (pointer: coarse)': PAST_TOUCH_HANDLE,
       },
@@ -422,19 +425,19 @@ const styles = stylex.create({
   fields: {
     display: {
       default: 'grid',
-      '@container list-input (max-width: 640px)': 'contents',
+      [NARROW]: 'contents',
     },
     alignItems: 'end',
     gap: {
       default: spacingVars['--spacing-1'],
-      '@container list-input (max-width: 640px)': spacingVars['--spacing-2'],
+      [NARROW]: spacingVars['--spacing-2'],
     },
     minWidth: 0,
   },
   fieldCell: {
     gridColumn: {
       default: 'auto',
-      '@container list-input (max-width: 640px)': '1',
+      [NARROW]: '1',
     },
   },
   contentOnly: {gridColumn: '1 / -1'},
@@ -442,11 +445,11 @@ const styles = stylex.create({
   itemStatus: {
     gridRow: {
       default: '2',
-      '@container list-input (max-width: 640px)': 'auto',
+      [NARROW]: 'auto',
     },
     marginBlockStart: {
       default: spacingVars['--spacing-1'],
-      '@container list-input (max-width: 640px)': 0,
+      [NARROW]: 0,
     },
     minWidth: 0,
   },
@@ -463,7 +466,7 @@ const styles = stylex.create({
     display: 'block',
     marginBlockEnd: {
       default: spacingVars['--spacing-0-5'],
-      '@container list-input (max-width: 640px)': spacingVars['--spacing-1'],
+      [NARROW]: spacingVars['--spacing-1'],
     },
     color: colorVars['--color-text-primary'],
     fontSize: typeScaleVars['--text-label-size'],
@@ -473,7 +476,7 @@ const styles = stylex.create({
   repeatedColumnLabel: {
     display: {
       default: 'none',
-      '@container list-input (max-width: 640px)': 'block',
+      [NARROW]: 'block',
     },
   },
   cellContent: {minWidth: 0},
@@ -489,11 +492,11 @@ const styles = stylex.create({
   removeControlCell: {
     gridColumn: {
       default: 'auto',
-      '@container list-input (max-width: 640px)': '2',
+      [NARROW]: '2',
     },
     gridRow: {
       default: 'auto',
-      '@container list-input (max-width: 640px)': '1',
+      [NARROW]: '1',
     },
   },
   emptyItem: {
@@ -505,7 +508,7 @@ const dynamicStyles = stylex.create({
   fields: (gridTemplateColumns: string) => ({
     gridTemplateColumns: {
       default: gridTemplateColumns,
-      '@container list-input (max-width: 640px)': 'minmax(0, 1fr)',
+      [NARROW]: 'minmax(0, 1fr)',
     },
   }),
 });
@@ -519,21 +522,30 @@ function resolveColumnTrack(width?: ColumnWidth): string {
   return `minmax(${minWidth}px, ${proportion}fr)`;
 }
 
-function joinIDs(...ids: Array<string | undefined>): string | undefined {
-  const resolved = ids.filter(Boolean);
-  return resolved.length > 0 ? resolved.join(' ') : undefined;
-}
-
 // A reorder handle at the record's start, a toggle button, starts the first
 // cell. Field focus skips it.
 const focusableFieldSelector =
-  '[data-list-input-cell] input, [data-list-input-cell] select, [data-list-input-cell] textarea, [data-list-input-cell] button, [data-list-input-cell] [tabindex]:not([tabindex="-1"])';
+  'input, select, textarea, button, [tabindex]:not([tabindex="-1"])';
+
+function firstDuplicate(values: ReadonlyArray<string>): string | undefined {
+  const seen = new Set<string>();
+  for (const value of values) {
+    if (seen.has(value)) {
+      return value;
+    }
+    seen.add(value);
+  }
+  return undefined;
+}
 
 function ownerDocumentOf(node: Node | null): Document {
   return node?.ownerDocument ?? document;
 }
 
-/** A record's first field control. The reorder handle in its cell is not one. */
+/**
+ * The first field control in a record's fields. The reorder handle in the
+ * first cell is not one.
+ */
 function firstFieldIn(
   record: ParentNode | null | undefined,
 ): HTMLElement | null {
@@ -545,27 +557,6 @@ function firstFieldIn(
     }
   }
   return null;
-}
-
-function getScrollableAncestors(element: HTMLElement): HTMLElement[] {
-  const scrollRoots: HTMLElement[] = [];
-  let current = element.parentElement;
-
-  while (current != null) {
-    const overflowY = window.getComputedStyle(current).overflowY;
-    const isScrollable =
-      (overflowY === 'auto' ||
-        overflowY === 'scroll' ||
-        overflowY === 'overlay') &&
-      current.scrollHeight > current.clientHeight;
-
-    if (isScrollable) {
-      scrollRoots.push(current);
-    }
-    current = current.parentElement;
-  }
-
-  return scrollRoots;
 }
 
 function isVerticallyPerceivable(element: HTMLElement): boolean {
@@ -604,103 +595,14 @@ function scrollByInstantly(
   scrollRoot: HTMLElement | null,
   delta: number,
 ): void {
-  const styleTarget = scrollRoot ?? document.documentElement;
-  const previousBehavior =
-    styleTarget.style.getPropertyValue('scroll-behavior');
-  const previousPriority =
-    styleTarget.style.getPropertyPriority('scroll-behavior');
-  styleTarget.style.setProperty('scroll-behavior', 'auto', 'important');
-
-  try {
-    if (scrollRoot != null) {
-      scrollRoot.scrollTop += delta;
-    } else {
-      window.scrollBy(0, delta);
-    }
-  } finally {
-    if (previousBehavior === '') {
-      styleTarget.style.removeProperty('scroll-behavior');
-    } else {
-      styleTarget.style.setProperty(
-        'scroll-behavior',
-        previousBehavior,
-        previousPriority,
-      );
-    }
-  }
-}
-
-function parseDuration(value: string): number {
-  const normalizedValue = value.trim();
-  const duration = Number.parseFloat(normalizedValue);
-  if (!Number.isFinite(duration)) {
-    return 0;
-  }
-  if (normalizedValue.endsWith('ms')) {
-    return duration;
-  }
-  return normalizedValue.endsWith('s') ? duration * 1000 : 0;
-}
-
-function captureMutationLayout(
-  root: HTMLElement,
-  activeAnimations: Map<HTMLElement, Animation>,
-): Map<string, LayoutSnapshot> {
-  const snapshots = new Map<string, LayoutSnapshot>();
-  const elements: HTMLElement[] = [];
-  for (const child of root.children) {
-    if (!(child instanceof HTMLElement)) {
-      continue;
-    }
-    if (child.tagName === 'OL') {
-      for (const item of child.children) {
-        if (
-          item instanceof HTMLElement &&
-          item.dataset.listInputMotionKey != null
-        ) {
-          elements.push(item);
-        }
-      }
-    } else if (child.dataset.listInputMotionKey != null) {
-      elements.push(child);
-    }
-  }
-  for (const element of elements) {
-    const key = element.dataset.listInputMotionKey;
-    if (key == null) {
-      continue;
-    }
-    const rect = element.getBoundingClientRect();
-    activeAnimations.get(element)?.cancel();
-    activeAnimations.delete(element);
-    snapshots.set(key, {element, rect});
-  }
-  return snapshots;
-}
-
-function startMutationAnimation(
-  element: HTMLElement,
-  keyframes: Keyframe[],
-  options: KeyframeAnimationOptions,
-  activeAnimations: Map<HTMLElement, Animation>,
-): void {
-  try {
-    const animation = element.animate(keyframes, options);
-    activeAnimations.set(element, animation);
-    void animation.finished.then(
-      () => {
-        if (activeAnimations.get(element) === animation) {
-          activeAnimations.delete(element);
-        }
-      },
-      () => {
-        if (activeAnimations.get(element) === animation) {
-          activeAnimations.delete(element);
-        }
-      },
-    );
-  } catch {
-    // Motion is progressive enhancement; the controlled update already ran.
+  // `instant` overrides a page's `scroll-behavior: smooth`.
+  const options: ScrollToOptions = {top: delta, behavior: 'instant'};
+  if (scrollRoot == null) {
+    window.scrollBy(options);
+  } else if (typeof scrollRoot.scrollBy === 'function') {
+    scrollRoot.scrollBy(options);
+  } else {
+    scrollRoot.scrollTop += delta;
   }
 }
 
@@ -708,8 +610,9 @@ function startMutationAnimation(
  * A compact editor for short collections of consistent, simple records.
  *
  * ListInput owns list semantics, add/remove controls, handle-only reordering,
- * live collection motion, focus restoration, announcements, and list/item/
- * field validation placement. Consumers keep ownership of the controlled data
+ * focus restoration, announcements, and list/item/field validation placement.
+ * With an `animatedLayout` handle, its adds and removals animate on List's
+ * shared layout motion. Consumers keep ownership of the controlled data
  * and render each field with standard Astryx inputs.
  *
  * @example
@@ -739,6 +642,7 @@ export function ListInput<T>({
   getItemStatus,
   getFieldStatus,
   reorderable,
+  animatedLayout,
   isDisabled = false,
   isLoading = false,
   maxItems,
@@ -769,9 +673,22 @@ export function ListInput<T>({
   const descriptionID = description ? `${baseID}-description` : undefined;
   const statusID = status?.message ? `${baseID}-status` : undefined;
   const reorderInstructionsID = `${baseID}-reorder-instructions`;
-  const rowRefs = useRef(new Map<string, HTMLDivElement>());
+  const fieldsRef = useRef(new Map<string, HTMLDivElement>());
+  const removeButtonsRef = useRef(new Map<string, HTMLButtonElement>());
   const groupRef = useRef<HTMLDivElement>(null);
-  const mergedGroupRef = useMergedRefs(ref, groupRef);
+  // The group leaving cancels the Add anchor's pending frame.
+  const cancelAddAnchorOnDetach = useCallback((node: HTMLDivElement | null) => {
+    if (node == null) {
+      return;
+    }
+    return () => {
+      if (addAnchorFrameRef.current != null) {
+        window.cancelAnimationFrame(addAnchorFrameRef.current);
+        addAnchorFrameRef.current = null;
+      }
+    };
+  }, []);
+  const mergedGroupRef = useMergedRefs(ref, groupRef, cancelAddAnchorOnDetach);
   const listRef = useRef<HTMLOListElement>(null);
   const addActionRef = useRef<HTMLDivElement>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
@@ -779,22 +696,9 @@ export function ListInput<T>({
   const addAnchorFrameRef = useRef<number | null>(null);
   const pendingChangesRef = useRef(new Map<string, PendingChange>());
   const pendingAddScrollAnchorRef = useRef<PendingAddScrollAnchor | null>(null);
-  const pendingMutationMotionRef = useRef<PendingMutationMotion<T> | null>(
-    null,
-  );
-  const activeMutationAnimationsRef = useRef(new Map<HTMLElement, Animation>());
-  const t = useTranslator();
+  const t = useComponentTranslator();
   const itemName = itemNameProp ?? t('@astryx.listInput.defaultItemName');
   const announce = useAnnounce();
-  const {tokens: themeTokens} = useTheme();
-  const mutationDuration = parseDuration(
-    themeTokens['--duration-fast-max'] ?? '',
-  );
-  const mutationEasing = themeTokens['--ease-standard'] ?? 'linear';
-  const mutationEntryOffset = themeTokens['--spacing-2'] ?? '8px';
-  const prefersReducedMotion = useMediaQuery(
-    '(prefers-reduced-motion: reduce)',
-  );
   // Each record row reveals its row actions (Remove and, when reorderable, the
   // reorder handle) on hover or keyboard focus; touch keeps them visible.
   const {getContainerProps, getContentRevealProps} = useContainerReveal();
@@ -804,6 +708,8 @@ export function ListInput<T>({
     () => listRef.current,
     reorderInstructionsID,
   );
+  // Records are matched across renders by their item key, as List's rows are.
+  const measureRows = useListLayoutUpdates(listRef, animatedLayout);
   const canReorder = reorderScope?.options.isReorderable;
   const showReorderHandle = reorderScope != null;
   // The owner's `handle`: the record edge the handle sits at, and when it
@@ -824,57 +730,28 @@ export function ListInput<T>({
     [columns],
   );
 
-  useEffect(() => {
-    if (process.env.NODE_ENV === 'production') {
-      return;
-    }
-    const itemKeys = new Set<string>();
-    for (const item of value) {
-      const key = String(getItemKey(item));
-      if (itemKeys.has(key)) {
-        console.warn(
-          `ListInput: getItemKey returned duplicate key "${key}". Keys must be unique and stable.`,
-        );
-        break;
-      }
-      itemKeys.add(key);
-    }
-    const columnKeys = new Set<string>();
-    for (const column of columns) {
-      if (columnKeys.has(column.key)) {
-        console.warn(
-          `ListInput: columns contains duplicate key "${column.key}". Column keys must be unique.`,
-        );
-        break;
-      }
-      columnKeys.add(column.key);
-    }
-  }, [columns, getItemKey, value]);
+  const duplicateItemKey =
+    process.env.NODE_ENV === 'production'
+      ? undefined
+      : firstDuplicate(value.map(item => String(getItemKey(item))));
+  const duplicateColumnKey =
+    process.env.NODE_ENV === 'production'
+      ? undefined
+      : firstDuplicate(columns.map(column => column.key));
+  useDevWarningPerMessage(
+    'ListInput',
+    `getItemKey returned duplicate key "${duplicateItemKey}". Keys must be unique and stable.`,
+    duplicateItemKey != null,
+  );
+  useDevWarningPerMessage(
+    'ListInput',
+    `columns contains duplicate key "${duplicateColumnKey}". Column keys must be unique.`,
+    duplicateColumnKey != null,
+  );
 
-  useEffect(() => {
-    const activeAnimations = activeMutationAnimationsRef.current;
-    return () => {
-      if (addAnchorFrameRef.current != null) {
-        window.cancelAnimationFrame(addAnchorFrameRef.current);
-      }
-      for (const animation of activeAnimations.values()) {
-        animation.cancel();
-      }
-      activeAnimations.clear();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!prefersReducedMotion) {
-      return;
-    }
-    for (const animation of activeMutationAnimationsRef.current.values()) {
-      animation.cancel();
-    }
-    activeMutationAnimationsRef.current.clear();
-    pendingMutationMotionRef.current = null;
-  }, [prefersReducedMotion]);
-
+  // Syncs the page's scroll containers with the owner's value. The owner
+  // applies an add in its own commit, so only a layout effect sees the new
+  // record in place before it paints, and keeps Add under the pointer.
   useLayoutEffect(() => {
     const pendingAnchor = pendingAddScrollAnchorRef.current;
     if (pendingAnchor == null) {
@@ -897,7 +774,7 @@ export function ListInput<T>({
       return;
     }
     const pendingChange = pendingChangesRef.current.get(pendingAnchor.itemKey);
-    const addedRow = rowRefs.current.get(pendingAnchor.itemKey);
+    const addedRow = fieldsRef.current.get(pendingAnchor.itemKey);
     const focusTarget =
       pendingChange?.focus?.target === 'first-field'
         ? firstFieldIn(addedRow)
@@ -911,7 +788,7 @@ export function ListInput<T>({
     // container scrollable for the first time. Cascade any clamped remainder
     // outward so a partially growing inner container does not displace Add.
     const preserveAddPosition = () => {
-      const scrollRoots = getScrollableAncestors(addAction);
+      const scrollRoots = scrollingAncestors(addAction);
       for (const scrollRoot of scrollRoots) {
         const scrollDelta =
           addAction.getBoundingClientRect().top - pendingAnchor.addTop;
@@ -947,77 +824,6 @@ export function ListInput<T>({
     }
   }, [getItemKey, value]);
 
-  useLayoutEffect(() => {
-    const pendingMotion = pendingMutationMotionRef.current;
-    if (pendingMotion == null) {
-      return;
-    }
-    if (!pendingMotion.matchesValue(value)) {
-      pendingMutationMotionRef.current = null;
-      return;
-    }
-    pendingMutationMotionRef.current = null;
-    const root = groupRef.current;
-    if (root == null) {
-      return;
-    }
-
-    const activeAnimations = activeMutationAnimationsRef.current;
-    const after = captureMutationLayout(root, activeAnimations);
-    const options: KeyframeAnimationOptions = {
-      duration: pendingMotion.duration,
-      easing: pendingMotion.easing,
-    };
-    const hasSizeChange = Array.from(after).some(([key, nextSnapshot]) => {
-      const previousSnapshot = pendingMotion.before.get(key);
-      return (
-        previousSnapshot != null &&
-        (Math.abs(previousSnapshot.rect.width - nextSnapshot.rect.width) >=
-          0.5 ||
-          Math.abs(previousSnapshot.rect.height - nextSnapshot.rect.height) >=
-            0.5)
-      );
-    });
-    const hasEnteringParticipant = Array.from(after.keys()).some(
-      key => !pendingMotion.before.has(key),
-    );
-    for (const [key, nextSnapshot] of after) {
-      const previousSnapshot = pendingMotion.before.get(key);
-      if (previousSnapshot == null) {
-        startMutationAnimation(
-          nextSnapshot.element,
-          [
-            {transform: `translateY(${pendingMotion.entryOffset})`},
-            {transform: 'translateY(0)'},
-          ],
-          options,
-          activeAnimations,
-        );
-        continue;
-      }
-      // Appended rows already carry the orientation cue; moving the Add action
-      // from beneath them would temporarily overlap the new live controls.
-      if (hasSizeChange || hasEnteringParticipant) {
-        continue;
-      }
-
-      const deltaX = previousSnapshot.rect.left - nextSnapshot.rect.left;
-      const deltaY = previousSnapshot.rect.top - nextSnapshot.rect.top;
-      if (Math.abs(deltaX) < 0.5 && Math.abs(deltaY) < 0.5) {
-        continue;
-      }
-      startMutationAnimation(
-        nextSnapshot.element,
-        [
-          {transform: `translate(${deltaX}px, ${deltaY}px)`},
-          {transform: 'translate(0, 0)'},
-        ],
-        options,
-        activeAnimations,
-      );
-    }
-  }, [value]);
-
   // Syncs focus and the live region with the owner's value. Each change that
   // ListInput asked for waits on its own record. An add applies once its key
   // is in the value. A removal applies once its key is gone. The owner may
@@ -1050,17 +856,18 @@ export function ListInput<T>({
     }
     let target: HTMLElement | null = null;
     if (pendingFocus.target === 'first-field') {
-      target = firstFieldIn(rowRefs.current.get(pendingFocus.itemKey));
+      target = firstFieldIn(fieldsRef.current.get(pendingFocus.itemKey));
     } else if (pendingFocus.target === 'remove') {
       // The planned record can leave in the same value. Then the record now in
       // the removed record's place takes focus.
       const neighborKey =
         keys[Math.min(pendingFocus.removedIndex, keys.length - 1)];
-      const row =
-        rowRefs.current.get(pendingFocus.itemKey) ??
-        (neighborKey == null ? undefined : rowRefs.current.get(neighborKey));
       target =
-        row?.querySelector<HTMLElement>('[data-list-input-remove]') ?? null;
+        removeButtonsRef.current.get(pendingFocus.itemKey) ??
+        (neighborKey == null
+          ? undefined
+          : removeButtonsRef.current.get(neighborKey)) ??
+        null;
     }
     (target ?? addButtonRef.current)?.focus();
   }, [announce, getItemKey, value]);
@@ -1073,41 +880,6 @@ export function ListInput<T>({
     // A record keeps one request. The newest request is last in the map.
     pendingChanges.delete(itemKey);
     pendingChanges.set(itemKey, change);
-  };
-
-  const prepareMutationMotion = (nextValue: T[]) => {
-    const root = groupRef.current;
-    if (
-      root == null ||
-      prefersReducedMotion ||
-      mutationDuration <= 0 ||
-      typeof root.animate !== 'function'
-    ) {
-      pendingMutationMotionRef.current = null;
-      return;
-    }
-
-    const expectedKeys = nextValue.map(item => String(getItemKey(item)));
-    const pendingMotion: PendingMutationMotion<T> = {
-      before: captureMutationLayout(root, activeMutationAnimationsRef.current),
-      duration: mutationDuration,
-      easing: mutationEasing,
-      entryOffset: mutationEntryOffset,
-      matchesValue: candidate =>
-        candidate.length === expectedKeys.length &&
-        candidate.every(
-          (item, index) => String(getItemKey(item)) === expectedKeys[index],
-        ),
-    };
-    pendingMutationMotionRef.current = pendingMotion;
-    window.setTimeout(() => {
-      // Delayed controlled updates cannot safely reuse viewport measurements
-      // from the originating interaction. Synchronous updates consume the
-      // snapshot in the layout effect before the next task.
-      if (pendingMutationMotionRef.current === pendingMotion) {
-        pendingMutationMotionRef.current = null;
-      }
-    }, 0);
   };
 
   const prepareAddScrollAnchor = (
@@ -1179,7 +951,7 @@ export function ListInput<T>({
       pendingAddScrollAnchorRef.current = null;
     }
     addPointerAnchorTopRef.current = null;
-    prepareMutationMotion(nextValue);
+    measureRows();
     onChange(nextValue, {type: 'add', item, index: value.length});
   };
 
@@ -1234,7 +1006,7 @@ export function ListInput<T>({
               removedIndex: index,
             },
     });
-    prepareMutationMotion(nextValue);
+    measureRows();
     onChange(nextValue, {type: 'remove', item: removedItem, index});
   };
 
@@ -1284,8 +1056,12 @@ export function ListInput<T>({
           ref={mergedGroupRef}
           id={groupID}
           role="group"
-          aria-labelledby={joinIDs(labelID, ariaLabelledBy)}
-          aria-describedby={joinIDs(ariaDescribedBy, descriptionID, statusID)}
+          aria-labelledby={joinAriaIDs(labelID, ariaLabelledBy)}
+          aria-describedby={joinAriaIDs(
+            ariaDescribedBy,
+            descriptionID,
+            statusID,
+          )}
           aria-disabled={isDisabled || rest['aria-disabled']}
           aria-busy={isLoading || rest['aria-busy']}
           {...mergeProps(
@@ -1313,16 +1089,14 @@ export function ListInput<T>({
               ref={listRef}
               role="list"
               aria-labelledby={labelID}
-              aria-describedby={joinIDs(descriptionID, statusID)}
+              aria-describedby={joinAriaIDs(descriptionID, statusID)}
               {...stylex.props(
                 styles.list,
                 // The session's line marks where a dragged record would land.
                 reorderScope?.session.listStyle,
               )}>
               {value.length === 0 ? (
-                <li
-                  data-list-input-motion-key="state:empty"
-                  {...stylex.props(styles.emptyItem)}>
+                <li {...stylex.props(styles.emptyItem)}>
                   <EmptyState
                     title={t('@astryx.listInput.emptyTitle', {itemName})}
                     description={t('@astryx.listInput.emptyDescription', {
@@ -1346,7 +1120,7 @@ export function ListInput<T>({
                   return (
                     <li
                       key={itemKey}
-                      data-list-input-motion-key={`item:${itemKeyString}`}
+                      {...itemKeyProps(itemKeyString)}
                       aria-describedby={itemStatusID}
                       aria-invalid={itemStatus?.type === 'error' || undefined}
                       aria-posinset={index + 1}
@@ -1356,19 +1130,18 @@ export function ListInput<T>({
                         hasHandle && reorderScope?.session.rowStyle,
                       )}>
                       <div
-                        ref={node => {
-                          if (node == null) {
-                            rowRefs.current.delete(itemKeyString);
-                          } else {
-                            rowRefs.current.set(itemKeyString, node);
-                          }
-                        }}
-                        data-list-input-row={itemKeyString}
                         {...mergeProps(
                           getContainerProps(),
                           stylex.props(styles.row, rowLayoutStyle),
                         )}>
                         <div
+                          ref={node => {
+                            if (node == null) {
+                              fieldsRef.current.delete(itemKeyString);
+                            } else {
+                              fieldsRef.current.set(itemKeyString, node);
+                            }
+                          }}
                           {...stylex.props(
                             styles.fields,
                             dynamicStyles.fields(fieldGridTemplate),
@@ -1413,7 +1186,6 @@ export function ListInput<T>({
                             return (
                               <div
                                 key={column.key}
-                                data-list-input-cell={String(columnIndex)}
                                 {...stylex.props(
                                   styles.cellContent,
                                   styles.fieldCell,
@@ -1421,9 +1193,6 @@ export function ListInput<T>({
                                 )}>
                                 <span
                                   aria-hidden="true"
-                                  data-list-input-column-label={
-                                    isRepeatedLabel ? 'responsive' : 'primary'
-                                  }
                                   {...stylex.props(
                                     styles.columnLabel,
                                     isRepeatedLabel &&
@@ -1501,7 +1270,18 @@ export function ListInput<T>({
                               variant="ghost"
                               size="md"
                               isDisabled={isDisabled || isLoading}
-                              data-list-input-remove=""
+                              ref={node => {
+                                if (node == null) {
+                                  removeButtonsRef.current.delete(
+                                    itemKeyString,
+                                  );
+                                } else {
+                                  removeButtonsRef.current.set(
+                                    itemKeyString,
+                                    node,
+                                  );
+                                }
+                              }}
                               onClick={() => handleRemove(item)}
                             />
                             {showEndHandle && Handle != null && hasHandle ? (
@@ -1523,7 +1303,6 @@ export function ListInput<T>({
                             type={itemStatus.type}
                             message={itemStatus.message}
                             variant="detached"
-                            data-list-input-item-status=""
                             xstyle={[
                               styles.itemStatus,
                               contentGridStyle,
@@ -1540,26 +1319,22 @@ export function ListInput<T>({
           </ListReorderScope>
           <div
             ref={addActionRef}
-            data-list-input-motion-key="action:add"
             {...stylex.props(styles.actionRow, rowLayoutStyle)}>
-            <div
-              data-list-input-add-content=""
-              {...stylex.props(styles.actionContent, contentGridStyle)}>
-              <Button
-                ref={addButtonRef}
-                label={t('@astryx.listInput.addItem', {itemName})}
-                variant="secondary"
-                size="md"
-                width="100%"
-                isDisabled={isDisabled || hasReachedMax}
-                isLoading={isLoading}
-                onPointerDown={handleAddPointerDown}
-                onPointerCancel={() => {
-                  addPointerAnchorTopRef.current = null;
-                }}
-                onClick={handleAdd}
-              />
-            </div>
+            <Button
+              ref={addButtonRef}
+              label={t('@astryx.listInput.addItem', {itemName})}
+              variant="secondary"
+              size="md"
+              width="100%"
+              isDisabled={isDisabled || hasReachedMax}
+              isLoading={isLoading}
+              onPointerDown={handleAddPointerDown}
+              onPointerCancel={() => {
+                addPointerAnchorTopRef.current = null;
+              }}
+              onClick={handleAdd}
+              xstyle={[styles.actionContent, contentGridStyle]}
+            />
           </div>
         </div>
       </Field>
