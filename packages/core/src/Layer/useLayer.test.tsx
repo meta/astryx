@@ -331,8 +331,13 @@ describe('getPositionTryFallbacks (issue #3671, spec:AST-059 FR4)', () => {
     expect(css).toMatch(
       /margin-inline-start:[^;]*;margin-inline-start:[^;]*env\(safe-area-inset-left/,
     );
-    expect(css).toContain(
-      'inset-inline-start:0;inset-inline-end:0;justify-self:anchor-center;',
+    // The span's insets meet the viewport edges while part of the anchor is
+    // in view, and follow an anchor that is fully out past an edge (FR5).
+    expect(css).toMatch(
+      /inset-inline-start:min\(0px, calc\(anchor\(outside\) - [^;]*\)\);inset-inline-start:min\(0px, calc\(anchor\(outside\) - [^;]*env\(safe-area-inset-left[^;]*\)\);inset-inline-end:min\(0px, calc\(anchor\(outside\) - [^;]*\)\);inset-inline-end:[^;]*;justify-self:anchor-center;/,
+    );
+    expect(css).toMatch(
+      /inset-block-start:calc\(min\(0px, anchor\(outside\) - [^;]*\) - var\(--_astryx-layer-lift, 0px\)\);/,
     );
   });
 
@@ -463,7 +468,7 @@ describe('viewport inset (spec:AST-059)', () => {
     const layerEl = container.querySelector('[popover]') as HTMLElement;
     const style = getComputedStyle(layerEl);
     expect(style.insetInlineStart).toMatch(
-      /^max\(calc\(max\(var\(--spacing-4\), .*anchor\(inside\)\)$/,
+      /^max\(anchor\(inside\),\s*min\(calc\(max\(var\(--spacing-4\),.*anchor\(outside\)\)\)$/,
     );
     expect(style.marginInlineEnd).toContain('var(--spacing-4)');
     expect(style.justifySelf).toBe('self-start');
@@ -490,25 +495,19 @@ describe('viewport inset (spec:AST-059)', () => {
     );
   });
 
-  it('holds an aligned layer on its anchor, unsafe, only while the anchor is out of view; the fallback list stays (FR4, FR5)', async () => {
-    let notify!: IntersectionObserverCallback;
+  it('places an aligned layer by CSS alone, with no watch on whether its anchor is in view (FR4, FR5)', async () => {
     const observed: Element[] = [];
-    const disconnect = vi.fn();
     class Observer {
-      constructor(callback: IntersectionObserverCallback) {
-        notify = callback;
-      }
       observe(target: Element) {
         observed.push(target);
       }
       unobserve() {}
-      disconnect = disconnect;
+      disconnect() {}
       takeRecords() {
         return [];
       }
     }
     vi.stubGlobal('IntersectionObserver', Observer);
-
     const user = userEvent.setup();
     const {container} = render(
       <ContextLayerHarness placement="below" alignment="start" />,
@@ -516,114 +515,39 @@ describe('viewport inset (spec:AST-059)', () => {
     const trigger = container.querySelector('button')!;
     await user.click(trigger);
     const layerEl = container.querySelector('[popover]') as HTMLElement;
-    expect(observed).toEqual([trigger]);
-    expect(layerEl.className).not.toContain('useLayer__styles.heldInlineStart');
-
-    act(() => {
-      notify(
-        [{isIntersecting: false} as IntersectionObserverEntry],
-        {} as IntersectionObserver,
-      );
-    });
-    expect(layerEl.className).toContain('useLayer__styles.heldInlineStart');
-    expect(getComputedStyle(layerEl).justifySelf).toBe('unsafe self-start');
+    expect(observed).not.toContain(trigger);
+    expect(getComputedStyle(layerEl).justifySelf).toBe('self-start');
     expect(layerEl.style.positionTryFallbacks).toBe(
       getPositionTryFallbacks('below'),
     );
-
-    act(() => {
-      notify(
-        [{isIntersecting: true} as IntersectionObserverEntry],
-        {} as IntersectionObserver,
-      );
-    });
-    expect(layerEl.className).not.toContain('useLayer__styles.heldInlineStart');
   });
 
-  it('watches the trigger that replaces the first one while the layer is open (FR5)', async () => {
-    const observed: Element[] = [];
-    class Observer {
-      observe(target: Element) {
-        observed.push(target);
-      }
-      unobserve() {}
-      disconnect() {}
-      takeRecords() {
-        return [];
-      }
-    }
-    vi.stubGlobal('IntersectionObserver', Observer);
-
-    function ReplacedTriggerHarness() {
-      const layer = useLayer({mode: 'context'});
-      const [isReplaced, setIsReplaced] = useState(false);
-      return (
-        <>
-          <button
-            key={isReplaced ? 'second' : 'first'}
-            type="button"
-            ref={layer.ref}
-            onClick={layer.show}>
-            {isReplaced ? 'Second' : 'First'}
-          </button>
-          <button type="button" onClick={() => setIsReplaced(true)}>
-            Replace
-          </button>
-          {layer.render(<span>Layer content</span>, {
-            placement: 'below',
-            alignment: 'start',
-          })}
-        </>
-      );
-    }
+  it('lets every aligned inset follow an anchor that is fully out of view, and never a centered one (FR5)', async () => {
     const user = userEvent.setup();
-    const {container} = render(<ReplacedTriggerHarness />);
-    const page = within(container);
-    const first = page.getByRole('button', {name: 'First'});
-    await user.click(first);
-    expect(observed).toEqual([first]);
-
-    await user.click(page.getByRole('button', {name: 'Replace'}));
-    expect(observed).toEqual([
-      first,
-      page.getByRole('button', {name: 'Second'}),
-    ]);
-  });
-
-  it('holds every aligned side and edge, and never a centered layer (FR5)', async () => {
-    class Observer {
-      constructor(private readonly callback: IntersectionObserverCallback) {}
-      observe() {
-        this.callback(
-          [{isIntersecting: false} as IntersectionObserverEntry],
-          this as unknown as IntersectionObserver,
-        );
-      }
-      unobserve() {}
-      disconnect() {}
-      takeRecords() {
-        return [];
-      }
-    }
-    vi.stubGlobal('IntersectionObserver', Observer);
-    const user = userEvent.setup();
+    // StyleX writes the block insets as `top` and `bottom`.
     const cases: [LayerPlacement, LayerAlignment, string | null][] = [
-      ['below', 'start', 'heldInlineStart'],
-      ['above', 'end', 'heldInlineEnd'],
-      ['end', 'start', 'heldBlockStart'],
-      ['start', 'end', 'heldBlockEnd'],
+      ['below', 'start', 'inset-inline-start'],
+      ['above', 'end', 'inset-inline-end'],
+      ['end', 'start', 'top'],
+      ['start', 'end', 'bottom'],
       ['below', 'center', null],
     ];
-    for (const [placement, alignment, held] of cases) {
+    for (const [placement, alignment, inset] of cases) {
       const {container, unmount} = render(
         <ContextLayerHarness placement={placement} alignment={alignment} />,
       );
       await user.click(container.querySelector('button')!);
-      const layerEl = container.querySelector('[popover]') as HTMLElement;
-      if (held == null) {
-        expect(layerEl.className).not.toMatch(/useLayer__styles\.held/);
+      const style = getComputedStyle(
+        container.querySelector('[popover]') as HTMLElement,
+      );
+      if (inset == null) {
+        expect(style.getPropertyValue('inset-inline-start')).not.toContain(
+          'anchor(outside)',
+        );
       } else {
-        expect(layerEl.className).toContain(`useLayer__styles.${held}`);
+        expect(style.getPropertyValue(inset)).toMatch(
+          /max\(anchor\(inside\),\s*min\(.*anchor\(outside\)\)\)/,
+        );
       }
       unmount();
     }
@@ -4081,68 +4005,69 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
     expect(layerEl.style.alignSelf).toBe('anchor-center');
   });
 
-  it('places the shown layer afresh from its list when it covers its trigger', async () => {
+  it('leaves the shown layer to CSS alone, even when its box covers its trigger', async () => {
     const user = userEvent.setup();
     placeBoxes(TRIGGER, rect(16, 350, 688, 300));
     const {container} = render(<ClearHarness />);
     await user.click(container.querySelector('button')!);
-    expect(placedAfresh()).toBeGreaterThan(0);
+    // Every option of its one combined fallback list keeps it clear of its
+    // anchor; the runtime does not judge the browser's choice.
+    expect(placedAfresh()).toBe(0);
   });
 
-  it('places a layer afresh without closing it or leaving a frame', async () => {
-    const user = userEvent.setup();
-    const onToggle = vi.fn();
-    const displays: string[] = [];
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
-      function (this: HTMLElement) {
+  it('places a layer afresh at a scroll stop with one style read, without closing it, leaving a frame or reading a box', async () => {
+    const view = window as {onscrollend?: unknown};
+    view.onscrollend = null;
+    try {
+      const user = userEvent.setup();
+      const onToggle = vi.fn();
+      const outOfRendering: string[] = [];
+      vi.spyOn(
+        HTMLElement.prototype,
+        'getBoundingClientRect',
+      ).mockImplementation(function (this: HTMLElement) {
         if (this.hasAttribute('popover')) {
-          displays.push(this.style.display);
+          if (this.style.display === 'none') {
+            outOfRendering.push('box');
+          }
           return rect(16, 350, 688, 300);
         }
         return TRIGGER;
-      },
-    );
-    const {container} = render(<ClearHarness />);
-    const layerEl = container.querySelector('[popover]') as HTMLElement;
-    layerEl.addEventListener('toggle', onToggle);
-    layerEl.addEventListener('beforetoggle', onToggle);
-    await user.click(container.querySelector('button')!);
-    expect(placedAfresh()).toBeGreaterThan(0);
-    // A browser keeps a laid-out layer on its last option until the layer
-    // stops being rendered: the runtime takes it out of rendering for one
-    // forced layout, then restores its own display, in the same task.
-    expect(displays).toContain('none');
-    expect(layerEl.style.display).not.toBe('none');
-    // Only the show itself opened it; the re-placement neither closed nor
-    // re-opened it.
-    expect(
-      onToggle.mock.calls.map(([e]) => (e as ToggleEvent).newState),
-    ).not.toContain('closed');
-    // A later read that finds it failing again places it afresh again; one
-    // that finds it clear leaves it alone.
-    displays.length = 0;
-    act(() => {
-      window.dispatchEvent(new Event('resize'));
-    });
-    expect(displays).toContain('none');
-    vi.restoreAllMocks();
-    placeBoxes(TRIGGER, rect(200, 350, 100, 200));
-    const spy = vi.spyOn(layerEl.style, 'display', 'set');
-    act(() => {
-      window.dispatchEvent(new Event('resize'));
-    });
-    expect(spy).not.toHaveBeenCalled();
-  });
-
-  it('places the shown layer afresh when it leaves the viewport on the block axis while its trigger is in view', async () => {
-    const user = userEvent.setup();
-    // Above the trigger, clear of it, but its top past the viewport: where
-    // WebKit leaves a box that fits no option.
-    viewport720();
-    placeBoxes(TRIGGER, rect(-348, 350, 640, 300));
-    const {container} = render(<ClearHarness />);
-    await user.click(container.querySelector('button')!);
-    expect(placedAfresh()).toBeGreaterThan(0);
+      });
+      const computedStyle = window.getComputedStyle.bind(window);
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
+        if (
+          el instanceof HTMLElement &&
+          el.hasAttribute('popover') &&
+          el.style.display === 'none'
+        ) {
+          outOfRendering.push('style');
+        }
+        return computedStyle(el, pseudo);
+      });
+      const {container} = render(<ClearHarness />);
+      const layerEl = container.querySelector('[popover]') as HTMLElement;
+      layerEl.addEventListener('toggle', onToggle);
+      layerEl.addEventListener('beforetoggle', onToggle);
+      await user.click(container.querySelector('button')!);
+      act(() => {
+        document.dispatchEvent(new Event('scrollend'));
+      });
+      await afterNextPaint();
+      expect(placedAfresh()).toBe(1);
+      // The engine resolves the layer's insets again when the layer leaves
+      // rendering for one style read; no box is read while it is out.
+      expect(outOfRendering).toContain('style');
+      expect(outOfRendering).not.toContain('box');
+      expect(layerEl.style.display).not.toBe('none');
+      // Only the show itself opened it; the re-placement neither closed nor
+      // re-opened it.
+      expect(
+        onToggle.mock.calls.map(([e]) => (e as ToggleEvent).newState),
+      ).not.toContain('closed');
+    } finally {
+      delete view.onscrollend;
+    }
   });
 
   it('leaves a layer past the viewport alone while its trigger is out of view too', async () => {
@@ -4194,7 +4119,7 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
     );
   }
 
-  it('checks the box once, in the first frame painted after a scroll of its trigger ends, with no read in the scroll handler', async () => {
+  it('places it afresh once, in the first frame painted after a scroll of its trigger ends, reading no box', async () => {
     const view = window as {onscrollend?: unknown};
     view.onscrollend = null;
     try {
@@ -4225,6 +4150,7 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
       expect(placedAfresh()).toBe(0);
       await afterNextPaint();
       expect(placedAfresh()).toBe(1);
+      expect(reads).not.toHaveBeenCalled();
       other.remove();
     } finally {
       delete view.onscrollend;
@@ -4286,7 +4212,7 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
     }
   });
 
-  it('checks the box once, 150 ms after the last scroll of its trigger, where the browser fires no scrollend', async () => {
+  it('places it afresh once, 150 ms after the last scroll of its trigger, where the browser fires no scrollend, reading no box', async () => {
     expect('onscrollend' in window).toBe(false);
     const user = userEvent.setup();
     viewport720();
@@ -4311,6 +4237,51 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
     await wait(80);
     await afterNextPaint();
     expect(placedAfresh()).toBe(1);
+    expect(reads).not.toHaveBeenCalled();
+  });
+
+  it('places any anchored layer afresh at a scroll stop before its caller re-measures, reading no box', async () => {
+    const view = window as {onscrollend?: unknown};
+    view.onscrollend = null;
+    try {
+      const order: string[] = [];
+      function PlainHarness() {
+        const layer = useLayerInternal({
+          mode: 'context',
+          onPlacedAfresh: () => order.push(`measured after ${placedAfresh()}`),
+        });
+        useEffect(() => {
+          layer.show();
+        }, [layer]);
+        return (
+          <>
+            <button type="button" ref={layer.ref}>
+              Trigger
+            </button>
+            {layer.render(<span>Layer content</span>, {
+              placement: 'below',
+              alignment: 'start',
+            })}
+          </>
+        );
+      }
+      const reads = placeBoxes(TRIGGER, rect(330, 400, 100, 200));
+      render(<PlainHarness />);
+      await waitFor(() => {
+        expect(document.querySelector('[popover]')).toBeTruthy();
+      });
+      vi.mocked(preserveAnimations).mockClear();
+      reads.mockClear();
+      act(() => {
+        document.dispatchEvent(new Event('scrollend'));
+      });
+      await afterNextPaint();
+      expect(placedAfresh()).toBe(1);
+      expect(order).toEqual(['measured after 1']);
+      expect(reads).not.toHaveBeenCalled();
+    } finally {
+      delete view.onscrollend;
+    }
   });
 
   it('leaves the shown layer alone when it sits clear of its trigger, even flush against it', async () => {
@@ -4319,21 +4290,6 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
     placeBoxes(TRIGGER, rect(200, 350, 100, 200));
     const {container} = render(<ClearHarness />);
     await user.click(container.querySelector('button')!);
-    expect(placedAfresh()).toBe(0);
-  });
-
-  it('judges every show afresh', async () => {
-    const user = userEvent.setup();
-    const spy = placeBoxes(TRIGGER, rect(16, 350, 688, 300));
-    const {getByText} = render(<ClearHarness />);
-    await user.click(getByText('Trigger'));
-    expect(placedAfresh()).toBeGreaterThan(0);
-
-    await user.click(getByText('Hide'));
-    spy.mockRestore();
-    placeBoxes(TRIGGER, rect(200, 350, 100, 200));
-    vi.mocked(preserveAnimations).mockClear();
-    await user.click(getByText('Trigger'));
     expect(placedAfresh()).toBe(0);
   });
 
@@ -4355,15 +4311,11 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
     expect(css).not.toContain('overscroll-behavior');
   });
 
-  it('re-reads its geometry while open when it or its content resizes', async () => {
-    const callbacks: (() => void)[] = [];
+  it('binds no observer while open, so a resize of the viewport reads nothing', async () => {
     const observed: Element[] = [];
     vi.stubGlobal(
       'ResizeObserver',
       class {
-        constructor(callback: () => void) {
-          callbacks.push(callback);
-        }
         observe(target: Element) {
           observed.push(target);
         }
@@ -4376,45 +4328,18 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
     const {container, getByText} = render(<ClearHarness />);
     await user.click(getByText('Trigger'));
     const layerEl = container.querySelector('[popover]') as HTMLElement;
-    expect(placedAfresh()).toBe(0);
-    expect(observed).toContain(layerEl);
-    expect(observed).toContain(layerEl.firstElementChild);
-    expect(observed).toContain(getByText('Trigger'));
-
-    // The content grows and the standard list re-settles over the trigger.
-    spy.mockRestore();
-    placeBoxes(TRIGGER, rect(16, 350, 688, 300));
+    expect(observed).not.toContain(layerEl);
+    expect(observed).not.toContain(getByText('Trigger'));
+    spy.mockClear();
     act(() => {
-      for (const callback of callbacks) {
-        callback();
-      }
+      window.dispatchEvent(new Event('resize'));
     });
-    expect(placedAfresh()).toBeGreaterThan(0);
+    expect(spy).not.toHaveBeenCalled();
+    expect(placedAfresh()).toBe(0);
     vi.unstubAllGlobals();
   });
 
-  it('moves its open-state observers to a trigger the caller replaces while it is open', async () => {
-    const observed: Element[] = [];
-    const disconnected: Element[][] = [];
-    const events: string[] = [];
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        targets: Element[] = [];
-        observe(target: Element) {
-          this.targets.push(target);
-          observed.push(target);
-          events.push(`observe ${target.textContent}`);
-        }
-        disconnect() {
-          disconnected.push(this.targets);
-          events.push(
-            `disconnect ${this.targets.map(t => t.textContent).join(',')}`,
-          );
-        }
-        unobserve() {}
-      },
-    );
+  it('places nothing afresh when the caller replaces its trigger while it is open, and holds no DOM node in state', async () => {
     let renders = 0;
     function ReplacingHarness({generation}: {generation: number}) {
       renders += 1;
@@ -4434,32 +4359,21 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
         </>
       );
     }
-    placeBoxes(TRIGGER, rect(200, 350, 100, 200));
+    placeBoxes(TRIGGER, rect(16, 350, 688, 300));
     const {getByText, rerender} = render(<ReplacingHarness generation={1} />);
     await waitFor(() => {
-      expect(observed).toContain(getByText('Trigger 1'));
+      expect(getByText('Trigger 1')).toBeTruthy();
     });
-    const first = getByText('Trigger 1');
     const rendersBefore = renders;
+    vi.mocked(preserveAnimations).mockClear();
 
     rerender(<ReplacingHarness generation={2} />);
 
-    await waitFor(() => {
-      expect(observed).toContain(getByText('Trigger 2'));
-    });
-    // The observer that watched the first trigger was disconnected, before
-    // the second trigger was observed.
-    expect(disconnected.some(targets => targets.includes(first))).toBe(true);
-    const disconnectFirst = events.findIndex(
-      e => e.startsWith('disconnect') && e.includes('Trigger 1'),
-    );
-    const observeSecond = events.indexOf('observe Trigger 2');
-    expect(disconnectFirst).toBeGreaterThanOrEqual(0);
-    expect(disconnectFirst).toBeLessThan(observeSecond);
+    expect(getByText('Trigger 2')).toBeTruthy();
+    expect(placedAfresh()).toBe(0);
     // No DOM node is held in React state: replacing the trigger renders the
     // hook once, for the caller's own rerender.
     expect(renders - rendersBefore).toBe(1);
-    vi.unstubAllGlobals();
   });
 
   it('gives a layer remounted while open by a moved render call the same treatment', async () => {
@@ -4494,8 +4408,12 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
     );
     fireEvent.click(getByRole('button', {name: 'Trigger'}));
     await waitFor(() => {
-      expect(placedAfresh()).toBeGreaterThan(0);
+      expect(container.querySelector('[popover]')).toHaveAttribute(
+        'data-open',
+        'true',
+      );
     });
+    expect(placedAfresh()).toBe(0);
     const first = container.querySelector('[popover]');
 
     vi.mocked(preserveAnimations).mockClear();
@@ -4508,8 +4426,8 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
         container.querySelector('[data-testid="safe-host"]'),
       );
       expect(layer).toHaveAttribute('data-open', 'true');
-      expect(placedAfresh()).toBeGreaterThan(0);
     });
+    expect(placedAfresh()).toBe(0);
   });
 
   it('moves the owner\u2019s outside watch to a layer element remounted while open', async () => {
