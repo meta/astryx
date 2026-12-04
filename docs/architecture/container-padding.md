@@ -412,14 +412,19 @@ without dropping the active theme's Section default.
   padding".
 - **INV14 — Edge math reads the component's internal inset variable, never a
   spacing token.** A component that offers edge compensation publishes an
-  internal-only inline inset variable, one for each inline edge or one shared
-  by both, on its own element from its default padding, and reads its own inset
+  internal-only inline inset variable, one for each inline edge or one shared by
+  both, on its own element from its default padding, and reads its own inset
   only from that variable. A compensating slot reads the held child's inset the
   same way, from the child's variable, capped at the slot owner's published
-  padding where the owner publishes one (INV13). `bleed` and the INV13 cap read the container's published
-  padding (DEC-1, DEC-2). DialogHeader's and DrawerHeader's end slots are
-  outside INV14; `module:Dialog/DialogHeader` FR6 and `component:DrawerHeader`
-  FR4 set their amounts.
+  padding where the owner publishes one (INV13). A slot that holds a TabList
+  therefore reads its edge stops' own insets, the first stop's at the start and
+  the last stop's at the end, which TabList publishes on that variable: the same
+  amount `outset` uses (`component:TabList/FR7`, `DEC-6`). Decider: cixzhang,
+  2026-12-03 15:41 PT: "The inner padding to clear is the button's". `bleed` and
+  the INV13 cap read the container's published padding (DEC-1, DEC-2).
+  DialogHeader's and DrawerHeader's end slots are outside INV14;
+  `module:Dialog/DialogHeader` FR6 and `component:DrawerHeader` FR4 set their
+  amounts.
 
 INV14 gap: Button publishes no internal inset variable, so Banner cancels a
 ghost or icon Button's padding with spacing tokens, and Toolbar's slot moves its
@@ -551,9 +556,11 @@ inset variable pair, start and end, on its root from its default padding; Item
 publishes one variable for both edges of a List row. The theme compiler expands
 a theme's padding on the component's target into that variable: on the target
 itself for Item, and on the component's root for a component whose edge parts
-are separate targets, such as TabList's tabs. TabList's root variable comes from
-the theme's padding on the base `tab` target; a `tab-menu` padding, or a state-
-or size-variant `tab` padding, sets only that stop's own padding. Each edge
+are separate targets, such as TabList's tabs. The theme's padding on the base
+`tab` target sets every tab's inset, and a `tab-menu` padding or a state- or
+size-variant `tab` padding sets only that stop's own; TabList publishes its
+inline-start and inline-end inset from its first and last stop's own inset
+(`component:TabList/FR7`). Each edge
 stop's `outset` and `bleed` amount reads its own inset, capped under INV13
 (`component:TabList/FR8`). No public theme-authoring name is
 added. The component reads its own inset only from that variable (INV14), and
