@@ -1247,6 +1247,11 @@ CI can still pass 120 in six bounded ways, the first three rare:
   load, even while a `main` check waits (DEC-30). CI is over by at most that run's jobs while it runs; such pull
   requests are rare.
 
+Admission also counts an unlabelled pull request's swizzle legs by the proof's
+own scope rule (every leg when the scope can't be read) and announces them as
+"Hold N more jobs for the swizzle proof"; the per-label reservation
+(`label-legs`) is unchanged.
+
 Rejected: a fixed reserve for `main` (it left about half the ceiling idle and
 stalled the pull-request queue); starting `main`'s checks at once (a burst would
 pass 120); a check in every job (it spent the shared API budget); admitting
