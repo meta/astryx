@@ -436,6 +436,9 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
       expect(row).toHaveAttribute('aria-pressed', 'false');
       fireEvent.keyDown(box, {key: 'Enter'});
       expect(row).toHaveAttribute('aria-pressed', 'false');
+      // A checkbox's Space fires a click on it, which belongs to it too.
+      act(() => box.click());
+      expect(row).toHaveAttribute('aria-pressed', 'false');
       act(() => row.focus());
       fireEvent.keyDown(row, {key: 'Enter'});
       expect(row).toHaveAttribute('aria-pressed', 'true');

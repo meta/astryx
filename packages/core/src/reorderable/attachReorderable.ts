@@ -42,6 +42,7 @@ import {readAccessibleName} from '../utils/accessibleName';
 import {isElement, isHTMLElement, isShadowRoot} from '../utils/nodeType';
 import {isDisabledControl} from '../utils/pressDisabled';
 import {takesTyping} from '../keyboard/keyboardHeight';
+import {hasInteractiveAncestor} from '../hooks/useClickableContainer';
 import {sharedSequence, sharedWeakSet} from '../utils/sharedRealm';
 import {devWarn} from '../utils/devWarning';
 
@@ -600,6 +601,16 @@ export function attachReorderable(
   const onClick = (event: MouseEvent) => {
     sync();
     const handle = handleOf(event.target);
+    // A click on a control inside an item that is its own handle, such as
+    // the click a checkbox's Space fires, belongs to that control.
+    if (
+      handle != null &&
+      isElement(event.target) &&
+      event.target !== handle &&
+      hasInteractiveAncestor(event.target, handle)
+    ) {
+      return;
+    }
     if (handle != null && !controller.takeDrag(handle)) {
       controller.toggleMode(handle);
     }
