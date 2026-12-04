@@ -492,7 +492,8 @@ describe('resolveSpecsForFile', () => {
       'packages/core/src/Chat/ChatComposerDrawer.test.tsx',
     );
     expect(ids(own.records)).toEqual(['component:ChatComposerDrawer']);
-    expect(own.triggers).toEqual(['motion']);
+    // A test file adds testing to its component's triggers.
+    expect(own.triggers).toEqual(['motion', 'testing']);
     expect(
       ids(
         resolveSpecsForFile(
