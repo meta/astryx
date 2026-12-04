@@ -24,6 +24,7 @@ import {
   SMALL_MOST,
   pullRequestPeak,
   readAllJobs,
+  readJobsPage,
 } from '../actions/ci-admission/count.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -210,11 +211,24 @@ const ids = jobs => jobs.map(job => job.id);
 
 describe("reading a large run's jobs", () => {
   it('reads a run of up to 100 jobs in one call, as DEC-16 counts a look', async () => {
-    const {jobs, asked, readPage} = pagedRun(71);
+    for (const total of [71, 100]) {
+      const {jobs, asked, readPage} = pagedRun(total);
+      const read = await readAllJobs(readPage);
+      expect(ids(read.jobs)).toEqual(ids(jobs));
+      // A full page of 100 holds every job GitHub counts: no second page.
+      expect(asked).toEqual([`${FIRST_PAGE}:1`]);
+      expect(read.calls).toBe(1);
+    }
+  });
+
+  it('reads a 71-job run in at most 80 calls when every page larger than one job answers 502', async () => {
+    const {jobs, readPage} = pagedRun(71, perPage =>
+      perPage > 1 ? 502 : undefined,
+    );
     const read = await readAllJobs(readPage);
     expect(ids(read.jobs)).toEqual(ids(jobs));
-    expect(asked).toEqual([`${FIRST_PAGE}:1`]);
-    expect(read.calls).toBe(1);
+    // One page of 100, three of 30, five of 15 and the 71 jobs alone.
+    expect(read.calls).toBe(80);
   });
 
   it('reads a 71-job run whose pages of 100 and 30 answer 502 again from its start, in pages of 15, every job once', async () => {
@@ -286,6 +300,48 @@ describe("reading a large run's jobs", () => {
     await expect(readAllJobs(readPage)).rejects.toThrow(
       'a run with more than 4000 jobs',
     );
+  });
+});
+
+describe('a page of jobs through the action client', () => {
+  const calls = [];
+  const client = statuses => async params => {
+    calls.push(params);
+    const status = statuses.shift();
+    if (status) throw Object.assign(new Error(`HTTP ${status}`), {status});
+    return {data: {jobs: [], total_count: 0}};
+  };
+  const params = perPage => ({
+    run_id: 1,
+    filter: 'latest',
+    per_page: perPage,
+    page: 1,
+  });
+
+  it('sends a page that can be split once, without retries, and leaves a 502 to readAllJobs', async () => {
+    calls.length = 0;
+    await expect(readJobsPage(client([502]), params(30))).rejects.toThrow(
+      'HTTP 502',
+    );
+    expect(calls).toEqual([{...params(30), request: {retries: 0}}]);
+  });
+
+  it('sends a page again with the client retries after any other failure', async () => {
+    calls.length = 0;
+    expect(await readJobsPage(client([503]), params(100))).toEqual({
+      jobs: [],
+      total_count: 0,
+    });
+    expect(calls).toEqual([
+      {...params(100), request: {retries: 0}},
+      params(100),
+    ]);
+  });
+
+  it('keeps the client retries for a single job', async () => {
+    calls.length = 0;
+    await readJobsPage(client([]), params(1));
+    expect(calls).toEqual([params(1)]);
   });
 });
 

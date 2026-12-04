@@ -211,13 +211,15 @@ export async function readAllJobs(readPage) {
     for (let part = 1; part <= parts; part += 1) {
       const n = await read(size, (page - 1) * parts + part);
       got += n;
-      if (n < size) break;
+      if (n < size || whole()) break;
     }
     return got;
   };
+  // Every job GitHub counts is kept: no page after the last one is read.
+  const whole = () => total !== undefined && byId.size >= total;
   const readRun = async perPage => {
     for (let page = 1; page <= MAX_PAGES; page += 1) {
-      if ((await read(perPage, page)) < perPage) return;
+      if ((await read(perPage, page)) < perPage || whole()) return;
     }
     throw new Error(`a run with more than ${MAX_PAGES * perPage} jobs`);
   };
@@ -233,6 +235,27 @@ export async function readAllJobs(readPage) {
     throw new Error(`read ${byId.size} of the run's ${total} jobs`);
   }
   return {jobs: [...byId.values()], calls};
+}
+
+/**
+ * One page of a run's jobs through the admission action's GitHub client. A
+ * page that can still be split (more than one job) is sent once without the
+ * client's retries, since a 502 or 504 there repeats and readAllJobs splits the
+ * page instead; any other failure sends it again with the client's retries, as
+ * every read was sent before. A single job always has the retries.
+ * @param {(params: object) => Promise<{data: object}>} request listJobsForWorkflowRun
+ * @param {object} params the request's parameters, with per_page and page
+ * @returns {Promise<object>} the page
+ */
+export async function readJobsPage(request, params) {
+  if (params.per_page > 1) {
+    try {
+      return (await request({...params, request: {retries: 0}})).data;
+    } catch (error) {
+      if (SPLIT_STATUSES.has(error?.status)) throw error;
+    }
+  }
+  return (await request(params)).data;
 }
 
 /**
