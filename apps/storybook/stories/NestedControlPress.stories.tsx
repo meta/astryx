@@ -7,17 +7,19 @@
  * @output One story with each container that holds a nested control: a
  *   ClickableCard and a SelectableCard with a Button, an Item row and a
  *   TreeList row with an end-content Button, and a Token with a remove
- *   button, and a standalone Button. A press on the nested control paints
- *   only that control; a press on the container's own surface paints the
+ *   button, a standalone Button, and an Item row that delegates to a Link.
+ *   A press on the nested control paints only that control; a press on the
+ *   container's own surface, or on the control a row delegates to, paints the
  *   container
  * @position Fixture for __tests__/NestedControlPress.a11y.chromium.spec.ts
  */
 
-import type {ReactNode} from 'react';
+import {useRef, type ReactNode} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {ClickableCard} from '@astryxdesign/core/ClickableCard';
 import {SelectableCard} from '@astryxdesign/core/SelectableCard';
 import {Item} from '@astryxdesign/core/Item';
+import {Link} from '@astryxdesign/core/Link';
 import {TreeList} from '@astryxdesign/core/TreeList';
 import {Token} from '@astryxdesign/core/Token';
 import {Button} from '@astryxdesign/core/Button';
@@ -43,6 +45,21 @@ function Case({id, children}: {id: string; children: ReactNode}) {
 
 function NestedButton() {
   return <Button label="Nested" size="sm" onClick={() => {}} />;
+}
+
+function DelegatingRow() {
+  const ref = useRef<HTMLAnchorElement>(null);
+  return (
+    <Item
+      label={
+        <Link ref={ref} href="#change-1">
+          Change 1
+        </Link>
+      }
+      description="Updated the press rule"
+      interactiveRef={ref}
+    />
+  );
 }
 
 export const Containers: Story = {
@@ -85,6 +102,9 @@ export const Containers: Story = {
       </Case>
       <Case id="token">
         <Token label="Filter token" onClick={() => {}} onRemove={() => {}} />
+      </Case>
+      <Case id="item-delegate">
+        <DelegatingRow />
       </Case>
       <Case id="button">
         <Button label="Standalone" onClick={() => {}} />
