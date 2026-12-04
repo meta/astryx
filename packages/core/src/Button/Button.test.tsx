@@ -882,6 +882,47 @@ describe('Button', () => {
     expect(handleKeyDown).toHaveBeenCalledTimes(1);
   });
 
+  describe('a held Enter key', () => {
+    it('cancels the auto-repeated keydowns and leaves the first one alone', () => {
+      render(<Button label="Add" />);
+      const button = screen.getByRole('button');
+
+      // fireEvent returns false when the event's default was prevented, which
+      // is what stops the native button from clicking again.
+      expect(fireEvent.keyDown(button, {key: 'Enter'})).toBe(true);
+      expect(fireEvent.keyDown(button, {key: 'Enter', repeat: true})).toBe(
+        false,
+      );
+    });
+
+    it('still lets a caller onKeyDown see the repeats', () => {
+      const onKeyDown = vi.fn();
+      render(<Button label="Add" onKeyDown={onKeyDown} />);
+      const button = screen.getByRole('button');
+
+      fireEvent.keyDown(button, {key: 'Enter'});
+      fireEvent.keyDown(button, {key: 'Enter', repeat: true});
+
+      expect(onKeyDown).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not cancel a repeated key that is not Enter', () => {
+      render(<Button label="Add" />);
+      const button = screen.getByRole('button');
+
+      expect(fireEvent.keyDown(button, {key: 'ArrowDown', repeat: true})).toBe(
+        true,
+      );
+    });
+
+    it('cancels the repeats on a Button that renders as a link', () => {
+      render(<Button label="Docs" href="https://example.com" />);
+      const link = screen.getByRole('link');
+
+      expect(fireEvent.keyDown(link, {key: 'Enter', repeat: true})).toBe(false);
+    });
+  });
+
   it('uses aria-disabled (not native disabled) when isDisabled, even without a tooltip (AST-085)', () => {
     render(<Button label="Save" isDisabled />);
     const button = screen.getByRole('button');
@@ -1144,6 +1185,61 @@ describe('Button', () => {
 
     const event = createEvent.click(link);
     fireEvent(link, event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it.each([
+    {platform: 'MacIntel', newTab: 'metaKey', other: 'ctrlKey'},
+    {platform: 'iPhone', newTab: 'metaKey', other: 'ctrlKey'},
+    {platform: 'Linux x86_64', newTab: 'ctrlKey', other: 'metaKey'},
+    {platform: 'Win32', newTab: 'ctrlKey', other: 'metaKey'},
+  ] as const)(
+    'on $platform leaves only a $newTab click on a busy-only anchor to the browser, and runs no activation for any click',
+    ({platform, newTab, other}) => {
+      const platformSpy = vi
+        .spyOn(navigator, 'platform', 'get')
+        .mockReturnValue(platform);
+      const handleClick = vi.fn();
+      const handleAction = vi.fn();
+      const ancestorClick = vi.fn();
+      render(
+        <div onClick={ancestorClick}>
+          <Button
+            label="Docs"
+            href="https://example.com"
+            isLoading
+            onClick={handleClick}
+            clickAction={handleAction}
+          />
+        </div>,
+      );
+      const link = screen.getByRole('link', {name: 'Docs'});
+      const isCancelled = (modifier?: 'ctrlKey' | 'metaKey') => {
+        const event = createEvent.click(
+          link,
+          modifier ? {[modifier]: true} : {},
+        );
+        fireEvent(link, event);
+        return event.defaultPrevented;
+      };
+
+      expect(isCancelled(newTab)).toBe(false);
+      expect(isCancelled(other)).toBe(true);
+      expect(isCancelled()).toBe(true);
+      expect(handleClick).not.toHaveBeenCalled();
+      expect(handleAction).not.toHaveBeenCalled();
+      expect(ancestorClick).not.toHaveBeenCalled();
+      platformSpy.mockRestore();
+    },
+  );
+
+  it('still cancels a Control-click on a busy button that is not a link', () => {
+    render(<Button label="Save" isLoading />);
+    const button = screen.getByRole('button');
+
+    const event = createEvent.click(button, {ctrlKey: true});
+    fireEvent(button, event);
+
     expect(event.defaultPrevented).toBe(true);
   });
 

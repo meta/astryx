@@ -7,11 +7,10 @@
  * @input The shown page, the page that loads and the loading state of a
  *   paged Lab Table data adapter
  * @output A Table plugin that draws the pagination controls and the loading
- *   state: busy table, dimmed inert rows, disabled controls with a spinner,
- *   placeholder rows on the first load, and one announcement per load
+ *   state
  * @position Private helper of one Lab Table data adapter
  */
-import {useLayoutEffect, useMemo, useState} from 'react';
+import {useLayoutEffect, useMemo, useRef, useState} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {useTranslator} from '@astryxdesign/core/i18n';
 import {Pagination} from '@astryxdesign/core/Pagination';
@@ -32,7 +31,26 @@ const styles = stylex.create({
   controls: {
     display: 'flex',
     alignItems: 'center',
-    gap: spacingVars['--spacing-2'],
+  },
+  anchor: {
+    display: 'inline-flex',
+    alignItems: 'center',
+  },
+  // Each place beside the controls holds a small spinner, hidden while idle,
+  // so the spinner sizes its place at any themed size. The places stay in the
+  // row, so the controls do not move when it shows and a narrow row holds it.
+  spinnerPlace: {
+    display: 'inline-flex',
+    alignItems: 'center',
+  },
+  hidden: {
+    visibility: 'hidden',
+  },
+  placeAfter: {
+    marginInlineStart: spacingVars['--spacing-2'],
+  },
+  placeBefore: {
+    marginInlineEnd: spacingVars['--spacing-2'],
   },
   above: {
     marginBottom: spacingVars['--spacing-2'],
@@ -77,7 +95,7 @@ export interface LoadingTablePluginConfig {
   totalPages?: number;
   hasMore?: boolean;
   isLoading: boolean;
-  /** The page that the request in flight loads. */
+  /** The page that the table waits for while isLoading is true. */
   loadingPage: number;
   /** True when the table shows rows. */
   hasRows: boolean;
@@ -131,10 +149,12 @@ function PlaceholderRows({count}: {count: number}) {
 
 /**
  * Draws the pagination controls of a paged table and its loading state.
- * While a page loads, the table is aria-busy, the shown rows are dimmed and
- * inert, and the controls are disabled beside a spinner; each load says
- * `formatLoadingLabel(loadingPage)` once, politely. A first load with no
- * rows shows placeholder rows, up to five.
+ * While a page loads, the table is busy, and its rows are dimmed and inert.
+ * The controls are disabled beside a spinner and ignore presses. Screen
+ * readers hear `formatLoadingLabel(loadingPage)` politely when a page starts
+ * to load. A request that replaces one for the same page says nothing new.
+ * A first load with no rows shows placeholder rows, up to five, in data mode
+ * with flat rows.
  */
 export function useLoadingTablePlugin<T extends Record<string, unknown>>(
   config: LoadingTablePluginConfig,
@@ -172,12 +192,29 @@ export function useLoadingTablePlugin<T extends Record<string, unknown>>(
   const placeholderCount = Math.min(pageSize, MAX_PLACEHOLDER_ROWS);
 
   const loadingSource = useLoadingSource(isLoading);
+  // True between a page-size pick and the page-1 change that Pagination
+  // reports right after it. A page-size change already returns the table to
+  // page 1.
+  const isPageSizeChangingRef = useRef(false);
   useStatusAnnouncement(
     isLoading ? formatLoadingLabel(loadingPage) : null,
     'polite',
   );
 
   return useMemo((): TablePlugin<T> => {
+    const changePageSize = (next: number) => {
+      isPageSizeChangingRef.current = true;
+      queueMicrotask(() => {
+        isPageSizeChangingRef.current = false;
+      });
+      onPageSizeChange?.(next);
+    };
+    const changePage = (next: number) => {
+      if (!isPageSizeChangingRef.current) {
+        onPageChange(next);
+      }
+    };
+    const spinner = <Spinner size="sm" aria-hidden="true" />;
     const controls = (side: 'above' | 'below', name: string) => (
       <div
         {...stylex.props(
@@ -185,21 +222,45 @@ export function useLoadingTablePlugin<T extends Record<string, unknown>>(
           side === 'above' ? styles.above : styles.below,
           styles[align],
         )}>
-        <Pagination
-          page={page}
-          onChange={onPageChange}
-          totalItems={totalItems}
-          totalPages={resolvedTotalPages}
-          hasMore={hasMore}
-          pageSize={pageSize}
-          pageSizeOptions={pageSizeOptions}
-          onPageSizeChange={onPageSizeChange}
-          variant={variant}
-          size={size}
-          label={name}
-          isDisabled={isLoading}
-        />
-        {isLoading && <Spinner size="sm" aria-hidden="true" />}
+        <div {...stylex.props(styles.anchor)}>
+          {align !== 'start' && (
+            // Before end-aligned controls it shows the spinner while a page
+            // loads; before centred ones it stays hidden, so they stay
+            // centred.
+            <span
+              {...stylex.props(
+                styles.spinnerPlace,
+                styles.placeBefore,
+                (align !== 'end' || !isLoading) && styles.hidden,
+              )}>
+              {spinner}
+            </span>
+          )}
+          <Pagination
+            page={page}
+            onChange={changePage}
+            totalItems={totalItems}
+            totalPages={resolvedTotalPages}
+            hasMore={hasMore}
+            pageSize={pageSize}
+            pageSizeOptions={pageSizeOptions}
+            onPageSizeChange={onPageSizeChange && changePageSize}
+            variant={variant}
+            size={size}
+            label={name}
+            isDisabled={isLoading}
+          />
+          {align !== 'end' && (
+            <span
+              {...stylex.props(
+                styles.spinnerPlace,
+                styles.placeAfter,
+                !isLoading && styles.hidden,
+              )}>
+              {spinner}
+            </span>
+          )}
+        </div>
       </div>
     );
     const isSinglePage = resolvedTotalPages === 1 && hasMore !== true;
@@ -220,8 +281,14 @@ export function useLoadingTablePlugin<T extends Record<string, unknown>>(
               xstyle: [...props.xstyle, styles.dimmed],
             }
           : props,
-      transformScrollWrapper: props =>
-        isLoading && !hasRows
+      // Table also admits its loading state only with its own scroll wrapper.
+      // It reads that from a context that Lab cannot import, so a caller's
+      // scroll wrapper shows Table's empty state beside these rows.
+      transformScrollWrapper: (props, context) =>
+        isLoading &&
+        !hasRows &&
+        context?.mode === 'data' &&
+        context.rowModel === 'flat'
           ? {
               ...props,
               afterTable: (

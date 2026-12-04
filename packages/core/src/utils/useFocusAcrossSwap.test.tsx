@@ -15,9 +15,10 @@ import {
   useImperativeHandle,
   type Ref,
 } from 'react';
-import {act, render, renderHook, screen} from '@testing-library/react';
+import {act, render, renderHook, screen, within} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
 import {useFocusAcrossSwap} from './useFocusAcrossSwap';
+import {measureCopyProps} from '../privateAttributes/measureCopy.stylex';
 
 function getContentOwner(node: HTMLSpanElement) {
   return node.parentElement;
@@ -75,6 +76,25 @@ function OptionalContentExample({
   );
 }
 
+function MeasuredExample({isDisabled}: {isDisabled: boolean}) {
+  const ref = useFocusAcrossSwap<HTMLElement>();
+  const Element = isDisabled ? 'div' : 'a';
+  const control = (
+    <Element ref={ref} role="button" tabIndex={-1}>
+      Measured
+    </Element>
+  );
+  // As OverflowList does: an inert copy to measure, then the visible one.
+  return (
+    <>
+      <div inert {...measureCopyProps} data-testid="measure">
+        {control}
+      </div>
+      <div data-testid="visible">{control}</div>
+    </>
+  );
+}
+
 const NEVER = new Promise<never>(() => {});
 
 function Suspender({isSuspended}: {isSuspended: boolean}) {
@@ -90,6 +110,45 @@ function Suspender({isSuspended}: {isSuspended: boolean}) {
 function ImperativeRef({target, ref}: {target: object; ref?: Ref<unknown>}) {
   useImperativeHandle(ref, () => target, [target]);
   return null;
+}
+
+// A swap that renders Resolve, Reopen, neither (`'none'`), or both while one
+// leaves (`'both'`). The static Menu button stands in for a control already
+// in the page.
+function FallbackExample({
+  placement,
+  hasFallback = true,
+}: {
+  placement: 'resolve' | 'reopen' | 'none' | 'both';
+  hasFallback?: boolean;
+}) {
+  const ref = useFocusAcrossSwap<HTMLButtonElement>(undefined, {
+    getFallbackTarget: hasFallback ? fallbackTarget : undefined,
+  });
+  return (
+    <div>
+      {placement === 'resolve' || placement === 'both' ? (
+        <button type="button" ref={ref}>
+          Resolve
+        </button>
+      ) : null}
+      {placement === 'reopen' || placement === 'both' ? (
+        <button type="button" ref={ref}>
+          Reopen
+        </button>
+      ) : null}
+      <button type="button" id="fallback-menu">
+        Menu
+      </button>
+    </div>
+  );
+}
+
+function fallbackTarget(): HTMLElement | null {
+  return (
+    document.querySelector<HTMLElement>('button:not(#fallback-menu)') ??
+    document.getElementById('fallback-menu')
+  );
 }
 
 describe('useFocusAcrossSwap', () => {
@@ -273,6 +332,46 @@ describe('useFocusAcrossSwap', () => {
     expect(screen.getByRole('button')).not.toHaveFocus();
   });
 
+  it('carries focus to the visible replacement past an inert copy of the element', () => {
+    const {rerender} = render(<MeasuredExample isDisabled={false} />);
+    within(screen.getByTestId('visible')).getByText('Measured').focus();
+    rerender(<MeasuredExample isDisabled />);
+    expect(
+      within(screen.getByTestId('visible')).getByText('Measured'),
+    ).toHaveFocus();
+  });
+
+  it('treats a control in an inert region without the measuring mark as main does', () => {
+    const forwardedRef = createRef<HTMLElement>();
+    // An open modal dialog escapes an inert wrapper, so its control can hold
+    // focus. jsdom has no top layer, so the test focuses it directly.
+    const fixture = (isDisabled: boolean) => (
+      <div inert>
+        <dialog open>
+          <DirectExample isDisabled={isDisabled} forwardedRef={forwardedRef} />
+        </dialog>
+      </div>
+    );
+    const {rerender} = render(fixture(false));
+    screen.getByRole('button', {hidden: true}).focus();
+    rerender(fixture(true));
+    expect(screen.getByRole('button', {hidden: true})).toHaveFocus();
+  });
+
+  it('keeps the handoff for a control first mounted inside an inert region', () => {
+    const forwardedRef = createRef<HTMLElement>();
+    const fixture = (isCovered: boolean, isDisabled: boolean) => (
+      <div inert={isCovered}>
+        <DirectExample isDisabled={isDisabled} forwardedRef={forwardedRef} />
+      </div>
+    );
+    const {rerender} = render(fixture(true, false));
+    rerender(fixture(false, false));
+    screen.getByRole('button').focus();
+    rerender(fixture(false, true));
+    expect(screen.getByRole('button')).toHaveFocus();
+  });
+
   it('expires a handoff from a descendant ref that detaches while its Effect stays connected', async () => {
     const {rerender} = render(
       <OptionalContentExample hasContent revision={0} />,
@@ -285,5 +384,48 @@ describe('useFocusAcrossSwap', () => {
     // A later replacement must not take focus from the earlier handoff.
     rerender(<OptionalContentExample hasContent revision={1} />);
     expect(screen.getByRole('button')).not.toHaveFocus();
+  });
+
+  it('focuses the fallback when the focused node leaves and nothing attaches', async () => {
+    const {rerender} = render(<FallbackExample placement="resolve" />);
+    screen.getByRole('button', {name: 'Resolve'}).focus();
+    rerender(<FallbackExample placement="none" />);
+    await act(async () => {});
+    expect(screen.getByRole('button', {name: 'Menu'})).toHaveFocus();
+  });
+
+  it('focuses the fallback when the replacement attached before the focused node left', async () => {
+    const {rerender} = render(<FallbackExample placement="resolve" />);
+    screen.getByRole('button', {name: 'Resolve'}).focus();
+    // Reopen attaches while Resolve still holds focus, then Resolve leaves.
+    rerender(<FallbackExample placement="both" />);
+    rerender(<FallbackExample placement="reopen" />);
+    await act(async () => {});
+    expect(screen.getByRole('button', {name: 'Reopen'})).toHaveFocus();
+  });
+
+  it('hands focus to an attaching replacement, not the fallback', async () => {
+    const {rerender} = render(<FallbackExample placement="resolve" />);
+    screen.getByRole('button', {name: 'Resolve'}).focus();
+    rerender(<FallbackExample placement="reopen" />);
+    await act(async () => {});
+    expect(screen.getByRole('button', {name: 'Reopen'})).toHaveFocus();
+  });
+
+  it('moves no focus when the leaving node did not hold it', async () => {
+    const {rerender} = render(<FallbackExample placement="resolve" />);
+    rerender(<FallbackExample placement="none" />);
+    await act(async () => {});
+    expect(screen.getByRole('button', {name: 'Menu'})).not.toHaveFocus();
+  });
+
+  it('leaves focus on the page without the option, as before', async () => {
+    const {rerender} = render(
+      <FallbackExample placement="resolve" hasFallback={false} />,
+    );
+    screen.getByRole('button', {name: 'Resolve'}).focus();
+    rerender(<FallbackExample placement="none" hasFallback={false} />);
+    await act(async () => {});
+    expect(document.body).toHaveFocus();
   });
 });

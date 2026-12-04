@@ -114,13 +114,10 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
         with:
-          # The Node leg planner reads the real-Chrome test files' sources
-          # (scripts/vitest-node-legs.mjs nodeLegsApart).
           sparse-checkout: |
             .github/actions/ci-admission
             .github/scripts/lib
             scripts/lib
-            packages/cli/api/theme-edit
           path: .ci-admission
           persist-credentials: false
 
@@ -131,13 +128,10 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
         with:
-          # The Node leg planner reads the real-Chrome test files' sources
-          # (scripts/vitest-node-legs.mjs nodeLegsApart).
           sparse-checkout: |
             .github/actions/ci-admission
             .github/scripts/lib
             scripts/lib
-            packages/cli/api/theme-edit
           path: .ci-admission
           persist-credentials: false
 
@@ -331,10 +325,7 @@ jobs:
         if: inputs.recheck
         run: npx playwright install chromium
 
-      # The legs draw the theme editor's pages as a pull request's tests do
-      # (stand-ins, and real drawing where a file asks for it): the recorded
-      # times the legs are planned from are measured that way. The shard
-      # watchdog (scripts/vitest-shard-watchdog.mjs) lists the test files
+      # The shard watchdog (scripts/vitest-shard-watchdog.mjs) lists the test files
       # still running a minute before the job's 15-minute limit, counted from
       # the job's start, as a warning: it does not end the leg, so the limit
       # still cancels it and the unit run stays incomplete for the scheduler,

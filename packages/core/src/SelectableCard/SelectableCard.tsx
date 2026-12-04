@@ -59,8 +59,7 @@ import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
-import {useDevWarning} from '../hooks/useDevWarning';
-import {SelectableCardGroupContext} from './selectableCardGroupContext';
+import {SelectableCardInputContext} from './selectableCardInput';
 // =============================================================================
 // Styles — selection + interaction; Card handles the rest
 // =============================================================================
@@ -121,19 +120,34 @@ const styles = stylex.create({
     // stylesheet and a flat one alike. A custom property's attribute arm
     // does not: a layered build emits the property's default outside the
     // priority layers its attribute arms land in, and the default wins.
+    // A press that starts on a control inside the card sets
+    // `--_nested-press-paint` on the card (useClickableContainer). The card
+    // then paints its rest overlay, not a mouse press. A card inside resets it.
+    '--_nested-press-paint': 'initial',
+    '--_nested-press-rest': {
+      default: 'transparent',
+      ':where(:not(:disabled,[aria-disabled="true"]))': {
+        default: null,
+        '@media (hover: hover)': {
+          default: null,
+          ':hover:where(:not(:disabled,[aria-disabled="true"]))':
+            colorVars['--color-overlay-hover'],
+        },
+      },
+    },
     '--_press-overlay': {
       default: 'transparent',
       ':where(:not(:disabled,[aria-disabled="true"]))': {
         default: null,
         ':active': {
-          default: colorVars['--color-overlay-pressed'],
+          default: `var(--_nested-press-paint, ${colorVars['--color-overlay-pressed']})`,
           '@media (pointer: coarse)': 'transparent',
         },
         '@media (hover: hover)': {
           default: null,
           ':hover:where(:not(:disabled,[aria-disabled="true"]))':
             colorVars['--color-overlay-hover'],
-          ':active': colorVars['--color-overlay-pressed'],
+          ':active': `var(--_nested-press-paint, ${colorVars['--color-overlay-pressed']})`,
         },
       },
     },
@@ -357,7 +371,7 @@ export interface SelectableCardProps extends Omit<BaseProps, 'onChange'> {
    * Set to true to disable the card.
    * Disabled cards remain focusable (tabIndex 0) with aria-disabled
    * so screen reader users can discover them.
-   * In a SelectableCardGroup, a disabled group disables every card, and an
+   * In a card group, a disabled group disables every member card, and an
    * enabled group does not enable a card that disables itself.
    */
   isDisabled?: boolean;
@@ -392,22 +406,16 @@ export interface SelectableCardProps extends Omit<BaseProps, 'onChange'> {
 
   /** Maximum width of the card. */
   maxWidth?: SizeValue;
-
-  /**
-   * Only a SelectableCardGroup member takes a `value`, in place of
-   * `isSelected` and `onChange` (SelectableCardMemberProps).
-   */
-  value?: never;
 }
 
 /**
- * A SelectableCard in a SelectableCardGroup: a `value` in place of
- * `isSelected` and `onChange`. The group gives the card its selection, its
+ * A SelectableCard in a card group: a `value` in place of `isSelected` and
+ * `onChange`. The group gives the card its selection, its
  * input and its disabled default.
  */
 export interface SelectableCardMemberProps extends Omit<
   SelectableCardProps,
-  'isSelected' | 'onChange' | 'value'
+  'isSelected' | 'onChange'
 > {
   /** The value this card stands for in the group's `value`. */
   value: string;
@@ -459,6 +467,17 @@ function callBeforeLayerHandlers(
   }
 }
 
+// Two signatures, the member one first, keep `ComponentProps<typeof
+// SelectableCard>` the standalone interface that wrappers extend: it reads
+// the last signature. Each call still takes standalone or member props,
+// never both and never neither.
+/**
+ * A SelectableCard that is a member of the card group around it: a `value`
+ * in place of `isSelected` and `onChange`.
+ */
+export function SelectableCard(
+  props: SelectableCardMemberProps,
+): React.JSX.Element;
 /**
  * A card that toggles between selected and unselected states.
  *
@@ -471,13 +490,15 @@ function callBeforeLayerHandlers(
  * is a plain <div> — no role or tabIndex on the container.
  *
  * With a `value` instead of `isSelected` and `onChange`, the card is a
- * member of the SelectableCardGroup around it. The group owns its selection,
- * and in a single-choice group the card is a radio.
+ * member of the card group around it. The group owns its selection, and in a
+ * single-choice group the card is a radio. Outside a group, such a card is
+ * unselected and inert.
  *
  * @compositionHint Use for multi-select card groups, managing selection
  * state externally in a Set. Standalone cards are checkboxes, so do not
  * build a single-select set from them: give each card a `value` inside a
- * SelectableCardGroup. For navigation/action cards, use ClickableCard instead.
+ * single-choice card group. For navigation/action cards, use ClickableCard
+ * instead.
  *
  * @example
  * ```
@@ -489,6 +510,7 @@ function callBeforeLayerHandlers(
  * </SelectableCard>
  * ```
  */
+export function SelectableCard(props: SelectableCardProps): React.JSX.Element;
 export function SelectableCard({
   label,
   isSelected: isSelectedProp,
@@ -510,41 +532,44 @@ export function SelectableCard({
   className: classNameProp,
   style,
   ...props
-}: SelectableCardProps | SelectableCardMemberProps) {
+}: (SelectableCardProps & {value?: undefined}) | SelectableCardMemberProps) {
   const pressable = usePressFeedback();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const interactiveRef = useRef<HTMLInputElement | null>(null);
 
-  // A `value` makes the card a member of the group around it. Outside a group,
-  // such a card has no selection to show or change.
-  const groupContext = use(SelectableCardGroupContext);
-  const group = value == null ? null : groupContext;
-  useDevWarning(
-    'SelectableCard',
-    'A card with a `value` takes its selection from a SelectableCardGroup, and no SelectableCardGroup in the same layer is around it. Render it inside one, or pass `isSelected` and `onChange` instead of `value`.',
-    value != null && groupContext == null,
-  );
+  // A `value` without `isSelected` and `onChange` makes the card a member of
+  // the group around it. A standalone card always passes both, so a `value`
+  // that reaches one unchecked, as through a props spread, leaves it
+  // standalone. Outside a group, a member has no selection to show or
+  // change, so it is disabled.
+  const memberValue =
+    value != null && isSelectedProp === undefined && onChange === undefined
+      ? value
+      : undefined;
+  const groupContext = use(SelectableCardInputContext);
+  const group = memberValue == null ? null : groupContext;
+  const isStray = memberValue != null && groupContext == null;
   const isSelected =
-    value == null
+    memberValue == null
       ? isSelectedProp === true
-      : (group?.isSelected(value) ?? false);
+      : (group?.isSelected(memberValue) ?? false);
   // Either the group or the card disabling it is enough: a group cannot
   // enable a card that disables itself.
-  const isDisabled = (group?.isDisabled ?? false) || isDisabledProp;
+  const isDisabled = isStray || (group?.isDisabled ?? false) || isDisabledProp;
   // A radio only selects: a native radio stays checked when it is clicked
   // again.
   const isRadio = group?.inputType === 'radio';
   const requestChange = useCallback(() => {
-    if (value == null) {
+    if (memberValue == null) {
       onChange?.(!isSelected);
     } else if (group == null) {
       return;
     } else if (!isRadio) {
-      group.onMemberChange(value, !isSelected);
+      group.onMemberChange(memberValue, !isSelected);
     } else if (!isSelected) {
-      group.onMemberChange(value, true);
+      group.onMemberChange(memberValue, true);
     }
-  }, [group, isRadio, isSelected, onChange, value]);
+  }, [group, isRadio, isSelected, onChange, memberValue]);
 
   const handleClick = useCallback(
     (_event: MouseEvent<HTMLElement>) => {
@@ -671,7 +696,7 @@ export function SelectableCard({
         ref={interactiveRef}
         type={isRadio ? 'radio' : 'checkbox'}
         name={group?.inputName}
-        value={group == null ? undefined : value}
+        value={group == null ? undefined : memberValue}
         // Radios group by name and form owner, so every radio card leaves
         // the form together and the group stays one tab stop. The chosen
         // radio card submits through the hidden input below. A disabled
@@ -691,7 +716,7 @@ export function SelectableCard({
         {...stylex.props(styles.srOnly)}
       />
       {group != null && isRadio && isSelected && !isDisabled ? (
-        <input type="hidden" name={group.submitName} value={value} />
+        <input type="hidden" name={group.submitName} value={memberValue} />
       ) : null}
       {children}
     </Card>

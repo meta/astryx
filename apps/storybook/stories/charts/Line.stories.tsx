@@ -8,7 +8,7 @@ import {
   ChartAxis,
   compactNumber,
 } from '@astryxdesign/charts';
-import {Grid, useLocale} from '@astryxdesign/core';
+import {Grid} from '@astryxdesign/core';
 import {
   dailyVisitorsData,
   dailyVisitorsWithGapData,
@@ -16,6 +16,12 @@ import {
   subscriberGrowthData,
 } from './_data';
 
+/**
+ * `line()` connects the values of a series in data row order, so sort the rows
+ * by x first when the order matters. This page shows one series, dots on each
+ * point, several series, curve options and missing values. Use a line for a
+ * trend over ordered x values, such as time.
+ */
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/Line',
   component: Chart,
@@ -24,14 +30,10 @@ const meta: Meta<typeof Chart> = {
 export default meta;
 
 function CompactAxes() {
-  const locale = useLocale();
   return (
     <>
       <ChartAxis position="bottom" />
-      <ChartAxis
-        position="left"
-        formatTick={value => compactNumber(value, locale)}
-      />
+      <ChartAxis position="left" formatTick={compactNumber} />
     </>
   );
 }

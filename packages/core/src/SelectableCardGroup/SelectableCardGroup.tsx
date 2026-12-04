@@ -4,7 +4,7 @@
 
 /**
  * @file SelectableCardGroup.tsx
- * @input Uses SelectableCardGroupContext (read by each SelectableCard with a
+ * @input Uses SelectableCardInputContext (read by each SelectableCard with a
  *   `value`), Field (the group label and description), useFieldInputStyling,
  *   useId, StyleX and the spacing tokens
  * @output Exports SelectableCardGroup and its props
@@ -26,9 +26,9 @@ import {
   type FieldPartStyleProps,
 } from '../Field/fieldParts';
 import {
-  SelectableCardGroupContext,
-  type SelectableCardGroupMembership,
-} from '../SelectableCard/selectableCardGroupContext';
+  SelectableCardInputContext,
+  type SelectableCardInput,
+} from '../SelectableCard/selectableCardInput';
 import {spacingVars} from '../theme/tokens.stylex';
 import {joinAriaIDs} from '../utils/inputAria';
 import {mergeProps} from '../utils/mergeProps';
@@ -167,7 +167,7 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
   );
   const isMultiple = type === 'multiple';
 
-  const membership = useMemo<SelectableCardGroupMembership>(() => {
+  const membership = useMemo<SelectableCardInput>(() => {
     if (type === 'multiple') {
       return {
         inputType: 'checkbox',
@@ -230,9 +230,9 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
           controlClassName,
           controlStyle,
         )}>
-        <SelectableCardGroupContext value={membership}>
+        <SelectableCardInputContext value={membership}>
           {children}
-        </SelectableCardGroupContext>
+        </SelectableCardInputContext>
       </div>
     </Field>
   );

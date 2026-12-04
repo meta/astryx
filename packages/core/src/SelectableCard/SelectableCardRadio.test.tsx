@@ -5,12 +5,12 @@
  * @input Uses SelectableCard, its internal group context, and Testing Library
  * @output Tests for a SelectableCard that a `value` makes a group member
  * @position A member takes its selection, input, name and disabled default
- *   from the group (the internal SelectableCardGroupContext). In a
+ *   from the group (the internal SelectableCardInputContext). In a
  *   single-choice group it is a native radio that selects and never
  *   deselects itself.
  */
 
-import {useMemo, useState, type ReactNode} from 'react';
+import {useMemo, useState, type ComponentProps, type ReactNode} from 'react';
 import {describe, it, expect, vi} from 'vitest';
 import {render, screen, fireEvent} from '@testing-library/react';
 import {
@@ -19,9 +19,9 @@ import {
   type SelectableCardProps,
 } from './SelectableCard';
 import {
-  SelectableCardGroupContext,
-  type SelectableCardGroupMembership,
-} from './selectableCardGroupContext';
+  SelectableCardInputContext,
+  type SelectableCardInput,
+} from './selectableCardInput';
 import {Dialog} from '../Dialog/Dialog';
 
 /** A group the way a single-choice SelectableCardGroup provides it. */
@@ -36,7 +36,7 @@ function RadioGroup({
   isDisabled?: boolean;
   children: ReactNode;
 }) {
-  const membership = useMemo<SelectableCardGroupMembership>(
+  const membership = useMemo<SelectableCardInput>(
     () => ({
       inputType: 'radio',
       inputName: 'plan-radios',
@@ -53,9 +53,9 @@ function RadioGroup({
   );
   return (
     <div role="radiogroup" aria-label="Plan">
-      <SelectableCardGroupContext value={membership}>
+      <SelectableCardInputContext value={membership}>
         {children}
-      </SelectableCardGroupContext>
+      </SelectableCardInputContext>
     </div>
   );
 }
@@ -72,7 +72,7 @@ function CheckboxGroup({
   isDisabled?: boolean;
   children: ReactNode;
 }) {
-  const membership = useMemo<SelectableCardGroupMembership>(
+  const membership = useMemo<SelectableCardInput>(
     () => ({
       inputType: 'checkbox',
       inputName: 'addons',
@@ -89,9 +89,9 @@ function CheckboxGroup({
     [isDisabled, onChange, value],
   );
   return (
-    <SelectableCardGroupContext value={membership}>
+    <SelectableCardInputContext value={membership}>
       {children}
-    </SelectableCardGroupContext>
+    </SelectableCardInputContext>
   );
 }
 
@@ -334,27 +334,24 @@ describe('SelectableCard membership', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('a card with a value outside a group warns in development and stays unselected and inert', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  it('a card with a value outside a group stays unselected and inert', () => {
+    const onClick = vi.fn();
     render(
-      <SelectableCard value="pro" label="Pro">
+      <SelectableCard value="pro" label="Pro" onClick={onClick}>
         Pro
       </SelectableCard>,
     );
     const input = screen.getByRole('checkbox', {name: 'Pro'});
     expect(input).not.toBeChecked();
     expect(input).not.toHaveAttribute('name');
+    expect(input).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(screen.getByText('Pro'));
     fireEvent.keyDown(input, {key: 'Enter'});
     expect(input).not.toBeChecked();
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('SelectableCardGroup'),
-    );
-    warn.mockRestore();
+    expect(onClick).not.toHaveBeenCalled();
   });
 
   it('membership stops at a layer: a card with a value in a layer inside a group is not a member', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const onChange = vi.fn();
     render(
       <RadioGroup value="inner" onChange={onChange}>
@@ -369,11 +366,13 @@ describe('SelectableCard membership', () => {
     expect(input).not.toBeChecked();
     fireEvent.click(screen.getByText('Inner'));
     expect(onChange).not.toHaveBeenCalled();
-    warn.mockRestore();
   });
 
-  it('keeps SelectableCardProps an interface that callers extend and pass back', () => {
-    interface TrackedCardProps extends SelectableCardProps {
+  it("keeps the card's props an interface that callers extend and pass back", () => {
+    type CardProps = ComponentProps<typeof SelectableCard>;
+    // A wrapper derives the card's props from the component, so they must stay
+    // the standalone interface rather than a union with the member props.
+    interface TrackedCardProps extends CardProps {
       trackingID: string;
     }
     const tracked: TrackedCardProps = {
@@ -383,17 +382,67 @@ describe('SelectableCard membership', () => {
       trackingID: 'a',
     };
     const {trackingID, ...card} = tracked;
-    const withoutVariant: Omit<SelectableCardProps, 'variant'> = card;
+    const withoutVariant: Omit<CardProps, 'variant'> = card;
+    const standalone: SelectableCardProps = withoutVariant;
     const member: SelectableCardMemberProps = {label: 'B', value: 'b'};
     render(
       <>
-        <SelectableCard {...withoutVariant}>{trackingID}</SelectableCard>
+        <SelectableCard {...standalone}>{trackingID}</SelectableCard>
         <CheckboxGroup value={[]} onChange={() => {}}>
           <SelectableCard {...member}>B</SelectableCard>
         </CheckboxGroup>
       </>,
     );
     expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+  });
+
+  it('lets a wrapper type of the standalone props declare its own value', () => {
+    // A product's own prop named `value` stays its own: the standalone props
+    // claim no `value`.
+    interface PlanCardProps extends SelectableCardProps {
+      value: string;
+    }
+    const plan: PlanCardProps = {
+      label: 'Pro',
+      isSelected: false,
+      onChange: () => {},
+      value: 'pro',
+    };
+    const {value: planID, ...card} = plan;
+    render(<SelectableCard {...card}>{planID}</SelectableCard>);
+    expect(screen.getByRole('checkbox', {name: 'Pro'})).not.toBeChecked();
+  });
+
+  it('keeps a wrapper that spreads its own value standalone, in a group and outside one', () => {
+    // A spread is not excess-checked, so a `value` reaches the card unchecked.
+    // The card's own isSelected and onChange keep it standalone.
+    interface PlanCardProps extends SelectableCardProps {
+      value: string;
+    }
+    const onPro = vi.fn();
+    const onGroup = vi.fn();
+    const PlanCard = (props: PlanCardProps) => <SelectableCard {...props} />;
+    render(
+      <>
+        <RadioGroup value="pro" onChange={onGroup}>
+          <PlanCard label="Pro" value="pro" isSelected={false} onChange={onPro}>
+            Pro
+          </PlanCard>
+        </RadioGroup>
+        <PlanCard label="Team" value="team" isSelected onChange={() => {}}>
+          Team
+        </PlanCard>
+      </>,
+    );
+    const pro = screen.getByRole('checkbox', {name: 'Pro'});
+    expect(pro).not.toBeChecked();
+    expect(pro).not.toHaveAttribute('aria-disabled');
+    fireEvent.click(screen.getByText('Pro'));
+    expect(onPro).toHaveBeenCalledWith(true);
+    expect(onGroup).not.toHaveBeenCalled();
+    const team = screen.getByRole('checkbox', {name: 'Team'});
+    expect(team).toBeChecked();
+    expect(team).not.toHaveAttribute('aria-disabled');
   });
 
   it('types a card as standalone or as a member, never both', () => {
