@@ -474,7 +474,7 @@ describe('DateTimeInput', () => {
     }
   });
 
-  it('restores the focus ring on a focused disabled field (AST-085 FR6)', () => {
+  it('restores the focus ring on a disabled field that keyboard focus reaches (AST-085 FR6)', () => {
     // The same declarations as the field's ring style compile to the same
     // atomic classes; the shared disabled style alone drops them.
     const ringClasses = stylex
@@ -499,6 +499,9 @@ describe('DateTimeInput', () => {
       screen.getByRole('combobox'),
       screen.getByLabelText('Meeting time'),
     ]) {
+      // Each segment's ring follows keyboard focus only.
+      fireEvent.keyDown(document, {key: 'Tab'});
+      act(() => input.focus());
       const wrapper = input.closest(
         '.astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment',
       )!;
