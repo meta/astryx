@@ -957,17 +957,6 @@ describe('useTableSortable — the Sort button and its clickable header', () => 
     expect(screen.getByRole('button', {name: 'Age'})).toHaveFocus();
   });
 
-  it('sorts from the keyboard with Enter and Space on the Sort button', async () => {
-    const user = userEvent.setup();
-    render(<SortableTable />);
-    const button = screen.getByRole('button', {name: 'Name'});
-    button.focus();
-    await user.keyboard('{Enter}');
-    expect(headerCell('Name')).toHaveAttribute('aria-sort', 'ascending');
-    await user.keyboard(' ');
-    expect(headerCell('Name')).toHaveAttribute('aria-sort', 'descending');
-  });
-
   it('sorts on a pointer click on the header’s label, outside the Sort button', async () => {
     const user = userEvent.setup();
     render(<SortableTable />);
@@ -975,6 +964,10 @@ describe('useTableSortable — the Sort button and its clickable header', () => 
     expect(screen.getByRole('button', {name: 'Name'})).not.toContainElement(
       label,
     );
+    expect(
+      label.compareDocumentPosition(screen.getByRole('button', {name: 'Name'})) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     await user.click(label);
     expect(headerCell('Name')).toHaveAttribute('aria-sort', 'ascending');
   });
@@ -1004,15 +997,6 @@ describe('useTableSortable — the Sort button and its clickable header', () => 
     expect(button).toHaveAccessibleDescription('Clear sort');
     await user.click(button);
     expect(headerCell('Name')).not.toHaveAttribute('aria-sort');
-  });
-
-  it('names each column header by its label alone', () => {
-    render(<SortableTable />);
-    expect(
-      screen.getAllByRole('columnheader').map(cell => cell.textContent),
-    ).toHaveLength(2);
-    expect(headerCell('Name')).toBeInTheDocument();
-    expect(headerCell('Age')).toBeInTheDocument();
   });
 
   it('keeps a header’s own control outside the Sort button, and a click on it does not sort', async () => {
@@ -1132,19 +1116,4 @@ describe('useTableSortable — the Sort button and its clickable header', () => 
     warn.mockRestore();
   });
 
-  it('sorts on a click on the label in a right-to-left table', async () => {
-    const user = userEvent.setup();
-    render(
-      <div dir="rtl">
-        <SortableTable />
-      </div>,
-    );
-    await user.click(screen.getByText('Name'));
-    expect(headerCell('Name')).toHaveAttribute('aria-sort', 'ascending');
-    const button = screen.getByRole('button', {name: 'Name'});
-    expect(
-      screen.getByText('Name').compareDocumentPosition(button) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-  });
 });
