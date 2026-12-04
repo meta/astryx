@@ -762,3 +762,347 @@ describe('swizzle.copy — a name the package exports only as a type (spec:AST-1
     SLOW,
   );
 });
+
+describe("swizzle.copy — a component whose file sits directly in its integration's components folder (spec:AST-110 FR1, FR2, FR3)", () => {
+  /** @type {string} */
+  let project;
+  const pkgSrc = () => path.join(project, 'node_modules/@test/flat/src');
+  const out = rel => path.join(project, 'components/astryx', rel);
+  const read = rel => fs.readFileSync(out(rel), 'utf-8');
+  /** A module's source with every import specifier blanked. */
+  const withoutSpecifiers = content =>
+    content.replace(/(from\s+['"])[^'"]+(['"])/g, '$1$2');
+
+  beforeEach(() => {
+    project = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-swizzle-flat-'));
+    fs.writeFileSync(
+      path.join(project, 'package.json'),
+      JSON.stringify({name: 'consumer', version: '1.0.0'}),
+    );
+    fs.writeFileSync(
+      path.join(project, 'astryx.config.mjs'),
+      "export default {integrations: ['@test/flat']};\n",
+    );
+    const core = path.join(project, 'node_modules/@astryxdesign/core');
+    fs.mkdirSync(path.join(core, 'src'), {recursive: true});
+    fs.writeFileSync(
+      path.join(core, 'package.json'),
+      JSON.stringify({name: '@astryxdesign/core', version: '1.0.0'}),
+    );
+    // A package that keeps each component as one file at the top of `src/`,
+    // beside its barrel, as Charts does; Dial has a folder of its own.
+    const flat = path.join(project, 'node_modules/@test/flat');
+    const write = (rel, text) => {
+      fs.mkdirSync(path.dirname(path.join(flat, rel)), {recursive: true});
+      fs.writeFileSync(path.join(flat, rel), text);
+    };
+    write(
+      'package.json',
+      JSON.stringify({
+        name: '@test/flat',
+        version: '2.0.0',
+        exports: {'.': {source: './src/index.ts', default: './dist/index.js'}},
+      }),
+    );
+    write('astryx.integration.mjs', "export default {components: './src'};\n");
+    write(
+      'src/index.ts',
+      [
+        "export {Gauge} from './Gauge';",
+        "export {Meter} from './Meter';",
+        "export {Dial} from './Dial/Dial';",
+        "export {useGauge} from './GaugeContext';",
+        '',
+      ].join('\n'),
+    );
+    // The provider's context: its hook is public, its provider is not.
+    write(
+      'src/GaugeContext.ts',
+      [
+        "import {createContext, useContext} from 'react';",
+        'const Ctx = createContext<number | null>(null);',
+        'export const GaugeProvider = Ctx.Provider;',
+        'export function useGauge() { return useContext(Ctx); }',
+        '',
+      ].join('\n'),
+    );
+    write(
+      'src/Gauge.tsx',
+      "import {GaugeProvider} from './GaugeContext';\nexport function Gauge() { return GaugeProvider; }\n",
+    );
+    write('src/format.ts', 'export const formatReading = (v: number) => `${v}`;\n');
+    // A private context, kept under a registered key so every copy of the
+    // package reads the same one.
+    write(
+      'src/sharedSlot.ts',
+      [
+        'export function flatSlot<T>(name: string, version: number, create: () => T): T {',
+        '  const key = Symbol.for(`@test/flat/${name}/v${version}`);',
+        '  const realm = globalThis as unknown as Record<symbol, T>;',
+        '  return (realm[key] ??= create());',
+        '}',
+        '',
+      ].join('\n'),
+    );
+    write(
+      'src/meterScope.ts',
+      [
+        "import {flatSlot} from './sharedSlot';",
+        "export const MeterScopeContext = flatSlot('context/MeterScope', 1, () => ({displayName: 'MeterScope'}));",
+        '',
+      ].join('\n'),
+    );
+    write(
+      'src/Meter.tsx',
+      [
+        "import {useGauge} from './GaugeContext';",
+        "import {formatReading} from './format';",
+        "import {MeterScopeContext} from './meterScope';",
+        'export function Meter() { return [formatReading(useGauge() ?? 0), MeterScopeContext]; }',
+        '',
+      ].join('\n'),
+    );
+    write('src/Meter.test.tsx', "it('noop', () => {});\n");
+    write(
+      'src/Dial/Dial.tsx',
+      "import {turn} from './dialMath';\nimport {formatReading} from '../format';\nexport function Dial() { return formatReading(turn); }\n",
+    );
+    write('src/Dial/dialMath.ts', 'export const turn = 1;\n');
+    write('src/Dial/index.ts', "export {Dial} from './Dial';\n");
+    for (const doc of ['src/Gauge', 'src/Meter', 'src/Dial/Dial']) {
+      const name = path.basename(doc);
+      write(
+        `${doc}.doc.mjs`,
+        `export const docs = {name: '${name}', usage: {description: 'x'}};\n`,
+      );
+    }
+  });
+  afterEach(() => {
+    fs.rmSync(project, {recursive: true, force: true});
+  });
+
+  it(
+    'imports a hook the package exports from its public path',
+    async () => {
+      const r = await swizzle('Meter', {cwd: project});
+      expect(r.data.package).toBe('@test/flat');
+      const meter = read('Meter/Meter.tsx');
+      expect(meter).toContain("import {useGauge} from '@test/flat';");
+      expect(meter).not.toContain('GaugeContext');
+      expect(r.data.files.filter(f => f.endsWith('GaugeContext.ts'))).toEqual([]);
+    },
+    SLOW,
+  );
+
+  it(
+    'carries a private helper and imports it by relative path',
+    async () => {
+      const r = await swizzle('Meter', {cwd: project});
+      expect(r.data.files).toContain('../flat/format.ts');
+      expect(read('Meter/Meter.tsx')).toContain(
+        "import {formatReading} from '../flat/format';",
+      );
+      expect(read('flat/format.ts')).toBe(
+        fs.readFileSync(path.join(pkgSrc(), 'format.ts'), 'utf-8'),
+      );
+    },
+    SLOW,
+  );
+
+  it(
+    'carries a private context whole with its registry, so the copy and the package read one context',
+    async () => {
+      const r = await swizzle('Meter', {cwd: project});
+      expect(r.data.files).toEqual(
+        expect.arrayContaining(['../flat/meterScope.ts', '../flat/sharedSlot.ts']),
+      );
+      expect(read('Meter/Meter.tsx')).toContain(
+        "import {MeterScopeContext} from '../flat/meterScope';",
+      );
+      // Unedited, and still keyed through the registry it was written with.
+      for (const rel of ['meterScope.ts', 'sharedSlot.ts']) {
+        expect(withoutSpecifiers(read(`flat/${rel}`))).toBe(
+          withoutSpecifiers(fs.readFileSync(path.join(pkgSrc(), rel), 'utf-8')),
+        );
+      }
+      expect(read('flat/meterScope.ts')).toContain("from './sharedSlot'");
+      const copied = await import(out('flat/meterScope.ts'));
+      const installed = await import(path.join(pkgSrc(), 'meterScope.ts'));
+      expect(copied).not.toBe(installed);
+      expect(copied.MeterScopeContext).toBe(installed.MeterScopeContext);
+    },
+    SLOW,
+  );
+
+  it(
+    "starts at the component's own file, so the barrel and components it does not run stay out",
+    async () => {
+      const r = await swizzle('Meter', {cwd: project});
+      expect([...r.data.files].sort()).toEqual(
+        ['Meter.tsx', '../flat/format.ts', '../flat/meterScope.ts', '../flat/sharedSlot.ts'].sort(),
+      );
+      expect(r.data.filesCopied).toBe(r.data.files.length);
+      for (const rel of [
+        'Meter/index.ts',
+        'index.ts',
+        'Meter/Gauge.tsx',
+        'Gauge.tsx',
+        'GaugeContext.ts',
+        'Meter/Dial',
+        'Dial',
+        'flat/index.ts',
+        'flat/Gauge.tsx',
+        'flat/GaugeContext.ts',
+        'flat/Dial',
+      ]) {
+        expect(fs.existsSync(out(rel)), rel).toBe(false);
+      }
+    },
+    SLOW,
+  );
+
+  it(
+    'still copies the whole folder of a component that has one',
+    async () => {
+      const r = await swizzle('Dial', {cwd: project});
+      expect([...r.data.files].sort()).toEqual(
+        ['Dial.tsx', 'dialMath.ts', 'index.ts', '../format.ts'].sort(),
+      );
+      expect(read('Dial/Dial.tsx')).toContain("from './dialMath'");
+    },
+    SLOW,
+  );
+});
+
+describe('swizzle.copy — ChartAxis from the installed Charts package (spec:AST-110 FR2, FR3)', () => {
+  /** @type {string} */
+  let project;
+  afterEach(() => {
+    if (project) fs.rmSync(project, {recursive: true, force: true});
+    project = undefined;
+  });
+
+  it(
+    "imports useChart from @astryxdesign/charts and copies no context, barrel or other component",
+    async () => {
+      project = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-swizzle-charts-'));
+      const scope = path.join(project, 'node_modules/@astryxdesign');
+      fs.mkdirSync(scope, {recursive: true});
+      for (const name of ['core', 'charts']) {
+        // A junction needs no privilege on Windows; POSIX ignores the type.
+        fs.symlinkSync(
+          path.join(REPO, 'packages', name),
+          path.join(scope, name),
+          'junction',
+        );
+      }
+      fs.writeFileSync(
+        path.join(project, 'package.json'),
+        JSON.stringify({name: 'consumer', private: true}),
+      );
+      fs.writeFileSync(
+        path.join(project, 'astryx.config.mjs'),
+        "export default {integrations: ['@astryxdesign/charts']};\n",
+      );
+
+      const r = await swizzle('ChartAxis', {
+        cwd: project,
+        output: './components',
+        package: '@astryxdesign/charts',
+      });
+
+      expect(r.data.files).toContain('ChartAxis.tsx');
+      for (const name of ['index.ts', 'ChartContext.ts', 'ChartTooltip.tsx', 'Chart.tsx']) {
+        expect(r.data.files.filter(f => path.basename(f) === name), name).toEqual([]);
+      }
+      const outDir = path.join(project, 'components');
+      const axis = fs.readFileSync(
+        path.join(outDir, 'ChartAxis/ChartAxis.tsx'),
+        'utf-8',
+      );
+      // The installed Chart provides the package's context, so the copy reads it.
+      expect(axis).toMatch(
+        /import \{[^}]*\buseChart\b[^}]*\} from '@astryxdesign\/charts';/,
+      );
+      expect(axis).not.toMatch(/ChartContext/);
+      for (const rel of r.data.files) {
+        expect(
+          fs.readFileSync(path.join(outDir, 'ChartAxis', rel), 'utf-8'),
+          rel,
+        ).not.toMatch(/\bcreateContext\b/);
+      }
+    },
+    SLOW,
+  );
+});
+
+describe('swizzle.copy — a Core copy and a one-file component copy in one folder (spec:AST-110 FR2)', () => {
+  /** @type {string} */
+  let project;
+  afterEach(() => {
+    if (project) fs.rmSync(project, {recursive: true, force: true});
+    project = undefined;
+  });
+  /** A module's source with every import specifier blanked. */
+  const withoutSpecifiers = content =>
+    content.replace(/(from\s+['"])[^'"]+(['"])/g, '$1$2');
+
+  // Core and RichText each have privateAttributes/layerPortalBoundary.stylex.ts,
+  // with different contents: each copy keeps its own.
+  it.each([
+    ['Popover', 'RichTextEditor'],
+    ['RichTextEditor', 'Popover'],
+  ])(
+    'swizzles %s, then %s, and each keeps its own layer boundary module',
+    async (...order) => {
+      project = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-swizzle-mixed-'));
+      const scope = path.join(project, 'node_modules/@astryxdesign');
+      fs.mkdirSync(scope, {recursive: true});
+      for (const name of ['core', 'richtext']) {
+        // A junction needs no privilege on Windows; POSIX ignores the type.
+        fs.symlinkSync(
+          path.join(REPO, 'packages', name),
+          path.join(scope, name),
+          'junction',
+        );
+      }
+      fs.writeFileSync(
+        path.join(project, 'package.json'),
+        JSON.stringify({name: 'consumer', private: true}),
+      );
+      fs.writeFileSync(
+        path.join(project, 'astryx.config.mjs'),
+        "export default {integrations: ['@astryxdesign/richtext']};\n",
+      );
+
+      for (const name of order) {
+        await swizzle(name, {
+          cwd: project,
+          output: './components',
+          ...(name === 'RichTextEditor' ? {package: '@astryxdesign/richtext'} : {}),
+        });
+      }
+
+      const outDir = path.join(project, 'components');
+      const boundary = 'privateAttributes/layerPortalBoundary.stylex.ts';
+      const read = rel => fs.readFileSync(path.join(outDir, rel), 'utf-8');
+      const source = (pkg, rel) =>
+        fs.readFileSync(path.join(REPO, 'packages', pkg, 'src', rel), 'utf-8');
+      // Core's module keeps the export the Popover copy's layer host imports.
+      expect(withoutSpecifiers(read(boundary))).toBe(
+        withoutSpecifiers(source('core', boundary)),
+      );
+      expect(read('Layer/layerHost.ts')).toContain(
+        "import {isRendererManagedRoot} from '../privateAttributes/layerPortalBoundary.stylex';",
+      );
+      // RichText's module sits in a folder named after its package.
+      expect(withoutSpecifiers(read(`richtext/${boundary}`))).toBe(
+        withoutSpecifiers(source('richtext', boundary)),
+      );
+      expect(read('RichTextEditor/RichTextEditor.tsx')).toContain(
+        "from '../richtext/privateAttributes/layerPortalBoundary.stylex'",
+      );
+    },
+    120_000,
+  );
+});

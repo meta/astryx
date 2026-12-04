@@ -368,9 +368,11 @@ may import them, apart from the subpaths an `allow` option names.
 The `allow` option (`{allow: ['@astryxdesign/core/internal/<name>']}`) names
 exact internal subpaths that the linted files may import. It never opens a
 subpath below an allowed one, Core's source, or the gesture and motion
-entries. The repo config gives `packages/charts` one entry,
+entries. The repo config gives `packages/charts` two entries:
 `@astryxdesign/core/internal/calendar-system`, so Charts reads the calendar
-that Core resolves; it may import no other internal subpath.
+that Core resolves, and `@astryxdesign/core/internal/shared-context`, so a
+swizzled copy of a Charts component reads the package's contexts. It may import
+no other internal subpath.
 
 An internal subpath is one file, `packages/core/src/internal/<name>.ts`, whose
 header says it is reserved for Astryx's own packages, undocumented, and outside

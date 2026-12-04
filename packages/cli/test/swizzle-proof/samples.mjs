@@ -68,10 +68,14 @@ const paragraphState = text => ({
   },
 });
 
-function chartsSample(React, mod, Pkg, slot) {
+/**
+ * A bar chart from `Chart`. A copied consumer renders inside the installed
+ * package's Chart, and a copied Chart around the package's consumers, so the
+ * proof fails a copy that reads a context the package does not provide
+ * (spec:AST-110 FR3).
+ */
+function chartsSample(React, Pkg, Chart, slot) {
   const h = React.createElement;
-  const Chart = mod.Chart ?? Pkg.Chart;
-  const bar = mod.bar ?? Pkg.bar;
   const data = [
     {month: 'Jan', revenue: 3},
     {month: 'Feb', revenue: 5},
@@ -80,7 +84,7 @@ function chartsSample(React, mod, Pkg, slot) {
   return h(Chart, {
     data,
     xKey: 'month',
-    series: [bar('revenue', {label: 'Revenue'})],
+    series: [Pkg.bar('revenue', {label: 'Revenue'})],
     title: 'Revenue',
     ...slot,
   });
@@ -218,9 +222,19 @@ export const samples = {
       ),
       endContent: React.createElement(Core.Button, {label: 'Export'}),
     }),
-  charts__Chart: ({React, mod, Pkg}) => chartsSample(React, mod, Pkg, {}),
-  charts__ChartAxis: ({C, React, mod, Pkg}) =>
-    chartsSample(React, mod, Pkg, {
+  charts__Chart: ({C, React, Pkg}) =>
+    chartsSample(React, Pkg, C, {
+      grid: React.createElement(Pkg.ChartGrid, {horizontal: true}),
+      axes: React.createElement(
+        React.Fragment,
+        null,
+        React.createElement(Pkg.ChartAxis, {position: 'bottom'}),
+        React.createElement(Pkg.ChartAxis, {position: 'left'}),
+      ),
+      tooltip: true,
+    }),
+  charts__ChartAxis: ({C, React, Pkg}) =>
+    chartsSample(React, Pkg, Pkg.Chart, {
       axes: React.createElement(
         React.Fragment,
         null,
@@ -228,14 +242,14 @@ export const samples = {
         React.createElement(C, {position: 'left'}),
       ),
     }),
-  charts__ChartGrid: ({C, React, mod, Pkg}) =>
-    chartsSample(React, mod, Pkg, {
+  charts__ChartGrid: ({C, React, Pkg}) =>
+    chartsSample(React, Pkg, Pkg.Chart, {
       grid: React.createElement(C, {horizontal: true}),
     }),
-  charts__ChartLegend: ({C, React, mod, Pkg}) =>
-    chartsSample(React, mod, Pkg, {legend: React.createElement(C)}),
-  charts__ChartTooltip: ({C, React, mod, Pkg}) =>
-    chartsSample(React, mod, Pkg, {tooltip: React.createElement(C)}),
+  charts__ChartLegend: ({C, React, Pkg}) =>
+    chartsSample(React, Pkg, Pkg.Chart, {legend: React.createElement(C)}),
+  charts__ChartTooltip: ({C, React, Pkg}) =>
+    chartsSample(React, Pkg, Pkg.Chart, {tooltip: React.createElement(C)}),
   lab__ChartArea: ({C, React, mod, Pkg}) =>
     labChart(
       React,
