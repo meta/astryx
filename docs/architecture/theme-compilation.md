@@ -329,7 +329,7 @@ var(--text-body-leading)` for its own theme (`component:Theme` FR1), so text
   Toast's card's fill is `--color-background-inverted` or
   `--color-background-error-inverted`, Tooltip's surface is
   `--color-background-inverted`, and the attribute's owner is
-  `privateAttributes/mediaDarkPage.ts`, which MediaTheme's fixed-mode surface
+  `privateAttributes/mediaDarkPage.ts`, which `theme/MediaThemeSurface`
   writes beside its own side when `theme/MediaDarkPage` gives it one.
 
 This record does not own:
