@@ -16,7 +16,6 @@
  */
 
 import React, {
-  createContext,
   use,
   useCallback,
   useMemo,
@@ -73,6 +72,7 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/PowerSearch/PowerSearchValueEditor.generated';
 import {buildRelativeDateOptions} from './relativeDateOptions';
+import {createSharedContext} from '../utils/sharedContext';
 
 registerEnglishFallback(english);
 
@@ -944,11 +944,13 @@ function EntityListEditor({
 }
 
 /**
- * Tells the edit popover that a custom editor called `onSave` during the key
- * event in progress, so the popover's own Enter handler does not save again.
+ * Tells the edit popover that a custom editor called `onSave` from its own
+ * Enter keydown handler, so the popover's Enter handler does not save again.
  * Only the popover provides it.
  */
-export const CustomEditorSaveContext = createContext<(() => void) | null>(null);
+export const CustomEditorSaveContext = createSharedContext<
+  (() => void) | null
+>('CustomEditorSaveContext', 1, null);
 CustomEditorSaveContext.displayName = 'CustomEditorSaveContext';
 
 function CustomEditor({

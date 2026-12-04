@@ -1021,6 +1021,32 @@ describe('custom operator editor save', () => {
   });
 
   it("sets a nested row's value from onSave, and the editor's Apply saves it", async () => {
+    // Reports each change and saves from an Enter it does not prevent.
+    function RowEditor({
+      onChange,
+      onSave,
+      placeholder,
+      value,
+    }: {
+      onChange: (value: string | null) => void;
+      onSave?: (value: string | null) => void;
+      placeholder: string;
+      value: string | null;
+    }) {
+      return (
+        <input
+          aria-label="Code"
+          placeholder={placeholder}
+          value={value ?? ''}
+          onChange={event => onChange(event.target.value)}
+          onKeyDown={event => {
+            if (event.key === 'Enter') {
+              onSave?.(event.currentTarget.value.toUpperCase());
+            }
+          }}
+        />
+      );
+    }
     function NestedHarness({
       onSave,
     }: {
@@ -1045,7 +1071,7 @@ describe('custom operator editor save', () => {
                 label: 'is',
                 value: {
                   type: 'custom',
-                  Editor: DraftEditor,
+                  Editor: RowEditor,
                   getString: value => value,
                 },
               },
