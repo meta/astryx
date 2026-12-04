@@ -522,8 +522,6 @@ author `aria-*`, and each family moves it into Core:
   named prop such as `label`.
 - The `useInputStatusIcon` example writes the returned id into
   `aria-describedby` by hand, and sets `aria-invalid`.
-- The `useCombobox` example names the listbox through an `aria-label`
-  attribute, not a named option.
 - The `useMultiCombobox`, `useTreeFocus`, `useGridFocus`, `useListFocus`,
   `useKeyboardHint`, `useFocusTrap`, `usePressFeedback`, `useOverflow` and
   `useCalendarConstraints` examples: the hook returns no ARIA props, so the

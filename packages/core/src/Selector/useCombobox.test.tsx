@@ -24,6 +24,7 @@ import {LayerDepthProvider} from '../Layer/LayerDepthContext';
 import {resetLayerStackForTests} from '../Layer/layerStack';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
 import {useCombobox} from './hooks';
+import type {SelectorOptionData} from './types';
 
 type Person = {value: string; label: string; disabled?: boolean};
 
@@ -440,5 +441,52 @@ describe('useCombobox field props — pointer (FR6)', () => {
     box.focus();
     expect(fireEvent.mouseDown(screen.getByRole('listbox'))).toBe(false);
     expect(fireEvent.mouseDown(option('Ada'))).toBe(false);
+  });
+});
+
+describe('useCombobox listbox name (spec:AST-075 FR3)', () => {
+  const TEAM: SelectorOptionData[] = [{value: 'ada', label: 'Ada'}];
+
+  function NamedList({label, ownName}: {label?: string; ownName?: string}) {
+    const combobox = useCombobox({
+      selectableItems: TEAM,
+      isOpen: true,
+      onOpen: () => {},
+      onClose: () => {},
+      listboxId: 'team',
+      label,
+    });
+    return (
+      <ul aria-label={ownName} {...combobox.getListboxProps()}>
+        <li {...combobox.getOptionProps(0)}>Ada</li>
+      </ul>
+    );
+  }
+
+  it('names the listbox from label', () => {
+    render(<NamedList label="Teammates" />);
+
+    expect(screen.getByRole('listbox', {name: 'Teammates'})).toBeInTheDocument();
+  });
+
+  it("keeps a caller's own aria-label beside the spread when there is no label", () => {
+    render(<NamedList ownName="People" />);
+
+    expect(screen.getByRole('listbox', {name: 'People'})).toBeInTheDocument();
+  });
+
+  it('names the list in the hook usage example without an aria-* attribute', async () => {
+    const {readFileSync} = await import('node:fs');
+    const {join} = await import('node:path');
+    const example = readFileSync(
+      join(
+        __dirname,
+        '../../../cli/assets/templates/blocks/components/Selector/useComboboxHookUsage.tsx',
+      ),
+      'utf8',
+    );
+
+    expect(example).toContain("label: 'Teammates'");
+    expect(example.match(/\baria-[a-z]+=/g)).toBeNull();
   });
 });

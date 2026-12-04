@@ -46,6 +46,7 @@ export default function UseComboboxHookUsage() {
       setQuery('');
     },
     listboxId,
+    label: 'Teammates',
   });
 
   return (
@@ -83,7 +84,6 @@ export default function UseComboboxHookUsage() {
           <VStack
             as="ul"
             gap={0}
-            aria-label="Teammates"
             {...combobox.getListboxProps()}>
             {options.map((teammate, index) => (
               <Item
