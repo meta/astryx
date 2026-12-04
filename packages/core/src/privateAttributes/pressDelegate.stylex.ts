@@ -31,15 +31,6 @@ const PRESSABLE = '[data-astryx-pressable]';
  */
 const DELEGATING_ROW = '[data-pressable-container]';
 
-/**
- * What takes a press of its own inside a label: a press on one does not name
- * the label's control.
- */
-const OWNS_PRESS =
-  'a[href], button, input, select, textarea, summary, [role="link"], ' +
-  '[role="button"], [tabindex]:not([tabindex="-1"]), ' +
-  PRESSABLE;
-
 /** Marks a control as the one its row delegates to, or frees it. */
 export function setPressDelegate(control: Element, isDelegate: boolean): void {
   control.toggleAttribute(PRESS_DELEGATE, isDelegate);
@@ -85,21 +76,27 @@ export function pressDelegateRow(surface: Element): Element | null {
 
 /**
  * The delegated control that `target` is in, or that a label `target` is in
- * names, if there is one. A press on a link or another control inside that
- * label is its own, so it names no delegate.
+ * names, if there is one. `surface` is the pressable surface the press
+ * lands on. A surface inside that label, such as a Link, takes the press
+ * itself (innermost wins), so the label names no delegate for it.
  */
-export function pressDelegateAt(target: Element): Element | null {
+export function pressDelegateAt(
+  target: Element,
+  surface: Element | null,
+): Element | null {
   const delegate = target.closest(PRESS_DELEGATE_SELECTOR);
   if (delegate != null) {
     return delegate;
   }
   const label = target.closest('label');
   const control = label?.control ?? null;
-  if (control?.hasAttribute(PRESS_DELEGATE) !== true) {
+  if (
+    control?.hasAttribute(PRESS_DELEGATE) !== true ||
+    (surface != null &&
+      surface !== control &&
+      label?.contains(surface) === true)
+  ) {
     return null;
   }
-  const owner = target.closest(OWNS_PRESS);
-  return owner != null && owner !== control && label?.contains(owner) === true
-    ? null
-    : control;
+  return control;
 }

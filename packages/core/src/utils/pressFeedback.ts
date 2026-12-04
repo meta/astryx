@@ -411,13 +411,13 @@ function surfaceAt(
   if (!(target instanceof Element)) {
     return null;
   }
+  const marked = target.closest(`[${PRESSABLE_ATTRIBUTE}]`);
   // A press on a disabled delegated control, or on its label, invokes
   // nothing, so nothing paints: not the control and not the row.
-  const delegate = followsDelegate ? pressDelegateAt(target) : null;
+  const delegate = followsDelegate ? pressDelegateAt(target, marked) : null;
   if (delegate != null && isDisabledControl(delegate)) {
     return null;
   }
-  const marked = target.closest(`[${PRESSABLE_ATTRIBUTE}]`);
   if (!isLiveSurface(marked)) {
     return null;
   }

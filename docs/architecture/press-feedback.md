@@ -21,6 +21,7 @@ applies_to:
     packages/core/src/privateAttributes/pressDelegate.stylex.ts,
     packages/core/src/privateAttributes/pressHoldsDrag.stylex.ts,
     packages/core/src/privateAttributes/menuPressLit.stylex.ts,
+    packages/core/src/utils/pressScaleHold.ts,
     packages/core/src/hooks/useGroupPressTracking.ts,
     packages/core/src/gestures/PressTracker.ts,
     packages/core/src/hooks/useMenuPress.ts,
@@ -148,6 +149,10 @@ touch. The recipe styles paint from that attribute.
   `menuPressOnItems.ts` and `menuPressGesture.ts` modules
   (`module:DropdownMenu/useMenuPress`).
 - Other press tracker (INV1 gap): `packages/core/src/gestures/PressTracker.ts`.
+- Press-scale hold: `packages/core/src/utils/pressScaleHold.ts`, the one
+  run-time writer of `--_astryx-press-scale`. A popover holds its anchor, and a
+  delegating row holds its delegated control for a pointer press. The hold is
+  counted, so the scale comes back when the last holder releases.
 
 ## Deciding specs
 
