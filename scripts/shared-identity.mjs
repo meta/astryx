@@ -376,43 +376,51 @@ export function sharedSlots() {
     ) {
       continue;
     }
-    const source = ts.createSourceFile(
-      file,
-      code,
-      ts.ScriptTarget.Latest,
-      true,
-    );
-    const visit = node => {
-      if (
-        ts.isCallExpression(node) &&
-        ts.isIdentifier(node.expression) &&
-        Object.hasOwn(SLOT_HELPERS, node.expression.text)
-      ) {
-        const helper = node.expression.text;
-        const [name, version] = node.arguments;
-        const literal =
-          name &&
-          version &&
-          (ts.isStringLiteral(name) ||
-            ts.isNoSubstitutionTemplateLiteral(name)) &&
-          ts.isNumericLiteral(version);
-        slots.push({
-          file,
-          line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1,
-          helper,
-          slot: literal
-            ? `${SLOT_HELPERS[helper]}${name.text}/v${version.text}`
-            : null,
-          version: literal ? version.text : null,
-          types: (node.typeArguments ?? [])
-            .map(type => type.getText(source).replace(/\s+/g, ''))
-            .join(','),
-        });
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(source);
+    slots.push(...slotsInSource(file, code));
   }
+  return slots;
+}
+
+/**
+ * The shared slots one file's source names (see `sharedSlots`).
+ * @param {string} file
+ * @param {string} code
+ * @returns {ReturnType<typeof sharedSlots>}
+ */
+export function slotsInSource(file, code) {
+  /** @type {ReturnType<typeof sharedSlots>} */
+  const slots = [];
+  const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
+  const visit = node => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      Object.hasOwn(SLOT_HELPERS, node.expression.text)
+    ) {
+      const helper = node.expression.text;
+      const [name, version] = node.arguments;
+      const literal =
+        name &&
+        version &&
+        (ts.isStringLiteral(name) ||
+          ts.isNoSubstitutionTemplateLiteral(name)) &&
+        ts.isNumericLiteral(version);
+      slots.push({
+        file,
+        line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1,
+        helper,
+        slot: literal
+          ? `${SLOT_HELPERS[helper]}${name.text}/v${version.text}`
+          : null,
+        version: literal ? version.text : null,
+        types: (node.typeArguments ?? [])
+          .map(type => type.getText(source).replace(/\s+/g, ''))
+          .join(','),
+      });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
   return slots;
 }
 

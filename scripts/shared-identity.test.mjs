@@ -21,6 +21,7 @@ import {
   findAll,
   findInSource,
   sharedSlots,
+  slotsInSource,
 } from './shared-identity.mjs';
 
 const BASELINE = path.join(REPO, 'scripts/shared-identity.baseline.json');
@@ -138,15 +139,21 @@ describe('cross-module identity in module scope (spec:AST-110 FR3)', () => {
       result.stale,
       'sharedSlots entries no longer shared; delete them',
     ).toEqual([]);
+    expect(result.reasons, 'sharedSlots entries without a reason').toEqual([]);
   });
 
   describe('a slot shared on purpose (sharedSlots)', () => {
-    const at = (file, line, version = '1', types = 'Element,number') => ({
+    const at = (
       file,
       line,
-      helper: 'sharedWeakMap',
+      version = '1',
+      types = 'Element,number',
+      helper = 'sharedWeakMap',
+    ) => ({
+      file,
+      line,
+      helper,
       slot: `motion/curve-ends/curve-ends/v${version}`,
-      name: 'motion/curve-ends/curve-ends',
       version,
       types,
     });
@@ -211,6 +218,15 @@ describe('cross-module identity in module scope (spec:AST-110 FR3)', () => {
       expect(checkSharedSlots([], listed).stale).toHaveLength(1);
     });
 
+    it('fails listed declarations made with another helper', () => {
+      expect(
+        checkSharedSlots(
+          [at(animator, 4), at(hold, 9, '1', 'Element,number', 'sharedMap')],
+          listed,
+        ).diverged[0],
+      ).toContain('sharedMap<Element,number>(v1)');
+    });
+
     it('fails an entry with no reason', () => {
       expect(
         checkSharedSlots([at(animator, 4), at(hold, 9)], {
@@ -219,9 +235,17 @@ describe('cross-module identity in module scope (spec:AST-110 FR3)', () => {
       ).toEqual(['motion/curve-ends/curve-ends: no reason']);
     });
 
-    it("reads a declaration's type arguments without whitespace", () => {
-      const [slot] = sharedSlots().filter(found => found.types !== '');
-      expect(slot?.types ?? '').not.toMatch(/\s/);
+    it("reads a declaration's helper, version and type arguments, without whitespace", () => {
+      const [slot] = slotsInSource(
+        'curve.ts',
+        `const ends = sharedWeakMap<Element, Map<string,  number>>('motion/curve-ends/curve-ends', 1);`,
+      );
+      expect(slot).toMatchObject({
+        helper: 'sharedWeakMap',
+        slot: 'motion/curve-ends/curve-ends/v1',
+        version: '1',
+        types: 'Element,Map<string,number>',
+      });
     });
   });
 
