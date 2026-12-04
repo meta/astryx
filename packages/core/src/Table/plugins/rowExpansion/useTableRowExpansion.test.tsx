@@ -824,6 +824,18 @@ describe('useTableRowExpansion (detail panel)', () => {
       expect(screen.getByTestId('panel')).toHaveTextContent('Ada: Ada bio');
     });
 
+    it('expands a row on a click when the whole table sits inside an editable region', () => {
+      // The editable region is around the table, not a control in the row,
+      // so the row's own click still toggles it.
+      render(
+        <div contentEditable suppressContentEditableWarning>
+          <Harness hasRowClickExpansion />
+        </div>,
+      );
+      fireEvent.click(screen.getByText('Ada'));
+      expect(screen.getByTestId('panel')).toHaveTextContent('Ada: Ada bio');
+    });
+
     it('collapses an expanded row when its body is clicked', () => {
       render(<Harness hasRowClickExpansion initialExpanded={new Set(['a'])} />);
       fireEvent.click(screen.getByText('Ada'));
