@@ -84,7 +84,6 @@ function measureTruncation(element: HTMLElement, maxLines: number): boolean {
     range.selectNodeContents(element);
     const rects = range.getClientRects();
     const contentBox = range.getBoundingClientRect();
-    range.detach();
     if (rects.length > 0) {
       const height = element.offsetHeight;
       const width = element.offsetWidth;
@@ -99,7 +98,7 @@ function measureTruncation(element: HTMLElement, maxLines: number): boolean {
       const box = element.getBoundingClientRect();
       const scaleY = box.height / height;
       const paddingBottom =
-        Number.parseFloat(getComputedStyle(element).paddingBottom) || 0;
+        parseFloat(getComputedStyle(element).paddingBottom) || 0;
       const contentBottom =
         box.top +
         (element.clientTop + element.clientHeight - paddingBottom) * scaleY;
