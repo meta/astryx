@@ -285,6 +285,7 @@ function OrderSummary() {
 import {Button} from '@astryxdesign/core/Button';
 import {useCollapsible} from '@astryxdesign/core/Collapsible';
 import {Drawer, DrawerHeader} from '@astryxdesign/core/Drawer';
+import {Layout, LayoutContent} from '@astryxdesign/core/Layout';
 
 function FilterPanel() {
   const filters = useCollapsible({isCollapsible: {defaultIsOpen: false}});
@@ -296,8 +297,16 @@ function FilterPanel() {
         label="Filters"
         isOpen={filters.isOpen}
         onOpenChange={filters.setIsOpen}>
-        <DrawerHeader title="Filters" onOpenChange={filters.setIsOpen} />
-        <FilterForm />
+        <Layout
+          header={
+            <DrawerHeader title="Filters" onOpenChange={filters.setIsOpen} />
+          }
+          content={
+            <LayoutContent>
+              <FilterForm />
+            </LayoutContent>
+          }
+        />
       </Drawer>
     </>
   );
