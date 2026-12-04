@@ -101,8 +101,10 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
   it as a read-only `formatValue`, and a custom series definition may set it
   the same way. The format applies to every data key the series reads, so the
   open, high, low, and close values of one candlestick read alike. Utility
-  marks (`band`, `errorBar`, `referenceLine`) take no format, because neither
-  the tooltip nor the data table shows them. The WebGL mark builders take no
+  marks, such as `band`, `errorBar`, `referenceLine`, and `trendLine`,
+  annotate the data rather than plot values a reader compares. They take no format,
+  because neither the tooltip nor the data table shows them. The WebGL mark
+  builders take no
   format (DEC-7); a WebGL series that reads a data key shows that value with
   FR8 and FR9.
 - **FR3 — The chart declares how its x values read.** `Chart` accepts an

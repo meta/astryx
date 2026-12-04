@@ -58,7 +58,7 @@ export const docs = {
     {
       name: 'endContent',
       type: 'ReactNode',
-      description: 'Passive right-side content only (badges, counts). Interactive controls go in actions.',
+      description: 'Passive content only (badges, counts), after the label and before any chevron, expand toggle or actions: on the right of the label in a left-to-right layout, on the left in a right-to-left one. Interactive controls go in actions.',
       slotElements: [
         {
           __element: 'Icon',
@@ -168,7 +168,7 @@ export const docsZh = {
     {
       name: 'endContent',
       type: 'ReactNode',
-      description: '仅用于被动右侧内容（徽章、计数）。交互控件请使用 actions。',
+      description: '仅用于被动内容（徽章、计数），位于标签之后、任何折叠箭头、展开切换按钮或 actions 之前：从左到右的布局中在标签右侧，从右到左的布局中在标签左侧。交互控件请使用 actions。',
     },
     {
       name: 'actions',
@@ -212,7 +212,7 @@ export const docsDense = {
     href: 'Navigation URL.',
     onClick: 'Click handler.',
     endContent:
-      'Passive right-side content only (badges, counts). Interactive controls go in actions.',
+      'Passive content only (badges, counts), after label, before any chevron/expand toggle/actions (right of label in LTR, left in RTL). Interactive controls go in actions.',
     actions:
       'Row-level secondary controls (icon buttons, menus) rendered as siblings of the primary element, after the expand/collapse toggle and before nested children in DOM/focus order. Inherit the row control size via SizeContext (explicit size wins). Hidden when rail collapsed. Passive content goes in endContent; interactive content goes here.',
     children: 'Sub-items for nesting. Nested rows stay full width; content indents one step per level.',

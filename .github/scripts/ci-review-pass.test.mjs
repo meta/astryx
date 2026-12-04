@@ -680,6 +680,74 @@ describe('the workflow', () => {
     });
   });
 
+  /** Evaluates the job's condition as Actions would, for one event. */
+  function runsFor(github) {
+    const js = workflow.jobs.start.if.replace(/\s+/g, ' ');
+    return Function(
+      'github',
+      'startsWith',
+      `return Boolean(${js});`,
+    )({repository: 'meta/astryx', ...github}, (text, prefix) =>
+      String(text ?? '').startsWith(prefix),
+    );
+  }
+
+  /** A review event: an approval of the head of a same-repository pull request unless overridden. */
+  function reviewEvent({
+    state = 'approved',
+    draft = false,
+    commit = 'head1',
+    reviewer = 'owner1',
+    fork = false,
+  } = {}) {
+    return {
+      event_name: 'pull_request_review',
+      event: {
+        review: {state, commit_id: commit, user: {login: reviewer}},
+        pull_request: {
+          draft,
+          head: {
+            sha: 'head1',
+            repo: {full_name: fork ? 'someone/astryx' : 'meta/astryx'},
+          },
+          user: {login: 'author1'},
+        },
+      },
+    };
+  }
+
+  it('runs on a review only for an approval of a same-repository pull request that is not a draft', () => {
+    expect(runsFor(reviewEvent())).toBe(true);
+    // An approval of an older commit still runs: another approval may already pass at the head.
+    expect(runsFor(reviewEvent({commit: 'older1'}))).toBe(true);
+    // A draft's review is seen again when Review signal ends after it, and when its run after it is marked ready ends.
+    expect(runsFor(reviewEvent({draft: true}))).toBe(false);
+    // A comment or a change request is seen again when Review signal ends after it, or the next run ends.
+    expect(runsFor(reviewEvent({state: 'commented'}))).toBe(false);
+    expect(runsFor(reviewEvent({state: 'dismissed'}))).toBe(false);
+    expect(runsFor(reviewEvent({state: 'changes_requested'}))).toBe(false);
+    // A fork's review event has a read-only token: Review signal's end starts the suites.
+    expect(runsFor(reviewEvent({fork: true}))).toBe(false);
+  });
+
+  it('still runs on an /approve-spec comment, a pull-request run or Review signal ending, and the schedule', () => {
+    const comment = body => ({
+      event_name: 'issue_comment',
+      event: {issue: {pull_request: {}}, comment: {body}},
+    });
+    expect(runsFor(comment('/approve-spec abc'))).toBe(true);
+    expect(runsFor(comment('looks good'))).toBe(false);
+    const ended = (name, event) => ({
+      event_name: 'workflow_run',
+      event: {workflow_run: {name, event}},
+    });
+    expect(runsFor(ended('CI', 'pull_request'))).toBe(true);
+    expect(runsFor(ended('Review signal', 'pull_request_review'))).toBe(true);
+    expect(runsFor(ended('CI', 'push'))).toBe(false);
+    expect(runsFor({event_name: 'schedule', event: {}})).toBe(true);
+    expect(runsFor({event_name: 'workflow_dispatch', event: {}})).toBe(true);
+  });
+
   /** Runs the workflow's script for an event against a stub GitHub. */
   async function pass(eventName, payload, data) {
     const stub = stubGithub(data);
