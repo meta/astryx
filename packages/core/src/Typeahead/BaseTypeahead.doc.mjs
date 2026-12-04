@@ -97,7 +97,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Provide your own visible label or aria-label and custom input wrapper so the bare combobox has an accessible name, focus treatment, border, and layout.',
+          'Name the bare combobox with `label` when it shows no visible label, or point your visible `<label htmlFor>` at its `id`, and provide a custom input wrapper for focus treatment, border, and layout.',
       },
       {
         guidance: true,
@@ -285,6 +285,12 @@ export const docs = {
       description:
         'Legacy input-specific alias for native aria-labelledby. When provided, it takes precedence; otherwise the native attribute is preserved.',
     },
+    {
+      name: 'label',
+      type: 'string',
+      description:
+        "The input's accessible name, for a direct caller that shows no visible label. A composed owner's visible label, given through aria-labelledby, names the input instead.",
+    },
   ],
 };
 
@@ -455,6 +461,12 @@ export const docsZh = {
       description:
         '原生 aria-labelledby 的旧输入专用别名。提供时优先；未提供时保留原生属性。',
     },
+    {
+      name: 'label',
+      type: 'string',
+      description:
+        '输入框的可访问名称，供不显示可见标签的直接调用方使用。组合方通过 aria-labelledby 提供的可见标签优先为输入框命名。',
+    },
   ],
 };
 
@@ -474,7 +486,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Provide a visible label or aria-label plus a custom wrapper with focus treatment, border, and layout.',
+          'Name it with `label`, or a visible `<label htmlFor>` pointing at its `id`, plus a custom wrapper with focus treatment, border, and layout.',
       },
       {
         guidance: true,
@@ -534,5 +546,7 @@ export const docsDense = {
       'Legacy aria-describedby alias; defined alias wins, otherwise native attribute passes through.',
     ariaLabelledBy:
       'Legacy aria-labelledby alias; defined alias wins, otherwise native attribute passes through.',
+    label:
+      'Accessible name when no visible label shows; a composed owner names it through aria-labelledby instead.',
   },
 };
