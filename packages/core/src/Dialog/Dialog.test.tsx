@@ -13,6 +13,7 @@ import {
   StrictMode,
   useLayoutEffect,
   useState,
+  type ReactNode,
   type SyntheticEvent,
 } from 'react';
 import {readFileSync} from 'node:fs';
@@ -1331,7 +1332,13 @@ describe('Dialog', () => {
         expect(opener).toHaveFocus();
       });
 
-      function PageOpensSecondDocumentFieldDialog({isOpen}: {isOpen: boolean}) {
+      function PageOpensSecondDocumentFieldDialog({
+        isOpen,
+        field,
+      }: {
+        isOpen: boolean;
+        field: ReactNode;
+      }) {
         return (
           <>
             <button type="button">Open from the page</button>
@@ -1340,11 +1347,7 @@ describe('Dialog', () => {
                 isOpen={isOpen}
                 onOpenChange={() => {}}
                 aria-label="Review">
-                {isOpen ? (
-                  <input aria-label="Search" autoFocus />
-                ) : (
-                  <button type="button">Inside</button>
-                )}
+                {isOpen ? field : <button type="button">Inside</button>}
               </Dialog>,
               secondDocument.body,
             )}
@@ -1352,21 +1355,41 @@ describe('Dialog', () => {
         );
       }
 
-      it('returns focus to the control in the page that opened a dialog whose field took focus', () => {
-        const {rerender} = render(
-          <PageOpensSecondDocumentFieldDialog isOpen={false} />,
-        );
-        const opener = screen.getByRole('button', {name: 'Open from the page'});
-        opener.focus();
+      it.each(['autoFocus', 'hasAutoFocus'] as const)(
+        'returns focus to the control in the page that opened a dialog whose %s field took focus',
+        kind => {
+          const field =
+            kind === 'autoFocus' ? (
+              <input aria-label="Search" autoFocus />
+            ) : (
+              <TextInput
+                label="Search"
+                value=""
+                onChange={() => {}}
+                hasAutoFocus
+              />
+            );
+          const {rerender} = render(
+            <PageOpensSecondDocumentFieldDialog isOpen={false} field={field} />,
+          );
+          const opener = screen.getByRole('button', {
+            name: 'Open from the page',
+          });
+          opener.focus();
 
-        rerender(<PageOpensSecondDocumentFieldDialog isOpen={true} />);
-        expect(secondDocument.activeElement).toBe(
-          secondDocument.querySelector('input'),
-        );
+          rerender(
+            <PageOpensSecondDocumentFieldDialog isOpen={true} field={field} />,
+          );
+          expect(secondDocument.activeElement).toBe(
+            secondDocument.querySelector('input'),
+          );
 
-        rerender(<PageOpensSecondDocumentFieldDialog isOpen={false} />);
-        expect(opener).toHaveFocus();
-      });
+          rerender(
+            <PageOpensSecondDocumentFieldDialog isOpen={false} field={field} />,
+          );
+          expect(opener).toHaveFocus();
+        },
+      );
 
       it('returns focus to the control in the page when the dialog mounts open with a field that took focus', async () => {
         function Harness({open}: {open: boolean}) {
