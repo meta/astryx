@@ -25,6 +25,9 @@ import {SelectableCard} from '../SelectableCard/SelectableCard';
 import {Item} from '../Item/Item';
 import {TreeList} from '../TreeList/TreeList';
 import {Token} from '../Token/Token';
+import {List} from '../List/List';
+import {ListItem} from '../List/ListItem';
+import {createReorderable} from '../reorderable/createReorderable';
 
 const PAINT = '--_nested-press-paint';
 
@@ -297,6 +300,20 @@ describe('the press rule’s other edges', () => {
       pointerId: 1,
       button: 0,
     });
+  });
+
+  it('paints no press on a reorderable List row for a mouse press on its Reorder handle, which stops the press', () => {
+    render(
+      <List reorderable={createReorderable({onReorder: () => {}})}>
+        <ListItem itemKey="row" label="Invoice 42" onClick={() => {}} />
+      </List>,
+    );
+    const handle = screen.getByRole('button', {name: /^Reorder/});
+    const row = closestOrThrow(handle, '.astryx-item');
+    fireEvent.pointerDown(handle, {pointerType: 'mouse', button: 0});
+    expect(row.style.getPropertyValue(PAINT)).toBe('var(--_nested-press-rest)');
+    fireEvent.pointerUp(handle, {pointerType: 'mouse', button: 0});
+    expect(row.style.getPropertyValue(PAINT)).toBe('');
   });
 
   it('keeps the press paint of an Item row whose root is a link, since a press on its nested control runs the row', () => {

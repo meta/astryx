@@ -1049,17 +1049,20 @@ export function Item({
       {...restProps}
       {...swipeHandlers}
       {...linkRootProps}
+      // The row's press rule runs in the capture phase, so a nested control
+      // that stops the press, such as a List Reorder handle, still keeps the
+      // row from painting it.
       {...(isDelegate
         ? {
-            onPointerDown: chainEventHandlers(
-              restProps.onPointerDown,
+            onPointerDownCapture: chainEventHandlers(
+              restProps.onPointerDownCapture,
               delegatedOnPointerDown,
             ),
           }
         : hasOwnAction && !isDisabled
           ? {
-              onPointerDown: chainEventHandlers(
-                restProps.onPointerDown,
+              onPointerDownCapture: chainEventHandlers(
+                restProps.onPointerDownCapture,
                 pressOnRow,
               ),
             }

@@ -2,12 +2,13 @@
 
 /**
  * @file NestedControlPress.stories.tsx
- * @input ClickableCard, SelectableCard, Item, TreeList, Token and Button from
- *   @astryxdesign/core
+ * @input ClickableCard, SelectableCard, Item, TreeList, Token, List and
+ *   Button from @astryxdesign/core
  * @output One story with each container that holds a nested control: a
  *   ClickableCard and a SelectableCard with a Button, an Item row and a
  *   TreeList row with an end-content Button, and a Token with a remove
- *   button, and a standalone Button. A press on the nested control paints
+ *   button, a reorderable List row with its Reorder handle, and a standalone
+ *   Button. A press on the nested control paints
  *   only that control; a press on the container's own surface paints the
  *   container
  * @position Fixture for __tests__/NestedControlPress.a11y.chromium.spec.ts
@@ -20,6 +21,8 @@ import {SelectableCard} from '@astryxdesign/core/SelectableCard';
 import {Item} from '@astryxdesign/core/Item';
 import {TreeList} from '@astryxdesign/core/TreeList';
 import {Token} from '@astryxdesign/core/Token';
+import {createReorderable} from '@astryxdesign/core';
+import {List, ListItem} from '@astryxdesign/core/List';
 import {Button} from '@astryxdesign/core/Button';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/Layout';
@@ -85,6 +88,11 @@ export const Containers: Story = {
       </Case>
       <Case id="token">
         <Token label="Filter token" onClick={() => {}} onRemove={() => {}} />
+      </Case>
+      <Case id="list-reorder">
+        <List reorderable={createReorderable({onReorder: () => {}})}>
+          <ListItem itemKey="row" label="Open list row" onClick={() => {}} />
+        </List>
       </Case>
       <Case id="button">
         <Button label="Standalone" onClick={() => {}} />
