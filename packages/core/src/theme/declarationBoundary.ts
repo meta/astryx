@@ -347,6 +347,8 @@ export function checkDeclarationValue(input: string): string | null {
 export interface VarCall {
   reference: string;
   start: number;
+  /** Where the referenced name, as written, ends. */
+  nameEnd: number;
   end: number;
 }
 
@@ -383,7 +385,10 @@ function skipWhitespaceAndComments(input: string, start: number): number {
   }
 }
 
-function varReferenceAt(input: string, openParen: number): string | null {
+function varReferenceAt(
+  input: string,
+  openParen: number,
+): {name: string; nameEnd: number} | null {
   const start = skipWhitespaceAndComments(input, openParen + 1);
   if (!startsIdent(input, start)) {
     return null;
@@ -393,7 +398,16 @@ function varReferenceAt(input: string, openParen: number): string | null {
     return null;
   }
   const end = skipWhitespaceAndComments(input, token.end);
-  return input[end] === ',' || input[end] === ')' ? token.name : null;
+  return input[end] === ',' || input[end] === ')'
+    ? {name: token.name, nameEnd: token.end}
+    : null;
+}
+
+/**
+ * CSS function names compare in ASCII case only, so `K` (U+212A) is not `k`.
+ */
+function asciiLowerCase(name: string): string {
+  return name.replace(/[A-Z]/g, letter => letter.toLowerCase());
 }
 
 function startsNumber(input: string, position: number): boolean {
@@ -480,7 +494,12 @@ export function analyzeDeclarationValue(
   const varCalls: VarCall[] = [];
   const functions: string[] = [];
   // A `var()` call waits here until the `)` that closes it.
-  const openVarCalls: {reference: string; start: number; depth: number}[] = [];
+  const openVarCalls: {
+    reference: string;
+    start: number;
+    nameEnd: number;
+    depth: number;
+  }[] = [];
   const open: string[] = [];
   type TopLevelToken = {
     type: 'delim' | 'ident' | 'var-function' | 'other';
@@ -548,13 +567,12 @@ export function analyzeDeclarationValue(
       const ident = consumeIdent(value, index);
       index = ident.end;
       const isFunction = value[index] === '(';
-      if (isFunction) {
-        functions.push(ident.name.toLowerCase());
+      const functionName = isFunction ? asciiLowerCase(ident.name) : null;
+      if (functionName !== null) {
+        functions.push(functionName);
       }
-      const reference =
-        isFunction && ident.name.toLowerCase() === 'var'
-          ? varReferenceAt(value, index)
-          : null;
+      const call = functionName === 'var' ? varReferenceAt(value, index) : null;
+      const reference = call?.name ?? null;
       recordTopLevel(
         reference !== null
           ? {type: 'var-function', value: ident.name, reference}
@@ -564,9 +582,14 @@ export function analyzeDeclarationValue(
             },
       );
       if (isFunction) {
-        if (reference !== null) {
-          references.push(reference);
-          openVarCalls.push({reference, start: identStart, depth: open.length});
+        if (call !== null) {
+          references.push(call.name);
+          openVarCalls.push({
+            reference: call.name,
+            start: identStart,
+            nameEnd: call.nameEnd,
+            depth: open.length,
+          });
         }
         if (ident.name.toLowerCase() === 'url') {
           let body = index + 1;
@@ -602,6 +625,7 @@ export function analyzeDeclarationValue(
         varCalls.push({
           reference: call.reference,
           start: call.start,
+          nameEnd: call.nameEnd,
           end: index + 1,
         });
       }
@@ -654,7 +678,7 @@ export function analyzeDeclarationValue(
  */
 export function substituteVarReferences(
   input: string,
-  replace: (reference: string, call: string) => string | null,
+  replace: (reference: string, call: string, nameEnd: number) => string | null,
 ): string {
   const {reason, value, varCalls} = analyzeDeclarationValue(input);
   if (reason !== null) {
@@ -669,6 +693,7 @@ export function substituteVarReferences(
     const replacement = replace(
       call.reference,
       value.slice(call.start, call.end),
+      call.nameEnd - call.start,
     );
     if (replacement === null) {
       continue;

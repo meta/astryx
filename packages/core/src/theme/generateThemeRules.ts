@@ -52,7 +52,6 @@ import {cssVar, classPrefix, dataAttrNamespace} from '../naming';
 import {
   analyzeDeclarationValue,
   substituteVarReferences,
-  canonicalizeDeclarationName,
   checkDeclarationName,
   checkDeclarationValue,
 } from './declarationBoundary';
@@ -2034,34 +2033,21 @@ function schemeDependence(
 }
 
 const ROOT_ALIAS_PREFIX = '--_theme-root-';
-// The start of a `var()` call up to the referenced name: the function name in
-// any spelling (any case, CSS escapes), then spaces and comments. The
-// declaration scanner has already read the call as `var()`.
-const VAR_CALL_HEAD =
-  /^(?:[A-Za-z]|\\[0-9a-fA-F]{1,6}[ \t\n\r\f]?|\\[^\n\r\f0-9a-fA-F])+\(\s*(?:\/\*[\s\S]*?\*\/\s*)*/;
-
-// A custom property name as written, with CSS escapes.
-const WRITTEN_NAME =
-  /^--(?:[A-Za-z0-9_\-\u0080-\uFFFF]|\\[0-9a-fA-F]{1,6}[ \t\n\r\f]?|\\[^\n\r\f0-9a-fA-F])*/;
 
 /**
  * The call `var(<name>, <fallback>)` written as `var(--_theme-root-<name>,
- * <fallback>)`, with the name in its canonical spelling, or `null` when the
- * name the call writes is not `reference`.
+ * <fallback>)`, with the name in its canonical spelling. `nameEnd` is where
+ * the name as written ends in `call`, in any spelling the scanner reads.
  */
 function rootAliasCall(
   reference: string,
   call: string,
+  nameEnd: number,
   aliases: Set<string>,
-): string | null {
-  const head = VAR_CALL_HEAD.exec(call)?.[0] ?? '';
-  const written = WRITTEN_NAME.exec(call.slice(head.length))?.[0] ?? '';
-  if (written === '' || canonicalizeDeclarationName(written) !== reference) {
-    return null;
-  }
+): string {
   const alias = `${ROOT_ALIAS_PREFIX}${reference.slice(2)}`;
   aliases.add(alias);
-  return `var(${alias}${call.slice(head.length + written.length)}`;
+  return `var(${alias}${call.slice(nameEnd)}`;
 }
 
 /**
@@ -2075,12 +2061,15 @@ function withRootAliasesFor(
   held: ReadonlySet<string>,
   aliases: Set<string>,
 ): string {
-  return substituteVarReferences(value, (reference, call) => {
+  return substituteVarReferences(value, (reference, call, nameEnd) => {
     if (held.has(reference) || reference.startsWith(ROOT_ALIAS_PREFIX)) {
       return null;
     }
-    const aliased = rootAliasCall(reference, call, aliases);
-    return aliased === null ? null : withRootAliasesFor(aliased, held, aliases);
+    return withRootAliasesFor(
+      rootAliasCall(reference, call, nameEnd, aliases),
+      held,
+      aliases,
+    );
   });
 }
 

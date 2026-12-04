@@ -1059,6 +1059,40 @@ describe('generateOnMediaCSS reads light-dark() and var() names in any spelling'
     );
   });
 
+  it('refers to the root alias of a token whose name escapes its dashes', () => {
+    // `\2d\2d ` is `--`, so the reference names --color-background-muted.
+    const css = generateOnMediaCSS(
+      defineTheme({
+        name: 'media-scheme-replay-escaped-dashes',
+        tokens: {
+          '--color-text-secondary': ['#555555', '#aaaaaa'],
+          '--color-border':
+            'color-mix(in srgb, var(--color-text-secondary) 50%, var(\\2d\\2d color-background-muted))',
+        },
+      }),
+    );
+    expect(mediaDeclarations(css, 'dark')['--color-border']).toBe(
+      'color-mix(in srgb, var(--color-text-secondary) 50%, var(--_theme-root-color-background-muted))',
+    );
+    expect(css).toContain(
+      '--_theme-root-color-background-muted: var(--color-background-muted);',
+    );
+  });
+
+  it('does not read a function name with a Kelvin sign as light-dark()', () => {
+    // CSS compares function names in ASCII case only, so `\212A` (K) is not
+    // `k` and the browser treats the call as an unknown function.
+    const css = generateOnMediaCSS(
+      defineTheme({
+        name: 'media-scheme-replay-kelvin',
+        tokens: {'--color-text-secondary': 'light-dar\\212A(#555555, #aaaaaa)'},
+      }),
+    );
+    expect(mediaDeclarations(css, 'dark')).not.toHaveProperty(
+      '--color-text-secondary',
+    );
+  });
+
   it('re-declares a token whose value calls an escaped light-dark()', () => {
     // `l\69ght-dark(` is `light-dark(`, which a lowering bundler still lowers.
     const css = generateOnMediaCSS(
