@@ -30,7 +30,7 @@ const anatomy = [
     name: 'Sort control',
     required: false,
     description:
-      "Ghost icon-only Button, 1.25rem tall (20 px at the default text size) and within the heading's line, beside a sortable column label that changes that column's sort direction. It is the header's one sort tab stop (the label and the cell add none), and a click on its label, or a tap elsewhere in the header cell outside the strip nearer the previous header's control, presses it.",
+      "Ghost icon-only Button, 1.25rem tall (20 px at the default text size) and within the heading's line, beside a sortable column label that changes that column's sort direction. It is the header's one sort tab stop (the label and the cell add none), and a click on its label, or a tap elsewhere in the header cell outside its controls and outside the part the previous header control's touch band reaches (up to 12 px past that control), presses it.",
   },
   {
     name: 'Sort indicator glyph',
@@ -566,7 +566,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Sortable column header may hold own control (button or link): sits beside Sort control, not inside; operable by assistive tech; a press on a button, link, form field or similar control does not sort.',
+          'Sortable column header may hold own control (button or link): sits beside Sort control, not inside; operable by assistive tech; a press on a button, link, form field or similar control the shared click rule recognizes does not sort.',
       },
       {
         guidance: false,
