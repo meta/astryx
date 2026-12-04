@@ -269,6 +269,15 @@ describe('useCollapsible — trigger and region props', () => {
     expect(result.current.regionProps.id).not.toBe('');
   });
 
+  it('keeps the region shown through setIsOpen and toggle while the hook is not collapsible', () => {
+    const {result} = renderHook(() => useCollapsible({isCollapsible: false}));
+
+    act(() => result.current.setIsOpen(false));
+    expect(result.current.isOpen).toBe(true);
+    act(() => result.current.toggle());
+    expect(result.current.isOpen).toBe(true);
+  });
+
   it('keeps the same region id across renders', () => {
     const {result, rerender} = renderHook(() =>
       useCollapsible({isCollapsible: {defaultIsOpen: false}}),

@@ -165,6 +165,10 @@ export function useCollapsible(
   // fire the callback; only in controlled mode do we defer entirely to the
   // parent via the callback.
   const setIsOpen = (next: boolean) => {
+    // A hook that isn't collapsible keeps its region shown.
+    if (!isEnabled) {
+      return;
+    }
     if (isControlledByGroup && value != null) {
       if (next !== isOpen) {
         group.toggle(value);

@@ -18,48 +18,6 @@ export const docs = {
     'side panel',
     'drawer trigger',
   ],
-  examples: [
-    {
-      label: 'A separate button opens an inline area',
-      code: `import {Button} from '@astryxdesign/core/Button';
-import {useCollapsible} from '@astryxdesign/core/Collapsible';
-
-function OrderSummary() {
-  const details = useCollapsible({isCollapsible: {defaultIsOpen: false}});
-  return (
-    <>
-      <Button {...details.triggerProps} label="Details" />
-      <div {...details.regionProps} hidden={!details.isOpen}>
-        <OrderDetails />
-      </div>
-    </>
-  );
-}`,
-    },
-    {
-      label: 'A separate button opens a side panel',
-      code: `import {Button} from '@astryxdesign/core/Button';
-import {useCollapsible} from '@astryxdesign/core/Collapsible';
-import {Drawer, DrawerHeader} from '@astryxdesign/core/Drawer';
-
-function FilterPanel() {
-  const filters = useCollapsible({isCollapsible: {defaultIsOpen: false}});
-  return (
-    <>
-      <Button {...filters.triggerProps} label="Filters" />
-      <Drawer
-        {...filters.regionProps}
-        label="Filters"
-        isOpen={filters.isOpen}
-        onOpenChange={filters.setIsOpen}>
-        <DrawerHeader title="Filters" onOpenChange={filters.setIsOpen} />
-        <FilterForm />
-      </Drawer>
-    </>
-  );
-}`,
-    },
-  ],
   params: [
     {
       name: 'isCollapsible',
