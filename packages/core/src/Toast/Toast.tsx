@@ -210,8 +210,8 @@ interface ToastSurfaceProps extends ToastProps {
  * Individual toast notification.
  *
  * Renders with inverted surface colors for the default variant,
- * and error-inverted for the error variant. Applies MediaTheme for that
- * surface, unless the painted colors make the chosen side unreadable —
+ * and error-inverted for the error variant. Applies a media side for that
+ * surface through the internal MediaThemeSurface, unless the painted colors make the chosen side unreadable —
  * a theme is free to define an "inverted" background that is not.
  * Pauses auto-dismiss on hover and focus.
  *
