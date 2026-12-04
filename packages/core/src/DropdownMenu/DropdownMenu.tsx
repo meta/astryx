@@ -1417,10 +1417,10 @@ function DropdownMenuPopover({
   // controlled-open layout effect above can show the menu then.
   useCommittedRefInto(holdEntranceRef, holdEntrance);
 
-  // Under the touch presentation, once the open menu has entered, a finger's or
-  // a pen's tap outside it, and outside any closed shadow root that holds it,
-  // closes it at its lift, as a native menu's does. Nothing else in the menu's
-  // document gets the touch's events, and a pan still scrolls the page.
+  // Under the touch presentation, a finger's or pen's tap outside the entered
+  // menu closes it at its lift, as a native menu's does. Nothing else in the
+  // document gets that touch, and a pan still scrolls the page. A press inside
+  // a closed shadow root that holds the menu counts as inside.
   const closeMenuRef = useCommittedRef(closeMenu);
   const holdOutside = useCallback(() => {
     releaseOutsideRef.current?.();
