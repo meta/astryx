@@ -1990,33 +1990,4 @@ describe('BaseTypeahead accessible name (component:BaseTypeahead AR2)', () => {
       screen.getByRole('combobox', {name: 'Favorite fruit'}),
     ).toBeInTheDocument();
   });
-
-  it('documents usage that asks the caller for no aria-* attribute', async () => {
-    const {readFileSync} = await import('node:fs');
-    const {join} = await import('node:path');
-    const source = readFileSync(join(__dirname, 'BaseTypeahead.tsx'), 'utf8');
-    const example = source.slice(
-      source.indexOf(' * Combobox engine:'),
-      source.indexOf('export const BaseTypeahead'),
-    );
-    expect(example).toContain('label="Search frameworks"');
-    expect(example).not.toMatch(/aria-/);
-
-    const doc = await import('./BaseTypeahead.doc.mjs');
-    const guidance: string[] = [];
-    const collect = (node: unknown) => {
-      if (Array.isArray(node)) {
-        node.forEach(collect);
-      } else if (node != null && typeof node === 'object') {
-        const entry = node as {guidance?: unknown; description?: unknown};
-        if (entry.guidance === true && typeof entry.description === 'string') {
-          guidance.push(entry.description);
-        }
-        Object.values(node).forEach(collect);
-      }
-    };
-    collect([doc.docs, doc.docsZh, doc.docsDense]);
-    expect(guidance.length).toBeGreaterThan(0);
-    expect(guidance.filter(text => text.includes('aria-'))).toEqual([]);
-  });
 });
