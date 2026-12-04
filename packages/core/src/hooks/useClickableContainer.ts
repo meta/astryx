@@ -220,7 +220,7 @@ function markNestedPress(container: HTMLElement): void {
 /**
  * Makes a press on `control`, the control a row delegates to, the row's
  * press: it activates the row, so the row paints it and the control does not.
- * The press controller paints the row for a finger. For a mouse or a pen,
+ * The press controller paints the row for a finger. For any pointer,
  * {@link cancelNestedPress} turns off the control's `:active` paint for that
  * press only, so a key press on the control keeps its own paint. Returns the
  * cleanup. Not part of the package's public API.
@@ -269,13 +269,10 @@ export function cancelNestedPress(
   // The container's own action, such as the control it delegates to: a press
   // on it, or on a label that names it, activates the container.
   if (ownAction?.contains(target) === true) {
-    // A mouse's or a pen's press on a delegated control is the row's press,
-    // so the control's own `:active` paint gives way to its rest paint.
-    if (
-      event.pointerType !== 'touch' &&
-      isHTMLElement(ownAction) &&
-      pressDelegateRow(ownAction) != null
-    ) {
+    // A pointer's press on a delegated control is the row's press, so the
+    // control's own `:active` paint gives way to its rest paint. This covers a
+    // finger where the primary pointer is fine, which matches `:active`.
+    if (isHTMLElement(ownAction) && pressDelegateRow(ownAction) != null) {
       markNestedPress(ownAction);
     }
     return;

@@ -144,6 +144,17 @@ it("turns off a delegated Link's own paint for a mouse press only, so the press 
   expect(link.style.getPropertyValue('--_nested-press-paint')).toBe('');
 });
 
+it("turns off a delegated Link's own paint for a finger press too, for a touch screen whose primary pointer is fine", () => {
+  render(<LinkDelegatingRow />);
+  const link = screen.getByRole('link', {name: 'Change 1'});
+  fireEvent.pointerDown(link, {pointerType: 'touch', pointerId: 1});
+  expect(link.style.getPropertyValue('--_nested-press-paint')).toBe(
+    'var(--_nested-press-rest)',
+  );
+  fireEvent.pointerUp(link, {pointerType: 'touch', pointerId: 1});
+  expect(link.style.getPropertyValue('--_nested-press-paint')).toBe('');
+});
+
 it('leaves a delegated Button its own paint for a Space press where the primary pointer is fine', () => {
   expect(window.matchMedia('(pointer: coarse)').matches).toBe(false);
   render(<ButtonDelegatingRow />);
