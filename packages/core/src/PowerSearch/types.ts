@@ -123,8 +123,12 @@ export interface CustomOperatorValue {
     /**
      * Sets the value and saves the filter in one step, as Enter does in a
      * built-in value editor. Call it from your editor's own Enter or commit
-     * action. A null value saves nothing. In the sheet presentation it stages
-     * the value, and the sheet's confirm action applies it.
+     * action, while that key event runs; a call then handles the key's Enter,
+     * so the popover does not save again. If you commit later, prevent the
+     * key's default. A null value saves nothing. In a nested filter's row it
+     * sets the value, and the editor's Save applies it. In the sheet
+     * presentation it stages the value, and the sheet's confirm action
+     * applies it.
      */
     onSave?: (value: string | null) => void;
     placeholder: string;
