@@ -417,6 +417,24 @@ test('the search story announces each new query’s count, and the words it show
   expect(await writes()).toEqual({body: expected, dialog: []});
 });
 
+test('the `label` option names the listbox in the accessibility tree', async ({
+  page,
+}) => {
+  await openStory(page, STORY.layer);
+  await page.getByRole('combobox', {name: 'Assignee'}).click();
+  await page.keyboard.type('ar');
+  await expect(page.getByRole('listbox')).toBeVisible();
+  const cdp = await page.context().newCDPSession(page);
+  const {nodes} = (await cdp.send('Accessibility.getFullAXTree')) as {
+    nodes: {role?: {value?: string}; name?: {value?: string}}[];
+  };
+  expect(
+    nodes
+      .filter(node => node.role?.value === 'listbox')
+      .map(node => node.name?.value ?? ''),
+  ).toEqual(['People']);
+});
+
 test('in a layer, the active option crosses into it, focus stays in the input, and Escape hides only the layer', async ({
   page,
 }) => {
