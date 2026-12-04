@@ -535,7 +535,7 @@ export function useThemeDefinition(enabled = true): DefinedTheme | undefined {
  * @internal Not exported from the theme barrel.
  */
 export function useThemeIdentity(): {
-  theme: DefinedTheme | undefined;
+  theme: DefinedTheme | null | undefined;
   mode: 'light' | 'dark';
 } {
   const ctx = use(ThemeContext);
