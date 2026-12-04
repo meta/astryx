@@ -48,6 +48,13 @@ export interface ContextRequestOptions {
    * before it requests reports nothing.
    */
   onHold?: (phase: 'committed' | 'ended' | 'cancelled') => void;
+  /**
+   * Whether an input on `target` is not this request's, such as one inside
+   * the element's own menu where that menu renders inside the element. Such
+   * an input makes no request. Its right click and request key are answered,
+   * so no request around the element hears them either. @default () => false
+   */
+  ignores?: (target: unknown) => boolean;
 }
 
 /**
@@ -81,6 +88,7 @@ export function attachContextRequest(
   host: GestureHost = getGestureHost(element.ownerDocument),
 ): () => void {
   const isEnabled = () => options.isEnabled?.() !== false;
+  const isIgnored = (target: unknown) => options.ignores?.(target) === true;
   if (!isEnabled()) {
     return () => {};
   }
@@ -97,7 +105,11 @@ export function attachContextRequest(
     // A hold that opens a menu takes no selection or callout.
     selectionLock: lockSelection,
     shouldReceiveTouch: (_recognizer, touch) => {
-      if (!isEnabled() || host.keepsPressBetween(touch.target, element)) {
+      if (
+        !isEnabled() ||
+        isIgnored(touch.target) ||
+        host.keepsPressBetween(touch.target, element)
+      ) {
         return false;
       }
       held = {touchId: touch.id, pointerType: touch.pointerType};
@@ -140,6 +152,9 @@ export function attachContextRequest(
       return;
     }
     answered.add(menu);
+    if (isIgnored(menu.target)) {
+      return;
+    }
     // The browser's own menu stays off either way.
     menu.preventDefault();
     const time = host.arena.now();
@@ -179,6 +194,9 @@ export function attachContextRequest(
       return;
     }
     answered.add(key);
+    if (isIgnored(key.target)) {
+      return;
+    }
     key.preventDefault();
     // A held key repeats its keydown. Each repeat keeps the echo window
     // open, and only the first keydown requests.

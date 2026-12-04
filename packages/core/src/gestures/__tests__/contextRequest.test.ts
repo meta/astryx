@@ -521,6 +521,51 @@ describe('attachContextRequest (spec:AST-094 FR43)', () => {
     expect(outer.map(request => request.kind)).toEqual(['pointer']);
   });
 
+  it('hears no right click or request key inside what it ignores, such as its own menu inside the element, and answers them, so no request around it hears them either', () => {
+    const {card, dialog, menu} = mount(
+      '<div id="card">Card <div id="dialog" tabindex="0">Dialog <div id="menu" tabindex="0">Menu row</div></div></div>',
+    );
+    const outer = requests(card);
+    const own = requests(dialog, {
+      ignores: (target: unknown) =>
+        target instanceof Node && menu.contains(target),
+    });
+    const right = contextmenu(menu, {x: 5, y: 5, pointerType: 'mouse'});
+    host.arena.advanceTime(1000);
+    menu.focus();
+    const shiftF10 = key(menu, {key: 'F10', shiftKey: true});
+    expect(own).toEqual([]);
+    expect(outer).toEqual([]);
+    // The menu's own handlers decide these events.
+    expect(right.defaultPrevented).toBe(false);
+    expect(shiftF10.defaultPrevented).toBe(false);
+    // On the element itself, the element still requests, past any key's
+    // echo window (the arena runs to an absolute time).
+    host.arena.advanceTime(2000);
+    contextmenu(dialog, {x: 1, y: 1, pointerType: 'mouse'});
+    expect(own.map(request => request.kind)).toEqual(['pointer']);
+    expect(outer).toEqual([]);
+  });
+
+  it('starts no hold for a finger inside what it ignores, and still holds on the element', () => {
+    const {dialog, menu} = mount(
+      '<div id="dialog">Dialog <div id="menu">Menu row</div></div>',
+    );
+    const own = requests(dialog, {
+      ignores: (target: unknown) =>
+        target instanceof Node && menu.contains(target),
+    });
+    touch('touchstart', menu, {id: 1, x: 20, y: 10}, 0);
+    host.arena.advanceTime(1000);
+    touch('touchend', menu, {id: 1, x: 20, y: 10}, 1000, true);
+    expect(own).toEqual([]);
+    // The arena runs to an absolute time.
+    touch('touchstart', dialog, {id: 2, x: 30, y: 10}, 2000);
+    host.arena.advanceTime(3000);
+    expect(own.map(request => request.kind)).toEqual(['hold']);
+    touch('touchend', dialog, {id: 2, x: 30, y: 10}, 3000, true);
+  });
+
   it('answers a right click inside nested requests from two copies of Core once, at the innermost', async () => {
     vi.resetModules();
     const copy = await import('../contextRequest');

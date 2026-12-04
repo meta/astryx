@@ -10,6 +10,7 @@ import {
   createContextMenu,
   useContextMenu,
 } from '@astryxdesign/core/ContextMenu';
+import {Button} from '@astryxdesign/core/Button';
 import {Divider} from '@astryxdesign/core/Divider';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {
@@ -785,4 +786,45 @@ export const HeadlessOnListItems: Story = {
       <RowWithMenu label="Archive" />
     </List>
   ),
+};
+
+/** A modal dialog that owns its own menu, which lives inside the dialog. */
+function DialogWithMenu() {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [log, setLog] = useState<string[]>([]);
+  const note = (entry: string) => setLog(current => [...current, entry]);
+  useContextMenu(dialogRef, {
+    label: 'Message actions',
+    items: [
+      {label: 'Archive', onClick: () => note('archive')},
+      {label: 'Delete', variant: 'destructive', onClick: () => note('delete')},
+    ],
+    onOpenChange: isOpen => note(isOpen ? 'open' : 'close'),
+  });
+  return (
+    <>
+      <Button
+        label="Open message"
+        onClick={() => dialogRef.current?.showModal()}
+      />
+      <dialog ref={dialogRef} aria-label="Message" data-testid="menu-dialog">
+        <p>Right click here, or hold a finger, for the message&apos;s menu.</p>
+        <Button label="Close" onClick={() => dialogRef.current?.close()} />
+      </dialog>
+      <output data-testid="dialog-log">{log.join(',')}</output>
+    </>
+  );
+}
+
+export const HeadlessOnAModalDialog: Story = {
+  name: 'Headless / useContextMenu on a modal dialog',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A modal dialog passes its ref to useContextMenu. A modal dialog leaves everything outside it inert, so the menu lives inside the dialog, and it takes focus and keys there.',
+      },
+    },
+  },
+  render: () => <DialogWithMenu />,
 };

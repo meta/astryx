@@ -150,8 +150,7 @@ const styles = stylex.create({
     pointerEvents: 'none',
   },
   // The headless context menu's anchor: it lives in the factory's own
-  // container, outside the element, at a client point
-  // (createContextMenu.tsx).
+  // container, at a client point (createContextMenu.tsx).
   cursorAnchorAttached: {
     position: 'fixed',
   },

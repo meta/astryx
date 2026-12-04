@@ -237,13 +237,14 @@ function mirrorTheme(host: HTMLElement, element: Element): void {
 }
 
 /**
- * Where the menu's container belongs, in the element's own tree: its nearest
- * dialog or popover (a modal dialog leaves everything outside it inert, and a
- * menu outside an open popover would dismiss it), or its shadow root (whose
- * styles reach the menu there), or the body.
+ * Where the menu's container belongs, in the element's own tree: the
+ * nearest dialog or popover, the element itself when it is one (a modal
+ * dialog leaves everything outside it inert, and a menu outside an open
+ * popover would dismiss it), or its shadow root (whose styles reach the menu
+ * there), or the body.
  */
 function containerParentFor(element: Element): ParentNode {
-  const scope = element.parentElement?.closest('dialog, [popover]');
+  const scope = element.closest('dialog, [popover]');
   if (scope != null) {
     return scope;
   }
@@ -361,13 +362,16 @@ function AttachedMenu({
  * listeners Core and React share across components stay.
  *
  * The options mean what ContextMenu's props of the same names mean. The menu
- * lives in a container outside the element: in the element's nearest dialog
- * or popover, or its shadow root or the body, with the theme attributes of
- * the element's themed ancestor. So it adds no wrapper or child to the
- * element, an event inside the menu never passes through the element, a modal
- * dialog around the element leaves the menu usable, and a shadow root's
- * styles reach it. While attached, the element carries the long press's
- * touch-action mark.
+ * lives in a container in the element's nearest dialog or popover (the
+ * element itself when it is one), or its shadow root or the body, with the
+ * theme attributes of the element's themed ancestor. So it adds no wrapper to
+ * the element, a modal dialog around or on the element leaves the menu
+ * usable, and a shadow root's styles reach it. It adds no child to the
+ * element, and an event inside the menu never passes through the element,
+ * unless the element is a dialog, a popover, the body or the root element,
+ * where the container is inside it; there the element's request takes no
+ * input from inside the menu. While attached, the element carries the
+ * long press's touch-action mark.
  *
  * @example
  * ```
@@ -394,8 +398,10 @@ export function createContextMenu(
   let isOpen = false;
   let isDestroyed = false;
 
-  // Not a child of the element: an event inside the menu never passes
-  // through the element on its way to the document.
+  // Outside the element where it can be: an event inside the menu then never
+  // passes through the element on its way to the document. On a dialog or
+  // popover element, the body or the root element, it is inside the element,
+  // and the element's request takes no input from inside it.
   const host = doc.createElement('div');
   // No box of its own: the menu is in the top layer, and an empty block
   // beside an inline element would break its line.
@@ -469,6 +475,7 @@ export function createContextMenu(
       // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the open must commit before the next input, inside a shadow root too
       flushSync(() => forward(request));
     },
+    host,
   );
   render();
 

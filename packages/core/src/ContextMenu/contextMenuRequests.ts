@@ -33,12 +33,15 @@ export interface ContextMenuRequests {
 /**
  * Attaches `element`'s context request and forwards each request to
  * `forward`. A disabled menu's request registers nothing, so enabling
- * attaches it again, and disabling an open menu closes it.
+ * attaches it again, and disabling an open menu closes it. An input inside
+ * `menuContainer` makes no request: there the element's own menu renders
+ * inside the element.
  */
 export function attachContextMenuRequests(
   element: HTMLElement,
   initialOptions: ContextMenuRequestOptions,
   forward: (forwarded: ContextMenuForwarded) => void,
+  menuContainer: Node,
 ): ContextMenuRequests {
   let options = initialOptions;
   let isDestroyed = false;
@@ -66,6 +69,8 @@ export function attachContextMenuRequests(
         );
       },
       isEnabled: () => !isDestroyed && options.isDisabled !== true,
+      ignores: target =>
+        target instanceof Node && menuContainer.contains(target),
     });
   };
   attach();

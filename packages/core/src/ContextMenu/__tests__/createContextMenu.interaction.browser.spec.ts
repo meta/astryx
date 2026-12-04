@@ -2,9 +2,10 @@
 
 /**
  * @file createContextMenu.interaction.browser.spec.ts
- * @input The built "Headless / createContextMenu on a list row" and
- *   "Headless / useContextMenu on ListItem rows" ContextMenu stories, the
- *   engine's own finger, a mouse and the keyboard
+ * @input The built "Headless / createContextMenu on a list row",
+ *   "Headless / useContextMenu on ListItem rows" and "Headless /
+ *   useContextMenu on a modal dialog" ContextMenu stories, the engine's own
+ *   finger, a mouse and the keyboard
  * @output Real-browser proof of the headless context menu: a held finger, a
  *   right click and Shift+F10 each open it once on a list row; the finger's
  *   release clicks nothing; Escape returns focus to the row, even from
@@ -14,12 +15,15 @@
  *   and close the menu; on a row inside a modal or transformed dialog the
  *   menu takes focus, opens at the pointer and acts. On ListItem rows, the
  *   list keeps `ul > li` and every divider, and a right click opens the
- *   row's menu.
+ *   row's menu. On an element that is itself a modal dialog, the menu takes
+ *   focus and keys, and a choice acts; a right click or Shift+F10 inside
+ *   the open menu leaves it where it is.
  * @position Run with `pnpm test:interaction createContextMenu`
  */
 
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
 import {
+  frames,
   openStory,
   tap,
   touchDriver,
@@ -29,6 +33,7 @@ import {
 const storybook = withStorybook(test);
 const STORY = 'core-contextmenu--headless-on-a-list-row';
 const LIST_ITEMS_STORY = 'core-contextmenu--headless-on-list-items';
+const DIALOG_STORY = 'core-contextmenu--headless-on-a-modal-dialog';
 
 async function centerOf(page: Page, testId: string) {
   const box = await page.getByTestId(testId).boundingBox();
@@ -39,6 +44,13 @@ async function centerOf(page: Page, testId: string) {
 }
 
 const log = (page: Page) => page.getByTestId('headless-log');
+/** The focused menu row's name. */
+const focusedName = async (page: Page) =>
+  page.evaluate(() =>
+    document.activeElement?.getAttribute('role') === 'menuitem'
+      ? (document.activeElement.textContent ?? '').trim()
+      : null,
+  );
 const focusedRole = async (page: Page) =>
   page.evaluate(() => document.activeElement?.getAttribute('role') ?? null);
 
@@ -246,4 +258,48 @@ test('a right click on a ListItem row opens the menu named for that row (compone
   await expect.poll(async () => focusedRole(page)).toBe('menuitem');
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
+});
+
+test('on an element that is itself a modal dialog, the menu takes focus and keys, and a choice acts (spec:AST-107 FR8)', async ({
+  page,
+}) => {
+  await openStory(page, storybook(), DIALOG_STORY);
+  await page.getByRole('button', {name: 'Open message'}).click();
+  const dialog = page.getByTestId('menu-dialog');
+  await expect(dialog).toBeVisible();
+  await page.getByText('Right click here').click({button: 'right'});
+  const menu = page.getByRole('menu', {name: 'Message actions'});
+  await expect(menu).toBeVisible();
+  await expect.poll(async () => focusedName(page)).toBe('Archive');
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(async () => focusedName(page)).toBe('Delete');
+  await page.keyboard.press('ArrowUp');
+  await page.getByRole('menuitem', {name: 'Archive'}).click();
+  await expect(menu).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await expect(page.getByTestId('dialog-log')).toHaveText('open,archive,close');
+});
+
+test('on an element that is itself a modal dialog, a right click or Shift+F10 inside its open menu leaves the menu where it is (spec:AST-107 FR8)', async ({
+  page,
+}) => {
+  await openStory(page, storybook(), DIALOG_STORY);
+  await page.getByRole('button', {name: 'Open message'}).click();
+  await page.getByText('Right click here').click({button: 'right'});
+  const menu = page.getByRole('menu', {name: 'Message actions'});
+  await expect(menu).toBeVisible();
+  await expect.poll(async () => focusedName(page)).toBe('Archive');
+  const before = await menu.boundingBox();
+  const row = await page.getByRole('menuitem', {name: 'Delete'}).boundingBox();
+  if (before == null || row == null) {
+    throw new Error('the menu has no box');
+  }
+  await page.mouse.click(row.x + 5, row.y + row.height / 2, {button: 'right'});
+  await page.keyboard.press('Shift+F10');
+  await frames(page, 2);
+  const after = await menu.boundingBox();
+  expect(after, 'the menu stays shown').not.toBeNull();
+  expect(Math.abs((after?.x ?? 0) - before.x)).toBeLessThan(4);
+  expect(Math.abs((after?.y ?? 0) - before.y)).toBeLessThan(4);
+  await expect(page.getByTestId('dialog-log')).toHaveText('open');
 });

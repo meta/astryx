@@ -292,6 +292,35 @@ describe('createContextMenu', () => {
     dialog.remove();
   });
 
+  it('on an element that is itself a dialog, lives inside it, where a modal dialog leaves it usable', () => {
+    const dialog = document.createElement('dialog');
+    dialog.textContent = 'Details';
+    document.body.append(dialog);
+    try {
+      attach({items: [{label: 'Archive'}]}, dialog);
+      rightClick(dialog);
+      expect(isOpen()).toBe(true);
+      expect(menu()?.closest('dialog')).toBe(dialog);
+    } finally {
+      dialog.remove();
+    }
+  });
+
+  it('on an element that is itself a popover, lives inside it, so opening it leaves that popover open', () => {
+    const popover = document.createElement('div');
+    popover.setAttribute('popover', 'auto');
+    popover.textContent = 'Details';
+    document.body.append(popover);
+    try {
+      attach({items: [{label: 'Archive'}]}, popover);
+      rightClick(popover);
+      expect(isOpen()).toBe(true);
+      expect(popover.contains(menu())).toBe(true);
+    } finally {
+      popover.remove();
+    }
+  });
+
   it("lives inside the element's popover, so opening it leaves that popover open", () => {
     attach({items: [{label: 'Archive'}]});
     const popover = document.createElement('div');
