@@ -55,6 +55,20 @@ describe('Carousel', () => {
     ).toBeInTheDocument();
   });
 
+  it('lets a caller aria-labelledby name the region beside label', () => {
+    render(
+      <>
+        <h2 id="carousel-heading">Recent work</h2>
+        <Carousel label="Team members" aria-labelledby="carousel-heading">
+          <div>Item</div>
+        </Carousel>
+      </>,
+    );
+    expect(
+      screen.getByRole('region', {name: 'Recent work'}),
+    ).toBeInTheDocument();
+  });
+
   it('takes label over a caller aria-label, and falls back to the translated name', () => {
     const view = render(
       <Carousel label="Team members" aria-label="Ignored">
