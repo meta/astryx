@@ -529,12 +529,14 @@ author `aria-*`, and each family moves it into Core:
   `useKeyboardHint`, `useFocusTrap`, `usePressFeedback`, `useOverflow` and
   `useCalendarConstraints` examples: the hook returns no ARIA props, so the
   example writes the role, name and state attributes itself.
-- The `useHoverCard` example wires `aria-haspopup`, `aria-expanded` and
-  `aria-controls` itself.
-- The `useCollapsible` example writes `aria-expanded` and `aria-controls`:
-  `useCollapsible` returns `{isEnabled, isOpen, toggle}`, and no disclosure hook
-  wires a panel that is not a popover.
-- Block examples that name or describe their own parts with `aria-*`:
+- The `useHoverCard` doc and example wire `aria-haspopup`, `aria-expanded`,
+  `aria-controls` and, through its `describedBy` option, `aria-describedby` on
+  the trigger.
+- The `useCollapsible` example writes `aria-expanded` and `aria-controls` on the
+  trigger and `role` and `aria-label` on the panel: `useCollapsible` returns
+  `{isEnabled, isOpen, toggle}`, and no disclosure hook wires a panel that is
+  not a popover.
+- Block examples that name, describe or state their own parts with `aria-*`:
   AvatarGroup interactive, the `useCalendarNavigation`, `useInputContainer`,
   `useLongPress`, `useMergedRefs`, `useScrollLock`, `useScrollOverflow`,
   `useTypeahead`, `useSyntaxTheme` and `useTheme` examples, Item document tabs,
@@ -551,6 +553,14 @@ author `aria-*`, and each family moves it into Core:
 - The Calendar doc's custom month view names its `section` through
   `aria-label`.
 - Tab's doc examples name the TabList through `aria-label`.
+- The CheckboxListItem and RadioListItem docs and examples have a caller name
+  an item through `aria-label` when its label text is absent or rich.
+- Kbd's doc has a caller name a Kbd from visible text through
+  `aria-labelledby`.
+- FieldStatus's doc has a caller beside a custom control pass its `id` into
+  that control's `aria-describedby`.
+- The `useLayer` and `usePopover` docs have a caller pass an `id` for
+  `aria-describedby` or `aria-controls` on the trigger.
 
 Exception: `component:Field` and `component:FieldLabel` are low-level; a caller
 composing them wires its own control (Decider `cixzhang`, 2026-12-04: "Field is
