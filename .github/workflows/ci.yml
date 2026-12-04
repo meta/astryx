@@ -4131,6 +4131,21 @@ jobs:
           node .github/scripts/a11y-contract-shard.mjs --shard "${{ matrix.shard }}/${{ strategy.job-total }}" > contract-tests.txt
           pnpm exec playwright test --test-list contract-tests.txt --config playwright.config.ts --project chromium
 
+      # The JSON reporter keeps each spec's attached accessibility report, and
+      # the Schedule specs write their receipts beside it. Every leg uploads
+      # its own, whether its specs pass or fail.
+      - name: Upload the accessibility reports
+        if: always() && steps.contracts.outcome != 'skipped'
+        uses: actions/upload-artifact@v7
+        with:
+          name: a11y-reports-contracts-${{ matrix.shard }}-${{ github.run_attempt }}
+          path: |
+            test-results/a11y-report.json
+            test-results/schedule-time-grid-evidence/
+          # Every leg runs specs, so a missing file means the reporter failed.
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Upload pressed-state pixel evidence
         if: always() && github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check'
         uses: actions/upload-artifact@v7
@@ -6825,7 +6840,7 @@ jobs:
   # FR12). It never widens to reverse dependents or a full suite: those run
   # behind the ci:run-<suite> labels and in the release check. It writes
   # touched-components.json, one row per component with each suite's
-  # pass/fail/changed/not-run result, or the wide flag and count, for the
+  # pass/fail/changed/reverify/not-run result, or the wide flag and count, for the
   # pull-request comment. No required context depends on it.
   pr-touched-components:
     name: Touched components (visual, accessibility, RTL)
@@ -7379,6 +7394,8 @@ jobs:
           git show "$WORKFLOW_SHA:scripts/lib/duration-split.mjs" > "$RUNNER_TEMP/a11y/scripts/lib/duration-split.mjs"
           node "$runner" --changed-only "$SPECS_PATH" --changed-files "$FILES_PATH" --owned-by "$OWNERS" --dependents-of "$FOLDERS"
 
+      # The Schedule specs write each time-grid measurement to their receipts,
+      # not to the JSON report.
       - name: Upload contract evidence
         if: always() && (steps.contracts.outcome == 'success' || steps.contracts.outcome == 'failure')
         uses: actions/upload-artifact@v7
@@ -7387,6 +7404,7 @@ jobs:
           path: |
             pr-a11y-evidence/
             pr-a11y-output/
+            test-results/schedule-time-grid-evidence/
           if-no-files-found: ignore
           retention-days: 7
 
@@ -7595,6 +7613,7 @@ jobs:
       # The job never drops a planned spec (spec:AST-030 FR32): one the head
       # lacks, or one outside the config's spec globs, fails here by name.
       - name: Run the planned release specs
+        id: specs
         env:
           ASTRYX_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           SPECS: ${{ toJSON(matrix.specs) }}
@@ -7628,6 +7647,36 @@ jobs:
           # One worker: a release spec judges timing alone, as the release
           # check gives an isolated timing proof a contract leg of its own.
           pnpm exec playwright test "${RUN[@]}" --config playwright.config.ts --project chromium --workers=1
+
+      # The JSON reporter keeps each spec's attached accessibility report, and
+      # the Schedule specs write their receipts beside it. Every shard whose
+      # config writes the report uploads it, whether its specs pass or fail.
+      # The specs run with the head's playwright.config.ts: a head whose config
+      # has no JSON reporter writes no report file, although its specs ran, so
+      # the upload is skipped with a notice and the job stays green.
+      - name: Check that the head's config writes the accessibility report
+        id: report
+        if: always() && steps.specs.outcome != 'skipped'
+        run: |
+          if grep -q 'test-results/a11y-report.json' playwright.config.ts; then
+            echo "writes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "writes=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=No accessibility report on this branch::This branch's playwright.config.ts predates the accessibility JSON report (#13888), so there is no report to upload. Merge main to include it."
+          fi
+
+      - name: Upload the accessibility reports
+        if: always() && steps.specs.outcome != 'skipped' && steps.report.outputs.writes == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: a11y-reports-release-specs-${{ matrix.shard }}-${{ github.run_attempt }}
+          path: |
+            test-results/a11y-report.json
+            test-results/schedule-time-grid-evidence/
+          # A shard that reached Playwright wrote the file, and one that did
+          # not has already failed, so a missing file is a failure either way.
+          if-no-files-found: error
+          retention-days: 7
 
   # The check merge-guard waits for when a pull request triggers it: it
   # passes only when every release-spec shard passed.
@@ -7914,6 +7963,7 @@ jobs:
         env:
           SHARES: ${{ needs.a11y-dependent-audits-plan.outputs.shares }}
           LEG: ${{ matrix.leg }}
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/pr-a11y-dependent-output/a11y-report.json
         run: |
           node -e 'for (const f of JSON.parse(process.env.SHARES)[Number(process.env.LEG) - 1] ?? []) console.log(f)' > "$RUNNER_TEMP/dependent-audits.txt"
           FILES=()
@@ -7925,7 +7975,19 @@ jobs:
             exit 0
           fi
           printf 'Dependent audits in this leg:\n'; printf '  %s\n' "${FILES[@]}"
-          pnpm exec playwright test "${FILES[@]}" --config playwright.config.ts --project chromium --reporter list,github --output pr-a11y-dependent-output
+          pnpm exec playwright test "${FILES[@]}" --config playwright.config.ts --project chromium --reporter list,github,json --output pr-a11y-dependent-output
+
+      # The JSON reporter keeps each spec's attached accessibility report.
+      - name: Upload the accessibility reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: a11y-reports-dependent-${{ matrix.leg }}-${{ github.run_attempt }}
+          path: |
+            pr-a11y-dependent-output/a11y-report.json
+          # A leg with no audit spec file exits before Playwright writes one.
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload dependent-audit evidence
         if: always() && (steps.audits.outcome == 'success' || steps.audits.outcome == 'failure')

@@ -143,6 +143,25 @@ describe.each(CASES)('$name', testCase => {
     },
   );
 
+  it.each([
+    ['mouse', 1],
+    ['mouse', 2],
+    ['pen', 2],
+  ] as const)(
+    'turns off its press paint for a %s press with button %i on a nested control',
+    (pointerType, button) => {
+      render(testCase.render());
+      const nested = nestedOf(testCase.name);
+      const container = testCase.container(nested);
+      fireEvent.pointerDown(nested, {pointerType, button});
+      expect(container.style.getPropertyValue(PAINT)).toBe(
+        'var(--_nested-press-rest)',
+      );
+      fireEvent.pointerUp(nested, {pointerType, button});
+      expect(container.style.getPropertyValue(PAINT)).toBe('');
+    },
+  );
+
   it('paints no press on the container for a finger press on a nested control, and paints one for a finger on its surface', () => {
     vi.useFakeTimers();
     render(testCase.render());
@@ -205,22 +224,6 @@ describe.each(CASES)('$name', testCase => {
 });
 
 describe('the press rule’s other edges', () => {
-  it('leaves a secondary button press on a nested control alone', () => {
-    render(
-      <ClickableCard label="Open billing" onClick={() => {}}>
-        <Nested />
-      </ClickableCard>,
-    );
-    const nested = screen.getByRole('button', {name: 'Nested'});
-    fireEvent.pointerDown(nested, {pointerType: 'mouse', button: 2});
-    expect(
-      closestOrThrow(
-        nested,
-        '[data-pressable-container]',
-      ).style.getPropertyValue(PAINT),
-    ).toBe('');
-  });
-
   it('keeps the press paint of an Item row for a press on its delegated control', () => {
     function DelegatingRow() {
       const ref = useRef<HTMLInputElement>(null);
@@ -308,5 +311,80 @@ describe('the press rule’s other edges', () => {
     expect(
       closestOrThrow(nested, '.astryx-item').style.getPropertyValue(PAINT),
     ).toBe('');
+  });
+});
+
+describe('in another document', () => {
+  // A same-origin iframe or a Document Picture-in-Picture window: its nodes
+  // fail this window's instanceof checks.
+  it.each(CASES)(
+    '$name turns off its press paint for a mouse press on a nested control',
+    testCase => {
+      const frame = document.createElement('iframe');
+      document.body.append(frame);
+      const frameDocument = frame.contentDocument as Document;
+      const host = frameDocument.createElement('div');
+      frameDocument.body.append(host);
+      try {
+        const view = render(testCase.render(), {container: host});
+        const nested = testCase.name.startsWith('Token')
+          ? view.getByRole('button', {name: /remove/i})
+          : view.getByRole('button', {name: 'Nested'});
+        const selector = testCase.name.startsWith('Token')
+          ? '.astryx-token'
+          : testCase.name.startsWith('TreeList')
+            ? '.astryx-tree-list-item'
+            : testCase.name.startsWith('Item')
+              ? '.astryx-item'
+              : '[data-pressable-container]';
+        const container = nested.closest<HTMLElement>(selector);
+        expect(container).not.toBeNull();
+        fireEvent.pointerDown(nested, {pointerType: 'mouse', button: 0});
+        expect(container?.style.getPropertyValue(PAINT)).toBe(
+          'var(--_nested-press-rest)',
+        );
+        fireEvent.pointerUp(nested, {pointerType: 'mouse', button: 0});
+        expect(container?.style.getPropertyValue(PAINT)).toBe('');
+        view.unmount();
+      } finally {
+        frame.remove();
+      }
+    },
+  );
+
+  it("keeps a TreeList parent row's press paint for a mouse press on its own Chevron", () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const frameDocument = frame.contentDocument as Document;
+    const host = frameDocument.createElement('div');
+    frameDocument.body.append(host);
+    try {
+      const view = render(
+        <TreeList
+          items={[
+            {
+              id: 'docs',
+              label: 'Documents',
+              children: [{id: 'a', label: 'Annual'}],
+            },
+          ]}
+        />,
+        {container: host},
+      );
+      const chevron = host.querySelector<HTMLElement>(
+        '[aria-label="Toggle children"]',
+      );
+      expect(chevron).not.toBeNull();
+      const row = chevron?.closest<HTMLElement>('.astryx-tree-list-item');
+      expect(row).not.toBeNull();
+      if (chevron != null) {
+        fireEvent.pointerDown(chevron, {pointerType: 'mouse', button: 0});
+        expect(row?.style.getPropertyValue(PAINT)).toBe('');
+        fireEvent.pointerUp(chevron, {pointerType: 'mouse', button: 0});
+      }
+      view.unmount();
+    } finally {
+      frame.remove();
+    }
   });
 });
