@@ -134,7 +134,41 @@ const styles = stylex.create({
     overflowX: 'auto' | 'hidden' | 'clip',
     overflowY: 'auto' | 'hidden' | 'clip',
   ) => ({overflowX, overflowY}),
+  // Where the viewport's classic scrollbars are, so a mask on the viewport can
+  // keep them crisp (scrollEdgeFade.ts): each one's thickness, and the border
+  // between it and the box edge. An overlay scrollbar takes no space and
+  // measures 0.
+  scrollbars: (x: number, y: number, insetX: number, insetY: number) => ({
+    '--_scroll-bar-x': `${x}px`,
+    '--_scroll-bar-y': `${y}px`,
+    '--_scroll-bar-inset-x': `${insetX}px`,
+    '--_scroll-bar-inset-y': `${insetY}px`,
+  }),
 });
+
+interface ScrollbarSize {
+  x: number;
+  y: number;
+  insetX: number;
+  insetY: number;
+}
+
+const NO_SCROLLBARS: ScrollbarSize = {x: 0, y: 0, insetX: 0, insetY: 0};
+
+// StyleX writes a dynamic variable under a prefixed name, such as
+// `--x---_scroll-bar-y`.
+const SCROLLBAR_VAR_DECLARATION = /--[\w-]*_scroll-bar-[a-z-]+\s*:[^;]*;?\s*/g;
+
+/** An inline style string less the scrollbar variables the hook writes. */
+function withoutScrollbarVars(style: string | null): string {
+  return (style ?? '').replace(SCROLLBAR_VAR_DECLARATION, '').trim();
+}
+
+function scrollbarsEqual(a: ScrollbarSize, b: ScrollbarSize): boolean {
+  return (
+    a.x === b.x && a.y === b.y && a.insetX === b.insetX && a.insetY === b.insetY
+  );
+}
 
 /**
  * The inline declarations of an ancestor that change what the hook measures
@@ -295,6 +329,7 @@ export function useScrollableArea({
   const [overflow, setOverflow] =
     useState<LogicalOverflowGeometry>(INITIAL_OVERFLOW);
   const [mapping, setMapping] = useState<LogicalAxisMapping>(INITIAL_MAPPING);
+  const [scrollbars, setScrollbars] = useState<ScrollbarSize>(NO_SCROLLBARS);
   const [isViewportFocused, setViewportFocused] = useState(false);
   const viewportFocusedRef = useRef(false);
   const stateRef = useRef<ScrollableAreaState>(INITIAL_STATE);
@@ -435,6 +470,38 @@ export function useScrollableArea({
       setMapping(current =>
         mappingsEqual(current, nextMapping) ? current : nextMapping,
       );
+      // jsdom and a hidden viewport report no geometry; NaN reads as 0.
+      const border = (
+        side:
+          | 'borderTopWidth'
+          | 'borderRightWidth'
+          | 'borderBottomWidth'
+          | 'borderLeftWidth',
+      ) => parseFloat(computedStyle[side]) || 0;
+      const isRtl = computedStyle.direction === 'rtl';
+      const nextScrollbars = {
+        x: Math.max(
+          0,
+          (viewport.offsetWidth || 0) -
+            (viewport.clientWidth || 0) -
+            border('borderLeftWidth') -
+            border('borderRightWidth'),
+        ),
+        y: Math.max(
+          0,
+          (viewport.offsetHeight || 0) -
+            (viewport.clientHeight || 0) -
+            border('borderTopWidth') -
+            border('borderBottomWidth'),
+        ),
+        // A vertical scrollbar sits on the left in RTL.
+        insetX: border(isRtl ? 'borderLeftWidth' : 'borderRightWidth'),
+        insetY: border('borderBottomWidth'),
+      };
+      // eslint-disable-next-line @eslint-react/set-state-in-effect -- as setOverflow above
+      setScrollbars(current =>
+        scrollbarsEqual(current, nextScrollbars) ? current : nextScrollbars,
+      );
     };
 
     const measure = () => {
@@ -533,12 +600,22 @@ export function useScrollableArea({
         )
       );
     };
+    // The hook writes the scrollbar variables to the viewport's inline style
+    // itself (`styles.scrollbars`). A style change that touches only those
+    // changes no geometry.
+    const isOwnScrollbarStyle = (record: MutationRecord) =>
+      record.type === 'attributes' &&
+      record.attributeName === 'style' &&
+      record.target === viewport &&
+      withoutScrollbarVars(record.oldValue) ===
+        withoutScrollbarVars(viewport.getAttribute('style'));
     // A change below the content root, such as a mounted row, is content
     // only. A change to the content root, the viewport or an ancestor can
     // change how mounted content fits.
     const onMutations = (records: MutationRecord[]) => {
       const counted = records.filter(
-        record => !isUnmappedAncestorStyle(record),
+        record =>
+          !isUnmappedAncestorStyle(record) && !isOwnScrollbarStyle(record),
       );
       if (counted.length === 0) {
         return;
@@ -606,6 +683,7 @@ export function useScrollableArea({
     mutationObserver?.observe(viewport, {
       attributes: true,
       attributeFilter: ['class', 'dir', 'hidden', 'style'],
+      attributeOldValue: true,
     });
     mutationObserver?.observe(content, {
       attributes: true,
@@ -748,6 +826,12 @@ export function useScrollableArea({
             containsSticky ? (scrollsOnX ? 'auto' : 'hidden') : 'clip',
             containsSticky ? (scrollsOnY ? 'auto' : 'hidden') : 'clip',
           ),
+          styles.scrollbars(
+            scrollbars.x,
+            scrollbars.y,
+            scrollbars.insetX,
+            scrollbars.insetY,
+          ),
         ),
       ) as ScrollableElementProps<E>;
       // Focus state is stale while an axis scrolls, so until an axis change is
@@ -810,6 +894,7 @@ export function useScrollableArea({
       measured,
       overflow,
       overscroll,
+      scrollbars,
       state,
       stickyContainment,
     ],
