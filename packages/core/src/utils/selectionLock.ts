@@ -6,11 +6,9 @@
  * @output lockSelection and locksSelectionFor give a held finger's lock.
  *   lockDragSelection gives a claimed mouse or pen drag's hold, which keeps
  *   the page's selection. startsOnSelectableText and selectionRangesOf are
- *   what a mouse or pen press reads, and selectionRangesOf is what a copy of
- *   selected code reads.
+ *   what a mouse or pen press reads.
  * @position Recognizers whose hold does something bring lockSelection; the
- *   gesture host imports the drag hold and the press reads; CodeBlock imports
- *   selectionRangesOf.
+ *   gesture host imports the drag hold and the press reads.
  *
  * SYNC: When modified, update GestureHost.ts and utils/pressFeedback.ts; the
  * iOS query matches utils/touchPresentation.ts.
