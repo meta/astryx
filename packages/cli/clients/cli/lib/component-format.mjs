@@ -585,7 +585,10 @@ export function formatFull(docs, options = {}) {
           .filter((/** @type {any} */ d) => d.vars?.length)
           .map((/** @type {any} */ d) => `${d.property}: '...'`);
         const expandExamples = docs.theming.derived
-          .filter((/** @type {any} */ d) => d.expand === 'container')
+          .filter(
+            (/** @type {any} */ d) =>
+              d.expand === 'container' && !d.vars?.length,
+          )
           .map(
             (/** @type {any} */ d) =>
               `${d.property}: '...' /* expands to container layout tokens */`,
@@ -870,9 +873,12 @@ export function formatBrief(docs, componentName, importHint, options = {}) {
   if (docs.theming?.derived?.length) {
     const derivedNames = docs.theming.derived
       .map((/** @type {any} */ d) =>
-        d.expand === 'container'
+        d.expand === 'container' && !d.vars?.length
           ? `${d.property} -> container tokens`
-          : `${d.property} -> ${(d.vars || []).join(', ')}`,
+          : `${d.property} -> ${[
+              ...(d.vars || []),
+              ...(d.expand === 'container' ? ['container corners'] : []),
+            ].join(', ')}`,
       )
       .join('; ');
     output.push(`  Derived: ${derivedNames}`);

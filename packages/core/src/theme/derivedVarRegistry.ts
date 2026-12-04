@@ -21,9 +21,15 @@
 export interface DerivedVarEntry {
   /** The standard CSS property name (camelCase) that theme authors write. */
   property: string;
-  /** Internal CSS custom property names to set. Omit when using `expand`. */
+  /** Internal CSS custom property names to set. Omit on a padding `expand`. */
   vars?: string[];
-  /** Named expansion strategy. 'container' expands padding to container tokens. */
+  /**
+   * Named expansion strategy. 'container' on padding expands it to the
+   * container layout tokens. 'container' on borderRadius also writes each
+   * corner of the radius to the container's corner variables
+   * (`CONTAINER_RADIUS_CORNER_VARS`), so a full-bleed child takes the corner
+   * it reaches.
+   */
   expand?: 'container';
   /**
    * Emit only the internal `vars`, dropping the source property from the rule.
@@ -33,14 +39,6 @@ export interface DerivedVarEntry {
    * element both reads the var and applies the property, e.g. Chat/DropdownMenu).
    */
   replaces?: boolean;
-  /**
-   * A `borderRadius` entry whose component also reads each corner on its
-   * own. The theme pipeline writes each corner of the radius to its own
-   * variable, `<var>-<corner>` (see `radiusCornerVars`). A radius of
-   * different corners then reaches what the component hands each corner to,
-   * such as a full-bleed child of a Card.
-   */
-  corners?: boolean;
 }
 
 /** The physical corners of a radius, top-left first and clockwise. */
@@ -60,16 +58,17 @@ export const LOGICAL_RADIUS_CORNERS = [
 ] as const;
 
 /**
- * The corner variables the theme pipeline writes for a `corners` entry's
- * variable, physical corners first.
- *
- * @example radiusCornerVars('--_card-radius')[0] -> '--_card-radius-top-left'
+ * The container's radius variable. A rounded container host sets it to its
+ * own radius. The theme pipeline writes each corner of a host's radius to
+ * `<CONTAINER_RADIUS_VAR>-<corner>`.
  */
-export function radiusCornerVars(varName: string): string[] {
-  return [...PHYSICAL_RADIUS_CORNERS, ...LOGICAL_RADIUS_CORNERS].map(
-    corner => `${varName}-${corner}`,
-  );
-}
+export const CONTAINER_RADIUS_VAR = '--_container-radius';
+
+/** The container's corner radius variables, physical corners first. */
+export const CONTAINER_RADIUS_CORNER_VARS = [
+  ...PHYSICAL_RADIUS_CORNERS,
+  ...LOGICAL_RADIUS_CORNERS,
+].map(corner => `${CONTAINER_RADIUS_VAR}-${corner}`);
 
 /**
  * Component → derived var mappings.
@@ -84,7 +83,7 @@ export const derivedVarRegistry: Record<string, DerivedVarEntry[]> = {
   'bottom-sheet': [{property: 'padding', expand: 'container'}],
   button: [{property: 'borderRadius', vars: ['--_button-radius']}],
   card: [
-    {property: 'borderRadius', vars: ['--_card-radius'], corners: true},
+    {property: 'borderRadius', vars: ['--_card-radius'], expand: 'container'},
     {property: 'padding', expand: 'container'},
   ],
   'chat-composer': [
@@ -95,24 +94,16 @@ export const derivedVarRegistry: Record<string, DerivedVarEntry[]> = {
     {property: 'gap', vars: ['--_checkbox-input-gap'], replaces: true},
   ],
   dialog: [
-    {property: 'borderRadius', vars: ['--_dialog-radius'], corners: true},
+    {property: 'borderRadius', vars: ['--_dialog-radius'], expand: 'container'},
     {property: 'padding', expand: 'container'},
   ],
   drawer: [{property: 'padding', expand: 'container'}],
   'context-menu': [
-    {
-      property: 'borderRadius',
-      vars: ['--_dropdown-menu-radius'],
-      corners: true,
-    },
+    {property: 'borderRadius', vars: ['--_dropdown-menu-radius']},
     {property: 'padding', vars: ['--_dropdown-menu-padding']},
   ],
   'dropdown-menu': [
-    {
-      property: 'borderRadius',
-      vars: ['--_dropdown-menu-radius'],
-      corners: true,
-    },
+    {property: 'borderRadius', vars: ['--_dropdown-menu-radius']},
     {property: 'padding', vars: ['--_dropdown-menu-padding']},
   ],
   field: [{property: 'borderRadius', vars: ['--_field-radius']}],

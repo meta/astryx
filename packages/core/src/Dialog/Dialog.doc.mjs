@@ -64,7 +64,11 @@ export const docs = {
       },
     ],
     derived: [
-      {property: 'borderRadius', vars: ['--_dialog-radius'], corners: true},
+      {
+        property: 'borderRadius',
+        vars: ['--_dialog-radius'],
+        expand: 'container',
+      },
       {property: 'padding', expand: 'container'},
     ],
   },
