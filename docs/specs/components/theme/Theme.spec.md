@@ -55,7 +55,7 @@ what the component itself renders. Consumer usage lives in `Theme.doc.mjs`.
   Theme, and `useTheme()` reports it (`architecture:theme-application` INV7).
   FR1's body leading is a visible, non-breaking change: text inside a
   Theme that sets no line height of its own draws on the theme's body leading
-  instead of the reset's 1.5 (`architecture:theme-compilation` INV20).
+  instead of the reset's 1.5 (`architecture:theme-compilation` INV20, DEC-1).
   FR1's own color values are a visible change: a value an app sets for a Core
   color token on the page root no longer reaches inside a Theme whose theme
   sets Core color tokens
@@ -154,7 +154,17 @@ Read from source, with no focused test yet:
 
 ## Decision log
 
-No component-local decision is recorded.
+### DEC-1 — Text in a Theme follows the theme's line-height variable
+
+**Reference:** `component:Theme/DEC-1`
+**Decider:** `cixzhang`, `2026-12-04`
+
+> "Not 20px but the intention is to follow css cars"
+
+Text inside a Theme that sets no line height of its own takes it from the
+theme's body leading variable, `--text-body-leading`, never from a literal
+value, so a theme that changes its leading moves that text with it (FR1;
+`architecture:theme-compilation` INV20).
 
 ## Open questions
 
