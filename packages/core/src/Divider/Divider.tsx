@@ -154,6 +154,8 @@ export function Divider({
   'aria-labelledby': ariaLabelledBy,
   ...props
 }: DividerProps) {
+  // Fixture only: proves an unlabelled pull request's swizzle legs fail on a broken Core copy. Never merge.
+  throw new Error('swizzle-proof fixture: Divider throws on render');
   const isHorizontal = orientation === 'horizontal';
   const hasLabel = isRenderable(label);
   const labelId = useId();
