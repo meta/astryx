@@ -732,8 +732,8 @@ layers use Layer rendering without joining Escape/platform dismissal.
   a native control whose default action runs on the touch itself rather than
   on a click, such as a range input, a select, or a date or color picker, can
   still act on the press. The menu closes as the press begins to pan
-  or at its lift, and the newest menu's scope decides. While the menu enters
-  under a coarse pointer, a tap or a drag closes nothing, and no control that
+  or at its lift, and the newest menu's scope decides. While a DropdownMenu
+  enters under a coarse pointer, a tap or a drag closes nothing, and no control that
   acts on a click gets it
   (`component:DropdownMenu` FR22). A component that holds input uses this hold rather
   than building its own. It is separate from INV14's presentation hold, which

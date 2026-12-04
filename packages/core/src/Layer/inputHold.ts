@@ -77,8 +77,8 @@ export interface InputHoldOptions {
 }
 
 /**
- * The hold's `'outside'` scope, which DropdownMenu takes while it is open
- * under the touch presentation. A finger's or a pen's press that starts
+ * The hold's `'outside'` scope, which the anchored popover menus take while
+ * they are open, through touchOutsideHold.ts. A finger's or a pen's press that starts
  * outside the layer, its owner, any live shield and any closed shadow root
  * that holds the layer is held to its end. None of its events reaches the rest
  * of the layer's document. Its moves are never canceled, so a pan still
