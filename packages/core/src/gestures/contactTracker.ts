@@ -111,6 +111,17 @@ export interface TargetTouchListeners {
   readonly cancel: (event: Event) => void;
 }
 
+/**
+ * How a finger's target listens for that finger. A listener is non-passive
+ * only where its user may cancel the event for the finger.
+ */
+export interface ListenerMode {
+  /** A non-passive `touchmove`: the user may cancel the finger's moves. */
+  readonly isBlocking: boolean;
+  /** A non-passive `touchend`: the user may cancel the lift's click. */
+  readonly isClaiming: boolean;
+}
+
 /** What the tracker reads of a live contact. */
 export type LiveContact = Pick<
   GestureTouch,
@@ -121,6 +132,10 @@ export interface ContactRecordsOptions {
   readonly listeners: TargetTouchListeners;
   /** The live contacts, as the tracker's user holds them. */
   readonly liveContacts: () => ReadonlyArray<LiveContact>;
+  /** Whether fingers come from their Touch Events, not their pointer events. */
+  readonly usesTouchEvents: () => boolean;
+  /** Told first when the tracker forgets a finger's contact. */
+  readonly onForget?: (id: number) => void;
 }
 
 /**
@@ -305,7 +320,7 @@ function swapTargetTouchEnd(
  * Gives a tracked finger's target its listeners, in the non-passive mode of
  * each where the user may cancel that event for this finger.
  */
-export function watchTarget(
+function watchTarget(
   records: ContactRecords,
   identifier: number,
   target: EventTarget | null,
@@ -397,7 +412,7 @@ function unwatchTarget(records: ContactRecords, identifier: number): void {
   target.removeEventListener('touchcancel', listeners.cancel);
 }
 
-export function pairTouch(
+function pairTouch(
   records: ContactRecords,
   id: number,
   place: PlacedContact,
@@ -413,7 +428,7 @@ export function pairTouch(
   records.unpairedTouches.set(id, place);
 }
 
-export function pairPointer(
+function pairPointer(
   records: ContactRecords,
   pointerId: number,
   place: PlacedContact,
@@ -430,7 +445,7 @@ export function pairPointer(
 }
 
 /** Forget a contact's pairing and echo state. */
-export function forgetContact(records: ContactRecords, id: number): void {
+function forgetContact(records: ContactRecords, id: number): void {
   records.lastFed.delete(id);
   records.pointerFed.delete(id);
   records.liftStamps.delete(id);
@@ -443,9 +458,8 @@ export function forgetContact(records: ContactRecords, id: number): void {
 }
 
 /**
- * Stop tracking a finger by its Touch.identifier, and its target's
- * listeners; returns its arena id. The contact itself is forgotten with
- * `forgetContact`.
+ * Stop tracking a finger by its Touch.identifier, its target's listeners and
+ * its pairing; returns its contact.
  */
 export function forgetFinger(
   records: ContactRecords,
@@ -454,40 +468,26 @@ export function forgetFinger(
   const id = records.touchIds.get(identifier);
   records.touchIds.delete(identifier);
   unwatchTarget(records, identifier);
+  if (id != null) {
+    records.onForget?.(id);
+    forgetContact(records, id);
+  }
   return id;
 }
 
-/**
- * The tracked fingers the event says are no longer down, by
- * Touch.identifier. `touches` lists every finger on the screen; one missing
- * from it (and not lifting in this very event) ended where we could not see
- * it. A cancelled finger no longer down is dropped.
- */
-export function fingersNotDown(
+/** Forgets each finger by Touch.identifier; returns the contacts it tracked. */
+function forgetFingers(
   records: ContactRecords,
-  event: TouchEvent,
+  identifiers: ReadonlyArray<number>,
 ): number[] {
-  if (
-    event.touches == null ||
-    (records.touchIds.size === 0 && records.cancelledFingers.size === 0)
-  ) {
-    return [];
-  }
-  const down = new Set<number>();
-  for (const touch of touchesOf(event.touches)) {
-    down.add(touch.identifier);
-  }
-  for (const touch of touchesOf(event.changedTouches)) {
-    down.add(touch.identifier);
-  }
-  for (const identifier of [...records.cancelledFingers]) {
-    if (!down.has(identifier)) {
-      records.cancelledFingers.delete(identifier);
+  const ids: number[] = [];
+  for (const identifier of identifiers) {
+    const id = forgetFinger(records, identifier);
+    if (id != null) {
+      ids.push(id);
     }
   }
-  return [...records.touchIds.keys()].filter(
-    identifier => !down.has(identifier),
-  );
+  return ids;
 }
 
 /**
@@ -496,7 +496,7 @@ export function fingersNotDown(
  * pointer-fed finger on the same target. Its touchmoves can then be cancelled
  * once a recognizer claims it.
  */
-export function pointerFingerAt(
+function pointerFingerAt(
   records: ContactRecords,
   touch: Touch,
 ): number | undefined {
@@ -533,7 +533,7 @@ export function pointerFingerAt(
  * fingers on that target, the nearest. WebKit also numbers the pointer like
  * the Touch, which settles what position cannot.
  */
-export function touchForCancelledPointer(
+function touchForCancelledPointer(
   records: ContactRecords,
   event: PointerEvent,
 ): number | null {
@@ -558,6 +558,328 @@ export function touchForCancelledPointer(
     return best.id;
   }
   return records.touchIds.get(event.pointerId) ?? null;
+}
+
+// --- Fingers from Touch Events ----------------------------------------------
+
+/**
+ * A finger number still tracked began again: the touch it named ended where
+ * no listener could hear it. Forgets that contact and returns it.
+ */
+export function restartFinger(
+  records: ContactRecords,
+  identifier: number,
+): number | undefined {
+  records.cancelledFingers.delete(identifier);
+  return forgetFinger(records, identifier);
+}
+
+/**
+ * Tracks a finger from its `touchstart`: a new contact id, the listeners on
+ * the element the engine hit in `mode`, its first sample, and its pairing
+ * with its pointer events. The finger's events keep going to that element.
+ */
+export function trackFinger(
+  records: ContactRecords,
+  touch: Touch,
+  native: EventTarget | null,
+  mode: ListenerMode,
+  time: number,
+): number {
+  const id = newContactId(records);
+  records.touchIds.set(touch.identifier, id);
+  watchTarget(
+    records,
+    touch.identifier,
+    native,
+    mode.isBlocking,
+    mode.isClaiming,
+  );
+  records.lastFed.set(id, {x: touch.clientX, y: touch.clientY, time});
+  pairTouch(records, id, {x: touch.clientX, y: touch.clientY, target: native});
+  return id;
+}
+
+/** A `touchmove`'s tracked fingers, each where it moved to. */
+export function fingerMoves(
+  records: ContactRecords,
+  event: TouchEvent,
+  time: number,
+): TouchInput[] {
+  const inputs: TouchInput[] = [];
+  for (const touch of touchesOf(event.changedTouches)) {
+    const id = records.touchIds.get(touch.identifier);
+    if (id == null) {
+      continue;
+    }
+    inputs.push({id, x: touch.clientX, y: touch.clientY, time});
+  }
+  return inputs;
+}
+
+/** The moves touch events sample: a finger its pointer events sample is fed from there. */
+export function touchSampled(
+  records: ContactRecords,
+  inputs: ReadonlyArray<TouchInput>,
+): TouchInput[] {
+  return inputs.filter(input => !records.pointerFed.has(input.id));
+}
+
+/** The contact a touch is, or undefined for a touch the records do not know. */
+export function fingerOf(
+  records: ContactRecords,
+  touch: Touch,
+): number | undefined {
+  return (
+    records.touchIds.get(touch.identifier) ??
+    // Where fingers come from pointer events (inputMode 'pointer-events', or
+    // 'auto' with no ontouchstart), the touch is matched to its pointer.
+    (records.usesTouchEvents() ? undefined : pointerFingerAt(records, touch))
+  );
+}
+
+/**
+ * A lifting finger's last sample, or null for a finger the records do not
+ * know. A paired finger lifts where and when its `pointerup` came.
+ */
+export function liftOf(
+  records: ContactRecords,
+  touch: Touch,
+  time: number,
+): TouchInput | null {
+  const id = records.touchIds.get(touch.identifier);
+  if (id == null) {
+    return null;
+  }
+  const lift = records.liftStamps.get(id);
+  return {
+    id,
+    x: lift?.x ?? touch.clientX,
+    y: lift?.y ?? touch.clientY,
+    time: lift?.time ?? time,
+  };
+}
+
+/**
+ * The fingers a `touchcancel` ends, forgotten. A cancel that names no finger
+ * is the system taking them all.
+ */
+export function fingersCancelled(
+  records: ContactRecords,
+  event: TouchEvent,
+): number[] {
+  const listed = touchesOf(event.changedTouches);
+  const identifiers =
+    listed.length > 0
+      ? listed.map(touch => touch.identifier)
+      : [...records.touchIds.keys()];
+  if (listed.length === 0) {
+    records.cancelledFingers.clear();
+  }
+  for (const identifier of identifiers) {
+    records.cancelledFingers.delete(identifier);
+  }
+  return forgetFingers(records, identifiers);
+}
+
+/**
+ * The tracked fingers the event says are no longer down, forgotten. `touches`
+ * lists every finger on the screen; one missing from it (and not lifting in
+ * this very event) ended where we could not see it. A cancelled finger no
+ * longer down is dropped.
+ */
+export function dropFingersNotDown(
+  records: ContactRecords,
+  event: TouchEvent,
+): number[] {
+  if (
+    event.touches == null ||
+    (records.touchIds.size === 0 && records.cancelledFingers.size === 0)
+  ) {
+    return [];
+  }
+  const down = new Set<number>();
+  for (const touch of touchesOf(event.touches)) {
+    down.add(touch.identifier);
+  }
+  for (const touch of touchesOf(event.changedTouches)) {
+    down.add(touch.identifier);
+  }
+  for (const identifier of [...records.cancelledFingers]) {
+    if (!down.has(identifier)) {
+      records.cancelledFingers.delete(identifier);
+    }
+  }
+  return forgetFingers(
+    records,
+    [...records.touchIds.keys()].filter(identifier => !down.has(identifier)),
+  );
+}
+
+// --- Pointers -----------------------------------------------------------------
+
+/** A finger's `pointerdown`: paired with its `touchstart`, whichever comes first. */
+export function fingerPointerDown(
+  records: ContactRecords,
+  event: PointerEvent,
+): void {
+  pairPointer(records, event.pointerId, {
+    x: event.clientX,
+    y: event.clientY,
+    target: landedOn(event),
+  });
+}
+
+/** A paired finger's `pointermove`: its sample, with the coalesced ones before it. */
+export function fingerPointerMove(
+  records: ContactRecords,
+  event: PointerEvent,
+  timing: EventClock | null,
+): TouchInput | null {
+  const id = records.fingerPointers.get(event.pointerId);
+  if (id == null) {
+    return null;
+  }
+  return {
+    id,
+    x: event.clientX,
+    y: event.clientY,
+    time: eventTime(event, timing),
+    history: coalescedHistory(event, timing),
+  };
+}
+
+/**
+ * A finger's `pointerup`. The lift itself is the `touchend`'s: it alone can
+ * cancel the click. Its place and time are this event's, where the finger's
+ * moves were read.
+ */
+export function fingerPointerUp(
+  records: ContactRecords,
+  event: PointerEvent,
+  timing: EventClock | null,
+): void {
+  const id = records.fingerPointers.get(event.pointerId);
+  if (id != null && records.pointerFed.has(id)) {
+    records.liftStamps.set(id, {
+      x: event.clientX,
+      y: event.clientY,
+      time: eventTime(event, timing),
+    });
+  }
+  records.fingerPointers.delete(event.pointerId);
+  records.pendingPointers.delete(event.pointerId);
+}
+
+/**
+ * A finger's `pointercancel`: the browser took that finger, returned here.
+ * The pointer channel ends while the finger keeps moving (the browser scrolls
+ * with it): its touch events, now the only channel, sample it, as a watcher
+ * following the scroll to the lift needs.
+ */
+export function fingerPointerCancel(
+  records: ContactRecords,
+  event: PointerEvent,
+): number | null {
+  const id =
+    records.fingerPointers.get(event.pointerId) ??
+    touchForCancelledPointer(records, event);
+  records.fingerPointers.delete(event.pointerId);
+  records.pendingPointers.delete(event.pointerId);
+  if (id != null) {
+    records.pointerFed.delete(id);
+  }
+  return id;
+}
+
+/** Tracks a pen, a mouse, or a finger read from its pointer events. */
+export function trackPointer(
+  records: ContactRecords,
+  pointerId: number,
+  kind: PointerKind,
+): number {
+  const id = newContactId(records);
+  records.pointerIds.set(pointerId, id);
+  records.pointerKinds.set(pointerId, kind);
+  return id;
+}
+
+export function forgetPointer(
+  records: ContactRecords,
+  pointerId: number,
+): void {
+  records.pointerIds.delete(pointerId);
+  records.pointerKinds.delete(pointerId);
+}
+
+/**
+ * The Pointer Events `pointerId` of a contact: a mouse's or a pen's own, and
+ * for a finger driven by touch events the pointer its touch was paired with
+ * (null before the pairing, or without Pointer Events).
+ */
+export function pointerIdOf(
+  records: ContactRecords,
+  id: number,
+): number | null {
+  for (const [pointerId, arenaId] of records.fingerPointers) {
+    if (arenaId === id) {
+      return pointerId;
+    }
+  }
+  for (const [pointerId, arenaId] of records.pointerIds) {
+    if (arenaId === id) {
+      return pointerId;
+    }
+  }
+  return null;
+}
+
+// --- Lost focus ---------------------------------------------------------------
+
+/**
+ * The app lost focus: notes the live pens and pointer-read fingers as
+ * cancelled, since the browser may keep one down and its lift must not
+ * click. A mouse button held through the blur keeps its click. Returns the
+ * live pointer contacts.
+ */
+export function cancelPointers(records: ContactRecords): number[] {
+  for (const [pointerId, kind] of records.pointerKinds) {
+    if (kind !== 'mouse') {
+      records.cancelledPointers.set(pointerId, kind);
+    }
+  }
+  return [...records.pointerIds.values()];
+}
+
+/**
+ * The app lost focus: forgets every finger and notes it as cancelled. The
+ * browser may keep the touch alive: its lift must not click. Returns their
+ * contacts.
+ */
+export function cancelFingers(records: ContactRecords): number[] {
+  const identifiers = [...records.touchIds.keys()];
+  for (const identifier of identifiers) {
+    records.cancelledFingers.add(identifier);
+  }
+  return forgetFingers(records, identifiers);
+}
+
+/** Forgets every pointer, every pairing and every sample. */
+export function forgetPointers(records: ContactRecords): void {
+  records.pointerIds.clear();
+  records.pointerKinds.clear();
+  records.fingerPointers.clear();
+  records.pendingPointers.clear();
+  records.unpairedTouches.clear();
+  records.lastFed.clear();
+  records.pointerFed.clear();
+  records.liftStamps.clear();
+}
+
+/** Forgets the cancelled fingers and pointers whose lifts were still owed. */
+export function forgetCancelled(records: ContactRecords): void {
+  records.cancelledFingers.clear();
+  records.cancelledPointers.clear();
 }
 
 /**

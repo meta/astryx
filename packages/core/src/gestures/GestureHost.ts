@@ -160,23 +160,35 @@ import {
   type ContactRecords,
   createContactRecords,
   eventTime,
-  fingersNotDown,
-  forgetContact,
-  forgetFinger,
-  newContactId,
-  pairPointer,
-  pairTouch,
-  pointerFingerAt,
-  samplesToFeed,
-  takeEvent,
-  touchForCancelledPointer,
-  watchTarget,
   hasStylusTouch,
   isSamePlace,
   landedOn,
   type PlacedContact,
   type StylusTouch,
   touchesOf,
+  cancelFingers,
+  cancelPointers,
+  dropFingersNotDown,
+  fingerMoves,
+  fingerOf,
+  fingerPointerCancel,
+  fingerPointerDown,
+  fingerPointerMove,
+  fingerPointerUp,
+  fingersCancelled,
+  forgetCancelled,
+  forgetFinger,
+  forgetPointer,
+  forgetPointers,
+  liftOf,
+  newContactId,
+  pointerIdOf,
+  restartFinger,
+  samplesToFeed,
+  takeEvent,
+  touchSampled,
+  trackFinger,
+  trackPointer,
 } from './contactTracker';
 import {isIosWebKit} from '../utils/touchQueries';
 import {type WheelSegment, WheelSegmenter} from './wheelSegmenter';
@@ -860,6 +872,8 @@ export class GestureHost {
         cancel: this.onTargetTouchCancel,
       },
       liveContacts: () => this.arena.touches,
+      usesTouchEvents: () => this.usesTouchEvents,
+      onForget: id => this.forgetContact(id),
     });
     const view = doc.defaultView;
     // A test may pass its own read; otherwise the one coarse-pointer gate,
@@ -1272,18 +1286,10 @@ export class GestureHost {
    * menu does when a long press turns into a press-drag selection.
    */
   pointerIdOf(touch: GestureTouch | number): number | null {
-    const id = typeof touch === 'number' ? touch : touch.id;
-    for (const [pointerId, arenaId] of this.contacts.fingerPointers) {
-      if (arenaId === id) {
-        return pointerId;
-      }
-    }
-    for (const [pointerId, arenaId] of this.contacts.pointerIds) {
-      if (arenaId === id) {
-        return pointerId;
-      }
-    }
-    return null;
+    return pointerIdOf(
+      this.contacts,
+      typeof touch === 'number' ? touch : touch.id,
+    );
   }
 
   /**
@@ -1883,8 +1889,7 @@ export class GestureHost {
       if (this.registry.size > 0 || this.retainers > 0) {
         return;
       }
-      this.contacts.cancelledFingers.clear();
-      this.contacts.cancelledPointers.clear();
+      forgetCancelled(this.contacts);
       this.clearClaimedLifts();
       this.cancelCallerRead?.();
       this.cancelCallerRead = null;
@@ -2997,10 +3002,7 @@ export class GestureHost {
       if ((touch as StylusTouch).touchType === 'stylus') {
         continue;
       }
-      // A finger number still tracked here began again: the touch it named
-      // ended where no listener of ours could hear it.
-      this.contacts.cancelledFingers.delete(touch.identifier);
-      const previous = this.forgetFinger(touch.identifier);
+      const previous = restartFinger(this.contacts, touch.identifier);
       if (previous != null) {
         stale.push(previous);
       }
@@ -3031,32 +3033,29 @@ export class GestureHost {
         });
         continue;
       }
-      const id = newContactId(this.contacts);
-      this.contacts.touchIds.set(touch.identifier, id);
+      // A disabled participant can never claim, so a scroll never waits on it.
+      const id = trackFinger(
+        this.contacts,
+        touch,
+        native,
+        {
+          isBlocking:
+            recognizers.some(
+              recognizer =>
+                recognizer.isEnabled && claimsWhileMoving(recognizer),
+            ) ||
+            (consumer?.keepsTouch != null && consumer.isEnabled?.() !== false),
+          isClaiming:
+            (consumer != null && consumer.isEnabled?.() !== false) ||
+            recognizers.some(
+              recognizer => recognizer.isEnabled && recognizer.claimsTouches,
+            ),
+        },
+        time,
+      );
       if (locksSelectionFor('touch')) {
         toLock.push({id, target, consumerElement});
       }
-      // The finger's events keep going to what the engine hit. A disabled
-      // participant can never claim, so a scroll never waits on it.
-      watchTarget(
-        this.contacts,
-        touch.identifier,
-        native,
-        recognizers.some(
-          recognizer => recognizer.isEnabled && claimsWhileMoving(recognizer),
-        ) ||
-          (consumer?.keepsTouch != null && consumer.isEnabled?.() !== false),
-        (consumer != null && consumer.isEnabled?.() !== false) ||
-          recognizers.some(
-            recognizer => recognizer.isEnabled && recognizer.claimsTouches,
-          ),
-      );
-      this.contacts.lastFed.set(id, {x: touch.clientX, y: touch.clientY, time});
-      pairTouch(this.contacts, id, {
-        x: touch.clientX,
-        y: touch.clientY,
-        target: native,
-      });
       if (target !== native && target != null) {
         this.retargeted.set(id, {x: touch.clientX, y: touch.clientY, target});
       }
@@ -3110,16 +3109,7 @@ export class GestureHost {
     }
     this.dropFingersNotDown(event);
     const time = eventTime(event, this.timing);
-    const ids: number[] = [];
-    const inputs: TouchInput[] = [];
-    for (const touch of touchesOf(event.changedTouches)) {
-      const id = this.contacts.touchIds.get(touch.identifier);
-      if (id == null) {
-        continue;
-      }
-      ids.push(id);
-      inputs.push({id, x: touch.clientX, y: touch.clientY, time});
-    }
+    const inputs = fingerMoves(this.contacts, event, time);
     if (inputs.length === 0) {
       return;
     }
@@ -3133,6 +3123,7 @@ export class GestureHost {
       // the finger's main axis since touch-down; later ones add nothing, and
       // pointercancel or a scroll still report any real pan.
       const placed = new Map(inputs.map(input => [input.id, input]));
+      const ids = inputs.map(input => input.id);
       const taken = ids.filter(id => {
         const touch = this.arena.getTouch(id);
         if (
@@ -3160,9 +3151,7 @@ export class GestureHost {
       }
     }
     // A finger its pointer events sample is fed from there, never from here.
-    this.feedMoves(
-      inputs.filter(input => !this.contacts.pointerFed.has(input.id)),
-    );
+    this.feedMoves(touchSampled(this.contacts, inputs));
   };
 
   /** The one blocking `touchmove` handler every claiming element shares. */
@@ -3223,13 +3212,7 @@ export class GestureHost {
     // does not make this one its own.
     const moved = touchesOf(event.changedTouches);
     for (const touch of moved) {
-      const id =
-        this.contacts.touchIds.get(touch.identifier) ??
-        // Where fingers come from pointer events (inputMode 'pointer-events',
-        // or 'auto' with no ontouchstart), the touch is matched to its pointer.
-        (this.usesTouchEvents
-          ? undefined
-          : pointerFingerAt(this.contacts, touch));
+      const id = fingerOf(this.contacts, touch);
       if (
         id != null &&
         (this.arena.isClaimed(id) ||
@@ -3284,22 +3267,20 @@ export class GestureHost {
         isRefused = true;
         continue;
       }
-      const tracked = this.contacts.touchIds.get(touch.identifier);
-      const landed = tracked == null ? undefined : this.retargeted.get(tracked);
-      const lift =
-        tracked == null ? undefined : this.contacts.liftStamps.get(tracked);
-      const id = this.forgetFinger(touch.identifier);
-      if (id == null) {
+      const lift = liftOf(this.contacts, touch, time);
+      if (lift == null) {
         continue;
       }
-      inputs.push({
-        id,
-        x: lift?.x ?? touch.clientX,
-        y: lift?.y ?? touch.clientY,
-        time: lift?.time ?? time,
-      });
+      const landed = this.retargeted.get(lift.id);
+      forgetFinger(this.contacts, touch.identifier);
+      inputs.push(lift);
       if (landed != null) {
-        retargetedEnds.push({id, landed, x: touch.clientX, y: touch.clientY});
+        retargetedEnds.push({
+          id: lift.id,
+          landed,
+          x: touch.clientX,
+          y: touch.clientY,
+        });
       }
     }
     // The arena takes the lifts in time order, so it never raises an earlier
@@ -3371,25 +3352,7 @@ export class GestureHost {
     if (!this.usesTouchEvents || !takeEvent(this.contacts, event)) {
       return;
     }
-    const listed = touchesOf(event.changedTouches);
-    // A cancel that names no finger is the system taking them all.
-    const identifiers =
-      listed.length > 0
-        ? listed.map(touch => touch.identifier)
-        : [...this.contacts.touchIds.keys()];
-    if (listed.length === 0) {
-      this.contacts.cancelledFingers.clear();
-    }
-    for (const identifier of identifiers) {
-      this.contacts.cancelledFingers.delete(identifier);
-    }
-    const ids: number[] = [];
-    for (const identifier of identifiers) {
-      const id = this.forgetFinger(identifier);
-      if (id != null) {
-        ids.push(id);
-      }
-    }
+    const ids = fingersCancelled(this.contacts, event);
     if (ids.length > 0) {
       this.arena.cancelled(ids, eventTime(event, this.timing));
     }
@@ -3425,25 +3388,10 @@ export class GestureHost {
    * in this very event) ended where we could not see it.
    */
   private dropFingersNotDown(event: TouchEvent): void {
-    const ids: number[] = [];
-    for (const identifier of fingersNotDown(this.contacts, event)) {
-      const id = this.forgetFinger(identifier);
-      if (id != null) {
-        ids.push(id);
-      }
-    }
+    const ids = dropFingersNotDown(this.contacts, event);
     if (ids.length > 0) {
       this.arena.cancelled(ids, eventTime(event, this.timing));
     }
-  }
-
-  /** Stop tracking a finger by its Touch.identifier; returns its arena id. */
-  private forgetFinger(identifier: number): number | undefined {
-    const id = forgetFinger(this.contacts, identifier);
-    if (id != null) {
-      this.forgetContact(id);
-    }
-    return id;
   }
 
   /** Feed moves from a contact's sampling channel, in time order. */
@@ -3454,12 +3402,11 @@ export class GestureHost {
     }
   }
 
-  /** Forget a contact's pairing and echo state. */
+  /** The host's own notes of a finger's contact, as the tracker forgets it. */
   private forgetContact(id: number): void {
     this.unlockSelection(id);
     this.retargeted.delete(id);
     this.judgedUncancelable.delete(id);
-    forgetContact(this.contacts, id);
   }
 
   // --- Pointer events --------------------------------------------------------
@@ -3474,11 +3421,7 @@ export class GestureHost {
     }
     this.dropCancelledLifts(event);
     if (event.pointerType === 'touch' && this.usesTouchEvents) {
-      pairPointer(this.contacts, event.pointerId, {
-        x: event.clientX,
-        y: event.clientY,
-        target: landedOn(event),
-      });
+      fingerPointerDown(this.contacts, event);
       return;
     }
     if (event.pointerType === 'touch' && event.isPrimary === false) {
@@ -3507,9 +3450,7 @@ export class GestureHost {
     if (recognizers.length === 0 && consumer == null) {
       return;
     }
-    const id = newContactId(this.contacts);
-    this.contacts.pointerIds.set(event.pointerId, id);
-    this.contacts.pointerKinds.set(event.pointerId, event.pointerType);
+    const id = trackPointer(this.contacts, event.pointerId, event.pointerType);
     if (target !== landed && target != null) {
       this.retargeted.set(id, {x: event.clientX, y: event.clientY, target});
     }
@@ -3562,17 +3503,9 @@ export class GestureHost {
       return;
     }
     if (event.pointerType === 'touch' && this.usesTouchEvents) {
-      const id = this.contacts.fingerPointers.get(event.pointerId);
-      if (id != null) {
-        this.feedMoves([
-          {
-            id,
-            x: event.clientX,
-            y: event.clientY,
-            time: eventTime(event, this.timing),
-            history: coalescedHistory(event, this.timing),
-          },
-        ]);
+      const input = fingerPointerMove(this.contacts, event, this.timing);
+      if (input != null) {
+        this.feedMoves([input]);
       }
       return;
     }
@@ -3619,8 +3552,7 @@ export class GestureHost {
       return false;
     }
     this.releaseArmedPress();
-    this.contacts.pointerIds.delete(event.pointerId);
-    this.contacts.pointerKinds.delete(event.pointerId);
+    forgetPointer(this.contacts, event.pointerId);
     this.unlockSelection(id);
     this.retargeted.delete(id);
     this.arena.ended([
@@ -3632,18 +3564,7 @@ export class GestureHost {
   private readonly onPointerUp = (event: PointerEvent): void => {
     this.releaseArmedPress();
     if (event.pointerType === 'touch' && this.usesTouchEvents) {
-      // The lift itself is the touchend's: it alone can cancel the click. Its
-      // place and time are this event's, where the finger's moves were read.
-      const id = this.contacts.fingerPointers.get(event.pointerId);
-      if (id != null && this.contacts.pointerFed.has(id)) {
-        this.contacts.liftStamps.set(id, {
-          x: event.clientX,
-          y: event.clientY,
-          time: eventTime(event, this.timing),
-        });
-      }
-      this.contacts.fingerPointers.delete(event.pointerId);
-      this.contacts.pendingPointers.delete(event.pointerId);
+      fingerPointerUp(this.contacts, event, this.timing);
       return;
     }
     const id = this.contacts.pointerIds.get(event.pointerId);
@@ -3654,8 +3575,7 @@ export class GestureHost {
       }
       return;
     }
-    this.contacts.pointerIds.delete(event.pointerId);
-    this.contacts.pointerKinds.delete(event.pointerId);
+    forgetPointer(this.contacts, event.pointerId);
     const hold = this.claimHolds.get(id);
     this.unlockSelection(id);
     const target = this.arena.getTouch(id)?.target;
@@ -3761,16 +3681,8 @@ export class GestureHost {
   private readonly onPointerCancel = (event: PointerEvent): void => {
     this.releaseArmedPress();
     if (event.pointerType === 'touch' && this.usesTouchEvents) {
-      const id =
-        this.contacts.fingerPointers.get(event.pointerId) ??
-        touchForCancelledPointer(this.contacts, event);
-      this.contacts.fingerPointers.delete(event.pointerId);
-      this.contacts.pendingPointers.delete(event.pointerId);
+      const id = fingerPointerCancel(this.contacts, event);
       if (id != null) {
-        // The pointer channel ends here while the finger keeps moving (the
-        // browser scrolls with it): its touch events, now the only channel,
-        // sample it, as a watcher following the scroll to the lift needs.
-        this.contacts.pointerFed.delete(id);
         this.browserTook([id], eventTime(event, this.timing));
       }
       return;
@@ -3779,8 +3691,7 @@ export class GestureHost {
     this.contacts.cancelledPointers.delete(event.pointerId);
     const id = this.contacts.pointerIds.get(event.pointerId);
     if (id != null) {
-      this.contacts.pointerIds.delete(event.pointerId);
-      this.contacts.pointerKinds.delete(event.pointerId);
+      forgetPointer(this.contacts, event.pointerId);
       this.unlockSelection(id, true);
       this.retargeted.delete(id);
       const target = this.arena.getTouch(id)?.target;
@@ -4049,35 +3960,14 @@ export class GestureHost {
 
   /** The app lost focus: UIKit cancels every touch in flight. */
   private cancelEverything(time: number): void {
-    // The browser may keep a pen or a pointer-read finger down: its lift must
-    // not click. A mouse button held through the blur keeps its click.
-    for (const [pointerId, kind] of this.contacts.pointerKinds) {
-      if (kind !== 'mouse') {
-        this.contacts.cancelledPointers.set(pointerId, kind);
-      }
-    }
-    const ids = [...this.contacts.pointerIds.values()];
+    const ids = cancelPointers(this.contacts);
     for (const id of ids) {
       this.unlockSelection(id, true);
     }
-    for (const identifier of [...this.contacts.touchIds.keys()]) {
-      // The browser may keep the touch alive: its lift must not click.
-      this.contacts.cancelledFingers.add(identifier);
-      const id = this.forgetFinger(identifier);
-      if (id != null) {
-        ids.push(id);
-      }
-    }
-    this.contacts.pointerIds.clear();
-    this.contacts.pointerKinds.clear();
+    ids.push(...cancelFingers(this.contacts));
+    forgetPointers(this.contacts);
     this.driftedPens.clear();
     this.retargeted.clear();
-    this.contacts.fingerPointers.clear();
-    this.contacts.pendingPointers.clear();
-    this.contacts.unpairedTouches.clear();
-    this.contacts.lastFed.clear();
-    this.contacts.pointerFed.clear();
-    this.contacts.liftStamps.clear();
     // A trackpad pan a recognizer still drives is cancelled with them.
     ids.push(...this.dropDrivenWheel());
     if (ids.length > 0) {
