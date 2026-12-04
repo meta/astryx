@@ -88,8 +88,9 @@ function Local(Card) { return <Card tone="local" />; }`);
     expect(output).toContain('<Card tone="local"');
   });
 
-  it('ignores an import that a top-level block or loop redeclares', () => {
+  it('ignores an import that a top-level block or loop redeclares, only inside that block', () => {
     const output = apply(`import {Widget} from '@example/core';
+const outside = <Widget tone="outside" />;
 {
   const Widget = Other;
   rows.push(<Widget tone="block" />);
@@ -100,6 +101,7 @@ for (const Widget of others) {
 
     expect(output).toContain('<Widget tone="block"');
     expect(output).toContain('<Widget tone="loop"');
+    expect(output).toContain('<Widget migratedtone="outside"');
   });
 
   it('yields only configured props on configured components', () => {

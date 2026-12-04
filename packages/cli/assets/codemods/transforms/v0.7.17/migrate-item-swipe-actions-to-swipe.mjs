@@ -1974,7 +1974,10 @@ function isExported(j, binding, name) {
 }
 
 /**
- * Whether a node is an object literal with no spread and no swipe key.
+ * Whether a node is an object literal of plain properties and methods, none
+ * of them a swipe key. A getter or setter runs when the object is read or
+ * spread and can add a swipe prop, and a `__proto__` key brings another
+ * object's properties, so neither counts.
  * @param {any} node
  */
 function hasNoSwipeKey(node) {
@@ -1982,10 +1985,13 @@ function hasNoSwipeKey(node) {
   return (
     object?.type === 'ObjectExpression' &&
     object.properties.every((/** @type {any} */ p) => {
+      const isPlain =
+        ((p.type === 'ObjectProperty' || p.type === 'Property') &&
+          (p.kind == null || p.kind === 'init')) ||
+        (p.type === 'ObjectMethod' && p.kind === 'method');
       const key =
-        keyOf(p) ??
-        (p.type === 'ObjectMethod' && !p.computed ? p.key?.name : null);
-      return key != null && !SWIPE_PROPS.has(key);
+        isPlain && !p.computed ? (p.key?.name ?? p.key?.value ?? null) : null;
+      return key != null && key !== '__proto__' && !SWIPE_PROPS.has(key);
     })
   );
 }

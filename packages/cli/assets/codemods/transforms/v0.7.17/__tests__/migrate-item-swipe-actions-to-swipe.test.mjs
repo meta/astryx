@@ -364,6 +364,42 @@ export function Printed() {
     await expectStable(output);
   });
 
+  it('keeps the props when a spread object has a getter or a __proto__ key', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+export function Getter() {
+  const extra = {label: 'x', get tone() { this.swipe = undefined; return 'n'; }};
+  return <Item title={extra.tone} swipe={fixed} {...extra} swipeActions={old} />;
+}
+export function Proto() {
+  const viaProto = {__proto__: base, label: 'x'};
+  return <Item swipe={fixed} {...viaProto} swipeActions={old} />;
+}
+export function Setter() {
+  const legacy = {label: 'y', get tone() { this.swipeActions = actions; return 'n'; }};
+  return <Item {...legacy} swipe={undefined} swipeBehavior="commit" />;
+}`;
+    const output = await applyTransform(source);
+    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(2);
+    expect(output.match(/swipeBehavior="commit"/g)).toHaveLength(1);
+    await expectStable(output);
+  });
+
+  it('still migrates a row outside a top-level block that redeclares Item', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+export const row = <Item swipe={fixed} swipeActions={old} />;
+for (const Item of others) {
+  rows.push(<Item swipe={fixed} swipeActions={kept} />);
+}`;
+    const output = await applyTransform(source);
+    expect(output).not.toContain('swipeActions={old}');
+    expect(output).toContain('swipeActions={kept}');
+    await expectStable(output);
+  });
+
   it('keeps the props on a row component that a top-level block redeclares', async () => {
     const source = `import {Item} from '@astryxdesign/core';
 const rows = [];

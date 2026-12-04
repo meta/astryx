@@ -81,20 +81,69 @@ export function importedComponents(root, j, options) {
   return {direct, namespaces, normalize, components: options.components};
 }
 
+/** Statements whose own block holds a `const` or `let` declared in them. */
+const BLOCK_TYPES = new Set([
+  'BlockStatement',
+  'SwitchCase',
+  'StaticBlock',
+  'ForStatement',
+  'ForInStatement',
+  'ForOfStatement',
+]);
+
+const IMPORT_SPECIFIERS = new Set([
+  'ImportSpecifier',
+  'ImportDefaultSpecifier',
+  'ImportNamespaceSpecifier',
+]);
+
 /**
- * True when `localName` at `path` resolves to the one module-scope binding of
- * that name. A parameter, a local declaration, or a `const` in a top-level
- * block or loop with the same name shadows the import.
+ * True when `localName` at `path` resolves to a module-scope import that no
+ * other binding shadows there. A parameter or local declaration with the
+ * same name shadows the import. A `const` in a top-level block or loop joins
+ * the module scope beside the import, and shadows it only inside that block.
  * @param {any} path any node path inside the file
  * @param {string} localName
  */
 export function isModuleBinding(path, localName) {
   const scope = path.scope?.lookup(localName);
-  // A `const` in a top-level block or loop joins the module scope beside the
-  // import, so a second module binding may shadow the import at `path`.
+  if (scope?.path.node.type !== 'Program') {
+    return false;
+  }
+  const bindings = scope.getBindings()[localName] ?? [];
+  return bindings.every(
+    (/** @type {any} */ binding) =>
+      IMPORT_SPECIFIERS.has(binding.parent?.node?.type) ||
+      !isInside(path.node, blockOf(binding)),
+  );
+}
+
+/**
+ * The block that holds a binding's declaration, or the program.
+ * @param {any} binding
+ */
+function blockOf(binding) {
+  let current = binding.parent;
+  while (current != null && current.node?.type !== 'Program') {
+    if (BLOCK_TYPES.has(current.node?.type)) {
+      return current.node;
+    }
+    current = current.parent;
+  }
+  return current?.node;
+}
+
+/**
+ * Whether `node` lies inside `outer` in the source. A node the transform
+ * created has no position and lies inside nothing.
+ * @param {any} node @param {any} outer
+ */
+function isInside(node, outer) {
   return (
-    scope?.path.node.type === 'Program' &&
-    (scope.getBindings()[localName]?.length ?? 0) === 1
+    typeof node?.start === 'number' &&
+    typeof outer?.start === 'number' &&
+    node.start >= outer.start &&
+    node.end <= outer.end
   );
 }
 
