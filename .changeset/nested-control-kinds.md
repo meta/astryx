@@ -4,10 +4,12 @@
 
 [fix] A disclosure `<summary>`, an element with `role="menuitemcheckbox"` or `role="menuitemradio"`, and editable text (`contenteditable`) now count as nested controls everywhere Core tells a nested control from its container. A click on one belongs to that control, and a press on one paints only that control:
 
-- `ClickableCard`, `SelectableCard`, `Item` and `TreeList` rows, and `SideNavItem` rows with `actions` or an expand toggle: a click on one inside the row or card no longer runs the row's or card's action, and a mouse, pen or finger press on one no longer darkens the whole row or card. A row whose root is a link still runs and paints.
+- `ClickableCard`, `SelectableCard`, `Item` and `TreeList` rows: a click on one inside the row or card no longer runs the row's or card's action, and a mouse, pen or finger press on one no longer darkens the whole row or card. A row whose root is a link still runs and paints.
+- `SideNavItem` rows with `actions` or an expand toggle: a mouse, pen or finger press on one in the row's `actions` or `endContent` no longer darkens the whole row. A click is unchanged: one in `actions` never ran the row, and one in `endContent` still does.
 - A clickable `Token`: a click on one of these, or on a form control or its label, in `endContent` no longer runs `onClick`, so the click now matches the press, which already left the token unpainted for a form control.
 - A `Token` that is both a link and removable: a click on one in `endContent` no longer follows the link or runs `onClick`.
-- `TextInput`, `TextArea` and `NumberInput`: a click on one in the field's start icon or end slot no longer moves focus to the input.
+- `TextInput`, `TextArea` and `NumberInput`: a click on one in the field's start icon no longer moves focus to the input.
+- The `Tokenizer` sheet field: a click on one inside a custom token no longer opens the sheet.
 - `FieldLabel` with a `ReactNode` description: a click on one in the description no longer reaches the field's control.
 - `Overlay` on a touch screen: a tap on one in the media no longer toggles the overlay.
 - `Toast`: a swipe that starts on one no longer moves the toast, and F6 moves focus to one when it is the first focusable control in the newest toast. F6 skips a control role on an element that takes no focus, so it reaches the toast's next control instead.
