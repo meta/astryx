@@ -726,5 +726,23 @@ describe('createAnimator', () => {
         4,
       );
     });
+
+    it('on a coarse pointer, a shifted animate still lands on its own target', async () => {
+      stubMedia({reduced: true, coarse: true});
+      const animator = createAnimator(element());
+      animator.set({x: 100});
+      let done = false;
+      void animator.animate({x: 0}).then(() => {
+        done = true;
+      });
+      await started();
+      animator.shift({x: 200});
+      expect(animator.get().x).toBeCloseTo(300, 6);
+
+      await advance(5000);
+      // A spring keeps its target through a shift, so the move lands there.
+      expect(done).toBe(true);
+      expect(animator.get().x).toBe(0);
+    });
   });
 });

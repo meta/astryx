@@ -526,10 +526,11 @@ export interface Animator {
    * spring, velocity and target (the curve restarts from the shifted value);
    * a curve that gives `rebased` is planned again from the shifted value at
    * its velocity; a Reduce Motion fade plays the rest of its stops from the
-   * shifted value to its own end; any other moving curve, and a Reduce Motion
-   * move still waiting to land, shifts whole, its end included; a resting
-   * property takes the offset and stays. `towards` moves some springs whole
-   * instead (RebaseOptions).
+   * shifted value to its own end; any other moving curve, and a curve's
+   * Reduce Motion move still waiting to land, shifts whole, its end included;
+   * a spring's Reduce Motion move still waiting to land keeps its target; a
+   * resting property takes the offset and stays. `towards` moves some springs
+   * whole instead (RebaseOptions).
    */
   rebase(deltas: MotionValues, options?: RebaseOptions): void;
   /** Freezes properties (all by default) at their presentation values. */
@@ -643,6 +644,12 @@ interface HandleState {
   resolve: (finished: boolean) => void;
   settled: boolean;
   timer: ReturnType<typeof setTimeout> | null;
+  /**
+   * A curve's call (`play`): a `rebase` moves its Reduce Motion move still
+   * waiting to land, as it shifts a curve whole. A spring's call keeps its
+   * target.
+   */
+  shiftsWhole?: true;
 }
 
 /**
@@ -4714,6 +4721,7 @@ export function createMotionEngine(
       }
       const time = playOptions.at ?? callTime(now);
       const {owner, finished} = newOwner();
+      owner.shiftsWhole = true;
       const byProperty: Partial<Record<MotionProperty, MotionCurve>> = {};
       // `scale` first, so an explicit `scaleX` or `scaleY` beside it wins.
       const entries = (
@@ -4991,11 +4999,13 @@ export function createMotionEngine(
         if (delta === 0) {
           continue;
         }
-        // A Reduce Motion move still waiting to land lands that much further:
-        // it shifts whole, its end included.
+        // A curve's Reduce Motion move still waiting to land lands that much
+        // further: it shifts whole, its end included. A spring's lands on its
+        // target, which a shift keeps.
         for (const landing of landings) {
           const end = landing.values.get(property);
-          if (end != null) {
+          const call = landing.owners.get(property) ?? landing.owner;
+          if (end != null && call.shiftsWhole === true) {
             landing.values.set(property, end + delta);
           }
         }
