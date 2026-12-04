@@ -5,8 +5,8 @@
  * @input Reads navigator.userAgentData.platform, navigator.platform and
  *   navigator.userAgent
  * @output Exports isApplePlatform and isAndroidPlatform
- * @position Internal util; the single platform detection behind useHotkeys,
- *   Kbd and ContextMenu's long press
+ * @position Internal util; the platform detection behind useHotkeys, Kbd,
+ *   Button, primary-click handling and ContextMenu's long press
  *
  * Deliberately absent from utils/index.ts: packages/core/src/index.ts does
  * `export * from './utils'`, so naming it there would publish it as API.
