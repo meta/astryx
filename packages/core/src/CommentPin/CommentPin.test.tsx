@@ -254,16 +254,7 @@ describe('CommentPin', () => {
     expect(marker).toHaveAttribute('data-disabled', 'disabled');
   });
 
-  it('sets no aria-pressed on a highlighted pin', () => {
-    render(
-      <CommentPin label="Open annotation" participants={[ADA]} isHighlighted />,
-    );
-    expect(
-      screen.getByRole('button', {name: 'Open annotation'}),
-    ).not.toHaveAttribute('aria-pressed');
-  });
-
-  it('paints its highlight from isHighlighted, and sets no ARIA for it', () => {
+  it('paints its highlight from isHighlighted, and sets no ARIA (no aria-pressed) for it', () => {
     const {rerender} = render(
       <CommentPin label="Open annotation" participants={[ADA]} />,
     );

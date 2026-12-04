@@ -1727,6 +1727,30 @@ export const probeTheme = defineTheme({
         borderColor: 'hsl(353.0 83% 25%)',
         outlineColor: 'hsl(188.2 90% 25%)',
       },
+      grouped: {
+        backgroundColor: 'hsl(150.7 86% 58%)',
+        color: 'hsl(295.7 89% 12%)',
+        borderColor: 'hsl(272.6 80% 25%)',
+        outlineColor: 'hsl(339.7 76% 25%)',
+      },
+      unread: {
+        backgroundColor: 'hsl(93.9 83% 63%)',
+        color: 'hsl(139.8 75% 12%)',
+        borderColor: 'hsl(72.2 73% 25%)',
+        outlineColor: 'hsl(270.8 82% 25%)',
+      },
+      highlighted: {
+        backgroundColor: 'hsl(147.9 74% 52%)',
+        color: 'hsl(231.6 74% 12%)',
+        borderColor: 'hsl(134.7 93% 25%)',
+        outlineColor: 'hsl(63.9 72% 25%)',
+      },
+      disabled: {
+        backgroundColor: 'hsl(232.2 93% 52%)',
+        color: 'hsl(310.8 82% 12%)',
+        borderColor: 'hsl(126.4 81% 25%)',
+        outlineColor: 'hsl(207.0 94% 25%)',
+      },
     },
     'complex-selector': {
       base: {
