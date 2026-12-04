@@ -22,8 +22,11 @@ export const REPO = path.resolve(
   '../../../..',
 );
 
-/** The workspace packages swizzle copies components from. */
-export const COMPONENT_PACKAGES = ['core', 'lab', 'charts', 'richtext', 'vega'];
+/**
+ * The workspace packages whose components the proof copies. Lab is not one:
+ * the proof does not cover Lab's exports.
+ */
+export const COMPONENT_PACKAGES = ['core', 'charts', 'richtext', 'vega'];
 
 /**
  * A change to one of these paths can change every copy, so it proves every
@@ -34,7 +37,7 @@ export const COMPONENT_PACKAGES = ['core', 'lab', 'charts', 'richtext', 'vega'];
  */
 const TOOLCHAIN = [
   /^packages\/cli\/test\/swizzle-proof\//,
-  /^packages\/(?:core|lab|charts|richtext|vega)\/package\.json$/,
+  /^packages\/(?:core|charts|richtext|vega)\/package\.json$/,
 ];
 
 /**
@@ -194,6 +197,17 @@ function hasParentCommit() {
 }
 
 /**
+ * Whether a changed file is shipped source of a package the proof copies from.
+ * @param {string} file
+ */
+export function isProvenSource(file) {
+  return (
+    COMPONENT_PACKAGES.some(short => file.startsWith(`packages/${short}/src/`)) &&
+    !NOT_SHIPPED.test(file)
+  );
+}
+
+/**
  * The change this run proves and the scope {@link proofScope} gives it: what
  * every slice reads first, what CI's swizzle-proof-scope job reads to start
  * the slices' legs, and what a split of the Node project reads to book idle
@@ -204,12 +218,7 @@ export function runScope({all = false} = {}) {
   const base = process.env.SWIZZLE_PROOF_BASE ?? 'HEAD^1';
   const changed = all ? null : changedPaths(base);
   const toolchain = changed && toolchainChange(changed, base);
-  const relevant = (changed ?? []).filter(
-    file =>
-      COMPONENT_PACKAGES.some(short =>
-        file.startsWith(`packages/${short}/src/`),
-      ) && !NOT_SHIPPED.test(file),
-  );
+  const relevant = (changed ?? []).filter(isProvenSource);
   const scope = proofScope({
     changed,
     toolchain,
