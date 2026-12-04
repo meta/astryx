@@ -26,7 +26,6 @@
 import * as stylex from '@stylexjs/stylex';
 
 // StyleX reads these at build time, so they are spelled out.
-const TOUCH = '@media (pointer: coarse)';
 // The insets are measured in the viewport, so the sides are physical.
 const TOP = 'var(--astryx-hit-inset-top, 0px)';
 const RIGHT = 'var(--astryx-hit-inset-right, 0px)';
@@ -45,18 +44,20 @@ const BORDER_LEFT = 'var(--_hit-border-left, 0px)';
 // sets `position: relative`. The band has no z-index of its own. Inside a
 // List, which isolates its rows, ListItem raises it. Under a finger the host's
 // `::after`, or `::before` below its children, is this band, so decorate the
-// host with a child.
+// host with a child. The media query is a literal key, not a computed one: an
+// app that compiles this source with its own Babel config can turn a computed
+// key here into a helper call, which StyleX cannot evaluate.
 const BAND = {
-  content: {default: null, [TOUCH]: '""'},
-  position: {default: null, [TOUCH]: 'absolute'},
+  content: {default: null, '@media (pointer: coarse)': '""'},
+  position: {default: null, '@media (pointer: coarse)': 'absolute'},
   inset: {
     default: null,
-    [TOUCH]: `calc((${TOP} + ${BORDER_TOP}) * -1) calc((${RIGHT} + ${BORDER_RIGHT}) * -1) calc((${BOTTOM} + ${BORDER_BOTTOM}) * -1) calc((${LEFT} + ${BORDER_LEFT}) * -1)`,
+    '@media (pointer: coarse)': `calc((${TOP} + ${BORDER_TOP}) * -1) calc((${RIGHT} + ${BORDER_RIGHT}) * -1) calc((${BOTTOM} + ${BORDER_BOTTOM}) * -1) calc((${LEFT} + ${BORDER_LEFT}) * -1)`,
   },
   // The outer rectangle, then the host's box as an even-odd hole.
   clipPath: {
     default: null,
-    [TOUCH]: `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${LEFT} ${TOP}, calc(100% - ${RIGHT}) ${TOP}, calc(100% - ${RIGHT}) calc(100% - ${BOTTOM}), ${LEFT} calc(100% - ${BOTTOM}), ${LEFT} ${TOP})`,
+    '@media (pointer: coarse)': `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${LEFT} ${TOP}, calc(100% - ${RIGHT}) ${TOP}, calc(100% - ${RIGHT}) calc(100% - ${BOTTOM}), ${LEFT} calc(100% - ${BOTTOM}), ${LEFT} ${TOP})`,
   },
 } as const;
 
