@@ -1384,6 +1384,49 @@ async function withThemeAppLock(cwd, fn) {
 }
 
 /**
+ * The ways forward from `theme add` of a slug no theme has: a near name (a
+ * typo) leads, as the command meant; then, unless a package was named, the
+ * doc on where a theme you wrote must live; then the other themes, nearest
+ * first.
+ * @param {string} slug
+ * @param {Array<any>} available
+ * @param {string} cwd
+ * @param {string | undefined} pkg
+ */
+function unknownThemeSuggestions(slug, available, cwd, pkg) {
+  const themes = themeCommandsFor('theme add', slug, available, cwd).map(
+    ({theme, name}) => ({
+      name,
+      reason:
+        theme.source === 'bundled'
+          ? 'bundled theme'
+          : theme.source === 'local'
+            ? 'local theme'
+            : `provided by ${theme.package}`,
+      distance: levenshteinDistance(
+        String(slug).toLowerCase(),
+        theme.slug.toLowerCase(),
+      ),
+    }),
+  );
+  const near = Math.min(3, Math.max(1, Math.floor(String(slug).length / 3)));
+  const lead = themes.filter(theme => theme.distance <= near);
+  const rest = themes.filter(theme => theme.distance > near);
+  const docs = pkg
+    ? []
+    : [
+        {
+          name: formatCliCommand(
+            'docs author-a-theme creating-a-custom-theme',
+            cwd,
+          ),
+          reason: `how a theme you wrote lives in ${LOCAL_THEME_ROOT}/ so theme add finds it`,
+        },
+      ];
+  return [...lead, ...docs, ...rest].map(({name, reason}) => ({name, reason}));
+}
+
+/**
  * Add one available built theme to the app record.
  * @param {string} slug
  * @param {{cwd?: string, package?: string, makeDefault?: boolean}} [options]
@@ -1405,19 +1448,12 @@ async function addThemeToAppLocked(slug, cwd, options) {
   const match = await findTheme(slug, {cwd, package: options.package});
   if (!match) {
     const available = await listAvailableThemes(cwd);
+    // A theme the person wrote and built elsewhere is no theme `theme add`
+    // finds by name: the message says where one must live to be added, and
+    // how a built theme is used without it.
     throw new AstryxError(
-      `Unknown theme "${slug}"${options.package ? ` in package "${options.package}"` : ''}.`,
-      themeCommandsFor('theme add', slug, available, cwd).map(
-        ({theme, name}) => ({
-          name,
-          reason:
-            theme.source === 'bundled'
-              ? 'bundled theme'
-              : theme.source === 'local'
-                ? 'local theme'
-                : `provided by ${theme.package}`,
-        }),
-      ),
+      `Unknown theme "${slug}"${options.package ? ` in package "${options.package}"` : ''}.${options.package ? '' : ` A theme you wrote is added by name from ${LOCAL_THEME_ROOT}/<slug>/, where a theme source sits beside a same-stem .doc.mjs descriptor; a theme you built elsewhere needs no add: import its built module and stylesheet in your app, as theme build prints with --detail full.`}`,
+      unknownThemeSuggestions(slug, available, cwd, options.package),
       ERROR_CODES.ERR_UNKNOWN_THEME,
     );
   }
@@ -1925,7 +1961,7 @@ export async function addSharedThemeToApp(source, options) {
       if (!previous || changed.length > 0) {
         throw new AstryxError(
           previous
-            ? `The ${name} theme is already in this app (${relFrom(cwd, target)}), added from a shared theme, and ${changed.join(', ')} changed since; adding it again would replace those changes, so nothing was written.`
+            ? `The ${name} theme is already in this app (${relFrom(cwd, target)}), added from a shared theme, and ${changed.join(', ')} changed since; adding it again would replace those changes, so nothing was written. To take the shared theme's files again, delete ${changed.length > 1 ? 'those files' : 'that file'} (or move your changes out of ${changed.length > 1 ? 'them' : 'it'}), then add it again.`
             : `A theme named "${name}" is already in this app (${relFrom(cwd, target)}), and theme add did not write it; adding this one would replace it, so nothing was written.`,
           previous
             ? undefined
@@ -2190,9 +2226,10 @@ function scriptsOff(pm, action, projectDir) {
 /**
  * Undo what `theme add` did for a shared theme whose record was just
  * removed: delete each file its copy wrote that still holds what it wrote,
- * keep (and name) any the builder changed, and uninstall the packages it
- * installed that no theme still in the record is owned by or imports. A
- * local theme with no
+ * and uninstall the packages it installed that no theme still in the record
+ * is owned by or imports. When a file of the copy changed, the whole copy
+ * stays instead, with its receipt and packages, and the changed files are
+ * named. A local theme with no
  * receipt (one the app wrote or ejected itself) is left as it is.
  * @param {string} projectDir
  * @param {string} slug
@@ -2206,13 +2243,17 @@ function undoSharedTheme(projectDir, slug, remaining) {
   const kept = changedSharedFiles(dir, receipt);
   /** @type {string[]} */
   const removed = [];
-  for (const file of Object.keys(receipt.files)) {
-    if (kept.includes(file) || !fs.existsSync(path.join(dir, file))) continue;
-    fs.rmSync(path.join(dir, file), {force: true});
-    removed.push(relFrom(projectDir, path.join(dir, file)));
+  // (A copy with a file kept stays whole, its receipt too, so the folder is
+  // a copy a re-add of the same theme recognizes, never a part of one.)
+  if (!kept.length) {
+    for (const file of Object.keys(receipt.files)) {
+      if (!fs.existsSync(path.join(dir, file))) continue;
+      fs.rmSync(path.join(dir, file), {force: true});
+      removed.push(relFrom(projectDir, path.join(dir, file)));
+    }
+    fs.rmSync(path.join(dir, SHARED_RECEIPT), {force: true});
+    removeEmptyFolder(dir, {deep: true});
   }
-  fs.rmSync(path.join(dir, SHARED_RECEIPT), {force: true});
-  removeEmptyFolder(dir, {deep: true});
   const root = path.join(projectDir, LOCAL_THEME_ROOT);
   if (receipt.madeRoot) removeEmptyFolder(root);
   // A package a theme still in the record is owned by or imports stays,
@@ -2248,7 +2289,10 @@ function undoSharedTheme(projectDir, slug, remaining) {
         importsOf(path.join(otherDir, file));
   }
   for (const file of themeModuleCandidates(projectDir)) importsOf(file);
-  const uninstall = receipt.installed.filter(name => !stillUsed.has(name));
+  // (A copy kept whole still imports what the add installed: those stay.)
+  const uninstall = kept.length
+    ? []
+    : receipt.installed.filter(name => !stillUsed.has(name));
   if (uninstall.length === 0) return {removed, kept, uninstalled: []};
   const run = runPackageManager(projectDir, 'remove', uninstall);
   if (run.ok) return {removed, kept, uninstalled: uninstall};

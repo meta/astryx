@@ -95,6 +95,7 @@ import {
 } from '../Layout/padding.stylex';
 import type {SpacingStep, SpacingToken} from '../Layout';
 import {useDrawerDialogPresence} from './useDrawerDialogPresence';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 type PointerHandler = (event: React.PointerEvent<HTMLDialogElement>) => void;
 
@@ -152,7 +153,7 @@ const styles = stylex.create({
     // discrete `display` transition, so only `transform` animates here.
     display: 'none',
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-medium'],
+    transitionDuration: `calc(${durationVars['--duration-medium']} * ${reducedMotionTransform.factor} + ${reducedMotionTransform.settle})`,
     transitionTimingFunction: easeVars['--ease-standard'],
     '@media (prefers-reduced-motion: reduce)': {
       transitionDuration: '0.01s',

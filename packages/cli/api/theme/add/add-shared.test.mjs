@@ -357,6 +357,38 @@ describe('theme add with a shared theme', () => {
     ).toBe('mine\n');
   });
 
+  it('keeps a copy with a changed file whole, with its receipt and packages', async () => {
+    writeTheme(path.join(shared, 'ocean'), 'ocean', {
+      imports: ['@astryxdesign/theme-neutral/built'],
+    });
+    await themeAdd(path.join(shared, 'ocean'), {cwd: app});
+    const css = path.join(app, 'src/themes/ocean/ocean.css');
+    fs.writeFileSync(css, '[data-astryx-theme="ocean"] {color: red}\n');
+    runs.length = 0;
+    const removed = await themeRemove('ocean', {cwd: app});
+    expect(removed.data.undo).toMatchObject({
+      kept: ['ocean.css'],
+      removed: [],
+      uninstalled: [],
+    });
+    expect(runs).toEqual([]);
+    for (const f of [
+      'oceanTheme.doc.mjs',
+      'oceanTheme.ts',
+      'ocean.js',
+      '.astryx-shared.json',
+    ])
+      expect(fs.existsSync(path.join(app, 'src/themes/ocean', f)), f).toBe(
+        true,
+      );
+    // (A change is never overwritten: the re-add names it and the way
+    // forward.)
+    await expect(
+      themeAdd(path.join(shared, 'ocean'), {cwd: app}),
+    ).rejects.toThrow(/ocean\.css changed since.*delete that file/);
+    expect(fs.readFileSync(css, 'utf8')).toMatch(/color: red/);
+  });
+
   it('keeps a file the builder added to the copy through an update, and refuses one the update also ships before anything moves', async () => {
     writeTheme(path.join(shared, 'ocean'), 'ocean');
     await themeAdd(path.join(shared, 'ocean'), {cwd: app});

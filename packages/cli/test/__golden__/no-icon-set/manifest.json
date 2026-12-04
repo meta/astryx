@@ -364,6 +364,8 @@
           "<text>",
           "<text>",
           "<text>",
+          "<text>",
+          "<text>",
           "<text>"
         ],
         "exitCodes": [
@@ -1288,7 +1290,6 @@
         "json": false,
         "available": true,
         "examples": [
-          "<text>",
           "<text>",
           "<text>",
           "<text>",

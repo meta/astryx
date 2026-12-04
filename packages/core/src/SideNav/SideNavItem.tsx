@@ -59,6 +59,7 @@ import type {LinkComponentType} from '../Link/types';
 import {usePopover} from '../Popover/usePopover';
 import {useMenuHover} from '../hooks/useMenuHover';
 import {mergeProps} from '../utils';
+import {composeEventHandlers} from '../utils/composeEventHandlers';
 import type {BaseProps} from '../BaseProps';
 import {useTooltip} from '../Tooltip';
 import {navItemStyles, type NavItemSize} from '../NavItem/navItemStyles.stylex';
@@ -66,6 +67,7 @@ import {SizeProvider} from '../SizeContext/SizeContext';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
+import {cancelNestedPress} from '../hooks/useClickableContainer';
 import {
   useSideNavCollapse,
   SideNavCollapseContext,
@@ -87,6 +89,7 @@ import {
 import english from '../i18n/generated-english/SideNav/SideNavItem.generated';
 import {isRenderable} from '../utils/isRenderable';
 import {createSharedContext} from '../utils/sharedContext';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 registerEnglishFallback(english);
 // =============================================================================
@@ -175,8 +178,11 @@ const styles = stylex.create({
   // No inline padding: nested rows fill the full width of the nav list, and
   // each row carries its own indent (`indentStyles` below). `minHeight: 0`
   // lets the 0fr track shrink this item to nothing; the group clips it.
+  // `minWidth: 0` keeps the track at the list's width, so a long label
+  // truncates instead of widening the open group past the nav.
   childrenInner: {
     minHeight: 0,
+    minWidth: 0,
   },
   expandChevron: {
     display: 'inline-flex',
@@ -191,7 +197,7 @@ const styles = stylex.create({
     fontSize: 'inherit',
     transitionProperty: 'transform',
     transitionDuration: {
-      default: durationVars['--duration-fast'],
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
       '@media (prefers-reduced-motion: reduce)': '0s',
     },
     transitionTimingFunction: easeVars['--ease-standard'],
@@ -446,9 +452,10 @@ export interface SideNavItemProps extends BaseProps<HTMLElement> {
    */
   onClick?: (e: React.MouseEvent) => void;
   /**
-   * Passive right-side content only (badges, counts). Interactive
-   * controls (icon buttons, menus) go in `actions`. `endContent`
-   * renders inside the primary link or button.
+   * Passive content only (badges, counts), after the label and before any
+   * chevron, expand toggle or actions: on the right of the label in a
+   * left-to-right layout, on the left in a right-to-left one. Interactive controls (icon buttons, menus) go in
+   * `actions`. `endContent` renders inside the primary link or button.
    */
   endContent?: ReactNode;
   /**
@@ -472,12 +479,15 @@ export interface SideNavItemProps extends BaseProps<HTMLElement> {
   children?: ReactNode;
   /**
    * Enables collapse behavior for items with children.
-   * When true, clicking the item toggles visibility of sub-items.
    *
-   * - `true` — collapsible with defaults (starts expanded)
-   * - Object — controlled/configured:
+   * - `true` — collapsible, starts expanded
+   * - Object — configured:
    *   - `defaultIsCollapsed` — start collapsed (default: false)
    *   - `isCollapsed` + `onCollapsedChange` — controlled mode
+   *
+   * In an expanded rail, with `href` or `onClick`, the label navigates or
+   * runs `onClick`, and a separate chevron button expands and collapses the
+   * children. Without either, clicking the row toggles them.
    *
    * @default false
    */
@@ -575,16 +585,31 @@ export function SideNavItem({
   // so it is held shut whenever the item is not a collapsed leaf: a tooltip
   // open when the rail expands must not come back on the next collapse.
   const isRailLeaf = isCollapsed && !hasChildren;
+  // A collapsed item with children shows the same label tooltip on keyboard
+  // focus only. A hover opens its flyout instead, and the tooltip closes when
+  // the flyout opens.
+  const isRailGroup = isCollapsed && hasChildren;
+  const [isGroupLabelShown, setIsGroupLabelShown] = useState(false);
+  const showGroupLabel = useCallback(() => setIsGroupLabelShown(true), []);
+  const hideGroupLabel = useCallback(() => setIsGroupLabelShown(false), []);
   const railTooltip = useTooltip({
     placement: 'end',
     // A disabled leaf's row is the trigger (see the collapsed path). It is not
     // focusable itself, so `auto` would never hear the focus that bubbles up
     // from its control.
     focusTrigger: 'always',
-    isEnabled: isRailLeaf,
-    isOpen: isRailLeaf ? undefined : false,
+    isEnabled: isRailLeaf || isRailGroup,
+    isOpen: isRailLeaf
+      ? undefined
+      : isRailGroup && isGroupLabelShown && !popover.isOpen,
+    // The tooltip reports a focus that would show it while it is held shut.
+    onShow: isRailGroup ? showGroupLabel : undefined,
+    // The tooltip reports each hide here, Escape included. Clear the request,
+    // so only the next keyboard focus shows the label.
+    onHide: hideGroupLabel,
   });
   const railLeafRef = useMergedRefs(ref, railTooltip.ref);
+  const railGroupRef = useMergedRefs(mergedTriggerRef, railTooltip.ref);
 
   // The row's root registers with its SideNav, so a collapse that removes the
   // focused row can hand focus to the toggle or the nearest row still in the
@@ -724,16 +749,33 @@ export function SideNavItem({
       return (
         <div ref={rowRef} {...stylex.props(styles.root, xstyle)}>
           <button
-            ref={mergedTriggerRef}
+            ref={railGroupRef}
             type="button"
             {...rest}
             {...hoverTriggerProps}
+            onMouseEnter={composeEventHandlers(
+              hoverTriggerProps.onMouseEnter,
+              rest.onMouseEnter,
+            )}
+            onMouseLeave={composeEventHandlers(
+              hoverTriggerProps.onMouseLeave,
+              rest.onMouseLeave,
+            )}
             aria-label={collapsedAccessibleLabel}
+            aria-describedby={joinIds(
+              rest['aria-describedby'],
+              railTooltip.describedBy,
+            )}
             data-testid={testId}
             {...popover.triggerProps}
-            {...collapsedItemStyles}>
+            {...collapsedItemStyles}
+            onBlur={event => {
+              rest.onBlur?.(event);
+              setIsGroupLabelShown(false);
+            }}>
             {collapsedIcon}
           </button>
+          {railTooltip.renderTooltip(label)}
           {popover.render(
             <div
               {...stylex.props(styles.popoverSurface)}
@@ -884,6 +926,17 @@ export function SideNavItem({
   // no interactive element nests inside another, and every row-level
   // control precedes the nested children group in DOM and focus order.
   const hasRowWrapper = hasIndependentToggle || hasActions;
+  // The primary element is the row's own action. A press on the expand
+  // toggle or on an `actions` control does not run the row, so the row
+  // paints no press for it. A disabled row keeps its `actions` operable, so
+  // the rule runs there too: it only turns the row's paint off.
+  const pressOnRow = (event: React.PointerEvent<HTMLElement>) => {
+    cancelNestedPress(
+      event,
+      event.currentTarget,
+      event.currentTarget.firstElementChild,
+    );
+  };
 
   let itemElement;
 
@@ -900,7 +953,10 @@ export function SideNavItem({
         };
 
     itemElement = (
-      <div data-testid={testId} {...(hasActions ? actionsRowProps : rowProps)}>
+      <div
+        data-testid={testId}
+        {...(hasActions ? actionsRowProps : rowProps)}
+        onPointerDown={pressOnRow}>
         <NavItemElement
           ref={ref}
           href={href}

@@ -15,7 +15,7 @@ import {HStack, VStack, StackItem} from '@astryxdesign/core/Stack';
 import {DropdownMenu} from '@astryxdesign/core/DropdownMenu';
 import {OverflowList} from '@astryxdesign/core/OverflowList';
 import {Center} from '@astryxdesign/core/Center';
-import {MagnifyingGlassIcon} from '@heroicons/react/24/outline';
+import {SearchIcon} from '@astryxdesign/template-icons';
 
 interface LibraryItem {
   id: string;
@@ -255,7 +255,7 @@ const ITEMS: LibraryItem[] = [
     id: '27',
     name: 'Skeleton',
     description:
-      'Placeholder shimmer for loading states matching content shapes.',
+      'Pulsing placeholder for loading states matching content shapes.',
     category: 'Data',
     type: 'Utility',
     imageUrl: '/template-assets/moody-lifestyle-horizontal-2.png',
@@ -406,7 +406,7 @@ export default function LibraryPage() {
                 placeholder="Search..."
                 value={search}
                 onChange={setSearch}
-                startIcon={MagnifyingGlassIcon}
+                startIcon={SearchIcon}
                 size="lg"
               />
               <HStack vAlign="center" gap={4}>

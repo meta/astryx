@@ -35,13 +35,13 @@ export const docs = {
       name: 'label',
       type: 'ReactNode',
       description:
-        'Visible content below the spinner. A string label names the indicator through aria-labelledby.',
+        'Visible content below the spinner. A string label names the indicator through aria-labelledby, unless an aria-label is set. An empty or blank value gives no name, though it still renders the labelled layout.',
     },
     {
       name: 'aria-label',
       type: 'string',
       description:
-        'Accessible name for screen readers. Defaults to label (if string) or a translated "Loading" from the i18n catalog.',
+        'Accessible name for screen readers. An empty or blank value counts as unset. The name comes from, in order: when no label is passed (an empty or blank label still renders the labelled layout), a caller aria-labelledby that references text; then an aria-label with text; then a string label with text; then a translated "Loading" from the i18n catalog. Default: `\'Loading\'`.',
       default: "'Loading'",
     },
     {
@@ -103,6 +103,11 @@ export const docs = {
           'Use the "onMedia" shade when placed on dark or accent-colored backgrounds.',
       },
       {
+        guidance: true,
+        description:
+          'Hide a Spinner with aria-hidden when it sits inside a control that already reports that it is busy, so a screen reader does not announce the work twice.',
+      },
+      {
         guidance: false,
         description:
           'Use for content areas with known dimensions; use Skeleton to preserve layout instead.',
@@ -137,13 +142,13 @@ export const docsZh = {
       name: 'label',
       type: 'ReactNode',
       description:
-        '旋转器下方的可见内容。未设置 aria-label 时，字符串标签提供无障碍名称。',
+        '旋转器下方的可见内容。未设置 aria-label 时，字符串标签提供无障碍名称。空值或仅含空白的值不提供名称，但仍会渲染带标签的布局。',
     },
     {
       name: 'aria-label',
       type: 'string',
       description:
-        '屏幕阅读器的无障碍名称。默认为 label（如果是字符串）或来自 i18n 词条的已翻译 "Loading"。',
+        '屏幕阅读器的无障碍名称。空值或仅含空白的值视为未设置。名称按以下顺序确定：未传入 label 时（空或仅含空白的 label 仍会渲染带标签的布局），先取引用了文本的调用方 aria-labelledby；然后是含文本的 aria-label；然后是含文本的字符串 label；最后是来自 i18n 词条的已翻译 "Loading"。',
       default: "'Loading'",
     },
     {
@@ -205,6 +210,11 @@ export const docsZh = {
           'Use the "onMedia" shade when placed on dark or accent-colored backgrounds.',
       },
       {
+        guidance: true,
+        description:
+          'Hide a Spinner with aria-hidden when it sits inside a control that already reports that it is busy, so a screen reader does not announce the work twice.',
+      },
+      {
         guidance: false,
         description:
           'Use for content areas with known dimensions; use Skeleton to preserve layout instead.',
@@ -235,6 +245,11 @@ export const docsDense = {
           'Use the "onMedia" shade when placed on dark or accent-colored backgrounds.',
       },
       {
+        guidance: true,
+        description:
+          'Hide a Spinner with aria-hidden when it sits inside a control that already reports that it is busy, so a screen reader does not announce the work twice.',
+      },
+      {
         guidance: false,
         description:
           'Use for content areas with known dimensions; use Skeleton to preserve layout instead.',
@@ -250,9 +265,9 @@ export const docsDense = {
     size: 'Spinner size: ring diameter (10px, 14px, 18px, 28px).',
     shade: 'Color shade for light or dark backgrounds.',
     label:
-      'Visible content below spinner. String provides its accessible name unless aria-label is set.',
+      'Visible content below spinner. A string provides its accessible name unless aria-label is set. Empty or blank gives no name but keeps the labelled layout.',
     'aria-label':
-      'A11y name for screen readers. Defaults to label or a translated "Loading".',
+      'A11y name for screen readers. Empty or blank counts as unset. Name order: with no label passed (empty or blank still uses the labelled layout), a caller aria-labelledby that references text; then an aria-label with text; then a string label with text; then a translated "Loading". Default: `\'Loading\'`.',
     xstyle:
       'StyleX styles for layout customization. Must be stylex.create() value, not inline style.',
   },

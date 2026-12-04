@@ -48,15 +48,6 @@ export const monthlyData = [
   {month: 'Jun', revenue: 70, costs: 40, trend: 52},
 ];
 
-export const profitLossData = [
-  {month: 'Jan', profit: 20, trend: 15},
-  {month: 'Feb', profit: -10, trend: 5},
-  {month: 'Mar', profit: 35, trend: 20},
-  {month: 'Apr', profit: -25, trend: -5},
-  {month: 'May', profit: 15, trend: 10},
-  {month: 'Jun', profit: -5, trend: 8},
-];
-
 export const salesData = [
   {month: 'Jan', sales: 45, target: 50, errorHigh: 48, errorLow: 42},
   {month: 'Feb', sales: 52, target: 50, errorHigh: 56, errorLow: 48},
@@ -176,6 +167,25 @@ export const dailyVisitorsWithGapData = dailyVisitorsData.map(
     day,
     visitors: TRACKING_OUTAGE_DAYS.has(day) ? null : visitors,
   }),
+);
+
+/** The ISO date in 2025 for a day label such as "Jun 2". */
+function isoDate2025(dayLabel: string): string {
+  const [monthLabel, dayOfMonth] = dayLabel.split(' ');
+  const month = MONTHS.indexOf(monthLabel) + 1;
+  if (month === 0 || !dayOfMonth) {
+    throw new Error(`Not a day label: ${dayLabel}`);
+  }
+  return `2025-${String(month).padStart(2, '0')}-${dayOfMonth.padStart(2, '0')}`;
+}
+
+/**
+ * The same daily visitors with the outage, keyed by the ISO date of each day
+ * label in 2025 instead of by the label, for charts that format their x
+ * values as dates.
+ */
+export const dailyVisitorsByDateWithGapData = dailyVisitorsWithGapData.map(
+  ({day, visitors}) => ({date: isoDate2025(day), visitors}),
 );
 
 /** Page load time percentiles in milliseconds, by hour of day. */

@@ -6,13 +6,23 @@
  * @file useClickableContainer.ts
  * @input Container ref, interactive element ref, click/href handlers
  * @output onClick, onMouseUp and onPointerDown handlers for the container;
- *   INTERACTIVE_SELECTORS list; hasInteractiveAncestor and the shared
- *   innermostInteractive walk; the internal useClickableContainerProxy, the
- *   handlers without the marker
+ *   INTERACTIVE_SELECTORS list; hasInteractiveAncestor, pressBelongsToControl
+ *   and the shared innermostInteractive walk; the internal useClickableContainerProxy, the
+ *   handlers without the marker, and delegatePressToRow, which gives a press
+ *   on a delegated control to its row
  * @position Core hook for clickable containers with nested interactive
  *   elements. A click on a nested button or link does not run the card's
- *   action, and a finger press there shows no press on the card. Each navigation
- *   passes the rule in utils/safeUrl.ts first.
+ *   action. A mouse or pen press there shows no press on the card, and so
+ *   does a finger where the primary pointer is coarse.
+ *   Each navigation passes the rule in utils/safeUrl.ts first.
+ *
+ * SYNC: Each style that paints a container's `:active` press reads
+ *   `--_nested-press-paint` there, resets it on its own element, and declares
+ *   `--_nested-press-rest`:
+ * - /packages/core/src/utils/interactionOverlay.stylex.ts
+ * - /packages/core/src/privateAttributes/press.stylex.ts
+ * - /packages/core/src/ClickableCard/ClickableCard.tsx
+ * - /packages/core/src/SelectableCard/SelectableCard.tsx
  *
  * SYNC: When modified, update:
  * - /packages/core/src/hooks/index.ts (export)
@@ -28,7 +38,12 @@ import {
 import {isLayerSurface} from '../Layer/layerSurfacePress';
 import {isSafeUrl} from '../utils/safeUrl';
 import {cancelPress} from '../utils/pressFeedback';
-import {pressBoxesIn} from '../privateAttributes/pressBox.stylex';
+import {subscribeInput} from '../utils/inputStream';
+import {
+  pressDelegateRow,
+  setPressDelegate,
+} from '../privateAttributes/pressDelegate.stylex';
+import {isElement, isHTMLElement} from '../utils/nodeType';
 
 /**
  * The attribute this hook sets on the container it makes clickable. A click
@@ -116,47 +131,174 @@ export function innermostInteractive(
  * instead of a short hand-rolled selector list per caller.
  *
  * A press inside an open Tooltip or HoverCard surface also answers true: it
- * belongs to that surface, not the container around its trigger.
+ * belongs to that surface, not the container around its trigger. So does a
+ * press on the label of a form control: the browser sends the label's click
+ * to that control.
  */
 export function hasInteractiveAncestor(el: Element, rootEl: Element): boolean {
   return innermostInteractive(el, rootEl, belongsToSomethingElse) != null;
 }
 
+/**
+ * Whether a press on `target` belongs to a control, not to the row around it.
+ * Internal: Item's row click and the menu sheet's row release share it.
+ * The form-control check also looks above the row. It keeps a row inside a
+ * link or button inert, and it keeps a read-only input, which the shared walk
+ * skips.
+ */
+export function pressBelongsToControl(target: Element, row: Element): boolean {
+  return (
+    target.closest('button, a, input, select, textarea') != null ||
+    hasInteractiveAncestor(target, row)
+  );
+}
+
 // hasInteractiveAncestor documents this answer until the next minor.
 // A layer root stops such a press before any bubble-phase React handler.
 // A native listener or a capture-phase handler still sees it.
+// The browser sends a click on a form control's label to that control, so
+// the press belongs to the control too.
 function belongsToSomethingElse(element: Element): boolean {
-  return matchesInteractiveSelectors(element) || isLayerSurface(element);
+  return (
+    matchesInteractiveSelectors(element) ||
+    isLayerSurface(element) ||
+    isControlLabel(element)
+  );
+}
+
+// The label's own window can differ (a same-origin iframe, a Picture-in-Picture
+// window), so the check reads the node, not this window's HTMLLabelElement.
+function labelledControl(element: Element): HTMLElement | null {
+  return element.localName === 'label'
+    ? ((element as HTMLLabelElement).control ?? null)
+    : null;
+}
+
+function isControlLabel(element: Element): boolean {
+  return labelledControl(element) != null;
+}
+
+/**
+ * The custom property that turns off a container's `:active` press paint. The
+ * styles in this file's SYNC list paint the pressed overlay as
+ * `var(--_nested-press-paint, <pressed overlay>)`. Each resets it to `initial`
+ * on its own element, so a nested control keeps its own press. Each also
+ * declares `--_nested-press-rest`, what it paints at rest under the pointer
+ * (its hover overlay, or none). A marked container paints that instead of
+ * its press, so it keeps its hover.
+ */
+const NESTED_PRESS_PAINT = '--_nested-press-paint';
+
+/** Gives `container` its `:active` press paint back. */
+function clearNestedPress(container: HTMLElement): void {
+  container.style.removeProperty(NESTED_PRESS_PAINT);
+}
+
+/**
+ * Turns off `container`'s `:active` press paint until the press ends. A
+ * browser applies `:active` to every ancestor of the pressed element, so a
+ * mouse's or a pen's press on a nested control would paint the container too.
+ */
+function markNestedPress(container: HTMLElement): void {
+  const view = container.ownerDocument.defaultView;
+  if (view == null) {
+    return;
+  }
+  container.style.setProperty(NESTED_PRESS_PAINT, 'var(--_nested-press-rest)');
+  const stops = [
+    subscribeInput(view, 'pointerup', end),
+    subscribeInput(view, 'pointercancel', end),
+  ];
+  function end() {
+    clearNestedPress(container);
+    for (const stop of stops) {
+      stop();
+    }
+  }
+}
+
+/**
+ * Makes a press on `control`, the control a row delegates to, the row's
+ * press: it activates the row, so the row paints it and the control does not.
+ * The press controller paints the row for a finger. For any pointer,
+ * {@link cancelNestedPress} turns off the control's `:active` paint for that
+ * press only, so a key press on the control keeps its own paint. Returns the
+ * cleanup. Not part of the package's public API.
+ */
+export function delegatePressToRow(control: HTMLElement): () => void {
+  setPressDelegate(control, true);
+  return () => {
+    setPressDelegate(control, false);
+  };
 }
 
 /**
  * The press half of a container's press rule. A press that starts on a nested
- * interactive element other than the container's own action does not activate
- * the container. So it ends the press controller's paint on `container`. The
- * rule covers a finger's press on every container. On a container that owns a
- * control's box (pressBox.stylex.ts), it covers a mouse's and a pen's press
- * too. A press on the container's surface or on `ownAction` is left alone.
- * Not part of the package's public API.
+ * interactive element, other than the container's own action, does not
+ * activate the container. So the container shows no press for it: a mouse or a
+ * pen with any button, or a finger where the primary pointer is coarse. The press
+ * controller's paint on `container` ends. For a mouse or a pen, the
+ * container's `:active` paint also stays off until the press ends. A press on
+ * the container's surface or on `ownAction` is left alone. `belongsToControl`
+ * is the container's own test for a press that is not its own, so the press
+ * decides as the click does. Not part of the package's public API.
  */
 export function cancelNestedPress(
   event: PointerEvent<HTMLElement>,
   container: HTMLElement | null,
   ownAction: Element | null,
+  belongsToControl: (
+    target: Element,
+    container: Element,
+  ) => boolean = hasInteractiveAncestor,
 ): void {
   const target = event.target;
+  // A mark that outlived its press, such as one whose release the page never
+  // saw, does not hold back this press.
+  if (container != null) {
+    clearNestedPress(container);
+  }
   if (
     container == null ||
-    (event.pointerType !== 'touch' && pressBoxesIn(container).length === 0) ||
-    !(target instanceof Element) ||
+    !isElement(target) ||
     target === event.currentTarget ||
-    !hasInteractiveAncestor(target, container) ||
-    // The container's own action, such as the control it delegates to: a
-    // press on it activates the container.
-    ownAction?.contains(target) === true
+    !belongsToControl(target, container)
   ) {
     return;
   }
+  // The container's own action, such as the control it delegates to: a press
+  // on it, or on a label that names it, activates the container.
+  if (ownAction?.contains(target) === true) {
+    // A pointer's press on a delegated control is the row's press, so the
+    // control's own `:active` paint gives way to its rest paint. This covers a
+    // finger where the primary pointer is fine, which matches `:active`.
+    if (isHTMLElement(ownAction) && pressDelegateRow(ownAction) != null) {
+      markNestedPress(ownAction);
+    }
+    return;
+  }
+  if (isLabelOfOwnAction(target, container, ownAction)) {
+    return;
+  }
+  if (event.pointerType !== 'touch') {
+    markNestedPress(container);
+  }
   cancelPress(container);
+}
+
+function isLabelOfOwnAction(
+  target: Element,
+  container: Element,
+  ownAction: Element | null,
+): boolean {
+  if (ownAction == null) {
+    return false;
+  }
+  // Only when the press's innermost owner is that label: a link or button
+  // inside the label owns its own press.
+  const owner = innermostInteractive(target, container, belongsToSomethingElse);
+  const control = owner == null ? null : labelledControl(owner);
+  return control != null && ownAction.contains(control);
 }
 
 /**
@@ -202,10 +344,10 @@ export interface ClickableContainerResult {
   onMouseUp: (event: MouseEvent<HTMLElement>) => void;
   /**
    * Spread on the container with `onClick`. A press that starts on a nested
-   * interactive element does not activate the container. On a container that
-   * paints its press with `usePressFeedback`, this drops that touch press.
-   * A mouse `:active` press paint is unchanged. A container without it keeps
-   * its activation rule and shows its pressed state for every press.
+   * interactive element does not activate the container, so the container
+   * shows no press for it: this drops the press controller's paint and, for
+   * a mouse or a pen press with any button, the `:active` paint of the shared
+   * press styles.
    */
   onPointerDown: (event: PointerEvent<HTMLElement>) => void;
 }
@@ -370,8 +512,7 @@ export function useClickableContainerProxy({
   );
 
   // The press-state counterpart of onClick's rule: a press that would not
-  // activate the container shows no press on it. That holds for a finger on
-  // every container, and for a mouse or a pen on one that owns a control's box.
+  // activate the container shows no press on it.
   const onPointerDown = useCallback(
     (event: PointerEvent<HTMLElement>) => {
       if (disabled) {

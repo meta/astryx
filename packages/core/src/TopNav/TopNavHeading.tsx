@@ -42,7 +42,10 @@ import {useMenuPress} from '../hooks/useMenuPress';
 import {pressOnItemsOnly} from '../hooks/menuPressOnItems';
 import {menuTouchActionStyles} from '../DropdownMenu/menuTouchAction.stylex';
 import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
-import {NavHeadingCloseContext} from '../NavMenu/NavMenuContext';
+import {
+  NavHeadingCloseContext,
+  NavHeadingMenuHostContext,
+} from '../NavMenu/NavMenuContext';
 import {themeProps} from '../utils/themeProps';
 import {useTopNavRenderMode} from './TopNavRenderContext';
 import {
@@ -405,6 +408,8 @@ export function TopNavHeading({
     contentProps,
     menuRef,
     setTriggerEl,
+    confirmHoverOpen,
+    focusMenu,
     close: closeMenu,
   } = useMenuHover<HTMLDivElement>({
     show: popover.show,
@@ -530,8 +535,16 @@ export function TopNavHeading({
     <button
       type="button"
       {...stylex.props(styles.popoverHeading)}
-      // A close affordance, not the trigger: dismiss only.
-      onClick={closeMenu}>
+      // A close affordance, not the trigger. The panel overlaps the block, so
+      // the click that confirms a hover-open lands here and keeps the menu
+      // open.
+      onClick={() => {
+        if (confirmHoverOpen()) {
+          focusMenu();
+        } else {
+          closeMenu();
+        }
+      }}>
       {isRenderable(logo) && <span {...stylex.props(styles.logo)}>{logo}</span>}
       {renderTextContent(
         <Icon
@@ -656,7 +669,9 @@ export function TopNavHeading({
               onPointerDown={productMenuPointerDown}
               {...productMenuTouch}>
               <NavHeadingCloseContext value={closeMenuCtx}>
-                {menu}
+                <NavHeadingMenuHostContext value>
+                  {menu}
+                </NavHeadingMenuHostContext>
               </NavHeadingCloseContext>
             </div>
           </div>,
@@ -742,7 +757,9 @@ export function TopNavHeading({
               onPointerDown={productMenuPointerDown}
               {...productMenuTouch}>
               <NavHeadingCloseContext value={closeMenuCtx}>
-                {menu}
+                <NavHeadingMenuHostContext value>
+                  {menu}
+                </NavHeadingMenuHostContext>
               </NavHeadingCloseContext>
             </div>
           </div>,

@@ -2,18 +2,50 @@
 
 /**
  * @file ChartAxis.test.tsx
- * @input Uses vitest, @testing-library/react, Chart, ChartAxis, bar mark
+ * @input Uses vitest, @testing-library/react, InternationalizationProvider,
+ *        the full Temporal polyfill, Chart, ChartAxis, ChartTooltip and its
+ *        value-text context, the built-in formatters, bar and line marks;
+ *        platform Intl and d3-scale ticks give the expected tick text
  * @output Functional tests for axis rendering — group semantics, band/linear
- *         tick labels, physical edge placement, default edge-line rules,
- *         custom formatting, grapheme-safe truncation and density, and label capping
+ *         tick labels, the default tick text shared with the tooltip and the
+ *         data table, physical edge placement, default edge-line rules,
+ *         custom formatting with the provider locale and calendar,
+ *         grapheme-safe truncation and density, and label capping
  * @position Colocated test for ChartAxis.tsx (issue #4295 viz coverage)
  */
 
-import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
+import {
+  describe,
+  it,
+  expect,
+  expectTypeOf,
+  vi,
+  beforeEach,
+  afterEach,
+} from 'vitest';
 import {render, screen, act, within} from '@testing-library/react';
+import {InternationalizationProvider} from '@astryxdesign/core';
+import {Temporal as TemporalPolyfill} from 'temporal-polyfill/full';
+import {scaleLinear} from 'd3-scale';
 import {Chart} from './Chart';
-import {ChartAxis} from './ChartAxis';
+import {ChartAxis, type ChartAxisProps} from './ChartAxis';
+import {ChartProvider, ChartValueTextContext} from './ChartContext';
+import {ChartTooltip} from './ChartTooltip';
+import {
+  compactNumber,
+  currency,
+  monthYear,
+  percent,
+  shortDate,
+} from './formatters';
 import {bar} from './marks/bar';
+import {line} from './marks/line';
+import type {
+  ChartContext,
+  ChartPointerEvent,
+  ChartValueFormat,
+  ResolvedPoint,
+} from './types';
 
 const DATA = [
   {month: 'Jan', sales: 4},
@@ -60,6 +92,11 @@ function renderChart(axes: React.ReactNode, data = DATA) {
   return utils;
 }
 
+function tickLabels(name: string): string[] {
+  const axis = screen.getByRole('group', {name});
+  return Array.from(axis.querySelectorAll('text'), t => t.textContent ?? '');
+}
+
 describe('ChartAxis bottom (band scale)', () => {
   it('renders a labeled group with one tick label per category', () => {
     renderChart(<ChartAxis position="bottom" />);
@@ -77,6 +114,11 @@ describe('ChartAxis bottom (band scale)', () => {
     const edge = axis.querySelector('line')!;
     expect(edge).not.toBeNull();
     expect(edge).toHaveAttribute('x2', '528');
+  });
+
+  it('keeps the category text when formatTick returns undefined', () => {
+    renderChart(<ChartAxis position="bottom" formatTick={() => undefined} />);
+    expect(tickLabels('bottom axis')).toEqual(['Jan', 'Feb', 'Mar']);
   });
 
   it('caps labels to maxTicks by evenly skipping categories', () => {
@@ -179,7 +221,7 @@ describe('ChartAxis bottom (band scale)', () => {
 });
 
 describe('ChartAxis left (linear scale)', () => {
-  it('renders d3-formatted value ticks without an edge line by default', () => {
+  it('renders value ticks without an edge line by default', () => {
     renderChart(<ChartAxis position="left" />);
     const axis = screen.getByRole('group', {name: 'left axis'});
     // Bar series pins a zero baseline → domain [0, 10] → ticks 0,2,...,10.
@@ -192,11 +234,35 @@ describe('ChartAxis left (linear scale)', () => {
 
   it('applies a custom tick formatter', () => {
     renderChart(
-      <ChartAxis position="left" tickFormat={v => `$${String(v)}`} />,
+      <ChartAxis position="left" formatTick={v => `$${String(v)}`} />,
     );
     const axis = screen.getByRole('group', {name: 'left axis'});
     expect(within(axis).getByText('$0')).toBeInTheDocument();
     expect(within(axis).getByText('$10')).toBeInTheDocument();
+  });
+
+  it('shows the default tick text when formatTick returns null', () => {
+    const data = [
+      {month: 'Jan', sales: 1_200_000},
+      {month: 'Feb', sales: 1_500_000},
+    ];
+    const {unmount} = renderChart(<ChartAxis position="left" />, data);
+    const defaults = tickLabels('left axis');
+    unmount();
+
+    renderChart(<ChartAxis position="left" formatTick={() => null} />, data);
+    expect(tickLabels('left axis')).toEqual(defaults);
+    expect(defaults).toContain(String(1_000_000));
+  });
+
+  it('accepts a currency() format as formatTick', () => {
+    expectTypeOf(currency('$')).toExtend<
+      NonNullable<ChartAxisProps['formatTick']>
+    >();
+    renderChart(
+      <ChartAxis position="left" formatTick={currency('$', 'en-US')} />,
+    );
+    expect(tickLabels('left axis')).toContain('$10');
   });
 
   it('showTicks draws a perpendicular mark per tick and forces the axis line on', () => {
@@ -228,5 +294,488 @@ describe('ChartAxis top and right positions', () => {
       'text-anchor',
       'start',
     );
+  });
+});
+
+type FormatTick = NonNullable<ChartAxisProps['formatTick']>;
+
+const LARGE = [
+  {month: 'Jan', sales: 1_200_000},
+  {month: 'Feb', sales: 1_500_000},
+];
+const RATIOS = [
+  {month: 'Jan', sales: 0.25},
+  {month: 'Feb', sales: 0.45},
+];
+const DATES = [
+  {month: '2025-01-05', sales: 4},
+  {month: '2025-03-12', sales: 10},
+];
+
+function renderInProvider(
+  axes: React.ReactNode,
+  data: Record<string, unknown>[],
+  provider: {
+    locale: string;
+    calendar?: React.ComponentProps<
+      typeof InternationalizationProvider
+    >['calendar'];
+  },
+) {
+  const utils = render(
+    <InternationalizationProvider
+      locale={provider.locale}
+      calendar={provider.calendar}
+      messages={{[provider.locale]: {}}}>
+      <Chart data={data} xKey="month" series={[bar('sales')]} axes={axes} />
+    </InternationalizationProvider>,
+  );
+  reportWidth(600);
+  return utils;
+}
+
+/** The raw tick values the axis draws, read through a pass-through format. */
+function rawTicks(
+  position: ChartAxisProps['position'],
+  data: Record<string, unknown>[],
+): unknown[] {
+  const seen: unknown[] = [];
+  const {unmount} = renderInProvider(
+    <ChartAxis
+      position={position}
+      formatTick={value => {
+        seen.push(value);
+        return null;
+      }}
+    />,
+    data,
+    {locale: 'fr'},
+  );
+  unmount();
+  return [...new Set(seen)];
+}
+
+const SERIES = [bar('sales')];
+const MESSAGES = {en: {}, fr: {}};
+
+const frCompact = new Intl.NumberFormat('fr', {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
+
+/** UTC midnight of a `YYYY-MM-DD` string. */
+function utcDate(iso: unknown): Date {
+  const [year, month, day] = String(iso).split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+describe('ChartAxis formatTick', () => {
+  it('takes the chart value format type', () => {
+    expectTypeOf<FormatTick>().toEqualTypeOf<ChartValueFormat>();
+    expectTypeOf(compactNumber).toExtend<FormatTick>();
+    expectTypeOf(percent).toExtend<FormatTick>();
+    expectTypeOf(shortDate).toExtend<FormatTick>();
+    expectTypeOf(monthYear).toExtend<FormatTick>();
+    expectTypeOf(currency('$')).toExtend<FormatTick>();
+    expectTypeOf<(value: unknown) => string>().toExtend<FormatTick>();
+  });
+
+  it('passes each tick the provider locale and shows the returned text', () => {
+    const values = rawTicks('left', LARGE);
+    expect(values.length).toBeGreaterThan(1);
+    renderInProvider(
+      <ChartAxis
+        position="left"
+        formatTick={(value, locale) => `${String(value)} ${locale}`}
+      />,
+      LARGE,
+      {locale: 'fr'},
+    );
+    expect(tickLabels('left axis')).toEqual(values.map(v => `${String(v)} fr`));
+  });
+
+  it.each([
+    {
+      name: 'compactNumber',
+      format: compactNumber,
+      position: 'left',
+      data: LARGE,
+      intl: (v: unknown) => frCompact.format(Number(v)),
+    },
+    {
+      name: "currency('$')",
+      format: currency('$'),
+      position: 'left',
+      data: LARGE,
+      intl: (v: unknown) =>
+        `$${
+          Math.abs(Number(v)) >= 1000
+            ? frCompact.format(Math.abs(Number(v)))
+            : new Intl.NumberFormat('fr').format(Math.abs(Number(v)))
+        }`,
+    },
+    {
+      name: 'percent',
+      format: percent,
+      position: 'left',
+      data: RATIOS,
+      intl: (v: unknown) =>
+        new Intl.NumberFormat('fr', {
+          style: 'percent',
+          maximumFractionDigits: 1,
+        }).format(Number(v)),
+    },
+    {
+      name: 'shortDate',
+      format: shortDate,
+      position: 'bottom',
+      data: DATES,
+      intl: (v: unknown) =>
+        new Intl.DateTimeFormat('fr', {
+          month: 'short',
+          day: 'numeric',
+          calendar: 'gregory',
+          timeZone: 'UTC',
+        }).format(utcDate(v)),
+    },
+    {
+      name: 'monthYear',
+      format: monthYear,
+      position: 'bottom',
+      data: DATES,
+      intl: (v: unknown) =>
+        new Intl.DateTimeFormat('fr', {
+          month: 'short',
+          year: 'numeric',
+          calendar: 'gregory',
+          timeZone: 'UTC',
+        }).format(utcDate(v)),
+    },
+  ] as const)(
+    'writes $name ticks in the provider locale without a wrapper',
+    ({format, position, data, intl}) => {
+      const values = rawTicks(position, data);
+      expect(values.length).toBeGreaterThan(1);
+      const expected = values.map(intl);
+      expect(expected).not.toEqual(
+        values.map(v => (format as ChartValueFormat)(v, 'en', 'gregory')),
+      );
+      renderInProvider(
+        <ChartAxis position={position} formatTick={format} />,
+        data,
+        {locale: 'fr'},
+      );
+      expect(tickLabels(`${position} axis`)).toEqual(expected);
+    },
+  );
+
+  it('rewrites the ticks when only the provider locale changes', () => {
+    const axes = <ChartAxis position="left" formatTick={compactNumber} />;
+    const tree = (locale: string) => (
+      <InternationalizationProvider locale={locale} messages={MESSAGES}>
+        <Chart data={LARGE} xKey="month" series={SERIES} axes={axes} />
+      </InternationalizationProvider>
+    );
+    const values = rawTicks('left', LARGE);
+    const enCompact = new Intl.NumberFormat('en', {
+      notation: 'compact',
+      maximumFractionDigits: 1,
+    });
+    const {rerender} = render(tree('en'));
+    reportWidth(600);
+    expect(tickLabels('left axis')).toEqual(
+      values.map(v => enCompact.format(Number(v))),
+    );
+    rerender(tree('fr'));
+    expect(tickLabels('left axis')).toEqual(
+      values.map(v => frCompact.format(Number(v))),
+    );
+  });
+
+  it('truncates the formatted text, not the raw value', () => {
+    renderChart(
+      <ChartAxis
+        position="bottom"
+        truncate={4}
+        formatTick={value => `${String(value)}!`}
+      />,
+      [
+        {month: 'January', sales: 4},
+        {month: 'Feb', sales: 10},
+      ],
+    );
+    expect(tickLabels('bottom axis')).toEqual(['Janu…', 'Feb!']);
+  });
+});
+
+describe('ChartAxis formatTick calendar', () => {
+  const monthYearIn = (calendar: 'persian' | 'gregory') =>
+    DATES.map(d =>
+      new Intl.DateTimeFormat('en', {
+        month: 'short',
+        year: 'numeric',
+        calendar,
+        timeZone: 'UTC',
+      }).format(utcDate(d.month)),
+    );
+
+  it('passes the provider calendar when Temporal supports it', () => {
+    vi.stubGlobal('Temporal', TemporalPolyfill);
+    const calendars: unknown[] = [];
+    renderInProvider(
+      <ChartAxis
+        position="bottom"
+        formatTick={(value, locale, calendar) => {
+          calendars.push(calendar);
+          return monthYear(value, locale, calendar);
+        }}
+      />,
+      DATES,
+      {locale: 'en', calendar: 'persian'},
+    );
+    expect(new Set(calendars)).toEqual(new Set(['persian']));
+    expect(monthYearIn('persian')).not.toEqual(monthYearIn('gregory'));
+    expect(tickLabels('bottom axis')).toEqual(monthYearIn('persian'));
+  });
+
+  it('passes gregory when the runtime cannot show the provider calendar', () => {
+    vi.stubGlobal('Temporal', undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const calendars: unknown[] = [];
+    renderInProvider(
+      <ChartAxis
+        position="bottom"
+        formatTick={(value, locale, calendar) => {
+          calendars.push(calendar);
+          return monthYear(value, locale, calendar);
+        }}
+      />,
+      DATES,
+      {locale: 'en', calendar: 'persian'},
+    );
+    expect(new Set(calendars)).toEqual(new Set(['gregory']));
+    expect(tickLabels('bottom axis')).toEqual(monthYearIn('gregory'));
+    warn.mockRestore();
+  });
+
+  it('rewrites the ticks when only the provider calendar changes', () => {
+    vi.stubGlobal('Temporal', TemporalPolyfill);
+    const axes = <ChartAxis position="bottom" formatTick={monthYear} />;
+    const tree = (calendar: 'persian' | 'gregory') => (
+      <InternationalizationProvider
+        locale="en"
+        calendar={calendar}
+        messages={MESSAGES}>
+        <Chart data={DATES} xKey="month" series={SERIES} axes={axes} />
+      </InternationalizationProvider>
+    );
+    const {rerender} = render(tree('gregory'));
+    reportWidth(600);
+    expect(tickLabels('bottom axis')).toEqual(monthYearIn('gregory'));
+    rerender(tree('persian'));
+    expect(tickLabels('bottom axis')).toEqual(monthYearIn('persian'));
+  });
+
+  it('passes gregory without a provider calendar', () => {
+    const calendars: unknown[] = [];
+    renderChart(
+      <ChartAxis
+        position="bottom"
+        formatTick={(value, _locale, calendar) => {
+          calendars.push(calendar);
+          return String(value);
+        }}
+      />,
+    );
+    expect(new Set(calendars)).toEqual(new Set(['gregory']));
+  });
+});
+
+describe('ChartAxis default tick text', () => {
+  type Domain = [number, number];
+
+  /** The ticks d3 gives a linear scale over `domain`, the axis's tick source. */
+  const d3Ticks = (domain: Domain) => scaleLinear().domain(domain).ticks(5);
+  /** d3's own tick format, which the default text must not use. */
+  const d3TickText = (domain: Domain) => {
+    const scale = scaleLinear().domain(domain);
+    return scale.ticks(5).map(scale.tickFormat(5));
+  };
+
+  const YEARS = [2019, 2020, 2021, 2022, 2023, 2024, 2025].map(year => ({
+    year,
+    sales: year - 2018,
+  }));
+
+  function renderDomain(position: 'bottom' | 'left', domain: Domain) {
+    const axes = <ChartAxis position={position} />;
+    const utils =
+      position === 'bottom'
+        ? render(
+            <Chart
+              data={YEARS}
+              xKey="year"
+              xDomain={domain}
+              series={[line('sales')]}
+              axes={axes}
+            />,
+          )
+        : render(
+            <Chart
+              data={DATA}
+              xKey="month"
+              yDomain={domain}
+              series={[bar('sales')]}
+              axes={axes}
+            />,
+          );
+    reportWidth(600);
+    return utils;
+  }
+
+  it.each([
+    {name: 'a year domain', position: 'bottom', domain: [2019, 2025]},
+    {name: 'a large domain', position: 'left', domain: [0, 1_500_000]},
+    {name: 'a negative domain', position: 'left', domain: [-20_000, 20_000]},
+    {name: 'a small-decimal domain', position: 'left', domain: [0, 0.7]},
+  ] as const)(
+    'shows String(tick) for each continuous tick on $name',
+    ({position, domain}) => {
+      const ticks = d3Ticks([...domain]);
+      const expected = ticks.map(String);
+      expect(expected).not.toEqual(d3TickText([...domain]));
+      renderDomain(position, [...domain]);
+      expect(tickLabels(`${position} axis`)).toEqual(expected);
+    },
+  );
+
+  it('keeps band labels as their category strings', () => {
+    const categories = ['1,000', '−20', '0.0'];
+    renderChart(
+      <ChartAxis position="bottom" />,
+      categories.map((month, i) => ({month, sales: i + 1})),
+    );
+    expect(tickLabels('bottom axis')).toEqual(categories);
+  });
+
+  it('lets an explicit formatTick win over the default on a continuous axis', () => {
+    const domain: Domain = [0, 1_500_000];
+    render(
+      <Chart
+        data={DATA}
+        xKey="month"
+        yDomain={domain}
+        series={[bar('sales')]}
+        axes={<ChartAxis position="left" formatTick={v => `#${String(v)}`} />}
+      />,
+    );
+    reportWidth(600);
+    expect(tickLabels('left axis')).toEqual(
+      d3Ticks(domain).map(v => `#${String(v)}`),
+    );
+  });
+
+  const SIGNED = [2019, 2020, 2021, 2022, 2023].map((year, i) => ({
+    year,
+    sales: -20_000 + i * 10_000,
+  }));
+  const X_DOMAIN: Domain = [2019, 2023];
+  const Y_DOMAIN: Domain = [-20_000, 20_000];
+
+  it('reads each tick like the data table reads the same value', () => {
+    expect(d3Ticks(X_DOMAIN)).toEqual(SIGNED.map(d => d.year));
+    expect(d3Ticks(Y_DOMAIN)).toEqual(SIGNED.map(d => d.sales));
+    render(
+      <Chart
+        data={SIGNED}
+        xKey="year"
+        xDomain={X_DOMAIN}
+        yDomain={Y_DOMAIN}
+        series={[line('sales')]}
+        axes={
+          <>
+            <ChartAxis position="bottom" />
+            <ChartAxis position="left" />
+          </>
+        }
+      />,
+    );
+    reportWidth(600);
+    const table = screen.getByRole('table');
+    const rowHeaders = within(table)
+      .getAllByRole('rowheader')
+      .map(el => el.textContent);
+    const cells = within(table)
+      .getAllByRole('cell')
+      .map(el => el.textContent);
+
+    expect(tickLabels('bottom axis')).toEqual(rowHeaders);
+    expect(tickLabels('left axis')).toEqual(cells);
+  });
+
+  it('reads each tick like the default tooltip reads the same value', () => {
+    const xScale = scaleLinear().domain(X_DOMAIN).range([0, 500]);
+    const yScale = scaleLinear().domain(Y_DOMAIN).range([200, 0]);
+    const points: ResolvedPoint[] = SIGNED.map((d, dataIndex) => ({
+      px: xScale(d.year),
+      py: yScale(d.sales),
+      py0: 200,
+      dataIndex,
+    }));
+    const handlers = new Set<(e: ChartPointerEvent) => void>();
+    const ctx: ChartContext = {
+      width: 500,
+      height: 200,
+      margin: {top: 24, right: 24, bottom: 32, left: 48},
+      data: SIGNED,
+      xKey: 'year',
+      xScale,
+      yScale,
+      resolved: new Map([['0:sales', points]]),
+      onPointer: handler => {
+        handlers.add(handler);
+        return () => {
+          handlers.delete(handler);
+        };
+      },
+      svgRef: {current: null},
+    };
+    const series = [{...line('sales'), _uid: '0:sales'}];
+    render(
+      <ChartProvider value={ctx}>
+        <ChartValueTextContext.Provider
+          value={{noDataText: 'No data', locale: 'en', calendar: 'gregory'}}>
+          <svg ref={ctx.svgRef}>
+            <ChartAxis position="bottom" animated={false} />
+            <ChartAxis position="left" animated={false} />
+            <g>
+              <ChartTooltip series={series} />
+            </g>
+          </svg>
+        </ChartValueTextContext.Provider>
+      </ChartProvider>,
+    );
+    const xTicks = tickLabels('bottom axis');
+    const yTicks = tickLabels('left axis');
+
+    const tooltipTexts = points.map(point => {
+      act(() => {
+        for (const handler of handlers) {
+          handler({
+            x: point.px,
+            y: point.py,
+            nearest: {...point, seriesKey: 'sales'},
+            active: false,
+          });
+        }
+      });
+      const card = document.querySelector('[role="tooltip"]') as HTMLElement;
+      return Array.from(card.querySelectorAll('*'))
+        .filter(el => el.children.length === 0 && el.textContent)
+        .map(el => el.textContent);
+    });
+
+    expect(tooltipTexts.map(([heading]) => heading)).toEqual(xTicks);
+    expect(tooltipTexts.map(([, value]) => value)).toEqual(yTicks);
   });
 });
