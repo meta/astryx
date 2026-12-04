@@ -259,7 +259,7 @@ export function Text({
   const styleColor = resolveStyleColor(resolvedColor);
 
   // A single-line clamp does not wrap. If a caller restores wrapping,
-  // lines break between words, as in a multi-line clamp.
+  // lines break where a multi-line clamp breaks them.
   const resolvedWordBreak = wordBreak ?? 'break-word';
 
   // Resolve display - force block when maxLines > 0 or hasCapsize
