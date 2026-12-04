@@ -815,6 +815,7 @@ jobs:
           script: |
             const {pathToFileURL} = await import('node:url');
             let passes = false;
+            let pending = false;
             try {
               const turn = await import(pathToFileURL(process.env.HEAVY_MODULE).href);
               let status = null;
@@ -840,6 +841,7 @@ jobs:
                 const waiting = await turn.pushPending({github, ...context.repo, sha: process.env.HEAD_SHA});
                 if (waiting) {
                   passes = false;
+                  pending = true;
                   core.info(`A push is pending at this head (${waiting.description || 'no reason given'}): its heavy suites wait for the new head.`);
                 }
               }
@@ -847,6 +849,7 @@ jobs:
               core.warning(`Could not read the review gate: ${error.message}`);
             }
             core.setOutput('passes', String(passes));
+            core.setOutput('push_pending', String(pending));
 
       - name: Defer the heavy suites unless the change is spec-only, docs-only or Lab-only
         id: decide
@@ -855,6 +858,7 @@ jobs:
           LAB_ONLY: ${{ steps.scope.outputs.lab_only }}
           RELEASE_CRITICAL: ${{ steps.release.outputs.counts }}
           REVIEW_PASSES: ${{ steps.gate.outputs.passes }}
+          PUSH_PENDING: ${{ steps.gate.outputs.push_pending }}
         run: |
           # A docs-only change arrives as spec-only: it builds and tests nothing.
           # A Lab-only change runs only fast work, so nothing is deferred (FR26).
@@ -865,6 +869,12 @@ jobs:
             exit 0
           fi
           echo 'deferred=true' >> "$GITHUB_OUTPUT"
+          # A head a queued push will replace waits for that push (DEC-32), not for a review.
+          if [ "$PUSH_PENDING" = true ]; then
+            echo "::notice title=Heavy CI deferred::Heavy CI deferred: a push will replace this head (astryx/push-pending), so the replacing head runs the heavy suites."
+            echo "Heavy CI deferred: a push will replace this head; the replacing head runs the heavy suites." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           echo "::notice title=Heavy CI deferred::Heavy CI deferred: runs when review passes and before merge. It starts on its own once the review app or an engineering owner approves this exact head and the spec gate passes, while this run is at most six hours old. After that, mark the pull request draft, then ready, for a fresh run on the current main (a fork head needs its ci:run label first); a push or a main merge also works."
           echo "Heavy CI deferred: runs when review passes and before merge." >> "$GITHUB_STEP_SUMMARY"
 
