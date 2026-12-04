@@ -2189,11 +2189,11 @@
   },
   "@astryx.transferList.selectedLabel": {
     "defaultMessage": "Selected",
-    "description": "Default heading above the right-hand panel of a TransferList, which holds the options the user has chosen. Consumers usually override this with a domain noun (e.g. \"Shown columns\")."
+    "description": "Default heading above the first panel of a TransferList (at the inline start), which holds the options the user has chosen. Consumers usually override this with a domain noun (e.g. \"Shown columns\")."
   },
   "@astryx.transferList.availableLabel": {
     "defaultMessage": "Available",
-    "description": "Default heading above the left-hand panel of a TransferList, which holds the options not yet chosen. Consumers usually override this with a domain noun (e.g. \"Hidden columns\")."
+    "description": "Default heading above the second panel of a TransferList, which holds the options not yet chosen. Consumers usually override this with a domain noun (e.g. \"Hidden columns\")."
   },
   "@astryx.transferList.ungroupedLabel": {
     "defaultMessage": "Other",

@@ -74,6 +74,7 @@ import {
 } from '../utils/focusReturn';
 import {LayoutChangeSnapshot} from '../motion/LayoutChangeSnapshot';
 import {groupItems} from '../utils/groupItems';
+import {joinAriaIDs} from '../utils/inputAria';
 import {useFocusLeavingChange} from '../utils/useFocusLeavingChange';
 import {useInteractionModalityTracking} from '../utils/interactionModality';
 import {mergeProps} from '../utils/mergeProps';
@@ -1077,7 +1078,7 @@ export function TransferList<T extends string = string>({
         style,
       )}
       role={role ?? 'group'}
-      aria-labelledby={ariaLabelledBy ?? labelId}
+      aria-labelledby={joinAriaIDs(labelId, ariaLabelledBy)}
       aria-describedby={describedBy}>
       <LayoutChangeSnapshot value={value} onBeforeChange={noteValueChange} />
       <div {...stylex.props(styles.heading)}>

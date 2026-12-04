@@ -190,6 +190,26 @@ describe('TransferList', () => {
   });
 
   describe('semantics and content', () => {
+    it("joins a caller's aria-labelledby and aria-describedby with the list's own label and description (FR1)", () => {
+      render(
+        <>
+          <h2 id="report-heading">Report</h2>
+          <p id="report-note">Saved per view.</p>
+          <TransferList
+            label="Columns"
+            description="Pick columns"
+            aria-labelledby="report-heading"
+            aria-describedby="report-note"
+            options={OPTIONS}
+            value={['name']}
+            onChange={() => {}}
+          />
+        </>,
+      );
+      const group = screen.getByRole('group', {name: 'Columns Report'});
+      expect(group).toHaveAccessibleDescription('Saved per view. Pick columns');
+    });
+
     it('renders a labelled pair of semantic lists without listbox roles', () => {
       render(
         <TransferList
