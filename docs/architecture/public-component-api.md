@@ -493,12 +493,11 @@ Rejected: accepting callback refs only in the packages that ask for them.
 
 The owner said: "Philosohy: accessibility is built into the system no one
 should ideally have to provide or think about aria". Core moves every documented
-caller-authored `aria-*` into the component or hook that owns it; each family
-adopts this in its own change. A component derives its roles, names and states
+caller-authored `aria-*` into the component or hook that owns it. A component derives its roles, names and states
 from its own props and from the Core parts it composes with, and where
 composition with a separate surface needs wiring, Core supplies it, as
-`usePopover` does for its trigger. Once every family below follows it, this
-direction becomes a current invariant of this record.
+`usePopover` does for its trigger. The direction becomes a current invariant of
+this record when no family below remains.
 
 Direction: these current clauses and documented examples have the caller
 author `aria-*`, and each family moves it into Core:
@@ -509,7 +508,7 @@ author `aria-*`, and each family moves it into Core:
   or `aria-labelledby`, not a named prop.
 - `component:Tooltip` FR10: a button that pins the tooltip through `show()` and
   `hide()` carries FR2's `aria-describedby` and `aria-expanded` itself; the
-  `useTooltip` example writes them by hand.
+  `useTooltip` example writes `aria-describedby` by hand.
 - `component:NavHeadingMenu` AR1: a standalone menu is named by a caller
   `aria-label`.
 - `component:TreeList` AR1: without a Header, the tree is named by a caller
@@ -544,8 +543,9 @@ author `aria-*`, and each family moves it into Core:
   `aria-label`, Skeleton has the caller set `aria-busy` on the region and
   `aria-hidden={false}` to expose a Skeleton, and a replacement Indicator must
   set `aria-hidden`.
-- CommentPin's inline and side-panel examples pass `aria-expanded` and
-  `aria-controls` themselves.
+- `useAppShellMobile`'s doc has a custom AppShell toggle point `aria-controls`
+  at the drawer's id.
+- Tab's doc examples name the TabList through `aria-label`.
 
 Exception: `component:Field` and `component:FieldLabel` are low-level; a caller
 composing them wires its own control (Decider `cixzhang`, 2026-12-04: "Field is
