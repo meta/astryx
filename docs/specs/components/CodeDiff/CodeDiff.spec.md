@@ -15,8 +15,7 @@ verified_by:
   [
     packages/core/src/CodeDiff/CodeDiff.test.tsx,
     packages/core/src/CodeDiff/CodeDiff.syntaxTheme.test.tsx,
-    packages/core/src/CodeDiff/splitUnifiedDiff.test.ts,
-    packages/core/src/CodeDiff/CodeDiff.input.test.tsx,
+    packages/core/src/CodeDiff/createCodeDiffFile.test.ts,
     packages/core/src/CodeDiff/inlineDiff.test.ts,
     packages/core/src/CodeDiff/__tests__/CodeDiff.a11y.chromium.spec.ts,
     packages/core/src/CodeDiff/__tests__/CodeDiffForcedColors.a11y.chromium.spec.ts,
@@ -307,8 +306,7 @@ beside a `size="sm"` CodeBlock, CodeDiff's code reads one type step larger.
 
 - **Input API gap (FR15, FR18, PR4).** The shipped code still takes the file
   model (`file`, `createCodeDiffFile`, and the `CodeDiff*` model types) and runs
-  two diff routines; FR15, FR18, and PR4 describe the API this record defines,
-  and the tests `verified_by` names for them do not exist yet.
+  two diff routines; FR15, FR18, and PR4 describe the API this record defines.
 
 ## Decision log
 
