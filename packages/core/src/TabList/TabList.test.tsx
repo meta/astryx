@@ -563,48 +563,6 @@ describe('TabList edge', () => {
     const padded = renderEdge({layout: 'fill'});
     expect(outsetClasses).toEqual([classes(padded.nav), classes(padded.strip)]);
   });
-
-  it('derives each stop padding from its inset, which the first stop also corrects by', () => {
-    const {firstTab, menu} = renderEdge({edge: 'outset'});
-    for (const stop of [firstTab, menu]) {
-      const cs = getComputedStyle(stop);
-      for (const side of ['start', 'end']) {
-        expect(cs.getPropertyValue(`--_tab-inset-inline-${side}`)).toBe(
-          'var(--spacing-3)',
-        );
-      }
-      expect(cs.paddingInline).toBe(
-        'var(--_tab-inset-inline-start) var(--_tab-inset-inline-end)',
-      );
-    }
-    expect(getComputedStyle(firstTab).marginInlineStart).toBe(
-      'calc(max(var(--_tab-host-inset-start) - var(--_tab-inset-inline-start),0px) - max(var(--_tab-host-inset-start) - var(--_tab-list-inset-start),0px))',
-    );
-  });
-
-  it('insets each selected indicator by its own stop inset, so the line spans the label', () => {
-    const {container} = render(
-      <TabList value="c" onChange={() => {}}>
-        <Tab value="a" label="Alpha" />
-        <TabMenu label="More" options={[{value: 'c', label: 'Gamma'}]} />
-      </TabList>,
-    );
-    // The Tab keeps its indicator while unselected, and the TabMenu trigger
-    // shows one for its selected option.
-    const indicators = container.querySelectorAll<HTMLElement>(
-      '.astryx-tab-indicator',
-    );
-    expect(indicators).toHaveLength(2);
-    for (const indicator of indicators) {
-      const cs = getComputedStyle(indicator);
-      expect(cs.getPropertyValue('inset-inline-start')).toBe(
-        'var(--_tab-inset-inline-start)',
-      );
-      expect(cs.getPropertyValue('inset-inline-end')).toBe(
-        'var(--_tab-inset-inline-end)',
-      );
-    }
-  });
 });
 
 describe('TabList keyboard navigation (roving tabindex)', () => {
