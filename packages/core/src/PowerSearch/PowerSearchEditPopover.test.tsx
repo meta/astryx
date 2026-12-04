@@ -1079,8 +1079,11 @@ describe('custom operator editor save', () => {
     const onSave = vi.fn();
     const user = userEvent.setup();
     render(<NestedHarness onSave={onSave} />);
-    await user.type(screen.getByRole('textbox', {name: 'Code'}), 'ab12');
-    await user.keyboard('{Enter}');
+    // Direct events: the row sits in a tree, whose own type-to-find would
+    // take simulated typing.
+    const input = screen.getByRole('textbox', {name: 'Code'});
+    fireEvent.change(input, {target: {value: 'ab12'}});
+    fireEvent.keyDown(input, {key: 'Enter'});
     expect(onSave).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', {name: 'Apply'}));

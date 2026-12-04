@@ -948,9 +948,8 @@ function EntityListEditor({
  * event in progress, so the popover's own Enter handler does not save again.
  * Only the popover provides it.
  */
-export const CustomEditorSaveContext = createContext<(() => void) | null>(
-  null,
-);
+export const CustomEditorSaveContext = createContext<(() => void) | null>(null);
+CustomEditorSaveContext.displayName = 'CustomEditorSaveContext';
 
 function CustomEditor({
   operatorValue,

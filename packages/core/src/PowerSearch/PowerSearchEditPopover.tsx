@@ -1015,18 +1015,18 @@ export function PowerSearchEditPopover({
           {operatorValue && !isEmptyType && (
             <OpeningQueryContext value={valueEditorOpening}>
               <CustomEditorSaveContext value={handleEditorSave}>
-              <ValueEditorCell
-                key={valueEditorKey(partialFilter)}
-                isFullWidth={hasDateTimeValue}
-                operatorValue={operatorValue}
-                filterValue={partialFilter.value}
-                onChange={handleValueChange}
-                onEnter={handleSave}
-                config={config}
-                maxMenuItems={maxMenuItems}
-                timezoneID={timezoneID}
-                isDisabled={isReadOnly}
-              />
+                <ValueEditorCell
+                  key={valueEditorKey(partialFilter)}
+                  isFullWidth={hasDateTimeValue}
+                  operatorValue={operatorValue}
+                  filterValue={partialFilter.value}
+                  onChange={handleValueChange}
+                  onEnter={handleSave}
+                  config={config}
+                  maxMenuItems={maxMenuItems}
+                  timezoneID={timezoneID}
+                  isDisabled={isReadOnly}
+                />
               </CustomEditorSaveContext>
             </OpeningQueryContext>
           )}
