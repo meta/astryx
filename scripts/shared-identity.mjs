@@ -359,11 +359,12 @@ const HELPER_FILES = new Set([
 /**
  * Every call that names a shared slot. A slot's name and version are its
  * identity, so each call must spell both as literals.
- * @returns {Array<{file: string, line: number, helper: string, slot: string|null}>}
- *   `slot` is `<prefix><name>/v<version>`, or null when either is not a literal
+ * @returns {Array<{file: string, line: number, helper: string, slot: string|null, name: string|null, version: string|null, types: string}>}
+ *   `slot` is `<prefix><name>/v<version>`, or null when either is not a literal; `name` is `<prefix><name>` and
+ *   `version` its version (null likewise); `types` is the call's type arguments without whitespace
  */
 export function sharedSlots() {
-  /** @type {Array<{file: string, line: number, helper: string, slot: string|null}>} */
+  /** @type {Array<{file: string, line: number, helper: string, slot: string|null, name: string|null, version: string|null, types: string}>} */
   const slots = [];
   for (const file of sourceFiles()) {
     if (HELPER_FILES.has(file)) continue;
@@ -402,6 +403,11 @@ export function sharedSlots() {
           slot: literal
             ? `${SLOT_HELPERS[helper]}${name.text}/v${version.text}`
             : null,
+          name: literal ? `${SLOT_HELPERS[helper]}${name.text}` : null,
+          version: literal ? version.text : null,
+          types: (node.typeArguments ?? [])
+            .map(type => type.getText(source).replace(/\s+/g, ''))
+            .join(','),
         });
       }
       ts.forEachChild(node, visit);
@@ -409,4 +415,66 @@ export function sharedSlots() {
     visit(source);
   }
   return slots;
+}
+
+/**
+ * Checks shared slot names against the slots a record shares on purpose. A slot's name and version name one
+ * value across copies, so two declarations of one slot share it. That is right only where a record says so:
+ * `sharedSlots` (scripts/shared-identity.baseline.json) lists such a slot by its name, with the exact files that
+ * declare it and a reason naming the record. Every listed declaration uses the same helper, type arguments and
+ * version, so each module reads the value the same way (spec:AST-110 FR3).
+ * @param {ReturnType<typeof sharedSlots>} slots
+ * @param {Record<string, {files?: string[], reason?: string}>} listed
+ * @returns {{repeated: string[], files: string[], diverged: string[], stale: string[], reasons: string[]}}
+ *   each array holds one message per problem; all empty means the slots pass
+ */
+export function checkSharedSlots(slots, listed = {}) {
+  const result = {
+    repeated: [],
+    files: [],
+    diverged: [],
+    stale: [],
+    reasons: [],
+  };
+  const named = slots.filter(slot => slot.slot != null);
+  const where = slot => `${slot.file}:${slot.line}`;
+  // An unlisted slot is declared once (a name with another version is another slot).
+  const bySlot = new Map();
+  for (const slot of named) {
+    if (Object.hasOwn(listed, slot.name)) continue;
+    bySlot.set(slot.slot, [...(bySlot.get(slot.slot) ?? []), slot]);
+  }
+  for (const [id, group] of bySlot) {
+    if (group.length > 1) {
+      result.repeated.push(`${id}: ${group.map(where).join(' and ')}`);
+    }
+  }
+  for (const [name, entry] of Object.entries(listed)) {
+    const group = named.filter(slot => slot.name === name);
+    if (!(typeof entry?.reason === 'string' && /\S/.test(entry.reason))) {
+      result.reasons.push(`${name}: no reason`);
+    }
+    const want = [...new Set(entry?.files ?? [])].sort();
+    const have = [...new Set(group.map(slot => slot.file))].sort();
+    if (group.length < 2) {
+      result.stale.push(
+        `${name}: listed, but declared ${group.length === 0 ? 'nowhere' : `only at ${group.map(where).join(', ')}`}`,
+      );
+      continue;
+    }
+    if (want.join('\n') !== have.join('\n')) {
+      result.files.push(
+        `${name}: declared in ${have.join(', ')}; listed for ${want.join(', ') || 'no file'}`,
+      );
+    }
+    const shapes = new Set(
+      group.map(slot => `${slot.helper}<${slot.types}>(v${slot.version})`),
+    );
+    if (shapes.size > 1) {
+      result.diverged.push(
+        `${name}: ${group.map(slot => `${where(slot)} ${slot.helper}<${slot.types}>(v${slot.version})`).join('; ')}`,
+      );
+    }
+  }
+  return result;
 }
