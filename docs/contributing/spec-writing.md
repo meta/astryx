@@ -207,17 +207,18 @@ A requirement says what Astryx itself does. A rule that tells callers to work
 around something Astryx cannot do is not a requirement on Astryx: no change to
 Astryx can make it true, and a reader cannot check an implementation against
 it. `architecture:knowledge-contracts` DEC-24 states the rule. Where Astryx
-cannot deliver an outcome, the record says so in the present tense, as a gap or
-a limit.
+cannot deliver an outcome, the record says so in the present tense, as a gap
+(`<FR or INV id> gap: <observable mismatch>`) or a limit (`<FR or INV id> limit:
+<what Astryx can't deliver>`).
 
 A caller rule:
 
-> Callers must give the trigger a label when the menu has no visible title.
+> Callers must label the content of a third-party iframe they embed in a Card.
 
 The same fact as a record sentence:
 
-> The menu names its trigger from its title. FR3 limit: a menu with no title
-> leaves its trigger unnamed.
+> The Card names its region. FR3 limit: Astryx cannot name or describe the
+> content of a third-party iframe inside it.
 
 ## Where the pass happens
 

@@ -1450,7 +1450,10 @@ Rejected: treating every internal module or hook as a private helper.
 The owner said: "We dont' spec anything that can't be implemented by the
 system". A requirement states what Astryx itself delivers; a record never places
 a rule on callers to work around a limit. Where Astryx can't deliver an outcome,
-the record states a present-tense gap or limit.
+the record states a present-tense gap (`<FR or INV id> gap: <observable
+mismatch>`) or limit (`<FR or INV id> limit: <what Astryx can't deliver>`). A
+record a pull request creates or changes states no caller rule; an existing
+caller rule is restated when its record next changes.
 
 Rejected: a caller rule that works around a limit Astryx has.
 
