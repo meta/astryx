@@ -167,11 +167,57 @@ export const waitSpan = waits => {
   };
 };
 
+/** A page of a run's jobs: 30 jobs, then 15, then 1 (readAllJobs). */
+export const JOB_PAGE = 30;
+const SPLIT_STATUSES = new Set([502, 504]);
+
+/**
+ * Every job of one run, in pages of JOB_PAGE. For a large run GitHub can
+ * answer HTTP 502 or 504 to a page and still answer smaller ones, so a page
+ * that fails that way is read again as two pages of 15, and a page of 15 that
+ * fails that way as single jobs. Any other failure, or a single job that
+ * still fails, fails the read: a count is never made from part of a run.
+ * @param {(perPage: number, page: number) => Promise<{jobs?: object[]}>} readPage
+ *   one page of the run's latest jobs; a failure carries its HTTP `status`
+ * @returns {Promise<{jobs: object[], calls: number}>}
+ */
+export async function readAllJobs(readPage) {
+  const byId = new Map();
+  let calls = 0;
+  // Reads the jobs of one page, splitting it on a 502 or 504; returns how
+  // many it read, which is short only at the end of the run.
+  const read = async (perPage, page) => {
+    calls += 1;
+    try {
+      const {jobs = []} = await readPage(perPage, page);
+      // A page boundary can shift between reads; the id keeps a job once.
+      for (const job of jobs) byId.set(job.id ?? Symbol('job'), job);
+      return jobs.length;
+    } catch (error) {
+      if (perPage === 1 || !SPLIT_STATUSES.has(error?.status)) throw error;
+    }
+    const size = perPage === JOB_PAGE ? 15 : 1;
+    const parts = perPage / size;
+    let got = 0;
+    for (let part = 1; part <= parts; part += 1) {
+      const n = await read(size, (page - 1) * parts + part);
+      got += n;
+      if (n < size) break;
+    }
+    return got;
+  };
+  for (let page = 1; page <= 40; page += 1) {
+    if ((await read(JOB_PAGE, page)) < JOB_PAGE) break;
+  }
+  return {jobs: [...byId.values()], calls};
+}
+
 /**
  * One look at CI.
  * @param {object} options
  * @param {(status: string) => Promise<{runs: object[], remaining?: number}>} options.listRuns
- * @param {(runId: number) => Promise<object[]>} options.listJobs
+ * @param {(runId: number) => Promise<object[] | {jobs: object[], calls: number}>} options.listJobs
+ *   a run's jobs, alone (one call) or with the calls the read made (readAllJobs)
  * @param {number | null} options.selfId this run's id, left out of the count
  * @param {boolean} options.main whether the looking run is a `main` check
  * @param {number} options.maxWaitMs a pull-request run's longest wait
@@ -218,8 +264,9 @@ export async function countLook({
         smallBy[short(run)] = (smallBy[short(run)] ?? 0) + estimate(run);
         continue;
       }
-      calls += 1;
-      const jobs = await listJobs(run.id);
+      const listed = await listJobs(run.id);
+      const jobs = Array.isArray(listed) ? listed : listed.jobs;
+      calls += Array.isArray(listed) ? 1 : listed.calls;
       // A CI run waits in `room`, then in `admission`.
       const waits = jobs
         .flatMap(job => job.steps ?? [])
@@ -293,12 +340,20 @@ export async function countLook({
 }
 
 function ghJson(path) {
-  return JSON.parse(
-    execFileSync('gh', ['api', path], {
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-    }),
-  );
+  try {
+    return JSON.parse(
+      execFileSync('gh', ['api', path], {
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }),
+    );
+  } catch (error) {
+    // gh names the HTTP status on stderr ("HTTP 502"); readAllJobs splits on it.
+    const status = /HTTP (\d{3})/.exec(String(error.stderr ?? ''))?.[1];
+    if (status) error.status = Number(status);
+    throw error;
+  }
 }
 
 /**
@@ -374,9 +429,11 @@ async function main() {
           .workflow_runs,
       }),
       listJobs: async id =>
-        ghJson(
-          `repos/${repo}/actions/runs/${id}/jobs?filter=latest&per_page=100`,
-        ).jobs,
+        readAllJobs(async (perPage, page) =>
+          ghJson(
+            `repos/${repo}/actions/runs/${id}/jobs?filter=latest&per_page=${perPage}&page=${page}`,
+          ),
+        ),
       selfId: runId,
       main: isMainCheck,
       maxWaitMs: (isMainCheck ? 120 : 12) * 60_000,

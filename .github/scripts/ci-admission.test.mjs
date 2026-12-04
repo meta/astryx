@@ -936,11 +936,13 @@ describe('ci admission', () => {
               },
             };
           },
-          listJobsForWorkflowRun: async ({run_id, per_page}) => {
-            expect(per_page).toBe(100);
+          listJobsForWorkflowRun: async ({run_id, per_page, page}) => {
+            // In pages of 30, then 15, then 1 (count.mjs readAllJobs).
+            expect([30, 15, 1]).toContain(per_page);
             calls += 1;
+            const jobs = runs().find(run => run.id === run_id)?.jobs ?? [];
             return {
-              data: {jobs: runs().find(run => run.id === run_id)?.jobs ?? []},
+              data: {jobs: jobs.slice((page - 1) * per_page, page * per_page)},
             };
           },
         },

@@ -19,8 +19,10 @@ import {afterAll, describe, expect, it} from 'vitest';
 
 import {
   CI_CEILING,
+  JOB_PAGE,
   SMALL_MOST,
   pullRequestPeak,
+  readAllJobs,
 } from '../actions/ci-admission/count.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -180,5 +182,134 @@ describe('the count command', () => {
     expect(run(['--repo', 'o/r', '--pr', '7'], {fail: true}).status).toBe(2);
     expect(run(['--repo', 'o/r']).status).toBe(2);
     expect(run(['--pr', '7']).status).toBe(2);
+  });
+});
+
+// A run of `total` jobs read a page at a time; `fails(perPage, page)` returns
+// the HTTP status a page answers with, or nothing for the page itself.
+function pagedRun(total, fails = () => undefined) {
+  const jobs = Array.from({length: total}, (_, i) => ({
+    id: 1000 + i,
+    status: 'in_progress',
+    steps: [],
+  }));
+  const asked = [];
+  const readPage = async (perPage, page) => {
+    asked.push(`${perPage}:${page}`);
+    const status = fails(perPage, page);
+    if (status) throw Object.assign(new Error(`HTTP ${status}`), {status});
+    return {jobs: jobs.slice((page - 1) * perPage, page * perPage)};
+  };
+  return {jobs, asked, readPage};
+}
+const ids = jobs => jobs.map(job => job.id);
+
+describe("reading a large run's jobs", () => {
+  it('reads a small run in one page of 30', async () => {
+    const {jobs, asked, readPage} = pagedRun(12);
+    const read = await readAllJobs(readPage);
+    expect(ids(read.jobs)).toEqual(ids(jobs));
+    expect(asked).toEqual([`${JOB_PAGE}:1`]);
+    expect(read.calls).toBe(1);
+  });
+
+  it('reads a 71-job run whose pages of 30 answer 502 as pages of 15, every job once', async () => {
+    const {jobs, asked, readPage} = pagedRun(71, perPage =>
+      perPage >= 30 ? 502 : undefined,
+    );
+    const read = await readAllJobs(readPage);
+    expect(ids(read.jobs)).toEqual(ids(jobs));
+    // Each page of 30 fails once and is read as its two pages of 15; the
+    // third page's first 15 hold the last 11 jobs, so its second is not read.
+    expect(asked).toEqual([
+      '30:1',
+      '15:1',
+      '15:2',
+      '30:2',
+      '15:3',
+      '15:4',
+      '30:3',
+      '15:5',
+    ]);
+    expect(read.calls).toBe(8);
+  });
+
+  it('reads a page of 15 that answers 504 one job at a time', async () => {
+    const {jobs, asked, readPage} = pagedRun(71, (perPage, page) =>
+      perPage === 30 || (perPage === 15 && page === 3) ? 504 : undefined,
+    );
+    const read = await readAllJobs(readPage);
+    expect(ids(read.jobs)).toEqual(ids(jobs));
+    // Jobs 31 to 45, one page each.
+    expect(asked.filter(page => page.startsWith('1:'))).toEqual(
+      Array.from({length: 15}, (_, i) => `1:${31 + i}`),
+    );
+  });
+
+  it('fails, never counting part of the run, when a single job still answers 502', async () => {
+    const {readPage} = pagedRun(71, (perPage, page) =>
+      perPage > 1 || page === 40 ? 502 : undefined,
+    );
+    await expect(readAllJobs(readPage)).rejects.toThrow('HTTP 502');
+  });
+
+  it('fails at once, without smaller pages, on any other failure', async () => {
+    const {asked, readPage} = pagedRun(71, () => 500);
+    await expect(readAllJobs(readPage)).rejects.toThrow('HTTP 500');
+    expect(asked).toEqual(['30:1']);
+  });
+});
+
+describe('the count command on a large run', () => {
+  // A stub `gh` for one admitted CI run of `total` jobs that answers pages of
+  // its jobs, failing with "HTTP 502" on stderr where `fails` says.
+  function pagedGh(total, fails) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-count-paged-'));
+    scratch.push(dir);
+    const now = new Date().toISOString();
+    const longAgo = new Date(Date.now() - 30 * 60_000).toISOString();
+    fs.writeFileSync(
+      path.join(dir, 'gh'),
+      [
+        `#!${process.execPath}`,
+        `const total = ${total}; const fails = ${fails};`,
+        'const route = process.argv[3];',
+        "if (route.startsWith('repos/o/r/actions/runs?status=in_progress'))",
+        `  return process.stdout.write(JSON.stringify({workflow_runs: [{id: 11, event: 'pull_request', path: '.github/workflows/ci.yml', updated_at: '${now}'}]}));`,
+        "if (route.startsWith('repos/o/r/actions/runs?status=queued'))",
+        '  return process.stdout.write(JSON.stringify({workflow_runs: []}));',
+        'const m = /^repos\\/o\\/r\\/actions\\/runs\\/11\\/jobs\\?filter=latest&per_page=(\\d+)&page=(\\d+)$/.exec(route);',
+        'if (!m) process.exit(1);',
+        'const [perPage, page] = [Number(m[1]), Number(m[2])];',
+        "if (fails(perPage, page)) { process.stderr.write('gh: Server Error (HTTP 502)\\n'); process.exit(1); }",
+        `const jobs = Array.from({length: total}, (_, i) => i === 0 ? {id: 1, name: 'admission', status: 'completed', conclusion: 'success', steps: [{name: 'Wait for room under the CI ceiling', status: 'completed', started_at: '${longAgo}', completed_at: '${longAgo}'}]} : {id: 1 + i, status: 'in_progress', steps: []});`,
+        'process.stdout.write(JSON.stringify({jobs: jobs.slice((page - 1) * perPage, page * perPage)}));',
+        '',
+      ].join('\n'),
+      {mode: 0o755},
+    );
+    return dir;
+  }
+  const count = (total, fails) =>
+    spawnSync(process.execPath, [COUNT, '--repo', 'o/r', '--peak', '16'], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${pagedGh(total, fails)}:${process.env.PATH}`,
+      },
+    });
+
+  it('counts every live job of a 71-job run whose pages of 100 and 30 answer 502', () => {
+    const result = count(71, '(perPage) => perPage >= 30');
+    expect(result.status, result.stderr).toBe(0);
+    // The admission job is done; the other 70 are live.
+    expect(JSON.parse(result.stdout).others).toBe(70);
+  });
+
+  it('exits 2, as for any failed lookup, when one job stays unreadable', () => {
+    const result = count(71, '(perPage, page) => perPage > 1 || page === 40');
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('CI could not be counted');
+    expect(result.stderr).toContain('HTTP 502');
   });
 });
