@@ -84,7 +84,8 @@ export function importedComponents(root, j, options) {
 /** Statements whose own block holds a `const` or `let` declared in them. */
 const BLOCK_TYPES = new Set([
   'BlockStatement',
-  'SwitchCase',
+  // A declaration in a case belongs to the whole switch body.
+  'SwitchStatement',
   'StaticBlock',
   'ForStatement',
   'ForInStatement',

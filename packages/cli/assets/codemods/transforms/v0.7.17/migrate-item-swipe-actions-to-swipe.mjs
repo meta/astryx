@@ -72,7 +72,8 @@ const VALUE_COMMENT =
 const BLOCK_TYPES = new Set([
   'Program',
   'BlockStatement',
-  'SwitchCase',
+  // A declaration in a case belongs to the whole switch body.
+  'SwitchStatement',
   'StaticBlock',
   'ForStatement',
   'ForInStatement',
@@ -1934,6 +1935,18 @@ function isSpreadOrRead(path) {
     case 'ForInStatement':
     case 'ForOfStatement':
       return use.left !== member.node;
+    // A destructuring target is a write.
+    case 'ArrayPattern':
+    case 'RestElement':
+      return false;
+    case 'AssignmentPattern':
+      return use.left !== member.node;
+    case 'ObjectProperty':
+    case 'Property':
+      return (
+        member.parent.parent?.node?.type !== 'ObjectPattern' ||
+        use.value !== member.node
+      );
     default:
       return true;
   }

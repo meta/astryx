@@ -97,10 +97,17 @@ const outside = <Widget tone="outside" />;
 }
 for (const Widget of others) {
   rows.push(<Widget tone="loop" />);
+}
+switch (k) {
+  case 1:
+    const Widget = Other;
+  case 2:
+    rows.push(<Widget tone="case2" />);
 }`);
 
     expect(output).toContain('<Widget tone="block"');
     expect(output).toContain('<Widget tone="loop"');
+    expect(output).toContain('<Widget tone="case2"');
     expect(output).toContain('<Widget migratedtone="outside"');
   });
 

@@ -294,14 +294,38 @@ export const handsOn = [{label: 'B'}].map(p => {
   register(p);
   return <Item {...p} swipe={undefined} swipeBehavior="commit" />;
 });
+export const arrayTarget = [{label: 'C'}].map(p => {
+  [p.swipe] = [undefined];
+  return <Item swipe={fixed} {...p} swipeActions={old} />;
+});
+export const objectTarget = [{label: 'D'}].map(p => {
+  ({x: p.swipe} = {x: undefined});
+  return <Item swipe={fixed} {...p} swipeActions={old} />;
+});
+export const defaultTarget = [{label: 'E'}].map(p => {
+  [p.swipe = undefined] = [];
+  return <Item swipe={fixed} {...p} swipeActions={old} />;
+});
+export const loopTarget = [{label: 'F'}].map(p => {
+  for ([p.swipe] of [[undefined]]) {}
+  return <Item swipe={fixed} {...p} swipeActions={old} />;
+});
+export const actionsTarget = [{label: 'G'}].map(p => {
+  [p.swipeActions] = [actions];
+  return <Item {...p} swipe={undefined} swipeBehavior="commit" />;
+});
+export const read = [{label: 'H'}].map(p => {
+  const copy = {label: p.label};
+  return <Item swipe={fixed} {...p} {...copy} swipeActions={old} />;
+});
 export const extra = {label: 'x'};
 export const one = <Item swipe={fixed} {...extra} swipeActions={old} />;
 const legacy = {label: 'y'};
 export {legacy};
 export const two = <Item {...legacy} swipe={undefined} swipeBehavior="commit" />;`;
     const output = await applyTransform(source);
-    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(2);
-    expect(output.match(/swipeBehavior="commit"/g)).toHaveLength(2);
+    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(6);
+    expect(output.match(/swipeBehavior="commit"/g)).toHaveLength(3);
     await expectStable(output);
   });
 
@@ -317,9 +341,15 @@ for (const createSwipe of factories) {
   const useMemo = f => maybe;
   const memo = useMemo(() => createSwipe({}), []);
   rows.push(<Item swipe={memo} swipeActions={old} />);
+}
+switch (k) {
+  case 1:
+    const createSwipe = maybe;
+  case 2:
+    rows.push(<Item swipe={createSwipe({})} swipeActions={old} />);
 }`;
     const output = await applyTransform(source);
-    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(2);
+    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(3);
     await expectStable(output);
   });
 
