@@ -545,8 +545,12 @@ page.
 
 **Second amendment decider:** `cixzhang`, `2026-12-03`
 
+> "Start with improving the resource size without changing loading please we
+> already banned deferred loading" — Owner direction, 2026-12-03 15:45:56 PT
+> (Cindy)
+
 > "Dont ask me again for those decisions make all of them reassess how we can
-> cut the cost and impact instead of defer or lazy loading" — Owner
+> cut the codt and impact instead of defer or lazy loading" — Owner
 > direction, 2026-12-03 15:46:27 PT (Cindy)
 
 > "I think we’ve had them for layers for some time and those are ok" —
