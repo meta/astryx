@@ -195,19 +195,19 @@ function setViewport(kind: 'mobile' | 'desktop'): void {
   );
 }
 
-/**
- * Run `fn` with the month scrollport reporting the height its CSS gives it.
- *
- * jsdom lays nothing out, so `clientHeight` is 0 and the scroller mounts no
- * panes at all. The override is installed only around the work that needs it
- * and torn down immediately: a getter left on `HTMLElement.prototype` makes
- * EVERY later DOM read take a slow path, measured at ~2.4s per test here.
- */
 /** One animation frame, for the rAF-throttled scroll handlers. */
 async function frame(): Promise<void> {
   return new Promise(resolve => requestAnimationFrame(() => resolve()));
 }
 
+/**
+ * Run `fn` with the month scrollport reporting the width its CSS gives it.
+ *
+ * jsdom lays nothing out, so `clientWidth` is 0 and the scroller mounts no
+ * panes at all. The override is installed only around the work that needs it
+ * and torn down immediately: a getter left on `HTMLElement.prototype` makes
+ * EVERY later DOM read take a slow path, measured at ~2.4s per test here.
+ */
 function withLayout<T>(fn: () => T): T {
   // jsdom defines clientWidth on Element.prototype; shadowing it on
   // HTMLElement.prototype and deleting the shadow afterwards restores the
@@ -225,7 +225,7 @@ function withLayout<T>(fn: () => T): T {
   }
 }
 
-/** As `withLayout`, around work that waits on timers. */
+/** Stubs what jsdom lacks: `Element.scrollTo` and the `<dialog>` methods. */
 beforeAll(() => {
   Element.prototype.scrollTo = vi.fn();
   // jsdom's <dialog> implements none of these.

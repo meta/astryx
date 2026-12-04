@@ -488,6 +488,9 @@ clear-glyph target of its own.
   pager's animated scroll, 300 ms on a sinusoidal curve, not the motion
   `spec:AST-094` FR45 asks for. It is the pager's implementation gap under
   `spec:AST-094` FR4.
+- The sheet's pull runs outside the gesture host, so the date picker keeps its
+  own scroll guard (`useOwnScrollGesture`); it would fold into the shared touch
+  modules if the sheet's pull moves onto the gesture host.
 
 ## Decision log
 
