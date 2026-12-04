@@ -1751,6 +1751,7 @@ function carriesNoSwipeProps(spread, rowPath) {
  * falls back to the deprecated props when `swipe` is nullish, so anything
  * else (`undefined`, a prop, a helper call) is not proven set.
  * @param {any} path @param {number} [depth]
+ * @returns {boolean}
  */
 function isSetSwipe(path, depth = 0) {
   let current = path;
@@ -1776,9 +1777,7 @@ function isSetSwipe(path, depth = 0) {
     ) {
       return true;
     }
-    if (
-      importsName(current, callee, 'useMemo', source => source === 'react')
-    ) {
+    if (importsName(current, callee, 'useMemo', source => source === 'react')) {
       const factory = current.get('arguments', 0);
       return (
         factory.node?.type === 'ArrowFunctionExpression' &&
@@ -1810,6 +1809,7 @@ function isSetSwipe(path, depth = 0) {
  * source `matches` accepts.
  * @param {any} path @param {string} local @param {string} imported
  * @param {(source: string) => boolean} matches
+ * @returns {boolean}
  */
 function importsName(path, local, imported, matches) {
   const binding = path.scope?.lookup(local)?.getBindings()[local]?.[0];
@@ -2106,7 +2106,8 @@ export default function transformer(file, api) {
           .slice(swipeIndex + 1)
           .some(
             (/** @type {any} */ a) =>
-              a.type === 'JSXSpreadAttribute' && !carriesNoSwipeProps(a, rowPath),
+              a.type === 'JSXSpreadAttribute' &&
+              !carriesNoSwipeProps(a, rowPath),
           );
         const isSet =
           swipe.value?.type === 'JSXExpressionContainer' &&
