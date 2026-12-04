@@ -466,7 +466,9 @@ describe('useCombobox listbox name (spec:AST-075 FR3)', () => {
   it('names the listbox from label', () => {
     render(<NamedList label="Teammates" />);
 
-    expect(screen.getByRole('listbox', {name: 'Teammates'})).toBeInTheDocument();
+    expect(
+      screen.getByRole('listbox', {name: 'Teammates'}),
+    ).toBeInTheDocument();
   });
 
   it("keeps a caller's own aria-label beside the spread when there is no label", () => {
