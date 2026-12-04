@@ -985,6 +985,122 @@ describe('custom operator editor save', () => {
     });
   });
 
+  it('saves nothing when an editor calls onSave with no value from an Enter it does not prevent', async () => {
+    function ChangeThenEmptySaveEditor({
+      onChange,
+      onSave,
+      placeholder,
+      value,
+    }: {
+      onChange: (value: string | null) => void;
+      onSave?: (value: string | null) => void;
+      placeholder: string;
+      value: string | null;
+    }) {
+      return (
+        <input
+          aria-label="Code"
+          placeholder={placeholder}
+          value={value ?? ''}
+          onChange={event => onChange(event.target.value)}
+          onKeyDown={event => {
+            if (event.key === 'Enter') {
+              onSave?.(null);
+            }
+          }}
+        />
+      );
+    }
+    const onSave = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness Editor={ChangeThenEmptySaveEditor} onSave={onSave} />);
+    await user.type(screen.getByRole('textbox', {name: 'Code'}), 'ab12');
+    await user.keyboard('{Enter}');
+
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("sets a nested row's value from onSave, and the editor's Apply saves it", async () => {
+    function NestedHarness({
+      onSave,
+    }: {
+      onSave: (filter: PowerSearchFilter | null) => void;
+    }) {
+      const config = useInternalConfig({
+        name: 'test-custom-nested',
+        fields: [
+          {
+            key: 'group',
+            label: 'Group',
+            operators: [
+              {key: 'all_of', label: 'all of', value: {type: 'nested'}},
+            ],
+          },
+          {
+            key: 'code',
+            label: 'Code',
+            operators: [
+              {
+                key: 'is',
+                label: 'is',
+                value: {
+                  type: 'custom',
+                  Editor: DraftEditor,
+                  getString: value => value,
+                },
+              },
+            ],
+          },
+        ],
+      });
+      return (
+        <PowerSearchEditPopover
+          config={config}
+          filter={{
+            field: 'group',
+            operator: 'all_of',
+            value: {
+              type: 'nested',
+              value: [
+                {
+                  field: 'code',
+                  operator: 'is',
+                  value: {type: 'custom', value: 'old'},
+                },
+              ],
+            },
+          }}
+          mode="edit"
+          onSave={onSave}
+          onCancel={() => {}}
+        />
+      );
+    }
+    const onSave = vi.fn();
+    const user = userEvent.setup();
+    render(<NestedHarness onSave={onSave} />);
+    await user.type(screen.getByRole('textbox', {name: 'Code'}), 'ab12');
+    await user.keyboard('{Enter}');
+    expect(onSave).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', {name: 'Apply'}));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        field: 'group',
+        value: {
+          type: 'nested',
+          value: [
+            expect.objectContaining({
+              field: 'code',
+              value: {type: 'custom', value: 'AB12'},
+            }),
+          ],
+        },
+      }),
+    );
+  });
+
   it('saves on Enter, as before, for an editor that does not use onSave', async () => {
     const onSave = vi.fn();
     const user = userEvent.setup();

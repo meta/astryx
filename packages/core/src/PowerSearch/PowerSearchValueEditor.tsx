@@ -16,6 +16,8 @@
  */
 
 import React, {
+  createContext,
+  use,
   useCallback,
   useMemo,
   useRef,
@@ -941,6 +943,15 @@ function EntityListEditor({
   );
 }
 
+/**
+ * Tells the edit popover that a custom editor called `onSave` during the key
+ * event in progress, so the popover's own Enter handler does not save again.
+ * Only the popover provides it.
+ */
+export const CustomEditorSaveContext = createContext<(() => void) | null>(
+  null,
+);
+
 function CustomEditor({
   operatorValue,
   filterValue,
@@ -956,6 +967,7 @@ function CustomEditor({
   const currentValue =
     filterValue?.type === 'custom' ? filterValue.value : null;
   const EditorComponent = operatorValue.Editor;
+  const onEditorSave = use(CustomEditorSaveContext);
 
   return (
     <EditorComponent
@@ -966,6 +978,7 @@ function CustomEditor({
         }
       }}
       onSave={value => {
+        onEditorSave?.();
         if (value != null) {
           onChange({type: 'custom', value}, true);
         }

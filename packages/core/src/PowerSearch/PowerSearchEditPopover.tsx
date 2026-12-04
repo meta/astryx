@@ -23,6 +23,7 @@ import {TreeList, type TreeListItemData} from '../TreeList';
 import {isImeKeyEvent} from '../utils/ime';
 import {spacingVars, typeScaleVars} from '../theme/tokens.stylex';
 import {
+  CustomEditorSaveContext,
   PowerSearchValueEditor,
   type PowerSearchValueEditorProps,
 } from './PowerSearchValueEditor';
@@ -826,10 +827,12 @@ export function PowerSearchEditPopover({
     ],
   );
 
-  // Whether a value editor saved during the key event that the container
-  // sees now. A custom editor can save from an Enter it does not prevent;
-  // that Enter must not save a second time.
-  const savedDuringKeyRef = useRef(false);
+  // A custom editor can call `onSave` from an Enter it does not prevent. That
+  // Enter must not save again.
+  const editorSavedDuringKeyRef = useRef(false);
+  const handleEditorSave = useCallback(() => {
+    editorSavedDuringKeyRef.current = true;
+  }, []);
 
   const handleValueChange = useCallback(
     (value: FilterValue, shouldSave?: boolean) => {
@@ -838,7 +841,6 @@ export function PowerSearchEditPopover({
       // an updater more than once (StrictMode does), which would save twice.
       const {field, operator} = partialFilter;
       if (shouldSave && field && operator && value) {
-        savedDuringKeyRef.current = true;
         onSave({field, operator, value});
       }
     },
@@ -876,7 +878,7 @@ export function PowerSearchEditPopover({
       if (e.key === 'Enter' && e.target instanceof HTMLButtonElement) {
         return;
       }
-      if (e.key === 'Enter' && savedDuringKeyRef.current) {
+      if (e.key === 'Enter' && editorSavedDuringKeyRef.current) {
         e.preventDefault();
         return;
       }
@@ -894,7 +896,7 @@ export function PowerSearchEditPopover({
   // Runs before the value editor's own key handlers, so the flag covers only
   // the key event in progress.
   const handleKeyDownCapture = useCallback(() => {
-    savedDuringKeyRef.current = false;
+    editorSavedDuringKeyRef.current = false;
   }, []);
 
   const operatorValue: OperatorValue | undefined = currentOperator?.value;
@@ -929,16 +931,18 @@ export function PowerSearchEditPopover({
                 />
               </div>
             </HStack>
-            <NestedEditor
-              config={config}
-              partialFilter={partialFilter}
-              operatorOptions={operatorOptions}
-              onOperatorChange={handleOperatorChange}
-              onPartialFilterChange={setPartialFilter}
-              maxMenuItems={maxMenuItems}
-              timezoneID={timezoneID}
-              isReadOnly={isReadOnly}
-            />
+            <CustomEditorSaveContext value={handleEditorSave}>
+              <NestedEditor
+                config={config}
+                partialFilter={partialFilter}
+                operatorOptions={operatorOptions}
+                onOperatorChange={handleOperatorChange}
+                onPartialFilterChange={setPartialFilter}
+                maxMenuItems={maxMenuItems}
+                timezoneID={timezoneID}
+                isReadOnly={isReadOnly}
+              />
+            </CustomEditorSaveContext>
           </VStack>
         </div>
         <div {...stylex.props(styles.footer)}>
@@ -1010,6 +1014,7 @@ export function PowerSearchEditPopover({
           )}
           {operatorValue && !isEmptyType && (
             <OpeningQueryContext value={valueEditorOpening}>
+              <CustomEditorSaveContext value={handleEditorSave}>
               <ValueEditorCell
                 key={valueEditorKey(partialFilter)}
                 isFullWidth={hasDateTimeValue}
@@ -1022,6 +1027,7 @@ export function PowerSearchEditPopover({
                 timezoneID={timezoneID}
                 isDisabled={isReadOnly}
               />
+              </CustomEditorSaveContext>
             </OpeningQueryContext>
           )}
         </HStack>
