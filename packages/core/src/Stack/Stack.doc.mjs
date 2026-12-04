@@ -576,6 +576,7 @@ export const docs = {
       { guidance: true, description: 'Use the gap prop for spacing between items; don\'t add margins manually.' },
       { guidance: true, description: 'Use StackItem with size="fill" to make one item stretch and fill the leftover space.' },
       { guidance: false, description: 'Nest stacks inside stacks; try wrap="wrap" first to let items flow to the next line.' },
+      { guidance: false, description: 'Use Stack for a layout of rows and columns together; use Grid for two-dimensional layout.' },
     ],
   },
 };
@@ -766,6 +767,7 @@ export const docsZh = {
       { guidance: true, description: 'Use the gap prop for spacing between items; don\'t add margins manually.' },
       { guidance: true, description: 'Use StackItem with size="fill" to make one item stretch and fill the leftover space.' },
       { guidance: false, description: 'Nest stacks inside stacks; try wrap="wrap" first to let items flow to the next line.' },
+      { guidance: false, description: 'Use Stack for a layout of rows and columns together; use Grid for two-dimensional layout.' },
     ],
   },
 };
@@ -781,6 +783,7 @@ export const docsDense = {
       { guidance: true, description: 'Use the gap prop for spacing between items; don\'t add margins manually.' },
       { guidance: true, description: 'Use StackItem with size="fill" to make one item stretch and fill the leftover space.' },
       { guidance: false, description: 'Nest stacks inside stacks; try wrap="wrap" first to let items flow to the next line.' },
+      { guidance: false, description: 'Use Stack for a layout of rows and columns together; use Grid for two-dimensional layout.' },
     ],
   },
   components: [

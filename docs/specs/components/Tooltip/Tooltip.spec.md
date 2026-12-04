@@ -348,6 +348,27 @@ HoverCard's previews (`architecture:public-component-api` INV21).
 - **OQ1 — Does `touchTrigger="auto"` also leave the tooltip shut when a tap
   acts on a control around the trigger, such as a truncated label inside a
   link?** (`human-api`) Today `auto` judges the trigger alone.
+- **OQ2 — Can a caller let presses pass through a tooltip's surface?**
+  (`human-api`) Every tooltip's surface takes pointer input, so a press over an
+  open tooltip lands on the surface, not on the content under it. In a narrow
+  layout, a bottom toolbar button's tooltip covers the last rows of the list
+  above it; placed at the start or end, it covers the toolbar's text field.
+  While it is open, the row or field under it cannot be pressed. Open: whether
+  every tooltip's surface takes pointer input, or Tooltip takes an opt-in, off
+  by default. Under the opt-in, the surface takes none
+  (`pointer-events: none`), so presses reach the content under it. The opt-in
+  gives up FR11 for that tooltip. Today a click on tooltip text inside a
+  FileInput dropzone, a ClickableCard, an Item row, or a `<label>` stays
+  inside the surface. It never opens the file picker, activates the
+  container, or toggles or focuses the labelled control. Under the opt-in,
+  that click reaches whatever the tooltip covers. Its name is open:
+  `architecture:public-component-api` INV2 names a prop that chooses how
+  a component responds to input `<thing>Behavior`. The tooltip stays hoverable
+  by geometry (WCAG 1.4.13): while it is open, a pointer inside its box keeps
+  it open. FR3's bridge from the trigger still holds. Escape still closes it
+  (FR6), and a tooltip closed with Escape does not open again from the box it
+  covered. Its text cannot be selected and nothing in it can be pressed, so it
+  suits a label tooltip, not text meant for copying.
 
 ## Content boundary
 

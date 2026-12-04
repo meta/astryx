@@ -17,7 +17,7 @@ import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {describe, expect, it} from 'vitest';
+import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 import yaml from 'yaml';
 import {
   CELL_KEY,
@@ -28,6 +28,7 @@ import {
   assertFocus,
   focusTarget,
   settle,
+  storyHasBox,
   waitForStoryBox,
   TITLE,
   parseCells,
@@ -56,38 +57,79 @@ const PNG = Buffer.from(
   'hex',
 );
 
+/*
+ * One real browser serves the file's browser tests: Playwright's Chrome channel, its bundled Chromium, or a system
+ * Chromium (STILLS_TEST_CHROMIUM, /usr/bin/chromium-browser, /usr/bin/chromium) where the Playwright download is
+ * unavailable. It starts once, before the tests and outside the per-test 30 s: on a loaded runner a browser start
+ * can use most of that, and no test checks the start. Each launch attempt may take LAUNCH_ATTEMPT_MS, so a hung
+ * launch moves on to the next browser; the hook's bound holds every attempt. When no browser starts, the browser
+ * tests are skipped, loudly, never passed. STILLS_TEST_LAUNCH_DELAY_MS delays the start, so a test run can show
+ * that a slow start fails no test.
+ */
+const LAUNCH_ATTEMPT_MS = 90_000;
+const MAX_LAUNCH_ATTEMPTS = 5;
+let sharedBrowser = null;
+beforeAll(
+  async () => {
+    const delay = Number(process.env.STILLS_TEST_LAUNCH_DELAY_MS ?? 0);
+    if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+    let chromium = null;
+    try {
+      ({chromium} = await import('playwright'));
+    } catch {
+      // No Playwright: the browser tests are skipped.
+    }
+    const systemPaths = [
+      process.env.STILLS_TEST_CHROMIUM,
+      '/usr/bin/chromium-browser',
+      '/usr/bin/chromium',
+    ].filter(p => p && fs.existsSync(p));
+    for (const options of chromium
+      ? [
+          launchOptions(),
+          {},
+          ...systemPaths.map(executablePath => ({executablePath})),
+        ]
+      : []) {
+      try {
+        sharedBrowser = await chromium.launch({
+          ...options,
+          timeout: LAUNCH_ATTEMPT_MS,
+        });
+        return;
+      } catch {
+        // Try the next browser.
+      }
+    }
+  },
+  MAX_LAUNCH_ATTEMPTS * LAUNCH_ATTEMPT_MS +
+    Number(process.env.STILLS_TEST_LAUNCH_DELAY_MS ?? 0) +
+    30_000,
+);
+afterAll(async () => {
+  await sharedBrowser?.close();
+});
+
 /**
- * A real browser for the browser tests: Playwright's Chrome channel, its bundled Chromium, or a system Chromium
- * (STILLS_TEST_CHROMIUM, /usr/bin/chromium-browser, /usr/bin/chromium) where the Playwright download is unavailable.
- * Where none starts, the test reports itself skipped, loudly, never passed.
+ * A test's view of the shared browser: each page opens in a browser context of its own, and close() closes this
+ * test's contexts, never the browser. Without a browser the test is skipped, loudly, never passed.
  */
 async function realBrowser(ctx, what) {
-  let chromium = null;
-  try {
-    ({chromium} = await import('playwright'));
-  } catch {
-    // No Playwright: skipped below.
+  if (!sharedBrowser) {
+    console.warn(`skipped: no browser (${what})`);
+    return ctx.skip('skipped: no browser');
   }
-  const systemPaths = [
-    process.env.STILLS_TEST_CHROMIUM,
-    '/usr/bin/chromium-browser',
-    '/usr/bin/chromium',
-  ].filter(p => p && fs.existsSync(p));
-  for (const options of chromium
-    ? [
-        launchOptions(),
-        {},
-        ...systemPaths.map(executablePath => ({executablePath})),
-      ]
-    : []) {
-    try {
-      return await chromium.launch(options);
-    } catch {
-      // Try the next browser.
-    }
-  }
-  console.warn(`skipped: no browser (${what})`);
-  return ctx.skip('skipped: no browser');
+  const contexts = [];
+  return {
+    async newPage(options) {
+      const context = await sharedBrowser.newContext(options);
+      contexts.push(context);
+      return context.newPage();
+    },
+    async close() {
+      await Promise.all(contexts.map(context => context.close()));
+    },
+  };
 }
 
 describe('the workflow', () => {
@@ -160,6 +202,67 @@ describe('the workflow', () => {
     ).toHaveLength(1);
   });
 
+  const movedSha = 'b'.repeat(40);
+  it.each([
+    ['current head', `${SHA}|owner/repo`, 0, 0, 'publish=true\n', ''],
+    [
+      'moved head',
+      `${movedSha}|owner/repo`,
+      0,
+      1,
+      '',
+      `::error::The head of #17 moved from ${SHA} to ${movedSha}; nothing was published; the captured stills are in this run's artifact; dispatch again with the current head.`,
+    ],
+    ['fork', `${SHA}|owner/fork`, 0, 1, '', '::error::'],
+    ['invalid head', '|owner/repo', 0, 1, '', '::error::'],
+    ['failed API call', `${SHA}|owner/repo`, 1, 1, '', ''],
+  ])(
+    'authorizes publishing only for a current same-repo head: %s',
+    (_case, reply, apiStatus, status, output, annotation) => {
+      const check = step(
+        publish,
+        'Check the pull request is from this repository',
+      );
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stills-pr-'));
+      const outputFile = path.join(dir, 'output');
+      try {
+        fs.writeFileSync(outputFile, '');
+        const result = spawnSync(
+          'bash',
+          [
+            '--noprofile',
+            '--norc',
+            '-eo',
+            'pipefail',
+            '-c',
+            `gh() { printf '%s\\n' "$REPLY"; return "$API_STATUS"; }\n${check.run}`,
+          ],
+          {
+            encoding: 'utf8',
+            env: {
+              PATH: process.env.PATH,
+              PR: '17',
+              REPO: 'owner/repo',
+              HEAD_SHA: SHA,
+              GITHUB_OUTPUT: outputFile,
+              REPLY: reply,
+              API_STATUS: String(apiStatus),
+            },
+          },
+        );
+        expect(result.status, result.stdout + result.stderr).toBe(status);
+        expect(fs.readFileSync(outputFile, 'utf8')).toBe(output);
+        if (annotation) expect(result.stdout).toContain(annotation);
+        for (const name of ['Download the stills', 'Publish the stills'])
+          expect(step(publish, name).if).toBe(
+            `steps.${check.id}.outputs.publish == 'true'`,
+          );
+      } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
+    },
+  );
+
   it('loads the publisher from only the files its sparse checkout takes', () => {
     const files = step(publish, 'Checkout trusted default-branch code')
       .with['sparse-checkout'].trim()
@@ -218,6 +321,11 @@ describe('parseCells', () => {
     ])
       expect(() => parseCells(JSON.stringify(bad))).toThrow();
     expect(() => parseCells('not json')).toThrow('JSON array');
+    expect(() =>
+      parseCells(JSON.stringify([{story: 'core/button', viewport: '400x400'}])),
+    ).toThrow(
+      /only in hyphens before the first "--".*an exact ID wins, and an ID that matches more than one story fails/,
+    );
     expect(() =>
       parseCells(
         JSON.stringify(
@@ -609,27 +717,47 @@ describe('scripted steps', () => {
 });
 
 describe('waiting for the story', () => {
-  it('blocks while the story is empty and passes through a display: contents theme wrapper once the story renders a box; the still is the whole viewport', async ctx => {
+  it('finds no box while only a display: contents theme wrapper is there, and a box once the story renders; the still is the whole viewport', async ctx => {
     const browser = await realBrowser(ctx, 'story readiness test');
     try {
       const page = await browser.newPage({viewport: {width: 400, height: 300}});
+      expect(await page.evaluate(storyHasBox)).toBe(false);
       await page.setContent(
         '<div id="storybook-root"><div class="theme" style="display: contents"></div></div>',
       );
       // Only the empty, box-less wrapper exists: the story has not rendered.
-      await expect(waitForStoryBox(page, {timeout: 300})).rejects.toThrow();
+      expect(await page.evaluate(storyHasBox)).toBe(false);
       await page.evaluate(() => {
         const button = document.createElement('button');
         button.textContent = 'Story';
         document.querySelector('.theme').append(button);
       });
-      await waitForStoryBox(page, {timeout: 2_000});
+      expect(await page.evaluate(storyHasBox)).toBe(true);
       const png = await page.screenshot();
       expect(png.readUInt32BE(16)).toBe(400);
       expect(png.readUInt32BE(20)).toBe(300);
     } finally {
       await browser.close();
     }
+  });
+
+  it('blocks until the story has a box: waitForStoryBox waits on storyHasBox, 30 s by default, and fails when the wait does', async () => {
+    const calls = [];
+    const page = {
+      async waitForFunction(fn, arg, options) {
+        calls.push({fn, arg, options});
+        if (options.timeout < 100) throw new Error('Timeout exceeded');
+      },
+    };
+    await waitForStoryBox(page);
+    await waitForStoryBox(page, {timeout: 2_000});
+    expect(calls).toEqual([
+      {fn: storyHasBox, arg: null, options: {timeout: 30_000}},
+      {fn: storyHasBox, arg: null, options: {timeout: 2_000}},
+    ]);
+    await expect(waitForStoryBox(page, {timeout: 50})).rejects.toThrow(
+      'Timeout exceeded',
+    );
   });
 
   it('the capture waits with waitForStoryBox before its steps and its still', () => {
