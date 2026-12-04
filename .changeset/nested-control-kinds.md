@@ -5,8 +5,8 @@
 [fix] A disclosure `<summary>`, an element with `role="menuitemcheckbox"` or `role="menuitemradio"`, and editable text (`contenteditable`) now count as nested controls everywhere Core tells a nested control from its container. A click on one belongs to that control, and a press on one paints only that control:
 
 - `ClickableCard`, `SelectableCard`, `Item` and `TreeList` rows: a click on one inside the row or card no longer runs the row's or card's action, and a mouse, pen or finger press on one no longer darkens the whole row or card. A row whose root is a link still runs and paints.
-- `SideNavItem` rows with `actions` or an expand toggle: a mouse, pen or finger press on one in the row's `actions` or `endContent` no longer darkens the whole row. A click is unchanged: one in `actions` never ran the row, and one in `endContent` still does.
-- A clickable `Token`: a click on one of these, or on a form control or its label, in `endContent` no longer runs `onClick`, so the click now matches the press, which already left the token unpainted for a form control.
+- `SideNavItem` rows with `actions` or an expand toggle: a mouse, pen or finger press on one in the row's `actions` no longer darkens the whole row. A click there is unchanged, since `actions` never ran the row. In `endContent`, which sits inside the row's own link or button, a press and a click still belong to the row.
+- A clickable `Token`: a click on one of these, or on an editable form control or its label, in `endContent` no longer runs `onClick`, so the click now matches the press, which already left the token unpainted for those controls. A read-only control there still runs `onClick` and paints the token.
 - A `Token` that is both a link and removable: a click on one in `endContent` no longer follows the link or runs `onClick`.
 - `TextInput`, `TextArea` and `NumberInput`: a click on one in the field's start icon no longer moves focus to the input.
 - The `Tokenizer` sheet field: a click on one inside a custom token no longer opens the sheet.

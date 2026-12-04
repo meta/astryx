@@ -629,6 +629,26 @@ describe('Token link onClick', () => {
     },
   );
 
+  it('calls a clickable token onClick for a click on a read-only checkbox in its end content, as its press paints the token', () => {
+    const handleClick = vi.fn();
+    render(
+      <Token
+        label="Tag"
+        onClick={handleClick}
+        endContent={
+          <input
+            type="checkbox"
+            aria-label="Read-only"
+            aria-readonly="true"
+            readOnly
+          />
+        }
+      />,
+    );
+    fireEvent.click(screen.getByRole('checkbox', {name: 'Read-only'}));
+    expect(handleClick).toHaveBeenCalledTimes(1);
+  });
+
   it('does not call a link-and-remove token onClick for a click on a disclosure summary in its end content', () => {
     const handleClick = vi.fn();
     render(
