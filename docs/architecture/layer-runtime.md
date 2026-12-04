@@ -187,136 +187,43 @@ coordinates, and keep the SVG for shapes, edges, and labels.
 
 #### Viewport inset
 
-Anchor mode owns the viewport inset (`spec:AST-059`). Every anchor-mode layer
-keeps a gutter from each viewport edge equal to `max(--spacing-4,
-env(safe-area-inset-<edge>))` plus the inset the app declares for that edge as
-`inset` on `LayerProvider` (`blockStart`, `blockEnd`, `inlineStart`,
-`inlineEnd`; zero by default; app configuration, not a theme value). The
-provider publishes the declaration through its context; `useLayer` reads it
-and writes it inline on the layer element as the custom properties
-`--astryx-layer-inset-<logical-edge>` the gutter expressions read, and the
-toast viewport writes the same properties on itself from the provider's prop.
-Because the value travels by context and not by CSS inheritance, a corrective
-portal cannot lose it, and a layer with no provider — nothing written, every
-property reading `0px` — renders exactly as one under a default provider. A
-hand-written property is an unsupported escape hatch. The inline gutter reads
-the larger of the two physical safe-area insets so a flipped layer still clears
-a notch. `Layer/layerViewportInset.stylex.ts` holds the one definition. The
-gutter is a margin, so the margin box is what must fit a position option and
-what the browser's overflow shift keeps inside the viewport: a layer that would
-end inside the gutter or under a declared bar does not fit there and the next
-option is tried. On the placement axis the gutter rides the far edge beside
-the anchor clearance on the near edge; on the alignment axis it rides the far
-edge of an aligned layer — one on the anchor-facing edge would push the layer
-off its anchor — and both edges of a centered one. The aligned edge's inset is
-the larger of the gutter and the anchor's edge, so an anchor that runs past a
-viewport edge, such as one in a panel that scrolls sideways, never takes the
-layer past the gutter. The flip tactics swap the insets and margins together,
-so the clearance stays on the anchor side and the gutter on the far side, and
-the placement-axis gutter is one value for both edges —
-the larger of the two block gutters — so a bar declared on one block edge keeps
-a layer the same distance from the opposite edge.
+`spec:AST-059` owns every observable placement rule of an anchor-mode layer:
+the gutter (FR1), the caps (FR2, FR3), the fallback orders and the scroll-stop
+re-placement (FR4, DEC-7, DEC-8, DEC-11), the off-screen anchor (FR5), the
+app-declared inset (FR6), what consumers inherit (FR7), the settled first
+frame (FR8) and the software keyboard's cap (FR9, FR10). This section records
+only how the runtime implements them; where it and AST-059 differ, AST-059
+decides (`architecture:knowledge-contracts` INV2).
 
-The layer box is capped to the viewport minus both gutters on both axes, never
-to the span of viewport beside the anchor, and never exceeds that cap. An
-explicit size renders at its size up to the cap; a content-sized layer wraps to
-the room beside its anchor when its content can wrap and keeps its size up to
-the cap when it cannot. Content that cannot fit the cap overflows inside the
-layer box, where the composing component scrolls or clips it (Popover scrolls
-once it measures overflow); the box itself stays on screen. A consumer caps its
-painted surface with the same definition and clamps any minimum of its own
-(trigger matching, an explicit width or `menuWidth`) with the runtime's cap
-expression, because a CSS minimum otherwise wins over a maximum.
-
-The fallback order is the runtime's: preferred position; flip across the
-placement axis; flip across the alignment axis; both; then, while the anchor is
-in view, the slide: named `@position-try` options (`Layer/layerSlideRules.ts`)
-whose insets span the whole alignment axis, same side of the anchor first,
-opposite side second, each carrying the gutter on both alignment-axis edges and
-the clearance-and-gutter pair of the side it lands on, centred on the anchor
-with `anchor-center`, which shifts the box the least distance that brings the
-margin box inside the viewport. A centered layer already slides that way in
-its own position.
-The slide is its own option because a layer wider than the room on either
-side of its anchor overflows every flipped option on the alignment axis, and
-the browser would otherwise keep the base option and never move the layer to
-the side of the anchor with room on the placement axis. The rules are one
-static style sheet the runtime installs in the layer's document head before
-the layer's first paint — never inside the layer, where a role-bearing layer's
-text would name them to assistive technology, and never beside it, where they
-would change a parent's last child.
-Content taller than the placement axis can hold on either side is capped to the
-viewport minus both gutters and shifted into the viewport by the browser; its
-margin box stays inside the viewport, so it keeps its anchor clearance from the
-edge it meets. A layer that keeps its anchor clear (Tooltip) carries
-one combined list from its first frame, in place of the standard list
-(`spec:AST-059` DEC-7): the preferred block side at its own size, then the
-opposite block side at its own size, then beside the anchor on the inline end,
-then on the inline start, at the content's inline size, and only then the
-preferred block side and the other, each only while it is the roomier side and
-sized to the room there. Every option aligns `unsafe` toward the anchor on the
-placement axis, so a box that runs out of room overflows away from the anchor
-and no option lets it overlap the anchor. Content that fits on some side keeps
-its own size there, and no option is sized to whatever room is left: a browser
-keeps an open layer on the option it last used while that option still fits,
-so an anchor that moves takes the layer to the side now roomier instead of
-shrinking it. Its `overflow-y` is `auto`, with no overscroll containment, so it scrolls
-only while its content overflows and a fitting layer has no scroll range;
-no read decides it. Chromium
-tries no more than five options, so this list replaces the standard list
-rather than extending it.
-During a scroll, Chromium does not choose a CSS-anchored layer's option again,
-on a page or inside a scrolling panel, so the runtime re-picks the layer once a
-scroll stops (`spec:AST-059` DEC-8). While the anchor is in view, every
-anchored layer is placed afresh then. While it is out of view, a layer that
-keeps its anchor clear is checked, and it is placed afresh where the box still
-covers the anchor. To place a layer afresh, the runtime
-takes the layer out of rendering for one forced layout in the same task (no
-frame paints, the popover stays open, no toggle event fires), and the engine
-places it afresh from its list. Leaving rendering cancels the CSS animations
-and transitions of the layer and its content: the browser recreates the
-animations at their start and the transitions not at all.
-`Layer/preserveAnimations.ts` reads every accessor with a setter on each
-animation's and effect's prototype chains, the effect's timing and keyframes,
-and the play and replace state, before the reset, and writes back whatever
-differs on the recreated animation; it resumes each transition with a script
-animation in the same state and finishes a recreated animation that had no
-predecessor. Script animations are untouched. The Animation and effect objects
-of CSS animations and transitions are new (their listeners and promises stay
-with the old ones, and the browser fires their cancel and start events), and a
-finished animation's start time is counted again from now while its held end
-time is kept.
-Once the anchor has left the viewport the runtime pins the layer's
-self-alignment `unsafe` toward the anchor and its aligned inset to the
-anchor's edge without the gutter's hold, so the layer holds the position its
-flips give it and holds its size rather than sliding to the edge. Components
-pass no fallbacks of their own to an anchor-mode layer.
-
-Every one of these inputs is resolved by the browser's style and layout in the
-same frame as the render that produced it; apart from the one case below, the
-runtime measures nothing after paint to apply them. Anchor visibility is read
-synchronously in a layout effect before the layer's first paint and then
-observed while the layer is open, so a layer opened with its anchor already out
-of view holds from its first frame. Whether a layer that keeps its anchor clear
-covers its anchor or leaves the viewport, judged from its box without its own
-transform (so an entry animation that starts it closer to the anchor does not
-count), is read inside `show()` and the
-open-remount path right after the popover is shown, and again while it is open
-from ResizeObserver callbacks and resize events, all of which run before the
-frame paints; the observers move to the replacement when the caller replaces
-the anchor element while the layer stays open. The one read after a scroll
-runs once each time a scroll of the page or of a scrolling ancestor of the
-anchor stops: at `scrollend`, or, where the browser does not fire it, after
-150 ms with no `scroll` event on those. It runs in the first frame painted
-after the stop: the next frame paints, a task runs after that paint, and the
-frame after reads and applies. The scroll listeners subscribe to the window's input stream, and listen on
-each shadow root along the anchor's flat-tree path, because `scroll` and
-`scrollend` are not composed. A `scroll` only cancels a pending check or
-starts the timer, and no handler reads layout. Chromium fires `scrollend` per wheel step, so a long
-wheel scroll is checked more than once, never during the scroll itself. Nothing watches an anchor that moves on screen without
-resizing: every option keeps the layer clear of its anchor, so the layer never
-changes side in the middle of a scroll. Apart from the read after a scroll stops, a layer never
-paints at a geometry it is about to correct.
+- **Inset transport.** `LayerProvider` publishes its `inset` through context;
+  `useLayer` writes it inline on the layer element as
+  `--astryx-layer-inset-<logical-edge>`, and the toast viewport writes the same
+  properties on itself. Context, not CSS inheritance, carries it, so a
+  corrective portal cannot lose it; with no provider every property reads
+  `0px`. A hand-written property is an unsupported escape hatch.
+- **One definition.** `Layer/layerViewportInset.stylex.ts` holds the gutter and
+  cap expressions. The gutter is a margin, so the margin box is what must fit a
+  position option. Flip tactics swap insets, margins and self alignment
+  together.
+- **Fallback lists.** The slide options are named `@position-try` rules
+  (`Layer/layerSlideRules.ts`) in one static style sheet the runtime installs
+  in the layer's document head before first paint, never inside or beside the
+  layer. A layer that keeps its anchor clear carries the combined list from its
+  first frame; Chromium tries at most five options, so that list replaces the
+  standard one.
+- **Scroll-stop re-placement.** The runtime listens for `scrollend` (or 150 ms
+  with no `scroll` where it is missing) on the window's input stream and on
+  each shadow root along the anchor's flat-tree path, because `scroll` and
+  `scrollend` are not composed; a `scroll` only cancels a pending check or
+  arms the timer. Today the re-placement takes the layer out of rendering for
+  one forced layout in the same task; `Layer/preserveAnimations.ts` restores
+  the CSS animations and transitions that reset cancels. Implementation gap:
+  DEC-11's non-measuring re-placement replaces the forced layout, the anchor
+  visibility observer, the held insets and the `unsafe` switch when it ships.
+- **Event-driven reads.** Anchor visibility is read in a layout effect before
+  first paint and observed while open; a keep-clear layer's cover check runs
+  in `show()`, the open-remount path, ResizeObserver callbacks and resize
+  events, all before paint, and its observers move to a replaced anchor.
 
 ### Current browser support behavior
 
@@ -613,56 +520,18 @@ layers use Layer rendering without joining Escape/platform dismissal.
   provider; the inset reaches them as a context value each layer carries on
   itself, never by resolving placement through the provider, and a layer with
   no provider renders as one under a provider with the default inset.
-- **INV11 — One viewport gutter.** The gutter, the viewport caps, and the
-  app-declared inset have one definition in the runtime; every anchor-mode layer
-  inherits them, the layer box never exceeds the caps, the toast viewport reads
-  the same inset, no consumer defines its own, no size is capped to the span
-  beside the trigger, except that a later list for the same query keeps an open
-  Typeahead popup on its side and grows it only within the room there
-  (`spec:AST-092` FR6); the first list for a query places it normally, and a
-  consumer minimum is clamped by the runtime's cap. The software keyboard's cap
-  is one of those caps (`spec:AST-059` FR9). While a software keyboard covers
-  the bottom of the viewport, an anchor-mode layer whose block-end edge would
-  run under it keeps its block-start edge and ends 10 px above the keyboard.
-  The keyboard's height is the keyboard module's one height
-  (`architecture:react-component-runtime` INV11). Each layer carries its own
-  keyboard cap on its own element, folded into its block-axis cap, so a layer
-  opened inside a capped layer is never capped by its host. Beside the cap,
-  each layer carries the overflow its surface takes under it, so a surface
-  that reads it scrolls from the frame the cap lands, and its content never
-  paints past the capped box. A layer the keyboard does not reach, a layer
-  placed above its anchor, and a layer in custom or fixed mode stay as they
-  are. A layer that reads the keyboard inset and was placed while a keyboard is
-  reported keeps its top until it closes: when the cap lifts it grows downward
-  in place; when the keyboard rises it moves up above it and then holds.
+- **INV11 — One viewport gutter.** The gutter, the caps (the software
+  keyboard's included) and the app-declared inset have one definition in the
+  runtime; every anchor-mode layer and the toast viewport inherit it and no
+  consumer defines its own (`spec:AST-059` FR1–FR3, FR6, FR7, FR9; the one
+  exception, a Typeahead popup's later list, is `spec:AST-092` FR6). The
+  keyboard's height is the keyboard module's one height
+  (`architecture:react-component-runtime` INV11).
 - **INV12 — The first frame is the settled frame.** No input to a layer's
-  viewport geometry is measured after paint and then applied, with two
-  exceptions. The runtime observes anchor visibility for every layer, and,
-  for a layer that keeps its anchor clear, whether it covers its anchor or
-  leaves the viewport; each is read before
-  first paint and, while the layer is open, from callbacks that run before the
-  frame paints. The first exception is the check after a scroll stops
-  (`spec:AST-059` DEC-8): once a scroll of the page or of a scrolling ancestor
-  of the anchor stops (`scrollend`, or 150 ms with no `scroll` event where
-  `scrollend` is missing), the layer is re-picked once, in the first frame
-  painted after the stop: placed afresh while its anchor is in view, and
-  otherwise, for a layer that keeps its anchor clear, checked and placed afresh
-  if it fails. No scroll frame and no
-  scroll handler checks the box, re-picks or forces layout for a layer, and no
-  option of the layer's list overlaps its anchor, so a frame painted during
-  the scroll can show the layer past the viewport edge but never over its
-  anchor. The
-  second exception is the software keyboard's cap (`spec:AST-059` FR10).
-  A box's height cannot change on the compositor, so the cap changes once per
-  keyboard movement: when a rising keyboard has arrived, at once as a falling
-  keyboard starts down, and at once for a keyboard that changes without
-  moving. A change that would move the layer under a press in progress inside
-  it waits for that press's click. The cap is read from the layer's own box
-  without its entrance transform. It is read before the first paint of a layer
-  that opens with a keyboard up, when the keyboard moves, and before the first
-  paint of a layer element the runtime swaps in while the layer is open.
-  Otherwise a layer never paints at a geometry it is about to
-  correct, and the runtime polls nothing.
+  viewport geometry is measured after paint and then applied, except the
+  scroll-stop re-placement and the software keyboard's cap, each on the
+  schedule `spec:AST-059` sets (FR4, FR8, FR10, DEC-8, DEC-11). No scroll
+  handler reads or forces layout, and the runtime polls nothing.
 - **INV13 — One exit copy per closing layer.** A layer's close plays on at most
   one exit copy, made by `placeLayerExitCopy`: drawn where the layer was drawn,
   inert, hidden from assistive technology, without ids, form names, or form
@@ -765,7 +634,8 @@ layers use Layer rendering without joining Escape/platform dismissal.
   writes a layer's position from a measured rectangle to keep it on its anchor.
   Fixed mode's one-time coordinates, a one-time entrance or exit transform, the
   software keyboard's lift, and the reduced browser fallback do not follow an
-  anchor (`spec:AST-059` DEC-9).
+  anchor (`spec:AST-059` DEC-9). The scroll-stop re-placement writes no
+  coordinates and reads no box (`spec:AST-059` DEC-11).
 
 - **INV22 — A layer never inherits its trigger's press transform.** Press
   feedback scales only the trigger's own visual; a layer renders outside that

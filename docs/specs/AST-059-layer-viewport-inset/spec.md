@@ -113,6 +113,9 @@ the app reaches every layer instead of the components that happen to read it.
 - That every anchor-mode layer inherits these behaviors without a component
   record change, and what a composing component may still add on top.
 - The Layer stories that demonstrate the viewport behaviors.
+- Every observable placement rule of an anchor-mode layer. Other records,
+  `architecture:layer-runtime` included, point here instead of restating a
+  rule (`architecture:knowledge-contracts` INV2).
 
 **What Popover keeps**
 
@@ -233,7 +236,10 @@ the app reaches every layer instead of the components that happen to read it.
   CSS anchor positioning alone places the layer: the runtime reads no layout,
   forces no layout, and does not make the engine choose an option again. When
   scrolling stops, the runtime re-picks the layer's position once, so a layer
-  a scroll carried to the edge does not stay off-screen. Scrolling stops when
+  a scroll carried to the edge does not stay off-screen; the re-pick reads no
+  box and writes no coordinate (DEC-11; implementation gap: today it takes
+  the layer out of rendering for one forced layout). A layer that flipped
+  keeps its flipped side until it reopens. Scrolling stops when
   the `scrollend` event fires on any scrolling ancestor of the anchor, the page
   included; the single re-pick runs in the first painted frame after each such
   event. `scrollend` fires per wheel step in Chromium; the read waits one
@@ -672,6 +678,7 @@ during a scroll (each forces layout in every scroll frame).
 
 **Reference:** `spec:AST-059/DEC-8`
 **Decider:** `cixzhang`, `2026-11-06`
+**Amended by:** DEC-11 (how the re-pick runs)
 
 An anchored layer re-picks its position once, in the first painted frame after
 scrolling stops; nothing reads layout during the scroll (FR4). Chromium never
@@ -725,6 +732,38 @@ menu to be outside of the scale css".
 
 Rejected: counter-scaling the layer to cancel the press (it lags the press and
 still distorts the entrance).
+
+### DEC-11 — The scroll-stop re-placement reads no box
+
+**Reference:** `spec:AST-059/DEC-11`
+**Decider:** `cixzhang`, `2026-12-04`
+
+When scrolling stops (DEC-8's schedule), the runtime asks the browser to
+place an anchored layer again without reading any box and without writing any
+coordinate. CSS anchor positioning keeps doing all placement: the aligned
+inset is clamped to the viewport gutter with `anchor()` and `max()`/`min()`,
+so a layer whose trigger runs partly past an edge stays inside the gutter and
+one whose trigger is fully out follows it off (FR5). The re-placement is a
+style-only step: the layer leaves rendering and returns within one style
+read, which makes the engine resolve the clamp again.
+A flipped layer keeps its flipped side until it reopens; the runtime does not
+ask the engine to choose a fallback again.
+
+No anchor-visibility observer, held inset, `unsafe` self-alignment switch,
+forced-layout re-placement or clearance observer takes part in placement. The
+software keyboard's cap (DEC-6) and a one-time entrance read take part; neither
+follows an anchor (DEC-9).
+
+The owner, on the clamped-inset placement change: "Revert it and fix it differently.
+We should always be using css anchor positioning."
+
+Rejected: CSS alone with no step at scroll stop (a clamped layer stays where
+it was clamped until it reopens); closing a layer when its anchor scrolls away
+(a menu open in a scrolling list closes on a small scroll); keeping the
+measured re-placement (it reads layout and conflicts with the owner's
+direction); re-choosing a fallback at scroll stop (`position-try-fallbacks: none` for
+two frames), because a flipped layer with no room on its first-choice side
+draws there for two frames at each scroll stop.
 
 ## Open questions
 
