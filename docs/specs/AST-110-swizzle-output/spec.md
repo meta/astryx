@@ -267,18 +267,19 @@ instance instead, because it needs a public runtime entry with a compatibility
 promise only copies need, and leaves a copy on another version without the
 state it needs.
 
-### DEC-3 — The swizzle proof runs on main and fixes forward
+### DEC-3 — The swizzle proof runs on main and on each pull request's own Core scope
 
 **Reference:** `spec:AST-110/DEC-3`
 **Decider:** `cixzhang`, `2026-11-17 08:01 PT`
 
 The proof ejects and builds every offered component, which is heavy work for
 each pull request while CI room is held to about 120 jobs
-(`spec:AST-030` DEC-16). It runs in
-`main`'s checks instead, and a failure there is fixed forward; release checks
-keep the full proof, so no release ships an unproven copy.
+(`spec:AST-030` DEC-16). It runs in `main`'s checks and, for every pull
+request, for the Core targets that change reaches; release checks keep the full
+proof, so no release ships an unproven copy.
 
-Rejected: keeping it as a required pull-request check.
+Rejected: a proof only on `main` or only with a label (fix-forward on main let
+failures merge).
 
 **Amended 2026-12-04.** Every pull request runs the swizzle proof for the Core
 targets its own change reaches, with no label, and the required check blocks
