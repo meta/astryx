@@ -941,6 +941,34 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     }
   });
 
+  it('wires a handle that items() moves within a wired row at the first key on it', () => {
+    const container = document.createElement('ul');
+    const row = document.createElement('li');
+    row.textContent = 'Milk';
+    const first = document.createElement('button');
+    first.type = 'button';
+    const second = document.createElement('button');
+    second.type = 'button';
+    row.append(first, second);
+    container.append(row);
+    document.body.append(container);
+    let handle: HTMLElement = first;
+    const reorderable = createReorderable({onReorder: () => {}});
+    const attachment = reorderable.attach(container, {
+      items: () => [{key: 'milk', element: row, handle}],
+    });
+    try {
+      expect(first.getAttribute('aria-pressed')).toBe('false');
+      handle = second;
+      fireEvent.keyDown(second, {key: 'Tab'});
+      expect(second.getAttribute('aria-pressed')).toBe('false');
+      expect(first.hasAttribute('aria-pressed')).toBe(false);
+    } finally {
+      attachment.detach();
+      container.remove();
+    }
+  });
+
   it('reads no items while someone types in an editable item', () => {
     const container = document.createElement('ul');
     const row = document.createElement('li');

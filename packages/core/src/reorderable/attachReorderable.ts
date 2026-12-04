@@ -38,12 +38,7 @@ import type {ListReorderOptions, ReorderRows} from '../List/listReorderContext';
 import {markReorderHandle} from '../privateAttributes/listReorder.stylex';
 import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
 import {readAccessibleName} from '../utils/accessibleName';
-import {
-  isElement,
-  isHTMLElement,
-  isNode,
-  isShadowRoot,
-} from '../utils/nodeType';
+import {isElement, isHTMLElement, isShadowRoot} from '../utils/nodeType';
 import {isDisabledControl} from '../utils/pressDisabled';
 import {isTextEntryControl} from '../keyboard/keyboardHeight';
 import {sharedSequence, sharedWeakSet} from '../utils/sharedRealm';
@@ -586,20 +581,8 @@ export function attachReorderable(
   controller.settle = settle;
   const unmount = mountSession(options.startedBy ?? options, controller);
 
-  // A press or key needs a fresh read unless it lands in a wired item that
-  // still holds its wired handle. A grip the app added or remounted since the
-  // last read sits outside such an item.
-  const needsRead = (target: EventTarget | null): boolean =>
-    handleOf(target) != null ||
-    !isNode(target) ||
-    ![...wired].some(
-      ([handle, entry]) =>
-        entry.element.contains(target) && entry.element.contains(handle),
-    );
   const onClick = (event: MouseEvent) => {
-    if (needsRead(event.target)) {
-      sync();
-    }
+    sync();
     const handle = handleOf(event.target);
     if (handle != null && !controller.takeDrag(handle)) {
       controller.toggleMode(handle);
@@ -610,9 +593,7 @@ export function attachReorderable(
     if (isTextEntryControl(isElement(event.target) ? event.target : null)) {
       return;
     }
-    if (needsRead(event.target)) {
-      sync();
-    }
+    sync();
     const handle = handleOf(event.target);
     if (handle == null) {
       return;
