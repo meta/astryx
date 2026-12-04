@@ -46,6 +46,7 @@ found, not a tick.
 | R5  | Searching for `#` followed by digits, `/pull/`, and `/issues/`: does any pull request or issue remain as standing content?                                                                                      | Delete it, or replace it with a link to the record that owns the fact. Links to other records are encouraged; they are canonical owners.                                                                                                                       |
 | R6  | Does any open question whose answer is already recorded still list its options?                                                                                                                                 | Collapse the options into the decision. Only an unanswered question keeps its options side by side.                                                                                                                                                            |
 | R7  | Does any sentence report project status: what is written, built, or shipped so far, or what goes first? (Scan for `yet`, `not built`, `follow-up`, `first consumer`, `first adopter`, `phase`, `lands before`.) | Delete it, or restate it as a requirement gap: `<FR or INV id> gap: <observable mismatch>`. One line such as `Status: in progress` may say the record is still in progress. Lifecycle fields a template requires (`phase`, `Released default preserved`) stay. |
+| R8  | Does any requirement place a rule on callers to work around a limit, instead of stating what Astryx delivers?                                                                                                   | Restate it as what Astryx delivers, or, where Astryx can't deliver the outcome, as a present-tense gap or limit (`architecture:knowledge-contracts` DEC-24).                                                                                                   |
 
 Report one line per item in the pull request description, under
 `## Writing rubric results`. State what was found and what was done with it:
@@ -58,6 +59,7 @@ R4 rejected alternatives: one, DEC-2, one line.
 R5 change references: none.
 R6 open questions: OQ1 is unanswered and keeps its two options.
 R7 project status: "no module exists yet" restated as "INV1 gap: Selector renders every option when it opens".
+R8 caller rules: none.
 ```
 
 A finding is not a defect in the author. "Two found, moved into DEC-3 as one
@@ -198,6 +200,24 @@ The same facts as record sentences:
 > Table, Selector, and Chat window long lists through the shared module.
 >
 > INV1 gap: Selector renders every option when it opens.
+
+### R8 — State what Astryx delivers
+
+A requirement says what Astryx itself does. A rule that tells callers to work
+around something Astryx cannot do is not a requirement on Astryx: no change to
+Astryx can make it true, and a reader cannot check an implementation against
+it. `architecture:knowledge-contracts` DEC-24 states the rule. Where Astryx
+cannot deliver an outcome, the record says so in the present tense, as a gap or
+a limit.
+
+A caller rule:
+
+> Callers must give the trigger a label when the menu has no visible title.
+
+The same fact as a record sentence:
+
+> The menu names its trigger from its title. FR3 limit: a menu with no title
+> leaves its trigger unnamed.
 
 ## Where the pass happens
 
