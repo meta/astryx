@@ -126,50 +126,44 @@ describe('swizzle proof samples', () => {
     expect(needsNoSample.lab__ChatVirtualizer).toBeUndefined();
   });
 
-  it.each(['useTableInfinityVirtualization', 'useTableInfinityMeasuredRows'])(
-    'renders %s through a Table with valid options',
-    name => {
-      const measuredRows = {};
-      const measure = vi.fn(() => measuredRows);
-      const tableProps = {'aria-rowcount': 101};
-      const virtualize = vi.fn(() => ({tableProps}));
-      const Table = vi.fn(() => React.createElement('table'));
-      const isMeasured = name === 'useTableInfinityMeasuredRows';
-      renderToStaticMarkup(
-        samples[`lab__${name}`]({
-          C: isMeasured ? measure : virtualize,
-          React,
-          Core: {Table},
-          Pkg: {useTableInfinityVirtualization: virtualize},
-        }),
-      );
-      expect(virtualize).toHaveBeenCalledOnce();
-      const options = virtualize.mock.calls[0][0];
-      expect(options).toMatchObject({
-        rowCount: 100,
-        columnCount: 10,
-        rowHeight: 32,
-        columnWidth: 112,
-        viewportHeight: 320,
-        viewportWidth: 448,
-        headerHeight: 36,
-        viewportLabel: 'Table viewport',
-        rowScrollbarLabel: 'Scroll rows',
-        columnScrollbarLabel: 'Scroll columns',
-      });
-      expect(options.getRow(2)).toEqual({id: 2});
-      expect(options.getColumn(1).renderCell(options.getRow(2))).toBe('R3 C2');
-      expect(options.measuredRows).toBe(isMeasured ? measuredRows : undefined);
-      expect(measure.mock.calls).toEqual(
-        isMeasured ? [[{columnIndex: 0}]] : [],
-      );
-      expect(Table.mock.calls[0][0]).toEqual({
-        ...tableProps,
-        idKey: 'id',
-        'aria-label': 'Archive',
-      });
-    },
-  );
+  it('renders useTableInfinityMeasuredRows through a Table with valid options', () => {
+    const measuredRows = {};
+    const measure = vi.fn(() => measuredRows);
+    const tableProps = {'aria-rowcount': 101};
+    const virtualize = vi.fn(() => ({tableProps}));
+    const Table = vi.fn(() => React.createElement('table'));
+    renderToStaticMarkup(
+      samples.lab__useTableInfinityMeasuredRows({
+        C: measure,
+        React,
+        Core: {Table},
+        Pkg: {useTableInfinityVirtualization: virtualize},
+      }),
+    );
+    expect(virtualize).toHaveBeenCalledOnce();
+    const options = virtualize.mock.calls[0][0];
+    expect(options).toMatchObject({
+      rowCount: 100,
+      columnCount: 10,
+      rowHeight: 32,
+      columnWidth: 112,
+      viewportHeight: 320,
+      viewportWidth: 448,
+      headerHeight: 36,
+      viewportLabel: 'Table viewport',
+      rowScrollbarLabel: 'Scroll rows',
+      columnScrollbarLabel: 'Scroll columns',
+    });
+    expect(options.getRow(2)).toEqual({id: 2});
+    expect(options.getColumn(1).renderCell(options.getRow(2))).toBe('R3 C2');
+    expect(options.measuredRows).toBe(measuredRows);
+    expect(measure.mock.calls).toEqual([[{columnIndex: 0}]]);
+    expect(Table.mock.calls[0][0]).toEqual({
+      ...tableProps,
+      idKey: 'id',
+      'aria-label': 'Archive',
+    });
+  });
 
   it('keep a mark only for a target that has no sample', () => {
     expect(Object.keys(needsNoSample).filter(key => samples[key])).toEqual([]);
