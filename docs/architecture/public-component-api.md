@@ -522,8 +522,9 @@ author `aria-*`, and each family moves it into Core:
   named prop such as `label`.
 - The `useInputStatusIcon` example writes the returned id into
   `aria-describedby` by hand, and sets `aria-invalid`.
-- The `useCombobox` example names the listbox through an `aria-label`
-  attribute, not a named option.
+- The `useCombobox` doc has a caller name the listbox through `aria-label`,
+  and a caller with a button control write `role`, `aria-expanded`,
+  `aria-controls` and `aria-activedescendant` on it.
 - The `useMultiCombobox`, `useTreeFocus`, `useGridFocus`, `useListFocus`,
   `useKeyboardHint`, `useFocusTrap`, `usePressFeedback`, `useOverflow` and
   `useCalendarConstraints` examples: the hook returns no ARIA props, so the
@@ -532,8 +533,7 @@ author `aria-*`, and each family moves it into Core:
   `aria-controls` itself.
 - The `useCollapsible` example writes `aria-expanded` and `aria-controls`:
   `useCollapsible` returns `{isEnabled, isOpen, toggle}`, and no disclosure hook
-  wires a panel that is not a popover; option A (`useCollapsible` returns
-  `triggerProps` and `regionProps`) is decided and not yet built.
+  wires a panel that is not a popover.
 - Block examples that name or describe their own parts with `aria-*`:
   AvatarGroup interactive, the `useCalendarNavigation`, `useInputContainer`,
   `useLongPress`, `useMergedRefs`, `useScrollLock`, `useScrollOverflow`,
