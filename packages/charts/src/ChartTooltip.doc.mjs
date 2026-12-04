@@ -19,7 +19,7 @@ export const docs = {
 
   usage: {
     description:
-      'ChartTooltip shows grouped values for the chart position nearest the pointer. On a chart drawn only with dot marks (dot, dotGL), a mouse or a hovering pen instead shows the one dot nearest the pointer, within the dot’s radius plus 8 px; touch keeps the grouped values. Use Chart’s tooltip prop or its configuration object for the standard integration; direct composition remains available when you need explicit child composition.',
+      'ChartTooltip shows grouped values for the chart position nearest the pointer. On a chart drawn only with dot marks (dot, dotGL, dotGLInteractive), a mouse or a hovering pen instead shows the eligible dot nearest the pointer, within the dot’s radius plus 8 px. A dot drawn for a missing or non-numeric value is never picked, and a composed ChartTooltip that leaves out the series shows no card. Touch and a pen in contact keep the grouped values. Use Chart’s tooltip prop or its configuration object for the standard integration; direct composition remains available when you need explicit child composition.',
     bestPractices: [
       {
         guidance: true,

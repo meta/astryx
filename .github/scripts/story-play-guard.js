@@ -121,6 +121,17 @@ const TARGETS = [
       'nested Theme/MediaTheme scope above a native modal with nonzero geometry',
   },
   {
+    component: 'dotGLInteractive',
+    story: 'charts-marks-webgl--interactive-scatter',
+    guards:
+      'synthetic mouse and hovering-pen pointer events over 20 dots of the ' +
+      'WebGL scatter, at each dot and beside it, open the chart tooltip ' +
+      'naming the dot nearest the pointer by an independent oracle; at the ' +
+      'dots nearest the right and top edges the card is outside the svg, ' +
+      'inside the viewport and off its dot; a pen in contact keeps the ' +
+      'column tooltip; leaving closes the card',
+  },
+  {
     component: 'ChartTooltip',
     story: 'charts-chrome-tooltip--default',
     guards:

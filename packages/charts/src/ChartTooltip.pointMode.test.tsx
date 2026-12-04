@@ -25,6 +25,7 @@ import {ChartTooltip} from './ChartTooltip';
 import {dot} from './marks/dot';
 import {line} from './marks/line';
 import {referenceLine} from './marks/referenceLine';
+import {dotGLInteractive} from './marks/dotGLInteractive';
 import * as pointPick from './pointPick';
 import type {SeriesDef} from './types';
 
@@ -1372,5 +1373,14 @@ describe('point mode lifecycle', () => {
     move(point.pointerLayer, c.x, c.y);
     expect(pointPick.buildPointIndex).toHaveBeenCalledTimes(3);
     canvas.remove();
+  });
+
+  it('takes no renderTooltip on dotGLInteractive', () => {
+    const series = dotGLInteractive('a', {
+      color: '#111111',
+      // @ts-expect-error renderTooltip is not an option; use tooltip.render.
+      renderTooltip: () => null,
+    });
+    expect(series.type).toBe('dotGLInteractive');
   });
 });

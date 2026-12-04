@@ -48,6 +48,52 @@ npm install @astryxdesign/charts@canary @astryxdesign/core@canary
 
 > Canary builds follow `main`'s tip, published at most once an hour and on demand (`0.x.y-canary.<sha>`). They can break between any two versions — pin an exact version if you need stability.
 
+## Canary changes that need code changes
+
+### `dotGLInteractive` takes no `renderTooltip`
+
+`dotGLInteractive` no longer draws a hover card of its own. Without
+`tooltip` on `Chart` or a `ChartTooltip` composed inside it, a scatter shows
+no card. With either, on a chart drawn only with dot marks (`dot`, `dotGL`,
+`dotGLInteractive`), a mouse or a hovering pen shows the eligible dot nearest
+the pointer, within its radius plus 8 px; a dot drawn for a missing value is
+never picked, and a composed `ChartTooltip` must include the series. Touch and
+a pen in contact keep the grouped card when the existing input path delivers a
+move.
+
+Before:
+
+```tsx
+<Chart
+  data={data}
+  xKey="x"
+  series={[
+    dotGLInteractive('y', {
+      color,
+      renderTooltip: datum => <Card y={datum.y} />,
+    }),
+  ]}
+/>
+```
+
+After:
+
+```tsx
+<Chart
+  data={data}
+  xKey="x"
+  series={[dotGLInteractive('y', {color})]}
+  tooltip={{render: (x, rows) => <Card x={x} y={rows[0].value} />}}
+/>
+```
+
+`dotGLInteractive` still needs its options object with a concrete `color`.
+In point mode, `tooltip.render(x, rows)` receives the picked dot's raw x
+value and one row: the series `key`, `label`, `color`, the raw `value` and
+its `formattedValue`. It does not receive the whole datum or the datum's
+index, so content that read other fields of the datum cannot move to the
+tooltip unchanged.
+
 ## Why no stable release?
 
 `package.json` keeps `"private": true` plus an `"astryx": { "canaryOnly": true }` marker. The release workflow's stable (`latest`) job skips both private and `canaryOnly` packages, while the canary job strips `private` in its ephemeral CI checkout only (never in git) to publish the `@canary` tag. The committed `private: true` is npm's hard guarantee that no stable publish can ever happen — **do not remove it.**

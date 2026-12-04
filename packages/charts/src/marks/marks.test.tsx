@@ -587,15 +587,15 @@ describe('GL marks without WebGL', () => {
     expect(handleRef).toHaveBeenLastCalledWith(null);
   });
 
-  it('dotGLInteractive renders its two canvases and hover hit area without crashing', () => {
+  it('dotGLInteractive renders one canvas and no hit target of its own', () => {
     const {plot, unmount} = renderMarks([
       dotGLInteractive('v', {color: '#111111'}),
     ]);
     const foreignObjects = plot.querySelectorAll('foreignObject');
-    expect(foreignObjects).toHaveLength(2); // visible + offscreen pick canvas
+    expect(foreignObjects).toHaveLength(1);
     expect(foreignObjects[0].querySelector('canvas')).not.toBeNull();
-    expect(foreignObjects[1].querySelector('canvas')).not.toBeNull();
-    expect(plot.querySelector('rect[fill="transparent"]')).not.toBeNull();
+    // Hover belongs to ChartTooltip; the mark adds no pointer target.
+    expect(plot.querySelector('rect[fill="transparent"]')).toBeNull();
     unmount();
   });
 });
