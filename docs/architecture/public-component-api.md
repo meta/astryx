@@ -530,9 +530,10 @@ author `aria-*`, and each family moves it into Core:
   example writes the role, name and state attributes itself.
 - The `useHoverCard` example wires `aria-haspopup`, `aria-expanded` and
   `aria-controls` itself.
-- No disclosure hook wires a panel that is not a popover: `useCollapsible`
-  returns `{isEnabled, isOpen, toggle}`, so its example writes `aria-expanded`
-  and `aria-controls`.
+- The `useCollapsible` example writes `aria-expanded` and `aria-controls`:
+  `useCollapsible` returns `{isEnabled, isOpen, toggle}`, and no disclosure hook
+  wires a panel that is not a popover; option A (`useCollapsible` returns
+  `triggerProps` and `regionProps`) is decided and not yet built.
 - Block examples that name or describe their own parts with `aria-*`:
   AvatarGroup interactive, the `useCalendarNavigation`, `useInputContainer`,
   `useLongPress`, `useMergedRefs`, `useScrollLock`, `useScrollOverflow`,
@@ -545,6 +546,10 @@ author `aria-*`, and each family moves it into Core:
   set `aria-hidden`.
 - `useAppShellMobile`'s doc has a custom AppShell toggle point `aria-controls`
   at the drawer's id.
+- The data-colors-in-renderers doc's chart examples set `role="img"` and
+  `aria-label` themselves.
+- The Calendar doc's custom month view names its `section` through
+  `aria-label`.
 - Tab's doc examples name the TabList through `aria-label`.
 
 Exception: `component:Field` and `component:FieldLabel` are low-level; a caller
