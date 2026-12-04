@@ -1113,42 +1113,47 @@ describe('useTableSortable — the Sort button and its clickable header', () => 
   it.each([
     ['before', true],
     ['after', false],
-  ] as const)("runs another plugin's header click once for a click on the label, with that plugin listed %s sortable", async (_order, isListedFirst) => {
-    const onHeaderClick = vi.fn();
-    const headerClicks: TablePlugin<Row> = {
-      transformHeaderCell: props => ({
-        ...props,
-        htmlProps: {
-          ...props.htmlProps,
-          onClick: event => {
-            onHeaderClick();
-            props.htmlProps.onClick?.(event);
+  ] as const)(
+    "runs another plugin's header click once for a click on the label, with that plugin listed %s sortable",
+    async (_order, isListedFirst) => {
+      const onHeaderClick = vi.fn();
+      const headerClicks: TablePlugin<Row> = {
+        transformHeaderCell: props => ({
+          ...props,
+          htmlProps: {
+            ...props.htmlProps,
+            onClick: event => {
+              onHeaderClick();
+              props.htmlProps.onClick?.(event);
+            },
           },
-        },
-      }),
-    };
-    function TableWithHeaderClicks() {
-      const [sort, setSort] = useState<TableSortState>([]);
-      const sortable = useTableSortable<Row>({sort, onSortChange: setSort});
-      const columns: TableColumn<Row>[] = [
-        {key: 'name', header: 'Name', sortable: true},
-      ];
-      return (
-        <Table
-          data={rows}
-          columns={columns}
-          plugins={
-            isListedFirst ? {headerClicks, sortable} : {sortable, headerClicks}
-          }
-        />
-      );
-    }
-    const user = userEvent.setup();
-    render(<TableWithHeaderClicks />);
-    await user.click(screen.getByText('Name'));
-    expect(headerCell('Name')).toHaveAttribute('aria-sort', 'ascending');
-    expect(onHeaderClick).toHaveBeenCalledTimes(1);
-  });
+        }),
+      };
+      function TableWithHeaderClicks() {
+        const [sort, setSort] = useState<TableSortState>([]);
+        const sortable = useTableSortable<Row>({sort, onSortChange: setSort});
+        const columns: TableColumn<Row>[] = [
+          {key: 'name', header: 'Name', sortable: true},
+        ];
+        return (
+          <Table
+            data={rows}
+            columns={columns}
+            plugins={
+              isListedFirst
+                ? {headerClicks, sortable}
+                : {sortable, headerClicks}
+            }
+          />
+        );
+      }
+      const user = userEvent.setup();
+      render(<TableWithHeaderClicks />);
+      await user.click(screen.getByText('Name'));
+      expect(headerCell('Name')).toHaveAttribute('aria-sort', 'ascending');
+      expect(onHeaderClick).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('does not warn for a header that holds its own control', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

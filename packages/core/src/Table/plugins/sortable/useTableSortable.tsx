@@ -266,10 +266,7 @@ function applySortPress<TSortKey extends string>(
     // Multi-sort: toggle in place or append
     const idx = cfg.sort.findIndex(s => s.sortKey === sortKey);
     if (idx >= 0) {
-      const nextDir = getNextDirection(
-        cfg.sort[idx].direction,
-        allowUnsorted,
-      );
+      const nextDir = getNextDirection(cfg.sort[idx].direction, allowUnsorted);
       if (nextDir == null) {
         // Remove from array
         const newSort = [...cfg.sort];
