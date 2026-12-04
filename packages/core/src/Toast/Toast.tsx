@@ -42,7 +42,6 @@ import {ThemeContext, useThemeDefinition} from '../theme/useTheme';
 import {useIsHydrating} from '../hooks/useIsHydrating';
 import {resolveThemeTokens} from '../theme/tokens';
 import {invertedSideIn} from '../theme/invertedSurfaceSide';
-import {MediaDarkPage} from '../theme/MediaDarkPage';
 import {MediaThemeSurface} from '../theme/MediaThemeSurface';
 import {useSurfaceMediaMode} from '../hooks/useAutoMediaMode';
 import {pickInvertedSide} from '../hooks/mediaSide';
@@ -536,47 +535,47 @@ export function ToastSurface({
           isExiting && styles.exiting,
         ),
       )}>
-      <MediaDarkPage side={measuredMediaMode == null ? darkPageSide : null}>
-        <MediaThemeSurface side={mediaMode}>
-          <div
-            {...stylex.props(
-              styles.sideText,
-              textSide === 'dark' && styles.sideTextOnDark,
-              textSide === 'light' && styles.sideTextOnLight,
-            )}>
-            {renderContent ? (
-              renderContent({
-                body,
-                endContent,
-                type,
-                isAutoHide,
-                autoHideDuration,
-                dismiss: handleDismiss,
-              })
-            ) : (
-              <div {...stylex.props(styles.inner)}>
-                <div ref={bodyRef} {...stylex.props(styles.content)}>
-                  {body}
-                </div>
-
-                <div {...stylex.props(styles.endContent)}>
-                  {endContent}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon={<Icon icon="close" size="sm" color="inherit" />}
-                    className={themeProps('toast-close').className}
-                    xstyle={styles.close}
-                    label={t('@astryx.toast.dismiss')}
-                    onClick={handleDismiss}
-                    isIconOnly
-                  />
-                </div>
+      <MediaThemeSurface
+        side={mediaMode}
+        darkPageSide={measuredMediaMode == null ? darkPageSide : null}>
+        <div
+          {...stylex.props(
+            styles.sideText,
+            textSide === 'dark' && styles.sideTextOnDark,
+            textSide === 'light' && styles.sideTextOnLight,
+          )}>
+          {renderContent ? (
+            renderContent({
+              body,
+              endContent,
+              type,
+              isAutoHide,
+              autoHideDuration,
+              dismiss: handleDismiss,
+            })
+          ) : (
+            <div {...stylex.props(styles.inner)}>
+              <div ref={bodyRef} {...stylex.props(styles.content)}>
+                {body}
               </div>
-            )}
-          </div>
-        </MediaThemeSurface>
-      </MediaDarkPage>
+
+              <div {...stylex.props(styles.endContent)}>
+                {endContent}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={<Icon icon="close" size="sm" color="inherit" />}
+                  className={themeProps('toast-close').className}
+                  xstyle={styles.close}
+                  label={t('@astryx.toast.dismiss')}
+                  onClick={handleDismiss}
+                  isIconOnly
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      </MediaThemeSurface>
     </div>
   );
 }

@@ -330,7 +330,7 @@ var(--text-body-leading)` for its own theme (`component:Theme` FR1), so text
   `--color-background-error-inverted`, Tooltip's surface is
   `--color-background-inverted`, and the attribute's owner is
   `privateAttributes/mediaDarkPage.ts`, which `theme/MediaThemeSurface`
-  writes beside its own side when `theme/MediaDarkPage` gives it one.
+  writes beside its own side when its caller names a dark-page side.
 
 This record does not own:
 
