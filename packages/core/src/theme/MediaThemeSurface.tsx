@@ -8,8 +8,8 @@
  * @output The element that applies one media side's theme scope to its
  *   children: the surface marker, the dark-page side MediaDarkPage names,
  *   and the side's text color
- * @position Internal fixed-mode theme application, used by MediaTheme, Toast
- *   and Tooltip. It measures nothing. Not exported from the theme barrel or
+ * @position Internal fixed-mode theme application, used by MediaTheme and
+ *   Toast. It measures nothing. Not exported from the theme barrel or
  *   the package.
  */
 
