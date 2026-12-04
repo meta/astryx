@@ -7,8 +7,7 @@ export const docs = {
   subComponentOf: 'Layout',
   displayName: 'Layout Content',
   isHiddenFromOverview: true,
-  description:
-    'Scrollable content area of a Layout. A page gets its main landmark from AppShell.',
+  description: 'Scrollable content area of a Layout. A page gets its main landmark from AppShell.',
   props: [
     {
       name: 'children',
@@ -37,8 +36,7 @@ export const docs = {
     {
       name: 'role',
       type: 'AriaRole',
-      description:
-        "ARIA landmark role. The page's main landmark comes from AppShell, so do not set `main` here.",
+      description: 'ARIA landmark role. The page\'s main landmark comes from AppShell, so do not set `main` here.',
     },
     {
       name: 'ref',
@@ -80,8 +78,7 @@ export const docsZh = {
     {
       name: 'role',
       type: 'AriaRole',
-      description:
-        'ARIA 地标角色。页面的 main 地标由 AppShell 提供，请勿在此设置 `main`。',
+      description: 'ARIA 地标角色。页面的 main 地标由 AppShell 提供，请勿在此设置 `main`。',
     },
     {
       name: 'ref',
@@ -95,12 +92,10 @@ export const docsDense = {
   name: 'LayoutContent',
   isHiddenFromOverview: true,
   displayName: 'Layout Content',
-  description:
-    'Scrollable content area of a Layout. A page gets its main landmark from AppShell.',
+  description: 'Scrollable content area of a Layout. A page gets its main landmark from AppShell.',
   propDescriptions: {
     children: 'Content.',
-    padding:
-      'Internal padding on spacing scale. Overrides layout container default.',
+    padding: 'Internal padding on spacing scale. Overrides layout container default.',
     isScrollable:
       'Enable scrollable overflow. With arithmetic contentWidth values, the scrollport reaches open sides while context-aware insets align children.',
     label:
