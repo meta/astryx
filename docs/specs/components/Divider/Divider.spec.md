@@ -73,9 +73,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - **Theme-added variant without line paint (FR3).** `DividerVariantMap` admits
   theme-added values, but an unmatched value leaves the inner rule unpainted, so
-  the line can disappear. `architecture:component-theming-surface` INV14
-  requires an extensible visual axis to have a safe theme-independent baseline;
-  OQ2 holds the remediation direction.
+  the line can disappear. FR3 and DEC-1 require it to render as `subtle`; the
+  change ships with the code that paints it.
 - **Caller `role` and `aria-orientation` replaced (FR6).** Divider sets
   `role="separator"` and `aria-orientation` after caller props, so a caller's
   explicit values never reach the root, where
@@ -102,8 +101,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   product callsite.
 - Container inset publication — owned by `architecture:container-padding`.
 - A separate public target for Rule or Label — none exists; OQ1 holds the question.
-- Theme-authored custom variant paint and the public part that should own it —
-  OQ2 holds the question.
+- Theme-authored custom variant paint — the theme's; an unpainted value falls
+  back to `subtle` (DEC-1).
 
 ## Public concepts
 
@@ -117,21 +116,21 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Behavioral and layout contract
 
-| ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                     | Basis                                                                       |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| FR1 | The divider renders one rule without a renderable label and two rules with the label between them. Numeric zero is a renderable label; `null`, booleans, and empty strings render no label. A horizontal divider is a full-width flex row and a vertical divider a full-height inline flex column; the label uses supporting type in secondary text with `--spacing-3` padding on the divider's axis.         | Released ReactNode API; current source, docs, and tests                     |
-| FR2 | By default the root exposes `role="separator"` and the selected `aria-orientation`; a caller's explicit `role` or `aria-orientation` wins and is used as given, even where it contradicts `orientation` (FR6). A renderable label names it through `aria-labelledby` unless a caller `aria-label` or `aria-labelledby` is supplied.                                                                           | WCAG 2.2 SC 1.3.1 and 4.1.2; current source and tests                       |
-| FR3 | `subtle` paints the rule `--color-border` and `strong` paints it `--color-border-emphasized`, at `--border-width`. The exported map accepts theme-added values, which the root reflects, and an extensible visual axis has a safe theme-independent baseline (`architecture:component-theming-surface` INV14). Implementation gap: an unmatched value leaves the inner rule unpainted (Current-state impact). | `architecture:component-theming-surface/INV4,INV6,INV14`; current source    |
-| FR4 | Full bleed consumes the inherited logical inline inset for horizontal dividers and the logical block inset for vertical dividers, extending the box by the same amounts; absent inset resolves to zero.                                                                                                                                                                                                       | `architecture:container-padding/INV1,INV3,INV7–INV10`; current source       |
-| FR5 | The root carries the `divider` target and reflects `orientation` and the requested `variant`. Rule and Label carry no public target. The reflected `data-orientation` and `data-variant` are component-owned theming state and replace a caller's values.                                                                                                                                                     | `architecture:component-theming-surface/INV3–INV6`; current source and docs |
-| FR6 | `ref`, DOM, data, ARIA, class, style, event, and `xstyle` inputs reach or compose on the separator root, and a caller's explicit `role` or `aria-orientation` reaches it (`architecture:public-component-api` INV5). Implementation gap: the component sets `role` and `aria-orientation` after caller props, so a caller's values are replaced (Current-state impact).                                       | `architecture:public-component-api/INV5–INV8`; current source and tests     |
+| ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Basis                                                                       |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| FR1 | The divider renders one rule without a renderable label and two rules with the label between them. Numeric zero is a renderable label; `null`, booleans, and empty strings render no label. A horizontal divider is a full-width flex row and a vertical divider a full-height inline flex column; the label uses supporting type in secondary text with `--spacing-3` padding on the divider's axis.                                                                                    | Released ReactNode API; current source, docs, and tests                     |
+| FR2 | By default the root exposes `role="separator"` and the selected `aria-orientation`; a caller's explicit `role` or `aria-orientation` wins and is used as given, even where it contradicts `orientation` (FR6). A renderable label names it through `aria-labelledby` unless a caller `aria-label` or `aria-labelledby` is supplied.                                                                                                                                                      | WCAG 2.2 SC 1.3.1 and 4.1.2; current source and tests                       |
+| FR3 | `subtle` paints the rule `--color-border` and `strong` paints it `--color-border-emphasized`, at `--border-width`. The exported map accepts theme-added values, which the root reflects. A theme-added value the active theme does not paint renders exactly as `subtle`; a value the theme paints keeps the theme's paint (`architecture:component-theming-surface` INV14; DEC-1). Implementation gap: today an unmatched value leaves the inner rule unpainted (Current-state impact). | `architecture:component-theming-surface/INV4,INV6,INV14`; current source    |
+| FR4 | Full bleed consumes the inherited logical inline inset for horizontal dividers and the logical block inset for vertical dividers, extending the box by the same amounts; absent inset resolves to zero.                                                                                                                                                                                                                                                                                  | `architecture:container-padding/INV1,INV3,INV7–INV10`; current source       |
+| FR5 | The root carries the `divider` target and reflects `orientation` and the requested `variant`. Rule and Label carry no public target. The reflected `data-orientation` and `data-variant` are component-owned theming state and replace a caller's values.                                                                                                                                                                                                                                | `architecture:component-theming-surface/INV3–INV6`; current source and docs |
+| FR6 | `ref`, DOM, data, ARIA, class, style, event, and `xstyle` inputs reach or compose on the separator root, and a caller's explicit `role` or `aria-orientation` reaches it (`architecture:public-component-api` INV5). Implementation gap: the component sets `role` and `aria-orientation` after caller props, so a caller's values are replaced (Current-state impact).                                                                                                                  | `architecture:public-component-api/INV5–INV8`; current source and tests     |
 
 ### Allowed variation
 
 - **AV1 — Label content.** Any caller-owned ReactNode that React renders may fill
   the label wrapper.
 - **AV2 — Theme paint.** An active theme may restyle the aggregate target and its
-  variant axis. OQ2 owns the unresolved inner-rule paint and fallback boundary.
+  variant axis; an unpainted theme-added value renders as `subtle` (DEC-1).
 - **AV3 — Container geometry.** Full bleed follows the inherited per-edge inset,
   including asymmetric and zero values.
 
@@ -213,8 +212,7 @@ OQ1 holds whether they should gain one.
   Divider consumes it only through `isFullBleed`.
 - `architecture:component-theming-surface` sets the rules for the target,
   reflected axes, and anatomy qualification, and the requirement that an open visual axis have
-  a deterministic fallback. Divider's custom-value path does not satisfy that
-  requirement (FR3); OQ2 holds the remediation direction.
+  a deterministic fallback. Divider's fallback is `subtle` (FR3, DEC-1).
 - `architecture:public-component-api` owns root composition, ref behavior, and
   compatibility of the released ReactNode label surface.
 - There is no current Divider family or design record.
@@ -233,18 +231,23 @@ OQ1 holds whether they should gain one.
 
 ## Decision log
 
-None recorded. The record describes shipped behavior.
+### DEC-1 — An unpainted theme-added variant renders as `subtle`
+
+**Reference:** `component:Divider/DEC-1`
+**Decider:** `cixzhang`, `2026-12-04 15:38 PT`, chose "Neutral dot, subtle line"
+
+The `variant` axis stays open. A theme-added variant the active theme does not
+paint renders exactly as `subtle`, the axis's default, so the line never
+disappears; a value the theme paints keeps the theme's paint. The root still
+reflects the requested value.
+
+Rejected: closing the axis (removes a shipped extension point); accent paint
+(Divider has no accent); an invisible line with a development warning.
 
 ## Open questions
 
 - **OQ1 — Should Rule or Label gain stable public theming targets?** (`human-api`)
   No public target reaches them today; that absence does not decide the answer.
-- **OQ2 — Should the open `variant` axis close, or which painting part owns its
-  deterministic custom-value fallback?** (`human-api`) The root target can carry
-  theme paint while the inner rule carries built-in paint. Applying a subtle inner
-  fallback can cover an existing root background; keeping the current path can make
-  the rule disappear. Options: close the axis, move target ownership, or route
-  paint through a reviewed public property.
 
 ## Content boundary
 

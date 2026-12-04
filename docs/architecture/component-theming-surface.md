@@ -225,7 +225,13 @@ but acceptance alone is best effort, not a compatibility promise.
   it, so it has no `themeProps()` reflection, `visualProps` entry, or
   component styling map. `Icon.size` does
   not: no missing custom size can be inferred without silently changing
-  geometry, alignment, or composition. Behavioral, structural,
+  geometry, alignment, or composition. A theme-extensible tone or variant
+  axis whose custom value the active theme does not paint renders that value
+  exactly as the axis's default value, or, for an axis with no default, as its
+  meaning-free value, and still reflects the requested value on its target:
+  StatusDot renders as `neutral` and Divider as `subtle` (owner decision,
+  `cixzhang`, 2026-12-04 15:38 PT, "Neutral dot, subtle line"). A value the
+  theme paints keeps the theme's paint. Behavioral, structural,
   placement, directional, and state-machine axes remain closed regardless. A
   theme may redefine an existing value on a closed axis, but it may not add one.
 - **INV15 — Conditional styling does not create conditional API.** Adaptation
