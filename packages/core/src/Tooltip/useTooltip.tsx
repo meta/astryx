@@ -4,8 +4,8 @@
 
 /**
  * @file useTooltip.tsx
- * @input Uses useLayer, useTouchTriggerInternal, React hooks, and the
- *   inverted-surface MediaTheme that Toast uses
+ * @input Uses useLayer, useTouchTriggerInternal, React hooks, and
+ *   TooltipSurfaceMedia for the content's MediaTheme side
  * @output Exports useTooltip hook with stable trigger refs for hover/focus/tap tooltips
  *   and imperative show() and hide() for an app-built toggle trigger
  * @position Layer hook; builds on useLayer for tooltip behavior
@@ -59,7 +59,7 @@ import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import {registerLayerSurface} from '../Layer/layerSurfacePress';
 import {noteOutsideDismissal} from '../Layer/outsidePress';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
-import {InvertedSurfaceMedia} from '../theme/InvertedSurfaceMedia';
+import {TooltipSurfaceMedia} from './TooltipSurfaceMedia';
 import {themeProps} from '../utils/themeProps';
 import {
   colorVars,
@@ -1199,14 +1199,9 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
               // controls it.
               aria-hidden={describes || isHoldShown ? undefined : true}
               {...stylex.props(styles.content)}>
-              {/* The content takes the MediaTheme side of the inverted
-                  surface, as Toast's does, with one color for its text. */}
-              <InvertedSurfaceMedia
-                surfaceRef={contentRef}
-                surfaceToken="--color-background-inverted"
-                hasOneTextColor>
+              <TooltipSurfaceMedia contentRef={contentRef}>
                 {children}
-              </InvertedSurfaceMedia>
+              </TooltipSurfaceMedia>
             </div>,
             {
               ...renderProps,

@@ -17,7 +17,7 @@
  * - /packages/cli/assets/templates/blocks/components/Toast/ (showcase blocks)
  */
 
-import {useCallback, useEffect, useRef} from 'react';
+import {use, useCallback, useEffect, useMemo, useRef} from 'react';
 import type {FocusEvent, ReactNode, RefObject} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Button} from '../Button';
@@ -36,7 +36,15 @@ import {mergeProps} from '../utils';
 import {INTERACTIVE_SELECTORS} from '../hooks/useClickableContainer';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
 import type {AnnounceFn} from '../hooks/useAnnounce';
-import {InvertedSurfaceMedia} from '../theme/InvertedSurfaceMedia';
+import {useTheme} from '../theme';
+import {ThemeContext, useThemeDefinition} from '../theme/useTheme';
+import {useIsHydrating} from '../hooks/useIsHydrating';
+import {resolveThemeTokens} from '../theme/tokens';
+import {invertedSideIn} from '../theme/invertedSurfaceSide';
+import {MediaDarkPage} from '../theme/MediaDarkPage';
+import {MediaTheme} from '../theme/MediaTheme';
+import {useSurfaceMediaMode} from '../hooks/useAutoMediaMode';
+import {pickInvertedSide} from '../hooks/mediaSide';
 import type {
   ToastType,
   ToastDismissReason,
@@ -119,6 +127,19 @@ const styles = stylex.create({
   },
   variantError: {
     backgroundColor: colorVars['--color-background-error-inverted'],
+  },
+  // Restate the token as well as the color, so a caller's text follows the
+  // side too.
+  sideText: {
+    display: 'contents',
+  },
+  sideTextOnDark: {
+    '--color-text-primary': colorVars['--color-on-dark'],
+    color: colorVars['--color-on-dark'],
+  },
+  sideTextOnLight: {
+    '--color-text-primary': colorVars['--color-on-light'],
+    color: colorVars['--color-on-light'],
   },
   content: {
     flex: 1,
@@ -421,6 +442,81 @@ export function ToastSurface({
     onDismiss('manual');
   }, [onDismiss]);
 
+  // Before the measurement, take the side from the theme's resolved surface by
+  // the measurement's rule. If the surface is translucent, or an on-color
+  // cannot be read, use the mode.
+  const {mode, tokens} = useTheme();
+  const surfaceToken = isError
+    ? '--color-background-error-inverted'
+    : '--color-background-inverted';
+  const fromTokens = invertedSideIn(tokens, surfaceToken);
+  // A system-mode page's scheme is the reader's, which the server does not
+  // know. The card takes its light-page side, and the side it takes on a
+  // dark page rides beside it; the theme writes that side's rules for a dark
+  // page, so the first paint is right in both.
+  const theme = useThemeDefinition();
+  // While a system-mode page renders on the server (or hydrates the server's
+  // markup), its scheme is the reader's and unknown; later renders know it.
+  const isHydrating = useIsHydrating();
+  const themeMode = use(ThemeContext)?.mode ?? 'system';
+  const isSchemeUnknown = themeMode === 'system' && isHydrating;
+  const sides = useMemo(
+    () =>
+      theme == null
+        ? null
+        : {
+            light: invertedSideIn(
+              resolveThemeTokens(theme, {mode: 'light'}),
+              surfaceToken,
+            ),
+            dark: invertedSideIn(
+              resolveThemeTokens(theme, {mode: 'dark'}),
+              surfaceToken,
+            ),
+          },
+    [theme, surfaceToken],
+  );
+  const pageSide = isSchemeUnknown ? sides?.light : fromTokens;
+  const fallbackMediaMode =
+    pageSide ?? (isError || mode === 'light' ? 'dark' : 'light');
+  const darkPageSide =
+    isSchemeUnknown && sides?.dark != null && sides.dark !== fallbackMediaMode
+      ? sides.dark
+      : null;
+  // Once painted, the card's text takes the side that reads best on it.
+  const measuredMediaMode = useSurfaceMediaMode(
+    rootRef,
+    true,
+    pickInvertedSide,
+  );
+  const mediaMode = measuredMediaMode ?? fallbackMediaMode;
+  // On a system-mode page the server does not know the reader's scheme.
+  // If the card's two sides differ, keep the ambient text until the client
+  // knows it. With no theme, Core's defaults give the two sides.
+  const textSides = useMemo(
+    () =>
+      sides ??
+      (isSchemeUnknown
+        ? {
+            light: invertedSideIn(
+              resolveThemeTokens(null, {mode: 'light'}),
+              surfaceToken,
+            ),
+            dark: invertedSideIn(
+              resolveThemeTokens(null, {mode: 'dark'}),
+              surfaceToken,
+            ),
+          }
+        : null),
+    [sides, isSchemeUnknown, surfaceToken],
+  );
+  const isSideUnknown =
+    measuredMediaMode == null &&
+    isSchemeUnknown &&
+    textSides != null &&
+    textSides.light !== textSides.dark;
+  const textSide = isSideUnknown ? 'off' : mediaMode;
+
   return (
     <div
       {...pickDataAttributes(rest)}
@@ -439,45 +535,47 @@ export function ToastSurface({
           isExiting && styles.exiting,
         ),
       )}>
-      <InvertedSurfaceMedia
-        surfaceRef={rootRef}
-        surfaceToken={
-          isError
-            ? '--color-background-error-inverted'
-            : '--color-background-inverted'
-        }
-        isDarkWhenUnknown={isError}>
-        {renderContent ? (
-          renderContent({
-            body,
-            endContent,
-            type,
-            isAutoHide,
-            autoHideDuration,
-            dismiss: handleDismiss,
-          })
-        ) : (
-          <div {...stylex.props(styles.inner)}>
-            <div ref={bodyRef} {...stylex.props(styles.content)}>
-              {body}
-            </div>
+      <MediaDarkPage side={measuredMediaMode == null ? darkPageSide : null}>
+        <MediaTheme mode={mediaMode}>
+          <div
+            {...stylex.props(
+              styles.sideText,
+              textSide === 'dark' && styles.sideTextOnDark,
+              textSide === 'light' && styles.sideTextOnLight,
+            )}>
+            {renderContent ? (
+              renderContent({
+                body,
+                endContent,
+                type,
+                isAutoHide,
+                autoHideDuration,
+                dismiss: handleDismiss,
+              })
+            ) : (
+              <div {...stylex.props(styles.inner)}>
+                <div ref={bodyRef} {...stylex.props(styles.content)}>
+                  {body}
+                </div>
 
-            <div {...stylex.props(styles.endContent)}>
-              {endContent}
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<Icon icon="close" size="sm" color="inherit" />}
-                className={themeProps('toast-close').className}
-                xstyle={styles.close}
-                label={t('@astryx.toast.dismiss')}
-                onClick={handleDismiss}
-                isIconOnly
-              />
-            </div>
+                <div {...stylex.props(styles.endContent)}>
+                  {endContent}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={<Icon icon="close" size="sm" color="inherit" />}
+                    className={themeProps('toast-close').className}
+                    xstyle={styles.close}
+                    label={t('@astryx.toast.dismiss')}
+                    onClick={handleDismiss}
+                    isIconOnly
+                  />
+                </div>
+              </div>
+            )}
           </div>
-        )}
-      </InvertedSurfaceMedia>
+        </MediaTheme>
+      </MediaDarkPage>
     </div>
   );
 }
