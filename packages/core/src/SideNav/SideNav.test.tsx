@@ -3873,7 +3873,7 @@ describe('SideNavHeading hover/click guard', () => {
 
     await user.hover(trigger);
     act(() => {
-      vi.advanceTimersByTime(50);
+      vi.advanceTimersByTime(150);
     });
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
@@ -3891,8 +3891,9 @@ describe('SideNavHeading hover/click guard', () => {
 
     await user.hover(trigger);
     act(() => {
-      vi.advanceTimersByTime(50);
+      vi.advanceTimersByTime(150);
     });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
     act(() => {
       vi.advanceTimersByTime(1200);
     });
@@ -3911,8 +3912,9 @@ describe('SideNavHeading hover/click guard', () => {
 
     await user.hover(trigger);
     act(() => {
-      vi.advanceTimersByTime(50);
+      vi.advanceTimersByTime(150);
     });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
     const firstItem = screen.getAllByRole('menuitem', {hidden: true})[0];
     expect(firstItem).not.toHaveFocus();
 

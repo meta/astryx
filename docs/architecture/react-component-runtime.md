@@ -380,7 +380,10 @@ those contracts, and one user-facing rule that no component owns: how a
   subpath too: it marks a group's member so press feedback leaves its press to
   the group's tracker.
   `prepareFocusReturnOnRemoval` is on that subpath too: it returns focus when
-  a removal loses it.
+  a removal loses it. `playReducedMotionCrossFade` is on that subpath too:
+  under Reduce Motion, it cross-fades an element through an inert copy, so the
+  element's area never goes blank. The animator and `motion/reducedMotion.ts`
+  give only a dip, which blanks the area between the old state and the new one.
 - **INV15 — The animator animates a number.** The animator has a value mode:
   it plays a number, such as a count or a chart value, on the same timing as its property channels: theme motion tokens for a program-started change, and measured springs only where `spec:AST-094` FR45 keeps them, and hands the value to an `onUpdate`
   callback each frame for the component to format and write. The component owns
@@ -610,6 +613,18 @@ contracts.
   `@astryxdesign/core/internal/shared-context`, so a Lab component's context
   reaches a swizzled copy's provider under one shared key (`spec:AST-110`
   FR3).
+- `packages/core/src/utils/useFocusAcrossSwap.ts` — the internal hook that
+  carries focus to the node replacing a focused one (`spec:AST-085` FR4).
+  `useFocusAcrossSwap(ref, {getFocusTarget, getFallbackTarget})` returns a
+  callback ref for every node in one swap. A node that attaches after a
+  focused node detached takes focus when focus fell to the page.
+  `getFallbackTarget` covers a swap in which no node attaches after the
+  focused one leaves: a replacement that renders into a container already in
+  the page, such as a more menu already in the header, or a replacement that attached a
+  commit before the focused node left. Then, in the microtask that expires
+  the handoff, an element that `getFallbackTarget()` returns takes focus when
+  focus fell to the page. Without the option, such a swap moves no focus.
+  Internal: Lab imports it from `@astryxdesign/core/internal/touch`.
 - `packages/core/src/hooks/useClipboard.ts` `useClipboardCopy` — the body of
   the public `useClipboard` plus the failed-write state a copy control shows:
   `isFailed` for the copied state's reset time, an optional assertive failure

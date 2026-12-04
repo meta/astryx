@@ -29,7 +29,7 @@ on:
         default: ''
         type: string
       cells:
-        description: 'A JSON array of cells, at most 24: [{"story":"core-button--primary","viewport":"1280x800","theme":"neutral","mode":"dark","dir":"rtl"}]; theme, mode and dir are optional'
+        description: 'A JSON array of cells, at most 24: [{"story":"core-button--primary","viewport":"1280x800","theme":"neutral","mode":"dark","dir":"rtl"}]; theme, mode and dir are optional. A story ID may differ from Storybook''s only in hyphens before the first "--" (core-segmented-control--default finds core-segmentedcontrol--default); an exact ID wins, and an ID that matches more than one story fails. A cell with steps (press, click, hover, focus, waitForFocus, pointerDown; at most 12) also needs a state name and an expectFocus target ({body: true} means nothing focused); an optional baseExpectFocus replaces it on the base side only'
         required: true
         type: string
       publish:
@@ -142,8 +142,8 @@ jobs:
         run: npx playwright install chrome
 
       - name: Capture the head
-        timeout-minutes: 20
-        run: node .stills-tools/.github/scripts/chrome-macos-stills.mjs capture --dist "$RUNNER_TEMP/storybook-head" --cells "$RUNNER_TEMP/cells.json" --out chrome-macos-stills/head
+        timeout-minutes: 10
+        run: node .stills-tools/.github/scripts/chrome-macos-stills.mjs capture --side head --dist "$RUNNER_TEMP/storybook-head" --cells "$RUNNER_TEMP/cells.json" --out chrome-macos-stills/head
 
       - name: Check out the base
         uses: actions/checkout@v7
@@ -166,11 +166,13 @@ jobs:
       - name: Capture the base
         if: steps.base.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 20
-        run: node .stills-tools/.github/scripts/chrome-macos-stills.mjs capture --dist .base/apps/storybook/dist --cells "$RUNNER_TEMP/cells.json" --out chrome-macos-stills/base
+        timeout-minutes: 10
+        run: node .stills-tools/.github/scripts/chrome-macos-stills.mjs capture --side base --dist .base/apps/storybook/dist --cells "$RUNNER_TEMP/cells.json" --out chrome-macos-stills/base
 
-      # The report fails the job unless every head cell was captured. After a
-      # stop at the first check nothing is checked out, so only that reason shows.
+      # The report fails the job unless every head cell was captured (and, with
+      # steps, reached its expected focus), naming each failed cell and its reason
+      # in the job summary; the upload below still runs. After a stop at the first
+      # check nothing is checked out, so only that reason shows.
       - name: Write the stills report
         if: always() && steps.pr.outcome == 'success'
         env:
@@ -209,8 +211,10 @@ jobs:
             .github/scripts/lib/assets-branch.mjs
           sparse-checkout-cone-mode: false
 
-      # Again from the API, at the moment of writing: same repository, same head.
+      # A push during capture supersedes the stills, but their artifact remains available.
+      # Only an exact match from the API enables writes.
       - name: Check the pull request is from this repository
+        id: verify_pr
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -219,17 +223,26 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$PR" =~ ^[1-9][0-9]*$ ]] || { echo "::error::not a pull request number"; exit 1; }
-          IFS='|' read -r current head_repo < <(gh api "repos/$REPO/pulls/$PR" --jq '[.head.sha, (.head.repo.full_name // "-")] | join("|")')
+          details=$(gh api "repos/$REPO/pulls/$PR" --jq '[.head.sha, (.head.repo.full_name // "-")] | join("|")')
+          current=${details%%|*}
+          head_repo=${details#*|}
           if [ "$head_repo" != "$REPO" ]; then echo "::error::#$PR is not from $REPO; nothing is published."; exit 1; fi
-          if [ "$current" != "$HEAD_SHA" ]; then echo "::error::The head of #$PR moved; nothing is published."; exit 1; fi
+          [[ "$current" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The API did not return a valid head SHA for #$PR."; exit 1; }
+          if [ "$current" != "$HEAD_SHA" ]; then
+            echo "::error::The head of #$PR moved from $HEAD_SHA to $current; nothing was published; the captured stills are in this run's artifact; dispatch again with the current head."
+            exit 1
+          fi
+          echo 'publish=true' >> "$GITHUB_OUTPUT"
 
       - name: Download the stills
+        if: steps.verify_pr.outputs.publish == 'true'
         uses: actions/download-artifact@v8
         with:
           name: chrome-macos-stills-${{ inputs.pr }}-${{ inputs.head_sha }}
           path: stills
 
       - name: Publish the stills
+        if: steps.verify_pr.outputs.publish == 'true'
         id: publish
         env:
           GITHUB_TOKEN: ${{ github.token }}
