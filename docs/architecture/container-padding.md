@@ -184,19 +184,10 @@ projection: INV11 owns its wider host and overflow geometry.
 The repository also has a container-owned slot-compensation mechanism. Ghost
 Buttons and Tabs mark their transparent padding, while Banner and Toolbar move
 an edge slot by their own known inset. It shares the content-alignment intent
-and gives those children no caller-controlled compensation API; Toolbar's slot
-reads the inherited inline container padding, and TabList's `outset` caps its
-amount at it (INV13). INV14 applies to it, except DialogHeader's and
-DrawerHeader's end slots, whose amounts `module:Dialog/DialogHeader` FR6 and
-`component:DrawerHeader` FR4 own until their `endContentEdge` mapping is
-decided: a slot cancels the padding of the child it holds, so it reads that
-child's own inset, such as a ghost Button's, from the child's internal inset
-variable. INV14's gap line names where it reads spacing tokens instead.
-TabList's `edge="outset"` uses the same edge-compensation marker and slot inset
-for its first and last tab, with the amount read from the tab's internal inset,
-so it places them as a Toolbar's start slot places the same TabList, and its
-strip leaves the edge tabs' paint unclipped where it reaches into the padding
-(`component:TabList/FR7`, `DEC-6`).
+and gives those children no caller-controlled compensation API. INV14 sets the
+amount a slot reads. TabList's `edge="outset"` uses the same edge-compensation
+marker and slot inset for its first and last tab, with the amount read from the
+tab's internal inset (`component:TabList/FR7`, `DEC-6`).
 
 `edge` is the shared public vocabulary for edge treatment. Its values name where
 a participating component's paint and content sit relative to the host's content
@@ -423,11 +414,12 @@ without dropping the active theme's Section default.
   spacing token.** A component that offers edge compensation publishes an
   internal-only inline inset variable, one for each inline edge or one shared
   by both, on its own element from its default padding, and reads its own inset
-  only from that variable. `bleed` and the INV13 cap read the container's
-  published padding (DEC-1, DEC-2). DialogHeader's and DrawerHeader's end
-  slots are outside this invariant until their `endContentEdge` mapping is
-  decided; `module:Dialog/DialogHeader` FR6 and `component:DrawerHeader` FR4
-  own their amounts.
+  only from that variable. A compensating slot reads the held child's inset the
+  same way, from the child's variable, capped at the inherited container
+  padding (INV13). `bleed` and the INV13 cap read the container's published
+  padding (DEC-1, DEC-2). DialogHeader's and DrawerHeader's end slots are
+  outside INV14; `module:Dialog/DialogHeader` FR6 and `component:DrawerHeader`
+  FR4 set their amounts.
 
 INV14 gap: Button publishes no internal inset variable, so Banner cancels a
 ghost or icon Button's padding with spacing tokens, and Toolbar's slot moves its
@@ -512,12 +504,9 @@ and a theme's `tab` or `tab-menu` padding does not reach TabList's edge math.
   contrasting full-bleed contract: ScrollableArea consumes the full inherited
   inset only through explicit `isFullBleed`, with no content line of its own to
   keep. List's `edge="outset"` cancels at most its own Item inset and may stop
-  inside the container padding. TabList's `edge="outset"` moves its first tab's label
-  and selected indicator, and its last tab's when the tabs reach the strip's
-  end, by that tab's own inset, capped at
-  that padding; its box and divider stay on the content line, and its strip
-  leaves the edge tabs' paint unclipped, its scroll area reaching into the
-  padding when it needs to. List's
+  inside the container padding. TabList's `edge="outset"` keeps its box and
+  divider on the content line and moves its edge tabs by their own inset,
+  capped at that padding (`component:TabList/FR7`). List's
   `edge="bleed"` and TabList's `edge="bleed"` consume the full host inset with
   their paint and pad back in by `max(host inset - own inset, 0)`, so their
   content lands on the host line, or further in when the host inset is smaller
