@@ -82,7 +82,7 @@ export const TruncatedLabels: Story = {
 };
 
 export const MinimumTarget: Story = {
-  name: 'Minimum target in a narrow container',
+  name: 'Minimum target in a narrow container (scrolls)',
   render: () => (
     <div style={{display: 'flex', flexDirection: 'column', gap: 24}}>
       {(['sm', 'md', 'lg'] as const).map(size =>
