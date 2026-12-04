@@ -1599,39 +1599,52 @@ describe('TabList overflow (scroll)', () => {
     expect(scrollBy.mock.calls[0][0].left).toBeCloseTo(40);
   });
 
-  it('fades out at the strip’s own edge, not at the bleed edge', () => {
-    // The scroll box is a ring-bleed wider than the TabList on each side while
-    // it holds focus, so a fade that ran to the box edge would paint tabs
-    // outside the component and past the arrow that caps that edge.
-    const bleed = 'var(--_tab-strip-bleed)';
+  it('fades out at the strip’s own edge', () => {
+    // A fade that ran past the strip's edge would paint tabs outside the
+    // component and past the arrow that caps that edge.
     const {strip} = renderStrip();
     strip.scrollBy = vi.fn();
 
     fakeScrollBox(strip, {scrollWidth: 600, clientWidth: 300});
     fireEvent.scroll(strip);
-    expect(getComputedStyle(strip).maskImage).toContain(`transparent ${bleed}`);
+    expect(getComputedStyle(strip).maskImage).toMatch(
+      /^linear-gradient\(to left,\s*transparent,\s*black/,
+    );
 
     fakeScrollBox(strip, {scrollWidth: 600, clientWidth: 300, scrollLeft: 150});
     fireEvent.scroll(strip);
-    expect(getComputedStyle(strip).maskImage).toContain(
-      `transparent calc(100% - ${bleed})`,
-    );
+    expect(getComputedStyle(strip).maskImage).toMatch(/,\s*transparent\)$/);
   });
 
-  it('is no wider than the TabList until the strip holds focus', () => {
-    // The bleed is real geometry: while the strip carries it, its border box
-    // sticks out of the TabList's and every ancestor that scrolls counts it.
-    // jsdom has no layout, so the box is read off the declarations: padding
-    // and its cancelling margin are both the bleed, and the bleed is zero
-    // until a ring needs keeping whole. `:has(:focus-visible)` flips it --
-    // covered in a browser, since jsdom does not recompute style on a focus
-    // change.
+  it('is never wider than the TabList, focused or not', () => {
+    // A tab's focus ring draws inside the tab, so the strip needs no room for
+    // it: it carries no inline padding and no cancelling margin.
     const {strip} = renderStrip();
     const cs = getComputedStyle(strip);
 
-    expect(cs.getPropertyValue('--_tab-strip-bleed')).toBe('0px');
-    expect(cs.paddingInline).toBe('var(--_tab-strip-bleed)');
-    expect(cs.marginInline).toBe('calc(-1 * (var(--_tab-strip-bleed)))');
+    expect(cs.paddingInline).toBe('');
+    expect(cs.marginInline).toBe('');
+  });
+
+  it('draws every tab’s focus ring inside the tab, and the TabMenu trigger’s', async () => {
+    const user = userEvent.setup();
+    render(
+      <TabList value="a" onChange={() => {}}>
+        <Tab value="a" label="Alpha" />
+        <Tab value="b" label="Beta" />
+        <TabMenu label="More" options={[{value: 'c', label: 'Gamma'}]} />
+      </TabList>,
+    );
+    const tab = document.querySelector('[data-tab-value="a"]') as HTMLElement;
+    // A keyboard focus, so the ring shows.
+    await user.tab();
+    expect(document.activeElement).toBe(tab);
+    expect(tab.matches(':focus-visible')).toBe(true);
+    expect(getComputedStyle(tab).outlineOffset).toBe(
+      'calc(0px - var(--focus-outline-width) - 2px)',
+    );
+    const trigger = document.querySelector('[data-tab-menu]') as HTMLElement;
+    expect(trigger.className).toContain('tabFocusRing__tabFocusRing.inside');
   });
 
   it('does not hand focus to an arrow, which is hidden from assistive tech', () => {
