@@ -374,9 +374,7 @@ real app does.
 > governing tests and spec search on test files should surface it"
 
 Spec search on any test file surfaces INV7 and INV11, and review checks a new
-test for a named new proof obligation. Implementation gap: `pnpm specs:for` on a test
-file that a component record links routes only that component's own triggers,
-so it lists this record but does not name INV7 and INV11.
+test for a named new proof obligation. Implementation gap: `pnpm specs:for` names INV7 and INV11 on a test file only when a linked component or module record lists the `testing` trigger.
 
 ## Verification
 
