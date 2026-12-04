@@ -26,6 +26,7 @@ architecture:
     architecture:public-component-api,
     architecture:component-theming-surface,
     architecture:theme-compilation,
+    architecture:container-padding,
   ]
 contributing: []
 system_specs: [spec:AST-009, spec:AST-020, spec:AST-021]
@@ -236,6 +237,10 @@ context on the Button element, and it does not restyle a consumer-provided
   target admitted by DEC-1.
 - `architecture:theme-compilation` owns the private derived-variable route that
   currently carries Banner radius across its painters.
+- `architecture:container-padding` INV15: Banner aligns the items in its start
+  and end slots with its edge by compensating the marked items they hold,
+  exactly as before; the container signal of INV15 is the target it adopts
+  only when every marked component moves together with no visual change.
 
 ## Verification map
 

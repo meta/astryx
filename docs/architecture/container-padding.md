@@ -181,13 +181,15 @@ static content outside an admitted collection, and surfaces intended to reach th
 outer container edge are otherwise ineligible. TabList is the existing specialized
 projection: INV11 owns its wider host and overflow geometry.
 
-The repository also has a container-owned slot-compensation mechanism. Ghost
-Buttons and Tabs mark their transparent padding, while Banner and Toolbar move
-an edge slot by their own known inset. It shares the content-alignment intent
-and gives those children no caller-controlled compensation API. INV14 sets the
-amount a slot reads. TabList's `edge="outset"` uses the same edge-compensation
-marker and slot inset for its first and last tab, with the amount read from the
-tab's internal inset (`component:TabList/FR7`, `DEC-6`).
+Some containers also align what they hold with their own edge. Toolbar and
+Banner align the items in their logical start and end slots, and DialogHeader
+and DrawerHeader align their end slot on the axes their released
+`endContentEdgeCompensation` names (`inline`, `block`, or `all`). Ghost Buttons
+and Tabs take part through their transparent padding. These containers share
+the content-alignment intent and give the children they hold no
+caller-controlled compensation API. INV15 states how such a container and an
+edge-treatment component it holds agree on one compensation, and INV14 sets the
+amount.
 
 `edge` is the shared public vocabulary for edge treatment. Its values name where
 a participating component's paint and content sit relative to the host's content
@@ -207,6 +209,10 @@ edges, and each states its bounded geometry:
 - `bleed`: paint reaches the host's padding edge, consuming the full inherited
   inset. Content sits on the host content line, or at the component's own inset
   from its edge when the host inset is smaller.
+- `outsetStart`, `outsetEnd`: `outset` on that logical edge only, with the
+  other edge `padded`. `outset` and `bleed` mean both edges; `padded`, `flush`
+  and `bleed` have no one-sided value. Side-specific values follow Core's
+  `<value><Start|End>` form (as `position`).
 
 A component applies a value to the logical edges its contract names, resolves
 each edge independently, and exposes only the values its current contract and
@@ -234,11 +240,8 @@ that container's documented edges. It keeps the amount component-owned and the
 component's documented omission behavior. DialogHeader's and DrawerHeader's
 released `endContentEdgeCompensation` props are outside this form: their
 `inline`, `block`, and `all` values choose the axes of the end slot's
-compensation rather than a treatment. Both stay supported as released. How
-those axis values map onto `endContentEdge` treatment values is an open
-question owned by `module:Dialog/DialogHeader` and `component:Drawer`; each
-deprecates its old prop through its own compatibility window once that mapping
-is decided.
+compensation rather than a treatment. Both stay supported as released, with no
+deprecation (DEC-4).
 
 ### Edge-compensation ledger
 
@@ -372,16 +375,15 @@ without dropping the active theme's Section default.
   content and derives compensation from the same component-owned source as its
   applied padding. Neither side names or duplicates the other's theme tokens.
 - **INV10 — The public vocabulary names intent.** `edge` names a component's
-  edge treatment with the values `padded`, `flush`, `outset`, and `bleed`
-  defined above. Each component contract states the edges a value applies to,
+  edge treatment with the values `padded`, `flush`, `outset`, `bleed`, and the
+  side-specific `outsetStart` and `outsetEnd` defined above. Each component contract states the edges a value applies to,
   its bounded geometry, and when content reaches the host line, and exposes only
   the values it admits. Omission means `padded`, except that an anatomy
   container keeps its documented omission behavior. `isFullBleed` remains for a
   surface whose public promise is to consume the full host inset without a
   content line of its own. `edgeCompensation` survives as List's deprecated
   alias of `edge="outset"` and in the released `endContentEdgeCompensation` of
-  DialogHeader and DrawerHeader until their `endContentEdge` mapping is
-  decided.
+  DialogHeader and DrawerHeader.
 - **INV11 — Participation and host eligibility are explicit.** A new
   self-compensating row or surface requires a component contract and defaults to
   visually neutral host states. A component-specific contract may admit a bounded
@@ -410,27 +412,46 @@ without dropping the active theme's Section default.
   that edge and no further. Decider: cixzhang, 2026-12-03 04:25:43 PT: "Yeah
   that constraint is good"; 04:26:03 PT: "It should not exceed container
   padding".
-- **INV14 — Edge math reads the component's internal inset variable, never a
-  spacing token.** A component that offers edge compensation publishes an
-  internal-only inline inset variable, one for each inline edge or one shared by
-  both, on its own element from its default padding, and reads its own inset
-  only from that variable. A compensating slot reads the held child's inset the
-  same way, from the child's variable, capped at the slot owner's published
-  padding where the owner publishes one (INV13). A slot that holds a TabList
-  therefore reads its edge stops' own insets, the first stop's at the start and
-  the last stop's at the end, which TabList publishes on that variable: the same
-  amount `outset` uses (`component:TabList/FR7`, `DEC-6`). Decider: cixzhang,
-  2026-12-03 15:41 PT: "The inner padding to clear is the button's". `bleed` and
-  the INV13 cap read the container's published padding (DEC-1, DEC-2).
-  DialogHeader's and DrawerHeader's end slots are outside INV14;
-  `module:Dialog/DialogHeader` FR6 and `component:DrawerHeader` FR4 set their
-  amounts.
 
-INV14 gap: Button publishes no internal inset variable, so Banner cancels a
-ghost or icon Button's padding with spacing tokens, and Toolbar's slot moves its
-edge item by the inherited container padding less its block padding rather than
-by that item's own inset; TabList computes its tab inset from a spacing token;
-and a theme's `tab` or `tab-menu` padding does not reach TabList's edge math.
+INV13 gap: under `bleed`, an edge item's focus ring can reach past the
+container's padding edge, so a container that clips at that edge cuts it
+(`component:TabList` AR2 gap).
+
+- **INV14 — An edge amount follows the item's own inset, never a spacing
+  token.** An edge item moves by the inset its own padding sets at that logical
+  edge, including a theme's padding override on its target (DEC-2), so the move
+  follows density and themes. A container that aligns an item it holds moves
+  that item by the item's own inset, capped at the container's padding where
+  the container publishes it (INV13). `bleed` and the INV13 cap read the
+  container's published padding (DEC-1). Decider: cixzhang, 2026-12-03 15:41
+  PT: "The inner padding to clear is the button's". DialogHeader's and
+  DrawerHeader's end slots are outside INV14; `module:Dialog/DialogHeader` FR6
+  and `component:DrawerHeader` FR4 set their amounts.
+- **INV15 — A container that aligns its contents to its edge sets the default
+  edge treatment of what it holds.** A container that aligns its contents to
+  its edge tells each edge-treatment component it holds which default `edge`
+  value to use, in the same `edge` values: a Toolbar's start slot signals
+  `outsetStart`, its end slot `outsetEnd`, and a component that spans the row
+  gets `outset`. Only the signalled edge reaches into the padding; in the
+  start-slot case the end edge stays `padded`. Each component's default `edge`
+  follows that signal, else `padded`. An explicit `edge` on the component
+  always wins.
+  Compensation is applied once, never by both the container and the
+  component. Inside Toolbar's and Banner's slots a ghost or icon Button keeps
+  its released alignment and has no `edge` prop (DEC-4).
+
+INV14 gap: Banner and Toolbar move their edge items by spacing tokens or by the
+container's padding rather than by each item's own inset, and TabList's edge
+treatment does not follow a theme's tab padding (`component:TabList` FR8 gap).
+
+INV15 gap: Toolbar and Banner still compensate the marked items in their slots
+themselves, and DialogHeader compensates its end slot on the axes its
+`endContentEdgeCompensation` names; none of them signals anything, and a
+container infers an item's position from its order in a slot. They move to the
+signal only when every marked component moves together with no visual change.
+DialogHeader's end content is meant to compensate as one unit rather than as
+individually compensated buttons; today it uses `endContentEdgeCompensation`,
+which stays (DEC-4).
 
 ## Current-state impact
 
@@ -446,6 +467,8 @@ and a theme's `tab` or `tab-menu` padding does not reach TabList's edge math.
   contract relies on that role.
 - An edge-compensation host publishes actual available inset per logical edge;
   it does not publish a token choice or infer a child's retained padding.
+- Adding an edge-compensation feature causes no visual regression: every
+  default looks as it did before the feature (DEC-4).
 - A component exposing an edge treatment uses `edge`, or `<anatomy>Edge` for an
   anatomy container, declares only the values it currently supports, and keeps
   its effective inset and compensation on one derived source. Adding another
@@ -483,8 +506,10 @@ and a theme's `tab` or `tab-menu` padding does not reach TabList's edge math.
   export it.
 - `packages/core/src/Layout/padding.stylex.ts` — owns public spacing-step maps,
   logical-edge setters, Section propagation, and the overlay reset.
-- `packages/core/src/Layout/edgeCompensation.stylex.ts` — owns the container-side
-  alignment adjustment for marked edge content.
+- `packages/core/src/Layout/edgeCompensation.stylex.ts` — every
+  edge-compensation mechanism (slot compensation and the `edge` treatments)
+  comes from this one internal module; components don't define their own
+  compensation styles (DEC-3).
 - Card, Section, Dialog, BottomSheet, Drawer, ScrollableArea, and Layout region
   implementations — publish their current geometry.
 - Section, ScrollableArea, Layout, Divider, Table, TabList, List, and Toolbar
@@ -500,6 +525,10 @@ and a theme's `tab` or `tab-menu` padding does not reach TabList's edge math.
 - `packages/core/src/AppShell/AppShell.tsx` — applies Layout's `layoutReset` at
   the shell's root.
 
+Owning-code gap: List, ListItem, DialogHeader and Divider define their own
+compensation styles; Toolbar, Banner and TabList define some beside the
+module's.
+
 ## Deciding specs
 
 - `spec:AST-002/DEC-1` and `spec:AST-002/DEC-2` require the caller-owned
@@ -513,9 +542,8 @@ and a theme's `tab` or `tab-menu` padding does not reach TabList's edge math.
   divider on the content line and moves its edge tabs by their own inset,
   capped at that padding (`component:TabList/FR7`). List's
   `edge="bleed"` and TabList's `edge="bleed"` consume the full host inset with
-  their paint and pad back in by `max(host inset - own inset, 0)`, so their
-  content lands on the host line, or further in when the host inset is smaller
-  than their own.
+  their paint, and their content lands on the host line, or further in by the
+  difference when the host inset is smaller than their own.
 
 ### DEC-1 — Edge values read their amounts from internal padding references
 
@@ -527,10 +555,9 @@ Every edge-compensation API reads its amounts the same way, so each one can be
 reasoned about from one rule:
 
 - `padded` applies no edge compensation.
-- `outset` moves the component by its own inline padding, read from the
-  component's internal padding reference: the internal-only inset variable its
-  applied padding derives from (DEC-2), so the move follows density and theme
-  overrides.
+- `outset` moves the component by its own inline padding, the inset its
+  applied padding derives from, so the move follows density and theme
+  overrides (DEC-2, INV14).
 - `bleed` moves the component by the container's padding, read from the
   container's published padding variable for that logical edge.
 
@@ -542,32 +569,61 @@ Rejected: an amount taken from a spacing token, because the amount must follow
 the component's own themed inset; an uncapped `outset`, because its paint would
 run past the container.
 
-### DEC-2 — A theme's padding override expands into the component's internal inset variable
+### DEC-2 — A theme's padding override sets the component's edge inset
 
 **Reference:** `architecture:container-padding/DEC-2`
 
-**Decider:** cixzhang, 2026-12-03 04:54:29 PT: "Hmm this setting seems bad"; 04:54:46 PT: "We should not have it in themes"; 04:55:28 PT: "The pattern should be that we set an internal only var on tab list side based on the passing, then passing adjustments on theme side should be expanded into the internal var"
+**Decider:** cixzhang, 2026-12-03 04:54:29 PT: "Hmm this setting seems bad"; 04:54:46 PT: "We should not have it in themes"; 04:55:28 PT: "The pattern should be that we set an internal only var on tab list side based on the passing, then passing adjustments on theme side should be expanded into the internal var"; 2026-12-04 10:18 PT: "inlineSides -- no new param"
 
 "Passing" in the owner's words means padding; the first two quotes reject a new
 theme-authoring member for the inset.
 
-A component that offers edge compensation publishes an internal-only inline
-inset variable pair, start and end, on its root from its default padding; Item
-publishes one variable for both edges of a List row. The theme compiler expands
-a theme's padding on the component's target into that variable: on the target
-itself for Item, and on the component's root for a component whose edge parts
-are separate targets, such as TabList's tabs. The theme's padding on the base
-`tab` target sets every tab's inset, and a `tab-menu` padding or a state- or
-size-variant `tab` padding sets only that stop's own; TabList publishes its
-inline-start and inline-end inset from its first and last stop's own inset
-(`component:TabList/FR7`). Each edge
-stop's `outset` and `bleed` amount reads its own inset, capped under INV13
-(`component:TabList/FR8`). No public theme-authoring name is
-added. The component reads its own inset only from that variable (INV14), and
-the variable stays implementation protocol under INV1.
+A theme's padding on a component's target also sets the inset that the
+component's edge treatment uses at its start and end edges, so an edge item
+moves by the padding the theme gave it (INV14). A component whose edge parts are
+separate targets follows each part's own padding: a theme's `paddingInline` on
+`tab` or `tab-menu` also sets the edge tabs' start and end insets
+(`component:TabList/FR8`). No public theme-authoring name or new authoring
+field is added.
 
 Rejected: a new theme-authoring member that names the per-side inset, because
 the ordinary padding override already carries it.
+
+### DEC-3 — Edge compensation moves an item into the padding by its own inset
+
+**Reference:** `architecture:container-padding/DEC-3`
+
+**Decider:** cixzhang, 2026-12-04 10:19:22 PT: "spec the bheavior not the implementation for this"; 10:20 PT: "so the spec should not describe implementation in detail only intended behavior and the spec for edge compensation is generic not specific to tablist. his main points are only valid if the spec wording blocks real fixes for tablist"; 10:24:06 PT: "edge compensation shoudl be straightforward, just megative margins defined by css vars, anything more complex needs a closer look"; 10:45:59 PT: "For our spec it might be that we need to create a single .stylex file to govern edge compensation mechanisms"
+
+An edge item reaches into its container's padding by its own inset, capped at
+that padding (INV13, INV14). The simple form is a negative margin read from the
+container's published values; a more complex technique needs its own review.
+This record and the component records state the resulting behavior, not the
+technique, and the rule is the same for every edge-treatment component. Every
+edge-compensation mechanism comes from one internal module (Owning code).
+
+Rejected: records that prescribe a component's internal mechanism, because a
+real fix may need another technique with the same result.
+
+### DEC-4 — A container sets the default edge treatment of what it holds
+
+**Reference:** `architecture:container-padding/DEC-4`
+
+**Decider:** cixzhang, 2026-12-04 10:26:37 PT: "Okay thinking about this, it changes toolbar behavior. So what I would expect to avoid breaking is thte toolbar provides some context for the tablist's defauly edge compensation. I think we have this pattern which might be in the edge compensation spec"; 10:29:17 PT: "tablist default shoudln't change"; 10:31:27 PT: "hmm shouldn't it just be: * toolbar tells tablist it shoudl edge compensate via context * tablist adjusts it default based on context * callsites can change the edge compensation however on tablist"; 10:34:33 PT: "This is the pattern we should spec and apply in the right governing spec"; 10:35:16 PT: "normally edge compensation should provide a position as well. Not sure if that's already in the pattern"; 10:39:33 PT: "I'm thinking it shoudl be part of edge, like "outset-start" or "startOutset" depending on what convention looks like"; 10:40:15 PT: "I think that would solve Kenton's second issue probably if toolbar just sets start outset instead of outset"; 10:41:28 PT: "okay go with sugestion"; 10:44 PT: "Let's skip deprecating this for now"; 10:45:31 PT: "That one is harder because what it really should be is a single edge compensation container not individually compensated buttons"; 10:43:27 PT: "so my expectation is: tablist gains outset, outsetStart, outsetEnd options for the edge prop / toolbar -- does current compensation only affect tablist? I imagine we also have button offsets for ghost? In this cases, we may not be able to change the default unless we update all other components that need edge compensation within the toolbar. / Priciple is when we make these changes let's not have visual regressions for just adding new edge compensation features"
+
+A container that aligns its contents to its edge tells an edge-treatment
+component it holds which default treatment to use and which logical edge it
+sits against; the component's default follows, and a caller's explicit `edge`
+wins (INV15). Adding an edge-compensation feature causes no visual
+regression, so a container adopts the signal only when every component it
+compensates moves together with no visual change; until then a default TabList
+in a Toolbar looks as it does today, and an opted-in `edge` is applied once. The signal is an `edge` value, so a
+side-specific value names the edge: `outsetStart` in a start slot, `outsetEnd`
+in an end slot. Only that edge reaches into the padding.
+
+Rejected: a host that publishes its alignment for children to read on their
+own, because the container knows the position and the child's default must not
+change outside it; a new `edge` prop on Button, which is new public API.
 
 ## Verification
 
@@ -582,6 +638,7 @@ the ordinary padding override already carries it.
 | INV3, INV7                 | `Layout/__tests__/edgeCompensation.test.tsx` plus component tests                                                                                                                                                                     | An unmarked child is compensated, or marked edge content loses direct-child discoverability                                                                                                                                                                                              |
 | INV9, INV10                | `List.test.tsx` plus real-browser geometry evidence                                                                                                                                                                                   | The header moves; a row reads the wrong logical edge, diverges from themed/density padding, applies the wrong bounded movement, or loses paint inset                                                                                                                                     |
 | INV10, INV11               | `TabList.test.tsx` plus the `FullBleedGeometry` and `EdgeOutsetGeometry` story play functions in real Chromium                                                                                                                        | Host-inset consumption under `bleed`, the content-line box and rail and the unclipped edge-tab paint under `outset`, Toolbar start-slot parity, bounded content movement, divider span, interaction, focus, overflow, scroll controls, theme tab insets, or indicator geometry regresses |
+| INV15, DEC-4               | `TabList.test.tsx` and `Toolbar.test.tsx` plus real-browser evidence: a default TabList standalone and in a Toolbar's start and end slots, and a TabList with an explicit `edge` in a Toolbar                                         | A default TabList in a Toolbar that looks different from today, an explicit `edge` that loses to the container's default, or a TabList compensated by both the Toolbar and itself                                                                                                        |
 | INV13, INV14, DEC-1, DEC-2 | `List.test.tsx` and `TabList.test.tsx` plus real-browser geometry evidence with the host inset smaller than, equal to, and larger than the component's own inset, and a theme padding override on the component's target              | An `outset` or `bleed` row or edge tab paints past the host's padding edge, or an `outset` move ignores a theme padding override or reads a spacing token                                                                                                                                |
 | INV3, INV12                | `ContainerCorners.a11y.chromium.spec.ts`                                                                                                                                                                                              | A Table or bleeding List row that is a Card's or Dialog's first or last child stays square, or its ring is cut at the corner; or a reader between other content, inside a wrapper, past the container's padding, or below a BottomSheet's grab bar rounds                                |
 | INV3, INV8, INV12          | `ContainerBlockBleed.a11y.chromium.spec.ts`                                                                                                                                                                                           | A Table that is a Card's, Section's, or Dialog's only child stops short of a block edge; or a Table inside a Stack in a Section or Card cancels block padding, or the content after that Stack overlaps the Table                                                                        |
