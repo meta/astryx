@@ -147,16 +147,16 @@ Consumer migration instructions belong in consumer docs and release notes.
   group under the touch presentation tracks presses.
   Any other group reads no box. When a press begins, the tracker reads the
   group's box once. It reads each enabled toggle's box three times for a
-  finger, which picks the nearest target, and twice for a pen. A press that
+  finger or a pen, which picks the nearest target. A press that
   lands on a toggle reads that toggle's box once more, one read per press and
   none per frame (`architecture:react-component-runtime` INV18). Only when the
   press is on the toggle's band outside its box does it also read the controls
   under the pointer, so the band takes no tap on a control outside the group
-  (`spec:AST-094` DEC-33). A finger's
-  press also reads each disabled toggle's box once. It also reads, once, the
+  (`spec:AST-094` DEC-33). A finger's or a
+  pen's press also reads each disabled toggle's box once. It also reads, once, the
   box of each member the group does not track, such as a toggle without a
-  value. A finger's press on the group's own box first reads each
-  member's box once more. The group takes it only where a toggle's target
+  value. A finger's or a pen's press on the group's own box first
+  reads each member's box once more. The group takes it only where a toggle's target
   holds it. A press reads no box outside the group. Nothing is read per move
   or at the lift. Each toggle's touch band is CSS: the group sets half its gap
   as the room between toggles, and the outer toggles keep their room outward.
