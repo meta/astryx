@@ -258,6 +258,43 @@ describe('analyzeTemplateNeeds', () => {
     expect(result.notes).toEqual([]);
   });
 
+  it('reads all dependency fields from the target up to its workspace root', () => {
+    const workspace = path.join(dir, 'workspace');
+    const app = path.join(workspace, 'apps', 'web');
+    fs.mkdirSync(app, {recursive: true});
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({dependencies: {'above-workspace': '*'}}),
+    );
+    fs.writeFileSync(
+      path.join(workspace, 'package.json'),
+      JSON.stringify({
+        workspaces: ['apps/*'],
+        dependencies: {'shared-runtime': '*'},
+        peerDependencies: {'shared-peer': '*'},
+      }),
+    );
+    fs.writeFileSync(
+      path.join(app, 'package.json'),
+      JSON.stringify({
+        devDependencies: {'app-build': '*'},
+        optionalDependencies: {'app-optional': '*'},
+      }),
+    );
+    const source = `
+      import 'shared-runtime';
+      import 'shared-peer';
+      import 'app-build';
+      import 'app-optional';
+      import 'above-workspace';
+    `;
+    const {missingPackages} = analyzeTemplateNeeds(
+      source,
+      path.join(app, 'src'),
+    );
+    expect(missingPackages).toEqual(['above-workspace']);
+  });
+
   it('warns about StyleX compiler when template uses it and project lacks one', () => {
     fs.writeFileSync(
       path.join(dir, 'package.json'),
@@ -311,6 +348,25 @@ describe('analyzeTemplateNeeds', () => {
       fs.mkdirSync(path.dirname(path.join(dir, rel)), {recursive: true});
       fs.writeFileSync(path.join(dir, rel), body);
     };
+
+    it.each([
+      ['npm', 'npm --prefix "web app" install'],
+      ['pnpm', 'pnpm --dir "web app" add'],
+      ['yarn', 'yarn --cwd "web app" add'],
+      ['bun', 'bun add --cwd "web app"'],
+    ])('uses %s to select a nested destination package', (pm, verb) => {
+      write('package.json', '{}');
+      write(
+        'web app/package.json',
+        JSON.stringify({packageManager: `${pm}@1.2.3`}),
+      );
+      const receipt = analyzeTemplateNeeds(
+        source,
+        dir,
+        path.join(dir, 'web app', 'src'),
+      );
+      expect(receipt.installCommand).toContain(`${verb} recharts`);
+    });
 
     it('uses npm when no directory up to the workspace root has a field or lockfile, whatever runs the CLI', () => {
       write('package.json', '{}');

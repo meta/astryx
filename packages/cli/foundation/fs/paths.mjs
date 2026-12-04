@@ -465,6 +465,29 @@ export function findWorkspaceRoot(startDir) {
 }
 
 /**
+ * Dependency names declared from `startDir` through its workspace root.
+ * @param {string} startDir
+ * @returns {Set<string>}
+ */
+export function declaredProjectPackages(startDir) {
+  const names = new Set();
+  const workspaceRoot = findWorkspaceRoot(startDir);
+  for (const dir of foldersUpFrom(startDir)) {
+    const pkg = readPackageJson(dir);
+    for (const name of Object.keys({
+      ...pkg?.dependencies,
+      ...pkg?.devDependencies,
+      ...pkg?.peerDependencies,
+      ...pkg?.optionalDependencies,
+    })) {
+      names.add(name);
+    }
+    if (dir === workspaceRoot) break;
+  }
+  return names;
+}
+
+/**
  * The nearest directory at or above `startDir` that declares a workspace,
  * by a `pnpm-workspace.yaml` or a package.json `workspaces` field; null
  * outside a workspace.
@@ -636,15 +659,16 @@ function pnpmWorkspacePatterns(dir) {
  *
  * @param {string} dir
  * @param {string} root
+ * @param {{includePnpm?: boolean}} [options]
  * @returns {boolean}
  */
-function isWorkspaceMember(dir, root) {
+export function isWorkspaceMember(dir, root, {includePnpm = true} = {}) {
   const rel = path.relative(root, dir).split(path.sep).join('/');
   if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) return false;
   const workspaces = readPackageJson(root)?.workspaces;
   const patterns = [
     ...(Array.isArray(workspaces) ? workspaces : (workspaces?.packages ?? [])),
-    ...pnpmWorkspacePatterns(root),
+    ...(includePnpm ? pnpmWorkspacePatterns(root) : []),
   ].filter(pattern => typeof pattern === 'string');
   const matches = (/** @type {string} */ pattern) =>
     workspacePatternRegExp(pattern).test(rel);

@@ -24,9 +24,15 @@ import {
   walk,
 } from './template-source-tree.mjs';
 import {readStore, storedKey} from '../doc-compiler/stored-docs.mjs';
-import {CLI_ROOT, findPackageRoot, findWorkspaceRoot} from '../fs/paths.mjs';
+import {
+  CLI_ROOT,
+  declaredProjectPackages,
+  findPackageRoot,
+  findWorkspaceRoot,
+  isWorkspaceMember,
+} from '../fs/paths.mjs';
 import {writtenString} from '../text/written-string.mjs';
-import {detectStylingSystem} from '../agent-docs/agent-docs.mjs';
+import {hasStylexCompiler} from '../agent-docs/agent-docs.mjs';
 import {hostedPagePackages} from '../runtime/package-root.mjs';
 import {runChoice} from '../release/run-context.mjs';
 import {installGuidanceFor} from '../env/cli-command.mjs';
@@ -38,6 +44,7 @@ import {
 import {
   decidePackageManagerIn,
   formatCliCommand,
+  quoteCommandArgument,
 } from '../env/package-manager.mjs';
 
 // ── Known packages that a template may import without the user installing them.
@@ -328,6 +335,36 @@ function installPlan(packages, cwd) {
   return {resolved: resolveInstallVerb(cwd), ...installSpecs(packages, cwd)};
 }
 
+/** @param {string} dir */
+function installDirectoryArgument(dir) {
+  const folder = dir.split(path.sep).join('/') || '.';
+  const argument = folder.startsWith('-') ? `./${folder}` : folder;
+  if (/^[\w@./:-]+$/u.test(argument)) return argument;
+  // Plain double quotes also work in cmd.exe for paths with spaces.
+  if (!/["“”„‟$`%!\\]/u.test(argument)) return `"${argument}"`;
+  return quoteCommandArgument(argument);
+}
+
+/**
+ * @param {string} pm
+ * @param {string} from
+ * @param {string} target
+ */
+function installVerbInPackage(pm, from, target) {
+  const dir = installDirectoryArgument(path.relative(from, target));
+  if (pm === 'pnpm') return `pnpm --dir ${dir} add`;
+  if (pm === 'yarn') return `yarn --cwd ${dir} add`;
+  if (pm === 'bun') return `bun add --cwd ${dir}`;
+
+  // Selecting the app as a workspace keeps its lockfile at the root.
+  const root = findWorkspaceRoot(target);
+  if (isWorkspaceMember(target, root, {includePnpm: false})) {
+    const prefix = installDirectoryArgument(path.relative(from, root));
+    return `npm --prefix ${prefix} --workspace ${installDirectoryArgument(target)} install`;
+  }
+  return `npm --prefix ${dir} install`;
+}
+
 /**
  * The command that installs `packages` in the project at `cwd`, in its package
  * manager and at the versions {@link installSpecs} names. Null, with the
@@ -352,21 +389,28 @@ export function installCommandFor(packages, cwd, shownFrom = cwd) {
 /**
  * {@link installCommandFor} for a plan already made.
  * @param {ReturnType<typeof installPlan>} plan
- * @param {string} cwd
+ * @param {string} guidanceDir
  * @param {string} shownFrom
+ * @param {string} [targetPackage] package to select when it differs from the run's package
  * @returns {{installCommand: string | null, noCommandReason: string | null, installGuidance: string | null}}
  */
-function planCommand({resolved, specs, guided, exact}, cwd, shownFrom) {
+function planCommand(
+  {resolved, specs, guided, exact},
+  guidanceDir,
+  shownFrom,
+  targetPackage,
+) {
   if (specs.length === 0) {
     return {installCommand: null, noCommandReason: null, installGuidance: null};
   }
-  const installGuidance = installGuidanceFor(guided, cwd) ?? null;
+  const installGuidance = installGuidanceFor(guided, guidanceDir) ?? null;
   if (resolved.verb !== null) {
-    const verb = exact
-      ? `${resolved.verb} ${exactAddFlag(resolved.pm)}`
+    const verb = targetPackage
+      ? installVerbInPackage(resolved.pm, shownFrom, targetPackage)
       : resolved.verb;
+    const flags = exact ? ` ${exactAddFlag(resolved.pm)}` : '';
     return {
-      installCommand: `${verb} ${specs.join(' ')}`,
+      installCommand: `${verb}${flags} ${specs.join(' ')}`,
       noCommandReason: null,
       installGuidance,
     };
@@ -410,7 +454,8 @@ export function installStepFor(packages, cwd) {
  * Each note is one actionable line.
  *
  * @param {string} source Template source code
- * @param {string} cwd    Target project directory
+ * @param {string} cwd Working directory of the command
+ * @param {string} [targetDir] Directory that receives the source, if different
  * @returns {{
  *   notes: string[],
  *   missingPackages: string[],
@@ -418,7 +463,7 @@ export function installStepFor(packages, cwd) {
  *   installGuidance: string | null,
  * }}
  */
-export function analyzeTemplateNeeds(source, cwd) {
+export function analyzeTemplateNeeds(source, cwd, targetDir = cwd) {
   const imported = extractImportedPackages(source);
 
   // ── External packages (not framework / design system / stylex runtime) ──
@@ -429,44 +474,38 @@ export function analyzeTemplateNeeds(source, cwd) {
       name !== STYLEX_RUNTIME,
   );
 
-  // Read the project's installed packages.
-  /** @type {Record<string, string>} */
-  let projectDeps = {};
-  try {
-    const pkg = JSON.parse(
-      fs.readFileSync(path.join(cwd, 'package.json'), 'utf-8'),
-    );
-    projectDeps = {...pkg.dependencies, ...pkg.devDependencies};
-  } catch {
-    // No package.json or unreadable — treat everything as missing.
-  }
-
+  const projectDeps = declaredProjectPackages(targetDir);
   // Outside a project, a page takes what the host's package set provides,
   // as render serves it, so a package that set provides needs no install.
-  const provided = runChoice(cwd).inProject ? [] : hostedPagePackages();
+  const provided = runChoice(targetDir).inProject ? [] : hostedPagePackages();
   const missing = external.filter(
-    p => !(p in projectDeps) && !provided.includes(p),
+    p => !projectDeps.has(p) && !provided.includes(p),
   );
 
   // In a folder that no package.json holds, an install would make the folder
   // a project, so the missing packages are named for the project that uses
   // the page instead.
-  const unpackaged = findPackageRoot(cwd) == null;
-  const {installCommand, noCommandReason, installGuidance} = unpackaged
-    ? {installCommand: null, noCommandReason: null, installGuidance: null}
-    : installCommandFor(missing, cwd);
+  const targetPackage = findPackageRoot(targetDir);
+  const {installCommand, noCommandReason, installGuidance} =
+    targetPackage == null || missing.length === 0
+      ? {installCommand: null, noCommandReason: null, installGuidance: null}
+      : planCommand(
+          installPlan(missing, targetDir),
+          cwd,
+          cwd,
+          targetPackage === findPackageRoot(cwd) ? undefined : targetPackage,
+        );
 
   // ── StyleX compiler ────────────────────────────────────────────────────
   const usesStylex = imported.has(STYLEX_RUNTIME);
-  const stylexCompilerNeeded =
-    usesStylex && detectStylingSystem(cwd) !== 'stylex';
+  const stylexCompilerNeeded = usesStylex && !hasStylexCompiler(projectDeps);
 
   // ── Notes ──────────────────────────────────────────────────────────────
   /** @type {string[]} */
   const notes = [];
   if (missing.length > 0) {
     notes.push(
-      unpackaged
+      targetPackage == null
         ? `Missing dependencies: ${missing.join(', ')}. Install them in the project that uses this page.`
         : installGuidance
           ? `Install missing dependencies: ${installGuidance}`
