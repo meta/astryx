@@ -21,8 +21,6 @@
  */
 
 import {
-  Suspense,
-  lazy,
   useCallback,
   useId,
   useLayoutEffect,
@@ -53,6 +51,7 @@ import {
 import {Icon} from '../Icon/Icon';
 import {IconButton} from '../IconButton/IconButton';
 import {reorderHandle} from '../internal/reorderHandle.stylex';
+import {useListLayoutUpdates} from '../List/listLayoutUpdates';
 import {ListReorderScope, useListReorderScope} from '../List/ListReorderScope';
 import type {AnimatedLayout} from '../motion/animatedLayout';
 import {itemKeyProps} from '../privateAttributes/itemKey.stylex';
@@ -74,11 +73,6 @@ import {scrollingAncestors} from '../utils/scrollingAncestor';
 import {themeProps} from '../utils/themeProps';
 
 registerEnglishFallback(english);
-
-// A list without an `animatedLayout` handle never loads List's layout updates.
-const LazyListInputLayoutUpdates = lazy(
-  async () => import('./ListInputLayoutUpdates'),
-);
 
 // Bundlers replace this value at build time. The declaration lets a product
 // without Node's types type-check this file.
@@ -715,8 +709,7 @@ export function ListInput<T>({
     reorderInstructionsID,
   );
   // Records are matched across renders by their item key, as List's rows are.
-  const measureRowsRef = useRef<(() => void) | null>(null);
-  const measureRows = () => measureRowsRef.current?.();
+  const measureRows = useListLayoutUpdates(listRef, animatedLayout);
   const canReorder = reorderScope?.options.isReorderable;
   const showReorderHandle = reorderScope != null;
   // The owner's `handle`: the record edge the handle sits at, and when it
@@ -1324,15 +1317,6 @@ export function ListInput<T>({
               )}
             </ol>
           </ListReorderScope>
-          {animatedLayout == null ? null : (
-            <Suspense fallback={null}>
-              <LazyListInputLayoutUpdates
-                listRef={listRef}
-                animatedLayout={animatedLayout}
-                measureRef={measureRowsRef}
-              />
-            </Suspense>
-          )}
           <div
             ref={addActionRef}
             {...stylex.props(styles.actionRow, rowLayoutStyle)}>

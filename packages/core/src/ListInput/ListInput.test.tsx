@@ -765,10 +765,6 @@ describe('ListInput', () => {
     plain.unmount();
 
     render(<AnimatedList isAnimated />);
-    // The layout updates load only with a handle, in their own chunk.
-    await act(async () => {
-      await import('./ListInputLayoutUpdates');
-    });
     fireEvent.click(screen.getByRole('button', {name: 'Add guest'}));
     expect(screen.getByDisplayValue('Linus')).toHaveFocus();
     expect(reported).toHaveBeenCalled();
@@ -1185,14 +1181,14 @@ describe('ListInput', () => {
     );
     // `isReorderHandle` reads the handle's private attribute, not the
     // reorder engine.
+    // List's layout updates are not reorder code: they run with an
+    // animatedLayout handle.
     expect(reorderImports).toEqual([
+      '../List/listLayoutUpdates: useListLayoutUpdates',
       '../List/ListReorderScope: ListReorderScope, useListReorderScope',
       '../privateAttributes/listReorder.stylex: isReorderHandle',
     ]);
     expect(source).not.toMatch(/ListReorderHandle|listReorderEngine/);
-    // List's layout updates load lazily, only with an animatedLayout handle.
-    expect(source).not.toMatch(/from '\.\.\/List\/listLayoutUpdates'/);
-    expect(source).toContain("import('./ListInputLayoutUpdates')");
   });
 
   it('ends reorder mode with Escape, keeping the moves', async () => {
