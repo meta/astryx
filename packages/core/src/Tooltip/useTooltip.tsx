@@ -1212,8 +1212,8 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
               {...stylex.props(styles.content)}>
               {/* The surface is Toast's inverted surface, so the content
                   takes its media side as Toast's does: the dark side, with
-                  the light side named for a dark page. The theme's rules
-                  draw the side its tokens put that surface on. */}
+                  the light side named for a dark page. The theme's compiled
+                  rules choose the side. */}
               <MediaThemeSurface side="dark" darkPageSide="light">
                 <div {...stylex.props(styles.oneTextColor)}>{children}</div>
               </MediaThemeSurface>

@@ -125,6 +125,9 @@ describe('parseColor', () => {
     });
     expect(parseColor('hsl(200deg 40% 94%)')).not.toBeNull();
     expect(parseColor('hsl(none 0% 0%)')).toBeNull();
+    expect(parseColor('hsl(-120 100% 50%)')).toEqual(
+      parseColor('hsl(240 100% 50%)'),
+    );
   });
 
   it('returns null for unsupported colors so callers can preserve them', () => {

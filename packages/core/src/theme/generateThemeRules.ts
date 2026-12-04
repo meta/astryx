@@ -71,7 +71,11 @@ import {withoutUnsetComponents} from './mergeComponents';
 import {PRESS_BELIEVED_SELECTOR} from '../privateAttributes/press';
 import {ROOT_SCHEME_UNNAMED, rootSchemeIs} from '../privateAttributes/scheme';
 import {mediaDarkPageIs} from '../privateAttributes/mediaDarkPage';
-import {darkPageSides, invertedSurfaceSides} from './invertedSurfaceSide';
+import {
+  darkPageSides,
+  invertedSideIn,
+  invertedSurfaceSides,
+} from './invertedSurfaceSide';
 
 /**
  * Theme @scope selectors.
@@ -114,8 +118,8 @@ type InvertedPairSide = ReadonlyArray<PairRule>;
 const TOOLTIP_PAIR = `.${classPrefix}-tooltip ${INVERTED_PAIR}`;
 
 /**
- * The background a theme paints on the `tooltip` target, for each page mode,
- * or null where it paints none.
+ * The background a theme paints on the `tooltip` target, for each page mode
+ * (`backgroundColor`, else `background`), or null where it paints none.
  */
 function tooltipBackground(
   components: object | undefined,
@@ -126,10 +130,12 @@ function tooltipBackground(
   const base = tooltip?.base;
   const asColor = (value: unknown): string | undefined =>
     typeof value === 'string' ? value : undefined;
+  const paintOf = (block: unknown): string | undefined => {
+    const styles = block as Record<string, unknown> | undefined;
+    return asColor(styles?.backgroundColor) ?? asColor(styles?.background);
+  };
   const mode = (name: string): string | undefined =>
-    asColor(
-      (base?.[name] as Record<string, unknown> | undefined)?.backgroundColor,
-    ) ?? asColor(base?.backgroundColor);
+    paintOf(base?.[name]) ?? paintOf(base);
   const light = mode('@light');
   const dark = mode('@dark');
   return light === undefined && dark === undefined ? null : [light, dark];
@@ -141,13 +147,20 @@ function invertedPairSideOf(
 ): InvertedPairSide {
   const rules: PairRule[] = [];
   const painted = tooltipBackground(components);
-  const tooltipSides =
-    painted === null
-      ? null
-      : invertedSurfaceSides(
-          resolveModes({...tokens, [TOOLTIP_SURFACE]: painted}),
-          TOOLTIP_SURFACE,
-        );
+  // A mode the theme leaves unpainted shows the inverted surface. A paint the
+  // compiler cannot read keeps the content on the dark side.
+  let tooltipSides: Record<MediaSide, MediaSide> | null = null;
+  if (painted !== null) {
+    const surface = 'var(--color-background-inverted)';
+    const resolved = resolveModes({
+      ...tokens,
+      [TOOLTIP_SURFACE]: [painted[0] ?? surface, painted[1] ?? surface],
+    });
+    tooltipSides = {
+      light: invertedSideIn(resolved.light, TOOLTIP_SURFACE) ?? 'dark',
+      dark: invertedSideIn(resolved.dark, TOOLTIP_SURFACE) ?? 'dark',
+    };
+  }
   const sides = invertedSurfaceSides(resolveModes(tokens));
   if (sides?.light === 'light') {
     rules.push({

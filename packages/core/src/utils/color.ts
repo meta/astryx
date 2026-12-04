@@ -117,10 +117,11 @@ function parseHsl(value: string): RGBA | null {
     .slice(open + 1, value.lastIndexOf(')'))
     .split(/[\s,/]+/)
     .filter(Boolean);
-  if (!/^[\d.]+(deg|turn)?$/i.test(hue ?? '') || light === undefined) {
+  if (!/^-?[\d.]+(deg|turn)?$/i.test(hue ?? '') || light === undefined) {
     return null;
   }
-  const h = ((parseFloat(hue) * (/turn$/i.test(hue) ? 360 : 1)) % 360) / 60;
+  const degrees = parseFloat(hue) * (/turn$/i.test(hue) ? 360 : 1);
+  const h = (((degrees % 360) + 360) % 360) / 60;
   const s = clamp(parseFloat(sat) / 100, 0, 1);
   const l = clamp(parseFloat(light) / 100, 0, 1);
   const a = clamp(
