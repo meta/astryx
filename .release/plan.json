@@ -1,0 +1,362 @@
+{
+  "schemaVersion": 2,
+  "version": "0.7.19",
+  "branch": "release/v0.7.19",
+  "cutSha": "13be1fff3df85312288e24d1391c130525d45eac",
+  "changesets": [
+    {
+      "path": ".changeset/anchored-hint-chrome133-crash.md",
+      "sha256": "cbc94864c425275092242a8c32bace74a6fc97366a0527c2405b7260c5280d64",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "On Android Chrome 133, a tap on a reorderable List's handle no longer crashes the page. Reorder mode's hint, and the keyboard hint that `useKeyboardHint` shows (in Toolbar, TabList, SegmentedControl and any app that calls it), now place themselves below their anchor without the layer's fallback positions: that browser crashes when it lays out the hint with them. A hint lines up with its anchor's start where it has the room; near the viewport's end edge it shifts to stay in view instead of lining up with its anchor's end, and near the bottom it no longer moves above its anchor.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/commandpalette-superseded-search-busy.md",
+      "sha256": "cfc376b3c668052f919c80e57b9e46274bcdfa48aaabebd2a3b4f87e09fc6a02",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A search that a newer query replaced no longer keeps `CommandPalette` busy: the loading spinner ends when the current search answers, unless another async transition on the page is still pending. Before, the replaced search kept the palette busy until its own request answered, so a slow or lost request left the spinner on beside the current results.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/focus-swap-fallback-target.md",
+      "sha256": "52ed6087ddde9aa77ffc277888d2b278204b6f0bd63e839296bcf661ad53468b",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "Core's internal focus-swap hook takes an optional fallback target for a swap in which no replacement attaches, so a focused control that moves into a menu already on the page hands focus to it. Lab Comments uses it in place of its own hand-off code. No public API or behavior change.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/isolate-postcss-stylex-cache.md",
+      "sha256": "6da56c1393e3e10d8f93cbce02af7d6a919507478cd01797cb0e12fdfd317e0d",
+      "packages": [
+        {
+          "name": "@astryxdesign/build",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Keep StyleX rules separate when multiple projects build concurrently with Astryx's PostCSS plugin.",
+      "contributors": [
+        "jonxsong"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/item-delegated-control-press-paints-row.md",
+      "sha256": "f650c8b51538c14d3db50d20771f28474b68f87474bc7da343b03bc3b5f65865",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "An `Item` row that delegates with `interactiveRef` to a control that is itself a pressable surface, such as a `Link`, now takes that control's press: a finger or pen press paints the row instead of the control, and the control's own mouse press overlay turns off, so a mouse press shows the row's press once. A disabled row, or a disabled control, keeps the press as before.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/keyboard-height-caret-own-module.md",
+      "sha256": "e66bed9ac8f706aa08343ade58ac0656cb4184481f690726e69e0836a295d983",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "perf",
+      "headline": "The keyboard height reads the caret position from a module of its own, not from the selection lock. On a page whose lazily loaded code also uses the selection lock, as a page with a DropdownMenu or a Table does, the bundler then leaves the lock out of the page's first load, and first-load JavaScript drops by about 1.6 to 1.8 KB gzip, with esbuild and with Rolldown. This holds only where no other control on the page uses the selection lock at once. Beside a control that does, such as CheckboxInput, NumberInput or Slider, the lock stays in the first load, and the page changes by under 200 bytes. Other pages that load the keyboard height, such as a TextInput, ChatLayout or BottomSheet page, change by under 50 bytes minified. The keyboard height reads the same caret as before.",
+      "contributors": [
+        "vjeux"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/lab-infotip-core-import.md",
+      "sha256": "6fa67e64664413f33683bf46f8f6beca8891691e3fd8e3ffe3f1bd0657a522c0",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "InfoTip: `@astryxdesign/lab` no longer exports `InfoTip`, `InfoTipProps` or `InfoTipSize`. Import them from `@astryxdesign/core`: `import {InfoTip} from '@astryxdesign/core'`.",
+      "contributors": [
+        "cixzhang",
+        "thedjpetersen"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/list-layout-calls-with-handle.md",
+      "sha256": "043768cac25ef22232da20565729bbfd848919ecfd9f2e28e7ce6e5f6612e7e0",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "perf",
+      "headline": "A `List` that is not given an `animatedLayout` handle, and so every `CheckboxList`, no longer loads the row layout animation. A page with a list whose other components do not already load the layout animation (no `AppShell`, `TreeList`, `Collapsible`, `SideNav`, `useResizable`, Table row expansion, `PowerSearch` or `useAnimatedLayout`) loads about 28–32 KB less JavaScript before first paint (about 10–11 KB gzip). The handle from `useAnimatedLayout` now carries the calls a List makes, so a List given a handle animates its rows as before.",
+      "contributors": [
+        "duytbp",
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/list-reorder-hint-disables-ends.md",
+      "sha256": "dd902d94d6207402ed16f127b8d891d0257b73a4bd2d43344059d4b1276807ab",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "In a reorderable `List`, the reorder mode hint disables Move up while the row is first and Move down while it is last. The buttons update after each move, and the focus stays on the handle.",
+      "contributors": [
+        "georgegiosue"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/menu-outside-tap-swallow.md",
+      "sha256": "a7ea030996381e1214a073fbe71ed1171d14289dc4cde9f5d1f5586acbbc8bed",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "In the touch modes (any `presentation` but `\"popover\"`), when DropdownMenu shows its anchored menu rather than a bottom sheet, once that menu has entered, a finger's or a pen's tap outside it, and outside any closed shadow root that holds it, closes it at its lift, as a native menu's does, and no control beneath it in the menu's document that acts on a click gets that tap: its press, compatibility mouse events and click no longer arrive. A native control whose default action runs on the touch itself rather than on a click, such as a range input, a select, or a date or color picker, can still act on that touch. After the entrance, a pan there closes the menu as it begins, and the page still scrolls and zooms. MoreMenu, which is built on DropdownMenu, works the same way. A mouse keeps its behavior.",
+      "contributors": [
+        "vjeux"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/motion-layer-until-retire.md",
+      "sha256": "e4096db08842f768270744fc3076ec17db184bd6de180a057ffe148eec1df94d",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "An animated element keeps its compositing layer until its animation ends on the animation's own clock. Before, when that clock ran behind the page's, as with DevTools' animation speed lowered, the layer could go while the element still moved.",
+      "contributors": [
+        "vjeux"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/multiselector-option-press-keeps-field-focus.md",
+      "sha256": "93f380fc0f8b61165df818cba1bb4d55e6ae956b050f6c08afea5804761f170b",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "MultiSelector: a mouse press on an option, on Select all or on the create row keeps focus in the field: the search input whenever there is one, otherwise the trigger. Arrow keys then still move the highlight, and typing still filters, as after a keyboard pick. Without search, a list that owns the keyboard (in a bottom sheet, or under a caller's own trigger) takes the press's focus as before, and a press on a row action's control still moves focus to that control.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/nested-control-press-every-pointer.md",
+      "sha256": "323ab5c0d31392d1cb0ab382680f212456f9715693700b12b6834361fad7e249",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A mouse or pen press, with any button, on a control inside a ClickableCard, SelectableCard, Item row, TreeList row or Token that does not run the container now paints only that control. The container keeps its hover look and shows no pressed state. A press on the container's own surface still paints the container. A mouse or pen press on a reorderable List row's Reorder handle still paints the row, a recorded gap. An Item row whose root is a link, and an Item row with a role its parent supplies, still paint for a press on their nested control, because a press there belongs to the row. In an Item row with its own action (`onClick` or `href`), a press on a read-only input now paints no row press, for a mouse, a pen, or a finger where the primary pointer is coarse, as its click runs no row. In an Item row with its own action under a link or button ancestor, a press on content beside the row's own label, such as an icon, an avatar or a control, paints no row press for those pointers, as the row's click runs nothing there.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/refresh-control-reduced-motion-cross-fade.md",
+      "sha256": "317aff324ee66f62348e4fa2df4b546a2e62bb710b51c05b58bbe6e86ac32619",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "With Reduce Motion on a phone, Lab's RefreshControl cross-fades its list through a copy when a pull's release or a refresh's end moves it, instead of dipping it through blank. The copy covers content of up to 1,500 elements, the indicator band included, whose canvases all read back pixels; other content keeps the dip. The copy loads no media, so a row's video or iframe fades in, as do rows that scroll into view. The cross-fade comes from a new export of `internal/touch`; apps import nothing new.",
+      "contributors": [
+        "vjeux"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/richtext-autolink-audit-docs.md",
+      "sha256": "2bb12c8b3393035c8226b26b1284481971929b8ba6c9527eac5a1183ae74ef57",
+      "packages": [
+        {
+          "name": "@astryxdesign/richtext",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "RichTextEditorAutoLinkPlugin: the `matchers` docs now say that an array you pass replaces the URL and email defaults, that spreading `DEFAULT_LINK_MATCHERS` into it keeps them, and that a custom matcher's links open in the same tab unless the matcher returns its own target, for example `NEW_TAB_LINK_ATTRIBUTES`. They said \"additional patterns\", so a caller who passed one matcher lost URL and email links.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/selector-disabled-hover-ring.md",
+      "sha256": "4468c5eb678e1c94f93ea26cf55145da128dac5cb7f56d3676659fae1d406ade",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`Selector`: after keyboard input, moving the mouse from an option onto a disabled one no longer makes the highlighted option draw the keyboard focus ring. A disabled option takes no highlight, so the option the mouse took keeps the fill alone until a key moves the highlight.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/sidenavitem-nested-press.md",
+      "sha256": "a6c6fb09a5c751ec43732f4ed99ae56a66ea624eb8042c07d83dcf0efac89fc9",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`SideNavItem`: a mouse or pen press on a button, link or form control in a row's `actions` (such as its More menu button), or on the row's expand/collapse button, no longer darkens the whole row. Only the pressed control shows the press; a press on the row's label still paints the row.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/skeleton-audit-cli-template.md",
+      "sha256": "f5c2943102ec7aa8f146e0b4ad7e6b505951aebe955d827a2f41333a65e55382",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "The library page template's Skeleton card describes the skeleton as a pulsing placeholder, not a shimmer, as the Skeleton docs do.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/skeleton-audit.md",
+      "sha256": "7cd3c95b9625b03baf3cdd785397cd71b428665f55a4c599bc2b92ab8db064e1",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Skeleton: the docs call the placeholder a pulse, not a shimmer, give the `index` stagger as 1000 ms plus 100 ms for each step, and say to show the loading state on the region that holds the skeletons. The `radius` JSDoc names the radius token each value uses. The Thumbnail docs also call its loading skeleton a pulse.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/spinner-audit.md",
+      "sha256": "84c3b3a94475975f31d1c302fc4c2a6dd81d21ed11d70dd6637f2d56fad7d82b",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Spinner: an empty or blank `aria-label` or string `label` no longer leaves the loading indicator with no accessible name. An empty or blank value counts as unset for the name. The name comes from, in order: when no `label` is passed (an empty or blank `label` still renders the labelled layout), a caller `aria-labelledby` that references text; then an `aria-label` with text; then a string `label` with text; then the translated \"Loading\". A standalone Spinner that shows no label text, has no caller `aria-labelledby` that references text and had an empty or blank name now announces \"Loading\" when it appears after page load, as any other standalone Spinner does; one with label text or a caller `aria-labelledby` that references text still announces that text. To silence a Spinner inside a control that already reports that it is busy, hide it with `aria-hidden`, as the docs now say.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/stack-item-audit.md",
+      "sha256": "f7a5ab3c3e89b0874ce5da5163fca6229da30076d8f6e418d41dde4ea536456b",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "StackItem: the Chinese and dense docs describe `isScrollable` in their own words, and every doc set says that a caller `role` on a scrolling item is kept and takes only the caller's `aria-label`.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/text-truncation-inline-padding.md",
+      "sha256": "3d4e1056078598bfd8c1c1fd9d4ba623cdf2b8b9367af030acd1e4594c62ad0b",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Text, Heading: where neither the element nor an ancestor has a `transform`, `rotate`, `scale`, `translate` or motion path, a multi-line clamp (`maxLines` above 1, and the `useTruncation` hook with `maxLines` above 1) whose lines all fit is no longer measured as truncated when a line holds an inline child with block padding (the same above and below, or differing by less than one line), such as a link given a larger target. So in that frame `Text` and `Heading` no longer open their truncation tooltip over that fully visible text. Text that runs past the clamp is measured as truncated as before, except in the known limits the `Text` record lists. A clamp box that an outside height cap makes shorter than its lines (such as a fixed-height flex column) can cut part of a line and still measure as not clipped, so it opens no tooltip. Under a transform the check may keep the old answer, and a turn it cannot detect (an `offset-rotate`, or a turn inside a closed shadow root) may hide the tooltip of clipped text, as the known limits in the `Text` record say. In an untransformed frame, `Text` and `Heading` with `hasCapsize` and `maxLines` above 1, which show their text unclamped, no longer open a truncation tooltip over it unless a line holds an inline child padded more at the bottom than at the top. `Text` and `Heading` with `maxLines={1}` are unchanged. Lightbox's caption toggle and Lab's `LineClamp` measure through the same hook, so they get the same change.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    }
+  ]
+}
