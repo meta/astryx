@@ -834,6 +834,15 @@ jobs:
                   engOwners: turn.ownerHandles(process.env.ENG_OWNERS),
                   reviewApp: process.env.REVIEW_APP,
                 }));
+              // A head a queued push will replace defers its heavy suites to
+              // the replacing head (DEC-32, heavy-turn.mjs pushPending).
+              if (passes) {
+                const waiting = await turn.pushPending({github, ...context.repo, sha: process.env.HEAD_SHA});
+                if (waiting) {
+                  passes = false;
+                  core.info(`A push is pending at this head (${waiting.description || 'no reason given'}): its heavy suites wait for the new head.`);
+                }
+              }
             } catch (error) {
               core.warning(`Could not read the review gate: ${error.message}`);
             }

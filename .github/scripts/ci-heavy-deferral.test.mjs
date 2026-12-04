@@ -223,7 +223,7 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
      * Runs the step with the gate's states, one per look, and whether a
      * review of the head cleared it; returns its answer and looks.
      */
-    const passes = async (states, reviewed = true) => {
+    const passes = async (states, reviewed = true, pending = null) => {
       const outputs = {};
       let looks = 0;
       const done = new AsyncFunction(
@@ -238,11 +238,19 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
           repo: {owner: 'o', repo: 'r'},
           payload: {pull_request: {number: 7, head: {sha: 'h1'}}},
         },
-        {warning: () => {}, setOutput: (key, value) => (outputs[key] = value)},
+        {
+          warning: () => {},
+          info: () => {},
+          setOutput: (key, value) => (outputs[key] = value),
+        },
         async specifier =>
           specifier === 'node:url'
             ? import('node:url')
             : {
+                pushPending: async ({sha}) => {
+                  expect(sha).toBe('h1');
+                  return pending;
+                },
                 reviewStatus: async ({sha}) => {
                   expect(sha).toBe('h1');
                   const state = states[Math.min(looks, states.length - 1)];
@@ -279,6 +287,12 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
     expect(await passes(['failure'], false)).toEqual(['false', 1]);
     expect(await passes(['pending'])).toEqual(['true', 12]);
     expect(await passes([null])).toEqual(['false', 12]);
+    // A reviewed head that a queued push will replace defers to the new head.
+    expect(
+      await passes(['success'], true, {
+        description: 'ci-slot: a push is queued',
+      }),
+    ).toEqual(['false', 1]);
     vi.useRealTimers();
   });
 
