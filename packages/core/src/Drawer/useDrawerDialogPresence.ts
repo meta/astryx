@@ -36,7 +36,7 @@ import {flushSync} from 'react-dom';
 import {holdEntranceInput} from '../Layer/holdEntranceInput';
 import {notifyTopLayerEntry} from '../Layer/modalOutlet';
 import {runPopoverOperation} from '../Layer/popoverOperations';
-import {prepareFocusReturnOnRemoval} from '../utils/focusReturn';
+import {isFocusLost, prepareFocusReturnOnRemoval} from '../utils/focusReturn';
 
 /** Slack past the computed transition before the backstop gives up waiting. */
 const EXIT_BACKSTOP_BUFFER_MS = 50;
@@ -175,8 +175,13 @@ export function useDrawerDialogPresence({
         setIsRendered(false);
       });
       // Return focus after leaving the native host: a modal dialog makes the
-      // rest of the document inert, so focusing earlier silently fails.
-      triggerElementRef.current?.focus();
+      // rest of the document inert, so focusing earlier silently fails. Focus
+      // returns only when the close strands it, inside the drawer or on
+      // nothing. Focus that moved outside a non-modal drawer during its
+      // slide-out stays there.
+      if (isFocusLost(dialog)) {
+        triggerElementRef.current?.focus();
+      }
       triggerElementRef.current = null;
       // The synthetic popover close fires after the focus restore above,
       // mirroring the task-queued native event: a consumer close listener

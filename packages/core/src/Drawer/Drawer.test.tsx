@@ -18,6 +18,7 @@ import {
   createRef,
   startTransition,
   use,
+  useRef,
   useState,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
@@ -751,6 +752,87 @@ describe('Drawer', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    describe('when focus moves during a non-modal drawer’s slide-out', () => {
+      // The page behind a non-modal drawer stays live, so focus can leave the
+      // drawer while it slides out: a person focuses a field, or a drawer
+      // item closes the drawer and focuses a field itself.
+      function Inspector() {
+        const [isOpen, setIsOpen] = useState(false);
+        const fieldRef = useRef<HTMLInputElement>(null);
+        return (
+          <>
+            <button type="button" onClick={() => setIsOpen(true)}>
+              Open inspector
+            </button>
+            <input aria-label="Filter" ref={fieldRef} />
+            <Drawer
+              isOpen={isOpen}
+              onOpenChange={setIsOpen}
+              label="Inspector"
+              hasScrim={false}>
+              <button type="button" onClick={() => setIsOpen(false)}>
+                Close inspector
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  fieldRef.current?.focus();
+                }}>
+                Edit filter
+              </button>
+            </Drawer>
+          </>
+        );
+      }
+
+      function openThenPress(closeLabel: string) {
+        render(<Inspector />);
+        const trigger = screen.getByRole('button', {name: 'Open inspector'});
+        trigger.focus();
+        fireEvent.click(trigger);
+        const close = screen.getByRole('button', {
+          name: closeLabel,
+          hidden: true,
+        });
+        close.focus();
+        fireEvent.click(close);
+        return {
+          trigger,
+          dialog: screen.getByRole('dialog', {hidden: true}),
+          field: screen.getByRole('textbox', {name: 'Filter'}),
+        };
+      }
+
+      function endSlideOut(dialog: HTMLElement) {
+        act(() => {
+          fireEvent.transitionEnd(dialog, {propertyName: 'transform'});
+        });
+      }
+
+      it('returns focus to the opener when focus is still in the drawer as its slide-out ends', () => {
+        const {trigger, dialog} = openThenPress('Close inspector');
+        endSlideOut(dialog);
+        expect(trigger).toHaveFocus();
+      });
+
+      it('leaves focus on a page field that a person focuses while the drawer slides out', () => {
+        const {dialog, field} = openThenPress('Close inspector');
+        act(() => {
+          field.focus();
+        });
+        endSlideOut(dialog);
+        expect(field).toHaveFocus();
+      });
+
+      it('leaves focus on the field that a drawer item focuses as it closes the drawer', () => {
+        const {dialog, field} = openThenPress('Edit filter');
+        expect(field).toHaveFocus();
+        endSlideOut(dialog);
+        expect(field).toHaveFocus();
+      });
     });
 
     it('can be re-opened after closing', () => {
