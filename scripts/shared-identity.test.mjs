@@ -189,7 +189,7 @@ describe('cross-module identity in module scope (spec:AST-110 FR3)', () => {
       expect(result.files[0]).toContain(other);
       expect(
         checkSharedSlots([at(animator, 4), at(other, 2)], listed).files[0],
-      ).toContain(`listed for ${animator}, ${hold}`);
+      ).toContain(`listed for ${[animator, hold].sort().join(', ')}`);
     });
 
     it('fails listed declarations whose version or value type differ', () => {
