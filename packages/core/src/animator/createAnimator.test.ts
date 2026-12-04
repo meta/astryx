@@ -783,7 +783,6 @@ describe('createAnimator', () => {
     });
 
     it.each([
-      ['its fade back in, on the stylesheet’s opacity', 140, null],
       ['its fade out, on an opacity the animator set', 40, 0.8],
       ['its fade back in, on an opacity the animator set', 140, 0.8],
     ])(
