@@ -160,6 +160,9 @@ intentional decision. A `current` contract contains no unresolved rows.
 - **PR1 — No standing observer.** ListInput adds no resize or scroll observer.
   The Add anchor's measurements and its one animation frame run only for the
   activation that starts them.
+- **Gap.** A ListInput page without an `animatedLayout` handle loads List's
+  `useListLayoutUpdates` module, 1,832 B gzip, over INV10's 0.3 KB
+  (`architecture:component-import-boundaries`).
 
 Current measurements belong in the audit record; this subsection owns only
 durable constraints and their verification target.
@@ -173,8 +176,10 @@ durable constraints and their verification target.
   add or a removal once a value applies it, and never for a change the app
   refuses (FR5).
 - **AR3 — Focus follows a change, not a request.** Focus moves to the record a
-  change concerns only when the change applies and focus has not moved or was
-  lost (FR5).
+  change concerns only when the change applies and focus has not moved in the
+  list's own document or was lost (FR5). Inside a shadow root, the document
+  sees only the host, so focus moved between controls of the shadow root that
+  holds the list counts as not moved.
 - **AR4 — Unavailable stays discoverable.** Disabled and busy actions and
   handles keep their tab stops and announce as unavailable (FR7).
 

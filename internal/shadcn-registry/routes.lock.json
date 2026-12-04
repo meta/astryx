@@ -852,9 +852,7 @@
     {
       "name": "component-list-input",
       "path": "components/list-input",
-      "aliases": [
-        "components/lab/list-input"
-      ]
+      "aliases": []
     },
     {
       "name": "component-list-item",

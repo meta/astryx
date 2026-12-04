@@ -4,12 +4,13 @@
  * @file ListInput.test.tsx
  * @input Uses Vitest, Testing Library, and the controlled ListInput API
  * @output Behavioral coverage for list editing, pointer-stable adding,
- *   tokenized mutation motion, validation, focus, and reordering. Reordering
+ *   add and remove motion through an animatedLayout handle, validation,
+ *   focus, and reordering. Reordering
  *   goes through core List's reorder handle at each record's end, with keys
  *   here. The handle is the one element it adds to a record, and it comes
  *   with the owner's object. The a11y Chromium specs cover it in a real
  *   browser
- * @position Lab tests; validates ListInput.tsx
+ * @position Core tests; validates ListInput.tsx
  *
  * SYNC: When ListInput.tsx behavior changes, update these tests.
  */
@@ -1785,6 +1786,17 @@ describe('ListInput', () => {
     expect(add).toHaveFocus();
     await nextFrames();
     expect(politeAnnouncements()).not.toContain('Added guest');
+  });
+
+  it('keeps a caller aria-labelledby beside its own label, once', () => {
+    renderListInput({'aria-labelledby': 'caller-label caller-label'});
+    const labelledBy = (
+      screen.getByRole('group').getAttribute('aria-labelledby') ?? ''
+    ).split(' ');
+    expect(labelledBy.filter(id => id === 'caller-label')).toHaveLength(1);
+    expect(
+      labelledBy.map(id => document.getElementById(id)?.textContent).join(),
+    ).toContain('Guests');
   });
 
   it('warns in development when getItemKey returns a duplicate key', () => {
