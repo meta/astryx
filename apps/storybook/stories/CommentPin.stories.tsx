@@ -70,11 +70,16 @@ const styles = stylex.create({
     height: '100%',
     objectFit: 'cover',
   },
+  // The photo does not mirror in right-to-left, so its point is physical, and
+  // the pin moves back by its own width to bring its bottom-start corner there.
   overMarker: {
     position: 'absolute',
-    insetInlineStart: '38%',
-    insetBlockStart: '34%',
-    transform: 'translateY(-100%)',
+    left: '38%',
+    top: '34%',
+    transform: {
+      default: 'translateY(-100%)',
+      ':dir(rtl)': 'translate(-100%, -100%)',
+    },
   },
   margin: {
     position: 'absolute',

@@ -380,7 +380,7 @@
   },
   {
     "component": "core/CommentPin",
-    "reason": "CommentPin sets its fixed 2px speech-bubble corner with the logical border-end-start-radius longhand (the other corners use logical longhands too), so it mirrors under RTL by construction, and switches transform origin from left-bottom to right-bottom. Absolute examples place the inline-start edge at the anchor and translate only on the block axis, so bottom-start placement mirrors without a physical inline offset. Its flex row, avatar overlap, and padding use logical properties; avatars and the numeric count have no directional glyph or keyboard semantics to reverse."
+    "reason": "CommentPin sets its fixed 2px speech-bubble corner with the logical border-end-start-radius longhand (the other corners use logical longhands too), so it mirrors under RTL by construction, and switches transform origin from left-bottom to right-bottom. A pin in a margin column places its inline-start edge at the anchor and translates only on the block axis, so its bottom-start placement mirrors with the layout. A pin over a photo, which does not mirror, uses a physical anchor and moves back by its own width in RTL, so its bottom-start corner stays on the same spot of the photo (component:CommentPin AV2). Its flex row, avatar overlap, and padding use logical properties; avatars and the numeric count have no directional glyph or keyboard semantics to reverse."
   },
   {
     "component": "lab/CommentComposer",
