@@ -26,7 +26,6 @@ import {
 import {mergeProps} from '../utils';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
-import {mediaSurfaceMarker} from '../theme/mediaSurface.stylex';
 
 const styles = stylex.create({
   base: {
@@ -55,7 +54,7 @@ const colorStyles = stylex.create({
   inherit: {
     color: {
       default: 'inherit',
-      [stylex.when.ancestor('[data-astryx-media]', mediaSurfaceMarker)]:
+      [stylex.when.ancestor('[data-astryx-media]')]:
         colorVars['--color-text-primary'],
     },
   },
