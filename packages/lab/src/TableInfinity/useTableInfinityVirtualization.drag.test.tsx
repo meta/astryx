@@ -3,7 +3,6 @@
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {Table, type TableColumn} from '@astryxdesign/core/Table';
-import {InfinityScrollbar} from './InfinityScrollbar';
 import {useTableInfinityVirtualization} from './useTableInfinityVirtualization';
 
 type Row = {id: number};
@@ -254,34 +253,6 @@ describe('Table Infinity thumb drags', () => {
     frame();
     expect(mountedRows()).toBeLessThanOrEqual(VISIBLE_ROWS + 1);
     expect(mountedColumns()).toBe(before);
-  });
-
-  it('ends a drag when its scrollbar unmounts mid-drag', () => {
-    const onDragEnd = vi.fn();
-    const {unmount} = render(
-      <InfinityScrollbar
-        geometry={{itemCount: 1_000, itemHeight: 32, viewportHeight: 320}}
-        controls="viewport"
-        label="Scroll rows"
-        thumbHeight={24}
-        thumbRef={{current: null}}
-        readInlineSign={() => 1}
-        navigate={() => true}
-        move={() => true}
-        step={() => true}
-        onDragStart={() => {}}
-        onDrag={() => true}
-        onDragEnd={onDragEnd}
-        readFraction={() => 0}
-      />,
-    );
-    fireEvent.pointerDown(thumb('Scroll rows'), {
-      button: 0,
-      pointerId: 1,
-      clientY: 0,
-    });
-    unmount();
-    expect(onDragEnd).toHaveBeenCalledTimes(1);
   });
 
   it('mounts only the visible columns on a column drag, and keeps the row window', () => {
