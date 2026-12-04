@@ -23,7 +23,7 @@ import {
   type SeriesDef,
   type YBaseline,
 } from '@astryxdesign/charts';
-import {Grid, VStack, useLocale} from '@astryxdesign/core';
+import {Grid, VStack} from '@astryxdesign/core';
 import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 import {
   cpuUtilizationData,
@@ -437,14 +437,10 @@ export const Playground: Story = {
 const fixedScenario = {controls: {disable: true}};
 
 function CompactAxes() {
-  const locale = useLocale();
   return (
     <>
       <ChartAxis position="bottom" />
-      <ChartAxis
-        position="left"
-        formatTick={value => compactNumber(value, locale)}
-      />
+      <ChartAxis position="left" formatTick={compactNumber} />
     </>
   );
 }
