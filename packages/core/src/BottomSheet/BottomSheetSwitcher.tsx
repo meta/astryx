@@ -578,9 +578,6 @@ export function BottomSheetSwitcher({
         )),
     [],
   );
-  // Records a modal flow's opener once, as the flow first presents. When a
-  // step's autoFocus field has already taken focus, the opener is the element
-  // that focus left.
   const captureOpener = useCallback(() => {
     if (triggerRef.current == null) {
       const focused = document.activeElement as HTMLElement | null;
