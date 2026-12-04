@@ -8,11 +8,22 @@
  * @position Testing; validates index.ts
  */
 
-import {describe, expect, it} from 'vitest';
+import {describe, expect, expectTypeOf, it} from 'vitest';
 import * as lab from './index';
+
+// The type checker fails these lines if the Lab entry exports either type.
+// @ts-expect-error Lab exports no InfoTipProps; Core owns it.
+type LabInfoTipProps = import('./index').InfoTipProps;
+// @ts-expect-error Lab exports no InfoTipSize; Core owns it.
+type LabInfoTipSize = import('./index').InfoTipSize;
 
 describe('Lab entry', () => {
   it('exports no InfoTip, which Core owns', () => {
     expect(Object.keys(lab)).not.toContain('InfoTip');
+  });
+
+  it('exports no InfoTip types', () => {
+    expectTypeOf<LabInfoTipProps>().toBeAny();
+    expectTypeOf<LabInfoTipSize>().toBeAny();
   });
 });
