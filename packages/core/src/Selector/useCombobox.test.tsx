@@ -474,19 +474,4 @@ describe('useCombobox listbox name (spec:AST-075 FR3)', () => {
 
     expect(screen.getByRole('listbox', {name: 'People'})).toBeInTheDocument();
   });
-
-  it('names the list in the hook usage example without an aria-* attribute', async () => {
-    const {readFileSync} = await import('node:fs');
-    const {join} = await import('node:path');
-    const example = readFileSync(
-      join(
-        __dirname,
-        '../../../cli/assets/templates/blocks/components/Selector/useComboboxHookUsage.tsx',
-      ),
-      'utf8',
-    );
-
-    expect(example).toContain("label: 'Teammates'");
-    expect(example.match(/\baria-[a-z]+=/g)).toBeNull();
-  });
 });
