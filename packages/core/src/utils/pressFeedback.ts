@@ -64,7 +64,11 @@ import {isInsideScrollView} from './scrollView';
 import {msSinceInput} from './inputAge';
 import {TOUCH_QUERY} from './touchPresentation';
 import {pressBoxesIn} from '../privateAttributes/pressBox.stylex';
-import {pressDelegateRow} from '../privateAttributes/pressDelegate.stylex';
+import {
+  pressDelegateAt,
+  pressDelegateRow,
+} from '../privateAttributes/pressDelegate.stylex';
+import {isDisabledControl} from './pressDisabled';
 import {isPrimaryClick} from './primaryClick';
 import {holdsPressThroughDrag} from '../privateAttributes/pressHoldsDrag.stylex';
 import {isTrackedByGroup} from '../privateAttributes/pressGroupItem.stylex';
@@ -405,6 +409,12 @@ function surfaceAt(
   followsDelegate = true,
 ): HTMLElement | null {
   if (!(target instanceof Element)) {
+    return null;
+  }
+  // A press on a disabled delegated control, or on its label, invokes
+  // nothing, so nothing paints: not the control and not the row.
+  const delegate = followsDelegate ? pressDelegateAt(target) : null;
+  if (delegate != null && isDisabledControl(delegate)) {
     return null;
   }
   const marked = target.closest(`[${PRESSABLE_ATTRIBUTE}]`);

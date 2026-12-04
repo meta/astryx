@@ -19,7 +19,9 @@ import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {PRESS_ONSET_MS} from '../utils/pressGesture';
 import {PRESSED_ATTRIBUTE} from '../utils/pressFeedback';
 import {Button} from '../Button/Button';
+import {CheckboxInput} from '../CheckboxInput/CheckboxInput';
 import {Link} from '../Link/Link';
+import {Switch} from '../Switch/Switch';
 import {Item} from './Item';
 
 function DelegatingRow() {
@@ -244,4 +246,112 @@ it('paints no press on the row for a finger on a link inside the label of the co
   fingerOn(link);
   expect(rowOf(link).hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
   fireEvent.pointerUp(link, {pointerType: 'touch', pointerId: 1});
+});
+
+function CheckboxInputDelegatingRow({
+  isDisabled = false,
+}: {
+  isDisabled?: boolean;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <Item
+      label="Row"
+      interactiveRef={ref}
+      startContent={
+        <CheckboxInput
+          ref={ref}
+          label="Pick row"
+          value={false}
+          onChange={() => {}}
+          isDisabled={isDisabled}
+        />
+      }
+    />
+  );
+}
+
+function SwitchDelegatingRow() {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <Item
+      label="Row"
+      interactiveRef={ref}
+      endContent={
+        <Switch ref={ref} label="Wi-Fi" value={false} onChange={() => {}} />
+      }
+    />
+  );
+}
+
+function DisabledLinkDelegatingRow() {
+  const ref = useRef<HTMLAnchorElement>(null);
+  return (
+    <Item
+      label={
+        <Link ref={ref} href="#change-1" isDisabled>
+          Change 1
+        </Link>
+      }
+      interactiveRef={ref}
+    />
+  );
+}
+
+it('paints the row, not the wrapper, for a finger on a delegated CheckboxInput: its wrapper carries the press', () => {
+  render(<CheckboxInputDelegatingRow />);
+  const checkbox = screen.getByRole('checkbox', {name: 'Pick row'});
+  fingerOn(checkbox);
+  const row = rowOf(checkbox);
+  expect(row.getAttribute(PRESSED_ATTRIBUTE)).toBe('on');
+  expect(row.querySelectorAll(`[${PRESSED_ATTRIBUTE}]`).length).toBe(0);
+  fireEvent.pointerUp(checkbox, {pointerType: 'touch', pointerId: 1});
+});
+
+it('paints the row for a finger on a delegated Switch', () => {
+  render(<SwitchDelegatingRow />);
+  const toggle = screen.getByRole('switch', {name: 'Wi-Fi'});
+  fingerOn(toggle);
+  const row = rowOf(toggle);
+  expect(row.getAttribute(PRESSED_ATTRIBUTE)).toBe('on');
+  expect(row.querySelectorAll(`[${PRESSED_ATTRIBUTE}]`).length).toBe(0);
+  fireEvent.pointerUp(toggle, {pointerType: 'touch', pointerId: 1});
+});
+
+it("keeps a delegated Button's press scale at 1 for a mouse press, and gives it back at release", () => {
+  render(<ButtonDelegatingRow />);
+  const button = screen.getByRole('button', {name: 'Open'});
+  fireEvent.pointerDown(button, {pointerType: 'mouse', pointerId: 1});
+  expect(button.style.getPropertyValue('--_astryx-press-scale')).toBe('1');
+  fireEvent.pointerUp(button, {pointerType: 'mouse', pointerId: 1});
+  expect(button.style.getPropertyValue('--_astryx-press-scale')).toBe('');
+});
+
+it('paints nothing for a finger on a disabled delegated Link: the press invokes nothing', () => {
+  render(<DisabledLinkDelegatingRow />);
+  const link = screen.getByRole('link', {name: 'Change 1'});
+  fingerOn(link);
+  expect(rowOf(link).hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+  expect(link.hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+  fireEvent.pointerUp(link, {pointerType: 'touch', pointerId: 1});
+});
+
+it("turns off the row's own paint for a mouse press on a disabled delegated Link", () => {
+  render(<DisabledLinkDelegatingRow />);
+  const link = screen.getByRole('link', {name: 'Change 1'});
+  fireEvent.pointerDown(link, {pointerType: 'mouse', pointerId: 1});
+  expect(
+    (rowOf(link) as HTMLElement).style.getPropertyValue(
+      '--_nested-press-paint',
+    ),
+  ).toBe('var(--_nested-press-rest)');
+  fireEvent.pointerUp(link, {pointerType: 'mouse', pointerId: 1});
+});
+
+it("paints nothing for a finger on a disabled delegated CheckboxInput's label", () => {
+  render(<CheckboxInputDelegatingRow isDisabled />);
+  const label = screen.getByText('Pick row');
+  fingerOn(label);
+  expect(rowOf(label).hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+  fireEvent.pointerUp(label, {pointerType: 'touch', pointerId: 1});
 });

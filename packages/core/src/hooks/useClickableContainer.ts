@@ -44,6 +44,7 @@ import {
   setPressDelegate,
 } from '../privateAttributes/pressDelegate.stylex';
 import {isElement, isHTMLElement} from '../utils/nodeType';
+import {isDisabledControl} from '../utils/pressDisabled';
 
 /**
  * The attribute this hook sets on the container it makes clickable. A click
@@ -189,22 +190,34 @@ function isControlLabel(element: Element): boolean {
  */
 const NESTED_PRESS_PAINT = '--_nested-press-paint';
 
+/**
+ * The custom property that sets a control's `:active` press scale, such as a
+ * Button's. A delegated control's press is the row's, so the control does not
+ * scale for it.
+ */
+const PRESS_SCALE = '--_astryx-press-scale';
+
 /** Gives `container` its `:active` press paint back. */
 function clearNestedPress(container: HTMLElement): void {
   container.style.removeProperty(NESTED_PRESS_PAINT);
+  container.style.removeProperty(PRESS_SCALE);
 }
 
 /**
  * Turns off `container`'s `:active` press paint until the press ends. A
  * browser applies `:active` to every ancestor of the pressed element, so a
  * mouse's or a pen's press on a nested control would paint the container too.
+ * With `scale`, the element's `:active` press scale also stays at 1.
  */
-function markNestedPress(container: HTMLElement): void {
+function markNestedPress(container: HTMLElement, scale = false): void {
   const view = container.ownerDocument.defaultView;
   if (view == null) {
     return;
   }
   container.style.setProperty(NESTED_PRESS_PAINT, 'var(--_nested-press-rest)');
+  if (scale) {
+    container.style.setProperty(PRESS_SCALE, '1');
+  }
   const stops = [
     subscribeInput(view, 'pointerup', end),
     subscribeInput(view, 'pointercancel', end),
@@ -239,7 +252,8 @@ export function delegatePressToRow(control: HTMLElement): () => void {
  * pen with any button, or a finger where the primary pointer is coarse. The press
  * controller's paint on `container` ends. For a mouse or a pen, the
  * container's `:active` paint also stays off until the press ends. A press on
- * the container's surface or on `ownAction` is left alone. `belongsToControl`
+ * the container's surface or on `ownAction` is left alone, unless `ownAction`
+ * is disabled: then nothing paints for it. `belongsToControl`
  * is the container's own test for a press that is not its own, so the press
  * decides as the click does. Not part of the package's public API.
  */
@@ -261,23 +275,39 @@ export function cancelNestedPress(
   if (
     container == null ||
     !isElement(target) ||
-    target === event.currentTarget ||
-    !belongsToControl(target, container)
+    target === event.currentTarget
   ) {
+    return;
+  }
+  const isOnOwnAction =
+    ownAction?.contains(target) === true ||
+    isLabelOfOwnAction(target, container, ownAction);
+  // A press on a disabled own action, or on a label that names it, invokes
+  // nothing, so nothing paints: not the container and not the control.
+  if (isOnOwnAction && ownAction != null && isDisabledControl(ownAction)) {
+    if (event.pointerType !== 'touch') {
+      markNestedPress(container);
+    }
+    cancelPress(container);
+    return;
+  }
+  if (!belongsToControl(target, container)) {
     return;
   }
   // The container's own action, such as the control it delegates to: a press
   // on it, or on a label that names it, activates the container.
-  if (ownAction?.contains(target) === true) {
+  if (isOnOwnAction) {
     // A pointer's press on a delegated control is the row's press, so the
-    // control's own `:active` paint gives way to its rest paint. This covers a
-    // finger where the primary pointer is fine, which matches `:active`.
-    if (isHTMLElement(ownAction) && pressDelegateRow(ownAction) != null) {
-      markNestedPress(ownAction);
+    // control's own `:active` paint gives way to its rest paint and it does
+    // not scale. This covers a finger where the primary pointer is fine,
+    // which matches `:active`.
+    if (
+      ownAction?.contains(target) === true &&
+      isHTMLElement(ownAction) &&
+      pressDelegateRow(ownAction) != null
+    ) {
+      markNestedPress(ownAction, true);
     }
-    return;
-  }
-  if (isLabelOfOwnAction(target, container, ownAction)) {
     return;
   }
   if (event.pointerType !== 'touch') {
