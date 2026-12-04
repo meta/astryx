@@ -340,7 +340,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'A sortable column header can hold its own control, such as a button or link. The control sits beside the Sort control, not inside it, so assistive technology can operate it, and a click on it does not sort.',
+          'A sortable column header can hold its own control, such as a button or link. The control sits beside the Sort control, not inside it, so assistive technology can operate it, and a press on it does not sort when it is a button, link, form field or similar control the shared click rule recognizes.',
       },
       {
         guidance: true,
@@ -566,7 +566,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Sortable column header may hold own control (button or link): sits beside Sort control, not inside; operable by assistive tech; click on it does not sort.',
+          'Sortable column header may hold own control (button or link): sits beside Sort control, not inside; operable by assistive tech; a press on a button, link, form field or similar control does not sort.',
       },
       {
         guidance: false,

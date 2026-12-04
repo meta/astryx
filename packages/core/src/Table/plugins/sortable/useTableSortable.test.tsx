@@ -1043,16 +1043,25 @@ describe('useTableSortable — the Sort button and its clickable header', () => 
   it('does not sort on a mouse or pen click in the header cell’s padding, as on main', () => {
     render(<SortableTable />);
     const cell = headerCell('Name');
+    // jsdom lays nothing out: give the cell a box with 8 px of padding.
+    cell.style.padding = '8px';
+    vi.spyOn(cell, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({x: 0, y: 0, width: 120, height: 40}),
+    );
     for (const pointerType of ['mouse', 'pen']) {
       fireEvent.pointerDown(cell, {pointerType});
-      fireEvent.click(cell);
+      fireEvent.click(cell, {clientX: 4, clientY: 20});
       expect(cell).not.toHaveAttribute('aria-sort');
     }
+    // The content box outside the label row is the cell's own, as on main.
+    fireEvent.pointerDown(cell, {pointerType: 'mouse'});
+    fireEvent.click(cell, {clientX: 100, clientY: 20});
+    expect(cell).toHaveAttribute('aria-sort', 'ascending');
     fireEvent.pointerDown(within(cell).getByText('Name'), {
       pointerType: 'mouse',
     });
     fireEvent.click(within(cell).getByText('Name'));
-    expect(cell).toHaveAttribute('aria-sort', 'ascending');
+    expect(cell).toHaveAttribute('aria-sort', 'descending');
   });
 
   it('does not sort when a resize drag ends inside the header cell', () => {

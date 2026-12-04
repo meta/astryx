@@ -234,6 +234,21 @@ function getNextDirection(
  * The label cuts its own text, so a plain-text label takes its text's
  * direction: a Latin label keeps its start on a right-to-left page.
  */
+/** Whether a point in `cell` lies in its padding, outside its content box. */
+function inPadding(cell: HTMLElement, x: number, y: number): boolean {
+  const box = cell.getBoundingClientRect();
+  const style = getComputedStyle(cell);
+  const edge = (side: 'Top' | 'Right' | 'Bottom' | 'Left') =>
+    (parseFloat(style[`padding${side}`]) || 0) +
+    (parseFloat(style[`border${side}Width`]) || 0);
+  return (
+    x < box.left + edge('Left') ||
+    x > box.right - edge('Right') ||
+    y < box.top + edge('Top') ||
+    y > box.bottom - edge('Bottom')
+  );
+}
+
 function SortLabel({id, children}: {id: string; children: ReactNode}) {
   const {dir} = cutTextDirection(children);
   return (
@@ -485,7 +500,11 @@ export function useTableSortable<
           }
           // The cell's padding grows the tap target. It is not a mouse or pen
           // target, so a click there sorts only for a finger.
-          if (event.target === event.currentTarget && pointerType !== 'touch') {
+          if (
+            pointerType !== 'touch' &&
+            event.target === event.currentTarget &&
+            inPadding(event.currentTarget, event.clientX, event.clientY)
+          ) {
             return;
           }
           pressedCellRef.current = event.currentTarget;
