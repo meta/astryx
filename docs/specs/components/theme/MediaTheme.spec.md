@@ -73,9 +73,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   application, used by MediaTheme, Toast and Tooltip. It applies one side's
   surface marker, dark-page side and text color, and measures nothing. It is
   internal and not exported.
-- The internal StyleX marker the fixed-mode surface carries
-  (`theme/mediaSurface.stylex.ts`), so a component inside a media surface
-  styles itself for it with `stylex.when.ancestor`; inline code uses it
+- StyleX's default marker on the fixed-mode surface's element, so inline code
+  inside a media surface styles itself for it with `stylex.when.ancestor`
   (`component:Code` FR2).
 
 **Does not own / non-goals**
