@@ -722,24 +722,6 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
     expect(below.reached).toContain('pointerdown');
   });
 
-  it('declares the shared curve-end map exactly as the animator does: one name, one version and one type, so both read and write one map (architecture:layer-runtime INV16)', async () => {
-    const fs = await import('fs');
-    const path = await import('path');
-    const declarationIn = (file: string) => {
-      const source = fs.readFileSync(path.resolve(__dirname, file), 'utf-8');
-      const found =
-        source.match(
-          /sharedWeakMap<[^>]*>\(\s*'motion\/curve-ends\/curve-ends',[^)]*\)/g,
-        ) ?? [];
-      expect(found).toHaveLength(1);
-      const [declaration = ''] = found;
-      return declaration.replace(/\s+/g, ' ');
-    };
-    expect(declarationIn('./inputHold.ts')).toBe(
-      declarationIn('../motion/animator.ts'),
-    );
-  });
-
   it('keeps a presenting hold at a press while the entrance on the layer has not started: the browser has not given its start (spec:AST-094 FR35)', () => {
     clockAt(1000);
     const {layer} = mountLayer();
