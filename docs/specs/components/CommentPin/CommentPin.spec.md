@@ -23,7 +23,7 @@ review_triggers:
 verified_by:
   [
     packages/core/src/CommentPin/CommentPin.test.tsx,
-    packages/lab/src/CommentPin/index.test.ts,
+    packages/lab/src/promotedComponents.test.ts,
     apps/storybook/stories/CommentPin.stories.tsx,
     packages/cli/assets/templates/blocks/components/CommentPin/CommentPinShowcase.tsx,
     scripts/check-knowledge.mjs,
@@ -49,7 +49,7 @@ system_specs: [spec:AST-002, spec:AST-017, spec:AST-085]
 
 ```json
 {
-  "paths": ["packages/lab/src/CommentPin/index.ts"]
+  "paths": ["packages/lab/src/promotedComponents.test.ts"]
 }
 ```
 
@@ -61,7 +61,7 @@ system_specs: [spec:AST-002, spec:AST-017, spec:AST-085]
 | Behavior                | A marker renders the first participant for one thread. A marker representing multiple threads renders its distinct participants as an AvatarGroup of at most three circles (two Avatars plus an ellipsis overflow beyond three) and the total thread count. Whenever any represented thread is unread, an accent status dot follows the total, or the participant on a single marker. Activation flips the selection, which the host controls or the pin keeps. Three sizes follow the element-size scale with equal padding on every side. |
 | End-user impact         | Annotation anchors identify people rather than positions in an ordinal sequence. Grouped anchors keep a bounded set of participant identities while exposing the number of threads they open, and unread activity stays visible as a dot.                                                                                                                                                                                                                                                                                                   |
 | Builder impact          | Callers render a pin for each anchor that should show, and provide every distinct participant in order, the total and unread thread counts, an accessible action label, activation behavior, an optional size, controlled or uncontrolled selection, and disabled state. A host that removes a focused pin moves focus first.                                                                                                                                                                                                               |
-| Compatibility/readiness | Additive Core export. The `@astryxdesign/lab` `CommentPin` and `CommentPinProps` exports re-export the Core ones (FR13).                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Compatibility/readiness | Core export. `@astryxdesign/lab` exports no `CommentPin`; Lab callers import it from `@astryxdesign/core` (FR13, DEC-1).                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Review checks           | Reject ordinal identity, pin-owned clustering or coordinates, center-anchored placement, interactive descendant avatars, more than three participant circles, a numeric overflow beside the count, unequal padding, an unread number beside or instead of the total, a pin that removes or hides itself, generated application copy, hidden thread-count semantics, or selected paint that obscures participant identity.                                                                                                                   |
 | Governing rules         | `architecture:public-component-api`, `architecture:component-theming-surface`, `architecture:interaction-modality`, `architecture:component-test-sufficiency`, `spec:AST-002`, `spec:AST-017` FR29 and FR29a (lifecycle), and `spec:AST-085` (focusable disabled controls).                                                                                                                                                                                                                                                                 |
 
@@ -78,13 +78,14 @@ margin.
 
 - Released default preserved: the Lab component's props keep their meaning
   and defaults in Core
-- Compatibility class: additive Core export; the Lab exports re-export the
-  Core ones (FR13)
+- Compatibility class: Core export; `@astryxdesign/lab` exports no
+  `CommentPin` (FR13, DEC-1)
 - Controlled/uncontrolled behavior: selection is controlled through
   `isSelected` and `onSelectedChange`, or, when `isSelected` is left out,
   kept by the pin from `defaultIsSelected`; disabled state and the unread
   count are caller-controlled; the component owns no read state
-- Migration decision: none; a Lab import reaches the Core component (FR13)
+- Migration decision: a Lab caller imports `CommentPin` and `CommentPinProps`
+  from `@astryxdesign/core` (FR13)
 
 Consumer migration instructions belong in consumer docs and release notes.
 
@@ -158,7 +159,7 @@ intentional decision. A `current` contract contains no unresolved rows.
 | FR10 | When `unreadCount` resolves above zero, the marker MUST show an accent `StatusDot` after the thread total, or after the participant on a single marker, and MUST NOT show the unread number; the dot MUST keep a visible forced-colors treatment and MUST remain decorative.                                                                                                                                                                                                                                                                                                                                         | product direction                                       | product direction; rendered visual review pending           |
 | FR11 | `size` MUST set the root height and minimum width to `--size-element-sm`, `--size-element-md`, or `--size-element-lg` and draw 22, 24, or 28px participant circles, and the reflected size MUST match. Padding MUST be equal on every side and equal to the inset that centers one participant circle in that height; a grouped marker MUST sit its first AvatarGroup ring inside the start padding, so participant circles keep that inset from the start edge. The trailing total or unread dot MUST add `--spacing-1` of end padding, so neither crowds the edge.                                                 | product visual direction                                | product direction; rendered visual review pending           |
 | FR12 | Activation by click, Enter, or Space on an enabled pin MUST run the caller's `onClick`, then call `onSelectedChange` once with the opposite of the current selection; without `isSelected`, the pin MUST also take that selection. A disabled pin MUST do neither.                                                                                                                                                                                                                                                                                                                                                   | product direction                                       | candidate implementation                                    |
-| FR13 | The `@astryxdesign/lab` `CommentPin` and `CommentPinProps` exports re-export the Core ones, so a Lab import renders the Core component and takes the Core props.                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `spec:AST-017` FR2                                      | pending owner approval                                      |
+| FR13 | `@astryxdesign/lab` MUST NOT export `CommentPin` or `CommentPinProps`; `@astryxdesign/core` is their one import path (DEC-1).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | `spec:AST-017` FR2                                      | pending owner approval                                      |
 | FR14 | The `comment-pin` target MUST reflect `size`, `selected`, and `disabled`, which `architecture:component-theming-surface` INV6 has every target reflect, plus `grouped` while the pin stands for more than one thread and `unread` while `unreadCount` resolves above zero. Themes need `grouped` and `unread` because those pins take the wider layout that holds the count or the dot; the dot itself stays `component:StatusDot`'s target.                                                                                                                                                                         | `architecture:public-component-api` DEC-2               | pending owner approval                                      |
 
 ### Allowed variation
@@ -307,7 +308,6 @@ durable constraints and their verification target.
   typography, motion, and shadow vocabulary used by the baseline paint.
 - `spec:AST-002` owns admission of the public surface and invalid-input
   behavior.
-- `spec:AST-017` FR29 and FR29a own any later deprecation of the Lab re-exports (FR13).
 - `spec:AST-085` owns the focusable disabled state that AR1 applies.
 
 ## Verification map
@@ -318,12 +318,18 @@ durable constraints and their verification target.
 | FR5, FR8, FR9, FR12, AR2, AR5, AR7 | focused tests plus Storybook state matrix, placement example, and docsite showcase | selected, selected+focused, uncontrolled and controlled selection, a focused selected pin deselected by activation, forced colors, disabled, LTR/RTL silhouette and placement | missing state reflection, a selection that ignores `isSelected` or does not flip without it, a pin that unmounts or loses focus on deselection, merged selection/focus cues, or centered/non-mirroring placement fails semantic/source assertions or rendered review | `audit:CommentPin/states`      |
 | FR6, FR14                          | focused passthrough, ref, stable-target, and state-reflection tests                | custom DOM/style inputs and every state                                                                                                                                       | dropped inputs/ref or overwritten component-owned semantics fail focused assertions                                                                                                                                                                                  | `audit:CommentPin/api-theming` |
 | FR7, PR2, AR4                      | focus, hover-capability source inspection, tooltip test, build scan                | pointer, keyboard, touch model                                                                                                                                                | unguarded hover, missing focus treatment, or local press machinery fails source/test/build checks                                                                                                                                                                    | `audit:CommentPin/interaction` |
-| FR13                               | Lab `index.test.ts` identity and props-type cases                                  | Lab imports                                                                                                                                                                   | A Lab export that is not the Core export fails.                                                                                                                                                                                                                      | `audit:CommentPin/api-theming` |
+| FR13                               | Lab `promotedComponents.test.ts`: no `CommentPin` export                           | Lab root and subpath exports                                                                                                                                                  | A Lab export that is not the Core export fails.                                                                                                                                                                                                                      | `audit:CommentPin/api-theming` |
 | Documentation and surface          | component docs, block metadata, root export, Storybook, and knowledge check        | public examples and component discovery                                                                                                                                       | missing or stale discoverability, syntax, boundaries, or relationships fail repository checks                                                                                                                                                                        | `audit:CommentPin/docs`        |
 
 ## Decision log
 
-None recorded.
+### DEC-1 — A same-name promotion keeps no Lab alias
+
+CommentPin moves from Lab to Core under the same name, so `@astryxdesign/lab`
+drops its copy and its export, and Core is the one import path. The owner chose
+option A, "no Lab alias on same-name promotions".
+Rejected: a Lab re-export of the Core component, which keeps two import paths
+for one component.
 
 ## Open questions
 
