@@ -2549,6 +2549,26 @@ describe('AppShell hiddenRegions', () => {
     );
   }
 
+  it("on a phone, leaves focus put when an app's own drawer, opened by a press that took no focus, closes while the side nav is hidden", async () => {
+    stubPhone();
+    vi.useFakeTimers({shouldAdvanceTime: true});
+    try {
+      const user = userEvent.setup({advanceTimers: vi.advanceTimersByTime});
+      render(<OwnDrawerShell />);
+      // Safari does not focus a pressed button, so the drawer records no opener.
+      fireEvent.click(screen.getByRole('button', {name: 'Open own drawer'}));
+      await user.click(
+        screen.getByRole('button', {name: 'Close own drawer', hidden: true}),
+      );
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(screen.getByRole('main')).not.toHaveFocus();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("on a phone, gives focus back to the visible button that opened an app's own drawer while the side nav is hidden", async () => {
     stubPhone();
     vi.useFakeTimers({shouldAdvanceTime: true});

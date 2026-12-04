@@ -771,9 +771,9 @@ export function AppShell({
   // the reveal plays.
   const [isTopNavPaused, setIsTopNavPaused] = useState(isTopNavHidden);
   // Each ref keeps the scroll offsets inside its hidden region. AppShell
-  // reads them before the commit that hides the region, because that commit
-  // can resize and clamp them, and puts them back when the region shows.
-  // While the region pauses, Activity's display: none drops them.
+  // reads them before the hide commit, which can resize the region and clamp
+  // them. It puts them back when the region shows. While the region pauses,
+  // Activity's display: none drops them.
   const topNavScrollRef = useRef<ScrollOffsets>([]);
   const sideNavScrollRef = useRef<ScrollOffsets>([]);
   const [isSideNavPaused, setIsSideNavPaused] = useState(isSideNavHidden);
@@ -1137,6 +1137,12 @@ export function AppShell({
     }),
     [drawerHasContentRef],
   );
+  // An app's own mobileNav drawer is never emptied by hidden regions, so it
+  // keeps only this shell's main for a hidden opener.
+  const ownDrawerFocus = useMemo<AppShellDrawerFocus>(
+    () => ({main: drawerFocus.main, isDrawerEmpty: () => false}),
+    [drawerFocus],
+  );
   // eslint-disable-next-line @eslint-react/no-unstable-context-value -- context transports ReactNode; instability is inherent
   const barMobileContent = {
     content: mobileContentValue,
@@ -1371,8 +1377,8 @@ export function AppShell({
   // =========================================================================
   // Hidden regions (`hiddenRegions`). A hidden region stays mounted, takes no
   // space and goes inert. Its edge and the content's change in space play as
-  // one motion: each report measures the region and the content beside it
-  // before the commit and plays both on one clock after it.
+  // one motion. Each report measures the region and the content beside it
+  // before the commit. After the commit, it plays both on one clock.
   // Focus inside a region that hides moves to main.
   // =========================================================================
   const topNavEdge = useMemo(
@@ -1769,8 +1775,10 @@ export function AppShell({
 
                   {/* Mobile nav — always mounted below breakpoint via Activity so DOM
             presence detection works. Hidden until the drawer opens. */}
-                  <AppShellDrawerFocusContext value={drawerFocus}>
+                  <AppShellDrawerFocusContext value={ownDrawerFocus}>
                     {shouldRenderMobileNavReactNode && mobileNavReactNode}
+                  </AppShellDrawerFocusContext>
+                  <AppShellDrawerFocusContext value={drawerFocus}>
                     {shouldRenderConfigContent && mobileNavConfigContent}
                     {isBelowBreakpoint &&
                       !mobileNavDisabled &&
