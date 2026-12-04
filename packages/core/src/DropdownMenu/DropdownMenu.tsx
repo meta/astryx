@@ -57,6 +57,7 @@ import {
   claimPress,
   currentGesture,
   isPressInFlight,
+  unclaimedMousePressInFlight,
 } from '../Layer/gestureCounter';
 import {isHTMLElement} from '../utils/nodeType';
 import {Button, type ButtonProps} from '../Button';
@@ -64,7 +65,6 @@ import {Heading} from '../Heading';
 import {Icon} from '../Icon';
 
 import {renderDropdownItems} from './renderDropdownItems';
-import {takeMousePressInFlight} from './takeMousePressInFlight';
 import type {DropdownMenuItemProps} from './DropdownMenuItem';
 import {
   MENU_ITEM_ROLES,
@@ -86,6 +86,7 @@ import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useInternalListFocus} from '../hooks/useListFocus';
 import {
   MENU_PRESS_LONG_PRESS_MS,
+  startTriggerPress,
   useMenuPressInternal,
 } from '../hooks/useMenuPress';
 import type {MenuPressPointerType} from '../hooks/menuPressGesture';
@@ -1674,10 +1675,9 @@ function DropdownMenuPopover({
       const didOpen = openAndFocus('pointer', true) === 'open';
       // A mouse can release away from the trigger, or the trigger can move
       // away under it. So the layer claims a mouse's press, and that release
-      // lands on the layer; over the trigger, the trigger keeps it. Only a
-      // show accepted here claims it. After a show that waited, the press
-      // model no longer tracks the press, and a settled release outside must
-      // still close the menu.
+      // lands on the layer; over the trigger, the trigger keeps it. A show
+      // accepted here claims it. A show that waits claims it when it takes
+      // the press (takePress).
       const layer = listRef.current?.closest('[popover]');
       if (didOpen && pointerType === 'mouse' && isHTMLElement(layer)) {
         claimPress(layer, {releaseTarget: buttonRef.current});
@@ -1717,11 +1717,17 @@ function DropdownMenuPopover({
   // The controlled-open layout effect above can hide the menu then.
   useCommittedRefInto(cancelMenuPressRef, menuPress.cancel);
   // A show under a mouse press the menu did not see begin takes that press,
-  // as the trigger's press-open would. Written at commit before any layout
-  // effect, as the show can run in the controlled-open layout effect.
+  // by the trigger's own press-open rules (startTriggerPress). It takes only
+  // the mouse press the gesture counter recorded as its last input, which no
+  // layer claimed. Written at commit before any layout effect, as the show
+  // can run in the controlled-open layout effect.
   const takePress = useCallback(() => {
+    const down = unclaimedMousePressInFlight();
+    if (down == null) {
+      return;
+    }
     isTakingPressRef.current = true;
-    takeMousePressInFlight(triggerContext);
+    startTriggerPress(triggerContext, down);
     isTakingPressRef.current = false;
   }, [triggerContext]);
   useCommittedRefInto(takePressRef, takePress);

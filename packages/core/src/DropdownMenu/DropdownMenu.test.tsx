@@ -4216,6 +4216,15 @@ describe('DropdownMenu press model', () => {
       }
     });
 
+    it('a press of another button on the trigger opens nothing and claims nothing', () => {
+      const trigger = renderMenu();
+      fireEvent.pointerDown(trigger, {...mouse, button: 2, buttons: 2});
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(captured).toEqual([]);
+      fireEvent.pointerUp(trigger, {...mouse, button: 2, buttons: 0});
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+
     it('a show that waits for another popover operation takes the press back: the trigger stays the invoker and holds the pointer, as for a show accepted at once', async () => {
       const trigger = renderMenu();
       // The press lands inside another layer's show or hide, so the show
