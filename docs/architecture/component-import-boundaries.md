@@ -114,11 +114,13 @@ one pending load per module, caches a success, and resets after a failure.
   ContextMenu, which share one menu sheet; the sheets of Selector and
   MultiSelector, which share one selector sheet; and the sheet presentations
   of Popover, Tokenizer, and PowerSearch. In Lab: MediaPlayer's marker popover. These are the long-standing layer
-  surfaces. Every other module loads statically, Tooltip and HoverCard code
+  surfaces. Every other Core module loads statically, Tooltip and HoverCard code
   included, and so does Text's truncation tooltip path: the truncation
   tooltip of Text and Heading, the cut-text tooltip of Button and
   TableHeaderCell, and Lab's LineClamp (DEC-6). A load-timing problem
-  outside this list is solved by cutting cost, never by deferring (INV11). For a surface on this list, a public import reaches the
+  outside this list is solved by cutting cost, never by deferring (INV11).
+  INV11 governs Core modules; a Lab module's own data load, such as the
+  emoji picker's data, is outside it. For a surface on this list, a public import reaches the
   deferred surface module only through `import()` behind the shared module
   loader or `React.lazy`; any Core component may import the same
   Tooltip or HoverCard module statically for its own tooltip or card (system
@@ -266,8 +268,11 @@ one pending load per module, caches a success, and resets after a failure.
   slimming: it lives in its own module, which a page that does not import it
   does not pay for (INV7), or it stays within INV10's allowance. An app that
   wants to split its code wraps Core components in `React.lazy` and
-  `Suspense` itself; Core does not split code for the app. A load-timing
-  problem is solved by cutting cost: a per-module gzip breakdown, removing
+  `Suspense` itself; Core does not split code for the app. One exception:
+  `Item`'s deprecated swipe path keeps one `import()` of its gesture code
+  until CLN-0025 removes it in 0.8.0 (`spec:AST-057` DEP-0017, FR10;
+  `architecture:react-component-runtime` INV13). A load-timing problem is
+  solved by cutting cost: a per-module gzip breakdown, removing
   duplication and unused code, smaller implementations, and splitting
   shared modules, never by deferring a load.
 
@@ -311,11 +316,8 @@ an allowlist row does.
   recognizer (`useTapRecognizer` in `Layer/gestureCounter`) through the
   truncation tooltip, 1.7 KB gzip each, on pages whose text never
   truncates. The crossing is an allowlist row (INV1, INV8), not one of the
-  system model's allowed crossings. With the truncation tooltip path loaded
-  statically, a page that renders only Text carries 35.7 KB gzip of
-  first-load JavaScript instead of 10.4 KB, and a page that renders only
-  Button carries 68.7 KB instead of 67.2 KB (the entry build INV9 uses).
-  Text's 25.3 KB is over INV10's allowance. Button, IconButton, Link, and Table reach it the same way
+  system model's allowed crossings. The truncation tooltip path's Tooltip
+  code is over INV10's allowance for a page that renders only Text. Button, IconButton, Link, and Table reach it the same way
   through Text.
 - INV10 gap: Button's and IconButton's imports reach the tooltip hook and the
   layer runtime, 19.5 KB gzip, with or without a `tooltip` prop. Through
@@ -341,9 +343,7 @@ an allowlist row does.
   path loads the Tooltip module on demand: once text is truncated, and
   after the first paint for text that measures on interest. The cut-text
   module loads after the first paint.
-- INV11 gap: `Item`'s deprecated swipe path loads its gesture code through
-  one `import()` (`spec:AST-057` DEP-0017, CLN-0025). It moves to static
-  loading as part of the touch-code consolidation, with a cost cut.
+
 - INV2 gap: Timestamp's details card and ProgressBar's mark tooltips render
   a `React.lazy` component with no intent gate, so their import starts at
   render, server render and hydration included.
