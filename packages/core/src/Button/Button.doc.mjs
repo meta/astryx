@@ -304,7 +304,7 @@ function ReviewersCard() {
   },
   theming: {
     targets: [
-      {className: 'astryx-button', visualProps: ['size', 'variant', 'elevation']},
+      {className: 'astryx-button', states: ['isPressed'], visualProps: ['size', 'variant', 'elevation']},
     ],
     vars: [
       {name: '--_button-radius', description: 'Border radius', default: 'var(--radius-element)', private: true},
@@ -387,6 +387,7 @@ export const docsZh = {
     targets: [
       {
         className: 'astryx-button',
+        states: ['isPressed'],
         visualProps: [
           'size',
           'variant',
