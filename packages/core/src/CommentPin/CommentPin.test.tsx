@@ -6,6 +6,7 @@ import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../theme/tokens.stylex';
+import {usePopover} from '../Popover/usePopover';
 import {CommentPin} from './CommentPin';
 
 const ADA = {id: 'ada', name: 'Ada Lovelace'};
@@ -20,9 +21,10 @@ describe('CommentPin', () => {
       <CommentPin label="Open annotation from Ada" participants={[ADA]} />,
     );
 
-    expect(
-      screen.getByRole('button', {name: 'Open annotation from Ada'}),
-    ).toHaveAttribute('aria-pressed', 'false');
+    const pin = screen.getByRole('button', {name: 'Open annotation from Ada'});
+    // The pin keeps no open state of its own, so it sets no pressed state.
+    expect(pin).not.toHaveAttribute('aria-pressed');
+    expect(pin).not.toHaveAttribute('aria-expanded');
     expect(container.querySelectorAll('.astryx-avatar')).toHaveLength(1);
     expect(screen.queryByText('1')).not.toBeInTheDocument();
   });
@@ -233,125 +235,89 @@ describe('CommentPin', () => {
     );
   });
 
-  it('reflects selected and disabled state on the owning target', () => {
+  it('reflects expanded and disabled state on the owning target', () => {
     render(
       <CommentPin
-        label="Selected pending annotation"
+        label="Open pending annotation"
         participants={[ADA]}
-        isSelected
+        aria-expanded
         isDisabled
       />,
     );
 
     const marker = screen.getByRole('button', {
-      name: 'Selected pending annotation',
+      name: 'Open pending annotation',
     });
-    expect(marker).toHaveAttribute('aria-pressed', 'true');
+    expect(marker).toHaveAttribute('aria-expanded', 'true');
     expect(marker).not.toBeDisabled();
     expect(marker).toHaveAttribute('aria-disabled', 'true');
-    expect(marker).toHaveAttribute('data-selected', 'selected');
+    expect(marker).toHaveAttribute('data-expanded', 'expanded');
     expect(marker).toHaveAttribute('data-disabled', 'disabled');
   });
 
-  it('flips its own selection when isSelected is left out', () => {
-    const onSelectedChange = vi.fn();
-    render(
-      <CommentPin
-        label="Open annotation"
-        participants={[ADA]}
-        onSelectedChange={onSelectedChange}
-      />,
-    );
-
-    const pin = screen.getByRole('button', {name: 'Open annotation'});
-    expect(pin).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(pin);
-    expect(pin).toHaveAttribute('aria-pressed', 'true');
-    expect(pin).toHaveAttribute('data-selected', 'selected');
-    expect(onSelectedChange).toHaveBeenLastCalledWith(true);
-    fireEvent.click(pin);
-    expect(pin).toHaveAttribute('aria-pressed', 'false');
-    expect(pin).not.toHaveAttribute('data-selected');
-    expect(onSelectedChange).toHaveBeenLastCalledWith(false);
-  });
-
-  it('starts selected from defaultIsSelected', () => {
-    render(
-      <CommentPin
-        label="Open annotation"
-        participants={[ADA]}
-        defaultIsSelected
-      />,
-    );
-
-    expect(
-      screen.getByRole('button', {name: 'Open annotation'}),
-    ).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  it('requests a change but keeps a controlled selection until the host passes it', () => {
-    const onSelectedChange = vi.fn();
-    const onClick = vi.fn();
+  it("follows the caller's aria-expanded for its open paint and theme state", () => {
     const {rerender} = render(
       <CommentPin
         label="Open annotation"
         participants={[ADA]}
-        isSelected={false}
-        onSelectedChange={onSelectedChange}
-        onClick={onClick}
+        aria-expanded={false}
       />,
     );
-
     const pin = screen.getByRole('button', {name: 'Open annotation'});
-    fireEvent.click(pin);
-    expect(onClick).toHaveBeenCalledTimes(1);
-    expect(onSelectedChange).toHaveBeenCalledExactlyOnceWith(true);
-    expect(pin).toHaveAttribute('aria-pressed', 'false');
+    const collapsedClass = pin.className;
+    expect(pin).not.toHaveAttribute('data-expanded');
 
     rerender(
-      <CommentPin
-        label="Open annotation"
-        participants={[ADA]}
-        isSelected
-        onSelectedChange={onSelectedChange}
-        onClick={onClick}
-      />,
+      <CommentPin label="Open annotation" participants={[ADA]} aria-expanded />,
     );
-    expect(pin).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(pin);
-    expect(onSelectedChange).toHaveBeenLastCalledWith(false);
+    expect(pin).toHaveAttribute('data-expanded', 'expanded');
+    expect(pin.className).not.toBe(collapsedClass);
   });
 
-  it('flips its selection from Enter and Space', async () => {
-    const user = userEvent.setup();
-    const onSelectedChange = vi.fn();
-    render(
-      <CommentPin
-        label="Open annotation"
-        participants={[ADA]}
-        onSelectedChange={onSelectedChange}
-      />,
-    );
-
-    const pin = screen.getByRole('button', {name: 'Open annotation'});
-    pin.focus();
-    await user.keyboard('{Enter}');
-    expect(pin).toHaveAttribute('aria-pressed', 'true');
-    await user.keyboard(' ');
-    expect(pin).toHaveAttribute('aria-pressed', 'false');
-    expect(onSelectedChange.mock.calls).toEqual([[true], [false]]);
-  });
-
-  it('keeps a focused pin mounted and focused when activation clears its selection', async () => {
+  it('opens its thread through usePopover and points aria-controls at it', async () => {
     const user = userEvent.setup();
     function Host() {
-      const [isSelected, setIsSelected] = useState(true);
+      const thread = usePopover({dialogLabel: 'Comment from Ada'});
+      return (
+        <>
+          <CommentPin
+            label="Open comment from Ada"
+            participants={[ADA]}
+            ref={thread.triggerRef}
+            onClick={thread.toggle}
+            {...thread.triggerProps}
+          />
+          {thread.render(<p>Ship the pricing page first.</p>)}
+        </>
+      );
+    }
+    render(<Host />);
+
+    const pin = screen.getByRole('button', {name: 'Open comment from Ada'});
+    expect(pin).toHaveAttribute('aria-expanded', 'false');
+    const threadId = pin.getAttribute('aria-controls');
+    expect(threadId).toBeTruthy();
+    expect(document.getElementById(threadId ?? '')).not.toBeNull();
+    expect(pin).not.toHaveAttribute('aria-pressed');
+
+    await user.click(pin);
+    expect(pin).toHaveAttribute('aria-expanded', 'true');
+    expect(pin).toHaveAttribute('data-expanded', 'expanded');
+    expect(document.getElementById(threadId ?? '')?.textContent).toContain(
+      'Ship the pricing page first.',
+    );
+  });
+
+  it('keeps a focused pin mounted and focused when its caller collapses it', async () => {
+    const user = userEvent.setup();
+    function Host() {
+      const [isOpen, setIsOpen] = useState(true);
       return (
         <CommentPin
           label="Open annotation from Ada"
           participants={[ADA]}
-          isSelected={isSelected}
-          onSelectedChange={setIsSelected}
+          aria-expanded={isOpen}
+          onClick={() => setIsOpen(open => !open)}
         />
       );
     }
@@ -363,7 +329,7 @@ describe('CommentPin', () => {
 
     expect(pin).toBeInTheDocument();
     expect(pin).toHaveFocus();
-    expect(pin).toHaveAttribute('aria-pressed', 'false');
+    expect(pin).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('calls the forwarded click handler when enabled', () => {
@@ -426,24 +392,22 @@ describe('CommentPin', () => {
     ).toHaveFocus();
   });
 
-  it('neither calls its handlers nor flips its selection when disabled', () => {
+  it('does not call its click handler when disabled', () => {
     const onClick = vi.fn();
-    const onSelectedChange = vi.fn();
     render(
       <CommentPin
         label="Pending annotation"
         participants={[ADA]}
         isDisabled
+        aria-expanded={false}
         onClick={onClick}
-        onSelectedChange={onSelectedChange}
       />,
     );
 
     const pin = screen.getByRole('button', {name: 'Pending annotation'});
     fireEvent.click(pin);
     expect(onClick).not.toHaveBeenCalled();
-    expect(onSelectedChange).not.toHaveBeenCalled();
-    expect(pin).toHaveAttribute('aria-pressed', 'false');
+    expect(pin).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('runs no caller pointer or key handler when disabled, except focus and blur', () => {
@@ -544,7 +508,7 @@ describe('CommentPin', () => {
     expect(pin).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('paints an unselected disabled pin GrayText in forced colors (AST-085 FR6)', () => {
+  it('paints a collapsed disabled pin GrayText in forced colors (AST-085 FR6)', () => {
     // The same declarations as the component's styles compile to the same
     // atomic classes. Null defaults emit no atom of their own, so these are
     // exactly the forced-colors arms — the shared default-mode atoms
@@ -575,14 +539,14 @@ describe('CommentPin', () => {
       expect(pin).toHaveClass(name);
     }
 
-    // A selected pin keeps its forced-colors Highlight treatment instead; the
-    // disabled affordance rides on the selected presentation staying intact.
+    // An expanded pin keeps its forced-colors Highlight treatment instead; the
+    // disabled affordance rides on the expanded presentation staying intact.
     rerender(
       <CommentPin
         label="Pending annotation"
         participants={[ADA]}
         isDisabled
-        isSelected
+        aria-expanded
       />,
     );
     for (const name of forcedAtoms) {
@@ -590,8 +554,8 @@ describe('CommentPin', () => {
     }
   });
 
-  it('keeps the root text colour on an unselected disabled pin outside forced colors', () => {
-    // disabledUnselected must repeat the root's colour token as its default:
+  it('keeps the root text colour on a collapsed disabled pin outside forced colors', () => {
+    // disabledCollapsed must repeat the root's colour token as its default:
     // a null default would replace it under StyleX's per-property merge and
     // the count would fall back to the raw theme text colour.
     const atoms = (style: stylex.StyleXStyles) =>

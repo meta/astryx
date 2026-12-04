@@ -3,20 +3,21 @@
 'use client';
 
 /**
- * @input Two caller-positioned comment pins over an image and one controlled
- *   selection that may be empty
+ * @input Two caller-positioned comment pins over an image, each with the
+ *   thread it opens
  * @output A grouped pin with a three-circle participant cap, its total and an
- *   unread dot, and a single pin; selecting a pin clears the other, and
- *   activating the selected pin clears the selection
+ *   unread dot, and a single pin; each opens its thread in a popover, which
+ *   sets the pin's aria-expanded and points its aria-controls at the thread,
+ *   and opening one thread closes the other
  * @position CommentPin docsite showcase and copyable CLI block
  */
 
-import {useState} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {AspectRatio} from '@astryxdesign/core/AspectRatio';
 import {Card} from '@astryxdesign/core/Card';
 import {CommentPin} from '@astryxdesign/core/CommentPin';
 import {VStack} from '@astryxdesign/core/Layout';
+import {usePopover} from '@astryxdesign/core/Popover';
 import {Text} from '@astryxdesign/core/Text';
 
 const AMI = {
@@ -61,12 +62,9 @@ const styles = stylex.create({
   }),
 });
 
-type PinId = 'group' | 'single';
-
 export default function CommentPinShowcase() {
-  const [selected, setSelected] = useState<PinId | null>('group');
-  const select = (id: PinId) => (isSelected: boolean) =>
-    setSelected(isSelected ? id : null);
+  const groupThread = usePopover({dialogLabel: '5 comments, 2 unread'});
+  const singleThread = usePopover({dialogLabel: 'Comment from Nam Tran'});
 
   return (
     <VStack gap={3} width="100%">
@@ -86,17 +84,29 @@ export default function CommentPinShowcase() {
             participants={[AMI, DREW, NAM, JIHOO]}
             threadCount={5}
             unreadCount={2}
-            isSelected={selected === 'group'}
-            onSelectedChange={select('group')}
+            ref={groupThread.triggerRef}
+            onClick={groupThread.toggle}
+            {...groupThread.triggerProps}
             xstyle={[styles.pin, styles.pinAt('34%', '38%')]}
           />
+          {groupThread.render(
+            <Text type="body">
+              Ami, Drew and 2 others left 5 comments on the lighting.
+            </Text>,
+            {placement: 'below', alignment: 'start'},
+          )}
           <CommentPin
             label="Open comment from Nam"
             participants={[NAM]}
-            isSelected={selected === 'single'}
-            onSelectedChange={select('single')}
+            ref={singleThread.triggerRef}
+            onClick={singleThread.toggle}
+            {...singleThread.triggerProps}
             xstyle={[styles.pin, styles.pinAt('68%', '70%')]}
           />
+          {singleThread.render(
+            <Text type="body">Nam: crop the right edge a little.</Text>,
+            {placement: 'below', alignment: 'start'},
+          )}
         </VStack>
       </Card>
     </VStack>

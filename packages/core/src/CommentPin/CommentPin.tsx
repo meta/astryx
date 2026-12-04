@@ -4,8 +4,8 @@
 
 /**
  * @file CommentPin.tsx
- * @input Participants, thread counts, size, selection, disabled state, and
- *   button props
+ * @input Participants, thread counts, size, disabled state, and button props,
+ *   including the caller's disclosure trigger props
  * @output Exports the avatar-first CommentPin button, its props type, and
  *   the CommentUser person record its participants share with Comments
  * @position Core collaboration primitive for annotation anchors over content
@@ -21,7 +21,6 @@
  * - /packages/cli/assets/templates/blocks/components/CommentPin/CommentPinShowcase.tsx
  */
 
-import {useState} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Avatar, type AvatarSize} from '../Avatar/Avatar';
 import {avatarRing} from '../Avatar/avatarRing.stylex';
@@ -120,21 +119,6 @@ export interface CommentPinProps extends Omit<
    * @default 0
    */
   unreadCount?: number;
-  /**
-   * Whether this pin is the selected annotation target. Pass it to control
-   * the selection; leave it out and the pin keeps its own.
-   */
-  isSelected?: boolean;
-  /**
-   * Whether the pin starts selected when `isSelected` is left out.
-   * @default false
-   */
-  defaultIsSelected?: boolean;
-  /**
-   * Called with the requested selection when activation flips it: a click,
-   * Enter, or Space. A disabled pin does not call it.
-   */
-  onSelectedChange?: (isSelected: boolean) => void;
   /** Whether activation is unavailable. */
   isDisabled?: boolean;
 }
@@ -182,11 +166,11 @@ const styles = stylex.create({
     justifyContent: 'flex-start',
     gap: spacingVars['--spacing-1'],
   },
-  selected: {
+  expanded: {
     // Native buttons keep ButtonFace/ButtonText under forced colors unless the
-    // selected state opts out of UA remapping; author both sides together.
+    // expanded state opts out of UA remapping; author both sides together.
     forcedColorAdjust: 'none',
-    // The border stays transparent so the selection reads as exactly one 2px
+    // The border stays transparent so the open thread reads as exactly one 2px
     // accent outline: the box-shadow ring below, drawn outside the pin.
     borderColor: {
       default: 'transparent',
@@ -218,10 +202,10 @@ const styles = stylex.create({
   },
   // An aria-disabled button gets no system disabled paint in forced colors;
   // GrayText is the platform's disabled affordance there. Defaults repeat the
-  // base values, since StyleX merges per property. Only unselected pins take
-  // it — the selected treatment keeps its forced-colors Highlight, so a
-  // selected disabled pin stays prominent.
-  disabledUnselected: {
+  // base values, since StyleX merges per property. Only collapsed pins take
+  // it — the expanded treatment keeps its forced-colors Highlight, so an
+  // expanded disabled pin stays prominent.
+  disabledCollapsed: {
     borderColor: {
       default: 'transparent',
       '@media (forced-colors: active)': 'GrayText',
@@ -371,35 +355,26 @@ const MAX_GROUP_CIRCLES = 3;
  * Avatar-first annotation anchor for one thread or a caller-defined group.
  *
  * The caller owns grouping, representative selection, coordinates, collision
- * handling, which pins render, and the content opened by activation. Absolute
+ * handling, which pins render, and the thread that activation opens. Absolute
  * placement maps the host anchor to the pin's logical bottom-start corner.
- * The pin owns its compact button surface and, when `isSelected` is left out,
- * its own selection. `size` sets its height on the element-size scale.
+ * The pin owns its compact button surface and keeps no open state of its
+ * own: the caller's disclosure trigger props, such as `usePopover`'s
+ * `triggerProps`, give it `aria-expanded` and `aria-controls`, and the pin
+ * paints its open treatment while `aria-expanded` is true. `size` sets its
+ * height on the element-size scale.
  *
  * @example
  * ```
+ * const thread = usePopover({dialogLabel: 'Comment from Ada'});
+ *
  * <CommentPin
- *   label="Open annotation from Ada"
+ *   label="Open comment from Ada"
  *   participants={[{id: 'ada', name: 'Ada Lovelace'}]}
- *   isSelected={openThreadId === 'thread-1'}
- *   onSelectedChange={isSelected =>
- *     setOpenThreadId(isSelected ? 'thread-1' : null)
- *   }
+ *   ref={thread.triggerRef}
+ *   onClick={thread.toggle}
+ *   {...thread.triggerProps}
  * />
- * ```
- *
- * @example
- * ```
- * <CommentPin
- *   label="Open 6 grouped annotations from Ada, Lin, and 3 others, 2 unread"
- *   participants={[ada, lin, mira, noah, sam]}
- *   threadCount={6}
- *   unreadCount={2}
- *   isSelected={selectedId === 'cluster-1'}
- *   onSelectedChange={isSelected =>
- *     setSelectedId(isSelected ? 'cluster-1' : null)
- *   }
- * />
+ * {thread.render(<CommentThread />, {placement: 'below'})}
  * ```
  */
 export function CommentPin({
@@ -408,9 +383,6 @@ export function CommentPin({
   size = 'sm',
   threadCount = 1,
   unreadCount = 0,
-  isSelected: isSelectedProp,
-  defaultIsSelected = false,
-  onSelectedChange,
   isDisabled = false,
   ref,
   xstyle,
@@ -420,10 +392,9 @@ export function CommentPin({
 }: CommentPinProps): React.ReactNode {
   const resolvedSize: ElementSize =
     size === 'md' || size === 'lg' ? size : 'sm';
-  const [internalIsSelected, setInternalIsSelected] =
-    useState(defaultIsSelected);
-  const isControlled = isSelectedProp !== undefined;
-  const isSelected = isControlled ? isSelectedProp : internalIsSelected;
+  // The caller's disclosure decides whether the pin's thread is open.
+  const ariaExpanded = rest['aria-expanded'];
+  const isExpanded = ariaExpanded === true || ariaExpanded === 'true';
   const avatarSize = AVATAR_SIZE[resolvedSize];
   const validThreadCount = isValidThreadCount(threadCount);
   const resolvedThreadCount = validThreadCount ? threadCount : 1;
@@ -492,30 +463,18 @@ export function CommentPin({
       ref={mergedRef}
       type="button"
       aria-label={label}
-      aria-pressed={isSelected}
       // A disabled pin keeps its tab stop and is announced as disabled through
       // aria-disabled instead of the native attribute. Focus stays when the
       // pin becomes disabled while focused, and the shared focus outline
       // still paints, dimmed with the rest of the pin.
       aria-disabled={isDisabled ? 'true' : undefined}
-      {...(isDisabled
-        ? disabledInteractionProps<HTMLButtonElement>()
-        : {
-            onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
-              rest.onClick?.(e);
-              const nextIsSelected = !isSelected;
-              if (!isControlled) {
-                setInternalIsSelected(nextIsSelected);
-              }
-              onSelectedChange?.(nextIsSelected);
-            },
-          })}
+      {...(isDisabled ? disabledInteractionProps<HTMLButtonElement>() : null)}
       {...mergeProps(
         themeProps('comment-pin', {
           size: resolvedSize,
           grouped: isGrouped ? 'grouped' : null,
           unread: hasUnread ? 'unread' : null,
-          selected: isSelected ? 'selected' : null,
+          expanded: isExpanded ? 'expanded' : null,
           disabled: isDisabled ? 'disabled' : null,
         }),
         focusOutlineProps.focusVisible(
@@ -523,9 +482,9 @@ export function CommentPin({
           sizeStyles[resolvedSize],
           interactionOverlayStyles.backgroundImage,
           (isGrouped || hasUnread) && styles.withCount,
-          isSelected && styles.selected,
+          isExpanded && styles.expanded,
           isDisabled && styles.disabled,
-          isDisabled && !isSelected && styles.disabledUnselected,
+          isDisabled && !isExpanded && styles.disabledCollapsed,
           xstyle,
         ),
         className,
