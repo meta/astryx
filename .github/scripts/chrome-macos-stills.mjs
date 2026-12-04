@@ -243,7 +243,7 @@ export function parseCells(text) {
       throw new Error(`${where} has an unknown field: ${extra[0]}`);
     if (!STORY.test(String(cell.story)))
       throw new Error(
-        `${where}: story must be a story id like core-button--primary`,
+        `${where}: story must be a story ID like core-button--primary. It may differ from Storybook's ID only in hyphens before the first "--" (core-segmented-control--default finds core-segmentedcontrol--default); an exact ID wins, and an ID that matches more than one story fails`,
       );
     const vp = VIEWPORT.exec(String(cell.viewport));
     const [width, height] = vp ? [Number(vp[1]), Number(vp[2])] : [0, 0];
@@ -505,19 +505,18 @@ function serve(root) {
  * the check does not depend on the wrapper. The still is the whole viewport, so no element's box decides what is captured.
  */
 export async function waitForStoryBox(page, {timeout = 30_000} = {}) {
-  await page.waitForFunction(
-    () => {
-      const root = document.querySelector('#storybook-root');
-      if (!root) return false;
-      for (const el of root.querySelectorAll('*')) {
-        const box = el.getBoundingClientRect();
-        if (box.width > 0 && box.height > 0) return true;
-      }
-      return false;
-    },
-    null,
-    {timeout},
-  );
+  await page.waitForFunction(storyHasBox, null, {timeout});
+}
+
+/** Whether the story has rendered an element with a box below #storybook-root. It runs in the page. */
+export function storyHasBox() {
+  const root = document.querySelector('#storybook-root');
+  if (!root) return false;
+  for (const el of root.querySelectorAll('*')) {
+    const box = el.getBoundingClientRect();
+    if (box.width > 0 && box.height > 0) return true;
+  }
+  return false;
 }
 
 /** Branded Chrome, not Playwright's bundled Chromium. */

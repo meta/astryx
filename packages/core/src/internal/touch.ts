@@ -128,6 +128,11 @@ export type {ActionGroupTrackingOptions} from '../hooks/useActionGroupTracking';
 // Lab's TabBar finds a panel's scroll area with Core's scroll test.
 export {measureLogicalScrollAxis} from '../hooks/scrollGeometry';
 
+// Lab's RefreshControl cross-fades its list through a copy under Reduce
+// Motion, so the list shows on every frame where the copy covers it.
+export {playReducedMotionCrossFade} from '../motion/reducedMotionCrossFade';
+export type {ReducedMotionCrossFade} from '../motion/reducedMotionCrossFade';
+
 // Lab's Comments carries focus to the control that replaces a pressed one,
 // Mark as resolved and Reopen, with the same focus hand-off as Core.
 export {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
