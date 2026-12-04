@@ -492,23 +492,6 @@ describe('Tooltip', () => {
     });
   });
 
-  it('renders its content in the MediaTheme side of its inverted surface, as Toast does', async () => {
-    render(
-      <Tooltip content={<span>Media content</span>} isOpen delay={0}>
-        <button type="button">Trigger</button>
-      </Tooltip>,
-    );
-    const content = await screen.findByText('Media content', {
-      selector: 'span',
-    });
-    // Without a theme, Core's light page puts a dark inverted surface under
-    // the tooltip, so its content takes the dark side.
-    expect(content.closest('[data-astryx-media]')).toHaveAttribute(
-      'data-astryx-media',
-      'dark',
-    );
-  });
-
   describe('controlled', () => {
     /** Whether the tooltip's layer is open. */
     const isShown = () =>
@@ -1280,16 +1263,13 @@ describe('Tooltip layer mounts at its first show', () => {
       expect(trigger()).toHaveAccessibleDescription('Save changes');
 
       // Shown: the layer's content alone holds the text and describes it.
-      // The text sits in the content's MediaTheme side, inside it.
       fireEvent.mouseEnter(trigger());
       fireEvent.pointerMove(trigger());
       act(() => {
         vi.advanceTimersByTime(0);
       });
       expect(holders('Save changes')).toHaveLength(1);
-      expect(describedBy(trigger())).toContainElement(
-        holders('Save changes')[0],
-      );
+      expect(describedBy(trigger())).toBe(holders('Save changes')[0]);
       expect(describedBy(trigger())?.closest('[role="tooltip"]')).not.toBe(
         null,
       );

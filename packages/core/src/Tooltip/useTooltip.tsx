@@ -4,8 +4,7 @@
 
 /**
  * @file useTooltip.tsx
- * @input Uses useLayer, useTouchTriggerInternal, React hooks, and
- *   TooltipSurfaceMedia for the content's MediaTheme side
+ * @input Uses useLayer, useTouchTriggerInternal, React hooks
  * @output Exports useTooltip hook with stable trigger refs for hover/focus/tap tooltips
  *   and imperative show() and hide() for an app-built toggle trigger
  * @position Layer hook; builds on useLayer for tooltip behavior
@@ -59,7 +58,6 @@ import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import {registerLayerSurface} from '../Layer/layerSurfacePress';
 import {noteOutsideDismissal} from '../Layer/outsidePress';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
-import {TooltipSurfaceMedia} from './TooltipSurfaceMedia';
 import {themeProps} from '../utils/themeProps';
 import {
   colorVars,
@@ -107,6 +105,25 @@ const styles = stylex.create({
   // Position-based margin styles
   // Content wrapper for padding
   content: {
+    // All text in the tooltip takes its one text color, the page surface
+    // color it already paints on the inverted surface, so text colored by
+    // the primary, secondary or accent tokens reads there in every theme.
+    // Fills that sit under text, such as a Code chip or a Kbd key, become a
+    // tint of that color over the surface.
+    [colorVars['--color-text-primary']]:
+      colorVars['--color-background-surface'],
+    [colorVars['--color-text-secondary']]:
+      colorVars['--color-background-surface'],
+    [colorVars['--color-text-accent']]: colorVars['--color-background-surface'],
+    [colorVars['--color-icon-primary']]:
+      colorVars['--color-background-surface'],
+    [colorVars['--color-icon-secondary']]:
+      colorVars['--color-background-surface'],
+    [colorVars['--color-icon-accent']]: colorVars['--color-background-surface'],
+    [colorVars['--color-background-muted']]:
+      `color-mix(in srgb, ${colorVars['--color-background-surface']} 16%, transparent)`,
+    [colorVars['--color-neutral']]:
+      `color-mix(in srgb, ${colorVars['--color-background-surface']} 16%, transparent)`,
     paddingBlockStart: spacingVars['--spacing-1'],
     paddingBlockEnd: spacingVars['--spacing-1'],
     paddingInlineStart: spacingVars['--spacing-2'],
@@ -1199,9 +1216,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
               // controls it.
               aria-hidden={describes || isHoldShown ? undefined : true}
               {...stylex.props(styles.content)}>
-              <TooltipSurfaceMedia contentRef={contentRef}>
-                {children}
-              </TooltipSurfaceMedia>
+              {children}
             </div>,
             {
               ...renderProps,
