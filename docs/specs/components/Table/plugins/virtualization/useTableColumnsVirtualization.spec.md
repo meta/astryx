@@ -129,7 +129,7 @@ browser, accessibility and performance verification remain release requirements.
 - **PR1 — Structural bound.** With an unobscured inline viewport `W` and the narrowest windowed column width `w`, mounted windowed columns are at most `ceil(W/w)+1+4+1`; the last is the optional focused column. Cells scale with mounted rows times mounted columns, never with the total column count.
 - **PR2 — Stable work.** A scroll within the current range invokes zero product renderers; a range change mounts and unmounts only the columns that enter or leave.
 - **PR3 — Timing targets.** At 1,000 columns, the p95 range-plus-commit for an inline scroll is at most 4 ms with 20 mounted rows; a no-op scroll is at most 2 ms.
-- **PR4 — Evidence.** Targets are release requirements, not measured results; verification records environment, browser, column count, widths and p50/p95/max. The column proof times range and no-op steps after a 30-step warm-up, in seven series of 130 steps each, and holds the median of the series' p95s to PR3, so one series a busy runner slowed does not decide the result; first-scroll cost after mount is outside PR3.
+- **PR4 — Evidence.** Targets are release requirements, not measured results; verification records environment, browser, column count, widths and p50/p95/max. The column proof times range and no-op steps after a 30-step warm-up, in seven series that each take the same 300 steps, and holds the median of the series' p95s to PR3, so one series a busy runner slowed does not decide the result on its own; first-scroll cost after mount is outside PR3.
 
 ## Accessibility contract
 

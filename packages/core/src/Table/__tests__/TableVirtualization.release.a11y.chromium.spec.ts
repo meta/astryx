@@ -24,7 +24,7 @@ import {
 } from './TableVirtualization.release.harness';
 import {frames} from '@astryxdesign/interaction-harness';
 import type {Combination} from './TableVirtualization.release.fixture';
-import {medianSeriesP95} from './TableVirtualization.release.timing';
+import {medianSeriesP95, p95} from './TableVirtualization.release.timing';
 /** The checked-out commit, or `unknown` outside a Git checkout. */
 function readHeadCommit(): string {
   try {
@@ -84,7 +84,7 @@ function distribution(values: number[]) {
   return {
     samples: sorted.length,
     p50: sorted[Math.ceil(sorted.length * 0.5) - 1],
-    p95: sorted[Math.ceil(sorted.length * 0.95) - 1],
+    p95: p95(sorted),
     max: sorted[sorted.length - 1],
   };
 }
@@ -107,12 +107,12 @@ async function heap(cdp: CDPSession) {
 
 const COLUMN_PITCH = 120;
 // The column proof's 4 ms target sits close to one runner's scheduling noise,
-// so it times each probe as several series and holds the median series p95 to
-// the target: one series that a busy moment slowed cannot fail it alone, and a
-// slower scroll path slows every series. The range series step forward
-// through the 1,000 columns without reaching the end.
+// so it times each probe as several series of the same steps and holds the
+// median series p95 to the target. One series that a busy moment slowed
+// cannot fail the proof on its own, and a slower scroll path slows every
+// series. Each range series steps over the same 300 columns.
 const COLUMN_SERIES = 7;
-const COLUMN_SERIES_STEPS = 130;
+const COLUMN_SERIES_STEPS = 300;
 const COLUMN_SAMPLES = COLUMN_SERIES * COLUMN_SERIES_STEPS;
 // Steps run before each probe starts. The first steps pay for JIT compilation
 // and first layout of the scroll path, which the targets do not measure.
@@ -121,7 +121,7 @@ const WARMUP_STEPS = 30;
 test('records column-windowing range-plus-commit and no-op scroll timing at 1,000 columns by 20 rows', async ({
   browser,
 }, info) => {
-  test.setTimeout(420000);
+  test.setTimeout(600000);
   const context = await browser.newContext({
     viewport: {width: 1280, height: 800},
   });
@@ -163,18 +163,19 @@ test('records column-windowing range-plus-commit and no-op scroll timing at 1,00
       await scrollColumns((10 + step) * COLUMN_PITCH);
     }
     // Each range step moves one column pitch, so one column enters and one
-    // leaves. The first step starts one pitch before the first sample.
-    await scrollColumns(9 * COLUMN_PITCH);
-    // The column before the first step, so the check covers every step.
-    const firstWindowed: number[] = [
-      Math.min(...(await mountedColumns()).filter(index => index > 1)),
-    ];
+    // leaves. Each series starts one pitch before its first sample.
     const rangeSeries: number[][] = [];
+    // Per series: the column before the first step, then one per step, so the
+    // check covers every step.
+    const firstWindowedBySeries: number[][] = [];
     for (let run = 0; run < COLUMN_SERIES; run++) {
+      await scrollColumns(9 * COLUMN_PITCH);
+      const firstWindowed = [
+        Math.min(...(await mountedColumns()).filter(index => index > 1)),
+      ];
       await page.evaluate(() => window.__rowRelease.startRangeProbe());
       for (let step = 0; step < COLUMN_SERIES_STEPS; step++) {
-        const sample = run * COLUMN_SERIES_STEPS + step;
-        await scrollColumns((10 + sample) * COLUMN_PITCH);
+        await scrollColumns((10 + step) * COLUMN_PITCH);
         firstWindowed.push(
           Math.min(...(await mountedColumns()).filter(index => index > 1)),
         );
@@ -182,10 +183,11 @@ test('records column-windowing range-plus-commit and no-op scroll timing at 1,00
       rangeSeries.push(
         await page.evaluate(() => window.__rowRelease.stopRangeProbe()),
       );
+      firstWindowedBySeries.push(firstWindowed);
     }
     const rangeCommit = rangeSeries.flat();
     // Each no-op step moves 10px inside the mounted columns.
-    const rest = (10 + COLUMN_SAMPLES) * COLUMN_PITCH;
+    const rest = (10 + COLUMN_SERIES_STEPS) * COLUMN_PITCH;
     await scrollColumns(rest);
     for (let step = 0; step < WARMUP_STEPS; step++) {
       await scrollColumns(rest + 10 + (step % 2) * 10);
@@ -256,12 +258,16 @@ test('records column-windowing range-plus-commit and no-op scroll timing at 1,00
     // Every range step moved the window by exactly one column.
     expect
       .soft(
-        firstWindowed
-          .slice(1)
-          .map((index, step) => index - firstWindowed[step]),
+        firstWindowedBySeries.map(series =>
+          series.slice(1).map((index, step) => index - series[step]),
+        ),
         'first windowed column per range step',
       )
-      .toEqual(Array.from({length: COLUMN_SAMPLES}, () => 1));
+      .toEqual(
+        Array.from({length: COLUMN_SERIES}, () =>
+          Array.from({length: COLUMN_SERIES_STEPS}, () => 1),
+        ),
+      );
     expect
       .soft(noopScroll.length, 'column no-op scroll samples')
       .toBeGreaterThanOrEqual(COLUMN_SAMPLES);

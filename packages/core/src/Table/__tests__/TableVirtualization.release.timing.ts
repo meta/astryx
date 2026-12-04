@@ -20,10 +20,11 @@ export function p95(values: ReadonlyArray<number>): number {
 
 /**
  * The p95 the column proof holds to its target: the median of each series'
- * p95. One series that a busy runner slowed moves the median by at most one
- * rank, so it cannot fail the proof alone; a slower scroll path slows every
- * series and moves the median with it. The series count must be odd, so the
- * median is one measured series.
+ * p95, where every series times the same steps. One series that a busy
+ * runner slowed moves the median by at most one rank, so it cannot fail the
+ * proof on its own; a slower scroll path slows every series and moves the
+ * median with it. The series count must be odd, so the median is one
+ * measured series.
  */
 export function medianSeriesP95(
   series: ReadonlyArray<ReadonlyArray<number>>,
