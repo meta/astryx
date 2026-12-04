@@ -14,6 +14,7 @@ verified_by:
     packages/themes/gothic/src/gothicColorMapping.test.ts,
     scripts/generate-gothic-palette-refs.test.mjs,
     packages/cli/api/theme/build/build.media-accent-contrast.test.mjs,
+    scripts/check-toast-text-contrast.test.mjs,
   ]
 package: '@astryxdesign/theme-gothic'
 source_theme: packages/themes/gothic/src/gothicTheme.ts
@@ -70,6 +71,9 @@ roles to named Gothic dark-palette stops. Secondary controls retain Gothic's
 established dark-slate treatment, and component states keep their existing
 meanings. Components consume semantic tokens rather than the complete palette.
 
+The error toast's card, `--color-background-error-inverted`, takes
+`red.dark[45]` (`#825e59`) in every mode (DEC-5).
+
 Gothic defines no additional component states or data-visualization colors.
 
 ## Compatibility and migration
@@ -93,6 +97,11 @@ Both pairings keep category and status content on named Gothic stops while
 clearing normal-text AA. Syntax comments use `neutral.dark[65]` (`#7e8791`) on
 `neutral.dark[10]` (`#101314`) at 5.12:1, so the maintained syntax mapping also
 clears normal-text AA without an off-palette value.
+
+The error toast's text, `--color-on-dark` (`neutral.dark[95]`, `#e8f1f6`),
+reads 4.97:1 on its `red.dark[45]` card, and the card reads 3.28:1 against the
+page (`neutral.dark[10]`, `#101314`), so the error toast clears normal-text AA
+and keeps its card visible against the page.
 
 On a light media surface, accent text and accent icons use the surface's
 accent, `--color-on-light` (`neutral.dark[10]`, `#101314`), at 18.7:1 against a
@@ -118,6 +127,7 @@ values.
 | Public compatibility    | Flat-ramp compatibility test and package build       | numeric stops; `hue`; `chroma`         | A released member or shape changes.                        |
 | Mode contract           | Theme CSS and rendered evidence                      | dark only                              | Light-dependent output or divergent mode values appear.    |
 | Media-surface accent    | Built-theme media accent contrast test               | dark and light media surfaces          | Accent text or icons fall below 4.5:1 on a media surface.  |
+| Error toast text        | `check-toast-text-contrast.test.mjs`                 | info and error toast cards             | Toast text falls below 4.5:1 on its card.                  |
 | Package/template parity | Byte comparison and build                            | package and CLI template               | Copies diverge.                                            |
 
 ## Decision log
@@ -168,6 +178,20 @@ writing.
 
 Rejected: bundling the complete private palette or maintaining a manual
 selection manifest.
+
+### DEC-5 — The error toast's card uses a Gothic red stop
+
+**Reference:** `theme:gothic/DEC-5`
+**Decider:** `cixzhang`, `2026-12-04`
+
+Gothic's error toast card, `--color-background-error-inverted`, is
+`red.dark[45]` in every mode, a stop of Gothic's own red ramp like every other
+Gothic surface. Gothic's on-dark text is pale rather than white, so on Core's
+bright dark-mode red neither on-color reaches 4.5:1; on `red.dark[45]` the
+toast's text reads 4.97:1.
+
+Rejected: Core's default error card, which leaves Gothic's error toast text
+below normal-text AA.
 
 ## Open questions
 
