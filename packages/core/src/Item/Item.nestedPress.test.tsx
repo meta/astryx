@@ -132,7 +132,7 @@ it("paints the row, not the link, for a finger on a delegated Link: the press is
   fireEvent.pointerUp(link, {pointerType: 'touch', pointerId: 1});
 });
 
-it("turns off a delegated Link's own paint for a mouse press only, so the press paints the row once", () => {
+it("turns off a delegated Link's own paint for a mouse press, so the press paints the row once", () => {
   render(<LinkDelegatingRow />);
   const link = screen.getByRole('link', {name: 'Change 1'});
   expect(link.style.getPropertyValue('--_nested-press-paint')).toBe('');
