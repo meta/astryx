@@ -27,10 +27,19 @@ const FADED = `calc(${INSET} + var(--_scroll-fade-length, ${spacingVars['--spaci
 const STOPS =
   'transparent var(--_scroll-fade-start-0), black var(--_scroll-fade-start-1), black calc(100% - var(--_scroll-fade-end-1)), transparent calc(100% - var(--_scroll-fade-end-0))';
 
-// Two solid layers cover the viewport's classic scrollbars, which the viewport
-// hook measures (0 for an overlay scrollbar), and sit inside the border beyond
-// each one. The fade layer under them then cannot reach a scrollbar, so its
-// arrows and thumb stay crisp.
+// The fade is the top layer. It ends where a vertical classic scrollbar
+// begins, so the inline-end fade reaches clear at the scrollbar's inner edge,
+// as the start fade does at the box edge. Two solid layers cover each classic
+// scrollbar and the border beyond it, which the viewport hook measures (0 for
+// an overlay scrollbar), so a scrollbar's arrows and thumb stay crisp.
+// Each classic scrollbar's thickness plus the border beyond it, and the width
+// the fade spans.
+const BAR_X =
+  'calc(var(--_scroll-bar-x, 0px) + var(--_scroll-bar-inset-x, 0px))';
+const BAR_Y =
+  'calc(var(--_scroll-bar-y, 0px) + var(--_scroll-bar-inset-y, 0px))';
+const FADE_WIDTH = `calc(100% - ${BAR_X})`;
+
 const KEEP_SCROLLBARS =
   'linear-gradient(black, black), linear-gradient(black, black)';
 
@@ -53,14 +62,11 @@ const FADE = {
 // phone and on a desktop.
 const FADING = {
   maskImage: FADE,
-  maskSize:
-    '100% 100%, 100% var(--_scroll-bar-y, 0px), var(--_scroll-bar-x, 0px) 100%',
+  maskSize: `${FADE_WIDTH} 100%, 100% ${BAR_Y}, ${BAR_X} 100%`,
   // A vertical scrollbar sits at the inline end, on the left in RTL.
   maskPosition: {
-    default:
-      '0 0, 0 calc(100% - var(--_scroll-bar-inset-y, 0px)), calc(100% - var(--_scroll-bar-inset-x, 0px)) 0',
-    ':dir(rtl)':
-      '0 0, 0 calc(100% - var(--_scroll-bar-inset-y, 0px)), var(--_scroll-bar-inset-x, 0px) 0',
+    default: '0 0, 0 100%, 100% 0',
+    ':dir(rtl)': '100% 0, 0 100%, 0 0',
   },
   maskRepeat: 'no-repeat',
   // Keyboard scrolling brings a focused child clear of the fade.

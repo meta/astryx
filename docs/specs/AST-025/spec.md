@@ -496,18 +496,6 @@ mutations, because shared infrastructure should not pay that cost while idle.
 Geometry observation remains separate. Also rejected: forwarding past an excluded
 first descendant, because that changes the consumer's sequential focus order.
 
-### DEC-5 — An overflowing viewport looks the same on every surface
-
-**Reference:** `spec:AST-025/DEC-5`
-**Decider:** `cixzhang`, `2026-12-04` 08:58:55 PT: "This is a visual that should not be different between phobe and desktop. No reason it should deviate per surface"
-
-A Table, CodeBlock or Tokenizer group that hides content sideways shows the same
-edges on a phone as on a desktop. No pointer type or surface adds its own edge
-treatment to an overflowing viewport.
-
-Rejected: fading an edge that hides content only for a touch pointer, because
-the viewport then looks different per surface.
-
 ### DEC-5 — The scroll-edge fade is the same on every device
 
 **Reference:** `spec:AST-025/DEC-5`

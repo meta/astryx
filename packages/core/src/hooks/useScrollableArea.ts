@@ -494,13 +494,22 @@ export function useScrollableArea({
             border('borderTopWidth') -
             border('borderBottomWidth'),
         ),
-        // A vertical scrollbar sits on the left in RTL.
-        insetX: border(isRtl ? 'borderLeftWidth' : 'borderRightWidth'),
-        insetY: border('borderBottomWidth'),
       };
-      // eslint-disable-next-line @eslint-react/set-state-in-effect -- as setOverflow above
+      // The border beyond a scrollbar counts only where a scrollbar takes
+      // space. A vertical scrollbar sits on the left in RTL.
+      const measuredScrollbars = {
+        ...nextScrollbars,
+        insetX:
+          nextScrollbars.x > 0
+            ? border(isRtl ? 'borderLeftWidth' : 'borderRightWidth')
+            : 0,
+        insetY: nextScrollbars.y > 0 ? border('borderBottomWidth') : 0,
+      };
+      // eslint-disable-next-line @eslint-react/set-state-in-effect -- the measured scrollbars decide the fade mask's opaque layers
       setScrollbars(current =>
-        scrollbarsEqual(current, nextScrollbars) ? current : nextScrollbars,
+        scrollbarsEqual(current, measuredScrollbars)
+          ? current
+          : measuredScrollbars,
       );
     };
 
