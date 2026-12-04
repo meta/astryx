@@ -415,8 +415,7 @@ without dropping the active theme's Section default.
   internal-only inline inset variable, one for each inline edge or one shared
   by both, on its own element from its default padding, and reads its own inset
   only from that variable. A compensating slot reads the held child's inset the
-  same way, from the child's variable, capped at the inherited container
-  padding (INV13). `bleed` and the INV13 cap read the container's published
+  same way, from the child's variable. `bleed` and the INV13 cap read the container's published
   padding (DEC-1, DEC-2). DialogHeader's and DrawerHeader's end slots are
   outside INV14; `module:Dialog/DialogHeader` FR6 and `component:DrawerHeader`
   FR4 set their amounts.
