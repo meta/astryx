@@ -47,12 +47,13 @@ const FADE = {
 // tablets overlay their scrollbars and show them only while scrolling. So a
 // viewport with its native scrollbar fades only under a coarse primary
 // pointer. A mouse or a trackpad sees no fade.
-const TOUCH = '@media (pointer: coarse)';
-
+// The media query is a literal key, not a computed key. An app that compiles
+// this source can lower a computed key to a helper call before StyleX
+// evaluates these styles, and StyleX cannot evaluate that call.
 const NATIVE = {
-  maskImage: {default: null, [TOUCH]: FADE},
+  maskImage: {default: null, '@media (pointer: coarse)': FADE},
   // Keyboard scrolling brings a focused child clear of the fade.
-  scrollPaddingInline: {default: null, [TOUCH]: FADED},
+  scrollPaddingInline: {default: null, '@media (pointer: coarse)': FADED},
 } as const;
 
 // A viewport that hides its native scrollbar has no other sign, so it fades
