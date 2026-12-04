@@ -382,7 +382,9 @@ function resolveCloseDelay(dialog: HTMLDialogElement): number {
  * Focus is left alone when there was no real opener (activeElement was <body>)
  * or the opener has since left the DOM: focusing <body> would blur whatever a
  * router moved focus to, and a detached node cannot take focus. Inside
- * AppShell, an opener removed because the drawer is empty sends focus to main.
+ * AppShell, a drawer that hidden regions left empty always sends focus to
+ * main, also when its opener never had focus (Safari does not focus a
+ * pressed button).
  */
 function closeAndRestoreFocus(
   dialog: HTMLDialogElement,
@@ -392,31 +394,29 @@ function closeAndRestoreFocus(
   dialog.close();
   const opener = openerRef.current;
   openerRef.current = null;
-  if (!opener || opener === document.body) {
-    return;
-  }
-  // An opener that is still connected but hidden, such as the menu button of
-  // a navigation region the app hid, cannot take focus. Inside AppShell, a
-  // menu button removed because the drawer has nothing left to show is gone
-  // for the same reason. In both cases focus goes to main.
+  const hasRealOpener = opener != null && opener !== document.body;
+  // Inside AppShell, a drawer that has nothing left to show also removes its
+  // menu button, so focus goes to main. An opener that is still connected but
+  // hidden, such as the menu button of a navigation region the app hid,
+  // cannot take focus either.
+  const isEmptiedByHiding = shellFocus?.isDrawerEmpty() === true;
   const isHidden =
+    hasRealOpener &&
     opener.isConnected &&
     (opener.closest('[inert]') != null ||
       (typeof opener.checkVisibility === 'function' &&
         !opener.checkVisibility()));
-  const isRemovedByHiding =
-    !opener.isConnected && shellFocus?.isDrawerEmpty() === true;
-  if (isHidden || isRemovedByHiding) {
+  if (isEmptiedByHiding || isHidden) {
     const main =
       shellFocus?.main() ??
-      opener.ownerDocument.querySelector<HTMLElement>('[role="main"], main');
+      dialog.ownerDocument.querySelector<HTMLElement>('[role="main"], main');
     // A plain <main> has no tab stop. It gets one until focus leaves it.
     if (main != null) {
       focusForLastInputTemporarily(main);
     }
     return;
   }
-  if (!opener.isConnected) {
+  if (!hasRealOpener || !opener.isConnected) {
     return;
   }
   opener.focus();

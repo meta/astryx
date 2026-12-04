@@ -770,10 +770,10 @@ export function AppShell({
   // so its effects stop. It shows again in the commit that reveals it, before
   // the reveal plays.
   const [isTopNavPaused, setIsTopNavPaused] = useState(isTopNavHidden);
-  // Each ref keeps the scroll offsets inside its hidden region. They are read
-  // before the commit that hides the region, because that commit can resize
-  // and clamp them, and are put back when the region shows. While the region
-  // is paused, Activity's display: none drops them.
+  // Each ref keeps the scroll offsets inside its hidden region. AppShell
+  // reads them before the commit that hides the region, because that commit
+  // can resize and clamp them, and puts them back when the region shows.
+  // While the region pauses, Activity's display: none drops them.
   const topNavScrollRef = useRef<ScrollOffsets>([]);
   const sideNavScrollRef = useRef<ScrollOffsets>([]);
   const [isSideNavPaused, setIsSideNavPaused] = useState(isSideNavHidden);

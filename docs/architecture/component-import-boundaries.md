@@ -266,10 +266,12 @@ one pending load per module, caches a success, and resets after a failure.
   (`spec:AST-116` DEC-12).
 
   Named entry: AppShell's hidden-region code (`hiddenRegions`,
-  `component:AppShell` FR19–FR21) loads with AppShell on every shell page. A
-  page with AppShell, TopNav and SideNav that hides no region loads 1,341 B
-  gzip of it, beyond the 0.3 KB allowance. It is an unused optional feature,
-  and the owner, `cixzhang`, accepts its cost over the allowance.
+  `component:AppShell` FR19–FR21) loads with AppShell, TopNav and MobileNav
+  on every page that renders them. On a page that hides no region it costs
+  under 1.4 KB gzip with AppShell, TopNav and SideNav, under 3.4 KB with
+  AppShell alone, under 0.6 KB with TopNav alone and under 0.5 KB with
+  MobileNav alone. It is an unused optional feature, and the owner,
+  `cixzhang`, accepts its cost over the allowance.
 
 - **INV11 — Core adds no deferred load.** Outside INV1's list, a Core
   module reaches every module it uses through a static import. Core has no

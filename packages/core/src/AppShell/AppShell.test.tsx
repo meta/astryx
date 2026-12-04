@@ -2509,6 +2509,26 @@ describe('AppShell hiddenRegions', () => {
     }
   });
 
+  it('on a phone, moves focus to main when its side nav hides, though the menu button was pressed without taking focus', () => {
+    stubPhone();
+    vi.useFakeTimers({shouldAdvanceTime: true});
+    try {
+      const {rerender} = render(<PhoneShell />);
+      // Safari does not focus a pressed button, so the drawer records no opener.
+      fireEvent.click(screen.getByTestId('mobile-nav-toggle'));
+      expect(document.activeElement).not.toBe(
+        screen.getByTestId('mobile-nav-toggle'),
+      );
+      rerender(<PhoneShell hiddenRegions={['sideNav']} />);
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(screen.getByRole('main')).toHaveFocus();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('on a phone, keeps a banner landmark on the side nav bar when only the top nav hides', () => {
     stubPhone();
     render(

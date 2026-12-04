@@ -111,9 +111,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 - **Every AppShell page carries the hidden-region code.** The code for
   FR19–FR21 (the hide state, the focus handoff, the drawer held shut, the edge
   motion, the effects pause and the kept scroll) loads with AppShell whether
-  or not a page hides a region. It adds 1,341 B gzip to a page with AppShell,
-  TopNav and SideNav, 3,332 B to a page with AppShell alone, 440 B to a page
-  with MobileNav alone, and 39 B to a page with DropdownMenu. The owner
+  or not a page hides a region. It adds under 1.4 KB gzip to a page with
+  AppShell, TopNav and SideNav, under 3.4 KB to a page with AppShell alone,
+  under 0.6 KB to a page with TopNav alone, under 0.5 KB to a page with
+  MobileNav alone, and under 0.1 KB to a page with DropdownMenu. The owner
   accepts this cost over the 0.3 KB allowance; INV10 names it
   (`architecture:component-import-boundaries`).
 
