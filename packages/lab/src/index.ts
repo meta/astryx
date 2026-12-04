@@ -21,9 +21,6 @@ export {
   type SyntaxToken,
 } from '@astryxdesign/core/CodeBlock';
 
-// InfoTip — accessible info-icon help affordance (RFC meta/astryx#3349)
-export {InfoTip, type InfoTipProps, type InfoTipSize} from './InfoTip';
-
 // SelectableCardGroup — a set of selectable cards with the semantics of its
 // selection: one choice is a radio group, several a group of checkboxes
 export {
@@ -47,11 +44,7 @@ export {
 } from './EmojiPicker';
 
 // CommentPin — avatar-first anchor for one or grouped annotation threads
-export {
-  CommentPin,
-  type CommentPinParticipant,
-  type CommentPinProps,
-} from './CommentPin';
+export {CommentPin, type CommentPinProps} from './CommentPin';
 
 // Comments family — a panel, standalone thread, and controlled composer
 export {
@@ -347,6 +340,10 @@ export * from './CircularProgress';
 export * from './ListInput';
 
 export {useTableInfinityVirtualization} from './TableInfinity/useTableInfinityVirtualization';
+export {
+  useTableInfinityMeasuredRows,
+  type TableInfinityMeasuredRows,
+} from './TableInfinity/useTableInfinityMeasuredRows';
 
 // LogStream — experimental streaming log viewer
 export {
