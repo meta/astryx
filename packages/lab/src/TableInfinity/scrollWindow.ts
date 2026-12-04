@@ -161,6 +161,30 @@ export function coversViewport(
   return index >= range.start && end <= range.end;
 }
 
+/** The items that intersect the viewport, without overscan. */
+export function visibleWindow(
+  geometry: ScrollGeometry,
+  position: ScrollPosition,
+) {
+  const {itemCount, itemHeight, viewportHeight} = geometry;
+  const {index, offset} = position;
+  if (itemCount === 0) {
+    return {start: 0, end: 0};
+  }
+  const end = geometry.itemSizes
+    ? lastVisible(geometry, position) + 1
+    : index + Math.ceil((offset + viewportHeight) / itemHeight);
+  return {start: index, end: Math.min(itemCount, end)};
+}
+
+/** Whether two half-open ranges share an item. */
+export function overlaps(
+  a: {start: number; end: number},
+  b: {start: number; end: number},
+): boolean {
+  return a.start < b.end && b.start < a.end;
+}
+
 const OVERSCAN = 4;
 const MAX_MOUNTED_CELLS = 16_384;
 
