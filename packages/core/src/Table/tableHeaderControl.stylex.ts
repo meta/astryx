@@ -12,11 +12,12 @@
 import * as stylex from '@stylexjs/stylex';
 
 export const tableHeaderControlStyles = stylex.create({
-  // A 20 px control fits the header's line at every density, so the row does
-  // not grow where the heading fits beside it. Button's touch band grows the
-  // target under a coarse pointer.
+  // The heading's line is 1.25rem, so a control of that height fits it at
+  // every density and text size, and the row does not grow where the heading
+  // fits beside it. Button's touch band grows the target under a coarse
+  // pointer.
   tiny: {
-    height: '20px',
+    height: '1.25rem',
     flexShrink: 0,
   },
 });

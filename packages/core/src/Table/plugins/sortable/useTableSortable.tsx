@@ -177,6 +177,7 @@ const sortStyles = stylex.create({
     // A positioned header cell after this one paints over this cell's
     // overflow. The button paints above it, so its touch band reaches past
     // the cell's end.
+    // A pinned cell stays above it, as it stays above the columns it covers.
     zIndex: 1,
   },
   buttonUnsorted: {
