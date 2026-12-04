@@ -196,6 +196,24 @@ describe('the packages a run proves (SWIZZLE_PROOF_PACKAGES)', () => {
     expect(scopeOf(doc, 'core').scope.mode).toBe('none');
   });
 
+  it("counts a Core target's doc that sits in another folder: Heading's doc is Text/Heading.doc.mjs", () => {
+    const doc = ['packages/core/src/Text/Heading.doc.mjs'];
+    expect([...docTargets(doc)]).toEqual(['@astryxdesign/core:Heading']);
+    expect(scopeOf(doc, 'core').scope.mode).toBe('affected');
+  });
+
+  it('counts a component manifest as toolchain only for a package the run proves', () => {
+    expect(scopeOf(['packages/lab/package.json'], 'core').scope.mode).toBe(
+      'none',
+    );
+    expect(scopeOf(['packages/core/package.json'], 'core').scope.mode).toBe(
+      'all',
+    );
+    expect(scopeOf(['packages/lab/package.json'], undefined).scope.mode).toBe(
+      'all',
+    );
+  });
+
   it("counts no Core hook's or helper's doc: Core's targets are its capitalized folders (swizzle --list)", () => {
     for (const doc of [
       'packages/core/src/hooks/useFocusTrap.doc.mjs',

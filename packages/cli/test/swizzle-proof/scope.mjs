@@ -48,10 +48,18 @@ export function proofPackages() {
  * the swizzle copy and the CLI modules it reads count too
  * ({@link swizzleModules}).
  */
-const TOOLCHAIN = [
-  /^packages\/cli\/test\/swizzle-proof\//,
-  /^packages\/(?:core|lab|charts|richtext|vega)\/package\.json$/,
-];
+const TOOLCHAIN = [/^packages\/cli\/test\/swizzle-proof\//];
+
+/**
+ * A proven package's manifest: its exports route the copy's imports, so it can
+ * change every copy of that package. A package the run does not prove (Lab
+ * under Core-only scope) changes no copy the run proves.
+ * @param {string} file
+ */
+function provenManifest(file) {
+  const short = /^packages\/([^/]+)\/package\.json$/.exec(file)?.[1];
+  return short != null && proofPackages().includes(short);
+}
 
 /**
  * The StyleX build's source. Its tests and fixtures ({@link NOT_SHIPPED}) are
@@ -100,6 +108,7 @@ export function toolchainChange(changed, base) {
   const swizzle = swizzleModules();
   return changed.find(file => {
     if (swizzle.has(file) || TOOLCHAIN.some(re => re.test(file))) return true;
+    if (provenManifest(file)) return true;
     if (BUILD_SOURCE.test(file)) return !NOT_SHIPPED.test(file);
     if (file !== 'pnpm-lock.yaml' && file !== 'package.json') return false;
     try {
@@ -124,20 +133,31 @@ export function toolchainChange(changed, base) {
 /**
  * The doc of a target the proof renders, as its target list names them
  * (proof.mjs `listTargets`). Core's targets are its capitalized `src`
- * folders (`swizzle --list`), so a Core target's doc is
- * `<Name>/<Name>.doc.mjs` there, and a Core hook's or helper's doc names no
- * target. Another package's targets are its docs' entries
+ * folders (`swizzle --list`), so a Core doc names a target when its name is
+ * one of them, and a Core hook's or helper's doc names no target. Another package's targets are its docs' entries
  * (`component --list`), hooks included, so each of its docs names one. A doc
  * ships no code, but a copy renders from its playground defaults, so a change
  * to it changes what the proof renders.
  */
-const CORE_TARGET_DOC = /^packages\/core\/src\/([A-Z][^/]*)\/\1\.doc\.mjs$/;
+const CORE_DOC = /^packages\/core\/src\/(?:.+\/)?([A-Z][^/]*)\.doc\.mjs$/;
 const PACKAGE_TARGET_DOC =
   /^packages\/(?!core\/)[^/]+\/src\/(?:.+\/)?([^/]+)\.doc\.mjs$/;
 
-/** The target a changed doc belongs to, or undefined. */
+/**
+ * The target a changed doc belongs to, or undefined. A Core doc names a target
+ * when its name is a capitalized folder under `packages/core/src`, wherever
+ * the doc sits (Heading's doc is `Text/Heading.doc.mjs`). A checkout without
+ * Core's source (the room job's sparse one) counts every capitalized Core doc,
+ * so a count it plans is never short.
+ */
 function targetOfDoc(file) {
-  return (CORE_TARGET_DOC.exec(file) ?? PACKAGE_TARGET_DOC.exec(file))?.[1];
+  const core = CORE_DOC.exec(file)?.[1];
+  if (core != null) {
+    const src = path.join(REPO, 'packages/core/src');
+    if (!fs.existsSync(src)) return core;
+    return fs.existsSync(path.join(src, core)) ? core : undefined;
+  }
+  return PACKAGE_TARGET_DOC.exec(file)?.[1];
 }
 
 /**
