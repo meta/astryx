@@ -409,9 +409,10 @@ without dropping the active theme's Section default.
   while a reader sits deeper inside it. An inherited `--container-padding-block-*`
   value alone never makes a Table bleed on a block edge (INV3, INV8).
 - **INV15 — Corner radius flows only through the container's per-corner
-  variables.** A host such as Card or Dialog takes its corner radius from
-  `--container-corner-*` at each logical corner; no component adds a
-  component-specific radius variable. The theme pipeline writes a themed host
+  variables.** A host such as Card or Dialog publishes its corner radius to
+  `--container-corner-*` at each logical corner from the container's
+  per-corner variables, and a reader takes it from there (INV12); no
+  component adds a component-specific radius variable. The theme pipeline writes a themed host
   radius to the container's corner variables (`--_container-radius-<corner>`),
   and the shared corner publication turns them into `--container-corner-*`
   (DEC-3). Card's and Dialog's radius entries carry the `corners` flag of
@@ -421,8 +422,9 @@ without dropping the active theme's Section default.
   today: `--_avatar-radius`, `--_banner-radius`, `--_button-radius`,
   `--_card-radius`, `--_chat-composer-radius`, `--_dialog-radius`,
   `--_dropdown-menu-radius`, `--_field-radius`, `--_hovercard-radius`,
-  `--_popover-radius`, `--_segmented-control-radius`, and List's
-  `--_list-corner-*`. `--_card-radius` and `--_dialog-radius` are the released
+  `--_popover-radius`, `--_segmented-control-radius`, SegmentedControl's
+  `--_segmented-lens-border-*-radius` and `--_segmented-after-border-*-radius`
+  corner variables, and List's `--_list-corner-*`. `--_card-radius` and `--_dialog-radius` are the released
   theming targets of Card's and Dialog's radius; each host sets
   `--_container-radius` from its own one and keeps no per-corner variable.
 
