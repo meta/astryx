@@ -104,6 +104,43 @@ export function isFocusLost(surface: Element | null, doc?: Document): boolean {
   );
 }
 
+/**
+ * The frame elements that hold `doc`, nearest first, up to the top page. A
+ * cross-origin page gives no frame element, so the chain stops below it.
+ * Internal: not exported from the utils barrel.
+ */
+export function framesHolding(doc: Document): Element[] {
+  const frames: Element[] = [];
+  let frame = doc.defaultView?.frameElement ?? null;
+  while (frame != null) {
+    frames.push(frame);
+    frame = frame.ownerDocument.defaultView?.frameElement ?? null;
+  }
+  return frames;
+}
+
+/**
+ * True when hiding `surface` now strands focus: focus is inside `surface` or
+ * on nothing (see isFocusLost). A document gives a shadow host as its focused
+ * element, so a surface in a shadow root also reads focus in that root. Each
+ * page that holds the surface's frame, up to the top page, must also have its
+ * focus in that frame or on nothing. A removed frame's document has no
+ * window, so a check after a removal passes the `frames` read before it.
+ * Internal: not exported from the utils barrel.
+ */
+export function isFocusStrandedByHiding(
+  surface: Element,
+  frames: ReadonlyArray<Element> = framesHolding(surface.ownerDocument),
+): boolean {
+  const root = surface.getRootNode();
+  const isInsideShadowSurface =
+    isShadowRoot(root) && surface.contains(root.activeElement);
+  return (
+    (isInsideShadowSurface || isFocusLost(surface)) &&
+    frames.every(frame => isFocusLost(frame))
+  );
+}
+
 /** Where focus was, inside a container, before a change removed or hid content. */
 export interface FocusWithin {
   readonly element: Element;
@@ -359,16 +396,16 @@ export function returnFocusForLastInput(
  * Prepares a focus repair for an open surface that may be removed while open
  * (rendered only while open, or removed with its view). Removing a `<dialog>`
  * runs no close and no browser focus return. Call this while the surface is
- * mounted: it reads the frame that hosts the surface now, because a removed
+ * mounted: it reads the frames that hold the surface now, because a removed
  * frame's document has no window. Call the returned function from the effect
  * cleanup with the repair to run.
  *
  * Once the commit has finished, the repair runs only when the surface really
  * left the document (StrictMode's simulated unmount keeps it) and the removal
- * lost focus, both in the surface's document and in the document that hosts
- * its frame. A control the user pressed outside the surface, or outside its
- * frame, keeps its focus, and so does a surface that took focus in the same
- * commit.
+ * stranded focus (see isFocusStrandedByHiding): in the surface's document and
+ * in each page that holds its frame. A control the user pressed outside the
+ * surface, or outside its frame, keeps its focus, and so does a surface that
+ * took focus in the same commit.
  */
 export function prepareFocusRepairOnRemoval(
   surface: Element,
@@ -380,7 +417,7 @@ export function prepareFocusRepairOnRemoval(
     keepRestingFocus?: boolean;
   },
 ): (repair: () => void) => void {
-  const host = surface.ownerDocument.defaultView?.frameElement ?? null;
+  const frames = framesHolding(surface.ownerDocument);
   return repair => {
     if (
       options?.keepRestingFocus === true &&
@@ -392,7 +429,7 @@ export function prepareFocusRepairOnRemoval(
       if (surface.isConnected) {
         return;
       }
-      if (isFocusLost(surface) && (host == null || isFocusLost(host))) {
+      if (isFocusStrandedByHiding(surface, frames)) {
         repair();
       }
     });

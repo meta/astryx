@@ -36,8 +36,10 @@ import {flushSync} from 'react-dom';
 import {holdEntranceInput} from '../Layer/holdEntranceInput';
 import {notifyTopLayerEntry} from '../Layer/modalOutlet';
 import {runPopoverOperation} from '../Layer/popoverOperations';
-import {isFocusLost, prepareFocusReturnOnRemoval} from '../utils/focusReturn';
-import {isShadowRoot} from '../utils/nodeType';
+import {
+  isFocusStrandedByHiding,
+  prepareFocusReturnOnRemoval,
+} from '../utils/focusReturn';
 
 /** Slack past the computed transition before the backstop gives up waiting. */
 const EXIT_BACKSTOP_BUFFER_MS = 50;
@@ -116,24 +118,6 @@ function hideDrawerHost(dialog: HTMLDialogElement, isModal: boolean): boolean {
 }
 
 /**
- * Whether closing the drawer now strands focus: focus is inside the drawer or
- * on nothing. A document gives a shadow host as its focused element, so a
- * drawer in a shadow root reads focus in that root. A drawer in a frame also
- * reads the page that holds the frame: focus there must be in the frame or on
- * nothing.
- */
-function isCloseStrandingFocus(dialog: HTMLDialogElement): boolean {
-  const root = dialog.getRootNode();
-  const isFocusInShadowDrawer =
-    isShadowRoot(root) && dialog.contains(root.activeElement);
-  const frame = dialog.ownerDocument.defaultView?.frameElement ?? null;
-  return (
-    (isFocusInShadowDrawer || isFocusLost(dialog)) &&
-    (frame == null || isFocusLost(frame))
-  );
-}
-
-/**
  * Coordinates the native dialog and React-rendered presence for Drawer.
  *
  * Opening captures the trigger, enters the modal-dialog or manual-popover host,
@@ -197,7 +181,7 @@ export function useDrawerDialogPresence({
       });
       // Return focus after leaving the native host: a modal dialog makes the
       // rest of the document inert, so focusing earlier silently fails.
-      if (isCloseStrandingFocus(dialog)) {
+      if (isFocusStrandedByHiding(dialog)) {
         triggerElementRef.current?.focus();
       }
       triggerElementRef.current = null;

@@ -7,6 +7,7 @@ import {
   focusForLastInputTemporarily,
   releaseTemporaryFocus,
   isFocusLost,
+  isFocusStrandedByHiding,
   isFocusUnclaimed,
   moveFocusLeftBehind,
   noteFocusWithin,
@@ -563,6 +564,65 @@ describe('isFocusLost', () => {
     surface.remove();
     await Promise.resolve();
     expect(doc.activeElement).toBe(opener);
+  });
+});
+
+describe('isFocusStrandedByHiding', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  /** A field on the top page, and a surface with a button two frames down. */
+  function nestFramedSurface() {
+    const outer = document.createElement('iframe');
+    document.body.append(outer);
+    const inner = outer.contentDocument!.createElement('iframe');
+    outer.contentDocument!.body.append(inner);
+    const doc = inner.contentDocument!;
+    const opener = doc.createElement('button');
+    const surface = doc.createElement('div');
+    const inside = doc.createElement('button');
+    surface.append(inside);
+    doc.body.append(opener, surface);
+    const field = document.createElement('input');
+    document.body.append(field);
+    return {doc, opener, surface, inside, field};
+  }
+
+  it('reads focus in the shadow root that holds the surface', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadowRoot = host.attachShadow({mode: 'open'});
+    const surface = document.createElement('div');
+    const inside = document.createElement('button');
+    surface.append(inside);
+    const sibling = document.createElement('button');
+    shadowRoot.append(surface, sibling);
+    inside.focus();
+    expect(document.activeElement).toBe(host);
+    expect(isFocusStrandedByHiding(surface)).toBe(true);
+    sibling.focus();
+    expect(isFocusStrandedByHiding(surface)).toBe(false);
+  });
+
+  it('reads every page that holds the frame, up to the top page', () => {
+    const {surface, inside, field} = nestFramedSurface();
+    inside.focus();
+    expect(isFocusStrandedByHiding(surface)).toBe(true);
+    field.focus();
+    expect(isFocusStrandedByHiding(surface)).toBe(false);
+  });
+
+  it('keeps focus on the top page when a surface two frames down is removed', async () => {
+    const {doc, opener, surface, inside, field} = nestFramedSurface();
+    inside.focus();
+    const returnOnRemoval = prepareFocusReturnOnRemoval(surface);
+    field.focus();
+    returnOnRemoval(opener);
+    surface.remove();
+    await Promise.resolve();
+    expect(doc.activeElement).not.toBe(opener);
+    expect(document.activeElement).toBe(field);
   });
 });
 

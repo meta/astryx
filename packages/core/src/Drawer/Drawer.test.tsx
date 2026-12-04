@@ -900,10 +900,10 @@ describe('Drawer', () => {
           return dialog;
         }
 
-        /** A same-origin frame whose window has this file's stand-ins. */
-        function appendFrame(): HTMLIFrameElement {
-          const frame = document.createElement('iframe');
-          document.body.appendChild(frame);
+        /** A same-origin frame in `doc` whose window has this file's stand-ins. */
+        function appendFrame(doc: Document = document): HTMLIFrameElement {
+          const frame = doc.createElement('iframe');
+          doc.body.appendChild(frame);
           const frameWindow = frame.contentDocument!.defaultView!;
           const dialogPrototype = frameWindow.HTMLDialogElement.prototype;
           dialogPrototype.showModal = HTMLDialogElement.prototype.showModal;
@@ -984,6 +984,40 @@ describe('Drawer', () => {
             // Unmount before the frame goes.
             cleanup();
             frame.remove();
+          }
+        });
+
+        it('leaves focus on a field of the top page when a person focuses it while a drawer two frames down slides out', () => {
+          const outer = appendFrame();
+          const inner = appendFrame(outer.contentDocument!);
+          // jsdom carries focus up one frame only. A browser gives the outer
+          // frame as the top page's focused element, so the drawer keeps that
+          // frame as its opener.
+          const pageFocus = vi
+            .spyOn(document, 'activeElement', 'get')
+            .mockReturnValue(outer);
+          try {
+            const innerBody = inner.contentDocument!.body;
+            render(<PortaledInspector container={innerBody} hasOpenerInside />);
+            const trigger = buttonIn(innerBody, 'Open inspector');
+            trigger.focus();
+            fireEvent.click(trigger);
+            const close = buttonIn(innerBody, 'Close inspector');
+            close.focus();
+            fireEvent.click(close);
+            pageFocus.mockRestore();
+            const field = screen.getByRole('textbox', {name: 'Search'});
+            act(() => {
+              field.focus();
+            });
+            endSlideOut(dialogIn(innerBody));
+            expect(field).toHaveFocus();
+          } finally {
+            pageFocus.mockRestore();
+            // Unmount before the frames go.
+            cleanup();
+            inner.remove();
+            outer.remove();
           }
         });
       });
