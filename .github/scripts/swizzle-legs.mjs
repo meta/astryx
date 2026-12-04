@@ -68,19 +68,29 @@ function changedFiles() {
   return out.split('\n').filter(Boolean);
 }
 
+/**
+ * The legs an unlabelled pull request starts for its own change: the proof's
+ * scope rule with Core-only scope, counted by {@link planLegs}. Admission and
+ * the capacity tools (count.mjs) share it.
+ * @param {string[]} changed
+ */
+export async function autoLegs(changed) {
+  process.env.SWIZZLE_PROOF_CHANGED = changed.join(',');
+  process.env.SWIZZLE_PROOF_PACKAGES = 'core';
+  const {runScope} = await import(
+    pathToFileURL(path.join(REPO, 'packages/cli/test/swizzle-proof/scope.mjs'))
+      .href
+  );
+  const {scope} = runScope();
+  return {legs: planLegs({changed, mode: scope.mode}), scope};
+}
+
 async function main() {
   let legs = SLICES;
   try {
     const changed = changedFiles();
-    process.env.SWIZZLE_PROOF_CHANGED = changed.join(',');
-    process.env.SWIZZLE_PROOF_PACKAGES = 'core';
-    const {runScope} = await import(
-      pathToFileURL(
-        path.join(REPO, 'packages/cli/test/swizzle-proof/scope.mjs'),
-      ).href
-    );
-    const {scope} = runScope();
-    legs = planLegs({changed, mode: scope.mode});
+    let scope;
+    ({legs, scope} = await autoLegs(changed));
     console.log(
       `Swizzle proof: ${legs} leg(s) (scope ${scope.mode}${scope.reason ? `: ${scope.reason}` : ''})`,
     );

@@ -196,6 +196,21 @@ describe('the packages a run proves (SWIZZLE_PROOF_PACKAGES)', () => {
     expect(scopeOf(doc, 'core').scope.mode).toBe('none');
   });
 
+  it('starts no leg for a Core snapshot or Markdown file: neither ships in a copy', () => {
+    expect(
+      scopeOf(
+        ['packages/core/src/Button/__snapshots__/Button.test.tsx.snap'],
+        'core',
+      ).scope.mode,
+    ).toBe('none');
+    expect(
+      scopeOf(['packages/core/src/Table/README.md'], 'core').scope.mode,
+    ).toBe('none');
+    expect(
+      scopeOf(['packages/core/src/Button/Button.tsx'], 'core').scope.mode,
+    ).toBe('affected');
+  });
+
   it("counts a Core target's doc that sits in another folder: Heading's doc is Text/Heading.doc.mjs", () => {
     const doc = ['packages/core/src/Text/Heading.doc.mjs'];
     expect([...docTargets(doc)]).toEqual(['@astryxdesign/core:Heading']);

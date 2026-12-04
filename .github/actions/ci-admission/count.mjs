@@ -420,12 +420,14 @@ function ghJson(path) {
 /**
  * A pull-request run's peak as ci.yml's admission step declares it: its
  * pull-request `peak` plus the jobs each of the pull request's labels adds
- * (`label-legs`). Read from the workflow itself, so the sizes live in one
- * place.
+ * (`label-legs`), plus, without `ci:run-swizzle`, the swizzle legs its own
+ * change starts (`auto-legs`, swizzle-legs.mjs `autoLegs`). Read from the
+ * workflow itself, so the sizes live in one place.
  * @param {string} workflow ci.yml's text
  * @param {string[]} labels
+ * @param {number} [autoLegs]
  */
-export function pullRequestPeak(workflow, labels) {
+export function pullRequestPeak(workflow, labels, autoLegs = 0) {
   const peak =
     /peak: \$\{\{ github\.event_name == 'workflow_dispatch' && \d+ \|\| (\d+) \}\}/.exec(
       workflow,
@@ -436,7 +438,7 @@ export function pullRequestPeak(workflow, labels) {
   const extra = JSON.parse(legs[1]);
   return labels.reduce(
     (total, label) => total + (extra[label] ?? 0),
-    Number(peak[1]),
+    Number(peak[1]) + (labels.includes('ci:run-swizzle') ? 0 : autoLegs),
   );
 }
 
@@ -481,7 +483,29 @@ async function main() {
       const labels = ghJson(`repos/${repo}/pulls/${pr}`).labels.map(
         label => label.name,
       );
-      peak = pullRequestPeak(workflow, labels);
+      // The swizzle legs the pull request's own change starts, counted as
+      // admission counts them (every leg when the scope can't be read).
+      let auto = 0;
+      if (!labels.includes('ci:run-swizzle')) {
+        const {SLICES, autoLegs} = await import(
+          new URL('../../scripts/swizzle-legs.mjs', import.meta.url).href
+        );
+        try {
+          const files = [];
+          for (let page = 1; page <= 30; page += 1) {
+            labelCalls += 1;
+            const batch = ghJson(
+              `repos/${repo}/pulls/${pr}/files?per_page=100&page=${page}`,
+            );
+            files.push(...batch.map(file => file.filename));
+            if (batch.length < 100) break;
+          }
+          ({legs: auto} = await autoLegs(files));
+        } catch {
+          auto = SLICES;
+        }
+      }
+      peak = pullRequestPeak(workflow, labels, auto);
     }
     if (!Number.isInteger(peak) || peak < 1) usage();
     const look = await countLook({

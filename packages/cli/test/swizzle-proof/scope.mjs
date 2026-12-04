@@ -177,7 +177,7 @@ export function docTargets(relevant) {
 }
 
 export const NOT_SHIPPED =
-  /\.(?:test|spec|stories|story|doc|bench)\.[cm]?[jt]sx?$|(?:^|\/)__(?:tests|fixtures|mocks)__\//;
+  /\.(?:test|spec|stories|story|doc|bench)\.[cm]?[jt]sx?$|\.md$|(?:^|\/)__(?:tests|fixtures|mocks|snapshots)__\//;
 
 /**
  * The paths a change touches, relative to the repository, or null when git
