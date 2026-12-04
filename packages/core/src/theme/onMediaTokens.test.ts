@@ -509,6 +509,21 @@ describe('generateOnMediaCSS scheme-dependent replays', () => {
     );
   });
 
+  it("keeps the root's value for a reference to an !important token the surface declares", () => {
+    const referring = defineTheme({
+      name: 'media-scheme-replay-important-reference',
+      tokens: {
+        '--color-accent': 'light-dark(#111111, #eeeeee) !important',
+        '--color-border-emphasized': 'var(--color-accent)',
+      },
+    });
+    const declared = mediaDeclarations(generateOnMediaCSS(referring), 'dark');
+    // The flag ranks the root's declaration; the reference reads its value.
+    expect(declared['--color-border-emphasized']).toBe(
+      'light-dark(#111111, #eeeeee)',
+    );
+  });
+
   it('restates a reference under an adaptation that changes the surface token', () => {
     const adapted = defineTheme({
       name: 'media-scheme-replay-adapted-reference',
@@ -1077,6 +1092,25 @@ describe('generateOnMediaCSS reads light-dark() and var() names in any spelling'
     expect(css).toContain(
       '--_theme-root-color-background-muted: var(--color-background-muted);',
     );
+  });
+
+  it('writes a root alias for a name that escapes a non-name character', () => {
+    // `--brand\.muted` names `--brand.muted`; its alias keeps the escape, so
+    // the stylesheet still parses.
+    const css = generateOnMediaCSS(
+      defineTheme({
+        name: 'media-scheme-replay-escaped-dot',
+        tokens: {
+          '--color-text-secondary': ['#555555', '#aaaaaa'],
+          '--color-border':
+            'color-mix(in srgb, var(--color-text-secondary) 50%, var(--brand\\.muted))',
+        },
+      }),
+    );
+    expect(mediaDeclarations(css, 'dark')['--color-border']).toBe(
+      'color-mix(in srgb, var(--color-text-secondary) 50%, var(--_theme-root-brand\\.muted))',
+    );
+    expect(css).toContain('--_theme-root-brand\\.muted: var(--brand\\.muted);');
   });
 
   it('does not read a function name with a Kelvin sign as light-dark()', () => {

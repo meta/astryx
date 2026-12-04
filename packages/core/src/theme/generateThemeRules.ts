@@ -52,6 +52,7 @@ import {cssVar, classPrefix, dataAttrNamespace} from '../naming';
 import {
   analyzeDeclarationValue,
   substituteVarReferences,
+  withoutImportantFlag,
   checkDeclarationName,
   checkDeclarationValue,
 } from './declarationBoundary';
@@ -2035,8 +2036,37 @@ function schemeDependence(
 const ROOT_ALIAS_PREFIX = '--_theme-root-';
 
 /**
+ * A custom property name written back as CSS. The scanner decodes escapes, so
+ * a name such as `--brand\.muted` reads as `--brand.muted`; each character
+ * that is not a name character is escaped again.
+ */
+function serializeCustomPropertyName(name: string): string {
+  let written = '';
+  for (const character of name) {
+    const code = character.codePointAt(0) ?? 0;
+    if (code === 0) {
+      written += '\uFFFD';
+    } else if (code < 0x20 || code === 0x7f) {
+      written += `\\${code.toString(16)} `;
+    } else if (code >= 0x80 || /[A-Za-z0-9_-]/.test(character)) {
+      written += character;
+    } else {
+      written += `\\${character}`;
+    }
+  }
+  return written;
+}
+
+/** The root alias of a token, as CSS. */
+function rootAliasName(reference: string): string {
+  return serializeCustomPropertyName(
+    `${ROOT_ALIAS_PREFIX}${reference.slice(2)}`,
+  );
+}
+
+/**
  * The call `var(<name>, <fallback>)` written as `var(--_theme-root-<name>,
- * <fallback>)`, with the name in its canonical spelling. `nameEnd` is where
+ * <fallback>)`, with the name written back as CSS. `nameEnd` is where
  * the name as written ends in `call`, in any spelling the scanner reads.
  */
 function rootAliasCall(
@@ -2045,16 +2075,15 @@ function rootAliasCall(
   nameEnd: number,
   aliases: Set<string>,
 ): string {
-  const alias = `${ROOT_ALIAS_PREFIX}${reference.slice(2)}`;
-  aliases.add(alias);
-  return `var(${alias}${call.slice(nameEnd)}`;
+  aliases.add(reference);
+  return `var(${rootAliasName(reference)}${call.slice(nameEnd)}`;
 }
 
 /**
  * The value with each reference to a token the surface does not hold pointed
  * at the token's root alias, with the same fallback. References in a fallback
- * are pointed the same way. Each alias it writes is added to `aliases`, so the
- * theme root declares exactly the aliases the surfaces read.
+ * are pointed the same way. Each token it writes an alias for is added to
+ * `aliases`, so the theme root declares exactly the aliases the surfaces read.
  */
 function withRootAliasesFor(
   value: string,
@@ -2125,10 +2154,13 @@ function withRootAliases(
  * names takes its value from the root or an ancestor. So a surface reads the
  * value every other descendant of the root reads.
  */
-function rootAliasEntries(aliases: ReadonlySet<string>): [string, string][] {
-  return [...aliases]
+function rootAliasEntries(references: ReadonlySet<string>): [string, string][] {
+  return [...references]
     .sort()
-    .map(alias => [alias, `var(--${alias.slice(ROOT_ALIAS_PREFIX.length)})`]);
+    .map(reference => [
+      rootAliasName(reference),
+      `var(${serializeCustomPropertyName(reference)})`,
+    ]);
 }
 
 /**
@@ -2171,12 +2203,13 @@ function withRootValuesForSurfaceTokens(
             new Set([...resolving, reference]),
           );
     }
+    // The flag ranks the declaration; it is not part of the value the
+    // reference reads.
     const replaced =
-      typeof declared !== 'string' ||
-      analyzeDeclarationValue(declared).important
+      typeof declared !== 'string'
         ? null
         : withRootValuesForSurfaceTokens(
-            declared,
+            withoutImportantFlag(declared),
             surfaceNames,
             declaredValues,
             new Set([...resolving, reference]),
@@ -2259,7 +2292,7 @@ function overlappingRuleBlocks(
     ruleOwnBySide: ReadonlyArray<
       ReadonlyMap<MediaSide, ReadonlyMap<string, string>>
     >;
-    /** The root aliases the surfaces read, added to as they are written. */
+    /** The tokens whose root aliases the surfaces read, added to as written. */
     aliases: Set<string>;
     /** The dark-page copies of a query's restatements. */
     darkPageRestatements: (

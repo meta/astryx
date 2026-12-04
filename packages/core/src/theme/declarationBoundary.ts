@@ -356,6 +356,8 @@ export interface DeclarationValueAnalysis {
   reason: string | null;
   references: string[];
   important: boolean;
+  /** Where the top-level `!important` flag starts, or `null` without one. */
+  importantStart: number | null;
   singleVarReference: string | null;
   /** The value as tokenized: line breaks and NUL normalized. */
   value: string;
@@ -477,6 +479,7 @@ export function analyzeDeclarationValue(
       reason,
       references: [],
       important: false,
+      importantStart: null,
       singleVarReference: null,
       value: input,
       varCalls: [],
@@ -509,6 +512,7 @@ export function analyzeDeclarationValue(
   const topLevelTokens: TopLevelToken[] = [];
   const firstTopLevelTokens: TopLevelToken[] = [];
   let topLevelTokenCount = 0;
+  let lastTopLevelBang = -1;
   const recordTopLevel = (token: TopLevelToken): void => {
     if (open.length === 0) {
       topLevelTokenCount++;
@@ -633,6 +637,9 @@ export function analyzeDeclarationValue(
       continue;
     }
     if (character === '!') {
+      if (open.length === 0) {
+        lastTopLevelBang = index;
+      }
       recordTopLevel({type: 'delim', value: character});
     } else {
       recordTopLevel({type: 'other', value: character});
@@ -658,6 +665,7 @@ export function analyzeDeclarationValue(
     reason: null,
     references,
     important,
+    importantStart: important ? lastTopLevelBang : null,
     singleVarReference,
     value,
     varCalls,
@@ -702,6 +710,14 @@ export function substituteVarReferences(
     cursor = call.end;
   }
   return cursor === 0 ? input : output + value.slice(cursor);
+}
+
+/** The value without its top-level `!important` flag. */
+export function withoutImportantFlag(input: string): string {
+  const {importantStart, value} = analyzeDeclarationValue(input);
+  return importantStart === null
+    ? input
+    : value.slice(0, importantStart).trimEnd();
 }
 
 /** The browser-canonical spelling of one valid declaration name. */
