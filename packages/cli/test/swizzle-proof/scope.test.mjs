@@ -13,7 +13,7 @@
 
 import {describe, expect, it} from 'vitest';
 
-import {proofScope, toolchainChange} from './scope.mjs';
+import {isProvenSource, proofScope, toolchainChange} from './scope.mjs';
 
 const component = ['packages/core/src/Button/Button.tsx'];
 
@@ -72,6 +72,17 @@ describe('which targets the swizzle proof checks', () => {
     ]) {
       expect(toolchainChange([test], 'HEAD'), test).toBeUndefined();
     }
+  });
+
+  it("checks no target for a change to Lab's source or manifest", () => {
+    expect(isProvenSource('packages/lab/src/Carousel/Carousel.tsx')).toBe(false);
+    expect(
+      toolchainChange(['packages/lab/package.json'], 'HEAD'),
+    ).toBeUndefined();
+    expect(isProvenSource('packages/core/src/Button/Button.tsx')).toBe(true);
+    expect(toolchainChange(['packages/core/package.json'], 'HEAD')).toBe(
+      'packages/core/package.json',
+    );
   });
 
   it('checks every target of a pull request whose change git cannot read', () => {

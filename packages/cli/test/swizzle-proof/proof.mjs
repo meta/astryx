@@ -119,8 +119,9 @@ async function cliApi() {
 }
 
 /**
- * Every target swizzle can copy: Core's components as `swizzle --list` offers
- * them, and each integration package's components (copied with `--package`).
+ * Every target the proof copies: Core's components as `swizzle --list` offers
+ * them, and the components of each other package in `COMPONENT_PACKAGES`
+ * (copied with `--package`).
  * @param {string} project
  * @returns {Promise<Array<{name: string, pkg: string, key: string}>>}
  */
@@ -134,7 +135,8 @@ export async function listTargets(project) {
     .components;
   for (const entries of Object.values(groups)) {
     for (const entry of entries) {
-      if (entry.package && entry.package !== '@astryxdesign/core') {
+      const short = entry.package?.replace('@astryxdesign/', '');
+      if (short && short !== 'core' && COMPONENT_PACKAGES.includes(short)) {
         list.push({name: entry.name, pkg: entry.package});
       }
     }
