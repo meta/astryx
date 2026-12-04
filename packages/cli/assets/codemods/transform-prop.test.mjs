@@ -88,6 +88,20 @@ function Local(Card) { return <Card tone="local" />; }`);
     expect(output).toContain('<Card tone="local"');
   });
 
+  it('ignores an import that a top-level block or loop redeclares', () => {
+    const output = apply(`import {Widget} from '@example/core';
+{
+  const Widget = Other;
+  rows.push(<Widget tone="block" />);
+}
+for (const Widget of others) {
+  rows.push(<Widget tone="loop" />);
+}`);
+
+    expect(output).toContain('<Widget tone="block"');
+    expect(output).toContain('<Widget tone="loop"');
+  });
+
   it('yields only configured props on configured components', () => {
     const output = apply(`import {Widget, Group} from '@example/core';
 const a = <Widget size="old" tone="old" />;

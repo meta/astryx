@@ -82,13 +82,20 @@ export function importedComponents(root, j, options) {
 }
 
 /**
- * True when `localName` at `path` resolves to a module-scope binding. A
- * parameter or local declaration with the same name shadows the import.
+ * True when `localName` at `path` resolves to the one module-scope binding of
+ * that name. A parameter, a local declaration, or a `const` in a top-level
+ * block or loop with the same name shadows the import.
  * @param {any} path any node path inside the file
  * @param {string} localName
  */
 export function isModuleBinding(path, localName) {
-  return path.scope?.lookup(localName)?.path.node.type === 'Program';
+  const scope = path.scope?.lookup(localName);
+  // A `const` in a top-level block or loop joins the module scope beside the
+  // import, so a second module binding may shadow the import at `path`.
+  return (
+    scope?.path.node.type === 'Program' &&
+    (scope.getBindings()[localName]?.length ?? 0) === 1
+  );
 }
 
 /**

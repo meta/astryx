@@ -323,6 +323,59 @@ for (const createSwipe of factories) {
     await expectStable(output);
   });
 
+  it('keeps the props when other code can reach a spread object', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+export const viaArray = [{label: 'A'}].map((p, i, all) => {
+  all[i].swipe = undefined;
+  return <Item swipe={fixed} {...p} swipeActions={old} />;
+});
+export function Tagged() {
+  const extra = {label: 'x'};
+  tag\`\${extra}\`;
+  return <Item swipe={fixed} {...extra} swipeActions={old} />;
+}
+export function Defaulted() {
+  const extra = {label: 'x'};
+  const clear = (row = extra) => {
+    row.swipe = undefined;
+  };
+  clear();
+  return <Item swipe={fixed} {...extra} swipeActions={old} />;
+}
+export function Passed() {
+  const legacy = {label: 'y'};
+  return (
+    <>
+      <Editor target={legacy} />
+      <Item {...legacy} swipe={undefined} swipeBehavior="commit" />
+    </>
+  );
+}
+export function Printed() {
+  const extra = {label: 'x', toString() { return 'x'; }};
+  const text = \`\${extra}\`;
+  return <Item swipe={fixed} {...extra} swipeActions={old} title={text} />;
+}`;
+    const output = await applyTransform(source);
+    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(4);
+    expect(output.match(/swipeBehavior="commit"/g)).toHaveLength(1);
+    await expectStable(output);
+  });
+
+  it('keeps the props on a row component that a top-level block redeclares', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+const rows = [];
+{
+  const Item = Other;
+  rows.push(<Item swipe={undefined} swipeBehavior="commit" />);
+}`;
+    const output = await applyTransform(source);
+    expect(output).toContain('swipeBehavior="commit"');
+    await expectStable(output);
+  });
+
   it('still removes the deprecated props when swipe is a createSwipe call, a useMemo of one, or a const of either', async () => {
     const raw = await applyTransform(`import {useMemo} from 'react';
 import {Item} from '@astryxdesign/core/Item';
