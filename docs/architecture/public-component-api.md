@@ -503,9 +503,6 @@ direction becomes a current invariant of this record.
 Direction: these current clauses and documented examples have the caller
 author `aria-*`, and each family moves it into Core:
 
-- `component:Field` AR1/AR2 and `component:FieldLabel` FR1/AR2: a caller wires
-  `aria-labelledby` for grouped controls and `aria-describedby` for its own
-  description.
 - `component:ComplexSelector` AR4: caller-rendered content supplies its own role,
   name, keyboard model and selected state.
 - `component:BaseTypeahead` AR2: a direct caller names it through `aria-label`
@@ -549,6 +546,10 @@ author `aria-*`, and each family moves it into Core:
   set `aria-hidden`.
 - CommentPin's inline and side-panel examples pass `aria-expanded` and
   `aria-controls` themselves.
+
+Exception: `component:Field` and `component:FieldLabel` are low-level; a caller
+composing them wires its own control (Decider `cixzhang`, 2026-12-04: "Field is
+low level and callers composing it are on the hook. Do nothing").
 
 Rejected: documented usage that asks a caller to author `aria-*` for correct
 semantics.
