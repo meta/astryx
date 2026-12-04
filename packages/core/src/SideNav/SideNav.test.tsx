@@ -5042,3 +5042,71 @@ describe('SideNavSection end content while the header is hidden', () => {
     },
   );
 });
+
+describe('SideNavItem disabled parent', () => {
+  it('keeps a disabled whole-row parent operable and not exposed as disabled', async () => {
+    const user = userEvent.setup();
+    render(
+      <SideNavItem label="Projects" collapsible isDisabled>
+        <SideNavItem label="Website" href="/website" />
+      </SideNavItem>,
+    );
+    const row = screen.getByRole('button', {name: 'Projects'});
+    expect(row).not.toHaveAttribute('aria-disabled');
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(row);
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+    row.focus();
+    await user.keyboard('{Enter}');
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard(' ');
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('keeps the toggle of a disabled split row operable while its primary stays inert', async () => {
+    const user = userEvent.setup();
+    const handleClick = vi.fn();
+    render(
+      <SideNavItem label="Reports" onClick={handleClick} collapsible isDisabled>
+        <SideNavItem label="Weekly" href="/weekly" />
+        <SideNavItem label="Archived" href="/archived" isDisabled />
+      </SideNavItem>,
+    );
+    const primary = screen.getByRole('button', {name: 'Reports'});
+    const toggle = screen.getByRole('button', {name: /collapse/i});
+    expect(primary).toHaveAttribute('aria-disabled', 'true');
+    expect(toggle).not.toHaveAttribute('aria-disabled');
+
+    // The disabled primary takes no pointer; a synthetic click still runs
+    // nothing.
+    fireEvent.click(primary);
+    expect(handleClick).not.toHaveBeenCalled();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    toggle.focus();
+    await user.keyboard('{Enter}');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    // A child keeps its own state.
+    expect(screen.getByRole('button', {name: 'Archived'})).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByRole('link', {name: 'Weekly'})).toBeInTheDocument();
+  });
+
+  it('does not expose a disabled parent as disabled in a collapsed rail', () => {
+    render(
+      <SideNav
+        aria-label="Main"
+        collapsible={{isCollapsed: true, hasButton: false}}>
+        <SideNavItem label="Projects" icon={StubIcon} isDisabled>
+          <SideNavItem label="Website" href="/website" />
+        </SideNavItem>
+      </SideNav>,
+    );
+    const trigger = screen.getByRole('button', {name: 'Projects'});
+    expect(trigger).not.toHaveAttribute('disabled');
+    expect(trigger).not.toHaveAttribute('aria-disabled');
+  });
+});
