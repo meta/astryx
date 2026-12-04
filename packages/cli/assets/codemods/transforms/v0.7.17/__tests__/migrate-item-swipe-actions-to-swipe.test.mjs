@@ -246,6 +246,42 @@ export const after = (p) => <Item swipe={fixed} {...p} swipeBehavior="commit" />
     await expectStable(output);
   });
 
+  it('keeps the props when a spread reads a const it cannot see, or a const written after its declaration', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+import {extra, legacy} from './props';
+const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+export function Hidden({c}) {
+  if (c) {
+    const extra = {label: 'x'};
+    const legacy = {label: 'y'};
+    use(extra, legacy);
+  }
+  return (
+    <>
+      <Item swipe={fixed} {...extra} swipeActions={old} />
+      <Item {...legacy} swipe={undefined} swipeBehavior="commit" />
+    </>
+  );
+}
+export function Written({actions}) {
+  const more = {label: 'x'};
+  more.swipe = undefined;
+  const base = {label: 'y'};
+  base.swipeActions = actions;
+  return (
+    <>
+      <Item swipe={fixed} {...more} swipeActions={old} />
+      <Item {...base} swipe={undefined} swipeBehavior="commit" />
+    </>
+  );
+}`;
+    const output = await applyTransform(source);
+    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(2);
+    expect(output.match(/swipeBehavior="commit"/g)).toHaveLength(2);
+    await expectStable(output);
+  });
+
   it('still removes the deprecated props when swipe is a createSwipe call, a useMemo of one, or a const of either', async () => {
     const raw = await applyTransform(`import {useMemo} from 'react';
 import {Item} from '@astryxdesign/core/Item';

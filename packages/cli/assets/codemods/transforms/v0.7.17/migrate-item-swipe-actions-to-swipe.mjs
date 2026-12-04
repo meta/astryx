@@ -1728,11 +1728,13 @@ function ensureUseMemo(j, root) {
 
 /**
  * Whether a spread provably carries no swipe prop: it spreads a `const` bound
- * to such an object literal, or what an array literal's `map` callback takes
+ * to such an object literal, declared in a block that holds the spread and
+ * never written through, or what an array literal's `map` callback takes
  * when every element gives it one.
- * @param {any} spread @param {any} rowPath
+ * @param {any} spread @param {any} rowPath @param {any} j
+ * @param {Set<any>} created
  */
-function carriesNoSwipeProps(spread, rowPath) {
+function carriesNoSwipeProps(spread, rowPath, j, created) {
   const argument = unwrap(spread.argument);
   if (argument?.type !== 'Identifier') {
     return false;
@@ -1749,6 +1751,15 @@ function carriesNoSwipeProps(spread, rowPath) {
   return (
     declarator.id === bindings[0].node &&
     bindings[0].parent.parent?.node?.kind === 'const' &&
+    within(spread, enclosingBlock(bindings[0].parent.parent)) &&
+    !reassigned(
+      j,
+      bindings[0].scope,
+      argument.name,
+      true,
+      new Set(),
+      created,
+    ) &&
     hasNoSwipeKey(declarator.init)
   );
 }
@@ -2139,7 +2150,7 @@ export default function transformer(file, api) {
           .some(
             (/** @type {any} */ a) =>
               a.type === 'JSXSpreadAttribute' &&
-              !carriesNoSwipeProps(a, rowPath),
+              !carriesNoSwipeProps(a, rowPath, j, created),
           );
         const isSet =
           !isSwipeRepeated &&
@@ -2157,7 +2168,8 @@ export default function transformer(file, api) {
           actions == null &&
           behavior != null &&
           spreads.some(
-            (/** @type {any} */ s) => !carriesNoSwipeProps(s, rowPath),
+            (/** @type {any} */ s) =>
+              !carriesNoSwipeProps(s, rowPath, j, created),
           )
         ) {
           hasChanges = addComment(j, behavior, SPREAD_COMMENT) || hasChanges;
@@ -2174,7 +2186,10 @@ export default function transformer(file, api) {
         return;
       }
       if (
-        spreads.some((/** @type {any} */ s) => !carriesNoSwipeProps(s, rowPath))
+        spreads.some(
+          (/** @type {any} */ s) =>
+            !carriesNoSwipeProps(s, rowPath, j, created),
+        )
       ) {
         hasChanges =
           addComment(j, actions ?? behavior ?? spreads[0], SPREAD_COMMENT) ||
