@@ -2599,7 +2599,7 @@ jobs:
       - name: Fail on the pull request's own screenshot changes
         if: needs.pr-visual.outputs.visual_blocks == 'true'
         run: |
-          echo "::error title=Visual change::This pull request moves screenshots without updating their reviewed baseline; the Stable visual regression job's summary lists them (spec:AST-030 FR12)."
+          echo "::error title=Screenshot change::This pull request moves screenshots without updating their reviewed baseline; pr-visual's step summary lists them (spec:AST-030 FR12)."
           exit 1
 
       - name: Require expected test-owner outcomes
@@ -6307,7 +6307,7 @@ jobs:
       # request updates its baseline; one main's latest green release report
       # lists with the same new image is reported only (spec:AST-030 FR12).
       # `test` fails on it only while the base's visual-gate.config.json sets
-      # prBlocksOwnChanges, so a pull request cannot turn it off for itself.
+      # prBlocksOwnChanges; the pull request cannot flip that switch.
       - name: Decide which visual changes block
         id: blocking
         if: github.event_name == 'pull_request' && steps.visual-scope.outputs.has_stable_visual == 'true' && hashFiles('.visual-run/verdict.json') != ''
@@ -6326,10 +6326,12 @@ jobs:
           for run in $(api 'actions/workflows/ci.yml/runs?branch=main&event=workflow_dispatch&status=success&per_page=20' | jq -r '.workflow_runs[].id' 2>/dev/null); do
             artifact=$(api "actions/runs/$run/artifacts?name=visual-release-report" | jq -r '[.artifacts[] | select(.expired | not)][0].id // empty' 2>/dev/null)
             [ -n "$artifact" ] || continue
+                        # A report that fails to download or unpack moves on to the next run.
             if api "actions/artifacts/$artifact/zip" > .main-visual-report.zip 2>/dev/null && unzip -qo .main-visual-report.zip verdict.json manifest.json -d .main-visual-report; then
               echo "main's release report: run $run"
+              break
             fi
-            break
+            rm -f .main-visual-report/verdict.json .main-visual-report/manifest.json
           done
           node .github/scripts/visual-gate/blocking.mjs \
             --verdict .visual-run/verdict.json \

@@ -40,7 +40,9 @@ describe('decideBlocking (spec:AST-030 FR12)', () => {
     expect(decision.own.map(entry => entry.key)).toEqual(['core-a--x__l']);
   });
 
-  it("passes the same move when the pull request updates that shot's baseline", () => {
+  it('fails a shot that still differs from the baseline the pull request updates, and lists the update for the report only', () => {
+    // The check compares against the head's baseline: a shot that matched its
+    // updated baseline would not be changed at all.
     const head = manifestOf(shot('core-a--x__l', 2), shot('core-b--x__l', 1));
     const decision = decideBlocking({
       verdict: verdictOf('core-a--x__l'),
@@ -48,10 +50,19 @@ describe('decideBlocking (spec:AST-030 FR12)', () => {
       updatedBaselines: baselineUpdates(base, head),
       mainReport: null,
     });
-    expect(decision.blocks).toBe(false);
+    expect(decision.blocks).toBe(true);
+    expect(decision.own.map(entry => entry.key)).toEqual(['core-a--x__l']);
     expect(decision.baselineUpdated.map(entry => entry.key)).toEqual([
       'core-a--x__l',
     ]);
+    // A shot whose updated baseline it matches is not in the verdict's changes.
+    const matched = decideBlocking({
+      verdict: {changes: []},
+      manifest: manifestOf(shot('core-a--x__l', 2)),
+      updatedBaselines: baselineUpdates(base, head),
+      mainReport: null,
+    });
+    expect(matched.blocks).toBe(false);
   });
 
   it('reports drift already on main with the same new image, and fails it moved to a different image', () => {

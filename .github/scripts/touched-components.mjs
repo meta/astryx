@@ -88,26 +88,39 @@ export function decideWideChange(scope, files) {
  * The components the visual check covers, most affected first: for a wide
  * change, the touched components with a baseline shot, or every Core component
  * with one when a foundation changed; ranked by how many changed files name
- * the component (its folder or a file named for it), then by name. A wide
+ * the component (its folder or a file named for it), then by name. A shared
+ * style reaches every Core component folder with a baseline shot; the baseline
+ * manifest names each shot's story, not its component, so a folder counts when
+ * a Core story id ends in its name, as withVisualBaseline reads it. A wide
  * change is checked within WIDE_SHOT_CAP shots in this order
  * (spec:AST-030 FR12).
  * @param {{visualComponents: string[]}} scope
  * @param {string[]} files
  * @param {{wideChange: boolean, foundations: string[]}} decision
  * @param {Record<string, any> | undefined} baselineShots
+ * @param {string} [repoRoot]
  */
-export function rankedVisualComponents(scope, files, decision, baselineShots) {
+export function rankedVisualComponents(
+  scope,
+  files,
+  decision,
+  baselineShots,
+  repoRoot = process.cwd(),
+) {
   let names = scope.visualComponents;
   if (decision.wideChange && decision.foundations.length > 0) {
-    const all = new Set(scope.visualComponents);
-    for (const shot of Object.values(baselineShots ?? {})) {
-      if (
-        shot?.packageName === '@astryxdesign/core' &&
-        typeof shot.component === 'string'
-      )
-        all.add(shot.component);
-    }
-    names = [...all];
+    const src = path.join(repoRoot, 'packages/core/src');
+    const folders = fs.existsSync(src)
+      ? fs
+          .readdirSync(src, {withFileTypes: true})
+          .filter(entry => entry.isDirectory() && /^[A-Z]/.test(entry.name))
+          .map(entry => entry.name)
+      : [];
+    names = [
+      ...scope.visualComponents,
+      ...withVisualBaseline({visualComponents: folders}, baselineShots)
+        .visualComponents,
+    ];
   }
   const weight = name =>
     files.filter(

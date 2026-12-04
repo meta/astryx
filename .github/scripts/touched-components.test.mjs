@@ -12,6 +12,8 @@
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
 import {ungated} from './ci-pr-gate.mjs';
@@ -1121,33 +1123,50 @@ describe('rankedVisualComponents (spec:AST-030 FR12)', () => {
     ).toEqual(['Table', 'Avatar', 'Button', 'Card']);
   });
 
-  it('checks every Core component with a baseline shot when a foundation changes, and only the touched ones otherwise', () => {
+  it('checks every Core component folder with a baseline story when a foundation changes, and only the touched ones otherwise', () => {
+    // Shaped like the committed baseline manifest: a story id, no component.
     const shots = {
-      'core-badge--a__l': {
+      'core-badge--a__neutral-light': {
+        storyId: 'core-badge--a',
         packageName: '@astryxdesign/core',
-        component: 'Badge',
       },
-      'core-avatar--a__l': {
+      'core-forms-avatar--b__neutral-light': {
+        storyId: 'core-forms-avatar--b',
         packageName: '@astryxdesign/core',
-        component: 'Avatar',
       },
-      'richtext-editor--a__l': {
+      'richtext-editor--a__neutral-light': {
+        storyId: 'richtext-editor--a',
         packageName: '@astryxdesign/richtext',
-        component: 'Editor',
       },
     };
-    const files = ['packages/core/src/theme/tokens.stylex.ts'];
-    expect(
-      rankedVisualComponents(
-        {visualComponents: []},
-        files,
-        {wideChange: true, foundations: files},
-        shots,
-      ),
-    ).toEqual(['Avatar', 'Badge']);
-    expect(
-      rankedVisualComponents({visualComponents: ['Badge']}, [], narrow, shots),
-    ).toEqual(['Badge']);
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ranked-visual-'));
+    try {
+      for (const folder of ['Avatar', 'Badge', 'Card', 'hooks'])
+        fs.mkdirSync(path.join(root, 'packages/core/src', folder), {
+          recursive: true,
+        });
+      const files = ['packages/core/src/theme/tokens.stylex.ts'];
+      expect(
+        rankedVisualComponents(
+          {visualComponents: []},
+          files,
+          {wideChange: true, foundations: files},
+          shots,
+          root,
+        ),
+      ).toEqual(['Avatar', 'Badge']);
+      expect(
+        rankedVisualComponents(
+          {visualComponents: ['Badge']},
+          [],
+          narrow,
+          shots,
+          root,
+        ),
+      ).toEqual(['Badge']);
+    } finally {
+      fs.rmSync(root, {recursive: true, force: true});
+    }
   });
 });
 

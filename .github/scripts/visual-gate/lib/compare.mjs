@@ -36,42 +36,21 @@ export function validateReleasePlan(plan, currentManifest, failures = []) {
     throw new Error('Capture has no canonical stable-release plan.');
   }
   const sorted = [...keys].sort();
-  if (
-    new Set(sorted).size !== sorted.length ||
-    sorted.some((key, index) => key !== keys[index])
-  ) {
+  if (new Set(sorted).size !== sorted.length || sorted.some((key, index) => key !== keys[index])) {
     throw new Error('Canonical stable-release keys must be sorted and unique.');
   }
-  const digest = crypto
-    .createHash('sha256')
-    .update(JSON.stringify(keys))
-    .digest('hex');
-  if (digest !== plan.digest)
-    throw new Error(
-      'Canonical stable-release plan digest does not match its keys.',
-    );
+  const digest = crypto.createHash('sha256').update(JSON.stringify(keys)).digest('hex');
+  if (digest !== plan.digest) throw new Error('Canonical stable-release plan digest does not match its keys.');
   const captured = Object.keys(currentManifest.shots ?? {}).sort();
-  if (
-    captured.length !== keys.length ||
-    captured.some((key, index) => key !== keys[index])
-  ) {
-    throw new Error(
-      'Capture does not exactly cover the canonical stable-release plan.',
-    );
+  if (captured.length !== keys.length || captured.some((key, index) => key !== keys[index])) {
+    throw new Error('Capture does not exactly cover the canonical stable-release plan.');
   }
-  if (failures.length > 0)
-    throw new Error(
-      `Stable release capture has ${failures.length} failure(s).`,
-    );
-  if (
-    captured.some(key => {
-      const shot = currentManifest.shots[key];
-      return shot.stableVisual !== true || shot.stableThemeVisual !== true;
-    })
-  ) {
-    throw new Error(
-      'Stable release capture contains an ineligible story or theme.',
-    );
+  if (failures.length > 0) throw new Error(`Stable release capture has ${failures.length} failure(s).`);
+  if (captured.some(key => {
+    const shot = currentManifest.shots[key];
+    return shot.stableVisual !== true || shot.stableThemeVisual !== true;
+  })) {
+    throw new Error('Stable release capture contains an ineligible story or theme.');
   }
   return plan;
 }
@@ -86,10 +65,7 @@ export function validateReleasePlan(plan, currentManifest, failures = []) {
 
 export function partitionComparisonKeys(keys, concurrency) {
   if (keys.length === 0) return [];
-  const workerCount = Math.max(
-    1,
-    Math.min(Math.floor(concurrency), keys.length),
-  );
+  const workerCount = Math.max(1, Math.min(Math.floor(concurrency), keys.length));
   const partitions = Array.from({length: workerCount}, () => []);
   keys.forEach((key, index) => partitions[index % workerCount].push(key));
   return partitions;
@@ -97,13 +73,10 @@ export function partitionComparisonKeys(keys, concurrency) {
 
 function comparePartition(workerData) {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(
-      new URL('./compare-worker.mjs', import.meta.url),
-      {
-        workerData,
-        execArgv: [],
-      },
-    );
+    const worker = new Worker(new URL('./compare-worker.mjs', import.meta.url), {
+      workerData,
+      execArgv: [],
+    });
     let settled = false;
     worker.once('message', value => {
       settled = true;
@@ -114,12 +87,7 @@ function comparePartition(workerData) {
       reject(error);
     });
     worker.once('exit', code => {
-      if (!settled)
-        reject(
-          new Error(
-            `Visual comparison worker exited ${code} without a result.`,
-          ),
-        );
+      if (!settled) reject(new Error(`Visual comparison worker exited ${code} without a result.`));
     });
   });
 }
@@ -187,9 +155,7 @@ export async function compareCaptures({
 
   unchanged.sort((a, b) => positions.get(a) - positions.get(b));
   changes.sort(
-    (a, b) =>
-      b.diffPixels - a.diffPixels ||
-      positions.get(a.key) - positions.get(b.key),
+    (a, b) => b.diffPixels - a.diffPixels || positions.get(a.key) - positions.get(b.key),
   );
   return {changes, added, removed: [], unchanged};
 }
@@ -207,9 +173,7 @@ export async function compareReleaseCaptures(options) {
   const current = new Set(Object.keys(options.currentManifest.shots ?? {}));
   return {
     ...comparison,
-    removed: Object.keys(options.baselineManifest.shots ?? {}).filter(
-      key => !current.has(key),
-    ),
+    removed: Object.keys(options.baselineManifest.shots ?? {}).filter(key => !current.has(key)),
   };
 }
 
@@ -242,8 +206,7 @@ export function analyzeTargeting({observedTargets, targets, themeOverrides}) {
         // `base` and pseudo-class selectors are not reflected as data; only
         // variant and state keys can be checked against the DOM.
         if (selector === 'base' || selector.startsWith(':')) continue;
-        if (!observedData.has(selector))
-          unexercisedOverrides.push({theme, key, selector});
+        if (!observedData.has(selector)) unexercisedOverrides.push({theme, key, selector});
       }
     }
   }
@@ -310,9 +273,7 @@ export function buildVerdict({
   const status =
     failures.length > 0
       ? 'failed'
-      : changes.length > 0 ||
-          comparison.added.length > 0 ||
-          comparison.removed.length > 0
+      : changes.length > 0 || comparison.added.length > 0 || comparison.removed.length > 0
         ? 'changed'
         : 'pass';
 

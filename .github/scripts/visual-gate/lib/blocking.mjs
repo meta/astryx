@@ -12,8 +12,6 @@
  *   (`blocking.mjs`), and `gate.mjs check --shot-cap` for the cap.
  */
 
-/** A pull request that reaches more than this many components is wide. */
-export const WIDE_COMPONENTS = 5;
 /** A wide pull request is checked within this many shots, most affected first. */
 export const WIDE_SHOT_CAP = 120;
 
@@ -86,11 +84,15 @@ export function changedAfterImages(report) {
 
 /**
  * Sorts each changed shot of this run (spec:AST-030 FR12):
- * - `baselineUpdated`: the pull request updates that shot's reviewed baseline;
+ 
  * - `mainDrift`: `main`'s latest green release report lists the shot as
  *   changed with the same new image, so the change is already on `main`;
- * - `own`: every other changed shot, the pull request's own change, which fails.
- * A shot `main` drifted that this run shows with a different image is `own`.
+  * - `own`: every other changed shot, the pull request's own change, which fails.
+ * The check compares against the baseline the pull request ships, so a shot whose
+ * baseline the pull request updates and that matches it is not changed at all; one
+ * that still differs is `own`. `baselineUpdated` lists, for the report only, the
+ * shots whose baseline the pull request adds or changes. A shot `main` drifted
+ * that this run shows with a different image is `own`.
  * Without a release report every changed shot without a baseline update is
  * `own`.
  * @param {object} options
@@ -117,14 +119,12 @@ export function decideBlocking({
       component: change.component ?? null,
       diffPixels: change.diffPixels ?? null,
     };
-    if (updatedBaselines.has(key)) baselineUpdated.push(entry);
-    else if (
-      drifted.has(key) &&
-      drifted.get(key) === manifest?.shots?.[key]?.sha256
-    )
+    if (drifted.has(key) && drifted.get(key) === manifest?.shots?.[key]?.sha256)
       mainDrift.push(entry);
     else own.push(entry);
   }
+  for (const key of [...updatedBaselines].sort())
+    baselineUpdated.push({key, component: null, diffPixels: null});
   return {
     blocks: own.length > 0,
     own,
@@ -170,7 +170,7 @@ export function blockingSummary(decision, {enforced}) {
   }
   if (decision.baselineUpdated.length) {
     lines.push(
-      `Baseline updated in this pull request (${decision.baselineUpdated.length}):`,
+      `Baselines this pull request adds or changes (${decision.baselineUpdated.length}; a shot that still differs from its new baseline is listed above as its own):`,
       '',
       list(decision.baselineUpdated),
       '',

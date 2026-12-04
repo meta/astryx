@@ -49,21 +49,7 @@ function manifest(shots) {
     shots: Object.fromEntries(
       Object.entries(shots).map(([key, value]) => [
         key,
-        {
-          sha256: value.sha256,
-          width: 10,
-          height: 10,
-          storyId: key,
-          packageName: '@astryxdesign/core',
-          packageNames: ['@astryxdesign/core'],
-          stableVisual: true,
-          theme: 'neutral',
-          themePackageName: '@astryxdesign/theme-neutral',
-          stableThemeVisual: true,
-          mode: 'light',
-          reasons: ['surface'],
-          ...value,
-        },
+        {sha256: value.sha256, width: 10, height: 10, storyId: key, packageName: '@astryxdesign/core', packageNames: ['@astryxdesign/core'], stableVisual: true, theme: 'neutral', themePackageName: '@astryxdesign/theme-neutral', stableThemeVisual: true, mode: 'light', reasons: ['surface'], ...value},
       ]),
     ),
   };
@@ -91,31 +77,15 @@ describe('compareCaptures', () => {
   it('calls an identical shot unchanged without decoding it', async () => {
     write('baseline', 'a', png(10, 10, [255, 0, 0]));
     write('current', 'a', png(10, 10, [255, 0, 0]));
-    const result = await compare(
-      manifest({a: {sha256: 'same'}}),
-      manifest({a: {sha256: 'same'}}),
-    );
-    expect(result).toMatchObject({
-      unchanged: ['a'],
-      changes: [],
-      added: [],
-      removed: [],
-    });
+    const result = await compare(manifest({a: {sha256: 'same'}}), manifest({a: {sha256: 'same'}}));
+    expect(result).toMatchObject({unchanged: ['a'], changes: [], added: [], removed: []});
   });
 
   it('skips pixelmatch when differently encoded PNGs decode to identical pixels', async () => {
     const image = png(10, 10, [255, 0, 0]);
     const decoded = PNG.sync.read(image);
-    write(
-      'baseline',
-      'a',
-      PNG.sync.write(decoded, {deflateLevel: 1, filterType: 0}),
-    );
-    write(
-      'current',
-      'a',
-      PNG.sync.write(decoded, {deflateLevel: 9, filterType: -1}),
-    );
+    write('baseline', 'a', PNG.sync.write(decoded, {deflateLevel: 1, filterType: 0}));
+    write('current', 'a', PNG.sync.write(decoded, {deflateLevel: 9, filterType: -1}));
 
     const result = await compare(
       manifest({a: {sha256: 'baseline-encoding'}}),
@@ -129,26 +99,16 @@ describe('compareCaptures', () => {
   it('reports a changed shot with its pixel count and writes a diff image', async () => {
     write('baseline', 'a', png(10, 10, [255, 0, 0]));
     write('current', 'a', png(10, 10, [0, 0, 255]));
-    const result = await compare(
-      manifest({a: {sha256: 'one'}}),
-      manifest({a: {sha256: 'two'}}),
-    );
+    const result = await compare(manifest({a: {sha256: 'one'}}), manifest({a: {sha256: 'two'}}));
     expect(result.changes).toHaveLength(1);
-    expect(result.changes[0]).toMatchObject({
-      key: 'a',
-      diffPixels: 100,
-      sizeChanged: false,
-    });
+    expect(result.changes[0]).toMatchObject({key: 'a', diffPixels: 100, sizeChanged: false});
     expect(fs.existsSync(path.join(root, 'diff', 'a.png'))).toBe(true);
   });
 
   it('treats a size change as a change even when the shared pixels match', async () => {
     write('baseline', 'a', png(10, 10, [255, 0, 0]));
     write('current', 'a', png(10, 20, [255, 0, 0]));
-    const result = await compare(
-      manifest({a: {sha256: 'one'}}),
-      manifest({a: {sha256: 'two'}}),
-    );
+    const result = await compare(manifest({a: {sha256: 'one'}}), manifest({a: {sha256: 'two'}}));
     expect(result.changes[0].sizeChanged).toBe(true);
   });
 
@@ -183,27 +143,20 @@ describe('compareCaptures', () => {
   it.each([
     ['subset', ['a']],
     ['superset', ['a', 'b', 'c']],
-  ])(
-    'rejects a canonical %s that differs from captured keys',
-    async (_name, keys) => {
-      const current = manifest({a: {sha256: 'a'}, b: {sha256: 'b'}});
-      current.context = {
-        releasePlan: createReleasePlan(keys.map(key => ({key}))),
-      };
-      await expect(
-        compareReleaseCaptures({
-          baselineDir: path.join(root, 'baseline'),
-          currentDir: path.join(root, 'current'),
-          baselineManifest: manifest({}),
-          currentManifest: current,
-          diffDir: path.join(root, 'diff'),
-          threshold: 0.1,
-          maxDiffPixels: 0,
-          failures: [],
-        }),
-      ).rejects.toThrow(/exactly cover/);
-    },
-  );
+  ])('rejects a canonical %s that differs from captured keys', async (_name, keys) => {
+    const current = manifest({a: {sha256: 'a'}, b: {sha256: 'b'}});
+    current.context = {releasePlan: createReleasePlan(keys.map(key => ({key})))};
+    await expect(compareReleaseCaptures({
+      baselineDir: path.join(root, 'baseline'),
+      currentDir: path.join(root, 'current'),
+      baselineManifest: manifest({}),
+      currentManifest: current,
+      diffDir: path.join(root, 'diff'),
+      threshold: 0.1,
+      maxDiffPixels: 0,
+      failures: [],
+    })).rejects.toThrow(/exactly cover/);
+  });
 
   it('returns an incomplete comparison for capture failures without removals', async () => {
     const current = manifest({a: {sha256: 'a'}});
@@ -233,60 +186,24 @@ describe('compareCaptures', () => {
   });
 
   it('prunes only enumerated reviewed removal keys', () => {
-    const gate = path.resolve(
-      path.dirname(fileURLToPath(import.meta.url)),
-      '../gate.mjs',
-    );
+    const gate = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../gate.mjs');
     const baselineDir = path.join(root, 'accepted-baseline');
     const captureDir = path.join(root, 'release-capture');
     fs.mkdirSync(path.join(baselineDir, 'shots'), {recursive: true});
     fs.mkdirSync(path.join(captureDir, 'shots'), {recursive: true});
-    fs.writeFileSync(
-      path.join(baselineDir, 'shots/b.png'),
-      png(1, 1, [1, 1, 1]),
-    );
-    fs.writeFileSync(
-      path.join(baselineDir, 'shots/c.png'),
-      png(1, 1, [2, 2, 2]),
-    );
-    fs.writeFileSync(
-      path.join(baselineDir, 'manifest.json'),
-      JSON.stringify(manifest({b: {sha256: 'b'}, c: {sha256: 'c'}})),
-    );
+    fs.writeFileSync(path.join(baselineDir, 'shots/b.png'), png(1, 1, [1, 1, 1]));
+    fs.writeFileSync(path.join(baselineDir, 'shots/c.png'), png(1, 1, [2, 2, 2]));
+    fs.writeFileSync(path.join(baselineDir, 'manifest.json'), JSON.stringify(manifest({b: {sha256: 'b'}, c: {sha256: 'c'}})));
     const current = manifest({a: {sha256: 'a'}});
     current.context = {releasePlan: createReleasePlan([{key: 'a'}])};
-    fs.writeFileSync(
-      path.join(captureDir, 'manifest.json'),
-      JSON.stringify(current),
-    );
-    fs.writeFileSync(
-      path.join(captureDir, 'verdict.json'),
-      JSON.stringify({
-        status: 'changed',
-        removed: ['b', 'c'],
-        context: current.context,
-      }),
-    );
-    execFileSync(
-      process.execPath,
-      [
-        gate,
-        'accept',
-        '--baseline',
-        baselineDir,
-        '--out',
-        captureDir,
-        '--keys',
-        'b',
-        '--prune',
-        '--reason',
-        'Reviewed deletion',
-      ],
-      {encoding: 'utf8'},
-    );
-    const accepted = JSON.parse(
-      fs.readFileSync(path.join(baselineDir, 'manifest.json'), 'utf8'),
-    );
+    fs.writeFileSync(path.join(captureDir, 'manifest.json'), JSON.stringify(current));
+    fs.writeFileSync(path.join(captureDir, 'verdict.json'), JSON.stringify({
+      status: 'changed',
+      removed: ['b', 'c'],
+      context: current.context,
+    }));
+    execFileSync(process.execPath, [gate, 'accept', '--baseline', baselineDir, '--out', captureDir, '--keys', 'b', '--prune', '--reason', 'Reviewed deletion'], {encoding: 'utf8'});
+    const accepted = JSON.parse(fs.readFileSync(path.join(baselineDir, 'manifest.json'), 'utf8'));
     expect(accepted.shots.b).toBeUndefined();
     expect(accepted.shots.c).toBeDefined();
     expect(accepted.context?.releasePlan).toBeUndefined();
@@ -294,10 +211,7 @@ describe('compareCaptures', () => {
   });
 
   it('prunes every reviewed removal when keys=all', () => {
-    const gate = path.resolve(
-      path.dirname(fileURLToPath(import.meta.url)),
-      '../gate.mjs',
-    );
+    const gate = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../gate.mjs');
     const baselineDir = path.join(root, 'all-baseline');
     const captureDir = path.join(root, 'all-release-capture');
     fs.mkdirSync(path.join(baselineDir, 'shots'), {recursive: true});
@@ -357,14 +271,9 @@ describe('compareCaptures', () => {
   });
 
   it('rejects caller-controlled canonical release scope', () => {
-    const gate = path.resolve(
-      path.dirname(fileURLToPath(import.meta.url)),
-      '../gate.mjs',
-    );
+    const gate = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../gate.mjs');
     expect(() =>
-      execFileSync(process.execPath, [gate, 'release', '--tiers', 'surface'], {
-        encoding: 'utf8',
-      }),
+      execFileSync(process.execPath, [gate, 'release', '--tiers', 'surface'], {encoding: 'utf8'}),
     ).toThrow(/stable release plan is internal/);
   });
 
@@ -375,10 +284,10 @@ describe('compareCaptures', () => {
       write('current', key, png(10, 10, [0, 0, 255]));
     }
     const before = manifest(
-      Object.fromEntries(keys.map(key => [key, {sha256: `before-${key}`}])),
+      Object.fromEntries(keys.map(key => [key, {sha256: `before-${key}`}]))
     );
     const after = manifest(
-      Object.fromEntries(keys.map(key => [key, {sha256: `after-${key}`}])),
+      Object.fromEntries(keys.map(key => [key, {sha256: `after-${key}`}]))
     );
 
     const result = await compare(before, after);
@@ -399,14 +308,7 @@ describe('compareCaptures', () => {
 });
 
 describe('analyzeTargeting', () => {
-  const targets = [
-    {
-      key: 'button',
-      component: 'Button',
-      props: ['variant:primary'],
-      states: [],
-    },
-  ];
+  const targets = [{key: 'button', component: 'Button', props: ['variant:primary'], states: []}];
 
   it('flags a theme override whose target never rendered', () => {
     const result = analyzeTargeting({
@@ -414,9 +316,7 @@ describe('analyzeTargeting', () => {
       targets,
       themeOverrides: {y2k: {button: ['base'], 'top-nav-item': ['selected']}},
     });
-    expect(result.unexercisedOverrides).toEqual([
-      {theme: 'y2k', key: 'top-nav-item'},
-    ]);
+    expect(result.unexercisedOverrides).toEqual([{theme: 'y2k', key: 'top-nav-item'}]);
   });
 
   it('flags a state the theme styles but the DOM never reflected', () => {
@@ -425,9 +325,7 @@ describe('analyzeTargeting', () => {
       targets,
       themeOverrides: {y2k: {button: ['base', 'variant:ghost']}},
     });
-    expect(result.unexercisedOverrides).toEqual([
-      {theme: 'y2k', key: 'button', selector: 'variant:ghost'},
-    ]);
+    expect(result.unexercisedOverrides).toEqual([{theme: 'y2k', key: 'button', selector: 'variant:ghost'}]);
   });
 
   it('ignores base and pseudo-class selectors, which the DOM cannot confirm', () => {
@@ -445,10 +343,7 @@ describe('analyzeTargeting', () => {
       targets,
       themeOverrides: {},
     });
-    expect(result).toMatchObject({
-      uncoveredTargets: ['button'],
-      undeclaredTargets: ['surprise'],
-    });
+    expect(result).toMatchObject({uncoveredTargets: ['button'], undeclaredTargets: ['surprise']});
   });
 });
 
@@ -472,14 +367,7 @@ describe('buildVerdict', () => {
   it('is changed — not failed — when a shot moved', () => {
     const verdict = buildVerdict({
       ...base,
-      comparison: {
-        changes: [
-          {key: 'a', diffPixels: 9, diffRatio: 0.1, sizeChanged: false},
-        ],
-        added: [],
-        removed: [],
-        unchanged: [],
-      },
+      comparison: {changes: [{key: 'a', diffPixels: 9, diffRatio: 0.1, sizeChanged: false}], added: [], removed: [], unchanged: []},
       failures: [],
     });
     expect(verdict.status).toBe('changed');

@@ -5,43 +5,15 @@ import {describe, expect, it} from 'vitest';
 import {buildPlan} from './plan.mjs';
 
 const stories = [
-  {
-    id: 'core-badge--default',
-    title: 'Core/Badge',
-    name: 'Default',
-    component: 'Badge',
-    tags: [],
-  },
-  {
-    id: 'core-badge--variants',
-    title: 'Core/Badge',
-    name: 'Variants',
-    component: 'Badge',
-    tags: [],
-  },
-  {
-    id: 'core-badge--error',
-    title: 'Core/Badge',
-    name: 'Error',
-    component: 'Badge',
-    tags: [],
-  },
+  {id: 'core-badge--default', title: 'Core/Badge', name: 'Default', component: 'Badge', tags: []},
+  {id: 'core-badge--variants', title: 'Core/Badge', name: 'Variants', component: 'Badge', tags: []},
+  {id: 'core-badge--error', title: 'Core/Badge', name: 'Error', component: 'Badge', tags: []},
 ];
 
-const targets = [
-  {
-    key: 'badge',
-    className: 'astryx-badge',
-    component: 'Badge',
-    props: [],
-    states: [],
-  },
-];
+const targets = [{key: 'badge', className: 'astryx-badge', component: 'Badge', props: [], states: []}];
 
 const themeOverrides = {
-  butter: {
-    badge: ['base', 'variant:success', 'variant:warning', 'variant:error'],
-  },
+  butter: {badge: ['base', 'variant:success', 'variant:warning', 'variant:error']},
 };
 
 const observations = {
@@ -62,17 +34,13 @@ const matrix = extra =>
 
 describe('theme matrix with scout observations', () => {
   it('picks the stories that actually render the overridden states', () => {
-    const ids = [
-      ...new Set(matrix({observations}).map(shot => shot.storyId)),
-    ].sort();
+    const ids = [...new Set(matrix({observations}).map(shot => shot.storyId))].sort();
     expect(ids).toEqual(['core-badge--error', 'core-badge--variants']);
   });
 
   it('covers several overrides with one story when one story renders them all', () => {
     const plan = matrix({observations});
-    const variants = plan.filter(
-      shot => shot.storyId === 'core-badge--variants' && shot.mode === 'light',
-    );
+    const variants = plan.filter(shot => shot.storyId === 'core-badge--variants' && shot.mode === 'light');
     expect(variants).toHaveLength(1);
   });
 
@@ -80,10 +48,7 @@ describe('theme matrix with scout observations', () => {
     const plan = matrix({
       observations: {'core-badge--default': {badge: []}},
     });
-    expect(plan.map(shot => shot.storyId)).toEqual([
-      'core-badge--default',
-      'core-badge--default',
-    ]);
+    expect(plan.map(shot => shot.storyId)).toEqual(['core-badge--default', 'core-badge--default']);
   });
 
   it('skips a component whose stories never render the target at all', () => {
