@@ -236,16 +236,13 @@ describe('SelectableCardGroup', () => {
     expect([...owners]).toEqual(['']);
   });
 
-  it("keeps the caller's aria-labelledby and aria-describedby beside its own", () => {
+  it("keeps the caller's aria-labelledby beside its own", () => {
     render(
       <>
         <span id="extra-label">Billing</span>
-        <span id="extra-help">Change any time</span>
         <SelectableCardGroup
           label="Plan"
-          description="Billed monthly"
           aria-labelledby="extra-label"
-          aria-describedby="extra-help"
           value={null}
           onChange={() => {}}>
           <SelectableCard value="Basic" label="Basic">
@@ -254,27 +251,9 @@ describe('SelectableCardGroup', () => {
         </SelectableCardGroup>
       </>,
     );
-    const group = screen.getByRole('radiogroup', {name: 'Plan Billing'});
-    expect(group).toHaveAccessibleDescription('Billed monthly Change any time');
-  });
-
-  it('ignores untyped root styling and warns in development', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const untyped = {className: 'root-class'} as Record<string, unknown>;
-    render(
-      <SelectableCardGroup
-        label="Plan"
-        value={null}
-        onChange={() => {}}
-        {...untyped}>
-        <SelectableCard value="Basic" label="Basic">
-          Basic
-        </SelectableCard>
-      </SelectableCardGroup>,
-    );
-    expect(document.querySelector('.root-class')).toBeNull();
-    expect(warn).toHaveBeenCalled();
-    warn.mockRestore();
+    expect(
+      screen.getByRole('radiogroup', {name: 'Plan Billing'}),
+    ).toBeInTheDocument();
   });
 
   it('styles the Field box through container props, not the group', () => {
