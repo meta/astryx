@@ -119,31 +119,22 @@ const circleSizeStyles = stylex.create({
 // the token) as a rounded square despite its 50% radius. The rounded value
 // sits behind `@supports`, so a browser without `round()` keeps the exact
 // share instead of dropping the declaration (a value holding `var()` is only
-// checked once the variable is substituted).
-const share = (s: string) =>
-  `calc((100% + 2 * ${borderVars['--border-width']}) * ${s})`;
+// checked once the variable is substituted). The shares are plain constants,
+// not built by a helper function: an app that compiles this source with its
+// own Babel preset can lower an arrow helper to a function expression, which
+// StyleX cannot evaluate.
+const SM_DOT = `calc((100% + 2 * ${borderVars['--border-width']}) * 8 / 20)`;
+const MD_DOT = `calc((100% + 2 * ${borderVars['--border-width']}) * 10 / 24)`;
 const ROUND = '@supports (width: round(1px, 1px))';
 
 const dotSizeStyles = stylex.create({
   sm: {
-    width: {
-      default: share('8 / 20'),
-      [ROUND]: `round(${share('8 / 20')}, 1px)`,
-    },
-    height: {
-      default: share('8 / 20'),
-      [ROUND]: `round(${share('8 / 20')}, 1px)`,
-    },
+    width: {default: SM_DOT, [ROUND]: `round(${SM_DOT}, 1px)`},
+    height: {default: SM_DOT, [ROUND]: `round(${SM_DOT}, 1px)`},
   },
   md: {
-    width: {
-      default: share('10 / 24'),
-      [ROUND]: `round(${share('10 / 24')}, 1px)`,
-    },
-    height: {
-      default: share('10 / 24'),
-      [ROUND]: `round(${share('10 / 24')}, 1px)`,
-    },
+    width: {default: MD_DOT, [ROUND]: `round(${MD_DOT}, 1px)`},
+    height: {default: MD_DOT, [ROUND]: `round(${MD_DOT}, 1px)`},
   },
 });
 
