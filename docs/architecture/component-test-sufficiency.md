@@ -180,13 +180,15 @@ rows, or inventory entries.
 - **INV13 — Only standing evidence lands.** A test committed to the
   repository is standing evidence: it proves a current promise named by
   applicable authority or an objective standard (INV1, INV2), a fixed defect
-  (INV3), or the contract of the repository tool or script it tests. Change
+  (INV3), or the contract of the repository tool or script it tests. A test of
+  an established public interface that an audit receipt records (INV1) is
+  standing evidence for that interface. Change
   evidence stays in the pull request, in its description, its checks or a
   linked report, and is not committed: the red/green trace (INV9), an audit
-  receipt (`spec:AST-029` FR5), a module-load, import or call count recorded to
-  show a performance change, a check of a private module, constant or file
-  layout, a word ban or source-text search, a check of bundle text or bytes,
-  and a placeholder test. A test that a current record names as the evidence for its promise is standing evidence whatever its technique, such as a source scan that proves an import boundary. Otherwise a performance promise is proved by the shared size
+  receipt (`spec:AST-029` FR5), and a test whose only assertions are of these
+  kinds: a module-load, import or call count recorded to show a performance
+  change, a check of a private module, constant or file layout, a word ban or
+  source-text search, a check of bundle text or bytes, or a placeholder. A test that a current record names as the evidence for its promise, by its file path or by a verification row that identifies that one test, is standing evidence whatever its technique, such as a source scan that proves an import boundary. Otherwise a performance promise is proved by the shared size
   and performance gates that own it, not by a count written for one change. A
   case from the test-quality exclusions lands only inside a test that also
   proves a standing promise. A test at another evidence layer is standing
