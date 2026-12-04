@@ -644,9 +644,12 @@ describe('SideNavHeading', () => {
           menu={menu}
         />,
       );
-      await user.hover(screen.getByText('Org'));
-      await afterHoverDelay();
-      expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+      // The heading renders its icon in each of its two layouts.
+      for (const summary of screen.getAllByText('Org')) {
+        await user.hover(summary);
+        await afterHoverDelay();
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+      }
     });
 
     it('treats a heading line whose destination is rejected as a link, not as the trigger area', async () => {
