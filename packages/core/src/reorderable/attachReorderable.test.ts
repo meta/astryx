@@ -338,19 +338,23 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     expect(handle('Eggs')).toHaveAccessibleName('Reorder Eggs');
   });
 
-  it('detach puts back every attribute and element, and stops listening', () => {
+  it('detach puts back every attribute and element, and stops listening', async () => {
     const {container, handle, attachment} = renderPlainList(['Milk', 'Eggs'], {
       handleTag: 'span',
       handleDescribedBy: 'own',
     });
     const milk = handle('Milk');
     expect(milk.getAttribute('aria-describedby')).toMatch(/^own \S+$/);
-    // Reorder mode anchors the hint to the handle, then leaves it.
+    // Reorder mode anchors the hint to the handle; detach comes while it is on.
     act(() => milk.click());
-    act(() => milk.click());
+    expect(milk).toHaveAttribute('aria-pressed', 'true');
     const nodes = document.body.children.length;
     attachment.detach();
-    expect(document.body.children.length).toBe(nodes - 1);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    // The instructions and the hint's host both go.
+    expect(document.body.children.length).toBe(nodes - 2);
     // The description the app set before attach stays.
     expect(milk).toHaveAttribute('aria-describedby', 'own');
     for (const name of [
@@ -438,7 +442,10 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     const note = document.createElement('span');
     note.setAttribute('contenteditable', 'true');
     note.textContent = 'note';
-    row.append(box, details, note);
+    const cell = document.createElement('span');
+    cell.setAttribute('tabindex', '-1');
+    cell.textContent = 'cell';
+    row.append(box, details, note, cell);
     container.append(row);
     const reorderable = createReorderable({onReorder: () => {}});
     attachments.push(
@@ -459,6 +466,8 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
       act(() => summary.click());
       expect(row).toHaveAttribute('aria-pressed', 'false');
       act(() => note.click());
+      expect(row).toHaveAttribute('aria-pressed', 'false');
+      act(() => cell.click());
       expect(row).toHaveAttribute('aria-pressed', 'false');
       act(() => row.focus());
       fireEvent.keyDown(row, {key: 'Enter'});
@@ -1086,6 +1095,22 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     } finally {
       attachment.detach();
       container.remove();
+    }
+  });
+
+  it('copies no item on a click when no item changed, and names an item again when its text changes', () => {
+    const {container, handle, attachment} = renderPlainList(['Milk', 'Eggs']);
+    const clone = vi.spyOn(Node.prototype, 'cloneNode');
+    try {
+      act(() => container.click());
+      expect(clone).not.toHaveBeenCalled();
+      const text = container.querySelector('li span') as HTMLElement;
+      text.textContent = 'Oat milk';
+      act(() => container.click());
+      expect(handle('Milk')).toHaveAccessibleName('Reorder Oat milk');
+    } finally {
+      clone.mockRestore();
+      attachment.detach();
     }
   });
 

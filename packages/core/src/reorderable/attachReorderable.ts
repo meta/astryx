@@ -9,9 +9,9 @@
  * @output `attachReorderable`, which reorders plain elements without a
  *   collection component, and its item and attachment types
  * @position Internal to the reorder; createReorderable's `attach` calls it.
- *   It reads `items()` at attach, at each click and each key outside a text
- *   field in the container, at each `start`, and after each move, and
- *   watches no mutations. Keyboard only, along the
+ *   It reads `items()` at attach, at each click and each key outside a field
+ *   that takes typing in the container, at each `start`, and after each move,
+ *   and watches no mutations. Keyboard only, along the
  *   vertical axis. Importing it touches no DOM, so it is safe on the server.
  */
 
@@ -124,6 +124,7 @@ interface WiredHandle {
   readonly key: string | number;
   readonly element: HTMLElement;
   readonly name: string;
+  readonly hadStyle: boolean;
   readonly unwire: () => void;
 }
 
@@ -164,6 +165,52 @@ function nameOf(
     }
   }
   return readAccessibleName(copy) ?? '';
+}
+
+const NAMING_SELECTOR =
+  '[aria-label],[aria-labelledby],[alt],[title],[aria-hidden],[hidden]';
+
+/**
+ * What an item's name is read from: its text, the naming attributes in it,
+ * and the text they point at. The name is read again only when this changes.
+ */
+function nameSource(item: ReorderableItem, own: OwnNaming | null): string {
+  const parts = [item.element.textContent ?? '', own?.label, own?.labelledBy];
+  // The handle's own naming is what `attach` writes, and a separate
+  // handle's text is left out of the item's name.
+  const outside = (element: Element) =>
+    item.handle === item.element || !item.handle.contains(element);
+  const elements = [
+    item.element,
+    ...item.element.querySelectorAll(NAMING_SELECTOR),
+  ].filter(element => element === item.element || outside(element));
+  for (const element of elements) {
+    for (const name of [
+      'aria-label',
+      'aria-labelledby',
+      'alt',
+      'title',
+      'aria-hidden',
+      'hidden',
+    ]) {
+      parts.push(element.getAttribute(name));
+    }
+    for (const id of (element.getAttribute('aria-labelledby') ?? '').split(
+      /\s+/,
+    )) {
+      if (id !== '') {
+        parts.push(element.ownerDocument.getElementById(id)?.textContent);
+      }
+    }
+  }
+  return parts.map(part => part ?? '\u0001').join('\u0000');
+}
+
+/** Removes the empty style the hint's anchor leaves on a handle that had none. */
+function dropEmptyStyle(handle: HTMLElement, hadStyle: boolean): void {
+  if (!hadStyle && handle.getAttribute('style') === '') {
+    handle.removeAttribute('style');
+  }
 }
 
 /** Puts back the attributes `attach` set on an element. */
@@ -246,6 +293,26 @@ export function attachReorderable(
   const naming = new WeakMap<HTMLElement, OwnNaming>();
   // Every item's name, a fixed one's too: a refusal names it.
   const named = new Map<HTMLElement, {name: string; release: () => void}>();
+  // The last name read for each element, with what it was read from, so a
+  // read whose item did not change copies no element.
+  const nameCache = new WeakMap<
+    HTMLElement,
+    {source: string; handle: unknown; name: string}
+  >();
+  const cachedName = (item: ReorderableItem): string => {
+    const own =
+      item.handle === item.element ? (naming.get(item.element) ?? null) : null;
+    const source = nameSource(item, own);
+    const hit = nameCache.get(item.element);
+    if (hit != null && hit.source === source && hit.handle === item.handle) {
+      return hit.name;
+    }
+    const name = isHTMLElement(item.handle)
+      ? nameOf(item, naming)
+      : (readAccessibleName(item.element) ?? '');
+    nameCache.set(item.element, {source, handle: item.handle, name});
+    return name;
+  };
   let detached = false;
 
   // The app's items in order. A keyless item keeps its place in the order,
@@ -346,9 +413,7 @@ export function attachReorderable(
       }
       present.add(item.element);
       const hasHandle = isHTMLElement(item.handle);
-      const name = hasHandle
-        ? nameOf(item, naming)
-        : (readAccessibleName(item.element) ?? '');
+      const name = cachedName(item);
       const entry = named.get(item.element);
       if (entry == null || entry.name !== name) {
         entry?.release();
@@ -420,7 +485,7 @@ export function attachReorderable(
         item.handle.removeAttribute('aria-labelledby');
       }
     }
-    const name = nameOf(item, naming);
+    const name = cachedName(item);
     const label =
       name === ''
         ? t('@astryx.list.reorderHandleAt', {
@@ -445,7 +510,7 @@ export function attachReorderable(
       written: null,
     });
     const unmark = markReorderHandle(handle);
-    const name = nameOf(item, naming);
+    const name = cachedName(item);
     if (name === '') {
       devWarn(
         'createReorderable',
@@ -471,6 +536,7 @@ export function attachReorderable(
       key,
       element,
       name,
+      hadStyle,
       unwire: () => {
         const own = naming.get(handle);
         naming.delete(handle);
@@ -478,10 +544,7 @@ export function attachReorderable(
         controller.release(handle);
         unmark();
         restore();
-        // The hint's anchor leaves an empty style on a handle that had none.
-        if (!hadStyle && handle.getAttribute('style') === '') {
-          handle.removeAttribute('style');
-        }
+        dropEmptyStyle(handle, hadStyle);
         // Take back only the hint, so the description the app set since
         // stays.
         const description = (handle.getAttribute('aria-describedby') ?? '')
@@ -606,7 +669,7 @@ export function attachReorderable(
     // A click on a control inside an item that is its own handle, such as
     // the click a checkbox's Space fires, belongs to that control.
     if (handle != null && isElement(event.target) && event.target !== handle) {
-      const inner = event.target.closest(FOCUSABLE_SELECTOR);
+      const inner = event.target.closest(`${FOCUSABLE_SELECTOR},[tabindex]`);
       if (
         (inner != null && inner !== handle && handle.contains(inner)) ||
         takesTyping(event.target) ||
@@ -670,6 +733,9 @@ export function attachReorderable(
       unmount();
       controller.dispose();
       unsubscribeMode();
+      const handles = [...wired].map(
+        ([handle, entry]) => [handle, entry.hadStyle] as const,
+      );
       for (const entry of wired.values()) {
         entry.unwire();
       }
@@ -688,6 +754,10 @@ export function attachReorderable(
       queueMicrotask(() => {
         root?.unmount();
         host?.remove();
+        // The hint lets go of its handle's anchor as it unmounts.
+        for (const [handle, hadStyle] of handles) {
+          dropEmptyStyle(handle, hadStyle);
+        }
       });
       instructions.remove();
       // The dialog shares its region: another component's message in it, or
