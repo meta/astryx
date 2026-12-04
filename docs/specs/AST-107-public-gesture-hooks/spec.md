@@ -155,9 +155,13 @@ animator2.destroy();
   still stops at 0 or 1. A channel at rest takes the amount and stays. A shift
   on a value the element borrows from its stylesheet takes ownership of it at
   the borrowed value plus the delta. A shift adds its amount to the channel's
-  value as drawn when it applies, whether the animator, a running animation or
-  the element's stylesheet set that value, in full motion and under Reduce
-  Motion alike; a stylesheet opacity of 0.5 shifted by -0.2 ends at 0.3. Reduce Motion
+  value as drawn when it applies. For opacity, that is the value the animator,
+  a running animation or the element's stylesheet set. For x, y, scale and
+  rotate, the animator's own `translate`, `scale` and `rotate` take the amount,
+  and they compose with any stylesheet `transform`, so the element moves from
+  where it is drawn. This holds in full motion and under Reduce Motion. An
+  element the animator moves sets no stylesheet `translate`, `scale` or
+  `rotate`, since the animator's writes replace those properties. Reduce Motion
   is planned for every animation (`design:reduced-motion` DR1–DR3). Every
   `animate` plays on the
   `springs.stateChange` motion role (`spec:AST-094` FR4), which follows the

@@ -50,8 +50,8 @@ export interface PlannedLanding {
   /**
    * The fade back in that follows the landing (a dip); `isBorrowed` when it
    * returns to the stylesheet's opacity, which owns it again once it ends.
-   * `named` when it returns to the call's own opacity target, which a shift
-   * keeps, as it keeps a spring's target.
+   * `named` when it returns to a call's own opacity target (the call's, or
+   * one it takes over), which a shift keeps, as it keeps a spring's target.
    */
   fadeIn: {
     readonly to: number;

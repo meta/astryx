@@ -522,17 +522,21 @@ export interface Animator {
   ): MotionHandle;
   /**
    * Moves properties by the given amounts at once, as when a layout shift
-   * moves the element under them. The amount adds to the value as drawn. A
-   * property moving on a spring keeps its spring, velocity and target: the
-   * curve restarts from the shifted value. A curve that gives `rebased` is
-   * planned again from the shifted value at its velocity. A Reduce Motion
-   * fade plays the rest of its stops from the shifted value to its own end.
-   * Any other moving curve shifts whole, its end included, and so does a
-   * curve's Reduce Motion move still waiting to land. A spring's Reduce Motion
-   * move still waiting to land keeps its target. A Reduce Motion dip comes
-   * back to the opacity the element rests at, moved by an opacity shift,
-   * unless the call names that opacity. A resting property takes the offset
-   * and stays. `towards` moves some springs whole instead (RebaseOptions).
+   * moves the element under them. The amount adds to the value as drawn: for
+   * opacity, the animator's, a running animation's or the stylesheet's; for x,
+   * y, scale and rotate, the animator's own `translate`, `scale` and `rotate`,
+   * which replace the stylesheet's and compose with any stylesheet
+   * `transform`. A property moving on a spring keeps its
+   * spring, velocity and target: the curve restarts from the shifted value. A
+   * curve that gives `rebased` is planned again from the shifted value at its
+   * velocity. A Reduce Motion fade plays the rest of its stops from the
+   * shifted value to its own end. Any other moving curve shifts whole, its end
+   * included, and so does a curve's Reduce Motion move still waiting to land.
+   * A spring's Reduce Motion move still waiting to land keeps its target. A
+   * Reduce Motion dip comes back to the opacity the element rests at, moved by
+   * an opacity shift, unless a call names that opacity. A shifted opacity stays
+   * between 0 and 1. A resting property takes the offset and stays. `towards`
+   * moves some springs whole instead (RebaseOptions).
    */
   rebase(deltas: MotionValues, options?: RebaseOptions): void;
   /** Freezes properties (all by default) at their presentation values. */
@@ -677,7 +681,7 @@ interface Landing {
   /**
    * The fade back in that follows the landing (a dip); `isBorrowed` when it
    * returns to the stylesheet's opacity, which owns it again once it ends.
-   * `named` when it returns to the call's own opacity target.
+   * `named` when it returns to a call's own opacity target.
    */
   fadeIn: {
     readonly to: number;
@@ -4062,6 +4066,25 @@ export function createMotionEngine(
     return to;
   };
 
+  /** An opacity as it is drawn: between 0 and 1. */
+  const unitOpacity = (value: number): number =>
+    Math.min(1, Math.max(0, value));
+
+  /**
+   * Whether opacity heads for a call's own target (a running animation's end,
+   * or a waiting dip back to one), not for the opacity the element rests at.
+   */
+  const opacityHeadsForCall = (): boolean => {
+    let named: boolean | undefined;
+    for (const landing of landings) {
+      if (landing.fadeIn != null || landing.restore != null) {
+        named = landing.fadeIn?.named === true;
+      }
+    }
+    const segment = segments.get('opacity');
+    return named ?? (segment != null && !segment.returnsToRest);
+  };
+
   const endLanding = (landing: Landing) => {
     if (landing.timer != null) {
       clearTimeout(landing.timer);
@@ -4348,6 +4371,7 @@ export function createMotionEngine(
     role?: 'entrance' | 'exit',
   ): ReducedPlan => {
     const heading = opacityHeading();
+    const headsForCall = opacityHeadsForCall();
     // An entrance or an exit by role drives the opacity as a named one does.
     takeOverLandings(properties, targets.opacity != null || role != null);
     if (targets.opacity != null) {
@@ -4370,7 +4394,12 @@ export function createMotionEngine(
     return {
       next,
       holds: plan.holds,
-      landing: plan.landing,
+      // A dip back to the opacity a running call heads for keeps it, as a
+      // dip back to the call's own opacity does.
+      landing:
+        headsForCall && plan.landing?.fadeIn != null
+          ? {...plan.landing, fadeIn: {...plan.landing.fadeIn, named: true}}
+          : plan.landing,
       borrowed: plan.borrowed,
       joins: plan.joins,
     };
@@ -5024,7 +5053,10 @@ export function createMotionEngine(
           // A dip back to the call's own opacity keeps it, as a spring keeps
           // its target.
           if (property === 'opacity' && fadeIn != null && !fadeIn.named) {
-            landing.fadeIn = {to: fadeIn.to + delta, ms: fadeIn.ms};
+            landing.fadeIn = {
+              to: unitOpacity(fadeIn.to + delta),
+              ms: fadeIn.ms,
+            };
           }
         }
         if (property === 'opacity') {
@@ -5038,11 +5070,13 @@ export function createMotionEngine(
         if (segment == null) {
           changed.push(property);
           // A shift adds to the value as drawn: an opacity the animator holds
-          // none of is the stylesheet's.
-          resting[property] =
+          // none of is the stylesheet's. An opacity stays between 0 and 1.
+          const shifted =
             (property === 'opacity' && !writesOwnOpacity()
               ? ownOpacity()
               : valueAt(property, time)) + delta;
+          resting[property] =
+            property === 'opacity' ? unitOpacity(shifted) : shifted;
           segments.delete(property);
           continue;
         }
@@ -5116,24 +5150,31 @@ export function createMotionEngine(
             owner: segment.owner,
             spring: segment.spring,
           });
-        } else if (segment.isFade === true && !segment.returnsToRest) {
+        } else if (segment.isFade === true) {
           // A Reduce Motion fade is never left half done: from the shifted
           // value, it plays the rest of its stops to its own end. A dip's fade
-          // back in shifts whole instead: it comes back to the opacity the
-          // element rests at, which the shift moves too.
-          const from = valueAt(property, time) + delta;
+          // back in comes back to the opacity the element rests at, which the
+          // shift moves too. Every value stays between 0 and 1.
+          const moved = segment.returnsToRest ? delta : 0;
+          const from = unitOpacity(valueAt(property, time) + delta);
           if (latest != null) {
             leaveWaitingCall(segment, CHANNEL_OF[property], latest);
           }
           const elapsed = time - segment.start;
           const ahead = (segment.fadeStops ?? [])
             .filter(stop => stop.at > elapsed)
-            .map(stop => ({at: stop.at - elapsed, value: stop.value}));
+            .map(stop => ({
+              at: stop.at - elapsed,
+              value: unitOpacity(stop.value + moved),
+            }));
           replace({
             ...fadeSegment(segment.owner, group?.provisional ?? time, [
               {at: 0, value: from},
-              ...(ahead.length > 0 ? ahead : [{at: 0, value: segment.target}]),
+              ...(ahead.length > 0
+                ? ahead
+                : [{at: 0, value: unitOpacity(segment.target + moved)}]),
             ]),
+            returnsToRest: segment.returnsToRest,
             ...(group != null ? {group} : {}),
           });
         } else {

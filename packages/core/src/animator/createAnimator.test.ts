@@ -512,6 +512,14 @@ describe('createAnimator', () => {
       expect(animator.get().opacity).toBeCloseTo(0.3, 6);
     });
 
+    it('keeps an opacity shifted at rest between 0 and 1, as it is drawn', () => {
+      const animator = createAnimator(element());
+      animator.shift({opacity: 0.5});
+      expect(animator.get().opacity).toBe(1);
+      animator.shift({opacity: -1.5});
+      expect(animator.get().opacity).toBe(0);
+    });
+
     it('several animators shifted by different amounts in one task each show their own shift', async () => {
       const first = createAnimator(element());
       const second = createAnimator(element());
@@ -708,7 +716,8 @@ describe('createAnimator', () => {
       expect(before).toBeLessThan(1);
 
       animator.shift({opacity: 0.4});
-      expect(animator.get().opacity).toBeCloseTo(before + 0.4, 6);
+      // A shift past 1 starts the fade at 1: opacity stays between 0 and 1.
+      expect(animator.get().opacity).toBeCloseTo(Math.min(1, before + 0.4), 6);
       await advance(0);
       expect(done).toBe(false);
 
@@ -731,7 +740,8 @@ describe('createAnimator', () => {
       expect(before).toBeLessThan(1);
 
       animator.shift({opacity: 0.4});
-      expect(animator.get().opacity).toBeCloseTo(before + 0.4, 6);
+      // A shift past 1 starts the fade at 1: opacity stays between 0 and 1.
+      expect(animator.get().opacity).toBeCloseTo(Math.min(1, before + 0.4), 6);
 
       await advance(5000);
       expect(done).toBe(true);
@@ -853,6 +863,53 @@ describe('createAnimator', () => {
       await advance(5000);
       expect(animator.get().x).toBe(200);
       expect(animator.get().opacity).toBeCloseTo(0.3, 6);
+    });
+
+    it.each([
+      ['animate', 0.2, -0.4, 0.5],
+      ['rising decay', 0.2, -0.4, 1],
+      ['falling decay', 1, 0.4, 0],
+    ] as const)(
+      'on a coarse pointer, an opacity shift during a move that takes over a running opacity %s keeps where that opacity was heading',
+      async (call, from, amount, end) => {
+        stubMedia({reduced: true, coarse: true});
+        const animator = createAnimator(element());
+        animator.set({opacity: from});
+        if (call === 'animate') {
+          void animator.animate({opacity: 0.5});
+        } else {
+          void animator.decay({opacity: call === 'rising decay' ? 3 : -3});
+        }
+        await started();
+        await advance(20);
+        void animator.animate({x: 200});
+        await advance(40);
+        animator.shift({opacity: amount});
+
+        await advance(5000);
+        // The opacity call's target, or its coast's end, is its own: a shift
+        // keeps it, as it keeps a spring's target.
+        expect(animator.get().x).toBe(200);
+        expect(animator.get().opacity).toBeCloseTo(end, 6);
+      },
+    );
+
+    it('on a coarse pointer, a coasting opacity shifted past 1 fades on from 1 and stays between 0 and 1', async () => {
+      stubMedia({reduced: true, coarse: true});
+      const animator = createAnimator(element());
+      void animator.decay({opacity: -3});
+      await started();
+      await advance(40);
+      animator.shift({opacity: 0.5});
+
+      let highest = animator.get().opacity;
+      for (let step = 0; step < 20; step++) {
+        await advance(10);
+        highest = Math.max(highest, animator.get().opacity);
+      }
+      expect(highest).toBeLessThanOrEqual(1);
+      await advance(5000);
+      expect(animator.get().opacity).toBe(0);
     });
   });
 });
