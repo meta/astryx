@@ -51,8 +51,16 @@ const preloaded = {
 };
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 const STEP = 'Wait for room under the CI ceiling';
-const {AT_ONCE_STEP, WIDE_STEP, WIDEN_STEP, legWidth, liveJobs, widenOf} =
-  preloaded.count;
+const {
+  AT_ONCE_STEP,
+  SWIZZLE_STEP,
+  WIDE_STEP,
+  WIDEN_STEP,
+  legWidth,
+  liveJobs,
+  swizzleOf,
+  widenOf,
+} = preloaded.count;
 // The step each leg of a matrix with `max-parallel` runs first.
 const AT_ONCE_MARKER = 'Run at most ${{ strategy.max-parallel }} legs at once';
 // Room's step that names the jobs its run adds at full width.
@@ -675,7 +683,7 @@ describe('peaks', () => {
     // full width while that is unknown; at full width it adds the jobs room
     // planned, read from the name of room's step.
     expect(estimateOf('ci.yml')).toContain(
-      `legWidth(jobs) === 'tight' ? ${peak} : ${peak} + widenOf(jobs)),`,
+      `(legWidth(jobs) === 'tight' ? ${peak} : ${peak} + widenOf(jobs)) + swizzleOf(jobs)),`,
     );
     expect(Number(outputs.widen)).toBe(widen);
     const named = WIDEN_MARKER.replace(
@@ -691,6 +699,21 @@ describe('peaks', () => {
       step => step.name === WIDE_STEP,
     );
     expect(marker.if).toBe("steps.rest.outputs.wide == 'true'");
+  });
+
+  it("counts an unlabelled pull request's swizzle legs, read from the name of room's step", () => {
+    const room = ci.jobs.room;
+    const hold = room.steps.find(step =>
+      step.name?.endsWith('more jobs for the swizzle proof'),
+    );
+    const named = hold.name.replace(/\$\{\{[^}]*\}\}/, '8');
+    expect(SWIZZLE_STEP.test(named)).toBe(true);
+    expect(swizzleOf([{steps: [{name: named}]}])).toBe(8);
+    expect(
+      swizzleOf([{steps: [{name: 'Hold 3 more jobs at full width'}]}]),
+    ).toBe(0);
+    // A run with no swizzle legs runs no such step and counts none.
+    expect(swizzleOf([{steps: []}])).toBe(0);
   });
 
   it('adds the jobs each opt-in label brings to a pull request', () => {

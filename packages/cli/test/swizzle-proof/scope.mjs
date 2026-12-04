@@ -26,6 +26,22 @@ export const REPO = path.resolve(
 export const COMPONENT_PACKAGES = ['core', 'lab', 'charts', 'richtext', 'vega'];
 
 /**
+ * The packages this run proves: SWIZZLE_PROOF_PACKAGES (comma-separated short
+ * names, such as `core` on a pull request without the `ci:run-swizzle`
+ * label), else every component package. Names outside
+ * {@link COMPONENT_PACKAGES} are dropped.
+ * @returns {string[]}
+ */
+export function proofPackages() {
+  const asked = process.env.SWIZZLE_PROOF_PACKAGES;
+  if (!asked) return COMPONENT_PACKAGES;
+  return asked
+    .split(',')
+    .map(name => name.trim())
+    .filter(name => COMPONENT_PACKAGES.includes(name));
+}
+
+/**
  * A change to one of these paths can change every copy, so it proves every
  * target: the proof itself, and a component package's manifest (its exports
  * route the copy's imports). The StyleX build's source ({@link BUILD_SOURCE}),
@@ -204,11 +220,11 @@ export function runScope({all = false} = {}) {
   const base = process.env.SWIZZLE_PROOF_BASE ?? 'HEAD^1';
   const changed = all ? null : changedPaths(base);
   const toolchain = changed && toolchainChange(changed, base);
+  const packages = proofPackages();
   const relevant = (changed ?? []).filter(
     file =>
-      COMPONENT_PACKAGES.some(short =>
-        file.startsWith(`packages/${short}/src/`),
-      ) && !NOT_SHIPPED.test(file),
+      packages.some(short => file.startsWith(`packages/${short}/src/`)) &&
+      !NOT_SHIPPED.test(file),
   );
   const scope = proofScope({
     changed,

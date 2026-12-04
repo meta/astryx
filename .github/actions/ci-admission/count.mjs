@@ -75,6 +75,21 @@ export function widenOf(jobs) {
 // at most that many live legs of the matrix.
 export const AT_ONCE_STEP = /^Run at most (\d+) legs at once$/;
 
+// A pull-request run without the `ci:run-swizzle` label proves the Core
+// targets its own change reaches; ci.yml's `room` job runs a step of this
+// name when those legs start, giving how many (spec:AST-110 DEC-3). The label
+// counts its legs through `label-legs` instead.
+export const SWIZZLE_STEP = /^Hold (\d+) more jobs for the swizzle proof$/;
+
+/** The swizzle-proof legs a run announces (`SWIZZLE_STEP`), or 0. */
+export function swizzleOf(jobs) {
+  for (const step of jobs.flatMap(job => job.steps ?? [])) {
+    const match = SWIZZLE_STEP.exec(step.name ?? '');
+    if (match) return Number(match[1]);
+  }
+  return 0;
+}
+
 /** The matrix a job is a leg of, from its `<job> (<index>/<total>)` name. */
 const matrixOf = name => /^(.+) \(\d+\/\d+\)$/.exec(name ?? '')?.[1];
 
@@ -118,7 +133,7 @@ export function liveJobs(jobs) {
 // One line per workflow: ci-admission.test.mjs reads each estimate from it.
 // prettier-ignore
 const ESTIMATE = {
-  '.github/workflows/ci.yml': (run, jobs) => (run.event === 'workflow_dispatch' ? 48 : legWidth(jobs) === 'tight' ? 19 : 19 + widenOf(jobs)),
+  '.github/workflows/ci.yml': (run, jobs) => (run.event === 'workflow_dispatch' ? 48 : (legWidth(jobs) === 'tight' ? 19 : 19 + widenOf(jobs)) + swizzleOf(jobs)),
   '.github/workflows/deploy.yml': run => (run.event === 'push' ? 4 : 23),
   '.github/workflows/review-signal.yml': () => 2,
   '.github/workflows/audits-at-head.yml': () => 10,

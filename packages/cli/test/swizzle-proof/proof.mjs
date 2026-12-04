@@ -22,7 +22,13 @@ import {
   resolveLocalModule,
 } from '../../foundation/discovery/module-exports.mjs';
 import {sourceExportTarget} from '../../foundation/discovery/package-exports.mjs';
-import {COMPONENT_PACKAGES, NOT_SHIPPED, REPO, runScope} from './scope.mjs';
+import {
+  COMPONENT_PACKAGES,
+  NOT_SHIPPED,
+  REPO,
+  proofPackages,
+  runScope,
+} from './scope.mjs';
 
 const requireFromRepo = createRequire(path.join(REPO, 'package.json'));
 
@@ -343,9 +349,13 @@ export async function runSlice({
   createProject(project);
   const timings = {};
   const listStart = Date.now();
-  const slice = (await listTargets(project)).filter(
-    (_, i) => i % count === index,
+  // Only the packages this run proves (proofPackages), spread over the slices.
+  const packages = new Set(
+    proofPackages().map(short => `@astryxdesign/${short}`),
   );
+  const slice = (await listTargets(project))
+    .filter(t => packages.has(t.pkg))
+    .filter((_, i) => i % count === index);
   timings.list = Date.now() - listStart;
   /** @type {Map<string, any>} */
   const ejected = new Map();
