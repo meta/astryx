@@ -302,8 +302,9 @@ describe('the count command on a large run', () => {
   it('counts every live job of a 71-job run whose pages of 100 and 30 answer 502', () => {
     const result = count(71, '(perPage) => perPage >= 30');
     expect(result.status, result.stderr).toBe(0);
-    // The admission job is done; the other 70 are live.
-    expect(JSON.parse(result.stdout).others).toBe(70);
+    // The admission job is done; the other 70 are live, with small workflows
+    // at their floor.
+    expect(JSON.parse(result.stdout).others).toBe(70 + SMALL_MOST);
   });
 
   it('exits 2, as for any failed lookup, when one job stays unreadable', () => {
