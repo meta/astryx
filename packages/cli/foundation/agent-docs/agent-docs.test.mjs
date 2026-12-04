@@ -455,7 +455,7 @@ describe('the icon rule in the agent block', () => {
       );
       expect(rules).toBeGreaterThan(-1);
       expect(icons).toBeGreaterThan(rules);
-      expect(lines[icons]).toContain("a theme's `icons` swaps the artwork");
+      expect(lines[icons]).toContain("a theme's `icons` can swap the artwork");
     },
   );
 });

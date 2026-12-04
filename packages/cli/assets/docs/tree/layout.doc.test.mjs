@@ -4,15 +4,14 @@ import {describe, expect, it} from 'vitest';
 import {docs as layoutDoc} from './layout.doc.mjs';
 
 // A page with no main landmark leaves screen-reader users no way to jump to
-// its content. AppShell supplies it, so the layout doc sends every frame
-// there instead of asking for a hand-written role.
+// its content, and a page with two confuses them. AppShell renders one; a
+// page without AppShell keeps its template's.
 describe('the layout doc', () => {
-  it('puts every frame inside AppShell for its main landmark', () => {
+  it('asks for exactly one main landmark, from AppShell or the page', () => {
     const text = JSON.stringify(layoutDoc);
-    expect(text).toContain('`<AppShell>{page}</AppShell>`');
+    expect(text).toContain('Every page has exactly one main landmark.');
     expect(text).toMatch(
-      /AppShell, which gives the page its one main landmark/u,
+      /Inside AppShell, AppShell renders it with a skip link, so leave the page's own `role` unset/u,
     );
-    expect(text).not.toMatch(/role=\\?"main\\?"/u);
   });
 });

@@ -7,7 +7,7 @@ export const docs = {
   subComponentOf: 'Layout',
   displayName: 'Layout Content',
   isHiddenFromOverview: true,
-  description: 'Scrollable content area of a Layout. A page gets its main landmark from AppShell.',
+  description: 'Scrollable content area of a Layout. Inside AppShell, which renders the page\'s main landmark, leave `role` unset.',
   props: [
     {
       name: 'children',
@@ -36,7 +36,7 @@ export const docs = {
     {
       name: 'role',
       type: 'AriaRole',
-      description: 'ARIA landmark role. The page\'s main landmark comes from AppShell, so do not set `main` here.',
+      description: 'ARIA landmark role. Inside AppShell, which renders the page\'s main landmark, leave it unset.',
     },
     {
       name: 'ref',
@@ -50,7 +50,7 @@ export const docsZh = {
   name: 'LayoutContent',
   isHiddenFromOverview: true,
   displayName: 'Layout Content',
-  description: 'Layout 的可滚动内容区域。页面的 main 地标由 AppShell 提供。',
+  description: 'Layout 的可滚动内容区域。在 AppShell 内，AppShell 会渲染页面的 main 地标，请勿设置 `role`。',
   props: [
     {
       name: 'children',
@@ -78,7 +78,7 @@ export const docsZh = {
     {
       name: 'role',
       type: 'AriaRole',
-      description: 'ARIA 地标角色。页面的 main 地标由 AppShell 提供，请勿在此设置 `main`。',
+      description: 'ARIA 地标角色。在 AppShell 内，AppShell 会渲染页面的 main 地标，请勿设置。',
     },
     {
       name: 'ref',
@@ -92,7 +92,7 @@ export const docsDense = {
   name: 'LayoutContent',
   isHiddenFromOverview: true,
   displayName: 'Layout Content',
-  description: 'Scrollable content area of a Layout. A page gets its main landmark from AppShell.',
+  description: 'Scrollable content area of a Layout. Inside AppShell, which renders the page\'s main landmark, leave `role` unset.',
   propDescriptions: {
     children: 'Content.',
     padding: 'Internal padding on spacing scale. Overrides layout container default.',
@@ -100,7 +100,7 @@ export const docsDense = {
       'Enable scrollable overflow. With arithmetic contentWidth values, the scrollport reaches open sides while context-aware insets align children.',
     label:
       'Accessible label for landmark element; also names the region while it scrolls (default "Content").',
-    role: 'ARIA landmark role; page main landmark comes from AppShell, not `main` here.',
+    role: 'ARIA landmark role; leave unset inside AppShell, which renders the page main landmark.',
     ref: 'Ref forwarded to the content region element.',
   },
 };
