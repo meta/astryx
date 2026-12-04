@@ -915,9 +915,6 @@ importers:
       '@stylexjs/stylex':
         specifier: ^0.19.0
         version: 0.19.1
-      intl-messageformat:
-        specifier: ^11.2.9
-        version: 11.2.9
       react:
         specifier: '>=19.0.0'
         version: 19.3.1
@@ -964,6 +961,9 @@ importers:
       '@types/babel__core':
         specifier: ^7.20.5
         version: 7.20.5
+      intl-messageformat:
+        specifier: ^11.2.9
+        version: 11.2.9
       tailwindcss:
         specifier: ^4.3.2
         version: 4.3.2

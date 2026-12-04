@@ -58,7 +58,7 @@ export const PREBUILT = {
 
 /** The dependencies a package resolves from its own directory. */
 const DEPENDENCIES = {
-  core: ['intl-messageformat'],
+  core: [],
   lab: ['d3-array', 'd3-scale', 'd3-shape'],
   charts: ['d3-array', 'd3-scale', 'd3-shape'],
   richtext: [
