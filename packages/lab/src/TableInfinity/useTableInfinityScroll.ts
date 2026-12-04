@@ -8,7 +8,7 @@
  * @output One committed window and two logical positions
  * @position Frame controller for the Lab Table plugin
  */
-import {useCallback, useRef, useState} from 'react';
+import {useCallback, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 import {observeMutations} from '@astryxdesign/core/internal/line-clamp';
 import {isRtlElement} from '@astryxdesign/core/internal/touch';
@@ -17,6 +17,7 @@ import {
   INITIAL_POSITION,
   movePosition,
   readScrollWindow,
+  resizePosition,
   type ScrollGeometry,
   type ScrollPosition,
 } from './scrollWindow';
@@ -26,7 +27,24 @@ interface Axes<T> {
   column: T;
 }
 
-type Ranges = Axes<ReturnType<typeof readScrollWindow>>;
+type Range = ReturnType<typeof readScrollWindow>;
+type Ranges = Axes<Range>;
+
+function clampToAxis(range: Range, geometry: ScrollGeometry): Range {
+  const end = Math.min(range.end, geometry.itemCount);
+  return end === range.end ? range : {start: Math.min(range.start, end), end};
+}
+
+// Items past a smaller count no longer exist, so their window cannot stay.
+function keepsWindow(
+  geometry: ScrollGeometry,
+  position: ScrollPosition,
+  range: Range,
+) {
+  return (
+    range.end <= geometry.itemCount && coversViewport(geometry, position, range)
+  );
+}
 
 const origin: Axes<ScrollPosition> = {
   row: INITIAL_POSITION,
@@ -67,32 +85,68 @@ export function useTableInfinityScroll(
   const inlineSign = useRef(1);
   const readInlineSign = useCallback(() => inlineSign.current, []);
 
+  const commit = useCallback(() => {
+    const target = position.current;
+    const previousRange = mounted.current;
+    const row = keepsWindow(axes.row, target.row, previousRange.row)
+      ? previousRange.row
+      : readScrollWindow(axes.row, target.row);
+    const column = keepsWindow(axes.column, target.column, previousRange.column)
+      ? previousRange.column
+      : readScrollWindow(axes.column, target.column);
+    if (row !== previousRange.row || column !== previousRange.column) {
+      const nextRange = {row, column};
+      // Publish both ranges before translating the table so no frame has a gap.
+      flushSync(() => setRange(nextRange));
+      mounted.current = nextRange;
+    }
+    paint(target, mounted.current, inlineSign.current);
+  }, [axes, paint]);
+
   const schedule = useCallback(() => {
     if (frame.current === null) {
       frame.current = requestAnimationFrame(() => {
         frame.current = null;
-        const target = position.current;
-        const previousRange = mounted.current;
-        const row = coversViewport(axes.row, target.row, previousRange.row)
-          ? previousRange.row
-          : readScrollWindow(axes.row, target.row);
-        const column = coversViewport(
-          axes.column,
-          target.column,
-          previousRange.column,
-        )
-          ? previousRange.column
-          : readScrollWindow(axes.column, target.column);
-        if (row !== previousRange.row || column !== previousRange.column) {
-          const nextRange = {row, column};
-          // Publish both ranges before translating the table so no frame has a gap.
-          flushSync(() => setRange(nextRange));
-          mounted.current = nextRange;
-        }
-        paint(target, mounted.current, inlineSign.current);
+        commit();
       });
     }
-  }, [axes, paint]);
+  }, [commit]);
+
+  const plannedAxes = useRef(axes);
+  // Effect: syncs the logical position, the mounted window and the table's
+  // transforms with new geometry before the browser paints.
+  useLayoutEffect(() => {
+    const previous = plannedAxes.current;
+    if (previous === axes) {
+      return;
+    }
+    plannedAxes.current = axes;
+    const current = position.current;
+    position.current = {
+      row:
+        previous.row === axes.row
+          ? current.row
+          : resizePosition(previous.row, axes.row, current.row),
+      column:
+        previous.column === axes.column
+          ? current.column
+          : resizePosition(previous.column, axes.column, current.column),
+    };
+    if (frame.current !== null) {
+      cancelAnimationFrame(frame.current);
+      frame.current = null;
+    }
+    // React cannot flush a range update inside a layout effect; a microtask still runs before paint.
+    let isCancelled = false;
+    queueMicrotask(() => {
+      if (!isCancelled) {
+        commit();
+      }
+    });
+    return () => {
+      isCancelled = true;
+    };
+  }, [axes, commit]);
 
   const navigate = useCallback(
     (next: Axes<ScrollPosition>) => {
@@ -204,8 +258,15 @@ export function useTableInfinityScroll(
     [axes, direction, navigate, schedule],
   );
 
+  // A smaller count can leave the mounted window past the axis until the next
+  // commit replaces it: render only the items that still exist.
+  const visibleRange = useMemo(() => {
+    const row = clampToAxis(range.row, axes.row);
+    const column = clampToAxis(range.column, axes.column);
+    return row === range.row && column === range.column ? range : {row, column};
+  }, [axes, range]);
   return {
-    range,
+    range: visibleRange,
     attach,
     navigate,
     navigateAxis,

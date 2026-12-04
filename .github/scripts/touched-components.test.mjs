@@ -32,6 +32,7 @@ import {
   visualResult,
   wideReport,
 } from './touched-components.mjs';
+import {sharedModules} from './a11y-pr-contracts.mjs';
 import {withoutCheckoutRetries} from './lib/checkout-retries.mjs';
 
 const ci = yaml.parse(
@@ -734,7 +735,7 @@ describe('pr-component-a11y-contracts routing', () => {
     "Run the touched components' accessibility contracts",
   );
   const ran =
-    "steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true'";
+    "steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'";
 
   it('starts after the Storybook build, beside the test owners, never after pr-visual or the touched check', () => {
     expect(contracts.needs).toEqual([
@@ -897,7 +898,7 @@ describe('pr-component-a11y-contracts routing', () => {
       'git show "$WORKFLOW_SHA:.github/scripts/a11y-pr-contracts.mjs" > "$runner"',
     );
     expect(runStep.run).toContain(
-      'node "$runner" --changed-only "$SPECS_PATH" --changed-files "$FILES_PATH" --owned-by "$OWNERS" --dependents-of "$FOLDERS"',
+      'node "$runner" --changed-only "$SPECS_PATH" --changed-files "$FILES_PATH" --owned-by "$OWNERS" --dependents-of "$FOLDERS" --shared-modules "$SHARED"',
     );
     // Every changed path, not only the changed specs: a change in a
     // component folder owns that folder's specs.
@@ -911,6 +912,9 @@ describe('pr-component-a11y-contracts routing', () => {
     );
     expect(runStep.env.FOLDERS).toBe(
       '${{ steps.touched.outputs.contract_folders }}',
+    );
+    expect(runStep.env.SHARED).toBe(
+      '${{ steps.touched.outputs.contract_shared }}',
     );
     expect(runStep.env.A11Y_CONTRACT_WORKERS).toBe(4);
     expect(runStep.env.WORKFLOW_SHA).toBe('${{ github.sha }}');
@@ -1092,5 +1096,37 @@ describe('the audit of changed stories no other audit covers', () => {
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});
     }
+  });
+});
+
+describe('sharedModules (spec:AST-030 FR12)', () => {
+  it('lists changed hooks and utils that components import, never a test, story, doc or declaration', () => {
+    expect(
+      sharedModules([
+        'packages/core/src/hooks/useAnnounce.ts',
+        'packages/core/src/utils/clamp.tsx',
+        'packages/core/src/hooks/__tests__/useAnnounce.test.ts',
+        'packages/core/src/utils/clamp.stories.tsx',
+        'packages/core/src/utils/clamp.doc.mjs',
+        'packages/core/src/hooks/useAnnounce.a11y.chromium.spec.ts',
+        'packages/core/src/utils/types.d.ts',
+        'packages/core/src/hooks/useThing.d.mts',
+        'packages/core/src/utils/types.d.cts',
+        'packages/core/src/utils/theme.d.css.ts',
+        'packages/core/src/Button/Button.tsx',
+        'packages/lab/src/hooks/useLab.ts',
+      ]),
+    ).toEqual([
+      'packages/core/src/hooks/useAnnounce.ts',
+      'packages/core/src/utils/clamp.tsx',
+    ]);
+  });
+
+  it('gives the contract job the shared modules as their own output', () => {
+    const source = fs.readFileSync(
+      new URL('./touched-components.mjs', import.meta.url),
+      'utf8',
+    );
+    expect(source).toContain("contract_shared: sharedModules(files).join(',')");
   });
 });
