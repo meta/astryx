@@ -524,7 +524,7 @@ export const docs = {
           name: 'isScrollable',
           type: 'boolean',
           description:
-            'Enables scrollable overflow (overflow: auto). StackItem already applies the flex min-height/min-width reset, so <StackItem size="fill" isScrollable> is a complete scroll region. Matches isScrollable on LayoutContent and LayoutPanel. While its content overflows, a div or span item is a group named by aria-label, or by a translated "Content"; another element keeps its own role.',
+            'Enables scrollable overflow (overflow: auto). StackItem already applies the flex min-height/min-width reset, so <StackItem size="fill" isScrollable> is a complete scroll region. Matches isScrollable on LayoutContent and LayoutPanel. While its content overflows, a div or span item with no role is a group named by aria-label, or by a translated "Content"; a caller role is kept and takes only the aria-label the caller sets; another element keeps its own role.',
           default: 'false',
         },
         {
@@ -743,7 +743,7 @@ export const docsZh = {
           name: 'isScrollable',
           type: 'boolean',
           description:
-            '启用可滚动溢出（overflow: auto）。StackItem 已将 flex 项的 min-height/min-width 重置为 0，因此 <StackItem size="fill" isScrollable> 就是一个完整的滚动区域。与 LayoutContent 和 LayoutPanel 的 isScrollable 一致。内容溢出时，div 或 span 元素会成为一个分组（group），以 aria-label 命名，未设置时使用翻译后的 "Content"；其他元素保留自己的角色。',
+            '启用可滚动溢出（overflow: auto）。StackItem 已将 flex 项的 min-height/min-width 重置为 0，因此 <StackItem size="fill" isScrollable> 就是一个完整的滚动区域。与 LayoutContent 和 LayoutPanel 的 isScrollable 一致。内容溢出时，未设置 role 的 div 或 span 元素会成为一个分组（group），以 aria-label 命名，未设置时使用翻译后的 "Content"；调用方设置的 role 会保留，且只使用调用方的 aria-label；其他元素保留自己的角色。',
           default: 'false',
         },
         {
@@ -839,7 +839,7 @@ export const docsDense = {
       propDescriptions: {
         size: 'Flex grow: static=natural size, fill=expand to remaining space.',
         isScrollable:
-          'overflow:auto; with the min-size reset, size="fill" isScrollable is a full scroll region. An overflowing div/span item is a group named by aria-label or a translated "Content".',
+          'overflow:auto; with the min-size reset, size="fill" isScrollable is a full scroll region. An overflowing div/span item with no role is a group named by aria-label or a translated "Content"; a caller role keeps only the caller aria-label.',
         crossAlignSelf: 'Override cross-axis alignment for this item, ignoring parent.',
         as: 'HTML element to render as wrapper.',
         children: 'Item content.',
