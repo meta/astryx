@@ -7,6 +7,8 @@ import {Text} from '@astryxdesign/core/Text';
 import {Stack} from '@astryxdesign/core/Stack';
 import {Link} from '@astryxdesign/core/Link';
 import {MediaTheme} from '@astryxdesign/core/theme';
+import {useToast} from '@astryxdesign/core/Toast';
+import {useEffect} from 'react';
 
 const meta: Meta<typeof Code> = {
   title: 'Core/Code',
@@ -252,4 +254,30 @@ export const InMediaSurface: Story = {
       </MediaTheme>
     </div>
   ),
+};
+
+/**
+ * The same inline code in a Toast, whose card applies its own media side.
+ */
+export const InToast: Story = {
+  // A toast that stays up would cover the docs page, so it shows only here.
+  tags: ['!autodocs'],
+  render: function InToastStory() {
+    const toast = useToast();
+    useEffect(
+      () =>
+        toast({
+          body: (
+            <Text>
+              Run <Code>pnpm build</Code>, then{' '}
+              <Code color="inherit">pnpm test</Code>
+            </Text>
+          ),
+          isAutoHide: false,
+          uniqueID: 'code-in-toast',
+        }),
+      [toast],
+    );
+    return <Text>A toast holds the code.</Text>;
+  },
 };
