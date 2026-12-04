@@ -77,8 +77,9 @@ async function setValue(page: Page, value: number) {
 /** The fill's drawn length inside the track, and its opacity, at rest. */
 async function drawnFill(page: Page) {
   await page.evaluate(async () => {
-    const fill = document.querySelector('[role="progressbar"]')
-      ?.firstElementChild;
+    const fill = document.querySelector(
+      '[role="progressbar"]',
+    )?.firstElementChild;
     await Promise.all(
       fill?.getAnimations().map(async animation => animation.finished) ?? [],
     );
@@ -104,8 +105,9 @@ async function drawnFill(page: Page) {
 async function transitionOf(page: Page, value: number) {
   await setValue(page, value);
   return page.evaluate(() => {
-    const fill = document.querySelector('[role="progressbar"]')
-      ?.firstElementChild;
+    const fill = document.querySelector(
+      '[role="progressbar"]',
+    )?.firstElementChild;
     if (fill == null) {
       throw new Error('no progress bar');
     }
@@ -125,9 +127,7 @@ test('a finger sees the same fill as a mouse at 0%, 3% and 50%', async ({
   for (const value of [0, 3, 50]) {
     await setValue(fine, value);
     await setValue(coarse, value);
-    expect(await drawnFill(coarse), `${value}%`).toEqual(
-      await drawnFill(fine),
-    );
+    expect(await drawnFill(coarse), `${value}%`).toEqual(await drawnFill(fine));
   }
   // On the 370 px track, 3% draws its true 11 px under both pointers.
   await setValue(coarse, 3);
