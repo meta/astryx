@@ -30,7 +30,11 @@ import {lockSelection} from '../gestures/selectionLock';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {awaitBrowserClick, clickForLift} from '../utils/browserClickWait';
 import {isCoarsePointer} from '../utils/coarsePointer';
-import {distanceTo, touchTargetRect} from '../utils/hitArea';
+import {
+  resolveHitTarget,
+  touchTargetRect,
+  type HitRect,
+} from '../utils/hitArea';
 import {armClickGuard} from '../utils/clickGuard';
 import {cancelPress} from '../utils/pressFeedback';
 import {
@@ -129,28 +133,26 @@ export function segmentTargetAt(
   return best != null && !isDisabled(best.element) ? best.element : null;
 }
 
-/** Of the segments whose touch band holds `finger`, the one nearest it. */
+/**
+ * Of the segments whose touch band holds `finger`, the one nearest it, by the
+ * group rule that ButtonGroup and AlertDialog also use (`resolveHitTarget`).
+ */
 function nearestBandHolding(
   finger: {x: number; y: number},
   segments: ReadonlyArray<SegmentSpan>,
 ): SegmentSpan | undefined {
-  let nearest: SegmentSpan | undefined;
-  let nearestDistance = Infinity;
+  const boxes: HitRect[] = [];
+  const banded: SegmentSpan[] = [];
   for (const segment of segments) {
     const {band, left, right, top, bottom} = segment;
     if (band == null || top == null || bottom == null) {
       continue;
     }
-    if (distanceTo(band, finger.x, finger.y) > 0) {
-      continue;
-    }
-    const distance = distanceTo({left, top, right, bottom}, finger.x, finger.y);
-    if (distance < nearestDistance) {
-      nearest = segment;
-      nearestDistance = distance;
-    }
+    boxes.push({left, top, right, bottom});
+    banded.push(segment);
   }
-  return nearest;
+  const index = resolveHitTarget(finger.x, finger.y, boxes);
+  return index === -1 ? undefined : banded[index];
 }
 
 /**
