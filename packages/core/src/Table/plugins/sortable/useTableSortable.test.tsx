@@ -965,8 +965,9 @@ describe('useTableSortable — the Sort button and its clickable header', () => 
       label,
     );
     expect(
-      label.compareDocumentPosition(screen.getByRole('button', {name: 'Name'})) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
+      label.compareDocumentPosition(
+        screen.getByRole('button', {name: 'Name'}),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     await user.click(label);
     expect(headerCell('Name')).toHaveAttribute('aria-sort', 'ascending');
@@ -1115,5 +1116,4 @@ describe('useTableSortable — the Sort button and its clickable header', () => 
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
   });
-
 });
