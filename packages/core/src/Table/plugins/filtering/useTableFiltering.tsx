@@ -29,6 +29,7 @@ import {spacingVars} from '../../../theme/tokens.stylex';
 import {Icon} from '../../../Icon';
 import {Button} from '../../../Button';
 import {IconButton} from '../../../IconButton/IconButton';
+import {tableHeaderControlStyles} from '../../tableHeaderControl.stylex';
 import {Popover} from '../../../Popover';
 import {TextInput} from '../../../TextInput';
 import {NumberInput} from '../../../NumberInput';
@@ -1011,7 +1012,10 @@ function PopoverFilterTrigger({
         variant="ghost"
         size="sm"
         icon={<Icon icon="funnel" color={hasValue ? 'accent' : 'secondary'} />}
-        xstyle={hasValue ? undefined : filterStyles.triggerInactive}
+        xstyle={[
+          tableHeaderControlStyles.tiny,
+          hasValue ? undefined : filterStyles.triggerInactive,
+        ]}
       />
     </Popover>
   );

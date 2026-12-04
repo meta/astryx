@@ -21,6 +21,7 @@ import {colorVars, spacingVars} from '../../../theme/tokens.stylex';
 import {Icon} from '../../../Icon';
 import {ComponentIcon} from '../../../Icon/ComponentIcon';
 import {IconButton} from '../../../IconButton/IconButton';
+import {tableHeaderControlStyles} from '../../tableHeaderControl.stylex';
 import {resolveContextActions} from '../../tableContextMenu';
 import {useClickableContainerProxy} from '../../../hooks/useClickableContainer';
 import {
@@ -365,7 +366,10 @@ function SortHeaderButton<T extends Record<string, unknown>>({
             color={direction != null ? 'accent' : 'secondary'}
           />
         }
-        xstyle={direction == null ? sortStyles.buttonUnsorted : undefined}
+        xstyle={[
+          tableHeaderControlStyles.tiny,
+          direction == null ? sortStyles.buttonUnsorted : undefined,
+        ]}
         onClick={handleClick}
       />
       {/* eslint-disable-next-line @astryx/no-nullish-jsx-guard -- `rank` is the column's sort position, a number */}
