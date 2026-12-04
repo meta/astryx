@@ -4,11 +4,11 @@
  * @file menuTouchOutside.test.tsx
  * @input TabMenu, a BreadcrumbItem menu, TopNavMenu, a TopNavHeading menu and
  *   a SideNavHeading menu, each open above a control, under a coarse primary
- *   pointer; a finger's tap and a mouse press outside, as pointer, touch and
- *   mouse events in jsdom
- * @output For each menu, a finger's tap outside closes it at its lift and
- *   reaches nothing beneath, as DropdownMenu's does; a mouse press outside
- *   keeps its light dismiss
+ *   pointer; a finger's tap outside, as pointer, touch and mouse events in
+ *   jsdom
+ * @output For each menu, a finger's tap outside closes it at its lift, and
+ *   the control beneath, which acts on a click, gets none of the tap's
+ *   events, as with DropdownMenu
  * @position Unit evidence for the anchored menus that share usePopover's
  *   `touchOutsideHold` (spec:AST-094 FR32). DropdownMenu's own cases are in
  *   DropdownMenu/DropdownMenuOutsideTap.test.tsx

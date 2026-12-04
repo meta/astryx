@@ -716,7 +716,8 @@ layers use Layer rendering without joining Escape/platform dismissal.
   hosts. The component
   still decides where focus returns. The anchored menus that open in a
   popover take the hold's `'outside'` scope while they are open, through the
-  popover's internal `touchOutsideHold` (`spec:AST-094` FR32): DropdownMenu
+  popover's internal `touchOutsideHold` option and `holdMenuTouchOutside`
+  (`Layer/touchOutsideHold.ts`) (`spec:AST-094` FR32): DropdownMenu
   and the menus built on it (MoreMenu) under the touch presentation, and
   TabMenu, a BreadcrumbItem menu, TopNavMenu, and the TopNav and SideNav
   heading menus. Once the menu has entered, a

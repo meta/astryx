@@ -1235,8 +1235,6 @@ function DropdownMenuPopover({
     hasLightDismiss: true,
     // The menu, not the layer, owns what a touch outside that pans does.
     ownsOutsidePan: true,
-    // Under the touch presentation, a finger's or a pen's tap outside the
-    // entered menu closes it at its lift, as a native menu's does.
     touchOutsideHold:
       pressTouchModel === 'uikit' ? holdMenuTouchOutside : undefined,
     hasCloseButton: false,

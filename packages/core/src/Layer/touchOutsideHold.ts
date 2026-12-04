@@ -6,8 +6,8 @@
  *   outside dismissal count
  * @output holdMenuTouchOutside, which an anchored menu passes to
  *   usePopoverInternal's `touchOutsideHold`
- * @position Layer runtime helper for menus. It keeps the input hold out of
- *   the module graph of a popover that is not a menu.
+ * @position Layer runtime helper for menus, so usePopover itself does not
+ *   import the input hold.
  */
 
 import {holdInput} from './inputHold';

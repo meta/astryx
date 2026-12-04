@@ -292,8 +292,6 @@ export function TabMenu({
   const popover = usePopoverInternal({
     // The menu, not the layer, owns what a touch outside that pans does.
     ownsOutsidePan: true,
-    // A finger's or a pen's tap outside the menu closes it at its lift and
-    // reaches nothing beneath.
     touchOutsideHold: holdMenuTouchOutside,
     hasLightDismiss: true,
     hasCloseButton: false,

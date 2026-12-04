@@ -396,8 +396,6 @@ export function TopNavHeading({
   const popover = usePopoverInternal({
     // The menu, not the layer, owns what a touch outside that pans does.
     ownsOutsidePan: true,
-    // A finger's or a pen's tap outside the menu closes it at its lift and
-    // reaches nothing beneath.
     touchOutsideHold: holdMenuTouchOutside,
     dialogLabel: t('@astryx.topNav.heading.dialogLabel'),
     // The popup exposes its own role="menu" semantics; a role="dialog"
