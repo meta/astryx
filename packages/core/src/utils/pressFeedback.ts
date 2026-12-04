@@ -397,7 +397,8 @@ function apply(slot: Slot, step: PressStep, sinceEventMs = 0): void {
  * Innermost wins: a button inside a pressable row takes the press, the way a
  * button inside a native cell takes the highlight instead of the cell. A
  * disabled surface takes it and paints nothing, so a press on a disabled
- * control does not light the row around it.
+ * control does not light the row around it. A pointer's press on a row's
+ * delegated control goes to the row.
  */
 function surfaceAt(
   target: EventTarget | null,
@@ -412,8 +413,8 @@ function surfaceAt(
   }
   // A pointer's press on the control a row delegates to is the row's press,
   // so the row paints it (privateAttributes/pressDelegate.stylex.ts). A key's
-  // press stays on the control, which paints its own press until release. A
-  // disabled or held control is checked first, so it takes the press and
+  // press stays on the control, which paints its own press until release. The
+  // disabled-or-held check comes first: that control takes the press and
   // paints nothing.
   const row = followsDelegate ? pressDelegateRow(marked) : null;
   if (row == null) {

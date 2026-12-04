@@ -39,8 +39,11 @@ import {isLayerSurface} from '../Layer/layerSurfacePress';
 import {isSafeUrl} from '../utils/safeUrl';
 import {cancelPress} from '../utils/pressFeedback';
 import {subscribeInput} from '../utils/inputStream';
-import {setPressDelegate} from '../privateAttributes/pressDelegate.stylex';
-import {isElement} from '../utils/nodeType';
+import {
+  pressDelegateRow,
+  setPressDelegate,
+} from '../privateAttributes/pressDelegate.stylex';
+import {isElement, isHTMLElement} from '../utils/nodeType';
 
 /**
  * The attribute this hook sets on the container it makes clickable. A click
@@ -217,17 +220,15 @@ function markNestedPress(container: HTMLElement): void {
 /**
  * Makes a press on `control`, the control a row delegates to, the row's
  * press: it activates the row, so the row paints it and the control does not.
- * The press controller paints the row
- * for a finger. For a mouse or a pen, the control's `:active` paint gives way
- * to its rest paint, and the row's own `:active` paint shows. Returns the
+ * The press controller paints the row for a finger. For a mouse or a pen,
+ * {@link cancelNestedPress} turns off the control's `:active` paint for that
+ * press only, so a key press on the control keeps its own paint. Returns the
  * cleanup. Not part of the package's public API.
  */
 export function delegatePressToRow(control: HTMLElement): () => void {
   setPressDelegate(control, true);
-  control.style.setProperty(NESTED_PRESS_PAINT, 'var(--_nested-press-rest)');
   return () => {
     setPressDelegate(control, false);
-    control.style.removeProperty(NESTED_PRESS_PAINT);
   };
 }
 
@@ -261,12 +262,25 @@ export function cancelNestedPress(
     container == null ||
     !isElement(target) ||
     target === event.currentTarget ||
-    !belongsToControl(target, container) ||
-    // The container's own action, such as the control it delegates to: a
-    // press on it, or on a label that names it, activates the container.
-    ownAction?.contains(target) === true ||
-    isLabelOfOwnAction(target, container, ownAction)
+    !belongsToControl(target, container)
   ) {
+    return;
+  }
+  // The container's own action, such as the control it delegates to: a press
+  // on it, or on a label that names it, activates the container.
+  if (ownAction?.contains(target) === true) {
+    // A mouse's or a pen's press on a delegated control is the row's press,
+    // so the control's own `:active` paint gives way to its rest paint.
+    if (
+      event.pointerType !== 'touch' &&
+      isHTMLElement(ownAction) &&
+      pressDelegateRow(ownAction) != null
+    ) {
+      markNestedPress(ownAction);
+    }
+    return;
+  }
+  if (isLabelOfOwnAction(target, container, ownAction)) {
     return;
   }
   if (event.pointerType !== 'touch') {
