@@ -380,7 +380,10 @@ those contracts, and one user-facing rule that no component owns: how a
   subpath too: it marks a group's member so press feedback leaves its press to
   the group's tracker.
   `prepareFocusReturnOnRemoval` is on that subpath too: it returns focus when
-  a removal loses it.
+  a removal loses it. `playReducedMotionCrossFade` is on that subpath too:
+  under Reduce Motion, it cross-fades an element through an inert copy, so the
+  element's area never goes blank. The animator and `motion/reducedMotion.ts`
+  give only a dip, which blanks the area between the old state and the new one.
 - **INV15 — The animator animates a number.** The animator has a value mode:
   it plays a number, such as a count or a chart value, on the same timing as its property channels: theme motion tokens for a program-started change, and measured springs only where `spec:AST-094` FR45 keeps them, and hands the value to an `onUpdate`
   callback each frame for the component to format and write. The component owns
