@@ -494,7 +494,6 @@ a measured, sourced difference exists.
   (FR11) and haptics (FR23). A touch presentation changes only what the touch
   interaction requires (`architecture:public-component-api` INV32); it does not restyle a component's static visuals such
   as color, weight, fades or borders (DEC-36). Implementation gaps: under a coarse pointer,
-  ProgressBar draws its fill at least 16 px and hides a zero fill;
   ScrollableArea drops its scrollbar colour; the scroll edge fade of CodeBlock,
   Table and Tokenizer shows only there; DropdownMenu's checkbox and radio items
   draw their markers at the inline end; ToastViewport's bottom gutter clears at
