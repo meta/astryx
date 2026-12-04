@@ -334,14 +334,17 @@ about 1:1 on a track in some themes.
 ### DEC-4 — The fill is drawn the same under every pointer
 
 **Reference:** `component:ProgressBar/DEC-4`
-**Decider:** `cixzhang`, `2026-12-04 09:57 PT`
+**Decider:** `cixzhang`, `2026-12-04 09:57 PT` and `10:06 PT`
 
 A ProgressBar is not pressed, so a coarse pointer does not change what its
 fill shows; the fill is drawn the same under every pointer, as
 `architecture:public-component-api` INV32 has every static visual. The owner
-said: "progressbar seems like it should nto be an exception tot his rule".
+said: "progressbar seems like it should nto be an exception tot his rule". No
+minimum length applies on any device; on that, the owner said: "yeah go with
+the recommended".
 
-Rejected: a coarse-pointer minimum fill and hidden zero fill.
+Rejected: a coarse-pointer minimum fill and hidden zero fill; a minimum fill on
+every device.
 
 ## Open questions
 
