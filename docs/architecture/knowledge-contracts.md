@@ -128,7 +128,8 @@ changed code or theme source
 A lookup can also start from any repository path. `pnpm specs:for <path>`
 lists every current record linked to that path, the system specs that decided
 those records, and the global claims the path's component triggers route, and
-for a test file (`*.test.*`, `*.spec.*`) those of the `testing` trigger too
+for a JavaScript or TypeScript `*.test.*` or `*.spec.*` file those of the
+`testing` trigger too
 (DEC-23); with
 `--diff`, the claims the change's concerns route come first (INV20). It
 follows only links that records and files declare:
@@ -1453,7 +1454,8 @@ Rejected: treating every internal module or hook as a private helper.
 The owner said: "spec search on test files should surface it", about
 `architecture:component-test-sufficiency`. A test file is reviewed for test
 sufficiency whatever its component's other triggers are, so `pnpm specs:for` on
-a `*.test.*` or `*.spec.*` file routes the `testing` trigger's global claims too.
+a JavaScript or TypeScript `*.test.*` or `*.spec.*` file routes the `testing`
+trigger's global claims too.
 
 Rejected: a test file that lists only its component's triggers.
 
