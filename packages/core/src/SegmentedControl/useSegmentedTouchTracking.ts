@@ -184,8 +184,8 @@ export function liftTargetAt(
     finger.x <= box.right &&
     finger.y >= box.top &&
     finger.y <= box.bottom;
-  // A segment's own box first, then the nearest box whose touch band holds the
-  // finger, so a band never takes a press that lands on a neighbor.
+  // A segment's own box first, then the nearest box when its touch band holds
+  // the finger, so a band never takes a press that lands on a neighbor.
   const under =
     segments.find(
       ({left, right, top, bottom}) =>
