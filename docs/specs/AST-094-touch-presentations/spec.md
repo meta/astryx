@@ -1693,7 +1693,7 @@ files.
 ### DEC-35 — A context menu's long press on Android uses the browser's timing
 
 **Reference:** `spec:AST-094/DEC-35`
-**Decider:** `cixzhang`, `2026-12-04`
+**Decider:** `cixzhang`, `2026-12-04 04:07 PT`
 
 On Android, a context menu opens at the browser's own `contextmenu` event for
 a held finger, measured at 600 ms after touch-down on two Galaxy S25 units (Android
