@@ -1381,6 +1381,7 @@ export function Tokenizer<T extends SearchableItem>({
   // Browsers match `:focus-visible` on a text field after a click or a tap,
   // so the disabled field's ring asks how focus came.
   const disabledRingFocus = useKeyboardFocus();
+  const disabledRingRef = disabledRingFocus.ref;
 
   const wrapperCallbackRef = useCallback(
     (el: HTMLDivElement | null) => {
@@ -1392,7 +1393,7 @@ export function Tokenizer<T extends SearchableItem>({
         return;
       }
       const releaseModality = modalityRef(el);
-      const releaseRingFocus = disabledRingFocus.ref(el);
+      const releaseRingFocus = disabledRingRef(el);
       return () => {
         if (typeof releaseRingFocus === 'function') {
           releaseRingFocus();
@@ -1407,7 +1408,7 @@ export function Tokenizer<T extends SearchableItem>({
         releaseModality?.();
       };
     },
-    [tooltipAnchorRef, modalityRef, anchorsOnWrapper, disabledRingFocus.ref],
+    [tooltipAnchorRef, modalityRef, anchorsOnWrapper, disabledRingRef],
   );
 
   // A swap also removes `endContent` and a custom token's remove. If focus is
