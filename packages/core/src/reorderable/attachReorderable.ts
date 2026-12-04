@@ -168,9 +168,9 @@ function nameOf(
 }
 
 /**
- * What an item's name is read from: its markup and the elements its
- * `aria-labelledby` references name. The name is read again only when this
- * changes.
+ * What an item's name is read from: its markup, and the markup of each
+ * element that the item, or an element inside it, names in `aria-labelledby`.
+ * The name is read again only when this changes.
  */
 function nameSource(item: ReorderableItem, own: OwnNaming | null): string {
   const parts = [item.element.outerHTML, own?.label, own?.labelledBy];
@@ -273,6 +273,7 @@ export function attachReorderable(
   const t = getResolve('en', {});
   const hintId = `astryx-reorder-attach-hint-${nextHintId()}`;
   const wired = new Map<HTMLElement, WiredHandle>();
+  const styleAtFirstWiring = new WeakMap<HTMLElement, boolean>();
   // Each wired handle's own naming, apart from what `attach` writes.
   const naming = new WeakMap<HTMLElement, OwnNaming>();
   // Every item's name, a fixed one's too: a refusal names it.
@@ -505,7 +506,12 @@ export function attachReorderable(
   const wire = (item: ReorderableItem): WiredHandle => {
     const {handle, element, key} = item;
     const restore = snapshot(handle, HANDLE_ATTRIBUTES);
-    const hadStyle = handle.hasAttribute('style');
+    // A handle wired again in reorder mode still holds the hint's anchor, so
+    // its style is read only at its first wiring.
+    if (!styleAtFirstWiring.has(handle)) {
+      styleAtFirstWiring.set(handle, handle.hasAttribute('style'));
+    }
+    const hadStyle = styleAtFirstWiring.get(handle) === true;
     naming.set(handle, {
       label: handle.getAttribute('aria-label'),
       labelledBy: handle.getAttribute('aria-labelledby'),
@@ -547,10 +553,16 @@ export function attachReorderable(
         unmark();
         restore();
         dropEmptyStyle(handle, hadStyle);
-        // A handle in reorder mode holds the hint's anchor until the hint's
-        // root commits, in a microtask that `release` queued.
+        // The hint lets go of the anchor two microtasks after `release`. Its
+        // root commits in the first, and the layer drops the anchor name in
+        // the second.
         queueMicrotask(() =>
-          queueMicrotask(() => dropEmptyStyle(handle, hadStyle)),
+          queueMicrotask(() => {
+            dropEmptyStyle(handle, hadStyle);
+            if (!wired.has(handle)) {
+              styleAtFirstWiring.delete(handle);
+            }
+          }),
         );
         // Take back only the hint, so the description the app set since
         // stays.

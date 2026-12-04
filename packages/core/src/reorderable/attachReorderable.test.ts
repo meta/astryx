@@ -1145,6 +1145,41 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     }
   });
 
+  it.each(['key', 'row'] as const)(
+    'leaves no empty style after detach on a handle wired again in reorder mode (new %s)',
+    async change => {
+      const {handle, attachment, container} = renderPlainList(['Milk', 'Eggs']);
+      const milk = handle('Milk');
+      const row = milk.closest('li') as HTMLLIElement;
+      act(() => milk.click());
+      expect(milk).toHaveAttribute('aria-pressed', 'true');
+      await act(async () => {
+        await Promise.resolve();
+      });
+      if (change === 'key') {
+        row.dataset.key = 'oat';
+      } else {
+        const replacement = document.createElement('li');
+        replacement.dataset.key = 'milk';
+        replacement.append(...row.childNodes);
+        row.replaceWith(replacement);
+      }
+      act(() => container.click());
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      attachment.detach();
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(milk).not.toHaveAttribute('style');
+    },
+  );
+
   it('leaves no empty style on a handle unwired while it holds the reorder hint', async () => {
     const {handle, attachment, container} = renderPlainList(['Milk', 'Eggs']);
     const milk = handle('Milk');
