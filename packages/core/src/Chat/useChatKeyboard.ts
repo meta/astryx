@@ -34,7 +34,6 @@ import {
   claimTapFocus,
   findTextEntryControl,
   getKeyboardHeight,
-  getKeyboardViewportHeight,
   isTextEntryControl,
   refuseFocusReveal,
   subscribeKeyboardHeight,
@@ -50,6 +49,7 @@ import {
 } from '../keyboard/keyboardTarget';
 import type {KeyboardTransition} from '../keyboard/keyboardModel';
 import {rideKeyboard} from '../keyboard/rideKeyboard';
+import {layoutViewportHeight} from '../utils/layoutViewport';
 import {composerBounce} from './composerBounce';
 import {
   useInteractionModalityTrackingFor,
@@ -252,9 +252,8 @@ export function useChatKeyboard({
       if (inset <= 0) {
         return 0;
       }
-      // In layout px, as the root's rect is, under a pinch zoom too. The
-      // keyboard module measured it with the keyboard height.
-      const viewportBottom = getKeyboardViewportHeight(win);
+      // In layout px, as the root's rect is, under a pinch zoom too.
+      const viewportBottom = layoutViewportHeight(win);
       const bottom = isSelfScrolling
         ? root.getBoundingClientRect().bottom
         : viewportBottom;

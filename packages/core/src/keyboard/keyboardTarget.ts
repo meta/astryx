@@ -27,7 +27,6 @@ import {
   findTextEntryControl,
   focusAtPoint,
   getKeyboardHeight,
-  getKeyboardViewportHeight,
   isFingerOnScreen,
   isKeyboardMeasurable,
   isTextEntryControl,
@@ -165,7 +164,7 @@ function dockOf(
   node: HTMLElement,
   view: Window,
 ): 'docked' | 'fills-viewport' | 'floating' {
-  const viewportBottom = getKeyboardViewportHeight(view);
+  const viewportBottom = layoutViewportHeight(view);
   const box = node.getBoundingClientRect();
   if (box.height >= viewportBottom - KEYBOARD_EPSILON) {
     return 'fills-viewport';
@@ -296,7 +295,7 @@ export function coveredBy(
   offset: number,
   win: Window,
 ): number {
-  const covered = bottom + offset - (getKeyboardViewportHeight(win) - height);
+  const covered = bottom + offset - (layoutViewportHeight(win) - height);
   return height > 0 && covered > KEYBOARD_EPSILON ? covered : 0;
 }
 
@@ -398,7 +397,7 @@ function bandOf(
   shift = 0,
 ): {top: number; bottom: number} {
   const doc = scroller.ownerDocument;
-  const keyboardTop = getKeyboardViewportHeight(win) - height;
+  const keyboardTop = layoutViewportHeight(win) - height;
   let top = 0;
   let bottom = height > KEYBOARD_EPSILON ? keyboardTop - offset : keyboardTop;
   if (scroller !== (doc.scrollingElement ?? doc.documentElement)) {
@@ -811,7 +810,7 @@ function exceedsRoom(
   return (
     height > KEYBOARD_EPSILON &&
     container.getBoundingClientRect().height >
-      getKeyboardViewportHeight(win) - height + KEYBOARD_EPSILON
+      layoutViewportHeight(win) - height + KEYBOARD_EPSILON
   );
 }
 

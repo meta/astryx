@@ -8,9 +8,9 @@
  *   resize, scroll and touch), and the layout viewport's height
  * @output The on-screen keyboard module: measureKeyboardHeight,
  *   isKeyboardMeasurable, hasVirtualKeyboard, subscribeKeyboardHeight,
- *   getKeyboardHeight, getKeyboardViewportHeight, isTextEntryControl,
- *   findTextEntryControl, refuseFocusReveal, watchRevealPan,
- *   panVisualViewportTo and NON_TEXT_INPUT_TYPES
+ *   getKeyboardHeight, isTextEntryControl, findTextEntryControl,
+ *   refuseFocusReveal, watchRevealPan, panVisualViewportTo and
+ *   NON_TEXT_INPUT_TYPES
  * @position Core's one source for the on-screen keyboard. It is internal to
  *   core and never exported from the package.
  *
@@ -72,29 +72,13 @@ export function isKeyboardMeasurable(win: Window): boolean {
  * `isKeyboardMeasurable` is false.
  */
 export function measureKeyboardHeight(win: Window): number {
-  return measureKeyboard(win).height;
-}
-
-/**
- * The keyboard height, and the layout viewport's height it is measured
- * against (null where the keyboard is not measurable). It reads the visual
- * viewport's height once.
- */
-function measureKeyboard(win: Window): {
-  height: number;
-  viewportHeight: number | null;
-} {
   const viewport = win.visualViewport;
   if (viewport == null || !isKeyboardMeasurable(win)) {
-    return {height: 0, viewportHeight: null};
+    return 0;
   }
-  const visualHeight = viewport.height;
-  const viewportHeight = layoutViewportHeight(win, visualHeight);
-  const height = viewportHeight - visualHeight * (viewport.scale ?? 1);
-  return {
-    height: height > KEYBOARD_EPSILON ? Math.round(height * 100) / 100 : 0,
-    viewportHeight,
-  };
+  const height =
+    layoutViewportHeight(win) - viewport.height * (viewport.scale ?? 1);
+  return height > KEYBOARD_EPSILON ? Math.round(height * 100) / 100 : 0;
 }
 
 /** A report from the keyboard module, in the order the window raised them. */
@@ -118,8 +102,6 @@ export type KeyboardHeightEvent =
 
 interface KeyboardStore {
   height: number;
-  /** The layout viewport's height that `height` was measured against. */
-  viewportHeight: number | null;
   /** The input stream's touch starts at the last hide, or null before one. */
   startsAtHide: number | null;
   listeners: Set<(event: KeyboardHeightEvent) => void>;
@@ -129,12 +111,11 @@ interface KeyboardStore {
   detachFocus: (() => void) | null;
 }
 
-// The store holds the layout viewport's height and the hide's touch count. A
-// copy of Core with another store shape keeps its own store under another
-// version.
+// The store holds the hide's touch count. A copy of Core with another store
+// shape keeps its own store under another version.
 const stores = sharedWeakMap<Window, KeyboardStore>(
   'keyboard/keyboard-height/stores',
-  5,
+  2,
 );
 
 function storeOf(win: Window): KeyboardStore {
@@ -142,7 +123,6 @@ function storeOf(win: Window): KeyboardStore {
   if (store == null) {
     store = {
       height: 0,
-      viewportHeight: null,
       startsAtHide: null,
       listeners: new Set(),
       focusListeners: new Set(),
@@ -176,31 +156,24 @@ function isHideStep(win: Window, shown: number, height: number): boolean {
 
 function attach(win: Window, store: KeyboardStore): () => void {
   const viewport = win.visualViewport;
-  const first = measureKeyboard(win);
-  store.height = first.height;
-  store.viewportHeight = first.viewportHeight;
+  store.height = measureKeyboardHeight(win);
   // Set while a step of a hide waits. The store keeps the height it reported,
   // so every reader lays out once, when the keyboard comes to rest.
   let stepTimer: ReturnType<typeof setTimeout> | null = null;
   let stepHeight = 0;
   let stepLimit = 0;
-  const deliver = (
-    {height, viewportHeight}: ReturnType<typeof measureKeyboard>,
-    timeStamp: number,
-  ) => {
+  const deliver = (height: number, timeStamp: number) => {
     if (height <= KEYBOARD_EPSILON && store.height > KEYBOARD_EPSILON) {
       store.startsAtHide = getTouches(win).starts;
     }
     store.height = height;
-    store.viewportHeight = viewportHeight;
     const report: KeyboardHeightEvent = {type: 'viewport', height, timeStamp};
     for (const listener of [...store.listeners]) {
       listener(report);
     }
   };
   const onViewport = (event: Event) => {
-    const measured = measureKeyboard(win);
-    const {height} = measured;
+    const height = measureKeyboardHeight(win);
     if (isHideStep(win, store.height, height)) {
       // A pan reports the same step again, and leaves the wait as it is.
       if (
@@ -220,7 +193,7 @@ function attach(win: Window, store: KeyboardStore): () => void {
       stepTimer = setTimeout(
         () => {
           stepTimer = null;
-          deliver(measureKeyboard(win), win.performance.now());
+          deliver(measureKeyboardHeight(win), win.performance.now());
         },
         Math.min(HIDE_STEP_WAIT_MS, stepLimit - now),
       );
@@ -230,7 +203,7 @@ function attach(win: Window, store: KeyboardStore): () => void {
       clearTimeout(stepTimer);
       stepTimer = null;
     }
-    deliver(measured, event.timeStamp);
+    deliver(height, event.timeStamp);
   };
   viewport?.addEventListener('resize', onViewport);
   viewport?.addEventListener('scroll', onViewport);
@@ -348,18 +321,6 @@ export function isFingerOnScreen(win: Window): boolean {
 export function getKeyboardHeight(win: Window): number {
   const store = stores.get(win);
   return store?.detach != null ? store.height : measureKeyboardHeight(win);
-}
-
-/**
- * The layout viewport's height, CSS px, that `getKeyboardHeight` was
- * measured against. A reader that lays out against the keyboard reads both
- * from the module, so a keyboard change reads the visual viewport once.
- */
-export function getKeyboardViewportHeight(win: Window): number {
-  const store = stores.get(win);
-  return store?.detach != null && store.viewportHeight != null
-    ? store.viewportHeight
-    : layoutViewportHeight(win);
 }
 
 /**

@@ -29,10 +29,7 @@ import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 // BottomSheet's keyboard hook. An import through it would put that hook's
 // on-demand code in every layered component.
 import {getKeyboardLayoutGuide} from '../keyboard/keyboardLayoutGuide';
-import {
-  getKeyboardHeight,
-  getKeyboardViewportHeight,
-} from '../keyboard/keyboardHeight';
+import {getKeyboardHeight} from '../keyboard/keyboardHeight';
 import {timing} from '../motion/uikit/timing';
 import {
   keyboardClearanceCap,
@@ -43,6 +40,7 @@ import {LAYER_LIFT_PROPERTY} from './layerSlideRules';
 import {settledBox} from './settledBox';
 import {awaitBrowserClick} from '../utils/browserClickWait';
 import {subscribeInput} from '../utils/inputStream';
+import {layoutViewportHeight} from '../utils/layoutViewport';
 
 export {
   keyboardClearanceCap,
@@ -246,7 +244,7 @@ export function useLayerKeyboardClearance(
       }
       // In layout px, the box's and the keyboard's units: WebKit reports
       // `innerHeight` in the pinch-zoomed visual viewport's px.
-      const viewport = getKeyboardViewportHeight(win);
+      const viewport = layoutViewportHeight(win);
       const box = settledBox(layer);
       const height = keyboardClearanceCap(box, viewport, inset);
       if (height == null) {
