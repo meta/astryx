@@ -28,7 +28,8 @@
  * to either, or a conditional of those) and that no later spread can unset,
  * the deprecated props do nothing, so they are removed. Core uses them when
  * `swipe` is nullish, so on any other `swipe` they stay, with a TODO. A lone
- * `swipeBehavior` is removed, since Core ignores it without `swipeActions`.
+ * `swipeBehavior` is removed, since Core ignores it without `swipeActions`,
+ * unless a spread may bring `swipeActions`: then it stays, with a TODO.
  * The
  * `ItemSwipe*` types stay as they are.
  *
@@ -68,6 +69,15 @@ const VALUE_COMMENT =
   'swipeBehavior})} instead, with an id on each action; this swipeActions ' +
   'value does not show every entry as an object literal, so it was left ' +
   'unchanged. ';
+const BLOCK_TYPES = new Set([
+  'Program',
+  'BlockStatement',
+  'SwitchCase',
+  'StaticBlock',
+  'ForStatement',
+  'ForInStatement',
+  'ForOfStatement',
+]);
 const UNSET_SWIPE_COMMENT =
   ' TODO(astryx upgrade): swipeActions and swipeBehavior are deprecated ' +
   '(DEP-0017). This row sets swipe, but the upgrade cannot prove it is ' +
@@ -1798,10 +1808,26 @@ function isSetSwipe(path, depth = 0) {
       declarator?.node?.type === 'VariableDeclarator' &&
       declarator.node.id === bindings[0].node &&
       declarator.parent?.node?.kind === 'const' &&
+      within(value, enclosingBlock(declarator.parent)) &&
       isSetSwipe(declarator.get('init'), depth + 1)
     );
   }
   return false;
+}
+
+/**
+ * The block a declaration belongs to. A scope lookup reaches past nested
+ * blocks to the function or program, so a `const` in an inner block is
+ * the binding only for a reference inside that block.
+ * @param {any} path
+ * @returns {any}
+ */
+function enclosingBlock(path) {
+  let current = path?.parent;
+  while (current != null && !BLOCK_TYPES.has(current.node?.type)) {
+    current = current.parent;
+  }
+  return current?.node;
 }
 
 /**
@@ -2095,6 +2121,12 @@ export default function transformer(file, api) {
       const actions = named('swipeActions');
       const behavior = named('swipeBehavior');
       const swipe = named('swipe');
+      // JSX keeps the last of a repeated attribute.
+      const isSwipeRepeated =
+        attributes.filter(
+          (/** @type {any} */ a) =>
+            a.type === 'JSXAttribute' && a.name?.name === 'swipe',
+        ).length > 1;
       const spreads = attributes.filter(
         (/** @type {any} */ a) => a.type === 'JSXSpreadAttribute',
       );
@@ -2110,12 +2142,25 @@ export default function transformer(file, api) {
               !carriesNoSwipeProps(a, rowPath),
           );
         const isSet =
+          !isSwipeRepeated &&
           swipe.value?.type === 'JSXExpressionContainer' &&
           isSetSwipe(swipeValue.get('expression'));
         if (actions != null && (isUnsetLater || !isSet)) {
           // Core uses `swipeActions` when `swipe` is nullish, and this one
           // may be, so they stay.
           hasChanges = addComment(j, swipe, UNSET_SWIPE_COMMENT) || hasChanges;
+          return;
+        }
+        // A spread may bring `swipeActions`, which then use this
+        // `swipeBehavior` while `swipe` is nullish.
+        if (
+          actions == null &&
+          behavior != null &&
+          spreads.some(
+            (/** @type {any} */ s) => !carriesNoSwipeProps(s, rowPath),
+          )
+        ) {
+          hasChanges = addComment(j, behavior, SPREAD_COMMENT) || hasChanges;
           return;
         }
         // `swipe` wins at run time: the deprecated props do nothing here.
