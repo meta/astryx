@@ -402,9 +402,8 @@ describe('SegmentedControl', () => {
     expect(getComputedStyle(label).textOverflow).toBe('ellipsis');
   });
 
-  it('does not cap a control whose segments are all icon-only', () => {
-    // Nothing in it can shrink, so a cap would only leave the last segments
-    // hanging outside the control's track in a too-narrow container.
+  it('caps a control whose segments are all icon-only, and keeps their size', () => {
+    // Nothing in it can shrink: in a too-narrow container its track scrolls.
     render(
       <SegmentedControl value="list" onChange={() => {}} label="View mode">
         <SegmentedControlItem
@@ -423,9 +422,8 @@ describe('SegmentedControl', () => {
     );
     const group = getComputedStyle(screen.getByRole('radiogroup'));
     expect(group.width).toBe('fit-content');
-    expect(group.maxWidth).toBe('none');
-    // No min-size reset either, so a flex row cannot squeeze it.
-    expect(group.minWidth).toBe('auto');
+    expect(group.maxWidth).toBe('100%');
+    expect(group.minWidth).toBe('0');
     for (const radio of screen.getAllByRole('radio')) {
       expect(getComputedStyle(radio).flexShrink).toBe('0');
     }

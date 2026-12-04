@@ -127,20 +127,11 @@ const styles = stylex.create({
     alignItems: 'center',
     width: 'fit-content',
     // Hug sizes to its segments but never past its container: in a narrow
-    // card or a phone row the segments shrink and their labels truncate
-    // instead of the control running off the edge. The cap and the min-size
-    // reset apply only when a segment has a visible label to truncate
-    // (icon-only segments carry `aria-label` and keep their size): a control
-    // of icon-only segments has nothing that can shrink, and squeezing it
-    // would leave segments hanging outside its track.
-    maxWidth: {
-      default: 'none',
-      ':has([role="radio"]:not([aria-label]))': '100%',
-    },
-    minWidth: {
-      default: 'auto',
-      ':has([role="radio"]:not([aria-label]))': 0,
-    },
+    // card or a phone row labelled segments shrink and their labels truncate,
+    // and segments that still do not fit scroll inside the track instead of
+    // running off the edge. Icon-only segments keep their size and scroll.
+    maxWidth: '100%',
+    minWidth: 0,
     gap: spacingVars['--spacing-0-5'],
     '--_segmented-control-padding': spacingVars['--spacing-0-5'],
     padding: 'var(--_segmented-control-padding)',
@@ -347,17 +338,15 @@ export function SegmentedControl({
   const trackRef = useRef<HTMLDivElement | null>(null);
   const [isScrolling, setIsScrolling] = useState(false);
   const isScrollingRef = useRef(false);
-  // The track scrolls while its labelled segments, each at its minimum
-  // target, are wider than the control's box. The track is capped at its
+  // The track scrolls while its segments, each at its minimum target, are
+  // wider than the control's box. The track is capped at its
   // container, so its own width is the room it has.
   const measureScrolling = useCallback(() => {
     const track = trackRef.current;
     if (track == null) {
       return;
     }
-    const next =
-      track.querySelector('[role="radio"]:not([aria-label])') != null &&
-      minimumTrackWidth(track) > track.offsetWidth + 0.5;
+    const next = minimumTrackWidth(track) > track.offsetWidth + 0.5;
     if (next !== isScrollingRef.current) {
       isScrollingRef.current = next;
       setIsScrolling(next);

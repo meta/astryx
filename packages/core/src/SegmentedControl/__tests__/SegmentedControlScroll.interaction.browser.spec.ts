@@ -7,7 +7,7 @@
  *   and finger input
  * @output Proves that segments wider than the control's box scroll inside
  *   its track at full width, in the hug and the fill layout; that icon-only
- *   segments keep their size and do not scroll; that the keys bring the
+ *   segments keep their size and scroll too; that the keys bring the
  *   focused segment into view; that a finger swipe and a trackpad scroll the
  *   track and select nothing; and that a mouse press dragged off a scrolling
  *   track selects nothing
@@ -136,23 +136,34 @@ test('a fill control wider than its box scrolls with every label whole', async (
   expect(layout.minWidth).toBeGreaterThan(24);
 });
 
-test('icon-only segments keep their size and do not scroll', async ({page}) => {
+test('icon-only segments keep their size and scroll inside the track', async ({
+  page,
+}) => {
   const group = await openStory(page, 'ltr', 'min-target-icons-48');
-  // Every icon shows: nothing clips it, so the page hits it at its center.
+  const box = await page.getByTestId('min-target-icons-48').boundingBox();
+  if (box == null) {
+    throw new Error('The control has no container.');
+  }
   const read = await group.evaluate(track => ({
+    scrolls: track.scrollWidth > track.clientWidth + 1,
     overflowX: getComputedStyle(track).overflowX,
-    shown: Array.from(
+    width: track.getBoundingClientRect().width,
+    sized: Array.from(
       track.querySelectorAll<HTMLElement>('[role="radio"]'),
-    ).every(segment => {
-      const box = segment.getBoundingClientRect();
-      const hit = document.elementFromPoint(
-        box.left + box.width / 2,
-        box.top + box.height / 2,
-      );
-      return segment.offsetWidth >= 24 && hit != null && segment.contains(hit);
-    }),
+    ).every(segment => segment.offsetWidth >= 24),
   }));
-  expect(read).toEqual({overflowX: 'visible', shown: true});
+  expect(read).toEqual({
+    scrolls: true,
+    overflowX: 'auto',
+    width: expect.any(Number),
+    sized: true,
+  });
+  // The control stays inside its container.
+  expect(read.width).toBeLessThanOrEqual(box.width + 0.5);
+  // Every icon is reachable: End brings the last one into view.
+  await group.getByRole('radio', {checked: true}).focus();
+  await page.keyboard.press('End');
+  await expect.poll(async () => focusedInView(page)).toBe(true);
 });
 
 test('a finger swipe scrolls the track and selects nothing', async ({
