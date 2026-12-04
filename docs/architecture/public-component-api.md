@@ -345,6 +345,11 @@ guidance owns the process used to propose and test APIs.
   including a reachable member tagged internal, goes to human review with that
   row listed, for an owner of this record, as `architecture:knowledge-contracts`
   change coupling step 6 describes. A removed or renamed row follows INV9.
+- **INV31 — Accessibility is built in.** A component derives its roles, names
+  and states from its own props and from the Core parts it composes with; no
+  documented usage asks a caller to author `aria-*` to get correct semantics.
+  Where composition with a separate surface needs wiring, Core supplies it (for
+  example `usePopover`'s trigger wiring), treated by callers as opaque.
 
 This record applies to stable public packages, and INV23 also applies to Lab
 source. INV8's handle-ref rule (DEC-10) applies in every package, Lab, Charts
@@ -484,6 +489,17 @@ public ref that exposes an imperative handle, in any package, takes
 
 Rejected: accepting callback refs only in the packages that ask for them.
 
+### DEC-14 — Accessibility is built into the system
+
+**Reference:** `architecture:public-component-api/DEC-14`
+**Decider:** `cixzhang`, `2026-12-04 05:11 PT`
+
+The owner said: "Philosohy: accessibility is built into the system no one
+should ideally have to provide or think about aria". INV31 states the rule.
+
+Rejected: documented usage that asks a caller to author `aria-*` for correct
+semantics.
+
 ## Verification
 
 | Invariant               | Evidence                                                                                                                 | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -509,10 +525,16 @@ Rejected: accepting callback refs only in the packages that ask for them.
 | INV23                   | `@astryx/no-raw-private-attribute` lint with its baseline (test files exempt), plus public-API review of the public list | A `data-astryx-*` name or selector written outside its owner module, a test, or the public list; a `dataAttr()` call that names a private attribute; an owner module that exports its raw name or a selector; a package that imports another package's owner module; a caller that sets a property an owner style it spreads also sets; a private attribute in a public export, `.doc.mjs`, or Changeset; a baseline entry added; a public data attribute changed without INV9 evidence |
 | INV24                   | Generator tests, CI's merge-base-to-head surface compare, and the review bot's per-PR API delta                          | A promised export, prop, hook, type, custom property, theme target, public attribute, or event is missing from the delta; a reachable internal-tagged member is missing; an `./internal/*` or Lab member appears; the merge gate passes a pull request that changes a published package when the compare artifact is missing or the generator errors; the review bot's summary notes do not start with the delta or "New public API: none"; a delta row decides acceptance              |
 | INV25                   | Public-API review routing against the pull request's API delta                                                           | A row that no current record decides does not reach human review; a row a current record decides is held for a human; an undeclared row alone draws a request for changes                                                                                                                                                                                                                                                                                                               |
+| INV31 | Public-API review of each documented example | A documented example asks callers for `aria-*` to get correct semantics |
 | Consumer-doc projection | `docPropReferences.test.ts` and `docPropLiterals.test.ts`                                                                | Docs name a nonexistent prop or omit public literal choices                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 Known verification gaps:
 
+- INV31 gap: no check reads documented examples for `aria-*` that a caller
+  authors; only public-API review finds one.
+- INV31 gap: Core has no disclosure hook that wires `aria-expanded` and
+  `aria-controls` for a panel that is not a popover; `useCollapsible` returns
+  `{isEnabled, isOpen, toggle}`.
 - INV23 gap: nothing checks data attributes outside `data-astryx-*` yet; the
   lint and its verification row see only `data-astryx-*` names, and existing
   attributes outside that namespace, such as ToastViewport's `data-toast-id`,
