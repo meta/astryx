@@ -212,6 +212,21 @@ describe('the layout viewport WebKit reports under a pinch zoom (FR2)', () => {
     expect(measureKeyboardHeight(window)).toBe(347);
   });
 
+  it('reads the whole keyboard in the report where Safari\u2019s pan overshoots, where innerHeight still ends below the settled pan', () => {
+    // The same device, one report before the pan settles at 321 px: the pan
+    // reaches 347 px, and innerHeight is still 429.
+    safari({
+      innerHeight: 429,
+      innerWidth: 414,
+      height: 403,
+      scale: 1,
+      offsetTop: 347,
+    });
+    Object.assign(viewport, {width: 414});
+    rootHeight(750, 414);
+    expect(measureKeyboardHeight(window)).toBe(347);
+  });
+
   it('reads the same keyboard on that device with no pan', () => {
     safari({innerHeight: 750, innerWidth: 414, height: 403, scale: 1});
     Object.assign(viewport, {width: 414});

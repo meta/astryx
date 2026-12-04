@@ -10,9 +10,10 @@
  *   reports it in the zoomed visual viewport's px, as in Safari on iOS 26.2.
  *   It leaves innerHeight as is where innerHeight ignores the zoom, or with no
  *   visual viewport. At a scale of 1 it keeps the root's client height while
- *   Safari pans and reports innerHeight as the visual viewport's height or as
- *   the root's height less the pan. It follows a true shrink, and ignores a
- *   root wider than the visual viewport.
+ *   Safari pans and reports innerHeight as the visual viewport's height, as
+ *   the root's height less the pan, or as a height above the visual
+ *   viewport's bottom. It follows a true shrink, and ignores a root wider than
+ *   the visual viewport.
  * @position Unit tests for utils/layoutViewport.ts
  */
 
@@ -149,6 +150,33 @@ describe('layoutViewportHeight', () => {
       rootHeight: 750,
     });
     expect(layoutViewportHeight(win)).toBe(750);
+  });
+
+  it('keeps the root\u2019s height in the report where Safari\u2019s pan overshoots', () => {
+    // The same Safari, one report before the pan settles: the pan reaches
+    // 347 px, so the visual viewport's bottom meets the root's, and innerHeight
+    // still ends below the 321 px pan. The visual viewport lies inside the
+    // layout viewport, so an innerHeight above its bottom is not the layout
+    // viewport's height.
+    const win = windowWith({
+      innerHeight: 429,
+      innerWidth: 414,
+      viewport: {width: 414, height: 403, scale: 1, offsetTop: 347},
+      rootHeight: 750,
+    });
+    expect(layoutViewportHeight(win)).toBe(750);
+  });
+
+  it('keeps innerHeight where a panned visual viewport ends inside it', () => {
+    // The layout viewport WebKit clamps after a scroll, under a 120 px pan:
+    // the visual viewport's bottom, 497, is above innerHeight.
+    const win = windowWith({
+      innerHeight: 666,
+      innerWidth: 402,
+      viewport: {width: 402, height: 377, scale: 1, offsetTop: 120},
+      rootHeight: 714,
+    });
+    expect(layoutViewportHeight(win)).toBe(666);
   });
 
   it('keeps innerHeight where the layout is wider than the screen at a scale of 1', () => {

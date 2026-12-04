@@ -28,11 +28,13 @@
  * the layout viewport's. A pan of the whole keyboard makes that the visual
  * viewport's height: 377 of 714, below a 337 px pan. A shorter pan makes it
  * taller: 429 of 750, below a 321 px pan, against a 403 px visual viewport.
- * So at a scale of 1, where `innerHeight` equals the visual viewport's height
- * or the root's height less the pan, the function takes the larger of the
- * two. The root must also be as wide as the visual viewport. A caller that
- * has read the visual viewport's height for the same layout passes it as
- * `visualHeight`, so that one layout reads it once.
+ * For one report while the pan overshoots to 347 px, `innerHeight` stays 429
+ * and ends above the visual viewport's bottom, which no layout viewport does.
+ * So at a scale of 1, where `innerHeight` is one of these heights, the
+ * function takes the larger of it and the root's height. The root must also
+ * be as wide as the visual viewport. A caller that has read the visual
+ * viewport's height for the same layout passes it as `visualHeight`, so that
+ * one layout reads it once.
  */
 export function layoutViewportHeight(
   win: Window,
@@ -56,16 +58,19 @@ export function layoutViewportHeight(
   const height =
     fromVisual < fromLayout ? win.innerHeight * scale : win.innerHeight;
   const layout = height - horizontalScrollbarHeight(win);
-  // At a scale of 1, an `innerHeight` equal to the visual viewport's height,
-  // or to the root's height less the pan, can be Safari's pan. A layout wider
-  // than the screen gives a root taller than the screen too, so the root must
-  // span only the visual viewport.
+  // At a scale of 1, an `innerHeight` that reads Safari's pan is no layout
+  // viewport height. A layout wider than the screen gives a root taller than
+  // the screen too, so the root must span only the visual viewport.
   const root = viewportRoot(win.document);
   if (
     root != null &&
     Math.abs(scale - 1) < 0.001 &&
-    (Math.abs(win.innerHeight - (visualHeight ?? viewport.height)) < 1 ||
-      isBelowPan(win, viewport.offsetTop, root)) &&
+    isSafariPan(
+      win,
+      visualHeight ?? viewport.height,
+      viewport.offsetTop,
+      root,
+    ) &&
     Math.abs(root.clientWidth - width) < 1
   ) {
     return Math.max(layout, root.clientHeight);
@@ -74,11 +79,25 @@ export function layoutViewportHeight(
 }
 
 /**
- * Whether `innerHeight` is the root's height less a pan of the visual
- * viewport: the part of the layout viewport below the visual viewport's top.
+ * Whether `innerHeight` reads Safari's pan: it equals the visual viewport's
+ * height, or the root's height less a pan, or it ends above the panned
+ * visual viewport's bottom. The visual viewport lies inside the layout
+ * viewport, so the last is never the layout viewport's height.
  */
-function isBelowPan(win: Window, pan: number, root: Element): boolean {
-  return pan >= 1 && Math.abs(win.innerHeight + pan - root.clientHeight) < 1;
+function isSafariPan(
+  win: Window,
+  visualHeight: number,
+  pan: number,
+  root: Element,
+): boolean {
+  if (Math.abs(win.innerHeight - visualHeight) < 1) {
+    return true;
+  }
+  return (
+    pan >= 1 &&
+    (Math.abs(win.innerHeight + pan - root.clientHeight) < 1 ||
+      win.innerHeight < pan + visualHeight - 1)
+  );
 }
 
 /**
