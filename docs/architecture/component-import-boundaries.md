@@ -265,6 +265,12 @@ one pending load per module, caches a success, and resets after a failure.
   feature, and an engineering owner accepts its cost over the allowance
   (`spec:AST-116` DEC-12).
 
+  Named entry: AppShell's hidden-region code (`hiddenRegions`,
+  `component:AppShell` FR19–FR21) loads with AppShell on every shell page. A
+  page with AppShell, TopNav and SideNav that hides no region loads 1,341 B
+  gzip of it, beyond the 0.3 KB allowance. It is an unused optional feature,
+  and the owner, `cixzhang`, accepts its cost over the allowance.
+
 - **INV11 — Core adds no deferred load.** Outside INV1's list, a Core
   module reaches every module it uses through a static import. Core has no
   `import()`, `React.lazy`, or shared module-loader call outside that list.
