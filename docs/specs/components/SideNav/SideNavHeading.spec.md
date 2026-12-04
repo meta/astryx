@@ -86,13 +86,13 @@ Consumer migration instructions belong in consumer docs and release notes.
   that touches another target does not meet WCAG 2.2 SC 2.5.8 (Target Size,
   Minimum), which `spec:AST-020` FR1 makes Core's baseline. In the
   independent-links configuration (FR2) with a linked heading, each
-  superheading or subheading link, about 14 px tall, touches the heading link,
-  so it misses. The heading link misses too where the body text is 14 px:
+  superheading or subheading link, about 13–18 px tall across shipped themes,
+  touches the heading link, so it misses. The heading link misses too where the body text is 14 px:
   about 20 px tall in the neutral, stone, chocolate, and butter themes, except
   on a coarse pointer below `lg`. With a 16 px body it is 24 px tall and meets
   the size rule. In the links-plus-trigger configuration, the superheading and
-  the subheading links, each about 14 px tall, sit in the area that opens the
-  menu, so added space around them does not help. A superheading or subheading
+  the subheading links, each about 13–18 px tall across shipped themes, sit in
+  the area that opens the menu, so added space around them does not help. A superheading or subheading
   link that touches no other target meets the rule's spacing exception.
 
 ## Ownership boundary
