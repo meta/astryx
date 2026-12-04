@@ -1,5 +1,19 @@
 # @astryxdesign/cli
 
+# 0.7.19
+
+#### Fixes
+
+- The library page template's Skeleton card describes the skeleton as a pulsing placeholder, not a shimmer, as the Skeleton docs do.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
 # 0.7.18
 
 #### Experimental APIs
@@ -47,6 +61,7 @@
   Custom themes: a theme that doesn't set `--color-border-control` gets Core's default. A custom theme that set only `--color-border-emphasized` for its field edges now gets Core's default control edge; set `--color-border-control` to a value that suits your palette and reaches 3:1 against your surface and page body.
 
   This builds on rubyycheung's contrast work in #7662 and #7766.
+
 - The `dashboard-scorecard` template shows its headline numbers two to a row below 768px, instead of one to a row at every width below 768px, when two tiles fit with room for five times the value's type size inside their own padding; otherwise it keeps one to a row. It never puts two numbers in a row where they do not fit, whether the phone is narrow, the theme's tile inset is wide or the text size is larger, set in the browser or on the phone. Below 768px a tile's change figure moves under the value when the two do not fit side by side. Widths of 768px and up are unchanged.
 - `astryx theme remove` of a shared theme keeps the whole copy, with its receipt and the packages it installed, when a file of it changed since the add, so the folder stays a whole copy instead of a part of one. Adding the same theme again over it names the changed files and says to delete them (or move the changes out) first.
 
