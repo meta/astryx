@@ -64,6 +64,7 @@ import {Heading} from '../Heading';
 import {Icon} from '../Icon';
 
 import {renderDropdownItems} from './renderDropdownItems';
+import {takeMousePressInFlight} from './takeMousePressInFlight';
 import type {DropdownMenuItemProps} from './DropdownMenuItem';
 import {
   MENU_ITEM_ROLES,
@@ -1068,7 +1069,10 @@ function DropdownMenuPopover({
   // popover exists.
   const openingPressRef = useRef<{gesture: number} | null>(null);
   const holdOpeningPressRef = useRef<() => void>(() => {});
-  const adoptPressRef = useRef<() => void>(() => {});
+  // A show takes a mouse press already down, and the trigger press callback
+  // knows it is that take, not a press on the trigger.
+  const takePressRef = useRef<() => void>(() => {});
+  const isTakingPressRef = useRef(false);
 
   // Submenu flyouts are `popover="manual"` elements nested inside the menu's
   // `popover="auto"` element, so the browser's light dismiss of the menu never
@@ -1204,8 +1208,8 @@ function DropdownMenuPopover({
 
   const handleLayerShow = useCallback(() => {
     acceptedOpenRef.current = true;
+    takePressRef.current();
     holdOpeningPressRef.current();
-    adoptPressRef.current();
     presentSurfaceRef.current();
     touchOpenRef.current = null;
     holdEntranceRef.current();
@@ -1630,6 +1634,17 @@ function DropdownMenuPopover({
   // neither toggles nor reopens.
   const handleTriggerPress = useCallback(
     (pointerType: MenuPressPointerType): boolean => {
+      if (isTakingPressRef.current) {
+        // The menu shows under a mouse press it did not see begin, and takes
+        // it as this press-open: the trigger stays the invoker, and the
+        // layer claims the press.
+        openingPressRef.current = {gesture: currentGesture()};
+        const layer = listRef.current?.closest('[popover]');
+        if (isHTMLElement(layer)) {
+          claimPress(layer, {releaseTarget: buttonRef.current});
+        }
+        return true;
+      }
       if (isMenuOpenNow) {
         if (pointerType !== 'mouse') {
           // A finger's tap toggles through its click, as it always did.
@@ -1686,7 +1701,7 @@ function DropdownMenuPopover({
   const {
     press: menuPress,
     triggerClickPointerType,
-    adoptPressInFlight,
+    triggerContext,
   } = useMenuPressInternal({
     menuRef: listRef,
     triggerRef: buttonRef,
@@ -1701,20 +1716,15 @@ function DropdownMenuPopover({
   // The hide's gesture cancel, written at commit before any layout effect.
   // The controlled-open layout effect above can hide the menu then.
   useCommittedRefInto(cancelMenuPressRef, menuPress.cancel);
-  // A show under a mouse press that the menu did not see begin takes that
-  // press. The layer claims it, as the trigger's press-open does, so its
-  // release outside reaches the press model, not the browser's light dismiss.
-  const adoptPress = useCallback(() => {
-    adoptPressInFlight(() => {
-      const layer = listRef.current?.closest('[popover]');
-      if (isHTMLElement(layer)) {
-        claimPress(layer, {releaseTarget: buttonRef.current});
-      }
-    });
-  }, [adoptPressInFlight, listRef]);
-  // Written at commit before any layout effect, as the show above can run in
-  // the controlled-open layout effect.
-  useCommittedRefInto(adoptPressRef, adoptPress);
+  // A show under a mouse press the menu did not see begin takes that press,
+  // as the trigger's press-open would. Written at commit before any layout
+  // effect, as the show can run in the controlled-open layout effect.
+  const takePress = useCallback(() => {
+    isTakingPressRef.current = true;
+    takeMousePressInFlight(triggerContext);
+    isTakingPressRef.current = false;
+  }, [triggerContext]);
+  useCommittedRefInto(takePressRef, takePress);
 
   const handleButtonClick = useCallback(
     (e: React.MouseEvent<HTMLElement>) => {

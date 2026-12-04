@@ -15,16 +15,14 @@
  *   is in flight from its pointerup to its click or the next task, and
  *   afterRelease runs once, at that click or that task. A press mark names
  *   a pointer press, survives another pointer's press for its own pointer,
- *   and is null for a keystroke. A mouse press the page did not see begin is
- *   taken and recorded at its first move with the button down; a hover, a
- *   finger, a pen or a new press takes nothing
+ *   and is null for a keystroke. The unclaimed mouse press in flight is its
+ *   pointerdown, and null for a finger, after a keystroke or once claimed
  * @position Unit test of packages/core/src/Layer/gestureCounter.ts
  */
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {
   afterRelease,
-  afterUnseenMousePress,
   claimContextMenuPress,
   claimPress,
   currentGesture,
@@ -731,45 +729,59 @@ describe('listenForGestures', () => {
   });
 });
 
-/** A pointer event of `type` from a `pointerType` pointer with `buttons` down. */
-function heldPointerEvent(
-  type: string,
-  buttons: number,
-  pointerType = 'mouse',
-): Event {
+/** A pointer event of `type` from a `pointerType` pointer, id 41. */
+function typedPointerEvent(type: string, pointerType: string): Event {
   return Object.assign(
-    new MouseEvent(type, {bubbles: true, composed: true, button: 0, buttons}),
-    {pointerId: 31, pointerType},
+    new MouseEvent(type, {bubbles: true, composed: true, button: 0}),
+    {pointerId: 41, pointerType},
   );
 }
 
-describe('afterUnseenMousePress', () => {
-  it('takes a mouse press at its first move with the button down and records it, but takes nothing from a hover', () => {
-    listenForGestures(document);
-    const onPress = vi.fn();
-    const stop = afterUnseenMousePress(document, onPress);
-    document.body.dispatchEvent(heldPointerEvent('pointermove', 0));
-    expect(onPress).not.toHaveBeenCalled();
-    expect(isPressInFlight()).toBe(false);
-    document.body.dispatchEvent(heldPointerEvent('pointermove', 1));
-    expect(onPress).toHaveBeenCalledTimes(1);
-    expect(unclaimedMousePressInFlight()).toEqual({pointerId: 31});
-    document.body.dispatchEvent(heldPointerEvent('pointerup', 0));
-    expect(isPressInFlight()).toBe(false);
-    expect(onPress).toHaveBeenCalledTimes(1);
-    stop();
+describe('unclaimedMousePressInFlight', () => {
+  afterEach(() => {
+    document.body.dispatchEvent(typedPointerEvent('pointerup', 'mouse'));
+    document.body.dispatchEvent(typedPointerEvent('pointerup', 'touch'));
   });
 
-  it('takes nothing from a finger or a pen, and a new press ends the wait', () => {
+  it('is the pointerdown of the mouse press in flight, until its release', () => {
     listenForGestures(document);
-    const onPress = vi.fn();
-    afterUnseenMousePress(document, onPress);
-    document.body.dispatchEvent(heldPointerEvent('pointermove', 1, 'touch'));
-    document.body.dispatchEvent(heldPointerEvent('pointermove', 1, 'pen'));
-    expect(isPressInFlight()).toBe(false);
-    document.body.dispatchEvent(heldPointerEvent('pointerdown', 1));
-    document.body.dispatchEvent(heldPointerEvent('pointermove', 1));
-    document.body.dispatchEvent(heldPointerEvent('pointerup', 0));
-    expect(onPress).not.toHaveBeenCalled();
+    const down = typedPointerEvent('pointerdown', 'mouse');
+    document.body.dispatchEvent(down);
+    expect(unclaimedMousePressInFlight()).toBe(down);
+    document.body.dispatchEvent(typedPointerEvent('pointerup', 'mouse'));
+    expect(unclaimedMousePressInFlight()).toBeNull();
+  });
+
+  it('is null for a finger, and after a keystroke during the press', () => {
+    listenForGestures(document);
+    document.body.dispatchEvent(typedPointerEvent('pointerdown', 'touch'));
+    expect(unclaimedMousePressInFlight()).toBeNull();
+    document.body.dispatchEvent(typedPointerEvent('pointerup', 'touch'));
+    document.body.dispatchEvent(typedPointerEvent('pointerdown', 'mouse'));
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', {key: 'a', bubbles: true}),
+    );
+    expect(unclaimedMousePressInFlight()).toBeNull();
+  });
+
+  it('is null once a layer claims the press', () => {
+    listenForGestures(document);
+    HTMLElement.prototype.setPointerCapture = vi.fn();
+    HTMLElement.prototype.hasPointerCapture = () => false;
+    HTMLElement.prototype.releasePointerCapture = vi.fn();
+    const layer = document.createElement('div');
+    document.body.append(layer);
+    try {
+      document.body.dispatchEvent(typedPointerEvent('pointerdown', 'mouse'));
+      expect(unclaimedMousePressInFlight()).not.toBeNull();
+      claimPress(layer);
+      expect(unclaimedMousePressInFlight()).toBeNull();
+    } finally {
+      layer.remove();
+      const proto = HTMLElement.prototype as Partial<HTMLElement>;
+      delete proto.setPointerCapture;
+      delete proto.hasPointerCapture;
+      delete proto.releasePointerCapture;
+    }
   });
 });

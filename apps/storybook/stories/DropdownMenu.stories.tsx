@@ -445,8 +445,8 @@ export const OpenedLateDuringPress: Story = {
 };
 
 // A menu that mounts open under a press made on a stand-in drawn before it,
-// as when the menu's code loads during the press. No other component on the
-// page reads that press before the menu mounts.
+// as when the menu's code loads during the press. The page already shows
+// another menu, as a toolbar does, so Core has seen the press begin.
 export const MountedOpenDuringPress: Story = {
   render: function MountedOpenDuringPressStory({
     presentation: _,
@@ -457,6 +457,10 @@ export const MountedOpenDuringPress: Story = {
     const [isLoaded, setIsLoaded] = useState(false);
     return (
       <div style={{display: 'flex', gap: 96, alignItems: 'flex-start'}}>
+        <DropdownMenu button={{label: 'Sort'}}>
+          <DropdownMenuItem label="Newest" />
+          <DropdownMenuItem label="Oldest" />
+        </DropdownMenu>
         {isLoaded ? (
           <DropdownMenu
             button={{label: 'Views'}}
@@ -489,7 +493,7 @@ export const MountedOpenDuringPress: Story = {
     docs: {
       description: {
         story:
-          'Press and hold "Views", then let go over a row. It starts as a plain button, and the menu mounts open 120 ms into the press. The row under the release acts.',
+          'Press and hold "Views", then let go over a row. It starts as a plain button, and the menu mounts open 120 ms into the press. The row under the release acts. The Sort menu beside it is there because Core reads a press only once a component that reads input is on the page.',
       },
     },
   },
