@@ -232,15 +232,14 @@ HoverCard's previews.
 ### DEC-2 — A same-name promotion keeps no Lab alias
 
 **Reference:** `component:InfoTip/DEC-2`
-**Decider:** `cixzhang`, `2026-12-03`
+**Decider:** `cixzhang`, `2026-12-03`, choosing "Remove the Lab copy" (17:54:23 PT)
+and stating "when lab promotes it gets removed with no alias from lab" (17:54:44 PT)
 
 A component that moves from Lab to Core under the same name keeps no Lab
 alias: `@astryxdesign/lab` drops its copy and its export, and Core is the one
-import path. The owner's 2026-12-03 rule removes a promoted component's Lab
-exports with no alias, in her words at 17:54 PT: "when lab promotes it gets
-removed with no alias from lab". The rule removes Lab's `InfoTip`,
-`InfoTipProps` and `InfoTipSize`, each a re-export of Core InfoTip
-(`spec:AST-017` FR27a, DEC-35).
+import path. Under that rule, Lab exports no `InfoTip`, `InfoTipProps`, or
+`InfoTipSize`, and Core InfoTip is their one source (`spec:AST-017` FR27a,
+DEC-35).
 Rejected: a deprecated Lab re-export for one release.
 
 ## Open questions
