@@ -19,7 +19,7 @@ export const docs = {
 
   usage: {
     description:
-      'ChartTooltip shows grouped values for the chart position nearest the pointer. Use Chart’s tooltip prop or its configuration object for the standard integration; direct composition remains available when you need explicit child composition.',
+      'ChartTooltip shows grouped values for the chart position nearest the pointer. On a chart drawn only with dot marks (dot, dotGL), a mouse or a hovering pen instead shows the one dot nearest the pointer, within the dot’s radius plus 8 px; touch keeps the grouped values. Use Chart’s tooltip prop or its configuration object for the standard integration; direct composition remains available when you need explicit child composition.',
     bestPractices: [
       {
         guidance: true,
@@ -108,28 +108,28 @@ export const docs = {
       name: 'render',
       type: '(xValue: unknown, seriesValues: TooltipSeriesValue[]) => ReactNode',
       description:
-        'Replaces the default card body. It receives the raw x value and one row per series. Each row carries its raw value and formattedValue, the text the default body shows. Return null to hide the card while preserving enabled hover indicators and dots.',
+        'Replaces the default card body. It receives the raw x value and one row per series, or only the picked dot’s row on a dot-only chart. Each row carries its raw value and formattedValue, the text the default body shows. Return null to hide the card while preserving enabled hover indicators and dots.',
       default: 'Default grouped value content',
     },
     {
       name: 'hoverIndicator',
       type: 'boolean',
       description:
-        'Shows a band highlight for bar series on a band scale, or a vertical crosshair for other series.',
+        'Marks the hovered x position in the grouped tooltip: a band highlight for bar series on a band scale, or a vertical crosshair for other series. In point mode (a dot-only chart hovered with a mouse or a pen) it draws nothing.',
       default: 'true',
     },
     {
       name: 'showHoverDots',
       type: 'boolean',
       description:
-        'Shows a point marker for each eligible non-bar series at the hovered index.',
+        'Shows the highlight rings: a ring at each eligible non-bar series point at the hovered index, or, in point mode, the one ring at the picked dot.',
       default: 'true',
     },
     {
       name: 'placement',
       type: "'auto' | 'right' | 'left' | 'top'",
       description:
-        'Selects one of the shipped placement algorithms. The current implementation positions from the hovered x coordinate and the plot top; whether placement should instead be point-relative on both axes remains unresolved. Custom renderers own their content sizing.',
+        'Selects the card side. The grouped tooltip positions from the hovered x coordinate and the plot top. In point mode, sides are measured from the picked dot: the card sits beside it, vertically centred, 8 px past its ring, or past the dot’s edge when that is farther. In both modes, auto starts on the right and flips left on overflow, on both page directions, whatever the y axes’ sides or the x domain’s order; the card’s content respects its containing text direction, so inside a right-to-left region it reads right to left. left and right are physical sides in both modes. Custom renderers own their content sizing.',
       default: "'auto'",
     },
   ],

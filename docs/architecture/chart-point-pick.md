@@ -12,13 +12,18 @@ owners: [marie-lucas, cixzhang]
 applies_to:
   [
     packages/charts/src/pointPick.ts,
+    packages/charts/src/ChartContext.ts,
     packages/charts/src/ChartTooltip.tsx,
     packages/charts/src/Chart.tsx,
     packages/charts/src/marks/dot.tsx,
     packages/charts/src/marks/dotGL.tsx,
     packages/charts/src/marks/dotGLInteractive.tsx,
   ]
-verified_by: [packages/charts/src/pointPick.test.ts]
+verified_by:
+  [
+    packages/charts/src/pointPick.test.ts,
+    packages/charts/src/ChartTooltip.pointMode.test.tsx,
+  ]
 deciding_specs: [spec:AST-110/FR3]
 ---
 
@@ -32,7 +37,7 @@ deciding_specs: [spec:AST-110/FR3]
 | System behavior         | Built-in dot factories register dot geometry for the exact series definitions they return. A `ChartTooltip` mounted on a chart that meets the module's FR1 series condition builds an exact index from that geometry while it is mounted and queries it on eligible point-mode moves: mouse moves and pen moves without contact.                                    |
 | End-user impact         | None beyond the governing contract: people see the pick that `module:ChartTooltip/pointMode` defines.                                                                                                                                                                                                                                                               |
 | Builder impact          | Chart contributors add a dot-family mark by registering its geometry; no public API carries it.                                                                                                                                                                                                                                                                     |
-| Compatibility/readiness | Package-private; no public API. INV1 gap: no dot factory registers its geometry. INV2 gap: Chart supplies `ChartTooltip` no private series or input-type channel. INV3 gap: `ChartTooltip` selects the row nearest the pointer in x on every chart.                                                                                                                 |
+| Compatibility/readiness | Package-private; no public API. INV1 gap: `dotGLInteractive` registers no dot geometry.                                                                                                                                                                                                                                                                             |
 | Review checks           | Reject geometry carried on a public field, `ChartContext` or the public `nearest`; a `type` check that qualifies a series; a module-local registry that copies cannot share; index work unless a `ChartTooltip` is mounted on a chart that meets the module's FR1 series condition; an accelerator that decides a pick the exact query has not bounded or verified. |
 | Governing rules         | `spec:AST-110` FR3; `architecture:react-component-runtime` INV18.                                                                                                                                                                                                                                                                                                   |
 
@@ -94,6 +99,8 @@ lifecycle re-checks INV1–INV5 and the pick oracle in
 
 - `packages/charts/src/pointPick.ts` — the registry, eligibility and the
   exact index (INV1, INV3).
+- `packages/charts/src/ChartContext.ts` — the private series and input-type
+  channel's shape (INV2).
 - `packages/charts/src/marks/dot.tsx`, `marks/dotGL.tsx`,
   `marks/dotGLInteractive.tsx` — register dot geometry (INV1, INV4).
 - `packages/charts/src/Chart.tsx` — private series and pointer-type channels
