@@ -10,9 +10,11 @@
  *   side without taking a tap that is nearer a neighbour. `centeredGrowth` is
  *   the unclamped growth toward 44 px. `clampedHitInsets`
  *   and `resolveHitTarget` answer from rects. `watchHitArea` keeps a control's
- *   insets live where the primary pointer is coarse. `groupGrowth` sizes a
- *   group's box from its edge members, and shrinks a side the members do not
- *   reach. `INTERACTIVE_SELECTOR` names what a touch can land on.
+ *   insets live where the primary pointer is coarse, clamped at the nearest
+ *   scroll container's content edge so the hit band adds no scrollable
+ *   overflow. `groupGrowth` sizes a group's box from its edge members, and
+ *   shrinks a side the members do not reach. `INTERACTIVE_SELECTOR` names what
+ *   a touch can land on.
  *   `screenScale` reads how far transforms scale a box, and `layoutSize` a
  *   box's untransformed size (hooks/useOverflow.ts uses both)
  * @position Core-internal utility, not exported from `@astryxdesign/core/utils`.
@@ -33,7 +35,13 @@
 // layout px. A layer that opens from a smaller scale then keeps the insets of
 // the size it settles at.
 
+import {
+  getLogicalAxisMapping,
+  type PhysicalScrollAxis,
+  SCROLL_OVERFLOW_TOLERANCE,
+} from '../hooks/scrollGeometry';
 import {stableClassName} from '../naming';
+import {containsAlongFlatTree, parentAcrossShadow} from './flatTree';
 import {subscribeInput} from './inputStream';
 import {isElement} from './nodeType';
 import {sharedState} from './sharedRealm';
@@ -373,11 +381,17 @@ interface Watched {
   release: (() => void) | null;
   /** The armed one-shot click swallower, if a touch was nearer a neighbour. */
   disarm: (() => void) | null;
+  /**
+   * The scroll containers that clamp this element, and the child of each that
+   * holds it: a resize of either can move the content edge.
+   */
+  clampBoxes: Set<Element>;
 }
 
 const watched = new Map<Element, Watched>();
 const pending = new Set<Watch>();
 const observedSizes = new WeakMap<Element, string>();
+const observedClampBoxes = new Map<Element, number>();
 const scopeTimers = new Map<Element, ReturnType<typeof setTimeout>>();
 let frame: number | null = null;
 let view: Window | null = null;
@@ -776,11 +790,557 @@ function takesTaps(element: Element): boolean {
   return true;
 }
 
+/** The overflow values whose box clips or scrolls its content on that axis. */
+const CONSTRAINING_OVERFLOW = new Set([
+  'auto',
+  'scroll',
+  'overlay',
+  'hidden',
+  'clip',
+]);
+
+/** The reads shared by every control in one measuring pass. */
+interface PassCache {
+  readonly view: Window;
+  readonly styles: Map<Element, CSSStyleDeclaration>;
+  readonly rects: Map<Element, HitRect>;
+  readonly scales: Map<Element, {x: number; y: number}>;
+  readonly scrollWidth: Map<Element, number>;
+  readonly scrollHeight: Map<Element, number>;
+}
+
+type MutableHitInsets = {
+  -readonly [side in keyof HitInsets]: number;
+};
+
+/**
+ * A watched element whose hit band on `side` can set its scroll container's
+ * content end. The read cannot tell that band from content.
+ */
+interface EndBand {
+  readonly element: Element;
+  readonly side: keyof HitInsets;
+}
+
+interface ScrollClamp {
+  readonly insets: HitInsets;
+  readonly clampBoxes: Set<Element>;
+  readonly endBands: EndBand[];
+}
+
+function createPassCache(view: Window): PassCache {
+  return {
+    view,
+    styles: new Map(),
+    rects: new Map(),
+    scales: new Map(),
+    scrollWidth: new Map(),
+    scrollHeight: new Map(),
+  };
+}
+
+function getStyle(cache: PassCache, element: Element): CSSStyleDeclaration {
+  let style = cache.styles.get(element);
+  if (style == null) {
+    style = cache.view.getComputedStyle(element);
+    cache.styles.set(element, style);
+  }
+  return style;
+}
+
+function getRect(cache: PassCache, element: Element): HitRect {
+  let rect = cache.rects.get(element);
+  if (rect == null) {
+    rect = plainRect(element);
+    cache.rects.set(element, rect);
+  }
+  return rect;
+}
+
+function getScale(cache: PassCache, element: Element): {x: number; y: number} {
+  let scale = cache.scales.get(element);
+  if (scale == null) {
+    scale = screenScale(element, getRect(cache, element), HIT_AREA_TOLERANCE);
+    cache.scales.set(element, scale);
+  }
+  return scale;
+}
+
+function getScrollExtent(
+  cache: PassCache,
+  node: Element,
+  axis: PhysicalScrollAxis,
+): number {
+  const extents = axis === 'x' ? cache.scrollWidth : cache.scrollHeight;
+  let extent = extents.get(node);
+  if (extent == null) {
+    extent = axis === 'x' ? node.scrollWidth : node.scrollHeight;
+    extents.set(node, extent);
+  }
+  return extent;
+}
+
+/**
+ * Whether any ancestor below the document root has a layout box. In a test
+ * DOM with no layout none does, so the clamp reads no computed style.
+ */
+function hasSizedAncestor(element: Element, doc: Document): boolean {
+  for (
+    let node = flatParentElement(element);
+    node != null && node !== doc.body && node !== doc.documentElement;
+    node = flatParentElement(node)
+  ) {
+    if (node.clientWidth > 0 || node.clientHeight > 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Layout follows the flat tree: a slotted node is laid out in its slot. */
+function flatParentElement(node: Element): Element | null {
+  const parent = parentAcrossShadow(node);
+  return isElement(parent) ? parent : null;
+}
+
+function isActiveCssValue(value: string | null | undefined): boolean {
+  return value != null && value !== '' && value !== 'none';
+}
+
+const NO_CONTAINING_BLOCK_DISPLAY: ReadonlySet<string> = new Set(
+  'contents none table-column table-column-group'.split(' '),
+);
+
+const NON_TRANSFORMABLE_DISPLAY: ReadonlySet<string> = new Set([
+  'inline',
+  'inline list-item',
+  'ruby',
+  'ruby-text',
+]);
+
+const NO_CONTAIN_DISPLAY: ReadonlySet<string> = new Set([
+  ...NON_TRANSFORMABLE_DISPLAY,
+  ...'table-row table-row-group table-header-group table-footer-group'.split(
+    ' ',
+  ),
+]);
+
+const FILTER_WILL_CHANGE: ReadonlySet<string> = new Set(
+  'filter backdrop-filter -webkit-filter'.split(' '),
+);
+
+const TRANSFORM_WILL_CHANGE: ReadonlySet<string> = new Set(
+  'transform translate scale rotate perspective transform-style offset offset-path offset-position -webkit-transform -webkit-perspective -webkit-transform-style'.split(
+    ' ',
+  ),
+);
+
+const CONTAIN_WILL_CHANGE: ReadonlySet<string> = new Set(['contain']);
+
+function willChanges(
+  style: CSSStyleDeclaration,
+  names: ReadonlySet<string>,
+): boolean {
+  return (style.willChange || '')
+    .split(',')
+    .some(name => names.has(name.trim().toLowerCase()));
+}
+
+function isFixedContainingBlock(style: CSSStyleDeclaration): boolean {
+  if (NO_CONTAINING_BLOCK_DISPLAY.has(style.display)) {
+    return false;
+  }
+  if (
+    isActiveCssValue(style.filter) ||
+    isActiveCssValue(style.getPropertyValue('backdrop-filter')) ||
+    willChanges(style, FILTER_WILL_CHANGE)
+  ) {
+    return true;
+  }
+  if (!NON_TRANSFORMABLE_DISPLAY.has(style.display)) {
+    const offsetPosition = style.getPropertyValue('offset-position');
+    if (
+      isActiveCssValue(style.transform) ||
+      isActiveCssValue(style.translate) ||
+      isActiveCssValue(style.scale) ||
+      isActiveCssValue(style.rotate) ||
+      isActiveCssValue(style.perspective) ||
+      style.transformStyle === 'preserve-3d' ||
+      isActiveCssValue(style.getPropertyValue('offset-path')) ||
+      (offsetPosition !== '' &&
+        offsetPosition !== 'normal' &&
+        offsetPosition !== 'auto') ||
+      willChanges(style, TRANSFORM_WILL_CHANGE)
+    ) {
+      return true;
+    }
+  }
+  if (!NO_CONTAIN_DISPLAY.has(style.display)) {
+    const contentVisibility = style.getPropertyValue('content-visibility');
+    if (
+      (isActiveCssValue(style.contain) &&
+        /\b(paint|layout|strict|content)\b/.test(style.contain)) ||
+      (contentVisibility !== '' && contentVisibility !== 'visible') ||
+      willChanges(style, CONTAIN_WILL_CHANGE)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const POSITION_WILL_CHANGE: ReadonlySet<string> = new Set(['position']);
+
+const TOP_LAYER_SELECTORS = [':popover-open', ':modal', ':fullscreen'];
+
+// An engine that does not know a selector throws, and an element it cannot
+// match is not in its top layer.
+function isInTopLayer(node: Element): boolean {
+  return TOP_LAYER_SELECTORS.some(selector => {
+    try {
+      return node.matches(selector);
+    } catch {
+      return false;
+    }
+  });
+}
+
+function isAbsoluteContainingBlock(style: CSSStyleDeclaration): boolean {
+  if (NO_CONTAINING_BLOCK_DISPLAY.has(style.display)) {
+    return false;
+  }
+  return (
+    (style.position !== '' && style.position !== 'static') ||
+    willChanges(style, POSITION_WILL_CHANGE) ||
+    isFixedContainingBlock(style)
+  );
+}
+
+/**
+ * The highest box below `ancestor` that holds `element`. Content that
+ * collapses around a wrapped control resizes this box, not the control's
+ * parent. A `display: contents` element, such as a slot, has no box to
+ * observe, so the box below it holds the control.
+ */
+function childOnPath(
+  element: Element,
+  ancestor: Element,
+  cache: PassCache,
+): Element {
+  const path: Element[] = [];
+  for (
+    let node: Element | null = element;
+    node != null && node !== ancestor;
+    node = flatParentElement(node)
+  ) {
+    path.push(node);
+  }
+  for (let index = path.length - 1; index > 0; index--) {
+    if (getStyle(cache, path[index]).display !== 'contents') {
+      return path[index];
+    }
+  }
+  return element;
+}
+
+/** Each inset is the larger of the drawn value and the last measured value. */
+function bandsIn(
+  node: Element,
+  side: keyof HitInsets,
+): {element: Element; inset: number}[] {
+  const bands: {element: Element; inset: number}[] = [];
+  for (const [element, entry] of watched) {
+    if (!containsAlongFlatTree(node, element)) {
+      continue;
+    }
+    // The drawn value can lag `last` while an owner waits out an animation.
+    const drawn = (element as HTMLElement).style?.getPropertyValue(
+      HIT_INSET_PROPERTIES[side],
+    );
+    let inset = Number.parseFloat(drawn || '') || 0;
+    for (const watch of entry.watches) {
+      inset = Math.max(inset, watch.last[side]);
+    }
+    if (inset > 0) {
+      bands.push({element, inset});
+    }
+  }
+  return bands;
+}
+
+/** In screen px. */
+function contentEdges(
+  padStart: number,
+  padEnd: number,
+  scrollBefore: number,
+  extent: number,
+  reversed: boolean,
+): {start: number; end: number} {
+  if (reversed) {
+    const end = padEnd - scrollBefore;
+    return {start: end - extent, end};
+  }
+  const start = padStart - scrollBefore;
+  return {start, end: start + extent};
+}
+
+/**
+ * Clamps one axis at the content end of the scroll container. A hit band is
+ * absolutely positioned overflow, so a band that reaches the scroll end can
+ * set the extent that clamps it. A pass only reads, so it cannot take the
+ * band out to read again. It clamps at a lower bound instead and reports the
+ * band in `endBands`. The write phase zeroes that band, and the next frame
+ * reads the extent without it.
+ */
+function clampScrollAxis(
+  node: Element,
+  axis: PhysicalScrollAxis,
+  reversed: boolean,
+  padStart: number,
+  padEnd: number,
+  scrollBefore: number,
+  nodeScale: number,
+  target: HitRect,
+  targetScale: number,
+  insets: MutableHitInsets,
+  cache: PassCache,
+  endBands: EndBand[],
+): void {
+  const endSide: keyof HitInsets =
+    axis === 'y' ? (reversed ? 'top' : 'bottom') : reversed ? 'left' : 'right';
+  const rawExtent = getScrollExtent(cache, node, axis) * nodeScale;
+  const clientExtent =
+    (axis === 'x' ? node.clientWidth : node.clientHeight) * nodeScale;
+  let extent = rawExtent;
+  if (rawExtent > clientExtent && insets[endSide] > 0) {
+    const bands = bandsIn(node, endSide).map(({element, inset}) => ({
+      element,
+      inset: inset * getScale(cache, element)[axis],
+    }));
+    const raw = contentEdges(
+      padStart,
+      padEnd,
+      scrollBefore,
+      rawExtent,
+      reversed,
+    );
+    const rawEnd = reversed ? raw.start : raw.end;
+    const targetEnd = target[endSide];
+    const room = reversed ? targetEnd - rawEnd : rawEnd - targetEnd;
+    const maxInset = bands.reduce(
+      (maximum, band) => Math.max(maximum, band.inset),
+      0,
+    );
+    const tolerance = SCROLL_OVERFLOW_TOLERANCE * nodeScale;
+    // No band reaches more than `maxInset` past the content end. With room
+    // for the growth and that reach, the raw extent gives the same clamp.
+    if (room < insets[endSide] * targetScale + maxInset) {
+      const reaching = bands.filter(({element, inset}) => {
+        const edge = getRect(cache, element)[endSide];
+        return reversed
+          ? edge - inset <= rawEnd + tolerance
+          : edge + inset >= rawEnd - tolerance;
+      });
+      if (reaching.length > 0) {
+        // Each reaching band's control is content. So the content ends no
+        // more than the largest reaching inset before the raw end, and this
+        // extent is a lower bound.
+        const reachingInset = reaching.reduce(
+          (maximum, band) => Math.max(maximum, band.inset),
+          0,
+        );
+        extent = Math.max(clientExtent, rawExtent - reachingInset);
+        for (const {element} of reaching) {
+          endBands.push({element, side: endSide});
+        }
+      }
+    }
+  }
+  const content = contentEdges(
+    padStart,
+    padEnd,
+    scrollBefore,
+    extent,
+    reversed,
+  );
+  if (axis === 'y') {
+    insets.top = Math.min(
+      insets.top,
+      Math.max(0, (target.top - content.start) / targetScale),
+    );
+    insets.bottom = Math.min(
+      insets.bottom,
+      Math.max(0, (content.end - target.bottom) / targetScale),
+    );
+  } else {
+    insets.left = Math.min(
+      insets.left,
+      Math.max(0, (target.left - content.start) / targetScale),
+    );
+    insets.right = Math.min(
+      insets.right,
+      Math.max(0, (content.end - target.right) / targetScale),
+    );
+  }
+}
+
+/**
+ * Clamps positive growth at the nearest scroll container's content edge on
+ * each axis. Unclamped growth adds scrollable overflow to a fitting
+ * container. The nearest container alone decides each axis because it clips
+ * outer edges.
+ */
+function clampToScrollContainers(
+  element: Element,
+  target: HitRect,
+  insets: HitInsets,
+  scale: {x: number; y: number},
+  cache: PassCache,
+): ScrollClamp {
+  const mutable: MutableHitInsets = {...insets};
+  const clampBoxes = new Set<Element>();
+  const endBands: EndBand[] = [];
+  const result = {insets: mutable, clampBoxes, endBands};
+  if (
+    mutable.top <= 0 &&
+    mutable.right <= 0 &&
+    mutable.bottom <= 0 &&
+    mutable.left <= 0
+  ) {
+    return result;
+  }
+  const doc = element.ownerDocument;
+  if (!hasSizedAncestor(element, doc)) {
+    return result;
+  }
+  cache.rects.set(element, target);
+  cache.scales.set(element, scale);
+  const elementStyle = getStyle(cache, element);
+  let escaping: 'none' | 'absolute' | 'fixed' =
+    elementStyle.position === 'fixed'
+      ? 'fixed'
+      : elementStyle.position === 'absolute'
+        ? 'absolute'
+        : 'none';
+  let hasClampedX = false;
+  let hasClampedY = false;
+  // The viewport is the containing block of a top-layer element, so no DOM
+  // ancestor of one clamps it.
+  for (
+    let node = isInTopLayer(element) ? null : flatParentElement(element);
+    node != null &&
+    node !== doc.body &&
+    node !== doc.documentElement &&
+    (!hasClampedX || !hasClampedY);
+    node = isInTopLayer(node) ? null : flatParentElement(node)
+  ) {
+    const style = getStyle(cache, node);
+    if (NO_CONTAINING_BLOCK_DISPLAY.has(style.display)) {
+      continue;
+    }
+    if (escaping === 'fixed') {
+      if (isFixedContainingBlock(style)) {
+        escaping = 'none';
+      } else {
+        continue;
+      }
+    } else if (escaping === 'absolute') {
+      if (isAbsoluteContainingBlock(style)) {
+        escaping = 'none';
+      } else {
+        continue;
+      }
+    }
+    if (escaping === 'none') {
+      const clampsX =
+        !hasClampedX &&
+        CONSTRAINING_OVERFLOW.has(style.overflowX) &&
+        node.clientWidth > 0;
+      const clampsY =
+        !hasClampedY &&
+        CONSTRAINING_OVERFLOW.has(style.overflowY) &&
+        node.clientHeight > 0;
+      if (clampsX || clampsY) {
+        clampBoxes.add(node);
+        const child = childOnPath(element, node, cache);
+        if (child !== element) {
+          clampBoxes.add(child);
+        }
+        const ancestorRect = getRect(cache, node);
+        const nodeScale = getScale(cache, node);
+        const padTop = ancestorRect.top + node.clientTop * nodeScale.y;
+        const padBottom = padTop + node.clientHeight * nodeScale.y;
+        const padLeft = ancestorRect.left + node.clientLeft * nodeScale.x;
+        const padRight = padLeft + node.clientWidth * nodeScale.x;
+        const mapping = getLogicalAxisMapping(
+          style.writingMode || '',
+          style.direction,
+        );
+        const reversedX =
+          mapping.inline === 'x'
+            ? mapping.inlineReversed
+            : mapping.blockReversed;
+        const reversedY =
+          mapping.inline === 'y'
+            ? mapping.inlineReversed
+            : mapping.blockReversed;
+        if (clampsY) {
+          clampScrollAxis(
+            node,
+            'y',
+            reversedY,
+            padTop,
+            padBottom,
+            node.scrollTop * nodeScale.y,
+            nodeScale.y,
+            target,
+            scale.y,
+            mutable,
+            cache,
+            endBands,
+          );
+          hasClampedY = true;
+        }
+        if (clampsX) {
+          clampScrollAxis(
+            node,
+            'x',
+            reversedX,
+            padLeft,
+            padRight,
+            node.scrollLeft * nodeScale.x,
+            nodeScale.x,
+            target,
+            scale.x,
+            mutable,
+            cache,
+            endBands,
+          );
+          hasClampedX = true;
+        }
+      }
+    }
+    if (style.position === 'fixed') {
+      escaping = 'fixed';
+    } else if (style.position === 'absolute') {
+      escaping = 'absolute';
+    }
+  }
+  return result;
+}
+
 /** A control's rect and clamped insets, from candidates already read. */
 function measureOne(
   watch: Watch,
   candidates: ReadonlyArray<Candidate>,
-): {target: HitRect; insets: HitInsets; neighbours: Candidate[]} {
+  cache?: PassCache | null,
+): {
+  target: HitRect;
+  insets: HitInsets;
+  neighbours: Candidate[];
+  clampBoxes: Set<Element>;
+  endBands: EndBand[];
+} {
   const target = plainRect(watch.element);
   const scale = screenScale(watch.element, target, HIT_AREA_TOLERANCE);
   // Two targets each growing up to half the minimum reach each other from a
@@ -799,22 +1359,40 @@ function measureOne(
       intersects(band, rect) &&
       !isOwn(watch, element),
   );
+  const targetLayout = inLayout(target, target, scale);
+  // The insets are in the control's layout px. The returned rects stay in
+  // screen px for a touch's distance checks. A neighbour maps by the control's
+  // scale, as if it is in the same layer. A neighbour outside that layer then
+  // reads farther away. A touch compares screen distances, so it still counts
+  // that neighbour.
+  const hitInsets = clampedHitInsets(
+    targetLayout,
+    neighbours.map(({rect}) => inLayout(rect, target, scale)),
+    watch.minSize,
+    watch.growth?.(targetLayout, rect => inLayout(rect, target, scale)),
+  );
+  const passCache =
+    cache === undefined
+      ? watch.element.ownerDocument.defaultView == null
+        ? null
+        : createPassCache(watch.element.ownerDocument.defaultView)
+      : cache;
+  const clamped =
+    passCache == null
+      ? {insets: hitInsets, clampBoxes: new Set<Element>(), endBands: []}
+      : clampToScrollContainers(
+          watch.element,
+          target,
+          hitInsets,
+          scale,
+          passCache,
+        );
   return {
     target,
-    // The insets are in the control's layout px. The returned rects stay in
-    // screen px for a touch's distance checks. A neighbour maps by the
-    // control's scale, as if it is in the same layer. A neighbour outside that
-    // layer then reads farther away. A touch compares screen distances, so it
-    // still counts that neighbour.
-    insets: clampedHitInsets(
-      inLayout(target, target, scale),
-      neighbours.map(({rect}) => inLayout(rect, target, scale)),
-      watch.minSize,
-      watch.growth?.(inLayout(target, target, scale), rect =>
-        inLayout(rect, target, scale),
-      ),
-    ),
+    insets: clamped.insets,
     neighbours,
+    clampBoxes: clamped.clampBoxes,
+    endBands: clamped.endBands,
   };
 }
 
@@ -932,6 +1510,80 @@ function isHeldBack(watch: Watch, moving: ReadonlyArray<Animation>): boolean {
   return isHeld;
 }
 
+/**
+ * Keeps the resize observation of the boxes that clamp `element` current.
+ * Several controls can share one box, so observation is reference-counted. A
+ * box already observed as a control or parent stays observed for that reason
+ * when its last clamped control leaves.
+ */
+function syncObservedClampBoxes(
+  element: Element,
+  nextBoxes: ReadonlySet<Element>,
+): void {
+  const entry = watched.get(element);
+  if (entry == null || resize == null) {
+    return;
+  }
+  const previous = new Set(entry.clampBoxes);
+  for (const box of nextBoxes) {
+    if (previous.has(box)) {
+      continue;
+    }
+    const count = observedClampBoxes.get(box) ?? 0;
+    if (count === 0) {
+      resize.observe(box);
+    }
+    observedClampBoxes.set(box, count + 1);
+  }
+  for (const box of previous) {
+    if (nextBoxes.has(box)) {
+      continue;
+    }
+    const count = (observedClampBoxes.get(box) ?? 0) - 1;
+    if (count > 0) {
+      observedClampBoxes.set(box, count);
+      continue;
+    }
+    observedClampBoxes.delete(box);
+    const observedForControl =
+      watched.has(box) ||
+      [...watched.keys()].some(other => other.parentElement === box);
+    if (!observedForControl) {
+      resize.unobserve(box);
+      observedSizes.delete(box);
+    }
+  }
+  entry.clampBoxes = new Set(nextBoxes);
+}
+
+/**
+ * Zeroes each end band that a pass found. The control that found it and each
+ * control whose band dropped are measured again in the next frame. An owner
+ * that waits out an animation can still draw a band whose `last` is 0. That
+ * band asks for no frame, so the retries end. Its owner measures again after
+ * the animation.
+ */
+function dropEndBands(
+  found: ReadonlyArray<{watch: Watch; endBands: ReadonlyArray<EndBand>}>,
+  readSettling: SettlingRead,
+): void {
+  for (const {watch, endBands} of found) {
+    let isDropped = false;
+    for (const {element, side} of endBands) {
+      watched.get(element)?.watches.forEach(owner => {
+        if (owner.last[side] > 0) {
+          deliver(owner, {...owner.last, [side]: 0}, readSettling);
+          schedule(owner);
+          isDropped = true;
+        }
+      });
+    }
+    if (isDropped) {
+      schedule(watch);
+    }
+  }
+}
+
 /** One pass: every pending control's reads, then every write. */
 function measure(): void {
   frame = null;
@@ -952,9 +1604,12 @@ function measure(): void {
   }
   // Reads: the page's interactive elements once for the whole pass.
   const candidates = readCandidates(doc);
+  const passCache =
+    doc.defaultView == null ? null : createPassCache(doc.defaultView);
   // The budget is for the controls: the page read above is once a frame.
   const started = now();
   const results: {watch: Watch; insets: HitInsets}[] = [];
+  const found: {watch: Watch; endBands: EndBand[]}[] = [];
   for (const watch of due) {
     // At least one control a frame; past the budget the rest wait for the
     // next frame, their insets still 0 (safe) until measured.
@@ -962,10 +1617,19 @@ function measure(): void {
       pending.add(watch);
       continue;
     }
-    results.push({watch, insets: measureOne(watch, candidates).insets});
+    const measured = measureOne(watch, candidates, passCache);
+    if (isCoarse && resize != null) {
+      syncObservedClampBoxes(watch.element, measured.clampBoxes);
+    }
+    results.push({watch, insets: measured.insets});
+    if (measured.endBands.length > 0) {
+      found.push({watch, endBands: measured.endBands});
+    }
   }
-  // Writes.
+  // Writes. The dropped bands go first, so each control's measured insets
+  // are its last write.
   const readSettling = readOncePerRoot();
+  dropEndBands(found, readSettling);
   for (const {watch, insets} of results) {
     deliver(watch, insets, readSettling);
   }
@@ -1180,8 +1844,16 @@ function isNearerNeighbour(
   // fresh area too (a corner beside an offset or diagonal neighbour), and
   // a few px past it, where a browser's own touch adjustment reaches.
   let isNearer = false;
+  const passCache =
+    element.ownerDocument.defaultView == null
+      ? null
+      : createPassCache(element.ownerDocument.defaultView);
   for (const watch of checked) {
-    const {target, insets, neighbours} = measureOne(watch, candidates);
+    const {target, insets, neighbours} = measureOne(
+      watch,
+      candidates,
+      passCache,
+    );
     const own = distanceTo(
       withoutOwnScale(watch.element, target),
       press.x,
@@ -1272,13 +1944,18 @@ function observe(element: Element, entry: Watched): void {
   const stopScope =
     parent == null ? null : observeContent(parent, () => onScopeChange(parent));
   entry.release = () => {
+    syncObservedClampBoxes(element, new Set());
     visibility?.unobserve(element);
-    resize?.unobserve(element);
+    if (!observedClampBoxes.has(element)) {
+      resize?.unobserve(element);
+    }
     const parentShared = [...watched.keys()].some(
       other => other !== element && other.parentElement === parent,
     );
     if (parent != null && !parentShared) {
-      resize?.unobserve(parent);
+      if (!observedClampBoxes.has(parent)) {
+        resize?.unobserve(parent);
+      }
       const timer = scopeTimers.get(parent);
       if (timer != null) {
         clearTimeout(timer);
@@ -1341,7 +2018,8 @@ function startObserving(): void {
         for (const [element, item] of watched) {
           if (
             element === entry.target ||
-            element.parentElement === entry.target
+            element.parentElement === entry.target ||
+            item.clampBoxes.has(entry.target)
           ) {
             item.watches.forEach(schedule);
           }
@@ -1384,6 +2062,7 @@ function stopObserving(): void {
   pressDocument = null;
   visibility?.disconnect();
   resize?.disconnect();
+  observedClampBoxes.clear();
   visibility = null;
   resize = null;
   scopeTimers.forEach(timer => clearTimeout(timer));
@@ -1511,7 +2190,12 @@ export function watchHitArea(
   };
   let entry = watched.get(element);
   if (entry == null) {
-    entry = {watches: new Set(), release: null, disarm: null};
+    entry = {
+      watches: new Set(),
+      release: null,
+      disarm: null,
+      clampBoxes: new Set(),
+    };
     watched.set(element, entry);
     regroup(element);
     entry.watches.add(watch);
