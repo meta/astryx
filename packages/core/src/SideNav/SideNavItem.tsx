@@ -928,7 +928,7 @@ export function SideNavItem({
   const hasRowWrapper = hasIndependentToggle || hasActions;
   // The primary element is the row's own action. A press on the expand
   // toggle or on an `actions` control does not run the row, so the row
-  // paints no press for it (architecture:press-feedback INV7).
+  // paints no press for it.
   const pressOnRow = (event: React.PointerEvent<HTMLElement>) => {
     if (isDisabled) {
       return;
