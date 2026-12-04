@@ -107,20 +107,33 @@ export function parseRgb(value: string): RGBA | null {
   return {r, g, b, a};
 }
 
+/** Degrees in one unit of each CSS angle unit. */
+const DEGREES_PER_UNIT: Readonly<Record<string, number>> = {
+  '': 1,
+  deg: 1,
+  grad: 0.9,
+  rad: 180 / Math.PI,
+  turn: 360,
+};
+
 /**
- * Parse an `hsl()` or `hsla()` color, with the hue in degrees (unitless,
- * `deg`) or turns (`turn`), into {@link RGBA}. Null when it cannot be read.
+ * Parse an `hsl()` or `hsla()` color into {@link RGBA}. The hue takes any CSS
+ * angle unit or none; `none` reads as zero in any component. Null when it
+ * cannot be read.
  */
 function parseHsl(value: string): RGBA | null {
   const open = value.indexOf('(');
   const [hue, sat, light, alpha = '1'] = value
     .slice(open + 1, value.lastIndexOf(')'))
     .split(/[\s,/]+/)
-    .filter(Boolean);
-  if (!/^-?[\d.]+(deg|turn)?$/i.test(hue ?? '') || light === undefined) {
+    .filter(Boolean)
+    .map(part => (part.toLowerCase() === 'none' ? '0' : part));
+  const angle = /^(-?[\d.]+)(deg|grad|rad|turn)?$/i.exec(hue ?? '');
+  if (angle === null || light === undefined) {
     return null;
   }
-  const degrees = parseFloat(hue) * (/turn$/i.test(hue) ? 360 : 1);
+  const degrees =
+    parseFloat(angle[1]) * DEGREES_PER_UNIT[(angle[2] ?? '').toLowerCase()];
   const h = (((degrees % 360) + 360) % 360) / 60;
   const s = clamp(parseFloat(sat) / 100, 0, 1);
   const l = clamp(parseFloat(light) / 100, 0, 1);
