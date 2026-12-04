@@ -58,6 +58,7 @@ import {
   useFieldInputStyling,
 } from '../Field/fieldParts';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {useKeyboardFocus} from '../hooks/useKeyboardFocus';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {
   useScrollableArea,
@@ -1532,6 +1533,10 @@ export function Tokenizer<T extends SearchableItem>({
     [layer.id],
   );
 
+  // Browsers match `:focus-visible` on a text field after a click or a tap,
+  // so the disabled field's ring asks how focus came.
+  const disabledRingFocus = useKeyboardFocus();
+
   const handleFocusCapture = useCallback(
     (e: React.FocusEvent) => {
       const comingFromOutside = !isFocusInTokenizer(e.relatedTarget);
@@ -2002,6 +2007,8 @@ export function Tokenizer<T extends SearchableItem>({
       onPointerCancelCapture={endPress}
       onFocusCapture={handleFocusCapture}
       onBlurCapture={handleBlurCapture}
+      onFocus={disabledRingFocus.onFocus}
+      onBlur={disabledRingFocus.onBlur}
       // Keys on the field's other controls (clear button, tokens) reach a
       // consumer onKeyDown here; keys on the input reach it through
       // TrailingKeyDownContext after the built-in handling.
@@ -2024,7 +2031,9 @@ export function Tokenizer<T extends SearchableItem>({
           isTruncated ? truncatedSizeStyles[size] : sizeStyle,
           isTruncated && styles.truncatedWrapper,
           isDisabled && inputWrapperStyles.disabled,
-          isDisabled && inputDisabledFocusStyles.nestedRing,
+          isDisabled &&
+            disabledRingFocus.isKeyboardFocus &&
+            inputDisabledFocusStyles.nestedRing,
           localStatus && inputStatusBorderStyles[localStatus.type],
           localStatus &&
             !isDisabled &&

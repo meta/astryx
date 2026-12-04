@@ -111,6 +111,7 @@ import {
   useFieldInputStyling,
 } from '../Field/fieldParts';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {useKeyboardFocus} from '../hooks/useKeyboardFocus';
 import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
 
@@ -483,6 +484,9 @@ export function TextInput({
       disabled: isDisabled,
     });
 
+  // Browsers match `:focus-visible` on a text field after a click or a tap,
+  // so the disabled field's ring asks how focus came.
+  const disabledRingFocus = useKeyboardFocus();
   const inputWrapper = (
     <div
       ref={el => {
@@ -494,6 +498,8 @@ export function TextInput({
       }}
       onClick={handleWrapperClick}
       onMouseUp={handleWrapperMouseUp}
+      onFocus={disabledRingFocus.onFocus}
+      onBlur={disabledRingFocus.onBlur}
       {...(inputGroup ? inputGroupItemProps : undefined)}
       {...mergeProps(
         themeProps('text-input', {
@@ -507,7 +513,9 @@ export function TextInput({
           inputWrapperStyles.textField,
           sizeStyles[size],
           isDisabled && inputWrapperStyles.disabled,
-          isDisabled && inputDisabledFocusStyles.ring,
+          isDisabled &&
+            disabledRingFocus.isKeyboardFocus &&
+            inputDisabledFocusStyles.ring,
           status && inputStatusBorderStyles[status.type],
           status && !isDisabled && inputStatusHoverShadowStyles[status.type],
           status && inputStatusFocusWithinStyles[status.type],
