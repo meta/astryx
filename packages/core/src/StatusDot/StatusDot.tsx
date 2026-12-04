@@ -64,7 +64,6 @@ const styles = stylex.create({
       animationName: 'none',
     },
   },
-  // The standalone dot with a tooltip is a button with a pointer cursor.
   toggle: {
     cursor: {
       default: 'pointer',

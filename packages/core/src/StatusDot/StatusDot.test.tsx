@@ -348,6 +348,53 @@ describe('StatusDot contract', () => {
       expect(dot).toHaveAttribute('aria-expanded', 'true');
       expect(onRowClick).not.toHaveBeenCalled();
     });
+
+    it("runs a caller's click and key handlers beside the pin, which they cannot turn off", async () => {
+      const onRowClick = vi.fn();
+      const onClick = vi.fn();
+      const onKeyDown = vi.fn();
+      render(
+        <div onClick={onRowClick}>
+          <StatusDot
+            variant="warning"
+            label="Away"
+            tooltip="Back at 3 pm"
+            onClick={onClick}
+            onKeyDown={onKeyDown}
+          />
+        </div>,
+      );
+      const dot = screen.getByRole('button', {name: 'Away'});
+      await userEvent.click(dot);
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(dot).toHaveAttribute('aria-expanded', 'true');
+      expect(onRowClick).not.toHaveBeenCalled();
+      await userEvent.click(dot);
+      expect(dot).toHaveAttribute('aria-expanded', 'false');
+      act(() => dot.focus());
+      await userEvent.keyboard('{Enter}');
+      expect(onKeyDown).toHaveBeenCalled();
+      expect(dot).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it("keeps the tooltip in the dot's description beside a caller's aria-describedby", async () => {
+      render(
+        <>
+          <span id="hint">Updated hourly</span>
+          <StatusDot
+            variant="warning"
+            label="Away"
+            tooltip="Back at 3 pm"
+            aria-describedby="hint"
+          />
+        </>,
+      );
+      const dot = screen.getByRole('button', {name: 'Away'});
+      await userEvent.click(dot);
+      const ids = (dot.getAttribute('aria-describedby') ?? '').split(' ');
+      expect(ids).toContain('hint');
+      expect(ids.length).toBeGreaterThan(1);
+    });
   });
 
   describe('a dot with a tooltip inside a control (FR5)', () => {
@@ -371,6 +418,28 @@ describe('StatusDot contract', () => {
       expect(screen.getByRole('img', {name: 'Online'})).toBeInTheDocument();
       expect(screen.queryByRole('button')).toBeNull();
     });
+
+    it.each([
+      'menuitemcheckbox',
+      'menuitemradio',
+      'treeitem',
+      'tab',
+      'checkbox',
+    ])(
+      'stays an image inside a %s host, whose click it does not take',
+      async role => {
+        const onHostClick = vi.fn();
+        render(
+          <div role={role} tabIndex={-1} onClick={onHostClick}>
+            Server <StatusDot variant="success" label="Online" tooltip="Up" />
+          </div>,
+        );
+        const dot = screen.getByRole('img', {name: 'Online'});
+        expect(dot.getAttribute('tabindex')).toBeNull();
+        await userEvent.click(dot);
+        expect(onHostClick).toHaveBeenCalledTimes(1);
+      },
+    );
   });
 
   it('renders no tooltip for an empty tooltip string', () => {

@@ -17,29 +17,38 @@ import {
   useState,
   type KeyboardEvent,
   type MouseEvent,
+  type HTMLAttributes,
   type ReactNode,
   type Ref,
 } from 'react';
 
+import {mergeIds} from '../HoverCard/mergeIds';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {stopInReactTree} from '../Layer/layerClickBoundary';
+import {ACTION_ROLES} from '../Layer/useTouchTrigger';
 import {useTooltip} from '../Tooltip/useTooltip';
+import {chainEventHandlers} from '../utils/chainEventHandlers';
 
 /**
  * Interactive hosts a dot can sit in. Inside one, the dot stays an image, so
  * a control never nests another control.
  */
-const INTERACTIVE_HOST =
-  'button, a[href], [role="button"], [role="link"], [role="menuitem"], [role="option"]';
+const INTERACTIVE_HOST = [
+  'button',
+  'a[href]',
+  'summary',
+  'label',
+  ...[...ACTION_ROLES, 'treeitem'].map(role => `[role="${role}"]`),
+].join(', ');
 
 interface StatusDotTooltipProps {
   content: string;
   label: string;
   rootRef: Ref<HTMLSpanElement> | undefined;
   /** The dot's props as an image: classes, styles and caller props. */
-  imageProps: Record<string, unknown>;
+  imageProps: HTMLAttributes<HTMLSpanElement>;
   /** The dot's props as the toggle: the image props plus its button styles. */
-  toggleProps: Record<string, unknown>;
+  toggleProps: HTMLAttributes<HTMLSpanElement>;
   children: ReactNode;
 }
 
@@ -69,12 +78,14 @@ export function StatusDotTooltip({
   const tooltip = useTooltip({
     clickTrigger: isInsideControl ? 'none' : 'toggle',
   });
-  const {
-    ref: triggerRef,
-    onClick: toggle,
-    ...triggerAria
-  } = tooltip.triggerProps;
+  const {ref: triggerRef, onClick: toggle} = tooltip.triggerProps;
   const mergedRef = useMergedRefs(rootRef, placeRef, triggerRef);
+  // A caller's description joins the tooltip's, as Tooltip does.
+  const describedBy = (props: HTMLAttributes<HTMLSpanElement>) =>
+    mergeIds(
+      tooltip.triggerProps['aria-describedby'],
+      props['aria-describedby'],
+    );
 
   // The press stops at the dot: a clickable row or card around it does
   // nothing, and document listeners still see it.
@@ -103,8 +114,8 @@ export function StatusDotTooltip({
           ref={mergedRef}
           role="img"
           aria-label={label}
-          {...triggerAria}
-          {...imageProps}>
+          {...imageProps}
+          aria-describedby={describedBy(imageProps)}>
           {children}
         </span>
       ) : (
@@ -113,11 +124,13 @@ export function StatusDotTooltip({
           role="button"
           tabIndex={0}
           aria-label={label}
-          {...triggerAria}
-          onClick={handleClick}
-          onKeyDown={handleKey}
-          onKeyUp={handleKey}
-          {...toggleProps}>
+          {...toggleProps}
+          aria-describedby={describedBy(toggleProps)}
+          aria-expanded={tooltip.triggerProps['aria-expanded']}
+          // A caller's handler runs too; it cannot turn the pin off.
+          onClick={chainEventHandlers(toggleProps.onClick, handleClick)}
+          onKeyDown={chainEventHandlers(toggleProps.onKeyDown, handleKey)}
+          onKeyUp={chainEventHandlers(toggleProps.onKeyUp, handleKey)}>
           {children}
         </span>
       )}

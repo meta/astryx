@@ -105,7 +105,7 @@ export function useTapStop(event: 'click' | 'mousedown') {
  * role wins over the tag: `<button role="presentation">` is scenery, and a
  * `<span role="button">` is a real control.
  */
-const ACTION_ROLES = new Set([
+export const ACTION_ROLES: ReadonlySet<string> = new Set([
   'button',
   'checkbox',
   'combobox',
