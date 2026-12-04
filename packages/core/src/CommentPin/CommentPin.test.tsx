@@ -396,22 +396,6 @@ describe('CommentPin', () => {
     ).toHaveFocus();
   });
 
-  it('does not call its click handler when disabled', () => {
-    const onClick = vi.fn();
-    render(
-      <CommentPin
-        label="Pending annotation"
-        participants={[ADA]}
-        isDisabled
-        onClick={onClick}
-      />,
-    );
-
-    const pin = screen.getByRole('button', {name: 'Pending annotation'});
-    fireEvent.click(pin);
-    expect(onClick).not.toHaveBeenCalled();
-  });
-
   it('runs no caller pointer or key handler when disabled, except focus and blur', () => {
     const handlers = {
       onPointerDown: vi.fn(),
