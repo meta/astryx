@@ -266,9 +266,22 @@ describe('cross-module identity in module scope (spec:AST-110 FR3)', () => {
       );
       expect(slot).toMatchObject({
         helper: 'sharedWeakMap',
-        slot: 'motion/curve-ends/curve-ends/v1',
+        slot: '@astryxdesign/core/motion/curve-ends/curve-ends/v1',
         version: '1',
         types: 'Element,Map<string,number>',
+      });
+    });
+
+    it('reads a registered key written as a versioned literal, with its version and no type arguments', () => {
+      const [slot] = slotsInSource(
+        'host.ts',
+        `const HOST: unique symbol = Symbol.for('@astryxdesign/core/swipe/host/v2');`,
+      );
+      expect(slot).toMatchObject({
+        helper: 'Symbol.for',
+        slot: '@astryxdesign/core/swipe/host/v2',
+        version: '2',
+        types: '',
       });
     });
   });
@@ -278,6 +291,31 @@ describe('cross-module identity in module scope (spec:AST-110 FR3)', () => {
     const helpers = new Set(sharedSlots().map(slot => slot.helper));
     expect(helpers).toContain('chartsSlot');
     expect(helpers).toContain('chartsKey');
+  });
+
+  it('reads a registered key written as a literal, by its full key', () => {
+    const slots = sharedSlots();
+    // Swipe's host is a Symbol.for literal that a release shipped unversioned.
+    expect(slots).toContainEqual(
+      expect.objectContaining({
+        file: 'packages/core/src/Swipe/swipeHost.ts',
+        helper: 'Symbol.for',
+        slot: '@astryxdesign/core/swipe/host',
+        version: null,
+        types: '',
+      }),
+    );
+    // A helper call is spelled as its full registered key too.
+    expect(
+      slots.filter(slot => slot.helper === 'chartsSlot' && slot.slot != null),
+    ).not.toHaveLength(0);
+    for (const slot of slots) {
+      if (slot.slot != null) {
+        expect(slot.slot, `${slot.file}:${slot.line}`).toMatch(
+          /^@astryxdesign\/[a-z-]+\//,
+        );
+      }
+    }
   });
 
   it('gives every allowed entry a reason and every open entry a fix group, and every shared slot its reason and files', () => {
