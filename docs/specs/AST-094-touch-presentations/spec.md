@@ -499,7 +499,7 @@ a measured, sourced difference exists.
   popover, a grow from the trigger, hit-area growth (FR42), touch press timing
   (FR11) and haptics (FR23). A touch presentation changes only what the touch
   interaction requires (`architecture:public-component-api` INV32); it does not restyle a component's static visuals such
-  as color, weight, fades or borders (DEC-36). Implementation gaps: under a coarse pointer, the scroll edge fade of CodeBlock and Table shows only there; DropdownMenu's checkbox and radio items draw their markers at the inline end; AlertDialog in a compact viewport takes a 320 px width; NumberInput hides its stepper buttons; and TabList hides its scroll arrows where no hover is available. A fine pointer draws each as on a desktop. Under reduced motion, the presentation differs by pointer (a cross-fade under a coarse pointer, an instant change under a fine one); which single presentation applies on every device is undecided. A touch presentation never decides whether a part follows a pointer
+  as color, weight, fades or borders (DEC-36). Implementation gaps: under a coarse pointer, the scroll edge fade of CodeBlock and Table shows only there; DropdownMenu's checkbox and radio items draw their markers at the inline end; AlertDialog in a compact viewport takes a 320 px width; NumberInput hides its stepper buttons; and TabList hides its scroll arrows where no hover is available. A fine pointer draws each as on a desktop. A touch presentation never decides whether a part follows a pointer
   or whether a gesture's settle springs (FR43, FR45). In a tap component its
   other motion plays the theme's duration and easing tokens, and in a gesture
   component its springs (FR45); its exit plays as FR7 states.
@@ -928,9 +928,7 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   mouse, a trackpad, or a pen where the primary pointer is fine a reorder
   starts on a drag from its handle without a hold, while a pen where the
   primary pointer is coarse keeps the finger's hold (`spec:AST-103` FR3). Under a fine pointer only a
-  component that uses a gesture listens (FR24), and under reduced motion a
-  release from a mouse, a trackpad, or a pen follows `design:reduced-motion`
-  DR2 on a coarse primary pointer and DR3 otherwise; and gestures add no
+  component that uses a gesture listens (FR24), and under reduced motion a release from a mouse, a trackpad, or a pen cross-fades as `design:reduced-motion` DR2 says (gap: under a fine primary pointer it changes at once today); and gestures add no
   stylesheet bytes (DEC-21).
 
 ### Platform support
