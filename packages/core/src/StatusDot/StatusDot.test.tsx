@@ -6,6 +6,45 @@ import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../theme/tokens.stylex';
 import {StatusDot} from './StatusDot';
 import {getForcedColorsRules} from '../__tests__/forcedColors';
+import {declaredValue} from '../__tests__/stylexDeclarations';
+import {
+  getTooltipDescriptions,
+  tooltipTextOnHover,
+} from '../__tests__/tooltipDescription';
+
+const callerStyles = stylex.create({
+  caller: {
+    width: '12px',
+    backgroundColor: 'transparent',
+  },
+});
+
+/** The value the element's classes declare for `property` under reduced motion. */
+function reducedMotionValue(el: Element, property: string): string | null {
+  const classes = new Set(Array.from(el.classList));
+  let value: string | null = null;
+  const visit = (rules: CSSRuleList, inReducedMotion: boolean) => {
+    for (const rule of Array.from(rules)) {
+      if (rule instanceof CSSMediaRule) {
+        visit(
+          rule.cssRules,
+          inReducedMotion ||
+            rule.conditionText.includes('prefers-reduced-motion: reduce'),
+        );
+      } else if (inReducedMotion && rule instanceof CSSStyleRule) {
+        const owner = /^\.([\w-]+)/.exec(rule.selectorText)?.[1];
+        const declared = rule.style.getPropertyValue(property);
+        if (owner != null && classes.has(owner) && declared !== '') {
+          value = declared;
+        }
+      }
+    }
+  };
+  for (const sheet of Array.from(document.styleSheets)) {
+    visit(sheet.cssRules, false);
+  }
+  return value;
+}
 
 /** Renders a StatusDot and returns its root element. */
 function renderDot(props: React.ComponentProps<typeof StatusDot>) {
@@ -220,5 +259,107 @@ describe('StatusDot forced colors', () => {
     const css = getForcedColorsRules();
     expect(css).toContain('outline-style: solid;');
     expect(css).toContain('outline-color: canvastext;');
+  });
+});
+
+describe('StatusDot contract', () => {
+  it('draws an 8px round inline-flex dot that does not shrink', () => {
+    const dot = renderDot({variant: 'success', label: 'Online'});
+    expect(declaredValue(dot, 'width')).toBe('8px');
+    expect(declaredValue(dot, 'height')).toBe('8px');
+    expect(declaredValue(dot, 'border-radius')).toBe('50%');
+    expect(declaredValue(dot, 'flex-shrink')).toBe('0');
+    expect(declaredValue(dot, 'display')).toBe('inline-flex');
+  });
+
+  it('paints the accent and neutral dots from their plate and ink tokens', () => {
+    const probe = stylex.create({
+      accent: {
+        backgroundColor: colorVars['--color-accent'],
+        color: colorVars['--color-on-accent'],
+      },
+      neutral: {
+        backgroundColor: colorVars['--color-icon-secondary'],
+        color: colorVars['--color-background-surface'],
+      },
+    });
+    for (const variant of ['accent', 'neutral'] as const) {
+      const expected = Object.assign(document.createElement('span'), {
+        className: stylex.props(probe[variant]).className ?? '',
+      });
+      const plate = declaredValue(expected, 'background-color');
+      const ink = declaredValue(expected, 'color');
+      expect(plate, variant).not.toBeNull();
+      expect(ink, variant).not.toBeNull();
+      const dot = renderDot({variant, label: variant});
+      expect(declaredValue(dot, 'background-color'), variant).toBe(plate);
+      expect(declaredValue(dot, 'color'), variant).toBe(ink);
+      expect(dot).toHaveAttribute('data-variant', variant);
+    }
+  });
+
+  it('pulses over 2 seconds, ease-in-out, without end', () => {
+    const dot = renderDot({variant: 'success', label: 'Live', isPulsing: true});
+    expect(declaredValue(dot, 'animation-name')).not.toBeNull();
+    expect(declaredValue(dot, 'animation-duration')).toBe('2s');
+    expect(declaredValue(dot, 'animation-timing-function')).toBe('ease-in-out');
+    expect(declaredValue(dot, 'animation-iteration-count')).toBe('infinite');
+  });
+
+  it('stops the pulse when reduced motion is requested', () => {
+    const dot = renderDot({variant: 'success', label: 'Live', isPulsing: true});
+    expect(reducedMotionValue(dot, 'animation-name')).toBe('none');
+  });
+
+  it('does not animate a resting dot', () => {
+    const dot = renderDot({variant: 'success', label: 'Online'});
+    expect(declaredValue(dot, 'animation-name')).toBeNull();
+  });
+
+  it('shows the tooltip text when the pointer rests on the dot', async () => {
+    const dot = renderDot({
+      variant: 'warning',
+      label: 'Away',
+      tooltip: 'Back at 3 pm',
+    });
+    expect(await tooltipTextOnHover(dot)).toBe('Back at 3 pm');
+  });
+
+  it('renders no tooltip for an empty tooltip string', () => {
+    const dot = renderDot({variant: 'warning', label: 'Away', tooltip: ''});
+    expect(dot).not.toHaveAttribute('aria-describedby');
+    expect(getTooltipDescriptions()).toHaveLength(0);
+  });
+
+  it('lets a caller role and aria-label replace the image role and name', () => {
+    render(
+      <StatusDot
+        variant="success"
+        label="Online"
+        role="status"
+        aria-label="Server online"
+      />,
+    );
+    expect(screen.getByRole('status', {name: 'Server online'})).toHaveClass(
+      'astryx-status-dot',
+    );
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it('lets xstyle win over component styles, and keeps className and style', () => {
+    render(
+      <StatusDot
+        variant="success"
+        label="Online"
+        xstyle={callerStyles.caller}
+        className="app-dot"
+        style={{marginInlineStart: 4}}
+      />,
+    );
+    const dot = screen.getByRole('img', {name: 'Online'});
+    expect(declaredValue(dot, 'width')).toBe('12px');
+    expect(declaredValue(dot, 'background-color')).toBe('transparent');
+    expect(dot).toHaveClass('app-dot', 'astryx-status-dot');
+    expect(dot).toHaveStyle({marginInlineStart: '4px'});
   });
 });
