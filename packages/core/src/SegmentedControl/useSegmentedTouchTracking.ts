@@ -134,8 +134,8 @@ export function segmentTargetAt(
 }
 
 /**
- * Of the segments whose touch band holds `finger`, the one nearest it, by the
- * group rule that ButtonGroup and AlertDialog also use (`resolveHitTarget`).
+ * The segment whose box is nearest `finger`, when its touch band holds the
+ * finger (`resolveHitTarget`, the rule ButtonGroup and AlertDialog also use).
  */
 function nearestBandHolding(
   finger: {x: number; y: number},
@@ -157,9 +157,9 @@ function nearestBandHolding(
 
 /**
  * The segment a lift at viewport (`x`, `y`) commits: inside any box of the
- * control's lift `area`, the segment whose own box, else whose touch band,
- * holds the `finger`, else the one `segmentTargetAt` counts (`x`, `y`) for;
- * outside them, none. The
+ * control's lift `area`, the segment whose own box holds the `finger`, else
+ * the one whose box is nearest it when its touch band holds it, else the one
+ * `segmentTargetAt` counts (`x`, `y`) for; outside them, none. The
  * tracker passes (`x`, `y`) on the control's center line, so a press never
  * lands outside and a drift off the control keeps its horizontal position.
  * `finger` is where the pointer really is (it defaults to (`x`, `y`)): the
@@ -184,9 +184,8 @@ export function liftTargetAt(
     finger.x <= box.right &&
     finger.y >= box.top &&
     finger.y <= box.bottom;
-  // A segment's own box first, then its touch band, so a band never takes a
-  // press that lands on a neighbor. Where bands overlap, the segment whose box
-  // is nearest the finger takes it: the gap splits at its middle.
+  // A segment's own box first, then the nearest box whose touch band holds the
+  // finger, so a band never takes a press that lands on a neighbor.
   const under =
     segments.find(
       ({left, right, top, bottom}) =>
