@@ -54,6 +54,26 @@ const SHIPPED_THEMES = [
 const MODES = ['light', 'dark'];
 
 /**
+ * Open the story in a theme and mode. Without a theme, the page names its
+ * mode on `<html data-theme>`, as Core's reset reads it; Storybook's frame
+ * sets only an inline `color-scheme`.
+ */
+async function openRichContent(
+  page: Page,
+  theme: string,
+  mode: string,
+): Promise<void> {
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=${STORY}&viewMode=story&globals=astryxTheme:${theme};colorMode:${mode}`,
+  );
+  if (theme === 'none') {
+    await page.evaluate(pageMode => {
+      document.documentElement.setAttribute('data-theme', pageMode);
+    }, mode);
+  }
+}
+
+/**
  * Each tooltip's text runs and icons that fall below their minimum: 4.5:1 for
  * text, 3:1 for an icon. The measure uses the painted surface behind the
  * content and the color each part draws with, opacity included.
@@ -167,9 +187,7 @@ for (const theme of SHIPPED_THEMES) {
   }) => {
     const failures: string[] = [];
     for (const mode of MODES) {
-      await page.goto(
-        `${storybook.origin}/iframe.html?id=${STORY}&viewMode=story&globals=astryxTheme:${theme};colorMode:${mode}`,
-      );
+      await openRichContent(page, theme, mode);
       // Measure at rest, not during the entrance fade.
       await holdMotionStill(page);
       await expect(page.getByRole('tooltip')).toHaveCount(9);
@@ -194,9 +212,7 @@ for (const theme of SHIPPED_THEMES) {
   }) => {
     const mismatches: string[] = [];
     for (const mode of MODES) {
-      await page.goto(
-        `${storybook.origin}/iframe.html?id=${STORY}&viewMode=story&globals=astryxTheme:${theme};colorMode:${mode}`,
-      );
+      await openRichContent(page, theme, mode);
       // Measure at rest, not during the entrance fade.
       await holdMotionStill(page);
       await expect(page.getByRole('tooltip')).toHaveCount(9);
