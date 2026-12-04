@@ -59,8 +59,7 @@ export const docs = {
     {
       name: 'startContent',
       type: 'ReactNode',
-      description:
-        'Content to render after the radio circle, before the label.',
+      description: 'Content to render after the radio circle, before the label.',
       slotElements: [
         {
           __element: 'Icon',
