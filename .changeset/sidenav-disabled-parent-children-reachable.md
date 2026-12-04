@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] SideNavItem: a disabled parent's children stay reachable. `isDisabled` disables only the item's own link or action. A disabled parent's expand control (the toggle of a split row, a whole row with no link, or the flyout trigger in a collapsed rail) now takes a click, Enter and Space, and screen readers no longer hear it as unavailable.
+[fix] SideNavItem: a disabled parent's children stay reachable. `isDisabled` disables only the item's own link or action. The expand toggle of a disabled split row, and a disabled parent's flyout trigger in a collapsed rail, now take a mouse click as they already took Enter and Space. A disabled parent with no link of its own now expands by click, Enter and Space, and screen readers no longer announce it as unavailable.
 
 @cixzhang

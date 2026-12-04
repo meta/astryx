@@ -153,6 +153,11 @@ const styles = stylex.create({
     },
     pointerEvents: 'auto',
   },
+  // A disabled whole-row parent is operable, so its label keeps text contrast
+  // (4.5:1) with the secondary text color instead of the disabled one.
+  operableParentLabel: {
+    color: colorVars['--color-text-secondary'],
+  },
   // The expand chevron keeps its enabled paint on a disabled item.
   enabledChevron: {
     color: colorVars['--color-text-primary'],
@@ -899,6 +904,7 @@ export function SideNavItem({
     isSelected && navItemStyles.selected,
     isDisabled && navItemStyles.disabled,
     isDisabled && isRowExpandToggle && styles.operableWhenDisabled,
+    isDisabled && isRowExpandToggle && styles.operableParentLabel,
   ] as const;
   const rowIndent =
     depth > 0 && indentStyles[size === 'sm' ? 'sm' : 'md'](depth);
