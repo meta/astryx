@@ -3,10 +3,9 @@
 /**
  * @file statusColor.ts
  * @input Concrete sRGB colours (hex or rgb()) from resolved theme tokens
- * @output Contrast, OKLCH, chroma, lightness-solving and readable-ink helpers
+ * @output Contrast, OKLCH, chroma, and lightness-solving helpers for status roles
  * @position Pure colour maths shared by status-role derivation
- *   (architecture:theme-compilation INV17), the tooltip text roles and the
- *   status contrast checks.
+ *   (architecture:theme-compilation INV17) and the status contrast checks.
  *
  * Contrast follows WCAG 2.x relative luminance. Lightness adjustments move a
  * colour along OKLCH lightness at its own hue, reducing chroma only as far as
@@ -129,16 +128,14 @@ export function isChromatic(color: RGBA): boolean {
 
 /**
  * Move `color` along OKLCH lightness, at its own hue, until it reaches
- * `ratio` against every backdrop. Moves away from the backdrops' luminance.
- * When `towardDarker` is set, it moves toward black (true) or white (false)
- * instead. Returns the colour unchanged when it already passes, or null when
- * no lightness in that direction reaches the ratio.
+ * `ratio` against every backdrop. Moves away from the backdrops' luminance;
+ * returns the colour unchanged when it already passes, or null when no
+ * lightness at that hue reaches the ratio.
  */
 export function solveLightness(
   color: RGBA,
   backdrops: ReadonlyArray<RGBA>,
   ratio: number,
-  towardDarker?: boolean,
 ): RGBA | null {
   const passes = (candidate: RGBA): boolean =>
     backdrops.every(backdrop => contrastRatio(candidate, backdrop) >= ratio);
@@ -151,7 +148,7 @@ export function solveLightness(
     backdrops.length;
   const base = toOklch(opaque);
   // Light backdrops need a darker colour; dark backdrops a lighter one.
-  const darker = towardDarker ?? meanLuminance > 0.18;
+  const darker = meanLuminance > 0.18;
   let lo = darker ? 0 : base.l;
   let hi = darker ? base.l : 1;
   const at = (l: number): RGBA => fromOklch({...base, l});
@@ -164,47 +161,13 @@ export function solveLightness(
     const mid = (lo + hi) / 2;
     const ok = passes(at(mid));
     if (darker) {
-      if (ok) {
-        lo = mid;
-      } else {
-        hi = mid;
-      }
-    } else if (ok) {
-      hi = mid;
-    } else {
-      lo = mid;
-    }
+      if (ok) {lo = mid;}
+      else {hi = mid;}
+    } else if (ok) {hi = mid;}
+    else {lo = mid;}
   }
   const solved = at(darker ? lo : hi);
   return passes(solved) ? solved : target;
-}
-
-/** The WCAG 2.x floor for normal text. */
-export const TEXT_RATIO = 4.5;
-
-/** Solve slightly above the floor so rounding to #RRGGBB never lands below it. */
-export const SOLVE_RATIO = TEXT_RATIO + 0.08;
-
-const WHITE: RGBA = {r: 255, g: 255, b: 255, a: 1};
-const BLACK: RGBA = {r: 0, g: 0, b: 0, a: 1};
-
-/** A colour as painted over `under`. */
-export function opaqueOver(color: RGBA, under: RGBA): RGBA {
-  return color.a < 1 ? composite(color, under) : color;
-}
-
-/**
- * `ink` when it meets the text floor on `fill`, else pure white or black,
- * whichever reads better. A theme's off-white and off-black can both miss
- * the floor on a mid-tone fill; pure white or black always reaches it.
- */
-export function readableInk(ink: RGBA, fill: RGBA): RGBA {
-  if (contrastRatio(ink, fill) >= TEXT_RATIO) {
-    return ink;
-  }
-  return contrastRatio(WHITE, fill) >= contrastRatio(BLACK, fill)
-    ? WHITE
-    : BLACK;
 }
 
 /** Parse a concrete colour, returning null for anything unresolved. */

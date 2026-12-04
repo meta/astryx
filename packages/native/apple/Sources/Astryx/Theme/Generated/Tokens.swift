@@ -360,8 +360,6 @@ public struct ColorTokens: Equatable, Sendable {
   public var syntaxVariable: Color
   /// `--color-text-accent`
   public var textAccent: Color
-  /// `--color-text-accent-inverted`
-  public var textAccentInverted: Color
   /// `--color-text-blue`
   public var textBlue: Color
   /// `--color-text-cyan`
@@ -382,16 +380,12 @@ public struct ColorTokens: Equatable, Sendable {
   public var textPink: Color
   /// `--color-text-primary`
   public var textPrimary: Color
-  /// `--color-text-primary-inverted`
-  public var textPrimaryInverted: Color
   /// `--color-text-purple`
   public var textPurple: Color
   /// `--color-text-red`
   public var textRed: Color
   /// `--color-text-secondary`
   public var textSecondary: Color
-  /// `--color-text-secondary-inverted`
-  public var textSecondaryInverted: Color
   /// `--color-text-success`
   public var textSuccess: Color
   /// `--color-text-teal`
@@ -563,7 +557,6 @@ public struct ColorTokens: Equatable, Sendable {
     syntaxType: Color,
     syntaxVariable: Color,
     textAccent: Color,
-    textAccentInverted: Color,
     textBlue: Color,
     textCyan: Color,
     textDisabled: Color,
@@ -574,11 +567,9 @@ public struct ColorTokens: Equatable, Sendable {
     textOrange: Color,
     textPink: Color,
     textPrimary: Color,
-    textPrimaryInverted: Color,
     textPurple: Color,
     textRed: Color,
     textSecondary: Color,
-    textSecondaryInverted: Color,
     textSuccess: Color,
     textTeal: Color,
     textWarning: Color,
@@ -741,7 +732,6 @@ public struct ColorTokens: Equatable, Sendable {
     self.syntaxType = syntaxType
     self.syntaxVariable = syntaxVariable
     self.textAccent = textAccent
-    self.textAccentInverted = textAccentInverted
     self.textBlue = textBlue
     self.textCyan = textCyan
     self.textDisabled = textDisabled
@@ -752,11 +742,9 @@ public struct ColorTokens: Equatable, Sendable {
     self.textOrange = textOrange
     self.textPink = textPink
     self.textPrimary = textPrimary
-    self.textPrimaryInverted = textPrimaryInverted
     self.textPurple = textPurple
     self.textRed = textRed
     self.textSecondary = textSecondary
-    self.textSecondaryInverted = textSecondaryInverted
     self.textSuccess = textSuccess
     self.textTeal = textTeal
     self.textWarning = textWarning
@@ -924,7 +912,6 @@ public struct ColorTokens: Equatable, Sendable {
     case "color-syntax-type": syntaxType
     case "color-syntax-variable": syntaxVariable
     case "color-text-accent": textAccent
-    case "color-text-accent-inverted": textAccentInverted
     case "color-text-blue": textBlue
     case "color-text-cyan": textCyan
     case "color-text-disabled": textDisabled
@@ -935,11 +922,9 @@ public struct ColorTokens: Equatable, Sendable {
     case "color-text-orange": textOrange
     case "color-text-pink": textPink
     case "color-text-primary": textPrimary
-    case "color-text-primary-inverted": textPrimaryInverted
     case "color-text-purple": textPurple
     case "color-text-red": textRed
     case "color-text-secondary": textSecondary
-    case "color-text-secondary-inverted": textSecondaryInverted
     case "color-text-success": textSuccess
     case "color-text-teal": textTeal
     case "color-text-warning": textWarning

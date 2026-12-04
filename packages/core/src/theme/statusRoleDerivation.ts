@@ -23,13 +23,10 @@
 
 import {colorDefaults} from './tokens.stylex';
 import {
-  SOLVE_RATIO,
   composite,
   contrastRatio,
   isChromatic,
-  opaqueOver,
   parseConcreteColor,
-  readableInk,
   solveLightness,
   toHex,
 } from './statusColor';
@@ -40,6 +37,9 @@ export type StatusName = (typeof STATUS_NAMES)[number];
 
 type ResolvedThemeMode = 'light' | 'dark';
 
+const TEXT_RATIO = 4.5;
+// Solve slightly above the floor so rounding to #RRGGBB never lands below it.
+const SOLVE_RATIO = TEXT_RATIO + 0.08;
 const MODES: ReadonlyArray<ResolvedThemeMode> = ['light', 'dark'];
 
 /** The strong fill of a status, the source its other roles derive from. */
@@ -162,6 +162,10 @@ function statusHue(
   return fallback === null ? null : {...fallback, a: 1};
 }
 
+function opaqueOver(color: RGBA, under: RGBA): RGBA {
+  return color.a < 1 ? composite(color, under) : color;
+}
+
 interface ModeRoles {
   on?: RGBA;
   text?: RGBA;
@@ -205,7 +209,16 @@ function deriveForMode(
     contrastRatio(lightInk, fill) >= contrastRatio(darkInk, fill)
       ? lightInk
       : darkInk;
-  roles.on = readableInk(themeInk, fill);
+  // A theme's off-white and off-black content can both miss the floor on a
+  // mid-tone fill; pure white or black always reaches it.
+  const white = {r: 255, g: 255, b: 255, a: 1};
+  const black = {r: 0, g: 0, b: 0, a: 1};
+  roles.on =
+    contrastRatio(themeInk, fill) >= TEXT_RATIO
+      ? themeInk
+      : contrastRatio(white, fill) >= contrastRatio(black, fill)
+        ? white
+        : black;
 
   const text = solveLightness(hue, [opaqueSurface, card], SOLVE_RATIO);
   if (text !== null) {

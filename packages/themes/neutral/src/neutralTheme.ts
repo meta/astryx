@@ -122,10 +122,6 @@ export const neutralTheme = defineTheme({
     '--color-text-secondary': [neutral.light[30], neutral.dark[65]],
     '--color-text-disabled': [neutral.light[60], neutral.dark[35]],
     '--color-text-accent': [neutral.light[10], neutral.dark[95]],
-    // Text on the inverted surface (a tooltip), on named stops at 4.5:1.
-    '--color-text-primary-inverted': [neutral.light[100], neutral.dark[15]],
-    '--color-text-secondary-inverted': [neutral.light[55], neutral.dark[45]],
-    '--color-text-accent-inverted': [neutral.light[55], neutral.dark[45]],
     '--color-on-dark': neutral.light[100],
     '--color-on-light': neutral.light[5],
     '--color-on-accent': [neutral.light[100], neutral.dark[5]],

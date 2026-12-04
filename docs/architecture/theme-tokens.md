@@ -48,8 +48,7 @@ deciding_specs: [spec:AST-006/DEC-1, spec:AST-006/DEC-5]
       "INV9",
       "INV10",
       "INV11",
-      "INV12",
-      "INV15"
+      "INV12"
     ]
   }
 }
@@ -237,23 +236,6 @@ then have contradictory winners.
   `#445564`, has the hue and chroma of `--color-icon-secondary` (`#4E606F`)
   and is the smallest drop in CIE L* that meets 4.5:1 on every default tint.
   The lowest pair is `--color-background-gray` over the page body (4.52:1).
-- **INV15 — Text on the inverted surface has its own roles.** Tooltip content
-  colored by the primary, secondary or accent tokens takes three roles for
-  text on `--color-background-inverted`:
-  `--color-text-primary-inverted`, `--color-text-secondary-inverted` and
-  `--color-text-accent-inverted`. A theme that sets them keeps its values. A
-  theme that sets none of them, but sets a colour they are computed from (its
-  surface, inverted surface, secondary text or accent), and whose four
-  source colours are all hex or `rgb()`, gets values computed
-  when the theme is generated: primary is the theme's surface colour, else
-  white or black, whichever meets 4.5:1 on the inverted surface; secondary and
-  accent are the theme's secondary text and accent at the nearest lightness
-  that meets 4.5:1 on the inverted surface, in light and dark mode. Where the
-  theme's accent equals the inverted surface, the accent role takes the
-  secondary role's value. A theme whose record requires named palette stops
-  sets the three roles to its own stops that meet 4.5:1. Core's
-  defaults hold the values computed from Core's own colours. Nothing is
-  measured on the page (`spec:AST-020` FR1; WCAG 2.2 SC 1.4.3).
 
 This record does not own:
 
@@ -308,9 +290,6 @@ does not silently change authoring, runtime, compiler, or component contracts.
 - `packages/core/src/theme/defineTheme.ts` aggregates token types/defaults for
   validation and authoring; it does not become a second token source.
 - `packages/core/src/theme/tokens.ts` owns server-safe references and resolution.
-- `packages/core/src/theme/tooltipTextDerivation.ts` computes the INV15 roles
-  a theme leaves unset; `statusRoleDefaults.ts` emits them with the status
-  roles.
 - `packages/core/src/theme/localTokens.ts` enforces the boundary between the
   portable and enrolled local maps; it does not add local names to this
   vocabulary.
@@ -382,7 +361,6 @@ themes and ties fields to badge theming.
 | INV12                        | `packages/core/src/theme/contrast.test.ts` "the stock accent pair meets 4.5:1 in the light/dark theme" (current values: light `#0064E0`, dark `#0171E3`, label `#FFFFFF`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | The stock `--color-on-accent` on `--color-accent` falls below 4.5:1 in light or dark mode                                                                                                                                                                                      |
 | INV13                        | `packages/core/src/theme/contrast.test.ts` resolves `--color-border-control` against the surface and the page body in light and dark for Core's defaults, each theme template and a colour-scale theme                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `--color-border-control` falls below 3:1 against the surface or the page body in either mode, for any of them, or a colour-scale theme emits no `--color-border-control`                                                                                                       |
 | INV14                        | `packages/core/src/theme/contrast.test.ts` resolves `--color-text-secondary` on each default palette tint over the surface and the page body for Core's defaults; `expandColorScale.test.ts` does the same over the generated surface and body for each representative colour-scale config                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `--color-text-secondary` falls below 4.5:1 on a default palette tint over the surface or the page body in either mode                                                                                                                                                          |
-| INV15                        | `packages/core/src/theme/tooltipTextDerivation.test.ts` checks that each derived role meets 4.5:1 on `--color-background-inverted` in light and dark for Core's defaults and for themes with a dark and with a light inverted surface, and that an authored role is kept; `TooltipContentContrast.a11y.chromium.spec.ts` measures tooltip text on the painted surface in every shipped theme                                                                                                                                                                                                                                                                                                                                                                                          | A derived role falls below 4.5:1 on the inverted surface in either mode, or a theme's own value is overridden                                                                                                                                                                  |
 | Syntax token regions         | `syntax/tokens.test.ts` (selector and every token), `Theme.test.tsx` "marks only a wrapper whose theme sets Core color tokens, for the syntax token rule", and `ThemeNestedSyntaxValues.a11y.chromium.spec.ts` with the CodeTheme "Nested Themes" story, as shipped and lowered                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Code in a nested Theme that sets Core color tokens shows the page's syntax colors, or a components-only nested theme, a SyntaxTheme inside a Theme, or a SyntaxTheme around one loses its syntax colors                                                                        |
 | Released token compatibility | Type checking plus representative package/source builds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | A released CSS variable or typed token name disappears without an explicit migration decision                                                                                                                                                                                  |
 | Visual defaults              | Real Chromium examples in light, dark, status, and high-contrast contexts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | A changed default produces unreadable or semantically inconsistent output                                                                                                                                                                                                      |

@@ -1,5 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-// @pr-a11y scope ^packages/core/src/theme/ ^packages/themes/
+// @pr-a11y scope ^packages/core/src/theme/ ^packages/themes/ ^packages/core/src/Toast/
 
 /**
  * @file TooltipContentContrast.a11y.chromium.spec.ts
@@ -7,11 +7,11 @@
  *   light and dark: a plain string, the docs' `Text` example, default and
  *   secondary `Text`, an icon with text, and bare text mixed with an element,
  *   each in an open tooltip
- * @output Chromium proof that text in a tooltip meets WCAG AA (4.5:1) and an
- *   icon meets 3:1 against the tooltip's painted surface, and that bare text
- *   keeps the `tooltip` surface's own color
- * @position Content colors come from the theme's text roles for the inverted
- *   surface.
+ * @output Chromium proof that text in a tooltip, inline Code included, meets
+ *   WCAG AA (4.5:1) and an icon meets 3:1 against what it paints on, and that
+ *   all of a tooltip's text takes one color
+ * @position The content takes the MediaTheme side of the inverted surface, as
+ *   Toast's does.
  *   Only a real engine resolves the theme tokens and the painted surface, so
  *   the measure runs in a browser.
  *
@@ -187,7 +187,7 @@ for (const theme of SHIPPED_THEMES) {
 }
 
 for (const theme of SHIPPED_THEMES) {
-  test(`bare text keeps the tooltip surface's color in ${theme}, light and dark`, async ({
+  test(`all tooltip text takes one color in ${theme}, light and dark`, async ({
     page,
   }) => {
     const mismatches: string[] = [];
@@ -201,7 +201,7 @@ for (const theme of SHIPPED_THEMES) {
       const found = await page.evaluate(() => {
         const out: string[] = [];
         for (const tooltip of document.querySelectorAll('[role="tooltip"]')) {
-          const surface = getComputedStyle(tooltip).color;
+          const colors = new Map<string, string>();
           const walker = document.createTreeWalker(
             tooltip,
             NodeFilter.SHOW_TEXT,
@@ -209,19 +209,13 @@ for (const theme of SHIPPED_THEMES) {
           for (let node = walker.nextNode(); node; node = walker.nextNode()) {
             const text = node.textContent?.trim();
             const element = node.parentElement;
-            // Only text no component colors: a plain string, or bare text and
-            // plain elements beside it.
-            if (
-              !text ||
-              element == null ||
-              !['Plain string', 'Saved', 'now'].includes(text)
-            ) {
+            if (!text || element == null) {
               continue;
             }
-            const color = getComputedStyle(element).color;
-            if (color !== surface) {
-              out.push(`"${text}": ${color} instead of ${surface}`);
-            }
+            colors.set(text, getComputedStyle(element).color);
+          }
+          if (new Set(colors.values()).size > 1) {
+            out.push(JSON.stringify(Object.fromEntries(colors)));
           }
         }
         return out;

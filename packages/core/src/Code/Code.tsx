@@ -32,10 +32,7 @@ const styles = stylex.create({
     fontFamily: typographyVars['--font-family-code'],
     fontSize: typeScaleVars['--text-code-size'],
     lineHeight: 'inherit',
-    // Tooltip sets the chip's fill and layer to the page's surface and muted
-    // colors, so a translucent muted color does not take the tooltip's.
-    backgroundColor: `var(--_code-chip-fill, ${colorVars['--color-background-muted']})`,
-    backgroundImage: 'var(--_code-chip-layer, none)',
+    backgroundColor: colorVars['--color-background-muted'],
     paddingInline: spacingVars['--spacing-1'],
     paddingBlock: spacingVars['--spacing-0'],
     borderRadius: radiusVars['--radius-inner'],
@@ -46,18 +43,14 @@ const styles = stylex.create({
 });
 
 const colorStyles = stylex.create({
-  // A surface that remaps the text roles (Tooltip) sets the private
-  // `--_code-text-*` properties to the page's values, so the chip keeps the
-  // page's look. Elsewhere they are unset and the text roles (or the
-  // inherited color) apply.
   primary: {
-    color: `var(--_code-text-primary, ${colorVars['--color-text-primary']})`,
+    color: colorVars['--color-text-primary'],
   },
   secondary: {
-    color: `var(--_code-text-secondary, ${colorVars['--color-text-secondary']})`,
+    color: colorVars['--color-text-secondary'],
   },
   inherit: {
-    color: 'var(--_code-text-inherit, inherit)',
+    color: 'inherit',
   },
 });
 

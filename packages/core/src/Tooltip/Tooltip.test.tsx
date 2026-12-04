@@ -492,6 +492,23 @@ describe('Tooltip', () => {
     });
   });
 
+  it('renders its content in the MediaTheme side of its inverted surface, as Toast does', async () => {
+    render(
+      <Tooltip content={<span>Media content</span>} isOpen delay={0}>
+        <button type="button">Trigger</button>
+      </Tooltip>,
+    );
+    const content = await screen.findByText('Media content', {
+      selector: 'span',
+    });
+    // Without a theme, Core's light page puts a dark inverted surface under
+    // the tooltip, so its content takes the dark side.
+    expect(content.closest('[data-astryx-media]')).toHaveAttribute(
+      'data-astryx-media',
+      'dark',
+    );
+  });
+
   describe('controlled', () => {
     /** Whether the tooltip's layer is open. */
     const isShown = () =>

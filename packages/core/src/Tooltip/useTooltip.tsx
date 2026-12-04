@@ -4,7 +4,8 @@
 
 /**
  * @file useTooltip.tsx
- * @input Uses useLayer, useTouchTriggerInternal, React hooks
+ * @input Uses useLayer, useTouchTriggerInternal, React hooks, and the
+ *   inverted-surface MediaTheme that Toast uses
  * @output Exports useTooltip hook with stable trigger refs for hover/focus/tap tooltips
  *   and imperative show() and hide() for an app-built toggle trigger
  * @position Layer hook; builds on useLayer for tooltip behavior
@@ -58,6 +59,7 @@ import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import {registerLayerSurface} from '../Layer/layerSurfacePress';
 import {noteOutsideDismissal} from '../Layer/outsidePress';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
+import {InvertedSurfaceMedia} from '../theme/InvertedSurfaceMedia';
 import {themeProps} from '../utils/themeProps';
 import {
   colorVars,
@@ -101,33 +103,10 @@ const styles = stylex.create({
     fontFamily: typographyVars['--font-family-body'],
     fontSize: typeScaleVars['--text-body-size'],
     lineHeight: typeScaleVars['--text-body-leading'],
-    // Inline Code keeps the page's chip, so it keeps the page's text too
-    // (Code reads these). The content below remaps the text roles, so the
-    // page's values are read here.
-    '--_code-text-primary': colorVars['--color-text-primary'],
-    '--_code-text-secondary': colorVars['--color-text-secondary'],
-    '--_code-text-inherit': colorVars['--color-text-primary'],
-    '--_code-chip-fill': colorVars['--color-background-surface'],
-    '--_code-chip-layer': `linear-gradient(${colorVars['--color-background-muted']}, ${colorVars['--color-background-muted']})`,
   },
   // Position-based margin styles
   // Content wrapper for padding
   content: {
-    // Content colored by the primary, secondary or accent tokens, such as
-    // `Text`, takes the theme's text roles for the inverted surface.
-    [colorVars['--color-text-primary']]:
-      colorVars['--color-text-primary-inverted'],
-    [colorVars['--color-text-secondary']]:
-      colorVars['--color-text-secondary-inverted'],
-    [colorVars['--color-text-accent']]:
-      colorVars['--color-text-accent-inverted'],
-    [colorVars['--color-icon-primary']]:
-      colorVars['--color-text-primary-inverted'],
-    [colorVars['--color-icon-secondary']]:
-      colorVars['--color-text-secondary-inverted'],
-    [colorVars['--color-icon-accent']]:
-      colorVars['--color-text-accent-inverted'],
-    [colorVars['--color-accent']]: colorVars['--color-text-accent-inverted'],
     paddingBlockStart: spacingVars['--spacing-1'],
     paddingBlockEnd: spacingVars['--spacing-1'],
     paddingInlineStart: spacingVars['--spacing-2'],
@@ -1220,7 +1199,14 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
               // controls it.
               aria-hidden={describes || isHoldShown ? undefined : true}
               {...stylex.props(styles.content)}>
-              {children}
+              {/* The content takes the MediaTheme side of the inverted
+                  surface, as Toast's does, with one color for its text. */}
+              <InvertedSurfaceMedia
+                surfaceRef={contentRef}
+                surfaceToken="--color-background-inverted"
+                hasOneTextColor>
+                {children}
+              </InvertedSurfaceMedia>
             </div>,
             {
               ...renderProps,

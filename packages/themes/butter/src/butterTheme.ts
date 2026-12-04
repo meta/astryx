@@ -377,10 +377,6 @@ export const butterTheme = defineTheme({
     '--color-background-card': [neutral.light[100], neutral.dark[20]],
     '--color-background-popover': [neutral.light[100], neutral.dark[20]],
     '--color-background-inverted': [neutral.light[15], neutral.dark[95]],
-    // Text on the inverted surface (a tooltip), on named stops at 4.5:1.
-    '--color-text-primary-inverted': [neutral.light[100], neutral.dark[15]],
-    '--color-text-secondary-inverted': [neutral.light[60], neutral.dark[50]],
-    '--color-text-accent-inverted': [accent.light[55], yellow.dark[45]],
 
     // Status semantics share the Red, Yellow, and Green families.
     '--color-error': [red.light[30], red.dark[85]],

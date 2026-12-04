@@ -59,7 +59,7 @@ export const docs = {
       name: 'color',
       type: "'primary' | 'secondary' | 'inherit'",
       description:
-        "Text color. Use 'inherit' to take the surrounding text color. Inside a tooltip, inline code keeps the page's chip, so 'inherit' takes the page's primary text there.",
+        "Text color. Use 'inherit' to take the surrounding text color.",
       default: "'primary'",
     },
     {
@@ -99,43 +99,6 @@ export const docs = {
   ],
   theming: {
     targets: [{className: 'astryx-code', visualProps: ['color', 'size']}],
-    vars: [
-      {
-        name: '--_code-text-primary',
-        description:
-          "Text color of primary inline code. Unset by default, so the primary text role applies; Tooltip sets it to the page's primary text so the chip keeps the page's look.",
-        default: 'unset (falls back to --color-text-primary)',
-        private: true,
-      },
-      {
-        name: '--_code-text-secondary',
-        description:
-          "Text color of secondary inline code. Unset by default, so the secondary text role applies; Tooltip sets it to the page's secondary text.",
-        default: 'unset (falls back to --color-text-secondary)',
-        private: true,
-      },
-      {
-        name: '--_code-text-inherit',
-        description:
-          "Text color of inline code with color='inherit'. Unset by default, so the inherited color applies; Tooltip sets it to the page's primary text.",
-        default: 'unset (falls back to inherit)',
-        private: true,
-      },
-      {
-        name: '--_code-chip-fill',
-        description:
-          "Background color under the chip. Unset by default, so the muted background applies; Tooltip sets it to the page's surface so a translucent muted color does not take the tooltip's.",
-        default: 'unset (falls back to --color-background-muted)',
-        private: true,
-      },
-      {
-        name: '--_code-chip-layer',
-        description:
-          "Background layer over the chip fill. Unset by default (none); Tooltip sets it to the page's muted color, painted over the page's surface.",
-        default: 'unset (none)',
-        private: true,
-      },
-    ],
   },
 };
 

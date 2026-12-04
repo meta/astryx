@@ -258,11 +258,6 @@ export const gothicTheme = defineTheme({
     '--color-background-card': neutral.dark[15],
     '--color-background-popover': neutral.dark[20],
     '--color-background-inverted': neutral.dark[95],
-    // Text on the inverted surface (a tooltip), on named stops at 4.5:1;
-    // an accent equal to that surface takes the secondary stop.
-    '--color-text-primary-inverted': neutral.dark[10],
-    '--color-text-secondary-inverted': neutral.dark[50],
-    '--color-text-accent-inverted': neutral.dark[50],
 
     '--color-success': green.dark[75],
     '--color-success-muted': green.dark[75],
