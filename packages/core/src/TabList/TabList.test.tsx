@@ -463,7 +463,7 @@ describe('TabList edge', () => {
     ];
   };
   const PAD_BACK_START =
-    'max(var(--_tab-host-inset-start) - var(--spacing-3),0px)';
+    'max(var(--_tab-host-inset-start) - var(--_tab-list-inset-start),0px)';
   const classes = (element: HTMLElement) =>
     new Set(element.className.split(/\s+/).filter(Boolean));
   const CONTAINER_INSET = [
@@ -498,7 +498,7 @@ describe('TabList edge', () => {
     expect(cs.marginInlineEnd).toContain('var(--_tab-reach-end)');
     expect(cs.paddingInlineStart).toContain(PAD_BACK_START);
     expect(cs.paddingInlineEnd).toContain(
-      'max(var(--_tab-host-inset-end) - var(--spacing-3),0px)',
+      'max(var(--_tab-host-inset-end) - var(--_tab-list-inset-end),0px)',
     );
   });
 
@@ -578,7 +578,7 @@ describe('TabList edge', () => {
       );
     }
     expect(getComputedStyle(firstTab).marginInlineStart).toBe(
-      'calc(max(var(--_tab-host-inset-start) - var(--_tab-inset-inline-start),0px) - max(var(--_tab-host-inset-start) - var(--spacing-3),0px))',
+      'calc(max(var(--_tab-host-inset-start) - var(--_tab-inset-inline-start),0px) - max(var(--_tab-host-inset-start) - var(--_tab-list-inset-start),0px))',
     );
   });
 

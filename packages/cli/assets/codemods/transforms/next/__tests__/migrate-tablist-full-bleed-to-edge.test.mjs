@@ -102,12 +102,14 @@ const e = <TabList {...rest} edge="outset" />;`);
     expect(output).toContain('edge="outset"');
   });
 
-  it('leaves ScrollableArea, other packages, and unrelated spreads alone', async () => {
+  it('leaves ScrollableArea, Divider, other packages, and unrelated spreads alone', async () => {
     const source = `import {ScrollableArea} from '@astryxdesign/core/ScrollableArea';
+import {Divider} from '@astryxdesign/core/Divider';
 import {TabList as Other} from 'some-other-package';
 const a = <ScrollableArea isFullBleed {...props} />;
 const b = <Other isFullBleed {...props} />;
-const c = <div {...props} />;`;
+const c = <div {...props} />;
+const d = <Divider isFullBleed />;`;
     expect(await applyTransform(source)).toBe(source);
   });
 

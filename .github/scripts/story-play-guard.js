@@ -443,7 +443,8 @@ const TARGETS = [
       'line while the TabList box and divider stay there, keeps the tab ' +
       'inset below it, matches padded outside a container, in fill and in a ' +
       'toolbar but not in a dialog the toolbar holds, follows a theme tab ' +
-      'inset, the end edge, RTL, an action on either side, a focused ' +
+      'inset and an edge stop with its own inset, the end edge, RTL, an ' +
+      'action on either side, a focused ' +
       'first tab in a Card, a focused lone tab in an unevenly padded host, ' +
       'and a focused last tab mid-row, in a Card the tabs just fit and at ' +
       'the end of a scrolled strip',

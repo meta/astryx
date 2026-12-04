@@ -79,7 +79,7 @@ export const docs = {
     {
       name: 'isFullBleed',
       type: 'boolean',
-      description: 'Deprecated: use edge="bleed", which this sets. It still works, and edge wins when both are set. `astryx upgrade` rewrites existing usage.',
+      description: 'Deprecated (DEP-0019): use edge="bleed", which this sets. It still works, and edge wins when both are set. `astryx upgrade` rewrites existing usage.',
     },
     {
       name: 'role',

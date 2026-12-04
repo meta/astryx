@@ -250,14 +250,14 @@ const BLEED_VAR = '--_tab-strip-bleed';
 const BLEED = `var(${BLEED_VAR})`;
 
 /**
- * The part of the host inset that a stop's default inline padding does not
- * supply, which the strip pads back. The padding is restated here because the
- * import would be circular. Tab and TabMenu correct for a theme that gives
- * them another inset, so each edge label still lands on the content line. It
- * is a function, so a bundle drops it once StyleX has compiled the styles.
+ * The part of the host inset that the stops' default inset does not supply,
+ * which the strip pads back. The root publishes that inset. Tab and TabMenu
+ * correct for a theme that gives a stop another inset, so each edge label
+ * still lands on the content line. It is a function, so a bundle drops it
+ * once StyleX has compiled the styles.
  */
 const edgePad = (side: 'start' | 'end') =>
-  `max(var(--_tab-host-inset-${side}) - ${spacingVars['--spacing-3']}, 0px)`;
+  `max(var(--_tab-host-inset-${side}) - var(--_tab-list-inset-${side}), 0px)`;
 const INDICATOR_BLEED = 'calc(-1 * var(--_tab-indicator-bottom, -1px))';
 const BLOCK_END_BLEED = `max(${BLEED}, ${INDICATOR_BLEED})`;
 
@@ -299,6 +299,10 @@ const styles = stylex.create({
     '--_tab-host-inset-end': '0px',
     '--_tab-reach-start': '0px',
     '--_tab-reach-end': '0px',
+    // The stops' default inline inset, which the edge math reads in place of
+    // a spacing token. A stop with its own inset corrects by the difference.
+    '--_tab-list-inset-start': spacingVars['--spacing-3'],
+    '--_tab-list-inset-end': spacingVars['--spacing-3'],
   },
   fill: {
     width: '100%',

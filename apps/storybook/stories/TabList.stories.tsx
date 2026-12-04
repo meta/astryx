@@ -697,6 +697,17 @@ const wideTabTheme = defineTheme({
   },
 });
 
+// A theme where an edge stop's own inset differs from the base tab padding:
+// a selected tab and a TabMenu trigger set their own.
+const stopInsetTheme = defineTheme({
+  name: 'stop-own-inset',
+  extends: neutralTheme,
+  components: {
+    tab: {selected: {paddingInline: '20px'}},
+    'tab-menu': {base: {paddingInline: '16px'}},
+  },
+});
+
 // A theme whose tabs take another inset on each side.
 const sidedTabTheme = defineTheme({
   name: 'sided-tab-inset',
@@ -779,7 +790,8 @@ function EdgeTabs({
  * toolbar, the tabs sit where a plain TabList puts them. A dialog that a
  * toolbar holds is a container of its own, so its tabs move again. A theme
  * that widens the tab inset keeps the label, and the selected line, on the
- * line, with one inset or another on each side. An overflowing strip
+ * line, with one inset or another on each side, and so does an edge stop
+ * whose own inset differs from the base tab padding. An overflowing strip
  * scrolled to its end puts the last label on the end line, with either inset.
  * Right to left mirrors the start edge. Beside an action in a row, the
  * TabList box ends at the last label, and a gap of the container's padding
@@ -884,6 +896,29 @@ export const EdgeOutsetGeometry: Story = {
               edge="outset"
               hasOverflow
             />
+          </div>
+        </Theme>
+        <Theme theme={stopInsetTheme} mode={mode}>
+          <div
+            data-edge-fixture="stop-insets"
+            style={{
+              ...fullBleedFixtureStyle(OUTSET_THEME_PADDING),
+              width: OUTSET_OVERFLOW_WIDTH,
+            }}>
+            <TabList
+              value="home"
+              onChange={() => {}}
+              aria-label="Outset with edge stops of their own inset"
+              edge="outset">
+              <Tab value="home" label="Home" />
+              {OUTSET_OVERFLOW_TABS.map(name => (
+                <Tab key={name} value={name} label={name} />
+              ))}
+              <TabMenu
+                label="More"
+                options={[{value: 'archive', label: 'Archive'}]}
+              />
+            </TabList>
           </div>
         </Theme>
         <Theme theme={sidedTabTheme} mode={mode}>
@@ -1132,6 +1167,54 @@ export const EdgeOutsetGeometry: Story = {
       left(themed.indicator),
       left(themed.firstLabel),
     );
+
+    // A selected first tab and a TabMenu last stop set their own insets,
+    // which differ from the base tab padding. Each lands its content on the
+    // content line by its own inset.
+    {
+      const root = canvasElement.querySelector<HTMLElement>(
+        '[data-edge-fixture="stop-insets"]',
+      );
+      const strip = root?.querySelector<HTMLElement>('.astryx-tab-strip');
+      const first = strip?.querySelector<HTMLElement>('[data-tab-value]');
+      const firstLabel = first?.querySelector<HTMLElement>('span span');
+      const indicator = first?.querySelector<HTMLElement>(
+        '.astryx-tab-indicator',
+      );
+      const trigger = strip?.querySelector<HTMLElement>('[data-tab-menu]');
+      if (!root || !strip || !first || !firstLabel || !indicator || !trigger) {
+        throw new Error('stop-insets fixture did not render as expected');
+      }
+      const box = root.getBoundingClientRect();
+      if (Math.abs(px(getComputedStyle(first).paddingInlineStart) - 20) > 0.5) {
+        throw new Error(
+          'stop-insets: the selected tab did not take its own 20px inset',
+        );
+      }
+      assertGeometry(
+        'stop-insets: selected first label on the content line',
+        left(firstLabel),
+        box.left + OUTSET_THEME_PADDING,
+      );
+      assertGeometry(
+        'stop-insets: selected line starts with the label',
+        left(indicator),
+        left(firstLabel),
+      );
+      strip.scrollTo({left: strip.scrollWidth, behavior: 'instant'});
+      await nextFrame();
+      const triggerPad = px(getComputedStyle(trigger).paddingInlineEnd);
+      if (Math.abs(triggerPad - 16) > 0.5) {
+        throw new Error(
+          `stop-insets: the TabMenu trigger did not take its own 16px inset: ${triggerPad}px`,
+        );
+      }
+      assertGeometry(
+        'stop-insets: TabMenu content end on the end line',
+        right(trigger) - triggerPad,
+        box.right - OUTSET_THEME_PADDING,
+      );
+    }
 
     // A theme that sets each inline side: the label lands on the content line
     // by its start inset, and the selected line spans the label.

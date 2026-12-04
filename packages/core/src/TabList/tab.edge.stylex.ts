@@ -2,7 +2,7 @@
 
 /**
  * @file tab.edge.stylex.ts
- * @input StyleX and the spacing, focus and border tokens
+ * @input StyleX and the focus and border tokens
  * @output `tabEdgeStyles.stop`: the edge correction and the edge focus-ring
  *   offset that Tab and TabMenu share
  * @position TabList internals; Tab and TabMenu apply it after their own base
@@ -10,14 +10,15 @@
  */
 
 import * as stylex from '@stylexjs/stylex';
-import {borderVars, focusVars, spacingVars} from '../theme/tokens.stylex';
+import {borderVars, focusVars} from '../theme/tokens.stylex';
 
 // The inline margin that corrects an edge stop for its own inset. The strip
-// pads back by the host inset less the default inset (TabList.tsx), so a stop
-// with another inset moves by the difference. The values are functions, so a
+// pads back by the host inset less the default inset that the TabList root
+// publishes (TabList.tsx), so a stop with another inset moves by the
+// difference. The values are functions, so a
 // bundle drops them once StyleX has compiled the styles.
 const edgeStop = (side: 'start' | 'end') =>
-  `calc(max(var(--_tab-host-inset-${side}) - var(--_tab-inset-inline-${side}), 0px) - max(var(--_tab-host-inset-${side}) - ${spacingVars['--spacing-3']}, 0px))`;
+  `calc(max(var(--_tab-host-inset-${side}) - var(--_tab-inset-inline-${side}), 0px) - max(var(--_tab-host-inset-${side}) - var(--_tab-list-inset-${side}), 0px))`;
 
 // Under `outset`, an edge stop's ring stays inside the host's padding edge.
 // It gets the room before that edge, less the ring width and one border

@@ -396,6 +396,9 @@ const PRIVATE_SYSTEM_VARS = new Set([
   '--_tab-host-inset-end',
   '--_tab-reach-start',
   '--_tab-reach-end',
+  // The stops' default inset, which TabList's edge math reads.
+  '--_tab-list-inset-start',
+  '--_tab-list-inset-end',
 ]);
 
 const CROSS_COMPONENT_VARS: Record<string, string[]> = {
