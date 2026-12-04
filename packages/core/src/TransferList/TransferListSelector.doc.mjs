@@ -15,8 +15,6 @@
 export const docs = {
   name: 'TransferListSelector',
   displayName: 'Transfer List Selector',
-  // Keeps the registry route TransferListSelector had as a canary-only Lab
-  // component.
   group: 'Selector',
   category: 'Form Controls',
   keywords: [

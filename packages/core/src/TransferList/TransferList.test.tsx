@@ -886,6 +886,33 @@ describe('TransferList', () => {
       expect(onValueChange).toHaveBeenCalledWith(['owner']);
     });
 
+    it('disables Clear when the only selected values it could move have no option (FR5, FR8)', () => {
+      const {rerender} = render(
+        <ControlledTransferList
+          options={TRANSFER_LOCKED_OPTIONS}
+          initialValue={['owner', 'retired']}
+          hasClear
+        />,
+      );
+      expect(screen.getByRole('button', {name: 'Clear'})).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+      rerender(
+        <ControlledTransferList
+          key="disabled"
+          options={TRANSFER_LOCKED_OPTIONS}
+          initialValue={['status', 'retired']}
+          hasClear
+          isDisabled
+        />,
+      );
+      expect(screen.getByRole('button', {name: 'Clear'})).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+    });
+
     it('adds all transfer-enabled available values in option order', async () => {
       const user = userEvent.setup();
       const onValueChange = vi.fn();

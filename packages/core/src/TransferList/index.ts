@@ -7,10 +7,10 @@
  * @output Exports TransferListSelector, TransferList, their prop types, and
  *   transferListVars
  * @position Entry point for @astryxdesign/core/TransferList; re-exported by
- *   /packages/core/src/index.ts and /packages/lab/src/TransferList/index.ts
+ *   /packages/core/src/index.ts
  *
- * SYNC: When modified, update TransferList.doc.mjs, TransferListSelector.doc.mjs
- * and /packages/lab/src/TransferList/index.ts
+ * SYNC: When modified, update TransferList.doc.mjs and
+ * TransferListSelector.doc.mjs
  */
 
 export {

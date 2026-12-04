@@ -17,6 +17,11 @@ import type * as LabEntry from './index';
 type LabTransferListProps = LabEntry.TransferListProps;
 // @ts-expect-error Lab exports no TransferListSelectorProps; Core owns it.
 type LabTransferListSelectorProps = LabEntry.TransferListSelectorProps;
+// @ts-expect-error Lab exports no TransferListOption; Core owns it.
+type LabTransferListOption = LabEntry.TransferListOption;
+// @ts-expect-error Lab exports no TransferListSelectorCommitBehavior; Core owns it.
+type LabTransferListSelectorCommitBehavior =
+  LabEntry.TransferListSelectorCommitBehavior;
 
 describe('Lab entry, TransferList', () => {
   it('exports no TransferList, TransferListSelector or transferListVars, which Core owns', () => {
@@ -29,5 +34,7 @@ describe('Lab entry, TransferList', () => {
   it('exports no TransferList types', () => {
     expectTypeOf<LabTransferListProps>().toBeAny();
     expectTypeOf<LabTransferListSelectorProps>().toBeAny();
+    expectTypeOf<LabTransferListOption>().toBeAny();
+    expectTypeOf<LabTransferListSelectorCommitBehavior>().toBeAny();
   });
 });

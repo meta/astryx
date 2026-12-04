@@ -1051,9 +1051,12 @@ export function TransferList<T extends string = string>({
     );
   };
 
-  const canClear = value.some(
-    optionValue => !optionByValue.get(optionValue)?.isTransferDisabled,
-  );
+  // As clearSelected: a value with no option keeps its place, so it does not
+  // make Clear able to act.
+  const canClear = value.some(optionValue => {
+    const option = optionByValue.get(optionValue);
+    return option != null && !option.isTransferDisabled;
+  });
   const canAddAll = options.some(
     option => !option.isTransferDisabled && !value.includes(option.value),
   );
