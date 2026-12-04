@@ -19,10 +19,7 @@ import {
   registerProgressBarTable,
 } from '../motion/uikit/progressBar';
 import {formatMotionRoleValue, motionRole, motionRoleOf} from '../motion/roles';
-import {
-  REDUCED_MOTION_FADE_QUERY,
-  REDUCED_MOTION_INSTANT_QUERY,
-} from '../motion/reducedMotion';
+import {REDUCED_MOTION_QUERY} from '../motion/reducedMotion';
 import {TOUCH_QUERY} from '../utils/touchQueries';
 import {TOUCH_MIN_FILL_PX} from './ProgressBarTouch';
 import {timing} from '../motion/uikit/timing';
@@ -1332,8 +1329,8 @@ describe('ProgressBar under a finger: UIProgressView', () => {
       fill.indexOf('transitionDuration: {'),
       fill.indexOf('transitionTimingFunction:'),
     );
-    const keys = [REDUCED_MOTION_INSTANT_QUERY, REDUCED_MOTION_FADE_QUERY].map(
-      query => duration.indexOf(`'@media ${query}':`),
+    const keys = [REDUCED_MOTION_QUERY].map(query =>
+      duration.indexOf(`'@media ${query}':`),
     );
     expect(keys.every(index => index >= 0)).toBe(true);
     expect(duration.indexOf("'@media (pointer: coarse)':")).toBeLessThan(

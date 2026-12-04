@@ -23,7 +23,7 @@ describe("the cross-fade's values spelled in components", () => {
   it('equal reducedMotionFadeConsts wherever a fade arm spells them', () => {
     const root = resolve(__dirname, '..');
     const arm = new RegExp(
-      `'${reducedMotionKeys.fade.replace(/[()]/g, '\\$&')}':\\s*'([^']*)'`,
+      `'${reducedMotionKeys.reduce.replace(/[()]/g, '\\$&')}':\\s*'([^']*)'`,
       'g',
     );
     // A theme duration capped under Reduce Motion is capped at the

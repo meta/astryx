@@ -230,25 +230,21 @@ const styles = stylex.create({
         [PRESSED_ON]: 'none',
         [PRESSED_FADING]: 'none',
         // Under reduced motion a colour changes at once. Only opacity may
-        // still fade on a touch screen.
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'opacity',
+        // still fade, on every pointer.
+        '@media (prefers-reduced-motion: reduce)': 'opacity',
       },
       transitionDuration: {
         default: durationVars['--duration-fast'],
-        // Under reduced motion a fine pointer gets no transition. A touch
-        // screen's fade keeps the exit tokens, within 200 ms.
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          '0s',
+        // Under reduced motion the fade keeps the exit tokens, within 200 ms,
+        // on every pointer.
         // The 200 ms bound copies reducedMotionFadeConsts.duration. That
         // module is internal, and a swizzled component imports only exported
         // paths. reducedMotionValues.test.ts keeps the copies equal.
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': `min(${durationVars['--duration-exit']}, 200ms)`,
+        '@media (prefers-reduced-motion: reduce)': `min(${durationVars['--duration-exit']}, 200ms)`,
       },
       transitionTimingFunction: {
         default: easeVars['--ease-standard'],
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          easeVars['--ease-exit'],
+        '@media (prefers-reduced-motion: reduce)': easeVars['--ease-exit'],
       },
       // While the controller paints, the colour yields to the image: a
       // touchscreen beside a fine pointer still matches `:active` under a

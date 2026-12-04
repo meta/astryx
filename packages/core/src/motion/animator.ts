@@ -126,9 +126,7 @@
  * curve) is replaced, and nothing moves, scales or springs. The planner
  * (reducedMotionPlan.ts) decides what each call becomes; the animator
  * applies the plan and runs its landings:
- * - on a coarse primary pointer, or for a call started by a touch drag's
- *   release on any pointer (`touchRelease`), it becomes (DR2) an
- *   opacity-only cross-fade of `timing.reducedMotionCrossFadeMs` (200 ms)
+ * - on every pointer (DR2, DR3) it becomes an opacity-only cross-fade of `timing.reducedMotionCrossFadeMs` (200 ms)
  *   on `timing.curves.move`:
  *   - entering (opacity rises from 0 in the same call, or `crossfadeAs:
  *     'entrance'`): lands in its new place at once and fades in;
@@ -141,7 +139,6 @@
  *   transparent longer, and a dip fades back in from the landing; a later
  *   call that lands too carries a landing still waiting (two calls in one
  *   frame land together), and a later opacity change lands it at once;
- * - on any other primary pointer (DR3) it completes at once.
  * No call option and no role value lengthens the fade or keeps travel (DR4):
  * the fade's length is not a role.
  *
@@ -152,8 +149,7 @@
  * transition. A curve marked `isTransition` (coast()'s spring back from past
  * an edge), like a spring a component starts on release toward a target it
  * picks (a detent, a page), is a transition: it plays through the Reduce
- * Motion policy above, a cross-fade on a coarse pointer or after a touch
- * release (`touchRelease`) and at once elsewhere (DR2, DR3).
+ * Motion policy above, a cross-fade on every pointer (DR2, DR3).
  *
  * Roles: every spring and curve the animator plays passes through
  * resolveMotion.ts, which names the motion role it plays. `springs.settle`
@@ -263,10 +259,9 @@ export interface AnimateOptions {
   at?: number;
   /**
    * The call starts from the release of a touch drag (a sheet let go, a swipe
-   * back released). Under Reduced Motion it then cross-fades whatever the
-   * primary pointer (design:reduced-motion DR2), where another call on a
-   * fine primary pointer completes at once (DR3). The gesture host knows;
-   * nothing is inferred from the last pointer.
+   * back released). Under Reduced Motion every call cross-fades, on every
+   * pointer (design:reduced-motion DR2, DR3), so this no longer changes what
+   * plays; callers still name the release.
    */
   touchRelease?: boolean;
   /**
@@ -453,10 +448,10 @@ export interface MotionHandle {
 export interface Animator {
   /**
    * What Reduced Motion makes of a call on this element right now:
-   * `'off'` (motion plays), `'crossfade'` (an opacity-only fade: a coarse
-   * pointer, or `touchRelease`) or `'instant'` (any other pointer). For
-   * feedback that has no fade of its own (a press lift, a lens chasing the
-   * finger): skip it unless `'off'`.
+   * `'off'` (motion plays) or `'crossfade'` (an opacity-only fade, on every
+   * pointer; `touchRelease` no longer changes it). `'instant'` stays in the
+   * type for callers that read it. For feedback that has no fade of its own
+   * (a press lift, a lens chasing the finger): skip it unless `'off'`.
    */
   reducedMotion(options?: {
     touchRelease?: boolean;
@@ -1223,15 +1218,6 @@ export function defaultPrefersReducedMotion(): boolean {
   return reducesMotion();
 }
 
-/** Whether the primary pointer is coarse: `(pointer: coarse)`. */
-export function defaultIsCoarsePointer(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(pointer: coarse)').matches
-  );
-}
-
 /**
  * The transition `decay` hands a Reduce Motion transition curve to: under
  * Reduce Motion `animate` plays no spring (a cross-fade, or at once), so the
@@ -1362,7 +1348,6 @@ export function createMotionEngine(
   // overrides them (design:reduced-motion DR4). A theme that reduces motion
   // for everyone counts as the setting.
   const prefersReducedMotion = () => reducesMotion(target);
-  const isCoarsePointer = defaultIsCoarsePointer;
   const resting: Record<MotionProperty, number> = {
     ...IDENTITY,
     ...expand(options.initial ?? {}),
@@ -4357,13 +4342,11 @@ export function createMotionEngine(
       return target;
     },
 
-    reducedMotion(reducedOptions = {}) {
+    reducedMotion() {
       if (!prefersReducedMotion()) {
         return 'off';
       }
-      return isCoarsePointer() || reducedOptions.touchRelease === true
-        ? 'crossfade'
-        : 'instant';
+      return 'crossfade';
     },
 
     attach(next) {
@@ -4586,7 +4569,7 @@ export function createMotionEngine(
           time,
           targets,
           properties,
-          isCoarsePointer() || animateOptions.touchRelease === true,
+          true,
           animateOptions.crossfadeAs,
         );
         Object.assign(next, plan.next);
@@ -4739,7 +4722,7 @@ export function createMotionEngine(
             time,
             targets,
             properties,
-            isCoarsePointer() || playOptions.touchRelease === true,
+            true,
             playOptions.crossfadeAs,
           )
         : null;

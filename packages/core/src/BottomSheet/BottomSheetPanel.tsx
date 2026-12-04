@@ -322,11 +322,10 @@ const pastGrabBarStyles = stylex.create({
 });
 
 /**
- * The reduced-motion queries. With a coarse primary pointer the sheet
- * cross-fades, else it changes at once. The cross-fade lasts at most 200 ms.
+ * The reduced-motion query. On every pointer the sheet cross-fades, in at
+ * most 200 ms.
  */
-const REDUCED_MOTION_COARSE =
-  '@media (prefers-reduced-motion: reduce) and (pointer: coarse)';
+const REDUCED_MOTION = '@media (prefers-reduced-motion: reduce)';
 const CROSS_FADE_MS = 200;
 
 const styles = stylex.create({
@@ -366,9 +365,8 @@ const styles = stylex.create({
     overflow: 'hidden',
     paddingBlockEnd: `calc(env(safe-area-inset-bottom, 0px) + var(--_sheet-reserve, ${MIN_RESERVE}px))`,
     marginBlockEnd: `calc(-1 * var(--_sheet-reserve, ${MIN_RESERVE}px))`,
-    // Under reduced motion no transform runs. On a coarse primary pointer the
-    // entrance is an opacity cross-fade of at most 200 ms. A fine pointer gets
-    // the change at once (the 0.01s collapse).
+    // Under reduced motion no transform runs. On every pointer the
+    // entrance is an opacity cross-fade of at most 200 ms.
     transform: {
       default: 'translateY(0)',
       '@starting-style': {
@@ -380,7 +378,7 @@ const styles = stylex.create({
       default: 1,
       '@starting-style': {
         default: 1,
-        [REDUCED_MOTION_COARSE]: 0,
+        [REDUCED_MOTION]: 0,
       },
     },
     transitionProperty: 'transform, opacity',
@@ -389,10 +387,9 @@ const styles = stylex.create({
       // next frame. waitForTransition ends at once on a zero duration, so the
       // sheet needs no settle time.
       default: `calc(${durationVars['--duration-medium']} * ${reducedMotionTransform.factor})`,
-      '@media (prefers-reduced-motion: reduce)': {
-        default: '0.01s',
-        '@media (pointer: coarse)': `0.01s, ${CROSS_FADE_MS}ms`,
-      },
+      // Under reduced motion the transform lands at once and the opacity
+      // fades, on every pointer.
+      '@media (prefers-reduced-motion: reduce)': `0.01s, ${CROSS_FADE_MS}ms`,
     },
     transitionTimingFunction: easeVars['--ease-standard'],
     willChange: 'transform, opacity',
@@ -419,15 +416,15 @@ const styles = stylex.create({
    * a theme scales motion down.
    */
   sheetClosing: {
-    // Under reduced motion the exit does not travel. On a coarse pointer it
-    // fades out where it is, and on a fine one it ends at once.
+    // Under reduced motion the exit does not travel: it fades out where it
+    // is, on every pointer.
     transform: {
       default: 'translateY(100%)',
       '@media (prefers-reduced-motion: reduce)': 'translateY(0)',
     },
     opacity: {
       default: null,
-      [REDUCED_MOTION_COARSE]: 0,
+      [REDUCED_MOTION]: 0,
     },
     // A pointer presentation closes on the theme's exit curve. A touch
     // presentation keeps its own curve.
@@ -437,9 +434,9 @@ const styles = stylex.create({
     },
   },
   /**
-   * An exit that cross-fades on a pointer that the media query does not
-   * cover: a touch swipe dismissal under reduced motion fades out in place on
-   * every pointer. It uses the opacity and ceiling of the coarse-pointer rule.
+   * An exit that cross-fades where the script, not the media query, decides
+   * it: a touch swipe dismissal under reduced motion fades out in place. It
+   * uses the opacity and ceiling of the reduced-motion rule.
    */
   sheetClosingCrossFade: {
     transform: 'translateY(0)',
@@ -919,7 +916,6 @@ export function BottomSheetPanel({
     dragOffset,
     settledOffset,
     isDragging,
-    isDismissedByTouchDrag,
     dragExit,
     sheetHeight,
     scrollPreservationInset,
@@ -998,14 +994,9 @@ export function BottomSheetPanel({
   useImperativeHandle(ref, () => elementRef.current as HTMLDivElement, []);
 
   const motion = motionForState(state);
-  // The cross-fade applies on a coarse pointer, and to a transition that a
-  // touch drag's release started: a finger's swipe dismissal fades in place on
-  // every pointer. A mouse or pen drag is not a touch drag.
-  // A theme's reducedMotion: 'always' cross-fades on a coarse pointer too.
-  const isCoarsePointer = useMediaQuery('(pointer: coarse)');
-  const isCoarseCrossFade = isReducedMotion && isCoarsePointer;
-  const isCrossFade =
-    isCoarseCrossFade || (isReducedMotion && isDismissedByTouchDrag);
+  // Under reduced motion, or a theme's reducedMotion: 'always', the sheet
+  // cross-fades on every pointer.
+  const isCrossFade = isReducedMotion;
   // Without Web Animations the animator jumps the sheet to its end, so the
   // stylesheet's exit runs.
   const playedDragExit =

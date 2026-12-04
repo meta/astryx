@@ -362,9 +362,7 @@ const styles = stylex.create({
         // size lands at once there.
         '@media (forced-colors: active)': '0s',
       },
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '0s',
+      '@media (prefers-reduced-motion: reduce)': '0s',
     },
     transitionTimingFunction: {
       default: easeVars['--ease-standard'],

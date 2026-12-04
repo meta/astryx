@@ -490,8 +490,8 @@ export function MonthScroller({
         return;
       }
       const left = scrollOffsetForRow(row, paneSize, isRTL);
-      // Under reduced motion the month changes without travel: at once on a fine
-      // primary pointer, under an opacity dip on a coarse one (reducedMotionFade).
+      // Under reduced motion the month changes without travel, under an opacity
+      // dip on every pointer (reducedMotionFade).
       const fade = behavior === 'smooth' ? reducedMotionFade(scroller) : null;
       if (fade != null) {
         // The window mounts around the target first, and the scroll lands in

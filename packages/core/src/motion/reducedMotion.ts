@@ -3,41 +3,36 @@
 /**
  * @file reducedMotion.ts
  * @input The Reduced Motion preference or a theme's reducedMotion: 'always'
- *   mark (reducesMotion), the primary pointer, the motion tables
+ *   mark (reducesMotion), the motion tables
  * @output reducedMotionFade (the fade the animator would play, for motion it
- *   does not drive), playReducedMotionDip, and the queries a transition spells
+ *   does not drive), playReducedMotionDip, and the query a transition spells
  * @position The one Reduced Motion policy (design:reduced-motion) for code
  *   beside the animator: a raw Web Animations fade, a CSS transition
  *
- * Under Reduce Motion nothing moves, scales or springs. On a coarse primary
- * pointer, or for a change started by a touch drag's release on any pointer
- * (DR2), a change becomes an opacity-only cross-fade of
- * `timing.reducedMotionCrossFadeMs` (200 ms) on `timing.curves.move`; on
- * any other primary pointer it completes at once (DR3). No theme value or
- * call site lengthens the fade (DR4). The animator follows the same policy on
- * its own (animator.ts).
+ * Under Reduce Motion nothing moves, scales or springs. On every pointer
+ * (DR2, DR3), a change becomes an opacity-only cross-fade of
+ * `timing.reducedMotionCrossFadeMs` (200 ms) on `timing.curves.move`. No
+ * theme value or call site lengthens the fade (DR4). The animator follows the
+ * same policy on its own (animator.ts).
  *
- * In StyleX, a transition spells the two keys literally and takes its values
- * from reducedMotion.stylex.ts. A constant used as a computed key compiles to
- * a later priority layer than the literal media key, which would outrank the
- * element's state styles, so the keys stay literal:
+ * In StyleX, a transition spells the key literally and takes its values from
+ * reducedMotion.stylex.ts. A constant used as a computed key compiles to a
+ * later priority layer than the literal media key, which would outrank the
+ * element's state styles, so the key stays literal:
  *
  * ```
  * transitionProperty: {
  *   default: 'opacity, translate',
- *   '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': 'opacity',
- *   '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))': 'none',
+ *   '@media (prefers-reduced-motion: reduce)': 'opacity',
  * },
  * transitionDuration: {
  *   default: '300ms',
- *   '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
- *     reducedMotionFadeConsts.duration,
- *   '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))': '0s',
+ *   '@media (prefers-reduced-motion: reduce)': reducedMotionFadeConsts.duration,
  * },
  * ```
  *
- * reducedMotion.test.ts requires every such key in core to equal one of
- * `reducedMotionKeys`, exactly.
+ * reducedMotion.test.ts requires every such key in core to equal
+ * `reducedMotionKeys.reduce`, exactly.
  *
  * SYNC: When modified, update:
  * - /packages/core/src/motion/reducedMotion.stylex.ts
@@ -45,7 +40,6 @@
  * - /packages/core/src/motion/animator.ts (its Reduced Motion path)
  */
 
-import {defaultIsCoarsePointer} from './animator';
 import {resolveMotion} from './resolveMotion';
 import {reducesMotion} from '../privateAttributes/reducedMotion.stylex';
 import {
@@ -53,13 +47,8 @@ import {
   registerReducedMotionCrossFade,
 } from './uikit/timing';
 
-/** Reduce Motion on a coarse primary pointer: an opacity-only cross-fade. */
-export const REDUCED_MOTION_FADE_QUERY =
-  '(prefers-reduced-motion: reduce) and (pointer: coarse)';
-
-/** Reduce Motion on any other primary pointer: the change completes at once. */
-export const REDUCED_MOTION_INSTANT_QUERY =
-  '(prefers-reduced-motion: reduce) and (not (pointer: coarse))';
+/** Reduce Motion: an opacity-only cross-fade, on every pointer. */
+export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 /**
  * The fade to play under Reduce Motion. `duration` 0 means the change
@@ -74,23 +63,20 @@ export interface ReducedMotionFade {
  * The Reduced Motion fade for a change to `element` now, for motion the
  * animator does not drive (two titles cross-fading with Web Animations):
  * null when motion is not reduced (play the normal motion), else an
- * opacity-only fade of 200 ms on a coarse pointer or for a touch release, or
- * duration 0 (at once) on any other pointer, on Core Animation's easeInOut;
- * the length is fixed.
+ * opacity-only fade of 200 ms on Core Animation's easeInOut, on every
+ * pointer; the length is fixed. `touchRelease` is accepted from callers that
+ * name a touch drag's release; every change fades the same way.
  */
 export function reducedMotionFade(
   element?: Element | null,
-  options: {
-    /** The change starts from the release of a touch drag (DR2). */
+
+  _options: {
+    /** The change starts from the release of a touch drag. */
     touchRelease?: boolean;
   } = {},
 ): ReducedMotionFade | null {
   if (!reducesMotion(element)) {
     return null;
-  }
-  const fades = options.touchRelease === true || defaultIsCoarsePointer();
-  if (!fades) {
-    return {duration: 0, easing: 'linear'};
   }
   if (element != null) {
     registerReducedMotionCrossFade();
