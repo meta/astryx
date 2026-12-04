@@ -930,9 +930,9 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   const dismissedRef = useRef(false);
   // The query as typed, readable from a search's continuation.
   const queryRef = useRef(query);
-  // The query last applied to search and presentation, so a controlled
-  // update the field itself reported does not run that path again. An opening
-  // query shown at mount waits for the first open instead (droppedQueryRef).
+  // The query last applied to search and presentation. The layout effect runs
+  // only when the shown query changes. An opening query shown at mount waits
+  // for the first open instead (droppedQueryRef).
   const lastAppliedQueryRef = useRef(
     query === openingQuery ? openingQuery : '',
   );
@@ -1645,13 +1645,13 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     });
   }, [committedChoicesKey]);
 
-  // `input` is a change the field made; `external` is the `query` prop or
+  // `input` is an uncontrolled edit. `external` is a `query` prop change or
   // the initial `defaultQuery`.
   const handleQueryChange = useCallback(
     (newQuery: string, origin: 'input' | 'external' = 'input') => {
       isFocusListKeptRef.current = false;
       keptFocusListPicksRef.current = null;
-      if (origin === 'input' && !isQueryControlled) {
+      if (origin === 'input') {
         // eslint-disable-next-line @eslint-react/set-state-in-effect -- this branch runs from typing, never from the query-prop layout effect
         setUncontrolledQuery(newQuery);
       }
@@ -1753,7 +1753,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       searchSource,
       announce,
       setLoading,
-      isQueryControlled,
     ],
   );
 
@@ -1774,12 +1773,17 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     handleQueryChange(query, 'external');
   }, [query, handleQueryChange]);
 
-  // Handle input change
+  // Controlled fields report keystrokes without starting a search. The layout
+  // effect searches the value the app keeps in `query`.
   const handleInputChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
+      if (isQueryControlled) {
+        onChangeQuery?.(e.target.value);
+        return;
+      }
       handleQueryChange(e.target.value);
     },
-    [handleQueryChange],
+    [isQueryControlled, onChangeQuery, handleQueryChange],
   );
 
   // Handle item selection

@@ -566,6 +566,87 @@ describe('BaseTypeahead', () => {
       );
       expect(input).toHaveValue('');
     });
+
+    it('runs no search and does not re-announce when a controlled query rejects a keystroke', async () => {
+      vi.useFakeTimers();
+      try {
+        const search = vi.fn(source.search);
+        // The app strips digits from every report, so a keystroke that only
+        // adds a digit keeps the text already shown.
+        function StrippingDigits() {
+          const [query, setQuery] = useState('');
+          return (
+            <Typeahead
+              label="Fruit"
+              searchSource={{...source, search}}
+              value={null}
+              onChange={() => {}}
+              query={query}
+              onChangeQuery={next => setQuery(next.replace(/[0-9]/g, ''))}
+              debounceMs={0}
+            />
+          );
+        }
+        render(<StrippingDigits />);
+        const input = screen.getByRole('combobox');
+        fireEvent.focus(input);
+        fireEvent.change(input, {target: {value: 'Ap'}});
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(32);
+        });
+        expect(search.mock.calls.map(([q]) => q)).toEqual(['Ap']);
+        expect(
+          screen.getByRole('option', {name: 'Apple', hidden: true}),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByRole('option', {name: 'Apricot', hidden: true}),
+        ).toBeInTheDocument();
+        expect(input).not.toHaveAttribute('aria-busy');
+        expect(liveRegion()).toHaveTextContent('2 results');
+
+        // Let the first announcement clear so any repeat announcement is visible.
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(2000);
+        });
+        expect(liveRegion()?.textContent).toBe('');
+
+        // A keystroke the app strips back to the shown query: no search runs,
+        // the field stays settled, and results are not announced again.
+        fireEvent.change(input, {target: {value: 'Ap5'}});
+        expect(input).toHaveValue('Ap');
+        expect(input).not.toHaveAttribute('aria-busy');
+        expect(
+          screen.queryByRole('img', {name: 'Loading'}),
+        ).not.toBeInTheDocument();
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(32);
+        });
+        expect(search.mock.calls.map(([q]) => q)).toEqual(['Ap']);
+        expect(
+          screen.getByRole('option', {name: 'Apple', hidden: true}),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByRole('option', {name: 'Apricot', hidden: true}),
+        ).toBeInTheDocument();
+        expect(liveRegion()?.textContent).toBe('');
+
+        // A subsequent accepted change still searches and announces.
+        fireEvent.change(input, {target: {value: 'Apr'}});
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(32);
+        });
+        expect(search.mock.calls.map(([q]) => q)).toEqual(['Ap', 'Apr']);
+        expect(
+          screen.getByRole('option', {name: 'Apricot', hidden: true}),
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByRole('option', {name: 'Apple', hidden: true}),
+        ).not.toBeInTheDocument();
+        expect(liveRegion()).toHaveTextContent('1 result');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   it('asks a touch keyboard for its Search key and no autocorrection', () => {
