@@ -72,10 +72,7 @@ const styles = stylex.create({
     // a heavier face, so the label stays heavier than its description with
     // every font.
     fontWeight: fontWeightVars['--font-weight-semibold'],
-    // The label names the control, so it takes the primary text colour. The
-    // description and the optionality marker stay secondary and read as
-    // supporting text beside it.
-    color: colorVars['--color-text-primary'],
+    color: colorVars['--color-text-secondary'],
     cursor: {
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',
