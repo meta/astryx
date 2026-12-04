@@ -494,8 +494,8 @@ a measured, sourced difference exists.
   (FR11) and haptics (FR23). A touch presentation changes only what the touch
   interaction requires (`architecture:public-component-api` INV32); it does not restyle a component's static visuals such
   as color, weight, fades or borders (DEC-36). Implementation gaps: under a coarse pointer,
-  ScrollableArea drops its scrollbar colour; the scroll edge fade of CodeBlock,
-  Table and Tokenizer shows only there; DropdownMenu's checkbox and radio items
+  ScrollableArea drops its scrollbar colour; the scroll edge fade of CodeBlock
+  and Table shows only there; DropdownMenu's checkbox and radio items
   draw their markers at the inline end; ToastViewport's bottom gutter clears at
   least 34 px; AlertDialog in a compact viewport takes a 320 px width; and
   NumberInput hides its stepper buttons. A fine pointer draws each as on a
