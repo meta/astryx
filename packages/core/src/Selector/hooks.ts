@@ -389,6 +389,11 @@ interface UseComboboxOptions<T extends ComboboxOption> {
    */
   onSearchSeed?: (char: string) => void;
   listboxId: string;
+  /**
+   * The listbox's accessible name. `getListboxProps` returns it as the
+   * listbox's `aria-label`, so the caller writes no ARIA to name the list.
+   */
+  label?: string;
 }
 
 // The options Selector's own trigger passes: those of the public hook, and
@@ -425,10 +430,11 @@ interface ComboboxFieldProps {
   onKeyDown: (event: React.KeyboardEvent) => void;
 }
 
-/** Spread onto the caller's listbox, which the caller names. */
+/** Spread onto the caller's listbox. */
 interface ComboboxListboxProps {
   id: string;
   role: 'listbox';
+  'aria-label'?: string;
   onMouseDown: (event: React.MouseEvent) => void;
 }
 
@@ -519,6 +525,7 @@ export function useComboboxInternal<
   onClear,
   onSearchSeed,
   listboxId,
+  label,
 }: UseComboboxInternalOptions<T>): UseComboboxInternalResult<T> {
   const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
 
@@ -897,10 +904,12 @@ export function useComboboxInternal<
     (): ComboboxListboxProps => ({
       id: listboxId,
       role: 'listbox',
+      // Without a label, a caller's own `aria-label` beside the spread stays.
+      ...(label != null ? {'aria-label': label} : null),
       // A press anywhere in the list keeps focus in the field (FR6).
       onMouseDown: event => event.preventDefault(),
     }),
-    [listboxId],
+    [listboxId, label],
   );
 
   const getOptionProps = useCallback(
