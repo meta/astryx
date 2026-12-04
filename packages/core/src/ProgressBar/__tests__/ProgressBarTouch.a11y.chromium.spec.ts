@@ -76,17 +76,19 @@ async function setValue(page: Page, value: number) {
 
 /** The fill's drawn length inside the track, and its opacity, at rest. */
 async function drawnFill(page: Page) {
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .querySelector('[role="progressbar"]')
-        ?.firstElementChild?.getAnimations()
-        .map(animation => animation.finished) ?? [],
-    ),
-  );
+  await page.evaluate(async () => {
+    const fill = document.querySelector('[role="progressbar"]')
+      ?.firstElementChild;
+    await Promise.all(
+      fill?.getAnimations().map(async animation => animation.finished) ?? [],
+    );
+  });
   return page.evaluate(() => {
-    const track = document.querySelector('[role="progressbar"]')!;
-    const fill = track.firstElementChild!;
+    const track = document.querySelector('[role="progressbar"]');
+    const fill = track?.firstElementChild;
+    if (track == null || fill == null) {
+      throw new Error('no progress bar');
+    }
     const t = track.getBoundingClientRect();
     const f = fill.getBoundingClientRect();
     return {
@@ -102,8 +104,11 @@ async function drawnFill(page: Page) {
 async function transitionOf(page: Page, value: number) {
   await setValue(page, value);
   return page.evaluate(() => {
-    const fill = document.querySelector('[role="progressbar"]')!
-      .firstElementChild!;
+    const fill = document.querySelector('[role="progressbar"]')
+      ?.firstElementChild;
+    if (fill == null) {
+      throw new Error('no progress bar');
+    }
     const style = getComputedStyle(fill);
     return {
       duration: style.transitionDuration,
