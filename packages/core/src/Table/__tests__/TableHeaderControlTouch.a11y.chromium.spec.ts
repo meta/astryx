@@ -150,7 +150,7 @@ test('the touch band stops halfway to the Sort control beside the trigger and re
   }
 });
 
-test('the Sort control takes taps 44 px below in a header with no filter', async ({
+test('the Sort control takes taps 44 px below, and past the end of its cell, in a header with no filter', async ({
   browser,
 }) => {
   const {page, close} = await openStory(
@@ -168,13 +168,19 @@ test('the Sort control takes taps 44 px below in a header with no filter', async
           return 'no Sort control';
         }
         const box = sort.getBoundingClientRect();
+        const at = (x: number, y: number) =>
+          document.elementFromPoint(x, y)?.closest('button');
+        // After the button, the band reaches over the next column's cell, up
+        // to half the gap to that column's Sort control.
+        const next = sort
+          .closest('th')
+          ?.nextElementSibling?.querySelector('button');
+        const endGap =
+          next == null ? 24 : next.getBoundingClientRect().left - box.right;
+        const middle = box.top + box.height / 2;
         return (
-          document
-            .elementFromPoint(
-              box.left + box.width / 2,
-              box.top + box.height / 2 + 21,
-            )
-            ?.closest('button') === sort
+          at(box.left + box.width / 2, middle + 21) === sort &&
+          at(box.right + Math.min(11.5, endGap / 2 - 0.5), middle) === sort
         );
       });
     await expect.poll(below).toBe(true);

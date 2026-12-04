@@ -175,6 +175,10 @@ const sortStyles = stylex.create({
   // button keeps that much more room from the label than the row's gap.
   button: {
     marginInlineStart: `calc(${focusVars['--focus-outline-width']} + ${focusVars['--focus-outline-offset']})`,
+    // A positioned header cell after this one paints over this cell's
+    // overflow. The button paints above it, so its touch band reaches past
+    // the cell's end.
+    zIndex: 1,
   },
   // An unsorted column's Sort button stays faint until the header is hovered
   // or the button has keyboard focus.
