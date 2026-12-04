@@ -8,10 +8,11 @@
  *   and the hold's scope
  * @output holdInput, holdsTouch, isInHeldLayer, isInputShield, LATE_PRESS_MS
  *   and LATE_RELEASE_FRAMES: input held away from a layer while it presents
- *   or dismisses, or while it dismisses with focus kept inside, and a press
- *   held outside an open menu
+ *   or dismisses, while it dismisses with focus kept inside, or from its own
+ *   content while its owner asks, and a press held outside an open menu
  * @position The Layer module's one input hold, for components whose layer
- *   presents under a finger
+ *   presents under a finger. The `'content'` scope's work loads on demand
+ *   (inputHoldContent.ts), and its first hold hands it over.
  *
  * SYNC: When modified, update inputHold.test.tsx,
  * __tests__/inputHold.interaction.browser.spec.ts and the holdInput callers.
@@ -47,9 +48,12 @@ import {notifyTopLayerEntry} from './modalOutlet';
  * out of it. Another layer inside it, such as the toast viewport that an open
  * modal hosts, stays live under `'layer'`: it takes input, and it goes back
  * above the shield. `'surface'` shields only the layer's own box, and the
- * page around it stays live.
+ * page around it stays live. `'content'` adds no shield and makes nothing
+ * inert: the layer's own content, outside frames and closed shadow roots,
+ * takes no press, pull or new focus, focus stays where it is, and layers
+ * inside it keep their input. Its work comes with the hold (`content`).
  */
-export type InputHoldScope = 'viewport' | 'layer' | 'surface';
+export type InputHoldScope = 'viewport' | 'layer' | 'surface' | 'content';
 
 /** What ends a hold: a promise, or an animator handle (its `finished`). */
 export type InputHoldEnd =
@@ -60,9 +64,16 @@ export interface InputHoldOptions {
   until: InputHoldEnd;
   /**
    * `'viewport'` while presenting, `'layer'` while dismissing, `'surface'`
-   * while a non-modal layer presents.
+   * while a non-modal layer presents, `'content'` while its owner asks about
+   * a close it refused.
    */
   scope: InputHoldScope;
+  /**
+   * For a `'content'` hold, that scope's work (inputHoldContent.ts), from the
+   * module that holds this way. The first one given stays, for every copy of
+   * Core that shares this hold.
+   */
+  content?: ContentHold;
   /**
    * What a `'layer'` hold does with focus inside the layer. `'blur'` (the
    * default) makes the content inert at once and moves focus out.
@@ -170,15 +181,38 @@ interface HeldStart {
 
 // Registered, so the gesture host sees the layer holds of a swizzled copy as
 // it does the package's.
-const {held, heldDocuments, pressHolds, liveShields} = realmValue(
+/** The input hold's state, one per realm. */
+interface InputHoldRealm {
+  readonly held: WeakMap<Element, HeldLayer>;
+  readonly heldDocuments: WeakMap<Document, HeldDocument>;
+  readonly pressHolds: WeakMap<Document, PressHold>;
+  readonly liveShields: WeakSet<Node>;
+  /**
+   * The `'content'` scope's work, once a hold has handed it over. The first
+   * copy of Core that knows the scope adds it, also to state that a copy
+   * without the scope created, so every copy shares it.
+   */
+  contentHold?: {impl?: ContentHold};
+}
+
+const inputHoldRealm = realmValue<InputHoldRealm>(
   sharedKey('layer/input-hold', 1),
   () => ({
-    held: new WeakMap<Element, HeldLayer>(),
-    heldDocuments: new WeakMap<Document, HeldDocument>(),
-    pressHolds: new WeakMap<Document, PressHold>(),
-    liveShields: new WeakSet<Node>(),
+    held: new WeakMap(),
+    heldDocuments: new WeakMap(),
+    pressHolds: new WeakMap(),
+    liveShields: new WeakSet(),
   }),
 );
+const {held, heldDocuments, pressHolds, liveShields} = inputHoldRealm;
+const contentHold = (inputHoldRealm.contentHold ??= {});
+
+/** The `'content'` scope's work (see InputHoldScope). */
+export interface ContentHold {
+  readonly hold: (layer: Element, until: InputHoldEnd) => () => void;
+  /** Whether a content hold takes a touch on `target`. */
+  readonly holdsTouch: (target: Node) => boolean;
+}
 
 // The layers that hold an `'outside'` scope, registered for the same reason.
 const outsideScopes = realmValue(
@@ -245,6 +279,9 @@ function isInNestedLayer(target: Node, layer: Node): boolean {
  * without gesture code. With nothing held, this answers false.
  */
 export function holdsTouch(target: Node): boolean {
+  if (contentHold.impl?.holdsTouch(target)) {
+    return true;
+  }
   const doc = isDocument(target) ? target : target.ownerDocument;
   // The gesture host asks for every touch: with nothing held, answer at once.
   if (doc == null || !heldDocuments.has(doc)) {
@@ -533,7 +570,10 @@ export function holdInput(
   if (options.scope === 'outside') {
     return holdOutside(layer, options);
   }
-  const {until, scope, focus = 'blur'} = options;
+  const {until, scope, focus = 'blur', content} = options;
+  if (scope === 'content') {
+    return (contentHold.impl ??= content)?.hold(layer, until) ?? (() => {});
+  }
   if (scope === 'layer' && focus === 'kept-inside') {
     return holdKeptInside(layer, until);
   }

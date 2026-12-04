@@ -49,6 +49,12 @@
 // Non-modal sheets (`hasScrim={false}`) are manual popovers. They never
 // stack, but they replace each other. Each open modal sheet is an outlet for
 // toasts (Layer/modalOutlet.ts), in stack order.
+//
+// A close the sheet asks for (a swipe, Escape, a scrim press, a platform
+// close request) goes to the owner through `onOpenChange`. An owner can
+// refuse it and keep it pending while it asks (`isClosePending`), as a
+// discard confirmation does. The sheet then waits at its peek and holds its
+// own input until the flag turns false. useSheetGestures loads the wait.
 
 import {
   use,
@@ -383,6 +389,24 @@ interface StandaloneBottomSheetProps extends BottomSheetSharedProps {
    * it, else the revealed sheet's panel), because the page is still inert.
    */
   finalFocusRef?: RefObject<HTMLElement | null>;
+  /**
+   * Whether a close the owner refused is still pending, while the owner asks
+   * about it, as a discard confirmation does. While the sheet is open, no
+   * sheet covers it, and this is true, the sheet waits low at its peek: its
+   * shortest snap point when that shows a quarter of the sheet or less, else a
+   * quarter of its fully open height in view, with the grab handle above the
+   * screen's edge. Meanwhile it takes no pull, press or focus whenever your
+   * confirmation is modal, or the sheet's content holds no frame (`iframe`,
+   * `object`, `embed`, `fencedframe`) and no closed shadow root. When this
+   * turns false with the sheet still open, the sheet returns to where it was;
+   * when the sheet closes, it leaves from the peek. Set it in the update that
+   * refuses a swipe's close and the move continues the swipe, unless motion
+   * is reduced (it then cross-fades or changes at once), a sheet covers it
+   * then, or the swipe came before the sheet loaded its wait, which starts
+   * when the sheet opens.
+   * @default false
+   */
+  isClosePending?: boolean;
   sheetId?: never;
 }
 
@@ -396,6 +420,7 @@ interface SwitcherBottomSheetProps extends BottomSheetSharedProps {
   isOpen?: never;
   onOpenChange?: never;
   hasScrim?: never;
+  isClosePending?: never;
 }
 
 export type BottomSheetProps =
@@ -435,6 +460,7 @@ function StandaloneBottomSheet({
   snapPoints,
   hasScrim = true,
   finalFocusRef,
+  isClosePending,
   purpose = 'info',
   xstyle,
   ...props
@@ -1053,6 +1079,8 @@ function StandaloneBottomSheet({
         isPageScrollLocked={shouldPresent && hasScrim}
         xstyle={xstyle}
         onDismiss={dismissOnLightInteraction}
+        // Stacking wins: a covered sheet waits only once no sheet covers it.
+        isClosePending={isClosePending && !stackView.isCovered}
         onScrimOpacity={handleScrimOpacity}
         onScrimFade={handleScrimFade}
         onElementChange={handlePanelElementChange}

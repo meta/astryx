@@ -759,8 +759,9 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   release past its measured flick speed lands on the first position at or past
   its projection, at least its next one. So a short fast flick at its lowest
   detent closes it (`component:BottomSheet` FR19). When the owner refuses the
-  close and sets `isClosePending` while its confirmation asks, the sheet waits
-  at its peek instead of springing back (`component:BottomSheet` FR21). A row swipe keeps
+  close and sets `isClosePending` while its confirmation asks, and no sheet
+  covers it, the sheet waits at its peek instead of springing back
+  (`component:BottomSheet` FR21). A row swipe keeps
   `spec:AST-057`'s own release rule.
 - **FR37 — Moving back cancels.** A release whose velocity points back
   toward the start MUST cancel, whatever the travel so far.
