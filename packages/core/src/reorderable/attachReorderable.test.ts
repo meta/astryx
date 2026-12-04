@@ -921,6 +921,26 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     },
   );
 
+  it('wires a grip the app remounts inside a wired item at the first key on it', () => {
+    const {container, attachment} = renderPlainList(['Milk', 'Eggs']);
+    const row = container.querySelector('li') as HTMLElement;
+    const old = row.querySelector('.grip') as HTMLElement;
+    expect(old.getAttribute('aria-pressed')).toBe('false');
+    const grip = document.createElement('button');
+    grip.type = 'button';
+    grip.className = 'grip';
+    old.replaceWith(grip);
+    try {
+      expect(grip.hasAttribute('aria-pressed')).toBe(false);
+      fireEvent.keyDown(grip, {key: 'Tab'});
+      expect(grip.getAttribute('aria-pressed')).toBe('false');
+      act(() => grip.click());
+      expect(grip.getAttribute('aria-pressed')).toBe('true');
+    } finally {
+      attachment.detach();
+    }
+  });
+
   it('reads no items while someone types in an editable item', () => {
     const container = document.createElement('ul');
     const row = document.createElement('li');

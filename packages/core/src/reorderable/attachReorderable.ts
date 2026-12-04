@@ -586,12 +586,16 @@ export function attachReorderable(
   controller.settle = settle;
   const unmount = mountSession(options.startedBy ?? options, controller);
 
-  // A press or key needs a fresh read only on a handle, or outside every wired
-  // item, where a grip the app added since the last read can sit.
+  // A press or key needs a fresh read unless it lands in a wired item that
+  // still holds its wired handle. A grip the app added or remounted since the
+  // last read sits outside such an item.
   const needsRead = (target: EventTarget | null): boolean =>
     handleOf(target) != null ||
     !isNode(target) ||
-    ![...wired.values()].some(entry => entry.element.contains(target));
+    ![...wired].some(
+      ([handle, entry]) =>
+        entry.element.contains(target) && entry.element.contains(handle),
+    );
   const onClick = (event: MouseEvent) => {
     if (needsRead(event.target)) {
       sync();
