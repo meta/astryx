@@ -6,9 +6,10 @@
  * @file inputHold.ts
  * @input A layer root, what ends its hold (a promise or an animator handle),
  *   and the hold's scope
- * @output holdInput, holdsTouch, isInHeldLayer and isInputShield: input held
- *   away from a layer while it presents or dismisses, or while it dismisses
- *   with focus kept inside
+ * @output holdInput, holdsTouch, isInHeldLayer, isInputShield, LATE_PRESS_MS
+ *   and LATE_RELEASE_FRAMES: input held away from a layer while it presents
+ *   or dismisses, or while it dismisses with focus kept inside, and a press
+ *   held outside an open menu
  * @position The Layer module's one input hold, for components whose layer
  *   presents under a finger
  *
@@ -20,6 +21,7 @@ import {
   containsAlongFlatTree,
   deepActiveElement,
   parentAcrossShadow,
+  shadowRootsOutward,
 } from '../utils/flatTree';
 import {
   getDownPresses,
@@ -28,15 +30,24 @@ import {
   subscribeInput,
   type MousePoint,
 } from '../utils/inputStream';
+import {timeOn} from '../utils/inputAge';
 import {isDocument, isElement, isHTMLElement, isNode} from '../utils/nodeType';
 import {observeMutations} from '../utils/sharedMutationObserver';
 import {realmValue, sharedKey} from '../utils/sharedRealm';
+import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
+import {
+  hasLayerRootWithin,
+  isLayerRoot,
+} from '../privateAttributes/layerRoot.stylex';
+import {notifyTopLayerEntry} from './modalOutlet';
 
 /**
  * What a hold does. `'viewport'` and `'layer'` add one shield over the whole
  * viewport. `'layer'` also makes the layer's content inert and moves focus
- * out of it. `'surface'` shields only the layer's own box, and the page
- * around it stays live.
+ * out of it. Another layer inside it, such as the toast viewport that an open
+ * modal hosts, stays live under `'layer'`: it takes input, and it goes back
+ * above the shield. `'surface'` shields only the layer's own box, and the
+ * page around it stays live.
  */
 export type InputHoldScope = 'viewport' | 'layer' | 'surface';
 
@@ -62,6 +73,43 @@ export interface InputHoldOptions {
    * `inert` and `aria-hidden` until the hold ends.
    */
   focus?: 'blur' | 'kept-inside';
+}
+
+/**
+ * The hold's `'outside'` scope, which DropdownMenu takes while it is open
+ * under the touch presentation. A finger's or a pen's press that starts
+ * outside the layer, its owner, any live shield and any closed shadow root
+ * that holds the layer is held to its end. None of its events reaches the rest
+ * of the layer's document. Its moves are never canceled, so a pan still
+ * scrolls the page and a pinch still zooms it. Its `touchstart` is not
+ * canceled either, so a native control whose default action runs on the touch
+ * itself, such as a range input, can still act on it. The layer closes, through
+ * `onOutside`, as the press begins to pan or at its lift. The scope ends when
+ * its release runs.
+ */
+export interface OutsideInputHoldOptions {
+  scope: 'outside';
+  /** The control that opens the layer. A press on it stays the control's. */
+  owner?: Element | null;
+  /** Closes the layer. */
+  onOutside: () => void;
+  /**
+   * Whether an outside press that went down at `start` has begun to pan at
+   * `point`. The caller passes the pan test, so this module carries no
+   * gesture constants into pages that never open a menu.
+   */
+  hasPanBegun: (
+    start: {readonly x: number; readonly y: number},
+    point: PointerEvent,
+  ) => boolean;
+}
+
+/** An `'outside'` scope while it holds. */
+interface OutsideScope {
+  /** Whether a press with this composed path is the layer's own. */
+  readonly isInside: (path: ReadonlyArray<EventTarget>) => boolean;
+  readonly onOutside: () => void;
+  readonly hasPanBegun: OutsideInputHoldOptions['hasPanBegun'];
 }
 
 interface HeldLayer {
@@ -95,6 +143,29 @@ interface PressHold {
   release: () => void;
   /** Whether the press with this pointer id is held to its end. */
   holds: (pointerId: number) => boolean;
+  /** Brings its `touchmove` subscription in line with the held scopes. */
+  sync: () => void;
+  /** Notes a hold that has ended, for a press that went down during it. */
+  ended: (hold: EndedHold) => void;
+}
+
+/** A hold that has ended: what it held, and when it began and ended. */
+interface EndedHold {
+  readonly layer: Element;
+  readonly scope: InputHoldScope;
+  readonly from: number;
+  readonly to: number;
+}
+
+/** An ended hold, and until when a press that went down during it can come. */
+interface LateWindow extends EndedHold {
+  readonly until: number;
+}
+
+/** A held finger's or pen's start: the time it gives, and its target. */
+interface HeldStart {
+  readonly time: number;
+  readonly target: EventTarget | null;
 }
 
 // Registered, so the gesture host sees the layer holds of a swizzled copy as
@@ -107,6 +178,12 @@ const {held, heldDocuments, pressHolds, liveShields} = realmValue(
     pressHolds: new WeakMap<Document, PressHold>(),
     liveShields: new WeakSet<Node>(),
   }),
+);
+
+// The layers that hold an `'outside'` scope, registered for the same reason.
+const outsideScopes = realmValue(
+  sharedKey('layer/input-hold-outside', 1),
+  () => new WeakMap<Element, OutsideScope>(),
 );
 
 /** Whether the shared input stream last delivered a mouse's pointer event. */
@@ -142,12 +219,30 @@ export function isInHeldLayer(target: Node | null): boolean {
 }
 
 /**
+ * Whether `target` is inside another layer that sits inside `layer`, such as
+ * the toast viewport an open modal hosts. A dismissal holds only its own
+ * layer's content.
+ */
+function isInNestedLayer(target: Node, layer: Node): boolean {
+  for (
+    let node: Node | null = target;
+    node != null && node !== layer;
+    node = parentAcrossShadow(node)
+  ) {
+    if (isElement(node) && isLayerRoot(node)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Whether the gesture host holds `target` away for the current pointer. A
- * dismissing layer holds every pointer. A presenting layer holds every
- * pointer but a mouse, which keeps today's behavior. The host asks this for
- * every touch. So this module imports nothing from gestures/, and a
- * root-entry component can hold its layer without gesture code. With nothing
- * held, this answers false.
+ * dismissing layer holds every pointer, except in another layer inside it. A
+ * presenting layer holds every pointer but a mouse, which keeps today's
+ * behavior. The host asks this for every touch. So this module imports
+ * nothing from gestures/, and a root-entry component can hold its layer
+ * without gesture code. With nothing held, this answers false.
  */
 export function holdsTouch(target: Node): boolean {
   const doc = isDocument(target) ? target : target.ownerDocument;
@@ -167,10 +262,13 @@ export function holdsTouch(target: Node): boolean {
   ) {
     const state = isElement(node) ? held.get(node) : undefined;
     if (state != null) {
-      if (state.layer > 0) {
+      const isNested = state.layer > 0 && isInNestedLayer(target, node);
+      if (state.layer > 0 && !isNested) {
         return true;
       }
-      isHeld = true;
+      if (!isNested || state.viewport > 0 || state.surface > 0) {
+        isHeld = true;
+      }
     }
   }
   return isHeld && !isMouseLast(doc);
@@ -430,8 +528,12 @@ function openToEarlierPresses(state: HeldLayer, doc: Document): void {
  */
 export function holdInput(
   layer: Element,
-  {until, scope, focus = 'blur'}: InputHoldOptions,
+  options: InputHoldOptions | OutsideInputHoldOptions,
 ): () => void {
+  if (options.scope === 'outside') {
+    return holdOutside(layer, options);
+  }
+  const {until, scope, focus = 'blur'} = options;
   if (scope === 'layer' && focus === 'kept-inside') {
     return holdKeptInside(layer, until);
   }
@@ -477,12 +579,18 @@ export function holdInput(
     state.shield.style.pointerEvents = 'auto';
     if (state.layer === 1) {
       state.inertContent = makeContentInert(layer, state.shield);
+      // A layer inside this one goes back into the top layer, above the
+      // shield.
+      notifyTopLayerEntry();
     }
   }
   if (raisesFullShield) {
     openToEarlierPresses(state, layer.ownerDocument);
   }
   openToMouse(state, layer.ownerDocument);
+  pressHolds.get(layer.ownerDocument)?.sync();
+  const clock = layer.ownerDocument.defaultView?.performance;
+  const from = clock?.now() ?? 0;
   let isReleased = false;
   const release = () => {
     if (isReleased) {
@@ -493,6 +601,9 @@ export function holdInput(
     if (current == null) {
       return;
     }
+    pressHolds
+      .get(layer.ownerDocument)
+      ?.ended({layer, scope, from, to: clock?.now() ?? from});
     if (scope === 'viewport') {
       current.viewport -= 1;
     } else if (scope === 'surface') {
@@ -514,12 +625,59 @@ export function holdInput(
         current.shield.remove();
       }
       held.delete(layer);
-      stopHolding(layer);
+      if (!outsideScopes.has(layer)) {
+        stopHolding(layer);
+      }
     }
+    pressHolds.get(layer.ownerDocument)?.sync();
   };
   const end = 'finished' in until ? until.finished : until;
   void Promise.resolve(end).then(release, release);
   return release;
+}
+
+/** The `'outside'` scope (see {@link OutsideInputHoldOptions}). */
+function holdOutside(
+  layer: Element,
+  {owner = null, onOutside, hasPanBegun}: OutsideInputHoldOptions,
+): () => void {
+  const doc = layer.ownerDocument;
+  // The window sees a press anywhere inside a closed shadow root as a press on
+  // its host, and on the outermost one when roots nest. So a press there
+  // counts as the layer's.
+  const closedHost =
+    shadowRootsOutward(layer.getRootNode())
+      .filter(({root}) => root.mode === 'closed')
+      .at(-1)?.host ?? null;
+  const scope: OutsideScope = {
+    isInside: path =>
+      path.some(
+        target =>
+          target === layer ||
+          (owner != null && target === owner) ||
+          (closedHost != null && target === closedHost) ||
+          (isNode(target) && liveShields.has(target)),
+      ),
+    onOutside,
+    hasPanBegun,
+  };
+  outsideScopes.set(layer, scope);
+  startHolding(layer);
+  pressHolds.get(doc)?.sync();
+  let isReleased = false;
+  return () => {
+    if (isReleased) {
+      return;
+    }
+    isReleased = true;
+    if (outsideScopes.get(layer) === scope) {
+      outsideScopes.delete(layer);
+    }
+    if (!held.has(layer) && !outsideScopes.has(layer)) {
+      stopHolding(layer);
+    }
+    pressHolds.get(doc)?.sync();
+  };
 }
 
 /** The keys a dismissing layer that keeps focus lets through. */
@@ -536,6 +694,9 @@ function holdKeptInside(layer: Element, until: InputHoldEnd): () => void {
   const wasInert = layer.hasAttribute('inert');
   const previousAriaHidden = layer.getAttribute('aria-hidden');
   let isInert = false;
+  // A focus check queued before the release can run after it. A released hold
+  // changes the layer no more.
+  let isReleased = false;
   const stops: (() => void)[] = [];
 
   const hasFocusInside = () => {
@@ -548,7 +709,7 @@ function holdKeptInside(layer: Element, until: InputHoldEnd): () => void {
     }
   };
   const makeInert = () => {
-    if (isInert) {
+    if (isInert || isReleased) {
       return;
     }
     isInert = true;
@@ -616,7 +777,6 @@ function holdKeptInside(layer: Element, until: InputHoldEnd): () => void {
     );
   }
 
-  let isReleased = false;
   const release = () => {
     if (isReleased) {
       return;
@@ -653,6 +813,25 @@ const CLICK_WINDOW_MS = 800;
 /** How long a held press is followed past the hold's end, at most. */
 const STRAY_PRESS_MS = 10_000;
 
+/**
+ * How long after a release in a long task a press that went down during the
+ * hold can still arrive, at most. A busy main thread dispatches a press late,
+ * after the task that ended the hold.
+ */
+export const LATE_PRESS_MS = 500;
+
+/**
+ * How many of the hold's frame intervals a release waits for a press that
+ * went down during the hold. The engine dispatches a press some milliseconds
+ * after its finger lands, so the press can arrive after a release in time.
+ * A release after no frame for longer than this is in a long task, and waits
+ * LATE_PRESS_MS.
+ */
+export const LATE_RELEASE_FRAMES = 2;
+
+/** The frame interval of a hold that sees fewer than two frames. */
+const DEFAULT_FRAME_MS = 1000 / 60;
+
 const POINTER_EVENTS = [
   'pointerdown',
   'pointermove',
@@ -687,14 +866,44 @@ function pressHoldFor(doc: Document): PressHold | null {
 }
 
 /**
+ * Whether a hold of `scope` on `layer` holds a new press on `target`. Over
+ * the viewport, a press anywhere is held, and so is one during a dismissal,
+ * except one in another layer inside the dismissing layer. A `'surface'`
+ * hold holds only a press on the layer.
+ */
+function isPressHeldBy(
+  scope: InputHoldScope,
+  layer: Element,
+  target: EventTarget | null,
+): boolean {
+  if (scope === 'viewport') {
+    return true;
+  }
+  if (scope === 'layer') {
+    return !(isNode(target) && isInNestedLayer(target, layer));
+  }
+  return isNode(target) && containsAlongFlatTree(layer, target);
+}
+
+/**
  * Holds each finger or pen press that lands in `doc`'s window while any of
  * its layers is held. Each press is held to its own end, even past the
- * hold's end. A moving mouse passes through a presentation's shield. The
- * hold hears input through the shared input stream, before its other
- * subscribers, and stops each held event there. So no document or element
- * listener hears it, and neither does press feedback or the gesture host.
- * There is one per document. Its subscriptions end once nothing is held and
- * the held presses and their clicks have ended.
+ * hold's end. A press is judged by the time its event gives, when the finger
+ * went down. So a press that went down during a hold is held, though the
+ * engine dispatches it after the hold's end. After a release in time, it
+ * waits LATE_RELEASE_FRAMES of the hold's frame intervals. After a release in
+ * a long task, which the hold reads from the frames that the page draws while
+ * a presentation holds, it waits LATE_PRESS_MS. A finger's or a pen's press is
+ * judged once: its pointerdown and its touchstart give the same time and
+ * target, and the second follows the first, even after the wait. A moving
+ * mouse passes through a presentation's shield. The hold hears input through
+ * the shared input stream, before its other subscribers, and stops each held
+ * event there. So no document or element listener hears it, and neither does
+ * press feedback or the gesture host. Under an `'outside'` scope, a press
+ * that starts outside the layer is held with every finger that joins it. The
+ * layer closes as the press begins to pan or at its lift. There is one per
+ * document. Its subscriptions end once nothing is held, the held presses and
+ * their clicks have ended, and no late press can still arrive.
  */
 function createPressHold(doc: Document): PressHold | null {
   const view = doc.defaultView;
@@ -707,14 +916,145 @@ function createPressHold(doc: Document): PressHold | null {
   /** The held presses still down, by pointer id and by touch identifier. */
   const pointers = new Set<number>();
   const touches = new Set<number>();
+  /** The held touches a presentation holds: their one-finger moves pan nothing. */
+  const presentationTouches = new Set<number>();
+  /**
+   * The held press that started outside an `'outside'` scope's layer: its
+   * fingers, where its first finger went down, and whether it closed the layer.
+   */
+  let outside: {
+    readonly scope: OutsideScope;
+    readonly id: number;
+    readonly x: number;
+    readonly y: number;
+    readonly pointers: Set<number>;
+    readonly touches: Set<number>;
+    isClosed: boolean;
+  } | null = null;
+  /** Whether the `touchmove` subscription cancels, and its end. */
+  let movesCancel: boolean | null = null;
+  let stopMoves: (() => void) | null = null;
+  /**
+   * The held finger and pen starts whose other start has not come yet. Such
+   * a press starts twice, with a pointerdown and a touchstart that give the
+   * same time and target. The engine can dispatch the second start after
+   * the wait for a late press ends. The second start gets the first's
+   * verdict. Two fingers that land together give the same time, so the
+   * target tells them apart.
+   */
+  const heldPointerStarts: HeldStart[] = [];
+  const heldTouchStarts: HeldStart[] = [];
   /** Whose press the next click is: a held one's, or any other's. */
   let lastPress: 'held' | 'free' | null = null;
+  /** Whether the last held press started outside an `'outside'` scope's layer. */
+  let wasLastOutside = false;
   /** Until when a click with no pointer type is a held press's. */
   let clickUntil = -Infinity;
+  /** Ended holds whose late presses can still arrive. */
+  const endedHolds: LateWindow[] = [];
+  /** Ends the watch for those holds' layers leaving the document. */
+  let stopWatchingLayers: (() => void) | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** When the last frame began while a layer was held, or the hold began. */
+  let lastFrameAt = view.performance.now();
+  /** When the frame before the last one began. */
+  let frameBeforeAt: number | null = null;
+  /** The gaps between the latest frames, eight at most. */
+  const frameGaps: number[] = [];
+  let frameRequest: number | null = null;
 
   const now = () => view.performance.now();
   const isPressDown = () => pointers.size > 0 || touches.size > 0;
+
+  /** Whether a presentation holds a layer of the document. */
+  const holdsPresentation = () => {
+    for (const layer of heldDocuments.get(doc)?.layers ?? []) {
+      const state = held.get(layer);
+      if (state != null && state.viewport + state.layer + state.surface > 0) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  /** Takes the held start at `time` on `target`, if one is waiting. */
+  const takeHeldStart = (
+    starts: HeldStart[],
+    time: number,
+    target: EventTarget | null,
+  ): boolean => {
+    const index = starts.findIndex(
+      start => start.time === time && start.target === target,
+    );
+    if (index === -1) {
+      return false;
+    }
+    starts.splice(index, 1);
+    return true;
+  };
+
+  /**
+   * Notes each frame the page draws while a presentation holds a layer. An
+   * `'outside'` scope alone draws on no frame: its release ends no
+   * presentation.
+   */
+  const watchFrames = () => {
+    if (
+      frameRequest != null ||
+      typeof view.requestAnimationFrame !== 'function' ||
+      !holdsPresentation()
+    ) {
+      return;
+    }
+    frameRequest = view.requestAnimationFrame(frameTime => {
+      frameRequest = null;
+      // A layer that left the document ends its hold here.
+      if (!isListening || !holdsNewPress()) {
+        return;
+      }
+      const at = Math.min(frameTime, now());
+      if (frameBeforeAt != null) {
+        frameGaps.push(at - lastFrameAt);
+        if (frameGaps.length > 8) {
+          frameGaps.shift();
+        }
+      }
+      frameBeforeAt = lastFrameAt;
+      lastFrameAt = at;
+      watchFrames();
+    });
+  };
+
+  const stopWatchingFrames = () => {
+    if (frameRequest != null) {
+      view.cancelAnimationFrame?.(frameRequest);
+      frameRequest = null;
+    }
+  };
+
+  /** The median gap between the hold's latest frames. */
+  const frameInterval = () => {
+    const gaps = [...frameGaps].sort((a, b) => a - b);
+    return gaps.length > 0
+      ? gaps[Math.floor(gaps.length / 2)]
+      : DEFAULT_FRAME_MS;
+  };
+
+  /**
+   * Whether a long task runs now, or ended with the frame that runs now. In
+   * it, the page draws no frame for more than LATE_RELEASE_FRAMES of the
+   * hold's frame intervals.
+   */
+  const isAfterLongTask = () => {
+    const interval = frameInterval();
+    const longest = LATE_RELEASE_FRAMES * interval;
+    const sinceFrame = now() - lastFrameAt;
+    const endsLongGap =
+      frameBeforeAt != null &&
+      sinceFrame <= interval &&
+      lastFrameAt - frameBeforeAt > longest;
+    return sinceFrame > longest || endsLongGap;
+  };
 
   const swallow = (event: Event) => {
     if (event.cancelable) {
@@ -735,13 +1075,84 @@ function createPressHold(doc: Document): PressHold | null {
       timer = setTimeout(stop, STRAY_PRESS_MS);
       return;
     }
-    const wait = clickUntil - now();
+    const lateUntil = Math.max(
+      -Infinity,
+      ...endedHolds.map(hold => hold.until),
+    );
+    const wait = Math.max(clickUntil, lateUntil) - now();
     if (wait > 0) {
       timer = setTimeout(stop, wait);
     } else {
       stop();
     }
   };
+
+  /**
+   * When an input happened, on the page's clock. A wall-clock stamp keeps its
+   * age (`timeOn`). An input with no time, or a time ahead of now, counts as
+   * now.
+   */
+  const timeOfInput = (event: Event) =>
+    Math.min(timeOn(view.performance, event.timeStamp) ?? now(), now());
+
+  /**
+   * Input from at or after a hold's end comes after every press that went
+   * down during that hold. So no late press of that hold is left.
+   */
+  const noteInputAt = (time: number) => {
+    if (forgetEndedHolds(hold => time >= hold.to)) {
+      settle();
+    }
+  };
+
+  /**
+   * Forgets each ended hold that `isDone` names, and each one past its late
+   * window. Returns whether it forgot one.
+   */
+  const forgetEndedHolds = (isDone: (hold: EndedHold) => boolean) => {
+    const count = endedHolds.length;
+    for (let index = count - 1; index >= 0; index--) {
+      const hold = endedHolds[index];
+      if (isDone(hold) || now() > hold.until || !hold.layer.isConnected) {
+        endedHolds.splice(index, 1);
+      }
+    }
+    if (endedHolds.length === 0) {
+      stopWatchingLayers?.();
+      stopWatchingLayers = null;
+    }
+    return endedHolds.length < count;
+  };
+
+  /**
+   * A late press belongs to a layer still on the page. Once the layers of the
+   * ended holds have all left it, nothing waits for one.
+   */
+  const watchLayers = () => {
+    stopWatchingLayers ??= observeMutations(
+      doc,
+      {childList: true, subtree: true},
+      () => {
+        if (forgetEndedHolds(() => false)) {
+          settle();
+        }
+      },
+    );
+  };
+
+  /**
+   * Whether a press that went down at `time` landed during a hold that has
+   * since ended, where that hold held a press on `target`. The press arrives
+   * within that hold's late window.
+   */
+  const wasHeldAt = (target: EventTarget | null, time: number) =>
+    endedHolds.some(
+      hold =>
+        hold.from <= time &&
+        time < hold.to &&
+        now() <= hold.until &&
+        isPressHeldBy(hold.scope, hold.layer, target),
+    );
 
   /** Whether a layer is still held (one that left the document is not). */
   const holdsNewPress = () => {
@@ -753,9 +1164,10 @@ function createPressHold(doc: Document): PressHold | null {
 
   /**
    * Whether a new press that lands on `target` is held. While a layer is held
-   * over the viewport, a press anywhere is held. While a layer is held only
-   * to its box (a `'surface'` hold), only a press on the layer is held. The
-   * page around it stays live.
+   * over the viewport, a press anywhere is held, except one in another layer
+   * inside a dismissing layer. While a layer is held only to its box (a
+   * `'surface'` hold), only a press on the layer is held. The page around it
+   * stays live.
    */
   const holdsPressAt = (target: EventTarget | null) => {
     if (!holdsNewPress()) {
@@ -766,18 +1178,52 @@ function createPressHold(doc: Document): PressHold | null {
       if (state == null) {
         continue;
       }
-      if (state.viewport > 0 || state.layer > 0) {
-        return true;
-      }
       if (
-        state.surface > 0 &&
-        isNode(target) &&
-        containsAlongFlatTree(layer, target)
+        (state.viewport > 0 && isPressHeldBy('viewport', layer, target)) ||
+        (state.layer > 0 && isPressHeldBy('layer', layer, target)) ||
+        (state.surface > 0 && isPressHeldBy('surface', layer, target))
       ) {
         return true;
       }
     }
     return false;
+  };
+
+  /**
+   * The newest held layer's `'outside'` scope, when a press with this
+   * composed path starts outside that layer.
+   */
+  const outsideScopeAt = (path: ReadonlyArray<EventTarget>) => {
+    if (!holdsNewPress()) {
+      return null;
+    }
+    const layers = liveLayers(doc);
+    for (let index = layers.length - 1; index >= 0; index -= 1) {
+      const scope = outsideScopes.get(layers[index]);
+      if (scope != null) {
+        return scope.isInside(path) ? null : scope;
+      }
+    }
+    return null;
+  };
+
+  /** The outside press closes its layer, once. */
+  const closeOutside = () => {
+    if (outside != null && !outside.isClosed) {
+      outside.isClosed = true;
+      outside.scope.onOutside();
+    }
+  };
+
+  /** The outside press ends with its last finger. */
+  const endOutsideIfDone = () => {
+    if (
+      outside != null &&
+      outside.pointers.size === 0 &&
+      outside.touches.size === 0
+    ) {
+      outside = null;
+    }
   };
 
   const pressEnded = () => {
@@ -840,6 +1286,8 @@ function createPressHold(doc: Document): PressHold | null {
 
   const onPointer = (event: Event): boolean => {
     const {pointerId, pointerType, type} = event as PointerEvent;
+    const time = timeOfInput(event);
+    noteInputAt(time);
     if (
       HELD_POINTERS.has(pointerType) &&
       type !== 'pointerdown' &&
@@ -860,7 +1308,30 @@ function createPressHold(doc: Document): PressHold | null {
       followPointer(pointerType);
     }
     if (type === 'pointerdown') {
-      if (!HELD_POINTERS.has(pointerType) || !holdsPressAt(event.target)) {
+      const isHeldType = HELD_POINTERS.has(pointerType);
+      // Another finger of an outside press, such as a pinch's second one,
+      // joins it while one of the press's pointers is still down.
+      const joinsOutside =
+        isHeldType && outside != null && outside.pointers.size > 0;
+      // A pointerdown that gives a held touchstart's time and target is the
+      // same press: it takes that start's verdict.
+      const followsHeldTouch =
+        isHeldType &&
+        !joinsOutside &&
+        takeHeldStart(heldTouchStarts, time, event.target);
+      // A late press is the ended hold's, not the outside scope's: it closes
+      // nothing.
+      const isPresented =
+        isHeldType &&
+        !joinsOutside &&
+        (followsHeldTouch ||
+          holdsPressAt(event.target) ||
+          wasHeldAt(event.target, time));
+      const scope =
+        isHeldType && !joinsOutside && !isPresented
+          ? outsideScopeAt(event.composedPath())
+          : null;
+      if (!joinsOutside && !isPresented && scope == null) {
         // A mouse's press, or one after the hold: its click is its own, and a
         // held press with its id ended unheard.
         pointers.delete(pointerId);
@@ -869,36 +1340,105 @@ function createPressHold(doc: Document): PressHold | null {
         settle();
         return false;
       }
+      if (scope != null) {
+        const {clientX, clientY} = event as PointerEvent;
+        outside = {
+          scope,
+          id: pointerId,
+          x: clientX,
+          y: clientY,
+          pointers: new Set(),
+          touches: new Set(),
+          isClosed: false,
+        };
+      }
+      outside?.pointers.add(pointerId);
       pointers.add(pointerId);
+      if (isPresented && !followsHeldTouch) {
+        heldPointerStarts.push({time, target: event.target});
+      }
       lastPress = 'held';
-      captureToShield(event as PointerEvent);
-    } else if (!pointers.has(pointerId)) {
+      wasLastOutside = outside != null;
+      // A late press is held to its end: no stop runs while it is down.
+      settle();
+      if (isPresented) {
+        captureToShield(event as PointerEvent);
+      }
+      // Canceling the press keeps the browser from sending its compatibility
+      // mouse events, and with them a focus move.
+      swallow(event);
+      return true;
+    }
+    if (!pointers.has(pointerId)) {
       return false;
     }
-    // Canceling the press keeps the browser from sending its compatibility
-    // mouse events, and with them a focus move.
-    swallow(event);
+    event.stopImmediatePropagation();
+    if (
+      type === 'pointermove' &&
+      outside?.id === pointerId &&
+      outside.scope.hasPanBegun(outside, event as PointerEvent)
+    ) {
+      closeOutside();
+    }
     if (type === 'pointerup' || type === 'pointercancel') {
       pointers.delete(pointerId);
+      const isOutsideLift = outside?.id === pointerId;
+      // The click window opens first: the close can end the hold, and a
+      // pen's mouse events and click follow its lift.
       pressEnded();
+      // The lift of a tap or a hold, or a pan the browser took.
+      if (isOutsideLift) {
+        closeOutside();
+      }
+      outside?.pointers.delete(pointerId);
+      endOutsideIfDone();
     }
     return true;
   };
 
   const onTouch = (event: Event): boolean => {
-    const {changedTouches, touches: down, type} = event as TouchEvent;
-    const changed = Array.from(changedTouches);
+    // A script's touch event may leave out its touch lists.
+    const {changedTouches, touches: down, type} = event as Partial<TouchEvent>;
+    const time = timeOfInput(event);
+    noteInputAt(time);
+    const changed = Array.from(changedTouches ?? []);
     if (type === 'touchstart') {
       // A held touch that the screen no longer has ended unheard. Its target,
       // the shield, left the document at the release, so its end reached no
       // listener here.
-      const live = new Set(Array.from(down, touch => touch.identifier));
+      const live = new Set(Array.from(down ?? [], touch => touch.identifier));
       for (const identifier of touches) {
         if (!live.has(identifier)) {
           touches.delete(identifier);
+          presentationTouches.delete(identifier);
+          outside?.touches.delete(identifier);
         }
       }
-      const heldTouches = changed.filter(touch => holdsPressAt(touch.target));
+      // An outside press whose target left the page with its layer ends here:
+      // its touchend reached no listener on the window.
+      endOutsideIfDone();
+      // A touch joins an outside press on the same terms as its pointer. Once
+      // the browser takes the press's pan, a later finger is a new touch.
+      if (outside != null && outside.pointers.size > 0) {
+        for (const touch of changed) {
+          touches.add(touch.identifier);
+          outside.touches.add(touch.identifier);
+        }
+        lastPress = 'held';
+        // Never canceled: canceling a touch's start would cancel the page's
+        // pinch-zoom with it.
+        event.stopImmediatePropagation();
+        return true;
+      }
+      const followers = changed.filter(touch =>
+        takeHeldStart(heldPointerStarts, time, touch.target),
+      );
+      const heldTouches = changed.filter(
+        touch =>
+          followers.includes(touch) ||
+          holdsPressAt(touch.target) ||
+          wasHeldAt(touch.target, time),
+      );
       if (heldTouches.length === 0) {
         // A touch after the hold, or one beside a layer held only to its
         // box, is a new one, whatever its identifier.
@@ -912,8 +1452,14 @@ function createPressHold(doc: Document): PressHold | null {
       }
       for (const touch of heldTouches) {
         touches.add(touch.identifier);
+        presentationTouches.add(touch.identifier);
+        if (!followers.includes(touch)) {
+          heldTouchStarts.push({time, target: touch.target});
+        }
       }
+      sync();
       lastPress = 'held';
+      settle();
       // Never canceled: canceling a touch's start would cancel the page's
       // pinch-zoom with it.
       event.stopImmediatePropagation();
@@ -924,8 +1470,13 @@ function createPressHold(doc: Document): PressHold | null {
     }
     if (type === 'touchmove') {
       event.stopImmediatePropagation();
-      // One finger pans nothing; two still zoom the page.
-      if (down.length === 1 && event.cancelable) {
+      // One finger of a presentation's press pans nothing; two still zoom the
+      // page. An outside press's moves are never canceled.
+      if (
+        down?.length === 1 &&
+        event.cancelable &&
+        changed.some(touch => presentationTouches.has(touch.identifier))
+      ) {
         event.preventDefault();
       }
       return true;
@@ -934,23 +1485,31 @@ function createPressHold(doc: Document): PressHold | null {
     swallow(event);
     for (const touch of changed) {
       touches.delete(touch.identifier);
+      presentationTouches.delete(touch.identifier);
+      outside?.touches.delete(touch.identifier);
     }
+    endOutsideIfDone();
+    sync();
     pressEnded();
     return true;
   };
 
   const onPress = (event: Event): boolean => {
+    noteInputAt(timeOfInput(event));
     // A click a key or assistive technology sends counts no press.
     if ((event as MouseEvent).detail === 0) {
       return false;
     }
     // A click that names its pointer is judged by that pointer. A
     // compatibility mouse event, or a click sent as a plain mouse event,
-    // belongs to the last press.
+    // belongs to the last press. So does every click after an outside press:
+    // in a Home Screen web app, WebKit's late click after a tap names the
+    // mouse. A mouse's own press marks the next click free.
     const {pointerType} = event as Partial<PointerEvent>;
     const isHeldPress =
       lastPress === 'held' &&
-      (pointerType == null ||
+      (wasLastOutside ||
+        pointerType == null ||
         pointerType === '' ||
         HELD_POINTERS.has(pointerType));
     if (isHeldPress && (isPressDown() || now() <= clickUntil)) {
@@ -971,22 +1530,69 @@ function createPressHold(doc: Document): PressHold | null {
     if (timer !== undefined) {
       clearTimeout(timer);
     }
+    stopWatchingFrames();
+    stopWatchingLayers?.();
+    stopWatchingLayers = null;
+    endedHolds.length = 0;
+    heldPointerStarts.length = 0;
+    heldTouchStarts.length = 0;
     for (const unsubscribe of unsubscribers.splice(0)) {
       unsubscribe();
     }
+    stopMoves?.();
+    stopMoves = null;
+    movesCancel = null;
   }
 
-  // A touch's start and cancel are never canceled, so their subscriptions
-  // keep the stream passive for them. The hold hears each event first, so a
-  // held one reaches no other subscriber: press feedback and the gesture host
-  // never hear it.
+  /**
+   * Whether a held one-finger move is canceled: a presentation holds a layer
+   * of the document, or a touch it held is still down.
+   */
+  const cancelsMoves = () =>
+    presentationTouches.size > 0 || holdsPresentation();
+
+  /** Subscribes `touchmove` to cancel only while a move may be canceled. */
+  const sync = (): void => {
+    if (!isListening) {
+      return;
+    }
+    if (!holdsPresentation()) {
+      stopWatchingFrames();
+    } else if (frameRequest == null) {
+      // A presentation's frames begin at its hold.
+      lastFrameAt = now();
+      frameBeforeAt = null;
+      watchFrames();
+    }
+    const wanted = cancelsMoves();
+    if (wanted === movesCancel) {
+      return;
+    }
+    stopMoves?.();
+    movesCancel = wanted;
+    stopMoves = subscribeInput(view, 'touchmove', onTouch, {
+      cancels: wanted,
+      first: true,
+    });
+  };
+
+  // Of the pointer and touch events, only a held press's `pointerdown`, a
+  // tap's `touchend` and a presentation's one-finger `touchmove` are
+  // canceled. Their other subscriptions stay passive. `touchmove` subscribes
+  // through `sync`. It cancels while a presentation holds or one of its held
+  // touches is still down. The hold
+  // hears each event first, so a held one reaches no other subscriber: press
+  // feedback and the gesture host never hear it.
   const unsubscribers = [
     ...POINTER_EVENTS.map(type =>
-      subscribeInput(view, type, onPointer, {cancels: true, first: true}),
+      subscribeInput(view, type, onPointer, {
+        cancels: type === 'pointerdown',
+        first: true,
+      }),
     ),
-    ...TOUCH_EVENTS.map(type =>
+    ...TOUCH_EVENTS.filter(type => type !== 'touchmove').map(type =>
       subscribeInput(view, type, onTouch, {
-        cancels: type === 'touchmove' || type === 'touchend',
+        cancels: type === 'touchend',
         first: true,
       }),
     ),
@@ -1008,32 +1614,78 @@ function createPressHold(doc: Document): PressHold | null {
         return;
       }
       isHolding = false;
+      stopWatchingFrames();
       settle();
     },
     holds: pointerId => pointers.has(pointerId),
+    sync,
+    ended(hold) {
+      forgetEndedHolds(() => false);
+      if (!hold.layer.isConnected) {
+        return;
+      }
+      const wait = isAfterLongTask()
+        ? LATE_PRESS_MS
+        : LATE_RELEASE_FRAMES * frameInterval();
+      endedHolds.push({...hold, until: hold.to + wait});
+      watchLayers();
+    },
   };
   return pressHold;
 }
 
 /**
- * Makes the layer's content inert, except the shield, and moves focus out of
- * it. An element that turns inert while focused keeps its focus and its key
- * activation. Enter and Space still click such a button until the engine's
- * focus fixup runs, if it runs. Blurring it leaves focus on the document, as
- * that fixup does. The layer element itself stays live. An inert subtree is
- * no hit target, so the shield inside the layer still catches every hit.
+ * Whether `element` is a live region with nothing focusable in it. It takes
+ * no input, and inert would drop the words written to it, so a hold leaves it
+ * live.
+ */
+function isTextLiveRegion(element: Element): boolean {
+  const live = element.getAttribute('aria-live');
+  const isLive =
+    live != null
+      ? live !== 'off'
+      : ['status', 'alert', 'log'].includes(element.getAttribute('role') ?? '');
+  return (
+    isLive &&
+    !element.matches(FOCUSABLE_SELECTOR) &&
+    element.querySelector(FOCUSABLE_SELECTOR) == null
+  );
+}
+
+/**
+ * Makes the layer's content inert and moves focus out of it. The shield, a
+ * child live region with nothing focusable, and another layer inside this one
+ * stay live. An element that holds another layer stays live, and its other
+ * children go inert, because inert content has no live descendant. An element
+ * that turns inert while focused keeps its focus and its key activation.
+ * Enter and Space still click such a button until the engine's focus fixup
+ * runs, if it runs. Blurring it leaves focus on the document, as that fixup
+ * does. The layer element itself stays live. An inert subtree is no hit
+ * target, so the shield inside the layer still catches every hit.
  */
 function makeContentInert(
   layer: Element,
   shield: Element,
 ): Map<Element, boolean> {
   const content = new Map<Element, boolean>();
-  for (const child of layer.children) {
-    if (child !== shield) {
+  const makeInertAround = (parent: Element, isLayer: boolean) => {
+    for (const child of parent.children) {
+      if (
+        child === shield ||
+        isLayerRoot(child) ||
+        (isLayer && isTextLiveRegion(child))
+      ) {
+        continue;
+      }
+      if (hasLayerRootWithin(child)) {
+        makeInertAround(child, false);
+        continue;
+      }
       content.set(child, child.hasAttribute('inert'));
       child.setAttribute('inert', '');
     }
-  }
+  };
+  makeInertAround(layer, true);
   const focused = deepActiveElement(layer.ownerDocument);
   if (
     isHTMLElement(focused) &&

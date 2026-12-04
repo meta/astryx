@@ -16,6 +16,7 @@
 
 import {existsSync, readFileSync, readdirSync} from 'node:fs';
 import {resolve} from 'node:path';
+import {IconPreviewCacheWarning} from './scripts/icon-preview-cache-warning.mjs';
 
 const playgroundCookieCompatibility = readFileSync(
   resolve(
@@ -77,6 +78,11 @@ const nextConfig = {
       '../../packages/cli/package.json',
       '../../packages/cli/api/**/*.json',
     ],
+    // The MCP endpoint runs `astryx mcp --docs-only` as a child process, which
+    // the tracer cannot follow. scripts/build-mcp-runtime.mjs installs the CLI
+    // and the documented Core there as plain files, so the function carries
+    // the whole folder.
+    '/mcp': ['./.mcp-runtime/**/*'],
   },
   // Packages the CLI imports for other commands but a search never loads
   // (bundlers, compilers, browsers, test runners), and built output and Core's
@@ -130,6 +136,20 @@ const nextConfig = {
         destination,
         permanent: false,
       })),
+      // Changelog links from before each package had its own page name the
+      // package in the query string. A theme package has no changelog page.
+      {
+        source: '/changelog',
+        has: [
+          {
+            type: 'query',
+            key: 'package',
+            value: '@astryxdesign/(?<changelogPackage>(?!theme-)[a-z0-9-]+)',
+          },
+        ],
+        destination: '/changelog/:changelogPackage',
+        permanent: false,
+      },
     ];
   },
   // The playground preview evaluates user-authored code, so it is the one
@@ -245,6 +265,10 @@ const nextConfig = {
       if (typeof config.cache?.version === 'string') {
         config.cache.version += `|DOCSITE_ICON_SET=${previewIconSet}`;
       }
+      // The loaders below import icon sets and template docs through
+      // import(url), which the cache cannot track; the plugin explains why
+      // that warning is accepted and drops only it.
+      config.plugins.push(new IconPreviewCacheWarning());
       config.module.rules.push({
         test: templateSources,
         enforce: 'pre',

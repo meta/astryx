@@ -4,7 +4,7 @@ import type {Meta, StoryObj} from '@storybook/react';
 import * as stylex from '@stylexjs/stylex';
 import {Badge} from '@astryxdesign/core/Badge';
 import {IconButton} from '@astryxdesign/core/IconButton';
-import {useState} from 'react';
+import {useMemo, useState} from 'react';
 import {
   DropdownMenu,
   DropdownMenuItem,
@@ -17,8 +17,13 @@ import {
   type DropdownMenuProps,
 } from '@astryxdesign/core/DropdownMenu';
 import {Button} from '@astryxdesign/core/Button';
+import {CheckboxInput} from '@astryxdesign/core/CheckboxInput';
+import {Switch} from '@astryxdesign/core/Switch';
 import {RadioList, RadioListItem} from '@astryxdesign/core/RadioList';
 import {TextInput} from '@astryxdesign/core/TextInput';
+import {List, ListItem} from '@astryxdesign/core/List';
+import {Slider} from '@astryxdesign/core/Slider';
+import {createSwipe} from '@astryxdesign/core/Swipe';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {
   PencilIcon,
@@ -85,6 +90,30 @@ type Story = StoryObj<typeof DropdownMenu>;
 // Story args the tooltip regression spec drives through the URL.
 type StoryArgs = Omit<DropdownMenuProps, 'items' | 'children'>;
 
+const outsideTouchStyles = stylex.create({
+  page: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: spacingVars['--spacing-4'],
+  },
+  // Below where the open menu reaches, so a touch can land beside it.
+  controls: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: spacingVars['--spacing-4'],
+    marginTop: 240,
+    width: 320,
+  },
+  scroller: {
+    height: 160,
+    overflowY: 'auto',
+  },
+  scrollerRow: {
+    paddingBlock: spacingVars['--spacing-2'],
+  },
+});
+
 const readinessStyles = stylex.create({
   viewportStoryCanvas: {
     boxSizing: 'border-box',
@@ -99,6 +128,16 @@ const readinessStyles = stylex.create({
   edgeAnchorRow: {
     display: 'flex',
     justifyContent: 'flex-end',
+  },
+  // A closed `<dialog>` the page displays itself, in the document's flow. It
+  // never opens, so it never enters the top layer.
+  inFlowDialog: {
+    position: 'static',
+    display: 'flex',
+    alignItems: 'center',
+    gap: spacingVars['--spacing-3'],
+    margin: 0,
+    padding: spacingVars['--spacing-4'],
   },
 });
 
@@ -808,7 +847,7 @@ export const RTL: Story = {
     docs: {
       description: {
         story:
-          'In RTL contexts (CSS direction property or dir attribute) the menu right-edge-aligns to the trigger and grows toward the left — the logical mirror of the LTR default (#3389). Both direction mechanisms are shown; the popover inherits direction from the trigger subtree and the self-* position-area keywords mirror it in pure CSS.',
+          'In RTL contexts (CSS direction property or dir attribute) the menu right-edge-aligns to the trigger and grows toward the left — the logical mirror of the LTR default (#3389). Both direction mechanisms are shown; the popover inherits direction from the trigger subtree and the logical anchor() insets mirror it in pure CSS.',
       },
     },
   },
@@ -953,6 +992,37 @@ export const Submenu: Story = {
       description: {
         story:
           'DropdownMenuSubMenu is a single menu row that reveals a nested flyout of its own children. Hover or Right arrow (Left in RTL) / Enter / Space opens it and moves focus to its first item; Left arrow / Escape closes it and returns focus to the trigger. The flyout opens inline-end by default and auto-flips at the viewport edge.',
+      },
+    },
+  },
+};
+
+export const SubmenuRadioGroup: Story = {
+  render: function SubmenuRadioGroupStory({
+    presentation: _,
+    ...args
+  }: StoryArgs) {
+    const [sort, setSort] = useState('newest');
+    return (
+      <DropdownMenu button={{label: 'View'}} {...args}>
+        <DropdownMenuItem label="Refresh" onClick={() => {}} />
+        <DropdownMenuSubMenu label="Sort by">
+          <DropdownMenuRadioGroup
+            value={sort}
+            onChange={setSort}
+            label="Sort by">
+            <DropdownMenuRadioItem value="newest" label="Newest" />
+            <DropdownMenuRadioItem value="oldest" label="Oldest" />
+          </DropdownMenuRadioGroup>
+        </DropdownMenuSubMenu>
+      </DropdownMenu>
+    );
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A DropdownMenuRadioGroup inside a DropdownMenuSubMenu. Picking a value closes the whole menu.',
       },
     },
   },
@@ -1109,6 +1179,73 @@ export const ActionSheetPresentation: Story = {
       />
     </div>
   ),
+  play: async ({canvasElement}) => {
+    const trigger = canvasElement.querySelector('button');
+    if (trigger instanceof HTMLElement) {
+      trigger.click();
+    }
+  },
+};
+
+function SheetEndContentControls(args: StoryArgs) {
+  const [isPinned, setIsPinned] = useState(false);
+  const [isStarred, setIsStarred] = useState(false);
+  return (
+    <div {...stylex.props(readinessStyles.viewportStoryCanvas)}>
+      <DropdownMenu
+        presentation="bottom-sheet"
+        button={{label: 'Note settings'}}
+        {...args}
+        items={[
+          {
+            label: 'Pin note',
+            onClick: () => console.log('Pin note selected'),
+            endContent: (
+              <Switch
+                label="Pinned"
+                isLabelHidden
+                value={isPinned}
+                onChange={setIsPinned}
+              />
+            ),
+          },
+          {
+            label: 'Star note',
+            onClick: () => console.log('Star note selected'),
+            endContent: (
+              <CheckboxInput
+                label="Starred"
+                isLabelHidden
+                value={isStarred}
+                onChange={setIsStarred}
+              />
+            ),
+          },
+          {
+            label: 'Archive note',
+            onClick: () => console.log('Archive note selected'),
+            endContent: <input type="checkbox" aria-label="Archived" />,
+          },
+        ]}
+      />
+    </div>
+  );
+}
+
+export const ActionSheetEndContentControls: Story = {
+  name: 'Presentation / action sheet, end-content controls',
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      story: {inline: false, height: '560px'},
+      description: {
+        story:
+          'A press fixture for the sheet’s end-content handling, not a recommended layout. A press on an end-content control toggles it and runs no row. For a toggle in an action sheet, put the control in the menu header or footer; in a popover menu, a DropdownMenuCheckboxItem row also works.',
+      },
+    },
+  },
+  globals: {viewport: {value: 'mobile1', isRotated: false}},
+  render: (args: StoryArgs) => <SheetEndContentControls {...args} />,
   play: async ({canvasElement}) => {
     const trigger = canvasElement.querySelector('button');
     if (trigger instanceof HTMLElement) {
@@ -1700,6 +1837,118 @@ export const SubMenuHeaderChoice: Story = {
           </DropdownMenuSubMenu>
         </DropdownMenu>
         <output data-testid="match">{match}</output>
+      </div>
+    );
+  },
+};
+
+/**
+ * A menu in a native `<dialog>` that the page displays closed, as a card. The
+ * layer opens one commit after the press, still within it. The menu then
+ * takes focus, and `onClick` fires once.
+ */
+export const InClosedInFlowDialog: Story = {
+  render: ({presentation: _, ...args}: StoryArgs) => {
+    const [clicks, setClicks] = useState(0);
+    return (
+      <dialog {...stylex.props(readinessStyles.inFlowDialog)}>
+        <DropdownMenu
+          button={{label: 'Actions'}}
+          {...args}
+          onClick={() => setClicks(count => count + 1)}>
+          <DropdownMenuItem label="Rename" onClick={() => {}} />
+          <DropdownMenuItem label="Duplicate" onClick={() => {}} />
+          <DropdownMenuItem label="Delete" onClick={() => {}} />
+        </DropdownMenu>
+        <output data-testid="clicks">{clicks}</output>
+      </dialog>
+    );
+  },
+};
+
+/**
+ * A menu above controls that act on a touch: a Switch, a Slider, a list that
+ * scrolls and a row with a swipe action. Each control shows what reached it.
+ * A touch outside the open menu reaches none of them, and a pan outside it
+ * still scrolls the list.
+ */
+export const OutsideTapReachesNothing: Story = {
+  render: ({presentation: _, ...args}: StoryArgs) => {
+    const [isOn, setIsOn] = useState(false);
+    const [switchActs, setSwitchActs] = useState(0);
+    const [level, setLevel] = useState(50);
+    const [sliderActs, setSliderActs] = useState(0);
+    const [scrollOffset, setScrollOffset] = useState(0);
+    const [swipes, setSwipes] = useState(0);
+    const swipe = useMemo(
+      () =>
+        createSwipe({
+          trailing: [
+            {
+              id: 'archive',
+              label: 'Archive',
+              onActivate: () => setSwipes(count => count + 1),
+            },
+          ],
+          swipeBehavior: 'commit',
+        }),
+      [],
+    );
+    return (
+      <div {...stylex.props(outsideTouchStyles.page)}>
+        <DropdownMenu button={{label: 'Actions'}} {...args}>
+          <DropdownMenuItem label="Rename" onClick={() => {}} />
+          <DropdownMenuItem label="Duplicate" onClick={() => {}} />
+          <DropdownMenuItem label="Delete" onClick={() => {}} />
+        </DropdownMenu>
+        <div {...stylex.props(outsideTouchStyles.controls)}>
+          <Switch
+            label="Notifications"
+            value={isOn}
+            onChange={checked => {
+              setIsOn(checked);
+              setSwitchActs(count => count + 1);
+            }}
+          />
+          <output data-testid="switch-acts">Switch acts: {switchActs}</output>
+          <Slider
+            label="Volume"
+            value={level}
+            onChange={(value: number) => {
+              setLevel(value);
+              setSliderActs(count => count + 1);
+            }}
+          />
+          <output data-testid="slider-acts">Slider acts: {sliderActs}</output>
+          <div
+            {...stylex.props(outsideTouchStyles.scroller)}
+            role="region"
+            aria-label="Scrolling list"
+            tabIndex={0}
+            onScroll={event =>
+              setScrollOffset(Math.round(event.currentTarget.scrollTop))
+            }>
+            {Array.from({length: 30}, (_, index) => (
+              <div
+                key={index}
+                {...stylex.props(outsideTouchStyles.scrollerRow)}>
+                Row {index + 1}
+              </div>
+            ))}
+          </div>
+          <output data-testid="scroll-offset">
+            Scroll offset: {scrollOffset}px
+          </output>
+          <List>
+            <ListItem
+              itemKey="swipe-row"
+              label="Swipe this row"
+              swipe={swipe}
+              onClick={() => {}}
+            />
+          </List>
+          <output data-testid="swipes">Swipes: {swipes}</output>
+        </div>
       </div>
     );
   },

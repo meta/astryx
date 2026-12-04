@@ -6,7 +6,9 @@
  *   report and RTL reports a touched-components run wrote
  * @output `scope`: GitHub step outputs naming what each suite audits.
  *   `report`: touched-components.json, one row per touched component with a
- *   pass/fail/changed/not-run result for each suite, for the pull-request
+ *   pass/fail/changed/reverify/not-run result for each suite (reverify: an
+ *   applicable RTL check contradicts a verified-N/A reason, and every
+ *   applicable check passes), for the pull-request
  *   comment; a step summary; exit 1 when visual or accessibility failed
  *   (RTL findings are soft, as in pr-rtl).
  * @position Default pull-request check (spec:AST-030 FR12). It audits only the
@@ -19,6 +21,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
 import {changedFolderMembers} from './a11y-pr-scope.mjs';
+import {sharedModules} from './a11y-pr-contracts.mjs';
 
 const require = createRequire(import.meta.url);
 const {diffAgainstBaseline} = require('./lib/a11y-baseline.js');
@@ -359,11 +362,18 @@ export function rtlResult(identity, reports, stepOutcome = null) {
   const coverage = reports
     .flatMap(report => report?.coverage?.results ?? [])
     .find(entry => namesOwner(entry.component, identity));
-  if (
-    coverage?.status === 'coverage-gap' ||
-    coverage?.status === 'stale-verified-na'
-  ) {
-    return {result: 'fail', detail: `RTL ${coverage.status}`};
+  if (coverage?.status === 'coverage-gap') {
+    return {result: 'fail', detail: 'RTL coverage-gap'};
+  }
+  // A verified-N/A reason that an applicable check now contradicts needs a new
+  // look when every applicable check passes; a failing check still fails.
+  if (coverage?.status === 'stale-verified-na') {
+    const failing = mine.filter(
+      result => result.verdict !== 'pass' && result.verdict !== 'N-A',
+    );
+    return failing.length > 0
+      ? {result: 'fail', detail: `${failing.length} RTL check(s) failed`}
+      : {result: 'reverify', detail: 'RTL stale-verified-na'};
   }
   if (mine.length === 0) {
     return stepOutcome === 'failure'
@@ -521,7 +531,7 @@ export function summaryMarkdown(report) {
       report.foundations?.length > 0
         ? `it changes shared styles (${report.foundations.join(', ')})`
         : `it touches ${report.componentCount} components (more than ${MAX_TOUCHED_COMPONENTS})`;
-    return `### Touched components\n\nWide change (${report.componentCount} components): the touched-components check did not run because ${reason}. Add \`ci:run-visual\`, \`ci:run-a11y\` or \`ci:run-rtl\` to run the full suite.\n`;
+    return `### Touched components\n\nWide change (${report.componentCount} components): the touched-components check did not run because ${reason}. Each label runs only its own full suite: \`ci:run-visual\` for Visual, \`ci:run-a11y\` for Accessibility, \`ci:run-rtl\` for RTL.\n`;
   }
   if (report.components.length === 0) {
     return '### Touched components\n\nNo component changed.\n';
@@ -539,7 +549,7 @@ export function summaryMarkdown(report) {
   if (report.broad) {
     lines.push(
       '',
-      'This change reaches shared code the analysis could not scope; only the touched components were audited. Add `ci:run-visual`, `ci:run-a11y` or `ci:run-rtl` to audit everything it reaches.',
+      'This change reaches shared code the analysis could not scope; only the touched components were audited. To audit everything it reaches, add `ci:run-visual` for Visual, `ci:run-a11y` for Accessibility, `ci:run-rtl` for RTL.',
     );
   }
   return `${lines.join('\n')}\n`;
@@ -615,6 +625,7 @@ export function main(argv = process.argv.slice(2)) {
       // budget (spec:AST-030 FR12).
       contract_owners: scope.touched.join(','),
       contract_folders: scope.folders.join(','),
+      contract_shared: sharedModules(files).join(','),
       rtl_packages: Object.keys(scope.rtlOwnersByPackage).join(','),
       rtl_owners: scope.touched.join(','),
     });
