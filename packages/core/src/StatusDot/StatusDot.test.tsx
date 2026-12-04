@@ -347,7 +347,7 @@ describe('StatusDot contract', () => {
       vi.unstubAllGlobals();
     });
 
-    it('adds no listener, observer or timer of its own, plain, pulsing or with an icon', () => {
+    it('adds no DOM listener, DOM observer, animation frame or window timer while it mounts, plain, pulsing or with an icon', () => {
       let observers = 0;
       class CountingObserver {
         constructor() {
