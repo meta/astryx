@@ -66,7 +66,9 @@ inert and the table stays native.
 ## Compatibility and migration
 
 - Released default preserved: yes for flat tables and children-mode tables;
-  no for data-mode tree tables that FR5 admits, which become tree grids (DEC-2).
+  no for data-mode tree tables that FR5 admits, which become tree grids (DEC-2),
+  and for row identity status in a tree-plugin Table with an `idKey`, which
+  takes canonical validation (`component:Table` FR16).
 - Compatibility class: additive Table prop, two additive factories, one
   additive plugin field, one additive `TableRenderContext.accessibility` member
   and two optional `TableTreeRowMeta` fields; one deliberate default change for those tree tables.
