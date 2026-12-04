@@ -173,11 +173,6 @@ No current repository design record governs component-local visual tuning. The i
 
 ## Decision log
 
-- **DEC-2 — The label draws in the secondary text colour.** The label,
-  its description and its optionality marker share the secondary text colour;
-  the label stands apart from its description through its weight and its
-  place above the control. Owner decision, 2026-12-04.
-
 - **DEC-1 — A press on the info trigger is for its help.** A tap, click,
   Enter, or Space on the label's info trigger opens or closes the help and
   never activates the label's control, so asking what a setting does never
