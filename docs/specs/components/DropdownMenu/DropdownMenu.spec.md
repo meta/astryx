@@ -631,8 +631,9 @@ radius entry no longer writes corner variables.
 Every row of the pointer menu takes one radius, the menu's radius less its
 padding. Menus are outside the container corner geometry
 (`architecture:container-padding` INV15), so the menu's radius entry writes no
-corner variables. Under a menu theme whose corners differ, that value is not
-one length, and the rows draw square. A drilled-in sub-menu view with its own
+corner variables. A menu `borderRadius` of more than one value, even equal
+ones, is not one length, so the rows draw square; a corner longhand such as
+`borderStartStartRadius` leaves the rows at the default radius. A drilled-in sub-menu view with its own
 header or footer keeps the default corners.
 
 ## Open questions
