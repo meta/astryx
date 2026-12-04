@@ -569,6 +569,7 @@ describe('isFocusLost', () => {
 
 describe('isFocusStrandedByHiding', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     document.body.innerHTML = '';
   });
 
@@ -610,6 +611,36 @@ describe('isFocusStrandedByHiding', () => {
     inside.focus();
     expect(isFocusStrandedByHiding(surface)).toBe(true);
     field.focus();
+    expect(isFocusStrandedByHiding(surface)).toBe(false);
+  });
+
+  it('reads a frame that sits in a shadow root', () => {
+    // jsdom gives a frame inside a shadow root no document. So the frame
+    // stays in the page, and the stubs give what a browser gives for a frame
+    // in a shadow root: the page's focused element is the shadow host, and
+    // the shadow root's is the frame.
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadowRoot = host.attachShadow({mode: 'open'});
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const doc = frame.contentDocument!;
+    const surface = doc.createElement('div');
+    const inside = doc.createElement('button');
+    surface.append(inside);
+    doc.body.append(surface);
+    inside.focus();
+    vi.spyOn(frame, 'getRootNode').mockReturnValue(shadowRoot);
+    const pageFocus = vi
+      .spyOn(document, 'activeElement', 'get')
+      .mockReturnValue(host);
+    const rootFocus = vi
+      .spyOn(shadowRoot, 'activeElement', 'get')
+      .mockReturnValue(frame);
+    expect(isFocusStrandedByHiding(surface)).toBe(true);
+    // A person focuses a field on the page, outside the shadow root.
+    pageFocus.mockReturnValue(document.createElement('input'));
+    rootFocus.mockReturnValue(null);
     expect(isFocusStrandedByHiding(surface)).toBe(false);
   });
 

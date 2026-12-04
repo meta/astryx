@@ -120,25 +120,32 @@ export function framesHolding(doc: Document): Element[] {
 }
 
 /**
+ * True when focus is inside `element` or on nothing. A document gives a
+ * shadow host as its focused element, so for an element in a shadow root
+ * this also reads focus in that root.
+ */
+function isFocusInsideOrLost(element: Element): boolean {
+  const root = element.getRootNode();
+  return (
+    (isShadowRoot(root) && element.contains(root.activeElement)) ||
+    isFocusLost(element)
+  );
+}
+
+/**
  * True when hiding `surface` now strands focus: focus is inside `surface` or
- * on nothing (see isFocusLost). A document gives a shadow host as its focused
- * element, so a surface in a shadow root also reads focus in that root. Each
- * page that holds the surface's frame, up to the top page, must also have its
- * focus in that frame or on nothing. A removed frame's document has no
- * window, so a check after a removal passes the `frames` read before it.
- * Internal: not exported from the utils barrel.
+ * on nothing (see isFocusLost), read in the root that holds it. Each page
+ * that holds the surface's frame, up to the top page, must also have its
+ * focus in that frame or on nothing, read the same way, so a frame in a
+ * shadow root counts. A removed frame's document has no window, so a check
+ * after a removal passes the `frames` read before it. Internal: not exported
+ * from the utils barrel.
  */
 export function isFocusStrandedByHiding(
   surface: Element,
   frames: ReadonlyArray<Element> = framesHolding(surface.ownerDocument),
 ): boolean {
-  const root = surface.getRootNode();
-  const isInsideShadowSurface =
-    isShadowRoot(root) && surface.contains(root.activeElement);
-  return (
-    (isInsideShadowSurface || isFocusLost(surface)) &&
-    frames.every(frame => isFocusLost(frame))
-  );
+  return isFocusInsideOrLost(surface) && frames.every(isFocusInsideOrLost);
 }
 
 /** Where focus was, inside a container, before a change removed or hid content. */
