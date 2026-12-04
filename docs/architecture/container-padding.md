@@ -414,13 +414,17 @@ without dropping the active theme's Section default.
   component-specific radius variable. The theme pipeline writes a themed host
   radius to the container's corner variables (`--_container-radius-<corner>`),
   and the shared corner publication turns them into `--container-corner-*`
-  (DEC-3). Implementation gap: these component-specific radius variables exist
+  (DEC-3). Card's and Dialog's radius entries carry the `corners` flag of
+  `ComponentThemingDerivedVar`, which selects that write. The flag stays for
+  compatibility with released theming metadata; no other component's entry
+  uses it. Implementation gap: these component-specific radius variables exist
   today: `--_avatar-radius`, `--_banner-radius`, `--_button-radius`,
   `--_card-radius`, `--_chat-composer-radius`, `--_dialog-radius`,
   `--_dropdown-menu-radius`, `--_field-radius`, `--_hovercard-radius`,
   `--_popover-radius`, `--_segmented-control-radius`, and List's
-  `--_list-corner-*`. Card and Dialog set `--_container-radius` from their own
-  radius variable.
+  `--_list-corner-*`. `--_card-radius` and `--_dialog-radius` are the released
+  theming targets of Card's and Dialog's radius; each host sets
+  `--_container-radius` from its own one and keeps no per-corner variable.
 
 ## Current-state impact
 
