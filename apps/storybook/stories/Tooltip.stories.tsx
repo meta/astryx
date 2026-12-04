@@ -8,6 +8,7 @@ import {HStack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
 import {Icon} from '@astryxdesign/core/Icon';
 import {Code} from '@astryxdesign/core/Code';
+import {Kbd} from '@astryxdesign/core/Kbd';
 
 const meta: Meta<typeof Tooltip> = {
   title: 'Core/Tooltip',
@@ -482,6 +483,16 @@ export const RichContent: Story = {
           }
           isDefaultOpen>
           <Button label="Inline code, inherit" />
+        </Tooltip>
+        <Tooltip
+          content={
+            <HStack gap={1}>
+              <Text color="accent">Search</Text>
+              <Kbd keys="mod+k" />
+            </HStack>
+          }
+          isDefaultOpen>
+          <Button label="Accent and shortcut" />
         </Tooltip>
       </HStack>
     </div>

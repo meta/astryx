@@ -1,17 +1,18 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-// @pr-a11y scope ^packages/core/src/theme/ ^packages/themes/ ^packages/core/src/Toast/
+// @pr-a11y scope ^packages/core/src/theme/ ^packages/themes/
 
 /**
  * @file TooltipContentContrast.a11y.chromium.spec.ts
  * @input The built `Core/Tooltip` RichContent story in every shipped theme,
  *   light and dark: a plain string, the docs' `Text` example, default and
- *   secondary `Text`, an icon with text, and bare text mixed with an element,
+ *   secondary `Text`, an icon with text, bare text mixed with an element,
+ *   inline `Code`, and accent `Text` beside a `Kbd`,
  *   each in an open tooltip
  * @output Chromium proof that text in a tooltip, inline Code included, meets
  *   WCAG AA (4.5:1) and an icon meets 3:1 against what it paints on, and that
  *   all of a tooltip's text takes one color
- * @position The content takes the MediaTheme side of the inverted surface, as
- *   Toast's does.
+ * @position The content's text roles take the surface's one text color, and
+ *   fills under text take a tint of it.
  *   Only a real engine resolves the theme tokens and the painted surface, so
  *   the measure runs in a browser.
  *
@@ -170,7 +171,7 @@ for (const theme of SHIPPED_THEMES) {
       );
       // Measure at rest, not during the entrance fade.
       await holdMotionStill(page);
-      await expect(page.getByRole('tooltip')).toHaveCount(8);
+      await expect(page.getByRole('tooltip')).toHaveCount(9);
       await expect(page.getByText('Body text')).toBeVisible();
       await page.evaluate(async () => {
         await document.fonts.ready;
@@ -197,7 +198,7 @@ for (const theme of SHIPPED_THEMES) {
       );
       // Measure at rest, not during the entrance fade.
       await holdMotionStill(page);
-      await expect(page.getByRole('tooltip')).toHaveCount(8);
+      await expect(page.getByRole('tooltip')).toHaveCount(9);
       const found = await page.evaluate(() => {
         const out: string[] = [];
         for (const tooltip of document.querySelectorAll('[role="tooltip"]')) {
