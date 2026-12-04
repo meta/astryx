@@ -167,39 +167,23 @@ function nameOf(
   return readAccessibleName(copy) ?? '';
 }
 
-const NAMING_SELECTOR =
-  '[aria-label],[aria-labelledby],[alt],[title],[aria-hidden],[hidden]';
-
 /**
- * What an item's name is read from: its text, the naming attributes in it,
- * and the text they point at. The name is read again only when this changes.
+ * What an item's name is read from: its markup and the elements its
+ * `aria-labelledby` references name. The name is read again only when this
+ * changes.
  */
 function nameSource(item: ReorderableItem, own: OwnNaming | null): string {
-  const parts = [item.element.textContent ?? '', own?.label, own?.labelledBy];
-  // The handle's own naming is what `attach` writes, and a separate
-  // handle's text is left out of the item's name.
-  const outside = (element: Element) =>
-    item.handle === item.element || !item.handle.contains(element);
-  const elements = [
+  const parts = [item.element.outerHTML, own?.label, own?.labelledBy];
+  const labelled = [
     item.element,
-    ...item.element.querySelectorAll(NAMING_SELECTOR),
-  ].filter(element => element === item.element || outside(element));
-  for (const element of elements) {
-    for (const name of [
-      'aria-label',
-      'aria-labelledby',
-      'alt',
-      'title',
-      'aria-hidden',
-      'hidden',
-    ]) {
-      parts.push(element.getAttribute(name));
-    }
+    ...item.element.querySelectorAll('[aria-labelledby]'),
+  ];
+  for (const element of labelled) {
     for (const id of (element.getAttribute('aria-labelledby') ?? '').split(
       /\s+/,
     )) {
       if (id !== '') {
-        parts.push(element.ownerDocument.getElementById(id)?.textContent);
+        parts.push(element.ownerDocument.getElementById(id)?.outerHTML);
       }
     }
   }
@@ -297,7 +281,7 @@ export function attachReorderable(
   // read whose item did not change copies no element.
   const nameCache = new WeakMap<
     HTMLElement,
-    {source: string; handle: unknown; name: string}
+    {source: string; readonly handle: unknown; readonly name: string}
   >();
   const cachedName = (item: ReorderableItem): string => {
     const own =
@@ -312,6 +296,18 @@ export function attachReorderable(
       : (readAccessibleName(item.element) ?? '');
     nameCache.set(item.element, {source, handle: item.handle, name});
     return name;
+  };
+  // The attributes `attach` writes on a handle change its item's markup but
+  // not its name.
+  const keepNameSource = (item: ReorderableItem) => {
+    const hit = nameCache.get(item.element);
+    if (hit != null) {
+      const own =
+        item.handle === item.element
+          ? (naming.get(item.element) ?? null)
+          : null;
+      hit.source = nameSource(item, own);
+    }
   };
   let detached = false;
 
@@ -407,7 +403,8 @@ export function attachReorderable(
     const present = new Set<HTMLElement>();
     // Every row gets its name, a keyless one too: a neighbour's announcement
     // names it. Only an item with a key and a handle is wired.
-    for (const item of items()) {
+    const read = items();
+    for (const item of read) {
       if (!isHTMLElement(item.element)) {
         continue;
       }
@@ -464,6 +461,11 @@ export function attachReorderable(
       [...wired.values()].some(entry => entry.key === modeKey)
     ) {
       controller.startByKey(modeKey);
+    }
+    for (const item of read) {
+      if (isHTMLElement(item.element)) {
+        keepNameSource(item);
+      }
     }
   };
 
@@ -545,6 +547,11 @@ export function attachReorderable(
         unmark();
         restore();
         dropEmptyStyle(handle, hadStyle);
+        // A handle in reorder mode holds the hint's anchor until the hint's
+        // root commits, in a microtask that `release` queued.
+        queueMicrotask(() =>
+          queueMicrotask(() => dropEmptyStyle(handle, hadStyle)),
+        );
         // Take back only the hint, so the description the app set since
         // stays.
         const description = (handle.getAttribute('aria-describedby') ?? '')

@@ -1114,6 +1114,57 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     }
   });
 
+  it('names an item again when a labelledby image or a hidden part changes', () => {
+    const {container, handle, attachment} = renderPlainList(['Milk', 'Eggs']);
+    const [milkRow, eggsRow] = Array.from(container.querySelectorAll('li'));
+    const caption = document.createElement('span');
+    caption.id = 'milk-caption';
+    const picture = document.createElement('img');
+    picture.alt = 'Milk';
+    caption.append(picture);
+    document.body.append(caption);
+    const text = milkRow.querySelector('span') as HTMLElement;
+    text.textContent = '';
+    milkRow.setAttribute('aria-labelledby', 'milk-caption');
+    const eggsText = eggsRow.querySelector('span') as HTMLElement;
+    const extra = document.createElement('span');
+    extra.textContent = ' large';
+    extra.hidden = true;
+    eggsText.after(extra);
+    try {
+      act(() => container.click());
+      expect(handle('Milk')).toHaveAccessibleName('Reorder Milk');
+      picture.alt = 'Oat milk';
+      extra.hidden = false;
+      act(() => container.click());
+      expect(handle('Milk')).toHaveAccessibleName('Reorder Oat milk');
+      expect(handle('Eggs')).toHaveAccessibleName('Reorder Eggs large');
+    } finally {
+      attachment.detach();
+      caption.remove();
+    }
+  });
+
+  it('leaves no empty style on a handle unwired while it holds the reorder hint', async () => {
+    const {handle, attachment, container} = renderPlainList(['Milk', 'Eggs']);
+    const milk = handle('Milk');
+    act(() => milk.click());
+    expect(milk).toHaveAttribute('aria-pressed', 'true');
+    milk.setAttribute('aria-disabled', 'true');
+    act(() => container.click());
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(milk).not.toHaveAttribute('style');
+    attachment.detach();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(milk).not.toHaveAttribute('style');
+  });
+
   it('reads no items while someone types in an editable item', () => {
     const container = document.createElement('ul');
     const row = document.createElement('li');
