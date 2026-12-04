@@ -3,20 +3,14 @@
 /**
  * @file reorder.ts
  * @input A reorderable object made by createReorderable
- * @output `reorderableOptions`: the options a reorderable object was made
- *   with. `adaptReorderable`: an object that runs the owner's engine with
- *   other options. A Lab collection uses it to adapt the owner's moves, such
- *   as a staged selector that aims them at its draft. The owner's `start`
- *   still finds its list. Neither loads the reorder engine: it comes with the
- *   owner's object.
- *   It also gives List's reorder session for rows that are not ListItems,
- *   for Lab's ListInput: `useListReorderScope` and `ListReorderScope`. The
- *   handle each row ends with is the session's `Handle`: it comes with the
- *   owner's object, so this entry loads no reorder code. A Lab collection
- *   tells the handle from its own controls with `isReorderHandle`
- * @position `@astryxdesign/core/internal/reorder`: an internal entry reserved
- *   for Core and Lab. It is undocumented, outside the public API and its
- *   compatibility promise, and versioned in lockstep with Core.
+ * @output `reorderableOptions` and `adaptReorderable`, which read or adapt a
+ *   reorderable object's options. `useListReorderScope`, `ListReorderScope`
+ *   and `ReorderRows` run List's reorder session over a Lab collection's
+ *   rows, which can be part of a longer order. `isReorderHandle` tells the
+ *   handle from a collection's own controls. The engine and the handle come
+ *   with the owner's object, so this entry loads no reorder code
+ * @position `@astryxdesign/core/internal/reorder`: an internal entry for Core
+ *   and Lab, outside the public API, versioned in lockstep with Core
  */
 
 import {
@@ -66,4 +60,5 @@ export {isReorderHandle} from '../privateAttributes/listReorder.stylex';
 export type {
   ListReorderContextValue,
   ListReorderHandleProps,
+  ReorderRows,
 } from '../List/listReorderContext';
