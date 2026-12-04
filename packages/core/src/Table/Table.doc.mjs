@@ -30,7 +30,7 @@ const anatomy = [
     name: 'Sort control',
     required: false,
     description:
-      "Ghost icon-only Button, 1.25rem tall (20 px at the default text size) and within the heading's line, beside a sortable column label that changes that column's sort direction. It is the header's one sort tab stop (the label and the cell add none), and a click on its label, or a tap elsewhere in the header cell, presses it.",
+      "Ghost icon-only Button, 1.25rem tall (20 px at the default text size) and within the heading's line, beside a sortable column label that changes that column's sort direction. It is the header's one sort tab stop (the label and the cell add none), and a click on its label, or a tap elsewhere in the header cell outside the strip nearer the previous header's control, presses it.",
   },
   {
     name: 'Sort indicator glyph',

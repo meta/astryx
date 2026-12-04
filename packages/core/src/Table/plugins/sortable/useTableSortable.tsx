@@ -231,10 +231,6 @@ function getNextDirection(
 // Sort Header Button Component
 // =============================================================================
 
-/**
- * The label cuts its own text, so a plain-text label takes its text's
- * direction: a Latin label keeps its start on a right-to-left page.
- */
 /** Whether a point in `cell` lies in its padding, outside its content box. */
 function inPadding(cell: HTMLElement, x: number, y: number): boolean {
   const box = cell.getBoundingClientRect();
@@ -250,6 +246,10 @@ function inPadding(cell: HTMLElement, x: number, y: number): boolean {
   );
 }
 
+/**
+ * The label cuts its own text, so a plain-text label takes its text's
+ * direction: a Latin label keeps its start on a right-to-left page.
+ */
 function SortLabel({id, children}: {id: string; children: ReactNode}) {
   const {dir} = cutTextDirection(children);
   return (

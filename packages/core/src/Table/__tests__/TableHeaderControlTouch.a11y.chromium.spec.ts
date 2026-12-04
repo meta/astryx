@@ -6,7 +6,8 @@
  *   pointer
  * @output Checks the touch bands of the filter trigger and the Sort control:
  *   44 px across and below, up to the row's top above, half the gap to a
- *   neighboring control, and past the cell's end; and that a fine pointer
+ *   neighboring control, and past the cell's end; that a tap past the
+ *   midpoint between two Sort controls sorts the next column; and that a fine pointer
  *   keeps the header row heights
  * @position Chromium spec for the header controls of the filtering and
  *   sortable plugins
@@ -185,6 +186,40 @@ test('the Sort control takes taps 44 px below, and past the end of its cell, in 
         );
       });
     await expect.poll(below).toBe(true);
+  } finally {
+    await close();
+  }
+});
+
+test('a tap past the midpoint between two Sort controls sorts the next column', async ({
+  browser,
+}) => {
+  const {page, close} = await openStory(
+    browser,
+    'core-tablesortable--single-sort',
+    'coarse',
+  );
+  try {
+    const headers = page.locator('#storybook-root thead th');
+    // Where the bands meet, the nearest control box takes the tap.
+    const point = await page.evaluate(() => {
+      const [first, second] = Array.from(
+        document.querySelectorAll('#storybook-root thead th'),
+      ).map(cell => cell.querySelector('button')?.getBoundingClientRect());
+      if (first == null || second == null) {
+        return null;
+      }
+      return {
+        x: (first.right + second.left) / 2 + 2,
+        y: first.top + first.height / 2,
+      };
+    });
+    expect(point).not.toBeNull();
+    if (point == null) {
+      return;
+    }
+    await page.touchscreen.tap(point.x, point.y);
+    await expect(headers.nth(1)).toHaveAttribute('aria-sort', 'ascending');
   } finally {
     await close();
   }
