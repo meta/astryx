@@ -494,7 +494,7 @@ describe('useTableTreeData — row-click expansion', () => {
     render(<TreeInEditable />);
     // The editable region is around the table, not a control in the row, so
     // the row's own click still toggles it.
-    await user.click(getRowByText('src'));
+    await user.click(within(getRowByText('src')).getByText('src'));
     expect(screen.getByText('components')).toBeInTheDocument();
   });
 
