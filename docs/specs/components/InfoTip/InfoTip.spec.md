@@ -236,7 +236,12 @@ HoverCard's previews.
 
 A component that moves from Lab to Core under the same name keeps no Lab
 alias: `@astryxdesign/lab` drops its copy and its export, and Core is the one
-import path. Rejected: a deprecated Lab re-export for one release.
+import path. The owner's 2026-12-03 rule removes a promoted component's Lab
+exports with no alias, in her words at 17:54 PT: "when lab promotes it gets
+removed with no alias from lab". Lab's InfoTip entry exports `InfoTip`,
+`InfoTipProps` and `InfoTipSize`, all three re-exporting Core InfoTip, so the
+rule removes each of them.
+Rejected: a deprecated Lab re-export for one release.
 
 ## Open questions
 
