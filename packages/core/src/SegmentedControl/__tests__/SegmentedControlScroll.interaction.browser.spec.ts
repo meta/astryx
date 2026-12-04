@@ -211,6 +211,7 @@ test('a trackpad scroll moves the track and selects nothing', async ({
   ).toHaveAttribute('aria-checked', 'true');
 });
 
+// A guard: the lift lands off the track, over a hidden segment.
 test('a mouse press dragged off a scrolling track selects nothing', async ({
   page,
 }) => {

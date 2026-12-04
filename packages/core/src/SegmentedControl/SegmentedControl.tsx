@@ -48,6 +48,7 @@ import {useTouchPresentation} from '../utils/touchPresentation';
 import {useSegmentedSelectionMotion} from './useSegmentedSelectionMotion';
 import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 import {revealInScroller} from '../utils/revealInScroller';
+import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 
 export interface SegmentedControlProps extends Omit<
   BaseProps<HTMLDivElement>,
@@ -362,6 +363,17 @@ export function SegmentedControl({
       setIsScrolling(next);
     }
   }, []);
+  // Selection changes segment widths (the selected label is bolder), so a
+  // segment that focus selects comes into view again once the new value
+  // has laid out.
+  const revealAfterSelectRef = useRef<HTMLElement | null>(null);
+  useIsomorphicLayoutEffect(() => {
+    const segment = revealAfterSelectRef.current;
+    revealAfterSelectRef.current = null;
+    if (segment != null && isScrollingRef.current) {
+      revealInScroller(trackRef.current, segment);
+    }
+  }, [value]);
   const observeTrack = useCallback(
     (track: HTMLDivElement | null) => {
       if (track == null) {
@@ -480,6 +492,7 @@ export function SegmentedControl({
       }
       const nextValue = focused.dataset.value;
       if (nextValue != null && nextValue !== value) {
+        revealAfterSelectRef.current = focused;
         onChange(nextValue);
       }
     },
