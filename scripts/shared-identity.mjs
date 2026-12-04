@@ -433,7 +433,8 @@ export function slotsInSource(file, code) {
  * @param {ReturnType<typeof sharedSlots>} slots
  * @param {Record<string, {files?: string[], reason?: string}>} listed
  * @returns {{repeated: string[], files: string[], diverged: string[], stale: string[], reasons: string[]}}
- *   each array holds one message per problem; all empty means the slots pass
+ *   one message per problem found; all empty means the slots pass. An entry that lists fewer than two distinct
+ *   files, or a stale entry, reports only that problem, since its other checks have nothing to compare
  */
 export function checkSharedSlots(slots, listed = {}) {
   const result = {
