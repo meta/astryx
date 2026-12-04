@@ -1032,11 +1032,26 @@ describe('useTableSortable — the Sort button and its clickable header', () => 
     ]);
   });
 
-  it('sorts on a click in the header cell’s padding, outside the label row', () => {
+  it('sorts on a tap in the header cell’s padding, outside the label row', () => {
     render(<SortableTable />);
     const cell = headerCell('Name');
-    fireEvent.pointerDown(cell);
+    fireEvent.pointerDown(cell, {pointerType: 'touch'});
     fireEvent.click(cell);
+    expect(cell).toHaveAttribute('aria-sort', 'ascending');
+  });
+
+  it('does not sort on a mouse or pen click in the header cell’s padding, as on main', () => {
+    render(<SortableTable />);
+    const cell = headerCell('Name');
+    for (const pointerType of ['mouse', 'pen']) {
+      fireEvent.pointerDown(cell, {pointerType});
+      fireEvent.click(cell);
+      expect(cell).not.toHaveAttribute('aria-sort');
+    }
+    fireEvent.pointerDown(within(cell).getByText('Name'), {
+      pointerType: 'mouse',
+    });
+    fireEvent.click(within(cell).getByText('Name'));
     expect(cell).toHaveAttribute('aria-sort', 'ascending');
   });
 

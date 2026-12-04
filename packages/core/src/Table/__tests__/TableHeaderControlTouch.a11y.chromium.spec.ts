@@ -4,9 +4,10 @@
  * @file TableHeaderControlTouch.a11y.chromium.spec.ts
  * @input The TableFiltering header-density stories under a coarse and a fine
  *   pointer
- * @output Checks the filter trigger's touch band: 44 px across and below, up
- *   to the row's top above, and half the gap to the Sort control beside it;
- *   and that a fine pointer keeps the header row heights
+ * @output Checks the touch bands of the filter trigger and the Sort control:
+ *   44 px across and below, up to the row's top above, half the gap to a
+ *   neighboring control, and past the cell's end; and that a fine pointer
+ *   keeps the header row heights
  * @position Chromium spec for the header controls of the filtering and
  *   sortable plugins
  */

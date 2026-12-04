@@ -132,18 +132,17 @@ export interface UseTableSortableConfig<TSortKey extends string = string> {
 // =============================================================================
 
 const sortStyles = stylex.create({
-  // A press anywhere in the header cell sorts (the clickable container).
   cell: {
-    cursor: {
-      default: 'pointer',
-      ':is(:disabled,[aria-disabled="true"])': 'default',
-    },
     // The label cuts its own text before the Sort button, so the cell need
     // not clip. Button's touch band then reaches past the cell's edges.
     overflow: 'visible',
   },
-  // The label, the Sort button and the multi-sort priority, side by side.
+  // A click on the label presses the Sort button, as one on the button does.
   row: {
+    cursor: {
+      default: 'pointer',
+      ':is(:disabled,[aria-disabled="true"])': 'default',
+    },
     display: 'flex',
     alignItems: 'center',
     gap: spacingVars['--spacing-1'],
@@ -180,8 +179,6 @@ const sortStyles = stylex.create({
     // the cell's end.
     zIndex: 1,
   },
-  // An unsorted column's Sort button stays faint until the header is hovered
-  // or the button has keyboard focus.
   buttonUnsorted: {
     opacity: {
       default: 0.35,
@@ -439,6 +436,7 @@ export function useTableSortable<
   const pressedCellRef = useRef<HTMLElement | null>(null);
   const pressedButtonRef = useRef<HTMLElement | null>(null);
   const pressStartsOnHandleRef = useRef(false);
+  const pressPointerTypeRef = useRef('');
   const {onClick: cellClick} = useClickableContainerProxy({
     containerRef: pressedCellRef,
     interactiveRef: pressedButtonRef,
@@ -471,6 +469,7 @@ export function useTableSortable<
           event: React.PointerEvent<HTMLTableCellElement>,
         ) => {
           htmlProps.onPointerDownCapture?.(event);
+          pressPointerTypeRef.current = event.pointerType;
           pressStartsOnHandleRef.current =
             event.target instanceof Element &&
             event.target.closest('[data-resize-handle]') != null;
@@ -479,7 +478,14 @@ export function useTableSortable<
           event: React.MouseEvent<HTMLTableCellElement>,
         ) => {
           htmlProps.onClick?.(event);
+          const pointerType = pressPointerTypeRef.current;
+          pressPointerTypeRef.current = '';
           if (event.defaultPrevented || pressStartsOnHandleRef.current) {
+            return;
+          }
+          // The cell's padding grows the tap target. It is not a mouse or pen
+          // target, so a click there sorts only for a finger.
+          if (event.target === event.currentTarget && pointerType !== 'touch') {
             return;
           }
           pressedCellRef.current = event.currentTarget;
