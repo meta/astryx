@@ -16,6 +16,7 @@
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type {ReactNode} from 'react';
 import {TabList} from '../TabList/TabList';
 import {Tab} from '../TabList/Tab';
@@ -130,10 +131,7 @@ const MENUS: ReadonlyArray<MenuCase> = [
   {
     name: 'TopNavMenu',
     menu: (
-      <TopNavMenu
-        label="Products"
-        items={[{title: 'Docs', href: '/docs'}]}
-      />
+      <TopNavMenu label="Products" items={[{title: 'Docs', href: '/docs'}]} />
     ),
     trigger: /Products/,
   },
@@ -184,11 +182,15 @@ describe('anchored menus: a touch outside the open menu (spec:AST-094 FR32)', ()
       </>,
     );
     const trigger = screen.getByRole('button', {name});
-    fireEvent.click(trigger, {detail: 1});
+    await userEvent.setup().click(trigger);
     await waitFor(() => {
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
     });
-    return {heard, trigger, beneath: screen.getByRole('button', {name: 'Beneath'})};
+    return {
+      heard,
+      trigger,
+      beneath: screen.getByRole('button', {name: 'Beneath'}),
+    };
   }
 
   it.each(MENUS)(
