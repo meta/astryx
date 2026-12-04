@@ -44,7 +44,7 @@ references:
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Public contract         | Table takes `accessibility?: TableAccessibilityModule \| null`, one module. `createTableAccessibilityGrid()` and `createTableAccessibilityTreeGrid()` make the two modules (call-site form: OQ1). A plugin may contribute a default module, tree facts or multiple selection through `TablePlugin.accessibility`, and reads the active mode from `TableRenderContext.accessibility`. `TableTreeRowMeta` takes optional `posInSet` and `setSize`. No module, `null`, or an inert module is the default mode: a native table. |
 | Behavior                | Three modes. Default keeps native table semantics. Grid makes an admitted flat table one `grid` with a single row Tab stop and arrow keys between rows and into each row's cell controls. Tree grid makes an admitted tree table one `treegrid` with the same row stop plus level, expanded state, position and expand/collapse keys.                                                                                                                                                                                       |
-| End-user impact         | Keyboard and screen-reader users of each data-mode tree table that FR5 admits (FR3) get tree grid structure: they hear each row's level, expanded state and position, and move with arrow keys instead of tabbing through every chevron and checkbox. Flat tables keep today's behavior unless their builder chooses grid.                                                                                                                                                                                                  |
+| End-user impact         | Keyboard and screen-reader users of each data-mode tree table that FR5 admits (FR3) get tree grid structure: they hear each row's level, expanded state and position, and move with arrow keys instead of tabbing through every chevron and checkbox. Flat tables keep the default mode unless their builder chooses grid.                                                                                                                                                                                                  |
 | Builder impact          | Such tree tables change role to `treegrid` and their keyboard model with no new code; `accessibility={null}` keeps a native table. A flat table opts into grid with one prop. A tree table that FR5 admits exposes `treegrid` where it exposed `table`.                                                                                                                                                                                                                                                                     |
 | Compatibility/readiness | Additive for flat tables. A deliberate default change for data-mode tree tables that FR5 admits (DEC-2), an accessibility behavior fix under `spec:AST-017` FR53. Implementation, unit and real-browser verification are required before release.                                                                                                                                                                                                                                                                           |
 | Review checks           | Reject a second runtime beside the plugin pipeline, two modules active on one Table, a lazy or deferred load, a module runtime in the graph of a Table that imports neither a factory nor the tree plugin, a second Tab stop among body rows, or a module key model that differs from FR6–FR8.                                                                                                                                                                                                                              |
@@ -144,7 +144,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Row stop            | One body row key                                                                 | The row that holds `tabindex=0`                                                                                   | First body row                             | `module:Table/TableAccessibility` | Stable                      |
 | Cell control kind   | `press`, `editable`                                                              | Whether arrow keys belong to the module or to the control (FR8)                                                   | Derived from the element's role and type   | `module:Table/TableAccessibility` | Stable                      |
 
-`tree` carries the structural input the tree plugin already holds:
+`tree` is a `TableTreeAccessibilitySource`: the structural input the tree
+plugin already holds:
 `getRowMeta` (level, expandability, expanded state, and optional `posInSet`
 and `setSize`), `onToggleItem` and `hasExpandableRows`. It is not a second
 tree store. Consumer signatures and examples belong in the Table and module
@@ -214,7 +215,7 @@ docs.
 
 ## Accessibility contract
 
-- **AR1 — Default mode keeps today's baseline.** With no module, a Table
+- **AR1 — The default mode keeps the native baseline.** With no module, a Table
   keeps native table semantics, header `scope`, `aria-sort`, the sort priority
   description, the selection toolbar's announcement, `aria-rowindex` and
   `aria-rowcount`, and the Scroll region stop. A module never removes any of
@@ -235,9 +236,8 @@ docs.
 
   Extras adopted beyond `spec:AST-020` FR15's rule, named as FR15 requires: the
   one row Tab stop and the FR7 and FR8 key model (arrow keys, Home, End and the
-  Page keys), in both modes. A tree table today is a set of independently
-  focusable chevrons and cell controls, and a flat table's cell controls are
-  separate stops too, so FR15 alone gives them no arrow keys. The module adopts
+  Page keys), in both modes. In the default mode a tree table is a set of independently focusable chevrons
+  and cell controls, and a flat table's cell controls are separate stops too, so FR15 alone gives them no arrow keys. The module adopts
   them because a keyboard user moves through a table by record: one stop per
   table and arrows between rows replace a Tab press per control in every row,
   and the tree grid's level, expanded state and position are announced on the
