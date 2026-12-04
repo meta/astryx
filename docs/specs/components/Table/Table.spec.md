@@ -146,8 +146,9 @@ Consumer migration instructions belong in consumer docs and release notes.
   it; no existing helper keys a list by its items' identities.
 - `Table/tableHeaderControl.stylex.ts`: the 20 px box of a control beside a
   header cell's label, so the control fits the header's line and does not grow
-  the header row; the filtering plugin applies it to the filter trigger's
-  icon-only Button, as the input clear button sizes its own.
+  the header row; the filtering and sortable plugins apply it to the filter
+  trigger's and the Sort button's icon-only Button, as the input clear button
+  sizes its own.
 
 **Does not own / non-goals**
 
@@ -278,9 +279,6 @@ Consumer data, columns, props, module signatures and usage remain documented in
   columns and leave the span stale. The current full-span test covers only the case
   where expansion captures the final column set. This contract records both gaps
   and does not correct them.
-- FR5 gap: a press on the label of a form control inside a sortable header also
-  sorts, as it does in every clickable container; the shared rule's label case
-  is open.
 - While rows glide, WebKit can draw a row's divider (FR14) one pixel higher or
   lower under a pinned cell than under the scrolling cells: at some fractional
   positions of the gliding row, the two parts round to different pixels. The step

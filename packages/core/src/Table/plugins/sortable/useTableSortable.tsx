@@ -138,6 +138,9 @@ const sortStyles = stylex.create({
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
+    // The label cuts its own text before the Sort button, so the cell need
+    // not clip. Button's touch band then reaches past the cell's edges.
+    overflow: 'visible',
   },
   // The label, the Sort button and the multi-sort priority, side by side.
   row: {

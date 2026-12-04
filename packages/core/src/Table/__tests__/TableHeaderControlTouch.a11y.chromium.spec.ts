@@ -1,13 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file TableFilterTriggerTouch.a11y.chromium.spec.ts
+ * @file TableHeaderControlTouch.a11y.chromium.spec.ts
  * @input The TableFiltering header-density stories under a coarse and a fine
  *   pointer
  * @output Checks the filter trigger's touch band: 44 px across and below, up
  *   to the row's top above, and half the gap to the Sort control beside it;
  *   and that a fine pointer keeps the header row heights
- * @position Chromium spec for the filtering plugin's header trigger
+ * @position Chromium spec for the header controls of the filtering and
+ *   sortable plugins
  */
 
 import {
@@ -55,7 +56,7 @@ async function openStory(
     });
   }
   await page.goto(`${server.origin}/iframe.html?id=${story}&viewMode=story`);
-  await expect(page.getByRole('button', {name: 'Filter Name'})).toHaveCount(3);
+  await expect(page.locator('#storybook-root thead').first()).toBeVisible();
   return {page, close: async () => context.close()};
 }
 
@@ -135,6 +136,39 @@ test('the touch band stops halfway to the Sort control beside the trigger', asyn
         }),
       );
     await expect.poll(stop).toEqual([true, true, true]);
+  } finally {
+    await close();
+  }
+});
+
+test('the Sort control takes taps 44 px below in a header with no filter', async ({
+  browser,
+}) => {
+  const {page, close} = await openStory(
+    browser,
+    'core-tablesortable--single-sort',
+    'coarse',
+  );
+  try {
+    const below = async () =>
+      page.evaluate(() => {
+        const sort = document.querySelector<HTMLElement>(
+          '#storybook-root thead th button',
+        );
+        if (sort == null) {
+          return 'no Sort control';
+        }
+        const box = sort.getBoundingClientRect();
+        return (
+          document
+            .elementFromPoint(
+              box.left + box.width / 2,
+              box.top + box.height / 2 + 21,
+            )
+            ?.closest('button') === sort
+        );
+      });
+    await expect.poll(below).toBe(true);
   } finally {
     await close();
   }

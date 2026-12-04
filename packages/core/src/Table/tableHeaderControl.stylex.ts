@@ -5,7 +5,8 @@
  * @input StyleX
  * @output tableHeaderControlStyles: the box of a control that sits beside a
  *   header cell's label
- * @position Used by the filtering plugin for the column filter trigger
+ * @position Used by the filtering and sortable plugins for the column filter
+ *   trigger and the Sort button
  */
 
 import * as stylex from '@stylexjs/stylex';
