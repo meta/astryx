@@ -33,15 +33,15 @@ system_specs: [spec:AST-085]
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                            |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | None changes. ToggleButton takes `label`, `isPressed`, `onPressedChange`, `pressedChangeAction`, `icon`, `pressedIcon`, `isIconOnly`, `children`, `size`, `elevation`, `isDisabled`, `isLoading`, `tooltip`, and `value`.                                                                                                                                                           |
-| Behavior                | A ghost Button with `aria-pressed`. Standalone, it requests the next pressed value from the caller and may run an interruptible Action with an optimistic pressed state. As a valued ToggleButtonGroup member, the group owns both.                                                                                                                                                 |
-| End-user impact         | People see and hear whether a toggle is on. A pending toggle shows its new state at once and can be reversed by clicking again. The label does not shift width when pressed. A disabled toggle stays in the tab order.                                                                                                                                                              |
-| Builder impact          | A theme styles a toggle inside a group through the `grouped` state.                                                                                                                                                                                                                                                                                                                 |
-| Compatibility/readiness | Additive: a toggle inside a ToggleButtonGroup reflects `data-grouped` (FR12, DEC-1); no prop, default, or style change. Button's reduced-motion gaps apply; a pre-prevented click skips the Action; caller pressed attributes override ToggleButton's own; the label renders twice; consumer docs promise a tooltip that does not exist. All are listed under Current-state impact. |
-| Review checks           | Reject a toggle without `aria-pressed`, a caller `onClick` that replaces the toggle request, an Action that runs after a prevented callback, a re-click derived from a stale committed value, or pressed state that shifts outer size.                                                                                                                                              |
-| Governing rules         | `family:buttons` FR1–FR11, AV1–AV4; `component:Button`; `spec:AST-085` FR1, FR4; `design:reduced-motion` DR1, DR3; `architecture:public-component-api` INV5; `architecture:component-style-authoring` INV7.                                                                                                                                                                         |
+| Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | None changes. ToggleButton takes `label`, `isPressed`, `onPressedChange`, `pressedChangeAction`, `icon`, `pressedIcon`, `isIconOnly`, `children`, `size`, `elevation`, `isDisabled`, `isLoading`, `tooltip`, and `value`.                                                                                                                                                                                                                                                    |
+| Behavior                | A ghost Button with `aria-pressed`. Standalone, it requests the next pressed value from the caller and may run an interruptible Action with an optimistic pressed state. As a valued ToggleButtonGroup member, the group owns both.                                                                                                                                                                                                                                          |
+| End-user impact         | People see and hear whether a toggle is on. A pending toggle shows its new state at once and can be reversed by clicking again. The label does not shift width when pressed. A disabled toggle stays in the tab order.                                                                                                                                                                                                                                                       |
+| Builder impact          | A theme styles a toggle inside a group through the `grouped` state.                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Compatibility/readiness | A cut label ends in an ellipsis and shows in full on keyboard focus (FR15), a nonbreaking behavior change; a toggle inside a ToggleButtonGroup reflects `data-grouped` (FR12, DEC-1); no prop or default change. Button's reduced-motion gaps apply; a pre-prevented click skips the Action; caller pressed attributes override ToggleButton's own; the label renders twice; consumer docs promise a tooltip that does not exist. All are listed under Current-state impact. |
+| Review checks           | Reject a toggle without `aria-pressed`, a caller `onClick` that replaces the toggle request, an Action that runs after a prevented callback, a re-click derived from a stale committed value, or pressed state that shifts outer size.                                                                                                                                                                                                                                       |
+| Governing rules         | `family:buttons` FR1–FR11, AV1–AV4; `component:Button`; `spec:AST-085` FR1, FR4; `design:reduced-motion` DR1, DR3; `architecture:public-component-api` INV5; `architecture:component-style-authoring` INV7.                                                                                                                                                                                                                                                                  |
 
 This table is a review projection; the body below is authoritative.
 
@@ -54,10 +54,12 @@ assigns. Consumer usage lives in `ToggleButton.doc.mjs`.
 
 ## Compatibility and migration
 
-- Released default preserved: `yes`; unpressed, `size="md"`, `elevation="none"`
-- Compatibility class: additive; a toggle inside a ToggleButtonGroup reflects
-  `data-grouped` (FR12, DEC-1), and a cut label ends in an ellipsis (FR15,
-  DEC-2). No prop, default, or export change
+- Released default preserved: `no`; a cut label now ends in an ellipsis and
+  shows in full in a tooltip on keyboard focus (FR15, DEC-2). Unpressed,
+  `size="md"`, and `elevation="none"` stay the defaults
+- Compatibility class: nonbreaking behavior change (FR15); a toggle inside a
+  ToggleButtonGroup reflects `data-grouped` (FR12, DEC-1). No prop, default,
+  or export change
 - Controlled/uncontrolled behavior: controlled only. `isPressed` (default
   `false`) is the committed value; ToggleButton holds no committed state of its
   own, only an optimistic value while an Action is pending
@@ -231,7 +233,8 @@ record carries no anatomy-theming map.
   the toggle icon-only, and that icon-only adds an automatic tooltip from the
   label; its anatomy rows and the `isIconOnly` JSDoc in `ToggleButton.tsx`
   promise the same automatic tooltip. Icon-only depends on `isIconOnly` alone,
-  and no tooltip appears without `tooltip` (FR13, AR4).
+  and no tooltip appears without `tooltip` apart from a cut label's tooltip on
+  keyboard focus (FR13, FR15, AR4).
 - **Caller pressed attributes (FR12, AR1).** A caller `aria-pressed` or
   `data-is-pressed` replaces ToggleButton's own, against
   `architecture:public-component-api` INV5.
