@@ -134,6 +134,8 @@ export type TooltipClickTrigger = 'none' | 'toggle';
  * Props to spread on the trigger element. With `clickTrigger: 'toggle'` they
  * also carry `aria-expanded` and the click that toggles the tooltip.
  */
+// A returned prop bag to spread on the caller's trigger, not a component's props.
+// eslint-disable-next-line @astryx/require-base-props
 export interface TooltipTriggerProps {
   ref: RefCallback<HTMLElement>;
   'aria-describedby': string | undefined;
