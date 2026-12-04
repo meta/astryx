@@ -66,6 +66,14 @@ const withTheme: Decorator = (Story, context) => {
     document.documentElement.style.setProperty('color-scheme', mode);
   }, [mode]);
 
+  // Without a theme, Core reads the page's mode from <html data-theme>, as
+  // its reset does; a root Theme writes it for themed stories.
+  React.useEffect(() => {
+    if (themeKey === 'none') {
+      document.documentElement.setAttribute('data-theme', mode);
+    }
+  }, [themeKey, mode]);
+
   // No theme — render with just base defineVars defaults
   if (themeKey === 'none') {
     return (
