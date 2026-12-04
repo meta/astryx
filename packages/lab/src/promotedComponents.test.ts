@@ -10,12 +10,13 @@
 
 import {describe, expect, expectTypeOf, it} from 'vitest';
 import * as lab from './index';
+import type * as LabEntry from './index';
 
 // The type checker fails these lines if the Lab entry exports either type.
 // @ts-expect-error Lab exports no InfoTipProps; Core owns it.
-type LabInfoTipProps = import('./index').InfoTipProps;
+type LabInfoTipProps = LabEntry.InfoTipProps;
 // @ts-expect-error Lab exports no InfoTipSize; Core owns it.
-type LabInfoTipSize = import('./index').InfoTipSize;
+type LabInfoTipSize = LabEntry.InfoTipSize;
 
 describe('Lab entry', () => {
   it('exports no InfoTip, which Core owns', () => {
