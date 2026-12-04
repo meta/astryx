@@ -231,21 +231,6 @@ function getNextDirection(
 // Sort Header Button Component
 // =============================================================================
 
-/** Whether a point in `cell` lies in its padding, outside its content box. */
-function inPadding(cell: HTMLElement, x: number, y: number): boolean {
-  const box = cell.getBoundingClientRect();
-  const style = getComputedStyle(cell);
-  const edge = (side: 'Top' | 'Right' | 'Bottom' | 'Left') =>
-    (parseFloat(style[`padding${side}`]) || 0) +
-    (parseFloat(style[`border${side}Width`]) || 0);
-  return (
-    x < box.left + edge('Left') ||
-    x > box.right - edge('Right') ||
-    y < box.top + edge('Top') ||
-    y > box.bottom - edge('Bottom')
-  );
-}
-
 /**
  * The label cuts its own text, so a plain-text label takes its text's
  * direction: a Latin label keeps its start on a right-to-left page.
@@ -451,12 +436,16 @@ export function useTableSortable<
   const sortButtons = useRef(new Map<string, HTMLButtonElement>()).current;
   const pressedCellRef = useRef<HTMLElement | null>(null);
   const pressedButtonRef = useRef<HTMLElement | null>(null);
-  const pressStartsOnHandleRef = useRef(false);
-  const pressPointerTypeRef = useRef('');
-  const {onClick: cellClick} = useClickableContainerProxy({
-    containerRef: pressedCellRef,
-    interactiveRef: pressedButtonRef,
-  });
+  // The cell's padding grows a finger's tap target, not a mouse's or a pen's.
+  // A resize drag that ends inside the cell clicks the cell, but it is not a
+  // press on the cell.
+  const {onClick: cellClick, onPointerDownCapture: cellPointerDownCapture} =
+    useClickableContainerProxy({
+      containerRef: pressedCellRef,
+      interactiveRef: pressedButtonRef,
+      isPaddingTouchOnly: true,
+      ignoresPressFrom: '[data-resize-handle]',
+    });
 
   return useMemo(
     (): TablePlugin<T> => ({
@@ -478,34 +467,17 @@ export function useTableSortable<
           labelIds.set(column.key, labelId);
         }
         const htmlProps = props.htmlProps;
-        // A resize drag that ends inside the cell clicks the cell. It is not a
-        // press on the cell, so it does not sort. The handle stops its press
-        // from bubbling, so the cell hears it in the capture phase.
         const handlePointerDownCapture = (
           event: React.PointerEvent<HTMLTableCellElement>,
         ) => {
           htmlProps.onPointerDownCapture?.(event);
-          pressPointerTypeRef.current = event.pointerType;
-          pressStartsOnHandleRef.current =
-            event.target instanceof Element &&
-            event.target.closest('[data-resize-handle]') != null;
+          cellPointerDownCapture(event);
         };
         const handleCellClick = (
           event: React.MouseEvent<HTMLTableCellElement>,
         ) => {
           htmlProps.onClick?.(event);
-          const pointerType = pressPointerTypeRef.current;
-          pressPointerTypeRef.current = '';
-          if (event.defaultPrevented || pressStartsOnHandleRef.current) {
-            return;
-          }
-          // The cell's padding grows the tap target. It is not a mouse or pen
-          // target, so a click there sorts only for a finger.
-          if (
-            pointerType !== 'touch' &&
-            event.target === event.currentTarget &&
-            inPadding(event.currentTarget, event.clientX, event.clientY)
-          ) {
+          if (event.defaultPrevented) {
             return;
           }
           pressedCellRef.current = event.currentTarget;
@@ -600,6 +572,6 @@ export function useTableSortable<
         };
       },
     }),
-    [t, idBase, labelIds, sortButtons, cellClick],
+    [t, idBase, labelIds, sortButtons, cellClick, cellPointerDownCapture],
   );
 }
