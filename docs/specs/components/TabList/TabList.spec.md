@@ -57,8 +57,9 @@ outer box expands, which `architecture:container-padding` names `bleed`.
 ## Compatibility and migration
 
 - Released default preserved: `yes`; omission keeps current TabList geometry.
-- Visual default: a theme that sets `paddingInline` on `tab` or `tab-menu` also
-  insets each selected indicator by that padding (FR8), a nonbreaking
+- Visual default: a theme that sets `paddingInline`, `paddingInlineStart` or
+  `paddingInlineEnd` on `tab` or `tab-menu` also insets each selected indicator
+  by that padding (FR8), a nonbreaking
   visual-default change under `spec:AST-017/FR3`. A theme sets `insetInline` on
   `tab-indicator` to choose another inset.
 - Compatibility class: `edge` is additive while the released `isFullBleed` prop
@@ -143,7 +144,7 @@ notes.
 | Canonical `outset`            | The TabList box and rail stay on the content line; edge content reaches the host line only when that inset is at least the tab inset.       | Host inset smaller than, equal to, or larger than edge-tab inset; asymmetric insets; LTR/RTL.       |
 | `outset` without a move       | Geometry equals `padded`.                                                                                                                   | No published host inset; `layout="fill"`; a toolbar ancestor.                                       |
 | `outset` beside other content | The TabList box spans the first label to the last; the edge tabs' paint reaches past it by the smaller of the host inset and the tab inset. | A TabList that shares a row with other content, with at least the host inset of space on each side. |
-| Theme tab inset               | Edge content and each selected indicator follow the tab's own inset.                                                                        | Any theme `paddingInline` on `tab` or `tab-menu`.                                                   |
+| Theme tab inset               | Edge content and each selected indicator follow the tab's own inset.                                                                        | Any theme `paddingInline`, `paddingInlineStart` or `paddingInlineEnd` on `tab` or `tab-menu`.       |
 | Divider                       | Under `bleed`, the `hasDivider` rail spans the expanded outer inline width; under `outset`, it spans the content width.                     | Fitting or overflowing strips.                                                                      |
 | Legacy alias                  | `isFullBleed={true}` matches canonical `bleed` geometry during the compatibility window.                                                    | The canonical prop may also be present.                                                             |
 | Overflowing strip             | Scroll access, edge fades, controls, and selected-tab reveal remain correct.                                                                | Start/end overflow independently.                                                                   |

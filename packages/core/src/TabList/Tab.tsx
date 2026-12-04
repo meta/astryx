@@ -120,8 +120,9 @@ const styles = stylex.create({
     justifyContent: 'center',
     gap: spacingVars['--spacing-1'],
     // The inline inset of each side, one value per side for the padding, the
-    // indicator inset and the edge correction (tab.edge.stylex.ts). A
-    // theme's `paddingInline` on `tab` sets them too, with one value or two.
+    // indicator inset and the edge correction (tab.edge.stylex.ts). A theme
+    // sets them too, with `paddingInline` (one value or two),
+    // `paddingInlineStart` or `paddingInlineEnd` on `tab`.
     '--_tab-inset-inline-start': spacingVars['--spacing-3'],
     '--_tab-inset-inline-end': spacingVars['--spacing-3'],
     paddingInline:
