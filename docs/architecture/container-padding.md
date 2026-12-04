@@ -506,10 +506,12 @@ which stays (DEC-4).
   export it.
 - `packages/core/src/Layout/padding.stylex.ts` — owns public spacing-step maps,
   logical-edge setters, Section propagation, and the overlay reset.
-- `packages/core/src/Layout/edgeCompensation.stylex.ts` — every
-  edge-compensation mechanism (slot compensation and the `edge` treatments)
-  comes from this one internal module; components don't define their own
-  compensation styles (DEC-3).
+- `packages/core/src/Layout/edgeCompensation.internal.stylex.ts` — every
+  component's edge-compensation styles (slot compensation and the `edge`
+  treatments) come from this one internal module, which the package does not
+  export (DEC-3).
+- `packages/core/src/Layout/edgeCompensation.stylex.ts` — the public subpath;
+  it keeps `edgeCompSlot` for compatibility and draws on the internal module.
 - Card, Section, Dialog, BottomSheet, Drawer, ScrollableArea, and Layout region
   implementations — publish their current geometry.
 - Section, ScrollableArea, Layout, Divider, Table, TabList, List, and Toolbar
@@ -525,9 +527,9 @@ which stays (DEC-4).
 - `packages/core/src/AppShell/AppShell.tsx` — applies Layout's `layoutReset` at
   the shell's root.
 
-Owning-code gap: List, ListItem, DialogHeader and Divider define their own
-compensation styles; Toolbar, Banner and TabList define some beside the
-module's.
+Owning-code gap: `Layout/edgeCompensation.internal.stylex.ts` does not exist
+yet. List, ListItem, DialogHeader and Divider define their own compensation
+styles, and Toolbar, Banner and TabList define some beside the public module's.
 
 ## Deciding specs
 
