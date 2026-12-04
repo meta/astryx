@@ -667,21 +667,30 @@ describe('at a tap', () => {
   });
 
   describe.each([
-    ['a media player with controls', <video id="b" controls />],
-    ['a plain-text editor', <div id="b" contentEditable="plaintext-only" />],
-    ['a grid cell', <div id="b" role="gridcell" />],
-    ['a scrollbar', <div id="b" role="scrollbar" aria-valuenow={0} />],
+    ['a media player with controls', <video key="media" id="b" controls />],
+    [
+      'a plain-text editor',
+      <div key="plaintext" id="b" contentEditable="plaintext-only" />,
+    ],
+    ['a grid cell', <div key="gridcell" id="b" role="gridcell" />],
+    [
+      'a scrollbar',
+      <div key="scrollbar" id="b" role="scrollbar" aria-valuenow={0} />,
+    ],
     [
       'a treegrid row out of the tab order',
-      <div id="b" role="row" tabIndex={-1} />,
+      <div key="treegrid-row" id="b" role="row" tabIndex={-1} />,
     ],
-    ['a column header', <div id="b" role="columnheader" />],
-    ['a row header', <div id="b" role="rowheader" />],
-    ['a focusable separator', <div id="b" role="separator" tabIndex={-1} />],
-    ['a listbox', <div id="b" role="listbox" />],
+    ['a column header', <div key="columnheader" id="b" role="columnheader" />],
+    ['a row header', <div key="rowheader" id="b" role="rowheader" />],
+    [
+      'a focusable separator',
+      <div key="separator" id="b" role="separator" tabIndex={-1} />,
+    ],
+    ['a listbox', <div key="listbox" id="b" role="listbox" />],
     [
       'an editor whose contenteditable is in capitals',
-      <div id="b" contentEditable={'TRUE' as 'true'} />,
+      <div key="capitals-editor" id="b" contentEditable={'TRUE' as 'true'} />,
     ],
   ])('a tap on %s under the band', (_name, neighbour) => {
     it("goes to that target, not to the band's control", () => {
@@ -712,6 +721,22 @@ describe('at a tap', () => {
      * `neighbourLeft` 132, 2 px before it). `prepare` runs on the neighbour
      * before the tap.
      */
+    // React writes no `xlink:href` without `href`, so the test builds the
+    // link through the DOM.
+    function appendXlinkOnlyLink(svg: SVGSVGElement | null): void {
+      if (svg == null || svg.firstChild != null) {
+        return;
+      }
+      const svgNamespace = 'http://www.w3.org/2000/svg';
+      const link = document.createElementNS(svgNamespace, 'a');
+      link.id = 'b';
+      link.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', '#b');
+      const text = document.createElementNS(svgNamespace, 'text');
+      text.textContent = 'Details';
+      link.append(text);
+      svg.append(link);
+    }
+
     function tapBeside(
       neighbour: ReactElement,
       prepare: (b: HTMLElement) => void = () => {},
@@ -775,11 +800,7 @@ describe('at a tap', () => {
     it('gives the tap to an SVG link that has only xlink:href', () => {
       const onB = vi.fn();
       const {isGivenAway, onA} = tapBeside(
-        <svg
-          dangerouslySetInnerHTML={{
-            __html: '<a id="b" xlink:href="#b"><text>Details</text></a>',
-          }}
-        />,
+        <svg ref={appendXlinkOnlyLink} />,
         b => b.addEventListener('click', onB),
       );
       expect(isGivenAway).toBe(true);
