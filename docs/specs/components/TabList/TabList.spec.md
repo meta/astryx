@@ -231,9 +231,9 @@ does, because the Toolbar's slot aligns it.
   clip or hide a focus ring, selected indicator, visible tab content, or an
   overflow control required to reach offscreen tabs. Every tab's focus ring
   draws inside the tab, so no tab's ring is cut by its container (DEC-7).
-- **AR2 gap:** a tab's focus ring draws outside the tab, so under `bleed` a host
-  that clips at its padding edge, such as a Card with its default padding, cuts
-  an edge tab's ring.
+- **AR2 gap:** a tab's focus ring draws outside the tab, so under `bleed`,
+  `outset`, `outsetStart` or `outsetEnd`, a clipping host, such as a Card with
+  its default padding, cuts an edge tab's standard ring.
 
 ## Design relationships
 
@@ -350,7 +350,7 @@ the ordinary padding override already carries it.
 The inset `outset` clears is the tab button's own inset. The edge tabs' labels and indicators sit on the container's content line when
 its padding is at least each tab's own inset, the box and divider stay on it, and the result equals the same TabList in a Toolbar's start slot (FR7).
 The amount is each edge tab's own inset (FR8, `architecture:container-padding`
-INV14). `edge` is `padded`, `outset`, or `bleed`, `isFullBleed` stays
+INV14). `edge` is `padded`, `outset`, `outsetStart`, `outsetEnd` or `bleed`, `isFullBleed` stays
 deprecated (DEP-0019), no public theme member or prop is added, and no edge
 value moves paint past the container's padding edge.
 

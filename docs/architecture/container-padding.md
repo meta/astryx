@@ -16,6 +16,7 @@ applies_to:
     packages/core/src/Layout/containerBlockBleed.stylex.ts,
     packages/core/src/Layout/padding.stylex.ts,
     packages/core/src/Layout/edgeCompensation.stylex.ts,
+    packages/core/src/Layout/edgeCompensation.internal.stylex.ts,
     packages/core/src/Card/,
     packages/core/src/Dialog/,
     packages/core/src/BottomSheet/,
@@ -413,9 +414,8 @@ without dropping the active theme's Section default.
   that constraint is good"; 04:26:03 PT: "It should not exceed container
   padding".
 
-INV13 gap: under `bleed`, an edge item's focus ring can reach past the
-container's padding edge, so a container that clips at that edge cuts it
-(`component:TabList` AR2 gap).
+INV13 gap: under `bleed`, `outset`, `outsetStart` or `outsetEnd`, a clipping
+host cuts an edge tab's standard focus ring (`component:TabList` AR2 gap).
 
 - **INV14 — An edge amount follows the item's own inset, never a spacing
   token.** An edge item moves by the inset its own padding sets at that logical
