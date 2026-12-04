@@ -112,6 +112,13 @@ const CONTAINERS: Container[] = [
     nested: /remove/i,
     sample: box => ({x: box.x + box.width * 0.4, y: box.y + 2}),
   },
+  {
+    name: 'SideNavItem row',
+    id: 'side-nav-item',
+    selector: '.astryx-side-nav-item',
+    nested: /^Nested$/,
+    sample: box => ({x: box.x + box.width * 0.55, y: box.y + 3}),
+  },
 ];
 
 interface Opened {

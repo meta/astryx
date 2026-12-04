@@ -67,6 +67,7 @@ import {SizeProvider} from '../SizeContext/SizeContext';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
+import {cancelNestedPress} from '../hooks/useClickableContainer';
 import {
   useSideNavCollapse,
   SideNavCollapseContext,
@@ -925,6 +926,19 @@ export function SideNavItem({
   // no interactive element nests inside another, and every row-level
   // control precedes the nested children group in DOM and focus order.
   const hasRowWrapper = hasIndependentToggle || hasActions;
+  // The primary element is the row's own action. A press on the expand
+  // toggle or on an `actions` control does not run the row, so the row
+  // paints no press for it (architecture:press-feedback INV7).
+  const pressOnRow = (event: React.PointerEvent<HTMLElement>) => {
+    if (isDisabled) {
+      return;
+    }
+    cancelNestedPress(
+      event,
+      event.currentTarget,
+      event.currentTarget.firstElementChild,
+    );
+  };
 
   let itemElement;
 
@@ -941,7 +955,10 @@ export function SideNavItem({
         };
 
     itemElement = (
-      <div data-testid={testId} {...(hasActions ? actionsRowProps : rowProps)}>
+      <div
+        data-testid={testId}
+        {...(hasActions ? actionsRowProps : rowProps)}
+        onPointerDown={pressOnRow}>
         <NavItemElement
           ref={ref}
           href={href}
