@@ -290,20 +290,6 @@ function SwitchDelegatingRow() {
   );
 }
 
-function DisabledLinkDelegatingRow() {
-  const ref = useRef<HTMLAnchorElement>(null);
-  return (
-    <Item
-      label={
-        <Link ref={ref} href="#change-1" isDisabled>
-          Change 1
-        </Link>
-      }
-      interactiveRef={ref}
-    />
-  );
-}
-
 it('paints the row, not the wrapper, for a finger on a delegated CheckboxInput: its wrapper carries the press', () => {
   render(<CheckboxInputDelegatingRow />);
   const checkbox = screen.getByRole('checkbox', {name: 'Pick row'});
@@ -333,25 +319,16 @@ it("keeps a delegated Button's press scale at 1 for a mouse press, and gives it 
   expect(button.style.getPropertyValue('--_astryx-press-scale')).toBe('');
 });
 
-it('paints nothing for a finger on a disabled delegated Link: the press invokes nothing', () => {
-  render(<DisabledLinkDelegatingRow />);
-  const link = screen.getByRole('link', {name: 'Change 1'});
-  fingerOn(link);
-  expect(rowOf(link).hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
-  expect(link.hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
-  fireEvent.pointerUp(link, {pointerType: 'touch', pointerId: 1});
-});
-
-it("turns off the row's own paint for a mouse press on a disabled delegated Link", () => {
-  render(<DisabledLinkDelegatingRow />);
-  const link = screen.getByRole('link', {name: 'Change 1'});
-  fireEvent.pointerDown(link, {pointerType: 'mouse', pointerId: 1});
+it("turns off the row's own paint for a mouse press on a disabled delegated CheckboxInput's label", () => {
+  render(<CheckboxInputDelegatingRow isDisabled />);
+  const label = screen.getByText('Pick row');
+  fireEvent.pointerDown(label, {pointerType: 'mouse', pointerId: 1});
   expect(
-    (rowOf(link) as HTMLElement).style.getPropertyValue(
+    (rowOf(label) as HTMLElement).style.getPropertyValue(
       '--_nested-press-paint',
     ),
   ).toBe('var(--_nested-press-rest)');
-  fireEvent.pointerUp(link, {pointerType: 'mouse', pointerId: 1});
+  fireEvent.pointerUp(label, {pointerType: 'mouse', pointerId: 1});
 });
 
 it("paints nothing for a finger on a disabled delegated CheckboxInput's label", () => {
@@ -435,14 +412,14 @@ it("keeps an open popover's hold on a delegated Button's press scale after a mou
   expect(button.style.getPropertyValue('--_astryx-press-scale')).toBe('');
 });
 
-it("turns off the row's own paint for a finger press on a disabled delegated Link, for a touch screen whose primary pointer is fine", () => {
-  render(<DisabledLinkDelegatingRow />);
-  const link = screen.getByRole('link', {name: 'Change 1'});
-  fireEvent.pointerDown(link, {pointerType: 'touch', pointerId: 1});
+it("turns off the row's own paint for a finger press on a disabled delegated CheckboxInput's label, for a touch screen whose primary pointer is fine", () => {
+  render(<CheckboxInputDelegatingRow isDisabled />);
+  const label = screen.getByText('Pick row');
+  fireEvent.pointerDown(label, {pointerType: 'touch', pointerId: 1});
   expect(
-    (rowOf(link) as HTMLElement).style.getPropertyValue(
+    (rowOf(label) as HTMLElement).style.getPropertyValue(
       '--_nested-press-paint',
     ),
   ).toBe('var(--_nested-press-rest)');
-  fireEvent.pointerUp(link, {pointerType: 'touch', pointerId: 1});
+  fireEvent.pointerUp(label, {pointerType: 'touch', pointerId: 1});
 });

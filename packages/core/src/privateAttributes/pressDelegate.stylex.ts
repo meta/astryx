@@ -26,8 +26,8 @@ const PRESSABLE = '[data-astryx-pressable]';
 
 /**
  * The marker a delegating row carries (hooks/useClickableContainer.ts
- * PRESSABLE_CONTAINER_ATTRIBUTE), which that hook's import of this module
- * keeps from being imported here.
+ * PRESSABLE_CONTAINER_ATTRIBUTE). That hook imports this module, so this
+ * module cannot import it.
  */
 const DELEGATING_ROW = '[data-pressable-container]';
 
@@ -37,11 +37,11 @@ export function setPressDelegate(control: Element, isDelegate: boolean): void {
 }
 
 /**
- * The delegated control whose press `surface` carries: `surface` itself, or a
- * control inside it that is not pressable, whose nearest pressable surface is
- * `surface`, and whose delegating row holds `surface`. A CheckboxInput or a
- * Switch puts its press marker on a wrapper around its input, so the wrapper
- * carries the input's press. The row itself carries none: a CheckboxList or
+ * The delegated control whose press `surface` carries. It is `surface`
+ * itself, or a control inside it. That control is not pressable. Its nearest
+ * pressable surface is `surface`. Its delegating row holds `surface`. A
+ * CheckboxInput or a Switch puts its press marker on a wrapper around its
+ * input, so the wrapper carries the input's press. The row itself carries none: a CheckboxList or
  * RadioList row that delegates to its own input stays the surface.
  */
 function delegateCarriedBy(surface: Element): Element | null {
