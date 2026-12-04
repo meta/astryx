@@ -56,5 +56,5 @@ export function isAndroidPlatform(): boolean {
       return /^android$/i.test(named);
     }
   }
-  return /Android/.test(navigator.userAgent ?? '');
+  return (navigator.userAgent ?? '').includes('Android');
 }
