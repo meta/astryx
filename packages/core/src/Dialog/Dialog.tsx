@@ -712,8 +712,8 @@ export function Dialog({
   // layout effect below runs. The focus event it fires names the element that
   // lost focus, which is the opener. In a frame it names no opener.
   const autoFocusOpenerRef = useRef<Element | null>(null);
-  // Note the page's focused element before autoFocus moves focus into a frame;
-  // the page then reports only the frame as active. A dialog that mounts open
+  // Note the page's focused element before autoFocus moves focus into a frame.
+  // The page then reports only the frame as active. A dialog that mounts open
   // has no node yet, so read this window's document.
   const frameOpenerRef = useRef<HTMLElement | null>(null);
   useInsertionEffect(() => {
@@ -739,8 +739,8 @@ export function Dialog({
       const focused = doc.activeElement as HTMLElement | null;
       const movedIn =
         focused != null && dialogRef.current?.contains(focused) === true;
-      // autoFocus moved focus into the frame. Use the page control noted before
-      // that; the iframe element is never the opener.
+      // Use the page control noted before autoFocus moved focus into the frame.
+      // The iframe element is never the opener.
       const frame = dialogDocument.defaultView?.frameElement;
       const noted = frameOpenerRef.current;
       const frameOpener =
