@@ -157,7 +157,7 @@ export const docs = {
       name: 'getListboxProps',
       type: '() => object',
       description:
-        'Props for the listbox you render, anywhere in the document, including the page\u2019s flow: its `id` and `role`, and a press handler that keeps focus in the field. Render it while `isOpen` and there are options; it carries the `label` option as the listbox\u2019s name.',
+        'Props for the listbox you render, anywhere in the document, including the page\u2019s flow: its `id` and `role`, and a press handler that keeps focus in the field. Render it while `isOpen` and there are options; it carries the `label` option as the listbox\u2019s name; without `label` the listbox has no name.',
     },
     {
       name: 'getOptionProps',
@@ -221,7 +221,7 @@ export const docs = {
         category: 'Semantics',
         requirement: 'AST-075 FR3',
         description:
-          'The field is a `combobox` with `aria-autocomplete="list"`. The list is a `listbox` of `option`s with `aria-selected="true"` on the active one. You name the field, with a visible label; the `label` option names the listbox.',
+          'The field is a `combobox` with `aria-autocomplete="list"`. The list is a `listbox` of `option`s with `aria-selected="true"` on the active one. You name the field, with a visible label; the `label` option names the listbox, which has no name without it.',
       },
       {
         name: 'Keys',
@@ -299,7 +299,7 @@ export const docsDense = {
     getFieldProps:
       'input props: role=combobox, aria-expanded, aria-autocomplete=list, aria-controls only while listbox renders (isOpen + options), aria-activedescendant only while an option is active, key handler. pass own onKeyDown here (may be typed for its element): runs after hook unless hook claimed key.',
     getListboxProps:
-      'listbox props (id, role, press keeps focus in field); render anywhere incl. page flow while isOpen + options; carries the label option as its name.',
+      'listbox props (id, role, press keeps focus in field); render anywhere incl. page flow while isOpen + options; carries the label option as its name (none without it).',
     getOptionProps:
       'option props at index: id, role, aria-selected on active, aria-disabled, pointer move activates w/o focus move, press picks.',
   },

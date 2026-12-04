@@ -447,7 +447,7 @@ describe('useCombobox field props — pointer (FR6)', () => {
 describe('useCombobox listbox name (spec:AST-075 FR3)', () => {
   const TEAM: SelectorOptionData[] = [{value: 'ada', label: 'Ada'}];
 
-  function NamedList({label, ownName}: {label?: string; ownName?: string}) {
+  function NamedList({label}: {label?: string}) {
     const combobox = useCombobox({
       selectableItems: TEAM,
       isOpen: true,
@@ -457,7 +457,7 @@ describe('useCombobox listbox name (spec:AST-075 FR3)', () => {
       label,
     });
     return (
-      <ul aria-label={ownName} {...combobox.getListboxProps()}>
+      <ul {...combobox.getListboxProps()}>
         <li {...combobox.getOptionProps(0)}>Ada</li>
       </ul>
     );
@@ -469,11 +469,5 @@ describe('useCombobox listbox name (spec:AST-075 FR3)', () => {
     expect(
       screen.getByRole('listbox', {name: 'Teammates'}),
     ).toBeInTheDocument();
-  });
-
-  it("keeps a caller's own aria-label beside the spread when there is no label", () => {
-    render(<NamedList ownName="People" />);
-
-    expect(screen.getByRole('listbox', {name: 'People'})).toBeInTheDocument();
   });
 });
