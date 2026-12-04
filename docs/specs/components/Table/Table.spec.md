@@ -125,8 +125,9 @@ public behavior and evidence, without privately replacing the Table renderer.
   pass-through and inline containment remain on the existing wrapper/content box.
   The canonical `table` target replaces the removed `base-table` alias; consumer
   migration instructions remain with the public docs and release owner.
-- Accessibility modules (FR26): the optional `accessibility` prop and the
-  optional `TablePlugin.accessibility` field are additive. A data-mode tree
+- Accessibility modules (FR26): the optional `accessibility` prop, the optional
+  `TablePlugin.accessibility` field and the `TableRenderContext.accessibility`
+  member are additive. A data-mode tree
   table that `module:Table/TableAccessibility` FR5 admits becomes a tree grid through
   the tree plugin's default module (its DEC-2); `accessibility={null}` keeps a
   native table. Flat and children-mode tables are unchanged. This default change is
