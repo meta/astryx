@@ -339,6 +339,42 @@ it("paints nothing for a finger on a disabled delegated CheckboxInput's label", 
   fireEvent.pointerUp(label, {pointerType: 'touch', pointerId: 1});
 });
 
+it("paints a delegated CheckboxInput's box, not the row, for a mouse press: a mouse paints the box through the press controller", () => {
+  render(<CheckboxInputDelegatingRow />);
+  const checkbox = screen.getByRole('checkbox', {name: 'Pick row'});
+  fireEvent.pointerDown(checkbox, {
+    pointerType: 'mouse',
+    pointerId: 1,
+    button: 0,
+    isPrimary: true,
+  });
+  const box = checkbox.closest(`[${PRESSED_ATTRIBUTE}]`);
+  expect(box).not.toBeNull();
+  expect(box).not.toBe(rowOf(checkbox));
+  expect(rowOf(checkbox).hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+  fireEvent.pointerUp(checkbox, {pointerType: 'mouse', pointerId: 1});
+});
+
+it("paints nothing for a finger on the row's own text when its delegated CheckboxInput is disabled: the row invokes nothing", () => {
+  render(<CheckboxInputDelegatingRow isDisabled />);
+  const text = screen.getByText('Row');
+  fingerOn(text);
+  expect(rowOf(text).hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+  fireEvent.pointerUp(text, {pointerType: 'touch', pointerId: 1});
+});
+
+it("turns off the row's own paint for a mouse press on its own text when its delegated CheckboxInput is disabled", () => {
+  render(<CheckboxInputDelegatingRow isDisabled />);
+  const text = screen.getByText('Row');
+  fireEvent.pointerDown(text, {pointerType: 'mouse', pointerId: 1});
+  expect(
+    (rowOf(text) as HTMLElement).style.getPropertyValue(
+      '--_nested-press-paint',
+    ),
+  ).toBe('var(--_nested-press-rest)');
+  fireEvent.pointerUp(text, {pointerType: 'mouse', pointerId: 1});
+});
+
 function rowWithin(element: Element): Element {
   const row = element.closest('[data-astryx-pressable]');
   if (row == null) {

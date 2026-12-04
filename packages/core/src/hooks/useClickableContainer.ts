@@ -267,25 +267,24 @@ export function cancelNestedPress(
   if (container != null) {
     clearNestedPress(container);
   }
-  if (
-    container == null ||
-    !isElement(target) ||
-    target === event.currentTarget
-  ) {
+  if (container == null || !isElement(target)) {
     return;
   }
-  const isOnOwnAction =
-    ownAction?.contains(target) === true ||
-    isLabelOfOwnAction(target, container, ownAction);
-  // A press on a disabled own action, or on a label that names it, invokes
-  // nothing, so nothing paints: not the container and not the control.
-  if (isOnOwnAction && ownAction != null && isDisabledControl(ownAction)) {
+  // A container whose own action is disabled invokes nothing, so a press
+  // anywhere on it paints nothing: not the container and not the control.
+  if (ownAction != null && isDisabledControl(ownAction)) {
     // Every pointer: a finger where the primary pointer is fine matches
     // `:active` too.
     markNestedPress(container);
     cancelPress(container);
     return;
   }
+  if (target === event.currentTarget) {
+    return;
+  }
+  const isOnOwnAction =
+    ownAction?.contains(target) === true ||
+    isLabelOfOwnAction(target, container, ownAction);
   if (!belongsToControl(target, container)) {
     return;
   }

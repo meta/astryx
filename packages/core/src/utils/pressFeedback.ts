@@ -65,6 +65,7 @@ import {msSinceInput} from './inputAge';
 import {TOUCH_QUERY} from './touchPresentation';
 import {pressBoxesIn} from '../privateAttributes/pressBox.stylex';
 import {
+  delegateOfRow,
   pressDelegateAt,
   pressDelegateRow,
 } from '../privateAttributes/pressDelegate.stylex';
@@ -407,6 +408,7 @@ function apply(slot: Slot, step: PressStep, sinceEventMs = 0): void {
 function surfaceAt(
   target: EventTarget | null,
   followsDelegate = true,
+  carriesWrapper = true,
 ): HTMLElement | null {
   if (!(target instanceof Element)) {
     return null;
@@ -418,6 +420,13 @@ function surfaceAt(
   if (delegate != null && isDisabledControl(delegate)) {
     return null;
   }
+  // A row whose delegate is disabled invokes nothing, so a press on its own
+  // surface paints nothing either.
+  const rowDelegate =
+    followsDelegate && marked != null ? delegateOfRow(marked) : null;
+  if (rowDelegate != null && isDisabledControl(rowDelegate)) {
+    return null;
+  }
   if (!isLiveSurface(marked)) {
     return null;
   }
@@ -426,7 +435,7 @@ function surfaceAt(
   // press stays on the control, which paints its own press until release. The
   // disabled-or-held check comes first: that control takes the press and
   // paints nothing.
-  const row = followsDelegate ? pressDelegateRow(marked) : null;
+  const row = followsDelegate ? pressDelegateRow(marked, carriesWrapper) : null;
   if (row == null) {
     return marked;
   }
@@ -532,8 +541,11 @@ function stylesheetDroppedActive(): boolean {
  * fine-pointer press. There a mouse's or a pen's press paints at once, on any
  * primary pointer.
  */
-function paintsFinePress(target: EventTarget | null): boolean {
-  const surface = surfaceAt(target);
+function paintsFinePress(
+  target: EventTarget | null,
+  carriesWrapper = true,
+): boolean {
+  const surface = surfaceAt(target, true, carriesWrapper);
   return surface != null && paintsFinePointerPress(surface);
 }
 
@@ -555,7 +567,9 @@ function buttonSurfaceAt(
   target: EventTarget | null,
   pointerId: number | null,
 ): HTMLElement | null {
-  const element = surfaceAt(target, pointerId != null);
+  // A mouse's press on a delegated CheckboxInput's or Switch's box paints
+  // that box through the controller, not its `:active` fill.
+  const element = surfaceAt(target, pointerId != null, false);
   if (element == null || element.closest(MENU_PRESS_ROOT) != null) {
     return null;
   }
@@ -633,7 +647,7 @@ function onPointerDown(event: PointerEvent): void {
     if (
       stylesheetDroppedActive()
         ? event.button === 0
-        : isPrimaryClick(event) && paintsFinePress(event.target)
+        : isPrimaryClick(event) && paintsFinePress(event.target, false)
     ) {
       pressButton(event.target, event.pointerId);
     }

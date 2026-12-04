@@ -5,7 +5,8 @@
  * @input A control that a row delegates its activation to, and whether the
  *   row does
  * @output setPressDelegate, which marks or frees the control, and
- *   pressDelegateRow and pressDelegateAt, which the press controller reads
+ *   pressDelegateRow, pressDelegateAt and delegateOfRow, which the press
+ *   controller reads
  * @position Owner module of the private press-delegate attribute: the only
  *   file that writes its name. Item marks the control it delegates to through
  *   hooks/useClickableContainer.ts, and the press controller reads it
@@ -65,13 +66,34 @@ function delegateCarriedBy(surface: Element): Element | null {
 
 /**
  * The pressable row that `surface` carries a delegated control's press for,
- * if it does: the nearest pressable surface around it.
+ * if it does: the nearest pressable surface around it. With
+ * `carriesWrapper` false, a wrapper around a delegated control carries none:
+ * a mouse's press on a CheckboxInput's or a Switch's box paints that box.
  */
-export function pressDelegateRow(surface: Element): Element | null {
-  if (delegateCarriedBy(surface) == null) {
+export function pressDelegateRow(
+  surface: Element,
+  carriesWrapper = true,
+): Element | null {
+  const carries = carriesWrapper
+    ? delegateCarriedBy(surface) != null
+    : surface.hasAttribute(PRESS_DELEGATE);
+  if (!carries) {
     return null;
   }
   return surface.parentElement?.closest(PRESSABLE) ?? null;
+}
+
+/** The control that `row`, a delegating row, delegates to, if it has one. */
+export function delegateOfRow(row: Element): Element | null {
+  if (!row.matches(DELEGATING_ROW)) {
+    return null;
+  }
+  for (const control of row.querySelectorAll(PRESS_DELEGATE_SELECTOR)) {
+    if (control.closest(DELEGATING_ROW) === row) {
+      return control;
+    }
+  }
+  return null;
 }
 
 /**
