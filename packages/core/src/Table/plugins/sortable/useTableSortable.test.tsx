@@ -1110,12 +1110,21 @@ describe('useTableSortable — the Sort button and its clickable header', () => 
     expect(cell).toHaveAttribute('aria-sort', 'ascending');
   });
 
-  it("runs another plugin's header click once for a click on the label", async () => {
+  it.each([
+    ['before', true],
+    ['after', false],
+  ] as const)("runs another plugin's header click once for a click on the label, with that plugin listed %s sortable", async (_order, isListedFirst) => {
     const onHeaderClick = vi.fn();
     const headerClicks: TablePlugin<Row> = {
       transformHeaderCell: props => ({
         ...props,
-        htmlProps: {...props.htmlProps, onClick: onHeaderClick},
+        htmlProps: {
+          ...props.htmlProps,
+          onClick: event => {
+            onHeaderClick();
+            props.htmlProps.onClick?.(event);
+          },
+        },
       }),
     };
     function TableWithHeaderClicks() {
@@ -1128,7 +1137,9 @@ describe('useTableSortable — the Sort button and its clickable header', () => 
         <Table
           data={rows}
           columns={columns}
-          plugins={{headerClicks, sortable}}
+          plugins={
+            isListedFirst ? {headerClicks, sortable} : {sortable, headerClicks}
+          }
         />
       );
     }

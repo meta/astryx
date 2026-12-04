@@ -15,7 +15,7 @@
  * - /packages/core/src/Table/index.ts (exports)
  */
 
-import {useId, useRef, useMemo, type ReactNode} from 'react';
+import {useCallback, useId, useRef, useMemo, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars, focusVars, spacingVars} from '../../../theme/tokens.stylex';
 import {Icon} from '../../../Icon';
@@ -250,18 +250,65 @@ function SortLabel({id, children}: {id: string; children: ReactNode}) {
   );
 }
 
+/**
+ * Applies a press on a column's Sort control to the sort state: a shift press
+ * with multi-sort toggles or adds the column, any other press sorts by it alone.
+ */
+function applySortPress<TSortKey extends string>(
+  cfg: UseTableSortableConfig<TSortKey>,
+  sortKey: TSortKey,
+  isShiftKey: boolean,
+): void {
+  const isShift = isShiftKey && cfg.isMultiSortEnabled;
+  const allowUnsorted = cfg.allowUnsortedState ?? true;
+
+  if (isShift) {
+    // Multi-sort: toggle in place or append
+    const idx = cfg.sort.findIndex(s => s.sortKey === sortKey);
+    if (idx >= 0) {
+      const nextDir = getNextDirection(
+        cfg.sort[idx].direction,
+        allowUnsorted,
+      );
+      if (nextDir == null) {
+        // Remove from array
+        const newSort = [...cfg.sort];
+        newSort.splice(idx, 1);
+        cfg.onSortChange(newSort);
+      } else {
+        const newSort = [...cfg.sort];
+        newSort[idx] = {...newSort[idx], direction: nextDir};
+        cfg.onSortChange(newSort);
+      }
+    } else {
+      // Append new entry
+      cfg.onSortChange([...cfg.sort, {sortKey, direction: 'ascending'}]);
+    }
+  } else {
+    // Single-sort: replace entire array
+    const currentEntry = cfg.sort.find(s => s.sortKey === sortKey);
+    const nextDir = getNextDirection(
+      currentEntry?.direction ?? null,
+      allowUnsorted,
+    );
+    if (nextDir == null) {
+      cfg.onSortChange([]);
+    } else {
+      cfg.onSortChange([{sortKey, direction: nextDir}]);
+    }
+  }
+}
+
 function SortHeaderButton<T extends Record<string, unknown>>({
   column,
   children,
   configRef,
   labelId,
-  buttonRef,
 }: {
   column: TableColumn<T>;
   children: ReactNode;
   configRef: React.RefObject<UseTableSortableConfig>;
   labelId: string;
-  buttonRef: (button: HTMLButtonElement | null) => void;
 }) {
   const t = useComponentTranslator();
   const config = configRef.current;
@@ -298,45 +345,7 @@ function SortHeaderButton<T extends Record<string, unknown>>({
         : t('@astryx.table.sort.clear');
 
   const handleClick = (e: React.MouseEvent | React.KeyboardEvent) => {
-    const cfg = configRef.current;
-    const isShift = e.shiftKey && cfg.isMultiSortEnabled;
-    const allowUnsorted = cfg.allowUnsortedState ?? true;
-
-    if (isShift) {
-      // Multi-sort: toggle in place or append
-      const idx = cfg.sort.findIndex(s => s.sortKey === sortKey);
-      if (idx >= 0) {
-        const nextDir = getNextDirection(
-          cfg.sort[idx].direction,
-          allowUnsorted,
-        );
-        if (nextDir == null) {
-          // Remove from array
-          const newSort = [...cfg.sort];
-          newSort.splice(idx, 1);
-          cfg.onSortChange(newSort);
-        } else {
-          const newSort = [...cfg.sort];
-          newSort[idx] = {...newSort[idx], direction: nextDir};
-          cfg.onSortChange(newSort);
-        }
-      } else {
-        // Append new entry
-        cfg.onSortChange([...cfg.sort, {sortKey, direction: 'ascending'}]);
-      }
-    } else {
-      // Single-sort: replace entire array
-      const currentEntry = cfg.sort.find(s => s.sortKey === sortKey);
-      const nextDir = getNextDirection(
-        currentEntry?.direction ?? null,
-        allowUnsorted,
-      );
-      if (nextDir == null) {
-        cfg.onSortChange([]);
-      } else {
-        cfg.onSortChange([{sortKey, direction: nextDir}]);
-      }
-    }
+    applySortPress(configRef.current, sortKey, e.shiftKey);
   };
 
   return (
@@ -362,7 +371,6 @@ function SortHeaderButton<T extends Record<string, unknown>>({
       <SortLabel id={labelId}>{children}</SortLabel>
       {/* The column label names the button, so its own label is empty. */}
       <IconButton
-        ref={buttonRef}
         label=""
         aria-labelledby={labelId}
         aria-describedby={rank != null ? `${actionId} ${priorityId}` : actionId}
@@ -433,17 +441,23 @@ export function useTableSortable<
   // so the code reads the pressed cell and its button when the press arrives.
   const idBase = useId();
   const labelIds = useRef(new Map<string, string>()).current;
-  const sortButtons = useRef(new Map<string, HTMLButtonElement>()).current;
   const pressedCellRef = useRef<HTMLElement | null>(null);
-  const pressedButtonRef = useRef<HTMLElement | null>(null);
-  const isForwardingClickRef = useRef(false);
+  const pressedSortKeyRef = useRef<TSortKey | null>(null);
+  // A press on the cell outside its controls sorts as the Sort button does,
+  // without a second click that would run the cell's click handlers again.
+  const sortPressedColumn = useCallback((event: React.MouseEvent) => {
+    const pressedSortKey = pressedSortKeyRef.current;
+    if (pressedSortKey != null) {
+      applySortPress(configRef.current, pressedSortKey, event.shiftKey);
+    }
+  }, []);
   // The cell's padding grows a finger's tap target, not a mouse's or a pen's.
   // A resize drag that ends inside the cell clicks the cell, but it is not a
   // press on the cell.
   const {onClick: cellClick, onPointerDownCapture: cellPointerDownCapture} =
     useClickableContainerProxy({
       containerRef: pressedCellRef,
-      interactiveRef: pressedButtonRef,
+      onClick: sortPressedColumn,
       isPaddingTouchOnly: true,
       ignoresPressFrom: '[data-resize-handle]',
     });
@@ -477,30 +491,13 @@ export function useTableSortable<
         const handleCellClick = (
           event: React.MouseEvent<HTMLTableCellElement>,
         ) => {
-          // The click the cell forwards to its Sort button bubbles back
-          // through the cell. It is the same press, so it runs nothing here.
-          if (isForwardingClickRef.current) {
-            return;
-          }
           htmlProps.onClick?.(event);
           if (event.defaultPrevented) {
             return;
           }
           pressedCellRef.current = event.currentTarget;
-          pressedButtonRef.current = sortButtons.get(column.key) ?? null;
-          isForwardingClickRef.current = true;
-          try {
-            cellClick(event);
-          } finally {
-            isForwardingClickRef.current = false;
-          }
-        };
-        const setSortButton = (button: HTMLButtonElement | null) => {
-          if (button == null) {
-            sortButtons.delete(column.key);
-          } else {
-            sortButtons.set(column.key, button);
-          }
+          pressedSortKeyRef.current = sortKey as TSortKey;
+          cellClick(event);
         };
 
         // Context-menu actions are built lazily (only when the menu opens) via
@@ -571,8 +568,7 @@ export function useTableSortable<
               configRef={
                 configRef as unknown as React.RefObject<UseTableSortableConfig>
               }
-              labelId={labelId}
-              buttonRef={setSortButton}>
+              labelId={labelId}>
               {props.content}
             </SortHeaderButton>
           ),
@@ -583,6 +579,6 @@ export function useTableSortable<
         };
       },
     }),
-    [t, idBase, labelIds, sortButtons, cellClick, cellPointerDownCapture],
+    [t, idBase, labelIds, cellClick, cellPointerDownCapture],
   );
 }
