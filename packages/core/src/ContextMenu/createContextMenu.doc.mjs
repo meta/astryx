@@ -78,7 +78,7 @@ export const docs = {
       name: 'destroy',
       type: '() => void',
       description:
-        'Closes the menu and removes every listener and node the factory added. Call it when you remove the element.',
+        'Closes the menu and removes every listener, observer, container and attribute the factory added, so the element is as it was before the attach. The page-wide listeners Core and React share across components stay. Call it when you remove the element.',
     },
   ],
   usage: {
@@ -145,7 +145,8 @@ export const docsDense = {
   returnDescriptions: {
     open: '(at?) => void; at the element without a point.',
     close: '() => void; focus returns.',
-    destroy: '() => void; removes every listener and node.',
+    destroy:
+      '() => void; removes every listener, container and attribute it added; shared page-wide listeners stay.',
   },
   usage: {
     description:

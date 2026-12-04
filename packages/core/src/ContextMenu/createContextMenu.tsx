@@ -10,7 +10,8 @@
  * @output createContextMenu: attaches a context menu to any element. It opens
  *   on the element's context request (a held finger or pen, a right click,
  *   Shift+F10 or the context-menu key) or on open(at); destroy removes every
- *   listener and node it added
+ *   listener, observer, container and attribute it added. The page-wide
+ *   listeners Core and React share across components stay
  * @position Public factory, framework-agnostic for its caller: ContextMenu's
  *   own menu (ContextMenuAttached) renders in an internal React root, so a
  *   page without React can attach one. useContextMenu is its React wrapper.
@@ -103,7 +104,12 @@ export interface ContextMenuController {
   open(at?: ContextMenuPoint): void;
   /** Closes the menu. */
   close(): void;
-  /** Closes the menu and removes every listener and node the factory added. */
+  /**
+   * Closes the menu and removes every listener, observer, container and
+   * attribute the factory added, so the element is as it was before the
+   * attach. The page-wide listeners Core and React share across components
+   * stay.
+   */
   destroy(): void;
 }
 
@@ -369,7 +375,8 @@ function AttachedMenu({
  * Attaches a context menu to `element`. It opens on the element's context
  * request (a held finger or pen, a right click, Shift+F10 or the
  * context-menu key), or at `open(at)`'s point, and `destroy` removes every
- * listener and node it added.
+ * listener, observer, container and attribute it added. The page-wide
+ * listeners Core and React share across components stay.
  *
  * @example
  * ```

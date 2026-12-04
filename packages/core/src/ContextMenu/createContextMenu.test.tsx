@@ -568,7 +568,23 @@ describe('createContextMenu', () => {
     expect(isOpen()).toBe(false);
   });
 
-  it('destroy removes every listener it added, the keys and the document press while open included (spec:AST-107 FR8)', () => {
+  it('destroy leaves the element as it was before the attach, with no attribute left, data-astryx-touch-action included (spec:AST-107 FR8)', () => {
+    const attributes = () =>
+      element
+        .getAttributeNames()
+        .map(name => `${name}=${element.getAttribute(name)}`)
+        .sort();
+    const before = attributes();
+    const controller = attach({items: [{label: 'Archive'}]});
+    rightClick(element);
+    expect(isOpen()).toBe(true);
+    act(() => {
+      controller.destroy();
+    });
+    expect(attributes()).toEqual(before);
+  });
+
+  it('after the page\u2019s first menu, destroy removes every listener a menu adds, the keys and the document press while open included (spec:AST-107 FR8)', () => {
     // A first menu adds what the document keeps for every menu after it.
     act(() => {
       attach({items: [{label: 'First'}]}).destroy();
@@ -776,7 +792,7 @@ describe('createContextMenu under a finger', () => {
     }
   });
 
-  it('after destroy, a held finger opens nothing, and the long press leaves no listener (spec:AST-107 FR8)', () => {
+  it('after the page\u2019s first menu, a destroyed menu opens nothing for a held finger, and its long press leaves no listener (spec:AST-107 FR8)', () => {
     stubPointer(true);
     // A first menu adds what the document keeps for every menu after it.
     act(() => {
