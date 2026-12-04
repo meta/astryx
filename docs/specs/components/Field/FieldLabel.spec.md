@@ -173,11 +173,6 @@ No current repository design record governs component-local visual tuning. The i
 
 ## Decision log
 
-- **DEC-3 — The label draws in the medium weight.** The label uses the
-  medium font weight, one step above its description's regular weight; with a
-  font that has no medium face, the browser draws the label in that font's
-  regular face. Owner decision, 2026-12-04.
-
 - **DEC-1 — A press on the info trigger is for its help.** A tap, click,
   Enter, or Space on the label's info trigger opens or closes the help and
   never activates the label's control, so asking what a setting does never
