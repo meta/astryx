@@ -17,7 +17,6 @@
  * - /docs/specs/components/CommentPin/CommentPin.spec.md
  * - /packages/core/src/CommentPin/CommentPin.test.tsx
  * - /packages/core/src/CommentPin/index.ts
- * - /packages/lab/src/CommentPin/index.ts
  * - /apps/storybook/stories/CommentPin.stories.tsx
  * - /packages/cli/assets/templates/blocks/components/CommentPin/CommentPinShowcase.tsx
  */
