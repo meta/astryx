@@ -20,7 +20,7 @@ applies_to:
     packages/vega/src/,
     packages/cli/authoring/doctypes/component/,
     internal/eslint-plugin-astryx/,
-    packages/cli/assets/templates/,
+    packages/cli/assets/templates/blocks/,
   ]
 verified_by:
   [
@@ -66,7 +66,7 @@ deciding_specs:
       "INV16",
       "INV24",
       "INV25",
-      "INV31"
+      "DEC-14"
     ]
   }
 }
@@ -347,11 +347,6 @@ guidance owns the process used to propose and test APIs.
   including a reachable member tagged internal, goes to human review with that
   row listed, for an owner of this record, as `architecture:knowledge-contracts`
   change coupling step 6 describes. A removed or renamed row follows INV9.
-- **INV31 — Accessibility is built in.** A component derives its roles, names
-  and states from its own props and from the Core parts it composes with; no
-  documented usage asks a caller to author `aria-*` to get correct semantics.
-  Where composition with a separate surface needs wiring, Core supplies it (for
-  example `usePopover`'s trigger wiring), treated by callers as opaque.
 
 This record applies to stable public packages, and INV23 also applies to Lab
 source. INV8's handle-ref rule (DEC-10) applies in every package, Lab, Charts
@@ -497,7 +492,63 @@ Rejected: accepting callback refs only in the packages that ask for them.
 **Decider:** `cixzhang`, `2026-12-04 05:11 PT`
 
 The owner said: "Philosohy: accessibility is built into the system no one
-should ideally have to provide or think about aria". INV31 states the rule.
+should ideally have to provide or think about aria". Core moves every documented
+caller-authored `aria-*` into the component or hook that owns it; each family
+adopts this in its own change. A component derives its roles, names and states
+from its own props and from the Core parts it composes with, and where
+composition with a separate surface needs wiring, Core supplies it, as
+`usePopover` does for its trigger. Once every family below follows it, this
+direction becomes a current invariant of this record.
+
+Direction: these current clauses and documented examples have the caller
+author `aria-*`, and each family moves it into Core:
+
+- `component:Field` AR1/AR2 and `component:FieldLabel` FR1/AR2: a caller wires
+  `aria-labelledby` for grouped controls and `aria-describedby` for its own
+  description.
+- `component:ComplexSelector` AR4: caller-rendered content supplies its own role,
+  name, keyboard model and selected state.
+- `component:BaseTypeahead` AR2: a direct caller names it through `aria-label`
+  or `aria-labelledby`, not a named prop.
+- `component:Tooltip` FR10: a button that pins the tooltip through `show()` and
+  `hide()` carries FR2's `aria-describedby` and `aria-expanded` itself; the
+  `useTooltip` example writes them by hand.
+- `component:NavHeadingMenu` AR1: a standalone menu is named by a caller
+  `aria-label`.
+- `component:TreeList` AR1: without a Header, the tree is named by a caller
+  `aria-label` or `aria-labelledby`.
+- `component:VisuallyHidden` AR2: a caller sets `role` or `aria-live` on its
+  own region, as its live-region example does.
+- `component:Spinner` ORD1 and AR1: with a rich-node `label`, the caller names
+  the indicator through `aria-label` or `aria-labelledby`, and a composer
+  silences a Spinner with `aria-hidden`.
+- `Carousel`: a caller names the region through an `aria-label` prop, not a
+  named prop such as `label`.
+- The `useInputStatusIcon` example writes the returned id into
+  `aria-describedby` by hand, and sets `aria-invalid`.
+- The `useCombobox` example names the listbox through an `aria-label`
+  attribute, not a named option.
+- The `useMultiCombobox`, `useTreeFocus`, `useGridFocus`, `useListFocus`,
+  `useKeyboardHint`, `useFocusTrap`, `usePressFeedback`, `useOverflow` and
+  `useCalendarConstraints` examples: the hook returns no ARIA props, so the
+  example writes the role, name and state attributes itself.
+- The `useHoverCard` example wires `aria-haspopup`, `aria-expanded` and
+  `aria-controls` itself.
+- No disclosure hook wires a panel that is not a popover: `useCollapsible`
+  returns `{isEnabled, isOpen, toggle}`, so its example writes `aria-expanded`
+  and `aria-controls`.
+- Block examples that name or describe their own parts with `aria-*`:
+  AvatarGroup interactive, the `useCalendarNavigation`, `useInputContainer`,
+  `useLongPress`, `useMergedRefs`, `useScrollLock`, `useScrollOverflow`,
+  `useTypeahead`, `useSyntaxTheme` and `useTheme` examples, Item document tabs,
+  the SideNavHeading showcase, Spinner with label, and the animator,
+  drag-to-snap-points and pan-gesture cards.
+- Docs that ask a caller for `aria-*`: AppShell renames SideNav through
+  `aria-label`, Skeleton has the caller set `aria-busy` on the region and
+  `aria-hidden={false}` to expose a Skeleton, and a replacement Indicator must
+  set `aria-hidden`.
+- CommentPin's inline and side-panel examples pass `aria-expanded` and
+  `aria-controls` themselves.
 
 Rejected: documented usage that asks a caller to author `aria-*` for correct
 semantics.
@@ -527,40 +578,10 @@ semantics.
 | INV23                   | `@astryx/no-raw-private-attribute` lint with its baseline (test files exempt), plus public-API review of the public list | A `data-astryx-*` name or selector written outside its owner module, a test, or the public list; a `dataAttr()` call that names a private attribute; an owner module that exports its raw name or a selector; a package that imports another package's owner module; a caller that sets a property an owner style it spreads also sets; a private attribute in a public export, `.doc.mjs`, or Changeset; a baseline entry added; a public data attribute changed without INV9 evidence |
 | INV24                   | Generator tests, CI's merge-base-to-head surface compare, and the review bot's per-PR API delta                          | A promised export, prop, hook, type, custom property, theme target, public attribute, or event is missing from the delta; a reachable internal-tagged member is missing; an `./internal/*` or Lab member appears; the merge gate passes a pull request that changes a published package when the compare artifact is missing or the generator errors; the review bot's summary notes do not start with the delta or "New public API: none"; a delta row decides acceptance              |
 | INV25                   | Public-API review routing against the pull request's API delta                                                           | A row that no current record decides does not reach human review; a row a current record decides is held for a human; an undeclared row alone draws a request for changes                                                                                                                                                                                                                                                                                                               |
-| INV31                   | Public-API review of each documented example                                                                             | A documented example asks callers for `aria-*` to get correct semantics                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Consumer-doc projection | `docPropReferences.test.ts` and `docPropLiterals.test.ts`                                                                | Docs name a nonexistent prop or omit public literal choices                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 Known verification gaps:
 
-- INV31 gap: no check reads documented examples for `aria-*` that a caller
-  authors; only public-API review finds one.
-- INV31 gap: Core has no disclosure hook that wires `aria-expanded` and
-  `aria-controls` for a panel that is not a popover; `useCollapsible` returns
-  `{isEnabled, isOpen, toggle}`.
-- INV31 gap: `component:Field` AR1/AR2 and `component:FieldLabel` FR1 — a
-  caller wires `aria-labelledby` for grouped controls and `aria-describedby` for
-  its own description.
-- INV31 gap: `component:ComplexSelector` AR4 — caller-rendered content supplies
-  its own role, name, keyboard model and selected state.
-- INV31 gap: `component:BaseTypeahead` AR2 — a direct caller supplies its name
-  through `aria-label` or `aria-labelledby`, not a named prop.
-- INV31 gap: `component:Tooltip` FR10 — a button that pins the tooltip through
-  `show()` and `hide()` carries FR2's `aria-describedby` and `aria-expanded` as
-  its own attributes.
-- INV31 gap: the `useTooltip` and `useInputStatusIcon` examples — the documented
-  example writes a returned id into an `aria-*` attribute by hand instead of
-  spreading props the hook returns.
-- INV31 gap: the `useCombobox` example — a caller names the field through an
-  `aria-label` attribute, not a named option such as `label`.
-- INV31 gap: the `useMultiCombobox`, `useTreeFocus`, `useGridFocus`,
-  `useListFocus`, `useKeyboardHint`, `useFocusTrap`, `usePressFeedback`,
-  `useOverflow` and `useCalendarConstraints` examples — the hook returns no ARIA
-  props, so the documented example writes the role, name and state attributes
-  itself.
-- INV31 gap: `Carousel` — a caller names the region through an `aria-label`
-  prop, not a named prop such as `label`.
-- INV31 gap: the VisuallyHidden live-region example — the caller sets
-  `aria-live` on its own region.
 - INV23 gap: nothing checks data attributes outside `data-astryx-*` yet; the
   lint and its verification row see only `data-astryx-*` names, and existing
   attributes outside that namespace, such as ToastViewport's `data-toast-id`,
