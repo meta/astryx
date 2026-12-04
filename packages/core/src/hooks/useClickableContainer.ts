@@ -45,6 +45,7 @@ import {
 } from '../privateAttributes/pressDelegate.stylex';
 import {isElement, isHTMLElement} from '../utils/nodeType';
 import {isDisabledControl} from '../utils/pressDisabled';
+import {holdPressScaleAtRest} from '../utils/pressScaleHold';
 
 /**
  * The attribute this hook sets on the container it makes clickable. A click
@@ -190,17 +191,9 @@ function isControlLabel(element: Element): boolean {
  */
 const NESTED_PRESS_PAINT = '--_nested-press-paint';
 
-/**
- * The custom property that sets a control's `:active` press scale, such as a
- * Button's. A delegated control's press is the row's, so the control does not
- * scale for it.
- */
-const PRESS_SCALE = '--_astryx-press-scale';
-
 /** Gives `container` its `:active` press paint back. */
 function clearNestedPress(container: HTMLElement): void {
   container.style.removeProperty(NESTED_PRESS_PAINT);
-  container.style.removeProperty(PRESS_SCALE);
 }
 
 /**
@@ -215,15 +208,17 @@ function markNestedPress(container: HTMLElement, scale = false): void {
     return;
   }
   container.style.setProperty(NESTED_PRESS_PAINT, 'var(--_nested-press-rest)');
-  if (scale) {
-    container.style.setProperty(PRESS_SCALE, '1');
-  }
+  // A delegated control's press is the row's, so the control does not scale
+  // for it. The hold is counted, so an open popover's hold on the same
+  // control outlasts this press.
+  const releaseScale = scale ? holdPressScaleAtRest(container) : null;
   const stops = [
     subscribeInput(view, 'pointerup', end),
     subscribeInput(view, 'pointercancel', end),
   ];
   function end() {
     clearNestedPress(container);
+    releaseScale?.();
     for (const stop of stops) {
       stop();
     }
@@ -285,9 +280,9 @@ export function cancelNestedPress(
   // A press on a disabled own action, or on a label that names it, invokes
   // nothing, so nothing paints: not the container and not the control.
   if (isOnOwnAction && ownAction != null && isDisabledControl(ownAction)) {
-    if (event.pointerType !== 'touch') {
-      markNestedPress(container);
-    }
+    // Every pointer: a finger where the primary pointer is fine matches
+    // `:active` too.
+    markNestedPress(container);
     cancelPress(container);
     return;
   }

@@ -20,6 +20,12 @@ import {PRESS_ONSET_MS} from '../utils/pressGesture';
 import {PRESSED_ATTRIBUTE} from '../utils/pressFeedback';
 import {Button} from '../Button/Button';
 import {CheckboxInput} from '../CheckboxInput/CheckboxInput';
+import {CheckboxList} from '../CheckboxList/CheckboxList';
+import {CheckboxListItem} from '../CheckboxList/CheckboxListItem';
+import {ClickableCard} from '../ClickableCard/ClickableCard';
+import {RadioList} from '../RadioList/RadioList';
+import {RadioListItem} from '../RadioList/RadioListItem';
+import {holdPressScaleAtRest} from '../utils/pressScaleHold';
 import {Link} from '../Link/Link';
 import {Switch} from '../Switch/Switch';
 import {Item} from './Item';
@@ -354,4 +360,89 @@ it("paints nothing for a finger on a disabled delegated CheckboxInput's label", 
   fingerOn(label);
   expect(rowOf(label).hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
   fireEvent.pointerUp(label, {pointerType: 'touch', pointerId: 1});
+});
+
+function rowWithin(element: Element): Element {
+  const row = element.closest('[data-astryx-pressable]');
+  if (row == null) {
+    throw new Error('the control has no press surface');
+  }
+  return row;
+}
+
+it('paints a CheckboxList row inside a ClickableCard for a finger on its checkbox', () => {
+  render(
+    <ClickableCard label="Alerts card" onClick={() => {}}>
+      <CheckboxList label="Alerts" value={[]} onChange={() => {}}>
+        <CheckboxListItem label="Email" value="email" />
+        <CheckboxListItem label="SMS" value="sms" />
+      </CheckboxList>
+    </ClickableCard>,
+  );
+  const checkbox = screen.getByRole('checkbox', {name: 'SMS'});
+  fingerOn(checkbox);
+  expect(rowWithin(checkbox).getAttribute(PRESSED_ATTRIBUTE)).toBe('on');
+  fireEvent.pointerUp(checkbox, {pointerType: 'touch', pointerId: 1});
+});
+
+it('paints a RadioList row inside a ClickableCard for a finger on its label', () => {
+  render(
+    <ClickableCard label="Plan card" onClick={() => {}}>
+      <RadioList label="Plan" value="free" onChange={() => {}}>
+        <RadioListItem label="Free" value="free" />
+        <RadioListItem label="Pro" value="pro" />
+      </RadioList>
+    </ClickableCard>,
+  );
+  const label = screen.getByText('Pro');
+  fingerOn(label);
+  expect(rowWithin(label).getAttribute(PRESSED_ATTRIBUTE)).toBe('on');
+  fireEvent.pointerUp(label, {pointerType: 'touch', pointerId: 1});
+});
+
+function DisabledRowWithLinkInLabel() {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <Item
+      label="Row"
+      interactiveRef={ref}
+      startContent={
+        <label>
+          <input ref={ref} type="checkbox" disabled /> Accept the{' '}
+          <Link href="#terms">terms</Link>
+        </label>
+      }
+    />
+  );
+}
+
+it("paints a Link inside a disabled delegated control's label for a finger: the press is the link's", () => {
+  render(<DisabledRowWithLinkInLabel />);
+  const link = screen.getByRole('link', {name: 'terms'});
+  fingerOn(link);
+  expect(link.getAttribute(PRESSED_ATTRIBUTE)).toBe('on');
+  fireEvent.pointerUp(link, {pointerType: 'touch', pointerId: 1});
+});
+
+it("keeps an open popover's hold on a delegated Button's press scale after a mouse press and release", () => {
+  render(<ButtonDelegatingRow />);
+  const button = screen.getByRole('button', {name: 'Open'});
+  const release = holdPressScaleAtRest(button);
+  fireEvent.pointerDown(button, {pointerType: 'mouse', pointerId: 1});
+  fireEvent.pointerUp(button, {pointerType: 'mouse', pointerId: 1});
+  expect(button.style.getPropertyValue('--_astryx-press-scale')).toBe('1');
+  release();
+  expect(button.style.getPropertyValue('--_astryx-press-scale')).toBe('');
+});
+
+it("turns off the row's own paint for a finger press on a disabled delegated Link, for a touch screen whose primary pointer is fine", () => {
+  render(<DisabledLinkDelegatingRow />);
+  const link = screen.getByRole('link', {name: 'Change 1'});
+  fireEvent.pointerDown(link, {pointerType: 'touch', pointerId: 1});
+  expect(
+    (rowOf(link) as HTMLElement).style.getPropertyValue(
+      '--_nested-press-paint',
+    ),
+  ).toBe('var(--_nested-press-rest)');
+  fireEvent.pointerUp(link, {pointerType: 'touch', pointerId: 1});
 });

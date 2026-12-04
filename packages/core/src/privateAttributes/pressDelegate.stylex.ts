@@ -24,6 +24,22 @@ const PRESS_DELEGATE_SELECTOR = `[${PRESS_DELEGATE}]`;
  */
 const PRESSABLE = '[data-astryx-pressable]';
 
+/**
+ * The marker a delegating row carries (hooks/useClickableContainer.ts
+ * PRESSABLE_CONTAINER_ATTRIBUTE), which that hook's import of this module
+ * keeps from being imported here.
+ */
+const DELEGATING_ROW = '[data-pressable-container]';
+
+/**
+ * What takes a press of its own inside a label: a press on one does not name
+ * the label's control.
+ */
+const OWNS_PRESS =
+  'a[href], button, input, select, textarea, summary, [role="link"], ' +
+  '[role="button"], [tabindex]:not([tabindex="-1"]), ' +
+  PRESSABLE;
+
 /** Marks a control as the one its row delegates to, or frees it. */
 export function setPressDelegate(control: Element, isDelegate: boolean): void {
   control.toggleAttribute(PRESS_DELEGATE, isDelegate);
@@ -31,18 +47,24 @@ export function setPressDelegate(control: Element, isDelegate: boolean): void {
 
 /**
  * The delegated control whose press `surface` carries: `surface` itself, or a
- * control inside it that is not pressable and whose nearest pressable surface
- * is `surface`. A CheckboxInput or a Switch puts its press marker on a
- * wrapper around its input, so the wrapper carries the input's press.
+ * control inside it that is not pressable, whose nearest pressable surface is
+ * `surface`, and whose delegating row holds `surface`. A CheckboxInput or a
+ * Switch puts its press marker on a wrapper around its input, so the wrapper
+ * carries the input's press. The row itself carries none: a CheckboxList or
+ * RadioList row that delegates to its own input stays the surface.
  */
 function delegateCarriedBy(surface: Element): Element | null {
   if (surface.hasAttribute(PRESS_DELEGATE)) {
     return surface;
   }
   for (const control of surface.querySelectorAll(PRESS_DELEGATE_SELECTOR)) {
+    const row = control.closest(DELEGATING_ROW);
     if (
       !control.matches(PRESSABLE) &&
-      control.parentElement?.closest(PRESSABLE) === surface
+      control.parentElement?.closest(PRESSABLE) === surface &&
+      row != null &&
+      row !== surface &&
+      row.contains(surface)
     ) {
       return control;
     }
@@ -63,7 +85,8 @@ export function pressDelegateRow(surface: Element): Element | null {
 
 /**
  * The delegated control that `target` is in, or that a label `target` is in
- * names, if there is one.
+ * names, if there is one. A press on a link or another control inside that
+ * label is its own, so it names no delegate.
  */
 export function pressDelegateAt(target: Element): Element | null {
   const delegate = target.closest(PRESS_DELEGATE_SELECTOR);
@@ -72,5 +95,11 @@ export function pressDelegateAt(target: Element): Element | null {
   }
   const label = target.closest('label');
   const control = label?.control ?? null;
-  return control?.hasAttribute(PRESS_DELEGATE) === true ? control : null;
+  if (control?.hasAttribute(PRESS_DELEGATE) !== true) {
+    return null;
+  }
+  const owner = target.closest(OWNS_PRESS);
+  return owner != null && owner !== control && label?.contains(owner) === true
+    ? null
+    : control;
 }
