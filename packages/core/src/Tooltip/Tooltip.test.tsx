@@ -1280,13 +1280,16 @@ describe('Tooltip layer mounts at its first show', () => {
       expect(trigger()).toHaveAccessibleDescription('Save changes');
 
       // Shown: the layer's content alone holds the text and describes it.
+      // The text sits in the content's MediaTheme side, inside it.
       fireEvent.mouseEnter(trigger());
       fireEvent.pointerMove(trigger());
       act(() => {
         vi.advanceTimersByTime(0);
       });
       expect(holders('Save changes')).toHaveLength(1);
-      expect(describedBy(trigger())).toBe(holders('Save changes')[0]);
+      expect(describedBy(trigger())).toContainElement(
+        holders('Save changes')[0],
+      );
       expect(describedBy(trigger())?.closest('[role="tooltip"]')).not.toBe(
         null,
       );
