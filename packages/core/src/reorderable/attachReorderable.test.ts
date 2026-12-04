@@ -673,22 +673,36 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     }
   });
 
-  it.each(['input', 'textarea', 'contenteditable'] as const)(
+  it.each([
+    'input',
+    'read-only input',
+    'inputmode none input',
+    'textarea',
+    'contenteditable',
+    'editable-root child',
+  ] as const)(
     'leaves a %s handle unwired, since its keys go to the text',
     kind => {
       const container = document.createElement('ul');
       const row = document.createElement('li');
       row.textContent = 'Milk';
       let handle: HTMLElement;
-      if (kind === 'input') {
-        const input = document.createElement('input');
-        input.type = 'text';
-        handle = input;
-      } else if (kind === 'textarea') {
+      if (kind === 'textarea') {
         handle = document.createElement('textarea');
-      } else {
+      } else if (kind === 'contenteditable') {
         handle = document.createElement('div');
         handle.setAttribute('contenteditable', 'true');
+      } else if (kind === 'editable-root child') {
+        row.setAttribute('contenteditable', 'true');
+        handle = document.createElement('p');
+      } else {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.readOnly = kind === 'read-only input';
+        if (kind === 'inputmode none input') {
+          input.setAttribute('inputmode', 'none');
+        }
+        handle = input;
       }
       row.append(handle);
       container.append(row);
