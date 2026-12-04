@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {describe, it, expect} from 'vitest';
-import {render, screen} from '@testing-library/react';
+import {describe, it, expect, vi} from 'vitest';
+import {act, render, screen} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../theme/tokens.stylex';
 import {StatusDot} from './StatusDot';
@@ -92,10 +93,13 @@ describe('StatusDot', () => {
     expect(dot).toBeInTheDocument();
   });
 
-  it('renders with tooltip', () => {
-    render(<StatusDot variant="success" label="Online" tooltip="Online" />);
-    const dot = screen.getByRole('img', {name: 'Online'});
-    expect(dot).toBeInTheDocument();
+  it('renders a standalone dot with a tooltip as a button named by label', () => {
+    render(
+      <StatusDot variant="success" label="Online" tooltip="Back at 3 pm" />,
+    );
+    const dot = screen.getByRole('button', {name: 'Online'});
+    expect(dot.tagName).toBe('SPAN');
+    expect(screen.queryByRole('img', {name: 'Online'})).toBeNull();
   });
 
   it('renders every variant as a plain childless dot by default (design review #4373)', () => {
@@ -295,12 +299,78 @@ describe('StatusDot contract', () => {
   });
 
   it('shows the tooltip text when the pointer rests on the dot', async () => {
-    const dot = renderDot({
-      variant: 'warning',
-      label: 'Away',
-      tooltip: 'Back at 3 pm',
-    });
+    render(<StatusDot variant="warning" label="Away" tooltip="Back at 3 pm" />);
+    const dot = screen.getByRole('button', {name: 'Away'});
     expect(await tooltipTextOnHover(dot)).toBe('Back at 3 pm');
+  });
+
+  describe('a standalone dot with a tooltip (FR5, AR2)', () => {
+    function renderToggle() {
+      render(
+        <StatusDot variant="warning" label="Away" tooltip="Back at 3 pm" />,
+      );
+      return screen.getByRole('button', {name: 'Away'});
+    }
+
+    it('takes a tab stop, so keyboard users reach it', async () => {
+      const dot = renderToggle();
+      expect(dot).toHaveAttribute('tabindex', '0');
+      await userEvent.tab();
+      expect(dot).toHaveFocus();
+    });
+
+    it('pins the tooltip on Enter and unpins it on a second Enter', async () => {
+      const dot = renderToggle();
+      act(() => dot.focus());
+      await userEvent.keyboard('{Enter}');
+      expect(dot).toHaveAttribute('aria-expanded', 'true');
+      expect(await screen.findByText('Back at 3 pm')).toBeInTheDocument();
+      await userEvent.keyboard('{Enter}');
+      expect(dot).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('pins the tooltip on Space', async () => {
+      const dot = renderToggle();
+      act(() => dot.focus());
+      await userEvent.keyboard(' ');
+      expect(dot).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('pins the tooltip on a click, which stops at the dot', async () => {
+      const onRowClick = vi.fn();
+      render(
+        <div onClick={onRowClick}>
+          <StatusDot variant="warning" label="Away" tooltip="Back at 3 pm" />
+        </div>,
+      );
+      const dot = screen.getByRole('button', {name: 'Away'});
+      await userEvent.click(dot);
+      expect(dot).toHaveAttribute('aria-expanded', 'true');
+      expect(onRowClick).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a dot with a tooltip inside a control (FR5)', () => {
+    it('stays an image with no tab stop inside a button', () => {
+      render(
+        <button type="button">
+          Server <StatusDot variant="success" label="Online" tooltip="Up" />
+        </button>,
+      );
+      const dot = screen.getByRole('img', {name: 'Online'});
+      expect(dot.getAttribute('tabindex')).toBeNull();
+      expect(screen.getAllByRole('button')).toHaveLength(1);
+    });
+
+    it('stays an image inside a menu item', () => {
+      render(
+        <div role="menuitem" tabIndex={-1}>
+          Server <StatusDot variant="success" label="Online" tooltip="Up" />
+        </div>,
+      );
+      expect(screen.getByRole('img', {name: 'Online'})).toBeInTheDocument();
+      expect(screen.queryByRole('button')).toBeNull();
+    });
   });
 
   it('renders no tooltip for an empty tooltip string', () => {

@@ -4,8 +4,9 @@
 
 /**
  * @file StatusDot.tsx
- * @input Uses React
- * @output Exports StatusDot component, StatusDotProps, StatusDotVariant types
+ * @input Uses React, StyleX, StatusDotTooltip, the touch hit area styles
+ * @output Exports StatusDot component, StatusDotProps, StatusDotVariant types.
+ *   A standalone dot with a tooltip is a toggle button that pins it
  * @position Core implementation; consumed by index.ts
  *
  * SYNC: When modified, update these files to stay in sync:
@@ -21,9 +22,11 @@ import type {ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../theme/tokens.stylex';
 import type {BaseProps} from '../BaseProps';
-import {Tooltip} from '../Tooltip/Tooltip';
+import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {isRenderable, mergeProps} from '../utils';
+import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {themeProps} from '../utils/themeProps';
+import {StatusDotTooltip} from './StatusDotTooltip';
 import type {StatusDotVariantMap} from './index';
 
 /**
@@ -60,6 +63,15 @@ const styles = stylex.create({
   reducedMotion: {
     '@media (prefers-reduced-motion: reduce)': {
       animationName: 'none',
+    },
+  },
+  // The standalone dot with a tooltip is a button: the touch band's layer
+  // and a pointer cursor.
+  toggle: {
+    position: 'relative',
+    cursor: {
+      default: 'pointer',
+      ':is(:disabled,[aria-disabled="true"])': 'default',
     },
   },
   // A user-supplied icon fills the whole 8px field and paints from
@@ -160,8 +172,11 @@ export interface StatusDotProps extends BaseProps<HTMLSpanElement> {
    */
   isPulsing?: boolean;
   /**
-   * Tooltip text shown on hover to explain the status meaning.
-   * When omitted, no tooltip is rendered.
+   * Tooltip text that explains the status. A standalone dot with a tooltip is
+   * a button in the tab order: hover and keyboard focus preview the tooltip,
+   * and a click, tap, Enter, or Space pins it. Inside a button, link, menu
+   * item, or option the dot stays an image. When omitted, no tooltip is
+   * rendered.
    */
   tooltip?: string;
   /**
@@ -194,7 +209,10 @@ export interface StatusDotProps extends BaseProps<HTMLSpanElement> {
  * guidance in the component docs.
  *
  * Renders as a non-focusable `<span>` with `role="img"` and
- * `aria-label` for accessibility. Styles use Astryx theme tokens via StyleX.
+ * `aria-label` for accessibility. With a `tooltip`, a standalone dot is a
+ * button in the tab order whose press pins the tooltip; inside a button,
+ * link, menu item, or option it stays an image. Styles use Astryx theme
+ * tokens via StyleX.
  * Wrap your app in `<Theme>` to apply a theme.
  *
  * @example
@@ -221,37 +239,60 @@ export function StatusDot({
   // Booleans and empty renders don't count (safe for `cond && <Icon />`) —
   // same contract as AvatarStatusDot.
   const showsIcon = isRenderable(icon);
-  const dot = (
-    <span
-      ref={ref}
-      role="img"
-      aria-label={label}
-      {...mergeProps(
+  const iconElement = showsIcon && (
+    <span aria-hidden="true" {...stylex.props(styles.icon)}>
+      {icon}
+    </span>
+  );
+  const visualStyles = [
+    styles.base,
+    variants[variant],
+    isPulsing && styles.pulsing,
+    isPulsing && styles.reducedMotion,
+  ];
+  const imageProps = {
+    ...mergeProps(
+      themeProps('status-dot', {variant}),
+      stylex.props(...visualStyles, xstyle),
+      className,
+      style,
+    ),
+    ...props,
+  };
+
+  if (tooltip) {
+    const toggleProps = {
+      ...mergeProps(
         themeProps('status-dot', {variant}),
         stylex.props(
-          styles.base,
-          variants[variant],
-          isPulsing && styles.pulsing,
-          isPulsing && styles.reducedMotion,
+          ...visualStyles,
+          styles.toggle,
+          focusOutlineStyles.focusVisible,
+          touchHitAreaStyles.layer,
           xstyle,
         ),
         className,
         style,
-      )}
-      {...props}>
-      {showsIcon && (
-        <span aria-hidden="true" {...stylex.props(styles.icon)}>
-          {icon}
-        </span>
-      )}
-    </span>
-  );
-
-  if (tooltip) {
-    return <Tooltip content={tooltip}>{dot}</Tooltip>;
+      ),
+      ...props,
+    };
+    return (
+      <StatusDotTooltip
+        content={tooltip}
+        label={label}
+        rootRef={ref}
+        imageProps={imageProps}
+        toggleProps={toggleProps}>
+        {iconElement}
+      </StatusDotTooltip>
+    );
   }
 
-  return dot;
+  return (
+    <span ref={ref} role="img" aria-label={label} {...imageProps}>
+      {iconElement}
+    </span>
+  );
 }
 
 StatusDot.displayName = 'StatusDot';

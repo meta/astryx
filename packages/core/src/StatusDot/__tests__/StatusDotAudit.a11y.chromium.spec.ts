@@ -4,7 +4,8 @@
 /**
  * @file StatusDotAudit.a11y.chromium.spec.ts
  * @input Exact-head StatusDot stories: every tone, the pulse, a dot with an
- *   icon, and dots with a tooltip, in light and dark
+ *   icon, and dots with a tooltip (a button that Tab reaches and Enter pins),
+ *   in light and dark
  * @output Screenshots and fail-closed sensor receipts for the StatusDot
  *   whole-component audit
  * @position Component-owned browser evidence for the StatusDot audit; CI runs
@@ -493,23 +494,26 @@ add('icon', async (page, check, frame) => {
   await frame('rest', {dots, tree, axe});
 });
 
-// A dot with a tooltip keeps its image role and name; hovering it shows the
-// tooltip text.
+// A standalone dot with a tooltip is a button named by its label, in the tab
+// order (FR5, AR2). Hovering it previews the tooltip; Tab reaches it and Enter
+// pins the tooltip.
 add('tooltip', async (page, check, frame) => {
   const dots = await readDots(page);
   check(dots.length === 4, `${dots.length} dots`);
   const labels = ['Online', 'Away', 'Offline', 'Unknown'];
   dots.forEach((dot, index) => {
     check(
-      dot.role === 'img' && dot.label === labels[index],
-      `${dot.variant}: role ${dot.role}, name ${dot.label}`,
+      dot.role === 'button' &&
+        dot.label === labels[index] &&
+        dot.tabIndex === 0,
+      `${dot.variant}: role ${dot.role}, name ${dot.label}, tabIndex ${dot.tabIndex}`,
     );
   });
   const tree = await readAxTree(page);
   for (const label of labels) {
     check(
-      axImage(tree, label) != null,
-      `accessibility tree: no image named "${label}"`,
+      tree.find(node => node.role === 'button' && node.name === label) != null,
+      `accessibility tree: no button named "${label}"`,
     );
   }
   const first = page.locator('#storybook-root .astryx-status-dot').first();
@@ -521,6 +525,22 @@ add('tooltip', async (page, check, frame) => {
   check(shown && text === 'Online', `hover: tooltip ${text}`);
   await frame('hover', {dots, tree, tooltip: text});
   await page.mouse.move(0, 0);
+  await tooltip.waitFor({state: 'hidden', timeout: 5_000}).catch(() => {});
+  await page.keyboard.press('Tab');
+  const focused = await page.evaluate(() =>
+    document.activeElement?.getAttribute('aria-label'),
+  );
+  check(focused === 'Online', `Tab: focus on ${focused}`);
+  await page.keyboard.press('Enter');
+  await tooltip.waitFor({state: 'visible', timeout: 5_000}).catch(() => {});
+  const pinned = await tooltip.isVisible().catch(() => false);
+  const expanded = await first.getAttribute('aria-expanded');
+  check(
+    pinned && expanded === 'true',
+    `Enter: tooltip ${pinned ? 'shown' : 'hidden'}, aria-expanded ${expanded}`,
+  );
+  await frame('keyboard', {focused, pinned, expanded});
+  await page.keyboard.press('Escape');
 });
 
 test.beforeAll(async () => {

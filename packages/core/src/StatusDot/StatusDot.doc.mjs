@@ -58,7 +58,7 @@ export const docs = {
     {
       name: 'tooltip',
       type: 'string',
-      description: 'Tooltip text shown on hover to explain the status meaning.',
+      description: 'Tooltip text that explains the status. A standalone dot with a tooltip is a button in the tab order: hover and keyboard focus preview the tooltip, and a click, tap, Enter, or Space pins it. Inside a button, link, menu item, or option the dot stays an image.',
     },
     {
       name: 'icon',
@@ -168,7 +168,7 @@ export const docsZh = {
     {
       name: 'tooltip',
       type: 'string',
-      description: '鼠标悬停时显示的提示文本，用于解释状态的含义。',
+      description: '解释状态的提示文本。带提示的独立圆点是 Tab 顺序中的按钮：悬停和键盘聚焦时预览提示，点击、轻触、Enter 或空格键将其固定。在按钮、链接、菜单项或选项内，圆点保持为图像。',
     },
     {
       name: 'icon',
@@ -280,7 +280,7 @@ export const docsDense = {
     variant: 'Semantic color variant.',
     label: 'Accessible label via aria-label.',
     isPulsing: 'Pulse animation; respects prefers-reduced-motion: reduce.',
-    tooltip: 'Tooltip text on hover to explain status meaning.',
+    tooltip: 'status explanation; standalone dot becomes a tab-stop button: hover/focus preview, click/tap/Enter/Space pins. Image inside a button, link, menu item or option.',
     icon: 'Optional ReactNode rendered centered in the dot (currentColor ink); a non-color mark for the status, use a different icon per status. Booleans/empty strings ignored (safe for cond && <Icon/>). Same contract as AvatarStatusDot.',
     xstyle: 'StyleX layout styles; must be stylex.create() value.',
   },
