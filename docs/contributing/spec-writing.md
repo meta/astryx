@@ -213,12 +213,12 @@ cannot deliver an outcome, the record says so in the present tense, as a gap
 
 A caller rule:
 
-> Callers must label the content of a third-party iframe they embed in a Card.
+> Callers must label the content of a third-party iframe they embed.
 
 The same fact as a record sentence:
 
-> The Card names its region. FR3 limit: Astryx cannot name or describe the
-> content of a third-party iframe inside it.
+> The embed names its region from its title. FR3 limit: Astryx cannot name or
+> describe the content of a third-party iframe inside it.
 
 ## Where the pass happens
 
