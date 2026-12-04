@@ -335,7 +335,7 @@ describe('Heading long unbroken tokens', () => {
     expect(style.overflowWrap).toBe('break-word');
   });
 
-  it('preserves word boundaries when a caller allows the line to wrap', () => {
+  it('breaks between words when a caller allows the line to wrap', () => {
     render(
       <Heading level={1} maxLines={1} style={{whiteSpace: 'normal'}}>
         {token}

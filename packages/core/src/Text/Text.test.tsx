@@ -259,7 +259,7 @@ describe('Text', () => {
       expect(style.overflowWrap).toBe('break-word');
     });
 
-    it('preserves word boundaries when a caller allows the line to wrap', () => {
+    it('breaks between words when a caller allows the line to wrap', () => {
       render(
         <Text maxLines={1} style={{whiteSpace: 'normal'}}>
           {token}
