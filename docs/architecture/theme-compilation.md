@@ -330,7 +330,7 @@ var(--text-body-leading)` for its own theme (`component:Theme` FR1), so text
   `--color-background-error-inverted`, Tooltip's surface is
   `--color-background-inverted`, and the attribute's owner is
   `privateAttributes/mediaDarkPage.ts`, which `theme/MediaThemeSurface`
-  writes beside its own side when its caller names a dark-page side. Where a theme's error-inverted surface turns to the light side on a dark page while its inverted surface stays on the dark side there, the pair follows the error surface, so Tooltip content on a dark page draws the light side on a dark surface; no shipped theme has such surfaces.
+  writes beside its own side when its caller names a dark-page side. Where a theme's error-inverted surface turns to the light side on a dark page while its inverted surface stays on the dark side there, the pair follows the error surface, so Tooltip content on a dark page draws the light side on a dark surface; no shipped theme has such surfaces. Where a theme writes `--color-background-inverted` in a form `parseColor` does not read (it reads a hex color, `rgb()` or `rgba()`, `black` and `white`), the compiler writes no pair rules for it, and Tooltip content keeps the dark side in both page modes.
 
 This record does not own:
 
