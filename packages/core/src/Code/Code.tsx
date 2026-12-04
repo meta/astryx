@@ -26,6 +26,7 @@ import {
 import {mergeProps} from '../utils';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
+import {mediaSurfaceMarker} from '../theme/mediaSurface.stylex';
 
 const styles = stylex.create({
   base: {
@@ -49,8 +50,14 @@ const colorStyles = stylex.create({
   secondary: {
     color: colorVars['--color-text-secondary'],
   },
+  // Inline code keeps the page's chip in a media surface, so inherited text
+  // there takes the chip's own primary text, not the surface's.
   inherit: {
-    color: 'inherit',
+    color: {
+      default: 'inherit',
+      [stylex.when.ancestor('[data-astryx-media]', mediaSurfaceMarker)]:
+        colorVars['--color-text-primary'],
+    },
   },
 });
 
