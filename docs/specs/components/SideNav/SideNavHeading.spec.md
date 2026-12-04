@@ -46,7 +46,7 @@ system_specs: []
 | Behavior                | The product identity block at the top of SideNav. Which parts are links and which part opens the menu follows from the `*Href` props and `menu`; in a collapsed rail it is an icon-only link, menu button, or icon with a tooltip. |
 | End-user impact         | Users reach product, suite, and account destinations and a product menu, in both the expanded and the collapsed rail; screen-reader users hear named links, a named trigger, and a named menu.                                     |
 | Builder impact          | None.                                                                                                                                                                                                                              |
-| Compatibility/readiness | Shipping FR5 delays the first hover-open for mouse and pen users, a hand-off included (see Current-state impact); no public API change. Two implementation gaps (see Current-state impact).                                        |
+| Compatibility/readiness | Shipping FR5 delays the first hover-open for mouse and pen users, a hand-off included (see Current-state impact); no public API change. Three implementation gaps (see Current-state impact).                                      |
 | Review checks           | Reject a collapsed icon without a name, a menu popup wrapped in a modal dialog, a heading button inside `role="menu"`, or `headerEndContent` rendered inside the whole-heading link.                                               |
 | Governing rules         | `architecture:public-component-api` INV5; `architecture:interaction-modality`; `family:navigation-destinations`.                                                                                                                   |
 
@@ -81,6 +81,15 @@ Consumer migration instructions belong in consumer docs and release notes.
   heading button repeats the icon and text that stay mounted in the rail's block,
   so that content renders twice. `architecture:component-style-authoring` INV7
   has content render once.
+
+- **Independent linked lines are small targets (DEC-1).** In the
+  independent-links and links-plus-trigger configurations (FR2), each line with
+  an href is its own link, and the linked lines touch. A superheading or
+  subheading link is about 14 px tall, so a click or tap that lands slightly off
+  reaches the next destination. These links do not meet WCAG 2.2 SC 2.5.8
+  (Target Size, Minimum), which `spec:AST-020` FR1 makes Core's baseline: a
+  target under 24 by 24 CSS px needs space around it. Only space between the
+  linked lines closes this gap, and the block keeps today's layout (DEC-1).
 
 ## Ownership boundary
 
@@ -199,7 +208,16 @@ Read from source, with no focused test yet:
 
 ## Decision log
 
-No component-local decision is recorded.
+### DEC-1 — Linked heading lines keep today's spacing
+
+**Reference:** `component:SideNavHeading/DEC-1`
+**Decider:** `cixzhang`, `2026-12-04`, choosing "Keep the layout; record the gap" (07:30:32 PT)
+
+The block keeps today's layout in every configuration. No space is added
+between linked lines, and their target size stays a recorded gap (see
+Current-state impact).
+
+Rejected: an 8 px gap between linked lines only, or in every configuration.
 
 ## Open questions
 
