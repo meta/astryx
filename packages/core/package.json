@@ -409,6 +409,11 @@
       "types": "./dist/InputGroup/index.d.ts",
       "default": "./dist/InputGroup/index.js"
     },
+    "./InteractionTracing": {
+      "source": "./src/InteractionTracing/index.ts",
+      "types": "./dist/InteractionTracing/index.d.ts",
+      "default": "./dist/InteractionTracing/index.js"
+    },
     "./InteractiveRoleContext": {
       "source": "./src/InteractiveRoleContext/index.ts",
       "types": "./dist/InteractiveRoleContext/index.d.ts",

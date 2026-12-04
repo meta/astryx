@@ -4,7 +4,8 @@
 
 /**
  * @file Spinner.tsx
- * @input Uses React, i18n (useComponentTranslator), StyleX, SVG rendering
+ * @input Uses React, i18n (useComponentTranslator), StyleX, SVG rendering,
+ *   useInteractionLoadingProps (the app's tracer, when one is installed)
  * @output Exports Spinner component, SpinnerProps, SpinnerSize, SpinnerShade types
  * @position Core implementation of spinner loading indicator
  *
@@ -33,6 +34,7 @@ import {
 import english from '../i18n/generated-english/Spinner/Spinner.generated';
 import {spinnerRotorStyles, syncRotationPhase} from './spinnerRotor';
 import {useThemeIndicator} from '../Indicator/useThemeIndicator';
+import {useInteractionLoadingProps} from '../InteractionTracing/useInteractionLoadingProps';
 
 registerEnglishFallback(english);
 
@@ -462,6 +464,10 @@ export function Spinner({
     },
   );
 
+  // The app's tracer marks the ring as pending work of the interaction in
+  // scope. Caller props come after, so a caller can still override them.
+  const loadingProps = useInteractionLoadingProps();
+
   const ThemeSpinner = useThemeIndicator('spinner');
   const spinner = (
     <span
@@ -471,6 +477,7 @@ export function Spinner({
       aria-label={namedByVisibleLabel ? undefined : resolvedAriaLabel}
       aria-labelledby={namedByVisibleLabel ? labelId : undefined}
       data-testid={hasLabel ? undefined : testId}
+      {...loadingProps}
       {...(hasLabel ? {} : restProps)}
       {...mergeProps(
         hasLabel ? '' : themeProps('spinner', {size, shade}),

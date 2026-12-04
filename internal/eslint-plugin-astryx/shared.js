@@ -31,6 +31,9 @@ export const COMPONENT_RULE_ALLOWED = new Set([
   // Provider components — render no DOM element
   'LayerProviderProps',
   'LinkProviderProps',
+  'InteractionTracingProviderProps',
+  'InteractionScopeProps',
+  'InteractionScopeHostProps',
   'MediaThemeProps',
   'InternationalizationProviderProps',
   // Renders one Markdown plugin node with no element of its own (spec:AST-064)

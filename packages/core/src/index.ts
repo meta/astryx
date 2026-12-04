@@ -48,6 +48,7 @@ export * from './VisuallyHidden';
 export * from './EmptyState';
 export * from './Lightbox';
 export * from './Link';
+export * from './InteractionTracing';
 export * from './List';
 export * from './MetadataList';
 export * from './NavIcon';
