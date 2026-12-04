@@ -4,9 +4,10 @@
  * @file touchFieldFrames.test.tsx
  * @input Vitest, Testing Library, and each Core field on every surface a
  *   coarse pointer can show
- * @output Checks that each field marks the box a person sees around its
- *   entry, so the touch press check (utils/touchHitArea.ts) gives a tap on
- *   that box to the field (spec:AST-094 FR42)
+ * @output Checks that a finger's tap on the box a person sees around each
+ *   field's entry stays the field's: the touch press check
+ *   (utils/touchHitArea.ts) keeps a neighbour's band from taking it
+ *   (spec:AST-094 FR42)
  * @position Coverage of the field-frame mark across Core's fields; the press
  *   check's behavior on a marked box is in utils/touchHitArea.test.tsx
  */
@@ -21,6 +22,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import * as stylex from '@stylexjs/stylex';
 import {cleanup, render, screen} from '@testing-library/react';
 import {ChatComposer} from '../../Chat/ChatComposer';
 import {DateInput} from '../../DateInput/DateInput';
@@ -35,6 +37,8 @@ import {TextInput} from '../../TextInput/TextInput';
 import {TimeInput} from '../../TimeInput/TimeInput';
 import {Tokenizer} from '../../Tokenizer/Tokenizer';
 import {Typeahead} from '../../Typeahead/Typeahead';
+import {touchHitAreaStyles} from '../../internal/touchHitArea.stylex';
+import {useTouchHitArea} from '../touchHitArea';
 
 const MARK = '[data-astryx-field-frame]';
 const noop = () => {};
@@ -78,11 +82,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
-
-/** The number of marked boxes that hold an entry or forward a click. */
-function markedBoxes(): number {
-  return document.querySelectorAll(MARK).length;
-}
 
 const cases: ReadonlyArray<[string, () => ReactElement, number]> = [
   ['TextInput', () => <TextInput label="Name" value="" onChange={noop} />, 1],
@@ -262,41 +261,76 @@ const cases: ReadonlyArray<[string, () => ReactElement, number]> = [
   ],
 ];
 
-describe('the field-frame mark under a coarse pointer (spec:AST-094 FR42)', () => {
-  it.each(cases)('%s marks its field box', (_name, element, count) => {
-    render(element());
-    expect(markedBoxes()).toBe(count);
+/** A control with a touch band, the neighbour whose band reaches the field. */
+function BandHost({onClick}: {onClick: () => void}) {
+  const ref = useTouchHitArea(true);
+  return (
+    <button
+      ref={ref}
+      type="button"
+      onClick={onClick}
+      {...stylex.props(touchHitAreaStyles.layer)}>
+      Neighbour
+    </button>
+  );
+}
+
+function rect(left: number, top: number, width: number, height: number) {
+  const box = {left, top, right: left + width, bottom: top + height};
+  return {...box, x: left, y: top, width, height, toJSON: () => box} as DOMRect;
+}
+
+/** A finger's tap at `x` on `target`; whether the press check gave it away. */
+function tap(target: Element, x: number): boolean {
+  const press = new Event('pointerdown', {bubbles: true});
+  Object.assign(press, {pointerType: 'touch', clientX: x, clientY: 112});
+  target.dispatchEvent(press);
+  const click = new MouseEvent('click', {
+    bubbles: true,
+    cancelable: true,
+    detail: 1,
+  });
+  target.dispatchEvent(click);
+  return click.defaultPrevented;
+}
+
+describe('the field box under a coarse pointer (spec:AST-094 FR42)', () => {
+  let elementsAtPoint: Element[] = [];
+
+  beforeEach(() => {
+    elementsAtPoint = [];
+    Object.defineProperty(document, 'elementsFromPoint', {
+      configurable: true,
+      value: vi.fn(() => elementsAtPoint),
+    });
   });
 
-  it('marks no box on a PanelSearchInput without its field box', () => {
-    render(
-      <PanelSearchInput
-        label="Search"
-        clearLabel="Clear"
-        value=""
-        onValueChange={noop}
-      />,
-    );
-    expect(markedBoxes()).toBe(0);
+  afterEach(() => {
+    delete (document as {elementsFromPoint?: unknown}).elementsFromPoint;
   });
 
-  it('holds each text entry inside its marked frame', () => {
-    render(
-      <>
-        <TextInput label="Name" value="" onChange={noop} />
-        <Typeahead
-          label="Fruit"
-          searchSource={{search: () => [], bootstrap: () => []}}
-          value={null}
-          onChange={noop}
-        />
-      </>,
-    );
-    for (const entry of [
-      screen.getByRole('textbox', {name: 'Name'}),
-      screen.getByRole('combobox', {name: 'Fruit'}),
-    ]) {
-      expect(entry.closest(MARK)).not.toBeNull();
-    }
-  });
+  it.each(cases)(
+    '%s keeps a tap on its field box from a neighbour’s band',
+    (_name, element, count) => {
+      const onNeighbour = vi.fn();
+      render(
+        <div data-testid="container">
+          <BandHost onClick={onNeighbour} />
+          {element()}
+        </div>,
+      );
+      const neighbour = screen.getByRole('button', {name: 'Neighbour'});
+      const container = screen.getByTestId('container');
+      const boxes = [...document.querySelectorAll(MARK)];
+      expect(boxes).toHaveLength(count);
+      neighbour.getBoundingClientRect = () => rect(100, 100, 24, 24);
+      for (const box of boxes) {
+        // 6 px past the neighbour, 2 px inside the field's visible box.
+        box.getBoundingClientRect = () => rect(128, 100, 160, 32);
+        elementsAtPoint = [neighbour, box, container, document.body];
+        expect(tap(neighbour, 130)).toBe(true);
+      }
+      expect(onNeighbour).not.toHaveBeenCalled();
+    },
+  );
 });

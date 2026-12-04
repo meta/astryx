@@ -421,7 +421,8 @@ const CROSS_COMPONENT_VARS: Record<string, string[]> = {
   List: ['--_item-inset-inline', '--_item-marker-room'],
   // A layer content root stops an outer Stepper's connector gap; Stepper owns,
   // documents and reads it.
-  Layer: ['--step-connector-gap'],
+  // A layer's content boundary stops these structural values (AST-038 FR7).
+  Layer: ['--step-connector-gap', '--_hit-row-block'],
 };
 
 /**

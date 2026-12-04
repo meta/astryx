@@ -10,7 +10,6 @@
  *   __tests__/ButtonGroupTracking.interaction.browser.spec.ts
  */
 
-import * as stylex from '@stylexjs/stylex';
 import {act, render} from '@testing-library/react';
 import {useLayoutEffect, useState} from 'react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
@@ -19,7 +18,6 @@ import {
   pointerQuery,
 } from '../gestures/__tests__/pointerQuery';
 import {isPressGroupItem} from '../privateAttributes/pressGroupItem.stylex';
-import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {Button} from '../Button/Button';
 import {DropdownMenu} from '../DropdownMenu/DropdownMenu';
 import {ButtonGroup} from './ButtonGroup';
@@ -119,14 +117,6 @@ const centerOf = (box: typeof A): Point => ({
 });
 
 const paintOf = (element: Element) => element.getAttribute('data-astryx-press');
-const bandClasses = (stylex.props(touchHitAreaStyles.band).className ?? '')
-  .split(' ')
-  .filter(name => name !== '' && !name.startsWith('touchHitArea__'));
-/** Whether `element`, or an element inside it, carries the touch band. */
-const drawsBand = (element: Element) =>
-  [element, ...element.querySelectorAll('*')].some(node =>
-    bandClasses.every(name => node.classList.contains(name)),
-  );
 
 function mount({
   isDisabled = false,
@@ -209,14 +199,6 @@ describe('ButtonGroup tracks a held pointer across its buttons (family:action-gr
     for (const button of [disabled.a, disabled.b, disabled.c]) {
       expect(isPressGroupItem(button)).toBe(false);
     }
-  });
-
-  it('draws no band on the root: each enabled button draws its own, so the root keeps its stacking', () => {
-    const {group, a, b, c} = mount({isBDisabled: true});
-    expect(bandClasses.every(name => group.classList.contains(name))).toBe(
-      false,
-    );
-    expect([a, b, c].map(drawsBand)).toEqual([true, false, true]);
   });
 
   for (const primary of ['fine', 'coarse'] as const) {

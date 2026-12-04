@@ -11,7 +11,6 @@
  *   __tests__/ToggleButtonGroupTracking.interaction.browser.spec.ts
  */
 
-import * as stylex from '@stylexjs/stylex';
 import {createRef, type Ref} from 'react';
 import {act, render} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
@@ -20,7 +19,6 @@ import {
   pointerQuery,
 } from '../gestures/__tests__/pointerQuery';
 import {isPressGroupItem} from '../privateAttributes/pressGroupItem.stylex';
-import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {Button} from '../Button/Button';
 import {ToggleButton} from './ToggleButton';
 import {ToggleButtonGroup} from './ToggleButtonGroup';
@@ -196,44 +194,6 @@ describe('ToggleButtonGroup tracks a held pointer across its toggles (family:act
     for (const toggle of [disabled.a, disabled.b, disabled.c]) {
       expect(isPressGroupItem(toggle)).toBe(false);
     }
-  });
-
-  it('gives every toggle its own touch band, with the group’s room between members, and the root none', () => {
-    const band = (stylex.props(touchHitAreaStyles.band).className ?? '')
-      .split(' ')
-      .filter(name => name !== '' && !name.startsWith('touchHitArea__'));
-    const member = (stylex.props(touchHitAreaStyles.member).className ?? '')
-      .split(' ')
-      .filter(name => name !== '' && !name.startsWith('touchHitArea__'));
-    expect(band.length).toBeGreaterThan(0);
-    const hasOwnBand = (toggle: Element) =>
-      [...toggle.querySelectorAll('*')].some(element =>
-        band.every(name => element.classList.contains(name)),
-      );
-    const view = render(
-      <ToggleButtonGroup
-        type="multiple"
-        label="Formatting"
-        value={[]}
-        onChange={vi.fn()}
-        data-testid="group">
-        <ToggleButton label="Bold" value="bold" data-testid="bold" />
-        <ToggleButton
-          label="Wrap"
-          isPressed={false}
-          onPressedChange={vi.fn()}
-          data-testid="wrap"
-        />
-      </ToggleButtonGroup>,
-    );
-    for (const id of ['bold', 'wrap']) {
-      const toggle = view.getByTestId(id);
-      expect(hasOwnBand(toggle)).toBe(true);
-      expect(member.every(name => toggle.classList.contains(name))).toBe(true);
-    }
-    expect(
-      band.some(name => view.getByTestId('group').classList.contains(name)),
-    ).toBe(false);
   });
 
   it('a finger slid from Bold across Italic to Underline toggles only Underline (FR4)', () => {

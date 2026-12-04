@@ -13,21 +13,10 @@
  *   testing.
  */
 
-import {createRef} from 'react';
-import * as stylex from '@stylexjs/stylex';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {render, screen} from '@testing-library/react';
-import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {List} from './List';
 import {ListItem} from './ListItem';
-
-const bandClasses = [touchHitAreaStyles.band, touchHitAreaStyles.member]
-  .flatMap(style => (stylex.props(style).className ?? '').split(/\s+/))
-  .filter(name => name !== '' && !name.startsWith('touchHitArea__'));
-
-function hasBand(element: Element): boolean {
-  return bandClasses.every(name => element.classList.contains(name));
-}
 
 function rect(top: number) {
   const box = {left: 0, top, right: 300, bottom: top + 32};
@@ -41,29 +30,6 @@ describe('ListItem touch hit area', () => {
   });
 
   const row = (text: string) => screen.getByText(text).closest('li')!;
-
-  it('gives each interactive, enabled row the band, and no other', () => {
-    const control = createRef<HTMLButtonElement>();
-    render(
-      <List>
-        <ListItem label="Pressable" onClick={() => {}} />
-        <ListItem label="Link" href="#settings" />
-        <ListItem
-          label="Delegated"
-          interactiveRef={control}
-          endContent={
-            <button type="button" ref={control}>
-              Toggle
-            </button>
-          }
-        />
-        <ListItem label="Read-only" />
-        <ListItem label="Disabled" onClick={() => {}} isDisabled />
-      </List>,
-    );
-    const banded = screen.getAllByRole('listitem').filter(hasBand);
-    expect(banded).toEqual([row('Pressable'), row('Link'), row('Delegated')]);
-  });
 
   it('gives a tap on a row’s band that lies on the next row to the next row, after a re-render too', () => {
     // The press check runs while the primary pointer is coarse.

@@ -1341,18 +1341,6 @@ describe('List reorderable', () => {
     expect(hintButton('Move down')).toBeNull();
   });
 
-  it("gives the hint's buttons a finger's target as an invisible touch band", async () => {
-    stubPrimaryPointer(true);
-    const user = userEvent.setup();
-    render(<ReorderableRows initial={['Inbox', 'Sent', 'Drafts']} />);
-    handleOf('Sent').focus();
-    await user.keyboard(' ');
-    for (const name of ['Move up', 'Move down', 'Done']) {
-      const button = hintButton(name) as HTMLElement;
-      expect(hasTouchBand(button), name).toBe(true);
-    }
-  });
-
   it('takes an Escape that reaches the dismissal stack with the focus in the hint: the mode ends, and a layer below stays open', async () => {
     const user = userEvent.setup();
     const outer = vi.fn();

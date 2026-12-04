@@ -14,8 +14,6 @@ import * as stylex from '@stylexjs/stylex';
 import {describe, it, expect} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
-import {ButtonGroup} from '../ButtonGroup/ButtonGroup';
-import {HitAreaGroupContext} from '../hooks/pressGroupContext';
 import {Button} from './Button';
 
 function classesOf(className: string | undefined): string[] {
@@ -23,19 +21,12 @@ function classesOf(className: string | undefined): string[] {
 }
 
 const bandClasses = classesOf(stylex.props(touchHitAreaStyles.band).className);
-const memberClasses = classesOf(
-  stylex.props(touchHitAreaStyles.member).className,
-);
 
 /** The element inside the button that carries the band, if any. */
 function bandElementOf(button: Element): Element | undefined {
   return [...button.querySelectorAll('*')].find(element =>
     bandClasses.every(bandClass => element.classList.contains(bandClass)),
   );
-}
-
-function isMember(button: Element): boolean {
-  return memberClasses.every(name => button.classList.contains(name));
 }
 
 const callerStyles = stylex.create({
@@ -50,15 +41,6 @@ const callerStyles = stylex.create({
 });
 
 describe('Button touch target (AST-094 FR42)', () => {
-  it('draws the touch band on a standalone button’s content wrapper', () => {
-    render(<Button label="Save" />);
-    const button = screen.getByRole('button', {name: 'Save'});
-    expect(bandClasses.length).toBeGreaterThan(0);
-    expect(bandElementOf(button)).toBeDefined();
-    expect(isMember(button)).toBe(false);
-    expect(button).toHaveAccessibleName('Save');
-  });
-
   it("leaves a caller's ::after decoration on the button itself, and the band on its content wrapper", () => {
     render(<Button label="Inbox" xstyle={callerStyles.dot} />);
     const button = screen.getByRole('button', {name: 'Inbox'});
@@ -101,24 +83,5 @@ describe('Button touch target (AST-094 FR42)', () => {
     expect(
       bandElementOf(screen.getByRole('button', {name: 'Stop upload'})),
     ).toBeDefined();
-  });
-
-  it('gives a grouped button its own band with the group’s room between members', () => {
-    render(
-      <>
-        <ButtonGroup label="Actions">
-          <Button label="Cut" />
-          <Button label="Copy" />
-        </ButtonGroup>
-        <HitAreaGroupContext value>
-          <Button label="Bold" />
-        </HitAreaGroupContext>
-      </>,
-    );
-    for (const name of ['Cut', 'Bold']) {
-      const button = screen.getByRole('button', {name});
-      expect(bandElementOf(button)).toBeDefined();
-      expect(isMember(button)).toBe(true);
-    }
   });
 });

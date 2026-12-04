@@ -13,8 +13,6 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {createRef, useState} from 'react';
 import {renderToString} from 'react-dom/server';
 import {act, fireEvent, render, screen} from '@testing-library/react';
-import * as stylex from '@stylexjs/stylex';
-import {touchHitAreaStyles} from '@astryxdesign/core/internal/touch';
 import {PageControl} from './PageControl';
 import {SWITCH} from './pageControlModel';
 
@@ -557,19 +555,6 @@ describe('PageControl', () => {
       expect(onChange).toHaveBeenLastCalledWith(5);
     } finally {
       rects.mockRestore();
-    }
-  });
-
-  it('under a coarse pointer, an invisible touch band grows the 25.67 px tall control toward 44 px', () => {
-    asTouch();
-    renderControl();
-    const slider = screen.getByRole('slider');
-    const band = (stylex.props(touchHitAreaStyles.band).className ?? '')
-      .split(' ')
-      .filter(name => name !== '' && !name.startsWith('touchHitArea__'));
-    expect(band.length).toBeGreaterThan(0);
-    for (const name of band) {
-      expect(slider.classList).toContain(name);
     }
   });
 

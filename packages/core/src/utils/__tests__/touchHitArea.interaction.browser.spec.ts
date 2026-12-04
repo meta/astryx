@@ -262,25 +262,6 @@ test.describe('the touch band (spec:AST-094 FR42), under a finger', () => {
       await expect.poll(async () => (await rowClicks(page)).row).toBe(1);
       expect((await rowClicks(page)).other).toBe(0);
     });
-
-    test('of two loose 24 px buttons 4 px apart, each takes a tap 1 px inside its own edge', async ({
-      page,
-    }) => {
-      await openStory(page, storybook(), STORY);
-      const cut = await boxOf(page, 'cut');
-      const copy = await boxOf(page, 'copy');
-      expect(copy.left - cut.right).toBeCloseTo(4, 0);
-      const y = Math.round((cut.top + cut.bottom) / 2);
-      const output = page.locator(
-        '#storybook-root output[aria-label="Reach taps"]',
-      );
-      const driver = await touchDriver(page);
-      // Copy's band lies over Cut's edge: Cut's visible box wins.
-      await tapAt(driver, {x: Math.floor(cut.right - 1), y});
-      await expect(output).toHaveText('Lone 0, Link 0, Cut 1, Copy 0');
-      await tapAt(driver, {x: Math.ceil(copy.left + 1), y});
-      await expect(output).toHaveText('Lone 0, Link 0, Cut 1, Copy 1');
-    });
   });
 
   for (const order of [

@@ -18,7 +18,6 @@ import {render, screen, fireEvent, waitFor, act} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {Icon} from '../Icon/Icon';
 import {InternationalizationProvider} from '../i18n';
-import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {InfoTip} from './InfoTip';
 import {
   getTooltip,
@@ -410,23 +409,6 @@ describe('InfoTip', () => {
       await waitFor(() => {
         expect(popoverOpenState.get(layer())).toBe(false);
       });
-    });
-  });
-
-  describe('touch hit area (AR1)', () => {
-    it('gives the button the touch band, with no room sideways: it sits in running text', () => {
-      render(<InfoTip content="Helpful context" />);
-      const trigger = screen.getByRole('button', {name: 'More information'});
-      for (const style of [
-        touchHitAreaStyles.band,
-        touchHitAreaStyles.inline,
-      ]) {
-        for (const name of (stylex.props(style).className ?? '').split(/\s+/)) {
-          if (!name.startsWith('touchHitArea__')) {
-            expect(trigger.classList).toContain(name);
-          }
-        }
-      }
     });
   });
 

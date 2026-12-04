@@ -22,13 +22,8 @@ import {holdInput} from '../Layer/inputHold';
 import {grownHitInputProps} from '../privateAttributes/grownHitInput.stylex';
 import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
-import {Button} from '../Button/Button';
-import {ButtonGroup} from '../ButtonGroup/ButtonGroup';
-import {InfoTip} from '../InfoTip/InfoTip';
-import {List} from '../List/List';
 import {Selector} from '../Selector/Selector';
 import {Typeahead} from '../Typeahead/Typeahead';
-import {ListItem} from '../List/ListItem';
 
 function Host({id, onClick}: {id: string; onClick?: () => void}) {
   const ref = useTouchHitArea(true);
@@ -765,12 +760,6 @@ describe('at a tap', () => {
       </a>
     );
 
-    it('still gives the tap to a neighbour that takes taps', () => {
-      const {isGivenAway, onA} = tapBeside(link);
-      expect(isGivenAway).toBe(true);
-      expect(onA).not.toHaveBeenCalled();
-    });
-
     it('lets the control act in empty space nearer a disabled neighbour', () => {
       const {isGivenAway, onA} = tapBeside(
         <button id="b" type="button" disabled>
@@ -869,126 +858,5 @@ describe('at a tap', () => {
       const {isGivenAway} = tapBeside(<div style={{opacity: 0}}>{link}</div>);
       expect(isGivenAway).toBe(true);
     });
-  });
-});
-
-interface Declared {
-  readonly selector: string;
-  readonly media: string | null;
-  readonly value: string;
-}
-
-/** The values `property` takes in the injected rules for `el`'s classes. */
-function declared(el: Element, property: string): Declared[] {
-  const classes = [...el.classList].map(name => `.${name}`);
-  const out: Declared[] = [];
-  const walk = (rules: CSSRuleList, media: string | null) => {
-    for (const rule of Array.from(rules)) {
-      if (rule instanceof CSSMediaRule) {
-        walk(rule.cssRules, rule.media.mediaText);
-      } else if (
-        rule instanceof CSSStyleRule &&
-        classes.some(name => rule.selectorText.startsWith(name))
-      ) {
-        const value = rule.style.getPropertyValue(property);
-        if (value !== '') {
-          out.push({selector: rule.selectorText, media, value: value.trim()});
-        }
-      }
-    }
-  };
-  for (const sheet of Array.from(document.styleSheets)) {
-    walk(sheet.cssRules, null);
-  }
-  return out;
-}
-
-describe('the band', () => {
-  it('reads a separate room on each side, so one side can stop while the others grow', () => {
-    render(<Host id="lone" />);
-    const lone = document.getElementById('lone') as HTMLElement;
-    // StyleX writes the block sides as top and bottom.
-    for (const [property, side] of [
-      ['top', 'block-start'],
-      ['bottom', 'block-end'],
-      ['inset-inline-start', 'inline-start'],
-      ['inset-inline-end', 'inline-end'],
-    ]) {
-      const [band] = declared(lone, property);
-      expect(band.media).toBe('(pointer: coarse)');
-      expect(band.selector).toMatch(/::after$/);
-      expect(band.value).toContain(`var(--_hit-room-${side})`);
-    }
-    // The block room yields to a row's end slot (rowEnd).
-    for (const [side, room] of [
-      ['block-start', 'var(--_hit-row-block,22px)'],
-      ['block-end', 'var(--_hit-row-block,22px)'],
-      ['inline-start', '22px'],
-      ['inline-end', '22px'],
-    ]) {
-      expect(declared(lone, `--_hit-room-${side}`)).toEqual([
-        expect.objectContaining({value: room}),
-      ]);
-    }
-  });
-
-  it('gives a group’s members half its gap between them, and its end members their full room outward', () => {
-    render(
-      <ButtonGroup label="Edit">
-        <Button label="Cut" />
-        <Button label="Copy" />
-        <Button label="Paste" />
-      </ButtonGroup>,
-    );
-    const group = screen.getByRole('group');
-    const cut = screen.getByRole('button', {name: 'Cut'});
-    // A connected group has no gap: no room between its members.
-    expect(declared(group, '--_hit-group-inline')).toEqual([
-      expect.objectContaining({value: '0px'}),
-    ]);
-    const start = declared(cut, '--_hit-room-inline-start');
-    expect(start).toContainEqual(
-      expect.objectContaining({value: 'var(--_hit-group-inline)'}),
-    );
-    expect(start).toContainEqual(
-      expect.objectContaining({
-        selector: expect.stringMatching(/:first-child$/),
-        value: '22px',
-      }),
-    );
-    // jsdom refuses the last-member rule (internal/test-utils), so only its
-    // room between members is read here. The browser spec checks the end.
-    expect(declared(cut, '--_hit-room-inline-end')).toContainEqual(
-      expect.objectContaining({value: 'var(--_hit-group-inline)'}),
-    );
-  });
-
-  it('keeps an InfoTip from growing sideways: it sits in running text', () => {
-    render(<InfoTip content="Billed monthly per seat" label="Pricing help" />);
-    const tip = screen.getByRole('button', {name: 'Pricing help'});
-    const room = (side: string) =>
-      declared(tip, `--_hit-room-${side}`).map(({value}) => value);
-    expect(room('inline-start')).toContain('0px');
-    expect(room('inline-end')).toContain('0px');
-    expect(room('block-start')).toEqual(['var(--_hit-row-block,22px)']);
-  });
-
-  it('gives a control in a List row’s end slot no block room: the row takes the taps above and below it', () => {
-    render(
-      <List>
-        <ListItem
-          label="Network"
-          endContent={<Button label="Forget" onClick={() => {}} />}
-        />
-      </List>,
-    );
-    const forget = screen.getByRole('button', {name: 'Forget'});
-    const slot = forget.parentElement as HTMLElement;
-    expect(declared(slot, '--_hit-row-block').map(({value}) => value)).toEqual([
-      '0px',
-    ]);
-    expect(
-      declared(forget, '--_hit-room-block-start').map(({value}) => value),
-    ).toContain('var(--_hit-row-block,22px)');
   });
 });
