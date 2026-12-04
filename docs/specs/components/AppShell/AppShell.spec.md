@@ -112,10 +112,10 @@ Consumer migration instructions belong in consumer docs and release notes.
   FR19–FR21 (the hide state, the focus handoff, the drawer held shut, the edge
   motion, the effects pause and the kept scroll) loads with AppShell whether
   or not a page hides a region, above the 0.3 KB an unused feature may add
-  (`architecture:component-import-boundaries` INV10). Against `main` before
-  `hiddenRegions`, a page with AppShell, TopNav and SideNav loads 1,341 B more
-  gzip, a page with AppShell alone 3,332 B more, and a page with DropdownMenu
-  39 B more; pages without AppShell or TopNav load the same.
+  (`architecture:component-import-boundaries` INV10). It adds 1,341 B gzip to
+  a page with AppShell, TopNav and SideNav, 3,332 B to a page with AppShell
+  alone, 440 B to a page with MobileNav alone, and 39 B to a page with
+  DropdownMenu.
 
 ## Ownership boundary
 
@@ -141,6 +141,13 @@ Consumer migration instructions belong in consumer docs and release notes.
   it (FR20). The public mobile context (`useAppShellMobile`) cannot carry it
   without changing a public hook's return, and no other focus module spans the
   shell and its nav children.
+- `TopNav/topNavDrawerItems.ts`, which TopNav fills and AppShell reads:
+  whether the top nav brings drawer items of its own, read from a `TopNav`
+  element's props during render (FR19). AppShell needs the answer before it
+  renders the drawer, so the mobile-bar context TopNav reads
+  (`TopNavMobileContentContext`) cannot carry it back; the module keeps
+  AppShell from importing TopNav, and every copy of Core shares its set
+  (`spec:AST-110` FR3).
 - `appShellActivity.tsx`, the Activity boundary AppShell pauses its mobile
   nav and its hidden regions with, and TopNav its own drawer items while the
   top nav is hidden. AppShell and TopNav both pause content with it, and

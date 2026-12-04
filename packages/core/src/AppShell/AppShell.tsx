@@ -770,9 +770,10 @@ export function AppShell({
   // so its effects stop. It shows again in the commit that reveals it, before
   // the reveal plays.
   const [isTopNavPaused, setIsTopNavPaused] = useState(isTopNavHidden);
-  // The scroll offsets inside each hidden region, read before the commit
-  // that hides it (which can resize and clamp them) and put back when it
-  // shows. Activity's display: none drops them while it is paused.
+  // Each ref keeps the scroll offsets inside its hidden region. They are read
+  // before the commit that hides the region, because that commit can resize
+  // and clamp them, and are put back when the region shows. While the region
+  // is paused, Activity's display: none drops them.
   const topNavScrollRef = useRef<ScrollOffsets>([]);
   const sideNavScrollRef = useRef<ScrollOffsets>([]);
   const [isSideNavPaused, setIsSideNavPaused] = useState(isSideNavHidden);
@@ -1450,8 +1451,8 @@ export function AppShell({
   useLayoutEffect(() => {
     topNavEdge.animate();
     if (!isTopNavHidden) {
-      // After the reveal starts: it puts back the offsets it measured, which
-      // the pause had already dropped.
+      // The reveal has started. Put back the offsets read before the hide,
+      // because the pause dropped them.
       scrollToOffsets(topNavScrollRef.current);
       topNavScrollRef.current = [];
       return;

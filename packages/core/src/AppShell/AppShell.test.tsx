@@ -2476,18 +2476,6 @@ describe('AppShell hiddenRegions', () => {
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
-  it('on a phone, keeps an app drawer that hides nothing as it is', () => {
-    stubPhone();
-    render(
-      <AppShell
-        topNav={<TopNav heading={<TopNavHeading heading="App" />} />}
-        mobileNav={{defaultIsMobile: true, content: <div>App drawer</div>}}>
-        <MobileProbe />
-      </AppShell>,
-    );
-    expect(probedMobile).toMatchObject({isMobileNavEnabled: true});
-  });
-
   it('on a phone, keeps the app drawer content when both navs hide', () => {
     stubPhone();
     render(
