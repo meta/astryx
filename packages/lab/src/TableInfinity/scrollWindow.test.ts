@@ -17,6 +17,7 @@ import {
   readScrollWindow,
   resizePosition,
   scrollFraction,
+  typicalSize,
 } from './scrollWindow';
 
 const geometry = {
@@ -136,6 +137,24 @@ describe('Variable item sizes', () => {
     expect(itemSize(geometry, 6)).toBe(40.5);
     expect(itemDistance(geometry, 5, 8)).toBe(86.5);
     expect(itemDistance(geometry, 8, 5)).toBe(-86.5);
+  });
+
+  it('samples the typical size evenly across the axis', () => {
+    const calls: number[] = [];
+    const size = typicalSize(
+      Number.MAX_SAFE_INTEGER,
+      index => {
+        calls.push(index);
+        return index === 0 ? Number.NaN : 48;
+      },
+      16,
+    );
+    expect(calls).toHaveLength(32);
+    expect(calls[31]).toBe(Number.MAX_SAFE_INTEGER - 1);
+    expect(calls.every(Number.isSafeInteger)).toBe(true);
+    expect(size).toBe((16 + 31 * 48) / 32);
+    expect(typicalSize(0, () => 48, 16)).toBe(16);
+    expect(typicalSize(1, () => 48, 16)).toBe(48);
   });
 
   it('moves by pixels across mixed sizes and returns to the same position', () => {

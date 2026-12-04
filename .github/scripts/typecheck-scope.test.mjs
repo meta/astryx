@@ -52,7 +52,12 @@ describe('the typecheck scope', () => {
   it('narrows a Charts change to Charts and the packages that use it', () => {
     const choice = scope(['packages/charts/src/Bar/Bar.tsx']);
     expect(choice.mode).toBe('some');
-    expect(short(choice.packages)).toEqual(['charts', 'cli', 'storybook']);
+    expect(short(choice.packages)).toEqual([
+      'charts',
+      'cli',
+      'storybook',
+      'vega',
+    ]);
   });
 
   it('keeps a Core change wide: everything that builds from Core', () => {

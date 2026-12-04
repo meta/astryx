@@ -2,17 +2,19 @@
 
 /**
  * @file NestedControlPress.stories.tsx
- * @input ClickableCard, SelectableCard, Item, TreeList, Token and Button from
+ * @input ClickableCard, SelectableCard, Item, Link, TreeList, Token, SideNav,
+ *   SideNavItem, List, CheckboxInput, Switch and Button from
  *   @astryxdesign/core
  * @output One story with each container that holds a nested control: a
  *   ClickableCard and a SelectableCard with a Button, an Item row and a
- *   TreeList row with an end-content Button, and a Token with a remove
- *   button, a standalone Button, and an Item row that delegates to a Link;
- *   a second story with Item rows that delegate to a CheckboxInput, a
- *   Switch and a Button.
- *   A press on the nested control paints only that control; a press on the
- *   container's own surface, or on the control a row delegates to, paints the
- *   container
+ *   TreeList row with an end-content Button, a Token with a remove
+ *   button, a SideNavItem row with an `actions` Button, a reorderable List
+ *   row with its Reorder handle, a standalone Button, and an Item row that
+ *   delegates to a Link; a second story with Item rows that delegate to a
+ *   CheckboxInput, a Switch and a Button. A press on the nested control
+ *   paints only that control, and the Reorder handle paints nothing; a press
+ *   on the container's own surface, or on the control a row delegates to,
+ *   paints the container
  * @position Fixture for __tests__/NestedControlPress.a11y.chromium.spec.ts
  */
 
@@ -24,6 +26,9 @@ import {Item} from '@astryxdesign/core/Item';
 import {Link} from '@astryxdesign/core/Link';
 import {TreeList} from '@astryxdesign/core/TreeList';
 import {Token} from '@astryxdesign/core/Token';
+import {createReorderable} from '@astryxdesign/core';
+import {List, ListItem} from '@astryxdesign/core/List';
+import {SideNav, SideNavItem} from '@astryxdesign/core/SideNav';
 import {Button} from '@astryxdesign/core/Button';
 import {CheckboxInput} from '@astryxdesign/core/CheckboxInput';
 import {Switch} from '@astryxdesign/core/Switch';
@@ -106,6 +111,20 @@ export const Containers: Story = {
       </Case>
       <Case id="token">
         <Token label="Filter token" onClick={() => {}} onRemove={() => {}} />
+      </Case>
+      <Case id="list-reorder">
+        <List reorderable={createReorderable({onReorder: () => {}})}>
+          <ListItem itemKey="row" label="Open list row" onClick={() => {}} />
+        </List>
+      </Case>
+      <Case id="side-nav-item">
+        <SideNav>
+          <SideNavItem
+            label="Open nav row"
+            href="#nav-row"
+            actions={<NestedButton />}
+          />
+        </SideNav>
       </Case>
       <Case id="item-delegate">
         <DelegatingRow />
