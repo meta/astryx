@@ -55,7 +55,7 @@ what the component itself renders. Consumer usage lives in `Theme.doc.mjs`.
   Theme, and `useTheme()` reports it (`architecture:theme-application` INV7).
   FR1's body leading is a visible, non-breaking change: text inside a
   Theme that sets no line height of its own draws on the theme's body leading
-  instead of the reset's 1.5 (`architecture:theme-compilation` INV20, DEC-1).
+  instead of the reset's 1.5 (DEC-1; `architecture:theme-compilation` INV20).
   FR1's own color values are a visible change: a value an app sets for a Core
   color token on the page root no longer reaches inside a Theme whose theme
   sets Core color tokens
