@@ -123,7 +123,7 @@ export function isModuleBinding(path, localName) {
  * The block that holds a binding's declaration, or the program.
  * @param {any} binding
  */
-function blockOf(binding) {
+export function blockOf(binding) {
   let current = binding.parent;
   while (current != null && current.node?.type !== 'Program') {
     if (BLOCK_TYPES.has(current.node?.type)) {
@@ -139,7 +139,7 @@ function blockOf(binding) {
  * created has no position and lies inside nothing.
  * @param {any} node @param {any} outer
  */
-function isInside(node, outer) {
+export function isInside(node, outer) {
   return (
     typeof node?.start === 'number' &&
     typeof outer?.start === 'number' &&

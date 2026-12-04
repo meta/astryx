@@ -42,7 +42,9 @@
  */
 
 import {
+  blockOf,
   importedComponents,
+  isInside,
   resolveImportedComponent,
 } from '../../transform-prop.mjs';
 
@@ -69,16 +71,6 @@ const VALUE_COMMENT =
   'swipeBehavior})} instead, with an id on each action; this swipeActions ' +
   'value does not show every entry as an object literal, so it was left ' +
   'unchanged. ';
-const BLOCK_TYPES = new Set([
-  'Program',
-  'BlockStatement',
-  // A declaration in a case belongs to the whole switch body.
-  'SwitchStatement',
-  'StaticBlock',
-  'ForStatement',
-  'ForInStatement',
-  'ForOfStatement',
-]);
 const UNSET_SWIPE_COMMENT =
   ' TODO(astryx upgrade): swipeActions and swipeBehavior are deprecated ' +
   '(DEP-0017). This row sets swipe, but the upgrade cannot prove it is ' +
@@ -744,16 +736,6 @@ function swipeName(ids, positional) {
   );
 }
 
-/** Whether `node` lies inside `outer` in the source. @param {any} node @param {any} outer */
-function within(node, outer) {
-  return (
-    typeof node?.start === 'number' &&
-    typeof outer?.start === 'number' &&
-    node.start >= outer.start &&
-    node.end <= outer.end
-  );
-}
-
 /**
  * Whether an identifier reads a variable. A property key, a member name, and
  * a binding do not.
@@ -976,7 +958,7 @@ function fixedWhereDefined(j, objectPath, created, owner = null) {
   /** Whether a name is bound inside the options, as a callback's parameter. */
   const ownBinding = (/** @type {any} */ p, /** @type {string} */ name) => {
     const scope = p.scope?.lookup(name);
-    return scope != null && within(scope.path.node, object);
+    return scope != null && isInside(scope.path.node, object);
   };
   /** The identifier a chain of member reads and calls starts from, or null. */
   const chainStart = (/** @type {any} */ node) => {
@@ -1197,7 +1179,7 @@ function placementOf(j, root, rowPath, objectPath, created, swipeOptions) {
       return;
     }
     const scope = p.scope?.lookup(p.node.name);
-    if (scope != null && !within(scope.path.node, object)) {
+    if (scope != null && !isInside(scope.path.node, object)) {
       outer.push({
         name: p.node.name,
         scope,
@@ -1290,7 +1272,7 @@ function placementOf(j, root, rowPath, objectPath, created, swipeOptions) {
   }
   const isParam = (/** @type {string} */ name) =>
     (owner.scope.getBindings()[name] ?? []).every((/** @type {any} */ b) =>
-      fn.params.some((/** @type {any} */ param) => within(b.node, param)),
+      fn.params.some((/** @type {any} */ param) => isInside(b.node, param)),
     );
   const statements = fn.body.type === 'BlockStatement' ? fn.body.body : null;
   const row =
@@ -1393,7 +1375,10 @@ function reachedAbove(j, body, index, row) {
  * @param {any} j @param {any} scope @param {string} name @param {boolean} through @param {Set<any>} options @param {Set<any>} created
  */
 function reassigned(j, scope, name, through, options, created) {
-  if ((scope.getBindings()[name] ?? []).length > 1) {
+  if (
+    (scope.getBindings()[name] ?? []).length > 1 ||
+    redeclaredInside(j, scope, name)
+  ) {
     return true;
   }
   return (
@@ -1737,7 +1722,7 @@ function ensureUseMemo(j, root) {
  * what a one-parameter `map` callback over an array literal takes when every
  * element gives it one. Every other use of the name must be another spread
  * or a property read that is not called, written or deleted, so no other
- * code can reach the object.
+ * code can reach the object, and no scope inside may declare the name again.
  * @param {any} spread @param {any} rowPath @param {any} j
  * @param {Set<any>} created
  */
@@ -1761,7 +1746,7 @@ function carriesNoSwipeProps(spread, rowPath, j, created) {
   return (
     declarator.id === bindings[0].node &&
     bindings[0].parent.parent?.node?.kind === 'const' &&
-    within(spread, enclosingBlock(bindings[0].parent.parent)) &&
+    isInside(spread, blockOf(bindings[0].parent.parent)) &&
     !isExported(j, bindings[0], argument.name) &&
     onlySpreadOrRead(j, bindings[0], argument.name, created) &&
     !reassigned(
@@ -1829,26 +1814,11 @@ function isSetSwipe(path, proof, depth = 0) {
       declarator?.node?.type === 'VariableDeclarator' &&
       declarator.node.id === bindings[0].node &&
       declarator.parent?.node?.kind === 'const' &&
-      within(value, enclosingBlock(declarator.parent)) &&
+      isInside(value, blockOf(declarator.parent)) &&
       isSetSwipe(declarator.get('init'), proof, depth + 1)
     );
   }
   return false;
-}
-
-/**
- * The block a declaration belongs to. A scope lookup reaches past nested
- * blocks to the function or program, so a `const` in an inner block is
- * the binding only for a reference inside that block.
- * @param {any} path
- * @returns {any}
- */
-function enclosingBlock(path) {
-  let current = path?.parent;
-  while (current != null && !BLOCK_TYPES.has(current.node?.type)) {
-    current = current.parent;
-  }
-  return current?.node;
 }
 
 /**
@@ -1861,6 +1831,9 @@ function enclosingBlock(path) {
  */
 function onlySpreadOrRead(j, binding, name, created) {
   const scope = binding.scope;
+  if (redeclaredInside(j, scope, name)) {
+    return false;
+  }
   return (
     j(scope.path)
       .find(j.Identifier, {name})
@@ -1888,6 +1861,28 @@ function onlySpreadOrRead(j, binding, name, created) {
         return !isSpreadOrRead(p);
       })
       .size() === 0
+  );
+}
+
+/**
+ * Whether a scope inside `scope` declares `name` again. A scope lookup puts
+ * a nested function's block declarations in that function's scope, so a
+ * reference there outside the block looks like the inner name, though it is
+ * the outer binding. No proof can tell the two apart, so it refuses.
+ * @param {any} j @param {any} scope @param {string} name
+ * @returns {boolean}
+ */
+function redeclaredInside(j, scope, name) {
+  return (
+    j(scope.path)
+      .find(j.Identifier, {name})
+      .filter(
+        (/** @type {any} */ p) =>
+          p.scope != null &&
+          p.scope.path.node !== scope.path.node &&
+          p.scope.declares(name),
+      )
+      .size() > 0
   );
 }
 

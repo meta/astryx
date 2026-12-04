@@ -329,6 +329,59 @@ export const two = <Item {...legacy} swipe={undefined} swipeBehavior="commit" />
     await expectStable(output);
   });
 
+  it('keeps the props when a nested function redeclares the spread name in an inner block, so its writes cannot be told apart', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+export function Row({flag}) {
+  const extra = {label: 'x'};
+  const clear = () => {
+    if (flag) {
+      const extra = 1;
+      use(extra);
+    }
+    extra.swipe = undefined;
+  };
+  clear();
+  return <Item swipe={fixed} {...extra} swipeActions={old} />;
+}
+export function Assigned({flag}) {
+  const extra = {label: 'y'};
+  const fill = () => {
+    for (const extra of []) {
+      use(extra);
+    }
+    Object.assign(extra, {swipe: undefined});
+  };
+  fill();
+  return <Item swipe={fixed} {...extra} swipeActions={old} />;
+}
+export const mapped = [{label: 'A'}].map(p => {
+  const clear = () => {
+    for (const p of []) {
+      use(p);
+    }
+    p.swipe = undefined;
+  };
+  clear();
+  return <Item swipe={fixed} {...p} swipeActions={old} />;
+});
+const legacy = {label: 'z'};
+function arm(flag) {
+  if (flag) {
+    const legacy = 1;
+    use(legacy);
+  }
+  legacy.swipeActions = actions;
+}
+arm(true);
+export const commits = <Item {...legacy} swipe={undefined} swipeBehavior="commit" />;`;
+    const output = await applyTransform(source);
+    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(3);
+    expect(output.match(/swipeBehavior="commit"/g)).toHaveLength(1);
+    await expectStable(output);
+  });
+
   it('keeps the props when a top-level block or loop redeclares createSwipe or useMemo', async () => {
     const source = `import {Item} from '@astryxdesign/core';
 import {createSwipe} from '@astryxdesign/core/Swipe';
