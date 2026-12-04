@@ -292,7 +292,7 @@ A RichText editor or view swizzled from this release on takes markdown
 extensions as plain `{name, plugin}` objects, so an extension made by the
 package and one made by such a copy are interchangeable without a registered
 key. The owner's notes, 21:40 to 21:45 PT: "If we seizzle rich text why
-wouldn't we swizzle the whole plugin?", "Why is the type so strict for a
+wouldn’t we swizzle the whole plugin?", "Why is the type so strict for a
 plugin?", "Plugins should accept shapes that match not exact?", and "Yeah just
 use structural topping".
 
