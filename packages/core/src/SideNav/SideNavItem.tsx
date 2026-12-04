@@ -928,11 +928,9 @@ export function SideNavItem({
   const hasRowWrapper = hasIndependentToggle || hasActions;
   // The primary element is the row's own action. A press on the expand
   // toggle or on an `actions` control does not run the row, so the row
-  // paints no press for it.
+  // paints no press for it. A disabled row keeps its `actions` operable, so
+  // the rule runs there too: it only turns the row's paint off.
   const pressOnRow = (event: React.PointerEvent<HTMLElement>) => {
-    if (isDisabled) {
-      return;
-    }
     cancelNestedPress(
       event,
       event.currentTarget,

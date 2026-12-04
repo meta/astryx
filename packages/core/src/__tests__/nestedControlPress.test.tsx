@@ -251,6 +251,23 @@ describe.each(CASES)('$name', testCase => {
 });
 
 describe('the press rule’s other edges', () => {
+  it('turns off the press paint of a disabled SideNavItem row for a mouse press on its operable actions', () => {
+    render(
+      <SideNavItem
+        label="Surface"
+        href="#row"
+        isDisabled
+        actions={<Nested />}
+      />,
+    );
+    const nested = screen.getByRole('button', {name: 'Nested'});
+    const row = closestOrThrow(nested, '.astryx-side-nav-item');
+    fireEvent.pointerDown(nested, {pointerType: 'mouse', button: 0});
+    expect(row.style.getPropertyValue(PAINT)).toBe('var(--_nested-press-rest)');
+    fireEvent.pointerUp(nested, {pointerType: 'mouse', button: 0});
+    expect(row.style.getPropertyValue(PAINT)).toBe('');
+  });
+
   it('keeps the press paint of an Item row for a press on its delegated control', () => {
     function DelegatingRow() {
       const ref = useRef<HTMLInputElement>(null);
