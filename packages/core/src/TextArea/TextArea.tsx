@@ -50,7 +50,6 @@ import {Spinner} from '../Spinner';
 import {useTooltip} from '../Tooltip';
 import {mergeProps} from '../utils';
 import {joinAriaIDs} from '../utils/inputAria';
-import type {BaseProps} from '../BaseProps';
 import {
   type FieldInputBaseProps,
   useFieldInputStyling,
@@ -642,6 +641,7 @@ export function TextArea({
           // Handlers are gated internally by isEnabled, and anchor names
           // compose, so attaching unconditionally is safe.
           disabledMessageTooltip.ref(el);
+          disabledRingFocus.ref(el);
         }}
         onClick={handleWrapperClick}
         onMouseUp={handleWrapperMouseUp}

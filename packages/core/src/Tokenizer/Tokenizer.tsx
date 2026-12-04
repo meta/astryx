@@ -1378,6 +1378,10 @@ export function Tokenizer<T extends SearchableItem>({
   // isEnabled, so attaching unconditionally is safe.
   const tooltipAnchorRef = disabledMessageTooltip.ref;
   const anchorsOnWrapper = tokenOverflowBehavior !== 'unfocusedLayer';
+  // Browsers match `:focus-visible` on a text field after a click or a tap,
+  // so the disabled field's ring asks how focus came.
+  const disabledRingFocus = useKeyboardFocus();
+
   const wrapperCallbackRef = useCallback(
     (el: HTMLDivElement | null) => {
       wrapperRef.current = el;
@@ -1388,7 +1392,11 @@ export function Tokenizer<T extends SearchableItem>({
         return;
       }
       const releaseModality = modalityRef(el);
+      const releaseRingFocus = disabledRingFocus.ref(el);
       return () => {
+        if (typeof releaseRingFocus === 'function') {
+          releaseRingFocus();
+        }
         if (el.contains(el.ownerDocument.activeElement)) {
           isFocusPendingHandOffRef.current = true;
         }
@@ -1399,7 +1407,7 @@ export function Tokenizer<T extends SearchableItem>({
         releaseModality?.();
       };
     },
-    [tooltipAnchorRef, modalityRef, anchorsOnWrapper],
+    [tooltipAnchorRef, modalityRef, anchorsOnWrapper, disabledRingFocus.ref],
   );
 
   // A swap also removes `endContent` and a custom token's remove. If focus is
@@ -1532,10 +1540,6 @@ export function Tokenizer<T extends SearchableItem>({
     },
     [layer.id],
   );
-
-  // Browsers match `:focus-visible` on a text field after a click or a tap,
-  // so the disabled field's ring asks how focus came.
-  const disabledRingFocus = useKeyboardFocus();
 
   const handleFocusCapture = useCallback(
     (e: React.FocusEvent) => {

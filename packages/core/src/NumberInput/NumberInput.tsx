@@ -227,7 +227,6 @@ export type {
 export type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
 import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
 import {isImeKeyEvent, mergeProps, mergeRefs} from '../utils';
-import type {BaseProps} from '../BaseProps';
 import {
   type FieldInputBaseProps,
   useFieldInputStyling,
@@ -1375,6 +1374,7 @@ export function NumberInput({
         // Handlers are gated internally by isEnabled, and anchor names
         // compose, so attaching unconditionally is safe.
         disabledMessageTooltip.ref(el);
+        disabledRingFocus.ref(el);
       }}
       onClick={handleWrapperClick}
       onMouseUp={handleWrapperMouseUp}

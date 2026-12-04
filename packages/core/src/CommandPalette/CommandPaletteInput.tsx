@@ -222,7 +222,7 @@ export function CommandPaletteInput({
   const {isKeyboardFocus} = keyboardFocus;
   const handleFocus = useCallback(
     (event: React.FocusEvent<HTMLInputElement>) => {
-      keyboardFocus.onFocus(event);
+      keyboardFocus.onFocus();
       onFocus?.(event);
     },
     [keyboardFocus, onFocus],
@@ -308,7 +308,7 @@ export function CommandPaletteInput({
       </span>
       <input
         {...props}
-        ref={useMergedRefs(ref, inputRef)}
+        ref={useMergedRefs(ref, inputRef, keyboardFocus.ref)}
         {...(isKeyboardFocus
           ? focusOutlineProps.focusVisible(styles.input)
           : focusOutlineProps.suppressed(styles.input))}

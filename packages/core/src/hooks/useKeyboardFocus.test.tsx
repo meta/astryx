@@ -21,6 +21,7 @@ function Field() {
   return (
     <div
       data-testid="box"
+      ref={keyboardFocus.ref}
       data-keyboard={keyboardFocus.isKeyboardFocus ? 'yes' : 'no'}
       onFocus={keyboardFocus.onFocus}
       onBlur={keyboardFocus.onBlur}>

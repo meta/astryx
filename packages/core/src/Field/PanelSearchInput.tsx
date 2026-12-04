@@ -46,6 +46,7 @@ import {Icon} from '../Icon/Icon';
 import {InputClearButton} from './InputClearButton';
 import {mergeProps} from '../utils/mergeProps';
 import {useKeyboardFocus} from '../hooks/useKeyboardFocus';
+import {useMergedRefs} from '../hooks/useMergedRefs';
 import {
   colorVars,
   durationVars,
@@ -227,10 +228,11 @@ export function PanelSearchInput({
   // by itself. The CSS condition stays `:focus-visible`; this only narrows it.
   const keyboardFocus = useKeyboardFocus();
   const {isKeyboardFocus} = keyboardFocus;
+  const mergedInputRef = useMergedRefs(ref, keyboardFocus.ref);
 
   const handleFocus = useCallback(
     (e: React.FocusEvent<HTMLInputElement>) => {
-      keyboardFocus.onFocus(e);
+      keyboardFocus.onFocus();
       onFocus?.(e);
     },
     [keyboardFocus, onFocus],
@@ -280,7 +282,7 @@ export function PanelSearchInput({
         )}>
         <Icon icon="search" size="sm" color="secondary" xstyle={styles.icon} />
         <input
-          ref={ref}
+          ref={mergedInputRef}
           type="text"
           // Autocorrect would rewrite names and identifiers.
           {...textEntryTraitAttributes({
