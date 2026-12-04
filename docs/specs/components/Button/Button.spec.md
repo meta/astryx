@@ -76,6 +76,10 @@ link mode, and resting elevation. Consumer usage lives in `Button.doc.mjs`.
 - Decider: josephfarina, 2026-11-16: keyboard focus opens the cut-label
   tooltip at once, only when the label is cut; a mouse or pen hover and a
   touch tap open nothing
+- Size: the cut-label focus handlers load with Button; the measurement and
+  tooltip module loads after the first paint (FR18). The component import
+  boundary check (`pnpm check:component-import-boundaries`, Button entry)
+  reports Button's first-load cost
 - Controlled/uncontrolled behavior: not applicable; Button holds no value.
   Pending state comes from `isLoading` or an in-flight `clickAction`
 - Migration decision: none
