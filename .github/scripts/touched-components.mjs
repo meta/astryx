@@ -22,6 +22,7 @@ import {pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
 import {changedFolderMembers} from './a11y-pr-scope.mjs';
 import {sharedModules} from './a11y-pr-contracts.mjs';
+import {WIDE_SHOT_CAP} from './visual-gate/lib/blocking.mjs';
 
 const require = createRequire(import.meta.url);
 const {diffAgainstBaseline} = require('./lib/a11y-baseline.js');
@@ -81,6 +82,43 @@ export function decideWideChange(scope, files) {
     wideChange:
       componentCount > MAX_TOUCHED_COMPONENTS || foundations.length > 0,
   };
+}
+
+/**
+ * The components the visual check covers, most affected first: for a wide
+ * change, the touched components with a baseline shot, or every Core component
+ * with one when a foundation changed; ranked by how many changed files name
+ * the component (its folder or a file named for it), then by name. A wide
+ * change is checked within WIDE_SHOT_CAP shots in this order
+ * (spec:AST-030 FR12).
+ * @param {{visualComponents: string[]}} scope
+ * @param {string[]} files
+ * @param {{wideChange: boolean, foundations: string[]}} decision
+ * @param {Record<string, any> | undefined} baselineShots
+ */
+export function rankedVisualComponents(scope, files, decision, baselineShots) {
+  let names = scope.visualComponents;
+  if (decision.wideChange && decision.foundations.length > 0) {
+    const all = new Set(scope.visualComponents);
+    for (const shot of Object.values(baselineShots ?? {})) {
+      if (
+        shot?.packageName === '@astryxdesign/core' &&
+        typeof shot.component === 'string'
+      )
+        all.add(shot.component);
+    }
+    names = [...all];
+  }
+  const weight = name =>
+    files.filter(
+      file =>
+        file.includes(`/${name}/`) ||
+        path.basename(file).startsWith(`${name}.`),
+    ).length;
+  return [...new Set(names)]
+    .map(name => ({name, weight: weight(name)}))
+    .sort((a, b) => b.weight - a.weight || a.name.localeCompare(b.name))
+    .map(entry => entry.name);
 }
 
 /** `core/Button` → its package and name. */
@@ -576,10 +614,12 @@ export function main(argv = process.argv.slice(2)) {
   const analysis = readJson(arg(argv, 'analysis')) ?? {};
   const baselinePath = arg(argv, 'baseline-manifest');
   const resolved = resolveTouchedScope(analysis);
+  const baselineShots =
+    baselinePath == null ? undefined : readJson(baselinePath)?.shots;
   const scope =
     baselinePath == null
       ? resolved
-      : withVisualBaseline(resolved, readJson(baselinePath)?.shots);
+      : withVisualBaseline(resolved, baselineShots);
   if (command === 'scope') {
     const filesPath = arg(argv, 'files');
     const files =
@@ -618,7 +658,13 @@ export function main(argv = process.argv.slice(2)) {
       // A changed story no other audit covers is audited on its own (FR12),
       // wide change or not.
       changed_stories: String(files.some(file => STORY_FILE.test(file))),
-      visual_components: scope.visualComponents.join(','),
+      visual_components: rankedVisualComponents(
+        scope,
+        files,
+        decision,
+        baselineShots,
+      ).join(','),
+      visual_shot_cap: decision.wideChange ? String(WIDE_SHOT_CAP) : '',
       a11y_owners: scope.a11yOwners.join(','),
       // The contract job runs the touched components' own specs, and those of
       // the folders that render them, wide change or not, inside its own

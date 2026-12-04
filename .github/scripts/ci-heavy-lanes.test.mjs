@@ -80,14 +80,43 @@ describe('visual, accessibility and RTL owners', () => {
       "needs.run-labels.outputs.visual != 'true'",
     );
     const touched = step('Visual check for the default touched components');
-    expect(touched.if).toBe(
-      "steps.touched.outputs.has_components == 'true' && steps.touched.outputs.visual_components != ''",
+    // A wide change is checked too, within its shot cap (spec:AST-030 FR12).
+    expect(touched.if).toBe("steps.touched.outputs.visual_components != ''");
+    expect(touched.env.SHOT_CAP).toBe(
+      '${{ steps.touched.outputs.visual_shot_cap }}',
     );
+    expect(touched.run).toContain('--shot-cap "$SHOT_CAP"');
     expect(touched.run).toContain('gate.mjs check');
     expect(touched.run).toContain('--tiers component');
     expect(touched.run).toContain('--no-scout');
     expect(touched.run).not.toContain('--dependents');
     expect(touched.run).not.toContain('gate.mjs release');
+    // The blocking decision reads both baselines and main's latest green
+    // release report, and fails only while VISUAL_GATE_BLOCKS is true.
+    const blocking = step('Decide which visual changes block');
+    expect(blocking.if).toContain("github.event_name == 'pull_request'");
+    expect(blocking.if).toContain(
+      "hashFiles('.visual-run/verdict.json') != ''",
+    );
+    expect(blocking.env.VISUAL_GATE_BLOCKS).toBe(
+      '${{ vars.VISUAL_GATE_BLOCKS }}',
+    );
+    expect(blocking.run).toContain('status=success');
+    expect(blocking.run).toContain('artifacts?name=visual-release-report');
+    expect(blocking.run).toContain('blocking.mjs');
+    expect(blocking.run).toContain(
+      '--base-baseline .base-visual-baseline.json',
+    );
+    expect(blocking.run).toContain(
+      '--head-baseline .head-visual-baseline/.github/visual-baseline/manifest.json',
+    );
+    const names = visual.steps.map(candidate => candidate.name);
+    expect(names.indexOf('Decide which visual changes block')).toBeGreaterThan(
+      names.indexOf('Visual check for the default touched components'),
+    );
+    expect(names.indexOf('Decide which visual changes block')).toBeLessThan(
+      names.indexOf('Upload visual verdict and report'),
+    );
   });
 
   it('decides the suites in one gate job from the trusted decision script', () => {

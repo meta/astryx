@@ -5966,6 +5966,8 @@ jobs:
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' && github.triggering_actor != 'github-actions[bot]') && '2-core-ubuntu-arm' || 'ubuntu-24.04-arm' }}
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 360 || 15 }}
     permissions:
+      # Reads main's latest green release report for the blocking decision.
+      actions: read
       contents: read
       pull-requests: read
     steps:
@@ -6247,14 +6249,20 @@ jobs:
       # and 2 a change for review. A scope that plans no shot or has no stable
       # story leaves no verdict, which reads as not-run; anything else is an
       # infrastructure failure.
+      # A wide change (more than five components, or a foundation) is checked
+      # within a cap of 120 shots, its most affected components first
+      # (spec:AST-030 FR12).
       - name: Visual check for the default touched components
-        if: steps.touched.outputs.has_components == 'true' && steps.touched.outputs.visual_components != ''
+        if: steps.touched.outputs.visual_components != ''
         env:
           COMPONENTS: ${{ steps.touched.outputs.visual_components }}
+          SHOT_CAP: ${{ steps.touched.outputs.visual_shot_cap }}
           ASTRYX_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           ASTRYX_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           ASTRYX_VISUAL_SCOPE: touched
         run: |
+          CAP_ARGS=()
+          if [ -n "$SHOT_CAP" ]; then CAP_ARGS=(--shot-cap "$SHOT_CAP"); fi
           set +e
           node .github/scripts/visual-gate/gate.mjs check \
             --storybook-dir apps/storybook/dist \
@@ -6262,6 +6270,7 @@ jobs:
             --out .visual-run \
             --tiers component \
             --components "$COMPONENTS" \
+            ${CAP_ARGS[@]+"${CAP_ARGS[@]}"} \
             --no-scout \
             --summary-output visual-summary.md 2> >(tee visual-gate.err >&2)
           code=$?
@@ -6280,6 +6289,40 @@ jobs:
           esac
           if [ -f visual-summary.md ]; then cat visual-summary.md >> "$GITHUB_STEP_SUMMARY"; fi
 
+      # A changed shot fails as the pull request's own change unless the pull
+      # request updates its baseline; one main's latest green release report
+      # lists with the same new image is reported only (spec:AST-030 FR12).
+      # It fails the job only while the VISUAL_GATE_BLOCKS variable is true.
+      - name: Decide which visual changes block
+        if: github.event_name == 'pull_request' && steps.visual-scope.outputs.has_stable_visual == 'true' && hashFiles('.visual-run/verdict.json') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          VISUAL_GATE_BLOCKS: ${{ vars.VISUAL_GATE_BLOCKS }}
+        run: |
+          set -u
+          api() { curl -fsSL --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H "${2:-Accept: application/vnd.github+json}" "https://api.github.com/repos/$REPO/$1"; }
+          api "contents/.github/visual-baseline/manifest.json?ref=$BASE_SHA" 'Accept: application/vnd.github.raw' > .base-visual-baseline.json 2>/dev/null || rm -f .base-visual-baseline.json
+          # main's latest green release check that kept its report.
+          mkdir -p .main-visual-report
+          for run in $(api 'actions/workflows/ci.yml/runs?branch=main&event=workflow_dispatch&status=success&per_page=20' | jq -r '.workflow_runs[].id' 2>/dev/null); do
+            artifact=$(api "actions/runs/$run/artifacts?name=visual-release-report" | jq -r '[.artifacts[] | select(.expired | not)][0].id // empty' 2>/dev/null)
+            [ -n "$artifact" ] || continue
+            if api "actions/artifacts/$artifact/zip" > .main-visual-report.zip 2>/dev/null && unzip -qo .main-visual-report.zip verdict.json manifest.json -d .main-visual-report; then
+              echo "main's release report: run $run"
+            fi
+            break
+          done
+          node .github/scripts/visual-gate/blocking.mjs \
+            --verdict .visual-run/verdict.json \
+            --manifest .visual-run/manifest.json \
+            --base-baseline .base-visual-baseline.json \
+            --head-baseline .head-visual-baseline/.github/visual-baseline/manifest.json \
+            --main-report .main-visual-report \
+            --out .visual-run/blocking.json \
+            --summary-output "$GITHUB_STEP_SUMMARY"
+
       - name: Upload visual verdict and report
         if: (always() && github.event_name == 'pull_request') && steps.visual-scope.outputs.has_stable_visual == 'true'
         uses: actions/upload-artifact@v7
@@ -6288,6 +6331,7 @@ jobs:
           path: |
             .visual-run/verdict.json
             .visual-run/manifest.json
+            .visual-run/blocking.json
             .visual-run/shots/
             .visual-run/report/
           retention-days: 30

@@ -26,6 +26,7 @@ import {
   foundationChanges,
   hasFailure,
   ownerIdentity,
+  rankedVisualComponents,
   resolveTouchedScope,
   rtlResult,
   summaryMarkdown,
@@ -1090,12 +1091,63 @@ describe('the audit of changed stories no other audit covers', () => {
       );
       expect(outputs.wide_change).toBe('true');
       expect(outputs.has_components).toBe('false');
+      // The visual check still runs, within its cap (spec:AST-030 FR12).
+      expect(outputs.visual_shot_cap).toBe('120');
       expect(outputs.contract_owners.split(',')).toEqual([...owners].sort());
       expect(outputs.contract_folders.split(',')).toContain('core/Spinner');
       expect(outputs.contract_folders.split(',')).toContain('lab/Schedule');
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});
     }
+  });
+});
+
+describe('rankedVisualComponents (spec:AST-030 FR12)', () => {
+  const narrow = {wideChange: false, foundations: []};
+  it('ranks the touched components by how many changed files name them, then by name', () => {
+    const files = [
+      'packages/core/src/Table/Table.tsx',
+      'packages/core/src/Table/TableRow.tsx',
+      'packages/core/src/Button/Button.tsx',
+      'packages/core/src/Avatar/Avatar.tsx',
+    ];
+    expect(
+      rankedVisualComponents(
+        {visualComponents: ['Avatar', 'Button', 'Table', 'Card']},
+        files,
+        {wideChange: true, foundations: []},
+        {},
+      ),
+    ).toEqual(['Table', 'Avatar', 'Button', 'Card']);
+  });
+
+  it('checks every Core component with a baseline shot when a foundation changes, and only the touched ones otherwise', () => {
+    const shots = {
+      'core-badge--a__l': {
+        packageName: '@astryxdesign/core',
+        component: 'Badge',
+      },
+      'core-avatar--a__l': {
+        packageName: '@astryxdesign/core',
+        component: 'Avatar',
+      },
+      'richtext-editor--a__l': {
+        packageName: '@astryxdesign/richtext',
+        component: 'Editor',
+      },
+    };
+    const files = ['packages/core/src/theme/tokens.stylex.ts'];
+    expect(
+      rankedVisualComponents(
+        {visualComponents: []},
+        files,
+        {wideChange: true, foundations: files},
+        shots,
+      ),
+    ).toEqual(['Avatar', 'Badge']);
+    expect(
+      rankedVisualComponents({visualComponents: ['Badge']}, [], narrow, shots),
+    ).toEqual(['Badge']);
   });
 });
 
