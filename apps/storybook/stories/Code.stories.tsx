@@ -235,8 +235,8 @@ export const TextSizes: Story = {
 };
 
 /**
- * Inline code on an inverted surface, as in a Toast: the chip keeps the
- * page's look, and `color="inherit"` takes the chip's own primary text.
+ * Inline code on an inverted surface, as in a Toast: the surface does not
+ * restyle the chip, and `color="inherit"` takes the chip's own primary text.
  */
 export const InMediaSurface: Story = {
   render: () => (

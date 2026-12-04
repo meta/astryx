@@ -50,8 +50,8 @@ const colorStyles = stylex.create({
   secondary: {
     color: colorVars['--color-text-secondary'],
   },
-  // Inline code keeps the page's chip in a media surface, so inherited text
-  // there takes the chip's own primary text, not the surface's.
+  // A media surface does not restyle the chip, so inherited text there takes
+  // the chip's own primary text, not the surface's.
   inherit: {
     color: {
       default: 'inherit',
