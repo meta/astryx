@@ -1691,12 +1691,17 @@ files.
 ### DEC-36 — A touch presentation keeps the component's static visuals
 
 **Reference:** `spec:AST-094/DEC-36`
-**Decider:** `cixzhang`, `2026-12-04 06:58 PT`
+**Decider:** `cixzhang`, `2026-12-04 06:58 PT` and `07:52 PT`
 
 A touch presentation changes only what the touch interaction requires, and
 leaves a component's static visuals as they are on a desktop. The owner said:
 "This is a visual that should not be different between phobe and desktop. No
 reason it should deviate per surface". FR13 states the rule.
+
+A presentation or parity change ships only when it fixes a difference a person
+can see; an invisible parity difference stays a recorded gap. The owner said:
+"I don’t get it it looks the same. OSS this singing a real problem out just
+some parity thing? Only change these small things if it’s solving a problem".
 
 Rejected: restyling a component's static visuals under a coarse pointer.
 
