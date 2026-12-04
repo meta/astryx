@@ -282,6 +282,47 @@ export function Written({actions}) {
     await expectStable(output);
   });
 
+  it('keeps the props when a spread reads a map parameter the callback writes through or hands on, or an exported const', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+export const writes = [{label: 'A'}].map(p => {
+  p.swipe = undefined;
+  return <Item swipe={fixed} {...p} swipeActions={old} />;
+});
+export const handsOn = [{label: 'B'}].map(p => {
+  register(p);
+  return <Item {...p} swipe={undefined} swipeBehavior="commit" />;
+});
+export const extra = {label: 'x'};
+export const one = <Item swipe={fixed} {...extra} swipeActions={old} />;
+const legacy = {label: 'y'};
+export {legacy};
+export const two = <Item {...legacy} swipe={undefined} swipeBehavior="commit" />;`;
+    const output = await applyTransform(source);
+    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(2);
+    expect(output.match(/swipeBehavior="commit"/g)).toHaveLength(2);
+    await expectStable(output);
+  });
+
+  it('keeps the props when a top-level block or loop redeclares createSwipe or useMemo', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+import {useMemo} from 'react';
+const rows = [];
+for (const createSwipe of factories) {
+  rows.push(<Item swipe={createSwipe({})} swipeActions={old} />);
+}
+{
+  const useMemo = f => maybe;
+  const memo = useMemo(() => createSwipe({}), []);
+  rows.push(<Item swipe={memo} swipeActions={old} />);
+}`;
+    const output = await applyTransform(source);
+    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(2);
+    await expectStable(output);
+  });
+
   it('still removes the deprecated props when swipe is a createSwipe call, a useMemo of one, or a const of either', async () => {
     const raw = await applyTransform(`import {useMemo} from 'react';
 import {Item} from '@astryxdesign/core/Item';

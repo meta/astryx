@@ -1728,9 +1728,10 @@ function ensureUseMemo(j, root) {
 
 /**
  * Whether a spread provably carries no swipe prop: it spreads a `const` bound
- * to such an object literal, declared in a block that holds the spread and
- * never written through, or what an array literal's `map` callback takes
- * when every element gives it one.
+ * to such an object literal, declared in a block that holds the spread,
+ * never written through and not exported, or what an array literal's `map`
+ * callback takes when every element gives it one and the callback never
+ * writes through it, reassigns it or hands it on.
  * @param {any} spread @param {any} rowPath @param {any} j
  * @param {Set<any>} created
  */
@@ -1746,12 +1747,16 @@ function carriesNoSwipeProps(spread, rowPath, j, created) {
   }
   const declarator = bindings[0].parent?.node;
   if (declarator?.type !== 'VariableDeclarator') {
-    return mappedValuesHaveNoSwipeKey(bindings[0]);
+    return (
+      mappedValuesHaveNoSwipeKey(bindings[0]) &&
+      !reassigned(j, bindings[0].scope, argument.name, true, new Set(), created)
+    );
   }
   return (
     declarator.id === bindings[0].node &&
     bindings[0].parent.parent?.node?.kind === 'const' &&
     within(spread, enclosingBlock(bindings[0].parent.parent)) &&
+    !isExported(j, bindings[0], argument.name) &&
     !reassigned(
       j,
       bindings[0].scope,
@@ -1849,7 +1854,13 @@ function enclosingBlock(path) {
  * @returns {boolean}
  */
 function importsName(path, local, imported, matches) {
-  const binding = path.scope?.lookup(local)?.getBindings()[local]?.[0];
+  // A `const` in a top-level block or loop joins the module scope beside the
+  // import, so a second binding there may shadow the import at `path`.
+  const bindings = path.scope?.lookup(local)?.getBindings()[local] ?? [];
+  if (bindings.length !== 1) {
+    return false;
+  }
+  const binding = bindings[0];
   const specifier = binding?.parent?.node;
   const declaration = binding?.parent?.parent?.node;
   return (
@@ -1860,6 +1871,40 @@ function importsName(path, local, imported, matches) {
     declaration.importKind !== 'type' &&
     typeof declaration.source?.value === 'string' &&
     matches(declaration.source.value)
+  );
+}
+
+/**
+ * Whether a module-scope binding is exported, so another module can write
+ * through it: `export const`, `export {name}` or `export default name`.
+ * @param {any} j @param {any} binding @param {string} name
+ * @returns {boolean}
+ */
+function isExported(j, binding, name) {
+  const scope = binding.scope;
+  if (scope?.path.node.type !== 'Program') {
+    return false;
+  }
+  if (binding.parent?.parent?.parent?.node?.type === 'ExportNamedDeclaration') {
+    return true;
+  }
+  const program = j(scope.path);
+  return (
+    program
+      .find(j.ExportSpecifier)
+      .filter(
+        (/** @type {any} */ p) =>
+          p.parent.node.source == null && p.node.local?.name === name,
+      )
+      .size() > 0 ||
+    program
+      .find(j.ExportDefaultDeclaration)
+      .filter(
+        (/** @type {any} */ p) =>
+          p.node.declaration?.type === 'Identifier' &&
+          p.node.declaration.name === name,
+      )
+      .size() > 0
   );
 }
 
