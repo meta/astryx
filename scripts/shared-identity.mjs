@@ -359,12 +359,12 @@ const HELPER_FILES = new Set([
 /**
  * Every call that names a shared slot. A slot's name and version are its
  * identity, so each call must spell both as literals.
- * @returns {Array<{file: string, line: number, helper: string, slot: string|null, name: string|null, version: string|null, types: string}>}
- *   `slot` is `<prefix><name>/v<version>`, or null when either is not a literal; `name` is `<prefix><name>` and
- *   `version` its version (null likewise); `types` is the call's type arguments without whitespace
+ * @returns {Array<{file: string, line: number, helper: string, slot: string|null, version: string|null, types: string}>}
+ *   `slot` is `<prefix><name>/v<version>`, or null when either is not a literal; `version` is its version
+ *   (null likewise); `types` is the call's type arguments without whitespace
  */
 export function sharedSlots() {
-  /** @type {Array<{file: string, line: number, helper: string, slot: string|null, name: string|null, version: string|null, types: string}>} */
+  /** @type {Array<{file: string, line: number, helper: string, slot: string|null, version: string|null, types: string}>} */
   const slots = [];
   for (const file of sourceFiles()) {
     if (HELPER_FILES.has(file)) continue;
@@ -403,7 +403,6 @@ export function sharedSlots() {
           slot: literal
             ? `${SLOT_HELPERS[helper]}${name.text}/v${version.text}`
             : null,
-          name: literal ? `${SLOT_HELPERS[helper]}${name.text}` : null,
           version: literal ? version.text : null,
           types: (node.typeArguments ?? [])
             .map(type => type.getText(source).replace(/\s+/g, ''))
@@ -436,7 +435,10 @@ export function checkSharedSlots(slots, listed = {}) {
     stale: [],
     reasons: [],
   };
-  const named = slots.filter(slot => slot.slot != null);
+  // A slot's name is its identity without the version.
+  const named = slots
+    .filter(slot => slot.slot != null)
+    .map(slot => ({...slot, name: slot.slot.replace(/\/v\d+$/, '')}));
   const where = slot => `${slot.file}:${slot.line}`;
   // An unlisted slot is declared once (a name with another version is another slot).
   const bySlot = new Map();
