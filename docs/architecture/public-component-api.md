@@ -515,7 +515,7 @@ Rejected: accepting callback refs only in the packages that ask for them.
 The owner, on a fade that showed only on phones: "This is a visual that should
 not be different between phobe and desktop. No reason it should deviate per
 surface". On a parity-only change: "Only change these small things if it’s
-solving a problem". On the rule itself: "We ended up deciding a lot of gestures and pointer events be included in desktop too and the thing about fades at scroll edges being mobile only seemed like it should have been broadly applied if we wanted it". INV32 states the
+solving a problem". On the rule itself: "We ended up deciding a lot of gestures and pointer events be included in desktop too and the thing about fades at scroll edges being mobile only seemed like it should have been broaldy applied of we wanted it". INV32 states the
 rule.
 
 Rejected: per-component judgment with no shared rule (the same question
