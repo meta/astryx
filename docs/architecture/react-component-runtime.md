@@ -599,6 +599,12 @@ contracts.
   correctness boundary without receiving stable public API status.
 - `packages/core/src/utils/sharedResizeObserver.ts` — current shared Core resize
   observation mechanism; tooling and utility tests own its concrete API.
+- `packages/core/src/utils/selectionLock.ts` — the selection lock during a
+  gesture, one of the known public-API gaps above.
+  `packages/core/src/utils/caretAt.ts` — `caretAt(doc, x, y, shadowRoots)`, the
+  caret position the engine puts at a client point, as `{node, offset}` or
+  null. The selection lock and the keyboard height import it, so the keyboard
+  height does not bring the selection lock into a page.
 - `packages/core/src/hooks/useCommittedRef.ts` — one internal hook with two call
   shapes, beside the internal `useIsomorphicLayoutEffect` (INV3, INV17, DEC-3).
   `useCommittedRef<T>(value: T): { readonly current: T }` returns a read-only
@@ -613,6 +619,18 @@ contracts.
   `@astryxdesign/core/internal/shared-context`, so a Lab component's context
   reaches a swizzled copy's provider under one shared key (`spec:AST-110`
   FR3).
+- `packages/core/src/utils/useFocusAcrossSwap.ts` — the internal hook that
+  carries focus to the node replacing a focused one (`spec:AST-085` FR4).
+  `useFocusAcrossSwap(ref, {getFocusTarget, getFallbackTarget})` returns a
+  callback ref for every node in one swap. A node that attaches after a
+  focused node detached takes focus when focus fell to the page.
+  `getFallbackTarget` covers a swap in which no node attaches after the
+  focused one leaves: a replacement that renders into a container already in
+  the page, such as a more menu already in the header, or a replacement that attached a
+  commit before the focused node left. Then, in the microtask that expires
+  the handoff, an element that `getFallbackTarget()` returns takes focus when
+  focus fell to the page. Without the option, such a swap moves no focus.
+  Internal: Lab imports it from `@astryxdesign/core/internal/touch`.
 - `packages/core/src/hooks/useClipboard.ts` `useClipboardCopy` — the body of
   the public `useClipboard` plus the failed-write state a copy control shows:
   `isFailed` for the copied state's reset time, an optional assertive failure
