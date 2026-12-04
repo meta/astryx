@@ -7,8 +7,9 @@
  *   with `main`'s latest green release `verdict.json` and `manifest.json`;
  *   missing or unreadable reads as no report), `--out`, `--summary-output`.
  *   `VISUAL_GATE_BLOCKS=true` makes an own change fail.
- * @output `blocking.json` (see lib/blocking.mjs), the summary, and exit 2
- *   when the check blocks and blocking is on; exit 0 otherwise.
+ * @output `blocking.json` (see lib/blocking.mjs), the summary, and the
+ *   `blocks` step output: true when an own change moves and blocking is on.
+ *   The `test` join fails on it; this step exits 0.
  * @position pr-visual, after the visual check writes its verdict.
  */
 
@@ -63,6 +64,11 @@ export function main(argv = process.argv.slice(2), env = process.env) {
     mainReport,
   });
   const enforced = env.VISUAL_GATE_BLOCKS === 'true';
+  if (env.GITHUB_OUTPUT)
+    fs.appendFileSync(
+      env.GITHUB_OUTPUT,
+      `blocks=${decision.blocks && enforced}\n`,
+    );
   const out = arg('out');
   if (out)
     fs.writeFileSync(
@@ -73,7 +79,7 @@ export function main(argv = process.argv.slice(2), env = process.env) {
   process.stdout.write(summary);
   const summaryOutput = arg('summary-output');
   if (summaryOutput) fs.appendFileSync(summaryOutput, summary);
-  return decision.blocks && enforced ? 2 : 0;
+  return 0;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) process.exit(main());

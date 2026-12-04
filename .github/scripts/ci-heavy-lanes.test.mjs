@@ -110,6 +110,17 @@ describe('visual, accessibility and RTL owners', () => {
     expect(blocking.run).toContain(
       '--head-baseline .head-visual-baseline/.github/visual-baseline/manifest.json',
     );
+    expect(blocking.id).toBe('blocking');
+    expect(visual.outputs.visual_blocks).toBe(
+      '${{ steps.blocking.outputs.blocks }}',
+    );
+    // The test join fails on the output, never on pr-visual's own result.
+    const join = ci.jobs.test.steps.find(
+      candidate =>
+        candidate.name === "Fail on the pull request's own screenshot changes",
+    );
+    expect(join.if).toBe("needs.pr-visual.outputs.visual_blocks == 'true'");
+    expect(join.run).toContain('exit 1');
     const names = visual.steps.map(candidate => candidate.name);
     expect(names.indexOf('Decide which visual changes block')).toBeGreaterThan(
       names.indexOf('Visual check for the default touched components'),

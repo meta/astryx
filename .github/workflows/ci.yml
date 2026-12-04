@@ -2437,6 +2437,7 @@ jobs:
         pr-component-a11y-contracts,
         a11y-dependent-audits-plan,
         pr-a11y-dependent-audits,
+        pr-visual,
       ]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' && always() && !cancelled()) }}
     runs-on: ubuntu-slim
@@ -2590,6 +2591,15 @@ jobs:
         if: (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
+          exit 1
+
+      # A screenshot the pull request's own change moves, without a baseline
+      # update, fails the check (spec:AST-030 FR12); pr-visual's step summary
+      # names each one. A failed or skipped pr-visual blocks nothing here.
+      - name: Fail on the pull request's own screenshot changes
+        if: needs.pr-visual.outputs.visual_blocks == 'true'
+        run: |
+          echo "::error title=Visual change::This pull request moves screenshots without updating their reviewed baseline; the Stable visual regression job's summary lists them (spec:AST-030 FR12)."
           exit 1
 
       - name: Require expected test-owner outcomes
@@ -5965,6 +5975,10 @@ jobs:
          (needs.maintenance-request.result == 'success' && inputs.operation == 'capture')))))
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' && github.triggering_actor != 'github-actions[bot]') && '2-core-ubuntu-arm' || 'ubuntu-24.04-arm' }}
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 360 || 15 }}
+    # `test` fails on `visual_blocks` (spec:AST-030 FR12); it is true only
+    # while the VISUAL_GATE_BLOCKS variable is.
+    outputs:
+      visual_blocks: ${{ steps.blocking.outputs.blocks }}
     permissions:
       # Reads main's latest green release report for the blocking decision.
       actions: read
@@ -6292,8 +6306,9 @@ jobs:
       # A changed shot fails as the pull request's own change unless the pull
       # request updates its baseline; one main's latest green release report
       # lists with the same new image is reported only (spec:AST-030 FR12).
-      # It fails the job only while the VISUAL_GATE_BLOCKS variable is true.
+      # `test` fails on it only while the VISUAL_GATE_BLOCKS variable is true.
       - name: Decide which visual changes block
+        id: blocking
         if: github.event_name == 'pull_request' && steps.visual-scope.outputs.has_stable_visual == 'true' && hashFiles('.visual-run/verdict.json') != ''
         env:
           GH_TOKEN: ${{ github.token }}

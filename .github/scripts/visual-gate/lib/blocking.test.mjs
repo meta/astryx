@@ -1,6 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
 import {describe, expect, it} from 'vitest';
+
+import {main} from '../blocking.mjs';
 
 import {
   WIDE_SHOT_CAP,
@@ -154,5 +160,70 @@ describe('capShots (spec:AST-030 FR12 wide pull requests)', () => {
 
   it('refuses a cap that is not a positive whole number', () => {
     expect(() => capShots([], [], 0)).toThrow(/positive whole number/);
+  });
+});
+
+describe('blocking.mjs', () => {
+  const run = (env, {mainDrift = false} = {}) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'visual-blocking-'));
+    try {
+      const write = (name, value) =>
+        fs.writeFileSync(path.join(dir, name), JSON.stringify(value));
+      write('verdict.json', verdictOf('core-a--x__l'));
+      write('manifest.json', manifestOf(shot('core-a--x__l', 2)));
+      write('base.json', manifestOf(shot('core-a--x__l', 1)));
+      write('head.json', manifestOf(shot('core-a--x__l', 1)));
+      fs.mkdirSync(path.join(dir, 'main'));
+      if (mainDrift) {
+        fs.writeFileSync(
+          path.join(dir, 'main', 'verdict.json'),
+          JSON.stringify(verdictOf('core-a--x__l')),
+        );
+        fs.writeFileSync(
+          path.join(dir, 'main', 'manifest.json'),
+          JSON.stringify(manifestOf(shot('core-a--x__l', 2))),
+        );
+      }
+      fs.writeFileSync(path.join(dir, 'out.txt'), '');
+      const code = main(
+        [
+          '--verdict',
+          path.join(dir, 'verdict.json'),
+          '--manifest',
+          path.join(dir, 'manifest.json'),
+          '--base-baseline',
+          path.join(dir, 'base.json'),
+          '--head-baseline',
+          path.join(dir, 'head.json'),
+          '--main-report',
+          path.join(dir, 'main'),
+          '--out',
+          path.join(dir, 'blocking.json'),
+        ],
+        {...env, GITHUB_OUTPUT: path.join(dir, 'out.txt')},
+      );
+      return {
+        code,
+        output: fs.readFileSync(path.join(dir, 'out.txt'), 'utf8'),
+        record: JSON.parse(
+          fs.readFileSync(path.join(dir, 'blocking.json'), 'utf8'),
+        ),
+      };
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  };
+
+  it('outputs blocks=true for an own change only while VISUAL_GATE_BLOCKS is true, and always exits 0', () => {
+    const on = run({VISUAL_GATE_BLOCKS: 'true'});
+    expect(on).toMatchObject({code: 0, output: 'blocks=true\n'});
+    expect(on.record.own.map(entry => entry.key)).toEqual(['core-a--x__l']);
+    expect(run({}).output).toBe('blocks=false\n');
+  });
+
+  it("outputs blocks=false for drift main's report shows with the same image", () => {
+    expect(run({VISUAL_GATE_BLOCKS: 'true'}, {mainDrift: true}).output).toBe(
+      'blocks=false\n',
+    );
   });
 });
