@@ -744,5 +744,30 @@ describe('createAnimator', () => {
       expect(done).toBe(true);
       expect(animator.get().x).toBe(0);
     });
+
+    it.each([
+      ['its fade out', 40],
+      ['its fade back in', 140],
+    ])(
+      'on a coarse pointer, an opacity shift during a move’s dip, in %s, carries through to where the dip comes back',
+      async (_phase, at) => {
+        stubMedia({reduced: true, coarse: true});
+        const animator = createAnimator(element());
+        let done = false;
+        void animator.animate({x: 200}).then(() => {
+          done = true;
+        });
+        await started();
+        await advance(at);
+        animator.shift({opacity: -0.4});
+
+        await advance(5000);
+        // Full motion leaves opacity at rest, and a resting channel takes the
+        // amount: the dip comes back to the shifted rest.
+        expect(done).toBe(true);
+        expect(animator.get().x).toBe(200);
+        expect(animator.get().opacity).toBeCloseTo(0.6, 6);
+      },
+    );
   });
 });

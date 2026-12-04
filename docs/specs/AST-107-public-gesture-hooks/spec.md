@@ -152,7 +152,9 @@ animator2.destroy();
   drawn when the layout moves it. A channel on a spring keeps its spring,
   velocity and target, and goes on from the shifted value. A coasting channel
   shifts whole, except opacity, which coasts on from the shifted value and
-  still stops at 0 or 1. A channel at rest takes the amount and stays. Reduce Motion
+  still stops at 0 or 1. A channel at rest takes the amount and stays. A shift
+  on a value the element borrows from its stylesheet takes ownership of it at
+  the borrowed value plus the delta. Reduce Motion
   is planned for every animation (`design:reduced-motion` DR1–DR3). Every
   `animate` plays on the
   `springs.stateChange` motion role (`spec:AST-094` FR4), which follows the

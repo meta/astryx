@@ -529,8 +529,9 @@ export interface Animator {
    * shifted value to its own end; any other moving curve, and a curve's
    * Reduce Motion move still waiting to land, shifts whole, its end included;
    * a spring's Reduce Motion move still waiting to land keeps its target; a
-   * resting property takes the offset and stays. `towards` moves some springs
-   * whole instead (RebaseOptions).
+   * Reduce Motion dip comes back to the opacity the element rests at, moved
+   * by an opacity shift; a resting property takes the offset and stays.
+   * `towards` moves some springs whole instead (RebaseOptions).
    */
   rebase(deltas: MotionValues, options?: RebaseOptions): void;
   /** Freezes properties (all by default) at their presentation values. */
@@ -573,6 +574,11 @@ interface Segment {
   readonly isFade?: true;
   /** A fade's stops, ms after its start: a shift plays the rest of them. */
   readonly fadeStops?: ReadonlyArray<{at: number; value: number}>;
+  /**
+   * A dip's fade back in: it comes back to the opacity the element rests at,
+   * which a shift moves, as it moves a resting channel.
+   */
+  readonly returnsToRest?: true;
   readonly owner: HandleState;
   /** The call's start group while its start waits for the commit. */
   group?: StartGroup;
@@ -4182,13 +4188,13 @@ export function createMotionEngine(
     const appears = landing.fadeIn != null && late >= landing.fadeIn.ms;
     if (landing.fadeIn != null && !appears) {
       const ms = landing.fadeIn.ms - late;
-      segments.set(
-        'opacity',
-        fadeSegment(landing.owner, time, [
+      segments.set('opacity', {
+        ...fadeSegment(landing.owner, time, [
           {at: 0, value: valueAt('opacity', time)},
           {at: ms, value: landing.fadeIn.to},
         ]),
-      );
+        returnsToRest: true,
+      });
       changed.push('opacity');
       end = time + ms;
     } else if (landing.fadeIn != null) {
@@ -5003,11 +5009,21 @@ export function createMotionEngine(
         // further: it shifts whole, its end included. A spring's lands on its
         // target, which a shift keeps.
         for (const landing of landings) {
+          const {fadeIn} = landing;
           const end = landing.values.get(property);
           const call = landing.owners.get(property) ?? landing.owner;
-          if (end != null && call.shiftsWhole === true) {
+          if (end != null && call.shiftsWhole) {
             landing.values.set(property, end + delta);
           }
+          // A dip comes back to the opacity the element rests at, which a
+          // shift moves as it moves a resting channel. The stylesheet cannot
+          // hold the shifted value, so a borrowed one becomes the animator's.
+          if (property === 'opacity' && fadeIn != null) {
+            landing.fadeIn = {to: fadeIn.to + delta, ms: fadeIn.ms};
+          }
+        }
+        if (property === 'opacity') {
+          borrowedOpacity = null;
         }
         const noted = shown.get(property);
         if (noted != null) {
@@ -5090,9 +5106,11 @@ export function createMotionEngine(
             owner: segment.owner,
             spring: segment.spring,
           });
-        } else if (segment.isFade === true) {
+        } else if (segment.isFade === true && !segment.returnsToRest) {
           // A Reduce Motion fade is never left half done: from the shifted
-          // value, it plays the rest of its stops to its own end.
+          // value, it plays the rest of its stops to its own end. A dip's fade
+          // back in shifts whole instead: it comes back to the opacity the
+          // element rests at, which the shift moves too.
           const from = valueAt(property, time) + delta;
           if (latest != null) {
             leaveWaitingCall(segment, CHANNEL_OF[property], latest);
@@ -5101,11 +5119,13 @@ export function createMotionEngine(
           const ahead = (segment.fadeStops ?? [])
             .filter(stop => stop.at > elapsed)
             .map(stop => ({at: stop.at - elapsed, value: stop.value}));
-          const next = fadeSegment(segment.owner, group?.provisional ?? time, [
-            {at: 0, value: from},
-            ...(ahead.length > 0 ? ahead : [{at: 0, value: segment.target}]),
-          ]);
-          replace(group != null ? {...next, group} : next);
+          replace({
+            ...fadeSegment(segment.owner, group?.provisional ?? time, [
+              {at: 0, value: from},
+              ...(ahead.length > 0 ? ahead : [{at: 0, value: segment.target}]),
+            ]),
+            ...(group != null ? {group} : {}),
+          });
         } else {
           const rebased = segment.source?.rebased?.(
             valueAt(property, time) + delta,
