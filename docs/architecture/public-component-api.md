@@ -500,9 +500,9 @@ composition with a separate surface needs wiring, Core supplies it, as
 this record when no family below remains.
 
 This list names caller-written `aria-*` attributes, and caller-written roles that
-name or describe a part. A landmark or structural `role` a caller chooses for a
-region (`family:layout-regions` FR8, LayoutPanel, ScrollableArea's `region`) is
-a separate direction item, not listed here.
+name or describe a part. A landmark role a caller chooses for a region
+(`family:layout-regions` FR8, LayoutPanel, ScrollableArea's `region`, the
+`useCollapsible` panel) is outside this list.
 
 Direction: these current clauses and documented examples have the caller
 author `aria-*`, and each family moves it into Core:
@@ -538,7 +538,7 @@ author `aria-*`, and each family moves it into Core:
   `aria-controls` and the returned `describedBy` id into `aria-describedby` on
   the trigger.
 - The `useCollapsible` example writes `aria-expanded` and `aria-controls` on the
-  trigger and `role` and `aria-label` on the panel: `useCollapsible` returns
+  trigger and `aria-label` on the panel: `useCollapsible` returns
   `{isEnabled, isOpen, toggle}`, and no disclosure hook wires a panel that is
   not a popover.
 - Block examples that name, describe, state or announce their own parts with
@@ -559,11 +559,14 @@ author `aria-*`, and each family moves it into Core:
 - The Calendar doc's custom month view names its `section` through
   `aria-label`.
 - Tab's doc examples name the TabList through `aria-label`, and write
-  `role="tablist"` on the TabList and `role="tabpanel"` on the caller's panels.
+  `role="tablist"` on the TabList and `role="tabpanel"` on the caller's panels;
+  TabList's doc has a caller set `role="tablist"` when the strip switches panels.
 - The CheckboxListItem and RadioListItem docs and examples have a caller name
   an item through `aria-label` when its label text is absent or rich.
 - Kbd's doc has a caller name a Kbd from visible text through
   `aria-labelledby`.
+- The `useMenuPress` doc has a picker that highlights an option wire
+  `aria-activedescendant` itself.
 - FieldStatus's doc has a caller beside a custom control pass its `id` into
   that control's `aria-describedby`.
 - The `useLayer` doc has a caller pass an `id` for `aria-describedby` on the
