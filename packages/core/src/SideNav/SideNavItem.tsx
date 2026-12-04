@@ -158,7 +158,8 @@ const styles = stylex.create({
   operableParentLabel: {
     color: colorVars['--color-text-secondary'],
   },
-  // The expand chevron keeps its enabled paint on a disabled item.
+  // The chevron belongs to the operable expand control, so it keeps enabled
+  // paint.
   enabledChevron: {
     color: colorVars['--color-text-primary'],
   },
@@ -735,8 +736,13 @@ export function SideNavItem({
         size: 'sm',
         // `inherit` so a selected row's icon follows the row to HighlightText
         // under forced colors. Identical to `primary` otherwise: both token
-        // families are emitted from one expression.
-        color: isSelected ? 'inherit' : isDisabled ? 'disabled' : 'secondary',
+        // families are emitted from one expression. A disabled parent's icon
+        // is its operable flyout trigger's only cue, so it keeps 3:1.
+        color: isSelected
+          ? 'inherit'
+          : isDisabled && !hasChildren
+            ? 'disabled'
+            : 'secondary',
       });
 
     // Shared collapsed item styles — used by trigger, link, and button.
@@ -899,7 +905,9 @@ export function SideNavItem({
 
   const itemStyleArgs = [
     navItemStyles.item,
-    interactionOverlayStyles.backgroundColor,
+    // A disabled row's own action takes no press, so the row paints no hover
+    // fill, even when its expand toggle or actions take the pointer.
+    !isRowActionDisabled && interactionOverlayStyles.backgroundColor,
     navItemStyles[size],
     isSelected && navItemStyles.selected,
     isDisabled && navItemStyles.disabled,

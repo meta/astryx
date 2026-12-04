@@ -5087,6 +5087,9 @@ describe('SideNavItem disabled parent', () => {
     toggle.focus();
     await user.keyboard('{Enter}');
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard(' ');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.keyboard(' ');
     // A child keeps its own state.
     expect(screen.getByRole('button', {name: 'Archived'})).toHaveAttribute(
       'aria-disabled',

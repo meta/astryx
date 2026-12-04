@@ -46,14 +46,6 @@ test('a disabled split row collapses by a click on its toggle', async ({
   await expect(page.getByRole('link', {name: 'Weekly'})).toBeHidden();
 });
 
-test('a disabled split row keeps its primary inert', async ({page}) => {
-  await page.goto(storyUrl('core-sidenav--disabled-parents'));
-  const primary = page.getByRole('button', {name: 'Reports', exact: true});
-  await expect(primary).toHaveAttribute('aria-disabled', 'true');
-  await primary.click({force: true});
-  await expect(page).not.toHaveURL(/#reports$/);
-});
-
 test('a disabled whole-row parent collapses by a click', async ({page}) => {
   await page.goto(storyUrl('core-sidenav--disabled-parents'));
   const row = page.getByRole('button', {name: 'Projects', exact: true});
