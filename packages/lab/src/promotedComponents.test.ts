@@ -10,10 +10,11 @@
 
 import {describe, expect, expectTypeOf, it} from 'vitest';
 import * as lab from './index';
+import type * as LabEntry from './index';
 
 // The type checker fails this line if the Lab entry exports the type.
 // @ts-expect-error Lab exports no CommentPinProps; Core owns it.
-type LabCommentPinProps = import('./index').CommentPinProps;
+type LabCommentPinProps = LabEntry.CommentPinProps;
 
 describe('Lab entry', () => {
   it('exports no CommentPin, which Core owns', () => {
