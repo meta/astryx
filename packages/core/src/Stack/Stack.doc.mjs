@@ -743,7 +743,7 @@ export const docsZh = {
           name: 'isScrollable',
           type: 'boolean',
           description:
-            '启用可滚动溢出（overflow: auto）。StackItem 已重置弹性布局的 min-height/min-width，因此 <StackItem size="fill" isScrollable> 就是一个完整的滚动区域。与 LayoutContent 和 LayoutPanel 的 isScrollable 一致。内容溢出时，div 或 span 元素是一个分组，以 aria-label 命名，未设置时使用翻译后的 "Content"；其他元素保留自己的角色。',
+            '启用可滚动溢出（overflow: auto）。StackItem 已将 flex 项的 min-height/min-width 重置为 0，因此 <StackItem size="fill" isScrollable> 就是一个完整的滚动区域。与 LayoutContent 和 LayoutPanel 的 isScrollable 一致。内容溢出时，div 或 span 元素会成为一个分组（group），以 aria-label 命名，未设置时使用翻译后的 "Content"；其他元素保留自己的角色。',
           default: 'false',
         },
         {

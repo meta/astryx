@@ -2,7 +2,8 @@
 
 /**
  * @file StackItem.test.tsx
- * @input Uses vitest, @testing-library/react, StackItem component
+ * @input Uses vitest, @testing-library/react, StyleX, the declaredValue test
+ *   helper, StackItem component
  * @output Unit tests for StackItem component behavior
  * @position Testing; validates StackItem.tsx implementation
  *
@@ -156,7 +157,6 @@ describe('StackItem', () => {
         </StackItem>,
       );
       expect(declaredValue(item(), 'flex-grow')).toBe('1');
-      expect(declaredValue(item(), 'min-width')).toBe('0');
     });
 
     it.each([
@@ -185,7 +185,6 @@ describe('StackItem', () => {
         </StackItem>,
       );
       expect(declaredValue(item(), 'overflow')).toBe('auto');
-      expect(declaredValue(item(), 'flex-grow')).toBe('1');
     });
   });
 

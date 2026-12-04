@@ -157,7 +157,15 @@ async function readLayout(page: Page) {
     const items = Array.from(stack.children).map(child => {
       const element = child as HTMLElement;
       const itemStyle = getComputedStyle(element);
-      const content = element.firstElementChild;
+      // The width the item takes with no flex sizing: a hidden copy that the
+      // stack does not lay out.
+      const copy = element.cloneNode(true) as HTMLElement;
+      copy.style.position = 'absolute';
+      copy.style.visibility = 'hidden';
+      copy.style.width = 'max-content';
+      stack.appendChild(copy);
+      const naturalWidth = copy.getBoundingClientRect().width;
+      copy.remove();
       return {
         isItem: element.classList.contains('astryx-stack-item'),
         size: element.getAttribute('data-size'),
@@ -169,7 +177,7 @@ async function readLayout(page: Page) {
         minHeight: itemStyle.minHeight,
         alignSelf: itemStyle.alignSelf,
         box: box(element.getBoundingClientRect()),
-        content: content == null ? null : box(content.getBoundingClientRect()),
+        naturalWidth,
       };
     });
     return {
@@ -185,9 +193,15 @@ type Item = Layout['items'][number];
 
 const near = (a: number, b: number) => Math.abs(a - b) <= SLACK;
 
-/** Every child is a StackItem that adds no role or tab stop (AR1) and resets its minimum size (FR6). */
-function checkItems(check: Check, layout: Layout, what: string) {
-  check(layout.items.length >= 2, `${what}: ${layout.items.length} items`);
+/**
+ * Every child is a StackItem. It adds no role or tab stop and resets its
+ * minimum size to zero. The story has exactly `count` items.
+ */
+function checkItems(check: Check, layout: Layout, count: number, what: string) {
+  check(
+    layout.items.length === count,
+    `${what}: ${layout.items.length} items, expected ${count}`,
+  );
   layout.items.forEach((item, index) => {
     check(item.isItem, `${what}: child ${index} has no stack-item target`);
     check(item.role == null, `${what}: item ${index} role ${item.role}`);
@@ -254,13 +268,13 @@ function add(group: keyof typeof STORIES, run: AuditCase['run']): void {
   }
 }
 
-// Static, fill, static: the static items keep the width of their content and
-// the fill item takes the rest of the row.
+// Static, fill, static: the static items keep their natural width and the
+// fill item takes the rest of the row.
 add('fill', async (page, check, frame, direction) => {
   const layout = await readLayout(page);
   check(layout != null, 'no stack');
   if (layout != null) {
-    checkItems(check, layout, 'fill');
+    checkItems(check, layout, 3, 'fill');
     checkRow(check, layout, direction, 'fill');
     const [start, fill, end] = layout.items as (Item | undefined)[];
     if (start != null && fill != null && end != null) {
@@ -280,8 +294,8 @@ add('fill', async (page, check, frame, direction) => {
           `${what}: flex-shrink ${item.flexShrink}`,
         );
         check(
-          item.content != null && near(item.box.width, item.content.width),
-          `${what}: width ${item.box.width} is not its content width`,
+          near(item.box.width, item.naturalWidth),
+          `${what}: width ${item.box.width}, natural width ${item.naturalWidth}`,
         );
       }
       check(fill.flexGrow === '1', `fill: flex-grow ${fill.flexGrow}`);
@@ -309,7 +323,7 @@ add('equal', async (page, check, frame, direction) => {
   const layout = await readLayout(page);
   check(layout != null, 'no stack');
   if (layout != null) {
-    checkItems(check, layout, 'equal');
+    checkItems(check, layout, 3, 'equal');
     checkRow(check, layout, direction, 'equal');
     const share =
       (spaceWidth(layout) - (layout.items.length - 1) * layout.columnGap) /
@@ -332,7 +346,7 @@ add('cross', async (page, check, frame, direction) => {
   const layout = await readLayout(page);
   check(layout != null, 'no stack');
   if (layout != null) {
-    checkItems(check, layout, 'cross');
+    checkItems(check, layout, 4, 'cross');
     checkRow(check, layout, direction, 'cross');
     const [start, center, end, stretch] = layout.items as (Item | undefined)[];
     const {inner} = layout;
