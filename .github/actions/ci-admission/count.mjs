@@ -10,8 +10,10 @@
  * @position The admission action (action.yml) imports it on every look, and
  *   a tool that grants CI capacity can run it as a command (`node count.mjs
  *   --repo <owner/name> --pr <number> [--reserved <jobs>]`), so both count CI
- *   the same way. Node built-ins only: the action's checkout holds this
- *   folder alone.
+ *   the same way. Node built-ins only at the top level: the action's checkout
+ *   holds this folder alone. The command alone imports the repository's
+ *   swizzle-legs.mjs for an unlabelled pull request's legs, counting every leg
+ *   when it can't.
  */
 
 import {execFileSync} from 'node:child_process';
@@ -487,10 +489,12 @@ async function main() {
       // admission counts them (every leg when the scope can't be read).
       let auto = 0;
       if (!labels.includes('ci:run-swizzle')) {
-        const {SLICES, autoLegs} = await import(
-          new URL('../../scripts/swizzle-legs.mjs', import.meta.url).href
-        );
+        // Every leg when the planner or the files can't be read, as admission.
+        auto = 8;
         try {
+          const {autoLegs} = await import(
+            new URL('../../scripts/swizzle-legs.mjs', import.meta.url).href
+          );
           const files = [];
           for (let page = 1; page <= 30; page += 1) {
             labelCalls += 1;
@@ -502,7 +506,7 @@ async function main() {
           }
           ({legs: auto} = await autoLegs(files));
         } catch {
-          auto = SLICES;
+          auto = 8;
         }
       }
       peak = pullRequestPeak(workflow, labels, auto);

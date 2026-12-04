@@ -74,3 +74,25 @@ describe('the swizzle legs an unlabelled pull request starts', () => {
     expect(planLegs({changed: docs, mode: 'none'})).toBe(SLICES);
   });
 });
+
+describe('planLegs for paths the room cannot classify (spec:AST-030 DEC-16)', () => {
+  it('counts every leg for the lockfile, the root manifest and a capitalized Core doc, wherever the count runs', () => {
+    for (const file of [
+      'pnpm-lock.yaml',
+      'package.json',
+      'packages/core/src/Chat/ChatMessage.doc.mjs',
+    ]) {
+      expect(planLegs({changed: [file], mode: 'none'})).toBe(SLICES);
+    }
+    // A Lab manifest or a lowercase Core doc stays with the scope's answer.
+    expect(
+      planLegs({changed: ['packages/lab/package.json'], mode: 'none'}),
+    ).toBe(0);
+    expect(
+      planLegs({
+        changed: ['packages/core/src/hooks/useThing.doc.mjs'],
+        mode: 'none',
+      }),
+    ).toBe(0);
+  });
+});

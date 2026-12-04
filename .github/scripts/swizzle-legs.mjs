@@ -21,6 +21,10 @@ export const SLICES = 8;
 /** GitHub lists at most this many files of a pull request; a longer list is cut. */
 export const FILES_CAP = 3000;
 
+/** Paths the room's sparse checkout cannot classify: see {@link planLegs}. */
+const UNREADABLE_IN_ROOM =
+  /^(?:pnpm-lock\.yaml|package\.json|packages\/core\/src\/(?:.+\/)?[A-Z][^/]*\.doc\.mjs)$/;
+
 const REPO = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../..',
@@ -38,6 +42,10 @@ const REPO = path.resolve(
 export function planLegs({changed, mode}) {
   // A cut file list may miss the path that starts the legs.
   if (mode == null || changed.length >= FILES_CAP) return SLICES;
+  // The room's one-commit sparse checkout cannot diff the lockfile or the root
+  // manifest, and has no Core source to tell a target's doc from another
+  // capitalized doc, so these count every leg wherever the count runs.
+  if (changed.some(file => UNREADABLE_IN_ROOM.test(file))) return SLICES;
   if (mode !== 'none') return SLICES;
   const cliSource = changed.some(
     file =>
