@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {describe, it, expect} from 'vitest';
+import {afterEach, describe, it, expect, vi} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../theme/tokens.stylex';
@@ -339,5 +339,61 @@ describe('StatusDot contract', () => {
     expect(declaredValue(dot, 'background-color')).toBe('transparent');
     expect(dot).toHaveClass('app-dot', 'astryx-status-dot');
     expect(dot).toHaveStyle({marginInlineStart: '4px'});
+  });
+
+  describe('performance (PR1)', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    });
+
+    it('adds no listener, observer or timer of its own, plain, pulsing or with an icon', () => {
+      let observers = 0;
+      class CountingObserver {
+        constructor() {
+          observers += 1;
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+        takeRecords() {
+          return [];
+        }
+      }
+      vi.stubGlobal('ResizeObserver', CountingObserver);
+      vi.stubGlobal('IntersectionObserver', CountingObserver);
+      vi.stubGlobal('MutationObserver', CountingObserver);
+      const frames = vi.fn();
+      vi.stubGlobal('requestAnimationFrame', frames);
+      // React's root adds its own listeners when it mounts, so the root
+      // mounts before the spies start.
+      const {rerender, unmount} = render(<span />);
+      const listeners = [
+        vi.spyOn(EventTarget.prototype, 'addEventListener'),
+        vi.spyOn(window, 'addEventListener'),
+        vi.spyOn(document, 'addEventListener'),
+      ];
+      const timeouts = vi.spyOn(window, 'setTimeout');
+      const intervals = vi.spyOn(window, 'setInterval');
+      rerender(
+        <>
+          <StatusDot variant="success" label="Online" />
+          <StatusDot variant="warning" label="Away" isPulsing />
+          <StatusDot
+            variant="error"
+            label="Offline"
+            icon={<svg aria-hidden="true" />}
+          />
+        </>,
+      );
+      unmount();
+      for (const listener of listeners) {
+        expect(listener).not.toHaveBeenCalled();
+      }
+      expect(observers).toBe(0);
+      expect(frames).not.toHaveBeenCalled();
+      expect(timeouts).not.toHaveBeenCalled();
+      expect(intervals).not.toHaveBeenCalled();
+    });
   });
 });
