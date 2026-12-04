@@ -547,3 +547,20 @@ describe('ClickableCard pressed state (touch)', () => {
     expect(container.querySelector('[data-astryx-pressable]')).toBeNull();
   });
 });
+
+describe("ClickableCard — a form control's label inside the card", () => {
+  it('toggles the control and does not run the card', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <ClickableCard label="Plan" onClick={onClick}>
+        <label>
+          <input type="checkbox" /> Auto-renew
+        </label>
+      </ClickableCard>,
+    );
+    await user.click(screen.getByText('Auto-renew'));
+    expect(screen.getByRole('checkbox', {name: 'Auto-renew'})).toBeChecked();
+    expect(onClick).not.toHaveBeenCalled();
+  });
+});

@@ -17,6 +17,12 @@ const GRAPHEME_DATA = [
   {month: 'éclair', value: 42},
 ];
 
+/**
+ * `ChartAxis` draws tick labels on one edge of the plot, with an optional edge
+ * line and tick marks. This page has a Playground for its props, all four
+ * positions, and label truncation. Put it in the `axes` slot of `Chart`, and
+ * pair it with `ChartGrid` for guide lines.
+ */
 const meta = {
   title: 'Charts/Chrome/ChartAxis',
   component: ChartAxis,
@@ -25,7 +31,7 @@ const meta = {
     position: 'bottom',
   },
   argTypes: {
-    tickFormat: {control: false},
+    formatTick: {control: false},
   },
   render: args => (
     <Chart
