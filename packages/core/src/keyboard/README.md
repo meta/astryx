@@ -18,10 +18,13 @@ that times motion with it. Everything here is internal to
   horizontal scrollbar, which `innerHeight` counts and the visual viewport
   does not, is taken out, so a desktop page wider than its window reads no
   keyboard. While Safari pans the page to a focused field, it reports
-  `innerHeight` as the visual viewport's height; the root's client height
-  keeps the layout viewport's. At a scale of 1, where the two heights are
-  equal and the root is as wide as the visual viewport, the function takes the
-  larger. BottomSheet's obstruction reads it too.
+  `innerHeight` as the layout viewport's height below the visual viewport's
+  top: the root's client height less the pan. That is the visual viewport's
+  height only where the pan is the whole keyboard. The root's client height
+  keeps the layout viewport's. At a scale of 1, where `innerHeight` equals the
+  visual viewport's height or the root's height less the pan, and the root is
+  as wide as the visual viewport, the function takes the larger. BottomSheet's
+  obstruction reads it too.
 - **Where it measures (FR6, FR7, DEC-4):** `isKeyboardMeasurable(window)` is
   true for a top-level document with a visual viewport, a browser with its own
   keyboard geometry API (`navigator.virtualKeyboard`, Chrome on Android)

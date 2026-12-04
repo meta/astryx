@@ -10,8 +10,9 @@
  *   reports it in the zoomed visual viewport's px, as in Safari on iOS 26.2.
  *   It leaves innerHeight as is where innerHeight ignores the zoom, or with no
  *   visual viewport. At a scale of 1 it keeps the root's client height while
- *   Safari pans and shrinks innerHeight to the visual viewport. It follows a
- *   true shrink, and ignores a root wider than the visual viewport.
+ *   Safari pans and reports innerHeight as the visual viewport's height or as
+ *   the root's height less the pan. It follows a true shrink, and ignores a
+ *   root wider than the visual viewport.
  * @position Unit tests for utils/layoutViewport.ts
  */
 
@@ -27,7 +28,12 @@ function windowWith({
 }: {
   innerHeight: number;
   innerWidth: number;
-  viewport: {width: number; height: number; scale: number} | null;
+  viewport: {
+    width: number;
+    height: number;
+    scale: number;
+    offsetTop?: number;
+  } | null;
   rootHeight?: number;
   rootWidth?: number;
 }): Window {
@@ -129,6 +135,20 @@ describe('layoutViewportHeight', () => {
       rootHeight: 714,
     });
     expect(layoutViewportHeight(win)).toBe(714);
+  });
+
+  it('keeps the root\u2019s height while Safari pans the page short of the keyboard\u2019s height', () => {
+    // Safari on iOS 26.2 on an iPhone 11 Simulator, with a 414 × 750 layout
+    // viewport, a 347 px keyboard and the last field of a short page. It pans
+    // the visual viewport 321 px down. It reports innerHeight as the layout
+    // viewport's height below that offset, not as the visual viewport's.
+    const win = windowWith({
+      innerHeight: 429,
+      innerWidth: 414,
+      viewport: {width: 414, height: 403, scale: 1, offsetTop: 321},
+      rootHeight: 750,
+    });
+    expect(layoutViewportHeight(win)).toBe(750);
   });
 
   it('keeps innerHeight where the layout is wider than the screen at a scale of 1', () => {

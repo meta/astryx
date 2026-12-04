@@ -196,6 +196,29 @@ describe('the layout viewport WebKit reports under a pinch zoom (FR2)', () => {
     expect(measureKeyboardHeight(window)).toBe(337);
   });
 
+  it('reads the keyboard while Safari pans the page short of the keyboard\u2019s height, where innerHeight is the layout viewport below the pan', () => {
+    // Measured in Safari on iOS 26.2 on an iPhone 11 Simulator, with a
+    // 414 × 750 layout viewport and a 347 px keyboard, at the last field of a
+    // short page.
+    safari({
+      innerHeight: 429,
+      innerWidth: 414,
+      height: 403,
+      scale: 1,
+      offsetTop: 321,
+    });
+    Object.assign(viewport, {width: 414});
+    rootHeight(750, 414);
+    expect(measureKeyboardHeight(window)).toBe(347);
+  });
+
+  it('reads the same keyboard on that device with no pan', () => {
+    safari({innerHeight: 750, innerWidth: 414, height: 403, scale: 1});
+    Object.assign(viewport, {width: 414});
+    rootHeight(750, 414);
+    expect(measureKeyboardHeight(window)).toBe(347);
+  });
+
   it('reads the visual viewport height once while Safari pans, the pan check included (INV11)', () => {
     safari({
       innerHeight: 377,
