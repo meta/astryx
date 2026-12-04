@@ -483,6 +483,14 @@ export function checkSharedSlots(slots, listed = {}) {
         `${name}: declared in ${have.join(', ')}; listed for ${want.join(', ') || 'no file'}`,
       );
     }
+    const twice = have.filter(
+      file => group.filter(slot => slot.file === file).length > 1,
+    );
+    if (twice.length > 0) {
+      result.files.push(
+        `${name}: declared more than once in ${twice.join(', ')}; a shared slot is declared once in each listed file`,
+      );
+    }
     const shapes = new Set(
       group.map(slot => `${slot.helper}<${slot.types}>(v${slot.version})`),
     );

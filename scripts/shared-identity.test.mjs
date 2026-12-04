@@ -218,6 +218,17 @@ describe('cross-module identity in module scope (spec:AST-110 FR3)', () => {
       expect(checkSharedSlots([], listed).stale).toHaveLength(1);
     });
 
+    it('fails a second declaration inside a listed file', () => {
+      expect(
+        checkSharedSlots(
+          [at(animator, 4), at(animator, 6), at(hold, 9)],
+          listed,
+        ).files,
+      ).toEqual([
+        `motion/curve-ends/curve-ends: declared more than once in ${animator}; a shared slot is declared once in each listed file`,
+      ]);
+    });
+
     it('fails an entry that lists fewer than two distinct files', () => {
       expect(
         checkSharedSlots([at(animator, 4), at(animator, 9)], {
