@@ -546,7 +546,7 @@ and a Group filler cell has no target, because it holds no content (FR29).
   atomic data-mode windowing opt-in, and the optional `accessibility` prop;
   ordinary Table callers do not acquire new required fields.
 - `module:Table/TableAccessibility` owns the three accessibility modes, the
-  module factories, the plugin default and its precedence, and the grid and
+  module constants, the plugin default and its precedence, and the grid and
   tree grid patterns. Table owns the slot's place in the pipeline (FR32).
 - `module:Table/useTableRowStatus` owns the row-status module's API, generated
   anatomy, resolution and warning precedence, accessibility, performance,
