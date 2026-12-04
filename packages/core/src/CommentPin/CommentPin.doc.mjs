@@ -152,7 +152,7 @@ export const docs = {
         category: 'Semantics',
         criterion: '4.1.2 Name, Role, Value',
         description:
-          'The required label is the button name and tooltip. isHighlighted is visual only. With a usePopover thread, its triggerProps tell assistive technology whether the thread is open and which element it is; participant Avatars, the overflow circle, the visible thread total, and the unread dot remain decorative, so repeat grouped and unread context in label.',
+          'The required label is the button name and tooltip. isHighlighted is visual only. With a usePopover thread, its triggerProps tell assistive technology whether the thread is open and which element it is; for an inline thread or a side panel, the caller passes aria-expanded and aria-controls; participant Avatars, the overflow circle, the visible thread total, and the unread dot remain decorative, so repeat grouped and unread context in label.',
       },
       {
         name: 'Focus when a pin goes away',
@@ -193,7 +193,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Open each pin’s area through onClick and pass its open state to isHighlighted. For a usePopover thread, also spread its triggerProps and triggerRef on the pin; a light-dismiss popover closes when another pin opens its own.',
+          'Open each pin’s area through onClick and pass its open state to isHighlighted. For a usePopover thread, also spread its triggerProps and triggerRef on the pin; a light-dismiss popover closes when another pin opens its own. For an inline thread or a side panel, pass aria-expanded and aria-controls, naming the area’s id, so a screen reader hears whether it is open.',
       },
       {
         guidance: true,
@@ -256,7 +256,7 @@ function ReviewNote() {
     },
     {
       label: 'Thread inline, below the passage',
-      code: `import {useState} from 'react';
+      code: `import {useId, useState} from 'react';
 import {Card} from '@astryxdesign/core/Card';
 import {CommentPin} from '@astryxdesign/core/CommentPin';
 import {HStack, StackItem, VStack} from '@astryxdesign/core/Layout';
@@ -264,6 +264,7 @@ import {Text} from '@astryxdesign/core/Text';
 
 function InlineNote() {
   const [isOpen, setIsOpen] = useState(false);
+  const threadId = useId();
   return (
     <VStack gap={2}>
       <HStack gap={3} align="start">
@@ -275,20 +276,20 @@ function InlineNote() {
           participants={[{id: 'lin', name: 'Lin Chen'}]}
           isHighlighted={isOpen}
           onClick={() => setIsOpen(open => !open)}
+          aria-expanded={isOpen}
+          aria-controls={threadId}
         />
       </HStack>
-      {isOpen ? (
-        <Card padding={3}>
-          <Text type="body">Lin: for one more renewal cycle.</Text>
-        </Card>
-      ) : null}
+      <Card id={threadId} hidden={!isOpen} padding={3}>
+        <Text type="body">Lin: for one more renewal cycle.</Text>
+      </Card>
     </VStack>
   );
 }`,
     },
     {
       label: 'Threads in a side panel',
-      code: `import {useState} from 'react';
+      code: `import {useId, useState} from 'react';
 import {CommentPin} from '@astryxdesign/core/CommentPin';
 import {Drawer, DrawerHeader} from '@astryxdesign/core/Drawer';
 import {Layout, LayoutContent} from '@astryxdesign/core/Layout';
@@ -296,6 +297,7 @@ import {Text} from '@astryxdesign/core/Text';
 
 function ReviewPanel({threads}) {
   const [openId, setOpenId] = useState(null);
+  const panelId = useId();
   const open = threads.find(thread => thread.id === openId);
   const close = isOpen => {
     if (!isOpen) setOpenId(null);
@@ -309,9 +311,16 @@ function ReviewPanel({threads}) {
           participants={[thread.author]}
           isHighlighted={openId === thread.id}
           onClick={() => setOpenId(thread.id)}
+          aria-haspopup="dialog"
+          aria-expanded={openId === thread.id}
+          aria-controls={panelId}
         />
       ))}
-      <Drawer isOpen={open != null} onOpenChange={close} label="Comment thread">
+      <Drawer
+        id={panelId}
+        isOpen={open != null}
+        onOpenChange={close}
+        label="Comment thread">
         <Layout
           header={<DrawerHeader title="Comment thread" onOpenChange={close} />}
           content={
