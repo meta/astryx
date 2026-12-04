@@ -159,7 +159,7 @@ Read from source, with no focused test yet:
 **Reference:** `component:Theme/DEC-1`
 **Decider:** `cixzhang`, `2026-12-04`
 
-> "Not 20px but the intention is to follow css cars"
+> "Not 20px but the intention is to follow css cars" (that is, CSS variables).
 
 Text inside a Theme that sets no line height of its own takes it from the
 theme's body leading variable, `--text-body-leading`, never from a literal
