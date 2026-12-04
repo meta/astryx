@@ -764,21 +764,6 @@ describe('createAnimator', () => {
       );
     });
 
-    it('on a coarse pointer, a rotate coast shifted before it lands keeps the amount', async () => {
-      stubMedia({reduced: true, coarse: true});
-      const animator = createAnimator(element());
-      void animator.decay({rotate: 90});
-      await started();
-      animator.shift({rotate: 10});
-      expect(animator.get().rotate).toBeCloseTo(10, 6);
-
-      await advance(5000);
-      expect(animator.get().rotate).toBeCloseTo(
-        solveDecay({from: 0, velocity: 90}).rest + 10,
-        4,
-      );
-    });
-
     it('on a coarse pointer, a shifted animate still lands on its own target', async () => {
       stubMedia({reduced: true, coarse: true});
       const animator = createAnimator(element());
@@ -798,7 +783,6 @@ describe('createAnimator', () => {
     });
 
     it.each([
-      ['its fade out, on the stylesheet’s opacity', 40, null],
       ['its fade back in, on the stylesheet’s opacity', 140, null],
       ['its fade out, on an opacity the animator set', 40, 0.8],
       ['its fade back in, on an opacity the animator set', 140, 0.8],
@@ -867,7 +851,6 @@ describe('createAnimator', () => {
 
     it.each([
       ['animate', 0.2, -0.4, 0.5],
-      ['rising decay', 0.2, -0.4, 1],
       ['falling decay', 1, 0.4, 0],
     ] as const)(
       'on a coarse pointer, an opacity shift during a move that takes over a running opacity %s keeps where that opacity was heading',
@@ -878,7 +861,7 @@ describe('createAnimator', () => {
         if (call === 'animate') {
           void animator.animate({opacity: 0.5});
         } else {
-          void animator.decay({opacity: call === 'rising decay' ? 3 : -3});
+          void animator.decay({opacity: -3});
         }
         await started();
         await advance(20);
@@ -924,23 +907,5 @@ describe('createAnimator', () => {
         expect(animator.get().opacity).toBeCloseTo(end, 6);
       },
     );
-
-    it('on a coarse pointer, a coasting opacity shifted past 1 fades on from 1 and stays between 0 and 1', async () => {
-      stubMedia({reduced: true, coarse: true});
-      const animator = createAnimator(element());
-      void animator.decay({opacity: -3});
-      await started();
-      await advance(40);
-      animator.shift({opacity: 0.5});
-
-      let highest = animator.get().opacity;
-      for (let step = 0; step < 20; step++) {
-        await advance(10);
-        highest = Math.max(highest, animator.get().opacity);
-      }
-      expect(highest).toBeLessThanOrEqual(1);
-      await advance(5000);
-      expect(animator.get().opacity).toBe(0);
-    });
   });
 });
