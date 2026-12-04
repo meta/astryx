@@ -500,10 +500,10 @@ function openToEarlierPresses(state: HeldLayer, doc: Document): void {
 
 /**
  * What each presenting hold's entrance is: its animations, or the element
- * whose own animations it is. Every copy of Core reads it by this name, so a
- * press that one copy judges finds the entrance of a hold that another copy
- * made. A hold from a copy of Core without it has none here: its layer
- * stands in.
+ * whose own animations it is. Every copy of Core shares this map by its
+ * name. A press that one copy judges finds the entrance of a hold that
+ * another copy made. A hold from a copy of Core without the map has no entry
+ * here, and its layer stands in.
  */
 const presentationEntrances = sharedWeakMap<
   (endedAt?: number) => void,
@@ -633,8 +633,8 @@ export function holdInput(
  * When the entrance ends on screen: the latest end of its own animations
  * that end on their own, on the page's timeline. They are the animations a
  * hold names, or those on the entering element itself. A named animation
- * still gives its end once it finishes and its element no longer lists it,
- * as a CSS entrance with a backwards fill does. The animations of the
+ * still gives its end after it finishes. A CSS entrance with a backwards
+ * fill leaves its element's list when it finishes. The animations of the
  * content, such as a spinner or a longer animation in an alert, are not the
  * entrance. Nor is a paused animation, or a scroll-driven one, which ends
  * only where a scroll ends. An animator run ends where its curve ends, not
@@ -795,9 +795,9 @@ function armEntranceEnd(
     }
   };
   // The end is known once what decides it has started: an animator handle's
-  // start, or the entrance's own animations. One that never starts is not
-  // the entrance, and one that a close cancels settles too: the hold's own
-  // release then ends the hold.
+  // start, or the entrance's own animations. Only these are awaited, so a
+  // content animation that never starts does not block the marker. A cancel
+  // settles too. Then the hold's own release ends the hold.
   const decides =
     typeof until === 'object' && 'started' in until
       ? [until.started]
