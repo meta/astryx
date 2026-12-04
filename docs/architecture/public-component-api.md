@@ -357,7 +357,10 @@ guidance owns the process used to propose and test APIs.
   - platform-native timing and touch press timing, such as a platform's
     long-press duration (`spec:AST-094` FR2, FR11, FR12, FR17);
   - a text floor a platform requires so that focusing a field does not zoom the
-    page, such as iOS's 16 px floor (`family:input-fields` FR9).
+    page, such as iOS's 16 px floor (`family:input-fields` FR9);
+  - a floor that clears a platform's system indicator where the page reports no
+    inset, such as the iPhone home indicator (`component:Toast` FR6);
+  - the platform's own scroll indicator (`component:ScrollableArea` FR3).
 
   A static visual treatment (color, weight, a fade, a border, a shadow, an
   icon) never differs by device, input or viewport, and an interaction is
