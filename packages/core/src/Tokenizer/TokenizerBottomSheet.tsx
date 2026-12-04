@@ -474,9 +474,9 @@ function TokenizerSheetContent<T extends SearchableItem>({
   // Snapshot the selection and reset the rendered window in the render that
   // opens the sheet, so the first open frame already shows selected-first
   // order — an effect would paint one frame of the previous session's order.
-  // Pending state and the search number follow the shown query rather than
-  // the keystroke, so a rejected controlled edit never leaves the list busy
-  // and a query the app sets while open shows busy feedback and announces.
+  // Pending state and the search number follow the shown query, not the
+  // keystroke. A rejected controlled edit then leaves the list idle. A value
+  // the app sets while the sheet is open shows busy feedback and is announced.
   const [wasOpen, setWasOpen] = useState(isOpen);
   const [prevQuery, setPrevQuery] = useState(query);
   if (isOpen !== wasOpen) {
