@@ -344,6 +344,7 @@ const SLOT_HELPERS = {
   createSharedContext: 'context/',
   sharedForReact: 'react/',
   createLayerScopedContext: 'context/',
+  sharedChartsState: 'charts/',
 };
 /** Files that define a slot helper, where the name is the caller's parameter. */
 const HELPER_FILES = new Set([
@@ -351,6 +352,7 @@ const HELPER_FILES = new Set([
   'packages/core/src/utils/sharedContext.ts',
   'packages/core/src/utils/sharedForReact.ts',
   'packages/core/src/Layer/layerScopedContext.tsx',
+  'packages/charts/src/sharedRealm.ts',
 ]);
 
 /**

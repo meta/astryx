@@ -11,13 +11,14 @@ approved_at: 2026-12-03
 owners: [marie-lucas, cixzhang]
 applies_to:
   [
+    packages/charts/src/pointPick.ts,
     packages/charts/src/ChartTooltip.tsx,
     packages/charts/src/Chart.tsx,
     packages/charts/src/marks/dot.tsx,
     packages/charts/src/marks/dotGL.tsx,
     packages/charts/src/marks/dotGLInteractive.tsx,
   ]
-verified_by: [packages/charts/src/ChartTooltip.test.tsx]
+verified_by: [packages/charts/src/pointPick.test.ts]
 deciding_specs: [spec:AST-110/FR3]
 ---
 
@@ -91,6 +92,8 @@ lifecycle re-checks INV1–INV5 and the pick oracle in
 
 ## Owning code
 
+- `packages/charts/src/pointPick.ts` — the registry, eligibility and the
+  exact index (INV1, INV3).
 - `packages/charts/src/marks/dot.tsx`, `marks/dotGL.tsx`,
   `marks/dotGLInteractive.tsx` — register dot geometry (INV1, INV4).
 - `packages/charts/src/Chart.tsx` — private series and pointer-type channels
