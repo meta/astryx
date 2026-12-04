@@ -127,11 +127,12 @@ export interface CustomOperatorValue {
      * that Enter, so the popover does not save again. Commit on the Enter
      * keydown, not on keypress. If you commit later (on keyup, from a
      * document listener, or after an async step), prevent the Enter
-     * keydown's default, or the popover's Enter saves the value already
-     * staged, if any, and your call saves again. A null value saves nothing. In a nested filter's row it
-     * sets the value, and the editor's Apply saves it. In the sheet
-     * presentation it stages the value, and the sheet's confirm action
-     * applies it.
+     * keydown's default. Otherwise the popover's Enter saves the value
+     * already staged, if any, and closes the editor, so a keyup commit never
+     * runs and a commit after an async step saves again. A null value saves
+     * nothing. In a nested filter's row it sets the value, and the editor's
+     * Apply saves it. In the sheet presentation it stages the value, and the
+     * sheet's confirm action applies it.
      */
     onSave?: (value: string | null) => void;
     placeholder: string;
