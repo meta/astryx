@@ -286,8 +286,11 @@ docs.
 - `architecture:public-component-api` INV19 is the plug-in precedent: a costly
   behavior plugs in through a factory value on one prop.
 - `module:Table/useTableGrid` is archived and superseded by this record: its
-  flat-table grid requirements are this record's grid mode, and Table has no
-  separate grid plugin hook.
+  flat-table grid requirements are this record's grid mode, with one change.
+  Its AR1 exception, no `aria-multiselectable` and no `aria-selected="false"`
+  with selection composed, is replaced by FR10, because the active mode now
+  reaches the selection plugin through `TableRenderContext.accessibility`.
+  Table has no separate grid plugin hook.
 
 ## Verification map
 
