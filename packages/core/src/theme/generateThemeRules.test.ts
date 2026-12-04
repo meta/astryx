@@ -2778,6 +2778,28 @@ describe('a media surface that flips with the page', () => {
     });
     expect(css).not.toContain('data-astryx-media-dark-page');
   });
+
+  it('gives the inverted pair the light side in both page modes where the theme puts that surface on the light side in both', () => {
+    const css = surfaces({
+      '--color-background-inverted': ['#e8f1f6', '#e8f1f6'],
+      '--color-on-dark': ['#ffffff', '#ffffff'],
+      '--color-on-light': ['#111111', '#111111'],
+    });
+    const pair =
+      '[data-astryx-media="dark"][data-astryx-media-dark-page="light"]';
+    // The pair draws the light side's rules, and not the dark side's.
+    expect(css).toContain(`:is([data-astryx-media="light"], ${pair})`);
+    expect(css).toContain(`[data-astryx-media="dark"]:where(:not(${pair}))`);
+  });
+
+  it('leaves the inverted pair to the flipped rules where the surface changes side with the page', () => {
+    const css = surfaces({
+      '--color-background-inverted': ['#0a1317', '#e8f1f6'],
+      '--color-on-dark': ['#ffffff', '#ffffff'],
+      '--color-on-light': ['#111111', '#111111'],
+    });
+    expect(css).not.toContain(':is([data-astryx-media="light"], ');
+  });
 });
 
 describe('Text size font sizes in later adaptation and media-surface blocks', () => {

@@ -71,7 +71,7 @@ import {withoutUnsetComponents} from './mergeComponents';
 import {PRESS_BELIEVED_SELECTOR} from '../privateAttributes/press';
 import {ROOT_SCHEME_UNNAMED, rootSchemeIs} from '../privateAttributes/scheme';
 import {mediaDarkPageIs} from '../privateAttributes/mediaDarkPage';
-import {darkPageSides} from './invertedSurfaceSide';
+import {darkPageSides, invertedSurfaceSameSide} from './invertedSurfaceSide';
 
 /**
  * Theme @scope selectors.
@@ -86,6 +86,36 @@ function themeScopeStart(name: string): string {
   return `[data-${dataAttrNamespace}-theme="${name}"]`;
 }
 
+/**
+ * The attributes a surface on Core's default inverted surface writes before
+ * it knows its painted side: the dark side, and the light side on a dark page
+ * (Toast before it measures its card, and Tooltip).
+ */
+const INVERTED_PAIR = `[data-${dataAttrNamespace}-media="dark"]${mediaDarkPageIs('light')}`;
+
+/**
+ * While a theme's rules are generated, 'light' where the theme puts its
+ * inverted surface on the light side in both page modes, else null. The
+ * generators below set it for the theme they generate and restore it after.
+ */
+let invertedPairSide: MediaSide | null = null;
+
+/** Runs `generate` with the inverted pair's side for `tokens`' theme. */
+function withInvertedPairSide<T>(
+  tokens: Record<string, unknown>,
+  generate: () => T,
+): T {
+  const previous = invertedPairSide;
+  // The pair already names the dark side, so only a light side needs rules.
+  invertedPairSide =
+    invertedSurfaceSameSide(resolveModes(tokens)) === 'light' ? 'light' : null;
+  try {
+    return generate();
+  } finally {
+    invertedPairSide = previous;
+  }
+}
+
 /** Scope limit matching the theme attribute (nested-theme boundary). */
 const THEME_SCOPE_TO = `[data-${dataAttrNamespace}-theme]`;
 
@@ -98,7 +128,15 @@ const THEME_SCOPE_TO = `[data-${dataAttrNamespace}-theme]`;
  */
 function mediaSelector(surface: MediaSurface): string {
   const [side, page] = surface.split('@') as [MediaSide, string | undefined];
-  const own = `[data-${dataAttrNamespace}-media="${side}"]`;
+  const plain = `[data-${dataAttrNamespace}-media="${side}"]`;
+  // The inverted-surface pair takes the theme's side, where the theme puts
+  // that surface on one side in both page modes.
+  const own =
+    invertedPairSide === null
+      ? plain
+      : invertedPairSide === side
+        ? `:is(${plain}, ${INVERTED_PAIR})`
+        : `${plain}:where(:not(${INVERTED_PAIR}))`;
   if (page === undefined) {
     return own;
   }
@@ -1032,6 +1070,15 @@ function adaptationStatusRoleDefaults(
 }
 
 export function generateThemeRules(
+  theme: ThemeRuleSource,
+  warnings?: string[],
+): string[] {
+  return withInvertedPairSide({...theme.localTokens, ...theme.tokens}, () =>
+    generateThemeRulesForTheme(theme, warnings),
+  );
+}
+
+function generateThemeRulesForTheme(
   theme: ThemeRuleSource,
   warnings?: string[],
 ): string[] {
@@ -1976,6 +2023,15 @@ export function generateOnMediaCSS(
   theme: DefinedTheme,
   warnings?: string[],
 ): string {
+  return withInvertedPairSide({...theme.localTokens, ...theme.tokens}, () =>
+    generateOnMediaCSSForTheme(theme, warnings),
+  );
+}
+
+function generateOnMediaCSSForTheme(
+  theme: DefinedTheme,
+  warnings?: string[],
+): string {
   const parts: string[] = [];
   const scopeSelector = themeScopeStart(theme.name);
   const sink = diagnosticSink(warnings);
@@ -2317,6 +2373,15 @@ function generateAdaptationMediaBlock(
     .join('\n\n')}\n  }\n}`;
 }
 
+export function generateAdaptationCSS(
+  theme: DefinedTheme,
+  warnings?: string[],
+): ThemeCSSOutput {
+  return withInvertedPairSide({...theme.localTokens, ...theme.tokens}, () =>
+    generateAdaptationCSSForTheme(theme, warnings),
+  );
+}
+
 /**
  * Generate CSS for a theme's ordered adaptation rules.
  *
@@ -2326,7 +2391,7 @@ function generateAdaptationMediaBlock(
  * rule. Bare prose follows semantic variables, so token writes need no duplicate
  * prose selectors here.
  */
-export function generateAdaptationCSS(
+function generateAdaptationCSSForTheme(
   theme: DefinedTheme,
   warnings?: string[],
 ): ThemeCSSOutput {
