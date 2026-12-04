@@ -32,7 +32,7 @@ deciding_specs: [spec:AST-116/DEC-12]
 | Governing contract      | None. No prop, type, or behavior a person sees changes; each surface's own record keeps what it shows and when.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | System behavior         | A public import carries what renders without interaction. Core loads its modules statically. Only the layer surfaces INV1 lists load on demand, on first intent or at a moment their own record names (INV1–INV6). Core adds no other deferred load: none that waits for the first paint or for idle time, and none on intent (INV11, DEC-6). Opt-in capabilities are reachable only through their own import (INV7). A failing check holds both per entry (INV9, DEC-3).                                                                                                                                                                             |
 | End-user impact         | People load less JavaScript on every page. A page that does not import a feature's module carries none of its code: a Table that never windows carries no windowing code. The first open of a listed layer surface can wait for its module; the trigger, its name, and focus are there before it loads.                                                                                                                                                                                                                                                                                                                                               |
-| Builder impact          | A component author imports Core modules statically. A large feature goes in its own module (INV7); an optional feature inside a component stays within 0.3 KB gzip where it is unused (INV10). Only the surfaces INV1 lists use the shared module loader. An app that wants to split its code wraps Core components in `React.lazy` and `Suspense` itself. The check names the import chain that breaks a boundary.                                                                                                                                                                                                                                   |
+| Builder impact          | A component author imports Core modules statically. A large feature goes in its own module (INV7); an optional feature inside a component stays within 0.3 KB gzip where it is unused (INV10). Only the surfaces INV1 lists use the shared module loader. An app that wants to split its code wraps Core components in `React.lazy` and `Suspense` itself. A load-timing problem is solved by cutting cost, never by deferring (INV11). The check names the import chain that breaks a boundary.                                                                                                                                                      |
 | Compatibility/readiness | Additive and internal: no public API changes. Current-state impact lists today's crossings; the allowlist records each one until it is fixed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Review checks           | Reject a static import of a listed surface's module (INV1) or a capability module from a public import outside the allowlist; any Core component's static import of the Tooltip or HoverCard path for its own tooltip or card passes (system model); a static import of another surface's module that exceeds INV10's budget with no allowlist row; an `import()`, `React.lazy`, or module-loader call in Core outside INV1's list; a load that waits for the first paint or for idle time; an `import()` of a touch module; a listed surface whose trigger loses its ARIA wiring, focus, or an early intent across the load; a layout shift on load. |
 | Governing rules         | DEC-1 (narrowed by DEC-6), DEC-2, DEC-3, DEC-6; `architecture:react-component-runtime` INV13; `architecture:component-style-authoring` INV6; `spec:AST-080` DEC-5; `spec:AST-013` FR9.                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -113,21 +113,12 @@ one pending load per module, caches a success, and resets after a failure.
   Calendar; MobileNav's drawer; the touch sheets of DropdownMenu and
   ContextMenu, which share one menu sheet; the sheets of Selector and
   MultiSelector, which share one selector sheet; and the sheet presentations
-  of Popover, Tokenizer, and PowerSearch. Also in Core, Text's
-  shared truncation tooltip path: the truncation tooltip of Text and Heading, and the cut-text
-  tooltip of Button and TableHeaderCell. In Lab, the same path serves
-  LineClamp through Core's internal line-clamp entry. The path loads at the
-  first hover, completed tap or focus of truncated text, or, for cut text,
-  at the first keyboard focus of its anchor, and no load of it waits for the
-  first paint (INV2, DEC-6). For truncated text, the truncation measure
-  (`Text/useTruncation`) stays in eager code and only the Tooltip loads. For
-  cut text, the first keyboard focus loads one module, the cut-text measure
-  and its tooltip together (`Text/cutText.tsx`); it then measures and shows
-  the tooltip only when the text is cut, so a page with a Button carries no
-  cut-text measure in its first load. In Lab: MediaPlayer's
-  marker popover.
-  Every other module loads statically, Tooltip and HoverCard code
-  included (DEC-6). For a surface on this list, a public import reaches the
+  of Popover, Tokenizer, and PowerSearch. In Lab: MediaPlayer's marker popover. These are the long-standing layer
+  surfaces. Every other module loads statically, Tooltip and HoverCard code
+  included, and so does Text's truncation tooltip path: the truncation
+  tooltip of Text and Heading, the cut-text tooltip of Button and
+  TableHeaderCell, and Lab's LineClamp (DEC-6). A load-timing problem
+  outside this list is solved by cutting cost, never by deferring (INV11). For a surface on this list, a public import reaches the
   deferred surface module only through `import()` behind the shared module
   loader or `React.lazy`; any Core component may import the same
   Tooltip or HoverCard module statically for its own tooltip or card (system
@@ -142,13 +133,7 @@ one pending load per module, caches a success, and resets after a failure.
   starts at the trigger's first `pointerenter` from a mouse or pen, `focus`,
   `pointerdown` from any pointer, or open request (a controlled open, a
   keyboard shortcut, a context-menu invocation). The listeners use native
-  events only; they recognize no gesture. Text's truncation tooltip path is
-  the one exception, in two parts. For truncated text, a touch starts its
-  load at the completed tap that the shared touch tap recognizer
-  (`useTapRecognizer` in `Layer/gestureCounter`) reports (INV8), so a touch
-  that becomes a scroll loads nothing. For cut text, only the first keyboard
-  focus of its anchor starts the load; a hover, a pointer focus, a pointer
-  down or a tap starts none. A listed surface's own record may
+  events only; they recognize no gesture. A listed surface's own record may
   start the load earlier, at a moment after the page's first render that the
   record names, such as a field that resolves to its sheet presentation. No
   load waits for the page's first paint or for idle time (DEC-6). A load
@@ -203,11 +188,9 @@ one pending load per module, caches a success, and resets after a failure.
   INV13). The bundler keeps one copy per page, whether a base import or a
   loaded surface brings them. `import()` targets a surface module, never a
   touch module. INV2's listeners recognize no gesture, so a base import that
-  defers its surface carries no touch code for it, with one exception: Text's
-  truncation tooltip path carries the shared touch tap recognizer (`useTapRecognizer` in `Layer/gestureCounter`, which the layer's touch trigger also uses) in its eager code, so that a
-  completed tap starts its load (INV2, DEC-6). Outside that path, telling a
-  tap from a scroll belongs to the loaded surface, which reads the `click`
-  that follows a tap.
+  defers its surface carries no touch code for it. Telling a tap from a
+  scroll belongs to the loaded surface, which reads the `click` that follows
+  a tap.
 - **INV9 — A check holds the boundaries per entry.** A CI check builds each
   entry in the entry list (Text, Heading, Button, IconButton, Link, Table,
   List, CheckboxList, Selector, DropdownMenu, and each entry an owner adds)
@@ -283,20 +266,19 @@ one pending load per module, caches a success, and resets after a failure.
   slimming: it lives in its own module, which a page that does not import it
   does not pay for (INV7), or it stays within INV10's allowance. An app that
   wants to split its code wraps Core components in `React.lazy` and
-  `Suspense` itself; Core does not split code for the app. One exception
-  ends at a set release: `Item`'s deprecated `swipeActions` and
-  `swipeBehavior` path keeps its one `import()` of swipe code until those
-  props leave in 0.8.0 (`spec:AST-057` DEP-0017, CLN-0025;
-  `architecture:react-component-runtime` INV13).
+  `Suspense` itself; Core does not split code for the app. A load-timing
+  problem is solved by cutting cost: a per-module gzip breakdown, removing
+  duplication and unused code, smaller implementations, and splitting
+  shared modules, never by deferring a load.
 
 ### Allowlist
 
-| Crossing (base module → module it imports statically) | Entries that reach it                          | Cost, gzip             | Invariant  | Row leaves when                                                                                         |
-| ----------------------------------------------------- | ---------------------------------------------- | ---------------------- | ---------- | ------------------------------------------------------------------------------------------------------- |
-| `Text/TruncationTooltip` → `Layer/gestureCounter`     | Text, Heading, Button, IconButton, Link, Table | 1.7 KB (Text, Heading) | INV1, INV8 | the shared touch tap recognizer (`useTapRecognizer` in `Layer/gestureCounter`) leaves Text's eager code |
-| `Button/Button` → `Tooltip/useTooltip`                | Button, IconButton                             | 19.5 KB                | INV10      | a Button without a `tooltip` reaches no tooltip layer code (INV7 or INV10)                              |
-| `Link/Link` → `Tooltip`                               | Link                                           | 21.6 KB                | INV10      | a Link without a `tooltip` reaches no tooltip layer code (INV7 or INV10)                                |
-| `Table/tableContextMenu` → `ContextMenu`              | Table                                          | 88.5 KB                | INV10      | cells without actions reach no menu module                                                              |
+| Crossing (base module → module it imports statically) | Entries that reach it                          | Cost, gzip             | Invariant  | Row leaves when                                                                               |
+| ----------------------------------------------------- | ---------------------------------------------- | ---------------------- | ---------- | --------------------------------------------------------------------------------------------- |
+| `Text/TruncationTooltip` → `Layer/gestureCounter`     | Text, Heading, Button, IconButton, Link, Table | 1.7 KB (Text, Heading) | INV1, INV8 | Text's truncation tooltip path loads statically, so its touch code serves no deferred surface |
+| `Button/Button` → `Tooltip/useTooltip`                | Button, IconButton                             | 19.5 KB                | INV10      | a Button without a `tooltip` reaches no tooltip layer code (INV7 or INV10)                    |
+| `Link/Link` → `Tooltip`                               | Link                                           | 21.6 KB                | INV10      | a Link without a `tooltip` reaches no tooltip layer code (INV7 or INV10)                      |
+| `Table/tableContextMenu` → `ContextMenu`              | Table                                          | 88.5 KB                | INV10      | cells without actions reach no menu module                                                    |
 
 Costs are the check's own printout in CI: each crossing's removal from the
 entry with every other crossing kept, in the entry build above. A local run
@@ -325,11 +307,15 @@ an allowlist row does.
 
 ## Current-state impact
 
-- INV10 gap: Text's and Heading's imports carry the shared touch tap recognizer (`useTapRecognizer` in `Layer/gestureCounter`) through the
-  truncation tooltip, 1.7 KB gzip each, on pages whose text never truncates.
-  INV8 allows the recognizer for this path; its cost is over INV10's
-  allowance. The crossing is an allowlist row (INV1, INV8), not one of the
-  system model's allowed crossings. Button, IconButton, Link, and Table reach it the same way
+- INV10 gap: Text's and Heading's imports carry the shared touch tap
+  recognizer (`useTapRecognizer` in `Layer/gestureCounter`) through the
+  truncation tooltip, 1.7 KB gzip each, on pages whose text never
+  truncates. The crossing is an allowlist row (INV1, INV8), not one of the
+  system model's allowed crossings. With the truncation tooltip path loaded
+  statically, a page that renders only Text carries 35.7 KB gzip of
+  first-load JavaScript instead of 10.4 KB, and a page that renders only
+  Button carries 68.7 KB instead of 67.2 KB (the entry build INV9 uses).
+  Text's 25.3 KB is over INV10's allowance. Button, IconButton, Link, and Table reach it the same way
   through Text.
 - INV10 gap: Button's and IconButton's imports reach the tooltip hook and the
   layer runtime, 19.5 KB gzip, with or without a `tooltip` prop. Through
@@ -351,11 +337,13 @@ an allowlist row does.
 - INV9 gap: the check holds no capability boundary for swipe recognition,
   which has no module of its own.
 - INV11 gap: some Core modules load code on intent or at first use outside
-  INV1's list: PowerSearch's value-only matches.
-- INV2 gap: the truncation tooltip loads the Tooltip module once text is
-  truncated, before any interaction, and after the first paint for text
-  that measures on interest. The cut-text module loads after the first
-  paint.
+  INV1's list: PowerSearch's value-only matches. Text's truncation tooltip
+  path loads the Tooltip module on demand: once text is truncated, and
+  after the first paint for text that measures on interest. The cut-text
+  module loads after the first paint.
+- INV11 gap: `Item`'s deprecated swipe path loads its gesture code through
+  one `import()` (`spec:AST-057` DEP-0017, CLN-0025). It moves to static
+  loading as part of the touch-code consolidation, with a cost cut.
 - INV2 gap: Timestamp's details card and ProgressBar's mark tooltips render
   a `React.lazy` component with no intent gate, so their import starts at
   render, server render and hydration included.
@@ -419,9 +407,7 @@ Rejected: loading each surface with its trigger, because every page pays for
 surfaces people never open.
 
 Amended for tooltips and hover cards by DEC-4. Narrowed by DEC-6: the rule
-covers only the surfaces INV1 lists, and no surface joins them. Amended by
-DEC-6 for the touch sentence above: Text's truncation tooltip path keeps
-the shared touch tap recognizer (`useTapRecognizer` in `Layer/gestureCounter`) in its eager code (INV8).
+covers only the surfaces INV1 lists, and no surface joins them.
 
 ### DEC-2 — Opt-in capabilities ship only through their own import
 
@@ -479,8 +465,8 @@ anyone hovers.
 Superseded by DEC-6, which changes each tooltip clause above: no tooltip
 code waits for the first paint; the `Tooltip` and `HoverCard` surfaces
 outside INV1's list load statically, every component's own tooltip
-included; and Text's truncation tooltip path loads at the first hover,
-completed tap or focus (DEC-6 and its 2026-12-03 amendment).
+included; and Text's truncation tooltip path loads statically with the
+page (DEC-6 and its second 2026-12-03 amendment).
 
 ### DEC-5 — Unused optional features cost almost nothing
 
@@ -554,6 +540,22 @@ for the first paint (INV1, INV2). Truncated text measures in eager code and
 loads only the Tooltip. Cut text loads its measure and tooltip together at
 that first keyboard focus, then measures, so its measure adds nothing to a
 page's first load. A completed tap is the one the shared touch tap recognizer (`useTapRecognizer` in `Layer/gestureCounter`) reports (INV8).
+Narrowed by the second amendment below: the path loads statically with the
+page.
+
+**Second amendment decider:** `cixzhang`, `2026-12-03`
+
+> "Dont ask me again for those decisions make all of them reassess how we can
+> cut the cost and impact instead of defer or lazy loading" — Owner
+> direction, 2026-12-03 15:46:27 PT (Cindy)
+
+> "I think we’ve had them for layers for some time and those are ok" —
+> Owner direction, 2026-12-02 21:12 PT (Cindy)
+
+Only the long-standing layer surfaces INV1 lists load on demand. Every
+other module loads statically, Text's truncation tooltip path included,
+and a load-timing problem is solved by cutting cost, never by deferring
+(INV1, INV11).
 
 ## Open questions
 
@@ -566,15 +568,15 @@ page's first load. A completed tap is the one the shared touch tap recognizer (`
 
 ## Verification
 
-| Invariant  | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Failure signal                                                                                                                                                                                                                                                                                                                          |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| INV1, INV7 | The entry-boundary check (INV9) with a positive control per kind: a fixture entry that imports a listed surface statically, and one that imports a capability                                                                                                                                                                                                                                                                                                                                                                | An entry whose crossings are checked reaches a listed surface's module or a capability module statically outside the allowlist, other than a Core component's static import of the Tooltip or HoverCard path for its own tooltip or card; a component reaches a capability module with `import()`; a positive control passes            |
-| INV2       | Unit tests per listed surface: no load before intent; one load per intent kind (mouse or pen enter, focus, pointer down, open request); none during server render or hydration; no load that waits for the first paint, and none without intent outside a moment the surface's record names; for truncated text, a touch load at the completed tap and none for a touch that becomes a scroll; for cut text, a load at the first keyboard focus of its anchor and none for a hover, a pointer down, a pointer focus or a tap | A load before intent, during server render, or during hydration; an intent that starts no load; a gesture recognizer in the pre-load listeners other than the shared touch tap recognizer (`useTapRecognizer` in `Layer/gestureCounter`) on the truncation path; a load that waits for the first paint or for idle time                 |
-| INV3       | Server render then hydrate, plus real-browser tests (Chromium and WebKit) with axe before and after load                                                                                                                                                                                                                                                                                                                                                                                                                     | Closed-state trigger ARIA differs between server, hydration, and after load; an ARIA reference names a missing element; focus moves or content remounts on load                                                                                                                                                                         |
-| INV4       | Tests with a deferred loader: hover, tap, focus, and open request before load; leave, blur, and a later intent before load                                                                                                                                                                                                                                                                                                                                                                                                   | A held intent lost or replayed twice; a hover delay restarted at load; a stale intent opening after a newer one; a replayed tap without outside dismissal                                                                                                                                                                               |
-| INV5       | Real-browser layout test: trigger box before and after load; no paint of a closed surface                                                                                                                                                                                                                                                                                                                                                                                                                                    | Any trigger box change; a closed surface painted; a false state during load                                                                                                                                                                                                                                                             |
-| INV6       | Tests with a rejecting loader                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | The page unmounts or the trigger stops working; a held intent survives; a suppressed native behavior does not return; a later intent does not retry                                                                                                                                                                                     |
-| INV8       | `scripts/touch-support-bundle.test.mjs` extended over lazy chunks: two deferred surfaces and one base component on one page                                                                                                                                                                                                                                                                                                                                                                                                  | A second copy of a touch module on one page; an `import()` whose target is a touch module; a touch module in an entry's eager graph only for a deferred surface, other than the shared touch tap recognizer (`useTapRecognizer` in `Layer/gestureCounter`) on the truncation path                                                       |
-| INV9       | The check's own tests: a stale allowlist row, an unlisted crossing, an allowed Tooltip-path or cell-menu crossing with no row, and the printed import chain                                                                                                                                                                                                                                                                                                                                                                  | A crossing outside the allowed set passes unlisted; an allowed crossing fails; a stale row passes; a failure without its import chain                                                                                                                                                                                                   |
-| INV10      | The per-page first-load report from `pnpm size:pages` on INV10's four reference pages (docs, form, menu, table, each defined by its component set), base against head, for a page that renders each changed component without its optional feature; the entry-boundary check (INV9) against the "Must not reach" table, with its own tests: a fixture entry that reaches a listed module, a row for an entry the check does not build, and a removed row reported against the base                                           | An unused optional feature with no named entry adds more than 0.3 KB gzip of first-load JavaScript, a named entry adds more than its stated bound, or a pull request that grows a shared module reports no per-page delta; an entry reaches a module its "Must not reach" row lists and the check passes; a removed row is not reported |
-| INV11      | Evidence gap: no check fails on an `import()`, `React.lazy`, or module-loader call outside INV1's list, or on a load that waits for the first paint or for idle time. Review holds the rule; the entry-boundary check (INV9) does not                                                                                                                                                                                                                                                                                        | A deferred load outside INV1's list merges; a load waits for the first paint or for idle time                                                                                                                                                                                                                                           |
+| Invariant  | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Failure signal                                                                                                                                                                                                                                                                                                                          |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| INV1, INV7 | The entry-boundary check (INV9) with a positive control per kind: a fixture entry that imports a listed surface statically, and one that imports a capability                                                                                                                                                                                                                                                                                                                      | An entry whose crossings are checked reaches a listed surface's module or a capability module statically outside the allowlist, other than a Core component's static import of the Tooltip or HoverCard path for its own tooltip or card; a component reaches a capability module with `import()`; a positive control passes            |
+| INV2       | Unit tests per listed surface: no load before intent; one load per intent kind (mouse or pen enter, focus, pointer down, open request); none during server render or hydration; no load that waits for the first paint, and none without intent outside a moment the surface's record names                                                                                                                                                                                        | A load before intent, during server render, or during hydration; an intent that starts no load; a gesture recognizer in the pre-load listeners; a load that waits for the first paint or for idle time                                                                                                                                  |
+| INV3       | Server render then hydrate, plus real-browser tests (Chromium and WebKit) with axe before and after load                                                                                                                                                                                                                                                                                                                                                                           | Closed-state trigger ARIA differs between server, hydration, and after load; an ARIA reference names a missing element; focus moves or content remounts on load                                                                                                                                                                         |
+| INV4       | Tests with a deferred loader: hover, tap, focus, and open request before load; leave, blur, and a later intent before load                                                                                                                                                                                                                                                                                                                                                         | A held intent lost or replayed twice; a hover delay restarted at load; a stale intent opening after a newer one; a replayed tap without outside dismissal                                                                                                                                                                               |
+| INV5       | Real-browser layout test: trigger box before and after load; no paint of a closed surface                                                                                                                                                                                                                                                                                                                                                                                          | Any trigger box change; a closed surface painted; a false state during load                                                                                                                                                                                                                                                             |
+| INV6       | Tests with a rejecting loader                                                                                                                                                                                                                                                                                                                                                                                                                                                      | The page unmounts or the trigger stops working; a held intent survives; a suppressed native behavior does not return; a later intent does not retry                                                                                                                                                                                     |
+| INV8       | `scripts/touch-support-bundle.test.mjs` extended over lazy chunks: two deferred surfaces and one base component on one page                                                                                                                                                                                                                                                                                                                                                        | A second copy of a touch module on one page; an `import()` whose target is a touch module; a touch module in an entry's eager graph only for a deferred surface                                                                                                                                                                         |
+| INV9       | The check's own tests: a stale allowlist row, an unlisted crossing, an allowed Tooltip-path or cell-menu crossing with no row, and the printed import chain                                                                                                                                                                                                                                                                                                                        | A crossing outside the allowed set passes unlisted; an allowed crossing fails; a stale row passes; a failure without its import chain                                                                                                                                                                                                   |
+| INV10      | The per-page first-load report from `pnpm size:pages` on INV10's four reference pages (docs, form, menu, table, each defined by its component set), base against head, for a page that renders each changed component without its optional feature; the entry-boundary check (INV9) against the "Must not reach" table, with its own tests: a fixture entry that reaches a listed module, a row for an entry the check does not build, and a removed row reported against the base | An unused optional feature with no named entry adds more than 0.3 KB gzip of first-load JavaScript, a named entry adds more than its stated bound, or a pull request that grows a shared module reports no per-page delta; an entry reaches a module its "Must not reach" row lists and the check passes; a removed row is not reported |
+| INV11      | Evidence gap: no check fails on an `import()`, `React.lazy`, or module-loader call outside INV1's list, or on a load that waits for the first paint or for idle time. Review holds the rule; the entry-boundary check (INV9) does not                                                                                                                                                                                                                                              | A deferred load outside INV1's list merges; a load waits for the first paint or for idle time                                                                                                                                                                                                                                           |
