@@ -89,8 +89,8 @@ inert and the table stays native.
   press on a row's plain area moves focus to that row, and focus moves to the
   nearest remaining row when its row collapses or leaves (FR9); a focused row
   shows a focus ring; and with selection composed the table carries
-  `aria-multiselectable`, and rows the selection plugin can select but has not
-  selected carry `aria-selected="false"` (FR10). Header controls keep their Tab stops.
+  `aria-multiselectable`, and each unselected row `getIsItemSelectable` admits, disabled ones included,
+  carries `aria-selected="false"` (FR10). Header controls keep their Tab stops.
   `accessibility={null}` restores the native table and the disclosure pattern
   of `module:Table/useTableTreeData`.
 - Migration decision: DEC-2.
