@@ -285,6 +285,42 @@ describe('Markdown plugin nodes in RichText (spec:AST-064 FR8, FR11)', () => {
     await waitFor(() => expect(ref.current?.getMarkdown()).toBe(SOURCE));
   });
 
+  it('refuses, in the view and the editor, a hand-written extension whose plugin declares a transform', () => {
+    const transforming = createMarkdownPlugin({
+      name: 'transforming',
+      apiVersion: 1,
+      transform: root => root,
+    });
+    const handWritten = [{name: 'transforming', plugin: transforming}];
+    const value = markdownToEditorStateJSON('x');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      for (const surface of [
+        <RichTextView
+          key="view"
+          value={value}
+          markdownExtensions={handWritten}
+        />,
+        <RichTextEditor
+          key="editor"
+          label="Notes"
+          defaultValue={value}
+          markdownExtensions={handWritten}
+        />,
+      ]) {
+        expect(() => render(surface)).toThrow(
+          expect.objectContaining({
+            name: 'RichTextExtensionError',
+            plugin: 'transforming',
+            capability: 'transform',
+          }),
+        );
+      }
+    } finally {
+      error.mockRestore();
+    }
+  });
+
   it('refuses a configuration that adopts one plugin twice', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
