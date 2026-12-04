@@ -101,9 +101,9 @@ Consumer migration instructions belong in consumer docs and release notes.
 - The dot's image role, its button role when it is standalone with a tooltip,
   and its accessible name.
 - `StatusDotTooltip.tsx`, which StatusDot renders only for a dot with a
-  tooltip: the placement check, the toggle's pin state and its keys. StatusDot
-  stays presentational for a dot without a tooltip, and the pin follows
-  `component:InfoTip`'s use of `useTooltip`'s `show()` and `hide()`.
+  tooltip: the placement check, and the toggle's keys around `useTooltip`'s
+  `clickTrigger: 'toggle'` (`component:Tooltip`), which holds the pin.
+  StatusDot stays presentational for a dot without a tooltip.
 
 **Does not own / non-goals**
 
