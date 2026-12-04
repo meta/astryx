@@ -34,6 +34,7 @@ verified_by:
   "paths": [
     "packages/core/src/Layer/holdEntranceInput.ts",
     "packages/core/src/Layer/inputHold.ts",
+    "packages/core/src/gestures/contactTracker.ts",
     "packages/core/src/gestures/contextRequest.ts",
     "packages/core/src/gestures/nativeScroll.ts",
     "packages/core/src/gestures/tapWobble.ts",
