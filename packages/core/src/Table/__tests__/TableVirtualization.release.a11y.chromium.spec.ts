@@ -84,7 +84,8 @@ function distribution(values: number[]) {
   return {
     samples: sorted.length,
     p50: sorted[Math.ceil(sorted.length * 0.5) - 1],
-    // An empty probe reports NaN, writes its receipt and fails on its count.
+    // An empty probe still writes its receipt (its p95 shows as null) and
+    // fails on its count.
     p95: p95(sorted) ?? Number.NaN,
     max: sorted[sorted.length - 1],
   };
@@ -110,8 +111,10 @@ const COLUMN_PITCH = 120;
 // The column proof's 4 ms target sits close to one runner's scheduling noise,
 // so it times each probe as several series of the same steps and holds the
 // median series p95 to the target. One series that a busy moment slowed
-// cannot fail the proof on its own, and a slower scroll path slows every
-// series. Each range series steps over the same 300 columns.
+// cannot fail the proof on its own, and work that every series repeats
+// slows the median. Each range series steps over the same 300 columns, so
+// work a column does only on its first render falls in the first series,
+// and the median does not gate it.
 const COLUMN_SERIES = 7;
 const COLUMN_SERIES_STEPS = 300;
 const COLUMN_SAMPLES = COLUMN_SERIES * COLUMN_SERIES_STEPS;
