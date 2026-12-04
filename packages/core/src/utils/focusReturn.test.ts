@@ -22,6 +22,55 @@ import {
   __trackInteractionModalityInForTest,
 } from './interactionModality';
 
+describe('focusForLastInput on a browser that ignores focusVisible: false', () => {
+  beforeEach(() => {
+    __startInteractionModalityTrackingForTest();
+    __resetInteractionModalityForTest();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.innerHTML = '';
+  });
+
+  // WebKit matches `:focus-visible` on focus by script whatever the option.
+  function ringsOnScriptFocus(): void {
+    const matches = HTMLElement.prototype.matches;
+    vi.spyOn(HTMLElement.prototype, 'matches').mockImplementation(function (
+      this: HTMLElement,
+      selector: string,
+    ) {
+      return selector === ':focus-visible'
+        ? this.ownerDocument.activeElement === this
+        : matches.call(this, selector);
+    });
+  }
+
+  it('hides the ring after pointer input until focus leaves', () => {
+    const element = document.createElement('button');
+    const other = document.createElement('button');
+    document.body.append(element, other);
+    ringsOnScriptFocus();
+    document.dispatchEvent(new Event('pointerdown'));
+
+    focusForLastInput(element);
+    expect(element.style.getPropertyValue('outline')).toBe('none');
+
+    other.focus();
+    expect(element.style.getPropertyValue('outline')).toBe('');
+  });
+
+  it('leaves the ring alone after keyboard input', () => {
+    const element = document.createElement('button');
+    document.body.append(element);
+    ringsOnScriptFocus();
+    document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Tab'}));
+
+    focusForLastInput(element);
+    expect(element.style.getPropertyValue('outline')).toBe('');
+  });
+});
+
 describe('isFocusDetached', () => {
   afterEach(() => {
     document.body.innerHTML = '';
