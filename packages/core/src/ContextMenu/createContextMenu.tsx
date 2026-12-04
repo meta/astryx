@@ -20,11 +20,12 @@
  * dismissal and focus return. It lives in a container outside the element,
  * in the element's nearest dialog or popover, or its shadow root or the
  * body, and the container carries the theme attributes of the
- * element's themed ancestor. So the element's own markup is untouched (a
- * `li` row keeps its list valid), an event inside the menu never passes
- * through the element, a modal dialog around the element leaves the menu
- * usable, opening it leaves an open popover around the element open, and a
- * shadow root's styles reach it.
+ * element's themed ancestor. So the menu adds no wrapper or child to the
+ * element (a `li` row keeps its list valid), an event inside the menu never
+ * passes through the element, a modal dialog around the element leaves the
+ * menu usable, opening it leaves an open popover around the element open, and
+ * a shadow root's styles reach it. While attached, the element carries the
+ * long press's touch-action mark.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/ContextMenu/createContextMenu.doc.mjs

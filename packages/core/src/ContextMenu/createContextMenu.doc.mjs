@@ -22,7 +22,7 @@ export const docs = {
       name: 'element',
       type: 'HTMLElement',
       description:
-        'The element that owns the menu, already on the page, such as a list row. Its markup is untouched: the menu renders outside it, so a `li` row keeps its list valid.',
+        'The element that owns the menu, already on the page, such as a list row. The menu adds no wrapper or child: it renders outside the element, so a `li` row keeps its list valid. While attached, the element carries a touch-action mark, which `destroy` removes.',
       required: true,
     },
     {
@@ -132,7 +132,8 @@ export const docsDense = {
   description:
     "Attaches ContextMenu's menu to an existing element, without React; opens on a long press, a right click or Shift+F10.",
   paramDescriptions: {
-    element: 'The element that owns the menu; its markup is untouched.',
+    element:
+      'The element that owns the menu; the menu adds no wrapper or child, and while attached the element carries a touch-action mark.',
     'options.items': "ContextMenu's rows. Give items or render.",
     'options.render':
       '(container) => cleanup; fills the menu in plain DOM once, at its first open, and the cleanup runs on destroy; a bottom sheet fills it at each open and cleans up after each close.',

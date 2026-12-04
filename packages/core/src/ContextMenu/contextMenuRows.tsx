@@ -7,10 +7,10 @@
  * @input createContextMenu's rows context for its `render` slot, and a React
  *   caller's Core providers
  * @output createMenuRowsSlot, MenuRows and useCoreBridge: how a React caller
- *   hands createContextMenu a `render` for its rows. The rows stay rendered
- *   into a host the menu's container adopts, so the first enabled row is
- *   there when focus starts, and they read the menu's own row context, open
- *   state and layer
+ *   hands createContextMenu a `render` for its rows. The rows render into a
+ *   host the menu's container adopts, at the menu's first open, and stay
+ *   rendered after. They read the menu's own row context, open state and
+ *   layer
  * @position Internal to ContextMenu: used by useContextMenu, whose rows
  *   render in a root it owns
  */

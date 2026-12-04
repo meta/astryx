@@ -19,7 +19,7 @@ export const docs = {
       name: 'ref',
       type: 'RefObject<HTMLElement | null>',
       description:
-        'A ref to the element that owns the menu, such as a list row. Its markup is untouched: the menu renders outside it.',
+        'A ref to the element that owns the menu, such as a list row. The menu adds no wrapper or child: it renders outside the element. While attached, the element carries a touch-action mark.',
       required: true,
     },
     {
