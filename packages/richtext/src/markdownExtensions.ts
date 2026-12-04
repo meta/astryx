@@ -51,8 +51,9 @@ import {
  * One Markdown plugin adopted by RichText, as a plain object. Create it with
  * `createRichTextExtension`, which refuses a plugin RichText cannot honor at
  * once, and pass it to the surfaces and serializers that should recognize the
- * plugin's syntax. Any object of this shape is accepted, a swizzled copy's
- * included: the surfaces and serializers check its plugin when they use it.
+ * plugin's syntax. Any object of this shape is accepted, by a copy swizzled
+ * from this release on too: the editor, the view and
+ * `markdownToEditorStateJSON` check its plugin when they use it.
  */
 export interface RichTextMarkdownExtension {
   /** The adopted plugin's name. */

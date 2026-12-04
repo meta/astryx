@@ -59,7 +59,9 @@ Syntax a surface does not adopt stays as the author wrote it.
   `createRichTextExtension(plugin)` (FR3), which returns a
   `RichTextMarkdownExtension`: a plain `{name, plugin}` object. RichText
   accepts any object of that shape, so an extension made by the package works
-  in a swizzled copy and the reverse (`spec:AST-110` FR3). RichText recognizes the
+  in a copy swizzled from this release on, and the reverse; a copy swizzled
+  from an earlier release keeps its own extension type until it is swizzled
+  again (`spec:AST-110` FR3). RichText recognizes the
   plugin's syntax with core's parser and draws its nodes with core's own
   extension rendering (FR8); there is no RichText-specific plugin format and
   no second copy of a plugin's parsing or rendering. Plugin entries stay
@@ -88,9 +90,10 @@ Syntax a surface does not adopt stays as the author wrote it.
   immutable transform, and nothing else about its definition. RichText adopts syntax; a plugin that declares a
   transform is refused: `createRichTextExtension` throws a
   `RichTextExtensionError` naming the plugin and the capability, before any
-  surface uses it. For an extension written by hand, the surface or serializer
-  that first uses it throws the same error, and core refuses a plugin entry
-  that did not come from `createMarkdownPlugin`. A syntax match whose node name has no renderer never
+  surface uses it. For an extension written by hand, the editor, the view, or
+  `markdownToEditorStateJSON` throws the same error when it first uses the
+  extension, and core refuses a plugin entry that did not come from
+  `createMarkdownPlugin`. A syntax match whose node name has no renderer never
   becomes a node — core's parser rejects it and reports a syntax failure — so
   its source stays text. A refused or absent plugin's syntax imports as
   literal text (`spec:AST-062` FR5).
@@ -300,8 +303,9 @@ shape: "Why is the type so strict for a plugin?", "Plugins should accept
 shapes that match not exact?", and "Yeah just use structural topping". The
 plugin entry inside is core's, which already refuses an entry that did not
 come from `createMarkdownPlugin`, so RichText checks each extension's plugin
-when a surface or serializer uses it. A swizzled copy and the package then
-read each other's extensions with no shared key. Rejected: a module-private
+when the editor, the view, or the Markdown import uses it. A copy swizzled from
+this release on and the package then read each other's extensions with no
+shared key. Rejected: a module-private
 or registered brand, which makes an extension depend on the module that made
 it and adds a public member only copies need.
 
