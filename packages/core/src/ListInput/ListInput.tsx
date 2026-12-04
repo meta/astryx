@@ -21,6 +21,8 @@
  */
 
 import {
+  Suspense,
+  lazy,
   useCallback,
   useId,
   useLayoutEffect,
@@ -51,7 +53,6 @@ import {
 import {Icon} from '../Icon/Icon';
 import {IconButton} from '../IconButton/IconButton';
 import {reorderHandle} from '../internal/reorderHandle.stylex';
-import {useListLayoutUpdates} from '../List/listLayoutUpdates';
 import {ListReorderScope, useListReorderScope} from '../List/ListReorderScope';
 import type {AnimatedLayout} from '../motion/animatedLayout';
 import {itemKeyProps} from '../privateAttributes/itemKey.stylex';
@@ -69,9 +70,15 @@ import {
 import {joinAriaIDs} from '../utils/inputAria';
 import {isFocusDetached} from '../utils/isFocusDetached';
 import {mergeProps} from '../utils/mergeProps';
+import {scrollingAncestors} from '../utils/scrollingAncestor';
 import {themeProps} from '../utils/themeProps';
 
 registerEnglishFallback(english);
+
+// A list without an `animatedLayout` handle never loads List's layout updates.
+const LazyListInputLayoutUpdates = lazy(
+  async () => import('./ListInputLayoutUpdates'),
+);
 
 // Bundlers replace this value at build time. The declaration lets a product
 // without Node's types type-check this file.
@@ -526,7 +533,6 @@ function resolveColumnTrack(width?: ColumnWidth): string {
 const focusableFieldSelector =
   'input, select, textarea, button, [tabindex]:not([tabindex="-1"])';
 
-/** The first value that repeats an earlier one, or undefined. */
 function firstDuplicate(values: ReadonlyArray<string>): string | undefined {
   const seen = new Set<string>();
   for (const value of values) {
@@ -540,14 +546,6 @@ function firstDuplicate(values: ReadonlyArray<string>): string | undefined {
 
 function ownerDocumentOf(node: Node | null): Document {
   return node?.ownerDocument ?? document;
-}
-
-/** The focused element in the root that holds `node`: a shadow root or its document. */
-function activeElementOf(node: Node | null): Element | null {
-  const root = node?.getRootNode();
-  return root instanceof ShadowRoot
-    ? root.activeElement
-    : ownerDocumentOf(node).activeElement;
 }
 
 /**
@@ -565,27 +563,6 @@ function firstFieldIn(
     }
   }
   return null;
-}
-
-function getScrollableAncestors(element: HTMLElement): HTMLElement[] {
-  const scrollRoots: HTMLElement[] = [];
-  let current = element.parentElement;
-
-  while (current != null) {
-    const overflowY = window.getComputedStyle(current).overflowY;
-    const isScrollable =
-      (overflowY === 'auto' ||
-        overflowY === 'scroll' ||
-        overflowY === 'overlay') &&
-      current.scrollHeight > current.clientHeight;
-
-    if (isScrollable) {
-      scrollRoots.push(current);
-    }
-    current = current.parentElement;
-  }
-
-  return scrollRoots;
 }
 
 function isVerticallyPerceivable(element: HTMLElement): boolean {
@@ -639,8 +616,9 @@ function scrollByInstantly(
  * A compact editor for short collections of consistent, simple records.
  *
  * ListInput owns list semantics, add/remove controls, handle-only reordering,
- * live collection motion, focus restoration, announcements, and list/item/
- * field validation placement. Consumers keep ownership of the controlled data
+ * focus restoration, announcements, and list/item/field validation placement.
+ * With an `animatedLayout` handle, its adds and removals animate on List's
+ * shared layout motion. Consumers keep ownership of the controlled data
  * and render each field with standard Astryx inputs.
  *
  * @example
@@ -737,7 +715,8 @@ export function ListInput<T>({
     reorderInstructionsID,
   );
   // Records are matched across renders by their item key, as List's rows are.
-  const measureRows = useListLayoutUpdates(listRef, animatedLayout);
+  const measureRowsRef = useRef<(() => void) | null>(null);
+  const measureRows = () => measureRowsRef.current?.();
   const canReorder = reorderScope?.options.isReorderable;
   const showReorderHandle = reorderScope != null;
   // The owner's `handle`: the record edge the handle sits at, and when it
@@ -816,7 +795,7 @@ export function ListInput<T>({
     // container scrollable for the first time. Cascade any clamped remainder
     // outward so a partially growing inner container does not displace Add.
     const preserveAddPosition = () => {
-      const scrollRoots = getScrollableAncestors(addAction);
+      const scrollRoots = scrollingAncestors(addAction);
       for (const scrollRoot of scrollRoots) {
         const scrollDelta =
           addAction.getBoundingClientRect().top - pendingAnchor.addTop;
@@ -875,10 +854,9 @@ export function ListInput<T>({
       return;
     }
     const doc = ownerDocumentOf(groupRef.current);
-    // Focus that the user moved elsewhere in the list's document, or in the
-    // shadow root that holds the list, stays there.
+    // Focus that the user moved elsewhere in the list's document stays there.
     if (
-      activeElementOf(groupRef.current) !== latestApplied.focusedBefore &&
+      doc.activeElement !== latestApplied.focusedBefore &&
       !isFocusDetached(doc)
     ) {
       return;
@@ -967,7 +945,7 @@ export function ListInput<T>({
           itemName,
           position: keys.indexOf(itemKey) + 1,
         }),
-      focusedBefore: activeElementOf(groupRef.current),
+      focusedBefore: ownerDocumentOf(groupRef.current).activeElement,
       focus: {itemKey, target: 'first-field'},
     });
     if (event.detail > 0) {
@@ -1025,7 +1003,7 @@ export function ListInput<T>({
           itemName,
           position: index + 1,
         }),
-      focusedBefore: activeElementOf(groupRef.current),
+      focusedBefore: ownerDocumentOf(groupRef.current).activeElement,
       focus:
         nextFocusItem == null
           ? {target: 'add'}
@@ -1346,6 +1324,15 @@ export function ListInput<T>({
               )}
             </ol>
           </ListReorderScope>
+          {animatedLayout == null ? null : (
+            <Suspense fallback={null}>
+              <LazyListInputLayoutUpdates
+                listRef={listRef}
+                animatedLayout={animatedLayout}
+                measureRef={measureRowsRef}
+              />
+            </Suspense>
+          )}
           <div
             ref={addActionRef}
             {...stylex.props(styles.actionRow, rowLayoutStyle)}>
