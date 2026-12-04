@@ -894,6 +894,37 @@ describe('createAnimator', () => {
       },
     );
 
+    it.each([
+      ['an opacity animation', 0.1],
+      ['an opacity coast', 0.6],
+      ['a move that named its opacity', 0.1],
+    ] as const)(
+      'on a coarse pointer, an opacity shift during a move’s dip, after %s has finished, carries through to where the dip comes back',
+      async (call, end) => {
+        stubMedia({reduced: true, coarse: true});
+        const animator = createAnimator(element());
+        if (call === 'an opacity animation') {
+          void animator.animate({opacity: 0.5});
+        } else if (call === 'an opacity coast') {
+          animator.set({opacity: 0.2});
+          void animator.decay({opacity: 3});
+        } else {
+          void animator.animate({x: 100, opacity: 0.5});
+        }
+        await started();
+        await advance(5000);
+        void animator.animate({x: 200});
+        await advance(40);
+        animator.shift({opacity: -0.4});
+
+        await advance(5000);
+        // The finished call left opacity at rest. Full motion moves a resting
+        // channel by the amount, so the dip comes back to the shifted rest.
+        expect(animator.get().x).toBe(200);
+        expect(animator.get().opacity).toBeCloseTo(end, 6);
+      },
+    );
+
     it('on a coarse pointer, a coasting opacity shifted past 1 fades on from 1 and stays between 0 and 1', async () => {
       stubMedia({reduced: true, coarse: true});
       const animator = createAnimator(element());

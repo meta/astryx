@@ -522,11 +522,11 @@ export interface Animator {
   ): MotionHandle;
   /**
    * Moves properties by the given amounts at once, as when a layout shift
-   * moves the element under them. The amount adds to the value as drawn: for
-   * opacity, the animator's, a running animation's or the stylesheet's; for x,
-   * y, scale and rotate, the animator's own `translate`, `scale` and `rotate`,
-   * which replace the stylesheet's and compose with any stylesheet
-   * `transform`. A property moving on a spring keeps its
+   * moves the element under them. The amount adds to the value as drawn. For
+   * opacity, that is the animator's, a running animation's or the stylesheet's
+   * value. For x, y, scale and rotate, it is the animator's own `translate`,
+   * `scale` and `rotate`. They replace the stylesheet's and compose with any
+   * stylesheet `transform`. A property moving on a spring keeps its
    * spring, velocity and target: the curve restarts from the shifted value. A
    * curve that gives `rebased` is planned again from the shifted value at its
    * velocity. A Reduce Motion fade plays the rest of its stops from the
@@ -534,7 +534,8 @@ export interface Animator {
    * included, and so does a curve's Reduce Motion move still waiting to land.
    * A spring's Reduce Motion move still waiting to land keeps its target. A
    * Reduce Motion dip comes back to the opacity the element rests at, moved by
-   * an opacity shift, unless a call names that opacity. A shifted opacity stays
+   * an opacity shift, unless a call names that opacity. An opacity shifted at
+   * rest, in a Reduce Motion fade or in a dip still waiting to land stays
    * between 0 and 1. A resting property takes the offset and stays. `towards`
    * moves some springs whole instead (RebaseOptions).
    */
@@ -4073,15 +4074,16 @@ export function createMotionEngine(
   /**
    * Whether opacity heads for a call's own target (a running animation's end,
    * or a waiting dip back to one), not for the opacity the element rests at.
+   * An animation that has ended heads nowhere: its value is the rest.
    */
-  const opacityHeadsForCall = (): boolean => {
+  const opacityHeadsForCall = (time: number): boolean => {
     let named: boolean | undefined;
     for (const landing of landings) {
       if (landing.fadeIn != null || landing.restore != null) {
         named = landing.fadeIn?.named === true;
       }
     }
-    const segment = segments.get('opacity');
+    const segment = segmentAt('opacity', time);
     return named ?? (segment != null && !segment.returnsToRest);
   };
 
@@ -4371,7 +4373,7 @@ export function createMotionEngine(
     role?: 'entrance' | 'exit',
   ): ReducedPlan => {
     const heading = opacityHeading();
-    const headsForCall = opacityHeadsForCall();
+    const headsForCall = opacityHeadsForCall(time);
     // An entrance or an exit by role drives the opacity as a named one does.
     takeOverLandings(properties, targets.opacity != null || role != null);
     if (targets.opacity != null) {
