@@ -285,17 +285,17 @@ one pending load per module, caches a success, and resets after a failure.
 
 | Crossing (base module → module it imports statically) | Entries that reach it                          | Cost, gzip             | Invariant  | Row leaves when                                                                               |
 | ----------------------------------------------------- | ---------------------------------------------- | ---------------------- | ---------- | --------------------------------------------------------------------------------------------- |
-| `Text/TruncationTooltip` → `Layer/gestureCounter`     | Text, Heading, Button, IconButton, Link, Table | 1.7 KB (Text, Heading) | INV1, INV8 | Text's truncation tooltip path loads statically, so its touch code serves no deferred surface |
-| `Button/Button` → `Tooltip/useTooltip`                | Button, IconButton                             | 19.5 KB                | INV10      | a Button without a `tooltip` reaches no tooltip layer code (INV7 or INV10)                    |
-| `Link/Link` → `Tooltip`                               | Link                                           | 21.6 KB                | INV10      | a Link without a `tooltip` reaches no tooltip layer code (INV7 or INV10)                      |
-| `Table/tableContextMenu` → `ContextMenu`              | Table                                          | 88.5 KB                | INV10      | cells without actions reach no menu module                                                    |
+| `Text/TruncationTooltip` → `Layer/gestureCounter`     | Text, Heading, Button, IconButton, Link, Table | 1.4 KB (Text, Heading) | INV1, INV8 | Text's truncation tooltip path loads statically, so its touch code serves no deferred surface |
+| `Button/Button` → `Tooltip/useTooltip`                | Button, IconButton                             | 19.4 KB                | INV10      | a Button without a `tooltip` reaches no tooltip layer code (INV7 or INV10)                    |
+| `Link/Link` → `Tooltip`                               | Link                                           | 22.4 KB                | INV10      | a Link without a `tooltip` reaches no tooltip layer code (INV7 or INV10)                      |
+| `Table/tableContextMenu` → `ContextMenu`              | Table                                          | 75.5 KB                | INV10      | cells without actions reach no menu module                                                    |
 
 Costs are the check's own printout in CI: each crossing's removal from the
 entry with every other crossing kept, in the entry build above. A local run
 on another platform or Node version can print gzip sizes a few tenths of a KB
 apart. Rows share modules, so they do not add up. The truncation tooltip's touch code costs Button,
 IconButton, Link, and Table nothing on its own, because another of their
-crossings brings the same module. Table carries 121.3 KB eager.
+crossings brings the same module. Table carries 122.5 KB eager.
 
 ### Must not reach
 
@@ -319,18 +319,18 @@ an allowlist row does.
 
 - INV10 gap: Text's and Heading's imports carry the shared touch tap
   recognizer (`useTapRecognizer` in `Layer/gestureCounter`) through the
-  truncation tooltip, 1.7 KB gzip each, on pages whose text never
+  truncation tooltip, 1.4 KB gzip each, on pages whose text never
   truncates. The crossing is an allowlist row (INV1, INV8), not one of the
-  system model's allowed crossings. This 1.7 KB is over INV10's allowance on
+  system model's allowed crossings. This 1.4 KB is over INV10's allowance on
   a page that renders only Text. Button, IconButton, Link, and Table reach it the same way
   through Text.
 - INV10 gap: Button's and IconButton's imports reach the tooltip hook and the
-  layer runtime, 19.5 KB gzip, with or without a `tooltip` prop. Through
+  layer runtime, 19.4 KB gzip, with or without a `tooltip` prop. Through
   Button, Link, or their own code, 32 of Core's 95 component imports that are
   not surfaces carry 17–24 KB of tooltip code, and 52 carry at least 1 KB.
 - INV10 gap: Link's import reaches the Tooltip component and the layer
-  runtime, 21.6 KB gzip, with or without a `tooltip` prop.
-- INV10 gap: Table's import reaches the cell context menu, 88.5 KB gzip, for
+  runtime, 22.4 KB gzip, with or without a `tooltip` prop.
+- INV10 gap: Table's import reaches the cell context menu, 75.5 KB gzip, for
   cells with no actions, while `component:TableCell` PR1 says a cell without
   actions reaches no menu module.
 - INV3 gap: no record says how a tooltip's description reaches assistive
