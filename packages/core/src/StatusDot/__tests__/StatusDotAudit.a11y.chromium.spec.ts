@@ -90,6 +90,9 @@ async function pageSensors(page: Page) {
   return page.evaluate(() => {
     const root = document.querySelector('#storybook-root .astryx-status-dot');
     return {
+      theme: document
+        .querySelector('[data-astryx-theme]')
+        ?.getAttribute('data-astryx-theme'),
       mode:
         document.documentElement.getAttribute('data-theme') ??
         document.documentElement.style.getPropertyValue('color-scheme'),
@@ -215,6 +218,40 @@ async function readDots(page: Page) {
 
 type Dot = Awaited<ReturnType<typeof readDots>>[number];
 
+/** Chromium's own accessibility tree: each exposed node's role, name and exposed children. */
+async function readAxTree(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const {nodes} = (await cdp.send('Accessibility.getFullAXTree')) as {
+      nodes: {
+        nodeId: string;
+        ignored: boolean;
+        role?: {value?: string};
+        name?: {value?: string};
+        childIds?: string[];
+      }[];
+    };
+    const exposed = new Map(
+      nodes.filter(node => !node.ignored).map(node => [node.nodeId, node]),
+    );
+    return [...exposed.values()].map(node => ({
+      role: node.role?.value ?? null,
+      name: node.name?.value ?? null,
+      exposedChildren: (node.childIds ?? []).filter(id => exposed.has(id))
+        .length,
+    }));
+  } finally {
+    await cdp.detach();
+  }
+}
+
+type AxNode = Awaited<ReturnType<typeof readAxTree>>[number];
+
+/** The exposed image node that Chromium names `label`. */
+function axImage(tree: AxNode[], label: string) {
+  return tree.find(node => node.role === 'image' && node.name === label);
+}
+
 /** sRGB relative luminance of a computed `rgb()` or `rgba()` color. */
 function luminance(color: string): number {
   const parts = color
@@ -253,7 +290,10 @@ function checkDot(check: Check, dot: Dot, label: string, what: string) {
     `${what}: display ${dot.display} in a ${dot.parentDisplay} parent`,
   );
   check(dot.flexShrink === '0', `${what}: flex-shrink ${dot.flexShrink}`);
-  check(dot.radius === '50%', `${what}: radius ${dot.radius}`);
+  const radius = dot.radius.endsWith('%')
+    ? (parseFloat(dot.radius) / 100) * dot.box.width
+    : parseFloat(dot.radius);
+  check(radius >= dot.box.width / 2, `${what}: radius ${dot.radius}`);
 }
 
 const TONES = [
@@ -329,11 +369,11 @@ add(
         );
       }
     });
-    const tree = await page.locator('#storybook-root').ariaSnapshot();
+    const tree = await readAxTree(page);
     for (const [, label] of TONES) {
       check(
-        tree.includes(`img "${label}"`),
-        `accessibility tree: no img "${label}"`,
+        axImage(tree, label) != null,
+        `accessibility tree: no image named "${label}"`,
       );
     }
     const axe = await checkAxe(page, check);
@@ -342,7 +382,7 @@ add(
   {directions: ['ltr', 'rtl']},
 );
 
-// Forced colors: the three status dots keep a 1px CanvasText outline.
+// Forced colors: the three status dots keep a solid 1px outline.
 add(
   'forced',
   async (page, check, frame) => {
@@ -440,15 +480,15 @@ add('icon', async (page, check, frame) => {
       `${label}: icon ink ${dot.wrapper?.color}, token ${dot.expectedInk}`,
     );
   }
-  const tree = await page.locator('#storybook-root').ariaSnapshot();
-  check(
-    tree.includes('img "Verified"') && tree.includes('img "Featured"'),
-    'accessibility tree: an icon dot is not a named img',
-  );
-  check(
-    !/img "(Verified|Featured)":/.test(tree),
-    'accessibility tree: an icon is exposed',
-  );
+  const tree = await readAxTree(page);
+  for (const label of ['Verified', 'Featured']) {
+    const node = axImage(tree, label);
+    check(node != null, `accessibility tree: no image named "${label}"`);
+    check(
+      node?.exposedChildren === 0,
+      `accessibility tree: "${label}" exposes ${node?.exposedChildren} children`,
+    );
+  }
   const axe = await checkAxe(page, check);
   await frame('rest', {dots, tree, axe});
 });
@@ -458,8 +498,19 @@ add('icon', async (page, check, frame) => {
 add('tooltip', async (page, check, frame) => {
   const dots = await readDots(page);
   check(dots.length === 4, `${dots.length} dots`);
-  for (const dot of dots) {
-    check(dot.role === 'img' && dot.label != null, `${dot.variant}: unnamed`);
+  const labels = ['Online', 'Away', 'Offline', 'Unknown'];
+  dots.forEach((dot, index) => {
+    check(
+      dot.role === 'img' && dot.label === labels[index],
+      `${dot.variant}: role ${dot.role}, name ${dot.label}`,
+    );
+  });
+  const tree = await readAxTree(page);
+  for (const label of labels) {
+    check(
+      axImage(tree, label) != null,
+      `accessibility tree: no image named "${label}"`,
+    );
   }
   const first = page.locator('#storybook-root .astryx-status-dot').first();
   await first.hover();
@@ -468,7 +519,7 @@ add('tooltip', async (page, check, frame) => {
   const shown = await tooltip.isVisible().catch(() => false);
   const text = shown ? (await tooltip.innerText()).trim() : null;
   check(shown && text === 'Online', `hover: tooltip ${text}`);
-  await frame('hover', {dots, tooltip: text});
+  await frame('hover', {dots, tree, tooltip: text});
   await page.mouse.move(0, 0);
 });
 
@@ -572,6 +623,7 @@ async function runCase(page: Page, item: AuditCase) {
     sensors = await pageSensors(page);
     check(!sensors.storybookError, 'storybook error display');
     check(sensors.mode === item.mode, `mode ${sensors.mode}`);
+    check(sensors.theme === item.theme, `theme ${sensors.theme}`);
     check(
       sensors.direction === item.direction,
       `direction ${sensors.direction}`,

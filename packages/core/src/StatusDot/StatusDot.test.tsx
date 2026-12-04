@@ -7,6 +7,7 @@ import {colorVars} from '../theme/tokens.stylex';
 import {StatusDot} from './StatusDot';
 import {getForcedColorsRules} from '../__tests__/forcedColors';
 import {declaredValue} from '../__tests__/stylexDeclarations';
+import {rulesDeclaredFor} from '../__tests__/pressState';
 import {
   getTooltipDescriptions,
   tooltipTextOnHover,
@@ -18,33 +19,6 @@ const callerStyles = stylex.create({
     backgroundColor: 'transparent',
   },
 });
-
-/** The value the element's classes declare for `property` under reduced motion. */
-function reducedMotionValue(el: Element, property: string): string | null {
-  const classes = new Set(Array.from(el.classList));
-  let value: string | null = null;
-  const visit = (rules: CSSRuleList, inReducedMotion: boolean) => {
-    for (const rule of Array.from(rules)) {
-      if (rule instanceof CSSMediaRule) {
-        visit(
-          rule.cssRules,
-          inReducedMotion ||
-            rule.conditionText.includes('prefers-reduced-motion: reduce'),
-        );
-      } else if (inReducedMotion && rule instanceof CSSStyleRule) {
-        const owner = /^\.([\w-]+)/.exec(rule.selectorText)?.[1];
-        const declared = rule.style.getPropertyValue(property);
-        if (owner != null && classes.has(owner) && declared !== '') {
-          value = declared;
-        }
-      }
-    }
-  };
-  for (const sheet of Array.from(document.styleSheets)) {
-    visit(sheet.cssRules, false);
-  }
-  return value;
-}
 
 /** Renders a StatusDot and returns its root element. */
 function renderDot(props: React.ComponentProps<typeof StatusDot>) {
@@ -263,11 +237,10 @@ describe('StatusDot forced colors', () => {
 });
 
 describe('StatusDot contract', () => {
-  it('draws an 8px round inline-flex dot that does not shrink', () => {
+  it('draws an 8px inline-flex dot that does not shrink', () => {
     const dot = renderDot({variant: 'success', label: 'Online'});
     expect(declaredValue(dot, 'width')).toBe('8px');
     expect(declaredValue(dot, 'height')).toBe('8px');
-    expect(declaredValue(dot, 'border-radius')).toBe('50%');
     expect(declaredValue(dot, 'flex-shrink')).toBe('0');
     expect(declaredValue(dot, 'display')).toBe('inline-flex');
   });
@@ -308,7 +281,12 @@ describe('StatusDot contract', () => {
 
   it('stops the pulse when reduced motion is requested', () => {
     const dot = renderDot({variant: 'success', label: 'Live', isPulsing: true});
-    expect(reducedMotionValue(dot, 'animation-name')).toBe('none');
+    const rules = rulesDeclaredFor(dot, {
+      insideMedia: /prefers-reduced-motion: reduce/,
+    }).filter(rule => !rule.includes('::'));
+    expect(rules.some(rule => rule.includes('animation-name: none'))).toBe(
+      true,
+    );
   });
 
   it('does not animate a resting dot', () => {
