@@ -282,7 +282,7 @@ function installedIn(dir, name) {
  * @param {string} dir
  * @returns {Record<string, any>|null}
  */
-function readPackageJson(dir) {
+export function readPackageJson(dir) {
   try {
     const pkg = JSON.parse(
       fs.readFileSync(path.join(dir, 'package.json'), 'utf-8'),

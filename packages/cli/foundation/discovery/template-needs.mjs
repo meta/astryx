@@ -24,12 +24,14 @@ import {
   walk,
 } from './template-source-tree.mjs';
 import {readStore, storedKey} from '../doc-compiler/stored-docs.mjs';
+import {samePath} from '../fs/path-compare.mjs';
 import {
   CLI_ROOT,
   declaredProjectPackages,
   findPackageRoot,
   findWorkspaceRoot,
   isWorkspaceMember,
+  readPackageJson,
 } from '../fs/paths.mjs';
 import {writtenString} from '../text/written-string.mjs';
 import {hasStylexCompiler} from '../agent-docs/agent-docs.mjs';
@@ -355,6 +357,29 @@ function installDirectoryArgument(dir, otherPathHasPercent = false) {
 }
 
 /**
+ * @param {string} root
+ * @param {string} from
+ * @param {string} target
+ */
+function npmWorkspaceSelector(root, from, target) {
+  // npm resolves workspace paths from cwd inside the prefix, else from the prefix.
+  const base = path.relative(root, from).startsWith('..') ? root : from;
+  const relative = path.relative(base, target);
+  if (process.platform === 'win32' && /[$`]/u.test(relative)) {
+    const name = readPackageJson(target)?.name;
+    // A package name also matches a path if that spelling exists in the workspace.
+    if (
+      typeof name === 'string' &&
+      NPM_NAME.test(name) &&
+      !fs.existsSync(path.resolve(base, name))
+    ) {
+      return name;
+    }
+  }
+  return path.isAbsolute(relative) ? relative : `.${path.sep}${relative}`;
+}
+
+/**
  * @param {string} pm
  * @param {string} from
  * @param {string} target
@@ -369,8 +394,15 @@ function installVerbInPackage(pm, from, target) {
   const root = findWorkspaceRoot(target);
   if (isWorkspaceMember(target, root, {includePnpm: false})) {
     const relativeRoot = path.relative(from, root);
-    const prefix = installDirectoryArgument(relativeRoot, target.includes('%'));
-    const member = installDirectoryArgument(target, relativeRoot.includes('%'));
+    const selector = npmWorkspaceSelector(root, from, target);
+    const prefix = installDirectoryArgument(
+      relativeRoot,
+      selector.includes('%'),
+    );
+    const member = installDirectoryArgument(
+      selector,
+      relativeRoot.includes('%'),
+    );
     return `npm --prefix ${prefix} --workspace ${member} install`;
   }
   return `npm --prefix ${dir} install`;
@@ -475,6 +507,8 @@ export function installStepFor(packages, cwd) {
  * }}
  */
 export function analyzeTemplateNeeds(source, cwd, targetDir = cwd) {
+  const runDir = realDirectory(cwd);
+  const destination = targetDir === cwd ? runDir : realDirectory(targetDir);
   const imported = extractImportedPackages(source);
 
   // ── External packages (not framework / design system / stylex runtime) ──
@@ -485,10 +519,10 @@ export function analyzeTemplateNeeds(source, cwd, targetDir = cwd) {
       name !== STYLEX_RUNTIME,
   );
 
-  const projectDeps = declaredProjectPackages(targetDir);
+  const projectDeps = declaredProjectPackages(destination);
   // Outside a project, a page takes what the host's package set provides,
   // as render serves it, so a package that set provides needs no install.
-  const provided = runChoice(targetDir).inProject ? [] : hostedPagePackages();
+  const provided = runChoice(destination).inProject ? [] : hostedPagePackages();
   const missing = external.filter(
     p => !projectDeps.has(p) && !provided.includes(p),
   );
@@ -496,15 +530,20 @@ export function analyzeTemplateNeeds(source, cwd, targetDir = cwd) {
   // In a folder that no package.json holds, an install would make the folder
   // a project, so the missing packages are named for the project that uses
   // the page instead.
-  const targetPackage = findPackageRoot(targetDir);
+  const targetPackage = findPackageRoot(destination);
+  // Windows shells keep a junction in cwd; their path flags use that spelling.
+  const shownFrom = process.platform === 'win32' ? path.resolve(cwd) : runDir;
   const {installCommand, noCommandReason, installGuidance} =
     targetPackage == null || missing.length === 0
       ? {installCommand: null, noCommandReason: null, installGuidance: null}
       : planCommand(
-          installPlan(missing, targetDir),
+          installPlan(missing, destination),
           cwd,
-          cwd,
-          targetPackage === findPackageRoot(cwd) ? undefined : targetPackage,
+          shownFrom,
+          targetPackage === findPackageRoot(runDir) &&
+            samePath(shownFrom, runDir)
+            ? undefined
+            : targetPackage,
         );
 
   // ── StyleX compiler ────────────────────────────────────────────────────
@@ -532,4 +571,13 @@ export function analyzeTemplateNeeds(source, cwd, targetDir = cwd) {
   }
 
   return {notes, missingPackages: missing, installCommand, installGuidance};
+}
+
+/** @param {string} dir */
+function realDirectory(dir) {
+  try {
+    return fs.realpathSync(dir);
+  } catch {
+    return path.resolve(dir);
+  }
 }

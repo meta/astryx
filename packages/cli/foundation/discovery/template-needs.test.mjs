@@ -389,11 +389,48 @@ describe('analyzeTemplateNeeds', () => {
       () => {
         write('package.json', '{}');
         write('root% folder/package.json', '{"workspaces":["apps/*"]}');
-        write('root% folder/apps/web/package.json', '{}');
-        const target = path.join(dir, 'root% folder', 'apps', 'web');
+        write('root% folder/apps/web% app/package.json', '{}');
+        const target = path.join(dir, 'root% folder', 'apps', 'web% app');
         const {installCommand} = analyzeTemplateNeeds(source, dir, target);
         expect(installCommand).toContain(
-          `npm --prefix 'root% folder' --workspace '${target.split(path.sep).join('/')}' install recharts`,
+          "npm --prefix 'root% folder' --workspace './apps/web% app' install recharts",
+        );
+      },
+    );
+
+    it.each([
+      ['', 'workspace', './apps/web'],
+      ['workspace/staging', '..', './../apps/web'],
+    ])(
+      'makes npm workspace selection relative when run in %j',
+      (run, prefix, member) => {
+        write('workspace/package.json', '{"workspaces":["apps/*"]}');
+        write('workspace/apps/web/package.json', '{}');
+        write('workspace/staging/.keep');
+        const {installCommand} = analyzeTemplateNeeds(
+          source,
+          path.join(dir, run),
+          path.join(dir, 'workspace', 'apps', 'web'),
+        );
+        expect(installCommand).toContain(
+          `npm --prefix ${prefix} --workspace ${member} install recharts`,
+        );
+      },
+    );
+
+    it.runIf(process.platform === 'win32')(
+      'uses a workspace name for a shell-sensitive Windows member folder',
+      () => {
+        write('package.json', '{"workspaces":["apps/*"]}');
+        const folder = 'apps/web $` app';
+        write(`${folder}/package.json`, '{"name":"@example/web"}');
+        const {installCommand} = analyzeTemplateNeeds(
+          source,
+          dir,
+          path.join(dir, folder),
+        );
+        expect(installCommand).toContain(
+          'npm --prefix . --workspace @example/web install recharts',
         );
       },
     );

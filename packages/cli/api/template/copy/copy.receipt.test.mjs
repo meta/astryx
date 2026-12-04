@@ -81,9 +81,9 @@ describe('template.copy receipt — replaced demo media', () => {
   }, SLOW);
 });
 
-it('checks the destination package and scopes any install command to it', () => {
+it('scopes install commands to the destination when either path uses a link', () => {
   const dir = fs.realpathSync(
-    fs.mkdtempSync(path.join(os.tmpdir(), 'tmpl receipt-')),
+    fs.mkdtempSync(path.join(os.tmpdir(), 'tmpl $receipt-')),
   );
   try {
     const app = path.join(dir, 'apps', 'web');
@@ -113,25 +113,29 @@ it('checks the destination package and scopes any install command to it', () => 
       filePath,
       docPath: '',
     };
-    fs.symlinkSync(app, path.join(dir, 'linked-app'), 'junction');
+    const linkedApp = path.join(dir, 'linked-app');
+    fs.symlinkSync(app, linkedApp, 'junction');
     const fromRoot = templateCopy(match, {
       cwd: dir,
       targetPath: 'linked-app/src/page.tsx',
     });
     const fromApp = templateCopy(match, {
-      cwd: app,
+      cwd: linkedApp,
       targetPath: 'src/page.tsx',
       overwrite: true,
     });
 
     expect(fromRoot.data.missingPackages).toEqual(['@heroicons/react']);
     expect(fromApp.data.missingPackages).toEqual(['@heroicons/react']);
-    expect(fromApp.data.installCommand).toMatch(
-      /^npm install @heroicons\/react/,
+    const installFromApp =
+      process.platform === 'win32'
+        ? 'npm --prefix .. --workspace ./../apps/web install'
+        : 'npm install';
+    expect(fromApp.data.installCommand).toContain(
+      `${installFromApp} @heroicons/react`,
     );
-    const memberPath = app.split(path.sep).join('/');
     expect(fromRoot.data.installCommand).toContain(
-      `npm --prefix . --workspace "${memberPath}" install @heroicons/react`,
+      'npm --prefix . --workspace ./apps/web install @heroicons/react',
     );
     expect(fromRoot.data.notes).toEqual([
       `Install missing dependencies: ${fromRoot.data.installCommand}`,
