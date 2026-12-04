@@ -2,7 +2,7 @@
 
 /**
  * @file ChatLayoutTranscriptDismiss.test.tsx
- * @input vitest, jsdom, ChatLayout, the gesture host, a stand-in visual
+ * @input vitest, jsdom, ChatLayout, its drag watcher, a stand-in visual
  *   viewport and timestamped touch and pointer events
  * @output Tests that ChatLayout attaches the drag-to-dismiss to its root and
  *   composer. A touch or pen drag blurs the field as it reaches the
@@ -30,7 +30,7 @@ type FakeViewport = EventTarget & {
 };
 
 const COVER = 300;
-// The gesture host's clock never runs back, so each case starts later.
+// A contact's clock never runs back, so each case starts later.
 let clock = 0;
 let viewport: FakeViewport;
 let restorePointer: () => void = () => {};
@@ -438,7 +438,7 @@ describe('ChatLayout dismisses the keyboard from a transcript drag (FR10)', () =
     }
   });
 
-  it('adds one passive pointerdown on the layout’s root and one on the composer where the primary pointer is fine, and no touch listener (spec:AST-094 FR24)', () => {
+  it('adds one passive pointerdown on the layout’s root where the primary pointer is fine, and no touch listener (spec:AST-094 FR24)', () => {
     primaryPointer('fine');
     const added: {target: EventTarget; type: string; options: unknown}[] = [];
     const add = EventTarget.prototype.addEventListener;
@@ -456,12 +456,9 @@ describe('ChatLayout dismisses the keyboard from a transcript drag (FR10)', () =
           entry.target === target &&
           (entry.type.startsWith('touch') || entry.type.startsWith('pointer')),
       );
-    for (const element of [root, composer]) {
-      expect(inputOn(element).map(entry => entry.type)).toEqual([
-        'pointerdown',
-      ]);
-      expect(inputOn(element)[0]?.options).toMatchObject({passive: true});
-    }
+    expect(inputOn(root).map(entry => entry.type)).toEqual(['pointerdown']);
+    expect(inputOn(root)[0]?.options).toMatchObject({passive: true});
+    expect(inputOn(composer)).toEqual([]);
     expect(inputOn(window)).toEqual([]);
     expect(inputOn(document)).toEqual([]);
   });
@@ -766,19 +763,22 @@ describe('ChatLayout dismisses the keyboard from a transcript drag (FR10)', () =
 });
 
 describe('what the drag-to-dismiss loads', () => {
-  it('goes through the gesture system’s pan, state checks, page hold and scroll test, with no listener of its own', () => {
+  it('goes through the drag watcher and the gesture system’s page hold and scroll test, and the watcher reads contacts through the shared contact tracker, with no gesture host, arena or recognizer', () => {
     const here = path.dirname(fileURLToPath(import.meta.url));
     const dismissal = fs.readFileSync(
       path.join(here, 'transcriptDismiss.ts'),
       'utf8',
     );
     expect(dismissal.match(/from '\.\.\/gestures\/[^']*'/g)).toEqual([
-      "from '../gestures/GestureRecognizer'",
-      "from '../gestures/PanGestureRecognizer'",
       "from '../gestures/nativeScroll'",
       "from '../gestures/pageHold'",
-      "from '../gestures/types'",
     ]);
     expect(dismissal).not.toMatch(/addEventListener|subscribeInput/);
+    const watcher = fs.readFileSync(path.join(here, 'dragWatcher.ts'), 'utf8');
+    expect(watcher.match(/from '\.\.\/gestures\/[^']*'/g)).toEqual([
+      "from '../gestures/contactTracker'",
+      "from '../gestures/VelocityTracker'",
+      "from '../gestures/types'",
+    ]);
   });
 });

@@ -2,27 +2,23 @@
 
 /**
  * @file transcriptDismiss.ts
- * @input The gesture system's pan recognizer, state checks, page hold and
+ * @input The drags dragWatcher follows, the gesture system's page hold and
  *   scroll test, the keyboard module's height, bringsUpKeyboard, the composer
  *   and the dismiss line
- * @output createKeyboardDismissPan and dismissKeyboardAtCrossing: a drag
- *   down a transcript dismisses the software keyboard as it reaches the
- *   composer. createComposerDismissPan and dismissKeyboardOnComposerDrag: a
+ * @output keyboardDismissFollower: a drag down a transcript dismisses the
+ *   software keyboard as it reaches the composer. composerDismissFollower: a
  *   drag down that starts on the composer dismisses it.
  *   holdPageUnderComposer: a drag on the composer never scrolls the page
  *   under the keyboard.
- * @position Internal to Chat. ChatLayout attaches the transcript's pan to its
- *   root, with its composer's top as the line, and the composer's pan and
- *   page hold to its composer.
+ * @position Internal to Chat. ChatLayout watches its root's drags with both
+ *   followers, with its composer's top as the line, and holds the page under
+ *   its composer.
  *
  * SYNC: When modified, update /packages/core/src/Chat/ChatLayout.tsx
  */
 
-import {isActive, isTerminal} from '../gestures/GestureRecognizer';
-import {PanGestureRecognizer} from '../gestures/PanGestureRecognizer';
 import {canElementScroll, dragAxes} from '../gestures/nativeScroll';
 import {holdPageScroll} from '../gestures/pageHold';
-import type {GestureTouch} from '../gestures/types';
 import {isPageZoomedIn} from '../hooks/scrollLockTouchGuard';
 import {bringsUpKeyboard} from '../keyboard/keyboardLayoutGuide';
 import {
@@ -35,8 +31,8 @@ import {
   parentAcrossShadow,
 } from '../utils/flatTree';
 import {isElement, isNode} from '../utils/nodeType';
-import {sharedWeakMap} from '../utils/sharedRealm';
 import {UIKIT_LONG_PRESS} from '../motion/uikit/gestures';
+import type {DragContact, DragFollower} from './dragWatcher';
 
 /** What a transcript drag decides against, read as it starts. */
 interface DismissDrag {
@@ -45,13 +41,6 @@ interface DismissDrag {
   readonly line: number;
 }
 
-// The drag that each transcript pan follows, until it reaches the line or
-// ends. A pan follows one drag at a time.
-const drags = sharedWeakMap<PanGestureRecognizer, DismissDrag>(
-  'chat/transcript-dismiss/drags',
-  1,
-);
-
 /** What a drag that starts on the composer decides against. */
 interface ComposerDrag {
   readonly doc: Document;
@@ -59,13 +48,6 @@ interface ComposerDrag {
   /** The node the contact began on. */
   readonly origin: Node;
 }
-
-// The drag that each composer pan follows, until it dismisses the keyboard,
-// gives way to a scroller in the composer, or ends.
-const composerDrags = sharedWeakMap<PanGestureRecognizer, ComposerDrag>(
-  'chat/transcript-dismiss/composer-drags',
-  1,
-);
 
 function focusedEditable(doc: Document): HTMLElement | null {
   const active = deepActiveElement(doc);
@@ -97,7 +79,7 @@ function keyboardDocOf(node: Node | null): Document | null {
  * the contact starts outside the focused field, above the line.
  */
 function startsDismissDrag(
-  touch: GestureTouch,
+  touch: DragContact,
   dismissLine: () => number,
 ): DismissDrag | null {
   const node = nodeOf(touch.target);
@@ -110,76 +92,57 @@ function startsDismissDrag(
 }
 
 /**
- * A pan for a transcript: a drag down it dismisses the software keyboard as
- * it reaches the composer. Attach it to the transcript, with
- * `dismissKeyboardAtCrossing` as its action. It only watches: the drag
- * scrolls the transcript as before.
+ * Follows the drags on a transcript: a drag down it dismisses the software
+ * keyboard as it reaches the composer. The moment the finger reaches the
+ * line, or lifts there, it calls `onDismiss` with the finger's downward speed
+ * (px/s), then blurs the focused field, once. Only where the finger is
+ * decides: a flick that lifts above the line keeps the keyboard, however
+ * fast. It moves focus nowhere itself, and the drag scrolls the transcript as
+ * before.
  *
- * A mouse never reaches the pan, so a mouse drag keeps the browser's text
+ * A mouse never reaches it, so a mouse drag keeps the browser's text
  * selection and focus.
- *
- * @example
- * ```
- * useGestureRecognizer(
- *   transcriptRef,
- *   () => createKeyboardDismissPan(() => composer.getBoundingClientRect().top),
- *   pan => dismissKeyboardAtCrossing(pan, bounce),
- * );
- * ```
  */
-export function createKeyboardDismissPan(
+export function keyboardDismissFollower(
   dismissLine: () => number,
-): PanGestureRecognizer {
-  return new PanGestureRecognizer({
-    name: 'keyboard-dismiss',
-    claimsTouches: false,
-    maximumNumberOfTouches: 1,
-    allowedPointerTypes: ['touch', 'pen'],
-    shouldReceiveTouch: (pan, touch) => {
-      const drag = startsDismissDrag(touch, dismissLine);
-      if (drag == null) {
-        return false;
-      }
-      drags.set(pan, drag);
-      return true;
-    },
-  });
-}
-
-/**
- * The action of a pan from `createKeyboardDismissPan`. The moment the finger
- * reaches the line, or lifts there, it calls `onDismiss` with the finger's
- * downward speed (px/s), then blurs the focused field, once. Only where the
- * finger is decides: a flick that lifts above the line keeps the keyboard,
- * however fast. It moves focus nowhere itself.
- */
-export function dismissKeyboardAtCrossing(
-  pan: PanGestureRecognizer,
   onDismiss: (fingerSpeed: number) => void,
-): void {
-  const drag = drags.get(pan);
-  if (drag == null) {
-    return;
-  }
-  // The lift counts too: the finger can reach the line between its last move
-  // and the lift.
-  const isMoving = isActive(pan.state) || pan.state === 'ended';
-  const reachesLine = isMoving && pan.location().y >= drag.line;
-  if (isTerminal(pan.state) || reachesLine) {
-    drags.delete(pan);
-  }
-  if (!reachesLine) {
-    return;
-  }
-  const win = drag.doc.defaultView;
-  const editable = focusedEditable(drag.doc);
-  if (win == null || editable == null || getKeyboardHeight(win) <= 0) {
-    return;
-  }
-  // A bounce that onDismiss starts is on screen first, so a ride the blur
-  // starts adds to it.
-  onDismiss(Math.max(0, pan.velocity().y));
-  editable.blur();
+): DragFollower {
+  // The drag it follows, until it reaches the line or ends.
+  let drag: DismissDrag | null = null;
+  return {
+    accepts: contact => {
+      const next = startsDismissDrag(contact, dismissLine);
+      if (next != null) {
+        drag = next;
+      }
+      return next != null;
+    },
+    onDrag: pan => {
+      const current = drag;
+      if (current == null) {
+        return;
+      }
+      // The lift counts too: the finger can reach the line between its last
+      // move and the lift.
+      const reachesLine =
+        pan.state !== 'cancelled' && pan.location().y >= current.line;
+      if (pan.state === 'ended' || pan.state === 'cancelled' || reachesLine) {
+        drag = null;
+      }
+      if (!reachesLine) {
+        return;
+      }
+      const win = current.doc.defaultView;
+      const editable = focusedEditable(current.doc);
+      if (win == null || editable == null || getKeyboardHeight(win) <= 0) {
+        return;
+      }
+      // A bounce that onDismiss starts is on screen first, so a ride the blur
+      // starts adds to it.
+      onDismiss(Math.max(0, pan.velocity().y));
+      editable.blur();
+    },
+  };
 }
 
 /**
@@ -208,21 +171,23 @@ function scrollsInComposer(
 }
 
 /**
- * A pan for the composer: a drag down that starts on it dismisses the
- * software keyboard, as a swipe down on Messages' input bar does. Attach it to
- * the composer, with `dismissKeyboardOnComposerDrag` as its action, and keep
- * the page still under the drag with `holdPageUnderComposer`.
+ * Follows the drags that start on the composer: a drag down dismisses the
+ * software keyboard, as a swipe down on Messages' input bar does. Once the
+ * drag moves down, more down than across, it blurs the focused field, once.
+ * It moves focus nowhere itself. A part of the composer that scrolls for the
+ * drag keeps it. A contact that held still for a long press keeps the
+ * keyboard. On iOS that press opens the text loupe, and its drag moves the
+ * caret. Keep the page still under the drag with `holdPageUnderComposer`.
  */
-export function createComposerDismissPan(
+export function composerDismissFollower(
   composer: () => Element | null,
-): PanGestureRecognizer {
-  return new PanGestureRecognizer({
-    name: 'composer-keyboard-dismiss',
-    claimsTouches: false,
-    maximumNumberOfTouches: 1,
-    allowedPointerTypes: ['touch', 'pen'],
-    shouldReceiveTouch: (pan, touch) => {
-      const origin = nodeOf(touch.target);
+): DragFollower {
+  // The drag it follows, until it dismisses the keyboard, gives way to a
+  // scroller in the composer, or ends.
+  let drag: ComposerDrag | null = null;
+  return {
+    accepts: contact => {
+      const origin = nodeOf(contact.target);
       const box = composer();
       const doc = keyboardDocOf(origin);
       if (
@@ -233,46 +198,35 @@ export function createComposerDismissPan(
       ) {
         return false;
       }
-      composerDrags.set(pan, {doc, composer: box, origin});
+      drag = {doc, composer: box, origin};
       return true;
     },
-  });
-}
-
-/**
- * The action of a pan from `createComposerDismissPan`: once the drag moves
- * down, more down than across, it blurs the focused field, once. It moves
- * focus nowhere itself. A part of the composer that scrolls for the drag keeps
- * it. A contact that held still for a long press keeps the keyboard. On iOS
- * that press opens the text loupe, and its drag moves the caret.
- */
-export function dismissKeyboardOnComposerDrag(pan: PanGestureRecognizer): void {
-  const drag = composerDrags.get(pan);
-  if (drag == null) {
-    return;
-  }
-  const touch = pan.trackedTouches[0];
-  if (
-    isTerminal(pan.state) ||
-    (pan.state === 'began' &&
-      touch != null &&
-      touch.time - touch.startTime >=
-        UIKIT_LONG_PRESS.minimumPressDuration.value)
-  ) {
-    composerDrags.delete(pan);
-    return;
-  }
-  if (!isActive(pan.state)) {
-    return;
-  }
-  const {x, y} = pan.translation();
-  if (y <= 0 || y < Math.abs(x)) {
-    return;
-  }
-  composerDrags.delete(pan);
-  if (!scrollsInComposer(drag.origin, drag.composer, x, y)) {
-    focusedEditable(drag.doc)?.blur();
-  }
+    onDrag: pan => {
+      const current = drag;
+      if (current == null) {
+        return;
+      }
+      const {contact} = pan;
+      if (
+        pan.state === 'ended' ||
+        pan.state === 'cancelled' ||
+        (pan.state === 'began' &&
+          contact.time - contact.startTime >=
+            UIKIT_LONG_PRESS.minimumPressDuration.value)
+      ) {
+        drag = null;
+        return;
+      }
+      const {x, y} = pan.translation();
+      if (y <= 0 || y < Math.abs(x)) {
+        return;
+      }
+      drag = null;
+      if (!scrollsInComposer(current.origin, current.composer, x, y)) {
+        focusedEditable(current.doc)?.blur();
+      }
+    },
+  };
 }
 
 /**

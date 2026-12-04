@@ -5,8 +5,8 @@
 /**
  * @file ChatLayout.tsx
  * @input Uses React, StyleX, theme tokens, useChatStreamScroll, useChatNewMessages,
- *   useChatKeyboard, the pooled resize observer, useGestureRecognizer,
- *   useAttachment and the keyboard dismissal pans
+ *   useChatKeyboard, the pooled resize observer, useAttachment, the drag
+ *   watcher and the keyboard dismissal's followers
  * @output Exports ChatLayout component and ChatLayoutProps
  * @position Layout shell for full chat interfaces — messages in page flow, composer fixed to bottom
  *
@@ -53,14 +53,13 @@ import {useChatKeyboard} from './useChatKeyboard';
 import {ChatLayoutScrollButton} from './ChatLayoutScrollButton';
 import {ChatLayoutContext} from './ChatContext';
 import {KeyboardSurfaceContext} from './keyboardSurface';
+import {watchDrags} from './dragWatcher';
 import {
-  createComposerDismissPan,
-  createKeyboardDismissPan,
-  dismissKeyboardAtCrossing,
-  dismissKeyboardOnComposerDrag,
+  composerDismissFollower,
   holdPageUnderComposer,
+  keyboardDismissFollower,
 } from './transcriptDismiss';
-import {useGestureRecognizer} from '../gestures/useGestureRecognizer';
+import {useCommittedRef} from '../hooks/useCommittedRef';
 import {useAttachment} from '../hooks/useAttachment';
 import {themeProps} from '../utils/themeProps';
 
@@ -409,31 +408,31 @@ export function ChatLayout({
     />
   );
 
-  useGestureRecognizer(
+  const bounceDockRef = useCommittedRef(bounceDock);
+  useAttachment(
     rootRef,
-    () =>
-      createKeyboardDismissPan(
-        // Where the page draws the composer. A browser's own pan to the
-        // focused field moves it with the page.
-        () =>
-          composerRef.current?.getBoundingClientRect().top ??
-          Number.POSITIVE_INFINITY,
-      ),
-    pan =>
-      dismissKeyboardAtCrossing(pan, fingerSpeed => {
-        const composer = composerRef.current;
-        if (composer != null) {
-          // No deeper than the composer's bottom padding.
-          const depth =
-            Number.parseFloat(getComputedStyle(composer).paddingBottom) || 0;
-          bounceDock(fingerSpeed, depth);
-        }
-      }),
-  );
-  useGestureRecognizer(
-    composerRef,
-    () => createComposerDismissPan(() => composerRef.current),
-    dismissKeyboardOnComposerDrag,
+    root =>
+      watchDrags(root, [
+        keyboardDismissFollower(
+          // Where the page draws the composer. A browser's own pan to the
+          // focused field moves it with the page.
+          () =>
+            composerRef.current?.getBoundingClientRect().top ??
+            Number.POSITIVE_INFINITY,
+          fingerSpeed => {
+            const composer = composerRef.current;
+            if (composer != null) {
+              // No deeper than the composer's bottom padding.
+              const depth =
+                Number.parseFloat(getComputedStyle(composer).paddingBottom) ||
+                0;
+              bounceDockRef.current(fingerSpeed, depth);
+            }
+          },
+        ),
+        composerDismissFollower(() => composerRef.current),
+      ]),
+    null,
   );
   useAttachment(composerRef, holdPageUnderComposer, null);
 

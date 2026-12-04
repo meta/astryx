@@ -330,7 +330,8 @@ const GESTURE_USERS = new Set([
   'hooks: useScrollLock',
   'AppShell',
   'BottomSheet',
-  // Chat: ChatLayout's keyboard dismissal, a pan on its transcript.
+  // Chat: ChatLayout's keyboard dismissal, a drag watcher on its transcript
+  // and composer.
   'Chat',
   'CommandPalette',
   'ContextMenu',
@@ -571,6 +572,22 @@ export const Holder = holdInput;
     expect(bytesOf(eagerBytesOf(menu), /utils\/selectionLock\.ts$/)).toEqual(
       [],
     );
+  });
+
+  it('leaves the gesture host, the arena, the recognizers and the selection lock out of what ChatLayout loads at once: its keyboard dismissal only watches', () => {
+    const chat = entryWith(
+      'Chat.ts',
+      `export {ChatLayout} from ${JSON.stringify(
+        path.join(CORE_SRC, 'Chat/ChatLayout.tsx'),
+      )};
+`,
+    );
+    expect(
+      bytesOf(
+        eagerBytesOf(chat),
+        /gestures\/(GestureHost|GestureArena|GestureRecognizer|PanGestureRecognizer)\.ts$|utils\/selectionLock\.ts$/,
+      ),
+    ).toEqual([]);
   });
 
   it('is one copy that two components importing it share', () => {

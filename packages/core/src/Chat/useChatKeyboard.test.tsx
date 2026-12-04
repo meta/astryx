@@ -856,10 +856,8 @@ describe('what ChatLayout loads for the keyboard', () => {
       'utf8',
     );
     expect(keyboard).not.toMatch(/from '\.\.\/gestures/);
-    // ChatLayout loads the gesture system only for its drag-to-dismiss pans.
+    // ChatLayout reaches the gesture system only through its drag watcher.
     const layout = fs.readFileSync(path.join(here, 'ChatLayout.tsx'), 'utf8');
-    expect(layout.match(/from '\.\.\/gestures\/[^']+'/g)).toEqual([
-      "from '../gestures/useGestureRecognizer'",
-    ]);
+    expect(layout.match(/from '\.\.\/gestures\/[^']+'/g)).toBeNull();
   });
 });
