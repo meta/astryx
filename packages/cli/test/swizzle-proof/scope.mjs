@@ -122,12 +122,23 @@ export function toolchainChange(changed, base) {
 }
 
 /**
- * A target's doc: `<Name>/<Name>.doc.mjs` directly under a package's `src`,
- * named after its folder, as a swizzle target's doc is. It ships no code, but
- * a copy renders from its playground defaults, so a change to it changes what
- * the proof renders. A hook's or helper's doc names no target.
+ * The doc of a target the proof renders, as its target list names them
+ * (proof.mjs `listTargets`). Core's targets are its capitalized `src`
+ * folders (`swizzle --list`), so a Core target's doc is
+ * `<Name>/<Name>.doc.mjs` there, and a Core hook's or helper's doc names no
+ * target. Another package's targets are its docs' entries
+ * (`component --list`), hooks included, so each of its docs names one. A doc
+ * ships no code, but a copy renders from its playground defaults, so a change
+ * to it changes what the proof renders.
  */
-export const TARGET_DOC = /^packages\/[^/]+\/src\/([^/]+)\/\1\.doc\.mjs$/;
+const CORE_TARGET_DOC = /^packages\/core\/src\/([A-Z][^/]*)\/\1\.doc\.mjs$/;
+const PACKAGE_TARGET_DOC =
+  /^packages\/(?!core\/)[^/]+\/src\/(?:.+\/)?([^/]+)\.doc\.mjs$/;
+
+/** The target a changed doc belongs to, or undefined. */
+function targetOfDoc(file) {
+  return (CORE_TARGET_DOC.exec(file) ?? PACKAGE_TARGET_DOC.exec(file))?.[1];
+}
 
 /**
  * The targets whose own doc a change touches, as `<package>:<name>` keys
@@ -139,7 +150,7 @@ export function docTargets(relevant) {
   const keys = new Set();
   for (const file of relevant) {
     const short = /^packages\/([^/]+)\/src\//.exec(file)?.[1];
-    const name = TARGET_DOC.exec(file)?.[1];
+    const name = targetOfDoc(file);
     if (short && name) keys.add(`@astryxdesign/${short}:${name}`);
   }
   return keys;
@@ -248,7 +259,7 @@ export function runScope({all = false} = {}) {
   const relevant = (changed ?? []).filter(
     file =>
       packages.some(short => file.startsWith(`packages/${short}/src/`)) &&
-      (!NOT_SHIPPED.test(file) || TARGET_DOC.test(file)),
+      (!NOT_SHIPPED.test(file) || targetOfDoc(file) != null),
   );
   const scope = proofScope({
     changed,

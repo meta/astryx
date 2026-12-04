@@ -184,7 +184,19 @@ describe('the packages a run proves (SWIZZLE_PROOF_PACKAGES)', () => {
     ]);
   });
 
-  it("counts no hook's or helper's doc: it names no swizzle target", () => {
+  it("counts a hook target's doc in another package: the proof renders its hooks (lab__useTableInfinityMeasuredRows)", () => {
+    const doc = [
+      'packages/lab/src/TableInfinity/useTableInfinityMeasuredRows.doc.mjs',
+    ];
+    expect([...docTargets(doc)]).toEqual([
+      '@astryxdesign/lab:useTableInfinityMeasuredRows',
+    ]);
+    // Every package's targets with the label; Lab is outside Core-only scope.
+    expect(scopeOf(doc, undefined).scope.mode).toBe('affected');
+    expect(scopeOf(doc, 'core').scope.mode).toBe('none');
+  });
+
+  it("counts no Core hook's or helper's doc: Core's targets are its capitalized folders (swizzle --list)", () => {
     for (const doc of [
       'packages/core/src/hooks/useFocusTrap.doc.mjs',
       'packages/core/src/Theme/useTheme.doc.mjs',
