@@ -19,6 +19,7 @@
  */
 
 import {
+  use,
   useEffect,
   useId,
   useLayoutEffect,
@@ -36,6 +37,7 @@ import {
   type InputStatus,
 } from '@astryxdesign/core/Field';
 import {FieldStatus} from '@astryxdesign/core/FieldStatus';
+import {FormLayoutContext} from '@astryxdesign/core/FormLayout';
 import {Icon} from '@astryxdesign/core/Icon';
 import {
   useAnnounce,
@@ -1258,6 +1260,14 @@ export function ListInput<T>({
     (isHandleAlwaysVisible
       ? styles.stackedAfterShownHandle
       : styles.stackedAfterHandle);
+  const outerFormLayout = use(FormLayoutContext);
+  const cellFormLayout = useMemo(
+    () =>
+      outerFormLayout.direction === 'vertical'
+        ? outerFormLayout
+        : {...outerFormLayout, direction: 'vertical' as const},
+    [outerFormLayout],
+  );
   const contentGridStyle = showRemoveColumn
     ? styles.contentBeforeOneControl
     : styles.contentOnly;
@@ -1308,236 +1318,241 @@ export function ListInput<T>({
             controlClassName,
             controlStyle,
           )}>
-          <ListReorderScope reorder={reorderScope}>
-            <ol
-              ref={listRef}
-              role="list"
-              aria-labelledby={labelID}
-              aria-describedby={joinIDs(descriptionID, statusID)}
-              {...stylex.props(
-                styles.list,
-                // The session's line marks where a dragged record would land.
-                reorderScope?.session.listStyle,
-              )}>
-              {value.length === 0 ? (
-                <li
-                  data-list-input-motion-key="state:empty"
-                  {...stylex.props(styles.emptyItem)}>
-                  <EmptyState
-                    title={t('@astryx.listInput.emptyTitle', {itemName})}
-                    description={t('@astryx.listInput.emptyDescription', {
-                      itemName,
-                    })}
-                    isCompact
-                  />
-                </li>
-              ) : (
-                value.map((item, index) => {
-                  const itemKey = getItemKey(item);
-                  const itemKeyString = String(itemKey);
-                  // A record the owner's isReorderable rejects keeps its
-                  // place, with no handle.
-                  const hasHandle =
-                    showReorderHandle && (canReorder?.(itemKey) ?? true);
-                  const itemStatus = getItemStatus?.(item, index);
-                  const itemStatusID = itemStatus?.message
-                    ? `${baseID}-item-${index}-status`
-                    : undefined;
-                  return (
-                    <li
-                      key={itemKey}
-                      data-list-input-motion-key={`item:${itemKeyString}`}
-                      aria-describedby={itemStatusID}
-                      aria-invalid={itemStatus?.type === 'error' || undefined}
-                      aria-posinset={index + 1}
-                      aria-setsize={value.length}
-                      {...stylex.props(
-                        styles.item,
-                        hasHandle && reorderScope?.session.rowStyle,
-                      )}>
-                      <div
-                        ref={node => {
-                          if (node == null) {
-                            rowRefs.current.delete(itemKeyString);
-                          } else {
-                            rowRefs.current.set(itemKeyString, node);
-                          }
-                        }}
-                        data-list-input-row={itemKeyString}
-                        {...mergeProps(
-                          getContainerProps(),
-                          stylex.props(styles.row, rowLayoutStyle),
+          <FormLayoutContext value={cellFormLayout}>
+            <ListReorderScope reorder={reorderScope}>
+              <ol
+                ref={listRef}
+                role="list"
+                aria-labelledby={labelID}
+                aria-describedby={joinIDs(descriptionID, statusID)}
+                {...stylex.props(
+                  styles.list,
+                  // The session's line marks where a dragged record would land.
+                  reorderScope?.session.listStyle,
+                )}>
+                {value.length === 0 ? (
+                  <li
+                    data-list-input-motion-key="state:empty"
+                    {...stylex.props(styles.emptyItem)}>
+                    <EmptyState
+                      title={t('@astryx.listInput.emptyTitle', {itemName})}
+                      description={t('@astryx.listInput.emptyDescription', {
+                        itemName,
+                      })}
+                      isCompact
+                    />
+                  </li>
+                ) : (
+                  value.map((item, index) => {
+                    const itemKey = getItemKey(item);
+                    const itemKeyString = String(itemKey);
+                    // A record the owner's isReorderable rejects keeps its
+                    // place, with no handle.
+                    const hasHandle =
+                      showReorderHandle && (canReorder?.(itemKey) ?? true);
+                    const itemStatus = getItemStatus?.(item, index);
+                    const itemStatusID = itemStatus?.message
+                      ? `${baseID}-item-${index}-status`
+                      : undefined;
+                    return (
+                      <li
+                        key={itemKey}
+                        data-list-input-motion-key={`item:${itemKeyString}`}
+                        aria-describedby={itemStatusID}
+                        aria-invalid={itemStatus?.type === 'error' || undefined}
+                        aria-posinset={index + 1}
+                        aria-setsize={value.length}
+                        {...stylex.props(
+                          styles.item,
+                          hasHandle && reorderScope?.session.rowStyle,
                         )}>
                         <div
-                          {...stylex.props(
-                            styles.fields,
-                            dynamicStyles.fields(fieldGridTemplate),
+                          ref={node => {
+                            if (node == null) {
+                              rowRefs.current.delete(itemKeyString);
+                            } else {
+                              rowRefs.current.set(itemKeyString, node);
+                            }
+                          }}
+                          data-list-input-row={itemKeyString}
+                          {...mergeProps(
+                            getContainerProps(),
+                            stylex.props(styles.row, rowLayoutStyle),
                           )}>
-                          {columns.map((column, columnIndex) => {
-                            const fieldStatus = getFieldStatus?.(
-                              item,
-                              column.key,
-                              index,
-                            );
-                            const isRepeatedLabel = index !== 0;
-                            const cellLabel = isRepeatedLabel
-                              ? t('@astryx.listInput.fieldLabelWithPosition', {
-                                  header: column.header,
-                                  itemName,
-                                  position: index + 1,
-                                  total: value.length,
-                                })
-                              : column.header;
-                            const valueContext: ListInputValueContext<T> = {
-                              item,
-                              index,
-                              label: cellLabel,
-                              isLabelHidden: true,
-                            };
-                            const content = column.renderInput({
-                              ...valueContext,
-                              status: fieldStatus,
-                              statusVariant: 'tooltip',
-                              isDisabled: isDisabled || isLoading,
-                              isLoading,
-                              updateItem: (nextItem, changeColumnKey) =>
-                                handleUpdate(
-                                  item,
-                                  index,
-                                  nextItem,
-                                  changeColumnKey ?? column.key,
-                                ),
-                            });
-                            const isHandleCell =
-                              showStartHandle && columnIndex === 0;
-                            return (
-                              <div
-                                key={column.key}
-                                data-list-input-cell={String(columnIndex)}
-                                {...stylex.props(
-                                  styles.cellContent,
-                                  styles.fieldCell,
-                                  !isHandleCell && stackedAfterHandle,
-                                )}>
-                                <span
-                                  aria-hidden="true"
-                                  data-list-input-column-label={
-                                    isRepeatedLabel ? 'responsive' : 'primary'
-                                  }
-                                  {...stylex.props(
-                                    styles.columnLabel,
-                                    isRepeatedLabel &&
-                                      styles.repeatedColumnLabel,
-                                    isHandleCell && afterHandle,
-                                  )}>
-                                  {column.header}
-                                </span>
-                                <div
-                                  {...stylex.props(
-                                    styles.cellContent,
-                                    isHandleCell &&
-                                      (isHandleAlwaysVisible
-                                        ? styles.shownHandleControls
-                                        : styles.handleControls),
-                                    isHandleCell &&
-                                      !hasHandle &&
-                                      styles.handleControlsWithoutHandle,
-                                  )}>
-                                  {isHandleCell &&
-                                  Handle != null &&
-                                  hasHandle ? (
-                                    // Named "Reorder guest 2", like Remove.
-                                    <Handle
-                                      label={t('@astryx.listInput.itemName', {
-                                        itemName,
-                                        position: index + 1,
-                                      })}
-                                      itemKey={itemKey}
-                                      isDisabled={isDisabled || isLoading}
-                                      placement="start"
-                                      isAlwaysVisible={isHandleAlwaysVisible}
-                                    />
-                                  ) : null}
-                                  {content}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                        {showRemoveColumn ? (
                           <div
-                            {...mergeProps(
-                              // Opacity only: Remove and a reorder handle at the
-                              // end keep their places, so the fields never
-                              // shift when they appear. A handle that always
-                              // shows shares this cell, so the cell then
-                              // always shows too.
-                              showEndHandle && isHandleAlwaysVisible
-                                ? {}
-                                : getContentRevealProps({
-                                    isLayoutPreserved: true,
-                                  }),
-                              stylex.props(
-                                styles.controlCell,
-                                styles.removeControlCell,
-                              ),
+                            {...stylex.props(
+                              styles.fields,
+                              dynamicStyles.fields(fieldGridTemplate),
                             )}>
-                            <IconButton
-                              label={t('@astryx.listInput.removeItem', {
-                                itemName,
-                                position: index + 1,
-                              })}
-                              tooltip={
-                                isDisabled || isLoading
-                                  ? t('@astryx.listInput.removeUnavailable', {
-                                      itemName,
-                                    })
-                                  : t('@astryx.listInput.removeItem', {
+                            {columns.map((column, columnIndex) => {
+                              const fieldStatus = getFieldStatus?.(
+                                item,
+                                column.key,
+                                index,
+                              );
+                              const isRepeatedLabel = index !== 0;
+                              const cellLabel = isRepeatedLabel
+                                ? t(
+                                    '@astryx.listInput.fieldLabelWithPosition',
+                                    {
+                                      header: column.header,
                                       itemName,
                                       position: index + 1,
-                                    })
-                              }
-                              icon={<Icon icon="close" size="sm" />}
-                              variant="ghost"
-                              size="md"
-                              isDisabled={isDisabled || isLoading}
-                              data-list-input-remove=""
-                              onClick={() => handleRemove(item)}
-                            />
-                            {showEndHandle && Handle != null && hasHandle ? (
-                              // Named "Reorder guest 2", like Remove.
-                              <Handle
-                                label={t('@astryx.listInput.itemName', {
+                                      total: value.length,
+                                    },
+                                  )
+                                : column.header;
+                              const valueContext: ListInputValueContext<T> = {
+                                item,
+                                index,
+                                label: cellLabel,
+                                isLabelHidden: true,
+                              };
+                              const content = column.renderInput({
+                                ...valueContext,
+                                status: fieldStatus,
+                                statusVariant: 'tooltip',
+                                isDisabled: isDisabled || isLoading,
+                                isLoading,
+                                updateItem: (nextItem, changeColumnKey) =>
+                                  handleUpdate(
+                                    item,
+                                    index,
+                                    nextItem,
+                                    changeColumnKey ?? column.key,
+                                  ),
+                              });
+                              const isHandleCell =
+                                showStartHandle && columnIndex === 0;
+                              return (
+                                <div
+                                  key={column.key}
+                                  data-list-input-cell={String(columnIndex)}
+                                  {...stylex.props(
+                                    styles.cellContent,
+                                    styles.fieldCell,
+                                    !isHandleCell && stackedAfterHandle,
+                                  )}>
+                                  <span
+                                    aria-hidden="true"
+                                    data-list-input-column-label={
+                                      isRepeatedLabel ? 'responsive' : 'primary'
+                                    }
+                                    {...stylex.props(
+                                      styles.columnLabel,
+                                      isRepeatedLabel &&
+                                        styles.repeatedColumnLabel,
+                                      isHandleCell && afterHandle,
+                                    )}>
+                                    {column.header}
+                                  </span>
+                                  <div
+                                    {...stylex.props(
+                                      styles.cellContent,
+                                      isHandleCell &&
+                                        (isHandleAlwaysVisible
+                                          ? styles.shownHandleControls
+                                          : styles.handleControls),
+                                      isHandleCell &&
+                                        !hasHandle &&
+                                        styles.handleControlsWithoutHandle,
+                                    )}>
+                                    {isHandleCell &&
+                                    Handle != null &&
+                                    hasHandle ? (
+                                      // Named "Reorder guest 2", like Remove.
+                                      <Handle
+                                        label={t('@astryx.listInput.itemName', {
+                                          itemName,
+                                          position: index + 1,
+                                        })}
+                                        itemKey={itemKey}
+                                        isDisabled={isDisabled || isLoading}
+                                        placement="start"
+                                        isAlwaysVisible={isHandleAlwaysVisible}
+                                      />
+                                    ) : null}
+                                    {content}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                          {showRemoveColumn ? (
+                            <div
+                              {...mergeProps(
+                                // Opacity only: Remove and a reorder handle at the
+                                // end keep their places, so the fields never
+                                // shift when they appear. A handle that always
+                                // shows shares this cell, so the cell then
+                                // always shows too.
+                                showEndHandle && isHandleAlwaysVisible
+                                  ? {}
+                                  : getContentRevealProps({
+                                      isLayoutPreserved: true,
+                                    }),
+                                stylex.props(
+                                  styles.controlCell,
+                                  styles.removeControlCell,
+                                ),
+                              )}>
+                              <IconButton
+                                label={t('@astryx.listInput.removeItem', {
                                   itemName,
                                   position: index + 1,
                                 })}
-                                itemKey={itemKey}
+                                tooltip={
+                                  isDisabled || isLoading
+                                    ? t('@astryx.listInput.removeUnavailable', {
+                                        itemName,
+                                      })
+                                    : t('@astryx.listInput.removeItem', {
+                                        itemName,
+                                        position: index + 1,
+                                      })
+                                }
+                                icon={<Icon icon="close" size="sm" />}
+                                variant="ghost"
+                                size="md"
                                 isDisabled={isDisabled || isLoading}
+                                data-list-input-remove=""
+                                onClick={() => handleRemove(item)}
                               />
-                            ) : null}
-                          </div>
-                        ) : null}
-                        {itemStatus?.message ? (
-                          <FieldStatus
-                            id={itemStatusID}
-                            type={itemStatus.type}
-                            message={itemStatus.message}
-                            variant="detached"
-                            data-list-input-item-status=""
-                            xstyle={[
-                              styles.itemStatus,
-                              contentGridStyle,
-                              statusAfterHandle,
-                            ]}
-                          />
-                        ) : null}
-                      </div>
-                    </li>
-                  );
-                })
-              )}
-            </ol>
-          </ListReorderScope>
+                              {showEndHandle && Handle != null && hasHandle ? (
+                                // Named "Reorder guest 2", like Remove.
+                                <Handle
+                                  label={t('@astryx.listInput.itemName', {
+                                    itemName,
+                                    position: index + 1,
+                                  })}
+                                  itemKey={itemKey}
+                                  isDisabled={isDisabled || isLoading}
+                                />
+                              ) : null}
+                            </div>
+                          ) : null}
+                          {itemStatus?.message ? (
+                            <FieldStatus
+                              id={itemStatusID}
+                              type={itemStatus.type}
+                              message={itemStatus.message}
+                              variant="detached"
+                              data-list-input-item-status=""
+                              xstyle={[
+                                styles.itemStatus,
+                                contentGridStyle,
+                                statusAfterHandle,
+                              ]}
+                            />
+                          ) : null}
+                        </div>
+                      </li>
+                    );
+                  })
+                )}
+              </ol>
+            </ListReorderScope>
+          </FormLayoutContext>
           <div
             ref={addActionRef}
             data-list-input-motion-key="action:add"
