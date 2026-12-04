@@ -22,9 +22,9 @@
  * shrinks the layout viewport by the zoom, and the function scales the height
  * back.
  *
- * While Safari on iOS 26.2 pans the page to a focused field, it reports
- * `innerHeight` as the layout viewport's height below the visual viewport's
- * top: the root's client height less the pan. The root's client height stays
+ * While Safari on iOS 26.2 pans the page to a focused field, `innerHeight`
+ * is the layout viewport's height below the visual viewport's top. That is
+ * the root's client height less the pan. The root's client height stays
  * the layout viewport's. A pan of the whole keyboard makes that the visual
  * viewport's height: 377 of 714, below a 337 px pan. A shorter pan makes it
  * taller: 429 of 750, below a 321 px pan, against a 403 px visual viewport.
@@ -79,10 +79,11 @@ export function layoutViewportHeight(
 }
 
 /**
- * Whether `innerHeight` reads Safari's pan: it equals the visual viewport's
- * height, or the root's height less a pan, or it ends above the panned
- * visual viewport's bottom. The visual viewport lies inside the layout
- * viewport, so the last is never the layout viewport's height.
+ * Whether `innerHeight` reads Safari's pan. It does where it equals the
+ * visual viewport's height or the root's height less a pan. It also does
+ * where it ends above the panned visual viewport's bottom. The visual
+ * viewport lies inside the layout viewport, so the last is never the layout
+ * viewport's height.
  */
 function isSafariPan(
   win: Window,
