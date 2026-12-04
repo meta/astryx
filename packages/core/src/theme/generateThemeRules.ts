@@ -94,16 +94,92 @@ function themeScopeStart(name: string): string {
 const INVERTED_PAIR = `[data-${dataAttrNamespace}-media="dark"]${mediaDarkPageIs('light')}`;
 
 /**
- * The sides the inverted pair takes on a light page and on a dark page, where
- * the theme puts its inverted surface on the light side on a light page; else
- * null. The pair names the dark side, and the light side for a dark page, so
- * every other theme needs no selectors of its own for it.
+ * A set of elements that carry the inverted pair (the dark side, and the
+ * light side for a dark page) and the sides the theme's tokens put their
+ * surface on, on a light page and on a dark page.
  */
-type InvertedPairSide = Readonly<Record<MediaSide, MediaSide>> | null;
+interface PairRule {
+  readonly selector: string;
+  readonly light: MediaSide;
+  readonly dark: MediaSide;
+}
 
-function invertedPairSideOf(tokens: Record<string, unknown>): InvertedPairSide {
+/**
+ * The pair's rules that differ from its own sides. With none, the pair draws
+ * the dark side, and on a dark page the side a flipped surface takes.
+ */
+type InvertedPairSide = ReadonlyArray<PairRule>;
+
+/** Tooltip content's pair: inside the `tooltip` target. */
+const TOOLTIP_PAIR = `.${classPrefix}-tooltip ${INVERTED_PAIR}`;
+
+/**
+ * The background a theme paints on the `tooltip` target, for each page mode,
+ * or null where it paints none.
+ */
+function tooltipBackground(
+  components: object | undefined,
+): [string | undefined, string | undefined] | null {
+  const tooltip = (components as Record<string, unknown> | undefined)
+    ?.tooltip as
+    Record<string, Record<string, unknown> | undefined> | undefined;
+  const base = tooltip?.base;
+  const asColor = (value: unknown): string | undefined =>
+    typeof value === 'string' ? value : undefined;
+  const mode = (name: string): string | undefined =>
+    asColor(
+      (base?.[name] as Record<string, unknown> | undefined)?.backgroundColor,
+    ) ?? asColor(base?.backgroundColor);
+  const light = mode('@light');
+  const dark = mode('@dark');
+  return light === undefined && dark === undefined ? null : [light, dark];
+}
+
+function invertedPairSideOf(
+  tokens: Record<string, unknown>,
+  components?: object,
+): InvertedPairSide {
+  const rules: PairRule[] = [];
+  const painted = tooltipBackground(components);
+  const tooltipSides =
+    painted === null
+      ? null
+      : invertedSurfaceSides(
+          resolveModes({...tokens, [TOOLTIP_SURFACE]: painted}),
+          TOOLTIP_SURFACE,
+        );
   const sides = invertedSurfaceSides(resolveModes(tokens));
-  return sides?.light === 'light' ? sides : null;
+  if (sides?.light === 'light') {
+    rules.push({
+      selector:
+        tooltipSides === null
+          ? INVERTED_PAIR
+          : `${INVERTED_PAIR}:not(.${classPrefix}-tooltip *)`,
+      ...sides,
+    });
+  }
+  if (tooltipSides !== null) {
+    rules.push({selector: TOOLTIP_PAIR, ...tooltipSides});
+  }
+  return rules;
+}
+
+/** The token name a painted tooltip background is resolved under. */
+const TOOLTIP_SURFACE = '--color-background-tooltip-target';
+
+/**
+ * The sides a dark page needs beyond the light page's, the pair's included.
+ */
+function withPairFlips(
+  sides: Set<MediaSide>,
+  pairs: InvertedPairSide,
+): Set<MediaSide> {
+  for (const pair of pairs) {
+    if (pair.light !== pair.dark) {
+      sides.add(pair.dark);
+    }
+  }
+  return sides;
 }
 
 /** Scope limit matching the theme attribute (nested-theme boundary). */
@@ -118,24 +194,26 @@ const THEME_SCOPE_TO = `[data-${dataAttrNamespace}-theme]`;
  */
 function mediaSelector(
   surface: MediaSurface,
-  pairSide: InvertedPairSide = null,
+  pairSide: InvertedPairSide = [],
 ): string {
   const [side, page] = surface.split('@') as [MediaSide, string | undefined];
   const plain = `[data-${dataAttrNamespace}-media="${side}"]`;
-  // The inverted-surface pair takes the theme's side, where the theme puts
-  // that surface on one side in both page modes.
+  // A pair whose surface the theme puts on the light side on a light page
+  // takes the light side's rules there, and leaves the dark side's.
+  const sels = (rules: ReadonlyArray<PairRule>): string =>
+    rules.map(rule => rule.selector).join(', ');
+  const joins = pairSide.filter(
+    rule => side === 'light' && rule.light === side,
+  );
+  const leaves = pairSide.filter(
+    rule => side === 'dark' && rule.light !== side,
+  );
   const own =
-    pairSide === null
-      ? plain
-      : pairSide.light === side
-        ? `:is(${plain}, ${INVERTED_PAIR})`
-        : `${plain}:where(:not(${INVERTED_PAIR}))`;
-  // Where the pair changes side on a dark page, the dark page's conditions
-  // move it from its light-page side to the other one.
-  const pairTurnsTo =
-    pairSide !== null && pairSide.dark !== pairSide.light
-      ? pairSide.dark
-      : null;
+    joins.length > 0
+      ? `:is(${plain}, ${sels(joins)})`
+      : leaves.length > 0
+        ? `${plain}:where(:not(${sels(leaves)}))`
+        : plain;
   if (page === undefined) {
     return own;
   }
@@ -147,24 +225,36 @@ function mediaSelector(
       ...darkPageConditions(false),
       ...(page === 'unflipped-preference' ? darkPageConditions(true) : []),
     ];
-    const flipped = conditions.map(
-      condition => `${condition} ${mediaDarkPageIs(other)}`,
+    // A pair that keeps this side on a dark page is not one the dark page
+    // flips; a pair that turns to the other side is.
+    const stays = pairSide.filter(
+      rule => rule.light === side && rule.dark === side,
     );
-    if (pairTurnsTo === other) {
-      flipped.push(
-        ...conditions.map(condition => `${condition} ${INVERTED_PAIR}`),
-      );
-    }
+    const turns = pairSide.filter(
+      rule => rule.light === side && rule.dark === other,
+    );
+    const flipped = conditions.flatMap(condition => [
+      stays.length > 0
+        ? `${condition} ${mediaDarkPageIs(other)}:not(${sels(stays)})`
+        : `${condition} ${mediaDarkPageIs(other)}`,
+      ...turns.map(rule => `${condition} ${rule.selector}`),
+    ]);
     return `${own}:where(:not(${flipped.join(', ')}))`;
   }
   // The page's conditions add no specificity, as a root color-mode block's
   // do: the copy weighs what the surface's own side selector weighs.
+  // On a dark page, a pair takes the side its rule names there, not the side
+  // its dark-page attribute names.
+  const elsewhere = pairSide.filter(rule => rule.dark !== side);
+  const arrives = pairSide.filter(
+    rule => rule.dark === side && rule.light !== side,
+  );
   return darkPageConditions(page === 'dark-page-preference')
     .flatMap(condition => [
-      `:where(${condition}) ${mediaDarkPageIs(side)}`,
-      ...(pairTurnsTo === side
-        ? [`:where(${condition}) ${INVERTED_PAIR}`]
-        : []),
+      elsewhere.length > 0
+        ? `:where(${condition}) ${mediaDarkPageIs(side)}:not(${sels(elsewhere)})`
+        : `:where(${condition}) ${mediaDarkPageIs(side)}`,
+      ...arrives.map(rule => `:where(${condition}) ${rule.selector}`),
     ])
     .join(', ');
 }
@@ -218,7 +308,7 @@ function componentSelector(
   component: string,
   suffix: string,
   surface?: MediaSurface,
-  pairSide: InvertedPairSide = null,
+  pairSide: InvertedPairSide = [],
 ): string {
   const selector = componentClassSelector(component, suffix);
   return surface
@@ -1129,10 +1219,14 @@ export function generateThemeRules(
   // source passed in directly can still hold undefined. Read it as every
   // layer does: an undefined value is not set.
   const components = withoutUnsetComponents(theme.components);
-  const rootDarkPageSides = darkPageSides(
-    resolveModes({...theme.localTokens, ...theme.tokens}),
+  const pairSide = invertedPairSideOf(
+    {...theme.localTokens, ...theme.tokens},
+    theme.components,
   );
-  const pairSide = invertedPairSideOf({...theme.localTokens, ...theme.tokens});
+  const rootDarkPageSides = withPairFlips(
+    darkPageSides(resolveModes({...theme.localTokens, ...theme.tokens})),
+    pairSide,
+  );
   if (components) {
     generateComponentRules(components, parts, {
       sink,
@@ -1197,7 +1291,7 @@ function generateHeadingWeightOverrides(
   parts: string[],
   {
     surface,
-    pairSide = null,
+    pairSide = [],
     inheritedComponents,
     forceAll = false,
     authoredOnly = false,
@@ -1292,7 +1386,7 @@ function generateComponentRules(
     sink = warnToConsole,
     location: locationPrefix = '',
     darkPageSides = new Set<MediaSide>(),
-    pairSide = null,
+    pairSide = [],
   }: ComponentRuleOptions = {},
 ): void {
   for (const [component, rules] of Object.entries(components)) {
@@ -1760,7 +1854,7 @@ function generateColorOverrides(
   components: Record<string, unknown>,
   parts: string[],
   surface?: MediaSurface,
-  pairSide: InvertedPairSide = null,
+  pairSide: InvertedPairSide = [],
 ): void {
   const TEXT_COLOR_MAP: Record<string, string> = {
     primary: 'var(--color-text-primary)',
@@ -2056,7 +2150,10 @@ export function generateOnMediaCSS(
   const sink = diagnosticSink(warnings);
   const context = statusRoleGenerationContext(theme);
   const {rules, rootAliases} = context;
-  const pairSide = invertedPairSideOf({...theme.localTokens, ...theme.tokens});
+  const pairSide = invertedPairSideOf(
+    {...theme.localTokens, ...theme.tokens},
+    theme.components,
+  );
   const mediaStatusRoleDefaults = new Map<
     'dark' | 'light',
     [string, string][]
@@ -2131,8 +2228,9 @@ export function generateOnMediaCSS(
   // fill flips with the page) carries that side as a second attribute, so
   // its first paint is right before any script measures it. Its rules come
   // after both sides' own and only for a theme whose surfaces flip.
-  const flipped = darkPageSides(
-    resolveModes({...theme.localTokens, ...theme.tokens}),
+  const flipped = withPairFlips(
+    darkPageSides(resolveModes({...theme.localTokens, ...theme.tokens})),
+    pairSide,
   );
   /** Every token this side writes, the other side's copy writes again. */
   const coveredBy = (side: MediaSide, other: MediaSide): boolean => {
@@ -2429,10 +2527,14 @@ export function generateAdaptationCSS(
   );
 
   const statusRoleDefaults = adaptationStatusRoleDefaults(context);
-  const themeDarkPageSides = darkPageSides(
-    resolveModes({...theme.localTokens, ...theme.tokens}),
+  const pairSide = invertedPairSideOf(
+    {...theme.localTokens, ...theme.tokens},
+    theme.components,
   );
-  const pairSide = invertedPairSideOf({...theme.localTokens, ...theme.tokens});
+  const themeDarkPageSides = withPairFlips(
+    darkPageSides(resolveModes({...theme.localTokens, ...theme.tokens})),
+    pairSide,
+  );
 
   // Emit ordinary rule writes first, without inherited Heading weight
   // fallbacks. Carrying an earlier weight into a later block makes that value

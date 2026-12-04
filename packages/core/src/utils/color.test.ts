@@ -104,6 +104,29 @@ describe('parseColor', () => {
     expect(parseColor('white')).toEqual({r: 255, g: 255, b: 255, a: 1});
   });
 
+  it('reads hsl() and hsla() colors', () => {
+    expect(parseColor('hsl(0 0% 100%)')).toEqual({
+      r: 255,
+      g: 255,
+      b: 255,
+      a: 1,
+    });
+    expect(parseColor('hsla(120, 100%, 25%, 0.5)')).toEqual({
+      r: 0,
+      g: 127.5,
+      b: 0,
+      a: 0.5,
+    });
+    expect(parseColor('hsl(0.5turn 100% 50% / 50%)')).toEqual({
+      r: 0,
+      g: 255,
+      b: 255,
+      a: 0.5,
+    });
+    expect(parseColor('hsl(200deg 40% 94%)')).not.toBeNull();
+    expect(parseColor('hsl(none 0% 0%)')).toBeNull();
+  });
+
   it('returns null for unsupported colors so callers can preserve them', () => {
     expect(parseColor('var(--color-accent)')).toBeNull();
     expect(parseColor('oklch(0.5 0.1 200)')).toBeNull();

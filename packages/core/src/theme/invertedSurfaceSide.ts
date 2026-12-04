@@ -30,7 +30,7 @@ export type MediaSide = 'dark' | 'light';
  */
 export function invertedSideIn(
   resolved: Record<string, string>,
-  token: InvertedSurfaceToken,
+  token: string,
 ): MediaSide | null {
   const fill = parseColor(resolved[token] ?? '');
   if (fill === null || fill.a < 1) {
@@ -65,16 +65,17 @@ export function darkPageSides(
 }
 
 /**
- * The sides Core's default inverted surface (`--color-background-inverted`)
- * takes on a light page and on a dark page, or null where a side cannot be
- * read. Core's own tokens put it on the dark side on a light page and the
+ * The sides Core's default inverted surface (`--color-background-inverted`),
+ * or another surface token, takes on a light page and on a dark page, or null
+ * where a side cannot be read. Core's own tokens put it on the dark side on a light page and the
  * light side on a dark page.
  */
 export function invertedSurfaceSides(
   resolved: Record<MediaSide, Record<string, string>>,
+  token: string = '--color-background-inverted',
 ): Record<MediaSide, MediaSide> | null {
-  const onLight = invertedSideIn(resolved.light, '--color-background-inverted');
-  const onDark = invertedSideIn(resolved.dark, '--color-background-inverted');
+  const onLight = invertedSideIn(resolved.light, token);
+  const onDark = invertedSideIn(resolved.dark, token);
   return onLight === null || onDark === null
     ? null
     : {light: onLight, dark: onDark};

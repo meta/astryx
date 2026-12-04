@@ -2810,6 +2810,46 @@ describe('a media surface that flips with the page', () => {
     );
   });
 
+  it('reads an inverted surface written in hsl() for the pair side', () => {
+    const css = surfaces({
+      '--color-background-inverted': ['hsl(200 40% 94%)', 'hsl(200 40% 94%)'],
+      '--color-on-dark': ['#ffffff', '#ffffff'],
+      '--color-on-light': ['#111111', '#111111'],
+    });
+    const pair =
+      '[data-astryx-media="dark"][data-astryx-media-dark-page="light"]';
+    expect(css).toContain(`:is([data-astryx-media="light"], ${pair})`);
+  });
+
+  it('gives the tooltip its painted side where the theme repaints the tooltip target', () => {
+    const css = generateOnMediaCSS(
+      defineTheme({
+        name: 'repaint',
+        tokens: {
+          '--color-on-dark': '#ffffff',
+          '--color-on-light': '#111111',
+        },
+        components: {tooltip: {base: {backgroundColor: '#f4f6f8'}}},
+      }),
+    );
+    const tooltipPair =
+      '.astryx-tooltip [data-astryx-media="dark"][data-astryx-media-dark-page="light"]';
+    // A light repaint puts the tooltip's content on the light side in both
+    // page modes, and takes it out of the dark side's rules.
+    expect(css).toContain(`:is([data-astryx-media="light"], ${tooltipPair})`);
+    expect(css).toContain(
+      `[data-astryx-media="dark"]:where(:not(${tooltipPair}))`,
+    );
+  });
+
+  it('writes nothing for the tooltip where the theme leaves the tooltip target unpainted', () => {
+    const css = surfaces({
+      '--color-on-dark': ['#ffffff', '#ffffff'],
+      '--color-on-light': ['#111111', '#111111'],
+    });
+    expect(css).not.toContain('.astryx-tooltip');
+  });
+
   it('leaves the inverted pair to the flipped rules where the surface changes side with the page', () => {
     const css = surfaces({
       '--color-background-inverted': ['#0a1317', '#e8f1f6'],
