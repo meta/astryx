@@ -3,7 +3,7 @@
 /**
  * @file nestedControlPress.test.tsx
  * @input vitest (jsdom), React Testing Library, ClickableCard,
- *   SelectableCard, Item, TreeList and Token
+ *   SelectableCard, Item, TreeList, Token and SideNavItem
  * @output Checks the press rule of every container, for a finger, a pen and
  *   a mouse: a finger's press that starts on a nested control paints no press
  *   on the container, and a mouse's or a pen's turns off the container's
@@ -28,6 +28,7 @@ import {Token} from '../Token/Token';
 import {List} from '../List/List';
 import {ListItem} from '../List/ListItem';
 import {createReorderable} from '../reorderable/createReorderable';
+import {SideNavItem} from '../SideNav/SideNavItem';
 
 const PAINT = '--_nested-press-paint';
 
@@ -46,6 +47,8 @@ interface Case {
   container: (nested: HTMLElement) => HTMLElement;
   /** An element on the container's own surface. */
   surface: () => HTMLElement;
+  /** The nested control, when it is not the Nested button. */
+  nested?: () => HTMLElement;
 }
 
 function closestOrThrow(element: Element, selector: string): HTMLElement {
@@ -118,9 +121,33 @@ const CASES: Case[] = [
     container: nested => closestOrThrow(nested, '.astryx-token'),
     surface: () => screen.getByText('Surface'),
   },
+  {
+    name: 'SideNavItem with actions',
+    render: () => (
+      <SideNavItem label="Surface" href="#row" actions={<Nested />} />
+    ),
+    container: nested => closestOrThrow(nested, '.astryx-side-nav-item'),
+    surface: () => screen.getByText('Surface'),
+  },
+  {
+    name: 'SideNavItem with an expand toggle',
+    render: () => (
+      <SideNavItem label="Surface" href="#row" collapsible>
+        <SideNavItem label="Child" href="#child" />
+      </SideNavItem>
+    ),
+    container: nested => closestOrThrow(nested, '.astryx-side-nav-item'),
+    // The children group repeats the label, so the surface is the row's link.
+    surface: () => screen.getByRole('link', {name: 'Surface'}),
+    nested: () => screen.getByRole('button', {name: /collapse surface/i}),
+  },
 ];
 
 function nestedOf(name: string): HTMLElement {
+  const testCase = CASES.find(candidate => candidate.name === name);
+  if (testCase?.nested != null) {
+    return testCase.nested();
+  }
   return name.startsWith('Token')
     ? screen.getByRole('button', {name: /remove/i})
     : screen.getByRole('button', {name: 'Nested'});
@@ -227,6 +254,23 @@ describe.each(CASES)('$name', testCase => {
 });
 
 describe('the press rule’s other edges', () => {
+  it('turns off the press paint of a disabled SideNavItem row for a mouse press on its operable actions', () => {
+    render(
+      <SideNavItem
+        label="Surface"
+        href="#row"
+        isDisabled
+        actions={<Nested />}
+      />,
+    );
+    const nested = screen.getByRole('button', {name: 'Nested'});
+    const row = closestOrThrow(nested, '.astryx-side-nav-item');
+    fireEvent.pointerDown(nested, {pointerType: 'mouse', button: 0});
+    expect(row.style.getPropertyValue(PAINT)).toBe('var(--_nested-press-rest)');
+    fireEvent.pointerUp(nested, {pointerType: 'mouse', button: 0});
+    expect(row.style.getPropertyValue(PAINT)).toBe('');
+  });
+
   it('keeps the press paint of an Item row for a press on its delegated control', () => {
     function DelegatingRow() {
       const ref = useRef<HTMLInputElement>(null);
@@ -346,14 +390,18 @@ describe('in another document', () => {
         const view = render(testCase.render(), {container: host});
         const nested = testCase.name.startsWith('Token')
           ? view.getByRole('button', {name: /remove/i})
-          : view.getByRole('button', {name: 'Nested'});
+          : testCase.nested != null
+            ? view.getByRole('button', {name: /collapse surface/i})
+            : view.getByRole('button', {name: 'Nested'});
         const selector = testCase.name.startsWith('Token')
           ? '.astryx-token'
           : testCase.name.startsWith('TreeList')
             ? '.astryx-tree-list-item'
             : testCase.name.startsWith('Item')
               ? '.astryx-item'
-              : '[data-pressable-container]';
+              : testCase.name.startsWith('SideNavItem')
+                ? '.astryx-side-nav-item'
+                : '[data-pressable-container]';
         const container = nested.closest<HTMLElement>(selector);
         expect(container).not.toBeNull();
         fireEvent.pointerDown(nested, {pointerType: 'mouse', button: 0});
