@@ -182,6 +182,32 @@ export function itemSize(geometry: ScrollGeometry, index: number): number {
   return Number.isFinite(size) && size > sizes.minimum ? size : sizes.minimum;
 }
 
+/** The average of up to 32 sizes sampled evenly across the axis, at least `minimum`. */
+export function typicalSize(
+  itemCount: number,
+  getSize: (index: number) => number,
+  minimum: number,
+): number {
+  const samples = Math.min(itemCount, 32);
+  if (samples === 0) {
+    return minimum;
+  }
+  let total = 0;
+  for (let sample = 0; sample < samples; sample++) {
+    // Divide first: `sample * (itemCount - 1)` can exceed the safe-integer range.
+    const index =
+      samples === 1
+        ? 0
+        : Math.min(
+            itemCount - 1,
+            Math.floor(sample * ((itemCount - 1) / (samples - 1))),
+          );
+    const size = getSize(index);
+    total += Number.isFinite(size) && size > minimum ? size : minimum;
+  }
+  return total / samples;
+}
+
 /** The total size from `from` up to `to`. Callers bound the distance. */
 export function itemDistance(
   geometry: ScrollGeometry,
