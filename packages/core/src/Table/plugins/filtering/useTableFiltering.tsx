@@ -382,8 +382,8 @@ const filterStyles = stylex.create({
     zIndex: 1,
   },
   // The label cuts its own text before the trigger, so the cell need not clip.
-  // An unclipped cell lets Button's touch band reach 44 px around the trigger
-  // without growing the header row, as a resize boundary reaches past it.
+  // An unclipped cell lets Button's touch band grow the target toward 44 px
+  // past the cell's edges, as a resize boundary reaches past it.
   headerCellUnclipped: {
     overflow: 'visible',
   },

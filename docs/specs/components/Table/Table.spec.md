@@ -145,9 +145,10 @@ Consumer migration instructions belong in consumer docs and release notes.
   change the array a later render gets; BaseTable and useBaseTablePlugins import
   it; no existing helper keys a list by its items' identities.
 - `Table/tableHeaderControl.stylex.ts`: the 20 px box of a control beside a
-  header cell's label, so the control fits the header's line and does not grow
-  the header row; the filtering plugin applies it to the filter trigger's
-  icon-only Button, as the input clear button sizes its own.
+  header cell's label, so the control fits the header's line and does not
+  grow the header row where the heading fits beside it; the filtering plugin
+  applies it to the filter trigger's icon-only Button, as the input clear
+  button sizes its own.
 
 **Does not own / non-goals**
 
