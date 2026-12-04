@@ -602,6 +602,54 @@ describe('Token link onClick', () => {
     expect(handleClick).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    [
+      'a disclosure summary',
+      <details key="summary">
+        <summary>Nested</summary>
+        More
+      </details>,
+    ],
+    [
+      'a checkbox',
+      <input key="checkbox" type="checkbox" aria-label="Nested" />,
+    ],
+  ])(
+    'does not call a clickable token onClick for a click on %s in its end content',
+    (_name, endContent) => {
+      const handleClick = vi.fn();
+      render(
+        <Token label="Tag" onClick={handleClick} endContent={endContent} />,
+      );
+      fireEvent.click(
+        screen.queryByRole('checkbox', {name: 'Nested'}) ??
+          screen.getByText('Nested'),
+      );
+      expect(handleClick).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not call a link-and-remove token onClick for a click on a disclosure summary in its end content', () => {
+    const handleClick = vi.fn();
+    render(
+      <Token
+        label="Tag"
+        href="/test"
+        onClick={handleClick}
+        onRemove={() => {}}
+        endContent={
+          <details>
+            <summary>Nested</summary>
+            More
+          </details>
+        }
+      />,
+    );
+    stopNavigation(screen.getByRole('link', {name: 'Tag'}));
+    fireEvent.click(screen.getByText('Nested'));
+    expect(handleClick).not.toHaveBeenCalled();
+  });
+
   it('calls a caller onClick once when the surface of a removable token is clicked', () => {
     const handleClick = vi.fn();
     render(

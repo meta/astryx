@@ -45,7 +45,10 @@ import {
 } from '../privateAttributes/focusOwner.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
-import {cancelNestedPress} from '../hooks/useClickableContainer';
+import {
+  cancelNestedPress,
+  pressBelongsToControl,
+} from '../hooks/useClickableContainer';
 import type {TokenColorMap} from './index';
 import {disabledInteractionProps} from '../utils/disabledInteraction';
 import {isSafeDestination} from '../utils/safeUrl';
@@ -575,9 +578,13 @@ export function Token({
   }
 
   if (effectiveOnClick != null) {
-    const handleContainerClick = (e: React.MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (target.closest('button, a')) {
+    // A click on the token's own button, or on a control in end content,
+    // belongs to that control, as its press does.
+    const handleContainerClick = (e: React.MouseEvent<HTMLElement>) => {
+      if (
+        e.target instanceof Element &&
+        pressBelongsToControl(e.target, e.currentTarget)
+      ) {
         return;
       }
       effectiveOnClick(e);

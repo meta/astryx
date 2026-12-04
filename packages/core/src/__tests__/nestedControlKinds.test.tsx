@@ -13,13 +13,16 @@
  *   (hooks/useClickableContainer) through the containers that compose it
  */
 
-import {fireEvent, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen} from '@testing-library/react';
 import type {ReactNode} from 'react';
-import {describe, expect, it, vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import {PRESS_ONSET_MS} from '../utils/pressGesture';
+import {PRESSED_ATTRIBUTE} from '../utils/pressFeedback';
 import {ClickableCard} from '../ClickableCard/ClickableCard';
 import {SelectableCard} from '../SelectableCard/SelectableCard';
 import {Item} from '../Item/Item';
 import {TreeList} from '../TreeList/TreeList';
+import {pressBelongsToControl} from '../hooks/useClickableContainer';
 
 const PAINT = '--_nested-press-paint';
 
@@ -118,6 +121,10 @@ function containerOf(nested: HTMLElement, selector: string): HTMLElement {
   return found;
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe.each(CONTAINERS)('$name', container => {
   it.each(CONTROLS)('does not run its action for a click on $name', control => {
     const onAction = vi.fn();
@@ -126,18 +133,49 @@ describe.each(CONTAINERS)('$name', container => {
     expect(onAction).not.toHaveBeenCalled();
   });
 
-  it.each(CONTROLS)(
-    'turns off its press paint for a mouse press on $name, until the press ends',
-    control => {
-      render(container.render(control.render(), () => {}));
+  it.each(
+    CONTROLS.flatMap(control =>
+      (['mouse', 'pen'] as const).map(pointerType => ({
+        ...control,
+        pointerType,
+      })),
+    ),
+  )(
+    'turns off its press paint for a $pointerType press on $name, until the press ends',
+    ({render: renderControl, pointerType}) => {
+      render(container.render(renderControl(), () => {}));
       const nested = screen.getByText('Nested');
       const surface = containerOf(nested, container.selector);
-      fireEvent.pointerDown(nested, {pointerType: 'mouse', button: 0});
+      fireEvent.pointerDown(nested, {pointerType, button: 0});
       expect(surface.style.getPropertyValue(PAINT)).toBe(
         'var(--_nested-press-rest)',
       );
-      fireEvent.pointerUp(nested, {pointerType: 'mouse', button: 0});
+      fireEvent.pointerUp(nested, {pointerType, button: 0});
       expect(surface.style.getPropertyValue(PAINT)).toBe('');
+    },
+  );
+
+  it.each(CONTROLS)(
+    'paints no press on it for a finger press on $name',
+    control => {
+      vi.useFakeTimers();
+      render(container.render(control.render(), () => {}));
+      const nested = screen.getByText('Nested');
+      const surface = containerOf(nested, container.selector);
+      fireEvent.pointerDown(nested, {
+        pointerType: 'touch',
+        pointerId: 1,
+        button: 0,
+      });
+      act(() => {
+        vi.advanceTimersByTime(PRESS_ONSET_MS * 2);
+      });
+      expect(surface.hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+      fireEvent.pointerUp(nested, {
+        pointerType: 'touch',
+        pointerId: 1,
+        button: 0,
+      });
     },
   );
 });
@@ -178,5 +216,39 @@ describe('an editable region turned off with contenteditable="false"', () => {
     );
     fireEvent.click(screen.getByText('Nested'));
     expect(onAction).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('pressBelongsToControl, which the menu sheet and Item rows share', () => {
+  it.each([
+    [
+      'a disclosure summary',
+      '<details><summary data-target>Notes</summary></details>',
+    ],
+    [
+      'a menu checkbox',
+      '<span role="menuitemcheckbox" aria-checked="false"><span data-target>Pin</span></span>',
+    ],
+    [
+      'a menu radio',
+      '<span role="menuitemradio" aria-checked="false"><span data-target>Pin</span></span>',
+    ],
+    [
+      'an editable text box',
+      '<div contenteditable="true"><span data-target>Draft</span></div>',
+    ],
+  ])('gives a press on %s in a row to that control', (_name, html) => {
+    const row = document.createElement('li');
+    row.innerHTML = html;
+    document.body.append(row);
+    try {
+      const target = row.querySelector('[data-target]');
+      if (target == null) {
+        throw new Error('no target');
+      }
+      expect(pressBelongsToControl(target, row)).toBe(true);
+    } finally {
+      row.remove();
+    }
   });
 });

@@ -628,6 +628,27 @@ describe('SideNavHeading', () => {
       expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
     });
 
+    it('does not open the menu on a hover over a disclosure summary in its icon', async () => {
+      __resetMenuPressForTest();
+      const user = userEvent.setup();
+      render(
+        <SideNavHeading
+          heading="Acme"
+          subheading="Account"
+          icon={
+            <details>
+              <summary>Org</summary>
+              Plan
+            </details>
+          }
+          menu={menu}
+        />,
+      );
+      await user.hover(screen.getByText('Org'));
+      await afterHoverDelay();
+      expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+    });
+
     it('treats a heading line whose destination is rejected as a link, not as the trigger area', async () => {
       __resetMenuPressForTest();
       const user = userEvent.setup();

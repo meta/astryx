@@ -2,12 +2,19 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] A disclosure `<summary>`, an element with `role="menuitemcheckbox"` or `role="menuitemradio"`, and editable text (`contenteditable`) now count as nested controls everywhere Core tells a nested control from its container:
+[fix] A disclosure `<summary>`, an element with `role="menuitemcheckbox"` or `role="menuitemradio"`, and editable text (`contenteditable`) now count as nested controls everywhere Core tells a nested control from its container. A click on one belongs to that control, and a press on one paints only that control:
 
-- `ClickableCard`, `SelectableCard`, `Item`, `TreeList` rows and `SideNavItem` rows: a click on one inside a row or card no longer runs the row's or card's action, and a press on one no longer darkens the whole row or card. A row whose root is a link still runs and paints.
+- `ClickableCard`, `SelectableCard`, `Item` and `TreeList` rows, and `SideNavItem` rows with `actions` or an expand toggle: a click on one inside the row or card no longer runs the row's or card's action, and a mouse, pen or finger press on one no longer darkens the whole row or card. A row whose root is a link still runs and paints.
+- A clickable `Token`: a click on one of these, or on a form control or its label, in `endContent` no longer runs `onClick`, so the click now matches the press, which already left the token unpainted for a form control.
+- A `Token` that is both a link and removable: a click on one in `endContent` no longer follows the link or runs `onClick`.
+- `TextInput`, `TextArea`, `NumberInput`, `DateTimeInput` and `TimeInput`: a click on one in the field's icon or end slot no longer moves focus to the input.
+- `FieldLabel` with a `ReactNode` description: a click on one in the description no longer reaches the field's control.
+- `Overlay` on a touch screen: a tap on one in the media no longer toggles the overlay.
+- `Toast`: a swipe that starts on one no longer moves the toast, and F6 moves focus to one when it is the first control in the newest toast.
+- `SideNavHeading`: hovering or clicking one in the heading's `icon` no longer opens the heading menu.
+- The menu bottom sheet: a press on one in a row's content stays with that control.
 - `Table` row expansion and tree rows: a click on one inside a row no longer expands or collapses the row. A `Table` inside an editable region now expands and toggles its rows on click, since that region is around the table, not a control in the row.
-- `Tokenizer`: in the bottom-sheet field, a click on one inside a custom token no longer opens the sheet.
 - A sortable `Table` header that holds one now gets the development warning that the header holds its own control.
-- `Toast`: F6 now moves focus to such a control when it is the first control in the newest toast.
+- The exported `INTERACTIVE_SELECTORS`, `hasInteractiveAncestor`, `useClickableContainer` and `useInputContainer` include them, so a container built on them changes the same way.
 
 @cixzhang

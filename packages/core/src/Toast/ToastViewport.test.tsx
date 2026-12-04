@@ -3103,6 +3103,49 @@ describe('Toast swipe dismissal', () => {
     expect(onHide).not.toHaveBeenCalled();
   });
 
+  it('does not start a swipe from a disclosure summary or a menu checkbox in the toast', () => {
+    const {visualToast, onHide} = renderSwipeToast({
+      ...SWIPE_TOAST,
+      endContent: (
+        <>
+          <details>
+            <summary>Details</summary>3 files
+          </details>
+          <span role="menuitemcheckbox" aria-checked="false" tabIndex={-1}>
+            Pin
+          </span>
+        </>
+      ),
+    });
+    const targets = [screen.getByText('Details'), screen.getByText('Pin')];
+    targets.forEach((target, index) => {
+      const pointerId = 40 + index;
+      act(() => {
+        fireEvent.pointerDown(target, {
+          pointerId,
+          pointerType: 'pen',
+          button: 0,
+          clientX: 0,
+          clientY: 0,
+        });
+        fireEvent.pointerMove(target, {
+          pointerId,
+          pointerType: 'pen',
+          clientX: 0,
+          clientY: 80,
+        });
+        fireEvent.pointerUp(target, {
+          pointerId,
+          pointerType: 'pen',
+          clientX: 0,
+          clientY: 80,
+        });
+      });
+    });
+    expect(onHide).not.toHaveBeenCalled();
+    expect(visualToast.style.getPropertyValue('--_toast-swipe-y')).toBe('');
+  });
+
   it('does not start a swipe from interactive descendants', () => {
     const onAction = vi.fn();
     const {visualToast, onHide} = renderSwipeToast({
