@@ -795,7 +795,9 @@ export function proofImporters({
 
 /**
  * The `scoped` and `release-only` specs of the component folders that render a
- * touched folder, nearest first, then in path order, leaving out `planned`.
+ * touched folder or import a changed module under `packages/core/src/hooks/`
+ * or `packages/core/src/utils/` (`via: 'shared'`), nearest first, then in path
+ * order, leaving out `planned`.
  * @param {{file: string, routing: {mode: string}}[]} specs
  * @param {{folder: string, depth: number}[]} rendering
  * @param {Set<string>} planned

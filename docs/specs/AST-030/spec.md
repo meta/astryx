@@ -1359,6 +1359,12 @@ the required checks are green, so it would not have stopped the Switch change);
 release-check-only owned contracts (each miss holds a release until a
 fix-forward lands).
 
+Amended 2026-12-03: the touched accessibility job also runs the specs of
+components that import a changed module under `packages/core/src/hooks/` or
+`packages/core/src/utils/` (Decider `cixzhang`, 2026-12-03: "Run
+accessibility tests of components that use a changed shared hook?" answered
+"Yes, run them").
+
 ### DEC-23 — The contract job also runs for a wide change, and for the folders that render a touched component
 
 **Reference:** `spec:AST-030/DEC-23`
