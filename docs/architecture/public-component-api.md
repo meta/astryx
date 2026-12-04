@@ -20,6 +20,7 @@ applies_to:
     packages/vega/src/,
     packages/cli/authoring/doctypes/component/,
     internal/eslint-plugin-astryx/,
+    packages/cli/assets/templates/,
   ]
 verified_by:
   [
@@ -64,7 +65,8 @@ deciding_specs:
       "INV12",
       "INV16",
       "INV24",
-      "INV25"
+      "INV25",
+      "INV31"
     ]
   }
 }
@@ -535,6 +537,30 @@ Known verification gaps:
 - INV31 gap: Core has no disclosure hook that wires `aria-expanded` and
   `aria-controls` for a panel that is not a popover; `useCollapsible` returns
   `{isEnabled, isOpen, toggle}`.
+- INV31 gap: `component:Field` AR1/AR2 and `component:FieldLabel` FR1 — a
+  caller wires `aria-labelledby` for grouped controls and `aria-describedby` for
+  its own description.
+- INV31 gap: `component:ComplexSelector` AR4 — caller-rendered content supplies
+  its own role, name, keyboard model and selected state.
+- INV31 gap: `component:BaseTypeahead` AR2 — a direct caller supplies its name
+  through `aria-label` or `aria-labelledby`, not a named prop.
+- INV31 gap: `component:Tooltip` FR10 — a button that pins the tooltip through
+  `show()` and `hide()` carries FR2's `aria-describedby` and `aria-expanded` as
+  its own attributes.
+- INV31 gap: the `useTooltip` and `useInputStatusIcon` examples — the documented
+  example writes a returned id into an `aria-*` attribute by hand instead of
+  spreading props the hook returns.
+- INV31 gap: the `useCombobox` example — a caller names the field through an
+  `aria-label` attribute, not a named option such as `label`.
+- INV31 gap: the `useMultiCombobox`, `useTreeFocus`, `useGridFocus`,
+  `useListFocus`, `useKeyboardHint`, `useFocusTrap`, `usePressFeedback`,
+  `useOverflow` and `useCalendarConstraints` examples — the hook returns no ARIA
+  props, so the documented example writes the role, name and state attributes
+  itself.
+- INV31 gap: `Carousel` — a caller names the region through an `aria-label`
+  prop, not a named prop such as `label`.
+- INV31 gap: the VisuallyHidden live-region example — the caller sets
+  `aria-live` on its own region.
 - INV23 gap: nothing checks data attributes outside `data-astryx-*` yet; the
   lint and its verification row see only `data-astryx-*` names, and existing
   attributes outside that namespace, such as ToastViewport's `data-toast-id`,
