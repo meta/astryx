@@ -183,9 +183,9 @@ projection: INV11 owns its wider host and overflow geometry.
 
 The repository also has a container-owned slot-compensation mechanism. Ghost
 Buttons and Tabs mark their transparent padding, while Banner and Toolbar move an
-edge slot by their own known inset. It shares the content-alignment intent but
-does not read inherited container padding or give those children a
-caller-controlled compensation API. INV14 applies to it: a slot cancels the
+edge slot by their own known inset. It shares the content-alignment intent and gives those children no
+caller-controlled compensation API; Toolbar's slot reads the inherited inline
+container padding, and TabList's `outset` caps its amount at it (INV13). INV14 applies to it: a slot cancels the
 padding of the child it holds, so it reads that child's own inset, such as a
 ghost Button's, from the child's internal inset variable. INV14's gap line names
 where it reads spacing tokens instead. TabList's `edge="outset"` uses the same
@@ -504,8 +504,9 @@ theme's `tab` or `tab-menu` padding does not reach TabList's edge math.
   contrasting full-bleed contract: ScrollableArea consumes the full inherited
   inset only through explicit `isFullBleed`, with no content line of its own to
   keep. List's `edge="outset"` cancels at most its own Item inset and may stop
-  inside the container padding. TabList's `edge="outset"` moves its first and
-  last tab's label and selected indicator by that tab's own inset, capped at
+  inside the container padding. TabList's `edge="outset"` moves its first tab's label
+  and selected indicator, and its last tab's when the tabs reach the strip's
+  end, by that tab's own inset, capped at
   that padding; its box and divider stay on the content line, and its strip
   leaves the edge tabs' paint unclipped, its scroll area reaching into the
   padding when it needs to. List's
