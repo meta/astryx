@@ -18,6 +18,7 @@ import * as stylex from '@stylexjs/stylex';
 import {colorVars} from './tokens.stylex';
 import {dataAttr} from '../naming';
 import {MediaDarkPage, useMediaDarkPageAttribute} from './MediaDarkPage';
+import {mediaSurfaceMarker} from './mediaSurface.stylex';
 
 const styles = stylex.create({
   root: {
@@ -51,7 +52,11 @@ export function MediaThemeSurface({
       ref={ref}
       {...(side === 'off' ? null : {[dataAttr('media')]: side})}
       {...(side === 'off' ? null : darkPage)}
-      {...stylex.props(styles.root, side !== 'off' && styles.active)}>
+      {...stylex.props(
+        mediaSurfaceMarker,
+        styles.root,
+        side !== 'off' && styles.active,
+      )}>
       {/* Surfaces nested inside take their own sides. Always rendered, so
           the children keep their place in the tree when the side clears. */}
       <MediaDarkPage side={null}>{children}</MediaDarkPage>

@@ -10,9 +10,10 @@
  *   each in an open tooltip
  * @output Chromium proof that text in a tooltip, inline Code included, meets
  *   WCAG AA (4.5:1) and an icon meets 3:1 against what it paints on, and that
- *   all of a tooltip's text takes one color
- * @position The content's text roles take the surface's one text color, and
- *   fills under text take a tint of it.
+ *   all of a tooltip's text outside inline code takes one color
+ * @position The content takes the inverted surface's media side, and its
+ *   text roles take that side's one text color. Inline code keeps the page's
+ *   chip, so its text is left out of the one-color check.
  *   Only a real engine resolves the theme tokens and the painted surface, so
  *   the measure runs in a browser.
  *
@@ -188,7 +189,7 @@ for (const theme of SHIPPED_THEMES) {
 }
 
 for (const theme of SHIPPED_THEMES) {
-  test(`all tooltip text takes one color in ${theme}, light and dark`, async ({
+  test(`all tooltip text outside inline code takes one color in ${theme}, light and dark`, async ({
     page,
   }) => {
     const mismatches: string[] = [];
@@ -210,7 +211,7 @@ for (const theme of SHIPPED_THEMES) {
           for (let node = walker.nextNode(); node; node = walker.nextNode()) {
             const text = node.textContent?.trim();
             const element = node.parentElement;
-            if (!text || element == null) {
+            if (!text || element == null || element.closest('code')) {
               continue;
             }
             colors.set(text, getComputedStyle(element).color);
