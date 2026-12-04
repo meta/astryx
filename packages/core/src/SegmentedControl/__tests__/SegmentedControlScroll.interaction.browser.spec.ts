@@ -41,6 +41,9 @@ async function readLayout(page: Page, direction: 'ltr' | 'rtl') {
       scrolls: scroller.scrollWidth > scroller.clientWidth + 1,
       overflowX: getComputedStyle(scroller).overflowX,
       minWidth: Math.min(...segments.map(box => box.width)),
+      cutLabels: Array.from(
+        track.querySelectorAll<HTMLElement>('[role="radio"] > span'),
+      ).filter(label => label.scrollWidth > label.clientWidth + 0.5).length,
       inTrack: segments.every(
         box =>
           box.left >= trackBox.left - 0.5 && box.right <= trackBox.right + 0.5,
@@ -49,20 +52,30 @@ async function readLayout(page: Page, direction: 'ltr' | 'rtl') {
   });
 }
 
-/** Whether the focused segment lies fully inside the scroller's view. */
+/**
+ * Whether the focused segment lies inside the scroller's view, or, when it
+ * is wider than the view, whether its inline start does.
+ */
 async function focusedInView(page: Page) {
   return page.evaluate(() => {
     const segment = document.activeElement as HTMLElement;
-    const scroller = segment.closest('[role="radiogroup"]')!
-      .parentElement as HTMLElement;
+    const scroller = segment.closest('[role="radiogroup"]')?.parentElement;
+    if (scroller == null) {
+      return false;
+    }
     const view = scroller.getBoundingClientRect();
     const box = segment.getBoundingClientRect();
-    return box.left >= view.left - 0.5 && box.right <= view.right + 0.5;
+    if (box.width <= view.width) {
+      return box.left >= view.left - 0.5 && box.right <= view.right + 0.5;
+    }
+    return getComputedStyle(scroller).direction === 'rtl'
+      ? Math.abs(box.right - view.right) <= 0.5
+      : Math.abs(box.left - view.left) <= 0.5;
   });
 }
 
 for (const direction of ['ltr', 'rtl'] as const) {
-  test(`a control wider than its box scrolls inside it, each segment keeping its target, on a ${direction} page`, async ({
+  test(`a control wider than its box scrolls inside it, each segment at full width, on a ${direction} page`, async ({
     page,
   }) => {
     const layout = await readLayout(page, direction);
@@ -70,6 +83,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
       scrolls: true,
       overflowX: 'auto',
       minWidth: expect.any(Number),
+      cutLabels: 0,
       inTrack: true,
     });
     expect(layout.minWidth).toBeGreaterThanOrEqual(23.5);
@@ -96,17 +110,27 @@ test('a finger swipe scrolls the track and selects nothing', async ({
   const before = await group.evaluate(
     track => (track.parentElement as HTMLElement).scrollLeft,
   );
-  const box = (await group.boundingBox())!;
+  const box = await group.boundingBox();
+  if (box == null) {
+    throw new Error('The control has no box.');
+  }
   const y = box.y + box.height / 2;
   const from = box.x + 40;
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Input.synthesizeScrollGesture', {
-    x: from,
-    y,
-    xDistance: -60,
-    yDistance: 0,
-    gestureSourceType: 'touch',
-    speed: 400,
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{x: from, y}],
+  });
+  for (let i = 1; i <= 12; i++) {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{x: from - 5 * i, y}],
+    });
+    await page.waitForTimeout(16);
+  }
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchEnd',
+    touchPoints: [],
   });
   await expect
     .poll(async () =>

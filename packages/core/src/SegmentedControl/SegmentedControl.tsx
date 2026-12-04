@@ -106,13 +106,12 @@ export interface SegmentedControlProps extends Omit<
 // Styles
 // =============================================================================
 
-/** Room the scroller keeps around the track for focus rings and hit areas. */
+/** Room the scroller keeps above and below the track for rings and hit areas. */
 const SCROLL_BLEED_BLOCK = 12;
-const SCROLL_BLEED_INLINE = 5;
 
 const styles = stylex.create({
   // Holds the track. While the segments at their minimum are wider than the
-  // control's box, it scrolls them (FR15); otherwise it adds nothing.
+  // control's box, it scrolls them; otherwise it adds nothing.
   scroller: {
     display: 'inline-flex',
     maxWidth: '100%',
@@ -122,19 +121,15 @@ const styles = stylex.create({
     display: 'flex',
     width: '100%',
   },
-  // The padding keeps focus rings and hit areas inside the scroll box, and
-  // the margin takes the same room back, so the layout does not move.
+  // The padding keeps focus rings and hit areas above and below the track
+  // inside the scroll box, and the margin takes the same room back, so the
+  // layout does not move.
   scrolling: {
     overflowX: 'auto',
     overscrollBehaviorX: 'contain',
     scrollbarWidth: 'none',
-    scrollSnapType: 'x proximity',
-    scrollPaddingInline: SCROLL_BLEED_INLINE,
     paddingBlock: SCROLL_BLEED_BLOCK,
     marginBlock: -SCROLL_BLEED_BLOCK,
-    paddingInline: SCROLL_BLEED_INLINE,
-    marginInline: -SCROLL_BLEED_INLINE,
-    maxWidth: `calc(100% + ${2 * SCROLL_BLEED_INLINE}px)`,
   },
   // In a scrolling track the control takes its segments' width.
   trackScrolling: {
@@ -374,16 +369,14 @@ export function SegmentedControl({
   const [isScrolling, setIsScrolling] = useState(false);
   const isScrollingRef = useRef(false);
   // The track scrolls while its segments, each at its minimum target, are
-  // wider than the control's box (FR15).
+  // wider than the control's box.
   const measureScrolling = useCallback(() => {
     const scroller = scrollerRef.current;
     const track = trackRef.current;
     if (scroller == null || track == null) {
       return;
     }
-    const next = isScrollingRef.current
-      ? track.offsetWidth > innerWidth(scroller) + 0.5
-      : segmentsSpan(track) > innerWidth(track) + 0.5;
+    const next = minimumTrackWidth(track) > scroller.clientWidth + 0.5;
     if (next !== isScrollingRef.current) {
       isScrollingRef.current = next;
       setIsScrolling(next);
@@ -481,7 +474,7 @@ export function SegmentedControl({
     (e: React.FocusEvent<HTMLDivElement>) => {
       hint.onFocus(e);
       handleFocus(e);
-      // A focused segment in a scrolling track comes into view (FR15).
+      // A focused segment in a scrolling track comes into view.
       const scroller = scrollerRef.current;
       if (isScrollingRef.current && scroller != null) {
         const segment = (e.target as HTMLElement | null)?.closest<HTMLElement>(
@@ -609,39 +602,49 @@ export function SegmentedControl({
 
 SegmentedControl.displayName = 'SegmentedControl';
 
-/** An element's content-box width. */
-function innerWidth(element: HTMLElement): number {
-  const style = getComputedStyle(element);
-  return (
-    element.clientWidth -
-    (parseFloat(style.paddingLeft) || 0) -
-    (parseFloat(style.paddingRight) || 0)
+/**
+ * The narrowest the track lays out: each segment at its minimum width (an
+ * icon-only segment at its own width), with the track's gaps and padding.
+ */
+function minimumTrackWidth(track: HTMLElement): number {
+  const style = getComputedStyle(track);
+  const segments = Array.from(
+    track.querySelectorAll<HTMLElement>('[role="radio"]'),
   );
-}
-
-/** How wide the track's segments lie, from the first edge to the last. */
-function segmentsSpan(track: HTMLElement): number {
-  let left = Infinity;
-  let right = -Infinity;
-  for (const segment of track.querySelectorAll<HTMLElement>('[role="radio"]')) {
-    const box = segment.getBoundingClientRect();
-    left = Math.min(left, box.left);
-    right = Math.max(right, box.right);
+  const gap = parseFloat(style.columnGap) || 0;
+  let width =
+    (parseFloat(style.paddingLeft) || 0) +
+    (parseFloat(style.paddingRight) || 0) +
+    gap * Math.max(segments.length - 1, 0);
+  for (const segment of segments) {
+    const isIconOnly = segment.hasAttribute('aria-label');
+    width += isIconOnly
+      ? segment.offsetWidth
+      : parseFloat(getComputedStyle(segment).minWidth) || 0;
   }
-  return right > left ? right - left : 0;
+  return width;
 }
 
 /**
  * Scrolls `scroller` the least distance that shows all of `segment`, at once
- * under Reduce Motion.
+ * under Reduce Motion. A segment wider than the view shows from its start.
  */
 function revealIn(scroller: HTMLElement, segment: HTMLElement): void {
   const view = scroller.getBoundingClientRect();
   const box = segment.getBoundingClientRect();
-  const start = view.left + SCROLL_BLEED_INLINE;
-  const end = view.right - SCROLL_BLEED_INLINE;
+  const start = view.left;
+  const end = view.right;
+  const isRightToLeft = getComputedStyle(scroller).direction === 'rtl';
   const delta =
-    box.left < start ? box.left - start : box.right > end ? box.right - end : 0;
+    box.width > view.width
+      ? isRightToLeft
+        ? box.right - end
+        : box.left - start
+      : box.left < start
+        ? box.left - start
+        : box.right > end
+          ? box.right - end
+          : 0;
   if (delta === 0) {
     return;
   }

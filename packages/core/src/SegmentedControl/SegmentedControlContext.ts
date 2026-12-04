@@ -37,8 +37,7 @@ export interface SegmentedControlContextValue {
   isTouchPresentation?: boolean;
   /**
    * True while the segments, each at its minimum target, are wider than the
-   * control's box: the track scrolls and each labelled segment keeps its
-   * minimum width (FR15).
+   * control's box: the track scrolls and each segment takes its full width.
    */
   isScrolling?: boolean;
 }

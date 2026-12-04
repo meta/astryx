@@ -146,14 +146,10 @@ const styles = stylex.create({
   minimumTarget: {
     minWidth: 24,
   },
-  // In a scrolling track, a labelled segment holds its minimum target.
+  // In a scrolling track, a segment takes its full width.
   scrollTarget: {
     flexGrow: 0,
     flexShrink: 0,
-    flexBasis: 24,
-    width: 24,
-    maxWidth: 24,
-    scrollSnapAlign: 'start',
   },
   // An icon-only segment has no label to truncate, so it keeps its size.
   iconOnly: {
