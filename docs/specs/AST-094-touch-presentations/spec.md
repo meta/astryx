@@ -490,7 +490,7 @@ a measured, sourced difference exists.
   timing a component adds under this condition: a lift, a sheet in place of a
   popover, a grow from the trigger, hit-area growth (FR42), touch press timing
   (FR11) and haptics (FR23). A touch presentation changes only what the touch
-  interaction requires; it does not restyle a component's static visuals such
+  interaction requires (`architecture:public-component-api` INV31); it does not restyle a component's static visuals such
   as color, weight, fades or borders (DEC-36). Implementation gap: ProgressBar
   under a coarse pointer draws its fill at least 16 px and hides a zero fill; a
   mouse draws the true length. It never decides whether a part follows a pointer
@@ -1702,6 +1702,9 @@ A presentation or parity change ships only when it fixes a difference a person
 can see; an invisible parity difference stays a recorded gap. The owner said:
 "I don’t get it it looks the same. OSS this singing a real problem out just
 some parity thing? Only change these small things if it’s solving a problem".
+
+`architecture:public-component-api` DEC-15 generalizes this to every device,
+input and viewport.
 
 Rejected: restyling a component's static visuals under a coarse pointer.
 
