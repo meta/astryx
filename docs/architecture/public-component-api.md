@@ -504,8 +504,6 @@ author `aria-*`, and each family moves it into Core:
 
 - `component:ComplexSelector` AR4: caller-rendered content supplies its own role,
   name, keyboard model and selected state.
-- `component:BaseTypeahead` AR2: a direct caller names it through `aria-label`
-  or `aria-labelledby`, not a named prop.
 - `component:Tooltip` FR10: a button that pins the tooltip through `show()` and
   `hide()` carries FR2's `aria-describedby` and `aria-expanded` itself; the
   `useTooltip` example writes `aria-describedby` by hand.
