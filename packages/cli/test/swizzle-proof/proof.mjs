@@ -26,6 +26,7 @@ import {
   COMPONENT_PACKAGES,
   NOT_SHIPPED,
   REPO,
+  docTargets,
   proofPackages,
   runScope,
 } from './scope.mjs';
@@ -373,10 +374,13 @@ export async function runSlice({
     const memo = new Map();
     const closures = new Map();
     const changedFiles = new Set(relevant.map(file => path.join(REPO, file)));
+    const changedDocs = docTargets(relevant);
     const affectStart = Date.now();
     affected = slice.filter(t => {
       // A target that did not eject is proven, so its failure shows.
       if (!ejected.has(t.key)) return true;
+      // Its own doc changed: the copy renders from the doc's playground defaults.
+      if (changedDocs.has(`${t.pkg}:${t.name}`)) return true;
       const sources = sourcesOf(
         t,
         ejected.get(t.key),

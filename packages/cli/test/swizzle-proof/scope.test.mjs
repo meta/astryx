@@ -14,6 +14,7 @@
 import {afterEach, describe, expect, it} from 'vitest';
 
 import {
+  docTargets,
   proofPackages,
   proofScope,
   runScope,
@@ -168,6 +169,29 @@ describe('the packages a run proves (SWIZZLE_PROOF_PACKAGES)', () => {
     const run = scopeOf(['packages/core/src/hooks/useNew.ts'], 'core');
     expect(run.scope.mode).toBe('affected');
     expect(run.relevant).toEqual(['packages/core/src/hooks/useNew.ts']);
+  });
+
+  it('proves a Core hook change with its doc example: both count, and the hook is a doc target', () => {
+    const hook = [
+      'packages/core/src/Theme/useThemeFixture.tsx',
+      'packages/core/src/Theme/useThemeFixture.doc.mjs',
+    ];
+    const run = scopeOf(hook, 'core');
+    expect(run.scope.mode).toBe('affected');
+    expect(run.relevant).toEqual(hook);
+    expect([...docTargets(run.relevant)]).toEqual([
+      '@astryxdesign/core:useThemeFixture',
+    ]);
+  });
+
+  it("proves a target whose own doc alone changed: its copy renders from the doc's playground defaults", () => {
+    const doc = ['packages/core/src/Divider/Divider.doc.mjs'];
+    expect(scopeOf(doc, 'core').scope.mode).toBe('affected');
+    expect([...docTargets(doc)]).toEqual(['@astryxdesign/core:Divider']);
+    // A Lab doc is outside Core-only scope.
+    expect(
+      scopeOf(['packages/lab/src/Pill/Pill.doc.mjs'], 'core').scope.mode,
+    ).toBe('none');
   });
 
   it('proves nothing for a docs-only change', () => {

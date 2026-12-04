@@ -121,6 +121,28 @@ export function toolchainChange(changed, base) {
   });
 }
 
+/**
+ * A target's doc. It ships no code, but a copy renders from its playground
+ * defaults, so a change to it changes what the proof renders.
+ */
+export const TARGET_DOC = /\/([^/]+)\.doc\.mjs$/;
+
+/**
+ * The targets whose own doc a change touches, as `<package>:<name>` keys
+ * (`@astryxdesign/core:useTheme`).
+ * @param {string[]} relevant
+ * @returns {Set<string>}
+ */
+export function docTargets(relevant) {
+  const keys = new Set();
+  for (const file of relevant) {
+    const short = /^packages\/([^/]+)\/src\//.exec(file)?.[1];
+    const name = TARGET_DOC.exec(file)?.[1];
+    if (short && name) keys.add(`@astryxdesign/${short}:${name}`);
+  }
+  return keys;
+}
+
 export const NOT_SHIPPED =
   /\.(?:test|spec|stories|story|doc|bench)\.[cm]?[jt]sx?$|(?:^|\/)__(?:tests|fixtures|mocks)__\//;
 
@@ -224,7 +246,7 @@ export function runScope({all = false} = {}) {
   const relevant = (changed ?? []).filter(
     file =>
       packages.some(short => file.startsWith(`packages/${short}/src/`)) &&
-      !NOT_SHIPPED.test(file),
+      (!NOT_SHIPPED.test(file) || TARGET_DOC.test(file)),
   );
   const scope = proofScope({
     changed,
