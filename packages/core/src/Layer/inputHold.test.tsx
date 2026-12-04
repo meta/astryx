@@ -24,6 +24,7 @@ import {
   type InputHoldScope,
 } from './inputHold';
 import {subscribeModalOutlets, type ModalOutletChange} from './modalOutlet';
+import {hasPanBegun} from './outsidePress';
 
 function deferred() {
   let resolve: () => void = () => {};
@@ -1901,7 +1902,10 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
     mouse(button, 'mousedown');
     mouse(button, 'mouseup');
     click(button, 'touch');
-    expect(up.defaultPrevented).toBe(true);
+    // Every hold hears a pointerup passively: it has no default action to
+    // cancel, and the canceled pointerdown already stops the compatibility
+    // mouse events. Nothing beneath hears it.
+    expect(up.defaultPrevented).toBe(false);
     expect(end.defaultPrevented).toBe(true);
     expect(reached).toEqual([]);
     // Its click window ends, and so do the subscriptions.
@@ -2127,6 +2131,209 @@ describe("holdInput decides by each event's pointer (spec:AST-094 FR35)", () => 
     const {button, reached} = recorder();
     tap(button, 'touch');
     expect(reached).toEqual(['pointerdown', 'pointerup', 'click']);
+  });
+
+  /** An `'outside'` hold on `layer`, released after the case. */
+  const holdOutside = (layer: Element, owner: Element | null = null) => {
+    const onOutside = vi.fn();
+    const release = holdInput(layer, {
+      scope: 'outside',
+      owner,
+      onOutside,
+      hasPanBegun,
+    });
+    releases.push(release);
+    return {onOutside, release};
+  };
+
+  /** A finger's pointer event at a height on the page. */
+  function fingerAt(
+    element: Element,
+    type: string,
+    pointerId: number,
+    y: number,
+  ) {
+    const event = new PointerEvent(type, {
+      ...INIT,
+      pointerId,
+      pointerType: 'touch',
+      clientX: 10,
+      clientY: y,
+    });
+    element.dispatchEvent(event);
+    return event;
+  }
+
+  it("under an 'outside' scope, holds a finger's tap outside the layer to its end and closes the layer at its lift (spec:AST-094 FR32)", () => {
+    const {layer} = mountLayer();
+    const {button, reached} = recorder();
+    const {onOutside} = holdOutside(layer);
+    const down = pointer(button, 'pointerdown', 'touch', 3);
+    const start = touch(button, 'touchstart', [3]);
+    expect(onOutside).not.toHaveBeenCalled();
+    pointer(button, 'pointerup', 'touch', 3);
+    expect(onOutside).toHaveBeenCalledTimes(1);
+    const end = touch(button, 'touchend', [3], 0);
+    // In a Home Screen web app, WebKit's late click after a tap names the
+    // mouse.
+    click(button, 'mouse');
+    expect(down.defaultPrevented).toBe(true);
+    expect(start.defaultPrevented).toBe(false);
+    expect(end.defaultPrevented).toBe(true);
+    expect(reached).toEqual([]);
+  });
+
+  it("under an 'outside' scope, leaves a press on the layer or on its owner alone", () => {
+    const {layer} = mountLayer();
+    const onLayer = recorder(layer);
+    const owner = recorder();
+    const {onOutside} = holdOutside(layer, owner.button);
+    tap(onLayer.button, 'touch', 4);
+    tap(owner.button, 'touch', 5);
+    expect(onLayer.reached).toEqual(['pointerdown', 'pointerup', 'click']);
+    expect(owner.reached).toEqual(['pointerdown', 'pointerup', 'click']);
+    expect(onOutside).not.toHaveBeenCalled();
+  });
+
+  it.each(['open', 'closed'] as const)(
+    "under an 'outside' scope, leaves a press on the layer alone when it sits in a shadow root, %s, inside a closed one: the window sees that press on the outer root's host",
+    innerMode => {
+      const outerHost = document.createElement('div');
+      document.body.append(outerHost);
+      const outer = outerHost.attachShadow({mode: 'closed'});
+      const innerHost = document.createElement('div');
+      outer.append(innerHost);
+      const inner = innerHost.attachShadow({mode: innerMode});
+      const layer = document.createElement('div');
+      inner.append(layer);
+      const onLayer = recorder(layer);
+      const outside = recorder();
+      const {onOutside} = holdOutside(layer);
+      tap(onLayer.button, 'touch', 6);
+      expect(onLayer.reached).toEqual(['pointerdown', 'pointerup', 'click']);
+      expect(onOutside).not.toHaveBeenCalled();
+      tap(outside.button, 'touch', 7);
+      expect(outside.reached).toEqual([]);
+      expect(onOutside).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("under an 'outside' scope, closes the layer as an outside press begins to pan and cancels none of its moves, so the page still scrolls", () => {
+    const {layer} = mountLayer();
+    const {button, reached} = recorder();
+    const {onOutside} = holdOutside(layer);
+    fingerAt(button, 'pointerdown', 6, 100);
+    const start = touch(button, 'touchstart', [6]);
+    fingerAt(button, 'pointermove', 6, 95);
+    expect(onOutside).not.toHaveBeenCalled();
+    fingerAt(button, 'pointermove', 6, 85);
+    expect(onOutside).toHaveBeenCalledTimes(1);
+    const move = touch(button, 'touchmove', [6]);
+    // The browser takes the pan.
+    fingerAt(button, 'pointercancel', 6, 85);
+    touch(button, 'touchend', [6], 0);
+    expect(start.defaultPrevented).toBe(false);
+    expect(move.defaultPrevented).toBe(false);
+    expect(onOutside).toHaveBeenCalledTimes(1);
+    expect(reached).toEqual([]);
+  });
+
+  it("the newest 'outside' scope decides, and after it ends the one below it holds again", () => {
+    const outer = mountLayer();
+    const inner = mountLayer();
+    const {button, reached} = recorder();
+    const outerHold = holdOutside(outer.layer);
+    const innerHold = holdOutside(inner.layer);
+    tap(button, 'touch', 7);
+    expect(innerHold.onOutside).toHaveBeenCalledTimes(1);
+    expect(outerHold.onOutside).not.toHaveBeenCalled();
+    innerHold.release();
+    tap(button, 'touch', 8);
+    expect(outerHold.onOutside).toHaveBeenCalledTimes(1);
+    expect(reached).toEqual([]);
+  });
+
+  it("an 'outside' press ends with its gesture: after its layer's release, the next tap reaches the page", () => {
+    const {layer} = mountLayer();
+    const {button, reached} = recorder();
+    const {release} = holdOutside(layer);
+    tap(button, 'touch', 9);
+    release();
+    tap(button, 'touch', 10);
+    expect(reached).toEqual(['pointerdown', 'pointerup', 'click']);
+  });
+
+  it("an 'outside' scope never holds a mouse's press", () => {
+    const {layer} = mountLayer();
+    const {button, reached} = recorder();
+    const {onOutside} = holdOutside(layer);
+    pointer(button, 'pointerdown', 'mouse');
+    pointer(button, 'pointerup', 'mouse');
+    click(button, 'mouse');
+    expect(reached).toEqual(['pointerdown', 'pointerup', 'click']);
+    expect(onOutside).not.toHaveBeenCalled();
+  });
+
+  it("schedules no frame for an open menu with no entering presentation: its 'outside' scope alone requests none over the menu's open life, an outside tap included (spec:AST-094 FR24)", () => {
+    const clock = clockAt(1000);
+    const frames = framesOn(clock);
+    const requested = () =>
+      vi.mocked(window.requestAnimationFrame).mock.calls.length;
+    const {layer} = mountLayer();
+    const {button} = recorder();
+    const {onOutside} = holdOutside(layer);
+    expect(requested()).toBe(0);
+    // A second of the open menu's life, with an outside tap at its end.
+    frames.draw(...at60Hz(1000, 60));
+    clock.time = 2000;
+    pointer(button, 'pointerdown', 'touch', 1, 0, 2000);
+    touch(button, 'touchstart', [0], 1, 2000);
+    clock.time = 2010;
+    pointer(button, 'pointerup', 'touch', 1, 0, 2010);
+    touch(button, 'touchend', [0], 0, 2010);
+    expect(onOutside).toHaveBeenCalledTimes(1);
+    expect(requested()).toBe(0);
+    expect(frames.waiting).toBe(0);
+  });
+
+  it("watches frames only while a presentation holds: an 'outside' scope alone requests none, and a presentation under it stops its frame request at its release (spec:AST-094 FR24)", () => {
+    const clock = clockAt(1000);
+    const frames = framesOn(clock);
+    const {layer} = mountLayer();
+    holdOutside(layer);
+    expect(frames.waiting).toBe(0);
+    const release = hold(layer);
+    expect(frames.waiting).toBe(1);
+    frames.draw(...at60Hz(1000, 3));
+    expect(frames.waiting).toBe(1);
+    clock.time = 1060;
+    release();
+    expect(frames.waiting).toBe(0);
+  });
+
+  it("holds a late press under an 'outside' scope as the ended presentation's: it reaches nothing and closes nothing, and a press stamped after the release closes the layer (spec:AST-094 FR35, FR32)", () => {
+    const clock = clockAt(1000);
+    const frames = framesOn(clock);
+    const {layer} = mountLayer();
+    const {button, reached} = recorder();
+    const {onOutside} = holdOutside(layer);
+    const release = hold(layer);
+    frames.draw(...at60Hz(1000, 4));
+    // A long task ends the hold: its release comes 100 ms after a frame.
+    clock.time = 1150;
+    release();
+    clock.time = 1160;
+    pointer(button, 'pointerdown', 'touch', 1, 0, 1140);
+    clock.time = 1200;
+    pointer(button, 'pointerup', 'touch', 1, 0, 1200);
+    click(button, 'touch');
+    expect(reached).toEqual([]);
+    expect(onOutside).not.toHaveBeenCalled();
+    clock.time = 1300;
+    pointer(button, 'pointerdown', 'touch', 2, 0, 1300);
+    pointer(button, 'pointerup', 'touch', 2, 0, 1310);
+    expect(reached).toEqual([]);
+    expect(onOutside).toHaveBeenCalledTimes(1);
   });
 });
 

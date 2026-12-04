@@ -4,6 +4,11 @@ import type {Meta, StoryObj} from '@storybook/react';
 import {Chart, bar, line, ChartGrid, ChartAxis} from '@astryxdesign/charts';
 import {monthlyData} from './_data';
 
+/**
+ * A combo chart draws bars and a line on the same scales. This page shows
+ * monthly revenue as bars with a trend line over them. Use it when a line
+ * summarizes or follows the values that the bars show.
+ */
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/Combo',
   component: Chart,
@@ -29,8 +34,8 @@ export const BarsAndLine: StoryObj = {
       title="Revenue vs trend"
       subtitle="Bars with a trendline overlay"
       series={[
-        bar('revenue', {color: '#3b82f6', label: 'Revenue'}),
-        line('trend', {color: '#f59e0b', label: 'Trend'}),
+        bar('revenue', {label: 'Revenue'}),
+        line('trend', {label: 'Trend'}),
       ]}
       tooltip
       legend

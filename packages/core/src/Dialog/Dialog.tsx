@@ -82,7 +82,7 @@ import {
 import type {SpacingStep} from '../utils/types';
 import {mergeProps} from '../utils/mergeProps';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
-import {createDevWarnings, devMissingCallback} from '../utils/devWarning';
+import {createDevWarnings} from '../utils/devWarning';
 import {DialogContext} from './DialogContext';
 import {themeProps} from '../utils/themeProps';
 import {LayoutContainerContext} from '../Layout/LayoutContainerContext';
@@ -96,11 +96,13 @@ import {
   isLayerFocusStranded,
   prepareFocusRepairOnRemoval,
   restoreLayerFocus,
+  revealReturnTarget,
   trackLayerFocus,
   type LayerFocusRecord,
 } from '../utils/focusReturn';
 import {ModalAnnounceProvider} from '../hooks/ModalAnnounceProvider';
-import {isHTMLElement} from '../utils/nodeType';
+import {isHTMLElement, isNode} from '../utils/nodeType';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 import {
   reducesMotion,
   themeReducesMotion,
@@ -108,10 +110,6 @@ import {
 } from '../privateAttributes/reducedMotion.stylex';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
-
-// Bundlers replace this value at build time. The declaration lets a product
-// without Node's types type-check this file.
-declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
 type PointerHandler = (event: React.PointerEvent<HTMLDialogElement>) => void;
 
@@ -260,8 +258,9 @@ const styles = stylex.create({
     // reduced-motion cross-fade, 200 ms on easeInOut whatever the theme's
     // duration (design:reduced-motion DR2, DR4). Moves to
     // reducedMotionFadeConsts once that is on main.
+    // A theme that reduces motion for everyone shows the dialog at once.
     animationDuration: {
-      default: durationVars['--duration-medium-max'],
+      default: `calc(${durationVars['--duration-medium-max']} * ${reducedMotionTransform.factor})`,
       '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '200ms',
     },
     animationTimingFunction: {
@@ -581,16 +580,6 @@ export function Dialog({
   ref,
   ...props
 }: DialogProps) {
-  if (
-    process.env.NODE_ENV !== 'production' &&
-    typeof onOpenChange !== 'function'
-  ) {
-    onOpenChange = devMissingCallback(
-      'Dialog',
-      'onOpenChange',
-      'is required to close the dialog, for example onOpenChange={setIsOpen}. Dialog has no onClose prop.',
-    );
-  }
   // A modal dialog open on the server renders closed until hydration, and
   // opens in the render after it, the first one that can call showModal(): a
   // <dialog> painted open with aria-modal before it is modal claims a state it
@@ -704,6 +693,10 @@ export function Dialog({
   // survives the replay. It starts false, so a dialog first mounted open still
   // captures.
   const wasOpenRef = useRef(false);
+  // A field with `autoFocus` takes focus while React commits it, before the
+  // layout effect below runs. The focus event it fires names the element that
+  // lost focus, which is the opener.
+  const autoFocusOpenerRef = useRef<Element | null>(null);
   useLayoutEffect(() => {
     const isOpenNow = !isInline && isOpen;
     if (isOpenNow && !wasOpenRef.current) {
@@ -715,7 +708,13 @@ export function Dialog({
       // opens such a dialog leaves focus in the page.
       const dialogDocument = dialogRef.current?.ownerDocument ?? document;
       const doc = dialogDocument.hasFocus() ? dialogDocument : document;
-      triggerElementRef.current = doc.activeElement as HTMLElement | null;
+      const focused = doc.activeElement as HTMLElement | null;
+      const movedIn =
+        focused != null && dialogRef.current?.contains(focused) === true;
+      triggerElementRef.current =
+        movedIn && isHTMLElement(autoFocusOpenerRef.current)
+          ? autoFocusOpenerRef.current
+          : focused;
       if (focusRecordRef.current != null) {
         cancelLayerFocus(focusRecordRef.current);
       }
@@ -726,10 +725,13 @@ export function Dialog({
         doc,
         isFocusMovedInOnOpen: true,
         // The ring follows the last input in the opener's own document.
-        focus: element =>
-          focusForLastInputTemporarily(element, {preventScroll: true}),
+        focus: element => {
+          focusForLastInputTemporarily(element, {preventScroll: true});
+          revealReturnTarget(element);
+        },
       });
     }
+    autoFocusOpenerRef.current = null;
     wasOpenRef.current = isOpenNow;
   }, [isOpen, isInline]);
 
@@ -1074,6 +1076,20 @@ export function Dialog({
     <dialog
       ref={mergedDialogRef}
       {...safeProps}
+      onFocusCapture={(event: React.FocusEvent<HTMLDialogElement>) => {
+        const from = event.relatedTarget;
+        if (
+          isOpen &&
+          !wasOpenRef.current &&
+          autoFocusOpenerRef.current == null &&
+          !(isNode(from) && event.currentTarget.contains(from))
+        ) {
+          autoFocusOpenerRef.current = from;
+        }
+        (
+          safeProps as {onFocusCapture?: React.FocusEventHandler}
+        ).onFocusCapture?.(event);
+      }}
       {...mergeProps(
         themeProps('dialog', {variant}),
         focusOutlineProps.focusVisible(

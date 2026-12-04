@@ -3,23 +3,34 @@
 /**
  * @file ChartTooltip.test.tsx
  * @input Uses vitest, @testing-library/react, ChartTooltip, ChartProvider,
- *        d3-scale
+ *        ChartValueTextContext, d3-scale
  * @output Functional tests for the grouped tooltip — portal lifecycle, pointer
  *         subscription, card content/visibility, rows for series without a
  *         value key, hover dots, crosshair vs band highlight, and the custom
  *         render contract
  * @position Colocated test for ChartTooltip.tsx (issue #4295 viz coverage).
- *           Renders under a hand-built ChartProvider so the pointer stream can
- *           be driven directly (jsdom has no SVG geometry for the real one).
+ *           Renders under a hand-built ChartProvider and value-text context
+ *           so the pointer stream can be driven directly (jsdom has no SVG
+ *           geometry for the real one).
  */
 
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {describe, it, expect, vi, type Mock} from 'vitest';
 import {render, act, within} from '@testing-library/react';
 import {renderToString} from 'react-dom/server';
 import {scaleLinear, scaleBand} from 'd3-scale';
-import {MediaTheme, Theme, defineTheme} from '@astryxdesign/core';
+import {
+  InternationalizationProvider,
+  MediaTheme,
+  Theme,
+  defineTheme,
+  useLocale,
+  useTranslator,
+} from '@astryxdesign/core';
 import {ChartTooltip} from './ChartTooltip';
-import {ChartProvider} from './ChartContext';
+import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
+import {ChartProvider, ChartValueTextContext} from './ChartContext';
 import {bar} from './marks/bar';
 import {heatmapGL} from './marks/heatmapGL';
 import {line} from './marks/line';
@@ -75,6 +86,30 @@ interface Harness {
   dispatch: (e: ChartPointerEvent) => void;
 }
 
+/**
+ * Provides what Chart provides to its tooltip: the chart context and the
+ * value-text context that Chart resolves from the nearest provider.
+ */
+function ChartHarness({
+  ctx,
+  children,
+}: {
+  ctx: ChartContext;
+  children: React.ReactNode;
+}) {
+  const t = useTranslator();
+  const locale = useLocale();
+  const calendar = useCalendarSystem(undefined, 'Chart');
+  return (
+    <ChartProvider value={ctx}>
+      <ChartValueTextContext.Provider
+        value={{noDataText: t('@astryx.chart.noData'), locale, calendar}}>
+        {children}
+      </ChartValueTextContext.Provider>
+    </ChartProvider>
+  );
+}
+
 function makeHarness(overrides: Partial<ChartContext> = {}): Harness {
   const handlers = new Set<(e: ChartPointerEvent) => void>();
   const ctx: ChartContext = {
@@ -113,13 +148,13 @@ function renderTooltip(
   props: React.ComponentProps<typeof ChartTooltip> = {},
 ) {
   return render(
-    <ChartProvider value={harness.ctx}>
+    <ChartHarness ctx={harness.ctx}>
       <svg ref={harness.ctx.svgRef}>
         <g>
           <ChartTooltip series={[makeSeries()]} {...props} />
         </g>
       </svg>
-    </ChartProvider>,
+    </ChartHarness>,
   );
 }
 
@@ -173,13 +208,13 @@ describe('ChartTooltip card', () => {
       <Theme theme={OUTER_THEME}>
         <Theme theme={INNER_THEME}>
           <MediaTheme mode="dark">
-            <ChartProvider value={harness.ctx}>
+            <ChartHarness ctx={harness.ctx}>
               <svg ref={harness.ctx.svgRef}>
                 <g>
                   <ChartTooltip series={[makeSeries()]} />
                 </g>
               </svg>
-            </ChartProvider>
+            </ChartHarness>
           </MediaTheme>
         </Theme>
       </Theme>,
@@ -450,6 +485,25 @@ describe('ChartTooltip series without a value key', () => {
   const salesBar = () => bar('sales', {label: 'Sales', color: '#ff0000'});
   const salesLine = () => line('sales', {label: 'Sales', color: '#ff0000'});
 
+  function renderAlone(makeKeyless: () => SeriesDef, renderFn?: Mock) {
+    const keyless = makeKeyless();
+    keyless._uid = `0:${keyless.key}`;
+    // Inject hover points directly to test row derivation; streamGL.resolve() returns [].
+    const harness = makeHarness({
+      resolved: new Map([[keyless._uid, SALES_POINTS]]),
+    });
+    renderTooltip(harness, {
+      series: [keyless],
+      ...(renderFn ? {render: renderFn} : {}),
+    });
+    harness.dispatch({
+      x: SALES_POINTS[1].px,
+      y: 100,
+      nearest: {...SALES_POINTS[1], seriesKey: keyless._uid},
+      active: false,
+    });
+  }
+
   function renderBeside(
     makeValued: () => SeriesDef,
     makeKeyless: () => SeriesDef,
@@ -476,6 +530,30 @@ describe('ChartTooltip series without a value key', () => {
   it.each([
     ['heatmapGL', heatmap],
     ['streamGL', stream],
+  ])('adds no value row for a %s-only chart', (_name, makeKeyless) => {
+    renderAlone(makeKeyless);
+    expect(card().textContent).toBe('Feb');
+    expect(card()).toHaveAccessibleName('Feb');
+  });
+
+  it.each([
+    ['heatmapGL', heatmap],
+    ['streamGL', stream],
+  ])(
+    'passes an empty row list to a custom render for a %s-only chart',
+    (_name, makeKeyless) => {
+      const renderFn = vi.fn(() => <span>custom body</span>);
+      renderAlone(makeKeyless, renderFn);
+      expect(renderFn).toHaveBeenCalled();
+      for (const call of renderFn.mock.calls) {
+        expect(call).toEqual(['Feb', []]);
+      }
+    },
+  );
+
+  it.each([
+    ['heatmapGL', heatmap],
+    ['streamGL', stream],
   ])(
     'passes only the bar row to a custom render beside %s',
     (_name, makeKeyless) => {
@@ -492,6 +570,7 @@ describe('ChartTooltip series without a value key', () => {
               color: '#ff0000',
               type: 'bar',
               value: 7,
+              formattedValue: '7',
             },
           ],
         ]);
@@ -500,6 +579,7 @@ describe('ChartTooltip series without a value key', () => {
   );
 
   it.each([
+    ['a bar beside heatmapGL', salesBar, heatmap],
     ['a line beside heatmapGL', salesLine, heatmap],
     ['a bar beside streamGL', salesBar, stream],
   ])(
@@ -507,6 +587,7 @@ describe('ChartTooltip series without a value key', () => {
     (_name, makeValued, makeKeyless) => {
       renderBeside(makeValued, makeKeyless);
       expect(card().textContent).toBe('FebSales7');
+      expect(card()).toHaveAccessibleName('Feb Sales7');
       const row = within(card()).getByText('Sales').parentElement;
       expect(row?.textContent).toBe('Sales7');
     },
@@ -519,6 +600,7 @@ describe('ChartTooltip default layout', () => {
     renderTooltip(harness);
     harness.dispatch(hoverAt(1));
     expect(card().textContent).toBe('Feb7');
+    expect(card()).toHaveAccessibleName('Feb7');
   });
 
   it('shows the bare value for one series beside a utility mark', () => {
@@ -535,32 +617,47 @@ describe('ChartTooltip default layout', () => {
     renderTooltip(harness, {series: [salesBar, target]});
     harness.dispatch(hoverAt(1));
     expect(card().textContent).toBe('Feb7');
+    expect(card()).toHaveAccessibleName('Feb7');
   });
 
   it.each([
-    ['sales first', ['sales', 'profit'], 'FebSales7Profit2'],
-    ['profit first', ['profit', 'sales'], 'FebProfit2Sales7'],
-  ])('labels each row in series order (%s)', (_name, order, expectedText) => {
-    const profitPoints = SALES_POINTS.map(p => ({...p, py: p.py + 30}));
-    const defs: Record<string, SeriesDef> = {
-      sales: makeSeries(),
-      profit: makeSeries({
-        key: 'profit',
-        dataKeys: ['profit'],
-        label: 'Profit',
-        _uid: '1:profit',
-      }),
-    };
-    const harness = makeHarness({
-      resolved: new Map([
-        ['0:sales', SALES_POINTS],
-        ['1:profit', profitPoints],
-      ]),
-    });
-    renderTooltip(harness, {series: order.map(key => defs[key])});
-    harness.dispatch(hoverAt(1));
-    expect(card().textContent).toBe(expectedText);
-  });
+    [
+      'sales first',
+      ['sales', 'profit'],
+      'FebSales7Profit2',
+      'Feb Sales7 Profit2',
+    ],
+    [
+      'profit first',
+      ['profit', 'sales'],
+      'FebProfit2Sales7',
+      'Feb Profit2 Sales7',
+    ],
+  ])(
+    'labels each row in series order (%s)',
+    (_name, order, expectedText, expectedName) => {
+      const profitPoints = SALES_POINTS.map(p => ({...p, py: p.py + 30}));
+      const defs: Record<string, SeriesDef> = {
+        sales: makeSeries(),
+        profit: makeSeries({
+          key: 'profit',
+          dataKeys: ['profit'],
+          label: 'Profit',
+          _uid: '1:profit',
+        }),
+      };
+      const harness = makeHarness({
+        resolved: new Map([
+          ['0:sales', SALES_POINTS],
+          ['1:profit', profitPoints],
+        ]),
+      });
+      renderTooltip(harness, {series: order.map(key => defs[key])});
+      harness.dispatch(hoverAt(1));
+      expect(card().textContent).toBe(expectedText);
+      expect(card()).toHaveAccessibleName(expectedName);
+    },
+  );
 });
 
 describe('ChartTooltip hover indicators', () => {
@@ -677,13 +774,13 @@ describe('ChartTooltip server rendering', () => {
     });
     try {
       const markup = renderToString(
-        <ChartProvider value={harness.ctx}>
+        <ChartHarness ctx={harness.ctx}>
           <svg>
             <g>
               <ChartTooltip series={[makeSeries()]} />
             </g>
           </svg>
-        </ChartProvider>,
+        </ChartHarness>,
       );
       expect(markup).not.toContain('role="tooltip"');
     } finally {
@@ -702,5 +799,112 @@ describe('ChartTooltip lifecycle', () => {
     unmount();
     expect(card()).toBeNull();
     expect(harness.handlers.size).toBe(0);
+  });
+});
+
+describe('ChartTooltip empty values', () => {
+  const englishCatalog = JSON.parse(
+    readFileSync(join(__dirname, '../../core/locales/en.json'), 'utf8'),
+  ) as Record<string, {defaultMessage: string}>;
+  const NO_DATA = englishCatalog['@astryx.chart.noData'].defaultMessage;
+
+  const leafTexts = () =>
+    Array.from(card().querySelectorAll('*'))
+      .filter(el => el.children.length === 0 && el.textContent !== '')
+      .map(el => el.textContent);
+
+  const twoSeries = [
+    makeSeries(),
+    makeSeries({
+      key: 'profit',
+      dataKeys: ['profit'],
+      label: 'Profit',
+      _uid: '1:profit',
+    }),
+  ];
+  const twoSeriesResolved = new Map([
+    ['0:sales', SALES_POINTS],
+    ['1:profit', SALES_POINTS],
+  ]);
+
+  it.each([
+    ['null', null],
+    ['undefined', undefined],
+  ])(
+    'shows the catalog phrase for a %s value of a single series',
+    (_name, empty) => {
+      const harness = makeHarness({
+        data: [DATA[0], {month: 'Feb', sales: empty, profit: 2}, DATA[2]],
+      });
+      renderTooltip(harness);
+      harness.dispatch(hoverAt(1));
+      expect(leafTexts()).toEqual(['Feb', NO_DATA]);
+    },
+  );
+
+  it('shows the catalog phrase in the row of the series with no value', () => {
+    const harness = makeHarness({
+      data: [DATA[0], {month: 'Feb', sales: 7, profit: null}, DATA[2]],
+      resolved: twoSeriesResolved,
+    });
+    renderTooltip(harness, {series: twoSeries});
+    harness.dispatch(hoverAt(1));
+    expect(leafTexts()).toEqual(['Feb', 'Sales', '7', 'Profit', NO_DATA]);
+  });
+
+  it('shows the catalog phrase as the heading for an empty x value', () => {
+    const harness = makeHarness({
+      data: [DATA[0], {month: null, sales: 7, profit: 2}, DATA[2]],
+    });
+    renderTooltip(harness);
+    harness.dispatch(hoverAt(1));
+    expect(leafTexts()).toEqual([NO_DATA, '7']);
+  });
+
+  it.each([
+    ['NaN', Number.NaN, 'NaN'],
+    ['Infinity', Number.POSITIVE_INFINITY, 'Infinity'],
+    ['-Infinity', Number.NEGATIVE_INFINITY, '-Infinity'],
+    ['0', 0, '0'],
+  ])('keeps the String text of the present value %s', (_name, value, text) => {
+    const harness = makeHarness({
+      data: [DATA[0], {month: 'Feb', sales: value, profit: 2}, DATA[2]],
+    });
+    renderTooltip(harness);
+    harness.dispatch(hoverAt(1));
+    expect(leafTexts()).toEqual(['Feb', text]);
+  });
+
+  it('keeps an empty string value as a blank', () => {
+    const harness = makeHarness({
+      data: [DATA[0], {month: 'Feb', sales: '', profit: 2}, DATA[2]],
+      resolved: twoSeriesResolved,
+    });
+    renderTooltip(harness, {series: twoSeries});
+    harness.dispatch(hoverAt(1));
+    expect(leafTexts()).toEqual(['Feb', 'Sales', 'Profit', '2']);
+  });
+
+  it('translates the phrase for the provider locale', () => {
+    const harness = makeHarness({
+      data: [DATA[0], {month: null, sales: null, profit: 2}, DATA[2]],
+    });
+    render(
+      <InternationalizationProvider
+        locale="fr"
+        messages={{
+          fr: {'@astryx.chart.noData': {defaultMessage: 'Aucune donnée'}},
+        }}>
+        <ChartHarness ctx={harness.ctx}>
+          <svg ref={harness.ctx.svgRef}>
+            <g>
+              <ChartTooltip series={[makeSeries()]} />
+            </g>
+          </svg>
+        </ChartHarness>
+      </InternationalizationProvider>,
+    );
+    harness.dispatch(hoverAt(1));
+    expect(leafTexts()).toEqual(['Aucune donnée', 'Aucune donnée']);
   });
 });

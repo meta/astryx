@@ -120,19 +120,34 @@ const styles = stylex.create({
     // stylesheet and a flat one alike. A custom property's attribute arm
     // does not: a layered build emits the property's default outside the
     // priority layers its attribute arms land in, and the default wins.
+    // A press that starts on a control inside the card sets
+    // `--_nested-press-paint` on the card (useClickableContainer). The card
+    // then paints its rest overlay, not a mouse press. A card inside resets it.
+    '--_nested-press-paint': 'initial',
+    '--_nested-press-rest': {
+      default: 'transparent',
+      ':where(:not(:disabled,[aria-disabled="true"]))': {
+        default: null,
+        '@media (hover: hover)': {
+          default: null,
+          ':hover:where(:not(:disabled,[aria-disabled="true"]))':
+            colorVars['--color-overlay-hover'],
+        },
+      },
+    },
     '--_press-overlay': {
       default: 'transparent',
       ':where(:not(:disabled,[aria-disabled="true"]))': {
         default: null,
         ':active': {
-          default: colorVars['--color-overlay-pressed'],
+          default: `var(--_nested-press-paint, ${colorVars['--color-overlay-pressed']})`,
           '@media (pointer: coarse)': 'transparent',
         },
         '@media (hover: hover)': {
           default: null,
           ':hover:where(:not(:disabled,[aria-disabled="true"]))':
             colorVars['--color-overlay-hover'],
-          ':active': colorVars['--color-overlay-pressed'],
+          ':active': `var(--_nested-press-paint, ${colorVars['--color-overlay-pressed']})`,
         },
       },
     },
@@ -189,6 +204,34 @@ const styles = stylex.create({
         [PRESSED_ON]: pressedOverlayImage,
         [PRESSED_FADING]: pressedOverlayImage,
       },
+    },
+  },
+  // Forced colors drop the ring's shadow and repaint the border, so selection
+  // needs its own ring. The layer takes no space, so a toggle moves nothing. A
+  // theme's border color on the card does not reach the layer. On a
+  // fixed-height card whose content scrolls, the layer scrolls with it.
+  selectedForcedColors: {
+    '::after': {
+      borderWidth: {default: null, '@media (forced-colors: active)': '2px'},
+      borderStyle: {default: null, '@media (forced-colors: active)': 'solid'},
+      borderColor: {
+        default: null,
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
+  },
+  // A disabled card has no overlay layer, so the forced-colors ring brings
+  // its own.
+  selectedForcedColorsLayer: {
+    '::after': {
+      content: {default: null, '@media (forced-colors: active)': '""'},
+      position: {default: null, '@media (forced-colors: active)': 'absolute'},
+      inset: {default: null, '@media (forced-colors: active)': 0},
+      borderRadius: {
+        default: null,
+        '@media (forced-colors: active)': 'inherit',
+      },
+      pointerEvents: {default: null, '@media (forced-colors: active)': 'none'},
     },
   },
   disabled: {
@@ -551,6 +594,7 @@ export function SelectableCard({
         themeProps('selectable-card', {
           variant,
           selected: isSelected ? 'true' : 'false',
+          disabled: isDisabled ? 'disabled' : null,
         }),
         // Rings for the card's own checkbox only; a control in its children
         // rings itself.
@@ -563,6 +607,8 @@ export function SelectableCard({
           styles.interactive,
           isSelected && selectedStyleForVariant(variant),
           !isDisabled && styles.overlay,
+          isSelected && styles.selectedForcedColors,
+          isSelected && isDisabled && styles.selectedForcedColorsLayer,
           // The touch press's strength and release, on the element the
           // controller writes to; the `::after` above paints off it.
           !isDisabled && interactionOverlayStyles.pressedAlpha,
