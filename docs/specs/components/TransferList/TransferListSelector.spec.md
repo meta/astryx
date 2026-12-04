@@ -16,7 +16,6 @@ verified_by:
     packages/core/src/TransferList/TransferListSelector.fr10.test.tsx,
     packages/core/src/TransferList/TransferList.composition.test.tsx,
     packages/core/src/__tests__/hostDataAttributes.test.tsx,
-    packages/lab/src/TransferList/index.test.ts,
     scripts/check-knowledge.mjs,
   ]
 modules: []
@@ -33,10 +32,7 @@ system_specs: [spec:AST-017, spec:AST-085, spec:AST-103]
 
 ```json
 {
-  "paths": [
-    "packages/core/src/TransferList/TransferListSelector.tsx",
-    "packages/lab/src/TransferList/index.ts"
-  ]
+  "paths": ["packages/core/src/TransferList/TransferListSelector.tsx"]
 }
 ```
 
@@ -48,7 +44,7 @@ system_specs: [spec:AST-017, spec:AST-085, spec:AST-103]
 | Behavior                | A selector field whose popover holds a TransferList. By default each edit commits at once; `commitBehavior="staged"` edits a draft that Apply commits and Cancel or a dismiss discards.                                                                                                                                                                                                                                                                                                                                                                |
 | End-user impact         | People choose and order the shown columns or fields from one field; while a change saves, the list stays in the tab order and refuses the next change.                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Builder impact          | Keep `value` in state; choose a commit behavior; pass `changeAction` to save. A Lab import reaches the Core component.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Compatibility/readiness | Additive Core export. The `@astryxdesign/lab` exports re-export the Core ones (FR7); whether they are deprecated is OQ3. `commitBehavior` and `applyLabel` ship as named (DEC-1).                                                                                                                                                                                                                                                                                                                                                                      |
+| Compatibility/readiness | Additive Core export; `@astryxdesign/lab` does not export it (DEC-2). `commitBehavior` and `applyLabel` ship as named (DEC-1).                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Review checks           | Reject a commit while a change is pending, a staged edit that reaches `onChange` before Apply, a draft that outlives a dismiss or a new `value`, root styling props, or a native `disabled` that drops the focus.                                                                                                                                                                                                                                                                                                                                      |
 | Governing rules         | `component:ComplexSelector` (the field and popover); `component:TransferList` (the list); `family:input-fields` FR10; `family:overlay-dismissal`; `spec:AST-085` FR1; `spec:AST-103` FR2, FR8.                                                                                                                                                                                                                                                                                                                                                         |
 
@@ -67,11 +63,10 @@ TransferList owns the panels and their actions. Consumer usage lives in
 
 - Released default preserved: `yes`; the Lab component's props keep their
   meaning and defaults
-- Compatibility class: additive Core export; the Lab exports re-export the Core
-  ones (FR7)
+- Compatibility class: additive Core export; Lab does not export it (DEC-2)
 - Controlled/uncontrolled behavior: the value is controlled; the open state and
   the staged draft are the selector's own
-- Migration decision: open (OQ3)
+- Migration decision: import from `@astryxdesign/core` (DEC-2)
 
 Consumer migration instructions belong in consumer docs and release notes.
 
@@ -115,7 +110,6 @@ intentional decision. A `current` contract contains no unresolved rows.
 | FR4 | While a `changeAction` is pending or `isLoading` is set, the popover's content carries `aria-busy`, the list's actions are busy (`component:TransferList` FR9), the selector commits no edit or move, and Apply shows its spinner and is `aria-disabled`. No control takes native `disabled`, so the focus stays where it is.                                                                                                                          | Documented promise; current source and tests         | settled            |
 | FR5 | `isDisabled` disables the trigger, the list (`component:TransferList` FR8), and Apply, each focusable (`spec:AST-085` FR1); Cancel stays available; the list's fieldset carries `aria-disabled`.                                                                                                                                                                                                                                                       | `spec:AST-085` FR1; current source and tests         | settled            |
 | FR6 | The props type takes no root `xstyle`, `className`, or `style`; an untyped one is not applied. `ref`, DOM, and ARIA props reach the trigger; `containerXstyle`, `containerClassName`, and `containerStyle` reach the Field box; `controlXstyle`, `controlClassName`, and `controlStyle` reach the control box around the trigger (`family:input-fields` FR10).                                                                                         | `family:input-fields` FR10; current source and tests | settled            |
-| FR7 | The `@astryxdesign/lab` `TransferListSelector`, `TransferListSelectorProps`, and `TransferListSelectorCommitBehavior` exports re-export the Core ones, so a Lab import renders the Core component and takes the Core props.                                                                                                                                                                                                                            | Current source and tests                             | settled            |
 
 ### Representative states
 
@@ -169,7 +163,6 @@ intentional decision. A `current` contract contains no unresolved rows.
 | FR4, AR2 | `TransferListSelector.test.tsx` pending-change and busy cases                                           | A pending `changeAction`; `isLoading`                            | A commit while busy, an announced dropped edit, or a focus drop fails.                                              | `audit:TransferListSelector/a11y`     |
 | FR5      | `TransferListSelector.test.tsx` disabled case                                                           | Disabled; disabled and staged                                    | A native `disabled`, or a commit while disabled, fails.                                                             | `audit:TransferListSelector/a11y`     |
 | FR6      | `TransferListSelector.fr10.test.tsx`, the shared input-fields FR10 suite; `hostDataAttributes.test.tsx` | Base props; `container*` and `control*`; untyped root styling    | A base prop off the trigger, a part prop on the wrong element, or an applied root style fails.                      | `audit:TransferListSelector/api`      |
-| FR7      | Lab `index.test.ts` identity and props-type cases                                                       | Lab imports                                                      | A Lab export that is not the Core one, or Lab props that differ from Core's, fail.                                  | `audit:TransferListSelector/api`      |
 
 ## Decision log
 
@@ -182,11 +175,20 @@ The owner chose "Approve: both move with staged editing", with names that ship
 as in Lab: `commitBehavior` (`immediate` or `staged`) sets when an edit
 commits, and `applyLabel` labels the staged commit action.
 
+### DEC-2 — A promotion to Core leaves Lab
+
+**Reference:** `component:TransferListSelector/DEC-2`
+**Decider:** `cixzhang`, `2026-12-03`
+
+A component that moves from Lab to Core leaves Lab entirely: `@astryxdesign/lab`
+keeps no alias and no re-export of it, so it has one import path,
+`@astryxdesign/core`.
+
+Rejected: a Lab alias that re-exports the Core component for a release.
+
 ## Open questions
 
-- **OQ3 — Do the `@astryxdesign/lab` re-exports of `TransferListSelector`,
-  `TransferListSelectorProps`, and `TransferListSelectorCommitBehavior` carry
-  `@deprecated`, and in which release are they removed?** (`human-api`)
+None open.
 
 ## Content boundary
 

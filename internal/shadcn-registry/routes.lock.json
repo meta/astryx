@@ -1262,16 +1262,12 @@
     {
       "name": "component-transfer-list",
       "path": "components/transfer-list",
-      "aliases": [
-        "components/lab/transfer-list"
-      ]
+      "aliases": []
     },
     {
       "name": "component-transfer-list-selector",
       "path": "components/transfer-list-selector",
-      "aliases": [
-        "components/lab/transfer-list-selector"
-      ]
+      "aliases": []
     },
     {
       "name": "component-tree-list",

@@ -20,7 +20,6 @@ verified_by:
     packages/core/src/TransferList/__tests__/TransferListReorder.a11y.chromium.spec.ts,
     packages/core/src/TransferList/__tests__/TransferListPanelHeight.a11y.chromium.spec.ts,
     packages/lab/src/__tests__/ReorderGripPinchZoom.a11y.chromium.spec.ts,
-    packages/lab/src/TransferList/index.test.ts,
     packages/core/src/theme/themingTargets.test.ts,
     scripts/check-knowledge.mjs,
   ]
@@ -50,8 +49,7 @@ system_specs: [spec:AST-017, spec:AST-056, spec:AST-085, spec:AST-103]
     "packages/core/src/TransferList/tokens.stylex.ts",
     "packages/core/src/TransferList/index.ts",
     "packages/core/src/privateAttributes/transferAction.stylex.ts",
-    "packages/core/src/privateAttributes/transferRow.stylex.ts",
-    "packages/lab/src/TransferList/index.ts"
+    "packages/core/src/privateAttributes/transferRow.stylex.ts"
   ]
 }
 ```
@@ -63,8 +61,8 @@ system_specs: [spec:AST-017, spec:AST-056, spec:AST-085, spec:AST-103]
 | Public contract         | `TransferList`, `TransferListOption`, `TransferListProps`, and `transferListVars` from `@astryxdesign/core`. Props: `label`, `isLabelHidden`, `description`, `options`, a controlled `value` and `onChange`, `isDisabled`, `selectedLabel`, `availableLabel`, `hasSearch`, `searchLabel`, `searchPlaceholder`, `emptySearchText`, `reorderable`, `hasSelectAll`, `hasClear`, `renderOption`, `selectedEmptyText`, `availableEmptyText`, a root `ref`, and BaseProps. |
 | Behavior                | Two labelled panels of semantic lists: the selected values in `value` order and the remaining options. A row's Add or Remove commits at once through `onChange`; Add all and Clear commit in bulk; a search filters both panels; with `reorderable`, the selected rows reorder through Core List's handle.                                                                                                                                                           |
 | End-user impact         | Keyboard and screen-reader users reach every action as a named button, hear each accepted change, keep their place after a transfer, and find disabled and busy actions in the tab order.                                                                                                                                                                                                                                                                            |
-| Builder impact          | Keep `value` in state; pass `reorderable={createReorderable(…)}` to reorder. A Lab import reaches the Core component.                                                                                                                                                                                                                                                                                                                                                |
-| Compatibility/readiness | Additive Core export. The `@astryxdesign/lab` exports re-export the Core ones (FR11); whether they are deprecated is OQ1. Gap: the Add action's plus glyph is drawn locally; themes and icon sets cannot swap it, because the icon registry has no shared add icon.                                                                                                                                                                                                  |
+| Builder impact          | Keep `value` in state; pass `reorderable={createReorderable(…)}` to reorder. Lab does not export it (DEC-1).                                                                                                                                                                                                                                                                                                                                                         |
+| Compatibility/readiness | Additive Core export; `@astryxdesign/lab` does not export it (DEC-1). Gap: the Add action's plus glyph is drawn locally; themes and icon sets cannot swap it, because the icon registry has no shared add icon.                                                                                                                                                                                                                                                      |
 | Review checks           | Reject a listbox or option role on the panels or rows, a transfer that announces a change the owner did not accept, a native `disabled` on a row or bulk action, a theme target on a node that paints nothing, a second name for the empty-search state, or a reorder API other than `reorderable`.                                                                                                                                                                  |
 | Governing rules         | `spec:AST-103` FR2, FR8 (`reorderable`); `spec:AST-056` FR1–FR3 (`emptySearchText`); `spec:AST-085` FR1 (focusable disabled); `architecture:component-theming-surface` INV2, INV4, INV6; `architecture:public-component-api` DEC-1; `design:ordered-collection-reordering`.                                                                                                                                                                                          |
 
@@ -84,11 +82,10 @@ a selector popover (`component:TransferListSelector`). Consumer usage lives in
 
 - Released default preserved: `yes`; the Lab component's props keep their
   meaning and defaults
-- Compatibility class: additive Core export; the Lab exports re-export the Core
-  ones (FR11)
+- Compatibility class: additive Core export; Lab does not export it (DEC-1)
 - Controlled/uncontrolled behavior: controlled only; the list holds only its
   search query and the state of a gesture in progress
-- Migration decision: open (OQ1)
+- Migration decision: import from `@astryxdesign/core` (DEC-1)
 
 Consumer migration instructions belong in consumer docs and release notes.
 
@@ -153,7 +150,6 @@ intentional decision. A `current` contract contains no unresolved rows.
 | FR8  | `isDisabled` makes every Add, Remove, Add all, Clear, reorder handle, and the search field disabled and focusable; option messages do not apply; each disabled handle's tooltip says "{label} cannot be reordered"; a disabled row dims once.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | `spec:AST-085` FR1; documented promise; current source and tests                                                                                                                                                         | settled            |
 | FR9  | While its TransferListSelector has a change pending, every Add, Remove, Add all, and Clear that could act is `aria-busy` and `aria-disabled`, stays focusable, makes no change, and announces nothing. After a transfer, the focus still moves to the next action, busy as it is.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `component:TransferListSelector` FR4; current source and tests                                                                                                                                                           | settled            |
 | FR10 | Every string the list shows or announces comes from the provider's catalog (the `@astryx.transferList.*` keys, and the selector's `@astryx.transferListSelector.*` keys), and every visible one except Clear, Add all, the "Other" heading and the disabled handle's "{label} cannot be reordered" tooltip also has a prop that replaces it; those four are catalog-only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `architecture:internationalization`; current source                                                                                                                                                                      | settled            |
-| FR11 | The `@astryxdesign/lab` `TransferList`, `TransferListOption`, `TransferListProps`, and `transferListVars` exports re-export the Core ones, so a Lab import renders the Core component and takes the Core props.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Current source and tests                                                                                                                                                                                                 | settled            |
 
 ### Allowed variation
 
@@ -240,17 +236,23 @@ durable constraints and their verification target.
 | FR7           | `TransferList.test.tsx` reorder cases; `TransferListReorder.a11y.chromium.spec.ts`; `ReorderGripPinchZoom.a11y.chromium.spec.ts` | Keyboard, mouse, and touch moves; fixed rows; a search                                | A move in the wrong terms, a fixed row passed at an end, or a handle while searching fails.                           | `audit:TransferList/behavior` |
 | FR8           | `TransferList.test.tsx` disabled cases; `TransferListReorder.a11y.chromium.spec.ts` disabled cases                               | Disabled list; disabled mid-reorder                                                   | A native `disabled` on an action, or a focus drop, fails.                                                             | `audit:TransferList/a11y`     |
 | FR9, AR2      | `TransferListSelector.test.tsx` pending-change cases                                                                             | A pending `changeAction`                                                              | An announced transfer the selector dropped, a busy action that is not `aria-disabled`, or a native `disabled`, fails. | `audit:TransferList/a11y`     |
-| FR11          | Lab `index.test.ts` identity and props-type cases                                                                                | Lab imports                                                                           | A Lab export that is not the Core one, or Lab props that differ from Core's, fail.                                    | `audit:TransferList/api`      |
 
 ## Decision log
 
-None recorded.
+### DEC-1 — A promotion to Core leaves Lab
+
+**Reference:** `component:TransferList/DEC-1`
+**Decider:** `cixzhang`, `2026-12-03`
+
+A component that moves from Lab to Core leaves Lab entirely: `@astryxdesign/lab`
+keeps no alias and no re-export of it, so it has one import path,
+`@astryxdesign/core`.
+
+Rejected: a Lab alias that re-exports the Core component for a release.
 
 ## Open questions
 
-- **OQ1 — Do the `@astryxdesign/lab` re-exports of `TransferList`,
-  `TransferListOption`, `TransferListProps`, and `transferListVars` carry
-  `@deprecated`, and in which release are they removed?** (`human-api`)
+None open.
 
 ## Content boundary
 

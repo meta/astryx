@@ -83,17 +83,6 @@ export {
   type CommentActivityEvent,
 } from './Comments';
 
-// TransferList — controlled dual-panel collection input
-export {
-  TransferList,
-  TransferListSelector,
-  transferListVars,
-  type TransferListOption,
-  type TransferListProps,
-  type TransferListSelectorCommitBehavior,
-  type TransferListSelectorProps,
-} from './TransferList';
-
 // LineClamp — clamp arbitrary content to N lines (facebook/astryx#4180)
 export {LineClamp, type LineClampProps} from './LineClamp';
 
