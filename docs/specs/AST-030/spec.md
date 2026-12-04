@@ -1562,7 +1562,9 @@ suites run only at the heads that can merge: each head whose review and spec
 gates pass, and the pre-merge re-run. Typecheck and lint run on every push.
 Marking ready, opening and reopening start no heavy suite, with one exception:
 a draft or a fork head whose gates already passed gets its review-pass run when it is marked ready or admitted (FR20, amending DEC-14). A `release-critical` pull request is never deferred, since DEC-30 has a release change run its full checks at once. A fork's run
-admitted with `ci:run` follows the same rule (FR17, FR29).
+admitted with `ci:run` follows the same rule (FR17, FR29). A head that a
+queued push will replace doesn't re-run its deferred heavy suites; the replacing
+head runs them.
 
 Rejected: running the heavy suites when a pull request is marked ready, opened
 or reopened (most of those heads never merge).
