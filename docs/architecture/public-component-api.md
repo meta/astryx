@@ -499,6 +499,11 @@ composition with a separate surface needs wiring, Core supplies it, as
 `usePopover` does for its trigger. The direction becomes a current invariant of
 this record when no family below remains.
 
+This list names caller-written `aria-*` attributes, and caller-written roles that
+name or describe a part. A landmark or structural `role` a caller chooses for a
+region (`family:layout-regions` FR8, LayoutPanel, ScrollableArea's `region`) is
+a separate direction item, not listed here.
+
 Direction: these current clauses and documented examples have the caller
 author `aria-*`, and each family moves it into Core:
 
@@ -547,15 +552,14 @@ author `aria-*`, and each family moves it into Core:
   `aria-label`, Skeleton has the caller set `aria-busy` on the region and
   `aria-hidden={false}` to expose a Skeleton, and a replacement Indicator must
   set `aria-hidden`.
-- LayoutContent's doc has a page without AppShell name its main landmark through
-  the `role` prop.
 - `useAppShellMobile`'s doc has a custom AppShell toggle point `aria-controls`
   at the drawer's id.
 - The data-colors-in-renderers doc's chart examples set `role="img"` and
   `aria-label` themselves.
 - The Calendar doc's custom month view names its `section` through
   `aria-label`.
-- Tab's doc examples name the TabList through `aria-label`.
+- Tab's doc examples name the TabList through `aria-label`, and write
+  `role="tablist"` on the TabList and `role="tabpanel"` on the caller's panels.
 - The CheckboxListItem and RadioListItem docs and examples have a caller name
   an item through `aria-label` when its label text is absent or rich.
 - Kbd's doc has a caller name a Kbd from visible text through
