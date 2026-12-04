@@ -142,10 +142,9 @@ const trackSizeStyles = stylex.create({
 
 // The thumb's size: a private variable when a theme sizes the thumb
 // (`width` and `height` on `switch-thumb`, through the derived-variable
-// registry), else the size's own. Its touch rest reads the same value, so the
-// thumb sits as far from the track's end as from its top and bottom: the
-// gap above and below it, from the track's height (100cqb). The styles
-// below write these values out, not through a helper function. An app's
+// registry), else the size's own. Its touch rest reads the same value.
+// The thumb then sits as far from the track's end as from its top and
+// bottom (100cqb is the track's height). Write these values out. An app's
 // Babel preset can turn a helper arrow into a function expression, and
 // StyleX cannot evaluate that.
 
