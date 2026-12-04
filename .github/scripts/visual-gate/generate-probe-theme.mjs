@@ -23,9 +23,15 @@ import {buildProbeComponents, renderProbeTheme} from './lib/probe-theme.mjs';
 import {PROBE_FONT, PROBE_SYNTAX, PROBE_TOKENS} from './lib/probe-axes.mjs';
 import {loadThemingTargets} from './lib/sources.mjs';
 
-const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const REPO_ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../..',
+);
 const OUT = path.join(REPO_ROOT, 'packages/themes/probe/src/probeTheme.ts');
-const CONFIG_OUT = path.join(REPO_ROOT, 'packages/themes/probe/src/probeConfig.ts');
+const CONFIG_OUT = path.join(
+  REPO_ROOT,
+  'packages/themes/probe/src/probeConfig.ts',
+);
 
 /**
  * The non-component axes, emitted as TypeScript.
@@ -65,8 +71,12 @@ const check = process.argv.includes('--check');
  */
 async function loadProps() {
   const {loadComponentDoc} = await import(
-    pathToFileURL(path.join(REPO_ROOT, 'packages/cli/foundation/discovery/component-loader.mjs'))
-      .href
+    pathToFileURL(
+      path.join(
+        REPO_ROOT,
+        'packages/cli/foundation/discovery/component-loader.mjs',
+      ),
+    ).href
   );
   /** @type {Record<string, Array<{name: string, type?: string}>>} */
   const byComponent = {};
@@ -77,7 +87,8 @@ async function loadProps() {
     for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
-        if (entry.name === 'node_modules' || entry.name === '__tests__') continue;
+        if (entry.name === 'node_modules' || entry.name === '__tests__')
+          continue;
         await scan(full);
         continue;
       }
@@ -85,7 +96,10 @@ async function loadProps() {
       try {
         const doc = await loadComponentDoc(full);
         const name = doc?.name || path.basename(path.dirname(full));
-        byComponent[name] = [...(byComponent[name] ?? []), ...(doc?.props ?? [])];
+        byComponent[name] = [
+          ...(byComponent[name] ?? []),
+          ...(doc?.props ?? []),
+        ];
       } catch {
         // An unreadable doc contributes no props; the target enumeration skips
         // it too, so the two stay consistent.
@@ -118,11 +132,13 @@ function loadTypeAliases() {
     for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
-        if (entry.name === 'node_modules' || entry.name === '__tests__') continue;
+        if (entry.name === 'node_modules' || entry.name === '__tests__')
+          continue;
         scan(full);
         continue;
       }
-      if (!/\.tsx?$/.test(entry.name) || entry.name.endsWith('.test.ts')) continue;
+      if (!/\.tsx?$/.test(entry.name) || entry.name.endsWith('.test.ts'))
+        continue;
       for (const match of fs.readFileSync(full, 'utf8').matchAll(pattern)) {
         raw[match[1]] ??= match[2];
       }
@@ -158,7 +174,11 @@ function loadTypeAliases() {
 }
 
 const targets = await loadThemingTargets(REPO_ROOT);
-const built = buildProbeComponents(targets, await loadProps(), loadTypeAliases());
+const built = buildProbeComponents(
+  targets,
+  await loadProps(),
+  loadTypeAliases(),
+);
 
 // Format with the repo's own prettier config. The pre-commit hook formats
 // every staged .ts, so a generator emitting anything else would produce a file
@@ -176,7 +196,9 @@ const configSource = await prettier.format(renderProbeConfig(), {
 });
 
 if (check) {
-  const currentConfig = fs.existsSync(CONFIG_OUT) ? fs.readFileSync(CONFIG_OUT, 'utf8') : '';
+  const currentConfig = fs.existsSync(CONFIG_OUT)
+    ? fs.readFileSync(CONFIG_OUT, 'utf8')
+    : '';
   if (currentConfig !== configSource) {
     process.stderr.write(
       '::error::The probe theme config is out of date — a theme axis changed without regenerating it.\n' +
@@ -213,6 +235,8 @@ if (built.coverage.skipped.length > 0) {
     process.stdout.write(`  ${entry.key}.${entry.prop} — ${entry.reason}\n`);
   }
   if (built.coverage.skipped.length > 15) {
-    process.stdout.write(`  … and ${built.coverage.skipped.length - 15} more\n`);
+    process.stdout.write(
+      `  … and ${built.coverage.skipped.length - 15} more\n`,
+    );
   }
 }

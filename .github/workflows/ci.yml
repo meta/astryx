@@ -5976,7 +5976,7 @@ jobs:
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' && github.triggering_actor != 'github-actions[bot]') && '2-core-ubuntu-arm' || 'ubuntu-24.04-arm' }}
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 360 || 15 }}
     # `test` fails on `visual_blocks` (spec:AST-030 FR12); it is true only
-    # while the VISUAL_GATE_BLOCKS variable is.
+    # while the base's visual-gate.config.json sets prBlocksOwnChanges.
     outputs:
       visual_blocks: ${{ steps.blocking.outputs.blocks }}
     permissions:
@@ -6306,7 +6306,8 @@ jobs:
       # A changed shot fails as the pull request's own change unless the pull
       # request updates its baseline; one main's latest green release report
       # lists with the same new image is reported only (spec:AST-030 FR12).
-      # `test` fails on it only while the VISUAL_GATE_BLOCKS variable is true.
+      # `test` fails on it only while the base's visual-gate.config.json sets
+      # prBlocksOwnChanges, so a pull request cannot turn it off for itself.
       - name: Decide which visual changes block
         id: blocking
         if: github.event_name == 'pull_request' && steps.visual-scope.outputs.has_stable_visual == 'true' && hashFiles('.visual-run/verdict.json') != ''
@@ -6314,11 +6315,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          VISUAL_GATE_BLOCKS: ${{ vars.VISUAL_GATE_BLOCKS }}
+
         run: |
           set -u
           api() { curl -fsSL --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H "${2:-Accept: application/vnd.github+json}" "https://api.github.com/repos/$REPO/$1"; }
           api "contents/.github/visual-baseline/manifest.json?ref=$BASE_SHA" 'Accept: application/vnd.github.raw' > .base-visual-baseline.json 2>/dev/null || rm -f .base-visual-baseline.json
+          api "contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_SHA" 'Accept: application/vnd.github.raw' > .base-visual-config.json 2>/dev/null || rm -f .base-visual-config.json
           # main's latest green release check that kept its report.
           mkdir -p .main-visual-report
           for run in $(api 'actions/workflows/ci.yml/runs?branch=main&event=workflow_dispatch&status=success&per_page=20' | jq -r '.workflow_runs[].id' 2>/dev/null); do
@@ -6335,6 +6337,7 @@ jobs:
             --base-baseline .base-visual-baseline.json \
             --head-baseline .head-visual-baseline/.github/visual-baseline/manifest.json \
             --main-report .main-visual-report \
+            --base-config .base-visual-config.json \
             --out .visual-run/blocking.json \
             --summary-output "$GITHUB_STEP_SUMMARY"
 

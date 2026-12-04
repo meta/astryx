@@ -19,7 +19,9 @@ function escapeHtml(value) {
   return String(value ?? '').replace(
     /[&<>"']/g,
     character =>
-      ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[character],
+      ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[
+        character
+      ],
   );
 }
 
@@ -226,9 +228,16 @@ export function renderReport(verdict, options = {}) {
   <p><code>${escapeHtml(acceptHint)}</code></p>
   If it is not, the change is a regression: fix it before the release goes out.
 </div>
-${verdict.failures?.length ? `<section class="list"><h2>Failed to capture <span class="muted">(${verdict.failures.length})</span></h2><ul>${verdict.failures
-    .map(f => `<li><code>${escapeHtml(f.key)}</code> — ${escapeHtml(f.error)}</li>`)
-    .join('')}</ul></section>` : ''}
+${
+  verdict.failures?.length
+    ? `<section class="list"><h2>Failed to capture <span class="muted">(${verdict.failures.length})</span></h2><ul>${verdict.failures
+        .map(
+          f =>
+            `<li><code>${escapeHtml(f.key)}</code> — ${escapeHtml(f.error)}</li>`,
+        )
+        .join('')}</ul></section>`
+    : ''
+}
 ${verdict.changes.length ? `<h2>Changed (${verdict.changes.length})</h2>` : '<p class="ok">No shot changed against the baseline.</p>'}
 ${verdict.changes.map(changeSection).join('')}
 ${options.oneSidedEvidence ? oneSidedEvidence(verdict.added ?? [], 'added') : keyList(verdict.added ?? [], 'Added', 'New shots with no baseline to regress against — adopted on the next promotion.')}

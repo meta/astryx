@@ -704,6 +704,39 @@ describe('the PR report on a deferred push', () => {
     ).toBe(false);
   });
 
+  it("still reports when pr-visual is skipped or fails, and fails only on pr-visual's visual_blocks output (spec:AST-030 FR12)", () => {
+    const github = pushEvent();
+    const join = ci.jobs.test;
+    const blockStep = join.steps.find(
+      step => step.name === "Fail on the pull request's own screenshot changes",
+    );
+    expect(join.needs).toContain('pr-visual');
+    for (const result of ['skipped', 'failure', 'success']) {
+      const needs = {'pr-visual': {result, outputs: {}}};
+      // The join runs whatever pr-visual's result: its condition uses always().
+      expect(evaluate(join.if, {github, needs, jobNeeds: join.needs})).toBe(
+        true,
+      );
+      expect(evaluate(blockStep.if, {github, needs})).toBe(false);
+    }
+    expect(
+      evaluate(blockStep.if, {
+        github,
+        needs: {
+          'pr-visual': {result: 'success', outputs: {visual_blocks: 'true'}},
+        },
+      }),
+    ).toBe(true);
+    expect(
+      evaluate(blockStep.if, {
+        github,
+        needs: {
+          'pr-visual': {result: 'success', outputs: {visual_blocks: 'false'}},
+        },
+      }),
+    ).toBe(false);
+  });
+
   it('writes the record the report reads', () => {
     const record = ci.jobs.test.steps.find(
       step => step.name === 'Record the deferral for the PR report',

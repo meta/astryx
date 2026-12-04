@@ -11,6 +11,8 @@
   "stableStoryGroups": ["Core", "RichText"],
   "$prVisualShotLimit": "Review ceiling for focused component shots and broad shared-infrastructure plans. Theme-only matrices are not component-budgeted.",
   "prVisualShotLimit": 240,
+  "$prBlocksOwnChanges": "Whether the test join fails on a pull request's own screenshot changes (spec:AST-030 FR12). Read from the pull request's base, so a pull request cannot turn it off for itself; turning it on is a reviewed one-line change.",
+  "prBlocksOwnChanges": false,
   "$visualPlanSafetyLimit": "Absolute resource ceiling for every ordinary and trusted visual plan, regardless of scope.",
   "visualPlanSafetyLimit": 5000,
   "tiers": ["surface", "theme-matrix", "probe"],

@@ -92,15 +92,18 @@ describe('visual, accessibility and RTL owners', () => {
     expect(touched.run).not.toContain('--dependents');
     expect(touched.run).not.toContain('gate.mjs release');
     // The blocking decision reads both baselines and main's latest green
-    // release report, and fails only while VISUAL_GATE_BLOCKS is true.
+    // release report, and blocks only while the base's config turns it on.
     const blocking = step('Decide which visual changes block');
     expect(blocking.if).toContain("github.event_name == 'pull_request'");
     expect(blocking.if).toContain(
       "hashFiles('.visual-run/verdict.json') != ''",
     );
-    expect(blocking.env.VISUAL_GATE_BLOCKS).toBe(
-      '${{ vars.VISUAL_GATE_BLOCKS }}',
+    // The switch is read from the base, never from the pull request's tree.
+    expect(blocking.env.VISUAL_GATE_BLOCKS).toBeUndefined();
+    expect(blocking.run).toContain(
+      'contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_SHA',
     );
+    expect(blocking.run).toContain('--base-config .base-visual-config.json');
     expect(blocking.run).toContain('status=success');
     expect(blocking.run).toContain('artifacts?name=visual-release-report');
     expect(blocking.run).toContain('blocking.mjs');

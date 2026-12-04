@@ -5,10 +5,12 @@
  * @input `--verdict` and `--manifest` (this run), `--base-baseline` and
  *   `--head-baseline` (the two baseline manifests), `--main-report` (a folder
  *   with `main`'s latest green release `verdict.json` and `manifest.json`;
- *   missing or unreadable reads as no report), `--out`, `--summary-output`.
- *   `VISUAL_GATE_BLOCKS=true` makes an own change fail.
+ *   missing or unreadable reads as no report), `--base-config` (the base's
+ *   `visual-gate.config.json`; `prBlocksOwnChanges: true` makes an own change
+ *   block), `--out`, `--summary-output`.
  * @output `blocking.json` (see lib/blocking.mjs), the summary, and the
- *   `blocks` step output: true when an own change moves and blocking is on.
+ *   `blocks` step output: true when an own change moves and the base turns
+ *   blocking on.
  *   The `test` join fails on it; this step exits 0.
  * @position pr-visual, after the visual check writes its verdict.
  */
@@ -63,7 +65,7 @@ export function main(argv = process.argv.slice(2), env = process.env) {
     ),
     mainReport,
   });
-  const enforced = env.VISUAL_GATE_BLOCKS === 'true';
+  const enforced = readJson(arg('base-config'))?.prBlocksOwnChanges === true;
   if (env.GITHUB_OUTPUT)
     fs.appendFileSync(
       env.GITHUB_OUTPUT,

@@ -22,7 +22,8 @@ import {
 
 const roots = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) fs.rmSync(root, {recursive: true, force: true});
+  for (const root of roots.splice(0))
+    fs.rmSync(root, {recursive: true, force: true});
 });
 
 describe('scout partitioning', () => {
@@ -47,7 +48,9 @@ describe('capture plan partitioning', () => {
     const partitions = partitionCapturePlan(plan, 2);
     expect(partitions).toHaveLength(2);
     expect(partitions.flat()).toHaveLength(3378);
-    expect(Math.max(...partitions.map(partition => partition.length))).toBeLessThan(1700);
+    expect(
+      Math.max(...partitions.map(partition => partition.length)),
+    ).toBeLessThan(1700);
 
     const ownerByStory = {};
     partitions.forEach((partition, worker) => {
@@ -121,7 +124,9 @@ describe('capture plan partitioning', () => {
     const interleaved = [plan[0], plan[2], plan[1]];
     const partitions = partitionCapturePlan(interleaved, 2);
     const aWorkers = partitions
-      .map((partition, worker) => (partition.some(shot => shot.storyId === 'a') ? worker : null))
+      .map((partition, worker) =>
+        partition.some(shot => shot.storyId === 'a') ? worker : null,
+      )
       .filter(worker => worker !== null);
     expect(aWorkers).toHaveLength(1);
   });
@@ -177,12 +182,14 @@ describe('Storybook interaction lifecycle', () => {
           globals: {astryxTheme: 'probe', colorMode: 'dark'},
         });
         queueMicrotask(() => {
-          listeners
-            .get('storyFinished')
-            ?.({storyId: 'other', status: 'success'});
-          listeners
-            .get('storyFinished')
-            ?.({storyId: 'example', status: 'success'});
+          listeners.get('storyFinished')?.({
+            storyId: 'other',
+            status: 'success',
+          });
+          listeners.get('storyFinished')?.({
+            storyId: 'example',
+            status: 'success',
+          });
         });
       },
     };
@@ -208,14 +215,20 @@ describe('Storybook interaction lifecycle', () => {
 
 describe('capture network boundary', () => {
   it('allows the exact Storybook origin', () => {
-    expect(isSameOrigin('http://127.0.0.1:6100/assets/story.js', 'http://127.0.0.1:6100')).toBe(
-      true,
-    );
+    expect(
+      isSameOrigin(
+        'http://127.0.0.1:6100/assets/story.js',
+        'http://127.0.0.1:6100',
+      ),
+    ).toBe(true);
   });
 
   it('rejects URLs that merely share the trusted prefix', () => {
     expect(
-      isSameOrigin('http://127.0.0.1:6100@evil.example/collect', 'http://127.0.0.1:6100'),
+      isSameOrigin(
+        'http://127.0.0.1:6100@evil.example/collect',
+        'http://127.0.0.1:6100',
+      ),
     ).toBe(false);
   });
 
@@ -231,7 +244,9 @@ describe('capture network boundary', () => {
     const closed = [];
     await webSocketHandler({close: options => closed.push(options)});
     expect(CAPTURE_CONTEXT_SECURITY).toEqual({serviceWorkers: 'block'});
-    expect(BACKGROUND_NETWORK_GUARD).toContain("'WebSocket', 'Worker', 'SharedWorker'");
+    expect(BACKGROUND_NETWORK_GUARD).toContain(
+      "'WebSocket', 'Worker', 'SharedWorker'",
+    );
     expect(closed).toEqual([{code: 1008, reason: 'blocked'}]);
   });
 

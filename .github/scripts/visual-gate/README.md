@@ -13,8 +13,9 @@ report lists as changed with the same new image is reported only
 (`blocking.mjs`, `lib/blocking.mjs`). A pull request that touches more than five
 components, or a shared style, is checked within 120 screenshots, its most
 affected components first (`gate.mjs check --shot-cap`); the rest are named as
-reported only. The `test` join fails on an own change while the repository
-variable `VISUAL_GATE_BLOCKS` is `true`.
+reported only. The `test` join fails on an own change while the pull request's base sets
+`prBlocksOwnChanges` in `visual-gate.config.json`; a pull request cannot turn it
+off for itself.
 [AST-030 FR12](../../../docs/specs/AST-030/spec.md) owns this requirement.
 Add coverage to that owner, not to a new component, package, theme, scheduled,
 post-CI, or post-merge workflow.

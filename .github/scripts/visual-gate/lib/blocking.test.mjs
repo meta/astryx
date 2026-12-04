@@ -98,7 +98,7 @@ describe('decideBlocking (spec:AST-030 FR12)', () => {
     });
     expect(unread.own).toHaveLength(1);
     expect(blockingSummary(unread, {enforced: false})).toContain(
-      'could not be read',
+      '**main report unreadable:**',
     );
   });
 
@@ -164,7 +164,7 @@ describe('capShots (spec:AST-030 FR12 wide pull requests)', () => {
 });
 
 describe('blocking.mjs', () => {
-  const run = (env, {mainDrift = false} = {}) => {
+  const run = (config, {mainDrift = false} = {}) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'visual-blocking-'));
     try {
       const write = (name, value) =>
@@ -174,6 +174,7 @@ describe('blocking.mjs', () => {
       write('base.json', manifestOf(shot('core-a--x__l', 1)));
       write('head.json', manifestOf(shot('core-a--x__l', 1)));
       fs.mkdirSync(path.join(dir, 'main'));
+      if (config !== undefined) write('config.json', config);
       if (mainDrift) {
         fs.writeFileSync(
           path.join(dir, 'main', 'verdict.json'),
@@ -197,10 +198,12 @@ describe('blocking.mjs', () => {
           path.join(dir, 'head.json'),
           '--main-report',
           path.join(dir, 'main'),
+          '--base-config',
+          path.join(dir, 'config.json'),
           '--out',
           path.join(dir, 'blocking.json'),
         ],
-        {...env, GITHUB_OUTPUT: path.join(dir, 'out.txt')},
+        {GITHUB_OUTPUT: path.join(dir, 'out.txt')},
       );
       return {
         code,
@@ -214,15 +217,17 @@ describe('blocking.mjs', () => {
     }
   };
 
-  it('outputs blocks=true for an own change only while VISUAL_GATE_BLOCKS is true, and always exits 0', () => {
-    const on = run({VISUAL_GATE_BLOCKS: 'true'});
+  it("outputs blocks=true for an own change only while the base's config turns blocking on, and always exits 0", () => {
+    const on = run({prBlocksOwnChanges: true});
     expect(on).toMatchObject({code: 0, output: 'blocks=true\n'});
     expect(on.record.own.map(entry => entry.key)).toEqual(['core-a--x__l']);
-    expect(run({}).output).toBe('blocks=false\n');
+    expect(run({prBlocksOwnChanges: false}).output).toBe('blocks=false\n');
+    // An unreadable base config leaves blocking off.
+    expect(run(undefined).output).toBe('blocks=false\n');
   });
 
   it("outputs blocks=false for drift main's report shows with the same image", () => {
-    expect(run({VISUAL_GATE_BLOCKS: 'true'}, {mainDrift: true}).output).toBe(
+    expect(run({prBlocksOwnChanges: true}, {mainDrift: true}).output).toBe(
       'blocks=false\n',
     );
   });

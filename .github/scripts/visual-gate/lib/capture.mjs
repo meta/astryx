@@ -133,11 +133,15 @@ export function isSameOrigin(url, origin) {
 /** Install the network boundary before any PR-authored Storybook code runs. */
 export async function blockExternalNetwork(context, origin) {
   await context.route('**', route =>
-    isSameOrigin(route.request().url(), origin) ? route.continue() : route.abort(),
+    isSameOrigin(route.request().url(), origin)
+      ? route.continue()
+      : route.abort(),
   );
   // A routed WebSocket never connects unless connectToServer() is called. Close
   // every socket: a static Storybook needs none, including its dev-only HMR.
-  await context.routeWebSocket(/.*/, socket => socket.close({code: 1008, reason: 'blocked'}));
+  await context.routeWebSocket(/.*/, socket =>
+    socket.close({code: 1008, reason: 'blocked'}),
+  );
 }
 
 export const CAPTURE_CONTEXT_SECURITY = {serviceWorkers: 'block'};
@@ -154,9 +158,16 @@ export const CAPTURE_CONTEXT_SECURITY = {serviceWorkers: 'block'};
  * @param {number} concurrency
  * @returns {import('./plan.mjs').Shot[][]}
  */
-export function partitionCapturePlan(plan, concurrency, bootstrapGlobals = null) {
+export function partitionCapturePlan(
+  plan,
+  concurrency,
+  bootstrapGlobals = null,
+) {
   if (plan.length === 0) return [];
-  const workerCount = Math.max(1, Math.min(Math.floor(concurrency), plan.length));
+  const workerCount = Math.max(
+    1,
+    Math.min(Math.floor(concurrency), plan.length),
+  );
   const groups = [];
   const groupByStory = Object.create(null);
   for (const shot of plan) {
@@ -217,8 +228,13 @@ export function serveDirectory(dir) {
   const server = http.createServer((req, res) => {
     let requested;
     try {
-      const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-      requested = path.resolve(root, `.${pathname === '/' ? '/index.html' : pathname}`);
+      const pathname = decodeURIComponent(
+        new URL(req.url, 'http://localhost').pathname,
+      );
+      requested = path.resolve(
+        root,
+        `.${pathname === '/' ? '/index.html' : pathname}`,
+      );
     } catch {
       res.writeHead(400);
       res.end('Bad request');
@@ -247,7 +263,8 @@ export function serveDirectory(dir) {
           return;
         }
         res.writeHead(200, {
-          'Content-Type': CONTENT_TYPES[path.extname(realPath)] ?? 'application/octet-stream',
+          'Content-Type':
+            CONTENT_TYPES[path.extname(realPath)] ?? 'application/octet-stream',
           'Cache-Control': 'no-store',
         });
         res.end(data);
@@ -285,11 +302,17 @@ async function observeTargets(page) {
           if (!attribute.name.startsWith('data-')) continue;
           const name = attribute.name.slice('data-'.length);
           // themeProps emits bare names for states and name/value for props.
-          observed[key].add(attribute.value === '' || attribute.value === 'true' ? name : `${name}:${attribute.value}`);
+          observed[key].add(
+            attribute.value === '' || attribute.value === 'true'
+              ? name
+              : `${name}:${attribute.value}`,
+          );
         }
       }
     }
-    return Object.fromEntries(Object.entries(observed).map(([key, values]) => [key, [...values]]));
+    return Object.fromEntries(
+      Object.entries(observed).map(([key, values]) => [key, [...values]]),
+    );
   });
 }
 
@@ -297,7 +320,10 @@ export async function waitForStoryFinished(page, storyId) {
   await page.waitForFunction(
     expectedStoryId => {
       const preview = globalThis.__STORYBOOK_PREVIEW__;
-      return preview?.selectionStore?.selection?.storyId === expectedStoryId && preview?.currentRender?.phase === 'finished';
+      return (
+        preview?.selectionStore?.selection?.storyId === expectedStoryId &&
+        preview?.currentRender?.phase === 'finished'
+      );
     },
     storyId,
     {timeout: 30000},
@@ -339,7 +365,8 @@ export async function applyGlobals(page, globals, storyId) {
           if (result?.storyId !== expectedStoryId) return;
           cleanup();
           if (result.status === 'success') resolve(undefined);
-          else reject(new Error('Storybook story failed after updating globals'));
+          else
+            reject(new Error('Storybook story failed after updating globals'));
         };
         timer = setTimeout(() => {
           cleanup();
@@ -374,7 +401,9 @@ async function verifyApplied(page, expected) {
     );
   }
   if (applied.mode !== expected.mode) {
-    throw new Error(`requested mode "${expected.mode}" but the story rendered "${applied.mode}"`);
+    throw new Error(
+      `requested mode "${expected.mode}" but the story rendered "${applied.mode}"`,
+    );
   }
 }
 
@@ -395,7 +424,9 @@ async function settle(page, settleMs) {
   await page.evaluate(
     ms =>
       new Promise(resolve => {
-        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, ms)));
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => setTimeout(resolve, ms)),
+        );
       }),
     settleMs,
   );
@@ -419,13 +450,25 @@ async function settle(page, settleMs) {
 
 export function partitionScoutStories(storyIds, concurrency) {
   if (storyIds.length === 0) return [];
-  const workerCount = Math.max(1, Math.min(Math.floor(concurrency), storyIds.length));
+  const workerCount = Math.max(
+    1,
+    Math.min(Math.floor(concurrency), storyIds.length),
+  );
   const partitions = Array.from({length: workerCount}, () => []);
-  storyIds.forEach((storyId, index) => partitions[index % workerCount].push(storyId));
+  storyIds.forEach((storyId, index) =>
+    partitions[index % workerCount].push(storyId),
+  );
   return partitions;
 }
 
-async function scoutPartition({storyIds, browser, origin, theme, viewport, onStory}) {
+async function scoutPartition({
+  storyIds,
+  browser,
+  origin,
+  theme,
+  viewport,
+  onStory,
+}) {
   const context = await browser.newContext({
     viewport,
     deviceScaleFactor: 1,
@@ -479,7 +522,14 @@ async function scoutPartition({storyIds, browser, origin, theme, viewport, onSto
  * @param {(progress: {done: number, total: number}) => void} [options.onProgress]
  * @returns {Promise<Record<string, Record<string, string[]>>>} story id → observed targets
  */
-export async function scout({storyIds, storybookDir, theme, viewport, concurrency = 1, onProgress}) {
+export async function scout({
+  storyIds,
+  storybookDir,
+  theme,
+  viewport,
+  concurrency = 1,
+  onProgress,
+}) {
   const {chromium} = await import('playwright');
   const server = await serveDirectory(storybookDir);
   const origin = `http://127.0.0.1:${server.port}`;
@@ -500,7 +550,9 @@ export async function scout({storyIds, storybookDir, theme, viewport, concurrenc
       ),
     );
     const observed = Object.assign({}, ...results);
-    return Object.fromEntries(storyIds.map(storyId => [storyId, observed[storyId] ?? {}]));
+    return Object.fromEntries(
+      storyIds.map(storyId => [storyId, observed[storyId] ?? {}]),
+    );
   } finally {
     await browser?.close().catch(() => {});
     await server.close();
@@ -563,8 +615,7 @@ async function capturePartition({
           const loadGlobals = knownPlayStory ? globals : initial;
           await loadStory(shot, loadGlobals);
           const usesPlay =
-            knownPlayStory ||
-            (await storyUsesPlayFunction(page, shot.storyId));
+            knownPlayStory || (await storyUsesPlayFunction(page, shot.storyId));
           if (usesPlay) playStories.add(shot.storyId);
           currentStory = shot.storyId;
           if (
@@ -596,7 +647,10 @@ async function capturePartition({
         await settle(page, settleMs);
         await verifyApplied(page, {theme: shot.theme, mode: shot.mode});
 
-        const png = await page.screenshot({fullPage: true, animations: 'disabled'});
+        const png = await page.screenshot({
+          fullPage: true,
+          animations: 'disabled',
+        });
         fs.writeFileSync(path.join(shotsDir, `${shot.key}.png`), png);
         const size = await page.evaluate(() => ({
           width: document.documentElement.scrollWidth,
@@ -615,12 +669,17 @@ async function capturePartition({
           reasons: shot.reasons,
         };
 
-        for (const [key, values] of Object.entries(await observeTargets(page))) {
+        for (const [key, values] of Object.entries(
+          await observeTargets(page),
+        )) {
           observed[key] ??= new Set();
           for (const value of values) observed[key].add(value);
         }
       } catch (error) {
-        failures.push({key: shot.key, error: String(error?.message ?? error).slice(0, 400)});
+        failures.push({
+          key: shot.key,
+          error: String(error?.message ?? error).slice(0, 400),
+        });
         // A story that will not render poisons the page for the next shot in the
         // same story group; force a fresh navigation on the next iteration.
         currentStory = null;
@@ -687,7 +746,9 @@ export async function capture({
 
     const captured = Object.assign({}, ...results.map(result => result.shots));
     const shots = Object.fromEntries(
-      plan.filter(shot => captured[shot.key]).map(shot => [shot.key, captured[shot.key]]),
+      plan
+        .filter(shot => captured[shot.key])
+        .map(shot => [shot.key, captured[shot.key]]),
     );
     const observed = {};
     for (const result of results) {
@@ -698,7 +759,9 @@ export async function capture({
     }
 
     const failuresByKey = Object.fromEntries(
-      results.flatMap(result => result.failures).map(failure => [failure.key, failure]),
+      results
+        .flatMap(result => result.failures)
+        .map(failure => [failure.key, failure]),
     );
     const failures = plan.flatMap(shot =>
       failuresByKey[shot.key] ? [failuresByKey[shot.key]] : [],
@@ -716,7 +779,10 @@ export async function capture({
         capturedAt: new Date().toISOString(),
         shots,
         observedTargets: Object.fromEntries(
-          Object.entries(observed).map(([key, values]) => [key, [...values].sort()]),
+          Object.entries(observed).map(([key, values]) => [
+            key,
+            [...values].sort(),
+          ]),
         ),
       },
       failures,

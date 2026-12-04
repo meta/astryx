@@ -186,7 +186,7 @@ export function blockingSummary(decision, {enforced}) {
   }
   if (!decision.mainReportRead) {
     lines.push(
-      "`main`'s latest green release report could not be read, so no change counts as drift already on `main`.",
+      "**main report unreadable:** `main`'s latest green release report could not be read, so every changed screenshot without a baseline update counts as this pull request's own.",
       '',
     );
   }
