@@ -8,7 +8,7 @@
  *   shared touch hit area, color/spacing/radius/duration/ease tokens
  * @output Exports InfoTip component, InfoTipProps, InfoTipSize types
  * @position Core implementation; consumed by index.ts, tested by
- *   InfoTip.test.tsx; `@astryxdesign/lab` re-exports it, deprecated
+ *   InfoTip.test.tsx
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/InfoTip/InfoTip.doc.mjs (props table, features)
