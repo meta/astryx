@@ -865,6 +865,62 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     }
   });
 
+  it.each(['input-button', 'editor'] as const)(
+    'moves an item with the arrows on an %s grip',
+    kind => {
+      const container = document.createElement('ul');
+      if (kind === 'editor') {
+        container.setAttribute('contenteditable', 'true');
+      }
+      const rows = ['Milk', 'Eggs'].map(name => {
+        const row = document.createElement('li');
+        row.dataset.key = name.toLowerCase();
+        const text = document.createElement('span');
+        text.textContent = name;
+        let grip: HTMLElement;
+        if (kind === 'input-button') {
+          const input = document.createElement('input');
+          input.type = 'button';
+          grip = input;
+        } else {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.setAttribute('contenteditable', 'false');
+          grip = button;
+        }
+        grip.className = 'grip';
+        row.append(text, grip);
+        container.append(row);
+        return row;
+      });
+      document.body.append(container);
+      const moves: ReorderMove[] = [];
+      const reorderable = createReorderable({
+        onReorder: next => {
+          moves.push(next);
+        },
+      });
+      const attachment = reorderable.attach(container, {
+        items: () =>
+          rows.map(row => ({
+            key: row.dataset.key ?? '',
+            element: row,
+            handle: row.querySelector<HTMLElement>('.grip') as HTMLElement,
+          })),
+      });
+      try {
+        const grip = rows[0].querySelector<HTMLElement>('.grip') as HTMLElement;
+        act(() => grip.click());
+        expect(grip.getAttribute('aria-pressed')).toBe('true');
+        fireEvent.keyDown(grip, {key: 'ArrowDown'});
+        expect(moves).toEqual([{key: 'milk', to: 1}]);
+      } finally {
+        attachment.detach();
+        container.remove();
+      }
+    },
+  );
+
   it('reads no items while someone types in an editable item', () => {
     const container = document.createElement('ul');
     const row = document.createElement('li');

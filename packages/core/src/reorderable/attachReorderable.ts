@@ -38,8 +38,14 @@ import type {ListReorderOptions, ReorderRows} from '../List/listReorderContext';
 import {markReorderHandle} from '../privateAttributes/listReorder.stylex';
 import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
 import {readAccessibleName} from '../utils/accessibleName';
-import {isElement, isHTMLElement, isShadowRoot} from '../utils/nodeType';
+import {
+  isElement,
+  isHTMLElement,
+  isNode,
+  isShadowRoot,
+} from '../utils/nodeType';
 import {isDisabledControl} from '../utils/pressDisabled';
+import {isTextEntryControl} from '../keyboard/keyboardHeight';
 import {sharedSequence, sharedWeakSet} from '../utils/sharedRealm';
 import {devWarn} from '../utils/devWarning';
 
@@ -68,17 +74,6 @@ const attachedContainers = sharedWeakSet<HTMLElement>(
  */
 function takesPress(handle: HTMLElement, container: HTMLElement): boolean {
   return !isDisabledControl(handle) && container.contains(handle);
-}
-
-/** Whether `target` takes typed text: a form field or editable content. */
-function isEditable(target: EventTarget | null): boolean {
-  return (
-    isHTMLElement(target) &&
-    (target.isContentEditable ||
-      target.closest('[contenteditable]:not([contenteditable="false"])') !=
-        null ||
-      ['input', 'textarea', 'select'].includes(target.localName))
-  );
 }
 
 /** Whether `element` is a button, from this window or another one. */
@@ -591,19 +586,29 @@ export function attachReorderable(
   controller.settle = settle;
   const unmount = mountSession(options.startedBy ?? options, controller);
 
+  // A press or key needs a fresh read only on a handle, or outside every wired
+  // item, where a grip the app added since the last read can sit.
+  const needsRead = (target: EventTarget | null): boolean =>
+    handleOf(target) != null ||
+    !isNode(target) ||
+    ![...wired.values()].some(entry => entry.element.contains(target));
   const onClick = (event: MouseEvent) => {
-    sync();
+    if (needsRead(event.target)) {
+      sync();
+    }
     const handle = handleOf(event.target);
     if (handle != null && !controller.takeDrag(handle)) {
       controller.toggleMode(handle);
     }
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    // Typing in an editable item is not a key on a handle, so it reads nothing.
-    if (isEditable(event.target)) {
+    // Typing in a text field reaches the field and reads nothing.
+    if (isTextEntryControl(isElement(event.target) ? event.target : null)) {
       return;
     }
-    sync();
+    if (needsRead(event.target)) {
+      sync();
+    }
     const handle = handleOf(event.target);
     if (handle == null) {
       return;
