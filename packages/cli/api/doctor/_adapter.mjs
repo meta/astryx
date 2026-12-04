@@ -176,7 +176,6 @@ export {
 } from '../../foundation/config/theme-state.mjs';
 export {
   fileMark,
-  generatedSourceCommand,
   isPrivateVarRefusal,
   missingThemePackage,
   themeBuild,
@@ -188,6 +187,15 @@ export {
 } from '../../foundation/discovery/template-needs.mjs';
 export {addMatchingCore} from '../../foundation/release/notices.mjs';
 export {fontServiceFamilies} from '../../foundation/fonts/font-stylesheet.mjs';
+export {declaredColorModes} from '../../foundation/discovery/color-modes.mjs';
+export {
+  nextFontFix,
+  rootLayoutImportsNextFont,
+} from '../../foundation/fonts/next-font.mjs';
+export {
+  APP_ROOT_LAYOUT_FILES,
+  parseAppModule,
+} from '../../foundation/discovery/app-layout.mjs';
 export {resolveRecordedTheme} from '../theme/theme.mjs';
 export {themeIdentifier} from '../theme/_fork.mjs';
 export {collectUnloadedFonts} from '../theme/build/font-warning.mjs';
@@ -1742,8 +1750,8 @@ export function builtIntegrationPackages(target, cwd) {
 
 /**
  * The install line for the font families a known package loads (an open
- * font the editor's table names), as the project's integration install
- * guidance gives it, else in the project's package manager, and
+ * font with a known Fontsource package), as the project's integration
+ * install guidance gives it, else in the project's package manager, and
  * whether it loads every family given. A family no known package loads (a
  * self-hosted face) gets none: its package name would be a guess.
  * @param {string} projectDir
@@ -1751,8 +1759,8 @@ export function builtIntegrationPackages(target, cwd) {
  * @returns {Promise<{line: string | null, coversAll: boolean}>}
  */
 export async function fontPackagesInstallLine(projectDir, families) {
-  const {fontsourceSuggestion} = await import('../theme-edit/_settings.mjs');
-  const {installLine} = await import('../theme-edit/_project.mjs');
+  const {fontsourceSuggestion, installLine} =
+    await import('./font-packages.mjs');
   const known = families.map(family => {
     const s = fontsourceSuggestion(family);
     return s?.known ? s.pkg : null;

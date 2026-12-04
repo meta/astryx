@@ -4,11 +4,21 @@
  * @file marks/errorBar.tsx
  * @output Error bar (whisker) series — vertical high/low bounds. Bounds are
  *   absolute (so asymmetric intervals work); a point missing either bound is
- *   skipped rather than drawn down to the axis.
+ *   skipped rather than drawn down to the axis. An error bar that follows a
+ *   bar draws at that bar's x.
+ * @position Mark factory; with `series: follow(bar)` it paints the points that
+ *   Chart resolves for it, with no eager dependency on the resolver
  */
 
+import {warnOnce} from '@astryxdesign/core/utils';
 import type {SeriesDef, ResolvedPoint} from '../types';
 import {xPixel} from '../utils';
+import type {FollowedSeries} from './follow';
+import {attachSeries} from './linkHook';
+
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
 export interface ErrorBarOptions {
   /** Data key for the upper bound */
@@ -21,14 +31,33 @@ export interface ErrorBarOptions {
   strokeWidth?: number;
   /** Width of the whisker caps in pixels */
   capWidth?: number;
+  /**
+   * The bar these error bars follow: `follow(bar)`, where `bar` is a `bar()`
+   * definition in the chart's `series`. Each whisker then draws at the x of
+   * that bar's point for the same row, also when bars are grouped or stacked. The bounds
+   * stay `high` and `low`. If the bar is not in the chart's `series`, the
+   * whiskers keep their own x (the category center on a band x axis, the
+   * data x on a linear x axis), and the chart warns once in development.
+   */
+  series?: FollowedSeries;
 }
 
 /**
  * Error bars with whisker caps. Pair with bar() or dot().
  *
+ * Pass `series: follow(bar)` with a `bar()` definition from the same chart to draw each
+ * whisker on that bar, also when bars are grouped or stacked side by side.
+ *
  * @example
  * ```
- * series={[bar('mean'), errorBar({high: 'upper95', low: 'lower95'})]}
+ * const control = bar('control', {group: 'variant'});
+ * const test = bar('test', {group: 'variant'});
+ * series={[
+ *   control,
+ *   test,
+ *   errorBar({series: follow(control), high: 'controlHi', low: 'controlLo'}),
+ *   errorBar({series: follow(test), high: 'testHi', low: 'testLo'}),
+ * ]}
  * ```
  */
 export function errorBar(options: ErrorBarOptions): SeriesDef {
@@ -37,7 +66,7 @@ export function errorBar(options: ErrorBarOptions): SeriesDef {
   const strokeWidth = options.strokeWidth ?? 1.5;
   const capWidth = options.capWidth ?? 8;
 
-  return {
+  const def: SeriesDef = {
     type: 'errorBar',
     key: `errorBar-${high}-${low}`,
     dataKeys: [high, low],
@@ -116,4 +145,19 @@ export function errorBar(options: ErrorBarOptions): SeriesDef {
       );
     },
   };
+
+  attachSeries(
+    def,
+    'errorBar',
+    options.series,
+    process.env.NODE_ENV !== 'production'
+      ? () =>
+          warnOnce(
+            'charts/errorBar/series-not-follow-handle',
+            'errorBar',
+            'series takes follow(bar).',
+          )
+      : undefined,
+  );
+  return def;
 }

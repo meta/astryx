@@ -26,6 +26,7 @@ import {
   __resetInteractionModalityForTest,
   getInteractionModality,
 } from '../utils/interactionModality';
+import {getTooltip} from '../__tests__/tooltipDescription';
 
 // Mock showPopover/hidePopover (not implemented in jsdom) so the tooltip layer
 // reflects its open state via a `popover-open` attribute the tests can assert.
@@ -1185,14 +1186,21 @@ describe('Slider', () => {
           disabledMessage="Volume is locked while sharing your screen"
         />,
       );
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = getTooltip();
       expect(tooltip).toHaveTextContent(
         'Volume is locked while sharing your screen',
       );
       fireEvent.mouseEnter(getTrack());
-      await waitFor(() => expect(tooltip).toHaveAttribute('popover-open'));
+      fireEvent.pointerMove(getTrack());
+      await waitFor(() =>
+        expect(screen.getByRole('tooltip', h)).toHaveAttribute('popover-open'),
+      );
       fireEvent.mouseLeave(getTrack());
-      await waitFor(() => expect(tooltip).not.toHaveAttribute('popover-open'));
+      await waitFor(() =>
+        expect(screen.getByRole('tooltip', h)).not.toHaveAttribute(
+          'popover-open',
+        ),
+      );
     });
 
     it('shows the reason tooltip on keyboard focus', async () => {
@@ -1206,10 +1214,11 @@ describe('Slider', () => {
           disabledMessage="Volume is locked while sharing your screen"
         />,
       );
-      const tooltip = screen.getByRole('tooltip', h);
       await user.tab();
       expect(screen.getByRole('slider')).toHaveFocus();
-      await waitFor(() => expect(tooltip).toHaveAttribute('popover-open'));
+      await waitFor(() =>
+        expect(screen.getByRole('tooltip', h)).toHaveAttribute('popover-open'),
+      );
     });
 
     it('does not render a tooltip when not disabled', () => {
@@ -1257,7 +1266,7 @@ describe('Slider', () => {
         />,
       );
       const thumb = screen.getByRole('slider');
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = getTooltip();
       expect(thumb.getAttribute('aria-describedby')).toContain(tooltip.id);
     });
 
@@ -2174,6 +2183,7 @@ describe('coincident range thumbs', () => {
       document.getElementById(
         (thumb.getAttribute('aria-describedby') ?? '')
           .split(' ')
+          .map(id => id.replace(/-description$/, ''))
           .find(
             id =>
               document.getElementById(id)?.getAttribute('role') === 'tooltip',
@@ -2376,5 +2386,89 @@ describe('Slider text value', () => {
       error.mock.calls.some(call => String(call[0]).includes('same key')),
     ).toBe(false);
     error.mockRestore();
+  });
+});
+
+describe('onChangeEnd after a pointer release', () => {
+  /** The control, measured as 200 px wide: value = (x - 10) / 1.8. */
+  function measuredTrack(thumb: HTMLElement): HTMLElement {
+    const track = controlOf(thumb);
+    track.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      right: 200,
+      bottom: 20,
+      width: 200,
+      height: 20,
+      x: 0,
+      y: 0,
+      toJSON: () => {},
+    });
+    return track;
+  }
+
+  it('reports the value the owner renders when it clamps the drag', () => {
+    const onChangeEnd = vi.fn();
+    function ClampingSlider() {
+      const [value, setValue] = useState(50);
+      return (
+        <Slider
+          label="Volume"
+          value={value}
+          valueDisplay="none"
+          onChange={(next: number) => setValue(Math.min(next, 60))}
+          onChangeEnd={onChangeEnd}
+        />
+      );
+    }
+    render(<ClampingSlider />);
+    const thumb = screen.getByRole('slider');
+    const track = measuredTrack(thumb);
+    fireEvent.pointerDown(track, {clientX: 100, clientY: 10, pointerId: 1});
+    fireEvent.pointerMove(track, {clientX: 154, clientY: 10, pointerId: 1});
+    expect(onChangeEnd).not.toHaveBeenCalled();
+    fireEvent.pointerUp(track, {clientX: 154, clientY: 10, pointerId: 1});
+    expect(thumb).toHaveAttribute('aria-valuenow', '60');
+    expect(onChangeEnd).toHaveBeenCalledOnce();
+    expect(onChangeEnd).toHaveBeenCalledWith(60);
+  });
+});
+
+describe('value tooltip', () => {
+  it('shows the formatted value in a tooltip on keyboard focus', async () => {
+    const user = userEvent.setup();
+    render(
+      <Slider
+        label="Volume"
+        value={40}
+        onChange={() => {}}
+        formatValue={v => `${v}%`}
+      />,
+    );
+    await user.tab();
+    expect(screen.getByRole('slider')).toHaveFocus();
+    await waitFor(() => {
+      const tooltip = screen.getByRole('tooltip', {hidden: true});
+      expect(tooltip).toHaveAttribute('popover-open');
+      expect(tooltip).toHaveTextContent('40%');
+    });
+  });
+
+  it('renders no value tooltip with valueDisplay="text"', async () => {
+    const user = userEvent.setup();
+    render(
+      <Slider
+        label="Volume"
+        value={40}
+        onChange={() => {}}
+        formatValue={v => `${v}%`}
+        valueDisplay="text"
+      />,
+    );
+    await user.tab();
+    expect(
+      screen.queryByRole('tooltip', {hidden: true}),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('40%')).toBeInTheDocument();
   });
 });

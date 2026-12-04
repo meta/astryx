@@ -780,12 +780,9 @@
     {
       "name": "component-lab-tour",
       "path": "components/lab/tour",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-tour-step",
-      "path": "components/lab/tour-step",
-      "aliases": []
+      "aliases": [
+        "components/lab/tour-step"
+      ]
     },
     {
       "name": "component-lab-transfer-list",
@@ -3307,6 +3304,11 @@
       "aliases": []
     },
     {
+      "name": "example-table-custom-row",
+      "path": "examples/table/custom-row",
+      "aliases": []
+    },
+    {
       "name": "example-table-grid-dividers",
       "path": "examples/table/grid-dividers",
       "aliases": []
@@ -3974,6 +3976,11 @@
     {
       "name": "example-use-locale-invoice-summary",
       "path": "examples/use-locale/invoice-summary",
+      "aliases": []
+    },
+    {
+      "name": "example-use-long-press-touch-right-click-context-actions",
+      "path": "examples/use-long-press/touch-right-click-context-actions",
       "aliases": []
     },
     {
@@ -5424,6 +5431,11 @@
     {
       "name": "showcase-table-default",
       "path": "showcases/table/default",
+      "aliases": []
+    },
+    {
+      "name": "showcase-table-two-axis-archive",
+      "path": "showcases/table/two-axis-archive",
       "aliases": []
     },
     {

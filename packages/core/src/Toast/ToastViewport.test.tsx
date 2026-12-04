@@ -1666,7 +1666,11 @@ describe('Toast native motion contract', () => {
     expect(normalizeCssList(toastStyle.transitionProperty)).toBe(
       'opacity, transform',
     );
-    expect(toastStyle.transitionDuration).toBe('var(--duration-fast)');
+    // The transform lands at once under a theme that reduces motion for
+    // everyone; the 0.01s keeps its transitionend.
+    expect(toastStyle.transitionDuration).toBe(
+      'calc(var(--duration-fast) * (1 - var(--_astryx-reduced-motion, 0)) + 0.01s * var(--_astryx-reduced-motion, 0))',
+    );
     expect(toastStyle.transitionTimingFunction).toBe('var(--ease-standard)');
     expect(normalizeCssList(wrapperStyle.transitionProperty)).toBe(
       'grid-template-rows, padding',
@@ -1944,6 +1948,42 @@ describe('Toast native motion contract', () => {
     expect(wrapper).toBeInTheDocument();
     expect(getComputedStyle(wrapper).gridTemplateRows).toBe('0fr');
     expect(getComputedStyle(wrapper).paddingBottom).toBe('0px');
+    act(() => {
+      completeExit(id);
+    });
+    expect(document.querySelector(`[data-toast-id="${id}"]`)).toBeNull();
+  });
+
+  it('removes a dismissed Toast at once when the browser runs no collapse for it', () => {
+    // A dismissal before the entrance starts finds the row collapsed, so the
+    // browser starts no transition for it. The stub reports no animation, as
+    // the browser does for that row.
+    const {wrapper} = renderMotionToast('bottomEnd');
+    const id = wrapper.getAttribute('data-toast-id')!;
+    wrapper.getAnimations = () => [];
+    act(() => {
+      fireEvent.click(
+        within(wrapper).getByRole('button', {name: 'Dismiss notification'}),
+      );
+    });
+
+    expect(document.querySelector(`[data-toast-id="${id}"]`)).toBeNull();
+  });
+
+  it('keeps a dismissed Toast until its collapse ends when the browser runs one', () => {
+    const {wrapper} = renderMotionToast('bottomEnd');
+    const id = wrapper.getAttribute('data-toast-id')!;
+    const collapse = {
+      transitionProperty: 'grid-template-rows',
+    } as unknown as Animation;
+    wrapper.getAnimations = () => [collapse];
+    act(() => {
+      fireEvent.click(
+        within(wrapper).getByRole('button', {name: 'Dismiss notification'}),
+      );
+    });
+
+    expect(wrapper).toBeInTheDocument();
     act(() => {
       completeExit(id);
     });
@@ -3215,6 +3255,21 @@ describe('toast announcements via singleton live regions', () => {
     );
     // Status toasts never touch the assertive region.
     expect(assertiveRegion()).toHaveTextContent('');
+  });
+
+  it('announces a plain-text body by its words as they read', async () => {
+    renderViewport(
+      <ShowToastButton
+        options={{body: [42, '% uploaded']}}
+        triggerLabel="Show"
+      />,
+    );
+    act(() => {
+      fireEvent.click(screen.getByText('Show'));
+    });
+    await waitFor(() => {
+      expect(announceSpy).toHaveBeenCalledWith('42% uploaded', 'polite');
+    });
   });
 
   it('announces an error toast assertively', async () => {
