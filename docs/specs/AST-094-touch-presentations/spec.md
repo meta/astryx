@@ -681,13 +681,28 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   programmatic open and a press the menu's press model ignores, such as a
   second finger.
 - **FR32 — A pan outside dismisses.** Under a finger, an open anchored menu MUST close as a touch outside it
-  begins to pan, and at the lift of a tap or hold outside it. A Popover's
-  dismissal is unchanged. A pinch stays available over it: its surface
+  begins to pan, and at the lift of a tap or hold outside it. Once a
+  DropdownMenu, or a menu built on it (MoreMenu), has entered, a tap outside
+  it, and outside any closed shadow root that holds it, closes it, under a
+  finger or pen, and no control beneath it in the menu's document that acts
+  on a click gets that tap. Like UIKit's, its dismissing touch activates no
+  such control; native scrolling
+  continues. A Popover's dismissal is unchanged. A pinch stays available over it: its surface
   never takes `touch-action: none`, so the page keeps zooming unless the
   author's own `touch-action` leaves out `pinch-zoom` (FR10, FR18;
   WCAG 2.2 SC 1.4.4). Listening for that outside touch costs nothing once it ends (FR24). A menu
   whose caller passes `presentation="popover"` keeps its released outside
-  dismissal (FR25).
+  dismissal (FR25). Implementation gap: TabMenu, Breadcrumbs, TopNavMenu, the
+  TopNav and SideNav heading menus and ContextMenu do not take the outside
+  scope yet; a touch outside them can reach the page beneath. A touch that
+  lands in another document, such as an iframe beneath the menu or the page
+  that embeds the menu's frame, still reaches that document. A DropdownMenu
+  inside a closed shadow root does not hold a touch elsewhere in that root,
+  and a pan there does not close it. A native control beneath the menu whose
+  default action runs on the touch itself rather than on a click, such as a
+  range input, a select, or a date or color picker, can still act on a touch
+  outside the menu: the hold cancels neither that touch's `touchstart` nor
+  its moves.
 - **FR33 — A ContextMenu under a finger.** With a finger or pen, the long press
   that opens a ContextMenu MUST NOT close it at the lift, and a press outside it
   follows FR32. After a held finger opens it, nothing is lit and a lift acts on

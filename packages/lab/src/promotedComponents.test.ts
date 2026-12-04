@@ -1,0 +1,30 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file promotedComponents.test.ts
+ * @input The Lab package entry
+ * @output Tests that a component promoted to Core under the same name has no
+ *   Lab export
+ * @position Testing; validates index.ts
+ */
+
+import {describe, expect, expectTypeOf, it} from 'vitest';
+import * as lab from './index';
+import type * as LabEntry from './index';
+
+// The type checker fails these lines if the Lab entry exports either type.
+// @ts-expect-error Lab exports no InfoTipProps; Core owns it.
+type LabInfoTipProps = LabEntry.InfoTipProps;
+// @ts-expect-error Lab exports no InfoTipSize; Core owns it.
+type LabInfoTipSize = LabEntry.InfoTipSize;
+
+describe('Lab entry', () => {
+  it('exports no InfoTip, which Core owns', () => {
+    expect(Object.keys(lab)).not.toContain('InfoTip');
+  });
+
+  it('exports no InfoTip types', () => {
+    expectTypeOf<LabInfoTipProps>().toBeAny();
+    expectTypeOf<LabInfoTipSize>().toBeAny();
+  });
+});

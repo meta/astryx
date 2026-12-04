@@ -336,8 +336,8 @@ those contracts, and one user-facing rule that no component owns: how a
   `createAnimator`'s options do not have it, and no public entry exports it.
   Components import
   them statically, and the bundler
-  keeps one copy per page however many components use them. A surface
-  revealed by interaction that a component loads with `import()` under
+  keeps one copy per page however many components use them. A listed
+  surface that a component loads with `import()` under
   `architecture:component-import-boundaries` INV1 imports these modules
   statically too; the bundler still keeps one copy per page. That `import()`
   targets the surface module, never one of these modules, and it is not a
@@ -599,6 +599,12 @@ contracts.
   correctness boundary without receiving stable public API status.
 - `packages/core/src/utils/sharedResizeObserver.ts` — current shared Core resize
   observation mechanism; tooling and utility tests own its concrete API.
+- `packages/core/src/utils/selectionLock.ts` — the selection lock during a
+  gesture, one of the known public-API gaps above.
+  `packages/core/src/utils/caretAt.ts` — `caretAt(doc, x, y, shadowRoots)`, the
+  caret position the engine puts at a client point, as `{node, offset}` or
+  null. The selection lock and the keyboard height import it, so the keyboard
+  height does not bring the selection lock into a page.
 - `packages/core/src/hooks/useCommittedRef.ts` — one internal hook with two call
   shapes, beside the internal `useIsomorphicLayoutEffect` (INV3, INV17, DEC-3).
   `useCommittedRef<T>(value: T): { readonly current: T }` returns a read-only
