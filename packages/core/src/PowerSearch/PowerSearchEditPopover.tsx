@@ -979,7 +979,7 @@ export function PowerSearchEditPopover({
       {...dataAttributes}
       {...stylex.props(styles.container)}
       onKeyDownCapture={handleKeyDownCapture}
-        onKeyDown={handleKeyDown}>
+      onKeyDown={handleKeyDown}>
       <div {...stylex.props(styles.content)}>
         <HStack
           gap={2}
