@@ -740,6 +740,13 @@ export const docsZh = {
           default: "'static'",
         },
         {
+          name: 'isScrollable',
+          type: 'boolean',
+          description:
+            '启用可滚动溢出（overflow: auto）。StackItem 已重置弹性布局的 min-height/min-width，因此 <StackItem size="fill" isScrollable> 就是一个完整的滚动区域。与 LayoutContent 和 LayoutPanel 的 isScrollable 一致。内容溢出时，div 或 span 元素是一个分组，以 aria-label 命名，未设置时使用翻译后的 "Content"；其他元素保留自己的角色。',
+          default: 'false',
+        },
+        {
           name: 'crossAlignSelf',
           type: "'start' | 'center' | 'end' | 'stretch'",
           description:
@@ -831,6 +838,8 @@ export const docsDense = {
       description: 'Controls individual item behavior in stack; polymorphic rendering.',
       propDescriptions: {
         size: 'Flex grow: static=natural size, fill=expand to remaining space.',
+        isScrollable:
+          'overflow:auto; with the min-size reset, size="fill" isScrollable is a full scroll region. An overflowing div/span item is a group named by aria-label or a translated "Content".',
         crossAlignSelf: 'Override cross-axis alignment for this item, ignoring parent.',
         as: 'HTML element to render as wrapper.',
         children: 'Item content.',

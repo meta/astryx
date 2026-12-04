@@ -11,7 +11,19 @@
 
 import {describe, it, expect, vi} from 'vitest';
 import {render, screen} from '@testing-library/react';
+import * as stylex from '@stylexjs/stylex';
+import {createRef} from 'react';
 import {StackItem} from './StackItem';
+import {declaredValue} from '../__tests__/stylexDeclarations';
+
+const callerStyles = stylex.create({
+  caller: {
+    flexGrow: 3,
+    alignSelf: 'baseline',
+    minWidth: '7px',
+    overflow: 'hidden',
+  },
+});
 
 describe('StackItem', () => {
   it('renders children correctly', () => {
@@ -101,5 +113,130 @@ describe('StackItem', () => {
       </StackItem>,
     );
     expect(screen.getByTestId('stack-item').className).not.toBe('');
+  });
+
+  describe('flex contract', () => {
+    const item = () => screen.getByTestId('stack-item');
+
+    it('carries the stack-item target and reflects size', () => {
+      render(
+        <StackItem size="fill" data-testid="stack-item">
+          Content
+        </StackItem>,
+      );
+      expect(item()).toHaveClass('astryx-stack-item');
+      expect(item()).toHaveAttribute('data-size', 'fill');
+    });
+
+    it('resets its minimum width and height to zero', () => {
+      render(<StackItem data-testid="stack-item">Content</StackItem>);
+      expect(declaredValue(item(), 'min-width')).toBe('0');
+      expect(declaredValue(item(), 'min-height')).toBe('0');
+    });
+
+    it('neither grows nor shrinks by default or when static', () => {
+      const {rerender} = render(
+        <StackItem data-testid="stack-item">Content</StackItem>,
+      );
+      expect(declaredValue(item(), 'flex-grow')).toBe('0');
+      expect(declaredValue(item(), 'flex-shrink')).toBe('0');
+      rerender(
+        <StackItem size="static" data-testid="stack-item">
+          Content
+        </StackItem>,
+      );
+      expect(declaredValue(item(), 'flex-grow')).toBe('0');
+      expect(declaredValue(item(), 'flex-shrink')).toBe('0');
+    });
+
+    it('grows to share the remaining space when fill', () => {
+      render(
+        <StackItem size="fill" data-testid="stack-item">
+          Content
+        </StackItem>,
+      );
+      expect(declaredValue(item(), 'flex-grow')).toBe('1');
+      expect(declaredValue(item(), 'min-width')).toBe('0');
+    });
+
+    it.each([
+      ['start', 'flex-start'],
+      ['center', 'center'],
+      ['end', 'flex-end'],
+      ['stretch', 'stretch'],
+    ] as const)('maps crossAlignSelf %s to align-self %s', (value, css) => {
+      render(
+        <StackItem crossAlignSelf={value} data-testid="stack-item">
+          Content
+        </StackItem>,
+      );
+      expect(declaredValue(item(), 'align-self')).toBe(css);
+    });
+
+    it('leaves the stack cross alignment alone without crossAlignSelf', () => {
+      render(<StackItem data-testid="stack-item">Content</StackItem>);
+      expect(declaredValue(item(), 'align-self')).toBeNull();
+    });
+
+    it('sets overflow auto when scrollable', () => {
+      render(
+        <StackItem isScrollable size="fill" data-testid="stack-item">
+          Content
+        </StackItem>,
+      );
+      expect(declaredValue(item(), 'overflow')).toBe('auto');
+      expect(declaredValue(item(), 'flex-grow')).toBe('1');
+    });
+  });
+
+  describe('ref and styling inputs', () => {
+    const item = () => screen.getByTestId('stack-item');
+
+    it.each([
+      ['a default item', {}],
+      ['an item rendered as another element', {as: 'section'}],
+      ['a scrollable item', {isScrollable: true}],
+    ] as const)('passes the ref to the rendered element of %s', (_, props) => {
+      const ref = createRef<HTMLElement>();
+      render(
+        <StackItem {...props} ref={ref} data-testid="stack-item">
+          Content
+        </StackItem>,
+      );
+      expect(ref.current).toBe(item());
+    });
+
+    it('lets xstyle win over component styles, and keeps className and style', () => {
+      render(
+        <StackItem
+          size="static"
+          crossAlignSelf="center"
+          isScrollable
+          xstyle={callerStyles.caller}
+          className="app-item"
+          style={{flexShrink: 2}}
+          data-testid="stack-item">
+          Content
+        </StackItem>,
+      );
+      expect(declaredValue(item(), 'flex-grow')).toBe('3');
+      expect(declaredValue(item(), 'align-self')).toBe('baseline');
+      expect(declaredValue(item(), 'min-width')).toBe('7px');
+      expect(declaredValue(item(), 'overflow')).toBe('hidden');
+      expect(item()).toHaveClass('app-item', 'astryx-stack-item');
+      expect(item()).toHaveStyle({flexShrink: '2'});
+    });
+  });
+
+  it('adds no role, name or tab stop', () => {
+    render(
+      <StackItem size="fill" crossAlignSelf="center" data-testid="stack-item">
+        Content
+      </StackItem>,
+    );
+    const item = screen.getByTestId('stack-item');
+    expect(item).not.toHaveAttribute('role');
+    expect(item).not.toHaveAccessibleName();
+    expect(item).not.toHaveAttribute('tabindex');
   });
 });
