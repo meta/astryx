@@ -352,10 +352,14 @@ const SLOT_HELPERS = {
 };
 /**
  * Registered keys without a version that a release already shipped, matched
- * exactly (never by prefix). A new key must end in a version (`/v1`). A key
- * here keeps its released spelling: a swizzled copy made from that release
- * reads the key as written, so adding a version now would split the copy
- * from the package. Each is still a slot, so a second use fails as a repeat.
+ * exactly (never by prefix). The check reads only a key written as a string
+ * literal in `Symbol.for(...)`. A new literal key must end in a version
+ * (`/v1`). A key here keeps its released spelling: a swizzled copy made from
+ * that release reads the key as written, so adding a version now would split
+ * the copy from the package. Each is still a slot, so a second use fails as a
+ * repeat. A key passed to `Symbol.for` through a constant is outside the
+ * check: Core's released `@astryxdesign/core/MarkdownPluginEntry` and
+ * `@astryxdesign/core/MarkdownHeadingLinksConfig` are such keys.
  */
 const UNVERSIONED_RELEASED_KEYS = new Set([
   // Swipe's host on each Swipe value (packages/core/src/Swipe/swipeHost.ts),
