@@ -469,6 +469,35 @@ describe('useTableTreeData — row-click expansion', () => {
     expect(screen.queryByText('components')).toBeNull();
   });
 
+  it('toggles a row on a click when the whole table sits inside an editable region', async () => {
+    const user = userEvent.setup();
+    function TreeInEditable() {
+      const {visibleData, treeConfig} = useTableTreeState<FileRow>({
+        data: fileTree,
+        idKey: 'id',
+      });
+      const tree = useTableTreeData({
+        ...treeConfig,
+        hasRowClickExpansion: true,
+      });
+      return (
+        <div contentEditable suppressContentEditableWarning>
+          <Table
+            data={visibleData}
+            columns={columns}
+            idKey="id"
+            plugins={{tree}}
+          />
+        </div>
+      );
+    }
+    render(<TreeInEditable />);
+    // The editable region is around the table, not a control in the row, so
+    // the row's own click still toggles it.
+    await user.click(getRowByText('src'));
+    expect(screen.getByText('components')).toBeInTheDocument();
+  });
+
   it('still toggles on contenteditable="false"', async () => {
     const user = userEvent.setup();
     function TreeWithReadonly() {
