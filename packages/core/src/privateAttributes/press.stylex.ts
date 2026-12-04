@@ -125,9 +125,8 @@ const TRAVELLING_SURFACE_LAYER = 'var(--_travelling-surface, 0 0 transparent)';
 /**
  * A tint one divider tall, just above the row: over the row before's divider.
  * A travelling row keeps its surface under the tint. Each tint is a plain
- * constant, not built by a helper function: an app that compiles this source
- * with its own Babel preset can lower an arrow helper to a function
- * expression, which StyleX cannot evaluate.
+ * constant. An app's own Babel preset can turn an arrow helper into a function
+ * expression. StyleX cannot evaluate that expression.
  */
 const TINT_ABOVE_PRESSED = `0 ${PAST_DIVIDER} 0 0 ${mousePressed}, ${TRAVELLING_SURFACE_LAYER}`;
 const TINT_ABOVE_HOVER = `0 ${PAST_DIVIDER} 0 0 ${colorVars['--color-overlay-hover']}, ${TRAVELLING_SURFACE_LAYER}`;
