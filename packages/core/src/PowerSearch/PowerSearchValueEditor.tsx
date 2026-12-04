@@ -948,9 +948,11 @@ function EntityListEditor({
  * Enter keydown handler, so the popover's Enter handler does not save again.
  * Only the popover provides it.
  */
-export const CustomEditorSaveContext = createSharedContext<
-  (() => void) | null
->('CustomEditorSaveContext', 1, null);
+export const CustomEditorSaveContext = createSharedContext<(() => void) | null>(
+  'CustomEditorSaveContext',
+  1,
+  null,
+);
 CustomEditorSaveContext.displayName = 'CustomEditorSaveContext';
 
 function CustomEditor({
