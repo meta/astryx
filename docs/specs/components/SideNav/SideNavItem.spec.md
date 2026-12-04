@@ -224,7 +224,7 @@ Read from source, with no focused test yet:
 ## Decision log
 
 - **DEC-1: A disabled item's children stay reachable.** Decider: `cixzhang`,
-  2026-12-04. `isDisabled` disables only the item's own link or action; a
+  `2026-12-04 07:18 PT`. `isDisabled` disables only the item's own link or action; a
   parent's expand control stays operable and is not exposed as disabled (FR3).
   Rejected: disabling the expand control too, which leaves the pages under a
   disabled parent out of reach from the nav.
