@@ -10,8 +10,11 @@ describe('the layout doc', () => {
   it('asks for exactly one main landmark, from AppShell or the page', () => {
     const text = JSON.stringify(layoutDoc);
     expect(text).toContain('Every page has exactly one main landmark.');
-    expect(text).toMatch(
-      /Inside AppShell, AppShell renders it with a skip link, so leave the page's own `role` unset/u,
+    expect(text).toContain(
+      'Inside AppShell, AppShell renders it with a skip link, so the page sets no `role` of its own',
+    );
+    expect(text).toContain(
+      'or the `Center` root of a page with no content area',
     );
   });
 });
