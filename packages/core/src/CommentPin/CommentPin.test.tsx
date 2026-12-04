@@ -65,8 +65,8 @@ describe('CommentPin', () => {
   });
 
   it.each([
-    [undefined, 'sm', '22px'],
-    ['sm', 'sm', '22px'],
+    [undefined, 'sm', '20px'],
+    ['sm', 'sm', '20px'],
     ['md', 'md', '24px'],
     ['lg', 'lg', '28px'],
   ] as const)(

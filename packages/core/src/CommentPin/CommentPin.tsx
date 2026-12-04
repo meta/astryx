@@ -102,7 +102,7 @@ export interface CommentPinProps extends Omit<
   participants: readonly [CommentUser, ...CommentUser[]];
   /**
    * Pin height on the element-size scale: `sm` 28px, `md` 32px, `lg` 36px,
-   * with 22px, 24px, and 28px participant circles.
+   * with 20px, 24px, and 28px participant circles.
    * @default 'sm'
    */
   size?: ElementSize;
@@ -276,7 +276,7 @@ const styles = stylex.create({
 });
 
 // Participant circle diameter per pin size, on Avatar's numeric scale.
-const FACE_SM = 22;
+const FACE_SM = 20;
 const FACE_MD = 24;
 const FACE_LG = 28;
 

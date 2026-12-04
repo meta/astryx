@@ -83,7 +83,7 @@ export const docs = {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
       description:
-        'Pin height on the element-size scale: sm 28px, md 32px, lg 36px, with 22px, 24px, and 28px participant circles. Padding is equal on every side, so the avatars and overflow sit the same distance from each edge; the trailing count or unread dot adds a little end padding so it never crowds the edge.',
+        'Pin height on the element-size scale: sm 28px, md 32px, lg 36px, with 20px, 24px, and 28px participant circles. Padding is equal on every side, so the avatars and overflow sit the same distance from each edge; the trailing count or unread dot adds a little end padding so it never crowds the edge.',
       default: "'sm'",
     },
     {
@@ -340,7 +340,7 @@ export const docsZh = {
     label: '必填的无障碍操作名称及悬停/聚焦提示；包含分组或未读上下文。',
     participants:
       '有序参与者列表（主要参与者在前），与 Comments 相同的 CommentUser 记录（读取 id、name 和 src）；单线程显示第一个；分组最多显示三个圆形，超过三位不同参与者时显示前两个头像和省略号溢出圆形。',
-    size: '标记高度：sm 28px、md 32px、lg 36px，参与者头像分别为 22px、24px、28px；四边内边距相等。',
+    size: '标记高度：sm 28px、md 32px、lg 36px，参与者头像分别为 20px、24px、28px；四边内边距相等。',
     threadCount: '所代表的线程总数；大于 1 时使用分组样式并显示准确数量。',
     unreadCount:
       '有未读活动的线程数；大于 0 时在总数之后（单线程时在头像之后）显示强调色状态点，不显示该数字。',
@@ -386,7 +386,7 @@ export const docsDense = {
       'required action name + hover/focus tooltip; include grouped/unread context',
     participants:
       'non-empty ordered tuple of CommentUser {id,name,src?}; single renders 1; groups render ≤3 circles (2 + ellipsis overflow beyond 3 distinct)',
-    size: "'sm' | 'md' | 'lg' = 28/32/36px height, 22/24/28px avatars, equal padding; default 'sm'",
+    size: "'sm' | 'md' | 'lg' = 28/32/36px height, 20/24/28px avatars, equal padding; default 'sm'",
     threadCount:
       'positive integer total; >1 selects grouped presentation; default 1',
     unreadCount:
