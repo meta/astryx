@@ -82,14 +82,15 @@ Consumer migration instructions belong in consumer docs and release notes.
   so that content renders twice. `architecture:component-style-authoring` INV7
   has content render once.
 
-- **Independent linked lines are small targets (DEC-1).** In the
-  independent-links and links-plus-trigger configurations (FR2), each line with
-  an href is its own link, and the linked lines touch. A superheading or
-  subheading link is about 14 px tall, so a click or tap that lands slightly off
-  reaches the next destination. These links do not meet WCAG 2.2 SC 2.5.8
-  (Target Size, Minimum), which `spec:AST-020` FR1 makes Core's baseline: a
-  target under 24 by 24 CSS px needs space around it. Only space between the
-  linked lines closes this gap, and the block keeps today's layout (DEC-1).
+- **Some linked lines are small targets (DEC-1).** A link under 24 px tall
+  that touches another target does not meet WCAG 2.2 SC 2.5.8 (Target Size,
+  Minimum), which `spec:AST-020` FR1 makes Core's baseline. In the
+  independent-links configuration (FR2) with a linked heading, the heading
+  link, about 20 px tall, touches each superheading or subheading link, about
+  14 px tall, so all of them miss it. In the links-plus-trigger configuration,
+  the subheading link, about 14 px tall, sits in the area that opens the menu,
+  so added space around it does not help. A superheading or subheading link
+  that touches no other target meets the rule's spacing exception.
 
 ## Ownership boundary
 
@@ -213,9 +214,10 @@ Read from source, with no focused test yet:
 **Reference:** `component:SideNavHeading/DEC-1`
 **Decider:** `cixzhang`, `2026-12-04`, choosing "Keep the layout; record the gap" (07:30:32 PT)
 
-The block keeps today's layout in every configuration. No space is added
-between linked lines, and their target size stays a recorded gap (see
-Current-state impact).
+The block keeps today's layout in every configuration: no space is added
+between linked lines. A link that misses the target size is a recorded gap
+(see Current-state impact). A change that grows a link's target without moving
+any line keeps this layout.
 
 Rejected: an 8 px gap between linked lines only, or in every configuration.
 
