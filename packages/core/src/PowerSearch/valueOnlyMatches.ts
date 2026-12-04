@@ -5,10 +5,8 @@
  * @input InternalConfig, a typed query, the translator
  * @output withValueOnlyMatches: a typed query's rows with the value-only
  *   matches of opted-in operators, the per-field bound, the "More" row, and
- *   the held source calls
- * @position PowerSearch's value-only matcher, which a config passes as
- *   `valueOnlyMatches` (exported as powerSearchValueOnlyMatches), so a page
- *   whose configs pass none ships none of it
+ *   the held source calls; hasValueOnlyOptIn, findDisallowedOptIns
+ * @position Internal to PowerSearch: usePowerSearchSource imports it
  *
  * A value-only query is typed text that starts with no field label. An
  * operator that sets `isValueOnlyMatchAllowed` answers it with complete
@@ -39,11 +37,40 @@ import type {
   PowerSearchField,
   PowerSearchItem,
   PowerSearchOperator,
-  PowerSearchValueOnlyMatches,
 } from './types';
-import {makeValueOnlyMatches} from './valueOnlyOptIn';
 
 registerEnglishFallback(english);
+
+/** A query still waiting on its sources. */
+export interface ValueOnlyPending {
+  query: {cancel(): void} | null;
+}
+
+/** Whether a field that allows value matches has an operator that opts in. */
+export function hasValueOnlyOptIn(config: InternalConfig): boolean {
+  return config
+    .getVisibleFields()
+    .some(
+      field =>
+        field.isValueMatchAllowed !== false &&
+        field.operators.some(operator => operator.isValueOnlyMatchAllowed),
+    );
+}
+
+/** The opted-in operators a field may not use: its value matches are off. */
+export function findDisallowedOptIns(
+  config: InternalConfig,
+): ReadonlyArray<{field: string; operator: string}> {
+  return config
+    .getVisibleFields()
+    .flatMap(field =>
+      field.isValueMatchAllowed === false
+        ? field.operators
+            .filter(operator => operator.isValueOnlyMatchAllowed === true)
+            .map(operator => ({field: field.key, operator: operator.key}))
+        : [],
+    );
+}
 
 /** The shortest trimmed query a field without `typeaheadMinQueryLength` answers. */
 export const VALUE_ONLY_MIN_QUERY_LENGTH = 2;
@@ -505,16 +532,3 @@ function askSources(
     },
   };
 }
-
-/** A query still waiting on its sources. */
-export interface ValueOnlyPending {
-  query: {cancel(): void} | null;
-}
-
-/**
- * PowerSearch's value-only matcher. Pass it as a config's `valueOnlyMatches`
- * to let operators that set `isValueOnlyMatchAllowed` answer a typed value
- * with no field label.
- */
-export const powerSearchValueOnlyMatches: PowerSearchValueOnlyMatches =
-  makeValueOnlyMatches({withValueOnlyMatches});

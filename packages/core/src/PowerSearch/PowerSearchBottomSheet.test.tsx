@@ -58,7 +58,6 @@ import {InternationalizationProvider} from '../i18n/InternationalizationProvider
 import type {Overrides} from '../i18n/types';
 import {useInternalConfig} from './useInternalConfig';
 import {usePowerSearchSource} from './usePowerSearchSource';
-import {powerSearchValueOnlyMatches} from './valueOnlyMatches';
 import {
   createSheetSuggestionSource,
   filterSignature,
@@ -4733,7 +4732,6 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
     operators: [{key: 'contains', label: 'contains', value: {type: 'string'}}],
   };
   const valueOnlyConfig: PowerSearchConfig = {
-    valueOnlyMatches: powerSearchValueOnlyMatches,
     name: 'ValueOnly',
     contentSearchFieldKey: 'title',
     fields: [
@@ -4909,7 +4907,6 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
     setup({
       config: {
         name: 'Deferred',
-        valueOnlyMatches: powerSearchValueOnlyMatches,
         contentSearchFieldKey: 'title',
         fields: [titleField, ownerField(deferred.source)],
       },
@@ -4953,7 +4950,6 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
     setup({
       config: {
         name: 'Deferred',
-        valueOnlyMatches: powerSearchValueOnlyMatches,
         contentSearchFieldKey: 'title',
         fields: [titleField, ownerField(deferred.source)],
       },
@@ -4998,7 +4994,6 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
     const source: SearchSource = {...deferred.source, cancel};
     const config: PowerSearchConfig = {
       name: 'Deferred',
-      valueOnlyMatches: powerSearchValueOnlyMatches,
       contentSearchFieldKey: 'title',
       fields: [titleField, ownerField(source)],
     };
@@ -5026,7 +5021,6 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
     const firstCancel = vi.fn();
     const configWith = (source: SearchSource): PowerSearchConfig => ({
       name: 'Deferred',
-      valueOnlyMatches: powerSearchValueOnlyMatches,
       contentSearchFieldKey: 'title',
       fields: [titleField, ownerField(source)],
     });
@@ -5091,7 +5085,6 @@ describe('PowerSearch value-only matches in the sheet (FR18, FR30)', () => {
       <PowerSearch
         config={{
           name: 'Deferred',
-          valueOnlyMatches: powerSearchValueOnlyMatches,
           contentSearchFieldKey: 'title',
           fields: [
             titleField,

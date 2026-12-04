@@ -217,11 +217,8 @@ export const docs = {
 // "Owner is any of Jane Doe". A field shows at most three such rows. A field
 // with more ends with "More Genre matching 'fiction'", which opens Genre's
 // editor. An editor that searches, such as the owner's, opens on the text.
-// The config passes the matcher, so pages without it ship none of its code.
-import {powerSearchValueOnlyMatches} from '@astryxdesign/core';
 const config = {
   name: 'Books',
-  valueOnlyMatches: powerSearchValueOnlyMatches,
   fields: [
     {
       key: 'genre',

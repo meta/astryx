@@ -20,8 +20,11 @@ import {resolveOperatorLabel} from './resolveOperatorLabel';
 import type {InternalConfig} from './useInternalConfig';
 import type {PowerSearchItem, PowerSearchOperator, FilterValue} from './types';
 import {useComponentTranslator} from '../i18n/useComponentTranslator';
-import type {ValueOnlyPending} from './valueOnlyMatches';
-import {hasValueOnlyOptIn, valueOnlyMatcherOf} from './valueOnlyOptIn';
+import {
+  hasValueOnlyOptIn,
+  withValueOnlyMatches,
+  type ValueOnlyPending,
+} from './valueOnlyMatches';
 
 /** How the source answers a value-only query. */
 export interface ValueOnlyOptions {
@@ -48,8 +51,7 @@ export function usePowerSearchSource(
     // The query still waiting on its sources, if any. A newer query, a pick,
     // or the list closing cancels it.
     const pending: ValueOnlyPending = {query: null};
-    const matcher = valueOnlyMatcherOf(config.config.valueOnlyMatches);
-    const hasOptIn = matcher != null && hasValueOnlyOptIn(config);
+    const hasOptIn = hasValueOnlyOptIn(config);
     const allItems = buildFieldItems(config);
     // Resolver stays inline — `t()` internally memoizes both catalog
     // lookups and parsed IntlMessageFormat instances, so calling it
@@ -230,10 +232,10 @@ export function usePowerSearchSource(
         }
 
         const typedRows = results.slice(0, maxTypedResults);
-        if (maxSourceItems == null || matcher == null || !hasOptIn) {
+        if (maxSourceItems == null || !hasOptIn) {
           return typedRows;
         }
-        return matcher.withValueOnlyMatches({
+        return withValueOnlyMatches({
           config,
           query,
           t,

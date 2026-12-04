@@ -17,7 +17,6 @@ import type {
   PowerSearchItem,
 } from './types';
 import type {SearchSource, SearchableItem} from '../Typeahead/types';
-import {powerSearchValueOnlyMatches} from './valueOnlyMatches';
 
 // =============================================================================
 // Helpers
@@ -673,7 +672,6 @@ describe('value-only matches', () => {
   ];
 
   const booksConfig: PowerSearchConfig = {
-    valueOnlyMatches: powerSearchValueOnlyMatches,
     name: 'books',
     fields: [
       {
@@ -727,17 +725,22 @@ describe('value-only matches', () => {
     ],
   };
 
+  it('lists the value-only matches with the first query, in the same answer', () => {
+    const source = createValueOnlySource({
+      ...booksConfig,
+      contentSearchFieldKey: 'title',
+    });
+    expect(labels(syncSearch(source, 'fiction'))).toEqual([
+      '"fiction"',
+      'Genre is Fiction',
+      'Genre is Fictional Worlds',
+      'Genre is Science Fiction',
+    ]);
+  });
+
   it('lists nothing more for an operator that does not opt in', () => {
     const source = createValueOnlySource(baseConfig);
     expect(valueOnly(syncSearch(source, 'open'))).toEqual([]);
-  });
-
-  it('lists nothing more for an opted-in operator while the config has no matcher', () => {
-    const source = createValueOnlySource({
-      ...booksConfig,
-      valueOnlyMatches: undefined,
-    });
-    expect(valueOnly(syncSearch(source, 'fiction'))).toEqual([]);
   });
 
   it('lists a free-text row and enum rows by word start, whole label first, after the other rows', () => {
@@ -816,7 +819,6 @@ describe('value-only matches', () => {
   it('adds nothing, and asks no source, under a field with isValueMatchAllowed false', async () => {
     const people = deferredSource('people');
     const source = createValueOnlySource({
-      valueOnlyMatches: powerSearchValueOnlyMatches,
       name: 'off',
       fields: [
         {
@@ -841,7 +843,6 @@ describe('value-only matches', () => {
 
   it("shows at most three rows per field, then a More row that opens the first hidden row's operator on the text", () => {
     const source = createValueOnlySource({
-      valueOnlyMatches: powerSearchValueOnlyMatches,
       name: 'many',
       fields: [
         {
@@ -913,7 +914,6 @@ describe('value-only matches', () => {
 
   it('gives a string search-source operator only source rows, even with isArbitraryStringAllowed', async () => {
     const source = createValueOnlySource({
-      valueOnlyMatches: powerSearchValueOnlyMatches,
       name: 'reviewer',
       fields: [
         {
@@ -966,7 +966,6 @@ describe('value-only matches', () => {
       reviewers: SearchSource = people,
     ): PowerSearchConfig {
       return {
-        valueOnlyMatches: powerSearchValueOnlyMatches,
         name: 'people',
         fields: [
           {
@@ -1118,7 +1117,6 @@ describe('value-only matches', () => {
       const people = deferredSource('people');
       const source = createValueOnlySource(
         {
-          valueOnlyMatches: powerSearchValueOnlyMatches,
           name: 'bound',
           fields: [
             {
