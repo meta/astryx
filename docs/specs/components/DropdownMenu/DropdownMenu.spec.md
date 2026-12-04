@@ -626,7 +626,7 @@ radius entry no longer writes corner variables.
 ### DEC-13 — Pointer-menu rows take one radius
 
 **Reference:** `component:DropdownMenu/DEC-13`
-**Decider:** `cixzhang`, `2026-12-04`
+**Decider:** `cixzhang`, `2026-12-04 05:43 PT`
 
 Every row of the pointer menu takes one radius, the menu's radius less its
 padding. Menus are outside the container corner geometry

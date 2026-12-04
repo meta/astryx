@@ -519,7 +519,7 @@ without dropping the active theme's Section default.
 ### DEC-3 — A host's corners use the container's corner variables
 
 **Reference:** `architecture:container-padding/DEC-3`
-**Decider:** `cixzhang`, `2026-12-04`
+**Decider:** `cixzhang`, `2026-12-04 05:43 PT`
 
 > "Why do we need per Dialog and card? Couldn’t ee only expand container
 > radius to each corner and use that? Remove the per host internal vars and
