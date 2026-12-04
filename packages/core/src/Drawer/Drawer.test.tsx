@@ -10,7 +10,14 @@
  */
 
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
-import {render, screen, fireEvent, act, waitFor} from '@testing-library/react';
+import {
+  render,
+  screen,
+  fireEvent,
+  act,
+  waitFor,
+  cleanup,
+} from '@testing-library/react';
 import {
   StrictMode,
   Suspense,
@@ -21,6 +28,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import {createPortal} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
 import {Drawer} from './Drawer';
 import {DrawerHeader} from './DrawerHeader';
@@ -832,6 +840,152 @@ describe('Drawer', () => {
         expect(field).toHaveFocus();
         endSlideOut(dialog);
         expect(field).toHaveFocus();
+      });
+
+      describe('in a shadow root or a frame', () => {
+        // A page can render a drawer into a web component's shadow root or
+        // into a same-origin frame. The page's document then gives the shadow
+        // host or the frame element as its focused element.
+        function PortaledInspector({
+          container,
+          hasOpenerInside = false,
+        }: {
+          container: Element | DocumentFragment;
+          hasOpenerInside?: boolean;
+        }) {
+          const [isOpen, setIsOpen] = useState(false);
+          const opener = (
+            <button type="button" onClick={() => setIsOpen(true)}>
+              Open inspector
+            </button>
+          );
+          return (
+            <>
+              {hasOpenerInside ? null : opener}
+              <input aria-label="Search" />
+              {createPortal(
+                <>
+                  {hasOpenerInside ? opener : null}
+                  <Drawer
+                    isOpen={isOpen}
+                    onOpenChange={setIsOpen}
+                    label="Inspector"
+                    hasScrim={false}>
+                    <button type="button" onClick={() => setIsOpen(false)}>
+                      Close inspector
+                    </button>
+                  </Drawer>
+                </>,
+                container,
+              )}
+            </>
+          );
+        }
+
+        function buttonIn(root: ParentNode, name: string): HTMLButtonElement {
+          const button = Array.from(
+            root.querySelectorAll<HTMLButtonElement>('button'),
+          ).find(candidate => candidate.textContent === name);
+          if (button == null) {
+            throw new Error(`No button named "${name}"`);
+          }
+          return button;
+        }
+
+        function dialogIn(root: ParentNode): HTMLDialogElement {
+          const dialog = root.querySelector('dialog');
+          if (dialog == null) {
+            throw new Error('No dialog');
+          }
+          return dialog;
+        }
+
+        /** A same-origin frame whose window has this file's stand-ins. */
+        function appendFrame(): HTMLIFrameElement {
+          const frame = document.createElement('iframe');
+          document.body.appendChild(frame);
+          const frameWindow = frame.contentDocument!.defaultView!;
+          const dialogPrototype = frameWindow.HTMLDialogElement.prototype;
+          dialogPrototype.showModal = HTMLDialogElement.prototype.showModal;
+          dialogPrototype.show = HTMLDialogElement.prototype.show;
+          dialogPrototype.close = HTMLDialogElement.prototype.close;
+          const elementPrototype = frameWindow.HTMLElement.prototype;
+          elementPrototype.showPopover = HTMLElement.prototype.showPopover;
+          elementPrototype.hidePopover = HTMLElement.prototype.hidePopover;
+          frameWindow.matchMedia = window.matchMedia;
+          return frame;
+        }
+
+        it('returns focus to the opener when focus is in a drawer inside a shadow root as its slide-out ends', () => {
+          const host = document.createElement('div');
+          document.body.appendChild(host);
+          const shadowRoot = host.attachShadow({mode: 'open'});
+          try {
+            render(<PortaledInspector container={shadowRoot} />);
+            const trigger = screen.getByRole('button', {
+              name: 'Open inspector',
+            });
+            trigger.focus();
+            fireEvent.click(trigger);
+            const close = buttonIn(shadowRoot, 'Close inspector');
+            close.focus();
+            expect(document.activeElement).toBe(host);
+            fireEvent.click(close);
+            endSlideOut(dialogIn(shadowRoot));
+            expect(trigger).toHaveFocus();
+          } finally {
+            // Unmount before the host goes.
+            cleanup();
+            host.remove();
+          }
+        });
+
+        it('returns focus to the page’s opener when focus is still in a framed drawer as its slide-out ends', () => {
+          const frame = appendFrame();
+          try {
+            const frameBody = frame.contentDocument!.body;
+            render(<PortaledInspector container={frameBody} />);
+            const trigger = screen.getByRole('button', {
+              name: 'Open inspector',
+            });
+            trigger.focus();
+            fireEvent.click(trigger);
+            const close = buttonIn(frameBody, 'Close inspector');
+            close.focus();
+            expect(document.activeElement).toBe(frame);
+            fireEvent.click(close);
+            endSlideOut(dialogIn(frameBody));
+            expect(trigger).toHaveFocus();
+          } finally {
+            // Unmount before the frame goes.
+            cleanup();
+            frame.remove();
+          }
+        });
+
+        it('leaves focus on a field of the page that holds a framed drawer when a person focuses it during the slide-out', () => {
+          const frame = appendFrame();
+          try {
+            const frameBody = frame.contentDocument!.body;
+            render(<PortaledInspector container={frameBody} hasOpenerInside />);
+            const trigger = buttonIn(frameBody, 'Open inspector');
+            trigger.focus();
+            fireEvent.click(trigger);
+            const close = buttonIn(frameBody, 'Close inspector');
+            close.focus();
+            fireEvent.click(close);
+            const field = screen.getByRole('textbox', {name: 'Search'});
+            act(() => {
+              field.focus();
+            });
+            endSlideOut(dialogIn(frameBody));
+            expect(field).toHaveFocus();
+          } finally {
+            // Unmount before the frame goes.
+            cleanup();
+            frame.remove();
+          }
+        });
       });
     });
 

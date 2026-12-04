@@ -37,6 +37,7 @@ import {holdEntranceInput} from '../Layer/holdEntranceInput';
 import {notifyTopLayerEntry} from '../Layer/modalOutlet';
 import {runPopoverOperation} from '../Layer/popoverOperations';
 import {isFocusLost, prepareFocusReturnOnRemoval} from '../utils/focusReturn';
+import {isShadowRoot} from '../utils/nodeType';
 
 /** Slack past the computed transition before the backstop gives up waiting. */
 const EXIT_BACKSTOP_BUFFER_MS = 50;
@@ -115,15 +116,34 @@ function hideDrawerHost(dialog: HTMLDialogElement, isModal: boolean): boolean {
 }
 
 /**
+ * Whether closing the drawer now strands focus: focus is inside the drawer or
+ * on nothing. A document gives a shadow host as its focused element, so a
+ * drawer in a shadow root reads focus in that root. A drawer in a frame also
+ * reads the page that holds the frame: focus there must be in the frame or on
+ * nothing.
+ */
+function isCloseStrandingFocus(dialog: HTMLDialogElement): boolean {
+  const root = dialog.getRootNode();
+  const isFocusInShadowDrawer =
+    isShadowRoot(root) && dialog.contains(root.activeElement);
+  const frame = dialog.ownerDocument.defaultView?.frameElement ?? null;
+  return (
+    (isFocusInShadowDrawer || isFocusLost(dialog)) &&
+    (frame == null || isFocusLost(frame))
+  );
+}
+
+/**
  * Coordinates the native dialog and React-rendered presence for Drawer.
  *
  * Opening captures the trigger, enters the modal-dialog or manual-popover host,
  * and honours the component's `data-autofocus` contract. Closing waits for the
  * actual transform transition (with a computed-duration backstop), then leaves
  * the native host and synchronously hides the panel before the browser can paint
- * it outside the top layer, restores focus to the captured trigger, and only
- * then dispatches the popover host's synthetic `close`. Unmount cleanup closes
- * a host left open by React Activity or a removed subtree.
+ * it outside the top layer, returns focus to the captured trigger when the
+ * close strands focus, and only then dispatches the popover host's synthetic
+ * `close`. Unmount cleanup closes a host left open by React Activity or a
+ * removed subtree.
  */
 export function useDrawerDialogPresence({
   dialogRef,
@@ -131,7 +151,8 @@ export function useDrawerDialogPresence({
   isModal,
   setIsRendered,
 }: UseDrawerDialogPresenceOptions): void {
-  // Element focused when the drawer opened — restored on close.
+  // Element focused when the drawer opened. A close that strands focus
+  // returns focus to it.
   const triggerElementRef = useRef<HTMLElement | null>(null);
 
   // Syncs the drawer's native host with `isOpen`. It shows or hides the
@@ -175,11 +196,8 @@ export function useDrawerDialogPresence({
         setIsRendered(false);
       });
       // Return focus after leaving the native host: a modal dialog makes the
-      // rest of the document inert, so focusing earlier silently fails. Focus
-      // returns only when the close strands it, inside the drawer or on
-      // nothing. Focus that moved outside a non-modal drawer during its
-      // slide-out stays there.
-      if (isFocusLost(dialog)) {
+      // rest of the document inert, so focusing earlier silently fails.
+      if (isCloseStrandingFocus(dialog)) {
         triggerElementRef.current?.focus();
       }
       triggerElementRef.current = null;
