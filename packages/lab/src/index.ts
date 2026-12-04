@@ -340,6 +340,10 @@ export * from './CircularProgress';
 export * from './ListInput';
 
 export {useTableInfinityVirtualization} from './TableInfinity/useTableInfinityVirtualization';
+export {
+  useTableDragAndDropColumns,
+  type UseTableDragAndDropColumnsConfig,
+} from './TableDragAndDrop/useTableDragAndDropColumns';
 
 // LogStream — experimental streaming log viewer
 export {

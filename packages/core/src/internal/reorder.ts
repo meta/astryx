@@ -3,26 +3,23 @@
 /**
  * @file reorder.ts
  * @input A reorderable object made by createReorderable
- * @output `reorderableOptions`: the options a reorderable object was made
- *   with. `adaptReorderable`: an object that runs the owner's engine with
- *   other options. A Lab collection uses it to adapt the owner's moves, such
- *   as a staged selector that aims them at its draft. The owner's `start`
- *   still finds its list. Neither loads the reorder engine: it comes with the
- *   owner's object.
- *   It also gives List's reorder session for rows that are not ListItems,
- *   for Lab's ListInput: `useListReorderScope` and `ListReorderScope`. The
- *   handle each row ends with is the session's `Handle`: it comes with the
- *   owner's object, so this entry loads no reorder code. A Lab collection
- *   tells the handle from its own controls with `isReorderHandle`
- * @position `@astryxdesign/core/internal/reorder`: an internal entry reserved
- *   for Core and Lab. It is undocumented, outside the public API and its
- *   compatibility promise, and versioned in lockstep with Core.
+ * @output `reorderableOptions` and `adaptReorderable`, which read or adapt a
+ *   reorderable object's options. `useListReorderScope` and
+ *   `ListReorderScope` run List's reorder session over a Lab collection's
+ *   rows. `mountReorderStarter` lets the object's `start(key)` reach a Lab
+ *   collection that runs its own reorder mode, with the parts in
+ *   internal/reorder-mode.ts. `isReorderHandle` tells the handle from a
+ *   collection's own controls
+ * @position `@astryxdesign/core/internal/reorder`: an internal entry for Core
+ *   and Lab, outside the public API, versioned in lockstep with Core. It
+ *   loads no reorder code: the engine comes with the owner's object
  */
 
 import {
   REORDER_ENGINE,
   type ListReorderOptions,
   type ReorderableInternals,
+  type ReorderStarter,
 } from '../List/listReorderContext';
 import type {
   Reorderable,
@@ -61,9 +58,23 @@ export function adaptReorderable<TKey extends string | number, TTo>(
   return adapted as unknown as Reorderable<TKey, TTo>;
 }
 
+/**
+ * Lets the object's `start(key)` start reorder mode in a collection that
+ * runs its own, such as a Lab collection that reorders along the inline
+ * axis. Returns the removal.
+ */
+export function mountReorderStarter<TKey extends string | number, TTo>(
+  reorderable: Reorderable<TKey, TTo>,
+  starter: ReorderStarter,
+): () => void {
+  const internals = reorderable as unknown as ReorderableInternals;
+  return internals[REORDER_ENGINE].mountStarter(internals.options, starter);
+}
+
 export {ListReorderScope, useListReorderScope} from '../List/ListReorderScope';
 export {isReorderHandle} from '../privateAttributes/listReorder.stylex';
 export type {
   ListReorderContextValue,
   ListReorderHandleProps,
+  ReorderStarter,
 } from '../List/listReorderContext';
