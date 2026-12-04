@@ -284,11 +284,14 @@ runs:
               if (ownStart !== undefined) return ownStart;
               ownStart = Math.floor(started / 1000) * 1000;
               try {
-                const {jobs: own, calls: read} = await readAllJobs(async (per_page, page) =>
-                  (await github.rest.actions.listJobsForWorkflowRun({
+                // Every request counts, a failed one too.
+                const {jobs: own} = await readAllJobs(async (per_page, page) => {
+                  calls += 1;
+                  return (await github.rest.actions.listJobsForWorkflowRun({
                     ...context.repo, run_id: context.runId, filter: 'latest', per_page, page,
-                  })).data);
-                calls += read;
+                    ...(per_page > 1 ? {request: {retries: 0}} : {}),
+                  })).data;
+                });
                 const began = waitSpan(own.flatMap(job => job.steps ?? []).filter(step => step.name === STEP)).began;
                 if (Number.isFinite(began)) ownStart = began;
               } catch {
@@ -311,10 +314,12 @@ runs:
                   });
                   return {runs: data.workflow_runs, remaining: Number(headers?.['x-ratelimit-remaining'])};
                 },
-                // In pages of 30, split on a 502 or 504 (count.mjs readAllJobs).
+                // Pages of 100, read again in smaller pages after a 502 or 504
+                // (count.mjs readAllJobs); a page that can still be split is not retried.
                 listJobs: run_id => readAllJobs(async (per_page, page) =>
                   (await github.rest.actions.listJobsForWorkflowRun({
                     ...context.repo, run_id, filter: 'latest', per_page, page,
+                    ...(per_page > 1 ? {request: {retries: 0}} : {}),
                   })).data),
                 selfId: context.runId,
                 main,
@@ -373,11 +378,14 @@ runs:
                 // floored to the second; a tie goes to the lower run id.
                 let mine = Math.floor(started / 1000) * 1000;
                 try {
-                  const {jobs: own, calls: read} = await readAllJobs(async (per_page, page) =>
-                    (await github.rest.actions.listJobsForWorkflowRun({
+                  // Every request counts, a failed one too.
+                  const {jobs: own} = await readAllJobs(async (per_page, page) => {
+                    calls += 1;
+                    return (await github.rest.actions.listJobsForWorkflowRun({
                       ...context.repo, run_id: context.runId, filter: 'latest', per_page, page,
-                    })).data);
-                  calls += read;
+                      ...(per_page > 1 ? {request: {retries: 0}} : {}),
+                    })).data;
+                  });
                   const began = waitSpan(own.flatMap(job => job.steps ?? []).filter(step => step.name === STEP)).began;
                   if (Number.isFinite(began)) mine = began;
                 } catch {

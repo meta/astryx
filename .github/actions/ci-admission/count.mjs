@@ -167,34 +167,43 @@ export const waitSpan = waits => {
   };
 };
 
-/** A page of a run's jobs: 30 jobs, then 15, then 1 (readAllJobs). */
+/** A run's jobs are first read in pages of 100: one call for a run of up to 100 jobs (DEC-16). */
+export const FIRST_PAGE = 100;
+/** After a 502 or 504 on a page of 100, pages of 30, then 15, then 1 (readAllJobs). */
 export const JOB_PAGE = 30;
 const SPLIT_STATUSES = new Set([502, 504]);
+const MAX_PAGES = 40;
 
 /**
- * Every job of one run, in pages of JOB_PAGE. For a large run GitHub can
- * answer HTTP 502 or 504 to a page and still answer smaller ones, so a page
- * that fails that way is read again as two pages of 15, and a page of 15 that
- * fails that way as single jobs. Any other failure, or a single job that
- * still fails, fails the read: a count is never made from part of a run.
- * @param {(perPage: number, page: number) => Promise<{jobs?: object[]}>} readPage
+ * Every job of one run. It reads pages of FIRST_PAGE, which is one call for
+ * nearly every run. For a large run GitHub can answer HTTP 502 or 504 to a
+ * page and still answer smaller ones: then the run is read again from its
+ * start in pages of JOB_PAGE, a page of 30 that answers 502 or 504 as its two
+ * pages of 15, and a page of 15 as its single jobs. Any other failure, a
+ * single job that still fails, or a read that keeps fewer jobs than GitHub's
+ * `total_count` (a job that moved onto a page already read) fails the read:
+ * a count is never made from part of a run.
+ * @param {(perPage: number, page: number) => Promise<{jobs?: object[], total_count?: number}>} readPage
  *   one page of the run's latest jobs; a failure carries its HTTP `status`
  * @returns {Promise<{jobs: object[], calls: number}>}
  */
 export async function readAllJobs(readPage) {
   const byId = new Map();
   let calls = 0;
-  // Reads the jobs of one page, splitting it on a 502 or 504; returns how
-  // many it read, which is short only at the end of the run.
+  let total;
+  // Reads the jobs of one page, splitting a page of 30 or 15 on a 502 or 504;
+  // returns how many it read, which is short only at the end of the run.
   const read = async (perPage, page) => {
     calls += 1;
     try {
-      const {jobs = []} = await readPage(perPage, page);
+      const {jobs = [], total_count: count} = await readPage(perPage, page);
+      if (Number.isInteger(count)) total = count;
       // A page boundary can shift between reads; the id keeps a job once.
       for (const job of jobs) byId.set(job.id ?? Symbol('job'), job);
       return jobs.length;
     } catch (error) {
-      if (perPage === 1 || !SPLIT_STATUSES.has(error?.status)) throw error;
+      if (perPage === 1 || perPage === FIRST_PAGE) throw error;
+      if (!SPLIT_STATUSES.has(error?.status)) throw error;
     }
     const size = perPage === JOB_PAGE ? 15 : 1;
     const parts = perPage / size;
@@ -206,8 +215,22 @@ export async function readAllJobs(readPage) {
     }
     return got;
   };
-  for (let page = 1; page <= 40; page += 1) {
-    if ((await read(JOB_PAGE, page)) < JOB_PAGE) break;
+  const readRun = async perPage => {
+    for (let page = 1; page <= MAX_PAGES; page += 1) {
+      if ((await read(perPage, page)) < perPage) return;
+    }
+    throw new Error(`a run with more than ${MAX_PAGES * perPage} jobs`);
+  };
+  try {
+    await readRun(FIRST_PAGE);
+  } catch (error) {
+    if (!SPLIT_STATUSES.has(error?.status)) throw error;
+    byId.clear();
+    total = undefined;
+    await readRun(JOB_PAGE);
+  }
+  if (total !== undefined && byId.size < total) {
+    throw new Error(`read ${byId.size} of the run's ${total} jobs`);
   }
   return {jobs: [...byId.values()], calls};
 }

@@ -19,6 +19,7 @@ import {afterAll, describe, expect, it} from 'vitest';
 
 import {
   CI_CEILING,
+  FIRST_PAGE,
   JOB_PAGE,
   SMALL_MOST,
   pullRequestPeak,
@@ -198,30 +199,34 @@ function pagedRun(total, fails = () => undefined) {
     asked.push(`${perPage}:${page}`);
     const status = fails(perPage, page);
     if (status) throw Object.assign(new Error(`HTTP ${status}`), {status});
-    return {jobs: jobs.slice((page - 1) * perPage, page * perPage)};
+    return {
+      jobs: jobs.slice((page - 1) * perPage, page * perPage),
+      total_count: total,
+    };
   };
   return {jobs, asked, readPage};
 }
 const ids = jobs => jobs.map(job => job.id);
 
 describe("reading a large run's jobs", () => {
-  it('reads a small run in one page of 30', async () => {
-    const {jobs, asked, readPage} = pagedRun(12);
+  it('reads a run of up to 100 jobs in one call, as DEC-16 counts a look', async () => {
+    const {jobs, asked, readPage} = pagedRun(71);
     const read = await readAllJobs(readPage);
     expect(ids(read.jobs)).toEqual(ids(jobs));
-    expect(asked).toEqual([`${JOB_PAGE}:1`]);
+    expect(asked).toEqual([`${FIRST_PAGE}:1`]);
     expect(read.calls).toBe(1);
   });
 
-  it('reads a 71-job run whose pages of 30 answer 502 as pages of 15, every job once', async () => {
+  it('reads a 71-job run whose pages of 100 and 30 answer 502 again from its start, in pages of 15, every job once', async () => {
     const {jobs, asked, readPage} = pagedRun(71, perPage =>
-      perPage >= 30 ? 502 : undefined,
+      perPage >= JOB_PAGE ? 502 : undefined,
     );
     const read = await readAllJobs(readPage);
     expect(ids(read.jobs)).toEqual(ids(jobs));
-    // Each page of 30 fails once and is read as its two pages of 15; the
-    // third page's first 15 hold the last 11 jobs, so its second is not read.
+    // The page of 100 fails; each page of 30 fails once and is read as its two
+    // pages of 15; the third page's first 15 hold the last 11 jobs.
     expect(asked).toEqual([
+      '100:1',
       '30:1',
       '15:1',
       '15:2',
@@ -231,12 +236,12 @@ describe("reading a large run's jobs", () => {
       '30:3',
       '15:5',
     ]);
-    expect(read.calls).toBe(8);
+    expect(read.calls).toBe(9);
   });
 
   it('reads a page of 15 that answers 504 one job at a time', async () => {
     const {jobs, asked, readPage} = pagedRun(71, (perPage, page) =>
-      perPage === 30 || (perPage === 15 && page === 3) ? 504 : undefined,
+      perPage >= JOB_PAGE || (perPage === 15 && page === 3) ? 504 : undefined,
     );
     const read = await readAllJobs(readPage);
     expect(ids(read.jobs)).toEqual(ids(jobs));
@@ -256,7 +261,31 @@ describe("reading a large run's jobs", () => {
   it('fails at once, without smaller pages, on any other failure', async () => {
     const {asked, readPage} = pagedRun(71, () => 500);
     await expect(readAllJobs(readPage)).rejects.toThrow('HTTP 500');
-    expect(asked).toEqual(['30:1']);
+    expect(asked).toEqual([`${FIRST_PAGE}:1`]);
+  });
+
+  it('fails when it keeps fewer jobs than the run has: a job moved onto a page already read', async () => {
+    const {jobs, readPage: base} = pagedRun(71, perPage =>
+      perPage === FIRST_PAGE ? 502 : undefined,
+    );
+    // The second page of 30 starts one job early: job 30 comes back twice and
+    // job 60 never comes back.
+    const readPage = async (perPage, page) =>
+      perPage === JOB_PAGE && page === 2
+        ? {jobs: jobs.slice(29, 59), total_count: 71}
+        : base(perPage, page);
+    await expect(readAllJobs(readPage)).rejects.toThrow(
+      "read 70 of the run's 71 jobs",
+    );
+  });
+
+  it('fails on a run longer than its page limit instead of counting part of it', async () => {
+    const readPage = async perPage => ({
+      jobs: Array.from({length: perPage}, () => ({status: 'in_progress'})),
+    });
+    await expect(readAllJobs(readPage)).rejects.toThrow(
+      'a run with more than 4000 jobs',
+    );
   });
 });
 
