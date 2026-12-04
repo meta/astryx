@@ -9,8 +9,9 @@
  * @position Theme system component; sibling to Theme
  *
  * Provides semantic token overrides for content rendered on a surface
- * with a different luminance than the page background. Used by Toast,
- * Overlay, and other components that render on inverted surfaces.
+ * with a different luminance than the page background. Used by Overlay and
+ * other components that render on inverted surfaces; it applies the chosen
+ * side through the internal MediaThemeSurface, which Toast renders directly.
  *
  * How it works:
  * 1. Sets `data-astryx-media="dark|light"` — the theme's generated CSS
