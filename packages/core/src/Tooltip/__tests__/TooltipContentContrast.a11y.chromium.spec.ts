@@ -12,8 +12,8 @@
  *   WCAG AA (4.5:1) and an icon meets 3:1 against what it paints on, and that
  *   all of a tooltip's text outside inline code takes one color
  * @position The content takes the inverted surface's media side, and its
- *   text roles take that side's one text color. Inline code keeps the page's
- *   chip, so its text is left out of the one-color check.
+ *   text roles take that side's one text color. The surface does not restyle
+ *   an inline code chip, so code text is left out of the one-color check.
  *   Only a real engine resolves the theme tokens and the painted surface, so
  *   the measure runs in a browser.
  *
@@ -41,8 +41,11 @@ test.afterAll(async () => {
 
 const STORY = 'core-tooltip--rich-content';
 // 'none' is Core's base tokens with no theme.
+// 'none-root-mode' is Core's base tokens with the page mode on
+// `<html data-theme>`; 'none' sets only the frame's `color-scheme`.
 const SHIPPED_THEMES = [
   'none',
+  'none-root-mode',
   'butter',
   'chocolate',
   'gothic',
@@ -54,19 +57,20 @@ const SHIPPED_THEMES = [
 const MODES = ['light', 'dark'];
 
 /**
- * Open the story in a theme and mode. Without a theme, the page names its
- * mode on `<html data-theme>`, as Core's reset reads it; Storybook's frame
- * sets only an inline `color-scheme`.
+ * Open the story in a theme and mode. Storybook's frame without a theme sets
+ * only an inline `color-scheme`; 'none-root-mode' also names the mode on
+ * `<html data-theme>`, as Core's reset reads it.
  */
 async function openRichContent(
   page: Page,
   theme: string,
   mode: string,
 ): Promise<void> {
+  const globalTheme = theme === 'none-root-mode' ? 'none' : theme;
   await page.goto(
-    `${storybook.origin}/iframe.html?id=${STORY}&viewMode=story&globals=astryxTheme:${theme};colorMode:${mode}`,
+    `${storybook.origin}/iframe.html?id=${STORY}&viewMode=story&globals=astryxTheme:${globalTheme};colorMode:${mode}`,
   );
-  if (theme === 'none') {
+  if (theme === 'none-root-mode') {
     await page.evaluate(pageMode => {
       document.documentElement.setAttribute('data-theme', pageMode);
     }, mode);
