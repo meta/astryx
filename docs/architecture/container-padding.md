@@ -504,10 +504,11 @@ theme's `tab` or `tab-menu` padding does not reach TabList's edge math.
   contrasting full-bleed contract: ScrollableArea consumes the full inherited
   inset only through explicit `isFullBleed`, with no content line of its own to
   keep. List's `edge="outset"` cancels at most its own Item inset and may stop
-  inside the container padding. TabList's `edge="outset"` moves only its first
-  and last tab's label and selected indicator, by that tab's own inset and
-  capped at that padding; its box and divider stay on the content line, and its strip leaves that paint
-  unclipped. List's
+  inside the container padding. TabList's `edge="outset"` moves its first and
+  last tab's label and selected indicator by that tab's own inset, capped at
+  that padding; its box and divider stay on the content line, and its strip
+  leaves the edge tabs' paint unclipped, its scroll area reaching into the
+  padding when it needs to. List's
   `edge="bleed"` and TabList's `edge="bleed"` consume the full host inset with
   their paint and pad back in by `max(host inset - own inset, 0)`, so their
   content lands on the host line, or further in when the host inset is smaller

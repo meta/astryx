@@ -299,8 +299,9 @@ line, and `padded` starts its first label one tab inset after that line. `outset
 moves the first and last tab's label and selected indicator outward by that
 tab's own inset, capped at the host's padding edge, so the label sits on the
 line when the host's padding is at least that inset; the TabList box and
-divider stay on the line, and only the edge tabs' paint reaches into the host's
-padding (`architecture:container-padding/DEC-1`, `INV13`). Both edges move, as
+divider stay on the line, the edge tabs' paint reaches into the host's padding,
+and the strip's scroll area may reach into it as well, no further than its
+padding edge (`architecture:container-padding/DEC-1`, `INV13`). Both edges move, as
 List's rows do, so a scrolled strip's last label also reaches the end line; a
 TabList that shares a row with other content leaves room for its edge tabs'
 paint. It stays opt-in, because a theme whose resting tab paints a box, such as
