@@ -134,8 +134,8 @@ one pending load per module, caches a success, and resets after a failure.
   listeners, and the loader call. A module inside a lazily loaded graph
   imports Core modules directly, never through a barrel
   (`scripts/core-single-bundle.test.mjs`). The list does not grow (INV11).
-  Every other surface loads statically with its trigger, and INV10 holds its
-  cost where it is unused.
+  Every other surface, apart from Item's deprecated swipe layer above, loads
+  statically with its trigger, and INV10 holds its cost where it is unused.
 - **INV2 — Intent starts the load.** For a surface INV1 lists, the load
   starts at the trigger's first `pointerenter` from a mouse or pen, `focus`,
   `pointerdown` from any pointer, or open request (a controlled open, a
@@ -516,8 +516,8 @@ its size down by slimming, not by deferred loads. A feature's code lives in
 its own module, so a page that does not import it pays nothing (INV7). An
 optional feature inside a component adds at most 0.3 KB gzip where it is
 unused (INV10). Core loads its modules statically. The layer surfaces INV1
-lists load on demand, and the list does not grow (INV1).
-Core adds no new deferred load: no load that waits for the first paint, no load at
+lists load on demand, and the list does not grow (INV1); Item's deprecated
+swipe `import()` stays until CLN-0025 (INV11). Core adds no new deferred load: no load that waits for the first paint, no load at
 idle time, and no load on intent outside that list (INV11). An app that
 wants to split its code wraps Core components in `React.lazy` and
 `Suspense` itself.
