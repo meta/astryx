@@ -513,8 +513,6 @@ author `aria-*`, and each family moves it into Core:
   `aria-label`.
 - `component:TreeList` AR1: without a Header, the tree is named by a caller
   `aria-label` or `aria-labelledby`.
-- `component:VisuallyHidden` AR2: a caller sets `role` or `aria-live` on its
-  own region, as its live-region example does.
 - `component:Spinner` ORD1 and AR1: with a rich-node `label`, the caller names
   the indicator through `aria-label` or `aria-labelledby`, and a composer
   silences a Spinner with `aria-hidden`.
