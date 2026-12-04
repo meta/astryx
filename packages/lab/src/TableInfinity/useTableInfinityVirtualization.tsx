@@ -4,11 +4,18 @@
 
 /**
  * @file useTableInfinityVirtualization.tsx
- * @input A fixed-size table with row and column providers indexed by position
+ * @input Row and column providers indexed by position, with fixed or per-item sizes
  * @output Bounded data and an ordinary Table plugin with two logical scroll axes
  * @position Experimental Table windowing in Lab; stable Table stays unchanged
  */
-import {useCallback, useId, useMemo, useRef, type ComponentProps} from 'react';
+import {
+  useCallback,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {
   pixel,
@@ -21,9 +28,14 @@ import {mergeProps} from '@astryxdesign/core/utils';
 import {InfinityScrollbar} from './InfinityScrollbar';
 import {
   endPosition,
+  fitMinimums,
+  itemDistance,
+  itemSize,
   jumpToItem,
   logicalPosition,
   scrollFraction,
+  stepPosition,
+  typicalSize,
   type ScrollGeometry,
 } from './scrollWindow';
 import {useTableInfinityScroll} from './useTableInfinityScroll';
@@ -74,11 +86,28 @@ function Viewport({
   );
 }
 
+/** One size in CSS pixels for every item, or each item's size by its zero-based index. */
+type ItemSize = number | ((index: number) => number);
+
 interface TableInfinityOptions<T extends Record<string, unknown>> {
   rowCount: number;
   columnCount: number;
-  rowHeight: number;
-  columnWidth: number;
+  rowHeight: ItemSize;
+  columnWidth: ItemSize;
+  /**
+   * The smallest height a `rowHeight` function gives a row. A very large
+   * viewport can raise it so the mounted cells fit the cell budget.
+   */
+  minimumRowHeight?: number;
+  /**
+   * The smallest width a `columnWidth` function gives a column. A very large
+   * viewport can raise it so the mounted cells fit the cell budget.
+   */
+  minimumColumnWidth?: number;
+  /** Change it when the data behind the indices changes. */
+  dataGeneration?: string | number;
+  /** Change it when a size function gives other sizes for the same data. */
+  sizeGeneration?: string | number;
   viewportWidth: number;
   /** Body viewport only; the header stays above it. */
   viewportHeight: number;
@@ -90,6 +119,9 @@ interface TableInfinityOptions<T extends Record<string, unknown>> {
   getRow: (index: number) => T;
   getColumn: (index: number) => TableColumn<T>;
 }
+
+const DEFAULT_MINIMUM_ROW_HEIGHT = 16;
+const DEFAULT_MINIMUM_COLUMN_WIDTH = 24;
 
 function validateAxis({itemCount, itemHeight, viewportHeight}: ScrollGeometry) {
   if (
@@ -109,6 +141,49 @@ function validateAxis({itemCount, itemHeight, viewportHeight}: ScrollGeometry) {
   }
 }
 
+function buildAxis(
+  itemCount: number,
+  size: ItemSize,
+  minimum: number,
+  viewportHeight: number,
+): ScrollGeometry {
+  if (typeof size === 'number') {
+    return {itemCount, itemHeight: size, viewportHeight};
+  }
+  return {
+    itemCount,
+    itemHeight: typicalSize(itemCount, size, minimum),
+    viewportHeight,
+    itemSizes: {getSize: size, minimum},
+  };
+}
+
+const sameGenerations = (a: readonly unknown[], b: readonly unknown[]) =>
+  a.length === b.length &&
+  a.every((value, index) => Object.is(value, b[index]));
+
+/**
+ * Holds a size function until a generation changes, so an inline function
+ * does not rebuild the axis on every render. `Object.is` keeps NaN one generation.
+ */
+function useHeldSize(size: ItemSize, generations: readonly unknown[]) {
+  const [held, setHeld] = useState({size, generations});
+  if (typeof size !== 'function') {
+    if (typeof held.size === 'function') {
+      setHeld({size, generations});
+    }
+    return size;
+  }
+  if (
+    typeof held.size !== 'function' ||
+    !sameGenerations(held.generations, generations)
+  ) {
+    setHeld({size, generations});
+    return size;
+  }
+  return held.size;
+}
+
 function thumbSize({itemCount, itemHeight, viewportHeight}: ScrollGeometry) {
   return Math.min(
     viewportHeight,
@@ -116,7 +191,7 @@ function thumbSize({itemCount, itemHeight, viewportHeight}: ScrollGeometry) {
   );
 }
 
-/** Lab prototype for a read-only, fixed-pitch Table. Keep geometry fixed for a mount. */
+/** Lab prototype for a read-only Table with fixed or per-item row and column sizes. */
 export function useTableInfinityVirtualization<
   T extends Record<string, unknown>,
 >({
@@ -124,6 +199,10 @@ export function useTableInfinityVirtualization<
   columnCount,
   rowHeight,
   columnWidth,
+  minimumRowHeight = DEFAULT_MINIMUM_ROW_HEIGHT,
+  minimumColumnWidth = DEFAULT_MINIMUM_COLUMN_WIDTH,
+  dataGeneration,
+  sizeGeneration,
   viewportWidth,
   viewportHeight,
   headerHeight,
@@ -134,33 +213,51 @@ export function useTableInfinityVirtualization<
   getRow,
   getColumn,
 }: TableInfinityOptions<T>) {
+  const rowSize = useHeldSize(rowHeight, [dataGeneration, sizeGeneration]);
+  const columnSize = useHeldSize(columnWidth, [dataGeneration, sizeGeneration]);
+  // A generation rebuilds the axes even when a size function keeps its identity.
   const axes = useMemo(() => {
-    const row = {itemCount: rowCount, itemHeight: rowHeight, viewportHeight};
-    const column = {
+    // A size function has no fixed size to check here; its minimum is checked below.
+    validateAxis({
+      itemCount: rowCount,
+      itemHeight: typeof rowSize === 'number' ? rowSize : 1,
+      viewportHeight,
+    });
+    validateAxis({
       itemCount: columnCount,
-      itemHeight: columnWidth,
+      itemHeight: typeof columnSize === 'number' ? columnSize : 1,
       viewportHeight: viewportWidth,
-    };
-    validateAxis(row);
-    validateAxis(column);
-    const rows = Math.min(rowCount, Math.ceil(viewportHeight / rowHeight) + 9);
-    const columns = Math.min(
-      columnCount,
-      Math.ceil(viewportWidth / columnWidth) + 9,
+    });
+    const [rowMinimum, columnMinimum] = fitMinimums(
+      {
+        count: rowCount,
+        viewport: viewportHeight,
+        minimum: typeof rowSize === 'number' ? rowSize : minimumRowHeight,
+        isVariable: typeof rowSize !== 'number',
+      },
+      {
+        count: columnCount,
+        viewport: viewportWidth,
+        minimum:
+          typeof columnSize === 'number' ? columnSize : minimumColumnWidth,
+        isVariable: typeof columnSize !== 'number',
+      },
     );
-    if ((rows + 1) * columns > 16_384) {
-      throw new RangeError(
-        'Table Infinity viewport exceeds the mounted cell budget.',
-      );
-    }
-    return {row, column};
+    return {
+      row: buildAxis(rowCount, rowSize, rowMinimum, viewportHeight),
+      column: buildAxis(columnCount, columnSize, columnMinimum, viewportWidth),
+    };
   }, [
     rowCount,
     columnCount,
-    rowHeight,
-    columnWidth,
+    rowSize,
+    columnSize,
+    minimumRowHeight,
+    minimumColumnWidth,
     viewportHeight,
     viewportWidth,
+    dataGeneration,
+    sizeGeneration,
   ]);
   if (
     !Number.isInteger(headerHeight) ||
@@ -176,8 +273,8 @@ export function useTableInfinityVirtualization<
   const table = useRef<HTMLTableElement>(null);
   const rowThumb = useRef<HTMLDivElement>(null);
   const columnThumb = useRef<HTMLDivElement>(null);
-  const rowSize = thumbSize(axes.row);
-  const columnSize = thumbSize(axes.column);
+  const rowThumbSize = thumbSize(axes.row);
+  const columnThumbSize = thumbSize(axes.column);
   const paint: Parameters<typeof useTableInfinityScroll>[2] = useCallback(
     (position, range, sign) => {
       const node = table.current;
@@ -186,16 +283,16 @@ export function useTableInfinityVirtualization<
         return;
       }
       const dx =
-        (position.column.index - range.column.start) * columnWidth +
+        itemDistance(axes.column, range.column.start, position.column.index) +
         position.column.offset;
       const dy =
-        (position.row.index - range.row.start) * rowHeight +
+        itemDistance(axes.row, range.row.start, position.row.index) +
         position.row.offset;
       node.style.translate = `${-sign * dx}px 0px`;
       body.style.translate = `0px ${-dy}px`;
       for (const [axis, thumb, size] of [
-        ['row', rowThumb.current, rowSize],
-        ['column', columnThumb.current, columnSize],
+        ['row', rowThumb.current, rowThumbSize],
+        ['column', columnThumb.current, columnThumbSize],
       ] as const) {
         if (thumb) {
           const geometry = axes[axis];
@@ -213,7 +310,7 @@ export function useTableInfinityVirtualization<
         }
       }
     },
-    [axes, columnSize, columnWidth, rowHeight, rowSize],
+    [axes, columnThumbSize, rowThumbSize],
   );
 
   const {
@@ -225,20 +322,21 @@ export function useTableInfinityVirtualization<
     readPosition,
     readInlineSign,
   } = useTableInfinityScroll(axes, direction, paint);
+  // A new data generation reads the rows again, even through the same getRow.
   const data = useMemo(
     () =>
       Array.from({length: range.row.end - range.row.start}, (_, i) =>
         getRow(range.row.start + i),
       ),
-    [getRow, range.row],
+    [getRow, range.row, dataGeneration],
   );
   const columns = useMemo(
     () =>
       Array.from({length: range.column.end - range.column.start}, (_, i) => ({
         ...getColumn(range.column.start + i),
-        width: pixel(columnWidth),
+        width: pixel(itemSize(axes.column, range.column.start + i)),
       })),
-    [getColumn, range.column, columnWidth],
+    [getColumn, range.column, axes.column],
   );
 
   const plugin = useMemo<TablePlugin<T>>(
@@ -249,7 +347,9 @@ export function useTableInfinityVirtualization<
         htmlProps: {...render.htmlProps, 'aria-colcount': columnCount},
         xstyle: [
           ...render.xstyle,
-          styles.tableWidth(columns.length * columnWidth),
+          styles.tableWidth(
+            itemDistance(axes.column, range.column.start, range.column.end),
+          ),
         ],
       }),
       transformHeaderRow: render => ({
@@ -273,9 +373,12 @@ export function useTableInfinityVirtualization<
         },
         xstyle: [...render.xstyle, styles.cell],
       }),
-      transformBodyRow: render => ({
+      transformBodyRow: (render, _row, index) => ({
         ...render,
-        xstyle: [...render.xstyle, styles.height(rowHeight)],
+        xstyle: [
+          ...render.xstyle,
+          styles.height(itemSize(axes.row, range.row.start + index)),
+        ],
       }),
       transformScrollWrapper: render => ({
         ...render,
@@ -310,10 +413,16 @@ export function useTableInfinityVirtualization<
                 geometry={axes[axis]}
                 controls={id}
                 label={vertical ? rowScrollbarLabel : columnScrollbarLabel}
-                thumbHeight={vertical ? rowSize : columnSize}
+                thumbHeight={vertical ? rowThumbSize : columnThumbSize}
                 thumbRef={vertical ? rowThumb : columnThumb}
                 navigate={next => navigateAxis(axis, next)}
                 move={delta => moveAxis(axis, delta)}
+                step={direction =>
+                  navigateAxis(
+                    axis,
+                    stepPosition(axes[axis], readPosition(axis), direction),
+                  )
+                }
                 readFraction={() =>
                   scrollFraction(axes[axis], readPosition(axis))
                 }
@@ -328,20 +437,19 @@ export function useTableInfinityVirtualization<
       axes,
       columnCount,
       columnScrollbarLabel,
-      columnSize,
-      columnWidth,
-      columns.length,
+      columnThumbSize,
       direction,
       headerHeight,
       id,
       moveAxis,
       navigateAxis,
+      range.column.end,
       range.column.start,
+      range.row.start,
       readPosition,
       readInlineSign,
-      rowHeight,
       rowScrollbarLabel,
-      rowSize,
+      rowThumbSize,
       viewportHeight,
       viewportLabel,
       viewportWidth,

@@ -73,8 +73,15 @@ export function useFocusAcrossSwap<T extends HTMLElement>(
   ref?: Ref<T>,
   {
     getFocusTarget,
+    getFallbackTarget,
   }: {
     getFocusTarget?: (node: T) => HTMLElement | null;
+    /**
+     * The element that takes focus when the focused node detaches and no
+     * node attaches after it in that swap, such as a replacement that renders
+     * into a menu already in the page.
+     */
+    getFallbackTarget?: () => HTMLElement | null;
   } = {},
 ): (node: T | null) => (() => void) | undefined {
   const focusedNodeRef = useRef<{
@@ -118,10 +125,22 @@ export function useFocusAcrossSwap<T extends HTMLElement>(
           if (outgoing) {
             // Descendant refs can detach without disconnecting this hook's
             // Effect. Expire the handoff after this commit, but leave newer
-            // handoffs intact.
+            // handoffs intact. A handoff that no node took goes to the
+            // fallback.
             queueMicrotask(() => {
-              if (focusedNodeRef.current === outgoing) {
-                focusedNodeRef.current = null;
+              if (focusedNodeRef.current !== outgoing) {
+                return;
+              }
+              focusedNodeRef.current = null;
+              const fallback = getFallbackTarget?.();
+              if (
+                fallback?.isConnected &&
+                fallback !== outgoing.target &&
+                !outgoing.target.isConnected &&
+                !wasHidden(outgoing.source) &&
+                isFocusUnclaimed(fallback)
+              ) {
+                fallback.focus({preventScroll: true});
               }
             });
           }
@@ -129,6 +148,6 @@ export function useFocusAcrossSwap<T extends HTMLElement>(
         release?.();
       };
     },
-    [ref, getFocusTarget],
+    [ref, getFocusTarget, getFallbackTarget],
   );
 }
