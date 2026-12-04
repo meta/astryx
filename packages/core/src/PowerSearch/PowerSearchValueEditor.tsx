@@ -944,9 +944,8 @@ function EntityListEditor({
 }
 
 /**
- * Tells the edit popover that a custom editor called `onSave` from its own
- * Enter keydown handler, so the popover's Enter handler does not save again.
- * Only the popover provides it.
+ * Tells the edit popover that a custom editor called `onSave`. The popover
+ * skips its own Enter save for that key event. Only the popover provides it.
  */
 export const CustomEditorSaveContext = createSharedContext<(() => void) | null>(
   'CustomEditorSaveContext',
