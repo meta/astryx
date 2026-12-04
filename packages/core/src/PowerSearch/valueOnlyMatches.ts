@@ -73,14 +73,14 @@ export function findDisallowedOptIns(
 }
 
 /** The shortest trimmed query a field without `typeaheadMinQueryLength` answers. */
-export const VALUE_ONLY_MIN_QUERY_LENGTH = 2;
+const VALUE_ONLY_MIN_QUERY_LENGTH = 2;
 /** The value-only matches a field shows before its "More" row. */
-export const VALUE_ONLY_ROWS_PER_FIELD = 3;
+const VALUE_ONLY_ROWS_PER_FIELD = 3;
 /**
  * How long the typed text stays unchanged before a source is asked, the delay
  * a value editor's typeahead waits before it searches the same source.
  */
-export const VALUE_ONLY_SOURCE_DELAY_MS = 150;
+const VALUE_ONLY_SOURCE_DELAY_MS = 150;
 
 const ID_PREFIX = '__value_only__';
 
@@ -96,14 +96,14 @@ interface OperatorPlan {
 }
 
 /** A field that answers the query, with its opted-in operators in order. */
-export interface ValueOnlyFieldPlan {
+interface ValueOnlyFieldPlan {
   readonly field: PowerSearchField;
   readonly operators: ReadonlyArray<OperatorPlan>;
   /** A field with an opted-in source operator: all its rows wait for it. */
   readonly isSearchSourceField: boolean;
 }
 
-export interface ValueOnlyPlan {
+interface ValueOnlyPlan {
   /** Fields in the order their rows list: no source first, then source. */
   readonly fields: ReadonlyArray<ValueOnlyFieldPlan>;
   /** Each distinct source the query asks, in the order fields list them. */
@@ -117,7 +117,7 @@ export interface ValueOnlyPlan {
  * label nor starts with one followed by a space, case-insensitively, as the
  * field-prefixed value match compares them.
  */
-export function isValueOnlyQuery(
+function isValueOnlyQuery(
   config: InternalConfig,
   normalizedQuery: string,
 ): boolean {
@@ -172,12 +172,43 @@ function rowId(fieldKey: string, ...parts: string[]): string {
 }
 
 /**
+ * One value row. A "text" row holds the typed text. A "value" row holds an
+ * enum value, and an "item" row a source item; `key` names which one.
+ */
+function valueRow(
+  t: TranslatorFn,
+  field: PowerSearchField,
+  operator: PowerSearchOperator,
+  operatorLabel: string,
+  kind: 'text' | 'value' | 'item',
+  key: string,
+  value: string,
+  filterValue: FilterValue,
+): PowerSearchItem {
+  const args = {field: field.label, operator: operatorLabel, value};
+  const isText = kind === 'text';
+  return {
+    id: isText
+      ? rowId(field.key, operator.key, kind)
+      : rowId(field.key, operator.key, kind, key),
+    label: isText
+      ? t('@astryx.powersearch.valueOnlyMatch.text', args)
+      : t('@astryx.powersearch.valueOnlyMatch.value', args),
+    auxiliaryData: {
+      fieldKey: field.key,
+      operatorKey: operator.key,
+      filterValue,
+    },
+  };
+}
+
+/**
  * Plans the value-only matches of a query, or returns null when the query is
  * not value-only. The content-search row commits the same filter as the
  * content field's default operator, so that operator adds no row while the
  * content-search row shows.
  */
-export function planValueOnlyMatches(
+function planValueOnlyMatches(
   config: InternalConfig,
   query: string,
   t: TranslatorFn,
@@ -232,21 +263,20 @@ export function planValueOnlyMatches(
         source = value.searchSource ?? null;
       } else if (value.type === 'enum' || value.type === 'enum_list') {
         const isList = value.type === 'enum_list';
-        enumRows = matchEnumValues(value.values, text).map(item => ({
-          id: rowId(field.key, operator.key, 'value', item.value),
-          label: t('@astryx.powersearch.valueOnlyMatch.value', {
-            field: field.label,
-            operator: operatorLabel,
-            value: item.label,
-          }),
-          auxiliaryData: {
-            fieldKey: field.key,
-            operatorKey: operator.key,
-            filterValue: isList
+        enumRows = matchEnumValues(value.values, text).map(item =>
+          valueRow(
+            t,
+            field,
+            operator,
+            operatorLabel,
+            'value',
+            item.value,
+            item.label,
+            isList
               ? {type: 'enum_list', value: [item.value]}
               : {type: 'enum', value: item.value},
-          },
-        }));
+          ),
+        );
       }
       if (hasFreeTextRow || enumRows.length > 0 || source != null) {
         operators.push({
@@ -307,7 +337,7 @@ function sourceItemValue(
  * follows for the operator of the first hidden row. `answers` holds the items
  * of each settled source.
  */
-export function buildFieldRows(
+function buildFieldRows(
   plan: ValueOnlyFieldPlan,
   query: string,
   text: string,
@@ -325,22 +355,20 @@ export function buildFieldRows(
     source,
   } of plan.operators) {
     if (hasFreeTextRow) {
-      rows.push({
-        id: rowId(field.key, operator.key, 'text'),
-        label: t('@astryx.powersearch.valueOnlyMatch.text', {
-          field: field.label,
-          operator: operatorLabel,
-          value: query,
-        }),
-        auxiliaryData: {
-          fieldKey: field.key,
-          operatorKey: operator.key,
-          filterValue:
-            operator.value.type === 'string_list'
-              ? {type: 'string_list', value: [query]}
-              : {type: 'string', value: query},
-        },
-      });
+      rows.push(
+        valueRow(
+          t,
+          field,
+          operator,
+          operatorLabel,
+          'text',
+          '',
+          query,
+          operator.value.type === 'string_list'
+            ? {type: 'string_list', value: [query]}
+            : {type: 'string', value: query},
+        ),
+      );
     }
     rows.push(...enumRows);
     const items = source != null ? (answers.get(source) ?? []) : [];
@@ -349,19 +377,18 @@ export function buildFieldRows(
       if (filterValue == null) {
         continue;
       }
-      rows.push({
-        id: rowId(field.key, operator.key, 'item', item.id),
-        label: t('@astryx.powersearch.valueOnlyMatch.value', {
-          field: field.label,
-          operator: operatorLabel,
-          value: item.label,
-        }),
-        auxiliaryData: {
-          fieldKey: field.key,
-          operatorKey: operator.key,
+      rows.push(
+        valueRow(
+          t,
+          field,
+          operator,
+          operatorLabel,
+          'item',
+          item.id,
+          item.label,
           filterValue,
-        },
-      });
+        ),
+      );
     }
   }
   if (rows.length <= VALUE_ONLY_ROWS_PER_FIELD) {
@@ -385,7 +412,7 @@ export function buildFieldRows(
 }
 
 /** The sources a field's rows wait for. */
-export function fieldSources(plan: ValueOnlyFieldPlan): SearchSource[] {
+function fieldSources(plan: ValueOnlyFieldPlan): SearchSource[] {
   return plan.operators.flatMap(({source}) => (source != null ? [source] : []));
 }
 
