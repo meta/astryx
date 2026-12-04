@@ -27,7 +27,6 @@ import {stopInReactTree} from '../Layer/layerClickBoundary';
 import {Tooltip} from '../Tooltip/Tooltip';
 import {tooltipIdOf} from '../Tooltip/tooltipPresentInterest';
 import {useTooltip} from '../Tooltip/useTooltip';
-import {useTouchHitArea} from '../utils/touchHitArea';
 
 /**
  * Interactive hosts a dot can sit in. Inside one, the dot stays an image, so
@@ -107,7 +106,6 @@ function StatusDotToggle({
   rootProps: Record<string, unknown>;
   children: ReactNode;
 }) {
-  const hitAreaRef = useTouchHitArea(true);
   const [isPinned, setIsPinned] = useState(false);
   const [isShown, setIsShown] = useState(false);
   const handleShow = useCallback(() => setIsShown(true), []);
@@ -117,7 +115,7 @@ function StatusDotToggle({
     setIsPinned(false);
   }, []);
   const tooltip = useTooltip({onShow: handleShow, onHide: handleHide});
-  const mergedRef = useMergedRefs(rootRef, hitAreaRef, tooltip.ref);
+  const mergedRef = useMergedRefs(rootRef, tooltip.ref);
 
   const togglePin = useCallback(() => {
     if (isPinned) {

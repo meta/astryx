@@ -4,7 +4,7 @@
 
 /**
  * @file StatusDot.tsx
- * @input Uses React, StyleX, StatusDotTooltip, the touch hit area styles
+ * @input Uses React, StyleX, StatusDotTooltip
  * @output Exports StatusDot component, StatusDotProps, StatusDotVariant types.
  *   A standalone dot with a tooltip is a toggle button that pins it
  * @position Core implementation; consumed by index.ts
@@ -22,7 +22,6 @@ import type {ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../theme/tokens.stylex';
 import type {BaseProps} from '../BaseProps';
-import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {isRenderable, mergeProps} from '../utils';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {themeProps} from '../utils/themeProps';
@@ -65,10 +64,8 @@ const styles = stylex.create({
       animationName: 'none',
     },
   },
-  // The standalone dot with a tooltip is a button: the touch band's layer
-  // and a pointer cursor.
+  // The standalone dot with a tooltip is a button with a pointer cursor.
   toggle: {
-    position: 'relative',
     cursor: {
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',
@@ -268,7 +265,6 @@ export function StatusDot({
           ...visualStyles,
           styles.toggle,
           focusOutlineStyles.focusVisible,
-          touchHitAreaStyles.layer,
           xstyle,
         ),
         className,

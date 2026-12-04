@@ -179,7 +179,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   element never adds a tab stop. Under a coarse pointer, a standalone dot with a tooltip reaches 44 px
   through an invisible hit area from the shared hit-area watch where its
   neighbors leave room: the hit area never overlaps a neighbor's target and is
-  clamped to half the gap between close neighbors (`spec:AST-094` FR42). A caller `tabIndex`
+  clamped to half the gap between close neighbors (`spec:AST-094` FR42);
+  implementation gap: a standalone dot has no such hit area. A caller `tabIndex`
   passes through (FR6).
 - **AR3 — Decorative icon.** The icon wrapper is `aria-hidden`, so the label
   alone names the status.
