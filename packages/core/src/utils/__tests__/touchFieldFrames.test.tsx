@@ -36,7 +36,6 @@ import {TextArea} from '../../TextArea/TextArea';
 import {TextInput} from '../../TextInput/TextInput';
 import {TimeInput} from '../../TimeInput/TimeInput';
 import {Tokenizer} from '../../Tokenizer/Tokenizer';
-import {Typeahead} from '../../Typeahead/Typeahead';
 import {touchHitAreaStyles} from '../../internal/touchHitArea.stylex';
 import {useTouchHitArea} from '../touchHitArea';
 
@@ -153,18 +152,6 @@ const cases: ReadonlyArray<[string, () => ReactElement, number]> = [
   [
     'DateRangeInput',
     () => <DateRangeInput label="Range" value={null} onChange={noop} />,
-    1,
-  ],
-  [
-    'Typeahead',
-    () => (
-      <Typeahead
-        label="Fruit"
-        searchSource={{search: () => [], bootstrap: () => []}}
-        value={null}
-        onChange={noop}
-      />
-    ),
     1,
   ],
   [

@@ -2,11 +2,10 @@
 
 /**
  * @file Button.hitArea.test.tsx
- * @input Button, ButtonGroup, and the touch band's StyleX classes
+ * @input Button and the touch band's StyleX classes
  * @output Unit coverage that a Button that takes taps draws the touch band on
- *   its content wrapper, which leaves a caller's ::after alone, and sets the
- *   band's room on itself. A grouped Button takes the group's room between
- *   members. A disabled or busy-only Button takes no band.
+ *   its content wrapper, which leaves a caller's ::after alone. A disabled or
+ *   busy-only Button takes no band.
  * @position Button's FR42 touch-target evidence beside Button.test.tsx
  */
 
