@@ -94,26 +94,16 @@ function themeScopeStart(name: string): string {
 const INVERTED_PAIR = `[data-${dataAttrNamespace}-media="dark"]${mediaDarkPageIs('light')}`;
 
 /**
- * While a theme's rules are generated, 'light' where the theme puts its
- * inverted surface on the light side in both page modes, else null. The
- * generators below set it for the theme they generate and restore it after.
+ * 'light' where a theme puts its inverted surface on the light side in both
+ * page modes, else null. The inverted pair already names the dark side, so
+ * only a light side needs its own selectors.
  */
-let invertedPairSide: MediaSide | null = null;
+type InvertedPairSide = 'light' | null;
 
-/** Runs `generate` with the inverted pair's side for `tokens`' theme. */
-function withInvertedPairSide<T>(
-  tokens: Record<string, unknown>,
-  generate: () => T,
-): T {
-  const previous = invertedPairSide;
-  // The pair already names the dark side, so only a light side needs rules.
-  invertedPairSide =
-    invertedSurfaceSameSide(resolveModes(tokens)) === 'light' ? 'light' : null;
-  try {
-    return generate();
-  } finally {
-    invertedPairSide = previous;
-  }
+function invertedPairSideOf(tokens: Record<string, unknown>): InvertedPairSide {
+  return invertedSurfaceSameSide(resolveModes(tokens)) === 'light'
+    ? 'light'
+    : null;
 }
 
 /** Scope limit matching the theme attribute (nested-theme boundary). */
@@ -126,15 +116,18 @@ const THEME_SCOPE_TO = `[data-${dataAttrNamespace}-theme]`;
  * `-preference` form holds the conditions a `prefers-color-scheme` block
  * must wrap.
  */
-function mediaSelector(surface: MediaSurface): string {
+function mediaSelector(
+  surface: MediaSurface,
+  pairSide: InvertedPairSide = null,
+): string {
   const [side, page] = surface.split('@') as [MediaSide, string | undefined];
   const plain = `[data-${dataAttrNamespace}-media="${side}"]`;
   // The inverted-surface pair takes the theme's side, where the theme puts
   // that surface on one side in both page modes.
   const own =
-    invertedPairSide === null
+    pairSide === null
       ? plain
-      : invertedPairSide === side
+      : pairSide === side
         ? `:is(${plain}, ${INVERTED_PAIR})`
         : `${plain}:where(:not(${INVERTED_PAIR}))`;
   if (page === undefined) {
@@ -206,9 +199,12 @@ function componentSelector(
   component: string,
   suffix: string,
   surface?: MediaSurface,
+  pairSide: InvertedPairSide = null,
 ): string {
   const selector = componentClassSelector(component, suffix);
-  return surface ? `:is(${mediaSelector(surface)}) :is(${selector})` : selector;
+  return surface
+    ? `:is(${mediaSelector(surface, pairSide)}) :is(${selector})`
+    : selector;
 }
 
 /**
@@ -1073,15 +1069,6 @@ export function generateThemeRules(
   theme: ThemeRuleSource,
   warnings?: string[],
 ): string[] {
-  return withInvertedPairSide({...theme.localTokens, ...theme.tokens}, () =>
-    generateThemeRulesForTheme(theme, warnings),
-  );
-}
-
-function generateThemeRulesForTheme(
-  theme: ThemeRuleSource,
-  warnings?: string[],
-): string[] {
   const parts: string[] = [];
   const sink = diagnosticSink(warnings);
 
@@ -1126,10 +1113,12 @@ function generateThemeRulesForTheme(
   const rootDarkPageSides = darkPageSides(
     resolveModes({...theme.localTokens, ...theme.tokens}),
   );
+  const pairSide = invertedPairSideOf({...theme.localTokens, ...theme.tokens});
   if (components) {
     generateComponentRules(components, parts, {
       sink,
       darkPageSides: rootDarkPageSides,
+      pairSide,
     });
   }
 
@@ -1142,7 +1131,7 @@ function generateThemeRulesForTheme(
   // 5. Text `size`-prop font-size overrides (so an explicit size beats a
   //    themed type's font-size across the astryx-base → astryx-theme layers)
   generateSizeOverrides(components || {}, parts, {
-    rules: {darkPageSides: rootDarkPageSides},
+    rules: {darkPageSides: rootDarkPageSides, pairSide},
   });
 
   // 6. Heading `weight`-prop overrides. These are emitted after authored type
@@ -1166,6 +1155,8 @@ const HEADING_WEIGHT_TOKEN_MAP: Record<string, string> = {
 interface HeadingWeightOverrideOptions {
   /** Scope selectors to one on-media surface. */
   surface?: MediaSurface;
+  /** The theme's inverted pair side (see invertedPairSideOf). */
+  pairSide?: InvertedPairSide;
   /** Effective root components used as the surface fallback. */
   inheritedComponents?: Record<string, unknown>;
   /** Emit all standard choices even when this component map has no Heading. */
@@ -1187,6 +1178,7 @@ function generateHeadingWeightOverrides(
   parts: string[],
   {
     surface,
+    pairSide = null,
     inheritedComponents,
     forceAll = false,
     authoredOnly = false,
@@ -1223,7 +1215,7 @@ function generateHeadingWeightOverrides(
       : undefined;
     const effectiveWeight = authoredWeight ?? inheritedWeight ?? weightValue;
     const suffix = parseStyleKey(styleKey);
-    const selector = componentSelector('heading', suffix, surface);
+    const selector = componentSelector('heading', suffix, surface, pairSide);
     parts.push(`  ${selector} { font-weight: ${effectiveWeight}; }`);
   }
 }
@@ -1263,6 +1255,8 @@ interface ComponentRuleOptions {
    * side, whose color-mode blocks follow that side there.
    */
   darkPageSides?: ReadonlySet<MediaSide>;
+  /** The theme's inverted pair side (see invertedPairSideOf). */
+  pairSide?: InvertedPairSide;
 }
 
 /**
@@ -1279,6 +1273,7 @@ function generateComponentRules(
     sink = warnToConsole,
     location: locationPrefix = '',
     darkPageSides = new Set<MediaSide>(),
+    pairSide = null,
   }: ComponentRuleOptions = {},
 ): void {
   for (const [component, rules] of Object.entries(components)) {
@@ -1436,14 +1431,18 @@ function generateComponentRules(
             `${inside(`${forcedAround} ${system}`)}${outsideSurfaces}`,
             preference,
           );
-          const nearest = `:is(${selector}):where(${nearestSurfaceIs(name).join(', ')})`;
+          const nearest = `:is(${selector}):where(${nearestSurfaceIs(name, pairSide).join(', ')})`;
           // A surface that takes another side on a dark page draws
           // that side's block inside it there, and not this one, before any
           // script names its side in `data-astryx-media`. A surface nested
           // in it keeps its own side, as on the nearest-surface chain.
           const onDarkPage = (side: MediaSide, preference: boolean) =>
             darkPageConditions(preference).flatMap(condition =>
-              darkPageNearestIs(`${condition} ${mediaDarkPageIs(side)}`, side),
+              darkPageNearestIs(
+                `${condition} ${mediaDarkPageIs(side)}`,
+                side,
+                pairSide,
+              ),
             );
           const byPreference = (rule: string) =>
             wrap(`  @media (prefers-color-scheme: dark) {\n${rule}\n  }`);
@@ -1477,7 +1476,7 @@ function generateComponentRules(
       };
       emit(
         styles,
-        componentSelector(component, parseStyleKey(key), surface),
+        componentSelector(component, parseStyleKey(key), surface, pairSide),
         componentLocation(locationPrefix, component, key),
         rule => rule,
         true,
@@ -1522,26 +1521,34 @@ const NEAREST_SURFACE_DEPTH = 5;
  * `side` that follows one of the other side, down to the same depth as
  * nearestSurfaceIs.
  */
-function darkPageNearestIs(outer: string, side: MediaSide): string[] {
+function darkPageNearestIs(
+  outer: string,
+  side: MediaSide,
+  pairSide: InvertedPairSide,
+): string[] {
   const other: MediaSide = side === 'dark' ? 'light' : 'dark';
-  const pair = `${mediaSelector(other)} ${mediaSelector(side)}`;
+  const pair = `${mediaSelector(other, pairSide)} ${mediaSelector(side, pairSide)}`;
   return Array.from(
     {length: Math.floor((NEAREST_SURFACE_DEPTH - 1) / 2)},
     (_, depth) => {
       const chain = [outer, ...Array.from({length: depth}, () => pair)].join(
         ' ',
       );
-      return `${chain} *:not(${chain} ${mediaSelector(other)} *)`;
+      return `${chain} *:not(${chain} ${mediaSelector(other, pairSide)} *)`;
     },
   );
 }
 
-function nearestSurfaceIs(mode: MediaSide): string[] {
+function nearestSurfaceIs(
+  mode: MediaSide,
+  pairSide: InvertedPairSide,
+): string[] {
   const other: MediaSide = mode === 'dark' ? 'light' : 'dark';
   const chain = (length: number, last: MediaSide) =>
     Array.from({length}, (_, i) =>
       mediaSelector(
         (length - 1 - i) % 2 === 0 ? last : last === mode ? other : mode,
+        pairSide,
       ),
     ).join(' ');
   return Array.from(
@@ -1734,6 +1741,7 @@ function generateColorOverrides(
   components: Record<string, unknown>,
   parts: string[],
   surface?: MediaSurface,
+  pairSide: InvertedPairSide = null,
 ): void {
   const TEXT_COLOR_MAP: Record<string, string> = {
     primary: 'var(--color-text-primary)',
@@ -1754,12 +1762,12 @@ function generateColorOverrides(
     for (const [colorName, colorValue] of Object.entries(TEXT_COLOR_MAP)) {
       if (touchesText) {
         parts.push(
-          `  ${componentSelector('text', parseStyleKey(`color:${colorName}`), surface)} { color: ${colorValue}; }`,
+          `  ${componentSelector('text', parseStyleKey(`color:${colorName}`), surface, pairSide)} { color: ${colorValue}; }`,
         );
       }
       if (touchesHeading) {
         parts.push(
-          `  ${componentSelector('heading', parseStyleKey(`color:${colorName}`), surface)} { color: ${colorValue}; }`,
+          `  ${componentSelector('heading', parseStyleKey(`color:${colorName}`), surface, pairSide)} { color: ${colorValue}; }`,
         );
       }
       if (touchesLink) {
@@ -1767,6 +1775,7 @@ function generateColorOverrides(
           'link',
           parseStyleKey(`color:${colorName}`),
           surface,
+          pairSide,
         );
         parts.push(`  ${pin} { color: ${colorValue}; }`);
         // On hover Core mixes the hover tint into these colors, so the pin
@@ -1902,7 +1911,7 @@ function generateSizeOverrides(
     const suffix = parseStyleKey(`size:${sizeName}`);
     if (!authoredOnly) {
       parts.push(
-        `  ${componentSelector('text', suffix, surface)} { font-size: ${sizeValue}; }`,
+        `  ${componentSelector('text', suffix, surface, rules.pairSide)} { font-size: ${sizeValue}; }`,
       );
     }
     const own = authoredSizeFont(components, sizeName);
@@ -2023,20 +2032,12 @@ export function generateOnMediaCSS(
   theme: DefinedTheme,
   warnings?: string[],
 ): string {
-  return withInvertedPairSide({...theme.localTokens, ...theme.tokens}, () =>
-    generateOnMediaCSSForTheme(theme, warnings),
-  );
-}
-
-function generateOnMediaCSSForTheme(
-  theme: DefinedTheme,
-  warnings?: string[],
-): string {
   const parts: string[] = [];
   const scopeSelector = themeScopeStart(theme.name);
   const sink = diagnosticSink(warnings);
   const context = statusRoleGenerationContext(theme);
   const {rules, rootAliases} = context;
+  const pairSide = invertedPairSideOf({...theme.localTokens, ...theme.tokens});
   const mediaStatusRoleDefaults = new Map<
     'dark' | 'light',
     [string, string][]
@@ -2077,7 +2078,7 @@ function generateOnMediaCSSForTheme(
         `${location}tokens`,
         surfaceSink,
       );
-      out.push(`  ${mediaSelector(surface)} {\n${declarations}\n  }`);
+      out.push(`  ${mediaSelector(surface, pairSide)} {\n${declarations}\n  }`);
     }
 
     // Component overrides use the same lowering as root and adaptations so a
@@ -2088,12 +2089,13 @@ function generateOnMediaCSSForTheme(
         surface,
         sink: surfaceSink,
         location,
+        pairSide,
       });
-      generateColorOverrides(onMedia.components, out, surface);
+      generateColorOverrides(onMedia.components, out, surface, pairSide);
       generateSizeOverrides(onMedia.components, out, {
         surface,
         inherited: theme.components,
-        rules: {resetInheritedPaddingSpecificity: true, location},
+        rules: {resetInheritedPaddingSpecificity: true, location, pairSide},
       });
 
       // Apply the effective explicit Heading weight after media-specific type
@@ -2101,6 +2103,7 @@ function generateOnMediaCSSForTheme(
       // target and then the built-in token fallback.
       generateHeadingWeightOverrides(onMedia.components, out, {
         surface,
+        pairSide,
         inheritedComponents: theme.components,
       });
     }
@@ -2185,11 +2188,13 @@ function generateOnMediaCSSForTheme(
         `adaptations[${index}].on${surface}.statusRoles.`,
         sink,
       );
-      roleParts.push(`  ${mediaSelector(surface)} {\n${declarations}\n  }`);
+      roleParts.push(
+        `  ${mediaSelector(surface, pairSide)} {\n${declarations}\n  }`,
+      );
       if (flipped.has(surface)) {
         roleParts.push(
-          `  ${mediaSelector(`${surface}@dark-page`)} {\n${declarations}\n  }`,
-          `  @media (prefers-color-scheme: dark) {\n  ${mediaSelector(`${surface}@dark-page-preference`)} {\n${declarations}\n  }\n  }`,
+          `  ${mediaSelector(`${surface}@dark-page`, pairSide)} {\n${declarations}\n  }`,
+          `  @media (prefers-color-scheme: dark) {\n  ${mediaSelector(`${surface}@dark-page-preference`, pairSide)} {\n${declarations}\n  }\n  }`,
         );
       }
     }
@@ -2236,7 +2241,7 @@ function generateOnMediaCSSForTheme(
         generateSizeOverrides({text: sizes}, surfaceParts, {
           surface,
           authoredOnly: true,
-          rules: {resetInheritedPaddingSpecificity: true},
+          rules: {resetInheritedPaddingSpecificity: true, pairSide},
         });
         sizeParts.push(
           media === undefined
@@ -2314,6 +2319,7 @@ function generateAdaptationRuleRules(
   sink: DiagnosticSink,
   statusRoleDefaults: [string, string][],
   themeDarkPageSides: ReadonlySet<MediaSide>,
+  pairSide: InvertedPairSide,
 ): string[] {
   const parts: string[] = [];
   const tokens = tokenBlock(
@@ -2335,6 +2341,7 @@ function generateAdaptationRuleRules(
       sink,
       location,
       darkPageSides: themeDarkPageSides,
+      pairSide,
     });
     generateColorOverrides(rule.components, parts);
   }
@@ -2373,15 +2380,6 @@ function generateAdaptationMediaBlock(
     .join('\n\n')}\n  }\n}`;
 }
 
-export function generateAdaptationCSS(
-  theme: DefinedTheme,
-  warnings?: string[],
-): ThemeCSSOutput {
-  return withInvertedPairSide({...theme.localTokens, ...theme.tokens}, () =>
-    generateAdaptationCSSForTheme(theme, warnings),
-  );
-}
-
 /**
  * Generate CSS for a theme's ordered adaptation rules.
  *
@@ -2391,7 +2389,7 @@ export function generateAdaptationCSS(
  * rule. Bare prose follows semantic variables, so token writes need no duplicate
  * prose selectors here.
  */
-function generateAdaptationCSSForTheme(
+export function generateAdaptationCSS(
   theme: DefinedTheme,
   warnings?: string[],
 ): ThemeCSSOutput {
@@ -2415,6 +2413,7 @@ function generateAdaptationCSSForTheme(
   const themeDarkPageSides = darkPageSides(
     resolveModes({...theme.localTokens, ...theme.tokens}),
   );
+  const pairSide = invertedPairSideOf({...theme.localTokens, ...theme.tokens});
 
   // Emit ordinary rule writes first, without inherited Heading weight
   // fallbacks. Carrying an earlier weight into a later block makes that value
@@ -2428,6 +2427,7 @@ function generateAdaptationCSSForTheme(
       sink,
       statusRoleDefaults[index],
       themeDarkPageSides,
+      pairSide,
     );
     if (parts.length === 0) {
       continue;
@@ -2467,6 +2467,7 @@ function generateAdaptationCSSForTheme(
     const sizeRules = {
       resetInheritedPaddingSpecificity: true,
       darkPageSides: themeDarkPageSides,
+      pairSide,
     };
     const rootSizeParts: string[] = [];
     generateSizeOverrides(theme.components ?? {}, rootSizeParts, {
