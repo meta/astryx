@@ -6,6 +6,7 @@ import {Code} from '@astryxdesign/core/Code';
 import {Text} from '@astryxdesign/core/Text';
 import {Stack} from '@astryxdesign/core/Stack';
 import {Link} from '@astryxdesign/core/Link';
+import {MediaTheme} from '@astryxdesign/core/theme';
 
 const meta: Meta<typeof Code> = {
   title: 'Core/Code',
@@ -229,4 +230,26 @@ export const TextSizes: Story = {
     }
     expect(new Set(fontSizes).size).toBeGreaterThan(1);
   },
+};
+
+/**
+ * Inline code on an inverted surface, as in a Toast: the chip keeps the
+ * page's look, and `color="inherit"` takes the chip's own primary text.
+ */
+export const InMediaSurface: Story = {
+  render: () => (
+    <div
+      style={{
+        backgroundColor: 'var(--color-background-inverted)',
+        padding: 16,
+        borderRadius: 8,
+      }}>
+      <MediaTheme mode="auto">
+        <Text>
+          Run <Code>pnpm build</Code>, then{' '}
+          <Code color="inherit">pnpm test</Code>
+        </Text>
+      </MediaTheme>
+    </div>
+  ),
 };
