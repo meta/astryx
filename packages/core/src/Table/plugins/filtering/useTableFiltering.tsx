@@ -376,6 +376,12 @@ const filterStyles = stylex.create({
     alignItems: 'center',
     flexShrink: 0,
   },
+  // The label cuts its own text before the trigger, so the cell need not clip.
+  // An unclipped cell lets Button's touch band reach 44 px around the trigger
+  // without growing the header row, as a resize boundary reaches past it.
+  headerCellUnclipped: {
+    overflow: 'visible',
+  },
   afterInline: {
     display: 'flex',
     flexDirection: 'column',
@@ -1204,6 +1210,7 @@ export function useTableFiltering<T extends Record<string, unknown>>(
 
           return {
             ...props,
+            xstyle: [...props.xstyle, filterStyles.headerCellUnclipped],
             after: (
               <>
                 {props.after}

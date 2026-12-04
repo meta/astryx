@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] Table: the column filter trigger in a header cell is now Core's ghost `IconButton`, sized to 20 px so the header row keeps its height, so it takes Button's own hover, focus, press and touch target instead of a hand-styled button. Its name, popover and accent color when a filter is set are unchanged.
+[fix] Table: the column filter trigger in a header cell is now Core's ghost `IconButton` in a 20 px box, so it takes Button's own hover fill, focus ring, press and touch band instead of a hand-styled button, and its funnel glyph draws at 16 px (was 12 px). Under a mouse the header row keeps its height. Under touch the trigger no longer grows to a 44 px box, so a header row with a filter is shorter than before, and Button's touch band takes the taps around it. Its name, popover and accent color when a filter is set are unchanged.
 
 @cixzhang
