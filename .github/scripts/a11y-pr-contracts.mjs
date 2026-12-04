@@ -799,7 +799,7 @@ export function proofImporters({
  * or `packages/core/src/utils/` (`via: 'shared'`), nearest first, then in path
  * order, leaving out `planned`.
  * @param {{file: string, routing: {mode: string}}[]} specs
- * @param {{folder: string, depth: number}[]} rendering
+ * @param {{folder: string, depth: number, via: 'component' | 'shared'}[]} rendering
  * @param {Set<string>} planned
  */
 export function dependentSpecs(specs, rendering, planned) {
