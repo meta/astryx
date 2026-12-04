@@ -377,7 +377,8 @@ const filterStyles = stylex.create({
     flexShrink: 0,
     // A positioned header cell after this one, such as a sortable or
     // resizable column's, paints over this cell's overflow. The trigger
-    // paints above it, so its touch band reaches past the cell's end.
+    // paints above it, so its touch band reaches past the cell's end. A pinned
+    // cell stays above it, as it stays above the columns it covers.
     position: 'relative',
     zIndex: 1,
   },
