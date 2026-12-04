@@ -1944,7 +1944,7 @@ describe('ListInput prop targets', () => {
           onChange={() => {}}
           getItemKey={guest => guest.id}
           createItem={() => createdGuest}
-          columns={columns}
+          columns={nativeStatusColumns}
         />
       </FormLayout>,
     );
