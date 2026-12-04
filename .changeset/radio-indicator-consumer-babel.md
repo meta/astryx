@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] RadioIndicator compiles again when an app builds Core from source and its own Babel config runs on that source, for example `next/babel` through `@stylexjs/postcss-plugin` without `configFile: false`. Since 0.7.17 that setup failed with "Unsupported expression: FunctionExpression". The radio looks the same.
+[fix] RadioIndicator no longer fails with "Unsupported expression: FunctionExpression" when an app compiles Core source through `@stylexjs/postcss-plugin` with `next/babel` loaded from its own Babel config (no `configFile: false`). It failed there since 0.7.17. The radio looks the same. Other Core modules can still fail in that setup.
 
 @ejhammond
