@@ -165,6 +165,7 @@ const b = <Item label="B" swipeBehavior="commit" />;`);
 
   it('keeps the deprecated props on a row whose swipe may be undefined', async () => {
     const source = `import {Item} from '@astryxdesign/core/Item';
+import {createSwipe} from '@astryxdesign/core/Swipe';
 const archive = () => {};
 export const literal = <Item label="A" swipe={undefined} swipeActions={{trailing: [{label: 'Archive', onActivate: archive}]}} />;
 export const unknown = (swipe) => <Item label="B" swipe={swipe} swipeActions={old} />;
@@ -172,14 +173,40 @@ export const mixed = (c) => <Item label="C" swipe={c ? createSwipe({}) : undefin
     const output = await applyTransform(source);
     expect(output).toContain('swipe={undefined} swipeActions=');
     expect(output).toContain('swipe={swipe} swipeActions={old}');
-    expect(output).toContain('swipeActions={old}');
-    expect(output.match(/may be undefined, and Core then/g)).toHaveLength(3);
+    expect(output).toContain(
+      'swipe={c ? createSwipe({}) : undefined} swipeActions={old}',
+    );
+    expect(output.match(/cannot prove it is always set/g)).toHaveLength(3);
+    await expectStable(output);
+  });
+
+  it('keeps the deprecated props when swipe only looks set: a createSwipe or useMemo from another module, a name the row shadows, or a later spread', async () => {
+    const source = `import {Item} from '@astryxdesign/core/Item';
+import {createSwipe as coreSwipe} from '@astryxdesign/core/Swipe';
+import {createSwipe} from './swipes';
+import {useMemo} from './memo';
+import {rowSwipe} from './rowSwipe';
+const fixed = coreSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+const fromImport = rowSwipe;
+export const foreign = <Item label="A" swipe={createSwipe({})} swipeActions={old} />;
+export function Memo({go}) {
+  const memo = useMemo(() => coreSwipe({trailing: [{id: 'a', label: 'A', onActivate: go}]}), [go]);
+  return <Item label="B" swipe={memo} swipeActions={old} />;
+}
+export function Shadow() {
+  const rowSwipe = coreSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+  return <Item label="C" swipe={fromImport} swipeActions={old} />;
+}
+export const spread = (props) => <Item label="D" swipe={fixed} {...props} swipeActions={old} />;`;
+    const output = await applyTransform(source);
+    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(4);
+    expect(output.match(/cannot prove it is always set/g)).toHaveLength(4);
     await expectStable(output);
   });
 
   it('still removes the deprecated props when swipe is a createSwipe call, a useMemo of one, or a const of either', async () => {
-    const raw =
-      await applyTransform(`import {Item} from '@astryxdesign/core/Item';
+    const raw = await applyTransform(`import {useMemo} from 'react';
+import {Item} from '@astryxdesign/core/Item';
 import {createSwipe} from '@astryxdesign/core/Swipe';
 const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
 export const direct = <Item label="A" swipe={createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]})} swipeActions={old} />;

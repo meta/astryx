@@ -23,10 +23,13 @@
  * with an entry that spreads, or one entry against none on a side. Rows with
  * the same options in one place share one definition. A
  * `swipeBehavior={B}` joins the options; a static `'reveal'`, the default, is
- * dropped. On a row whose `swipe` is always set (a `createSwipe` call, or a
- * `const` or `useMemo` that gives one), the deprecated props do nothing, so
- * they are removed, and so is a lone `swipeBehavior`. Core uses them when
- * `swipe` is nullish, so on any other `swipe` they stay, with a TODO. The
+ * dropped. On a row whose `swipe` is proven set (a call to Core's
+ * `createSwipe`, an arrow React `useMemo` whose body is one, a `const` bound
+ * to either, or a conditional of those) and that no later spread can unset,
+ * the deprecated props do nothing, so they are removed. Core uses them when
+ * `swipe` is nullish, so on any other `swipe` they stay, with a TODO. A lone
+ * `swipeBehavior` is removed, since Core ignores it without `swipeActions`.
+ * The
  * `ItemSwipe*` types stay as they are.
  *
  * It does not follow helpers, wrappers, or types. Where it cannot see every
@@ -67,9 +70,9 @@ const VALUE_COMMENT =
   'unchanged. ';
 const UNSET_SWIPE_COMMENT =
   ' TODO(astryx upgrade): swipeActions and swipeBehavior are deprecated ' +
-  '(DEP-0017). This row sets swipe, but it may be undefined, and Core then ' +
-  'uses these props, so they were left unchanged. Remove them once swipe is ' +
-  'always set. ';
+  '(DEP-0017). This row sets swipe, but the upgrade cannot prove it is ' +
+  'always set, and Core uses these props when swipe is undefined, so they ' +
+  'were left unchanged. Remove them once swipe is always set. ';
 const SPREAD_COMMENT =
   ' TODO(astryx upgrade): swipeActions and swipeBehavior are deprecated ' +
   '(DEP-0017), and this row spreads props that may carry them, so it was ' +
@@ -1741,59 +1744,86 @@ function carriesNoSwipeProps(spread, rowPath) {
 }
 
 /**
- * Whether an expression is a swipe that is always set: a `createSwipe` call,
- * a `useMemo` that returns one, a `const` bound to either, or a conditional
- * whose branches are. Core falls back to the deprecated props when `swipe` is
- * nullish, so anything else (`undefined`, a prop, a call to a helper) may not
- * be set.
- * @param {any} node @param {any} path @param {number} [depth]
+ * Whether the expression at `path` is a swipe that is always set: a call to
+ * `createSwipe` imported from Core, an arrow `useMemo` imported from React
+ * whose body is one, a `const` bound to either, or a conditional whose
+ * branches both are. Each name resolves in the scope where it appears. Core
+ * falls back to the deprecated props when `swipe` is nullish, so anything
+ * else (`undefined`, a prop, a helper call) is not proven set.
+ * @param {any} path @param {number} [depth]
  */
-function isSetSwipe(node, path, depth = 0) {
-  const value = unwrap(node);
+function isSetSwipe(path, depth = 0) {
+  let current = path;
+  while (current?.node != null && TYPE_WRAPPERS.has(current.node.type)) {
+    current = current.get('expression');
+  }
+  const value = current?.node;
   if (value == null || depth > 4) {
     return false;
   }
   if (value.type === 'ConditionalExpression') {
     return (
-      isSetSwipe(value.consequent, path, depth + 1) &&
-      isSetSwipe(value.alternate, path, depth + 1)
+      isSetSwipe(current.get('consequent'), depth + 1) &&
+      isSetSwipe(current.get('alternate'), depth + 1)
     );
   }
   if (value.type === 'CallExpression' && value.callee.type === 'Identifier') {
     const callee = value.callee.name;
-    const bound = path.scope?.lookup(callee)?.getBindings()[callee]?.[0]
-      ?.parent?.node;
     if (
-      bound?.type === 'ImportSpecifier' &&
-      bound.imported?.name === 'createSwipe'
+      importsName(current, callee, 'createSwipe', source =>
+        CORE_IMPORT_RE.test(source),
+      )
     ) {
       return true;
     }
-    if (callee === 'useMemo') {
-      const factory = unwrap(value.arguments[0]);
+    if (
+      importsName(current, callee, 'useMemo', source => source === 'react')
+    ) {
+      const factory = current.get('arguments', 0);
       return (
-        factory?.type === 'ArrowFunctionExpression' &&
-        factory.body.type !== 'BlockStatement' &&
-        isSetSwipe(factory.body, path, depth + 1)
+        factory.node?.type === 'ArrowFunctionExpression' &&
+        factory.node.body.type !== 'BlockStatement' &&
+        isSetSwipe(factory.get('body'), depth + 1)
       );
     }
     return false;
   }
   if (value.type === 'Identifier') {
     const bindings =
-      path.scope?.lookup(value.name)?.getBindings()[value.name] ?? [];
+      current.scope?.lookup(value.name)?.getBindings()[value.name] ?? [];
     if (bindings.length !== 1) {
       return false;
     }
-    const declarator = bindings[0].parent?.node;
+    const declarator = bindings[0].parent;
     return (
-      declarator?.type === 'VariableDeclarator' &&
-      declarator.id === bindings[0].node &&
-      bindings[0].parent.parent?.node?.kind === 'const' &&
-      isSetSwipe(declarator.init, path, depth + 1)
+      declarator?.node?.type === 'VariableDeclarator' &&
+      declarator.node.id === bindings[0].node &&
+      declarator.parent?.node?.kind === 'const' &&
+      isSetSwipe(declarator.get('init'), depth + 1)
     );
   }
   return false;
+}
+
+/**
+ * Whether `local`, seen from `path`, is `imported` from a module whose
+ * source `matches` accepts.
+ * @param {any} path @param {string} local @param {string} imported
+ * @param {(source: string) => boolean} matches
+ */
+function importsName(path, local, imported, matches) {
+  const binding = path.scope?.lookup(local)?.getBindings()[local]?.[0];
+  const specifier = binding?.parent?.node;
+  const declaration = binding?.parent?.parent?.node;
+  return (
+    specifier?.type === 'ImportSpecifier' &&
+    specifier.importKind !== 'type' &&
+    specifier.imported?.name === imported &&
+    declaration?.type === 'ImportDeclaration' &&
+    declaration.importKind !== 'type' &&
+    typeof declaration.source?.value === 'string' &&
+    matches(declaration.source.value)
+  );
 }
 
 /**
@@ -2069,7 +2099,19 @@ export default function transformer(file, api) {
         (/** @type {any} */ a) => a.type === 'JSXSpreadAttribute',
       );
       if (swipe != null) {
-        if (actions != null && !isSetSwipe(attributeValue(swipe), rowPath)) {
+        const swipeIndex = attributes.indexOf(swipe);
+        const swipeValue = rowPath.get('attributes', swipeIndex, 'value');
+        // A later spread can set `swipe` to undefined: its value wins.
+        const isUnsetLater = attributes
+          .slice(swipeIndex + 1)
+          .some(
+            (/** @type {any} */ a) =>
+              a.type === 'JSXSpreadAttribute' && !carriesNoSwipeProps(a, rowPath),
+          );
+        const isSet =
+          swipe.value?.type === 'JSXExpressionContainer' &&
+          isSetSwipe(swipeValue.get('expression'));
+        if (actions != null && (isUnsetLater || !isSet)) {
           // Core uses `swipeActions` when `swipe` is nullish, and this one
           // may be, so they stay.
           hasChanges = addComment(j, swipe, UNSET_SWIPE_COMMENT) || hasChanges;
