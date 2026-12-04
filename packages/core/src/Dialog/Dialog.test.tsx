@@ -34,6 +34,7 @@ import {
 } from './Dialog';
 import {DialogHeader} from './DialogHeader';
 import {TextInput} from '../TextInput/TextInput';
+import {Item} from '../Item/Item';
 import {getFocusableElements, useFocusTrap} from '../hooks/useFocusTrap';
 import {useDialogContext} from './DialogContext';
 import {defineTheme, generateThemeCSS} from '../theme';
@@ -129,6 +130,36 @@ beforeEach(() => {
 });
 
 describe('Dialog', () => {
+  // A row's end slot takes the block room from its controls' touch bands. A
+  // Dialog opened from that slot renders inside it, so its root stops the
+  // value (AST-038 FR7) and its controls keep their own room.
+  it("stops a row end slot's touch room at its root", () => {
+    render(
+      <Item
+        label="Row"
+        endContent={
+          <Dialog isOpen onOpenChange={() => {}} aria-label="Confirm">
+            <button type="button">Confirm</button>
+          </Dialog>
+        }
+      />,
+    );
+    const dialog = screen.getByRole('dialog', {name: 'Confirm'});
+    const classes = new Set(dialog.className.split(/\s+/));
+    const declarations = Array.from(document.styleSheets)
+      .flatMap(sheet => Array.from(sheet.cssRules))
+      .filter(
+        (rule): rule is CSSStyleRule =>
+          'selectorText' in rule &&
+          [...(rule as CSSStyleRule).selectorText.matchAll(/\.([\w-]+)/g)].some(
+            match => classes.has(match[1]),
+          ),
+      )
+      .map(rule => rule.style.cssText.replace(/\s/g, ''))
+      .join(';');
+    expect(declarations).toContain('--_hit-row-block:initial');
+  });
+
   // AR2: a dialog that unmounts while open (rendered only while open, or
   // removed with the rest of a view) returns focus to its opener, as a close
   // does.
