@@ -399,6 +399,102 @@ export const MountedOpen: Story = {
   },
 };
 
+// A controlled menu whose parent opens it a moment after its trigger asks,
+// while the press is still down. A release over a row picks that row, as a
+// press on the trigger does when the menu opens at once.
+export const OpenedLateDuringPress: Story = {
+  render: function OpenedLateDuringPressStory({
+    presentation: _,
+    ...args
+  }: StoryArgs) {
+    const [picks, setPicks] = useState<string[]>([]);
+    const [isOpen, setIsOpen] = useState(false);
+    return (
+      <div style={{display: 'flex', gap: 96, alignItems: 'flex-start'}}>
+        <DropdownMenu
+          button={{label: 'Opens late'}}
+          {...args}
+          isMenuOpen={isOpen}
+          onOpenChange={next => {
+            if (next) {
+              setTimeout(() => setIsOpen(true), 120);
+            } else {
+              setIsOpen(false);
+            }
+          }}>
+          {['Inbox', 'Archive'].map(name => (
+            <DropdownMenuItem
+              key={name}
+              label={name}
+              onClick={() => setPicks(current => [...current, name])}
+            />
+          ))}
+        </DropdownMenu>
+        <output data-testid="picks">{picks.join(',')}</output>
+      </div>
+    );
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Press and hold the trigger, then let go over a row. The parent opens this controlled menu 120 ms after the trigger asks, and the row under the release acts.',
+      },
+    },
+  },
+};
+
+// A menu that mounts open under a press made on a stand-in drawn before it,
+// as when the menu's code loads during the press. No other component on the
+// page reads that press before the menu mounts.
+export const MountedOpenDuringPress: Story = {
+  render: function MountedOpenDuringPressStory({
+    presentation: _,
+    ...args
+  }: StoryArgs) {
+    const [picks, setPicks] = useState<string[]>([]);
+    const [isOpen, setIsOpen] = useState(false);
+    const [isLoaded, setIsLoaded] = useState(false);
+    return (
+      <div style={{display: 'flex', gap: 96, alignItems: 'flex-start'}}>
+        {isLoaded ? (
+          <DropdownMenu
+            button={{label: 'Views'}}
+            {...args}
+            isMenuOpen={isOpen}
+            onOpenChange={setIsOpen}>
+            {['Inbox', 'Archive'].map(name => (
+              <DropdownMenuItem
+                key={name}
+                label={name}
+                onClick={() => setPicks(current => [...current, name])}
+              />
+            ))}
+          </DropdownMenu>
+        ) : (
+          <button
+            type="button"
+            onPointerDown={() => {
+              setIsOpen(true);
+              setTimeout(() => setIsLoaded(true), 120);
+            }}>
+            Views
+          </button>
+        )}
+        <output data-testid="picks">{picks.join(',')}</output>
+      </div>
+    );
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Press and hold "Views", then let go over a row. It starts as a plain button, and the menu mounts open 120 ms into the press. The row under the release acts.',
+      },
+    },
+  },
+};
+
 // Custom menu width
 export const CustomWidth: Story = {
   render: (args: StoryArgs) => (
