@@ -13,7 +13,7 @@ import userEvent from '@testing-library/user-event';
 import {useState, type ReactNode} from 'react';
 import {Table} from '../../Table';
 import {InternationalizationProvider} from '../../../i18n';
-import type {TableColumn} from '../../types';
+import type {TableColumn, TablePlugin} from '../../types';
 import {useTableSortable, type TableSortState} from './useTableSortable';
 import {useTableColumnResize} from '../columnResize/useTableColumnResize';
 import {Divider} from '../../../Divider/Divider';
@@ -1108,6 +1108,35 @@ describe('useTableSortable — the Sort button and its clickable header', () => 
     fireEvent.pointerDown(divider);
     fireEvent.click(divider);
     expect(cell).toHaveAttribute('aria-sort', 'ascending');
+  });
+
+  it("runs another plugin's header click once for a click on the label", async () => {
+    const onHeaderClick = vi.fn();
+    const headerClicks: TablePlugin<Row> = {
+      transformHeaderCell: props => ({
+        ...props,
+        htmlProps: {...props.htmlProps, onClick: onHeaderClick},
+      }),
+    };
+    function TableWithHeaderClicks() {
+      const [sort, setSort] = useState<TableSortState>([]);
+      const sortable = useTableSortable<Row>({sort, onSortChange: setSort});
+      const columns: TableColumn<Row>[] = [
+        {key: 'name', header: 'Name', sortable: true},
+      ];
+      return (
+        <Table
+          data={rows}
+          columns={columns}
+          plugins={{headerClicks, sortable}}
+        />
+      );
+    }
+    const user = userEvent.setup();
+    render(<TableWithHeaderClicks />);
+    await user.click(screen.getByText('Name'));
+    expect(headerCell('Name')).toHaveAttribute('aria-sort', 'ascending');
+    expect(onHeaderClick).toHaveBeenCalledTimes(1);
   });
 
   it('does not warn for a header that holds its own control', () => {

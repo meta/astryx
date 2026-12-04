@@ -436,6 +436,7 @@ export function useTableSortable<
   const sortButtons = useRef(new Map<string, HTMLButtonElement>()).current;
   const pressedCellRef = useRef<HTMLElement | null>(null);
   const pressedButtonRef = useRef<HTMLElement | null>(null);
+  const isForwardingClickRef = useRef(false);
   // The cell's padding grows a finger's tap target, not a mouse's or a pen's.
   // A resize drag that ends inside the cell clicks the cell, but it is not a
   // press on the cell.
@@ -476,13 +477,23 @@ export function useTableSortable<
         const handleCellClick = (
           event: React.MouseEvent<HTMLTableCellElement>,
         ) => {
+          // The click the cell forwards to its Sort button bubbles back
+          // through the cell. It is the same press, so it runs nothing here.
+          if (isForwardingClickRef.current) {
+            return;
+          }
           htmlProps.onClick?.(event);
           if (event.defaultPrevented) {
             return;
           }
           pressedCellRef.current = event.currentTarget;
           pressedButtonRef.current = sortButtons.get(column.key) ?? null;
-          cellClick(event);
+          isForwardingClickRef.current = true;
+          try {
+            cellClick(event);
+          } finally {
+            isForwardingClickRef.current = false;
+          }
         };
         const setSortButton = (button: HTMLButtonElement | null) => {
           if (button == null) {
