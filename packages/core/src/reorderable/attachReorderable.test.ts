@@ -673,6 +673,42 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     }
   });
 
+  it.each(['input', 'textarea', 'contenteditable'] as const)(
+    'leaves a %s handle unwired, since its keys go to the text',
+    kind => {
+      const container = document.createElement('ul');
+      const row = document.createElement('li');
+      row.textContent = 'Milk';
+      let handle: HTMLElement;
+      if (kind === 'input') {
+        const input = document.createElement('input');
+        input.type = 'text';
+        handle = input;
+      } else if (kind === 'textarea') {
+        handle = document.createElement('textarea');
+      } else {
+        handle = document.createElement('div');
+        handle.setAttribute('contenteditable', 'true');
+      }
+      row.append(handle);
+      container.append(row);
+      document.body.append(container);
+      const reorderable = createReorderable({onReorder: () => {}});
+      const attachment = reorderable.attach(container, {
+        items: () => [{key: 'milk', element: row, handle}],
+      });
+      try {
+        expect(handle.hasAttribute('aria-pressed')).toBe(false);
+        expect(handle.hasAttribute('role')).toBe(false);
+        act(() => reorderable.start('milk'));
+        expect(handle.hasAttribute('aria-pressed')).toBe(false);
+      } finally {
+        attachment.detach();
+        container.remove();
+      }
+    },
+  );
+
   it.each(['disabled', 'aria-disabled', 'shadow', 'fieldset'] as const)(
     'leaves a %s handle unwired, and start skips it',
     kind => {

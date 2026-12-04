@@ -287,8 +287,9 @@ const {detach} = reorderable.attach(listElement, {
   element's accessible name, else its text content, with a development warning
   when both are empty; it puts each handle in the Tab order; a
   rejected item's handle, or a keyless item's, gets none of this and starts no
-  drag, nor does a handle that is disabled, marked `aria-disabled`, or
-  outside its item or the container (one in another shadow tree included), since its
+  drag, nor does a handle that is disabled, marked `aria-disabled`, a text
+  field (its keys go to the text), or outside its item or the container (one
+  in another shadow tree included), since its
   press and keys cannot reach the container's listeners; `start(key)` reaches attached items whose
   handle is wired, as it reaches a collection's; and it renders FR4's hint as an element it owns. The elements `attach`
   owns, the hint and the handles' hidden instructions, sit in the nearest

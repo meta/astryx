@@ -64,11 +64,16 @@ const attachedContainers = sharedWeakSet<HTMLElement>(
 );
 
 /**
- * Whether `handle` can take a press in `container`: not disabled, and inside
- * the container, where its listeners see the press and the keys.
+ * Whether `handle` can take a press in `container`: not disabled, not a text
+ * field (whose keys go to the text), and inside the container, where its
+ * listeners see the press and the keys.
  */
 function takesPress(handle: HTMLElement, container: HTMLElement): boolean {
-  return !isDisabledControl(handle) && container.contains(handle);
+  return (
+    !isDisabledControl(handle) &&
+    !isTextEntryControl(handle) &&
+    container.contains(handle)
+  );
 }
 
 /** Whether `element` is a button, from this window or another one. */
