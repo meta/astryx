@@ -32,6 +32,7 @@ applies_to:
     packages/core/src/TabList/,
     packages/core/src/Table/,
     packages/core/src/Toolbar/,
+    packages/core/src/Banner/,
     packages/core/src/Layer/,
     packages/core/src/AppShell/,
   ]
@@ -72,7 +73,8 @@ deciding_specs: [spec:AST-002/DEC-1, spec:AST-002/DEC-2, spec:AST-025/DEC-2]
       "INV11",
       "INV12",
       "INV13",
-      "INV14"
+      "INV14",
+      "INV15"
     ],
     "public-api": ["INV3", "INV7", "INV9", "INV10", "INV11", "INV13", "INV14"]
   }
@@ -182,9 +184,9 @@ static content outside an admitted collection, and surfaces intended to reach th
 outer container edge are otherwise ineligible. TabList is the existing specialized
 projection: INV11 owns its wider host and overflow geometry.
 
-Some containers also align what they hold with their own edge. Toolbar and
-Banner align the items in their logical start and end slots, and DialogHeader
-and DrawerHeader align their end slot on the axes their released
+Some containers also align what they hold with their own edge. Toolbar aligns
+the items in its logical start and end slots, Banner the items in its end slot,
+and DialogHeader and DrawerHeader align their end slot on the axes their released
 `endContentEdgeCompensation` names (`inline`, `block`, or `all`). Ghost Buttons
 and Tabs take part through their transparent padding. These containers share
 the content-alignment intent and give the children they hold no
@@ -246,12 +248,12 @@ deprecation (DEC-4).
 
 ### Edge-compensation ledger
 
-| Participant                       | Source requirement                                                                                                                                                                                      | Canonical owner                  | Why it belongs                                                                                                                                                                     | Done criteria                                                                                                                                                                                                                                                                                      | Status                                                                                     |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Container and region publishers   | The host owns the actual padding available at each logical edge                                                                                                                                         | `architecture:container-padding` | A consumer cannot compensate safely without a per-edge upper bound from the host                                                                                                   | Eligible states publish values matching applied padding, nesting, and the overlay and layout-root resets; missing values resolve to zero; known mismatch states remain excluded                                                                                                                    | current where conformant                                                                   |
-| TabList / Tab                     | The strip moves its first and last visible tab content toward the host lines while retaining tab interaction padding, focus-ring room, overflow controls, its divider rail, and its selection indicator | `component:TabList`              | The caller knows whether the strip sits on its container's content line (`outset`) and whether its divider should reach the container's edges (`bleed`, released as `isFullBleed`) | Preserve bounded content movement, host-inset consumption under `bleed` and the content-line box and rail and the unclipped edge-tab paint under `outset`, divider span, overflow, clipping, scroll controls, indicator geometry, theme tab insets, logical direction, compatibility, and defaults | accepted through `edge` (`padded`, `outset`, `bleed`); `isFullBleed` deprecated (DEP-0019) |
-| List / ListItem, using Item inset | An optional List header is not horizontally inset, while every row keeps Item's density- and theme-aware inline padding                                                                                 | `component:List`                 | The caller knows whether the List sits in a neutral container beside content that should share its logical content line, and whether its rows need room around their paint         | `padded` unchanged by default; `outset` respects each row's own inset and the available host padding; `bleed` reaches the host's padding edge; header stays in place; required geometry evidence passes                                                                                            | current through `edge`; `edgeCompensation` deprecated                                      |
-| Button                            | An uncontained ghost Button may need its icon or label aligned while retaining its interaction inset                                                                                                    | No current component projection  | Its transparent interaction padding can create the same alignment need                                                                                                             | Exclude filled and bordered presentations; prove composition, focus/hover paint, logical direction, and unchanged defaults; obtain owner approval                                                                                                                                                  | candidate only                                                                             |
+| Participant                       | Source requirement                                                                                                                                                                                      | Canonical owner                  | Why it belongs                                                                                                                                                                                                                      | Done criteria                                                                                                                                                                                                                                                                                      | Status                                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Container and region publishers   | The host owns the actual padding available at each logical edge                                                                                                                                         | `architecture:container-padding` | A consumer cannot compensate safely without a per-edge upper bound from the host                                                                                                                                                    | Eligible states publish values matching applied padding, nesting, and the overlay and layout-root resets; missing values resolve to zero; known mismatch states remain excluded                                                                                                                    | current where conformant                                                                   |
+| TabList / Tab                     | The strip moves its first and last visible tab content toward the host lines while retaining tab interaction padding, focus-ring room, overflow controls, its divider rail, and its selection indicator | `component:TabList`              | The caller knows whether the strip sits on its container's content line at both edges or one (`outset`, `outsetStart`, `outsetEnd`) and whether its divider should reach the container's edges (`bleed`, released as `isFullBleed`) | Preserve bounded content movement, host-inset consumption under `bleed` and the content-line box and rail and the unclipped edge-tab paint under `outset`, divider span, overflow, clipping, scroll controls, indicator geometry, theme tab insets, logical direction, compatibility, and defaults | accepted through `edge` (`padded`, `outset`, `bleed`); `isFullBleed` deprecated (DEP-0019) |
+| List / ListItem, using Item inset | An optional List header is not horizontally inset, while every row keeps Item's density- and theme-aware inline padding                                                                                 | `component:List`                 | The caller knows whether the List sits in a neutral container beside content that should share its logical content line, and whether its rows need room around their paint                                                          | `padded` unchanged by default; `outset` respects each row's own inset and the available host padding; `bleed` reaches the host's padding edge; header stays in place; required geometry evidence passes                                                                                            | current through `edge`; `edgeCompensation` deprecated                                      |
+| Button                            | An uncontained ghost Button may need its icon or label aligned while retaining its interaction inset                                                                                                    | No current component projection  | Its transparent interaction padding can create the same alignment need                                                                                                                                                              | Exclude filled and bordered presentations; prove composition, focus/hover paint, logical direction, and unchanged defaults; obtain owner approval                                                                                                                                                  | candidate only                                                                             |
 
 `component:List` and `component:TabList` own the `edge` projections admitted by
 this revision. `component:TabList` also owns the deprecation path of
@@ -445,13 +447,13 @@ container's padding rather than by each item's own inset, and TabList's edge
 treatment does not follow a theme's tab padding (`component:TabList` FR8 gap).
 
 INV15 gap: Toolbar and Banner still compensate the marked items in their slots
-themselves, and DialogHeader compensates its end slot on the axes its
-`endContentEdgeCompensation` names; none of them signals anything, and a
+themselves, and DialogHeader and DrawerHeader compensate their end slots on the
+axes their `endContentEdgeCompensation` names; none of them signals anything, and a
 container infers an item's position from its order in a slot. They move to the
 signal only when every marked component moves together with no visual change.
-DialogHeader's end content is meant to compensate as one unit rather than as
-individually compensated buttons; today it uses `endContentEdgeCompensation`,
-which stays (DEC-4).
+DialogHeader's and DrawerHeader's end content is meant to compensate as one
+unit rather than as individually compensated buttons; it uses
+`endContentEdgeCompensation`, which stays (DEC-4).
 
 ## Current-state impact
 
@@ -468,7 +470,9 @@ which stays (DEC-4).
 - An edge-compensation host publishes actual available inset per logical edge;
   it does not publish a token choice or infer a child's retained padding.
 - Adding an edge-compensation feature causes no visual regression: every
-  default looks as it did before the feature (DEC-4).
+  default looks as it did before the feature, except where a record states the
+  change, such as a themed tab padding moving TabList's selected indicator
+  (`component:TabList` FR8) (DEC-4).
 - A component exposing an edge treatment uses `edge`, or `<anatomy>Edge` for an
   anatomy container, declares only the values it currently supports, and keeps
   its effective inset and compensation on one derived source. Adding another
@@ -527,9 +531,10 @@ which stays (DEC-4).
 - `packages/core/src/AppShell/AppShell.tsx` — applies Layout's `layoutReset` at
   the shell's root.
 
-Owning-code gap: `Layout/edgeCompensation.internal.stylex.ts` does not exist
-yet. List, ListItem, DialogHeader and Divider define their own compensation
-styles, and Toolbar, Banner and TabList define some beside the public module's.
+Owning-code gap: List, ListItem, DialogHeader and DrawerHeader define their own
+compensation styles; Divider, Section, ScrollableArea, Table and Layout define
+their own full-bleed margins; and Toolbar, Banner and TabList define some
+beside the public module's.
 
 ## Deciding specs
 
