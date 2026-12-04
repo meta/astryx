@@ -304,9 +304,14 @@ beside a `size="sm"` CodeBlock, CodeDiff's code reads one type step larger.
 
 ## Current-state impact
 
-- **Input API gap (FR15, FR18, PR4).** The shipped code still takes the file
-  model (`file`, `createCodeDiffFile`, and the `CodeDiff*` model types) and runs
-  two diff routines; FR15, FR18, and PR4 describe the API this record defines.
+- **Input API gap (FR15, FR17, FR18, PR4, DEC-8, Line anchor).** The shipped
+  code still takes the file model: it exports `createCodeDiffFile`,
+  `CreateCodeDiffFileOptions`, and the `CodeDiffFile`, `CodeDiffFileStatus`,
+  `CodeDiffHunk`, `CodeDiffLine`, `CodeDiffLineKind`, and `CodeDiffSide` types,
+  its `CodeDiffLineRef` carries `line` and `hunkIndex` in place of `kind` and
+  `text`, it takes no `before`, `after`, or `patch`, it has no
+  `splitUnifiedDiff`, and it runs two diff routines. FR15, FR17, FR18, PR4,
+  DEC-8, and the Line anchor row describe the API this record defines.
 
 ## Decision log
 
