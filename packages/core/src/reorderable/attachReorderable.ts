@@ -9,8 +9,9 @@
  * @output `attachReorderable`, which reorders plain elements without a
  *   collection component, and its item and attachment types
  * @position Internal to the reorder; createReorderable's `attach` calls it.
- *   It reads `items()` at attach, at each press, key or `start` on a handle,
- *   and after each move, and watches no mutations. Keyboard only, along the
+ *   It reads `items()` at attach, at each click and each key outside a text
+ *   field in the container, at each `start`, and after each move, and
+ *   watches no mutations. Keyboard only, along the
  *   vertical axis. Importing it touches no DOM, so it is safe on the server.
  */
 
@@ -116,7 +117,6 @@ const HANDLE_ATTRIBUTES = [
   'tabindex',
   'aria-pressed',
   'aria-label',
-  'aria-describedby',
 ] as const;
 
 interface WiredHandle {
@@ -479,6 +479,17 @@ export function attachReorderable(
         controller.release(handle);
         unmark();
         restore();
+        // Take back only the hint, so the description the app set since
+        // stays.
+        const description = (handle.getAttribute('aria-describedby') ?? '')
+          .split(/\s+/)
+          .filter(id => id !== '' && id !== hintId)
+          .join(' ');
+        if (description === '') {
+          handle.removeAttribute('aria-describedby');
+        } else {
+          handle.setAttribute('aria-describedby', description);
+        }
         // The handle's own naming as it is now, not as it was at wiring.
         if (own != null) {
           for (const [name, value] of [
@@ -600,7 +611,9 @@ export function attachReorderable(
     }
     sync();
     const handle = handleOf(event.target);
-    if (handle == null) {
+    // A key on a control inside an item that is its own handle belongs to
+    // that control.
+    if (handle == null || event.target !== handle) {
       return;
     }
     // A handle that is not a button takes a button's Space and Enter.

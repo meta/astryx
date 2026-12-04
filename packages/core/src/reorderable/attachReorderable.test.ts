@@ -403,6 +403,47 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     },
   );
 
+  it('detach keeps a description the app set while attached, and takes back only the hint', () => {
+    const {handle, attachment} = renderPlainList(['Milk'], {
+      handleDescribedBy: 'own',
+    });
+    const milk = handle('Milk');
+    const hint = milk.getAttribute('aria-describedby')?.split(' ')[1];
+    milk.setAttribute('aria-describedby', `${hint} later`);
+    attachment.detach();
+    expect(milk).toHaveAttribute('aria-describedby', 'later');
+  });
+
+  it('leaves Space and Enter on a control inside an item that is its own handle to that control', () => {
+    const container = document.createElement('ul');
+    document.body.append(container);
+    const row = document.createElement('li');
+    row.textContent = 'Milk';
+    row.dataset.key = 'milk';
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    row.append(box);
+    container.append(row);
+    const reorderable = createReorderable({onReorder: () => {}});
+    attachments.push(
+      reorderable.attach(container, {
+        items: () => [{key: 'milk', element: row, handle: row}],
+      }),
+    );
+    try {
+      act(() => box.focus());
+      fireEvent.keyDown(box, {key: ' '});
+      expect(row).toHaveAttribute('aria-pressed', 'false');
+      fireEvent.keyDown(box, {key: 'Enter'});
+      expect(row).toHaveAttribute('aria-pressed', 'false');
+      act(() => row.focus());
+      fireEvent.keyDown(row, {key: 'Enter'});
+      expect(row).toHaveAttribute('aria-pressed', 'true');
+    } finally {
+      container.remove();
+    }
+  });
+
   it('moves an item that is its own handle', async () => {
     const container = document.createElement('ul');
     document.body.append(container);

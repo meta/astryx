@@ -297,8 +297,10 @@ const {detach} = reorderable.attach(listElement, {
   enclosing dialog, else the nearest theme scope, else the document body, so
   a modal dialog does not make them inert. A container that is itself a
   dialog holds them; any other container gains no element, and its parent
-  gains them only when it is that dialog, theme scope or body. `attach` reads `items()` when it attaches, at each press, key
-  or `start` on a handle, and after each move. Implementation gap: an item
+  gains them only when it is that dialog, theme scope or body. `attach` reads `items()` when it attaches, at each click in the
+  container, at each key there outside a field that takes typing, at each
+  `start`, and after each move; a click can land on a handle the app added
+  since the last read. Implementation gap: an item
   the app adds after `attach` gets no handle role, name, or Tab stop until
   the next such read. Implementation gap: the document body is not supported
   as a container; `attach` warns in development and does nothing there.
