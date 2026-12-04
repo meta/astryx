@@ -6,7 +6,8 @@ import {medianSeriesP95, p95} from './TableVirtualization.release.timing';
 const BUDGET_MS = 4;
 
 /**
- * One series of 130 range steps whose nearest-rank p95 is `p95Ms`: most steps
+ * One series of 130 steps whose nearest-rank p95 is `p95Ms` (the proof takes
+ * 300 per series; the rank rule is the same): most steps
  * between 2 and 2.9 ms, and a short tail around the p95. Timer readings come
  * in 0.1 ms steps.
  */
@@ -49,6 +50,16 @@ describe('the column release proof timing', () => {
     expect(
       medianSeriesP95(run([4.2, 4.3, 3.5, 4.1, 4.2, 3.6, 4.4])),
     ).toBeGreaterThan(BUDGET_MS);
+  });
+
+  it('reads no p95 from no samples, and counts an empty series as over budget', () => {
+    expect(p95([])).toBeUndefined();
+    const measured = run([3.4, 3.5, 3.5, 3.4, 3.6, 3.5, 3.4]);
+    measured[0] = [];
+    measured[1] = [];
+    measured[2] = [];
+    measured[3] = [];
+    expect(medianSeriesP95(measured)).toBe(Number.POSITIVE_INFINITY);
   });
 
   it('refuses an even series count, which has no measured median', () => {

@@ -84,7 +84,8 @@ function distribution(values: number[]) {
   return {
     samples: sorted.length,
     p50: sorted[Math.ceil(sorted.length * 0.5) - 1],
-    p95: p95(sorted),
+    // An empty probe reports NaN, writes its receipt and fails on its count.
+    p95: p95(sorted) ?? Number.NaN,
     max: sorted[sorted.length - 1],
   };
 }

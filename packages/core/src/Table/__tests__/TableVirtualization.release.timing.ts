@@ -9,10 +9,14 @@
  *   and its unit test; no browser and no clock
  */
 
-/** The nearest-rank p95 of `values`, as the receipt's distribution reports it. */
-export function p95(values: ReadonlyArray<number>): number {
+/**
+ * The nearest-rank p95 of `values`, as the receipt's distribution reports it,
+ * or undefined for no samples, so a probe that collected nothing still writes
+ * its receipt and fails on its sample count.
+ */
+export function p95(values: ReadonlyArray<number>): number | undefined {
   if (values.length === 0) {
-    throw new Error('a p95 needs at least one sample');
+    return undefined;
   }
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.ceil(sorted.length * 0.95) - 1];
@@ -24,7 +28,7 @@ export function p95(values: ReadonlyArray<number>): number {
  * runner slowed moves the median by at most one rank, so it cannot fail the
  * proof on its own; a slower scroll path slows every series and moves the
  * median with it. The series count must be odd, so the median is one
- * measured series.
+ * measured series. A series with no samples counts as over any budget.
  */
 export function medianSeriesP95(
   series: ReadonlyArray<ReadonlyArray<number>>,
@@ -32,6 +36,8 @@ export function medianSeriesP95(
   if (series.length === 0 || series.length % 2 === 0) {
     throw new Error('the median needs an odd number of series');
   }
-  const p95s = series.map(p95).sort((a, b) => a - b);
+  const p95s = series
+    .map(values => p95(values) ?? Number.POSITIVE_INFINITY)
+    .sort((a, b) => a - b);
   return p95s[(p95s.length - 1) / 2];
 }
