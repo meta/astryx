@@ -44,7 +44,7 @@ test.use({
 const sleep = async (ms: number) =>
   new Promise(resolve => setTimeout(resolve, ms));
 
-const HANDLE = '[data-list-input-row] button[data-astryx-list-reorder]';
+const HANDLE = 'li[data-astryx-item-key] button[data-astryx-list-reorder]';
 
 /** Records whose row (the record's <li>) is moving in the next frame. */
 async function movingRecords(page: Page) {
@@ -53,7 +53,7 @@ async function movingRecords(page: Page) {
       new Promise<number>(resolve =>
         requestAnimationFrame(() =>
           resolve(
-            Array.from(document.querySelectorAll('[data-list-input-row]'))
+            Array.from(document.querySelectorAll('li[data-astryx-item-key]'))
               .map(record => record.closest('li'))
               .filter(
                 (row): row is HTMLLIElement =>
@@ -78,8 +78,8 @@ test('on a touch screen a keyboard move slides the two records it swaps', async 
   await handle.scrollIntoViewIfNeeded();
   const order = async () =>
     page.evaluate(() =>
-      Array.from(document.querySelectorAll('[data-list-input-row]')).map(row =>
-        row.getAttribute('data-list-input-row'),
+      Array.from(document.querySelectorAll('li[data-astryx-item-key]')).map(
+        row => row.getAttribute('data-astryx-item-key'),
       ),
     );
   const before = await order();
@@ -103,7 +103,7 @@ test('on a touch screen a keyboard move slides the two records it swaps', async 
 async function insertionLine(page: Page) {
   return page.evaluate(() => {
     const list = document
-      .querySelector('[data-list-input-row]')
+      .querySelector('li[data-astryx-item-key]')
       ?.closest<HTMLElement>('ol');
     if (list == null) {
       return null;
@@ -124,7 +124,7 @@ async function recordTop(page: Page, key: string | null) {
   return page.evaluate(
     k =>
       document
-        .querySelector(`[data-list-input-row="${k}"]`)
+        .querySelector(`li[data-astryx-item-key="${k}"]`)
         ?.closest('li')
         ?.getBoundingClientRect().top ?? Number.NaN,
     key,
@@ -162,11 +162,11 @@ test.describe('with a mouse', () => {
     await expect(first).toBeVisible();
     await first.scrollIntoViewIfNeeded();
     const key = await page
-      .locator('[data-list-input-row]')
+      .locator('li[data-astryx-item-key]')
       .first()
-      .getAttribute('data-list-input-row');
+      .getAttribute('data-astryx-item-key');
     const handle = page.locator(
-      `[data-list-input-row="${key}"] button[data-astryx-list-reorder]`,
+      `li[data-astryx-item-key="${key}"] button[data-astryx-list-reorder]`,
     );
     const before = await insertionLine(page);
     expect(before?.isPainted).toBe(true);
@@ -219,9 +219,9 @@ test.describe('a mouse drop that moves the first record', () => {
               resolve(
                 Object.fromEntries(
                   Array.from(
-                    document.querySelectorAll('[data-list-input-row]'),
+                    document.querySelectorAll('li[data-astryx-item-key]'),
                   ).map(record => [
-                    record.getAttribute('data-list-input-row') ?? '',
+                    record.getAttribute('data-astryx-item-key') ?? '',
                     record
                       .querySelector('input, [role="combobox"], button')
                       ?.getBoundingClientRect().top ?? NaN,
@@ -233,13 +233,13 @@ test.describe('a mouse drop that moves the first record', () => {
       );
     const order = async () =>
       page.evaluate(() =>
-        Array.from(document.querySelectorAll('[data-list-input-row]')).map(
-          row => row.getAttribute('data-list-input-row') ?? '',
+        Array.from(document.querySelectorAll('li[data-astryx-item-key]')).map(
+          row => row.getAttribute('data-astryx-item-key') ?? '',
         ),
       );
     const before = await order();
     expect(before.length).toBeGreaterThanOrEqual(3);
-    const records = page.locator('[data-list-input-row]');
+    const records = page.locator('li[data-astryx-item-key]');
     const third = await records.nth(2).boundingBox();
     const box = await handle.boundingBox();
     if (box == null || third == null) {
@@ -294,24 +294,26 @@ test.describe('the record columns', () => {
         const fieldsEnd = Math.max(
           ...Array.from(
             document.querySelectorAll(
-              '[data-list-input-row] [data-list-input-cell]',
+              'li[data-astryx-item-key] > div > div:first-child > div',
             ),
             right,
           ),
         );
         const handles = Array.from(
           document.querySelectorAll(
-            '[data-list-input-row] button[data-astryx-list-reorder]',
+            'li[data-astryx-item-key] button[data-astryx-list-reorder]',
           ),
         );
         const listEnd = right(
-          document.querySelector('[data-list-input-row]')?.closest('ol') ??
+          document.querySelector('li[data-astryx-item-key]')?.closest('ol') ??
             null,
         );
         return {
           addPastFields:
             right(
-              document.querySelector('[data-list-input-add-content] button'),
+              Array.from(document.querySelectorAll('button')).find(button =>
+                button.textContent?.startsWith('Add'),
+              ) ?? null,
             ) - fieldsEnd,
           handlePastList: Math.max(
             ...handles.map(handle => right(handle) - listEnd),
@@ -319,7 +321,8 @@ test.describe('the record columns', () => {
           handlePastRecord: Math.max(
             ...handles.map(
               handle =>
-                right(handle) - right(handle.closest('[data-list-input-row]')),
+                right(handle) -
+                right(handle.closest('li[data-astryx-item-key]')),
             ),
           ),
           handles: handles.length,
@@ -363,13 +366,13 @@ test.describe('a record that stays put', () => {
       await page.locator(HANDLE).first().waitFor();
       const records = await page.evaluate(() =>
         Array.from(
-          document.querySelectorAll('[data-list-input-row]'),
+          document.querySelectorAll('li[data-astryx-item-key]'),
           record => ({
             hasHandle:
               record.querySelector('button[data-astryx-list-reorder]') != null,
             removeLeft:
               record
-                .querySelector('[data-list-input-remove]')
+                .querySelector('button[aria-label^="Remove"]')
                 ?.getBoundingClientRect().left ?? Number.NaN,
           }),
         ),
@@ -407,7 +410,7 @@ test.describe('a finger on the reorder handle', () => {
       // edges and publishes no padding.
       await page.evaluate(() => {
         const fieldRoot = document
-          .querySelector('[data-list-input-row]')
+          .querySelector('li[data-astryx-item-key]')
           ?.closest<HTMLElement>('.astryx-field');
         if (fieldRoot == null) {
           throw new Error('no ListInput field root');

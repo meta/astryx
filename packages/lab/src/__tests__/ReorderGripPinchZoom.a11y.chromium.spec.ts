@@ -66,8 +66,8 @@ const SURFACES: Surface[] = [
   {
     name: 'ListInput',
     story: 'core-listinput--tag-options',
-    grip: '[data-list-input-row] button[data-astryx-list-reorder]',
-    rowAttribute: 'data-list-input-row',
+    grip: 'li[data-astryx-item-key] button[data-astryx-list-reorder]',
+    rowAttribute: 'data-astryx-item-key',
     // Core List's handle claims a still finger after 150 ms, as UIKit's
     // reorder control does.
     holdMs: 250,

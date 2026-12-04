@@ -100,6 +100,12 @@ export const docs = {
         "Makes the records reorderable: pass the object createReorderable makes, keyed by getItemKey. Each record ends with core List's reorder handle, after Remove, as UIKit's reorder control ends an editing row, or starts with it, before its first field, when the object's handle.placement is 'start'. The handle appears while the record is hovered or holds keyboard focus and stays visible on touch screens, unless the object's handle.revealBehavior is 'always', which always shows it. At the start, a handle that shows only on hover or focus hangs before the record, taking that room from the container's padding. On a touch screen, hold the handle for a moment, then drag: the record stays in its place, dimmed, while a copy of it follows the finger and an accent line marks where it would land; the other records stay still, the list autoscrolls near its edges, and on release the records rearrange. A flick on the handle scrolls and a pinch zooms the page. A mouse drags at once the same way, and on release the records glide to their places as under a finger. Activating the handle (a tap, a click, Space or Enter) turns on reorder mode for its record: the line marks the record's place, each Arrow Up or Arrow Down moves it a place, a hint shows the moves and Done as buttons, and Escape or Done ends the mode, keeping the moves. The object's isReorderable(key) says which records move: one it rejects has no handle. Each move goes to the object's onReorder({key, to}), to being the record's index in value after the move. In a disabled or loading list the handles stay focusable but move nothing. Without it, the records keep their order.",
     },
     {
+      name: 'animatedLayout',
+      type: 'AnimatedLayout',
+      description:
+        'The handle from useAnimatedLayout({containerRef}). With it, an add or a removal animates on the same shared layout motion as List: an added record enters, a removed record collapses in place, and the records and the content after them, up to that container, glide to their new places. Without a handle the list changes at once.',
+    },
+    {
       name: 'isDisabled',
       type: 'boolean',
       description:
@@ -179,7 +185,7 @@ export const docs = {
   ],
   usage: {
     description:
-      'ListInput edits a compact, ordered collection of records with consistent fields, built-in add and remove actions, and optional reordering. Standard Astryx controls rendered in its columns inherit the medium control size so inputs align with the Add, remove, reorder, and validation affordances; an explicit field size still takes precedence. Pointer activation measures Add before pointer-down blur or validation can change layout, then keeps it at that viewport position by adjusting available vertical scroll containers from nearest to outermost. The correction is interaction-scoped and rechecked for one animation frame without persistent scroll or resize observation. Added rows enter with tokenized translate motion; after removal, surviving rows animate into their new positions when their geometry stays stable. Motion never delays onChange, focus handoff, or the announcement, while reduced-motion preferences and unsupported browsers use an instant change. An add or a removal is announced, and moves focus, once the value you pass back applies it: the added key is in value, or the removed key is gone. Your value may order or replace the other records. Each change waits on its own record, so changes that you apply later, in any order, are each announced. A change you refuse is not announced and moves no focus. Use it for lists with fewer than seven records and up to three simple fields per record, such as guests, travelers, or tag options. Use a Table for larger collections and a card or step-based form when records need many, complex, or inconsistent fields.',
+      'ListInput edits a compact, ordered collection of records with consistent fields, built-in add and remove actions, and optional reordering. Standard Astryx controls rendered in its columns inherit the medium control size so inputs align with the Add, remove, reorder, and validation affordances; an explicit field size still takes precedence. Pointer activation measures Add before pointer-down blur or validation can change layout, then keeps it at that viewport position by adjusting available vertical scroll containers from nearest to outermost. The correction is interaction-scoped and rechecked for one animation frame without persistent scroll or resize observation. With an animatedLayout handle, an added record enters, a removed record collapses in place, and the records after it glide, on the same shared layout motion as List; without one the list changes at once. Motion never delays onChange, focus handoff, or the announcement. An add or a removal is announced, and moves focus, once the value you pass back applies it: the added key is in value, or the removed key is gone. Your value may order or replace the other records. Each change waits on its own record, so changes that you apply later, in any order, are each announced. A change you refuse is not announced and moves no focus. Use it for lists with fewer than seven records and up to three simple fields per record, such as guests, travelers, or tag options. Use a Table for larger collections and a card or step-based form when records need many, complex, or inconsistent fields.',
     bestPractices: [
       {
         guidance: true,
@@ -209,7 +215,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Keep collection motion informational and non-blocking. Added live rows translate into place; removed rows disappear immediately while stable-size survivors close the gap. Motion never delays onChange, focus, or announcements, and reduced-motion preferences remain instant.',
+          'Keep collection motion informational and non-blocking. Pass an animatedLayout handle to animate adds and removals on the shared layout motion. Motion never delays onChange, focus, or announcements.',
       },
       {
         guidance: true,
@@ -250,7 +256,7 @@ export const docs = {
         name: 'Remove action',
         required: true,
         description:
-          'Asks onChange to remove its record and, once the value you pass back drops it, moves focus to a predictable neighboring control, and animates surviving rows into their new positions when supported. It is revealed while the record is hovered or contains keyboard focus and stays visible on touch screens; at rest it is transparent but keeps its column and its place in the tab order, so the fields never shift. In the stacked layout, it aligns beside the first field at the top of the record.',
+          'Asks onChange to remove its record and, once the value you pass back drops it, moves focus to a predictable neighboring control. With an animatedLayout handle, the record collapses in place and the records after it glide. It is revealed while the record is hovered or contains keyboard focus and stays visible on touch screens; at rest it is transparent but keeps its column and its place in the tab order, so the fields never shift. In the stacked layout, it aligns beside the first field at the top of the record.',
       },
       {
         name: 'Reorder handle',
@@ -274,7 +280,7 @@ export const docs = {
         name: 'Add action',
         required: true,
         description:
-          'Fills the record-fields width, uses the inherited medium control size shared by ListInput fields and actions, and asks onChange to append a new record created by createItem unless maxItems has been reached. On pointer activation, available vertical scroll containers offset the inserted height from nearest to outermost so the action remains under the pointer; keyboard activation keeps the normal focus behavior, and newly focused field visibility always wins. The live row uses tokenized translate entrance motion when supported, and focus moves to its first field once the value you pass back holds it, without waiting for the animation.',
+          'Fills the record-fields width, uses the inherited medium control size shared by ListInput fields and actions, and asks onChange to append a new record created by createItem unless maxItems has been reached. On pointer activation, available vertical scroll containers offset the inserted height from nearest to outermost so the action remains under the pointer; keyboard activation keeps the normal focus behavior, and newly focused field visibility always wins. With an animatedLayout handle the new record enters on the shared layout motion; focus moves to its first field once the value you pass back holds it, without waiting for any animation.',
       },
       {
         name: 'Validation messages',
@@ -638,7 +644,7 @@ const columns = [
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
 export const docsDense = {
   description:
-    'Controlled compact-record input with typed columns, tokenized non-blocking add/remove motion, optional reorder, and field/item/list validation.',
+    'Controlled compact-record input with typed columns, optional add/remove motion through an animatedLayout handle, optional reorder, and field/item/list validation.',
   propDescriptions: {
     label: 'Collection label and accessible name.',
     value: 'Controlled ordered records.',
@@ -673,7 +679,7 @@ export const docsDense = {
   },
   usage: {
     description:
-      'Use for compact ordered records: fewer than 7 items and up to 3 simple consistent fields. Add/remove motion does not delay onChange or focus and becomes instant under reduced motion. An add/remove is announced and moves focus once value applies it (added key present, removed key gone), each on its own record; a refused change announces nothing. Use Table or a dedicated flow for larger or complex data.',
+      'Use for compact ordered records: fewer than 7 items and up to 3 simple consistent fields. Add/remove motion needs an animatedLayout handle and never delays onChange or focus. An add/remove is announced and moves focus once value applies it (added key present, removed key gone), each on its own record; a refused change announces nothing. Use Table or a dedicated flow for larger or complex data.',
     bestPractices: [
       {
         guidance: true,
@@ -691,7 +697,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Keep add/remove motion non-blocking and instant under reduced motion.',
+          'Pass an animatedLayout handle for add/remove motion; it never delays onChange or focus.',
       },
       {
         guidance: false,
