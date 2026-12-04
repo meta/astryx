@@ -305,14 +305,20 @@ function scaleOf(track: HTMLElement, rect: DOMRect): number {
     : rect.width / track.offsetWidth;
 }
 
-/** Boxes relative to the track's padding box. */
+/**
+ * Boxes relative to the track's padding box, at its scroll origin: a track
+ * that scrolls carries the lens with its segments.
+ */
 function boxesIn(track: HTMLElement): (element: HTMLElement) => Box {
   const trackRect = track.getBoundingClientRect();
   const scale = scaleOf(track, trackRect);
   return element => {
     const rect = element.getBoundingClientRect();
     return {
-      x: (rect.left - trackRect.left) / scale - track.clientLeft,
+      x:
+        (rect.left - trackRect.left) / scale -
+        track.clientLeft +
+        track.scrollLeft,
       y: (rect.top - trackRect.top) / scale - track.clientTop,
       width: rect.width / scale,
       height: rect.height / scale,
@@ -324,7 +330,8 @@ function boxesIn(track: HTMLElement): (element: HTMLElement) => Box {
 function trackXIn(track: HTMLElement): (clientX: number) => number {
   const rect = track.getBoundingClientRect();
   const scale = scaleOf(track, rect);
-  return clientX => (clientX - rect.left) / scale - track.clientLeft;
+  return clientX =>
+    (clientX - rect.left) / scale - track.clientLeft + track.scrollLeft;
 }
 
 function segmentsOf(track: HTMLElement): HTMLElement[] {

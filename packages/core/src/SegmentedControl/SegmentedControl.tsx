@@ -47,6 +47,7 @@ import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useTouchPresentation} from '../utils/touchPresentation';
 import {useSegmentedSelectionMotion} from './useSegmentedSelectionMotion';
 import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
+import {revealInScroller} from '../utils/revealInScroller';
 
 export interface SegmentedControlProps extends Omit<
   BaseProps<HTMLDivElement>,
@@ -106,36 +107,14 @@ export interface SegmentedControlProps extends Omit<
 // Styles
 // =============================================================================
 
-/** Room the scroller keeps above and below the track for rings and hit areas. */
-const SCROLL_BLEED_BLOCK = 12;
-
 const styles = stylex.create({
-  // Holds the track. While the segments at their minimum are wider than the
-  // control's box, it scrolls them; otherwise it adds nothing.
-  scroller: {
-    display: 'inline-flex',
-    maxWidth: '100%',
-    minWidth: 0,
-  },
-  scrollerFill: {
-    display: 'flex',
-    width: '100%',
-  },
-  // The padding keeps focus rings and hit areas above and below the track
-  // inside the scroll box, and the margin takes the same room back, so the
-  // layout does not move.
+  // While the segments at their minimum are wider than the control's box, the
+  // track scrolls them inside its own box.
   scrolling: {
     overflowX: 'auto',
     overscrollBehaviorX: 'contain',
-    scrollbarWidth: 'none',
-    paddingBlock: SCROLL_BLEED_BLOCK,
-    marginBlock: -SCROLL_BLEED_BLOCK,
-  },
-  // In a scrolling track the control takes its segments' width.
-  trackScrolling: {
-    width: 'max-content',
-    maxWidth: 'none',
-    minWidth: 'max-content',
+    scrollbarWidth: 'thin',
+    scrollPaddingInline: 'var(--_segmented-control-padding)',
   },
   container: {
     // The lens's containing block and stacking context. The lens sits at
@@ -365,39 +344,31 @@ export function SegmentedControl({
   // duration and easing.
   const isTouchPresentation = useTouchPresentation().isTouch;
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const scrollerRef = useRef<HTMLDivElement | null>(null);
   const [isScrolling, setIsScrolling] = useState(false);
   const isScrollingRef = useRef(false);
-  // The track scrolls while its segments, each at its minimum target, are
-  // wider than the control's box.
+  // The track scrolls while its labelled segments, each at its minimum
+  // target, are wider than the control's box. The track is capped at its
+  // container, so its own width is the room it has.
   const measureScrolling = useCallback(() => {
-    const scroller = scrollerRef.current;
     const track = trackRef.current;
-    if (scroller == null || track == null) {
+    if (track == null) {
       return;
     }
-    const next = minimumTrackWidth(track) > scroller.clientWidth + 0.5;
+    const next =
+      track.querySelector('[role="radio"]:not([aria-label])') != null &&
+      minimumTrackWidth(track) > track.offsetWidth + 0.5;
     if (next !== isScrollingRef.current) {
       isScrollingRef.current = next;
       setIsScrolling(next);
     }
   }, []);
-  const attachScroller = useCallback(
-    (scroller: HTMLDivElement | null) => {
-      scrollerRef.current = scroller;
-      const track = trackRef.current;
-      if (scroller == null || track == null) {
+  const observeTrack = useCallback(
+    (track: HTMLDivElement | null) => {
+      if (track == null) {
         return undefined;
       }
-      const stops = [
-        observeResizeAfterLayout(scroller, measureScrolling),
-        observeResizeAfterLayout(track, measureScrolling),
-      ];
-      return () => {
-        for (const stop of stops) {
-          stop?.();
-        }
-      };
+      const stop = observeResizeAfterLayout(track, measureScrolling);
+      return () => stop?.();
     },
     [measureScrolling],
   );
@@ -475,14 +446,13 @@ export function SegmentedControl({
       hint.onFocus(e);
       handleFocus(e);
       // A focused segment in a scrolling track comes into view.
-      const scroller = scrollerRef.current;
-      if (isScrollingRef.current && scroller != null) {
-        const segment = (e.target as HTMLElement | null)?.closest<HTMLElement>(
-          '[role="radio"]',
+      if (isScrollingRef.current) {
+        revealInScroller(
+          e.currentTarget,
+          (e.target as HTMLElement | null)?.closest<HTMLElement>(
+            '[role="radio"]',
+          ) ?? null,
         );
-        if (segment != null) {
-          revealIn(scroller, segment);
-        }
       }
       if (isDisabled) {
         return;
@@ -545,54 +515,45 @@ export function SegmentedControl({
   return (
     <SegmentedControlContext value={contextValue}>
       <div
-        ref={attachScroller}
-        {...stylex.props(
-          styles.scroller,
-          layout === 'fill' && styles.scrollerFill,
-          isScrolling && styles.scrolling,
+        ref={useMergedRefs(
+          ref,
+          listRef,
+          trackRef,
+          observeTrack,
+          attachTrack,
+          disabledMessageTooltip.ref,
+        )}
+        {...withholdCallerHandlers(rest, isDisabled)}
+        role="radiogroup"
+        aria-label={label}
+        aria-disabled={isDisabled || undefined}
+        // A caller aria-describedby comes before the disabled reason.
+        aria-describedby={joinAriaIDs(
+          ariaDescribedByProp,
+          showsDisabledMessage ? disabledMessageTooltip.describedBy : undefined,
+        )}
+        onKeyDown={handleContainerKeyDown}
+        // The public API promises no cancellation of focus behavior, so a
+        // caller's preventDefault() does not stop the hint, the Tab-stop
+        // sync, or selection-follows-focus.
+        onFocus={chainEventHandlers(onFocusProp, handleContainerFocus)}
+        onBlur={chainEventHandlers(onBlurProp, hint.onBlur)}
+        {...mergeProps(
+          themeProps('segmented-control', {size}),
+          stylex.props(
+            styles.container,
+            sizeStyles[size],
+            layout === 'fill' && styles.fill,
+            (isTouchPresentation || !isDisabled) && styles.lens,
+            isDisabled && styles.disabled,
+            isScrolling && styles.scrolling,
+            xstyle,
+          ),
+          className,
+          style,
         )}>
-        <div
-          ref={useMergedRefs(
-            ref,
-            listRef,
-            trackRef,
-            attachTrack,
-            disabledMessageTooltip.ref,
-          )}
-          {...withholdCallerHandlers(rest, isDisabled)}
-          role="radiogroup"
-          aria-label={label}
-          aria-disabled={isDisabled || undefined}
-          // A caller aria-describedby comes before the disabled reason.
-          aria-describedby={joinAriaIDs(
-            ariaDescribedByProp,
-            showsDisabledMessage
-              ? disabledMessageTooltip.describedBy
-              : undefined,
-          )}
-          onKeyDown={handleContainerKeyDown}
-          // The public API promises no cancellation of focus behavior, so a
-          // caller's preventDefault() does not stop the hint, the Tab-stop
-          // sync, or selection-follows-focus.
-          onFocus={chainEventHandlers(onFocusProp, handleContainerFocus)}
-          onBlur={chainEventHandlers(onBlurProp, hint.onBlur)}
-          {...mergeProps(
-            themeProps('segmented-control', {size}),
-            stylex.props(
-              styles.container,
-              sizeStyles[size],
-              layout === 'fill' && styles.fill,
-              (isTouchPresentation || !isDisabled) && styles.lens,
-              isDisabled && styles.disabled,
-              isScrolling && styles.trackScrolling,
-              xstyle,
-            ),
-            className,
-            style,
-          )}>
-          {children}
-          {hint.hintElement}
-        </div>
+        {children}
+        {hint.hintElement}
       </div>
       {showsDisabledMessage &&
         disabledMessageTooltip.renderTooltip(disabledMessage)}
@@ -623,36 +584,6 @@ function minimumTrackWidth(track: HTMLElement): number {
       : parseFloat(getComputedStyle(segment).minWidth) || 0;
   }
   return width;
-}
-
-/**
- * Scrolls `scroller` the least distance that shows all of `segment`, at once
- * under Reduce Motion. A segment wider than the view shows from its start.
- */
-function revealIn(scroller: HTMLElement, segment: HTMLElement): void {
-  const view = scroller.getBoundingClientRect();
-  const box = segment.getBoundingClientRect();
-  const start = view.left;
-  const end = view.right;
-  const isRightToLeft = getComputedStyle(scroller).direction === 'rtl';
-  const delta =
-    box.width > view.width
-      ? isRightToLeft
-        ? box.right - end
-        : box.left - start
-      : box.left < start
-        ? box.left - start
-        : box.right > end
-          ? box.right - end
-          : 0;
-  if (delta === 0) {
-    return;
-  }
-  const reduce =
-    scroller.ownerDocument.defaultView?.matchMedia?.(
-      '(prefers-reduced-motion: reduce)',
-    ).matches === true;
-  scroller.scrollBy({left: delta, behavior: reduce ? 'instant' : 'smooth'});
 }
 
 /**

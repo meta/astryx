@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] SegmentedControl: a labelled segment no longer shrinks below 24 CSS px wide when its label truncates, so every segment keeps the WCAG 2.5.8 minimum target. Where the segments cannot fit at that width, they scroll sideways inside the control, each showing its whole label: a finger or pen swipe or a trackpad scrolls them, and a segment that takes focus scrolls into view. While the control scrolls, the selected surface is not dragged; a tap, a click or the keyboard selects.
+[fix] SegmentedControl: a labelled segment no longer shrinks below 24 CSS px wide when its label truncates, so every segment keeps the WCAG 2.5.8 minimum target. Where the segments cannot fit at that width, they scroll sideways inside the control's track, each showing its whole label: a finger swipe, a trackpad, the track's thin scrollbar or Shift with the mouse wheel scrolls them, and a segment that takes focus scrolls into view. While the track scrolls, the selected surface is not dragged; a tap, a click or the keyboard selects, and a press that ends off its segment selects nothing. Icon-only controls keep their size and do not scroll.
 
 @cixzhang

@@ -31,6 +31,7 @@ import {
   fontWeightVars,
   shadowVars,
   typeScaleVars,
+  focusVars,
 } from '../theme/tokens.stylex';
 import {useSegmentedControlContext} from './SegmentedControlContext';
 import type {SegmentedControlSize} from './SegmentedControlContext';
@@ -142,14 +143,20 @@ const styles = stylex.create({
   },
   // A labelled segment shrinks to truncate its label, but not below the
   // 24 CSS px minimum target (WCAG 2.5.8). Where the segments cannot fit at
-  // that width, the control grows past its container.
+  // that width, the track scrolls them.
   minimumTarget: {
     minWidth: 24,
   },
-  // In a scrolling track, a segment takes its full width.
+  // In a scrolling track, a segment takes its full width, and its focus ring
+  // sits inside it, where the track does not clip it.
   scrollTarget: {
     flexGrow: 0,
     flexShrink: 0,
+    flexBasis: 'auto',
+    outlineOffset: {
+      default: null,
+      ':focus-visible': `calc(-1 * ${focusVars['--focus-outline-width']})`,
+    },
   },
   // An icon-only segment has no label to truncate, so it keeps its size.
   iconOnly: {

@@ -53,6 +53,7 @@ import {useScrollOverflow} from '../hooks/useScrollOverflow';
 import {useCommittedRef} from '../hooks/useCommittedRef';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {isRtlElement} from '../hooks/isRtlElement';
+import {revealInScroller} from '../utils/revealInScroller';
 import {Icon} from '../Icon';
 import {EDGE_COMP_ATTR} from '../Layout/edgeCompensation.stylex';
 import {themeProps} from '../utils/themeProps';
@@ -479,31 +480,8 @@ export function TabList({
 
   const revealStop = useCallback(
     (stop: HTMLElement | null) => {
-      const strip = stripRef.current;
-      if (!hasScroll || !strip || !stop) {
-        return;
-      }
-      const stripBox = strip.getBoundingClientRect();
-      const stopBox = stop.getBoundingClientRect();
-      const inset = parseFloat(getComputedStyle(strip).scrollPaddingLeft) || 0;
-      const pastEnd = stopBox.right - (stripBox.right - inset);
-      const pastStart = stopBox.left - (stripBox.left + inset);
-      // A stop wider than the space kept clear cannot be shown whole, so show
-      // its reading start, the way `scrollIntoView({inline: 'nearest'})` does.
-      const tooWide = stopBox.width > stripBox.width - 2 * inset;
-      const delta = tooWide
-        ? isRtlElement(strip)
-          ? pastEnd
-          : pastStart
-        : pastEnd > 0
-          ? pastEnd
-          : pastStart < 0
-            ? pastStart
-            : 0;
-      if (delta !== 0) {
-        // Not an animation: the strip has to arrive already showing the right
-        // tab, so this overrides the CSS smooth behaviour arrow presses use.
-        strip.scrollBy({left: delta, behavior: 'instant'});
+      if (hasScroll) {
+        revealInScroller(stripRef.current, stop);
       }
     },
     [hasScroll],

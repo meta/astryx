@@ -28,6 +28,7 @@ import {
 } from '../hooks/actionGroupTracker';
 import {lockSelection} from '../gestures/selectionLock';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
+import {useCommittedRef} from '../hooks/useCommittedRef';
 import {awaitBrowserClick, clickForLift} from '../utils/browserClickWait';
 import {HIT_INSET_PROPERTIES, type HitInsets} from '../utils/hitArea';
 import {armClickGuard} from '../utils/clickGuard';
@@ -253,6 +254,8 @@ export function useSegmentedTouchTracking(
 ): ClickWait {
   /** The horizontal pan began for this touch: it is a drag, not a tap. */
   const isDraggingRef = useRef(false);
+  /** A scrolling track takes taps only, so a lift off its segment is nothing. */
+  const isDraggableRef = useCommittedRef(isDraggable);
   /** The press began on the selected segment, so the lens shows it. */
   const isLensPressRef = useRef(false);
   /** Escape cancelled this press: the rest of it changes nothing. */
@@ -374,6 +377,13 @@ export function useSegmentedTouchTracking(
             !isDraggingRef.current &&
             lifted != null &&
             lifted === tracker.beganOn;
+          if (!isDraggableRef.current && !isTap) {
+            // A hidden segment can lie under a lift off a scrolling track.
+            tracker.cancel();
+            motion.cancel();
+            armClickGuard(track.ownerDocument);
+            break;
+          }
           const value = motion.release(lifted);
           if (value != null && isTap && lifted != null) {
             // A tap: the browser's own click commits it.
