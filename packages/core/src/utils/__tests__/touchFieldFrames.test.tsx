@@ -14,6 +14,7 @@
 
 import type {ReactElement} from 'react';
 import {
+  afterAll,
   afterEach,
   beforeAll,
   beforeEach,
@@ -68,6 +69,21 @@ beforeAll(async () => {
     import('../../PowerSearch/PowerSearchBottomSheet'),
     import('../../Tokenizer/TokenizerBottomSheet'),
   ]);
+  // A tap on a bottom-sheet field opens its sheet, a <dialog>, and jsdom's
+  // <dialog> has no showModal or close.
+  HTMLDialogElement.prototype.showModal = vi.fn(function (
+    this: HTMLDialogElement,
+  ) {
+    this.open = true;
+  });
+  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+    this.open = false;
+  });
+});
+
+afterAll(() => {
+  delete (HTMLDialogElement.prototype as {showModal?: unknown}).showModal;
+  delete (HTMLDialogElement.prototype as {close?: unknown}).close;
 });
 
 beforeEach(() => {
