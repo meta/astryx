@@ -375,6 +375,11 @@ const filterStyles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     flexShrink: 0,
+    // A positioned header cell after this one, such as a sortable or
+    // resizable column's, paints over this cell's overflow. The trigger
+    // paints above it, so its touch band reaches past the cell's end.
+    position: 'relative',
+    zIndex: 1,
   },
   // The label cuts its own text before the trigger, so the cell need not clip.
   // An unclipped cell lets Button's touch band reach 44 px around the trigger
