@@ -345,7 +345,7 @@ guidance owns the process used to propose and test APIs.
   including a reachable member tagged internal, goes to human review with that
   row listed, for an owner of this record, as `architecture:knowledge-contracts`
   change coupling step 6 describes. A removed or renamed row follows INV9.
-- **INV31 — A component differs by device only where the device requires it.**
+- **INV32 — A component differs by device only where the device requires it.**
   A component's default look and behavior are the same on every device, input
   and viewport. A difference is allowed only where the condition itself
   requires it:
@@ -401,7 +401,7 @@ promotion.
   stable component checks INV16: a `presentation` value keeps the fine-pointer
   surface and mode, and every such touch mode is reachable by callers.
 - A change that keys any style or behavior on pointer, hover, platform or
-  viewport width names the INV31 reason it uses.
+  viewport width names the INV32 reason it uses.
 - A new public semantic CSS custom property includes the same admission argument
   and shows why the target's guaranteed CSS property set cannot express the
   caller-owned need. Its detailed contract and evidence stay in the owning
@@ -515,7 +515,7 @@ Rejected: accepting callback refs only in the packages that ask for them.
 The owner, on a fade that showed only on phones: "This is a visual that should
 not be different between phobe and desktop. No reason it should deviate per
 surface". On a parity-only change: "Only change these small things if it’s
-solving a problem". On the rule itself: "We ended up deciding a lot of gestures and pointer events be included in desktop too and the thing about fades at scroll edges being mobile only seemed like it should have been broadly applied if we wanted it". INV31 states the
+solving a problem". On the rule itself: "We ended up deciding a lot of gestures and pointer events be included in desktop too and the thing about fades at scroll edges being mobile only seemed like it should have been broadly applied if we wanted it". INV32 states the
 rule.
 
 Rejected: per-component judgment with no shared rule (the same question
@@ -547,7 +547,7 @@ restate INV17, `spec:AST-094` FR13 and `spec:AST-012`'s boundary).
 | INV23                   | `@astryx/no-raw-private-attribute` lint with its baseline (test files exempt), plus public-API review of the public list                                | A `data-astryx-*` name or selector written outside its owner module, a test, or the public list; a `dataAttr()` call that names a private attribute; an owner module that exports its raw name or a selector; a package that imports another package's owner module; a caller that sets a property an owner style it spreads also sets; a private attribute in a public export, `.doc.mjs`, or Changeset; a baseline entry added; a public data attribute changed without INV9 evidence |
 | INV24                   | Generator tests, CI's merge-base-to-head surface compare, and the review bot's per-PR API delta                                                         | A promised export, prop, hook, type, custom property, theme target, public attribute, or event is missing from the delta; a reachable internal-tagged member is missing; an `./internal/*` or Lab member appears; the merge gate passes a pull request that changes a published package when the compare artifact is missing or the generator errors; the review bot's summary notes do not start with the delta or "New public API: none"; a delta row decides acceptance              |
 | INV25                   | Public-API review routing against the pull request's API delta                                                                                          | A row that no current record decides does not reach human review; a row a current record decides is held for a human; an undeclared row alone draws a request for changes                                                                                                                                                                                                                                                                                                               |
-| INV31                   | Public-API review of each style or branch keyed on pointer, hover, platform or a width query in component source; the touch-presentation resolver tests | A style that changes a static visual under one condition; an interaction reachable under one input and not another with no input reason recorded                                                                                                                                                                                                                                                                                                                                        |
+| INV32                   | Public-API review of each style or branch keyed on pointer, hover, platform or a width query in component source; the touch-presentation resolver tests | A style that changes a static visual under one condition; an interaction reachable under one input and not another with no input reason recorded                                                                                                                                                                                                                                                                                                                                        |
 | Consumer-doc projection | `docPropReferences.test.ts` and `docPropLiterals.test.ts`                                                                                               | Docs name a nonexistent prop or omit public literal choices                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 Known verification gaps:

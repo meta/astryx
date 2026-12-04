@@ -490,7 +490,7 @@ a measured, sourced difference exists.
   timing a component adds under this condition: a lift, a sheet in place of a
   popover, a grow from the trigger, hit-area growth (FR42), touch press timing
   (FR11) and haptics (FR23). A touch presentation changes only what the touch
-  interaction requires (`architecture:public-component-api` INV31); it does not restyle a component's static visuals such
+  interaction requires (`architecture:public-component-api` INV32); it does not restyle a component's static visuals such
   as color, weight, fades or borders (DEC-36). Implementation gap: ProgressBar
   under a coarse pointer draws its fill at least 16 px and hides a zero fill; a
   mouse draws the true length. It never decides whether a part follows a pointer
