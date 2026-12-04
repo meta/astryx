@@ -21,6 +21,7 @@ verified_by:
     scripts/list-layout-engine-bundle.test.mjs,
     packages/core/src/List/__tests__/ListUpdates.interaction.browser.spec.ts,
     packages/core/src/List/__tests__/ListReorder.test.tsx,
+    packages/core/src/internal/reorderShared.test.tsx,
     packages/core/src/List/__tests__/ListReorderLayout.test.tsx,
     packages/core/src/List/__tests__/ListReorderTouch.interaction.browser.spec.ts,
     packages/core/src/List/__tests__/ListReorderPointer.interaction.browser.spec.ts,
@@ -117,6 +118,29 @@ Consumer migration instructions belong in consumer docs and release notes.
   through `@astryxdesign/core/internal/reorder`. It tells whether an element
   is a reorder handle, so a Lab collection that puts the handle beside its
   own controls tells them apart: ListInput's field focus skips the handle.
+- The parts of List's reorder that a Lab collection running its own reorder
+  mode shares, through the internal entry
+  `@astryxdesign/core/internal/reorder-mode` (`internal/reorder-mode.ts`):
+  - the mode's hint, `ReorderModeHint` (`List/ReorderModeHint.tsx`), with
+    Move up and Move down on the block axis or Move left and Move right on
+    the inline axis;
+  - its strings, `reorderMessagesFrom` (`List/reorderMessages.ts`);
+  - its pointer input, `attachReorderMouse` and `attachReorderHold`
+    (`List/reorderPointer.ts`): a mouse, or a pen where the primary pointer
+    is fine, drags at once; a finger, or a pen where it is coarse, after the
+    hold;
+  - its edge autoscroll, `reorderAutoscroll` (`List/reorderAutoscroll.ts`)
+    with `autoscrollStep`, and its watch of the scroller,
+    `watchReorderScroll` (`List/reorderScrollWatch.ts`), which folds a
+    scroll the drag did not cause into the drag in a later frame;
+  - its drop bounds, `movableRange`, and its preview copy, `previewCopyOf`
+    with the bare box `bareCopyOf` it falls back to, and
+    `paintedBackground`;
+  - the text it names an item's handle by, `getNodeText`.
+
+  `mountReorderStarter`, in `@astryxdesign/core/internal/reorder`, lets the
+  object's `start(key)` reach that collection (`spec:AST-103` FR4a).
+
 - `@astryxdesign/core/internal/reorderHandle.stylex` holds the reorder
   handle's grip and reach sizes (`grip`, `targetReach`, `touchReach`), which
   List, ListInput and TransferList share. It is internal, like the other
