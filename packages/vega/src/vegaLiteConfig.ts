@@ -538,7 +538,15 @@ function drawsFilledPoint(
         // `boxplot-outliers`, from its `outliers` and the boxplot config.
         const own = markDef.outliers;
         const configured = markConfig('boxplot').outliers;
-        const part = own === undefined ? (configured ?? {}) : own;
+        // A min-max boxplot's whiskers reach every value, so it draws no
+        // outliers.
+        const extent = markDef.extent ?? markConfig('boxplot').extent;
+        const part =
+          extent === 'min-max'
+            ? null
+            : own === undefined
+              ? (configured ?? {})
+              : own;
         // The part's own keys come last, so its own `style` replaces
         // `boxplot-outliers`, as in Vega-Lite.
         const outlierMark: Record<string, unknown> = {

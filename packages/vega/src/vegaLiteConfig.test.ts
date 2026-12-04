@@ -909,4 +909,34 @@ describe('mark and scale keys under the caller', () => {
     );
     expect(options.config?.point?.fill).toBe('--color-background-card');
   });
+
+  it('keeps the card fill under a min-max boxplot, which draws no outliers', () => {
+    for (const box of [
+      {
+        mark: {type: 'boxplot', extent: 'min-max', outliers: {filled: true}},
+        config: undefined,
+      },
+      {
+        mark: {type: 'boxplot', outliers: {filled: true}},
+        config: {boxplot: {extent: 'min-max'}},
+      },
+    ] as const) {
+      const spec = {
+        $schema: 'https://vega.github.io/schema/vega-lite/v6.json',
+        data: {values: [{v: 1}, {v: 2}, {v: 3}, {v: 40}]},
+        mark: box.mark,
+        encoding: {y: {field: 'v', type: 'quantitative'}},
+      } as TopLevelSpec;
+      const options = withAstryxConfig(
+        echo,
+        box.config == null ? undefined : {config: box.config},
+        spec,
+      );
+      expect(options.config?.point?.fill).toBe('--color-background-card');
+      // Vega-Lite draws no outlier marks for it.
+      expect(JSON.stringify(compile(spec, options).spec.marks)).not.toContain(
+        'boxplot-outliers',
+      );
+    }
+  });
 });
