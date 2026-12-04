@@ -99,7 +99,7 @@ test('the filter trigger takes taps 44 px across and below, up to the row top ab
   }
 });
 
-test('the touch band stops halfway to the Sort control beside the trigger', async ({
+test('the touch band stops halfway to the Sort control beside the trigger and reaches over the next column', async ({
   browser,
 }) => {
   const {page, close} = await openStory(
@@ -127,10 +127,19 @@ test('the touch band stops halfway to the Sort control beside the trigger', asyn
           const half = (box.left - sortEnd) / 2;
           const at = (x: number) =>
             document.elementFromPoint(x, y)?.closest('button');
+          // After the trigger, the band reaches past the cell's end, over a
+          // sortable next column's cell, up to half the gap to its control.
+          const next = trigger
+            .closest('th')
+            ?.nextElementSibling?.querySelector('button');
+          const endGap =
+            next == null ? 24 : next.getBoundingClientRect().left - box.right;
+          const endReach = Math.min(11.5, endGap / 2 - 0.5);
           return (
             at(box.left - half + 0.5) === trigger &&
             at(box.left - half - 0.5) !== trigger &&
-            at(sortEnd - 0.5) === sort
+            at(sortEnd - 0.5) === sort &&
+            at(box.right + endReach) === trigger
           );
         }),
       );
