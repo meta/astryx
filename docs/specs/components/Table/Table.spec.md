@@ -142,7 +142,7 @@ Consumer migration instructions belong in consumer docs and release notes.
   initialization), so a render React discards can only add entries, never
   change the array a later render gets; BaseTable and useBaseTablePlugins import
   it; no existing helper keys a list by its items' identities.
-- Which plugins Core ships (DEC-7). A plugin ships in Core when it sets what
+- Which plugins Core ships (DEC-10). A plugin ships in Core when it sets what
   the table is or how a person moves through it: a row model, a whole-row
   owner, the table's role and keyboard model (grid, treegrid), selection, sort,
   or the table's loading, empty, and error states. Other plugins, such as value
@@ -589,9 +589,9 @@ Rejected: keeping equal shares and asking callers to set widths, which leaves
 the default path unreadable on phones; and fixing only Markdown's table part,
 which leaves every other hand-composed table broken.
 
-### DEC-7 - Core ships the plugins that set the table's behavior
+### DEC-10 - Core ships the plugins that set the table's behavior
 
-**Reference:** `component:Table/DEC-7`
+**Reference:** `component:Table/DEC-10`
 **Decider:** pending
 
 A person using a table depends on what it is (a grid, a tree, a selectable
