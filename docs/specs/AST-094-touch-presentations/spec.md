@@ -937,7 +937,8 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   `wheelDelta` (Chromium and WebKit); elsewhere every scroll counts as a mouse
   wheel's (FR43). UIKit on the reference release is the parity
   reference, not a support floor; an older iOS Safari gets the same behavior
-  wherever its engine supports it, and Android Chrome gets the same behavior.
+  wherever its engine supports it, and Android Chrome gets the same behavior,
+  except a context menu's long-press open moment, which is its own (FR12).
   This amends `spec:AST-013` FR3 with an explicit Android Chrome support row
   for touch presentations.
 - Unsupported behavior: haptics outside the moments FR23 allows. Where an

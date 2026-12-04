@@ -284,18 +284,10 @@ Values the context menu reads from its own table, which lands with the
 context menu; its springs are `springs.contextMenuLift` and
 `springs.contextMenuDismiss`.
 
-Captured (iOS 26.2 simulator, iPhone 17 Pro, Oct 23 2026; the values land
-with the context menu's table): M-CM4, M-CM6 and M-CM7.
+Captured (iOS 26.2 simulator, Oct 23 2026; the values land with the context
+menu's table): M-CM4.
 Under Reduce Motion the pressed copy does not grow at all and only its shadow
 fades in, with Prefer Cross-Fade Transitions on or off.
-M-CM6: the press commits on the first 60 Hz tick after 400 ms (at 416.7 ms;
-the tick at 399.5 ms had not committed), and the click haptic plays at
-420 ms.
-M-CM7: with the finger still down, the menu displays 735 to 738 ms after the
-touch over five warm presses at random display phase (734 ms on the first
-press of a session); a press lifted at 0.5 s displays at the lift (529 ms).
-On Android, a context menu opens at the browser's own `contextmenu` event
-instead (`spec:AST-094` FR12, DEC-35).
 
 | ID    | What                            | App and gesture                                                                                                             | Extract                                                                                                                                                                                   | Method |
 | ----- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -304,7 +296,6 @@ instead (`spec:AST-094` FR12, DEC-35).
 | M-CM4 | Reduce Motion press feedback    | Probe app with Reduce Motion on: long press, then dismiss                                                                   | press feedback, lift and dismiss animations under Reduce Motion                                                                                                                           | A, B   |
 | M-CM5 | Commit haptic stand-in          | An Android device: `navigator.vibrate` patterns against the platform's HapticFeedbackConstants for the context-click moment | the pattern that matches; not a UIKit parity value (as M-G18)                                                                                                                             | H      |
 | M-CM6 | Press thresholds                | Probe app: repeated long presses at random vsync phases                                                                     | from touch receipt and from the HID timestamp, the tick before and the tick at the press observer's began and at the click commit; the intersection pins the 150 ms and 400 ms thresholds | C      |
-| M-CM7 | Menu display                    | Probe app: long presses held past the display, at random display phases                                                     | the delegate's willDisplay time after the touch, and the display for a press lifted after the commit                                                                                      | A, C   |
 
 ## Popovers (UIPopoverPresentationController)
 
