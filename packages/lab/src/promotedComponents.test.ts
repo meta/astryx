@@ -12,7 +12,24 @@ import {describe, expect, expectTypeOf, it} from 'vitest';
 import * as lab from './index';
 import type * as LabEntry from './index';
 
-// The type checker fails these lines if the Lab entry exports the types.
+// The type checker fails these lines if the Lab entry exports either type.
+// @ts-expect-error Lab exports no InfoTipProps; Core owns it.
+type LabInfoTipProps = LabEntry.InfoTipProps;
+// @ts-expect-error Lab exports no InfoTipSize; Core owns it.
+type LabInfoTipSize = LabEntry.InfoTipSize;
+
+describe('Lab entry', () => {
+  it('exports no InfoTip, which Core owns', () => {
+    expect(Object.keys(lab)).not.toContain('InfoTip');
+  });
+
+  it('exports no InfoTip types', () => {
+    expectTypeOf<LabInfoTipProps>().toBeAny();
+    expectTypeOf<LabInfoTipSize>().toBeAny();
+  });
+});
+
+// The type checker fails these lines if the Lab entry exports a TransferList type.
 // @ts-expect-error Lab exports no TransferListProps; Core owns it.
 type LabTransferListProps = LabEntry.TransferListProps;
 // @ts-expect-error Lab exports no TransferListSelectorProps; Core owns it.
