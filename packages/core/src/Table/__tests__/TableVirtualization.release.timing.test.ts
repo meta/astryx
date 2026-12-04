@@ -1,0 +1,57 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+import {describe, expect, it} from 'vitest';
+import {medianSeriesP95, p95} from './TableVirtualization.release.timing';
+
+const BUDGET_MS = 4;
+
+/**
+ * One series of 130 range steps whose nearest-rank p95 is `p95Ms`: most steps
+ * between 2 and 2.9 ms, and a short tail around the p95. Timer readings come
+ * in 0.1 ms steps.
+ */
+function series(p95Ms: number): number[] {
+  const body = Array.from({length: 123}, (_, step) => 2 + (step % 10) / 10);
+  const tail = Array.from({length: 7}, (_, step) => p95Ms + step / 10);
+  return [...body, ...tail].map(value => Math.round(value * 10) / 10);
+}
+
+/** Seven series as one release run measures them. */
+function run(p95s: ReadonlyArray<number>, slowdown = 1): number[][] {
+  return p95s.map(target => series(target).map(value => value * slowdown));
+}
+
+describe('the column release proof timing', () => {
+  it('reads p95 by nearest rank, as the receipt reports it', () => {
+    expect(
+      p95([
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+      ]),
+    ).toBe(19);
+  });
+
+  it('passes a run where one series met a busy moment', () => {
+    const measured = run([3.4, 3.5, 4.2, 3.4, 3.6, 3.5, 3.4]);
+    // A single series' p95 is what the proof gated before, and it fails here.
+    expect(p95(measured[2])).toBe(4.2);
+    expect(medianSeriesP95(measured)).toBeLessThanOrEqual(BUDGET_MS);
+  });
+
+  it('fails a scroll path that is 50% slower in every series', () => {
+    const healthy = run([3.4, 3.5, 3.5, 3.4, 3.6, 3.5, 3.4]);
+    expect(medianSeriesP95(healthy)).toBeLessThanOrEqual(BUDGET_MS);
+    expect(
+      medianSeriesP95(run([3.4, 3.5, 3.5, 3.4, 3.6, 3.5, 3.4], 1.5)),
+    ).toBeGreaterThan(BUDGET_MS);
+  });
+
+  it('fails a run where most series are over budget', () => {
+    expect(
+      medianSeriesP95(run([4.2, 4.3, 3.5, 4.1, 4.2, 3.6, 4.4])),
+    ).toBeGreaterThan(BUDGET_MS);
+  });
+
+  it('refuses an even series count, which has no measured median', () => {
+    expect(() => medianSeriesP95(run([3.4, 3.5]))).toThrow(/odd number/);
+  });
+});

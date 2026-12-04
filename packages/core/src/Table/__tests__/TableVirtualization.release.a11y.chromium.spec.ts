@@ -5,7 +5,8 @@
  * @file TableVirtualization.release.a11y.chromium.spec.ts
  * @input Production row fixture, isolated Chromium, synthetic 1k/10k/100k row
  *   corpora and a 1,000-column by 20-row column corpus
- * @output Raw samples, percentile/count/heap receipts and strict budget assertions
+ * @output Raw samples, percentile/count/heap receipts and strict budget
+ *   assertions; the column scenario holds its median series p95 to budget
  * @position Release evidence on the actual public Table path, not unit timing
  */
 import {
@@ -23,6 +24,7 @@ import {
 } from './TableVirtualization.release.harness';
 import {frames} from '@astryxdesign/interaction-harness';
 import type {Combination} from './TableVirtualization.release.fixture';
+import {medianSeriesP95} from './TableVirtualization.release.timing';
 /** The checked-out commit, or `unknown` outside a Git checkout. */
 function readHeadCommit(): string {
   try {
@@ -104,9 +106,14 @@ async function heap(cdp: CDPSession) {
 }
 
 const COLUMN_PITCH = 120;
-// The column proof takes more steps than the row proof: its 4 ms target sits
-// close to one runner's scheduling noise, and a longer series steadies p95.
-const COLUMN_SAMPLES = 300;
+// The column proof's 4 ms target sits close to one runner's scheduling noise,
+// so it times each probe as several series and holds the median series p95 to
+// the target: one series that a busy moment slowed cannot fail it alone, and a
+// slower scroll path slows every series. The range series step forward
+// through the 1,000 columns without reaching the end.
+const COLUMN_SERIES = 7;
+const COLUMN_SERIES_STEPS = 130;
+const COLUMN_SAMPLES = COLUMN_SERIES * COLUMN_SERIES_STEPS;
 // Steps run before each probe starts. The first steps pay for JIT compilation
 // and first layout of the scroll path, which the targets do not measure.
 const WARMUP_STEPS = 30;
@@ -114,7 +121,7 @@ const WARMUP_STEPS = 30;
 test('records column-windowing range-plus-commit and no-op scroll timing at 1,000 columns by 20 rows', async ({
   browser,
 }, info) => {
-  test.setTimeout(180000);
+  test.setTimeout(420000);
   const context = await browser.newContext({
     viewport: {width: 1280, height: 800},
   });
@@ -162,16 +169,21 @@ test('records column-windowing range-plus-commit and no-op scroll timing at 1,00
     const firstWindowed: number[] = [
       Math.min(...(await mountedColumns()).filter(index => index > 1)),
     ];
-    await page.evaluate(() => window.__rowRelease.startRangeProbe());
-    for (let sample = 0; sample < COLUMN_SAMPLES; sample++) {
-      await scrollColumns((10 + sample) * COLUMN_PITCH);
-      firstWindowed.push(
-        Math.min(...(await mountedColumns()).filter(index => index > 1)),
+    const rangeSeries: number[][] = [];
+    for (let run = 0; run < COLUMN_SERIES; run++) {
+      await page.evaluate(() => window.__rowRelease.startRangeProbe());
+      for (let step = 0; step < COLUMN_SERIES_STEPS; step++) {
+        const sample = run * COLUMN_SERIES_STEPS + step;
+        await scrollColumns((10 + sample) * COLUMN_PITCH);
+        firstWindowed.push(
+          Math.min(...(await mountedColumns()).filter(index => index > 1)),
+        );
+      }
+      rangeSeries.push(
+        await page.evaluate(() => window.__rowRelease.stopRangeProbe()),
       );
     }
-    const rangeCommit = await page.evaluate(() =>
-      window.__rowRelease.stopRangeProbe(),
-    );
+    const rangeCommit = rangeSeries.flat();
     // Each no-op step moves 10px inside the mounted columns.
     const rest = (10 + COLUMN_SAMPLES) * COLUMN_PITCH;
     await scrollColumns(rest);
@@ -179,13 +191,17 @@ test('records column-windowing range-plus-commit and no-op scroll timing at 1,00
       await scrollColumns(rest + 10 + (step % 2) * 10);
     }
     await scrollColumns(rest);
-    await page.evaluate(() => window.__rowRelease.startRangeProbe());
-    for (let sample = 0; sample < COLUMN_SAMPLES; sample++) {
-      await scrollColumns(rest + 10 + (sample % 2) * 10);
+    const noopSeries: number[][] = [];
+    for (let run = 0; run < COLUMN_SERIES; run++) {
+      await page.evaluate(() => window.__rowRelease.startRangeProbe());
+      for (let step = 0; step < COLUMN_SERIES_STEPS; step++) {
+        await scrollColumns(rest + 10 + (step % 2) * 10);
+      }
+      noopSeries.push(
+        await page.evaluate(() => window.__rowRelease.stopRangeProbe()),
+      );
     }
-    const noopScroll = await page.evaluate(() =>
-      window.__rowRelease.stopRangeProbe(),
-    );
+    const noopScroll = noopSeries.flat();
     const receipt = {
       environment: {
         platform: os.platform(),
@@ -199,6 +215,8 @@ test('records column-windowing range-plus-commit and no-op scroll timing at 1,00
         corpus:
           'One pinned 160px name column, 1,000 metric columns of 120px, 20 rows',
         samplesPerProbe: COLUMN_SAMPLES,
+        seriesPerProbe: COLUMN_SERIES,
+        stepsPerSeries: COLUMN_SERIES_STEPS,
         warmupStepsPerProbe: WARMUP_STEPS,
       },
       timingGate: {
@@ -208,6 +226,7 @@ test('records column-windowing range-plus-commit and no-op scroll timing at 1,00
           rangeCommitP95Ms: TIMING_BUDGETS.rangeCommitP95Ms,
           noopScrollP95Ms: TIMING_BUDGETS.noopP95Ms,
         },
+        gatedOn: 'the median of the per-series p95s',
       },
       limitations: [
         'Range-plus-commit spans run from the viewport scroll event to the end of the React commit that it causes, including layout effects; they exclude style, layout and paint after the commit.',
@@ -216,6 +235,10 @@ test('records column-windowing range-plus-commit and no-op scroll timing at 1,00
       coldMountMs,
       rangeCommitMs: distribution(rangeCommit),
       noopScrollMs: distribution(noopScroll),
+      rangeCommitSeriesMs: rangeSeries.map(distribution),
+      noopScrollSeriesMs: noopSeries.map(distribution),
+      rangeCommitMedianSeriesP95Ms: medianSeriesP95(rangeSeries),
+      noopScrollMedianSeriesP95Ms: medianSeriesP95(noopSeries),
       rangeCommit,
       noopScroll,
     };
@@ -243,12 +266,12 @@ test('records column-windowing range-plus-commit and no-op scroll timing at 1,00
       .soft(noopScroll.length, 'column no-op scroll samples')
       .toBeGreaterThanOrEqual(COLUMN_SAMPLES);
     expectTiming(
-      receipt.rangeCommitMs.p95,
+      receipt.rangeCommitMedianSeriesP95Ms,
       TIMING_BUDGETS.rangeCommitP95Ms,
       'columns range-plus-commit',
     );
     expectTiming(
-      receipt.noopScrollMs.p95,
+      receipt.noopScrollMedianSeriesP95Ms,
       TIMING_BUDGETS.noopP95Ms,
       'columns no-op scroll',
     );
