@@ -354,8 +354,8 @@ guidance owns the process used to propose and test APIs.
   - hit-area growth under a coarse pointer (`spec:AST-094` FR42);
   - a presentation the input requires, such as a sheet in place of a popover
     under a finger (`spec:AST-094` FR13);
-  - platform-native timing and thresholds, such as a platform's long-press
-    duration (`spec:AST-094` FR2, FR12, FR17).
+  - platform-native timing and touch press timing, such as a platform's
+    long-press duration (`spec:AST-094` FR2, FR11, FR12, FR17).
 
   A static visual treatment (color, weight, a fade, a border, a shadow, an
   icon) never differs by device, input or viewport, and an interaction is
