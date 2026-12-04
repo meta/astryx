@@ -680,6 +680,7 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
     'textarea',
     'contenteditable',
     'editable-root child',
+    'design-mode block',
   ] as const)(
     'leaves a %s handle unwired, since its keys go to the text',
     kind => {
@@ -694,6 +695,9 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
         handle.setAttribute('contenteditable', 'true');
       } else if (kind === 'editable-root child') {
         row.setAttribute('contenteditable', 'true');
+        handle = document.createElement('p');
+      } else if (kind === 'design-mode block') {
+        document.designMode = 'on';
         handle = document.createElement('p');
       } else {
         const input = document.createElement('input');
@@ -719,6 +723,7 @@ describe('createReorderable attach (spec:AST-103 FR4b)', () => {
       } finally {
         attachment.detach();
         container.remove();
+        document.designMode = 'off';
       }
     },
   );

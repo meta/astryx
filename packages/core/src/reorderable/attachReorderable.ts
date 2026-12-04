@@ -40,7 +40,7 @@ import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
 import {readAccessibleName} from '../utils/accessibleName';
 import {isElement, isHTMLElement, isShadowRoot} from '../utils/nodeType';
 import {isDisabledControl} from '../utils/pressDisabled';
-import {NON_TEXT_INPUT_TYPES} from '../keyboard/keyboardHeight';
+import {takesTyping} from '../keyboard/keyboardHeight';
 import {sharedSequence, sharedWeakSet} from '../utils/sharedRealm';
 import {devWarn} from '../utils/devWarning';
 
@@ -62,30 +62,6 @@ const attachedContainers = sharedWeakSet<HTMLElement>(
   'reorderable/attach-reorderable/attached',
   1,
 );
-
-/**
- * Whether `element` takes typing: a text input of any kind, a text area, or
- * editable content, editing inherited from an ancestor included. Its keys go
- * to the text, whether it is read-only or shows no on-screen keyboard.
- */
-function takesTyping(element: Element | null): boolean {
-  if (!isHTMLElement(element)) {
-    return false;
-  }
-  if (element.localName === 'textarea') {
-    return true;
-  }
-  if (element.localName === 'input') {
-    return !NON_TEXT_INPUT_TYPES.has(
-      (element.getAttribute('type') ?? 'text').toLowerCase(),
-    );
-  }
-  const editingHost = element.closest('[contenteditable]');
-  return (
-    editingHost != null &&
-    editingHost.getAttribute('contenteditable')?.toLowerCase() !== 'false'
-  );
-}
 
 /**
  * Whether `handle` can take a press in `container`: not disabled, not a field
