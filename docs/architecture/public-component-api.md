@@ -518,8 +518,6 @@ author `aria-*`, and each family moves it into Core:
 - `component:Spinner` ORD1 and AR1: with a rich-node `label`, the caller names
   the indicator through `aria-label` or `aria-labelledby`, and a composer
   silences a Spinner with `aria-hidden`.
-- `Carousel`: a caller names the region through an `aria-label` prop, not a
-  named prop such as `label`.
 - The `useInputStatusIcon` example writes the returned id into
   `aria-describedby` by hand, and sets `aria-invalid`.
 - The `useCombobox` example names the listbox through an `aria-label`
