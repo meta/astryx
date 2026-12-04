@@ -539,10 +539,12 @@ function drawsFilledPoint(
         const own = markDef.outliers;
         const configured = markConfig('boxplot').outliers;
         const part = own === undefined ? (configured ?? {}) : own;
+        // The part's own keys come last, so its own `style` replaces
+        // `boxplot-outliers`, as in Vega-Lite.
         const outlierMark: Record<string, unknown> = {
           ...(typeof configured === 'object' ? configured : {}),
-          ...(typeof own === 'object' ? own : {}),
           style: 'boxplot-outliers',
+          ...(typeof own === 'object' ? own : {}),
         };
         if (part && pointFilled(outlierMark, markConfig, styles)) {
           return true;

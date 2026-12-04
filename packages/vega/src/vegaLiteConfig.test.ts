@@ -875,4 +875,38 @@ describe('mark and scale keys under the caller', () => {
     expect(config.axisYQuantitative?.grid).toBeUndefined();
     expect(config.axisLeft?.grid).toBe(false);
   });
+
+  it("keeps a boxplot's outliers in their color when their own style fills them", () => {
+    const box = {
+      $schema: 'https://vega.github.io/schema/vega-lite/v6.json',
+      data: {values: [{v: 1}, {v: 2}, {v: 3}, {v: 40}]},
+      mark: {type: 'boxplot', outliers: {style: 'dots'}},
+      encoding: {y: {field: 'v', type: 'quantitative'}},
+    } as TopLevelSpec;
+    const options = withAstryxConfig(
+      echo,
+      {config: {style: {dots: {filled: true}}}},
+      box,
+    );
+    expect(options.config?.point?.fill).toBeUndefined();
+    const compiled = compile(box, options);
+    expect(JSON.stringify(compiled.spec.marks)).not.toContain(
+      '--color-background-card',
+    );
+  });
+
+  it('keeps hollow outliers on the card fill when their own style replaces a filled boxplot-outliers style', () => {
+    const box = {
+      $schema: 'https://vega.github.io/schema/vega-lite/v6.json',
+      data: {values: [{v: 1}, {v: 2}, {v: 3}, {v: 40}]},
+      mark: {type: 'boxplot', outliers: {style: 'dots'}},
+      encoding: {y: {field: 'v', type: 'quantitative'}},
+    } as TopLevelSpec;
+    const options = withAstryxConfig(
+      echo,
+      {config: {style: {'boxplot-outliers': {filled: true}}}},
+      box,
+    );
+    expect(options.config?.point?.fill).toBe('--color-background-card');
+  });
 });
