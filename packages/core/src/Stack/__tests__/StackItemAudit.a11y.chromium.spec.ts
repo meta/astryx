@@ -86,6 +86,9 @@ async function pageSensors(page: Page) {
   return page.evaluate(() => {
     const root = document.querySelector('#storybook-root .astryx-stack-item');
     return {
+      theme: document
+        .querySelector('[data-astryx-theme]')
+        ?.getAttribute('data-astryx-theme'),
       mode:
         document.documentElement.getAttribute('data-theme') ??
         document.documentElement.style.getPropertyValue('color-scheme'),
@@ -497,6 +500,7 @@ async function runCase(page: Page, item: AuditCase) {
     sensors = await pageSensors(page);
     check(!sensors.storybookError, 'storybook error display');
     check(sensors.mode === item.mode, `mode ${sensors.mode}`);
+    check(sensors.theme === item.theme, `theme ${sensors.theme}`);
     check(
       sensors.direction === item.direction,
       `direction ${sensors.direction}`,
