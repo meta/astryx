@@ -16,7 +16,7 @@ import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
 
-import {SLICES, planLegs} from './swizzle-legs.mjs';
+import {FILES_CAP, SLICES, planLegs} from './swizzle-legs.mjs';
 
 const REPO = path.resolve(import.meta.dirname, '../..');
 const run = changed => {
@@ -67,5 +67,10 @@ describe('the swizzle legs an unlabelled pull request starts', () => {
 
   it('counts every leg when the scope cannot be read (fail safe)', () => {
     expect(planLegs({changed: [], mode: null})).toBe(SLICES);
+  });
+
+  it("counts every leg for a file list at GitHub's 3,000-file cap, which may be cut", () => {
+    const docs = Array.from({length: FILES_CAP}, (_, i) => `docs/page-${i}.md`);
+    expect(planLegs({changed: docs, mode: 'none'})).toBe(SLICES);
   });
 });

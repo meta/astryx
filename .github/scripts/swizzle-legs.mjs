@@ -18,6 +18,9 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 /** The proof's legs: one per swizzle-proof.<n>.test.mjs file (ci.yml's matrix). */
 export const SLICES = 8;
 
+/** GitHub lists at most this many files of a pull request; a longer list is cut. */
+export const FILES_CAP = 3000;
+
 const REPO = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../..',
@@ -33,7 +36,8 @@ const REPO = path.resolve(
  * @returns {number}
  */
 export function planLegs({changed, mode}) {
-  if (mode == null) return SLICES;
+  // A cut file list may miss the path that starts the legs.
+  if (mode == null || changed.length >= FILES_CAP) return SLICES;
   if (mode !== 'none') return SLICES;
   const cliSource = changed.some(
     file =>

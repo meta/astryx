@@ -171,17 +171,27 @@ describe('the packages a run proves (SWIZZLE_PROOF_PACKAGES)', () => {
     expect(run.relevant).toEqual(['packages/core/src/hooks/useNew.ts']);
   });
 
-  it('proves a Core hook change with its doc example: both count, and the hook is a doc target', () => {
-    const hook = [
-      'packages/core/src/Theme/useThemeFixture.tsx',
-      'packages/core/src/Theme/useThemeFixture.doc.mjs',
+  it('proves a Core component change with its doc example: both count, and the component is a doc target', () => {
+    const component = [
+      'packages/core/src/Divider/Divider.tsx',
+      'packages/core/src/Divider/Divider.doc.mjs',
     ];
-    const run = scopeOf(hook, 'core');
+    const run = scopeOf(component, 'core');
     expect(run.scope.mode).toBe('affected');
-    expect(run.relevant).toEqual(hook);
+    expect(run.relevant).toEqual(component);
     expect([...docTargets(run.relevant)]).toEqual([
-      '@astryxdesign/core:useThemeFixture',
+      '@astryxdesign/core:Divider',
     ]);
+  });
+
+  it("counts no hook's or helper's doc: it names no swizzle target", () => {
+    for (const doc of [
+      'packages/core/src/hooks/useFocusTrap.doc.mjs',
+      'packages/core/src/Theme/useTheme.doc.mjs',
+    ]) {
+      expect(scopeOf([doc], 'core').scope.mode, doc).toBe('none');
+      expect([...docTargets([doc])], doc).toEqual([]);
+    }
   });
 
   it("proves a target whose own doc alone changed: its copy renders from the doc's playground defaults", () => {

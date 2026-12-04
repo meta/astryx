@@ -122,14 +122,16 @@ export function toolchainChange(changed, base) {
 }
 
 /**
- * A target's doc. It ships no code, but a copy renders from its playground
- * defaults, so a change to it changes what the proof renders.
+ * A target's doc: `<Name>/<Name>.doc.mjs` directly under a package's `src`,
+ * named after its folder, as a swizzle target's doc is. It ships no code, but
+ * a copy renders from its playground defaults, so a change to it changes what
+ * the proof renders. A hook's or helper's doc names no target.
  */
-export const TARGET_DOC = /\/([^/]+)\.doc\.mjs$/;
+export const TARGET_DOC = /^packages\/[^/]+\/src\/([^/]+)\/\1\.doc\.mjs$/;
 
 /**
  * The targets whose own doc a change touches, as `<package>:<name>` keys
- * (`@astryxdesign/core:useTheme`).
+ * (`@astryxdesign/core:Divider`).
  * @param {string[]} relevant
  * @returns {Set<string>}
  */
