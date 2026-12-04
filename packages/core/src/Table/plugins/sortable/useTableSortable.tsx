@@ -17,7 +17,7 @@
 
 import {useId, useRef, useMemo, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {colorVars, spacingVars} from '../../../theme/tokens.stylex';
+import {colorVars, focusVars, spacingVars} from '../../../theme/tokens.stylex';
 import {Icon} from '../../../Icon';
 import {ComponentIcon} from '../../../Icon/ComponentIcon';
 import {IconButton} from '../../../IconButton/IconButton';
@@ -170,6 +170,11 @@ const sortStyles = stylex.create({
   },
   rowAlignEnd: {
     justifyContent: 'flex-end',
+  },
+  // The focus ring reaches past the button by its width and offset, so the
+  // button keeps that much more room from the label than the row's gap.
+  button: {
+    marginInlineStart: `calc(${focusVars['--focus-outline-width']} + ${focusVars['--focus-outline-offset']})`,
   },
   // An unsorted column's Sort button stays faint until the header is hovered
   // or the button has keyboard focus.
@@ -371,6 +376,7 @@ function SortHeaderButton<T extends Record<string, unknown>>({
         }
         xstyle={[
           tableHeaderControlStyles.tiny,
+          sortStyles.button,
           direction == null ? sortStyles.buttonUnsorted : undefined,
         ]}
         onClick={handleClick}
