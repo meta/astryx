@@ -627,6 +627,61 @@ describe('ToggleButtonGroup tracks a held pointer across its toggles (family:act
     }
   });
 
+  it("reads, apart from the group, only the controls under a press on a toggle's band (PR1)", () => {
+    const view = render(
+      <div>
+        <a href="#elsewhere" data-testid="link">
+          Elsewhere
+        </a>
+        <ToggleButtonGroup
+          type="multiple"
+          label="Formatting"
+          value={[]}
+          onChange={() => {}}
+          data-testid="group">
+          <ToggleButton label="Bold" value="bold" data-testid="a" />
+          <ToggleButton label="Italic" value="italic" data-testid="b" />
+          <ToggleButton label="Underline" value="underline" data-testid="c" />
+        </ToggleButtonGroup>
+        <button type="button" data-testid="below">
+          Below
+        </button>
+      </div>,
+    );
+    const group = view.getByTestId('group');
+    const link = view.getByTestId('link');
+    const below = view.getByTestId('below');
+    const toggles = (['a', 'b', 'c'] as const).map(id => view.getByTestId(id));
+    place(group, GROUP);
+    [A, B, C].forEach((box, i) => place(toggles[i], box));
+    place(link, {left: 0, top: 0, width: 80, height: 20});
+    // A control outside the group whose band, not its box, reaches the point.
+    place(below, {left: 0, top: 140, width: 80, height: 24});
+    Object.defineProperty(document, 'elementsFromPoint', {
+      configurable: true,
+      value: vi.fn(() => [toggles[0], below]),
+    });
+    try {
+      act(() => {
+        vi.advanceTimersToNextFrame();
+      });
+      const readLink = vi.spyOn(link, 'getBoundingClientRect');
+      const readBelow = vi.spyOn(below, 'getBoundingClientRect');
+      // 3 px below Bold's box, inside its band.
+      const point = {x: 40, y: 135};
+      const f = finger();
+      pointer('touch', 'pointerdown', toggles[0], point);
+      f.down(toggles[0], point);
+      expect(readBelow.mock.calls.length).toBeGreaterThan(0);
+      expect(readLink).not.toHaveBeenCalled();
+      pointer('touch', 'pointerup', toggles[0], point);
+      f.up(toggles[0], point);
+    } finally {
+      Reflect.deleteProperty(document, 'elementsFromPoint');
+      view.unmount();
+    }
+  });
+
   it("passes a caller's ref to the group root", () => {
     const ref = createRef<HTMLDivElement>();
     const {group} = mount({ref});

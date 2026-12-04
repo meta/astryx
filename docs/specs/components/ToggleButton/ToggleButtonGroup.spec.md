@@ -157,7 +157,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   box of each member the group does not track, such as a toggle without a
   value. A finger's or a pen's press on the group's own box first
   reads each member's box once more. The group takes it only where a toggle's target
-  holds it. A press reads no box outside the group. Nothing is read per move
+  holds it. Apart from the controls under a press on a toggle's band, a press
+  reads no box outside the group. Nothing is read per move
   or at the lift. Each toggle's touch band is CSS: the group sets half its gap
   as the room between toggles, and the outer toggles keep their room outward.
   The group adds no observer or listener beyond the press tracking
