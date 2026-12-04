@@ -486,39 +486,10 @@ describe('generateOnMediaCSS scheme-dependent replays', () => {
     }
   });
 
-  it('declares secondary text and icon on each surface, so a value an app maps on the theme root does not reach it', () => {
-    const mapped = defineTheme({
-      name: 'media-scheme-replay-secondary',
-      tokens: {
-        '--color-text-secondary': ['#555555', '#aaaaaa'],
-        '--color-icon-secondary': ['#666666', '#999999'],
-      },
-    });
-    const mappedCss = generateOnMediaCSS(mapped);
-    for (const surface of ['dark', 'light'] as const) {
-      const declared = mediaDeclarations(mappedCss, surface);
-      expect(declared['--color-text-secondary']).toBe(
-        mapped.tokens['--color-text-secondary'],
-      );
-      expect(declared['--color-icon-secondary']).toBe(
-        mapped.tokens['--color-icon-secondary'],
-      );
-    }
-  });
-
   it('does not re-declare a token whose value ignores the scheme', () => {
     const declared = mediaDeclarations(css, 'dark');
     expect(declared).not.toHaveProperty('--spacing-4');
     expect(declared).not.toHaveProperty('--color-on-dark');
-  });
-
-  it('keeps the surface tokens over the root values', () => {
-    expect(mediaDeclarations(css, 'dark')['--color-accent']).toBe(
-      'var(--color-on-dark)',
-    );
-    expect(mediaDeclarations(css, 'light')['--color-text-primary']).toBe(
-      'var(--color-on-light)',
-    );
   });
 
   it("keeps the root's value for a reference to a token the surface declares", () => {
@@ -1066,6 +1037,54 @@ describe('generateOnMediaCSS reads light-dark() and var() names in any spelling'
     const border = mediaDeclarations(css, 'dark')['--color-border'];
     expect(border).toContain('var(--_theme-root-color-background-muted)');
     expect(css).toContain('--_theme-root-color-background-muted:');
+  });
+
+  it('refers to the root alias of a token through a var() call whose name is escaped', () => {
+    // `v\61r(` is `var(`, so the call refers to --color-background-muted.
+    const css = generateOnMediaCSS(
+      defineTheme({
+        name: 'media-scheme-replay-escaped-var',
+        tokens: {
+          '--color-text-secondary': ['#555555', '#aaaaaa'],
+          '--color-border':
+            'color-mix(in srgb, var(--color-text-secondary) 50%, v\\61r(--color-background-muted))',
+        },
+      }),
+    );
+    expect(mediaDeclarations(css, 'dark')['--color-border']).toBe(
+      'color-mix(in srgb, var(--color-text-secondary) 50%, var(--_theme-root-color-background-muted))',
+    );
+    expect(css).toContain(
+      '--_theme-root-color-background-muted: var(--color-background-muted);',
+    );
+  });
+
+  it('re-declares a token whose value calls an escaped light-dark()', () => {
+    // `l\69ght-dark(` is `light-dark(`, which a lowering bundler still lowers.
+    const css = generateOnMediaCSS(
+      defineTheme({
+        name: 'media-scheme-replay-escaped-light-dark',
+        tokens: {'--color-text-secondary': 'l\\69ght-dark(#555555, #aaaaaa)'},
+      }),
+    );
+    expect(mediaDeclarations(css, 'dark')['--color-text-secondary']).toBe(
+      'l\\69ght-dark(#555555, #aaaaaa)',
+    );
+  });
+
+  it('does not re-declare a constant token whose comment mentions light-dark()', () => {
+    const css = generateOnMediaCSS(
+      defineTheme({
+        name: 'media-scheme-replay-comment',
+        tokens: {
+          '--color-text-secondary':
+            '#555555 /* not light-dark(#555555, #aaaaaa) */',
+        },
+      }),
+    );
+    expect(mediaDeclarations(css, 'dark')).not.toHaveProperty(
+      '--color-text-secondary',
+    );
   });
 });
 

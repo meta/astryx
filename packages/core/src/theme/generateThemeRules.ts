@@ -2018,9 +2018,10 @@ function schemeDependence(
       return false;
     }
     visiting.add(name);
+    const analysis = analyzeDeclarationValue(value);
     const isDependent =
-      LIGHT_DARK_CALL.test(value) ||
-      analyzeDeclarationValue(value).references.some(reference =>
+      analysis.functions.includes('light-dark') ||
+      analysis.references.some(reference =>
         dependsOnScheme(reference, visiting),
       );
     visiting.delete(name);
@@ -2032,15 +2033,12 @@ function schemeDependence(
   return check;
 }
 
-// A `light-dark()` call in any case. CSS function names are ASCII
-// case-insensitive.
-const LIGHT_DARK_CALL = /(?:^|[^\w-])light-dark\(/i;
-
 const ROOT_ALIAS_PREFIX = '--_theme-root-';
-const ROOT_ALIAS_REFERENCE = /var\((--_theme-root-[^\s,()]+)/gi;
-// The start of a `var()` call up to the referenced name: any case, spaces and
-// comments.
-const VAR_CALL_HEAD = /^var\(\s*(?:\/\*[\s\S]*?\*\/\s*)*/i;
+// The start of a `var()` call up to the referenced name: the function name in
+// any spelling (any case, CSS escapes), then spaces and comments. The
+// declaration scanner has already read the call as `var()`.
+const VAR_CALL_HEAD =
+  /^(?:[A-Za-z]|\\[0-9a-fA-F]{1,6}[ \t\n\r\f]?|\\[^\n\r\f0-9a-fA-F])+\(\s*(?:\/\*[\s\S]*?\*\/\s*)*/;
 
 // A custom property name as written, with CSS escapes.
 const WRITTEN_NAME =
@@ -2051,27 +2049,38 @@ const WRITTEN_NAME =
  * <fallback>)`, with the name in its canonical spelling, or `null` when the
  * name the call writes is not `reference`.
  */
-function rootAliasCall(reference: string, call: string): string | null {
+function rootAliasCall(
+  reference: string,
+  call: string,
+  aliases: Set<string>,
+): string | null {
   const head = VAR_CALL_HEAD.exec(call)?.[0] ?? '';
   const written = WRITTEN_NAME.exec(call.slice(head.length))?.[0] ?? '';
   if (written === '' || canonicalizeDeclarationName(written) !== reference) {
     return null;
   }
-  return `var(${ROOT_ALIAS_PREFIX}${reference.slice(2)}${call.slice(head.length + written.length)}`;
+  const alias = `${ROOT_ALIAS_PREFIX}${reference.slice(2)}`;
+  aliases.add(alias);
+  return `var(${alias}${call.slice(head.length + written.length)}`;
 }
 
 /**
  * The value with each reference to a token the surface does not hold pointed
  * at the token's root alias, with the same fallback. References in a fallback
- * are pointed the same way.
+ * are pointed the same way. Each alias it writes is added to `aliases`, so the
+ * theme root declares exactly the aliases the surfaces read.
  */
-function withRootAliasesFor(value: string, held: ReadonlySet<string>): string {
+function withRootAliasesFor(
+  value: string,
+  held: ReadonlySet<string>,
+  aliases: Set<string>,
+): string {
   return substituteVarReferences(value, (reference, call) => {
     if (held.has(reference) || reference.startsWith(ROOT_ALIAS_PREFIX)) {
       return null;
     }
-    const aliased = rootAliasCall(reference, call);
-    return aliased === null ? null : withRootAliasesFor(aliased, held);
+    const aliased = rootAliasCall(reference, call, aliases);
+    return aliased === null ? null : withRootAliasesFor(aliased, held, aliases);
   });
 }
 
@@ -2089,6 +2098,7 @@ function withRootAliases(
   entries: [string, string][],
   carried: ReadonlyArray<[string, string]>,
   ownNames: ReadonlySet<string>,
+  aliases: Set<string>,
 ): [string, string][] {
   const restatedNames = new Set(entries.map(([name]) => name));
   const held = new Set(ownNames);
@@ -2106,13 +2116,13 @@ function withRootAliases(
   }
   const aliased = entries.map(([name, value]): [string, string] => [
     name,
-    value === 'inherit' ? value : withRootAliasesFor(value, held),
+    value === 'inherit' ? value : withRootAliasesFor(value, held, aliases),
   ]);
   for (const [name, value] of carried) {
     if (restatedNames.has(name) || value === 'inherit') {
       continue;
     }
-    const restated = withRootAliasesFor(value, held);
+    const restated = withRootAliasesFor(value, held, aliases);
     if (restated !== value) {
       aliased.push([name, restated]);
     }
@@ -2122,16 +2132,11 @@ function withRootAliases(
 
 /**
  * The theme root's declarations of the private aliases that the media-surface
- * blocks refer to. Each alias resolves on the theme root, where the token it
- * names takes its value from the root or an ancestor, so a surface reads the
+ * blocks refer to. Each alias resolves on the theme root. There the token it
+ * names takes its value from the root or an ancestor. So a surface reads the
  * value every other descendant of the root reads.
  */
-function rootAliasEntries(blocks: ReadonlyArray<string>): [string, string][] {
-  const aliases = new Set(
-    blocks.flatMap(block =>
-      [...block.matchAll(ROOT_ALIAS_REFERENCE)].map(match => match[1]),
-    ),
-  );
+function rootAliasEntries(aliases: ReadonlySet<string>): [string, string][] {
   return [...aliases]
     .sort()
     .map(alias => [alias, `var(--${alias.slice(ROOT_ALIAS_PREFIX.length)})`]);
@@ -2265,6 +2270,8 @@ function overlappingRuleBlocks(
     ruleOwnBySide: ReadonlyArray<
       ReadonlyMap<MediaSide, ReadonlyMap<string, string>>
     >;
+    /** The root aliases the surfaces read, added to as they are written. */
+    aliases: Set<string>;
     /** The dark-page copies of a query's restatements. */
     darkPageRestatements: (
       restatedBySide: ReadonlyMap<MediaSide, [string, string][]>,
@@ -2281,6 +2288,7 @@ function overlappingRuleBlocks(
     surfaceReplays,
     sink,
     ruleOwnBySide,
+    aliases,
     darkPageRestatements,
   } = context;
   const later = ruleSurfaceReplays[laterIndex];
@@ -2336,7 +2344,7 @@ function overlappingRuleBlocks(
         const resolved =
           resolvedValue === null
             ? null
-            : withRootAliasesFor(resolvedValue, held);
+            : withRootAliasesFor(resolvedValue, held, aliases);
         if (resolved !== shown) {
           inherited.push([name, 'inherit']);
         }
@@ -2351,6 +2359,7 @@ function overlappingRuleBlocks(
                 ([name]) => !inherited.some(([n]) => n === name),
               ),
               excluded,
+              aliases,
             )
           : [];
       if (overlapEntries.length > 0) {
@@ -2413,6 +2422,9 @@ export function generateOnMediaCSS(
   };
   const surfaceOwnNames = new Map<'dark' | 'light', Set<string>>();
   const surfaceReplays = new Map<'dark' | 'light', [string, string][]>();
+  // The root aliases the surface blocks write, so the theme root declares
+  // exactly those.
+  const aliases = new Set<string>();
 
   // One surface's token and component rules, into `out`.
   // A dark-page copy repeats rules already checked, so it reports nothing.
@@ -2457,6 +2469,7 @@ export function generateOnMediaCSS(
       ),
       [],
       ownNames,
+      aliases,
     );
     surfaceReplays.set(side, replayedEntries);
     const tokenEntries = [...replayedEntries, ...ownEntries];
@@ -2553,9 +2566,9 @@ export function generateOnMediaCSS(
   /**
    * The dark-page copies of one query's restatements. A side's restatement
    * also reaches a surface that a dark page flips to the other side. The copy
-   * writes the flipped side's restatements. For a token only the other side
-   * restates, it writes the value this side shows under the same queries: its
-   * own value, else its re-declaration there, else `inherit`.
+   * writes the flipped side's restatements. A token only the other side
+   * restates takes the value this side shows under the same queries. That is
+   * its own value, else its re-declaration there, else `inherit`.
    */
   const darkPageRestatements = (
     restatedBySide: ReadonlyMap<MediaSide, [string, string][]>,
@@ -2679,6 +2692,7 @@ export function generateOnMediaCSS(
         ]),
         baseReplays,
         excluded,
+        aliases,
       );
       surfaceReplaysOfRule.set(surface, {
         restated: new Map(schemeEntries),
@@ -2736,15 +2750,13 @@ export function generateOnMediaCSS(
         surfaceReplays,
         sink,
         ruleOwnBySide,
+        aliases,
         darkPageRestatements,
       }),
     );
   }
 
-  const aliasEntries = rootAliasEntries([
-    ...parts,
-    ...adaptationMediaRoleBlocks,
-  ]);
+  const aliasEntries = rootAliasEntries(aliases);
   if (aliasEntries.length > 0) {
     const declarations = joinDeclarations(
       aliasEntries,

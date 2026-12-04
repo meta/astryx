@@ -359,6 +359,11 @@ export interface DeclarationValueAnalysis {
   value: string;
   /** Each `var()` call with a custom property name, in source order. */
   varCalls: VarCall[];
+  /**
+   * The name of each function the value calls, unescaped and in lowercase.
+   * A name in a comment or a string is not a call.
+   */
+  functions: string[];
 }
 
 function skipWhitespaceAndComments(input: string, start: number): number {
@@ -461,6 +466,7 @@ export function analyzeDeclarationValue(
       singleVarReference: null,
       value: input,
       varCalls: [],
+      functions: [],
     };
     if (DECLARATION_ANALYSIS_CACHE.size >= MAX_DECLARATION_ANALYSIS_CACHE) {
       DECLARATION_ANALYSIS_CACHE.clear();
@@ -472,6 +478,7 @@ export function analyzeDeclarationValue(
   const value = preprocess(input);
   const references: string[] = [];
   const varCalls: VarCall[] = [];
+  const functions: string[] = [];
   // A `var()` call waits here until the `)` that closes it.
   const openVarCalls: {reference: string; start: number; depth: number}[] = [];
   const open: string[] = [];
@@ -541,6 +548,9 @@ export function analyzeDeclarationValue(
       const ident = consumeIdent(value, index);
       index = ident.end;
       const isFunction = value[index] === '(';
+      if (isFunction) {
+        functions.push(ident.name.toLowerCase());
+      }
       const reference =
         isFunction && ident.name.toLowerCase() === 'var'
           ? varReferenceAt(value, index)
@@ -627,6 +637,7 @@ export function analyzeDeclarationValue(
     singleVarReference,
     value,
     varCalls,
+    functions,
   };
   if (DECLARATION_ANALYSIS_CACHE.size >= MAX_DECLARATION_ANALYSIS_CACHE) {
     DECLARATION_ANALYSIS_CACHE.clear();
