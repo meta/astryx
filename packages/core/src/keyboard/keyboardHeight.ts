@@ -9,8 +9,8 @@
  * @output The on-screen keyboard module: measureKeyboardHeight,
  *   isKeyboardMeasurable, hasVirtualKeyboard, subscribeKeyboardHeight,
  *   getKeyboardHeight, getKeyboardViewportHeight, isTextEntryControl,
- *   findTextEntryControl, refuseFocusReveal, watchRevealPan and
- *   panVisualViewportTo
+ *   findTextEntryControl, refuseFocusReveal, watchRevealPan,
+ *   panVisualViewportTo and NON_TEXT_INPUT_TYPES
  * @position Core's one source for the on-screen keyboard. It is internal to
  *   core and never exported from the package.
  *
@@ -23,7 +23,7 @@ import {getTouches, subscribeInput} from '../utils/inputStream';
 import {isElement, isHTMLElement, isNode} from '../utils/nodeType';
 import {layoutViewportHeight} from '../utils/layoutViewport';
 import {PRESS_SLOP_PX} from '../utils/pressGesture';
-import {caretAt} from '../utils/selectionLock';
+import {caretAt} from '../utils/caretAt';
 import {sharedWeakMap} from '../utils/sharedRealm';
 
 // A shortfall smaller than this is rounding, not a keyboard.
@@ -37,7 +37,7 @@ const HIDE_STEP_WAIT_MS = 300;
 // How long a hide's steps wait in all, from the first. A toolbar's moves
 // while a lower keyboard stays up cannot hold the layout longer.
 const HIDE_STEP_LIMIT_MS = 1000;
-const NON_TEXT_INPUT_TYPES = new Set([
+export const NON_TEXT_INPUT_TYPES: ReadonlySet<string> = new Set([
   'button',
   'checkbox',
   'color',

@@ -40,6 +40,7 @@ import {spawn} from 'node:child_process';
 import {
   getCliInvocation,
   commandInFolder,
+  formatCliCommand,
   quoteCommandArgument,
 } from '../../../foundation/env/package-manager.mjs';
 import {isOutsideProject} from '../../../foundation/env/project-scope.mjs';
@@ -95,7 +96,6 @@ import {
   themeSourceFiles,
   themeSourceGuesses,
   buildSuggestion,
-  generatedSourceCommand,
   writeDeferredBuildOutputs,
 } from '../../../api/theme/build/build.mjs';
 import {
@@ -127,25 +127,12 @@ import {doc as themeTargetsFn} from '../../../api/theme/themeTargets.doc.mjs';
 import {doc as themePaletteGenerateFn} from '../../../api/theme/themePaletteGenerate.doc.mjs';
 
 /**
- * The words a theme command is run with: `theme build` here, and the copies
- * under `experimental theme`, where `build` is called `compile`. The actions
- * and API calls are the same; only these words and the docs differ.
+ * The words a theme command is run with, and what the build reads beside a
+ * theme file.
  * @typedef {object} ThemeCommandWords
- * @property {string} group - The group's command path: `theme` or `experimental theme`.
- * @property {string} build - The build subcommand's name: `build` or `compile`.
- * @property {(err: import('../../../api/error.mjs').AstryxError, cwd: string) => import('../../../api/error.mjs').AstryxError | null} [explain] - A clearer refusal for this group, or null.
- * @property {(files: string[], options: {cwd: string, check?: boolean, family?: boolean, iconsSpecifier?: string, out?: string}) => Promise<import('../../../api/error.mjs').AstryxError | null>} [preflight] - A refusal before a build starts, or null.
- * @property {(err: import('../../../api/error.mjs').AstryxError, cwd: string) => Promise<import('../../../api/error.mjs').AstryxError>} [follow] - The refusal with its first suggested build checked and repaired as the build would check it.
- * @property {(file: string, cwd: string) => import('../../../api/theme/build/build.mjs').FontHelp | null} [fontHelp] - How a group says to load a theme's fonts when it loads them itself (the editor's app copy).
- * @property {(file: string, cwd: string) => string | null} [install] - How the app takes a theme a group wires another way than importing the build's outputs (the editor's app copy), for the full report.
- * @property {(file: string, cwd: string) => string | null} [sourcePath] - The path a source builds under, when not the typed one; null to keep it.
- * @property {(files: string[], cwd: string) => Promise<Record<string, Record<string, unknown>>>} [afterBuild] - Writes a group makes once a build's outputs are written (the editor's app copy), with what each did, by file, for its result.
- * @property {(files: string[], options: {cwd: string, check?: boolean, out?: string}) => Promise<() => Promise<void>>} [hold] - Locks held while a build or check runs; resolves to their release.
- * @property {(file: string, cwd: string, opts: {check: boolean, upToDate?: boolean, out?: string, iconsSpecifier?: string}) => Record<string, unknown> | null | Promise<Record<string, unknown> | null>} [extraData] - Fields a group adds to a build's result data (the editor's `appCopyStale`); in a check, `upToDate: false` fails it.
- * @property {(file: string, cwd: string) => (['light'] | ['dark'] | null)} [colorModes] - The one color mode a theme file has that the file itself cannot say, for the build to write into the built module.
+ * @property {string} group - The group's command path: `theme`.
+ * @property {string} build - The build subcommand's name: `build`.
  * @property {(file: string, cwd: string) => ((family: string) => boolean) | null | Promise<((family: string) => boolean) | null>} [loadedFonts] - Font families the app loads for a theme file that the file itself cannot say, so the build does not name them as unloaded.
- * @property {(file: string, cwd: string) => {name: string, reason: string} | null} [missingSource] - For a source file that is not there, this group's way to write it again, or null.
- * @property {(options: {targetPath?: string, overwrite?: boolean, cwd?: string}) => import('../../../api/theme/theme.type.mjs').ThemeTemplateResponse} [template] - This group's template write, in place of `themeTemplate`.
  */
 
 /** @type {ThemeCommandWords} */
@@ -177,115 +164,25 @@ function fontsLoadedBeside(file, cwd) {
 }
 
 /**
- * Text as the group that ran the command words it: under `experimental
- * theme`, the commands it names are that group's own (`build` is `compile`
- * there). Only a command the CLI wrote is reworded: one after the CLI's
- * name, or in backticks; text a person typed (a path, a name) stays as
- * typed. Under `theme`, the text is unchanged.
- * @param {string} text
- * @param {ThemeCommandWords} words
- */
-function inGroupWords(text, words) {
-  if (words.group === THEME_WORDS.group) return text;
-  // An argument the person typed can hold the same words (a filter of
-  // `astryx theme list`); it is echoed as typed. Only an argument with a
-  // space or a backtick can match, and it is set aside only where the CLI
-  // echoes it: in double quotes, or as the argument after a subcommand.
-  const typed = [...new Set(process.argv.slice(2))]
-    .filter(arg => /[\s`]/.test(arg))
-    .sort((a, b) => b.length - a.length);
-  /** @type {string[]} */
-  const kept = [];
-  let masked = String(text);
-  for (const arg of typed) {
-    const escaped = arg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    masked = masked.replace(
-      new RegExp(
-        `(?<="|\\b(?:add|use|remove|eject|targets|template|build|compile) )${escaped}(?="|\`|\\s|$)`,
-        'g',
-      ),
-      () => `\uE000${kept.push(arg) - 1}\uE001`,
-    );
-  }
-  return masked
-    .replace(
-      /((?:\bastryx|@astryxdesign\/cli@[\w.-]+) |`)theme (add|use|remove|list|build|eject|template|targets)\b/g,
-      (_, lead, sub) =>
-        `${lead}${words.group} ${sub === 'build' ? words.build : sub}`,
-    )
-    .replace(/\uE000(\d+)\uE001/g, (_, i) => kept[Number(i)]);
-}
-
-/**
- * A theme app result with its notes in the words of the group that ran it.
- * @template {{data: {notes?: string[]}}} R
- * @param {R} result
- * @param {ThemeCommandWords} words
- * @returns {R}
- */
-function inGroupNotes(result, words) {
-  if (!result?.data?.notes || words.group === THEME_WORDS.group) return result;
-  return {
-    ...result,
-    data: {
-      ...result.data,
-      notes: result.data.notes.map(n => inGroupWords(n, words)),
-    },
-  };
-}
-
-/**
- * A theme API refusal as the group that ran it words it: under
- * `experimental theme`, the commands it names are that group's own (`build`
- * is `compile` there). Under `theme`, the text is unchanged.
- * A refusal that names no command gets `fallback`: a command of the same
- * group that works whatever went wrong.
+ * A theme API refusal. A refusal that names no command gets `fallback`: a
+ * theme command that works whatever went wrong.
  * @param {import('../../../api/error.mjs').AstryxError} err
- * @param {ThemeCommandWords} [words]
  * @param {Array<{name: string, reason?: string}>} [fallback]
  */
-function themeError(err, words = THEME_WORDS, fallback = []) {
-  err = words.explain?.(err, process.cwd()) ?? err;
-  /** @param {string} text */
-  const local = text => inGroupWords(text, words);
+function themeError(err, fallback = []) {
   const given = err.suggestions || [];
   // Suggested commands stay bare (`astryx …`): the JSON envelope carries
   // them so, and the text output starts them the way this project runs the
   // CLI.
-  return cliError(local(err.message), {
-    suggestions: (given.length > 0 ? given : fallback).map(x => ({
-      ...x,
-      name: local(x.name),
-      ...(x.reason ? {reason: local(x.reason)} : {}),
-    })),
+  return cliError(err.message, {
+    suggestions: given.length > 0 ? given : fallback,
     code: err.code,
   });
 }
 
 /**
- * Add a group's fields to a build's result data. Its warnings and notices
- * join the build's own, and are printed as the build's are (`--json`
- * prints none).
- * @param {Record<string, any>} data
- * @param {Record<string, unknown>} extra
- */
-function mergeResultData(data, extra) {
-  const {warnings, notices, ...rest} = /** @type {any} */ (extra);
-  Object.assign(data, rest);
-  if (Array.isArray(warnings) && warnings.length > 0) {
-    data.warnings = [...(data.warnings ?? []), ...warnings];
-    for (const w of warnings) logger.warn(`Warning: ${w}`);
-  }
-  if (Array.isArray(notices) && notices.length > 0) {
-    data.notices = [...(data.notices ?? []), ...notices];
-    for (const n of notices) logger.log(`[note] ${n}`);
-  }
-}
-
-/**
  * The builds a quoted glob means: each theme source it matches, or for a
- * family run the one family of them, in the caller's mode, each marked for
- * the group's checks.
+ * family run the one family of them, in the caller's mode.
  * @param {string} pattern
  * @param {{out?: string, check?: boolean, iconsSpecifier?: string, family?: boolean, familyKey?: string}} options
  * @param {ThemeCommandWords} words
@@ -293,35 +190,24 @@ function mergeResultData(data, extra) {
 function globSuggestions(pattern, options, words) {
   const sources = globSources(pattern);
   const reason = `${sources.length > 1 ? 'theme sources' : 'a theme source'} ${pattern} matches (globs are expanded by your shell, not in quotes)`;
-  const mode = {
-    check: Boolean(options.check),
-    iconsSpecifier: options.iconsSpecifier,
-  };
   if (options.family)
     return sources.length
       ? [
-          buildRun(
-            {
-              name: buildSuggestion(sources, options, process.cwd(), words, {
-                family: true,
-                ...(options.familyKey
-                  ? {familyKey: String(options.familyKey)}
-                  : {}),
-              }),
-              reason,
-            },
-            sources,
-            {...mode, family: true},
-          ),
+          {
+            name: buildSuggestion(sources, options, process.cwd(), words, {
+              family: true,
+              ...(options.familyKey
+                ? {familyKey: String(options.familyKey)}
+                : {}),
+            }),
+            reason,
+          },
         ]
       : [];
-  return sources.map(source =>
-    buildRun(
-      {name: buildSuggestion(source, options, process.cwd(), words), reason},
-      [source],
-      {...mode, family: false, out: options.out},
-    ),
-  );
+  return sources.map(source => ({
+    name: buildSuggestion(source, options, process.cwd(), words),
+    reason,
+  }));
 }
 
 /**
@@ -356,26 +242,6 @@ function fileStartsWith(file, text) {
   } catch {
     return false;
   }
-}
-
-/** Marks a suggested build with what it builds, for the group's checks. */
-const BUILD_RUN = Symbol('build run');
-
-/**
- * A suggested build, marked with the files and mode it builds so the
- * group's own checks can vet it before it is shown (the mark is not part of
- * what is printed).
- * @template {{name: string, reason: string}} S
- * @param {S} suggestion
- * @param {string[]} files
- * @param {{check?: boolean, family?: boolean, iconsSpecifier?: string, out?: string}} mode
- * @returns {S}
- */
-function buildRun(suggestion, files, mode) {
-  return Object.defineProperty(suggestion, BUILD_RUN, {
-    value: {files, mode},
-    enumerable: false,
-  });
 }
 
 /**
@@ -804,6 +670,67 @@ function printThemeList(
 function printThemeApp(result) {
   const {themes, default: defaultSlug, modulePath, change} = result.data;
   if (result.package !== undefined) emit(record({package: result.package}));
+  // A shared theme added from a folder or an archive: where its copy went,
+  // what was installed for it, and that it is now the default.
+  const copy = result.data.copy;
+  if (copy) {
+    emit(
+      text(
+        `[ok] Copied the ${change.slug} theme from ${copy.from}${copy.folder === '.' ? '' : ` (${copy.folder})`} into ${copy.outputDir}: ${copy.files.length} files.`,
+      ),
+    );
+    if (copy.installed.length > 0)
+      emit(
+        text(
+          `[ok] Installed ${copy.installed.join(', ')}, which the theme imports.`,
+        ),
+      );
+    if (copy.installError)
+      emit(
+        text(
+          `[!] Not installed: ${copy.installError}.${copy.installRetryCommand ? ` Install it with: ${copy.installRetryCommand}` : ''}`,
+        ),
+      );
+    if (copy.installGuidance ?? copy.installCommand)
+      emit(
+        text(
+          `The theme also imports packages the app lacks, which theme add does not install for it; check them, then install them: ${copy.installGuidance ?? copy.installCommand}`,
+        ),
+      );
+    emit(
+      text(
+        `[ok] ${change.slug} is the app's default theme: an app wired to the generated module shows it now.`,
+      ),
+      text(`Wrote: ${copy.written.join(', ')}.`),
+      text(
+        `Changed: ${copy.config.module} (default ${copy.config.default})${copy.config.dependencies.length > 0 ? `; package.json dependencies ${copy.config.dependencies.join(', ')}` : ''}. ${copy.previousDefault ? `\`${formatCliCommand(`theme use ${copy.previousDefault}`, process.cwd())}\` then ` : ''}\`${formatCliCommand(`theme remove ${change.slug}`, process.cwd())}\` undoes this add.`,
+      ),
+    );
+  }
+  // A shared theme's add, undone by its remove.
+  const undo = result.data.undo;
+  if (undo) {
+    if (undo.removed.length > 0)
+      emit(
+        text(
+          `[ok] Deleted the files theme add wrote for ${change.slug}: ${undo.removed.join(', ')}.`,
+        ),
+      );
+    if (undo.kept.length > 0)
+      emit(
+        text(
+          `[note] Kept the copy of ${change.slug} whole, with its receipt: ${undo.kept.join(', ')} changed since theme add wrote them.`,
+        ),
+      );
+    if (undo.uninstalled.length > 0)
+      emit(
+        text(
+          `[ok] Uninstalled ${undo.uninstalled.join(', ')}, which theme add installed for it.`,
+        ),
+      );
+    if (undo.uninstallError)
+      emit(text(`[!] Not uninstalled: ${undo.uninstallError}.`));
+  }
   // A command that chooses the default says what it did, before the state
   // it shares with every other receipt.
   if (change.action === 'use')
@@ -937,27 +864,11 @@ function printThemeApp(result) {
 }
 
 /**
- * The base the experimental theme editor can start an ejected theme from,
- * by the editor's own check: the theme's slug when it is a built-in base the
- * editor knows (LIKE) and its package is installed where the command runs
- * (baseInstalled), else neutral. Loaded only for an eject.
- * @param {{slug?: string | null}} data
- * @param {string} cwd
- * @returns {Promise<string>}
- */
-export async function editorBaseFor(data, cwd) {
-  if (!data.slug) return 'neutral';
-  const {editorBaseIn} = await import('../../../api/theme-edit/_adapter.mjs');
-  return editorBaseIn(data.slug, cwd);
-}
-
-/**
  * Print every field in a source-fork receipt.
  * @param {import('../../../api/theme/theme.type.mjs').ThemeEjectResponse} result
  * @param {ThemeCommandWords} [words]
- * @param {string} [like] the base the theme editor line starts from
  */
-function printThemeEject(result, words = THEME_WORDS, like = 'neutral') {
+function printThemeEject(result, words = THEME_WORDS) {
   const {data} = result;
   emit(
     section('Ejected theme'),
@@ -978,20 +889,14 @@ function printThemeEject(result, words = THEME_WORDS, like = 'neutral') {
     ...(data.missingPackages.length > 0
       ? [
           text(
-            data.installCommand
-              ? `The fork imports packages this app lacks. Install them first: ${data.installCommand}`
+            (data.installGuidance ?? data.installCommand)
+              ? `The fork imports packages this app lacks. Install them first: ${data.installGuidance ?? data.installCommand}`
               : `The fork imports packages this app lacks: ${data.missingPackages.join(', ')}. Install them first.`,
           ),
         ]
       : []),
     text(
       `This is a local fork. Build it with ${buildStep(getCliInvocation(), words, path.join(data.outputDir, data.entry))}.`,
-    ),
-    // One theme-only line (AST-017 FR27): the editor builds only on an
-    // Astryx theme package, so a theme from another package starts from
-    // neutral.
-    text(
-      `To make or change a theme: the experimental theme editor, ${getCliInvocation()} experimental theme editor new <name> --like ${like}.`,
     ),
   );
 }
@@ -1021,9 +926,9 @@ function buildStep(invocation, words, file) {
 }
 
 /**
- * The CommandDocs one copy of the theme subcommands is built from.
+ * The CommandDocs the theme subcommands are built from.
  * @typedef {object} ThemeCommandDocs
- * @property {import('@astryxdesign/cli/authoring').CommandDoc} [palette] - With `paletteGenerate`; a copy without them has no palette commands.
+ * @property {import('@astryxdesign/cli/authoring').CommandDoc} [palette] - With `paletteGenerate`; without them there are no palette commands.
  * @property {import('@astryxdesign/cli/authoring').CommandDoc} [paletteGenerate]
  * @property {import('@astryxdesign/cli/authoring').CommandDoc} build
  * @property {import('@astryxdesign/cli/authoring').CommandDoc} list
@@ -1069,7 +974,6 @@ export function registerTheme(program) {
           (theme.commands || [])
             .filter(c => commandAvailable(c, helpBase()))
             .map(c => c.name()),
-          theme,
         );
         return cliError(message, {
           suggestions,
@@ -1089,9 +993,18 @@ export function registerTheme(program) {
   // Help leaves out a line whose command the run's base does not serve, or
   // whose value names an item only Core has (the theme topic).
   const overrides = [
-    ['theme targets', `  ${getCliInvocation()} theme targets            Every themeable class, with its props and states\n`],
-    ['component <Name>', `  ${getCliInvocation()} component <Name>         One component's theming table\n`],
-    ['docs theme', `  ${getCliInvocation()} docs theme               How component overrides work\n`],
+    [
+      'theme targets',
+      `  ${getCliInvocation()} theme targets            Every themeable class, with its props and states\n`,
+    ],
+    [
+      'component <Name>',
+      `  ${getCliInvocation()} component <Name>         One component's theming table\n`,
+    ],
+    [
+      'docs theme',
+      `  ${getCliInvocation()} docs theme               How component overrides work\n`,
+    ],
   ];
   theme.addHelpText(
     'after',
@@ -1108,9 +1021,8 @@ export function registerTheme(program) {
 
 /**
  * Register the theme subcommands under a group: palette (generate) when its
- * docs are given, build, list, add, remove, use, eject, template and targets. `astryx theme` and the
- * copies under `astryx experimental theme` share these actions and their API
- * calls; `docs` and `words` give each copy its own names.
+ * docs are given, build, list, add, remove, use, eject, template and targets,
+ * with the names `docs` and `words` give.
  * @param {import('commander').Command} theme the group to register under
  * @param {import('commander').Command} program the root program
  * @param {ThemeCommandDocs} docs
@@ -1183,7 +1095,7 @@ function registerPaletteCommands(
       } catch (error) {
         const err =
           /** @type {import('../../../api/error.mjs').AstryxError} */ (error);
-        return themeError(err, words);
+        return themeError(err);
       }
 
       // Generating a palette computes and writes candidate files; the numbers
@@ -1224,10 +1136,6 @@ function registerPaletteCommands(
         text(
           'Review and edit the candidate before adopting it as theme-owned palette data.',
         ),
-        // One theme-only line (AST-017 FR27).
-        text(
-          `To make or change a theme: the experimental theme editor makes the palettes from one color, ${getCliInvocation(process.cwd())} experimental theme editor set <name> accent <color>.`,
-        ),
       );
       return NO_RESULT_SET;
     },
@@ -1242,54 +1150,31 @@ function registerPaletteCommands(
  * @param {ThemeCommandWords} words
  */
 function registerThemeCommands(theme, program, docs, words) {
-  /** The locks the group holds for one build run (see words.hold below). */
-  /** @type {(() => Promise<void>) | undefined} */
-  let release;
   const buildAction = async (
-    /** @type {string[]} */ typedFiles,
+    /** @type {string[]} */ files,
     /** @type {{out?: string, watch?: boolean, check?: boolean, iconsSpecifier?: string, family?: boolean, familyKey?: string}} */ options,
   ) => {
-    // A group may name the path a source builds under (an editor theme
-    // reached through a link builds under its own path, which its
-    // outputs' headers name).
-    const files = typedFiles.map(
-      file => words.sourcePath?.(file, process.cwd()) ?? file,
-    );
-    // Every suggested build passes the group's own checks before it is
-    // shown (from a subfolder an editor theme compiles from the app
-    // root): a suggestion the group refuses gives way to the group's own
-    // suggestion, which does.
-    /** @param {Array<{name: string, reason?: string}> | undefined} list */
-    const vet = async list => {
-      /** @type {Array<{name: string, reason?: string}>} */
-      const out = [];
-      for (const s of list ?? []) {
-        const run = /** @type {any} */ (s)[BUILD_RUN];
-        const refused = run
-          ? await words.preflight?.(run.files, {
-              cwd: process.cwd(),
-              ...run.mode,
-            })
-          : null;
-        out.push(...(refused ? (refused.suggestions ?? []) : [s]));
-      }
-      // Two guesses can lead to the same line: it is offered once.
-      return out.filter((s, i) => out.findIndex(x => x.name === s.name) === i);
-    };
+    /**
+     * Two guesses can lead to the same line: it is offered once.
+     * @param {Array<{name: string, reason?: string}> | undefined} list
+     */
+    const once = list =>
+      (list ?? []).filter(
+        (s, i, all) => all.findIndex(x => x.name === s.name) === i,
+      );
     /** @param {string} message @param {Parameters<typeof cliError>[1]} [opts] */
     const refuse = async (message, opts = {}) =>
       cliError(message, {
         ...opts,
-        suggestions: await vet(opts.suggestions),
+        suggestions: once(opts.suggestions),
       });
     /**
      * @param {import('../../../api/error.mjs').AstryxError} err
-     * @param {ThemeCommandWords} [w]
      * @param {Array<{name: string, reason?: string}>} [fallback]
      */
-    const refuseTheme = async (err, w = words, fallback = []) => {
-      err.suggestions = await vet(err.suggestions);
-      return themeError(err, w, await vet(fallback));
+    const refuseTheme = async (err, fallback = []) => {
+      err.suggestions = once(err.suggestions);
+      return themeError(err, once(fallback));
     };
 
     const json = program.opts().json || false;
@@ -1313,75 +1198,26 @@ function registerThemeCommands(theme, program, docs, words) {
       const guesses = looksGlobby
         ? []
         : themeSourceGuesses(entry.file, process.cwd());
-      // An editor theme's own source, deleted by hand: the editor writes
-      // it again.
-      const rewrite = looksGlobby
-        ? null
-        : (words.missingSource?.(entry.file, process.cwd()) ?? null);
-      // A file another command generates, gone from a folder whose other
-      // files carry that command's mark: that command writes it again; a
-      // blank theme template is no way back. A theme source that exists
-      // near the name given is what it meant instead.
-      const by =
-        rewrite || looksGlobby || guesses.length > 0
-          ? null
-          : generatedSourceCommand(entry.filePath);
-      if (by)
-        return await refuse(
-          `File not found: ${entry.filePath}. It is a generated file: the files beside it are written by ${by}, so rebuild it with the command that made it.`,
-          {
-            code: ERROR_CODES.ERR_FILE_NOT_FOUND,
-            suggestions: /^astryx(\s|$)/.test(by)
-              ? [
-                  {
-                    name: `${getCliInvocation(process.cwd())} ${by.replace(/^astryx\s*/, '')}`.trim(),
-                    reason: 'the command that writes these files',
-                  },
-                ]
-              : [],
-          },
-        );
       return await refuse(`File not found: ${entry.filePath}`, {
         code: ERROR_CODES.ERR_FILE_NOT_FOUND,
-        suggestions: rewrite
-          ? [rewrite]
-          : looksGlobby
-            ? // The pattern, expanded as the shell would: the theme
-              // sources it matches, each a build the checks then vet (an
-              // editor theme's own files give way to its source); a
-              // family run, the one family of them.
-              globSuggestions(entry.file, options, words)
-            : guesses.length > 0
-              ? guesses.map(guess =>
-                  buildRun(
-                    {
-                      // The same build of that source: a --check stays a
-                      // check.
-                      name: buildSuggestion(
-                        guess,
-                        options,
-                        process.cwd(),
-                        words,
-                      ),
-                      reason: 'a theme source that exists',
-                    },
-                    [guess],
-                    {
-                      check: Boolean(options.check),
-                      family: Boolean(options.family),
-                      iconsSpecifier: options.iconsSpecifier,
-                      out: options.out,
-                    },
-                  ),
-                )
-              : [
-                  themeCommand(
-                    words,
-                    'template',
-                    ['theme.template.ts'],
-                    'start a theme source from the annotated template',
-                  ),
-                ],
+        suggestions: looksGlobby
+          ? // The pattern, expanded as the shell would: the theme sources it
+            // matches; a family run, the one family of them.
+            globSuggestions(entry.file, options, words)
+          : guesses.length > 0
+            ? guesses.map(guess => ({
+                // The same build of that source: a --check stays a check.
+                name: buildSuggestion(guess, options, process.cwd(), words),
+                reason: 'a theme source that exists',
+              }))
+            : [
+                themeCommand(
+                  words,
+                  'template',
+                  ['theme.template.ts'],
+                  'start a theme source from the annotated template',
+                ),
+              ],
       });
     }
 
@@ -1393,32 +1229,23 @@ function registerThemeCommands(theme, program, docs, words) {
      * @param {string[]} [only] the files to build, when not all of them
      */
     const buildWithout = (drop, reason, only = files) =>
-      buildRun(
-        themeCommand(
-          words,
-          words.build,
-          [
-            ...(options.family && !drop.includes('family')
-              ? ['--family', ...only, '--family-key', String(options.familyKey)]
-              : only),
-            ...(options.out && !drop.includes('out')
-              ? ['--out', options.out]
-              : []),
-            ...(options.check && !drop.includes('check') ? ['--check'] : []),
-            ...(options.watch && !drop.includes('watch') ? ['--watch'] : []),
-            ...(options.iconsSpecifier
-              ? ['--icons-specifier', options.iconsSpecifier]
-              : []),
-          ],
-          reason,
-        ),
-        only,
-        {
-          check: Boolean(options.check) && !drop.includes('check'),
-          family: Boolean(options.family) && !drop.includes('family'),
-          iconsSpecifier: options.iconsSpecifier,
-          out: drop.includes('out') ? undefined : options.out,
-        },
+      themeCommand(
+        words,
+        words.build,
+        [
+          ...(options.family && !drop.includes('family')
+            ? ['--family', ...only, '--family-key', String(options.familyKey)]
+            : only),
+          ...(options.out && !drop.includes('out')
+            ? ['--out', options.out]
+            : []),
+          ...(options.check && !drop.includes('check') ? ['--check'] : []),
+          ...(options.watch && !drop.includes('watch') ? ['--watch'] : []),
+          ...(options.iconsSpecifier
+            ? ['--icons-specifier', options.iconsSpecifier]
+            : []),
+        ],
+        reason,
       );
 
     // A refusal from the build that names no command: without --out the
@@ -1472,30 +1299,21 @@ function registerThemeCommands(theme, program, docs, words) {
         {
           code: ERROR_CODES.ERR_THEME_INVALID,
           suggestions: [
-            buildRun(
-              themeCommand(
-                words,
-                words.build,
-                [
-                  ...files,
-                  // --out names one output, so it goes with one file only.
-                  ...(options.out && files.length === 1
-                    ? ['--out', options.out]
-                    : []),
-                  ...(options.iconsSpecifier
-                    ? ['--icons-specifier', options.iconsSpecifier]
-                    : []),
-                  ...(options.check ? ['--check'] : []),
-                ],
-                'build each theme on its own',
-              ),
-              files,
-              {
-                check: Boolean(options.check),
-                family: false,
-                iconsSpecifier: options.iconsSpecifier,
-                out: files.length === 1 ? options.out : undefined,
-              },
+            themeCommand(
+              words,
+              words.build,
+              [
+                ...files,
+                // --out names one output, so it goes with one file only.
+                ...(options.out && files.length === 1
+                  ? ['--out', options.out]
+                  : []),
+                ...(options.iconsSpecifier
+                  ? ['--icons-specifier', options.iconsSpecifier]
+                  : []),
+                ...(options.check ? ['--check'] : []),
+              ],
+              'build each theme on its own',
             ),
           ],
         },
@@ -1582,20 +1400,6 @@ function registerThemeCommands(theme, program, docs, words) {
       });
     }
 
-    const refused = await words.preflight?.(files, {
-      cwd: process.cwd(),
-      check: options.check,
-      family: Boolean(options.family),
-      iconsSpecifier: options.iconsSpecifier,
-      out: options.out,
-    });
-    if (refused)
-      return await refuseTheme(
-        (await words.follow?.(refused, process.cwd())) ?? refused,
-        words,
-        buildFallback,
-      );
-
     if (options.family) {
       try {
         const result = await themeBuildFamily(
@@ -1623,7 +1427,7 @@ function registerThemeCommands(theme, program, docs, words) {
       } catch (e) {
         const err =
           /** @type {import('../../../api/error.mjs').AstryxError} */ (e);
-        return await refuseTheme(err, words, [
+        return await refuseTheme(err, [
           buildWithout(['family'], 'build each theme on its own'),
         ]);
       }
@@ -1656,7 +1460,6 @@ function registerThemeCommands(theme, program, docs, words) {
     const writeFailed = async (/** @type {unknown} */ error) =>
       refuseTheme(
         /** @type {import('../../../api/error.mjs').AstryxError} */ (error),
-        words,
         [
           buildWithout(
             [],
@@ -1673,21 +1476,11 @@ function registerThemeCommands(theme, program, docs, words) {
       const writes = [];
       const log = logger.log;
       const warn = logger.warn;
-      // A group may know fonts the app loads that the theme file cannot
-      // say (the editor's app copy stylesheet): the build leaves them out
-      // of every "not loaded" note, family by family.
+      // The fonts the app loads that the theme file cannot say (the font
+      // stylesheet beside a local theme): the build leaves them out of
+      // every "not loaded" note, family by family.
       const loads =
         (await words.loadedFonts?.(entry.file, process.cwd())) ?? null;
-      // A check whose result a group may still fail holds its lines
-      // until the group has looked.
-      /** @type {Array<string | undefined> | null} */
-      let held = null;
-      if (options.check && words.extraData && !deferred) {
-        held = [];
-        logger.log = (/** @type {string | undefined} */ message) => {
-          held?.push(message);
-        };
-      }
       if (deferred) {
         logger.log = (/** @type {string | undefined} */ message) => {
           lines.push(() => log.call(logger, message));
@@ -1707,9 +1500,6 @@ function registerThemeCommands(theme, program, docs, words) {
           claimedOutputs,
           deferredWrites: deferred ? writes : undefined,
           commandWords: words,
-          colorModes: words.colorModes?.(entry.file, process.cwd()) ?? null,
-          fontHelp: words.fontHelp?.(entry.file, process.cwd()) ?? null,
-          install: words.install?.(entry.file, process.cwd()) ?? null,
           loadedFonts: loads,
         };
         let result;
@@ -1744,29 +1534,6 @@ function registerThemeCommands(theme, program, docs, words) {
         }
         logger.log = log;
         logger.warn = warn;
-        // A group may add to a build's result (the editor's app copy:
-        // what keeps it behind, and in a check whether it is current).
-        const extra = await words.extraData?.(entry.file, process.cwd(), {
-          check: Boolean(options.check),
-          upToDate: /** @type {any} */ (result)?.data?.upToDate,
-          out: options.out,
-          iconsSpecifier: options.iconsSpecifier,
-        });
-        if (extra && result?.data) mergeResultData(result.data, extra);
-        // A check the group failed says so where the check said ok.
-        if (held) {
-          logger.log = log;
-          for (const line of held)
-            log.call(
-              logger,
-              extra?.upToDate === false &&
-                typeof line === 'string' &&
-                /^\s*\[ok\]/.test(line)
-                ? `[fail] ${String(extra.appCopyStale ?? 'not up to date')}`
-                : line,
-            );
-          held = null;
-        }
         results.push({file: entry.file, receipt: result ?? null});
         if (deferred) built.push({writes, lines});
         if (
@@ -1780,8 +1547,6 @@ function registerThemeCommands(theme, program, docs, words) {
       } catch (e) {
         logger.log = log;
         logger.warn = warn;
-        for (const line of held ?? []) log.call(logger, line);
-        held = null;
         const err =
           /** @type {import('../../../api/error.mjs').AstryxError} */ (e);
         // Stop at the first failure, as a shell loop under `set -e` does.
@@ -1791,7 +1556,7 @@ function registerThemeCommands(theme, program, docs, words) {
         if (/** @type {any} */ (err).outputCollision) {
           // Nothing is written, so only this theme's warnings are shown.
           for (const show of lines) show();
-          return await refuseTheme(err, words, [
+          return await refuseTheme(err, [
             buildWithout([], 'build the first theme on its own', [
               entries[0].file,
             ]),
@@ -1827,13 +1592,7 @@ function registerThemeCommands(theme, program, docs, words) {
             /\s*Nothing was written\.?$/,
             ` Nothing was written for ${entry.file}.`,
           )} The themes before it were built and written: ${written.join(', ')}.`;
-        return await refuseTheme(
-          entries.length === 1
-            ? ((await words.follow?.(err, process.cwd())) ?? err)
-            : err,
-          words,
-          buildFallback,
-        );
+        return await refuseTheme(err, buildFallback);
       }
     }
     if (deferred) {
@@ -1841,18 +1600,6 @@ function registerThemeCommands(theme, program, docs, words) {
         publish();
       } catch (e) {
         return writeFailed(e);
-      }
-    }
-    // A group follows the written outputs with writes of its own (the
-    // editor's app copy), and each result says what they did.
-    if (words.afterBuild && !options.check) {
-      const more = await words.afterBuild(
-        results.map(r => r.file),
-        process.cwd(),
-      );
-      for (const r of results) {
-        const data = /** @type {any} */ (r.receipt)?.data;
-        if (data && more[r.file]) mergeResultData(data, more[r.file]);
       }
     }
 
@@ -1895,38 +1642,10 @@ function registerThemeCommands(theme, program, docs, words) {
     // are effects — the receipt (and the exit code) carry the outcome.
     return NO_RESULT_SET;
   };
-  const buildCli = defineCommand(theme, docs.build, {
+  defineCommand(theme, docs.build, {
     fn: themeBuildFn,
-    // The locks taken for the run go when the action ends, however it ends:
-    // a refusal that exits releases them on exit, and a run in process
-    // (which has no exit) here.
-    action: async (
-      /** @type {string[]} */ typedFiles,
-      /** @type {any} */ options,
-    ) => {
-      try {
-        return await buildAction(typedFiles, options);
-      } finally {
-        await release?.();
-        release = undefined;
-      }
-    },
+    action: buildAction,
   });
-  // A group may hold locks while a build or check runs (the editor's theme
-  // lock), so it never reads a change half written.
-  if (words.hold) {
-    buildCli.hook('preAction', async (_, cmd) => {
-      // Under --watch each rebuild runs on its own and takes the locks
-      // itself; holding them for the whole watch would block every one.
-      if (cmd.opts().watch) return;
-      const o = cmd.opts();
-      release = await words.hold?.(cmd.args, {
-        cwd: process.cwd(),
-        check: Boolean(o.check),
-        out: o.out,
-      });
-    });
-  }
 
   const listCli = defineCommand(theme, docs.list, {
     fn: themeListFn,
@@ -1942,7 +1661,7 @@ function registerThemeCommands(theme, program, docs, words) {
       } catch (e) {
         const err =
           /** @type {import('../../../api/error.mjs').AstryxError} */ (e);
-        return themeError(err, words, [
+        return themeError(err, [
           options.package
             ? themeCommand(words, 'list', [], 'every theme, from every package')
             : {
@@ -1996,7 +1715,7 @@ function registerThemeCommands(theme, program, docs, words) {
       } catch (e) {
         const err =
           /** @type {import('../../../api/error.mjs').AstryxError} */ (e);
-        return themeError(err, words, [
+        return themeError(err, [
           themeCommand(words, 'list', [], 'the themes you can add'),
         ]);
       }
@@ -2007,10 +1726,6 @@ function registerThemeCommands(theme, program, docs, words) {
           ? resultSet({count: result.data.length, resultKind: 'theme'})
           : NO_RESULT_SET;
 
-      if (result.type !== 'theme.list')
-        result = /** @type {any} */ (
-          inGroupNotes(/** @type {any} */ (result), words)
-        );
       if (json) {
         jsonOut(result);
         return answered;
@@ -2037,12 +1752,11 @@ function registerThemeCommands(theme, program, docs, words) {
       } catch (e) {
         const err =
           /** @type {import('../../../api/error.mjs').AstryxError} */ (e);
-        return themeError(err, words, [
+        return themeError(err, [
           themeCommand(words, 'list', [], 'the themes this app has added'),
         ]);
       }
       await warnOnThemeIntegrationIssues(json);
-      result = inGroupNotes(result, words);
       if (json) jsonOut(result);
       else printThemeApp(result);
       return NO_RESULT_SET;
@@ -2060,12 +1774,11 @@ function registerThemeCommands(theme, program, docs, words) {
       } catch (e) {
         const err =
           /** @type {import('../../../api/error.mjs').AstryxError} */ (e);
-        return themeError(err, words, [
+        return themeError(err, [
           themeCommand(words, 'list', [], 'the themes this app has added'),
         ]);
       }
       await warnOnThemeIntegrationIssues(json);
-      result = inGroupNotes(result, words);
       if (json) jsonOut(result);
       else printThemeApp(result);
       return NO_RESULT_SET;
@@ -2095,18 +1808,13 @@ function registerThemeCommands(theme, program, docs, words) {
       } catch (e) {
         const err =
           /** @type {import('../../../api/error.mjs').AstryxError} */ (e);
-        return themeError(err, words, [
+        return themeError(err, [
           themeCommand(words, 'list', [], 'the themes you can fork'),
         ]);
       }
       await warnOnThemeIntegrationIssues(json);
       if (json) jsonOut(result);
-      else
-        printThemeEject(
-          result,
-          words,
-          await editorBaseFor(result.data, process.cwd()),
-        );
+      else printThemeEject(result, words);
       return NO_RESULT_SET;
     },
   });
@@ -2122,9 +1830,7 @@ function registerThemeCommands(theme, program, docs, words) {
       /** @type {import('../../../api/theme/theme.type.mjs').ThemeTemplateResponse} */
       let result;
       try {
-        // The experimental command passes its own write, which protects
-        // only the editor's own files.
-        result = (words.template ?? themeTemplate)({
+        result = themeTemplate({
           targetPath,
           overwrite: options.overwrite,
           cwd: process.cwd(),
@@ -2132,7 +1838,7 @@ function registerThemeCommands(theme, program, docs, words) {
       } catch (e) {
         const err =
           /** @type {import('../../../api/error.mjs').AstryxError} */ (e);
-        return themeError(err, words, [
+        return themeError(err, [
           // No path: the template at the project root, from any folder.
           themeCommand(
             words,
@@ -2197,7 +1903,7 @@ function registerThemeCommands(theme, program, docs, words) {
       } catch (e) {
         const err =
           /** @type {import('../../../api/error.mjs').AstryxError} */ (e);
-        return themeError(err, words, [
+        return themeError(err, [
           themeCommand(words, 'targets', [], 'every theming target'),
         ]);
       }

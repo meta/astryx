@@ -8,7 +8,7 @@
  *   shared touch hit area, color/spacing/radius/duration/ease tokens
  * @output Exports InfoTip component, InfoTipProps, InfoTipSize types
  * @position Core implementation; consumed by index.ts, tested by
- *   InfoTip.test.tsx; `@astryxdesign/lab` re-exports it, deprecated
+ *   InfoTip.test.tsx
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/InfoTip/InfoTip.doc.mjs (props table, features)
@@ -33,6 +33,7 @@ import {useMergedRefs} from '../hooks/useMergedRefs';
 import {Icon, type IconSize} from '../Icon/Icon';
 import {stopInReactTree} from '../Layer/layerClickBoundary';
 import {useTooltip} from '../Tooltip/useTooltip';
+import {tooltipIdOf} from '../Tooltip/tooltipPresentInterest';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -199,9 +200,9 @@ export function InfoTip({
         ref={mergedRef}
         type="button"
         aria-label={label ?? t('@astryx.infoTip.label')}
-        aria-describedby={tooltip.describedBy}
+        aria-describedby={tooltip.describedBy || undefined}
         aria-expanded={isPinned}
-        aria-controls={isShown ? tooltip.describedBy : undefined}
+        aria-controls={isShown ? tooltipIdOf(tooltip.describedBy) : undefined}
         onPointerDownCapture={handlePointerDownCapture}
         onClick={handleClick}
         {...mergeProps(
