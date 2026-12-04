@@ -5,10 +5,9 @@
  * @input vitest (jsdom), a List whose rows pass their ref to useContextMenu,
  *   and the same List with ContextMenu around each row
  * @output Checks a row menu on a ListItem: it attaches to the row's own `li`,
- *   so the list keeps `ul > li` with no wrapper, each row keeps the classes
- *   it draws its divider with, and a right click opens the row's menu. The
- *   ContextMenu wrapper's `ul > div > li` is the control that shows the
- *   check finds a wrapper.
+ *   so the list keeps `ul > li` with no wrapper, and a right click opens the
+ *   row's menu. The ContextMenu wrapper's `ul > div > li` is the control that
+ *   shows the check finds a wrapper.
  * @position Testing for List.tsx and ListItem.tsx with useContextMenu
  */
 
