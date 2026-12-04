@@ -522,16 +522,17 @@ export interface Animator {
   ): MotionHandle;
   /**
    * Moves properties by the given amounts at once, as when a layout shift
-   * moves the element under them: a property moving on a spring keeps its
-   * spring, velocity and target (the curve restarts from the shifted value);
-   * a curve that gives `rebased` is planned again from the shifted value at
-   * its velocity; a Reduce Motion fade plays the rest of its stops from the
-   * shifted value to its own end; any other moving curve, and a curve's
-   * Reduce Motion move still waiting to land, shifts whole, its end included;
-   * a spring's Reduce Motion move still waiting to land keeps its target; a
-   * Reduce Motion dip comes back to the opacity the element rests at, moved
-   * by an opacity shift; a resting property takes the offset and stays.
-   * `towards` moves some springs whole instead (RebaseOptions).
+   * moves the element under them. The amount adds to the value as drawn. A
+   * property moving on a spring keeps its spring, velocity and target: the
+   * curve restarts from the shifted value. A curve that gives `rebased` is
+   * planned again from the shifted value at its velocity. A Reduce Motion
+   * fade plays the rest of its stops from the shifted value to its own end.
+   * Any other moving curve shifts whole, its end included, and so does a
+   * curve's Reduce Motion move still waiting to land. A spring's Reduce Motion
+   * move still waiting to land keeps its target. A Reduce Motion dip comes
+   * back to the opacity the element rests at, moved by an opacity shift,
+   * unless the call names that opacity. A resting property takes the offset
+   * and stays. `towards` moves some springs whole instead (RebaseOptions).
    */
   rebase(deltas: MotionValues, options?: RebaseOptions): void;
   /** Freezes properties (all by default) at their presentation values. */
@@ -575,10 +576,10 @@ interface Segment {
   /** A fade's stops, ms after its start: a shift plays the rest of them. */
   readonly fadeStops?: ReadonlyArray<{at: number; value: number}>;
   /**
-   * A dip's fade back in: it comes back to the opacity the element rests at,
-   * which a shift moves, as it moves a resting channel.
+   * A dip's fade back in to the opacity the element rests at, which a shift
+   * moves, as it moves a resting channel.
    */
-  readonly returnsToRest?: true;
+  readonly returnsToRest?: boolean;
   readonly owner: HandleState;
   /** The call's start group while its start waits for the commit. */
   group?: StartGroup;
@@ -676,11 +677,13 @@ interface Landing {
   /**
    * The fade back in that follows the landing (a dip); `isBorrowed` when it
    * returns to the stylesheet's opacity, which owns it again once it ends.
+   * `named` when it returns to the call's own opacity target.
    */
   fadeIn: {
     readonly to: number;
     readonly ms: number;
     readonly isBorrowed?: boolean;
+    readonly named?: boolean;
   } | null;
   /** The opacity written with the landing (an exit by role). */
   restore: number | null;
@@ -4193,7 +4196,7 @@ export function createMotionEngine(
           {at: 0, value: valueAt('opacity', time)},
           {at: ms, value: landing.fadeIn.to},
         ]),
-        returnsToRest: true,
+        returnsToRest: !landing.fadeIn.named,
       });
       changed.push('opacity');
       end = time + ms;
@@ -5018,7 +5021,9 @@ export function createMotionEngine(
           // A dip comes back to the opacity the element rests at, which a
           // shift moves as it moves a resting channel. The stylesheet cannot
           // hold the shifted value, so a borrowed one becomes the animator's.
-          if (property === 'opacity' && fadeIn != null) {
+          // A dip back to the call's own opacity keeps it, as a spring keeps
+          // its target.
+          if (property === 'opacity' && fadeIn != null && !fadeIn.named) {
             landing.fadeIn = {to: fadeIn.to + delta, ms: fadeIn.ms};
           }
         }
@@ -5032,7 +5037,12 @@ export function createMotionEngine(
         const segment = segmentAt(property, time);
         if (segment == null) {
           changed.push(property);
-          resting[property] = valueAt(property, time) + delta;
+          // A shift adds to the value as drawn: an opacity the animator holds
+          // none of is the stylesheet's.
+          resting[property] =
+            (property === 'opacity' && !writesOwnOpacity()
+              ? ownOpacity()
+              : valueAt(property, time)) + delta;
           segments.delete(property);
           continue;
         }

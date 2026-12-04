@@ -21,6 +21,7 @@ import {solveSpring, toSpring} from '../motion/spring';
 import {springs} from '../motion/uikit/springs';
 import {
   createAnimator,
+  createAttachableAnimator,
   type AnimatorChannel,
   type AnimatorValues,
 } from './createAnimator';
@@ -134,6 +135,14 @@ function element(): HTMLElement {
   const box = document.createElement('div');
   document.body.append(box);
   return box;
+}
+
+/** A stylesheet that draws every element at `opacity` and sets nothing else. */
+function stylesheetOpacity(opacity: string) {
+  vi.stubGlobal('getComputedStyle', () => ({
+    getPropertyValue: (property: string) =>
+      property === 'opacity' ? opacity : '',
+  }));
 }
 
 describe('createAnimator', () => {
@@ -463,7 +472,11 @@ describe('createAnimator', () => {
         expect(velocity).toBeLessThan(0);
 
         animator.shift({opacity: amount});
-        expect(animator.get().opacity).toBeCloseTo(before + amount, 6);
+        // A shift past 1 starts the coast at 1: opacity stays between 0 and 1.
+        expect(animator.get().opacity).toBeCloseTo(
+          Math.min(1, before + amount),
+          6,
+        );
         expect(animator.getVelocity().opacity).toBeCloseTo(velocity, 4);
         await advance(0);
         expect(done).toBe(false);
@@ -474,6 +487,30 @@ describe('createAnimator', () => {
         expect(animator.get().opacity).toBe(0);
       },
     );
+
+    it('keeps a coasting opacity shifted past 1 between 0 and 1, and stops it at 1', async () => {
+      const animator = createAnimator(element());
+      animator.set({opacity: 0});
+      void animator.decay({opacity: 3});
+      await started();
+      await advance(80);
+      animator.shift({opacity: 0.9});
+
+      let highest = animator.get().opacity;
+      for (let step = 0; step < 50; step++) {
+        await advance(20);
+        highest = Math.max(highest, animator.get().opacity);
+      }
+      expect(highest).toBeLessThanOrEqual(1);
+      expect(animator.get().opacity).toBe(1);
+    });
+
+    it('adds the amount to the opacity the stylesheet draws, at rest', () => {
+      stylesheetOpacity('0.5');
+      const animator = createAnimator(element());
+      animator.shift({opacity: -0.2});
+      expect(animator.get().opacity).toBeCloseTo(0.3, 6);
+    });
 
     it('several animators shifted by different amounts in one task each show their own shift', async () => {
       const first = createAnimator(element());
@@ -499,6 +536,11 @@ describe('createAnimator', () => {
     });
 
     it('leaves channels it is not given, ignores unknown ones, and does nothing unattached or after destroy', async () => {
+      const unattached = createAttachableAnimator();
+      unattached.animator.shift({x: 100});
+      unattached.attach(element());
+      expect(unattached.animator.get().x).toBe(0);
+
       const animator = createAnimator(element());
       animator.set({x: 10, y: 20});
       animator.shift({x: 5, nope: 3} as AnimatorValues);
@@ -746,13 +788,18 @@ describe('createAnimator', () => {
     });
 
     it.each([
-      ['its fade out', 40],
-      ['its fade back in', 140],
+      ['its fade out, on the stylesheet’s opacity', 40, null],
+      ['its fade back in, on the stylesheet’s opacity', 140, null],
+      ['its fade out, on an opacity the animator set', 40, 0.8],
+      ['its fade back in, on an opacity the animator set', 140, 0.8],
     ])(
       'on a coarse pointer, an opacity shift during a move’s dip, in %s, carries through to where the dip comes back',
-      async (_phase, at) => {
+      async (_phase, at, rest) => {
         stubMedia({reduced: true, coarse: true});
         const animator = createAnimator(element());
+        if (rest != null) {
+          animator.set({opacity: rest});
+        }
         let done = false;
         void animator.animate({x: 200}).then(() => {
           done = true;
@@ -766,8 +813,46 @@ describe('createAnimator', () => {
         // amount: the dip comes back to the shifted rest.
         expect(done).toBe(true);
         expect(animator.get().x).toBe(200);
-        expect(animator.get().opacity).toBeCloseTo(0.6, 6);
+        expect(animator.get().opacity).toBeCloseTo((rest ?? 1) - 0.4, 6);
       },
     );
+
+    it.each([
+      ['its fade out', 40],
+      ['its fade back in', 140],
+    ])(
+      'on a coarse pointer, an opacity shift during a move that names its opacity, in %s, keeps that opacity',
+      async (_phase, at) => {
+        stubMedia({reduced: true, coarse: true});
+        const animator = createAnimator(element());
+        let done = false;
+        void animator.animate({x: 200, opacity: 0.5}).then(() => {
+          done = true;
+        });
+        await started();
+        await advance(at);
+        animator.shift({opacity: -0.4});
+
+        await advance(5000);
+        // A spring keeps its target through a shift, its opacity included.
+        expect(done).toBe(true);
+        expect(animator.get().x).toBe(200);
+        expect(animator.get().opacity).toBeCloseTo(0.5, 6);
+      },
+    );
+
+    it('on a coarse pointer, an opacity shift during a move’s dip adds the amount to the opacity the stylesheet draws', async () => {
+      stylesheetOpacity('0.5');
+      stubMedia({reduced: true, coarse: true});
+      const animator = createAnimator(element());
+      void animator.animate({x: 200});
+      await started();
+      await advance(40);
+      animator.shift({opacity: -0.2});
+
+      await advance(5000);
+      expect(animator.get().x).toBe(200);
+      expect(animator.get().opacity).toBeCloseTo(0.3, 6);
+    });
   });
 });

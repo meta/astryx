@@ -163,8 +163,15 @@ function momentum(
     velocity: t => (t >= duration ? 0 : glide.velocity(t)),
     ...(isUnit
       ? {
+          // A coast that a shift moves past 0 or 1 starts at that edge, so
+          // its value stays between 0 and 1.
           rebased: (shifted: number, velocity: number) =>
-            momentum(shifted, velocity, threshold, true),
+            momentum(
+              Math.min(1, Math.max(0, shifted)),
+              velocity,
+              threshold,
+              true,
+            ),
         }
       : {}),
   };
