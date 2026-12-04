@@ -216,10 +216,9 @@ const styles = stylex.create({
     // `hidden`: hidden makes a scroll container, which fights the list's
     // vertical scroller. (StyleX emits the physical longhand of this axis.)
     overflowInline: 'clip',
-    // Under a finger, the isolation boundary for what rises inside the list:
-    // a row the reorder gesture lifts orders above the other rows. It stays
-    // below a page-level sticky header at the same z-index. With a mouse
-    // nothing rises, so the list keeps its stacking.
+    // Under a finger, the isolation boundary for what rises inside the list,
+    // such as a row the reorder gesture lifts. It stays below a page-level
+    // sticky header at the same z-index.
     isolation: {default: null, '@media (pointer: coarse)': 'isolate'},
   },
   // A static list has no swiped rows to cut, so it drops the inline clip.
