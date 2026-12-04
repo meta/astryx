@@ -267,8 +267,8 @@ export function Heading({
       ? {'aria-level': accessibilityLevel}
       : {};
 
-  // A single-line clamp already prevents wrapping. Keep the default word
-  // boundary behavior consistent if a caller later allows the line to wrap.
+  // A single-line clamp does not wrap. If a caller restores wrapping,
+  // lines break between words, as in a multi-line clamp.
   const resolvedWordBreak = wordBreak ?? 'break-word';
 
   // Resolve display - force block when maxLines > 0 or hasCapsize

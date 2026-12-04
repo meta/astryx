@@ -261,15 +261,28 @@ describe('Text', () => {
     });
 
     it('breaks between words when a caller allows the line to wrap', () => {
+      const sentence =
+        'Quarterly reliability review notes for the platform team';
       render(
         <Text maxLines={1} style={{whiteSpace: 'normal'}}>
-          {token}
+          {sentence}
         </Text>,
       );
-      const style = getComputedStyle(screen.getByText(token));
+      const style = getComputedStyle(screen.getByText(sentence));
       expect(style.whiteSpace).toBe('normal');
       expect(style.wordBreak).toBe('normal');
       expect(style.overflowWrap).toBe('break-word');
+    });
+
+    it('splits inside words when a caller passes wordBreak="break-all"', () => {
+      render(
+        <Text maxLines={1} wordBreak="break-all">
+          {token}
+        </Text>,
+      );
+      expect(getComputedStyle(screen.getByText(token)).wordBreak).toBe(
+        'break-all',
+      );
     });
   });
 

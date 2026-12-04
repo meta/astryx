@@ -336,15 +336,28 @@ describe('Heading long unbroken tokens', () => {
   });
 
   it('breaks between words when a caller allows the line to wrap', () => {
+    const sentence =
+      'Understanding accessibility requirements for design systems';
     render(
       <Heading level={1} maxLines={1} style={{whiteSpace: 'normal'}}>
-        {token}
+        {sentence}
       </Heading>,
     );
-    const style = getComputedStyle(screen.getByText(token));
+    const style = getComputedStyle(screen.getByText(sentence));
     expect(style.whiteSpace).toBe('normal');
     expect(style.wordBreak).toBe('normal');
     expect(style.overflowWrap).toBe('break-word');
+  });
+
+  it('splits inside words when a caller passes wordBreak="break-all"', () => {
+    render(
+      <Heading level={1} maxLines={1} wordBreak="break-all">
+        {token}
+      </Heading>,
+    );
+    expect(getComputedStyle(screen.getByText(token)).wordBreak).toBe(
+      'break-all',
+    );
   });
 });
 
