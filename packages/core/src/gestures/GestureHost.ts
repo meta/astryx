@@ -3077,17 +3077,66 @@ export class GestureHost {
   }
 
   private readonly onTouchStart = (event: TouchEvent): void => {
-    this.endWheel(eventTime(event, this.timing));
-    this.noteFingersDown(event);
+    this.beginTouches(event, eventTime(event, this.timing));
+  };
+
+  /**
+   * Begins the fingers of a `touchstart` this host did not track, at that
+   * touchstart's own time, so their deadlines count from the touch. A
+   * recognizer that attaches while a finger is down on its element hands
+   * over that finger's own touchstart. The caller passes only a touchstart
+   * whose fingers are still down. A finger the host heard but left untracked
+   * begins too; a finger it tracks stays as it is. `pointerId` is the
+   * finger's own pointer, whose `pointerdown` came before the host listened.
+   * `target` is what the finger landed on, as the touchstart named it while it
+   * was dispatched: once dispatched, its composed path is empty, and inside a
+   * shadow root its targets name only the shadow host.
+   */
+  beginLateTouches(
+    event: TouchEvent,
+    pointerId: number | null = null,
+    target: EventTarget | null = null,
+  ): void {
+    const [first] = touchesOf(event.changedTouches);
+    if (pointerId != null && first != null) {
+      // The finger's touchstart pairs with this pointer as it begins.
+      this.pendingPointers.set(pointerId, {
+        x: first.clientX,
+        y: first.clientY,
+        target:
+          target ??
+          (isNode(first.target)
+            ? landedOn(event, first.target)
+            : landedOn(event)),
+      });
+    }
+    this.beginTouches(event, eventTime(event, this.timing), true, target);
+    if (pointerId != null) {
+      // A finger that did not begin leaves no pointer waiting for it.
+      this.pendingPointers.delete(pointerId);
+    }
+  }
+
+  private beginTouches(
+    event: TouchEvent,
+    time: number,
+    isLate = false,
+    lateTarget: EventTarget | null = null,
+  ): void {
+    // A late touchstart the host heard is old news: its fingers are noted.
+    const isHeard = this.processed.has(event);
+    this.endWheel(time);
+    if (!isLate || !isHeard) {
+      this.noteFingersDown(event);
+    }
     // Where the host reads a finger from its pointer events (no ontouchstart,
     // as after touch emulation turns on), its Touch Events would track it twice.
-    if (!this.usesTouchEvents || !this.takeEvent(event)) {
+    if (!this.usesTouchEvents || (!this.takeEvent(event) && !isLate)) {
       return;
     }
     if (this.fingerTargets.length > 1) {
       this.failUnclaimedLoneFingerPans();
     }
-    const time = eventTime(event, this.timing);
     const inputs: ArenaBeganInput[] = [];
     const untracked: TouchBeganInput[] = [];
     const stale: number[] = [];
@@ -3101,6 +3150,10 @@ export class GestureHost {
       if ((touch as StylusTouch).touchType === 'stylus') {
         continue;
       }
+      if (isLate && this.touchIds.has(touch.identifier)) {
+        // Already tracked: the touchstart began it when the host heard it.
+        continue;
+      }
       // A finger number still tracked here began again: the touch it named
       // ended where no listener of ours could hear it.
       this.cancelledFingers.delete(touch.identifier);
@@ -3108,9 +3161,11 @@ export class GestureHost {
       if (previous != null) {
         stale.push(previous);
       }
-      const native = isNode(touch.target)
-        ? landedOn(event, touch.target)
-        : landedOn(event);
+      const native =
+        lateTarget ??
+        (isNode(touch.target)
+          ? landedOn(event, touch.target)
+          : landedOn(event));
       const target = this.presentedTarget(
         native,
         touch.clientX,
@@ -3194,11 +3249,11 @@ export class GestureHost {
     }
     // Stamped after the consumers judged the touch: the brake asks whether
     // an EARLIER finger is still driving a scroll.
-    const landed = landedOn(event);
+    const landed = lateTarget ?? landedOn(event);
     if (isNode(landed)) {
       this.lastTouch = {target: landed, time};
     }
-  };
+  }
 
   private readonly onTouchMove = (event: TouchEvent): void => {
     this.noteFingersDown(event);
@@ -3822,7 +3877,47 @@ export class GestureHost {
     if (event.pointerType !== 'touch' && !isPrimaryClick(event)) {
       return;
     }
-    const landed = landedOn(event);
+    this.beginPointer(
+      event,
+      event.pointerType,
+      landedOn(event),
+      eventTime(event, this.timing),
+    );
+  };
+
+  /**
+   * Begins a pen whose `pointerdown` the host did not hear or left untracked,
+   * at that pointerdown's own time, on `target`: what the pen landed on, as
+   * named during dispatch. A recognizer that attaches while a pen is down on
+   * its element takes the pen this way. A pen the host tracks, or a press that
+   * starts no press, begins nothing.
+   */
+  beginLatePointer(
+    pointerDown: PointerEvent,
+    target: EventTarget | null = null,
+  ): void {
+    if (
+      pointerDown.pointerType !== 'pen' ||
+      this.pointerIds.has(pointerDown.pointerId) ||
+      !isPrimaryClick(pointerDown)
+    ) {
+      return;
+    }
+    this.beginPointer(
+      pointerDown,
+      'pen',
+      target ?? landedOn(pointerDown),
+      eventTime(pointerDown, this.timing),
+    );
+  }
+
+  /** Begins the press of a pointer that landed on `landed`, at `time`. */
+  private beginPointer(
+    event: PointerEvent,
+    pointerType: PointerKind,
+    landed: EventTarget | null,
+    time: number,
+  ): void {
     const target = this.presentedTarget(
       landed,
       event.clientX,
@@ -3831,14 +3926,14 @@ export class GestureHost {
     );
     const {recognizers, consumer, consumerElement} = this.participantsAt(
       target,
-      event.pointerType,
+      pointerType,
     );
     if (recognizers.length === 0 && consumer == null) {
       return;
     }
     const id = this.nextId++;
     this.pointerIds.set(event.pointerId, id);
-    this.pointerKinds.set(event.pointerId, event.pointerType);
+    this.pointerKinds.set(event.pointerId, pointerType);
     if (target !== landed && target != null) {
       this.retargeted.set(id, {x: event.clientX, y: event.clientY, target});
     }
@@ -3852,8 +3947,8 @@ export class GestureHost {
         id,
         x: event.clientX,
         y: event.clientY,
-        time: eventTime(event, this.timing),
-        pointerType: event.pointerType,
+        time,
+        pointerType,
         target,
         scroll: createNativeScrollProbe(target),
         recognizers,
@@ -3869,7 +3964,7 @@ export class GestureHost {
       // one-finger pan.
       this.failUnclaimedLoneFingerPans();
     }
-    if (locksSelectionFor(event.pointerType)) {
+    if (locksSelectionFor(pointerType)) {
       // The presented target: what the pen is on, where the engine's own
       // hit test may still see the motion's start.
       this.lockSelection(
@@ -3884,7 +3979,7 @@ export class GestureHost {
       // The engine's own hit: the text its caret query and a drag select.
       this.noteSelectingPress(id, event.clientX, event.clientY, landed);
     }
-  };
+  }
 
   private readonly onPointerMove = (event: PointerEvent): void => {
     if (this.endMissedMouseLift(event)) {

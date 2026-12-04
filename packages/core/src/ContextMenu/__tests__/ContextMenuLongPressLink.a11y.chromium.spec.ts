@@ -6,7 +6,8 @@
  *   (a native link inside each trigger) and CDP touch input.
  * @output Real-engine proof that the lift of the long press that opens a
  *   context menu sends no click to a native link under the finger: no new
- *   page opens and the menu stays open.
+ *   page opens and the menu stays open. Touch emulation is on from the first
+ *   paint, so the primary pointer is coarse.
  * @position Run with `pnpm test:a11y-contract`; jsdom cannot produce the
  *   compatibility mouse events and the click a real browser sends after a
  *   touch.
@@ -98,6 +99,8 @@ async function liftHandled(page: Page): Promise<string[]> {
 test('the lift of the long press that opens the menu does not follow a native link under the finger', async ({
   page,
 }) => {
+  // Touch emulation makes the primary pointer coarse from the first paint.
+  const cdp = await touchCdp(page);
   await page.goto(`${storybook.origin}/iframe.html?id=${STORY}&viewMode=story`);
   const link = page.getByRole('link', {name: 'T123'});
   // A link that opens a new page: a click from the lift would open one.
@@ -106,7 +109,6 @@ test('the lift of the long press that opens the menu does not follow a native li
   if (box == null) {
     throw new Error('the link has no rendered bounds');
   }
-  const cdp = await touchCdp(page);
   await cdp.send('Input.dispatchTouchEvent', {
     type: 'touchStart',
     touchPoints: [{x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1}],
