@@ -7277,9 +7277,10 @@ jobs:
 
       # The same touched components as the touched-components job. Their own
       # specs run even for a wide change (more than five components, or shared
-      # styles), and then the specs of the folders that render them, inside
-      # this job's budget; what does not fit is reported as not run
-      # (spec:AST-030 FR12).
+      # styles), and then the specs of the folders that render them or import
+      # a touched module under packages/core/src/hooks/ or utils/, inside this
+      # job's budget; what does not fit is reported as not run (spec:AST-030
+      # FR12).
       - name: Decide the touched components
         id: touched
         if: steps.scope.outputs.applies == 'true'
@@ -7317,7 +7318,7 @@ jobs:
           fi
 
       - name: Skip when no contract applies
-        if: steps.scope.outputs.applies == 'true' && steps.touched.outputs.contract_owners == '' && steps.specs.outputs.has_specs != 'true'
+        if: steps.scope.outputs.applies == 'true' && steps.touched.outputs.contract_owners == '' && steps.touched.outputs.contract_shared == '' && steps.specs.outputs.has_specs != 'true'
         env:
           WIDE: ${{ steps.touched.outputs.wide_change }}
           COUNT: ${{ steps.touched.outputs.component_count }}
@@ -7334,7 +7335,7 @@ jobs:
       # job of the post-merge and release checks.
       - name: Check out the head that built the Storybook
         id: checkout_3
-        if: steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true'
+        if: steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
@@ -7344,7 +7345,7 @@ jobs:
 
       - name: Check out the head that built the Storybook (second try)
         id: checkout_3_again
-        if: (steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
+        if: (steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
@@ -7353,7 +7354,7 @@ jobs:
           persist-credentials: false
 
       - name: Stop when the checkout failed twice
-        if: (steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
+        if: (steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
@@ -7361,27 +7362,27 @@ jobs:
       # The head's specs run in this lane's environment, which comes from the
       # merge commit. A head older than that environment stops here.
       - name: Require this lane's environment in the branch
-        if: steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true'
+        if: steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'
         run: >-
           node "$RUNNER_TEMP/lane-environment/.github/scripts/lane-environment.mjs" check --lane a11y-contracts
           --workflow "$RUNNER_TEMP/lane-environment/.github/lane-environments.json"
           --head .github/lane-environments.json
 
       - name: Setup Node and pnpm
-        if: steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true'
+        if: steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'
         uses: ./.github/actions/setup
         with:
           install: 'false'
 
       - name: Download Storybook artifact
-        if: steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true'
+        if: steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'
         uses: actions/download-artifact@v8
         with:
           name: storybook-${{ needs.build-storybook.outputs.short_hash }}
           path: apps/storybook/dist
 
       - name: Install Playwright
-        if: steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true'
+        if: steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'
         run: pnpm install --frozen-lockfile && npx playwright install chromium
 
       # The runner and the routing lines come from the merge commit, so an
@@ -7391,7 +7392,7 @@ jobs:
       # that does not fit the budget is not run and does not fail the job.
       - name: Run the touched components' accessibility contracts
         id: contracts
-        if: steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true'
+        if: steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'
         # The runner stops at eight minutes; this bounds a hung browser and
         # the spec listing inside the job's 15 minutes.
         timeout-minutes: 10
@@ -7402,6 +7403,7 @@ jobs:
           FILES_PATH: ${{ steps.scope.outputs.changed_files_path || steps.everything.outputs.path }}
           OWNERS: ${{ steps.touched.outputs.contract_owners }}
           FOLDERS: ${{ steps.touched.outputs.contract_folders }}
+          SHARED: ${{ steps.touched.outputs.contract_shared }}
           A11Y_CONTRACT_WORKERS: 4
         run: |
           runner="$RUNNER_TEMP/a11y/.github/scripts/a11y-pr-contracts.mjs"
@@ -7409,7 +7411,7 @@ jobs:
           git cat-file -e "$WORKFLOW_SHA^{commit}" 2>/dev/null || git fetch --quiet --no-tags --depth=1 origin "$WORKFLOW_SHA"
           git show "$WORKFLOW_SHA:.github/scripts/a11y-pr-contracts.mjs" > "$runner"
           git show "$WORKFLOW_SHA:scripts/lib/duration-split.mjs" > "$RUNNER_TEMP/a11y/scripts/lib/duration-split.mjs"
-          node "$runner" --changed-only "$SPECS_PATH" --changed-files "$FILES_PATH" --owned-by "$OWNERS" --dependents-of "$FOLDERS"
+          node "$runner" --changed-only "$SPECS_PATH" --changed-files "$FILES_PATH" --owned-by "$OWNERS" --dependents-of "$FOLDERS" --shared-modules "$SHARED"
 
       # The Schedule specs write each time-grid measurement to their receipts,
       # not to the JSON report.
