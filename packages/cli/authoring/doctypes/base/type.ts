@@ -489,13 +489,10 @@ export interface ComponentThemingDerivedVar {
    *  e.g. `'borderRadius'`, `'padding'`, `'paddingBlock'` */
   property: string;
   /** Internal CSS custom property names to set when this property appears
-   *  in a theme's component overrides. Omit on a padding `expand`. */
+   *  in a theme's component overrides. Omit when using `expand`. */
   vars?: string[];
-  /** Named expansion strategy.
-   *  `'container'` — on padding, expands it to 7 container layout tokens
-   *  (instead of `vars`); on borderRadius, also writes each corner of the
-   *  radius to the container's corner variables, so a full-bleed child takes
-   *  the corner it reaches. */
+  /** Named expansion strategy instead of specific vars.
+   *  `'container'` — expands padding to 7 container layout tokens. */
   expand?: 'container';
   /** Emit only the internal `vars`, dropping the source property from the
    *  generated rule. Use when the class-carrying element must not receive the
@@ -503,6 +500,12 @@ export interface ComponentThemingDerivedVar {
    *  (e.g. TextArea's flush wrapper drives the inner textarea's inline
    *  padding). Without this, the property is emitted alongside the var. */
   replaces?: boolean;
+  /** On a `borderRadius` entry of a rounded container host (a Card, a
+   *  Dialog): the theme pipeline also writes every corner of the radius to
+   *  the container's corner variables (from the shorthand or a physical or
+   *  logical longhand), so a radius of different corners reaches the host's
+   *  full-bleed child, corner by corner. */
+  corners?: boolean;
 }
 
 /**

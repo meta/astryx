@@ -1519,8 +1519,7 @@ function expandComponentDeclarations(
   // component has derived var entries and emit additional declarations.
   // Entries are processed in order (priority).
   // - `vars`: emit internal CSS custom property declarations
-  // - `expand: 'container'`: expand padding to container layout tokens, and
-  //   a radius to the container's corner variables
+  // - `expand: 'container'`: expand padding to container layout tokens
   // - `replaces: true`: emit only the var, dropping the source property
   let finalProps = props;
   const derivedProps: [string, string][] = [];
@@ -1528,16 +1527,16 @@ function expandComponentDeclarations(
   const replacedProps = new Set<string>();
 
   // A radius of each corner, written to the container's corner variables
-  // when the component's radius entry expands to the container. A later
+  // for a `corners` entry. A later
   // radius in the block replaces what an earlier one gave a corner, as the
   // cascade does on the element.
   const cornerProps = new Map<string, string>();
-  const expandsRadiusCorners = getDerivedVars(component, 'borderRadius').some(
-    entry => entry.expand === 'container',
+  const writesRadiusCorners = getDerivedVars(component, 'borderRadius').some(
+    entry => entry.corners,
   );
 
   for (const [prop, value] of props) {
-    if (expandsRadiusCorners) {
+    if (writesRadiusCorners) {
       if (prop === 'borderRadius') {
         // The shorthand sets every corner: each physical one, and no
         // logical one (the container reads a logical corner first), here or
