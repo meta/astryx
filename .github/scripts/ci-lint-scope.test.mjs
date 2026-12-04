@@ -506,8 +506,39 @@ describe('formatting of changed files', () => {
     return {...result, npmArgs};
   }
 
+  /**
+   * Whether the step runs for an event and a merge-back detection result.
+   * The detection step's id has hyphens, so the expression reads it whole.
+   */
+  function formatRuns({event = 'pull_request', mergeBack = false} = {}) {
+    const expression = format.if.replaceAll(
+      'steps.release-merge-back-scope.outputs.required',
+      'required',
+    );
+    return Function(
+      'github',
+      'required',
+      `return Boolean(${expression});`,
+    )({event_name: event}, String(mergeBack));
+  }
+
   it('runs on every pull-request lane, the docs and spec lanes included', () => {
-    expect(format.if).toBe("github.event_name == 'pull_request'");
+    expect(formatRuns()).toBe(true);
+    expect(formatRuns({event: 'push'})).toBe(false);
+  });
+
+  it('leaves a release merge-back to the byte-equality validator, which still runs', () => {
+    const validate = steps.find(
+      step => step.name === 'Validate release merge-back in required lint',
+    );
+    const names = steps.map(step => step.name);
+    expect(formatRuns({mergeBack: true})).toBe(false);
+    expect(validate.if).toBe(
+      "github.event_name == 'pull_request' && steps.release-merge-back-scope.outputs.required == 'true'",
+    );
+    expect(
+      names.indexOf('Detect the release merge-back branch contract'),
+    ).toBeLessThan(names.indexOf('Check formatting of changed files'));
   });
 
   it('finds the installed Prettier on the docs lane, because setup installs dependencies before the step', () => {

@@ -26,6 +26,7 @@ architecture:
     architecture:interaction-modality,
     architecture:public-component-api,
     architecture:component-theming-surface,
+    architecture:press-feedback,
   ]
 contributing: []
 system_specs: [spec:AST-085]

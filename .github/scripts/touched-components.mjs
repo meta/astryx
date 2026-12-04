@@ -21,6 +21,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
 import {changedFolderMembers} from './a11y-pr-scope.mjs';
+import {sharedModules} from './a11y-pr-contracts.mjs';
 
 const require = createRequire(import.meta.url);
 const {diffAgainstBaseline} = require('./lib/a11y-baseline.js');
@@ -624,6 +625,7 @@ export function main(argv = process.argv.slice(2)) {
       // budget (spec:AST-030 FR12).
       contract_owners: scope.touched.join(','),
       contract_folders: scope.folders.join(','),
+      contract_shared: sharedModules(files).join(','),
       rtl_packages: Object.keys(scope.rtlOwnersByPackage).join(','),
       rtl_owners: scope.touched.join(','),
     });
