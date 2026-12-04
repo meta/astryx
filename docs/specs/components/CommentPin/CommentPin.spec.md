@@ -63,7 +63,7 @@ system_specs: [spec:AST-002, spec:AST-017, spec:AST-085]
 | Builder impact          | Callers render a pin for each anchor that should show, and provide every distinct participant in order, the total and unread thread counts, an accessible action label, activation behavior, an optional size, controlled or uncontrolled selection, and disabled state. A host that removes a focused pin moves focus first.                                                                                                                                                                                                               |
 | Compatibility/readiness | Core export. `@astryxdesign/lab` exports no `CommentPin`; Lab callers import it from `@astryxdesign/core` (FR13, DEC-1).                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Review checks           | Reject ordinal identity, pin-owned clustering or coordinates, center-anchored placement, interactive descendant avatars, more than three participant circles, a numeric overflow beside the count, unequal padding, an unread number beside or instead of the total, a pin that removes or hides itself, generated application copy, hidden thread-count semantics, or selected paint that obscures participant identity.                                                                                                                   |
-| Governing rules         | `architecture:public-component-api`, `architecture:component-theming-surface`, `architecture:interaction-modality`, `architecture:component-test-sufficiency`, `spec:AST-002`, `spec:AST-017` FR29 and FR29a (lifecycle), and `spec:AST-085` (focusable disabled controls).                                                                                                                                                                                                                                                                 |
+| Governing rules         | `architecture:public-component-api`, `architecture:component-theming-surface`, `architecture:interaction-modality`, `architecture:component-test-sufficiency`, `spec:AST-002` and `spec:AST-085` (focusable disabled controls).                                                                                                                                                                                                                                                                                                             |
 
 This table is a review projection; the body below is authoritative.
 
@@ -169,7 +169,9 @@ intentional decision. A `current` contract contains no unresolved rows.
 - **AV2 — Product placement.** Callers position the root over content or in a
   content margin through layout composition and supported styling inputs. An
   absolute anchor coordinate maps to the logical bottom-start corner rather
-  than the pin's center.
+  than the pin's center. Over media that does not mirror, such as a photo, the
+  anchor coordinate is physical, so in right-to-left the host also moves the
+  pin back by its own width to bring that corner to the point.
 - **AV3 — Thread grouping.** Callers may use any clustering policy and
   participant ordering while the marker's visual transformation remains fixed.
 - **AV4 — Theme output.** Themes may repaint the admitted root target and its
@@ -318,16 +320,19 @@ durable constraints and their verification target.
 | FR5, FR8, FR9, FR12, AR2, AR5, AR7 | focused tests plus Storybook state matrix, placement example, and docsite showcase | selected, selected+focused, uncontrolled and controlled selection, a focused selected pin deselected by activation, forced colors, disabled, LTR/RTL silhouette and placement | missing state reflection, a selection that ignores `isSelected` or does not flip without it, a pin that unmounts or loses focus on deselection, merged selection/focus cues, or centered/non-mirroring placement fails semantic/source assertions or rendered review | `audit:CommentPin/states`      |
 | FR6, FR14                          | focused passthrough, ref, stable-target, and state-reflection tests                | custom DOM/style inputs and every state                                                                                                                                       | dropped inputs/ref or overwritten component-owned semantics fail focused assertions                                                                                                                                                                                  | `audit:CommentPin/api-theming` |
 | FR7, PR2, AR4                      | focus, hover-capability source inspection, tooltip test, build scan                | pointer, keyboard, touch model                                                                                                                                                | unguarded hover, missing focus treatment, or local press machinery fails source/test/build checks                                                                                                                                                                    | `audit:CommentPin/interaction` |
-| FR13                               | Lab `promotedComponents.test.ts`: no `CommentPin` export                           | Lab root and subpath exports                                                                                                                                                  | A Lab export that is not the Core export fails.                                                                                                                                                                                                                      | `audit:CommentPin/api-theming` |
+| FR13                               | Lab `promotedComponents.test.ts`: no `CommentPin` export                           | Lab root and subpath exports                                                                                                                                                  | Any Lab `CommentPin` or `CommentPinProps` export fails.                                                                                                                                                                                                              | `audit:CommentPin/api-theming` |
 | Documentation and surface          | component docs, block metadata, root export, Storybook, and knowledge check        | public examples and component discovery                                                                                                                                       | missing or stale discoverability, syntax, boundaries, or relationships fail repository checks                                                                                                                                                                        | `audit:CommentPin/docs`        |
 
 ## Decision log
 
 ### DEC-1 — A same-name promotion keeps no Lab alias
 
-CommentPin moves from Lab to Core under the same name, so `@astryxdesign/lab`
-drops its copy and its export, and Core is the one import path. The owner chose
-option A, "no Lab alias on same-name promotions".
+**Reference:** `component:CommentPin/DEC-1`
+**Decider:** `cixzhang`, `2026-12-03`
+
+A component promoted from Lab to Core under the same name keeps no Lab alias:
+`@astryxdesign/lab` has no copy and no export of it, and Core is the one import
+path.
 Rejected: a Lab re-export of the Core component, which keeps two import paths
 for one component.
 

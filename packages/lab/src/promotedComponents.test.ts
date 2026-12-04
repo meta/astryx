@@ -8,11 +8,19 @@
  * @position Testing; validates index.ts
  */
 
-import {describe, expect, it} from 'vitest';
+import {describe, expect, expectTypeOf, it} from 'vitest';
 import * as lab from './index';
+
+// The type checker fails this line if the Lab entry exports the type.
+// @ts-expect-error Lab exports no CommentPinProps; Core owns it.
+type LabCommentPinProps = import('./index').CommentPinProps;
 
 describe('Lab entry', () => {
   it('exports no CommentPin, which Core owns', () => {
     expect(Object.keys(lab)).not.toContain('CommentPin');
+  });
+
+  it('exports no CommentPin types', () => {
+    expectTypeOf<LabCommentPinProps>().toBeAny();
   });
 });

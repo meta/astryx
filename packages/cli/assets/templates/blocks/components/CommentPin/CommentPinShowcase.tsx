@@ -44,12 +44,20 @@ const styles = stylex.create({
   stage: {
     position: 'relative',
   },
-  // The host maps each anchor point to the pin's bottom-start corner.
-  pinAt: (x: string, y: string) => ({
+  // The host maps each anchor point to the pin's bottom-start corner. In
+  // right-to-left that corner is on the right, so the pin moves back by its
+  // own width.
+  pin: {
     position: 'absolute',
-    insetInlineStart: x,
-    insetBlockStart: y,
-    transform: 'translateY(-100%)',
+    transform: {
+      default: 'translateY(-100%)',
+      ':dir(rtl)': 'translate(-100%, -100%)',
+    },
+  },
+  // A photo does not mirror in right-to-left, so its points are physical.
+  pinAt: (x: string, y: string) => ({
+    left: x,
+    top: y,
   }),
 });
 
@@ -80,14 +88,14 @@ export default function CommentPinShowcase() {
             unreadCount={2}
             isSelected={selected === 'group'}
             onSelectedChange={select('group')}
-            xstyle={styles.pinAt('34%', '38%')}
+            xstyle={[styles.pin, styles.pinAt('34%', '38%')]}
           />
           <CommentPin
             label="Open comment from Nam"
             participants={[NAM]}
             isSelected={selected === 'single'}
             onSelectedChange={select('single')}
-            xstyle={styles.pinAt('68%', '70%')}
+            xstyle={[styles.pin, styles.pinAt('68%', '70%')]}
           />
         </VStack>
       </Card>
