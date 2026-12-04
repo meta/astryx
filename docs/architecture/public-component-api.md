@@ -530,13 +530,14 @@ author `aria-*`, and each family moves it into Core:
   `useCalendarConstraints` examples: the hook returns no ARIA props, so the
   example writes the role, name and state attributes itself.
 - The `useHoverCard` doc and example wire `aria-haspopup`, `aria-expanded`,
-  `aria-controls` and, through its `describedBy` option, `aria-describedby` on
+  `aria-controls` and the returned `describedBy` id into `aria-describedby` on
   the trigger.
 - The `useCollapsible` example writes `aria-expanded` and `aria-controls` on the
   trigger and `role` and `aria-label` on the panel: `useCollapsible` returns
   `{isEnabled, isOpen, toggle}`, and no disclosure hook wires a panel that is
   not a popover.
-- Block examples that name, describe or state their own parts with `aria-*`:
+- Block examples that name, describe, state or announce their own parts with
+  `aria-*`:
   AvatarGroup interactive, the `useCalendarNavigation`, `useInputContainer`,
   `useLongPress`, `useMergedRefs`, `useScrollLock`, `useScrollOverflow`,
   `useTypeahead`, `useSyntaxTheme` and `useTheme` examples, Item document tabs,
@@ -546,6 +547,8 @@ author `aria-*`, and each family moves it into Core:
   `aria-label`, Skeleton has the caller set `aria-busy` on the region and
   `aria-hidden={false}` to expose a Skeleton, and a replacement Indicator must
   set `aria-hidden`.
+- LayoutContent's doc has a page without AppShell name its main landmark through
+  the `role` prop.
 - `useAppShellMobile`'s doc has a custom AppShell toggle point `aria-controls`
   at the drawer's id.
 - The data-colors-in-renderers doc's chart examples set `role="img"` and
@@ -559,8 +562,8 @@ author `aria-*`, and each family moves it into Core:
   `aria-labelledby`.
 - FieldStatus's doc has a caller beside a custom control pass its `id` into
   that control's `aria-describedby`.
-- The `useLayer` and `usePopover` docs have a caller pass an `id` for
-  `aria-describedby` or `aria-controls` on the trigger.
+- The `useLayer` doc has a caller pass an `id` for `aria-describedby` on the
+  trigger, and the `usePopover` doc an `id` for `aria-describedby`.
 
 Exception: `component:Field` and `component:FieldLabel` are low-level; a caller
 composing them wires its own control (Decider `cixzhang`, 2026-12-04: "Field is
