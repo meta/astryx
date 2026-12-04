@@ -163,7 +163,10 @@ for (const story of STORIES) {
           `${storybook.origin}/iframe.html?id=${story}&viewMode=story&globals=astryxTheme:${theme};colorMode:${mode}`,
         );
         await holdMotionStill(page);
-        await expect(page.getByText('pnpm test')).toBeVisible();
+        // A Toast's live region repeats its text, so wait on the code itself.
+        await expect(
+          page.locator('code', {hasText: 'pnpm test'}),
+        ).toBeVisible();
         failures.push(
           ...(await lowContrastParts(page)).map(
             failure => `${mode}: ${failure}`,
