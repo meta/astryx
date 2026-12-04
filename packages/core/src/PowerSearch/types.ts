@@ -128,11 +128,14 @@ export interface CustomOperatorValue {
      * keydown, not on keypress. If you commit later (on keyup, or after an
      * async step), prevent the Enter keydown's default in a keydown handler
      * on your own elements: a document or window listener that bubbles runs
-     * after the popover's Enter handler. Otherwise, when a value is already
-     * staged and the Enter is not on a button, the popover's Enter saves it
-     * and closes the editor, so a keyup commit never runs, and a commit after
-     * an async step saves again, or in a nested filter's row is lost. A null
-     * value saves nothing. In a nested filter's row it sets the value, and
+     * after the popover's Enter handler. Otherwise, outside a nested filter
+     * and with a value already staged, an Enter that reaches the popover's
+     * handler unprevented, is not on a button and does not confirm an IME
+     * composition saves that value and closes the editor, so a keyup commit
+     * never runs and a commit after an async step saves again. In a nested
+     * filter's row the nested editor's tree list takes that Enter, so nothing
+     * saves and a late commit sets the row's value for Apply. A null value
+     * saves nothing. In a nested filter's row it sets the value, and
      * the editor's Apply saves it. In the sheet presentation it stages the
      * value, and the sheet's confirm action applies it.
      */
