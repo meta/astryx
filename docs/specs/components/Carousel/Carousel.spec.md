@@ -54,9 +54,10 @@ This table is a review projection; the body below is authoritative.
 ## Intent
 
 Carousel shows a horizontally scrolling row of items inside a labelled region,
-with optional scroll buttons at each edge. This record covers how the row snaps,
-the opt-in snap paging, and what the edge scroll buttons do when their direction
-runs out. Other Carousel behavior is uncontracted until this record grows.
+with optional scroll buttons at each edge. This record covers how the region is
+named, how the row snaps, the opt-in snap paging, and what the edge scroll
+buttons do when their direction runs out. Other Carousel behavior is
+uncontracted until this record grows.
 
 ## Compatibility and migration
 
@@ -64,8 +65,8 @@ runs out. Other Carousel behavior is uncontracted until this record grows.
   released native snapping and gain no paging. A carousel whose `hasSnap` is
   omitted or `false` does not snap.
 - Compatibility class: additive API. `hasSnap`'s type widens from `boolean` to
-  `boolean | SnapPaging`, and `useSnapPaging` is new; no rename, deprecation, or
-  codemod. Edge focus is a behavior correction with no API change.
+  `boolean | SnapPaging`, and `useSnapPaging` and `label` are new; a caller
+  `aria-label` keeps working. No rename, deprecation, or codemod. Edge focus is a behavior correction with no API change.
 - Controlled/uncontrolled behavior: unchanged.
 - Migration decision: DEC-1 (edge focus), DEC-2 (snap and snap paging).
 
@@ -80,6 +81,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 - Which stops snap paging uses on a carousel, and what one page is (FR7).
 - Edge scroll button visibility, tab order, and the focus destination when one
   runs out.
+- The `label` prop and the region's accessible name (FR10).
 
 **Does not own / non-goals**
 
