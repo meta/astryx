@@ -339,17 +339,16 @@ function installPlan(packages, cwd) {
   return {resolved: resolveInstallVerb(cwd), ...installSpecs(packages, cwd)};
 }
 
-/**
- * @param {string} dir
- * @param {boolean} [otherPathHasPercent]
- */
-function installDirectoryArgument(dir, otherPathHasPercent = false) {
+const POWERSHELL_PATH_CHARACTERS = /["“”„‟$`]/u;
+
+/** @param {string} dir */
+function installDirectoryArgument(dir) {
   const folder = dir.split(path.sep).join('/') || '.';
   const argument = folder.startsWith('-') ? `./${folder}` : folder;
   if (/^[\w@./:-]+$/u.test(argument)) return argument;
   const shellQuotes =
     process.platform === 'win32'
-      ? windowsPathNeedsShellQuotes(argument, otherPathHasPercent)
+      ? POWERSHELL_PATH_CHARACTERS.test(argument)
       : /["“”„‟$`%!\\]/u.test(argument);
   return shellQuotes ? quoteCommandArgument(argument) : `"${argument}"`;
 }
@@ -358,10 +357,14 @@ function installDirectoryArgument(dir, otherPathHasPercent = false) {
  * @param {string} argument
  * @param {boolean} [otherPathHasPercent]
  */
-function windowsPathNeedsShellQuotes(argument, otherPathHasPercent = false) {
+function windowsPathPrefersWorkspaceName(
+  argument,
+  otherPathHasPercent = false,
+) {
   // cmd.exe can expand a percent pair across separate quoted paths.
   return (
-    /["“”„‟$`]|%[^%]*%/u.test(argument) ||
+    POWERSHELL_PATH_CHARACTERS.test(argument) ||
+    /%[^%]*%/u.test(argument) ||
     (otherPathHasPercent && argument.includes('%'))
   );
 }
@@ -383,7 +386,7 @@ function npmWorkspaceSelector(root, from, target) {
   const relative = path.relative(base, target);
   if (
     process.platform === 'win32' &&
-    windowsPathNeedsShellQuotes(
+    windowsPathPrefersWorkspaceName(
       relative,
       path.relative(from, root).includes('%'),
     )
@@ -406,7 +409,7 @@ function npmWorkspaceSelector(root, from, target) {
 function windowsWorkspaceInstallVerb(pm, from, target, relativeTarget) {
   if (
     process.platform !== 'win32' ||
-    !windowsPathNeedsShellQuotes(relativeTarget)
+    !windowsPathPrefersWorkspaceName(relativeTarget)
   )
     return null;
   const name = declaredWorkspaceName(target);
@@ -447,14 +450,8 @@ function installVerbInPackage(pm, from, target) {
   if (isWorkspaceMember(target, root, {includePnpm: false})) {
     const relativeRoot = path.relative(from, root);
     const selector = npmWorkspaceSelector(root, from, target);
-    const prefix = installDirectoryArgument(
-      relativeRoot,
-      selector.includes('%'),
-    );
-    const member = installDirectoryArgument(
-      selector,
-      relativeRoot.includes('%'),
-    );
+    const prefix = installDirectoryArgument(relativeRoot);
+    const member = installDirectoryArgument(selector);
     return `npm --prefix ${prefix} --workspace ${member} install`;
   }
   return `npm --prefix ${dir} install`;

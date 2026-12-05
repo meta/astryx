@@ -368,7 +368,9 @@ describe('analyzeTemplateNeeds', () => {
       expect(receipt.installCommand).toContain(`${verb} recharts`);
     });
 
-    it.runIf(process.platform === 'win32').each(['web! app', 'web% app'])(
+    it
+      .runIf(process.platform === 'win32')
+      .each(['web! app', 'web% app', 'web 50% off%'])(
       'double quotes the Windows destination %s',
       folder => {
         write('package.json', '{}');
@@ -380,6 +382,20 @@ describe('analyzeTemplateNeeds', () => {
         );
         expect(receipt.installCommand).toContain(
           `npm --prefix "${folder}" install recharts`,
+        );
+      },
+    );
+
+    it.runIf(process.platform === 'win32')(
+      'double quotes an npm workspace prefix with paired percent signs',
+      () => {
+        const workspace = 'root 50% off%';
+        write(`${workspace}/package.json`, '{"workspaces":["apps/*"]}');
+        write(`${workspace}/apps/web/package.json`, '{}');
+        const target = path.join(dir, workspace, 'apps', 'web');
+        const {installCommand} = analyzeTemplateNeeds(source, dir, target);
+        expect(installCommand).toContain(
+          `npm --prefix "${workspace}" --workspace ./apps/web install recharts`,
         );
       },
     );
@@ -479,6 +495,25 @@ describe('analyzeTemplateNeeds', () => {
           path.join(dir, folder),
         );
         expect(installCommand).toContain(`pnpm --dir '${folder}' add recharts`);
+      },
+    );
+
+    it.runIf(process.platform === 'win32')(
+      'uses a pnpm name selector when the duplicate name is excluded',
+      () => {
+        write('package.json', '{"packageManager":"pnpm@11.10.0"}');
+        write('pnpm-workspace.yaml', "packages: ['apps/*', '!apps/legacy']\n");
+        const folder = 'apps/web $` app';
+        write(`${folder}/package.json`, '{"name":"@example/web"}');
+        write('apps/legacy/package.json', '{"name":"@example/web"}');
+        const {installCommand} = analyzeTemplateNeeds(
+          source,
+          dir,
+          path.join(dir, folder),
+        );
+        expect(installCommand).toContain(
+          'pnpm --dir . --filter @example/web add recharts',
+        );
       },
     );
 

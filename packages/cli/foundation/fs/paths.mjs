@@ -701,6 +701,11 @@ export function isUniquePnpmWorkspaceName(dir, root, name) {
   const manifestPatterns = patterns
     .filter(pattern => !pattern.startsWith('!'))
     .map(pattern => path.posix.join(pattern, 'package.json'));
+  // The glob checks the inclusion patterns. Apply exclusions to its results.
+  const included = [
+    '**',
+    ...patterns.filter(pattern => pattern.startsWith('!')),
+  ];
   try {
     const manifests = fs.globSync(['package.json', ...manifestPatterns], {
       cwd: root,
@@ -711,7 +716,12 @@ export function isUniquePnpmWorkspaceName(dir, root, name) {
     });
     const matches = manifests
       .map(file => path.dirname(path.resolve(root, file)))
-      .filter(folder => readPackageJson(folder)?.name === name);
+      .filter(
+        folder =>
+          (path.relative(root, folder) === '' ||
+            matchesWorkspacePatterns(folder, root, included)) &&
+          readPackageJson(folder)?.name === name,
+      );
     return matches.length === 1 && path.relative(dir, matches[0]) === '';
   } catch {
     return false;
