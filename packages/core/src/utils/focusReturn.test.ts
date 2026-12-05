@@ -691,6 +691,26 @@ describe('isFocusStrandedByHiding', () => {
     expect(isFocusStrandedByHiding(surface)).toBe(true);
   });
 
+  it('reads no verdict from a page above the chain that holds its frame in a closed shadow root', () => {
+    const {doc, surface, inside} = nestFramedSurface();
+    const outer = framesHolding(doc)[1];
+    vi.spyOn(doc.defaultView!, 'frameElement', 'get').mockReturnValue(null);
+    // jsdom gives a frame inside a shadow root no document, so the top page
+    // keeps the frame and gives what a browser gives: the host of a closed
+    // shadow root as its focused element, and no frame it can find.
+    const host = document.createElement('div');
+    document.body.append(host);
+    host.attachShadow({mode: 'closed'});
+    vi.spyOn(
+      outer as HTMLIFrameElement,
+      'contentWindow',
+      'get',
+    ).mockReturnValue(null);
+    inside.focus();
+    vi.spyOn(document, 'activeElement', 'get').mockReturnValue(host);
+    expect(isFocusStrandedByHiding(surface)).toBe(true);
+  });
+
   it('keeps focus on the top page when a surface two frames down is removed', async () => {
     const {doc, opener, surface, inside, field} = nestFramedSurface();
     inside.focus();

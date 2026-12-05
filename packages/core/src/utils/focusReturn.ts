@@ -161,8 +161,9 @@ export function ancestorsAbove(
 /**
  * True when the page's focus is on nothing or in the frame that leads down
  * to the document. The page gives that frame as its focused element, or the
- * host of the open shadow root that holds the frame. A page cannot read
- * past a closed shadow root, so focus behind one counts as outside.
+ * host of the open shadow root that holds the frame. When the page holds
+ * that frame where it cannot be read, as in a closed shadow root, the page
+ * cannot tell where focus is, so it does not count focus as outside.
  */
 function isFocusInChainOrLost({doc, via}: AncestorAbove): boolean {
   if (isFocusDetached(doc)) {
@@ -172,11 +173,36 @@ function isFocusInChainOrLost({doc, via}: AncestorAbove): boolean {
   while (active?.shadowRoot?.activeElement != null) {
     active = active.shadowRoot.activeElement;
   }
+  return isFrameOf(active, via) || !holdsFrameReadably(doc, via);
+}
+
+function isFrameOf(element: Element | null, view: Window): boolean {
   return (
-    active != null &&
-    (active.localName === 'iframe' || active.localName === 'frame') &&
-    (active as HTMLIFrameElement).contentWindow === via
+    element != null &&
+    (element.localName === 'iframe' || element.localName === 'frame') &&
+    (element as HTMLIFrameElement).contentWindow === view
   );
+}
+
+/** True when `root`, or an open shadow root in it, holds the frame of `view`. */
+function holdsFrameReadably(
+  root: Document | ShadowRoot,
+  view: Window,
+): boolean {
+  for (const frame of root.querySelectorAll('iframe, frame')) {
+    if (isFrameOf(frame, view)) {
+      return true;
+    }
+  }
+  for (const element of root.querySelectorAll('*')) {
+    if (
+      element.shadowRoot != null &&
+      holdsFrameReadably(element.shadowRoot, view)
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -225,8 +251,9 @@ type FocusTarget = HTMLElement | SVGElement;
  * framesHolding), when that focus is outside the frame: on the nearest such
  * page, read down through open shadow roots and same-origin frames. Past the
  * chain, each page of the surface's origin above it (`ancestors`, see
- * ancestorsAbove) is read the same way, nearest first. A page cannot read past a closed shadow root or a frame of
- * another origin, so there it gives the shadow host or the frame element.
+ * ancestorsAbove) is read the same way, nearest first. A page cannot read
+ * past a closed shadow root or a frame of another origin, so there it gives
+ * the shadow host or the frame element.
  * Null when each of those pages has its focus in the frame or on nothing.
  * The close of a modal dialog in the frame moves focus to the dialog's
  * opener, so the close takes focus from this element. Internal: not exported
@@ -701,10 +728,11 @@ export interface TrackLayerFocusOptions {
   isFocusMovedInOnOpen?: boolean;
   /**
    * The record only tracks whether focus entered the layer, for
-   * `isLayerFocusStranded`, and reads it inside the open shadow roots that
-   * hold the layer. It joins no chain of open layers, so a layer opened
-   * inside it keeps the parent it has without it. Drawer, which runs its own
-   * focus return, opts in.
+   * `isLayerFocusStranded`. It reads the composed path, also from a listener
+   * on the layer's own root, so focus inside an open or closed shadow root
+   * that holds the layer counts. It joins no chain of open layers, so a
+   * layer opened inside it keeps the parent it has without it. Drawer, which
+   * runs its own focus return, opts in.
    */
   isStandalone?: boolean;
 }
@@ -859,7 +887,8 @@ export function trackLayerFocus(
   const docs = new Set<Document | ShadowRoot>([doc]);
   if (layer != null) {
     docs.add(layer.ownerDocument);
-    // Focus inside a closed shadow root reaches listeners in that root only.
+    // A document's listener sees focus inside a closed shadow root only as
+    // the root's host; a listener on the root sees the path inside it.
     const root = layer.getRootNode();
     if (options.isStandalone === true && isShadowRoot(root)) {
       docs.add(root);
@@ -1084,9 +1113,8 @@ function holdsFocus(record: LayerFocusRecord): boolean {
  * and is now inside it, inside another closing layer, or on nothing. Focus
  * that already left stays where it is. With `readsFrameChain`, focus that
  * entered the layer is stranded as isFocusStrandedByHiding reads it: through
- * a shadow root that holds the layer, and on every page that holds its frame,
- * up to a top page of its origin above a page of another origin. Drawer opts
- * in.
+ * a shadow root that holds the layer, on every page that holds its frame, and
+ * on each page of its origin above a page of another origin. Drawer opts in.
  */
 export function isLayerFocusStranded(
   record: LayerFocusRecord,

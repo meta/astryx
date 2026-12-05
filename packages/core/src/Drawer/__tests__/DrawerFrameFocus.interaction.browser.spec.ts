@@ -211,11 +211,13 @@ async function close(server: Server): Promise<void> {
  * Storybook, so the story is of the top page's origin, and the middle page
  * is of another origin. With `hasUpperPage`, a page of the top page's
  * origin with a field of its own sits between the top page and the middle
- * page.
+ * page; with `isMiddleInClosedRoot`, that page holds the middle page's frame
+ * inside a closed shadow root.
  */
 async function serveBelowOtherOrigin(
   story: 'scrim' | 'row-inspector',
   hasUpperPage = false,
+  isMiddleInClosedRoot = false,
 ) {
   const storybookOrigin = storybook();
   let topOrigin = '';
@@ -248,7 +250,14 @@ ${
       outgoing.writeHead(200, {'content-type': 'text/html'});
       outgoing.end(`<!doctype html><html><body style="margin:0">
 <input id="upper-field" aria-label="Upper field" style="display:block;margin:8px">
-${middleFrame}
+${
+  isMiddleInClosedRoot
+    ? `<div id="holder"></div><script>
+document.getElementById('holder').attachShadow({mode: 'closed'}).innerHTML =
+  ${JSON.stringify(middleFrame)};
+</script>`
+    : middleFrame
+}
 </body></html>`);
       return;
     }
@@ -411,3 +420,50 @@ for (const [story, opener, dialogName, kind, inside] of [
     }
   });
 }
+
+test("a scrimless drawer's close returns focus to its opener when a page above a frame of another origin holds the frame chain in a closed shadow root", async ({
+  page,
+}) => {
+  const pages = await serveBelowOtherOrigin('row-inspector', true, true);
+  try {
+    await page.goto(pages.topPage);
+    // A locator cannot reach past the closed shadow root; the page's frames
+    // can.
+    await expect
+      .poll(() => page.frame({url: /iframe\.html/}) != null, {timeout: 10_000})
+      .toBe(true);
+    const storyFrame = page.frame({url: /iframe\.html/});
+    if (storyFrame == null) {
+      throw new Error('no story frame');
+    }
+    const opener = storyFrame.getByRole('button', {name: 'Open drawer'});
+    await expect(opener).toBeVisible();
+    await storyFrame.addStyleTag({
+      content: 'dialog { transition-duration: 1.5s !important; }',
+    });
+    await opener.click();
+    const dialog = storyFrame.getByRole('dialog', {name: 'Details'});
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', {name: 'Close inspector'}).focus();
+    await page.keyboard.press('Escape');
+    await expect
+      .poll(
+        async () =>
+          storyFrame.evaluate(
+            () =>
+              document.querySelector('dialog[open], dialog:popover-open') !=
+              null,
+          ),
+        {timeout: 5_000},
+      )
+      .toBe(false);
+    await page.waitForTimeout(300);
+    expect(
+      await storyFrame.evaluate(() =>
+        document.hasFocus() ? document.activeElement?.textContent : 'none',
+      ),
+    ).toBe('Open drawer');
+  } finally {
+    await pages.close();
+  }
+});
