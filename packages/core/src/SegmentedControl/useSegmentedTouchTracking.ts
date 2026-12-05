@@ -173,6 +173,20 @@ export function liftTargetAt(
   return segmentTargetAt(x, segments);
 }
 
+/**
+ * After a press that commits nothing, the segment the press focused comes
+ * into view on a scrolling track: the press itself scrolls nothing.
+ */
+function revealFocusedIn(track: HTMLElement, isDraggable: boolean): void {
+  if (isDraggable) {
+    return;
+  }
+  const focused = track.ownerDocument.activeElement;
+  if (focused instanceof HTMLElement && track.contains(focused)) {
+    revealInScroller(track, focused.closest<HTMLElement>('[role="radio"]'));
+  }
+}
+
 /** The track's visible span and `segment`'s span, in viewport x. */
 function shownSpanOf(
   track: HTMLElement,
@@ -397,6 +411,7 @@ export function useSegmentedTouchTracking(
             // The browser's own click for this lift still comes when it ends
             // on the segment the press began on. The guard takes it.
             armClickGuard(track.ownerDocument);
+            revealFocusedIn(track, isDraggableRef.current);
             break;
           }
           if (hasNoLayout(segmentsRef.current)) {
@@ -454,6 +469,7 @@ export function useSegmentedTouchTracking(
           clickWait.end();
           tracker.cancel();
           motion.cancel();
+          revealFocusedIn(track, isDraggableRef.current);
           break;
         case 'touchDragInside':
         case 'touchDragOutside':
