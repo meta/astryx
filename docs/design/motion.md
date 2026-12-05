@@ -43,9 +43,10 @@ when motion is reduced.
   (`spec:AST-105`), and it moves the same way. Motion preserves reading and
   interaction context. `spec:AST-094` FR5 is the stricter rule for touch presentations (DEC-2). DR4
   gap: `component:AppShell` FR17's content area, `component:TreeList` FR8's rows
-  below a branch, `component:LayoutPanel` FR7's pane slide and
-  `component:Toast` FR5's collapse glide by default, without the caller opting
-  into layout motion.
+  below a branch, `component:LayoutPanel` FR7's pane slide and `component:Toast` FR5's collapse
+  glide by default, without the caller opting into layout motion; and
+  `component:TopNavMenu` FR7's, `component:TopNavMegaMenu` FR9's and
+  `component:SideNavItem` FR12's group height animates per frame.
 - **DR5 — Reduced motion preserves meaning.** Every animated transition MUST have
   an immediate or minimally moving form that communicates the same state change.
   `design:reduced-motion` owns the current reduced-motion rule.
