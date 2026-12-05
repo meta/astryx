@@ -71,6 +71,7 @@ import {TableContext} from '../../TableContext';
 import {defaultCellRenderer} from '../../columnUtils';
 import {registerCountIndependentPlugin} from '../../tableRowContextUsage';
 import {reducedMotionTransform} from '../../../motion/reducedMotion.stylex';
+import {withTableCellFrame} from '../../tableCellFrame';
 
 // =============================================================================
 // Types
@@ -706,16 +707,34 @@ export function useTableTreeData<T extends Record<string, unknown>>(
                 return col;
               }
               const originalRenderCell = col.renderCell;
-              return {
-                ...col,
-                renderCell: (item: T): ReactNode => (
-                  <TreeCellContent item={item}>
-                    {originalRenderCell
-                      ? originalRenderCell(item)
-                      : defaultCellRenderer(item, col.key)}
-                  </TreeCellContent>
-                ),
-              };
+              // The mark lets a cell placeholder keep the indent and expand
+              // control around its placeholder.
+              return withTableCellFrame(
+                {
+                  ...col,
+                  renderCell: (item: T): ReactNode => (
+                    <TreeCellContent item={item}>
+                      {originalRenderCell
+                        ? originalRenderCell(item)
+                        : defaultCellRenderer(item, col.key)}
+                    </TreeCellContent>
+                  ),
+                },
+                {
+                  // The column's own content as a custom renderer, so a ready
+                  // cell renders as it does without a cell placeholder.
+                  column: originalRenderCell
+                    ? col
+                    : {
+                        ...col,
+                        renderCell: (item: T): ReactNode =>
+                          defaultCellRenderer(item, col.key),
+                      },
+                  wrap: (item, content) => (
+                    <TreeCellContent item={item}>{content}</TreeCellContent>
+                  ),
+                },
+              );
             });
         columnsCacheRef.current = {input: columns, treeKey, wrapped, output};
         return output;

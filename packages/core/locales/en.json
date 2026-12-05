@@ -1059,6 +1059,10 @@
     "defaultMessage": "Table",
     "description": "Fallback screen-reader-only accessible name for a data-table region when the consumer provides none. Noun (\"a table\"), not the verb \"to table\"."
   },
+  "@astryx.table.cellLoading": {
+    "defaultMessage": "Loading",
+    "description": "Screen-reader-only text inside a table cell whose value is still loading; the cell shows a placeholder shape. Progressive sense (\"this value is loading\"). Kept separate from `table.loading` so translations may diverge."
+  },
   "@astryx.table.loading": {
     "defaultMessage": "Loading rows",
     "description": "Screen-reader-only announcement when a table starts loading its rows. Progressive sense (\"rows are loading\"), not a noun. Kept separate from `button.loading` so translations may diverge."

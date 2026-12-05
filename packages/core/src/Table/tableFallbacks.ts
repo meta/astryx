@@ -64,7 +64,34 @@ export interface TableLoadingFallback extends TableFallbackBase {
   }>;
 }
 
-export type TableFallback = TableLoadingFallback;
+/** A placeholder in each body cell that is pending or suspends. */
+export interface TableCellFallback extends TableFallbackBase {
+  readonly kind: 'cell';
+  /** The content of one body cell: its placeholder, or its own content. */
+  readonly renderCell: (cell: TableFallbackCell) => ReactNode;
+}
+
+/**
+ * The cell fallback with the keys of the caller's own columns. A column a
+ * plugin adds, such as the selection or row-number column, is never pending.
+ */
+export interface TableCellFallbackInTable extends TableCellFallback {
+  readonly dataColumnKeys: ReadonlySet<string>;
+}
+
+/** What Table hands the cell fallback for one body cell. */
+export interface TableFallbackCell {
+  readonly item: Record<string, unknown>;
+  readonly column: TableColumn<Record<string, unknown>>;
+  readonly columnIndex: number;
+  readonly rowIndex: number;
+  /** Renders `column`'s content for this cell as its own component. */
+  readonly renderContent: (
+    column: TableColumn<Record<string, unknown>>,
+  ) => ReactNode;
+}
+
+export type TableFallback = TableLoadingFallback | TableCellFallback;
 
 /** The first declaration of each kind, in plugin order. */
 export type ResolvedTableFallbacks = {
