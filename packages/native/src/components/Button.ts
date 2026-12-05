@@ -17,6 +17,7 @@ export const button: NativeAdditions = {
   // name.
   slots: {icon: 'icon', children: 'text', endContent: 'content'},
   callbacks: ['onClick'],
+  actions: ['clickAction'],
   sameMeaning: {
     onClick: 'a press, as in Compose',
     children: "the button's visible words, as on the web",

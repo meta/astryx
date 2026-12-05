@@ -20,7 +20,15 @@ export type PropType =
   | {kind: 'numberEnum'; values: readonly number[]}
   | {kind: 'array'; of: PropType}
   | {kind: 'record'; fields: Readonly<Record<string, PropSpec>>}
-  | {kind: 'fn'; args: readonly PropType[]}
+  | {
+      kind: 'fn';
+      args: readonly PropType[];
+      /**
+       * An Action: the platform awaits it, and the component is pending until
+       * it returns, as core awaits a returned promise.
+       */
+      async?: true;
+    }
   /** Child Astryx components: the typed content slot (AST-082 FR4). */
   | {kind: 'content'}
   /** A shared icon name: the typed icon slot (AST-082 FR4, FR17). */

@@ -105,8 +105,20 @@ describe('native contracts', () => {
     expect(byName.get('Button')!.core.endContent?.type).toEqual({
       kind: 'content',
     });
+    // Button's `clickAction` is an Action every platform awaits.
+    expect(byName.get('Button')!.core.clickAction?.type).toEqual({
+      kind: 'fn',
+      args: [],
+      async: true,
+    });
     const buttonWebOnly = byName.get('Button')!.webOnly.map(prop => prop.name);
-    for (const name of ['icon', 'isIconOnly', 'children', 'endContent']) {
+    for (const name of [
+      'icon',
+      'isIconOnly',
+      'children',
+      'endContent',
+      'clickAction',
+    ]) {
       expect(buttonWebOnly).not.toContain(name);
     }
     expect(byName.get('Heading')!.core.children?.type).toEqual({

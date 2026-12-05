@@ -52,6 +52,47 @@ describe('fromComponentDoc', () => {
     expect(contract.webOnly.map(prop => prop.name)).toContain('onPick');
   });
 
+  it('keeps a declared Action as an async callback, and an undeclared one on the web', () => {
+    const actionDoc: ComponentDocLike = {
+      name: 'Saver',
+      props: [
+        {name: 'saveAction', type: '(e: MouseEvent) => void | Promise<void>'},
+        {
+          name: 'changeAction',
+          type: '(value: string) => void | Promise<void>',
+        },
+        {name: 'otherAction', type: '(e: MouseEvent) => void | Promise<void>'},
+      ],
+    };
+    const saver = fromComponentDoc(actionDoc, {
+      name: 'Saver',
+      baseTarget: 'root',
+      actions: ['saveAction', 'changeAction'],
+    });
+    expect(saver.core.saveAction?.type).toEqual({
+      kind: 'fn',
+      args: [],
+      async: true,
+    });
+    expect(saver.core.changeAction?.type).toEqual({
+      kind: 'fn',
+      args: [{kind: 'string'}],
+      async: true,
+    });
+    expect(saver.webOnly.map(prop => prop.name)).toContain('otherAction');
+    const saverSwift = generateSwift([saver])['Saver.swift'];
+    expect(saverSwift).toContain(
+      'public var saveAction: (@MainActor () async -> Void)?',
+    );
+    // Swift 6 needs the wire's Action closure to be Sendable.
+    expect(saverSwift).toContain(
+      'saveAction: listens("saveAction") ? { @Sendable @MainActor in send(',
+    );
+    expect(saverSwift).toContain(
+      'changeAction: listens("changeAction") ? { @Sendable @MainActor arg0 in send(',
+    );
+  });
+
   it('projects a wider web type to its portable values, each one web value', () => {
     const sized = fromComponentDoc(
       {

@@ -50,6 +50,10 @@ How core documentation becomes a contract:
   names it in `callbacks`, as Button does for `onClick`. Its core form takes no
   arguments. A callback with an event before a value stays on the web either
   way.
+- An Action, a callback core documents as returning `void | Promise<void>`,
+  stays on the web unless the component names it in `actions`, as Button does
+  for `clickAction`. Its core form is an async callback; Swift runs it on the
+  main actor, and the component is busy until it returns.
 - Free-form content becomes a typed slot only where a component declares one
   in `slots`; `text` is a string, as for a badge's label or a heading's words,
   and `content` is child Astryx components, as for a stack's or a card's
