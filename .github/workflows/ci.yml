@@ -862,6 +862,7 @@ jobs:
               const engOwnersText = fork ? await roster('.github/ENGOWNERS') : process.env.ENG_OWNERS;
               const reviewApp = fork ? await roster('.github/REVIEW_APP') : process.env.REVIEW_APP;
               let status = null;
+              let reason = 'not read';
               for (let look = 0; look < 12; look += 1) {
                 status = await turn.reviewStatus({github, ...context.repo, sha: process.env.HEAD_SHA});
                 if (status != null && status.state !== 'pending') break;
@@ -877,7 +878,12 @@ jobs:
                   pull: context.payload.pull_request,
                   engOwners: turn.ownerHandles(engOwnersText),
                   reviewApp,
+                  onReason: text => (reason = text),
                 }));
+              // One line a reader can check the decision against.
+              core.info(
+                `Review gate: fork=${fork}; rosters ${fork ? `from ${pull.base.ref}` : 'from the repository variables'} (review app ${reviewApp ? 'set' : 'unset'}, ${turn.ownerHandles(engOwnersText).filter(Boolean).length} owners); review-required=${status?.state ?? 'absent'}; heavy turn: ${status == null ? 'not asked (no review-required status)' : reason}; passes=${passes}.`,
+              );
               // A head a queued push will replace defers its heavy suites to
               // the replacing head (DEC-32, heavy-turn.mjs pushPending).
               if (passes) {

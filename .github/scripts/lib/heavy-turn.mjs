@@ -303,6 +303,7 @@ export async function maintainerAdmitted({github, owner, repo, number}) {
  *   },
  *   engOwners: string[],
  *   reviewApp?: string,
+ *   onReason?: (text: string) => void,
  * }} input
  */
 export async function heavyReviewPasses({
@@ -312,6 +313,7 @@ export async function heavyReviewPasses({
   pull,
   engOwners,
   reviewApp = '',
+  onReason = () => {},
 }) {
   const sha = pull.head.sha;
   const {data: statuses} = await github.rest.repos.listCommitStatusesForRef({
@@ -320,7 +322,10 @@ export async function heavyReviewPasses({
     ref: sha,
     per_page: 100,
   });
-  if (!reviewDecision.readSpecGate(statuses).satisfied) return false;
+  if (!reviewDecision.readSpecGate(statuses).satisfied) {
+    onReason('the spec gate is not satisfied at this head');
+    return false;
+  }
   const author = pull.user?.login?.toLowerCase() ?? '';
   const reviews = (
     await github.paginate(github.rest.pulls.listReviews, {
@@ -351,20 +356,27 @@ export async function heavyReviewPasses({
         number: pull.number,
       });
   }
-  return reviewDecision.resolveReviewApprovals({
+  const headPushedAt = await reviewDecision.readHeadPushedAt({
+    github,
+    owner,
+    repo,
+    sha,
+  });
+  const approved = reviewDecision.resolveReviewApprovals({
     reviews,
     headSha: sha,
-    headPushedAt: await reviewDecision.readHeadPushedAt({
-      github,
-      owner,
-      repo,
-      sha,
-    }),
+    headPushedAt,
     engOwners,
     designOwners: [],
     reviewApp: app,
     authorHasWrite: appCounts,
   }).codeApproved;
+  onReason(
+    approved
+      ? 'an approval of this head counts'
+      : `no approval of this head since its push (${headPushedAt ?? 'unknown'}) counts; the review app's verdict ${appCounts ? 'counts' : 'does not count'} for this author`,
+  );
+  return approved;
 }
 
 /**

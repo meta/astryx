@@ -228,7 +228,9 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
     // The pull request's head repository: this one, or a fork.
     let headRepo = 'o/r';
     let rosters = null;
+    let infos = [];
     const passes = async (states, reviewed = true, pending = null) => {
+      infos = [];
       const outputs = {};
       let looks = 0;
       const done = new AsyncFunction(
@@ -251,7 +253,7 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
         },
         {
           warning: () => {},
-          info: () => {},
+          info: text => infos.push(text),
           setOutput: (key, value) => (outputs[key] = value),
         },
         async specifier =>
@@ -287,7 +289,13 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
                 reviewPasses: async () => {
                   throw new Error('the heavy turn read reviewPasses');
                 },
-                heavyReviewPasses: async ({pull, engOwners, reviewApp}) => {
+                heavyReviewPasses: async ({
+                  pull,
+                  engOwners,
+                  reviewApp,
+                  onReason,
+                }) => {
+                  onReason(reviewed ? 'stub: approved' : 'stub: no approval');
                   expect(pull).toEqual({
                     number: 7,
                     head: {sha: 'h1', repo: {full_name: headRepo}},
@@ -351,7 +359,21 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
       '.github/ENGOWNERS',
       '.github/REVIEW_APP',
     ]);
+    // One log line says what the decision read and why it went that way.
+    const gateLine = () =>
+      infos.filter(line => line.startsWith('Review gate:'));
+    expect(gateLine()).toEqual([
+      'Review gate: fork=true; rosters from main (review app set, 1 owners); review-required=success; heavy turn: stub: approved; passes=true.',
+    ]);
+    await passes(['pending'], false);
+    expect(gateLine()).toEqual([
+      'Review gate: fork=true; rosters from main (review app set, 1 owners); review-required=pending; heavy turn: stub: no approval; passes=false.',
+    ]);
     headRepo = 'o/r';
+    await passes([null]);
+    expect(gateLine()).toEqual([
+      'Review gate: fork=false; rosters from the repository variables (review app unset, 0 owners); review-required=absent; heavy turn: not asked (no review-required status); passes=false.',
+    ]);
     process.env.ENG_OWNERS = '@owner1';
     process.env.REVIEW_APP = 'astracat-bot[bot]';
     vi.useRealTimers();

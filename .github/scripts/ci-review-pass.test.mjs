@@ -546,6 +546,33 @@ describe('reviews GitHub re-binds to a new head', () => {
     ).toEqual([true, true]);
   });
 
+  it('says why the heavy turn passes or not', async () => {
+    const reasonFor = async (reviews, statuses = passed) => {
+      const pr = pull(1, 'h1');
+      const stub = stubGithub({
+        pulls: [pr],
+        statuses: {h1: statuses},
+        reviews: {1: reviews},
+      });
+      let reason = null;
+      await turn.heavyReviewPasses({
+        ...REVIEW,
+        ...stub,
+        owner: 'o',
+        repo: 'r',
+        pull: pr,
+        onReason: text => (reason = text),
+      });
+      return reason;
+    };
+    expect(await reasonFor([appApproval('h1', AFTER)])).toBe(
+      'an approval of this head counts',
+    );
+    expect(await reasonFor([appApproval('h1', BEFORE)])).toMatch(
+      /^no approval of this head since its push \(.+\) counts; the review app's verdict counts for this author$/,
+    );
+  });
+
   it('counts no review when the push time cannot be read', async () => {
     expect(
       await both([appApproval('h1', AFTER)], {pushReadFails: true}),
