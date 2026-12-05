@@ -923,6 +923,52 @@ describe('Slider', () => {
       expect(onChangeEnd).toHaveBeenCalledWith([25, 80]);
     });
 
+    it.each([
+      ['a single slider answered with a range', 50, [55, 80]],
+      ['a range slider answered with a single value', [20, 80], 25],
+    ] as const)(
+      'carries the shape the owner renders for %s',
+      async (_name, initial, rendered) => {
+        const user = userEvent.setup();
+        const onSingleEnd = vi.fn();
+        const onRangeEnd = vi.fn();
+        function Owner() {
+          const [value, setValue] = useState<number | ReadonlyArray<number>>(
+            initial,
+          );
+          return typeof value === 'number' ? (
+            <Slider
+              label="Volume"
+              value={value}
+              step={5}
+              onChange={() => setValue(rendered)}
+              onChangeEnd={onSingleEnd}
+            />
+          ) : (
+            <Slider
+              label="Volume"
+              value={[value[0], value[1]] as [number, number]}
+              step={5}
+              onChange={() => setValue(rendered)}
+              onChangeEnd={onRangeEnd}
+            />
+          );
+        }
+        render(<Owner />);
+        act(() => {
+          screen.getAllByRole('slider')[0].focus();
+        });
+        await user.keyboard('{ArrowRight}');
+        if (typeof rendered === 'number') {
+          expect(onSingleEnd).toHaveBeenCalledWith(rendered);
+          expect(onRangeEnd).not.toHaveBeenCalled();
+        } else {
+          expect(onRangeEnd).toHaveBeenCalledWith(rendered);
+          expect(onSingleEnd).not.toHaveBeenCalled();
+        }
+      },
+    );
+
     it('does not fire when the owner unmounts the slider in its onChange', async () => {
       const user = userEvent.setup();
       const onChangeEnd = vi.fn();

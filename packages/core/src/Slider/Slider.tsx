@@ -1069,7 +1069,9 @@ export function Slider({ref, ...props}: SliderProps) {
     (newValues?: number[]) => {
       const currentValues = newValues ?? valuesRef.current;
       const cb = onChangeEndRef.current;
-      if (isRange) {
+      // The committed values decide the shape: an owner can answer onChange by
+      // switching between a single and a range slider.
+      if (currentValues.length > 1) {
         (cb as SliderRangeProps['onChangeEnd'])?.(
           currentValues as unknown as [number, number],
         );
@@ -1077,7 +1079,7 @@ export function Slider({ref, ...props}: SliderProps) {
         (cb as SliderSingleProps['onChangeEnd'])?.(currentValues[0]);
       }
     },
-    [isRange, onChangeEndRef, valuesRef],
+    [onChangeEndRef, valuesRef],
   );
 
   // Pointer handlers
