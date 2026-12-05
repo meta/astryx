@@ -136,8 +136,12 @@ describe('changedOnly (the default check runs changed specs)', () => {
     );
   });
 
-  it('runs a changed audit spec, only that file, since no other pull-request run reaches it', () => {
+  it('runs a changed audit spec, only that file, when its component source is unchanged', () => {
     expect(run([AUDIT])).toEqual([{file: AUDIT, reason: 'audit spec changed'}]);
+    // With the component's source changed too, the dependent-audit leg runs it.
+    expect(
+      run([AUDIT, 'packages/core/src/Drawer/Drawer.tsx']).map(({file}) => file),
+    ).not.toContain(AUDIT);
     // An unchanged audit spec still waits for its component-audit pull request.
     expect(run([NEW_SPEC]).map(({file}) => file)).not.toContain(AUDIT);
   });
@@ -172,7 +176,11 @@ describe('changedOnly (the default check runs changed specs)', () => {
     );
     expect(ran.map(({file}) => file)).toEqual(plain);
     expect(notRun.map(({file}) => file)).toEqual([AUDIT]);
-    expect(notRun[0].reason).toContain('ci:run-a11y');
+    // The label never selects an audit spec, so the reason names what does.
+    expect(notRun[0].reason).toContain(
+      'its "[Component Audit] <Name>:" pull request and main\'s accessibility contract shard run it',
+    );
+    expect(notRun[0].reason).not.toContain('ci:run-a11y');
   });
 
   it('widens to nothing else: a changed component folder selects no spec', () => {

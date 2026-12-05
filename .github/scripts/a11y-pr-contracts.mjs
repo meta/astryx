@@ -52,7 +52,8 @@
  * component folders that render a touched folder or import a touched shared
  * module (`dependentSpecs`, nearest
  * first), in the time left. It reads no title and runs no component audit; a
- * changed `audit` spec runs as a changed file (only that file). To stay inside the job's 15-minute budget
+ * changed `audit` spec runs as a changed file (only that file) unless its
+ * component's source also changes, when the dependent-audit leg runs it. To stay inside the job's 15-minute budget
  * it takes at most CHANGED_SPEC_LIMIT changed files, starts each file only
  * when the run still fits PLAN_BUDGET_MS at that file's recorded time
  * (.github/a11y-contract-durations.json), and stops at
@@ -359,9 +360,9 @@ export function withinBudget(selected, limit = CHANGED_SPEC_LIMIT) {
   const ordered = [...selected].sort((a, b) => a.file.localeCompare(b.file));
   return {
     run: ordered.slice(0, limit),
-    notRun: ordered.slice(limit).map(({file}) => ({
-      file,
-      reason: `over the default check's ${limit}-file budget; add ci:run-a11y to run it`,
+    notRun: ordered.slice(limit).map(entry => ({
+      file: entry.file,
+      reason: `over the default check's ${limit}-file budget; ${runsItLater(entry)}`,
     })),
   };
 }
@@ -973,12 +974,12 @@ export function planDefaultCheck({
     if (STARTUP_MS + projectedMs(withFile, msOf, workers) > budgetMs) {
       notRun.push({
         file: entry.file,
-        reason: `${entry.reason}; its expected ${Math.round(secondsOf(entry.file))} s does not fit the default check's ${budgetMs / 60000}-minute plan; add ci:run-a11y to run it`,
+        reason: `${entry.reason}; its expected ${Math.round(secondsOf(entry.file))} s does not fit the default check's ${budgetMs / 60000}-minute plan; ${runsItLater(entry)}`,
       });
     } else if (!fits(withFile)) {
       notRun.push({
         file: entry.file,
-        reason: `${entry.reason}; its expected ${Math.round(secondsOf(entry.file))} s does not fit the ${limit}; add ci:run-a11y to run it`,
+        reason: `${entry.reason}; its expected ${Math.round(secondsOf(entry.file))} s does not fit the ${limit}; ${runsItLater(entry)}`,
       });
     } else {
       run.push(entry);
@@ -1047,12 +1048,27 @@ export function summaryMarkdown({
   return `${lines.join('\n')}\n`;
 }
 
+/** Why the default check runs a changed `audit` spec. */
+export const AUDIT_SPEC_CHANGED = 'audit spec changed';
+
+/**
+ * What runs a spec the default check leaves out. The labelled run selects an
+ * `audit` spec only on its component-audit pull request, so the label is no
+ * remedy for one.
+ * @param {{reason: string}} entry
+ */
+export function runsItLater(entry) {
+  return entry.reason === AUDIT_SPEC_CHANGED
+    ? 'its "[Component Audit] <Name>:" pull request and main\'s accessibility contract shard run it'
+    : 'add ci:run-a11y to run it';
+}
+
 /**
  * The changed-only selection: of the specs the routing selects, only those the
  * pull request itself adds or modifies, each because it changed. A changed
- * `audit` spec runs too. The routing leaves it to a component-audit pull
- * request, and no other pull-request run reaches it. Only the changed file
- * runs, never the rest of the audit class.
+ * `audit` spec runs too when its component's rendered source is unchanged:
+ * when that source changes, the dependent-audit leg runs the spec, so it does
+ * not run twice. Only the changed file runs, never the rest of the audit class.
  * @param {{file: string, reason: string}[]} selected
  * @param {string[]} changedPaths
  * @param {{file: string, routing: {mode: string}}[]} [specs]
@@ -1063,9 +1079,20 @@ export function changedOnly(selected, changedPaths, specs = []) {
     .filter(({file}) => changed.has(file))
     .map(({file}) => ({file, reason: 'spec changed'}));
   const seen = new Set(picked.map(({file}) => file));
+  const auditedByDependentLeg = new Set(
+    changedPaths
+      .filter(isRenderedSource)
+      .map(componentFolderOf)
+      .filter(Boolean),
+  );
   for (const {file, routing} of specs) {
-    if (routing.mode === 'audit' && changed.has(file) && !seen.has(file)) {
-      picked.push({file, reason: 'audit spec changed'});
+    if (
+      routing.mode === 'audit' &&
+      changed.has(file) &&
+      !seen.has(file) &&
+      !auditedByDependentLeg.has(componentFolderOf(file))
+    ) {
+      picked.push({file, reason: AUDIT_SPEC_CHANGED});
     }
   }
   return picked;
