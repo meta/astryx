@@ -46,12 +46,13 @@ verified_by:
 
 ## Contract at a glance
 
+<!-- prettier-ignore -->
 | Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Public contract         | One shape for every component that lets a caller supply the control opening its overlay: a render prop. The component calls the caller's function with one props object and renders what it returns, unwrapped. The props object's type is exported. The prop is named `renderTrigger` (DEC-5). No existing shipped prop changes.                                                                                                                                                                     |
-| Behavior                | The caller owns the element; the component owns the behavior it hands back. Spreading the given props is the whole integration. Both a built-in control and the render prop given, the caller's control wins and a development warning fires. Hover and pressed paint stay the caller's CSS; the open state reaches CSS through `aria-expanded`.                                                                                                                                                      |
+| Behavior | The caller owns the element; the component owns the behavior it hands back. Spreading the given props is the whole integration. Both a built-in control and the render prop given, the caller's control wins and a development warning fires. The component writes no hover or pressed paint on the caller's control; the open state reaches CSS through `aria-expanded`. |
 | End-user impact         | Someone operating an icon button, a chip, an avatar, or a list row that opens a menu or picker gets the system's keyboard opens, press model, focus return, and disclosure semantics instead of whatever a hand-rolled copy kept. Nothing changes for a caller who keeps the built-in control.                                                                                                                                                                                                        |
-| Builder impact          | A builder supplying the control renders one element and spreads one object onto it; no `ref` plumbing, no ARIA to re-derive. New caller responsibility: the control's own hover, pressed, and focus paint, and its open-state style keyed to `aria-expanded`. A control that cannot take focus needs the component's documented alternative path (AR4).                                                                                                                                               |
+| Builder impact | A builder supplying the control renders one element and spreads one object onto it; the component supplies the ref, the handlers and the ARIA. The component paints nothing on that control: its hover, pressed, focus and open-state looks are the builder's own CSS, and the open state is readable from `aria-expanded` (FR5). For a control that cannot take focus, the component provides its documented alternative keyboard path (AR4). |
 | Compatibility/readiness | Additive: the render prop is absent by default and every current built-in-control path is unchanged. Authority: `current`; `cixzhang` approved this record on 2026-10-02. One owner question remains open (OQ3), and it does not change FR1–FR8 or AR1–AR4. Real-browser evidence for the focus ring and the overlay's position against the caller's control is not yet recorded.                                                                                                                     |
 | Review checks           | Reject a caller-supplied control rendered inside a component-owned `<button>`, link, or `tabindex` host; a caller's control wrapped in a box-less element the component then anchors or paints focus against; disclosure ARIA missing from the handed-back props; hover or pressed paint the component writes onto an element it does not render; both controls rendering, or a silently dropped one.                                                                                                 |
 | Governing rules         | [`spec:AST-002`](../AST-002/spec.md) FR4, FR15, FR16 and `spec:AST-002/DEC-1` for admission and one responsibility per input; [`architecture:public-component-api`](../../architecture/public-component-api.md) INV2, INV3, INV5 for the shared naming and pass-through grammar; [`architecture:layer-runtime`](../../architecture/layer-runtime.md) for anchoring the overlay to the trigger; [`family:overlay-dismissal`](../../families/overlay-dismissal.md) for dismissal order, unchanged here. |
@@ -69,8 +70,8 @@ meets a different keyboard path and whatever accessibility the copy kept.
 
 This record owns one answer for that case, across components: **the caller
 renders the control, and the component hands back the props that make it work.**
-It states the shape, what the handed-back props must carry, where the styling
-boundary falls, and the accessibility the arrangement must keep.
+It states the shape, what the handed-back props carry, where the styling
+boundary falls, and the accessibility the arrangement keeps.
 
 Four draft component records are each writing their own decision for this same
 fact in flight. One fact has one owner (`architecture:knowledge-contracts`
@@ -82,7 +83,7 @@ INV2), so the decision lives here and those records cite it.
 
 - The shape a component uses when a caller supplies the control that opens the
   component's overlay: a render prop, not a content slot and not a wrapper.
-- What the handed-back props object must carry, and that spreading it is
+- What the handed-back props object carries, and that spreading it is
   sufficient.
 - Where the styling boundary falls between the caller's element and the
   component, and how the open state reaches the caller's CSS.
@@ -137,13 +138,14 @@ INV2), so the decision lives here and those records cite it.
 
 ## Public API and concepts
 
+<!-- prettier-ignore -->
 | Concept                 | Closed values or states                    | Meaning                                                                                                                    | Default          | Owner                  | Stability |
 | ----------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ---------------- | ---------------------- | --------- |
 | caller-rendered mode    | prop absent, prop present                  | Absent: the component renders its own control and chrome. Present: the caller's control replaces them.                     | absent           | `spec:AST-055`         | proposed  |
 | the render prop         | `(props: <Name>TriggerProps) => ReactNode` | The caller's function; the component calls it and renders the result unwrapped                                             | —                | `spec:AST-055`         | proposed  |
 | handed-back props       | one object, spread onto one element        | Ref/anchor, `id`, the opening and toggling handlers, and the disclosure ARIA of AR1; see FR2                               | —                | `spec:AST-055`         | proposed  |
 | open state in CSS       | `aria-expanded="true"` / `"false"`         | The only system-supplied signal a caller styles the open state from; the component writes no paint on the caller's element | `false`          | `spec:AST-055`         | proposed  |
-| hover and pressed paint | caller's own CSS                           | Not supplied by the component, because the component does not render the element                                           | none             | the caller             | proposed  |
+| hover and pressed paint | none from the component | The component writes no paint on the caller's control, because it does not render that element (FR5) | none | `spec:AST-055` | proposed |
 | both controls given     | caller's control renders                   | The caller's control wins; a development warning fires; the component's own control and its chrome do not render           | caller's control | `spec:AST-055`         | proposed  |
 | hook trigger props      | `triggerProps`, `getTriggerProps`          | A hook's return value, a separate convention, unchanged by this record                                                     | —                | the owning hook record | stable    |
 
@@ -155,12 +157,12 @@ INV2), so the decision lives here and those records cite it.
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                  | Basis                                                                                                | Verification state                       |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | FR1 | A component that lets a caller supply the control which opens its overlay MUST take that control as a render prop named `renderTrigger` (DEC-5): a function the component calls with one props object, whose returned element the component renders as given. The component MUST NOT wrap the returned element in an element of its own, and MUST NOT require a particular tag or a particular Astryx component.           | DEC-1; `spec:AST-002` FR4                                                                            | Accepted; jsdom evidence pending         |
-| FR2 | Spreading the handed-back props onto one element MUST be the whole integration. The object MUST carry the ref or anchor the overlay positions against, the `id` AR1 needs, every handler that opens, toggles, and closes the overlay from that control on the component's supported input paths, and the disclosure attributes of AR1. The object's type MUST be exported from the component's public entry point.         | DEC-1; `architecture:public-component-api` INV1, INV5                                                | Accepted; jsdom evidence pending         |
-| FR3 | A caller-supplied control MUST NOT be taken as a `ReactNode` slot that the component renders inside an interactive element of its own. Callers routinely pass an interactive component, and that shape nests one interactive element inside another (AR2). A content slot rendered inside a component-owned control remains valid for non-interactive content. | DEC-1; AR2 | Accepted; jsdom evidence pending |
+| FR2 | The handed-back props MUST make spreading them onto one element the whole integration. The object MUST carry the ref or anchor the overlay positions against, the `id` AR1 needs, every handler that opens, toggles, and closes the overlay from that control on the component's supported input paths, and the disclosure attributes of AR1. The object's type MUST be exported from the component's public entry point. | DEC-1; `architecture:public-component-api` INV1, INV5 | Accepted; jsdom evidence pending |
+| FR3 | A component MUST NOT take a caller-supplied control as a `ReactNode` slot that it renders inside an interactive element of its own. Callers routinely pass an interactive component, and that shape nests one interactive element inside another (AR2). A content slot rendered inside a component-owned control remains valid for non-interactive content. | DEC-1; AR2 | Accepted; jsdom evidence pending |
 | FR4 | FR4 limit: a component cannot anchor its overlay to a caller control with no box of its own, and that control's own focus ring has nothing to paint on. A component MUST NOT render the caller's control inside a wrapper with no box of its own (`display: contents`), and MUST NOT depend on such a wrapper where it paints or offsets a focus indicator on the trigger, or positions the overlay against the trigger's rect: there is no rect to anchor to and no box on which to paint. FR1 removes the need for any wrapper. | DEC-2; `architecture:layer-runtime` anchor contract | Accepted; real-browser evidence required |
-| FR5 | Hover, pressed, and every other pointer paint on the caller's control MUST remain the caller's own CSS. The component MUST NOT write paint onto an element it does not render. The component MUST publish the overlay's open state on the handed-back props as `aria-expanded`, so a caller styles the open state from the rendered attribute and no additional public API is added for it.                                | DEC-3; `spec:AST-002` FR1, FR2                                                                       | Accepted; jsdom evidence pending         |
+| FR5 | The component MUST NOT write hover, pressed, or any other paint onto the caller's control, or onto any element it does not render. The component MUST publish the overlay's open state on the handed-back props as `aria-expanded`, so the open state is readable from the rendered attribute and no additional public API is added for it. | DEC-3; `spec:AST-002` FR1, FR2 | Accepted; jsdom evidence pending |
 | FR6 | The prop's consumer documentation MUST show styling the open state from `aria-expanded` on the caller's control, and MUST state that a pressed look keyed to `:active` is not a substitute, because `:active` does not behave the same under a finger, and press paint follows `spec:AST-094` FR11's profiles instead. | DEC-3 | Accepted; documentation evidence pending |
-| FR7 | Where a component offers both a built-in control and this prop, exactly one control MUST render. The caller's control MUST win, identically in every presentation the component supports, and a development warning MUST fire; the component's own chrome for the replaced control MUST NOT render. Silently ignoring a supplied prop, or rendering both, is rejected.                                                     | `spec:AST-002` FR15 (never silently render a broken state); `architecture:public-component-api` INV3 | Accepted; jsdom evidence pending         |
+| FR7 | Where a component offers both a built-in control and this prop, the component MUST render exactly one control, the caller's, identically in every presentation it supports, and a development warning MUST fire; the component MUST NOT render its own chrome for the replaced control. Silently ignoring a supplied prop, or rendering both, is rejected. | `spec:AST-002` FR15 (never silently render a broken state); `architecture:public-component-api` INV3 | Accepted; jsdom evidence pending |
 | FR8 | A hook that returns props for a trigger — `triggerProps` and `getTriggerProps` on `useLightbox`, `usePopover`, `useMenuHover`, and `useHoverCard` — follows hook conventions, and this record does not govern it. Those return-value names are NOT precedent for a component prop's name or shape. This record does not require a hook to grow a render prop, nor a component to republish its trigger props as a hook return. | DEC-4 | Settled by DEC-4; no code change |
 
 ### Accessibility contract
@@ -184,19 +186,20 @@ INV2), so the decision lives here and those records cite it.
   route — a selection, Escape, a light dismiss, or an imperative handle — MUST
   return focus to the caller's control while that control is still in the
   document.
-- **AR4 — Every supported configuration keeps a complete keyboard path.** A
-  caller's control that can take focus MUST open and operate the overlay from
-  the keyboard exactly as the built-in control does. Where the component
-  supports a control that cannot take focus, it MUST supply and document another
-  complete keyboard path to open and operate the overlay; it MUST NOT present a
-  pointer-only configuration as supported.
+- **AR4 — Every supported configuration keeps a complete keyboard path.** The
+  component MUST open and operate the overlay from the keyboard through a
+  caller's control that can take focus exactly as through its built-in control.
+  Where the component supports a control that cannot take focus, it MUST supply
+  and document another complete keyboard path to open and operate the overlay;
+  it MUST NOT present a pointer-only configuration as supported.
 
 ### Platform support
 
 - Supported feature/engine floor: every supported renderer and every supported
   browser. Nothing here is behind a capability check.
-- Unsupported behavior: a caller's control that cannot take focus degrades under
-  AR4's documented alternative path, never into a pointer-only overlay.
+- Unsupported behavior: where the component supports a control that cannot take
+  focus, it offers AR4's documented alternative path, never a pointer-only
+  overlay.
 - Browser evidence: FR4 and AR2 are layout and paint claims — the focus ring on
   the caller's control, and the overlay's position against that control's rect.
   jsdom has neither layout nor paint, so real-Chromium evidence is required for
