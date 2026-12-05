@@ -4,13 +4,13 @@
 
 /**
  * @file useLayoutReveal.ts
- * @input An open state, an `animatedLayout` handle, and the region that opens
- *   and closes
+ * @input An open state, an `animatedLayout` handle, and the ref of the region
+ *   that opens and closes
  * @output Exports useLayoutReveal: the callback that measures an open-state
- *   change before it commits, and whether the region is still playing its exit
- * @position Internal to core. Collapsible, SideNavItem and the TopNav drawer
- *   sections reveal and conceal their regions through it, on the shared motion
- *   (motion/animatedLayout.ts)
+ *   change before it commits, a ref callback to merge into the region's ref,
+ *   and whether the region is still playing its exit
+ * @position Internal to core. A disclosure reveals and conceals its one region
+ *   through it, on the shared motion (motion/animatedLayout.ts)
  */
 
 import {
@@ -36,6 +36,10 @@ export interface LayoutReveal {
    */
   measureBefore: () => void;
   /**
+   * Merge it into the region's `ref`, beside the ref the owner passed.
+   */
+  trackRegion: (element: HTMLElement | null) => void;
+  /**
    * True while a close plays its exit. The region stays rendered until it is
    * false, then hides.
    */
@@ -43,7 +47,7 @@ export interface LayoutReveal {
 }
 
 /**
- * Reveals `regionRef`'s element on open and conceals it on close through
+ * Reveals the region on open and conceals it on close through
  * `animatedLayout`: the content after it in the handle's area glides, and the
  * region plays its edge reveal on the same motion. Without a handle, nothing
  * moves and the change lands at once.
@@ -75,6 +79,13 @@ export function useLayoutReveal(
     // eslint-disable-next-line @eslint-react/set-state-in-effect -- holdLayoutExit decides from layout read in the closing commit (the region's place in the area's visible part, Reduce Motion, and whether an end margin frees its space); an exit it does not hold hides the region before the frame paints
     setIsExiting(false);
   }, []);
+  // A region removed mid-exit has no exit left to finish. Ending it here
+  // keeps the region hidden when it renders again.
+  const trackRegion = useCallback((element: HTMLElement | null) => {
+    if (element == null) {
+      setIsExiting(false);
+    }
+  }, []);
   const wasOpenRef = useRef(isOpen);
   // Effect: syncs the shared reveal's Web Animations with the open state,
   // after the commit that changes it.
@@ -85,6 +96,10 @@ export function useLayoutReveal(
     wasOpenRef.current = isOpen;
     const region = regionRef.current;
     if (region == null) {
+      // A close while the region is not rendered has no exit to play.
+      if (isExiting) {
+        endExit();
+      }
       return;
     }
     // A change that was not measured (no handle) lands at once, entrance and
@@ -109,21 +124,11 @@ export function useLayoutReveal(
       endExit();
     }
   }, [isOpen, isExiting, layoutChange, animatedLayout, regionRef, endExit]);
-  // Effect: syncs a pending exit with a region that is no longer rendered.
-  // An owner may render the region only in some states. A close while it is
-  // not rendered, or an unmount mid-exit, leaves no exit to finish, so the
-  // exit ends here; otherwise the region would render again later with its
-  // exit still pending and show while closed.
-  useLayoutEffect(() => {
-    if (isExiting && regionRef.current == null) {
-      endExit();
-    }
-  });
   // Effect: syncs the exit's inline styles with the hidden region.
   useLayoutEffect(() => {
     if (!isOpen && !isExiting && regionRef.current != null) {
       releaseLayoutExit(regionRef.current);
     }
   }, [isOpen, isExiting, regionRef]);
-  return {measureBefore, isExiting};
+  return {measureBefore, trackRegion, isExiting};
 }
