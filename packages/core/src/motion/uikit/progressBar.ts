@@ -11,7 +11,6 @@
  *   each leaf's `@source`, and each GUESS's `@measure`.
  *
  * SYNC: When modified, update
- * /packages/core/src/ProgressBar/ProgressBarTouch.ts and
  * /packages/core/src/ProgressBar/ProgressBar.test.tsx.
  */
 

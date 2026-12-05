@@ -620,6 +620,23 @@ so the theme writes each corner to its own variable.
 
 Rejected: only the rows at a menu corner take that corner.
 
+Superseded by DEC-13: pointer-menu rows take one radius again, and the menu's
+radius entry no longer writes corner variables.
+
+### DEC-13 — Pointer-menu rows take one radius
+
+**Reference:** `component:DropdownMenu/DEC-13`
+**Decider:** `cixzhang`, `2026-12-04 05:43 PT`
+
+Every row of the pointer menu takes one radius, the menu's radius less its
+padding. Menus are outside the container corner geometry
+(`architecture:container-padding` INV15), so the menu's radius entry writes no
+corner variables. A menu `borderRadius` of more than one value, even equal
+ones, is not one length, so the rows draw square; a corner longhand such as
+`borderStartStartRadius` on its own, with no `borderRadius`, leaves the rows at
+the default radius. A drilled-in sub-menu view with its own
+header or footer keeps the default corners.
+
 ## Open questions
 
 - **OQ2 — Rich sheet heading for caller-rendered triggers.** (`human-api`)
