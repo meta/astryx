@@ -98,6 +98,7 @@ import {
 } from '../theme/tokens.stylex';
 import {mergeProps} from '../utils';
 import {menuDirectionMirror} from '../DropdownMenu/menuDirectionMirror.stylex';
+import {menuLeadingColumnStyles} from '../DropdownMenu/menuLeadingColumn.stylex';
 import type {BaseProps} from '../BaseProps';
 import type {StyleXStyles} from '../theme/types';
 import {themeProps} from '../utils/themeProps';
@@ -831,6 +832,7 @@ export function ContextMenu({
                 styles.sheetMenuInset,
               ]
             : [styles.menu, surfaceEdgeStyles.edgeKeepingFocus],
+          menuLeadingColumnStyles.menu,
           !usesBottomSheet &&
             (hasOverflow ? styles.touchPanYPinchZoom : styles.touchPinchZoom),
           xstyle,
