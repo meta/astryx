@@ -13,9 +13,8 @@ import type {NativeAdditions} from '../contract/fromComponentDoc.js';
 export const button: NativeAdditions = {
   name: 'Button',
   baseTarget: 'root',
-  // `icon` is a leading shared icon; `children` replaces the visible words
-  // while `label` stays the accessible name; `endContent` holds one trailing
-  // Icon or Badge.
+  // When `children` sets other visible words, `label` stays the accessible
+  // name.
   slots: {icon: 'icon', children: 'text', endContent: 'content'},
   callbacks: ['onClick'],
   sameMeaning: {

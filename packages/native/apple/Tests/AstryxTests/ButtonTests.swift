@@ -184,6 +184,7 @@ import Testing
 @Test func childrenReplaceTheWordsAndTheLabelStaysTheName() {
   let short = Astryx.Button(label: "Save this draft", children: "Save") {}
   #expect(short.accessibilityText == "Save this draft")
+  #expect(short.namesWithLabel)
   let long = Astryx.Button(label: "Save this draft") {}
   #expect(Pixels(short.fixedSize()).width < Pixels(long.fixedSize()).width)
 }
@@ -208,4 +209,13 @@ import Testing
   #expect(Astryx.Button(label: "Go", size: .sm).iconSize == .sm)
   #expect(Astryx.Button(label: "Go").iconSize == .sm)
   #expect(Astryx.Button(label: "Go", size: .lg).iconSize == .md)
+}
+
+@MainActor
+@Test func theWordsAndEndContentNameAPlainButton() {
+  // Core Button ORD4: `label` names the icon-only form and differing
+  // `children`; otherwise the content names the Button.
+  #expect(!Astryx.Button(label: "Inbox") {}.namesWithLabel)
+  #expect(!Astryx.Button(label: "Inbox", children: "Inbox") {}.namesWithLabel)
+  #expect(Astryx.Button(label: "Inbox", icon: .menu, isIconOnly: true) {}.namesWithLabel)
 }

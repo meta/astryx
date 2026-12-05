@@ -2,8 +2,8 @@
 // Adapted from github.com/ejc3/astryx-swift (MIT).
 
 /// A labeled action, painted with the theme's tokens. It takes core's Button
-/// props (`ButtonProps`) and core's `endContent`, one trailing `Icon` or
-/// `Badge`. With `href` it is a link the system opens. The tap
+/// props (`ButtonProps`) and core's `endContent`, trailing content such as
+/// an `Icon`. With `href` it is a link the system opens. The tap
 /// area reaches the platform's 44-by-44-point minimum even when the drawn
 /// button is smaller. On iOS and iPadOS 26 and later, in a system bar or a
 /// container `astryxFloating()` marks, it draws the system's Liquid Glass in
@@ -55,7 +55,7 @@ public struct Button<EndContent: View>: View {
   ///     system opens.
   ///   - base: core's base props.
   ///   - onClick: core's `onClick`, the press.
-  ///   - endContent: core's `endContent`, one trailing `Icon` or `Badge`
+  ///   - endContent: core's `endContent`, trailing content such as an `Icon`
   ///     after the words; the icon-only form does not draw it.
   public init(
     label: String,
@@ -100,8 +100,9 @@ public struct Button<EndContent: View>: View {
   var isLoading: Bool { props.isLoading == true }
   var isIconOnly: Bool { props.isIconOnly == true }
 
-  /// The size an unsized `Icon` in the button draws at, as in core: `sm` in
-  /// a small or medium button, `md` in a large one.
+  /// The size an unsized `Icon` in `icon` draws at, as in core: `sm` in a
+  /// small or medium button, `md` in a large one. An `Icon` in `endContent`
+  /// keeps its own default.
   var iconSize: IconSize { props.size == .lg ? .md : .sm }
   var isDisabled: Bool { props.isDisabled == true }
 
@@ -126,7 +127,7 @@ public struct Button<EndContent: View>: View {
       // The shared Astryx tooltip on hover and keyboard focus, as core's
       // Button tooltip; its words are the VoiceOver hint.
       .astryxTooltip(props.tooltip, hint: props.tooltip, focus: .control)
-      .accessibilityLabel(SwiftUI.Text(accessibilityText))
+      .modifier(ButtonLabelName(label: namesWithLabel ? accessibilityText : nil))
       .accessibilityValue(SwiftUI.Text(loadingValue ?? ""))
       .onChange(of: isLoading) { _, loading in
         if loading { AccessibilityNotification.Announcement(AstryxStrings.buttonLoading).post() }
@@ -175,8 +176,21 @@ public struct Button<EndContent: View>: View {
     SwiftUI.Button(action: activate) { content }
       .accessibilityAddTraits(Self.accessibilityTraits)
       .accessibilityRepresentation {
-        SwiftUI.Button(accessibilityText, action: activate).disabled(isDisabled)
+        SwiftUI.Button(action: activate) { accessibleWords }.disabled(isDisabled)
       }
+  }
+
+  /// What VoiceOver reads as the name (core Button ORD4): `label` when it
+  /// names the Button, else the words and the trailing content.
+  @ViewBuilder private var accessibleWords: some View {
+    if namesWithLabel {
+      SwiftUI.Text(accessibilityText)
+    } else {
+      SwiftUI.HStack {
+        SwiftUI.Text(props.children ?? props.label)
+        endContent.accessibilityHidden(isLoading)
+      }
+    }
   }
 
   /// The icon, the words, and the trailing content, in core's order. The
@@ -184,15 +198,15 @@ public struct Button<EndContent: View>: View {
   private var content: some View {
     SwiftUI.HStack(spacing: astryx.tokens.space.s2) {
       if let icon = props.icon {
-        Icon(icon)
+        Icon(icon).environment(\.astryxIconDefaultSize, iconSize)
       }
       if !isIconOnly {
         SwiftUI.Text(props.children ?? props.label)
           .lineLimit(1)
-        endContent
+        // While loading the words are hidden, so the name is `label`.
+        endContent.accessibilityHidden(isLoading)
       }
     }
-    .environment(\.astryxIconDefaultSize, iconSize)
     // The content keeps its place while loading so the width holds; the
     // spinner draws over it.
     .opacity(isLoading ? 0 : 1)
@@ -277,8 +291,15 @@ public struct Button<EndContent: View>: View {
     #endif
   }
 
-  /// The button's accessible name: its label, also while loading.
+  /// The button's `label`, its accessible name wherever `label` names it.
   var accessibilityText: String { props.label }
+
+  /// Whether `label` names the Button rather than its content (core Button
+  /// ORD4): the icon-only form with a label, and `children` that differ from
+  /// `label`. Otherwise the words and `endContent` name it.
+  var namesWithLabel: Bool {
+    (isIconOnly && !props.label.isEmpty) || (props.children != nil && props.children != props.label)
+  }
 
   /// The traits assistive technology gets: a button.
   static var accessibilityTraits: AccessibilityTraits { .isButton }
@@ -490,6 +511,20 @@ private struct SystemBarLabel: ViewModifier {
           maxWidth: style.fillsWidth ? .infinity : nil,
           minHeight: minHeight
         )
+    } else {
+      content
+    }
+  }
+}
+
+/// `label` as the accessible name where it names the Button; elsewhere the
+/// content names it.
+private struct ButtonLabelName: ViewModifier {
+  let label: String?
+
+  func body(content: Content) -> some View {
+    if let label {
+      content.accessibilityLabel(SwiftUI.Text(label))
     } else {
       content
     }
