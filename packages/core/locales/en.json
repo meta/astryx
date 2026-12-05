@@ -1185,7 +1185,7 @@
   },
   "@astryx.typeahead.loading": {
     "defaultMessage": "Loading",
-    "description": "Screen-reader-only name for the spinner a Typeahead, Tokenizer or directly used BaseTypeahead shows while suggestions are being fetched; also announced once through the shared announcement channel when each search starts. Present-progressive form."
+    "description": "Screen-reader-only name for the spinner a Typeahead, Tokenizer or directly used BaseTypeahead shows while suggestions are being fetched, or while a Typeahead's own value is loading or being saved; also announced once through the shared announcement channel when each search starts. Present-progressive form; it names work in progress in both uses, not a search alone."
   },
   "@astryx.typeahead.searchResults": {
     "defaultMessage": "Search results",
