@@ -475,7 +475,7 @@ describe('Wheel — where it comes to rest', () => {
       // the capture phase, before that.
       stubReducedMotion('fine');
       vi.useFakeTimers();
-      const {scrollTo, stopOn} = renderWheel(10);
+      const {stopOn} = renderWheel(10);
       const scroller = screen.getByRole('listbox', {name: 'Hour'});
       capturable(scroller);
       const animate = vi.fn();

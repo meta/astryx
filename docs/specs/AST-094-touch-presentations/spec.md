@@ -928,7 +928,7 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   mouse, a trackpad, or a pen where the primary pointer is fine a reorder
   starts on a drag from its handle without a hold, while a pen where the
   primary pointer is coarse keeps the finger's hold (`spec:AST-103` FR3). Under a fine pointer only a
-  component that uses a gesture listens (FR24), and under reduced motion a release from a mouse, a trackpad, or a pen cross-fades as `design:reduced-motion` DR2 says (gap: under a fine primary pointer it changes at once today); and gestures add no
+  component that uses a gesture listens (FR24), and under reduced motion a release from a mouse, a trackpad, or a pen cross-fades as `design:reduced-motion` DR2 says; and gestures add no
   stylesheet bytes (DEC-21).
 
 ### Platform support
