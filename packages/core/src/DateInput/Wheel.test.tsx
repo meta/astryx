@@ -478,8 +478,8 @@ describe('Wheel — where it comes to rest', () => {
       const {stopOn} = renderWheel(10);
       const scroller = screen.getByRole('listbox', {name: 'Hour'});
       capturable(scroller);
-      const animate = vi.fn();
-      scroller.animate = animate as HTMLElement['animate'];
+      const {animate} = fakeAnimate();
+      scroller.animate = animate;
       fireEvent.pointerDown(scroller, {pointerType: 'touch'});
       act(() => {
         scroller.dispatchEvent(mouse('pointerdown', 200));

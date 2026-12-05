@@ -366,8 +366,9 @@ const styles = stylex.create({
     transitionProperty: 'translate',
     transitionDuration: {
       default: durationVars['--duration-medium'],
-      // Under a finger the animator moves it (TabBarTouch.ts); under Reduce
-      // Motion it cross-fades there on every pointer.
+      // Under a finger the animator moves it (TabBarTouch.ts), and
+      // cross-fades it under Reduce Motion. Otherwise Reduce Motion moves it
+      // at once.
       '@media (pointer: coarse)': '0s',
       '@media (prefers-reduced-motion: reduce)': '0s',
     },

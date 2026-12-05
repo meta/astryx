@@ -583,8 +583,8 @@ const styles = stylex.create({
       default: 'transform, width, height',
       [TOUCH]: 'none',
     },
-    // Under reduced motion nothing slides: the thumb cross-fades through the
-    // animator on every pointer.
+    // Under reduced motion nothing slides. Under a finger the animator
+    // cross-fades the thumb; otherwise it moves at once.
     transitionDuration: {
       default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
       '@media (prefers-reduced-motion: reduce)': '0s',

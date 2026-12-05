@@ -46,12 +46,12 @@ system_specs:
 | Area                    | Contract                                                                                                                                                                                                                                                                                  |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Public contract         | NumberInput is a controlled numeric field with Field props, size, status, `min`, `max`, `step`, `isIntegerOnly`, `formatValue`, `units`, `entryErrorBehavior`, `onEntryErrorChange`, steppers, wheel stepping, clear, disabled and read-only states, and input-family part props.         |
-| Behavior                | A text-backed `spinbutton`; a typed draft commits on blur or Enter, parsed for the locale and clamped to the range. Arrow keys, the wheel, and available non-coarse-pointer steppers step on a grid and commit at once.                                                                   |
+| Behavior                | A text-backed `spinbutton`; a typed draft commits on blur or Enter, parsed for the locale and clamped to the range. Arrow keys, the wheel, and the steppers step on a grid and commit at once (FR5; the steppers hide under a coarse pointer today, FR5 gap).                             |
 | End-user impact         | Coarse-pointer users enter numbers directly because today's steppers hide under a coarse pointer (FR5 gap). Keyboard stepping remains available. A rejected entry shows a message and is announced, never while unfinished; disabled fields remain reachable; read-only is not announced. |
 | Builder impact          | Numeric callbacks remain unchanged, and existing NumberInput calls need no source or configuration migration; `entryErrorBehavior` and `onEntryErrorChange` are optional new props. A theme styles the stepper buttons through `number-input-stepper` and its `direction` state (FR17).   |
-| Compatibility/readiness | Coarse-pointer adaptation is non-breaking: numeric values, validation, direct entry, and keyboard stepping remain supported. The read-only exposure and reduced-motion clear-button gaps remain listed under Current-state impact.                                                        |
+| Compatibility/readiness | Steppers on every pointer are non-breaking: numeric values, validation, direct entry, and keyboard stepping remain supported (FR5 gap: today's coarse-pointer hiding). The read-only exposure and reduced-motion clear-button gaps remain listed under Current-state impact.              |
 | Review checks           | Reject loss of the steppers when requested on any pointer (FR5; their coarse-pointer hiding is FR5's gap), per-keystroke `onChange`, an unparsable commit, an off-grid or out-of-range step, a disabled field that leaves the tab order or submits, or stepping during IME composition.   |
-| Governing rules         | FR5 and AR4 own pointer-conditioned stepper availability; `family:input-fields` FR3, FR4, FR8–FR11; `spec:AST-085` FR1–FR3, FR6; `spec:AST-086` FR3, FR4; `spec:AST-017` FR1, FR3, FR7; `architecture:internationalization`; `design:reduced-motion` DR1.                                 |
+| Governing rules         | FR5 and AR4 own stepper availability on every pointer (FR5 gap); `family:input-fields` FR3, FR4, FR8–FR11; `spec:AST-085` FR1–FR3, FR6; `spec:AST-086` FR3, FR4; `spec:AST-017` FR1, FR3, FR7; `architecture:internationalization`; `design:reduced-motion` DR1.                          |
 
 This table is a review projection; the body below is authoritative.
 
@@ -80,7 +80,8 @@ Consumer usage lives in `NumberInput.doc.mjs`.
   uncommitted text draft of its own
 - Migration decision: no caller source or configuration migration; numeric
   input functionality remains available through direct entry and keyboard
-  stepping while compact visual stepper aids adapt to pointer precision
+  stepping, and the stepper aids stay available on every pointer (FR5 gap: today's
+  coarse-pointer hiding)
 
 Consumer migration instructions belong in consumer docs and release notes.
 

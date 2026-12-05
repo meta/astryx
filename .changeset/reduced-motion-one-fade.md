@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] Reduced motion: with the Reduce Motion setting on, components now use the same short cross-fade (opacity only, 200 ms or less) under a mouse, a trackpad or a pen as they do under a finger, instead of changing at once. Popovers, menus, tooltips, Dialog's entrance, BottomSheet, SegmentedControl, Switch's thumb, the card overlays, the pager and the date wheels fade in place, and Toast's card now fades in and out where it is instead of changing at once. Values that change in place, such as a progress fill, and hover and selection colors still apply at once. Dialog's close, which has no animation for anyone, is unchanged.
+[fix] Reduced motion: with the Reduce Motion setting on, a change that cross-fades under a finger now cross-fades the same way under a mouse, a trackpad or a pen, instead of changing at once: popover, menu and tooltip entrances, Dialog's entrance, BottomSheet, SegmentedControl's selection, the card overlays, the pager, the date wheels, the side nav rail and animated layout. Toast's card now fades in and out where it is on every pointer. Values that change in place, such as a progress fill, and hover and selection colors still apply at once. A dialog's or menu's close with a mouse, and Switch's thumb after a click or a key, still change at once.
 
 @cixzhang

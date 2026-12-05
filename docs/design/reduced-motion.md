@@ -34,15 +34,13 @@ deciding_specs: []
 ## User intent
 
 A person who asks their device to reduce motion still sees every change Astryx
-shows, with no travel, scaling, or springing. On a touch screen a change
-cross-fades, as iOS does with Reduce Motion and Prefer Cross-Fade, except an
-in-place value change and a hover or selection color, which apply at once;
-with a mouse, trackpad, or keyboard the change is immediate.
+shows, with no travel, scaling, or springing. A change cross-fades whatever the pointer, as iOS does with Reduce Motion and
+Prefer Cross-Fade, except an in-place value change and a hover or selection
+color, which apply at once.
 
 ## Design principles
 
-- **DR1 — No travel under reduced motion.** While the person prefers reduced
-  motion (`prefers-reduced-motion: reduce`), a transition that a core component
+- **DR1 — No travel under reduced motion.** While the person prefers reduced motion, a transition that a core component
   animates — an entrance, an exit, a switch between presentations, or a change
   of state — MUST NOT move, scale, resize, or spring its content. DR2 and DR3
   say what each pointer gets instead.
@@ -68,7 +66,10 @@ with a mouse, trackpad, or keyboard the change is immediate.
 
 - **DR2 — Reduced motion cross-fades.** With reduced motion, an appearing or
   disappearing part uses a short cross-fade, under every pointer: each DR1
-  transition MUST change opacity only and MUST finish in 200 ms or less. An entering element
+  transition MUST change opacity only and MUST finish in 200 ms or less. The
+  limit holds for every shipped theme; a theme that sets `tempo` scales every
+  duration, so a `tempo` above about 1.14 lengthens the default cross-fade past
+  200 ms. An entering element
   appears in its final place and fades in; a leaving element fades out where it
   is. Momentum that continues a throw after release, a decay coast and its
   settle at an edge, is direct movement and does not cross-fade, as scrolling
@@ -127,10 +128,10 @@ No normative assets are included.
 
 ## Component contract links
 
-- `spec:AST-057` FR5 implements DR2 and DR3 for a swiped row's slide out,
-  spring back, and hold-out.
-- `component:BottomSheetSwitcher` FR3 and ORD1 implement DR2 and DR3 for a
-  handoff between sheets.
+- `spec:AST-057` FR5 implements DR2 for a swiped row's slide out, spring back,
+  and hold-out.
+- `component:BottomSheetSwitcher` FR3 and ORD1 implement DR2 for a handoff
+  between sheets.
 
 ### Verification
 
@@ -201,17 +202,6 @@ press's release keeps its fade of 200 ms or less, which confirms the tap.
 
 Rejected: a cross-fade of a hover or selection color on a touch screen.
 
-## Open questions
-
-None.
-
-## Content boundary
-
-This record defines what a person sees under reduced motion. It does not
-define durations or easing outside reduced motion, tokens, CSS properties,
-animation APIs, continuous status indicators such as a spinner, or audit
-checks.
-
 ### DEC-5 — Reduced motion cross-fades under every pointer
 
 **Reference:** `design:reduced-motion/DEC-5`
@@ -225,3 +215,14 @@ and with a mouse (`architecture:public-component-api` INV32).
 
 Rejected: an instant change on every device; a cross-fade on a touch screen and
 an instant change with a fine pointer.
+
+## Open questions
+
+None.
+
+## Content boundary
+
+This record defines what a person sees under reduced motion. It does not
+define durations or easing outside reduced motion, tokens, CSS properties,
+animation APIs, continuous status indicators such as a spinner, or audit
+checks.

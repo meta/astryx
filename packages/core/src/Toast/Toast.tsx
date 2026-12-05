@@ -100,7 +100,7 @@ const styles = stylex.create({
     transform:
       'translateY(var(--_toast-swipe-y, 0px)) scale(var(--_toast-swipe-scale, 1))',
     // Under reduced motion the card does not slide: it fades in and out in
-    // place, on every pointer, in 200 ms on easeInOut.
+    // place in 200 ms on easeInOut.
     transitionProperty: {
       default: 'opacity, transform',
       '@media (prefers-reduced-motion: reduce)': 'opacity',
@@ -159,7 +159,12 @@ const styles = stylex.create({
   },
   exiting: {
     opacity: 0,
-    transform: `translateY(var(--_toast-swipe-exit-y, var(--_toast-swipe-y, var(--_toast-slide-y, ${TOAST_EDGE_DRIFT})))) scale(var(--_toast-swipe-scale, 1))`,
+    // Under reduced motion the card fades where it is.
+    transform: {
+      default: `translateY(var(--_toast-swipe-exit-y, var(--_toast-swipe-y, var(--_toast-slide-y, ${TOAST_EDGE_DRIFT})))) scale(var(--_toast-swipe-scale, 1))`,
+      '@media (prefers-reduced-motion: reduce)':
+        'translateY(var(--_toast-swipe-y, 0px)) scale(var(--_toast-swipe-scale, 1))',
+    },
   },
   // The close button draws in the card's text color, the color the card's
   // body text inherits.
