@@ -275,7 +275,8 @@ for all 30 shipped locales plus `pseudo`.
   One internal formatter formats every catalog message. It uses only the
   platform `Intl` objects; no other message formatter is in Core. The formatter
   reads a supported subset of MessageFormat 1. For a message in this subset whose
-  argument values are strings or numbers and whose tag functions return text,
+  simple-argument values are strings or numbers and whose tag functions return
+  text,
   the output is identical to the output of the reference implementation that
   the parity test compares against. The supported subset is:
   - simple arguments;
