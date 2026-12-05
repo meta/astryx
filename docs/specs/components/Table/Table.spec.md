@@ -463,6 +463,12 @@ region rule above is unchanged.
   "Scroll region": {"target": "table-scroll-wrapper"},
   "Header section": {"target": "table-header"},
   "Column header cell": {"target": "table-header-cell"},
+  "Group header cell": {"inherits": "table-header-cell"},
+  "Group filler cell": {
+    "none": {
+      "reason": "intentional: The filler holds no content and keeps the group header row's shape, so it reads as part of the column header cell below it"
+    }
+  },
   "Sort control": {"inherits": "table-header-cell"},
   "Sort indicator glyph": {
     "delegatesTo": {"owner": "component:Icon", "target": "icon"}
