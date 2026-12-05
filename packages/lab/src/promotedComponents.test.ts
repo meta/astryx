@@ -4,7 +4,7 @@
  * @file promotedComponents.test.ts
  * @input The Lab package entry
  * @output Tests that a component promoted to Core under the same name has no
- *   Lab export
+ *   Lab export (InfoTip, SelectableCardGroup)
  * @position Testing; validates index.ts
  */
 
@@ -17,6 +17,8 @@ import type * as LabEntry from './index';
 type LabInfoTipProps = LabEntry.InfoTipProps;
 // @ts-expect-error Lab exports no InfoTipSize; Core owns it.
 type LabInfoTipSize = LabEntry.InfoTipSize;
+// @ts-expect-error Lab exports no SelectableCardGroupProps; Core owns it.
+type LabSelectableCardGroupProps = LabEntry.SelectableCardGroupProps;
 
 describe('Lab entry', () => {
   it('exports no InfoTip, which Core owns', () => {
@@ -26,5 +28,13 @@ describe('Lab entry', () => {
   it('exports no InfoTip types', () => {
     expectTypeOf<LabInfoTipProps>().toBeAny();
     expectTypeOf<LabInfoTipSize>().toBeAny();
+  });
+
+  it('exports no SelectableCardGroup, which Core owns', () => {
+    expect(Object.keys(lab)).not.toContain('SelectableCardGroup');
+  });
+
+  it('exports no SelectableCardGroup props type', () => {
+    expectTypeOf<LabSelectableCardGroupProps>().toBeAny();
   });
 });
