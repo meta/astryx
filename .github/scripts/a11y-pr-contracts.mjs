@@ -1304,8 +1304,9 @@ function listSpecs(root) {
 
 /**
  * The audit spec files the dependent-audit leg owes for these changed paths,
- * from that leg's own planner, so the two plans agree (DEC-25). Imported when
- * needed: the planner imports this module.
+ * from that leg's own planner. The two plans agree while the head and the
+ * merge commit agree on the import graph and the spec's routing line (DEC-25).
+ * Imported when needed: the planner imports this module.
  * @param {string} root
  * @param {string[]} changed every changed path
  */
