@@ -185,6 +185,7 @@ describe('architecture:react-component-runtime INV12 source boundary', () => {
       'Table/plugins/rowExpansion/useTableRowExpansion.tsx',
       'TreeList/TreeList.tsx',
       'hooks/useAnimatedLayout.ts',
+      'motion/useLayoutReveal.ts',
     ]);
   });
 });
