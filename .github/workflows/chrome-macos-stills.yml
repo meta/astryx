@@ -308,7 +308,9 @@ jobs:
   # keeps no credentials in its checkout, and writes only assets/pr-<n>.
   publish:
     needs: stills
-    if: inputs.publish && needs.stills.outputs.same_repo == 'true'
+    # An explicit status check: stills needs dedupe, and the implicit success()
+    # would skip publish whenever dedupe fails as a job, though stills ran.
+    if: ${{ !cancelled() && needs.stills.result == 'success' && inputs.publish && needs.stills.outputs.same_repo == 'true' }}
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: write

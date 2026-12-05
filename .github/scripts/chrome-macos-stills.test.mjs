@@ -186,7 +186,7 @@ describe('the workflow', () => {
   it('writes only in the publish job, for a same-repository pull request, from main', () => {
     expect(publish.permissions).toEqual({contents: 'write'});
     expect(publish.if).toBe(
-      "inputs.publish && needs.stills.outputs.same_repo == 'true'",
+      "${{ !cancelled() && needs.stills.result == 'success' && inputs.publish && needs.stills.outputs.same_repo == 'true' }}",
     );
     const checkout = step(publish, 'Checkout trusted default-branch code');
     expect(checkout.with.ref).toBe('main');
@@ -1234,6 +1234,10 @@ describe('the stills dedupe', () => {
     expect(find).toContain('mainArtifacts');
     expect(find).not.toContain('listArtifactsForRepo');
     expect(find).toContain('pull.head.sha !== process.env.HEAD_SHA');
+    // publish checks the stills job's result itself: with an implicit success()
+    // a dedupe job that failed as a whole would skip publish after a capture.
+    expect(publish.if).toContain("needs.stills.result == 'success'");
+    expect(publish.if).toContain('!cancelled()');
     // A publishing run records no key: dedupe never looks one up.
     expect(record.if).toContain('!inputs.publish }}');
     expect(record.if).not.toContain('needs.publish.result');
