@@ -155,7 +155,7 @@ Consumer migration instructions belong in consumer docs and release notes.
   events with an empty `value`. Its exit handling runs only on a Tab key press
   from one of the group's own radios, through `useRadioGroupTabStop`
   (`packages/core/src/utils/radioGroupTabStop.ts`, shared with
-  `component:SelectableCardGroup` DEC-1). Neither adds a global listener.
+  `component:SelectableCardGroup`). Neither adds a global listener.
 
 ## Accessibility contract
 
