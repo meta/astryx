@@ -197,7 +197,8 @@ and Tabs take part through their transparent padding. These containers share
 the content-alignment intent and give the children they hold no
 caller-controlled compensation API. INV16 states how such a container and an
 edge-treatment component it holds agree on one compensation, and INV14 sets the
-amount.
+amount, except for DialogHeader's and DrawerHeader's end slots, which
+`module:Dialog/DialogHeader` FR6 and `component:DrawerHeader` FR4 set.
 
 `edge` is the shared public vocabulary for edge treatment. Its values name where
 a participating component's paint and content sit relative to the host's content
