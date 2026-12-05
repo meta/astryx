@@ -610,15 +610,22 @@ describe('Slider', () => {
     const user = userEvent.setup();
     const handleChange = vi.fn();
     const handleChangeEnd = vi.fn();
-    render(
-      <Slider
-        label="Volume"
-        value={50}
-        step={5}
-        onChange={handleChange}
-        onChangeEnd={handleChangeEnd}
-      />,
-    );
+    function Owner() {
+      const [value, setValue] = useState(50);
+      return (
+        <Slider
+          label="Volume"
+          value={value}
+          step={5}
+          onChange={(next: number) => {
+            handleChange(next);
+            setValue(next);
+          }}
+          onChangeEnd={handleChangeEnd}
+        />
+      );
+    }
+    render(<Owner />);
     const slider = screen.getByRole('slider');
     act(() => {
       slider.focus();
@@ -634,17 +641,24 @@ describe('Slider', () => {
     const user = userEvent.setup();
     const handleChange = vi.fn();
     const handleChangeEnd = vi.fn();
-    render(
-      <Slider
-        label="Opacity"
-        value={0.2}
-        min={0}
-        max={1}
-        step={0.1}
-        onChange={handleChange}
-        onChangeEnd={handleChangeEnd}
-      />,
-    );
+    function Owner() {
+      const [value, setValue] = useState(0.2);
+      return (
+        <Slider
+          label="Opacity"
+          value={value}
+          min={0}
+          max={1}
+          step={0.1}
+          onChange={(next: number) => {
+            handleChange(next);
+            setValue(next);
+          }}
+          onChangeEnd={handleChangeEnd}
+        />
+      );
+    }
+    render(<Owner />);
     const slider = screen.getByRole('slider');
     act(() => {
       slider.focus();
@@ -659,17 +673,24 @@ describe('Slider', () => {
     const user = userEvent.setup();
     const handleChange = vi.fn();
     const handleChangeEnd = vi.fn();
-    render(
-      <Slider
-        label="Range"
-        value={[0.2, 0.6] as [number, number]}
-        min={0}
-        max={1}
-        step={0.1}
-        onChange={handleChange}
-        onChangeEnd={handleChangeEnd}
-      />,
-    );
+    function Owner() {
+      const [value, setValue] = useState<[number, number]>([0.2, 0.6]);
+      return (
+        <Slider
+          label="Range"
+          value={value}
+          min={0}
+          max={1}
+          step={0.1}
+          onChange={(next: [number, number]) => {
+            handleChange(next);
+            setValue(next);
+          }}
+          onChangeEnd={handleChangeEnd}
+        />
+      );
+    }
+    render(<Owner />);
     const sliders = screen.getAllByRole('slider');
     act(() => {
       sliders[1].focus();
@@ -685,17 +706,24 @@ describe('Slider', () => {
     const onChange = vi.fn();
     const onChangeEnd = vi.fn();
     // From min 1 with step 3 the grid is 1, 4, …, 100; max 101 is off it.
-    render(
-      <Slider
-        label="Zoom"
-        min={1}
-        max={101}
-        step={3}
-        value={49}
-        onChange={onChange}
-        onChangeEnd={onChangeEnd}
-      />,
-    );
+    function Owner() {
+      const [value, setValue] = useState(49);
+      return (
+        <Slider
+          label="Zoom"
+          min={1}
+          max={101}
+          step={3}
+          value={value}
+          onChange={(next: number) => {
+            onChange(next);
+            setValue(next);
+          }}
+          onChangeEnd={onChangeEnd}
+        />
+      );
+    }
+    render(<Owner />);
     const thumb = screen.getByRole('slider');
     thumb.focus();
 
@@ -746,16 +774,20 @@ describe('Slider', () => {
   it('fires onChangeEnd on keyboard Home/End with correct value', async () => {
     const user = userEvent.setup();
     const handleChangeEnd = vi.fn();
-    render(
-      <Slider
-        label="Volume"
-        value={50}
-        min={0}
-        max={100}
-        onChange={vi.fn()}
-        onChangeEnd={handleChangeEnd}
-      />,
-    );
+    function Owner() {
+      const [value, setValue] = useState(50);
+      return (
+        <Slider
+          label="Volume"
+          value={value}
+          min={0}
+          max={100}
+          onChange={setValue}
+          onChangeEnd={handleChangeEnd}
+        />
+      );
+    }
+    render(<Owner />);
     const slider = screen.getByRole('slider');
     act(() => {
       slider.focus();
@@ -767,23 +799,176 @@ describe('Slider', () => {
   it('fires onChangeEnd with correct value for range mode on keyboard', async () => {
     const user = userEvent.setup();
     const handleChangeEnd = vi.fn();
-    render(
-      <Slider
-        label="Range"
-        value={[20, 80] as [number, number]}
-        min={0}
-        max={100}
-        step={5}
-        onChange={vi.fn()}
-        onChangeEnd={handleChangeEnd}
-      />,
-    );
+    function Owner() {
+      const [value, setValue] = useState<[number, number]>([20, 80]);
+      return (
+        <Slider
+          label="Range"
+          value={value}
+          min={0}
+          max={100}
+          step={5}
+          onChange={setValue}
+          onChangeEnd={handleChangeEnd}
+        />
+      );
+    }
+    render(<Owner />);
     const sliders = screen.getAllByRole('slider');
     act(() => {
       sliders[0].focus();
     });
     await user.keyboard('{ArrowRight}');
     expect(handleChangeEnd).toHaveBeenCalledWith([25, 80]);
+  });
+
+  // --- onChangeEnd carries the value the owner renders ---
+
+  describe('onChangeEnd after the owner responds to onChange', () => {
+    function ClampingOwner({
+      respond,
+      onChangeEnd,
+      initial = 50,
+    }: {
+      respond: (next: number, current: number) => number;
+      onChangeEnd: (value: number) => void;
+      initial?: number;
+    }) {
+      const [value, setValue] = useState(initial);
+      return (
+        <Slider
+          label="Volume"
+          value={value}
+          step={5}
+          onChange={(next: number) =>
+            setValue(current => respond(next, current))
+          }
+          onChangeEnd={onChangeEnd}
+        />
+      );
+    }
+
+    it.each([
+      ['clamps', (next: number) => Math.min(next, 52), 52],
+      ['snaps to tens', (next: number) => Math.round(next / 10) * 10, 60],
+      ['rejects', (_next: number, current: number) => current, 50],
+    ] as const)(
+      'carries the value an owner that %s renders after an arrow key',
+      async (_name, respond, rendered) => {
+        const user = userEvent.setup();
+        const onChangeEnd = vi.fn();
+        render(<ClampingOwner respond={respond} onChangeEnd={onChangeEnd} />);
+        const slider = screen.getByRole('slider');
+        act(() => {
+          slider.focus();
+        });
+        await user.keyboard('{ArrowRight}');
+        expect(slider).toHaveAttribute('aria-valuenow', String(rendered));
+        expect(onChangeEnd).toHaveBeenCalledOnce();
+        expect(onChangeEnd).toHaveBeenCalledWith(rendered);
+      },
+    );
+
+    it.each([
+      '{ArrowRight}',
+      '{ArrowLeft}',
+      '{ArrowUp}',
+      '{ArrowDown}',
+      '{PageUp}',
+      '{PageDown}',
+      '{Home}',
+      '{End}',
+    ])('carries the unchanged value when the owner rejects %s', async key => {
+      const user = userEvent.setup();
+      const onChangeEnd = vi.fn();
+      render(
+        <ClampingOwner
+          respond={(_next, current) => current}
+          onChangeEnd={onChangeEnd}
+        />,
+      );
+      const slider = screen.getByRole('slider');
+      act(() => {
+        slider.focus();
+      });
+      await user.keyboard(key);
+      expect(onChangeEnd).toHaveBeenCalledOnce();
+      expect(onChangeEnd).toHaveBeenCalledWith(50);
+    });
+
+    it('carries both values a range owner renders after it clamps a thumb', async () => {
+      const user = userEvent.setup();
+      const onChangeEnd = vi.fn();
+      function RangeOwner() {
+        const [value, setValue] = useState<[number, number]>([20, 80]);
+        return (
+          <Slider
+            label="Range"
+            value={value}
+            min={0}
+            max={100}
+            step={10}
+            onChange={([start, end]: [number, number]) =>
+              setValue([Math.min(start, 25), end])
+            }
+            onChangeEnd={onChangeEnd}
+          />
+        );
+      }
+      render(<RangeOwner />);
+      const [start] = screen.getAllByRole('slider');
+      act(() => {
+        start.focus();
+      });
+      await user.keyboard('{ArrowRight}');
+      expect(start).toHaveAttribute('aria-valuenow', '25');
+      expect(onChangeEnd).toHaveBeenCalledOnce();
+      expect(onChangeEnd).toHaveBeenCalledWith([25, 80]);
+    });
+
+    it('carries the value an owner clamps after a track press and release', () => {
+      const onChangeEnd = vi.fn();
+      function Owner() {
+        const [value, setValue] = useState(50);
+        return (
+          <Slider
+            label="Volume"
+            value={value}
+            min={0}
+            max={100}
+            onChange={(next: number) => setValue(Math.min(next, 60))}
+            onChangeEnd={onChangeEnd}
+          />
+        );
+      }
+      render(<Owner />);
+      const slider = screen.getByRole('slider');
+      const trackContainer = controlOf(slider);
+      trackContainer.getBoundingClientRect = () => ({
+        left: 0,
+        top: 0,
+        right: 200,
+        bottom: 20,
+        width: 200,
+        height: 20,
+        x: 0,
+        y: 0,
+        toJSON: () => {},
+      });
+      fireEvent.pointerDown(trackContainer, {
+        clientX: 150,
+        clientY: 10,
+        pointerId: 1,
+      });
+      fireEvent.pointerUp(trackContainer, {
+        clientX: 150,
+        clientY: 10,
+        pointerId: 1,
+      });
+      expect(slider).toHaveAttribute('aria-valuenow', '60');
+      expect(onChangeEnd).toHaveBeenCalledOnce();
+      expect(onChangeEnd).toHaveBeenCalledWith(60);
+    });
   });
 
   // --- Pointer handling ---
