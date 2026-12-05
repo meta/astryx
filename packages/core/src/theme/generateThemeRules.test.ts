@@ -2810,6 +2810,144 @@ describe('a media surface that flips with the page', () => {
     });
     expect(css).not.toContain('data-astryx-media-dark-page');
   });
+
+  it('gives the inverted pair the light side in both page modes where the theme puts that surface on the light side in both', () => {
+    const css = surfaces({
+      '--color-background-inverted': ['#e8f1f6', '#e8f1f6'],
+      '--color-on-dark': ['#ffffff', '#ffffff'],
+      '--color-on-light': ['#111111', '#111111'],
+    });
+    const pair =
+      '[data-astryx-media="dark"][data-astryx-media-dark-page="light"]';
+    // The pair draws the light side's rules, and not the dark side's.
+    expect(css).toContain(`:is([data-astryx-media="light"], ${pair})`);
+    expect(css).toContain(`[data-astryx-media="dark"]:where(:not(${pair}))`);
+  });
+
+  it('moves the inverted pair to the dark side on a dark page where the theme puts that surface on the light side on a light page and the dark side on a dark page', () => {
+    const css = surfaces({
+      '--color-background-inverted': ['#e8f1f6', '#0a1317'],
+      '--color-on-dark': ['#ffffff', '#ffffff'],
+      '--color-on-light': ['#111111', '#111111'],
+    });
+    const pair =
+      '[data-astryx-media="dark"][data-astryx-media-dark-page="light"]';
+    // The light side's rules hold the pair on a light page only, and the
+    // dark page's copies of the dark side's rules take it there.
+    expect(css).toContain(`:is([data-astryx-media="light"], ${pair})`);
+    expect(css).toMatch(
+      new RegExp(
+        `:where\\([^)]*\\) \\[data-astryx-media="dark"\\]\\[data-astryx-media-dark-page="light"\\]`,
+      ),
+    );
+  });
+
+  it('reads an inverted surface written in hsl() for the pair side', () => {
+    const css = surfaces({
+      '--color-background-inverted': ['hsl(200 40% 94%)', 'hsl(200 40% 94%)'],
+      '--color-on-dark': ['#ffffff', '#ffffff'],
+      '--color-on-light': ['#111111', '#111111'],
+    });
+    const pair =
+      '[data-astryx-media="dark"][data-astryx-media-dark-page="light"]';
+    expect(css).toContain(`:is([data-astryx-media="light"], ${pair})`);
+  });
+
+  it('gives the tooltip its painted side where the theme repaints the tooltip target', () => {
+    const css = generateOnMediaCSS(
+      defineTheme({
+        name: 'repaint',
+        tokens: {
+          '--color-on-dark': '#ffffff',
+          '--color-on-light': '#111111',
+        },
+        components: {tooltip: {base: {backgroundColor: '#f4f6f8'}}},
+      }),
+    );
+    const tooltipPair =
+      '.astryx-tooltip [data-astryx-media="dark"][data-astryx-media-dark-page="light"]';
+    // A light repaint puts the tooltip's content on the light side in both
+    // page modes, and takes it out of the dark side's rules.
+    expect(css).toContain(`:is([data-astryx-media="light"], ${tooltipPair})`);
+    expect(css).toContain(
+      `[data-astryx-media="dark"]:where(:not(${tooltipPair}))`,
+    );
+  });
+
+  it('reads a tooltip paint written with the background shorthand, under one mode only, or with !important', () => {
+    const tooltipPair =
+      '.astryx-tooltip [data-astryx-media="dark"][data-astryx-media-dark-page="light"]';
+    for (const tooltip of [
+      {base: {background: '#f4f6f8'}},
+      {base: {'@light': {backgroundColor: '#f4f6f8'}}},
+      {base: {backgroundColor: '#f4f6f8 !important'}},
+      {base: {backgroundColor: 'white !important'}},
+    ]) {
+      const css = generateOnMediaCSS(
+        defineTheme({
+          name: 'repaint',
+          tokens: {'--color-on-dark': '#ffffff', '--color-on-light': '#111111'},
+          components: {tooltip} as never,
+        }),
+      );
+      expect(css).toContain(`:is([data-astryx-media="light"], ${tooltipPair})`);
+    }
+  });
+
+  it('picks the tooltip side from the paint where the theme writes its on-colors in a form the compiler cannot read', () => {
+    const css = generateOnMediaCSS(
+      defineTheme({
+        name: 'oklch-on',
+        tokens: {
+          '--color-on-dark': 'oklch(1 0 0)',
+          '--color-on-light': 'oklch(0.2 0 0)',
+        },
+        components: {tooltip: {base: {backgroundColor: '#f4f6f8'}}},
+      }),
+    );
+    const tooltipPair =
+      '.astryx-tooltip [data-astryx-media="dark"][data-astryx-media-dark-page="light"]';
+    expect(css).toContain(`:is([data-astryx-media="light"], ${tooltipPair})`);
+  });
+
+  it('keeps the tooltip on the dark side where the compiler cannot read its paint', () => {
+    const css = generateOnMediaCSS(
+      defineTheme({
+        name: 'unread',
+        tokens: {
+          '--color-background-inverted': '#e8f1f6',
+          '--color-on-dark': '#ffffff',
+          '--color-on-light': '#111111',
+        },
+        components: {tooltip: {base: {backgroundColor: 'oklch(0.97 0 0)'}}},
+      }),
+    );
+    const tooltipPair =
+      '.astryx-tooltip [data-astryx-media="dark"][data-astryx-media-dark-page="light"]';
+    expect(css).not.toContain(
+      `:is([data-astryx-media="light"], ${tooltipPair})`,
+    );
+    expect(css).toContain(
+      `[data-astryx-media="light"], [data-astryx-media="dark"][data-astryx-media-dark-page="light"]:not(.astryx-tooltip *)`,
+    );
+  });
+
+  it('writes nothing for the tooltip where the theme leaves the tooltip target unpainted', () => {
+    const css = surfaces({
+      '--color-on-dark': ['#ffffff', '#ffffff'],
+      '--color-on-light': ['#111111', '#111111'],
+    });
+    expect(css).not.toContain('.astryx-tooltip');
+  });
+
+  it('leaves the inverted pair to the flipped rules where the surface changes side with the page', () => {
+    const css = surfaces({
+      '--color-background-inverted': ['#0a1317', '#e8f1f6'],
+      '--color-on-dark': ['#ffffff', '#ffffff'],
+      '--color-on-light': ['#111111', '#111111'],
+    });
+    expect(css).not.toContain(':is([data-astryx-media="light"], ');
+  });
 });
 
 describe('Text size font sizes in later adaptation and media-surface blocks', () => {
