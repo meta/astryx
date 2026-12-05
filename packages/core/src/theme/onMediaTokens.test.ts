@@ -509,6 +509,25 @@ describe('generateOnMediaCSS scheme-dependent replays', () => {
     );
   });
 
+  it("refers to the root's alias of a surface token whose theme value ignores the scheme", () => {
+    const constant = defineTheme({
+      name: 'media-scheme-replay-constant-surface-token',
+      tokens: {
+        '--color-text-secondary': ['#555555', '#aaaaaa'],
+        '--color-accent': '#123456',
+        '--color-border-emphasized':
+          'color-mix(in srgb, var(--color-accent) 50%, var(--color-text-secondary))',
+      },
+    });
+    const css = generateOnMediaCSS(constant);
+    // The surface sets its own accent, but the root resolves the reference,
+    // so an app's value for the accent on the theme root reaches the surface.
+    expect(css).toContain('--_theme-root-color-accent: var(--color-accent);');
+    expect(mediaDeclarations(css, 'dark')['--color-border-emphasized']).toBe(
+      'color-mix(in srgb, var(--_theme-root-color-accent) 50%, var(--color-text-secondary))',
+    );
+  });
+
   it("keeps the root's value for a reference to an !important token the surface declares", () => {
     const referring = defineTheme({
       name: 'media-scheme-replay-important-reference',

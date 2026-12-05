@@ -2165,33 +2165,40 @@ function rootAliasEntries(references: ReadonlySet<string>): [string, string][] {
 
 /**
  * The value a re-declared root token takes on a media surface, or `null` when
- * the surface must not re-declare it. A reference to a token the surface
- * declares itself is replaced with the theme's value of that token. Without
- * lowering, the root resolves the reference and the surface inherits the
- * result, so the surface's own value never applies; the replacement keeps that
- * result. When the theme does not declare the referenced token, its value
- * comes from an ancestor this theme cannot see, so the token is not
- * re-declared. Any other
- * reference stays as it is; `withRootAliases` then points it at the root alias
- * when the surface does not hold the token.
+ * the surface must not re-declare it. Without lowering, the root resolves a
+ * reference and the surface inherits the result, so the surface's own value
+ * never applies. So a reference to a token the surface declares itself takes
+ * the theme's value of that token when the value depends on the scheme. It
+ * takes the token's root alias when the value ignores the scheme. When the
+ * theme does not declare the referenced token, its value comes from an
+ * ancestor this theme cannot see, so the token is not re-declared. Any other
+ * reference stays as it is. `withRootAliases` then points it at the root
+ * alias when the surface does not hold the token.
  */
 function withRootValuesForSurfaceTokens(
   value: string,
   surfaceNames: ReadonlySet<string>,
   declaredValues: Record<string, string>,
+  aliases: Set<string>,
   resolving: ReadonlySet<string> = new Set(),
 ): string | null {
   let isUnknown = false;
-  const result = substituteVarReferences(value, reference => {
+  const dependsOnScheme = schemeDependence(declaredValues);
+  const result = substituteVarReferences(value, (reference, call, nameEnd) => {
     if (resolving.has(reference) || reference.startsWith(ROOT_ALIAS_PREFIX)) {
       return null;
     }
     const declared = declaredValues[reference];
-    // A token the surface does not hold keeps its reference;
-    // `withRootAliases` points it at the root alias, so a value set for it on
-    // the theme root still reaches the surface.
+    // A token the surface does not hold keeps its reference here.
+    // `withRootAliases` points it at the root alias later.
     if (!surfaceNames.has(reference)) {
       return null;
+    }
+    // The surface sets this token, but the theme's value ignores the scheme.
+    // The root alias reads it on the theme root, so a value set there still
+    // reaches the surface.
+    if (typeof declared === 'string' && !dependsOnScheme(reference)) {
+      return rootAliasCall(reference, call, nameEnd, aliases);
     }
     // The flag ranks the declaration; it is not part of the value the
     // reference reads.
@@ -2202,6 +2209,7 @@ function withRootValuesForSurfaceTokens(
             withoutImportantFlag(declared),
             surfaceNames,
             declaredValues,
+            aliases,
             new Set([...resolving, reference]),
           );
     if (replaced === null) {
@@ -2217,12 +2225,14 @@ function surfaceValues(
   entries: [string, string][],
   surfaceNames: ReadonlySet<string>,
   declaredValues: Record<string, string>,
+  aliases: Set<string>,
 ): [string, string][] {
   return entries.flatMap(([name, value]): [string, string][] => {
     const surfaceValue = withRootValuesForSurfaceTokens(
       value,
       surfaceNames,
       declaredValues,
+      aliases,
     );
     return surfaceValue === null ? [] : [[name, surfaceValue]];
   });
@@ -2351,7 +2361,7 @@ function overlappingRuleBlocks(
         const value = declared[name];
         const resolvedValue =
           typeof value === 'string'
-            ? withRootValuesForSurfaceTokens(value, excluded, declared)
+            ? withRootValuesForSurfaceTokens(value, excluded, declared, aliases)
             : null;
         const resolved =
           resolvedValue === null
@@ -2476,6 +2486,7 @@ export function generateOnMediaCSS(
           schemeDependentEntries(rootValues, Object.keys(rootValues), ownNames),
           ownNames,
           rootValues,
+          aliases,
         ),
         ownEntries,
       ),
@@ -2685,6 +2696,7 @@ export function generateOnMediaCSS(
               ruleDeclared[name],
               excluded,
               ruleDeclared,
+              aliases,
             ) ?? (baseReplayValues.has(name) ? 'inherit' : null);
           return ruleValue === null || baseReplayValues.get(name) === ruleValue
             ? []

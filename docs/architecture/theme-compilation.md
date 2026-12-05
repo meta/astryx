@@ -175,8 +175,9 @@ Platform-specific details stay inside that compiler.
   base rules and under each adaptation's query, so it resolves under the
   surface's color scheme even when a consumer's bundler lowers `light-dark()`.
   In a re-declared value, a reference to a token the surface declares itself
-  takes the theme's value of that token, so CSS that keeps `light-dark()`
-  resolves as before. Any other reference in a re-declared value, to a token
+  takes the theme's value of that token when that value depends on the
+  scheme, and the token's root alias when it does not, so CSS that keeps
+  `light-dark()` resolves as before. Any other reference in a re-declared value, to a token
   the surface does not hold with a value of its own (its own tokens, or a
   re-declaration other than `inherit`), refers to the theme root's private
   alias of it (`--_theme-root-<name>`), with the reference's fallback, which
@@ -189,7 +190,8 @@ Platform-specific details stay inside that compiler.
   not declare is not re-declared.
   Where two adaptation queries match together and a surface's re-declared
   value differs from the value the root resolves under both, the surface
-  inherits that token there. A token the surface re-declares does
+  inherits that token there, so a lowering bundler gives it the page's scheme
+  under both queries. A token the surface re-declares does
   not take a value set for it on the theme root, or on an element between
   the theme root and the surface. `substituteVarReferences` in `declarationBoundary.ts` writes those
   values with the declaration scanner, so a comment or a string never counts as
