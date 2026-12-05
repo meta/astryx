@@ -31,8 +31,9 @@
  * },
  * ```
  *
- * utils/touchPresentation.test.ts requires every such key in core to equal
- * `reducedMotionKeys.reduce`, exactly.
+ * utils/touchPresentation.test.ts requires such a key that names a pointer,
+ * the touch callout or a compact size, or that is a few characters off
+ * `reducedMotionKeys.reduce`, to equal it exactly.
  *
  * SYNC: When modified, update:
  * - /packages/core/src/motion/reducedMotion.stylex.ts
