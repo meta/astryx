@@ -47,6 +47,30 @@ deciding_specs: []
 }
 ```
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": [
+    ".github/**/*.test.mjs",
+    "apps/**/*.test.ts",
+    "apps/**/*.test.tsx",
+    "apps/**/*.test.mjs",
+    "apps/**/*.spec.ts",
+    "internal/**/*.test.ts",
+    "internal/**/*.test.mjs",
+    "internal/**/*.spec.ts",
+    "packages/**/*.test.ts",
+    "packages/**/*.test.tsx",
+    "packages/**/*.test.mjs",
+    "packages/**/*.spec.ts",
+    "scripts/**/*.test.mjs",
+    "packages/native/apple/**/Tests/**/*.swift",
+    "apps/storybook/stories/*.stories.tsx"
+  ]
+}
+```
+
 ## Purpose
 
 Astryx component tests should give maintainers confidence that current promised
@@ -179,7 +203,8 @@ rows, or inventory entries.
   (INV3), or the contract of the repository tool or script it tests. A test of
   an established public interface that an audit receipt records (INV1) is
   standing evidence for that interface. Change
-  evidence stays in the pull request, in its description, its checks or a
+  evidence stays in the pull request (`architecture:knowledge-contracts`
+  INV22), in its description, its checks or a
   linked report, and is not committed: the red/green trace (INV9), an audit
   receipt (`spec:AST-029` FR5), and a test case whose only assertions are of these
   kinds: a module-load, import or call count recorded to show a performance
@@ -191,7 +216,8 @@ rows, or inventory entries.
   evidence when that layer observes the promise and the existing layer cannot
   (INV7): a real-browser Tab walk proves tab order that a DOM test can only
   infer from attributes. INV13 applies to every committed test in the
-  repository, including the CLI, apps and scripts.
+  repository: a `*.test.*` or `*.spec.ts` file in any package, app or script,
+  a Swift test under a `Tests` folder, and a story's `play` function.
 
 ## Rational partitioning
 
