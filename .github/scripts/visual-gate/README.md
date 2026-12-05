@@ -22,7 +22,7 @@ tip's baseline, or `main`'s latest green release report, found among the newest
 run fails it: a scope or capture step that failed or never ran, or a verdict,
 manifest or baseline that cannot be read. The decision runs on every pull
 request and decides nothing only when the scope steps succeeded and found
-nothing to capture. A `pr-visual` that ends before deciding (a timeout,
+nothing to capture, or the capture succeeded and planned no shot. A `pr-visual` that ends before deciding (a timeout,
 for instance) fails `test` too while the switch is on.
 [AST-030 FR12](../../../docs/specs/AST-030/spec.md) owns this requirement.
 Add coverage to that owner, not to a new component, package, theme, scheduled,

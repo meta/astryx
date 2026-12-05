@@ -207,8 +207,9 @@ describe('visual, accessibility and RTL owners', () => {
       }
     };
     // main's newest kept report is the only one read: when it fails to
-    // download, the run reads no report, never an older run's.
-    {
+    // download, or its run's artifact list cannot be read, the run reads no
+    // report, never an older run's.
+    const reportRun = artifactsFor1 => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'visual-report-'));
       try {
         const bin = path.join(dir, 'bin');
@@ -222,7 +223,8 @@ describe('visual, accessibility and RTL owners', () => {
             `echo "$url" >> '${calls}'`,
             'case "$url" in',
             `  *actions/workflows/ci.yml/runs*) printf '%s' '{"workflow_runs":[{"id":1},{"id":2}]}' ;;`,
-            `  *actions/runs/*/artifacts*) printf '%s' '{"artifacts":[{"id":11,"expired":false}]}' ;;`,
+            `  *actions/runs/1/artifacts*) ${artifactsFor1} ;;`,
+            `  *actions/runs/*/artifacts*) printf '%s' '{"artifacts":[{"id":22,"expired":false}]}' ;;`,
             '  *) exit 22 ;;',
             'esac',
           ].join('\n'),
@@ -257,17 +259,31 @@ describe('visual, accessibility and RTL owners', () => {
           encoding: 'utf8',
           timeout: 20_000,
         });
-        const urls = fs.readFileSync(calls, 'utf8');
-        expect(urls).toContain('actions/runs/1/artifacts');
-        expect(urls).toContain('actions/artifacts/11/zip');
-        expect(urls).not.toContain('actions/runs/2/artifacts');
-        expect(fs.readFileSync(path.join(dir, 'report.txt'), 'utf8')).toBe(
-          'false',
-        );
+        return {
+          urls: fs.readFileSync(calls, 'utf8'),
+          report: fs.readFileSync(path.join(dir, 'report.txt'), 'utf8'),
+        };
       } finally {
         fs.rmSync(dir, {recursive: true, force: true});
       }
+    };
+    // The newest run kept a report that fails to download.
+    const failedDownload = reportRun(
+      `printf '%s' '{"artifacts":[{"id":11,"expired":false}]}'`,
+    );
+    expect(failedDownload.urls).toContain('actions/artifacts/11/zip');
+    expect(failedDownload.urls).not.toContain('actions/runs/2/artifacts');
+    expect(failedDownload.report).toBe('false');
+    // The newest run's artifact list cannot be read, or is not JSON.
+    for (const unreadable of ['exit 22', `printf '%s' 'not json'`]) {
+      const run = reportRun(unreadable);
+      expect(run.urls, unreadable).not.toContain('actions/runs/2/artifacts');
+      expect(run.report, unreadable).toBe('false');
     }
+    // A readable list with no kept report moves on to the next run.
+    const noReport = reportRun(`printf '%s' '{"artifacts":[]}'`);
+    expect(noReport.urls).toContain('actions/runs/2/artifacts');
+    expect(noReport.urls).toContain('actions/artifacts/22/zip');
     const on = '{"prBlocksOwnChanges":true}';
     // Scope steps that found nothing to capture decide nothing.
     expect(decide({HAS_STABLE_VISUAL: 'false'}, on)).toBe(

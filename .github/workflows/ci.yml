@@ -6363,7 +6363,8 @@ jobs:
         # scope or capture never completed is the pull request's own incomplete
         # run and fails the check, while an unreadable main-side input only
         # reports (spec:AST-030 FR12). It decides nothing only when the scope
-        # steps succeeded and found nothing to capture.
+        # steps succeeded and found nothing to capture, or the capture
+        # succeeded and planned no shot.
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -6412,7 +6413,11 @@ jobs:
           # main's latest green release check that kept its report.
           mkdir -p .main-visual-report
           for run in $(api 'actions/workflows/ci.yml/runs?branch=main&event=workflow_dispatch&status=success&per_page=20' | jq -r '.workflow_runs[].id' 2>/dev/null); do
-            artifact=$(api "actions/runs/$run/artifacts?name=visual-release-report" | jq -r '[.artifacts[] | select(.expired | not)][0].id // empty' 2>/dev/null)
+            # A run whose artifact list cannot be read may hold the latest report: stop there, with no report.
+            if ! list=$(api "actions/runs/$run/artifacts?name=visual-release-report") || ! artifact=$(jq -re '[.artifacts[] | select(.expired | not)][0].id // ""' <<<"$list" 2>/dev/null); then
+              echo "main's release report: the artifact list of run $run could not be read."
+              break
+            fi
             [ -n "$artifact" ] || continue
             # The newest run that kept a report holds main's latest one. If it
             # fails to download or unpack, the report is unreadable and the run
