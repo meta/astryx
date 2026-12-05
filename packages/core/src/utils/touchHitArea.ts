@@ -19,6 +19,7 @@ import {useCallback, type RefCallback} from 'react';
 import {distanceTo, INTERACTIVE_SELECTOR} from './hitArea';
 import {subscribeInput} from './inputStream';
 import {isElement} from './nodeType';
+import {containsAlongFlatTree} from './flatTree';
 import {isCoarsePointer} from './coarsePointer';
 import {isGrownHitInput} from '../privateAttributes/grownHitInput.stylex';
 import {closestFieldFrame} from '../privateAttributes/fieldFrame.stylex';
@@ -44,11 +45,14 @@ export const BAND_ON_DESCENDANT: TouchHitAreaOptions = {
 
 /** Whether `candidate` is the host, part of it, or its own label. */
 function isOwn(host: Element, candidate: Element): boolean {
-  if (candidate.contains(host) || host.contains(candidate)) {
+  if (
+    containsAlongFlatTree(candidate, host) ||
+    containsAlongFlatTree(host, candidate)
+  ) {
     return true;
   }
   const control = (candidate as HTMLLabelElement).control;
-  return control != null && host.contains(control);
+  return control != null && containsAlongFlatTree(host, control);
 }
 
 /**
@@ -137,23 +141,6 @@ function takesTaps(element: Element): boolean {
  * share one layout flush. Inside a shadow root it reads that root's own list.
  * A group that takes its members' presses asks it first.
  */
-/**
- * Whether `node` is `outer` or lies inside it, through any shadow roots
- * between them. `Node.contains` stops at a shadow root.
- */
-function containsComposed(outer: Node, node: Node | null): boolean {
-  let current = node;
-  while (current != null) {
-    if (current === outer) {
-      return true;
-    }
-    current =
-      current.parentNode ??
-      (current instanceof ShadowRoot ? current.host : null);
-  }
-  return false;
-}
-
 /** The node an event started on, inside any shadow root it left. */
 function originOf(event: Event): EventTarget | null {
   return event.composedPath?.()[0] ?? event.target;
@@ -173,10 +160,10 @@ export function targetUnderFinger(
   const root = host.getRootNode();
   const tree = root instanceof ShadowRoot ? root : host.ownerDocument;
   for (const element of tree.elementsFromPoint?.(x, y) ?? []) {
-    if (containsComposed(host, element)) {
+    if (containsAlongFlatTree(host, element)) {
       continue;
     }
-    if (containsComposed(element, host)) {
+    if (containsAlongFlatTree(element, host)) {
       break;
     }
     // The browser also lists an element whose band, not its box, is under
@@ -187,12 +174,17 @@ export function targetUnderFinger(
     const nearestFrame = closestFieldFrame(element);
     const frame =
       nearestFrame != null &&
-      (nearestControl == null || nearestControl.contains(nearestFrame))
+      (nearestControl == null ||
+        containsAlongFlatTree(nearestControl, nearestFrame))
         ? nearestFrame
         : null;
     const control = frame == null ? nearestControl : null;
     const target = control ?? (frame && entryOf(frame, x, y));
-    if (target == null || isOwn(host, target) || frame?.contains(host)) {
+    if (
+      target == null ||
+      isOwn(host, target) ||
+      (frame != null && containsAlongFlatTree(frame, host))
+    ) {
       continue;
     }
     const shown = frame ?? shownBy(target);
@@ -279,7 +271,7 @@ function checkTaps(host: Element, ownsDescendantTouches: boolean): () => void {
     // for a finger, a pen and a mouse alike.
     if (
       !isElement(target) ||
-      !containsComposed(host, target) ||
+      !containsAlongFlatTree(host, target) ||
       (ownsDescendantTouches && target !== host) ||
       !isCoarsePointer(view)
     ) {
@@ -291,7 +283,7 @@ function checkTaps(host: Element, ownsDescendantTouches: boolean): () => void {
       if (
         click.detail === 0 ||
         !isElement(clicked) ||
-        !containsComposed(host, clicked)
+        !containsAlongFlatTree(host, clicked)
       ) {
         return;
       }

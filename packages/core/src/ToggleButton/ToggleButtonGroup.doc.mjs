@@ -10,7 +10,7 @@ export const docs = {
     'togglegroup',
     'buttontogglegroup',
   ],
-  description: 'Groups toggle buttons for exclusive (single) or multi-select behavior. Uses discriminated union on type for type-safe value/onChange. Under the touch presentation a press tracks like a menu: press a toggle and slide across the others, and the highlight follows. Only the toggle you lift on toggles, and lifting outside the group toggles nothing. With a finger, each toggle\'s target grows toward 44 px, without the toggles growing: half the gap between toggles, and the end toggles keep their room outward. A visible box of another control under the finger, inside the same container as the group, wins, unless that control holds the group or the browser does not hit-test it (one styled `pointer-events: none`, one in an `inert` subtree, or one inside a shadow root or an iframe).',
+  description: 'Groups toggle buttons for exclusive (single) or multi-select behavior. Uses discriminated union on type for type-safe value/onChange. Under the touch presentation a press tracks like a menu: press a toggle and slide across the others, and the highlight follows. Only the toggle you lift on toggles, and lifting outside the group toggles nothing. With a finger, each toggle\'s target grows toward 44 px, without the toggles growing: half the gap between toggles, and the end toggles keep their room outward. A visible box of another control under the finger, inside the same container as the group, wins, unless that control holds the group or the browser does not hit-test it (one styled `pointer-events: none`, one in an `inert` subtree, or one inside another shadow root than the group’s, or inside an iframe).',
   props: [
     {
       name: 'children',
@@ -85,7 +85,7 @@ export const docs = {
 export const docsZh = {
   name: 'ToggleButtonGroup',
   displayName: 'Toggle Button Group',
-  description: '将切换按钮分组，支持单选或多选行为。通过 type 判别联合类型实现类型安全。在触摸呈现下（主要指针为粗指针时），按下时分组像菜单一样跟踪按压：按下一个切换按钮并滑过其他按钮，高亮随之移动。只有松开时所在的按钮会切换，在分组外松开则不切换任何按钮。使用手指时，每个切换按钮的触控目标向 44 px 扩展，切换按钮本身不变大：切换按钮之间各占间距的一半，两端的切换按钮保留向外的空间。手指下与本组同一容器内另一个控件的可见框优先，除非该控件包含本组，或浏览器不对其做命中测试（设置了 `pointer-events: none`、位于 `inert` 子树中，或位于 shadow root 或 iframe 内）。',
+  description: '将切换按钮分组，支持单选或多选行为。通过 type 判别联合类型实现类型安全。在触摸呈现下（主要指针为粗指针时），按下时分组像菜单一样跟踪按压：按下一个切换按钮并滑过其他按钮，高亮随之移动。只有松开时所在的按钮会切换，在分组外松开则不切换任何按钮。使用手指时，每个切换按钮的触控目标向 44 px 扩展，切换按钮本身不变大：切换按钮之间各占间距的一半，两端的切换按钮保留向外的空间。手指下与本组同一容器内另一个控件的可见框优先，除非该控件包含本组，或浏览器不对其做命中测试（设置了 `pointer-events: none`、位于 `inert` 子树中，或位于与本组不同的 shadow root 内或 iframe 内）。',
   propDescriptions: {
     children: 'ToggleButton 子元素；每个成员都需要 value。分组控制按下状态，并忽略成员的 isPressed、onPressedChange 和 pressedChangeAction。激活成员只调用分组的 onChange，不启动成员的 Action 过渡。',
     label: '分组的无障碍标签 (aria-label)。',

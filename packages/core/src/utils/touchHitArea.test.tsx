@@ -300,6 +300,46 @@ describe('at a tap', () => {
     expect(onB).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps a tap on the band of a control inside a shadow root, over plain content in a focusable region, for that control', () => {
+    const onA = vi.fn();
+    const onMain = vi.fn();
+    render(
+      <main tabIndex={-1} data-testid="main" onClick={onMain}>
+        <div data-testid="shadow-host" />
+        <p data-testid="plain">Plain text</p>
+      </main>,
+    );
+    const shadow = screen
+      .getByTestId('shadow-host')
+      .attachShadow({mode: 'open'});
+    const mount = document.createElement('div');
+    shadow.append(mount);
+    render(<Host id="a" onClick={onA} />, {container: mount});
+    const a = shadow.getElementById('a') as HTMLElement;
+    const plain = screen.getByTestId('plain');
+    const main = screen.getByTestId('main');
+    a.getBoundingClientRect = () => rect(100, 100, 24, 24);
+    plain.getBoundingClientRect = () => rect(100, 130, 200, 20);
+    main.getBoundingClientRect = () => rect(0, 0, 800, 600);
+    Object.defineProperty(shadow, 'elementsFromPoint', {
+      configurable: true,
+      value: vi.fn(() => [a, plain, main, document.body]),
+    });
+    const press = new Event('pointerdown', {bubbles: true, composed: true});
+    Object.assign(press, {pointerType: 'touch', clientX: 110, clientY: 132});
+    a.dispatchEvent(press);
+    const click = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      detail: 1,
+    });
+    a.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(false);
+    expect(onA).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).not.toBe(main);
+  });
+
   it('gives a tap in the empty gap to the candidate whose box is nearest the finger', () => {
     const {a, b, container, onA, onB} = setUp();
     // The control ends at 124 and the link starts at 128. Both bands lie over
