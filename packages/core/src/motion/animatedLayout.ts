@@ -78,6 +78,9 @@
  *   content (`holdLayoutEdge`, `playLayoutEdge`): the larger state is
  *   clipped on that edge, from the extent the element shows, and the caller
  *   adds only its own fades.
+ * - A motion reads layout only at its change's start. What a running edge
+ *   reveal shows later (`LayoutEdgeMotion.shown()`) comes from the glide its
+ *   clip rides, so asking it on every frame lays out nothing.
  * - Frames on elements the page renders can play on the same motion with no
  *   copy (`playLayoutFrames`), such as a surface reaching over a gap a glide
  *   opens, and are released when the motion ends.
@@ -1040,36 +1043,6 @@ export function layoutStartReaderFor(document: Document): () => number {
   }
   const start = startFor(document, Number(now));
   return () => start.at;
-}
-
-/**
- * Where `element` shows at the timeline's time `at`: its layout box, moved by
- * its glide's offset then. After a block, WebKit evaluates a running
- * translate on the live clock. The timeline still reads the frame before the
- * block, as every glide here does, so the evaluated box would sit ahead.
- * Glides write px; a translate in percent is not ours, so the box stays.
- */
-function shownBoxAt(element: Element, at: number): DOMRect {
-  const box = element.getBoundingClientRect();
-  const glide = glides.get(element);
-  const startTime = glide?.animation.startTime;
-  if (glide == null || startTime == null) {
-    return box;
-  }
-  const translate =
-    element.ownerDocument.defaultView?.getComputedStyle(element).translate ??
-    '';
-  if (translate.includes('%')) {
-    return box;
-  }
-  const [appliedX = 0, appliedY = 0] = numbersIn(translate);
-  const offset = glide.offsetAt(Math.max(0, at - Number(startTime)));
-  return new DOMRect(
-    box.x + (offset.x - appliedX) * glide.scale.x,
-    box.y + (offset.y - appliedY) * glide.scale.y,
-    box.width,
-    box.height,
-  );
 }
 
 /** Every animation this module started, so it can tell the app's apart. */
@@ -3372,6 +3345,24 @@ export interface LayoutSwapMotion {
 const NO_RIDE: LayoutRide = {x: 0, y: 0};
 
 /**
+ * How far a ridden element has moved `t` ms into its glide, in its own px,
+ * from where it showed when its riders were measured (`glide.shownBefore`).
+ * Without a glide, it is the whole `travel` at once. After a block, the glide
+ * starts further on, and the riders move with it.
+ */
+function rideOn(
+  glide: Glide | undefined,
+  t: number,
+  travel: LayoutRide,
+): LayoutRide {
+  if (glide == null) {
+    return {x: -travel.x, y: -travel.y};
+  }
+  const now = glide.offsetAt(t);
+  return {x: now.x - glide.shownBefore.x, y: now.y - glide.shownBefore.y};
+}
+
+/**
  * Before a change commits: hold `element`'s old content as one transient copy
  * (`spec:AST-105` FR8). With `isVisiblePart`, the copy is the element's
  * visible part, its content scrolled as it was (a scroll container). Returns
@@ -3524,16 +3515,7 @@ export function playLayoutSwap(
     }
     const glide = glides.get(rideWith.element);
     const durationMs = glide?.durationMs ?? progress.durationMs;
-    const rideAt = (t: number): LayoutRide => {
-      if (glide == null) {
-        return {x: -rideWith.travel.x, y: -rideWith.travel.y};
-      }
-      // The parts were read where the ridden element showed then. After a
-      // block it has moved on by the glide's start, so they move with it.
-      const now = glide.offsetAt(t);
-      const start = glide.shownBefore;
-      return {x: now.x - start.x, y: now.y - start.y};
-    };
+    const rideAt = (t: number): LayoutRide => rideOn(glide, t, rideWith.travel);
     playAll(durationMs, progressAt, rideAt, {easing: 'linear'}, shape =>
       sampleOver(durationMs, shape),
     );
@@ -3746,33 +3728,6 @@ export function playLayoutEdge(
     motion.kind === 'glide'
       ? 1 - motion.progress.remaining(Math.min(ms, durationMs))
       : 0;
-  const shown = (): {extent: number; progress: number} | null => {
-    const elapsed = Math.max(0, now() - startedAt());
-    if (elapsed >= durationMs) {
-      return null;
-    }
-    // The fades are read at the change's start, where the glide it retargets
-    // carries on. The extent stays on the timeline's frame, the frame a ride
-    // is measured from.
-    const progress = progressAt(
-      Math.max(elapsed, layoutStartFor(element.ownerDocument) - startedAt()),
-    );
-    let extent = from + (to - from) * progressAt(elapsed);
-    if (rides && rideWith != null) {
-      // The edge is the ridden element's: read it where it shows, on the
-      // timeline's clock.
-      const ridden = shownBoxAt(rideWith, now());
-      const own = element.getBoundingClientRect();
-      extent = !isInline
-        ? isEnd
-          ? ridden.top - own.top
-          : own.bottom - ridden.bottom
-        : isEnd !== rtl
-          ? ridden.left - own.left
-          : own.right - ridden.right;
-    }
-    return {extent, progress};
-  };
   // The ride, when the ridden element does not glide: its whole travel at
   // once, physical (its old place less its new).
   const travel = sign * (from - to);
@@ -3786,6 +3741,33 @@ export function playLayoutEdge(
           isCopyMoved: false,
         }
       : undefined;
+  const shown = (): {extent: number; progress: number} | null => {
+    const elapsed = Math.max(0, now() - startedAt());
+    if (elapsed >= durationMs) {
+      return null;
+    }
+    // The fades are read at the change's start, where the glide it retargets
+    // carries on. The extent stays on the timeline's frame, the frame a ride
+    // is measured from.
+    const progress = progressAt(
+      Math.max(elapsed, layoutStartFor(element.ownerDocument) - startedAt()),
+    );
+    let extent = from + (to - from) * progressAt(elapsed);
+    if (rideSpec != null) {
+      // The edge is the ride the clip draws on the ridden element's glide, at
+      // the glide's own time, held or not. It is scaled to page px, as `from`
+      // is.
+      const glide = glides.get(rideSpec.element);
+      const ride = rideOn(
+        glide,
+        Math.max(0, Number(glide?.animation.currentTime ?? 0)),
+        rideSpec.travel,
+      );
+      const scale = glide?.scale ?? {x: 1, y: 1};
+      extent = extentAt(0, {x: ride.x * scale.x, y: ride.y * scale.y});
+    }
+    return {extent, progress};
+  };
   // The copy keeps the element's fixed edge (the one opposite `edge`) where
   // the element is now, so it meets the element wherever it sits.
   const fixedAtStart = isEnd !== (isInline && rtl);
