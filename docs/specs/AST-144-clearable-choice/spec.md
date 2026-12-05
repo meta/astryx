@@ -125,8 +125,9 @@ clicks.
   platforms need the announcement is verified for each platform.
 - **FR6 — The group says that a second press clears.** A clearable group's
   accessible description includes a catalog sentence saying that pressing the
-  chosen option again clears it. It comes after any description the builder
-  gives and the group's own description, and before a status message and a
+  chosen option again clears it. It comes after both any description the
+  builder gives and the group's own description, in the order each
+  component's record sets for those two, and before a status message and a
   disabled reason (`component:RadioList` FR1, `component:SegmentedControl`
   FR8, `component:SelectableCardGroup` FR1). A disabled group, which cannot clear, carries no sentence. That
   sentence is the only hint the group adds.
