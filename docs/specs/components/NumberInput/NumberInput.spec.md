@@ -80,7 +80,8 @@ Consumer usage lives in `NumberInput.doc.mjs`.
   uncommitted text draft of its own
 - Migration decision: no caller source or configuration migration; numeric
   input functionality remains available through direct entry and keyboard
-  stepping while compact visual stepper aids adapt to pointer precision
+  stepping, and the stepper aids stay available on every pointer (FR5 gap: today's
+  coarse-pointer hiding)
 
 Consumer migration instructions belong in consumer docs and release notes.
 
