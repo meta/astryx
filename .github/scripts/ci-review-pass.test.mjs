@@ -546,6 +546,58 @@ describe('reviews GitHub re-binds to a new head', () => {
     ).toEqual([true, true]);
   });
 
+  it('says why the heavy turn passes or not', async () => {
+    const reasonForApp = async reviewApp => {
+      const pr = pull(1, 'h1');
+      const stub = stubGithub({
+        pulls: [pr],
+        statuses: {h1: passed},
+        reviews: {1: [appApproval('h1', BEFORE)]},
+      });
+      let reason = null;
+      await turn.heavyReviewPasses({
+        ...REVIEW,
+        ...stub,
+        reviewApp,
+        owner: 'o',
+        repo: 'r',
+        pull: pr,
+        onReason: text => (reason = text),
+      });
+      return reason;
+    };
+    const reasonFor = async (reviews, statuses = passed) => {
+      const pr = pull(1, 'h1');
+      const stub = stubGithub({
+        pulls: [pr],
+        statuses: {h1: statuses},
+        reviews: {1: reviews},
+      });
+      let reason = null;
+      await turn.heavyReviewPasses({
+        ...REVIEW,
+        ...stub,
+        owner: 'o',
+        repo: 'r',
+        pull: pr,
+        onReason: text => (reason = text),
+      });
+      return reason;
+    };
+    expect(await reasonFor([appApproval('h1', AFTER)])).toBe(
+      'an approval of this head counts',
+    );
+    expect(await reasonFor([appApproval('h1', BEFORE)])).toMatch(
+      /^no approval of this head since its push \(.+\) counts; the review app's verdict counts for this author$/,
+    );
+    await expect(reasonForApp('astracat-bot')).resolves.toMatch(
+      /; the review app is off$/,
+    );
+    expect(turn.reviewAppOn('astracat-bot[bot]')).toBe(true);
+    expect(turn.reviewAppOn('astracat-bot')).toBe(false);
+    expect(turn.reviewAppOn('a[bot], b[bot]')).toBe(false);
+  });
+
   it('counts no review when the push time cannot be read', async () => {
     expect(
       await both([appApproval('h1', AFTER)], {pushReadFails: true}),
