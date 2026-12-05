@@ -545,3 +545,106 @@ test('a desktop slider keeps its pointer styles: no touch targets, no inline tou
   expect(styles.userSelect).toBe('none');
   expect(styles.inline.flat().filter(Boolean)).toEqual([]);
 });
+
+for (const theme of ['neutral', 'matcha']) {
+  test(`in a row that sizes its items to their content, a slider's control takes a text field's default width: ${theme}`, async ({
+    page,
+  }) => {
+    await page.goto(
+      `${storybook.origin}/iframe.html?id=core-slider--in-a-row&viewMode=story&globals=astryxTheme:${theme}`,
+    );
+    await page.getByTestId('slider-row').waitFor();
+    const widths = await page.getByTestId('slider-row').evaluate(row => {
+      const [slider, textInput] = Array.from(row.children);
+      const control = slider.querySelector(
+        '.astryx-slider-control',
+      ) as HTMLElement;
+      const box = textInput.querySelector('input')
+        ?.parentElement as HTMLElement;
+      return {
+        control: control.getBoundingClientRect().width,
+        textInputBox: box.getBoundingClientRect().width,
+      };
+    });
+    expect(Math.abs(widths.control - widths.textInputBox)).toBeLessThanOrEqual(
+      TOLERANCE,
+    );
+  });
+}
+
+test("in an inline box that sizes to its content, a slider's control takes a text field's default width", async ({
+  page,
+}) => {
+  await mount(page, 'core-slider--in-a-row', 'ltr', 'ltr');
+  const widths = await page.getByTestId('slider-row').evaluate(row => {
+    const [slider, textInput] = Array.from(row.children);
+    const box = textInput.querySelector('input')?.parentElement as HTMLElement;
+    const textInputBox = box.getBoundingClientRect().width;
+    const inline = document.createElement('div');
+    inline.style.display = 'inline-block';
+    row.parentElement?.appendChild(inline);
+    inline.appendChild(slider);
+    const control = slider.querySelector(
+      '.astryx-slider-control',
+    ) as HTMLElement;
+    return {control: control.getBoundingClientRect().width, textInputBox};
+  });
+  expect(Math.abs(widths.control - widths.textInputBox)).toBeLessThanOrEqual(
+    TOLERANCE,
+  );
+});
+
+test("in a popover that sizes to its content, a slider's control takes a text field's default width", async ({
+  page,
+}) => {
+  await mount(page, 'core-slider--in-a-popover', 'ltr', 'ltr');
+  const control = page
+    .getByTestId('slider-popover')
+    .locator('.astryx-slider-control');
+  await expect(control).toBeVisible();
+  const width = await control.evaluate(
+    // The layout width: the Popover scales in, which a transform reports.
+    element => (element as HTMLElement).offsetWidth,
+  );
+  const rem = await page.evaluate(() =>
+    parseFloat(getComputedStyle(document.documentElement).fontSize),
+  );
+  // The default theme's text field box: 13.75rem.
+  expect(Math.abs(width - 13.75 * rem)).toBeLessThanOrEqual(TOLERANCE);
+});
+
+test('a container with its own size keeps it: the slider adds no minimum', async ({
+  page,
+}) => {
+  await mount(page, 'core-slider--in-a-sidebar', 'ltr', 'ltr');
+  const width = await page
+    .getByTestId('slider-sidebar')
+    .evaluate(sidebar => sidebar.getBoundingClientRect().width);
+  expect(Math.abs(width - 160)).toBeLessThanOrEqual(TOLERANCE);
+});
+
+test('in block layout a slider still fills its container', async ({page}) => {
+  await mount(page, 'core-slider--default', 'ltr', 'ltr');
+  const widths = await page.evaluate(() => {
+    const control = document.querySelector(
+      '#storybook-root .astryx-slider-control',
+    ) as HTMLElement;
+    // The nearest ancestor with inline padding is the story's padded
+    // wrapper: its content box is the width a block-layout slider fills.
+    let container = control.parentElement as HTMLElement;
+    while (parseFloat(getComputedStyle(container).paddingLeft) === 0) {
+      container = container.parentElement as HTMLElement;
+    }
+    const style = getComputedStyle(container);
+    return {
+      available:
+        container.getBoundingClientRect().width -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight),
+      control: control.getBoundingClientRect().width,
+    };
+  });
+  expect(Math.abs(widths.control - widths.available)).toBeLessThanOrEqual(
+    TOLERANCE,
+  );
+});

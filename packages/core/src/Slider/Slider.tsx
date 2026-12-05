@@ -42,6 +42,7 @@ import {
   easeVars,
   typographyVars,
   typeScaleVars,
+  borderVars,
 } from '../theme/tokens.stylex';
 import {Field} from '../Field/Field';
 import {useTooltip} from '../Tooltip';
@@ -276,6 +277,38 @@ const styles = stylex.create({
     WebkitUserSelect: 'none',
     userSelect: 'none',
     isolation: 'isolate',
+  },
+  // The horizontal track's preferred width where its container sizes to its
+  // content: a text field's default box, from the same tokens. The sizer adds
+  // to the max-content width only. So no container gets a new minimum, and a
+  // container with its own width still sets the track's width.
+  rowSizer: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    flexGrow: 1,
+    minWidth: 0,
+    height: 0,
+    overflow: 'hidden',
+    visibility: 'hidden',
+    pointerEvents: 'none',
+  },
+  rowSizerBox: {
+    boxSizing: 'content-box',
+    minWidth: 0,
+    height: 0,
+    margin: 0,
+    paddingBlock: 0,
+    paddingInline: spacingVars['--spacing-2'],
+    borderBlockWidth: 0,
+    borderInlineWidth: borderVars['--border-width'],
+    borderStyle: 'solid',
+    fontFamily: typographyVars['--font-family-body'],
+    fontSize: {
+      default: typeScaleVars['--text-body-size'],
+      '@media (pointer: coarse)': {
+        '@supports (-webkit-touch-callout: none)': `max(1rem, ${typeScaleVars['--text-body-size']})`,
+      },
+    },
   },
   // Every part of the control sits in this box, which fills the control's
   // padding box. So padding on the control (a theme rule, `controlStyle`)
@@ -1850,6 +1883,20 @@ export function Slider({ref, ...props}: SliderProps) {
             controlClassName,
             controlStyle,
           )}>
+          {isHorizontal && (
+            <div aria-hidden="true" {...stylex.props(styles.rowSizer)}>
+              <input
+                size={20}
+                disabled
+                tabIndex={-1}
+                autoComplete="off"
+                // An id no form has: the sizer has no form owner, so an
+                // enclosing form's elements, data and validation skip it.
+                form={`${id}-sizer-no-form`}
+                {...stylex.props(styles.rowSizerBox)}
+              />
+            </div>
+          )}
           <div {...stylex.props(styles.travelBox)}>
             {/* Background track */}
             <div
