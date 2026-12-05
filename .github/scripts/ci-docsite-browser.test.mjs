@@ -315,7 +315,7 @@ describe('docsite-test, the required join', () => {
     );
     expect(
       withoutCheckoutRetries(join.steps)
-        .slice(0, 7)
+        .slice(0, 9)
         .map(s => s.name),
     ).toEqual([
       'Require a branch in this repository or the ci:run label',
@@ -324,6 +324,8 @@ describe('docsite-test, the required join', () => {
       "Check the pull request's head",
       'Stop for a superseded head',
       'Not affected: no package or docsite changes',
+      'Record the deferral for the PR report',
+      'Upload the deferral for the PR report',
       'Heavy CI deferred',
     ]);
     expect(join['runs-on']).toBe('ubuntu-slim');

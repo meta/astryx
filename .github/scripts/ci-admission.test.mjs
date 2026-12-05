@@ -160,13 +160,21 @@ describe('where runs wait', () => {
       "github.event_name == 'pull_request' && !cancelled() && (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true')",
     );
     expect(admission.outputs.full).toBe('${{ steps.rest.outputs.full }}');
-    expect(job.permissions).toEqual({actions: 'write'});
-    const [stop] = job.steps;
+    // checks: write and contents: read report the required contexts pending
+    // before it cancels (spec:AST-030 FR33).
+    expect(job.permissions).toEqual({
+      actions: 'write',
+      checks: 'write',
+      contents: 'read',
+    });
+    const stop = job.steps.find(step => step.name === 'Stop, CI is full');
     expect(stop['continue-on-error']).toBeUndefined();
     expect(stop.run).toContain('CI is full: re-run all jobs or push later.');
-    // It cancels the run when its token can, and fails either way.
+    // It cancels the run when its token can. CI full is a wait, not a defect
+    // (spec:AST-030 FR33), so this job does not fail.
     expect(stop.run).toContain('gh run cancel "$GITHUB_RUN_ID"');
-    expect(stop.run.trim().split('\n').at(-1)).toBe('exit 1');
+    expect(stop.run).toContain('::notice title=CI is full::');
+    expect(stop.run).not.toMatch(/\bexit 1\b/);
     // It reads who applied a release-critical label.
     expect(admission.permissions).toEqual({
       actions: 'read',
@@ -178,7 +186,7 @@ describe('where runs wait', () => {
     );
   });
 
-  it("fails a fork's run that CI is full for, which cannot cancel itself, in every required context", () => {
+  it("stops a fork's run that CI is full for, which cannot cancel itself, before any work in every required context", () => {
     const ROOM_FULL = "needs.room.outputs.full == 'true'";
     const EITHER_FULL = `${ROOM_FULL} || needs.admission.outputs.full == 'true'`;
     const isStop = (step, condition = ROOM_FULL) =>
@@ -202,7 +210,22 @@ describe('where runs wait', () => {
       expect(needsOf(job), id).toEqual(
         expect.arrayContaining(['room', 'admission']),
       );
-      expect(isStop(job.steps[1], EITHER_FULL), id).toBe(true);
+      // The wait is recorded, not failed (spec:AST-030 FR33): a pull request
+      // from this repository reports it pending, and a fork's, whose token
+      // cannot, still fails with the reason.
+      const wait = job.steps[1];
+      expect(wait.name, id).toBe('Stop when CI is full');
+      expect(wait.if, id).toBe(`env.CI_WAITING == '' && (${EITHER_FULL})`);
+      expect(wait.run, id).toContain(
+        'CI_WAITING=CI is full: re-run all jobs or push later',
+      );
+      expect(wait.run, id).not.toMatch(/\bexit 1\b/);
+      const failFork = job.steps.find(
+        step =>
+          step.name ===
+          'Fail a wait outside a pull request from this repository',
+      );
+      expect(failFork.run.trim().endsWith('exit 1'), id).toBe(true);
       expect(job.steps[0].name, id).toBe(
         'Require a branch in this repository or the ci:run label',
       );

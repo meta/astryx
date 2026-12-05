@@ -47,6 +47,11 @@ const deferredJobs = [
   },
   {name: 'test', steps: [{name: 'Heavy CI deferred', conclusion: 'failure'}]},
 ];
+// A deferred run whose required checks report pending (spec:AST-030 FR33):
+// its deferral step succeeds.
+const pendingDeferredJobs = [
+  {name: 'test', steps: [{name: 'Heavy CI deferred', conclusion: 'success'}]},
+];
 const ranJobs = [
   {
     name: 'test',
@@ -151,7 +156,10 @@ function stubGithub({
                 run =>
                   (options.head_sha == null ||
                     run.head_sha === options.head_sha) &&
-                  (options.status == null || run.conclusion === options.status),
+                  (options.status == null ||
+                    (options.status === 'completed'
+                      ? run.status === 'completed'
+                      : run.conclusion === options.status)),
               ),
             },
           };
@@ -204,8 +212,9 @@ const ciRun = (id, sha, extra = {}) => ({
 });
 
 describe('a deferred run', () => {
-  it('is one whose required check failed at the deferral step', () => {
+  it('is one whose required check ran its deferral step', () => {
     expect(turn.deferred(deferredJobs)).toBe(true);
+    expect(turn.deferred(pendingDeferredJobs)).toBe(true);
     expect(turn.deferred(ranJobs)).toBe(false);
     expect(turn.deferred([])).toBe(false);
   });
@@ -830,7 +839,7 @@ describe('the workflow', () => {
       ...extra,
     });
 
-  it("sweeps recent failed runs on the schedule, a fork's and a failed-jobs re-run's included", async () => {
+  it("sweeps recent completed runs on the schedule, a pending deferral's, a fork's and a failed-jobs re-run's included", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
     const {calls} = await pass(
@@ -843,6 +852,7 @@ describe('the workflow', () => {
           pull(3, 'h3'),
           forkPull(4, 'h4'),
           pull(5, 'h5'),
+          pull(6, 'h6'),
         ],
         runs: [
           ciRun(11, 'h1', {pull_requests: [{number: 1}]}),
@@ -852,6 +862,11 @@ describe('the workflow', () => {
           forkRun(14, 'h4'),
           // A run that ran every suite and failed for another reason.
           ciRun(15, 'h5', {pull_requests: [{number: 5}], run_attempt: 2}),
+          // A deferred run whose required checks reported pending completes.
+          ciRun(16, 'h6', {
+            pull_requests: [{number: 6}],
+            conclusion: 'success',
+          }),
         ],
         jobs: {
           11: deferredJobs,
@@ -859,12 +874,20 @@ describe('the workflow', () => {
           13: deferredJobs,
           14: deferredJobs,
           15: ranJobs,
+          16: pendingDeferredJobs,
         },
-        statuses: {h1: passed, h2: pending, h3: passed, h4: passed, h5: passed},
+        statuses: {
+          h1: passed,
+          h2: pending,
+          h3: passed,
+          h4: passed,
+          h5: passed,
+          h6: passed,
+        },
       },
     );
     vi.useRealTimers();
-    expect(calls.reRunWorkflow).toEqual([11, 13, 14]);
+    expect(calls.reRunWorkflow).toEqual([11, 13, 14, 16]);
   });
 
   it('starts a fork head admitted after its gates passed, once its deferred run ends', async () => {

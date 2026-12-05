@@ -29,6 +29,10 @@ import {
   SHARED_AGENT_LOGINS,
   ungated,
 } from './ci-pr-gate.mjs';
+
+// The wait a deferred required context reports (spec:AST-030 FR33).
+const WAITING_FOR_REVIEW =
+  'Waiting for review: heavy CI runs once the review app or an engineering owner approves this head and the spec gate passes';
 import {withoutCheckoutRetries} from './lib/checkout-retries.mjs';
 
 const read = name =>
@@ -91,7 +95,7 @@ function pushEvent({
  * to `{result, outputs}`; a condition with no status-check function also
  * needs every needed job to have succeeded.
  */
-function evaluate(condition, {github, needs = {}, jobNeeds = []}) {
+function evaluate(condition, {github, needs = {}, jobNeeds = [], env = {}}) {
   const expression = String(condition)
     .replace(/^\$\{\{\s*|\s*\}\}$/g, '')
     .replace(/\.labels\.\*\.name/g, '.labels.map(l => l.name)')
@@ -107,6 +111,7 @@ function evaluate(condition, {github, needs = {}, jobNeeds = []}) {
       'github',
       'needs',
       'inputs',
+      'env',
       'always',
       'cancelled',
       'success',
@@ -119,6 +124,7 @@ function evaluate(condition, {github, needs = {}, jobNeeds = []}) {
       github,
       all,
       {},
+      new Proxy(env, {get: (target, key) => target[key] ?? ''}),
       () => true,
       () => false,
       () => succeeded,
@@ -411,15 +417,13 @@ describe('a deferred push', () => {
     expect(JSON.stringify(lint)).not.toContain('heavy-ci');
   });
 
-  it('fails every required context with the reason, never passing as skipped', () => {
+  it('reports every required context pending with the reason, never passing as skipped (spec:AST-030 FR33)', () => {
     for (const id of REQUIRED) {
       // The job starts even though the jobs it joins skipped...
       expect(starts(id, github, {others: 'skipped'}), id).toBe(true);
-      // ...and its deferral step, which exits 1, runs right after the fork
-      // gate and the stops for a full CI and a superseded head, with the
-      // head check that stop reads (and, in
-      // `test`, the PR report's record), so the context fails before any
-      // join could pass.
+      // ...and its deferral step runs right after the fork gate and the waits
+      // for a full CI and a superseded head, with the head check that wait
+      // reads (and, in `test`, the PR report's record).
       const steps = withoutCheckoutRetries(ci.jobs[id].steps);
       const step = deferralStep(id);
       const before = steps.slice(0, steps.indexOf(step)).map(item => item.name);
@@ -438,16 +442,46 @@ describe('a deferred push', () => {
               'Record the deferral for the PR report',
               'Upload the deferral for the PR report',
             ]
-          : ['Not affected: no package or docsite changes'],
+          : [
+              'Not affected: no package or docsite changes',
+              'Record the deferral for the PR report',
+              'Upload the deferral for the PR report',
+            ],
       );
-      expect(step.if).toBe(HEAVY_DEFERRED);
+      expect(step.if).toBe(`env.CI_WAITING == '' && (${HEAVY_DEFERRED})`);
       expect(
         evaluate(step.if, {github, needs: {'heavy-ci': heavyCi(github)}}),
         id,
       ).toBe(true);
-      expect(step.run, id).toContain(`::error::${HEAVY_DEFERRED_MESSAGE}`);
-      expect(step.run, id).toMatch(/\bexit 1\s*$/);
+      // It records the wait, and does not fail: the next step reports a
+      // pending check run of this context's own name, which keeps the merge
+      // gate shut, and every later step skips while it waits.
+      expect(step.run, id).toContain(`CI_WAITING=${WAITING_FOR_REVIEW}`);
+      expect(step.run, id).not.toMatch(/\bexit 1\s*$/);
+      const report = steps[steps.indexOf(step) + 1];
+      expect(report.name, id).toBe('Report the wait as pending');
+      expect(report.with, id).toMatchObject({mode: 'report', name: id});
+      const waiting = {CI_WAITING: WAITING_FOR_REVIEW};
+      for (const later of steps.slice(steps.indexOf(step) + 3)) {
+        if (later.name === 'Settle a pending report of this check') continue;
+        expect(
+          evaluate(later.if ?? 'true', {
+            github,
+            needs: {'heavy-ci': heavyCi(github)},
+            env: waiting,
+          }),
+          `${id}: ${later.name}`,
+        ).toBe(false);
+      }
     }
+  });
+
+  it('still fails build when a fast check failed on a deferred push: a defect stays red', () => {
+    const step = deferralStep('build');
+    expect(step.run).toContain(
+      'if [ "${{ needs.typecheck.result }}" = failure ]; then',
+    );
+    expect(step.run).toMatch(/Typecheck failed[^\n]*\n\s*exit 1/);
   });
 
   it('decides with one cheap job that reads the trusted scope', () => {
@@ -667,7 +701,7 @@ describe("heavy-ci's skip on every other run", () => {
 describe('the PR report on a deferred push', () => {
   const comment = prComment.jobs.comment;
 
-  it("reads the run attempt's deferral, only for a failed run", () => {
+  it("reads the run attempt's deferral, whatever the run's conclusion", () => {
     const download = comment.steps.find(
       step => step.id === 'deferral-download',
     );
@@ -678,13 +712,33 @@ describe('the PR report on a deferred push', () => {
     expect(download.with['run-id']).toBe(
       '${{ steps.identity.outputs.run_id }}',
     );
-    expect(download.if).toContain(
-      "steps.identity.outputs.source_conclusion == 'failure'",
+    // A deferred run completes without failing (spec:AST-030 FR33), so the
+    // report reads the record whatever the run's conclusion.
+    expect(download.if).toBe("steps.identity.outputs.valid == 'true'");
+    // build and docsite-test record it too, under their own names; the report
+    // reads every record of the attempt.
+    const jobsDownload = comment.steps.find(
+      step => step.id === 'deferral-download-jobs',
     );
+    expect(jobsDownload.with.pattern).toBe(
+      'heavy-ci-deferred-${{ steps.identity.outputs.run_attempt }}-*',
+    );
+    expect(jobsDownload.with['merge-multiple']).toBe(true);
+    expect(jobsDownload.with.path).toBe(download.with.path);
+    for (const id of ['build', 'docsite-test']) {
+      const upload = ci.jobs[id].steps.find(item =>
+        item.uses?.startsWith('actions/upload-artifact'),
+      );
+      expect(upload.if, id).toBe(HEAVY_DEFERRED);
+      expect(upload.with.name, id).toBe(
+        `heavy-ci-deferred-\${{ github.run_attempt }}-${id}`,
+      );
+    }
     expect(download['continue-on-error']).toBe(true);
-    // `test` records it: a failed-jobs re-run repeats `test` (it failed) and
-    // keeps heavy-ci's output, so that attempt has its own record; a full
-    // re-run is a later attempt, which never defers.
+    // Each required job records it: a failed-jobs re-run repeats only the jobs
+    // that failed (a waiting job no longer fails) and keeps heavy-ci's output,
+    // so that attempt has its own record; a full re-run is a later attempt,
+    // which never defers.
     const steps = ci.jobs.test.steps;
     const record = steps.find(
       step => step.name === 'Record the deferral for the PR report',

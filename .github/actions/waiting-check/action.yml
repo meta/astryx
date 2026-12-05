@@ -1,0 +1,57 @@
+name: Waiting check
+description: >-
+  Reports a required context that is only waiting as PENDING, or settles those
+  pending runs with the result of the run that did the work (spec:AST-030 FR33:
+  red means something needs fixing, not just waiting).
+
+inputs:
+  mode:
+    description: "`report` (create the pending run) or `settle` (complete this module's pending runs)."
+    required: true
+  name:
+    description: The required context's name, exactly as branch protection lists it (build, test or docsite-test), or several, comma-separated.
+    required: true
+  reason:
+    description: For `report`, the one-line wait the checks list shows.
+    required: false
+    default: ''
+  job-status:
+    description: For `settle`, the job's own result (`job.status`).
+    required: false
+    default: ''
+  head-sha:
+    description: The pull request's head commit.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Report or settle the waiting check
+      uses: actions/github-script@v9
+      env:
+        WAITING_MODE: ${{ inputs.mode }}
+        WAITING_NAME: ${{ inputs.name }}
+        WAITING_REASON: ${{ inputs.reason }}
+        WAITING_JOB_STATUS: ${{ inputs.job-status }}
+        WAITING_HEAD_SHA: ${{ inputs.head-sha }}
+        WAITING_MODULE: ${{ github.action_path }}/../../scripts/lib/waiting-check.cjs
+      with:
+        script: |
+          const waiting = require(process.env.WAITING_MODULE);
+          const names = process.env.WAITING_NAME.split(',').map(name => name.trim()).filter(Boolean);
+          const mode = process.env.WAITING_MODE;
+          if (mode !== 'report' && mode !== 'settle') {
+            core.setFailed(`Unknown waiting-check mode: ${mode}`);
+            return;
+          }
+          const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+          for (const name of names) {
+            const base = {github, ...context.repo, headSha: process.env.WAITING_HEAD_SHA, name};
+            if (mode === 'report') {
+              const id = await waiting.reportWaiting({...base, reason: process.env.WAITING_REASON});
+              core.notice(`${name} is waiting, so it reports pending (check run ${id}): ${process.env.WAITING_REASON}`);
+            } else {
+              const ids = await waiting.settleWaiting({...base, jobStatus: process.env.WAITING_JOB_STATUS, runUrl});
+              if (ids.length) core.info(`Settled the pending ${name} runs ${ids.join(', ')} as ${process.env.WAITING_JOB_STATUS}.`);
+            }
+          }

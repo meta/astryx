@@ -512,15 +512,18 @@ describe('Node-tooling CI routing', () => {
     ]);
     const testJoin = step(ci.jobs.test, 'Require expected test-owner outcomes');
     expect(testJoin.run).toBe('node .github/scripts/ci-test-join.mjs');
+    // checks: write reports the join pending while it waits (spec:AST-030 FR33).
     expect(ci.jobs.test.permissions).toEqual({
+      checks: 'write',
       contents: 'read',
       'pull-requests': 'read',
     });
     // A release-branch pull request is spec-only, but its join still runs to
     // require the release bump's own validation; so does a change only to the
     // recorded Node test times, which the Node leg plan's check gates.
+    // It skips while the context waits (spec:AST-030 FR33).
     expect(testJoin.if).toBe(
-      "steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true'",
+      "env.CI_WAITING == '' && (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true')",
     );
     expect(testJoin.env).toMatchObject({
       RELEASE_BUMP: '${{ steps.scope.outputs.release_bump }}',

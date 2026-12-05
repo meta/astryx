@@ -63,7 +63,8 @@ describe('the docs-only lane', () => {
     const job = ci.jobs[name];
     const notice = step(job, NOT_AFFECTED);
     expect(notice, name).toBeDefined();
-    expect(notice.if).toBe(condition);
+    // It skips while the context waits (spec:AST-030 FR33).
+    expect(notice.if).toBe(`env.CI_WAITING == '' && (${condition})`);
     expect(notice.run).toContain(
       `::notice title=Not affected::${NOT_AFFECTED}: this change touches only documentation, records or release notes, so there is nothing to build or test.`,
     );

@@ -213,7 +213,8 @@ jobs:
 
       # A run that a newer run for another head supersedes (a re-run of an
       # older head) stops before it takes room, and the required contexts
-      # fail with the reason, never pass. superseded-runs cancels it.
+      # report pending with the reason (spec:AST-030 FR33), never pass.
+      # superseded-runs cancels it.
       - name: Check the pull request's head
         id: head
         uses: ./.ci-admission/.github/actions/superseded-runs
@@ -376,16 +377,49 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
-      # actions: write lets the run cancel itself.
+      # actions: write lets the run cancel itself; checks: write and contents:
+      # read report the required contexts pending first (spec:AST-030 FR33).
       actions: write
+      checks: write
+      contents: read
     steps:
+      # CI full is a wait, not a defect (spec:AST-030 FR33). Before the run
+      # cancels itself, each required context gets its pending run here. A
+      # required job that started before this report keeps its context
+      # pending; one that the cancel stops before it reports pending, started
+      # or not, ends cancelled, never skipped. A fork's token cannot create
+      # check runs, so a fork's run skips this; a failed report still lets the
+      # run stop.
+      - name: Check out the waiting-check action
+        id: checkout
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        continue-on-error: true
+        with:
+          sparse-checkout: |
+            /.github/actions/waiting-check/
+            /.github/scripts/lib/waiting-check.cjs
+          sparse-checkout-cone-mode: false
+          path: .waiting-check
+          persist-credentials: false
+
+      - name: Report the required contexts pending
+        if: steps.checkout.outcome == 'success'
+        continue-on-error: true
+        uses: ./.waiting-check/.github/actions/waiting-check
+        with:
+          mode: report
+          name: build,test,docsite-test
+          reason: 'CI is full: re-run all jobs or push later'
+          head-sha: ${{ github.event.pull_request.head.sha }}
+
       - name: Stop, CI is full
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          echo "::error title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
+          echo "::notice title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
           gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" || true
-          exit 1
 
   # Cancels this pull request's older unfinished runs for another head, or
   # this run when a newer run for another head supersedes it
@@ -738,7 +772,8 @@ jobs:
   # pull request's run into main, from any author, in its first attempt, runs
   # only the fast checks (lint, typecheck): on a push, and when the pull
   # request is opened, reopened or marked ready. The heavy jobs skip, and the
-  # required checks fail with the reason until review passes: at the first
+  # required checks report pending with the reason until review passes
+  # (spec:AST-030 FR33): at the first
   # head whose review and spec gates pass, ci-review-pass.yml runs the run
   # again in full, and so does merge-guard before merge (any later attempt
   # runs everything). A spec-only, docs-only or Lab-only change is never deferred, nor a
@@ -1149,6 +1184,7 @@ jobs:
     runs-on: ubuntu-slim
     # contents and pull-requests read the pull request's head.
     permissions:
+      checks: write
       contents: read
       pull-requests: read
     steps:
@@ -1158,11 +1194,14 @@ jobs:
           echo "::error::Waiting for a maintainer's ci:run label: an outside contributor's pull request runs CI once a maintainer adds it (spec:AST-030 FR17)."
           exit 1
 
+      # CI is full: waiting, not a defect (spec:AST-030 FR33). This check reports
+      # pending until a run finds room; it never passes as skipped.
+
       - name: Stop when CI is full
-        if: needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true'
+        if: env.CI_WAITING == '' && (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true')
         run: |
-          echo "::error title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
-          exit 1
+          echo "::notice title=Waiting::CI is full: re-run all jobs or push later."
+          echo "CI_WAITING=CI is full: re-run all jobs or push later" >> "$GITHUB_ENV"
 
       # The head can move after room's look, and a re-run of only the failed
       # jobs keeps that look, so this check reads the head again as it reports.
@@ -1173,7 +1212,11 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
         with:
-          sparse-checkout: .github/actions/superseded-runs
+          sparse-checkout: |
+            /.github/actions/superseded-runs/
+            /.github/actions/waiting-check/
+            /.github/scripts/lib/waiting-check.cjs
+          sparse-checkout-cone-mode: false
           path: .superseded-runs
           persist-credentials: false
 
@@ -1184,7 +1227,11 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
         with:
-          sparse-checkout: .github/actions/superseded-runs
+          sparse-checkout: |
+            /.github/actions/superseded-runs/
+            /.github/actions/waiting-check/
+            /.github/scripts/lib/waiting-check.cjs
+          sparse-checkout-cone-mode: false
           path: .superseded-runs
           persist-credentials: false
 
@@ -1196,38 +1243,79 @@ jobs:
 
       - name: Check the pull request's head
         id: head
-        if: github.event_name == 'pull_request'
+        if: env.CI_WAITING == '' && (github.event_name == 'pull_request')
         uses: ./.superseded-runs/.github/actions/superseded-runs
 
+      # A newer head's run reports this check: waiting, not a defect (FR33).
+
       - name: Stop for a superseded head
-        if: needs.room.outputs.superseded == 'true' || steps.head.outputs.superseded == 'true'
+        if: env.CI_WAITING == '' && (needs.room.outputs.superseded == 'true' || steps.head.outputs.superseded == 'true')
         run: |
-          echo "::error title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
-          exit 1
+          echo "::notice title=Waiting::Superseded: this run's head is no longer the pull request's head; the run for the current head reports this check."
+          echo "CI_WAITING=Superseded: this run's head is no longer the pull request's head; the run for the current head reports this check" >> "$GITHUB_ENV"
 
       # No package or docsite code changed (spec:AST-030 FR2): nothing here
       # has work, so the check passes at once and says why. This is its own
       # success, never the deferral path below.
       - name: 'Not affected: no package or docsite changes'
-        if: needs.docsite-build.outputs.docs_only == 'true'
+        if: env.CI_WAITING == '' && (needs.docsite-build.outputs.docs_only == 'true')
         run: |
           echo "::notice title=Not affected::Not affected: no package or docsite changes: this change touches only documentation, records or release notes, so there is nothing to build or test."
           echo "Not affected: no package or docsite changes. This change touches only documentation, records or release notes, so there is nothing to build or test." >> "$GITHUB_STEP_SUMMARY"
-
-      # A push defers the heavy suites until review passes (spec:AST-030 FR20): the
-      # required check fails with the reason, never passes as skipped.
-      - name: Heavy CI deferred
+      # The PR report says why the heavy checks did not run. Each required job
+      # records it, so a failed-jobs re-run, which repeats only the jobs that
+      # failed, has the record in its attempt.
+      - name: Record the deferral for the PR report
         if: needs.heavy-ci.outputs.deferred == 'true'
         run: |
-          echo "::error::Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20)."
+          printf '{"headSha":"%s","runId":"%s","runAttempt":"%s"}\n' \
+            "${{ github.event.pull_request.head.sha }}" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > heavy-ci-deferred.json
+
+      - name: Upload the deferral for the PR report
+        if: needs.heavy-ci.outputs.deferred == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: heavy-ci-deferred-${{ github.run_attempt }}-docsite-test
+          path: heavy-ci-deferred.json
+          retention-days: 7
+
+      # A push defers the heavy suites until review passes (spec:AST-030 FR20).
+      # Waiting is not a defect (FR33): the check reports pending until the
+      # heavy run reports it, and never passes as skipped.
+
+      - name: Heavy CI deferred
+        if: env.CI_WAITING == '' && (needs.heavy-ci.outputs.deferred == 'true')
+        run: |
+          echo "::notice title=Waiting::Waiting for review: heavy CI runs once the review app or an engineering owner approves this head and the spec gate passes."
+          echo "CI_WAITING=Waiting for review: heavy CI runs once the review app or an engineering owner approves this head and the spec gate passes" >> "$GITHUB_ENV"
+
+      # Red means something needs fixing, not just waiting (spec:AST-030 FR33):
+      # a wait reports PENDING through a check run of this job's own name, newer
+      # than this job's run, which keeps the merge gate shut; this job then ends
+      # without failing. Outside a pull request a wait still fails, as before.
+      - name: Report the wait as pending
+        if: env.CI_WAITING != '' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: ./.superseded-runs/.github/actions/waiting-check
+        with:
+          mode: report
+          name: docsite-test
+          reason: ${{ env.CI_WAITING }}
+          head-sha: ${{ github.event.pull_request.head.sha }}
+
+      # A fork's token cannot create the pending run, so a fork's wait still fails.
+      - name: Fail a wait outside a pull request from this repository
+        if: env.CI_WAITING != '' && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        run: |
+          echo "::error::$CI_WAITING."
           exit 1
 
       - name: 'Lab-only: Lab tests + Storybook build'
-        if: needs.docsite-build.outputs.lab_only == 'true'
+        if: env.CI_WAITING == '' && (needs.docsite-build.outputs.lab_only == 'true')
         run: |
           echo "::notice title=Lab-only::Lab-only: Lab tests + Storybook build. This job's work is not required for a change only to the Lab package (spec:AST-030 FR26)."
 
       - name: Require the docsite build and its browser contracts
+        if: env.CI_WAITING == ''
         env:
           BUILD_RESULT: ${{ needs.docsite-build.result }}
           BROWSER: ${{ needs.docsite-build.outputs.browser }}
@@ -1240,6 +1328,17 @@ jobs:
           else
             [ "$BROWSER" = false ] && [ "$BROWSER_RESULT" = skipped ] || exit 1
           fi
+
+      # The run that did the work settles any pending report of this check with
+      # its own result, so a real failure still shows red (spec:AST-030 FR33).
+      - name: Settle a pending report of this check
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && env.CI_WAITING == '' && (steps.checkout.outcome == 'success' || steps.checkout_again.outcome == 'success')
+        uses: ./.superseded-runs/.github/actions/waiting-check
+        with:
+          mode: settle
+          name: docsite-test
+          job-status: ${{ job.status }}
+          head-sha: ${{ github.event.pull_request.head.sha }}
 
   # Tests run as two parallel lanes joined by `test` below.
   #
@@ -2265,9 +2364,9 @@ jobs:
     permissions:
       contents: read
     steps:
-      # A run CI admission turned away decides no runner either; say so, so the
-      # required check fails with the true reason. Admission skips when the
-      # first wait (room) stopped the run.
+      # A run CI admission turned away decides no runner either; say so, so
+      # this job fails with the true reason, which test reads. Admission skips
+      # when the first wait (room) stopped the run.
       - name: Stop when CI admission refused the run
         if: needs.admission.result == 'failure' || needs.admission.result == 'skipped'
         run: |
@@ -2441,6 +2540,7 @@ jobs:
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' && always() && !cancelled()) }}
     runs-on: ubuntu-slim
     permissions:
+      checks: write
       contents: read
       pull-requests: read
     steps:
@@ -2449,14 +2549,14 @@ jobs:
         run: |
           echo "::error::Waiting for a maintainer's ci:run label: an outside contributor's pull request runs CI once a maintainer adds it (spec:AST-030 FR17)."
           exit 1
-      # This job decides its own scope (no separate scope job): the step
-      # reads the PR's file list and the base's trusted classifier, and
-      # everything is in scope when it cannot decide.
+
+      # CI is full: waiting, not a defect (spec:AST-030 FR33). This check reports
+      # pending until a run finds room; it never passes as skipped.
       - name: Stop when CI is full
-        if: needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true'
+        if: env.CI_WAITING == '' && (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true')
         run: |
-          echo "::error title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
-          exit 1
+          echo "::notice title=Waiting::CI is full: re-run all jobs or push later."
+          echo "CI_WAITING=CI is full: re-run all jobs or push later" >> "$GITHUB_ENV"
 
       # The head can move after room's look, and a re-run of only the failed
       # jobs keeps that look, so this check reads the head again as it reports.
@@ -2467,7 +2567,11 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
         with:
-          sparse-checkout: .github/actions/superseded-runs
+          sparse-checkout: |
+            /.github/actions/superseded-runs/
+            /.github/actions/waiting-check/
+            /.github/scripts/lib/waiting-check.cjs
+          sparse-checkout-cone-mode: false
           path: .superseded-runs
           persist-credentials: false
 
@@ -2478,7 +2582,11 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
         with:
-          sparse-checkout: .github/actions/superseded-runs
+          sparse-checkout: |
+            /.github/actions/superseded-runs/
+            /.github/actions/waiting-check/
+            /.github/scripts/lib/waiting-check.cjs
+          sparse-checkout-cone-mode: false
           path: .superseded-runs
           persist-credentials: false
 
@@ -2490,14 +2598,16 @@ jobs:
 
       - name: Check the pull request's head
         id: head
-        if: github.event_name == 'pull_request'
+        if: env.CI_WAITING == '' && (github.event_name == 'pull_request')
         uses: ./.superseded-runs/.github/actions/superseded-runs
 
+      # A newer head's run reports this check: waiting, not a defect (FR33).
+
       - name: Stop for a superseded head
-        if: needs.room.outputs.superseded == 'true' || steps.head.outputs.superseded == 'true'
+        if: env.CI_WAITING == '' && (needs.room.outputs.superseded == 'true' || steps.head.outputs.superseded == 'true')
         run: |
-          echo "::error title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
-          exit 1
+          echo "::notice title=Waiting::Superseded: this run's head is no longer the pull request's head; the run for the current head reports this check."
+          echo "CI_WAITING=Superseded: this run's head is no longer the pull request's head; the run for the current head reports this check" >> "$GITHUB_ENV"
 
       # The PR report says why the heavy checks did not run. Recorded here,
       # in a job a failed-jobs re-run repeats, so its attempt has the record.
@@ -2515,15 +2625,38 @@ jobs:
           path: heavy-ci-deferred.json
           retention-days: 7
 
-      # A push defers the heavy suites until review passes (spec:AST-030 FR20): the
-      # required check fails with the reason, never passes as skipped.
+      # A push defers the heavy suites until review passes (spec:AST-030 FR20).
+      # Waiting is not a defect (FR33): the check reports pending until the
+      # heavy run reports it, and never passes as skipped.
+
       - name: Heavy CI deferred
-        if: needs.heavy-ci.outputs.deferred == 'true'
+        if: env.CI_WAITING == '' && (needs.heavy-ci.outputs.deferred == 'true')
         run: |
-          echo "::error::Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20)."
+          echo "::notice title=Waiting::Waiting for review: heavy CI runs once the review app or an engineering owner approves this head and the spec gate passes."
+          echo "CI_WAITING=Waiting for review: heavy CI runs once the review app or an engineering owner approves this head and the spec gate passes" >> "$GITHUB_ENV"
+
+      # Red means something needs fixing, not just waiting (spec:AST-030 FR33):
+      # a wait reports PENDING through a check run of this job's own name, newer
+      # than this job's run, which keeps the merge gate shut; this job then ends
+      # without failing. Outside a pull request a wait still fails, as before.
+      - name: Report the wait as pending
+        if: env.CI_WAITING != '' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: ./.superseded-runs/.github/actions/waiting-check
+        with:
+          mode: report
+          name: test
+          reason: ${{ env.CI_WAITING }}
+          head-sha: ${{ github.event.pull_request.head.sha }}
+
+      # A fork's token cannot create the pending run, so a fork's wait still fails.
+      - name: Fail a wait outside a pull request from this repository
+        if: env.CI_WAITING != '' && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        run: |
+          echo "::error::$CI_WAITING."
           exit 1
 
       - name: Check out the scope action
+        if: env.CI_WAITING == ''
         id: checkout_2
         uses: actions/checkout@v7
         timeout-minutes: 5
@@ -2535,7 +2668,7 @@ jobs:
 
       - name: Check out the scope action (second try)
         id: checkout_2_again
-        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        if: env.CI_WAITING == '' && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
@@ -2545,12 +2678,13 @@ jobs:
           persist-credentials: false
 
       - name: Stop when the checkout failed twice
-        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
+        if: env.CI_WAITING == '' && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Decide this job's scope
+        if: env.CI_WAITING == ''
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
 
@@ -2558,13 +2692,13 @@ jobs:
       # has work, so the check passes at once and says why. This is its own
       # success, never the deferral path below.
       - name: 'Not affected: no package or docsite changes'
-        if: steps.scope.outputs.docs_only == 'true'
+        if: env.CI_WAITING == '' && (steps.scope.outputs.docs_only == 'true')
         run: |
           echo "::notice title=Not affected::Not affected: no package or docsite changes: this change touches only documentation, records or release notes, so there is nothing to build or test."
           echo "Not affected: no package or docsite changes. This change touches only documentation, records or release notes, so there is nothing to build or test." >> "$GITHUB_STEP_SUMMARY"
 
       - name: 'Lab-only: Lab tests + Storybook build'
-        if: steps.scope.outputs.lab_only == 'true'
+        if: env.CI_WAITING == '' && (steps.scope.outputs.lab_only == 'true')
         run: |
           echo "::notice title=Lab-only::Lab-only: Lab tests + Storybook build. The test owners ran the Lab package's tests and the source-reading guard tests (spec:AST-030 FR26)."
 
@@ -2574,26 +2708,26 @@ jobs:
       # plan's check, which fails test-node, is the check that gates it.
       - name: Check out the repository
         id: checkout_3
-        if: steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true'
+        if: env.CI_WAITING == '' && (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true')
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
       - name: Check out the repository (second try)
         id: checkout_3_again
-        if: (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
+        if: env.CI_WAITING == '' && (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
-        if: (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
+        if: env.CI_WAITING == '' && (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Require expected test-owner outcomes
-        if: steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true'
+        if: env.CI_WAITING == '' && (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true')
         env:
           RELEASE_BUMP: ${{ steps.scope.outputs.release_bump }}
           RELEASE_BUMP_RESULT: ${{ needs.release-bump.result }}
@@ -2616,6 +2750,28 @@ jobs:
           A11Y_DEPENDENT_AUDITS_PLAN_RESULT: ${{ needs.a11y-dependent-audits-plan.result }}
           A11Y_DEPENDENT_AUDITS_COUNT: ${{ needs.a11y-dependent-audits-plan.outputs.count }}
         run: node .github/scripts/ci-test-join.mjs
+
+      # The run that did the work settles any pending report of this check with
+      # its own result, so a real failure still shows red (spec:AST-030 FR33).
+      # The root checkout removes .superseded-runs, so test then settles from it.
+      # A root checkout that failed twice leaves neither copy: the next run settles.
+      - name: Settle a pending report of this check
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && env.CI_WAITING == '' && (steps.checkout_3.outcome == 'success' || steps.checkout_3_again.outcome == 'success')
+        uses: ./.github/actions/waiting-check
+        with:
+          mode: settle
+          name: test
+          job-status: ${{ job.status }}
+          head-sha: ${{ github.event.pull_request.head.sha }}
+
+      - name: Settle a pending report of this check
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && env.CI_WAITING == '' && steps.checkout_3.outcome == 'skipped' && (steps.checkout.outcome == 'success' || steps.checkout_again.outcome == 'success')
+        uses: ./.superseded-runs/.github/actions/waiting-check
+        with:
+          mode: settle
+          name: test
+          job-status: ${{ job.status }}
+          head-sha: ${{ github.event.pull_request.head.sha }}
 
   # Build the packages and Storybook, and analyze components (parallel with
   # test). Uploads the storybook preview and analysis artifacts for downstream
@@ -3383,6 +3539,7 @@ jobs:
     runs-on: ubuntu-slim
     # contents and pull-requests read the pull request's head.
     permissions:
+      checks: write
       contents: read
       pull-requests: read
     steps:
@@ -3391,11 +3548,14 @@ jobs:
         run: |
           echo "::error::Waiting for a maintainer's ci:run label: an outside contributor's pull request runs CI once a maintainer adds it (spec:AST-030 FR17)."
           exit 1
+
+      # CI is full: waiting, not a defect (spec:AST-030 FR33). This check reports
+      # pending until a run finds room; it never passes as skipped.
       - name: Stop when CI is full
-        if: needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true'
+        if: env.CI_WAITING == '' && (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true')
         run: |
-          echo "::error title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
-          exit 1
+          echo "::notice title=Waiting::CI is full: re-run all jobs or push later."
+          echo "CI_WAITING=CI is full: re-run all jobs or push later" >> "$GITHUB_ENV"
 
       # The head can move after room's look, and a re-run of only the failed
       # jobs keeps that look, so this check reads the head again as it reports.
@@ -3406,7 +3566,11 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
         with:
-          sparse-checkout: .github/actions/superseded-runs
+          sparse-checkout: |
+            /.github/actions/superseded-runs/
+            /.github/actions/waiting-check/
+            /.github/scripts/lib/waiting-check.cjs
+          sparse-checkout-cone-mode: false
           path: .superseded-runs
           persist-credentials: false
 
@@ -3417,7 +3581,11 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
         with:
-          sparse-checkout: .github/actions/superseded-runs
+          sparse-checkout: |
+            /.github/actions/superseded-runs/
+            /.github/actions/waiting-check/
+            /.github/scripts/lib/waiting-check.cjs
+          sparse-checkout-cone-mode: false
           path: .superseded-runs
           persist-credentials: false
 
@@ -3429,43 +3597,100 @@ jobs:
 
       - name: Check the pull request's head
         id: head
-        if: github.event_name == 'pull_request'
+        if: env.CI_WAITING == '' && (github.event_name == 'pull_request')
         uses: ./.superseded-runs/.github/actions/superseded-runs
 
+      # A newer head's run reports this check: waiting, not a defect (FR33).
+
       - name: Stop for a superseded head
-        if: needs.room.outputs.superseded == 'true' || steps.head.outputs.superseded == 'true'
+        if: env.CI_WAITING == '' && (needs.room.outputs.superseded == 'true' || steps.head.outputs.superseded == 'true')
         run: |
-          echo "::error title=Superseded head::This run's head is no longer the pull request's head. The run for the current head reports this check."
-          exit 1
+          echo "::notice title=Waiting::Superseded: this run's head is no longer the pull request's head; the run for the current head reports this check."
+          echo "CI_WAITING=Superseded: this run's head is no longer the pull request's head; the run for the current head reports this check" >> "$GITHUB_ENV"
 
       # No package or docsite code changed (spec:AST-030 FR2): nothing here
       # has work, so the check passes at once and says why. This is its own
       # success, never the deferral path below.
       - name: 'Not affected: no package or docsite changes'
-        if: needs.build-storybook.outputs.docs_only == 'true'
+        if: env.CI_WAITING == '' && (needs.build-storybook.outputs.docs_only == 'true')
         run: |
           echo "::notice title=Not affected::Not affected: no package or docsite changes: this change touches only documentation, records or release notes, so there is nothing to build or test."
           echo "Not affected: no package or docsite changes. This change touches only documentation, records or release notes, so there is nothing to build or test." >> "$GITHUB_STEP_SUMMARY"
-
-      # A push defers the heavy suites until review passes (spec:AST-030 FR20): the
-      # required check fails with the reason, never passes as skipped.
-      - name: Heavy CI deferred
+      # The PR report says why the heavy checks did not run. Each required job
+      # records it, so a failed-jobs re-run, which repeats only the jobs that
+      # failed, has the record in its attempt.
+      - name: Record the deferral for the PR report
         if: needs.heavy-ci.outputs.deferred == 'true'
         run: |
-          echo "::error::Heavy CI deferred: runs when review passes and before merge (spec:AST-030 FR20)."
+          printf '{"headSha":"%s","runId":"%s","runAttempt":"%s"}\n' \
+            "${{ github.event.pull_request.head.sha }}" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > heavy-ci-deferred.json
+
+      - name: Upload the deferral for the PR report
+        if: needs.heavy-ci.outputs.deferred == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: heavy-ci-deferred-${{ github.run_attempt }}-build
+          path: heavy-ci-deferred.json
+          retention-days: 7
+
+      # A push defers the heavy suites until review passes (spec:AST-030 FR20).
+      # Waiting is not a defect (FR33): the check reports pending until the
+      # heavy run reports it, and never passes as skipped.
+
+      - name: Heavy CI deferred
+        if: env.CI_WAITING == '' && (needs.heavy-ci.outputs.deferred == 'true')
+        run: |
+          # A fast check that failed is a defect: red, deferral or not.
+          if [ "${{ needs.typecheck.result }}" = failure ]; then
+            echo "::error::Typecheck failed. Heavy CI is deferred until review passes, but this needs fixing first."
+            exit 1
+          fi
+          echo "::notice title=Waiting::Waiting for review: heavy CI runs once the review app or an engineering owner approves this head and the spec gate passes."
+          echo "CI_WAITING=Waiting for review: heavy CI runs once the review app or an engineering owner approves this head and the spec gate passes" >> "$GITHUB_ENV"
+
+      # Red means something needs fixing, not just waiting (spec:AST-030 FR33):
+      # a wait reports PENDING through a check run of this job's own name, newer
+      # than this job's run, which keeps the merge gate shut; this job then ends
+      # without failing. Outside a pull request a wait still fails, as before.
+      - name: Report the wait as pending
+        if: env.CI_WAITING != '' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: ./.superseded-runs/.github/actions/waiting-check
+        with:
+          mode: report
+          name: build
+          reason: ${{ env.CI_WAITING }}
+          head-sha: ${{ github.event.pull_request.head.sha }}
+
+      # A fork's token cannot create the pending run, so a fork's wait still fails.
+      - name: Fail a wait outside a pull request from this repository
+        if: env.CI_WAITING != '' && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        run: |
+          echo "::error::$CI_WAITING."
           exit 1
 
       - name: 'Lab-only: Lab tests + Storybook build'
-        if: needs.build-storybook.outputs.lab_only == 'true'
+        if: env.CI_WAITING == '' && (needs.build-storybook.outputs.lab_only == 'true')
         run: |
           echo "::notice title=Lab-only::Lab-only: Lab tests + Storybook build. The Storybook build job built the packages and typechecked Lab and its stories (spec:AST-030 FR26)."
 
       - name: Assert parallel builds succeeded
+        if: env.CI_WAITING == ''
         run: |
           echo "build-storybook: ${{ needs.build-storybook.result }}"
           echo "typecheck:       ${{ needs.typecheck.result }}"
           [ "${{ needs.build-storybook.result }}" = "success" ] || exit 1
           [ "${{ needs.typecheck.result }}" = "success" ] || exit 1
+
+      # The run that did the work settles any pending report of this check with
+      # its own result, so a real failure still shows red (spec:AST-030 FR33).
+      - name: Settle a pending report of this check
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && env.CI_WAITING == '' && (steps.checkout.outcome == 'success' || steps.checkout_again.outcome == 'success')
+        uses: ./.superseded-runs/.github/actions/waiting-check
+        with:
+          mode: settle
+          name: build
+          job-status: ${{ job.status }}
+          head-sha: ${{ github.event.pull_request.head.sha }}
 
   # CI keeps Storybook's static artifact for visual, accessibility, and RTL
   # checks. Vercel independently hosts both human Storybook and Sandbox
