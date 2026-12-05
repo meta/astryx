@@ -21,15 +21,6 @@ export {
   type SyntaxToken,
 } from '@astryxdesign/core/CodeBlock';
 
-// SelectableCardGroup — a set of selectable cards with the semantics of its
-// selection: one choice is a radio group, several a group of checkboxes
-export {
-  SelectableCardGroup,
-  SelectableCardGroupItem,
-  type SelectableCardGroupProps,
-  type SelectableCardGroupItemProps,
-} from './SelectableCardGroup';
-
 // CircleCheckIndicator — the iOS multiple-selection circle, a checkbox-family
 // indicator a theme can map to `checkbox`
 export {CircleCheckIndicator} from './CircleCheckIndicator';
@@ -340,6 +331,10 @@ export * from './CircularProgress';
 export * from './ListInput';
 
 export {useTableInfinityVirtualization} from './TableInfinity/useTableInfinityVirtualization';
+export {
+  useTableInfinityMeasuredRows,
+  type TableInfinityMeasuredRows,
+} from './TableInfinity/useTableInfinityMeasuredRows';
 
 // LogStream — experimental streaming log viewer
 export {
