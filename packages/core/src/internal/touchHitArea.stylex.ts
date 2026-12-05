@@ -44,9 +44,9 @@ const BORDER_LEFT = 'var(--_hit-border-left, 0px)';
 // sets `position: relative`. The band has no z-index of its own. Inside a
 // List, which isolates its rows, ListItem raises it. Under a finger the host's
 // `::after`, or `::before` below its children, is this band, so decorate the
-// host with a child. The media query is a literal key, not a computed one: an
-// app that compiles this source with its own Babel config can turn a computed
-// key here into a helper call, which StyleX cannot evaluate.
+// host with a child. Keep the media query a literal key. An app's own
+// Babel config can turn a computed key into a helper call. StyleX cannot
+// evaluate that call.
 const BAND = {
   content: {default: null, '@media (pointer: coarse)': '""'},
   position: {default: null, '@media (pointer: coarse)': 'absolute'},
