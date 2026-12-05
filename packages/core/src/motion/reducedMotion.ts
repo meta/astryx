@@ -31,7 +31,7 @@
  * },
  * ```
  *
- * reducedMotion.test.ts requires every such key in core to equal
+ * utils/touchPresentation.test.ts requires every such key in core to equal
  * `reducedMotionKeys.reduce`, exactly.
  *
  * SYNC: When modified, update:

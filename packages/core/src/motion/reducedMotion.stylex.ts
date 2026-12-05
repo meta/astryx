@@ -33,7 +33,8 @@ export const reducedMotionFadeConsts = stylex.defineConsts({
  * pointer fades (DR2, DR3). A component spells the key literally rather than
  * as a computed key: StyleX puts a constant key in a later priority layer
  * than the literal media key, where it would outrank the element's state
- * styles. reducedMotion.test.ts holds every literal in core to it, exactly.
+ * styles. utils/touchPresentation.test.ts holds every literal in core to it,
+ * exactly.
  */
 export const reducedMotionKeys = stylex.defineConsts({
   reduce: '@media (prefers-reduced-motion: reduce)',
