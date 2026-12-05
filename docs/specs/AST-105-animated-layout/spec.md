@@ -75,7 +75,9 @@ const animatedLayout = useAnimatedLayout({containerRef: scrollRef});
   and open, as their records state (`component:AppShell` FR17,
   `component:SideNav` FR6, `component:Resizable` FR8, `component:LayoutPanel`
   FR7). Under a coarse pointer, a TreeList with no handle from the app animates
-  its own expand and collapse inside the tree (`component:TreeList` FR8).
+  its own expand and collapse inside the tree (`component:TreeList` FR8). A
+  SideNav nested group animates its own open and close inside its nav, or the
+  flyout or drawer that holds it (`component:SideNavItem` FR13).
 - **FR3 — The content after a change glides within the area.** For any change
   a component holding the handle reports, such as a disclosure opening,
   content loading in, a message appearing, or an item inserted or removed,

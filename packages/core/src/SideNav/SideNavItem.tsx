@@ -38,7 +38,9 @@ import {
   use,
   useCallback,
   useId,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -53,6 +55,14 @@ import {
   easeVars,
   radiusVars,
 } from '../theme/tokens.stylex';
+import {LayoutChangeSnapshot} from '../motion/LayoutChangeSnapshot';
+import {
+  createAnimatedLayout,
+  holdLayoutExit,
+  playLayoutChange,
+  releaseLayoutExit,
+  reportLayoutChange,
+} from '../motion/animatedLayout';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import type {LinkComponentType} from '../Link/types';
@@ -141,48 +151,17 @@ const styles = stylex.create({
     gap: spacingVars['--spacing-1'],
     pointerEvents: 'auto',
   },
-  // The group clips its rows only for the 0fr collapse animation. Nested rows
-  // sit flush with the group, so a permanent clip would cut off their focus
-  // ring, which paints outside the row. The expanded group therefore stops
-  // clipping once it has finished opening: `overflow` is discrete, so it rides
-  // the same transition with `allow-discrete` and a delay equal to the open
-  // duration, holding `hidden` until the rows' height has settled. Collapsing
-  // flips back to `hidden` at once (no delay on the collapsed state), so
-  // nothing spills while the group closes.
-  //
-  // Reduced fallback: a browser without `transition-behavior: allow-discrete`
-  // (the tier below current Baseline) cannot delay the switch, so the group
-  // stops clipping as soon as it starts opening and the opening rows briefly
-  // overlap the row below. The group still opens and the ring still shows.
-  childrenCollapsible: {
-    display: 'grid',
-    gridTemplateRows: '1fr',
-    overflow: 'visible',
-    transitionProperty: 'grid-template-rows, overflow',
-    transitionBehavior: 'allow-discrete',
-    transitionDuration: {
-      default: `${durationVars['--duration-medium']}, 0s`,
-      '@media (prefers-reduced-motion: reduce)': '0s, 0s',
-    },
-    transitionDelay: {
-      default: `0s, ${durationVars['--duration-medium']}`,
-      '@media (prefers-reduced-motion: reduce)': '0s, 0s',
-    },
-    transitionTimingFunction: easeVars['--ease-standard'],
-  },
-  childrenCollapsed: {
-    gridTemplateRows: '0fr',
-    overflow: 'hidden',
-    transitionDelay: '0s, 0s',
-  },
-  // No inline padding: nested rows fill the full width of the nav list, and
-  // each row carries its own indent (`indentStyles` below). `minHeight: 0`
-  // lets the 0fr track shrink this item to nothing; the group clips it.
-  // `minWidth: 0` keeps the track at the list's width, so a long label
-  // truncates instead of widening the open group past the nav.
-  childrenInner: {
-    minHeight: 0,
+  // An open group never clips its rows, so a nested row's focus ring paints in
+  // full. The shared reveal clips the group's edge only while it moves. Nested
+  // rows sit flush with the group, with no inline padding; each row carries
+  // its own indent (`indentStyles` below). `minWidth: 0` keeps the
+  // group at the list's width, so a long label truncates instead of widening
+  // the group past the nav.
+  childrenGroup: {
     minWidth: 0,
+  },
+  childrenHidden: {
+    display: 'none',
   },
   expandChevron: {
     display: 'inline-flex',
@@ -649,6 +628,76 @@ export function SideNavItem({
     itemCollapsibleConfig.onCollapsedChange?.(next);
   }, [isItemCollapsed, isItemControlled, itemCollapsibleConfig]);
 
+  // A per-frame height change would lay out every row below the group on every
+  // frame. The shared reveal lays them out once and glides them there, and
+  // the group reveals or conceals by its edge. The area is the nav, or the
+  // flyout or drawer dialog the group sits in, so every row that moves is in
+  // it.
+  const groupRef = useRef<HTMLDivElement>(null);
+  const groupLayout = useMemo(
+    () =>
+      createAnimatedLayout(
+        () =>
+          groupRef.current?.parentElement?.closest('[role="dialog"], nav') ??
+          null,
+      ),
+    [],
+  );
+  const groupChange = useMemo(
+    () => reportLayoutChange(groupLayout, groupRef),
+    [groupLayout],
+  );
+  const measureGroupChange = useCallback(
+    () => groupChange.measureBefore(),
+    [groupChange],
+  );
+  // A close keeps the group rendered while it plays its exit, then hides it.
+  // Derived during render, so the closing commit already keeps it.
+  const [renderedIsCollapsed, setRenderedIsCollapsed] =
+    useState(isItemCollapsed);
+  const [isGroupExiting, setIsGroupExiting] = useState(false);
+  if (renderedIsCollapsed !== isItemCollapsed) {
+    setRenderedIsCollapsed(isItemCollapsed);
+    setIsGroupExiting(isItemCollapsed);
+  }
+  const endGroupExit = useCallback(() => {
+    // eslint-disable-next-line @eslint-react/set-state-in-effect -- holdLayoutExit decides from layout read in the closing commit; an exit it does not hold hides the group before the frame paints
+    setIsGroupExiting(false);
+  }, []);
+  const wasCollapsedRef = useRef(isItemCollapsed);
+  useLayoutEffect(() => {
+    if (wasCollapsedRef.current === isItemCollapsed) {
+      return;
+    }
+    wasCollapsedRef.current = isItemCollapsed;
+    const group = groupRef.current;
+    if (group == null) {
+      return;
+    }
+    // A change that was not measured lands at once.
+    const isMeasured = groupChange.animate();
+    if (!isItemCollapsed) {
+      releaseLayoutExit(group);
+      if (isMeasured) {
+        playLayoutChange(groupLayout, group);
+      }
+      return;
+    }
+    const isHeld =
+      isGroupExiting &&
+      isMeasured &&
+      holdLayoutExit(groupLayout, group, endGroupExit);
+    if (isGroupExiting && !isHeld) {
+      endGroupExit();
+    }
+  }, [isItemCollapsed, isGroupExiting, groupChange, groupLayout, endGroupExit]);
+  useLayoutEffect(() => {
+    if (isItemCollapsed && !isGroupExiting && groupRef.current != null) {
+      // Hidden again after its exit: drop the exit's inline values.
+      releaseLayoutExit(groupRef.current);
+    }
+  }, [isItemCollapsed, isGroupExiting]);
+
   const displayIcon = isSelected && selectedIcon ? selectedIcon : icon;
 
   // When collapsible + a primary action (href or onClick), the action and
@@ -1040,17 +1089,26 @@ export function SideNavItem({
     <div ref={rowRef} {...stylex.props(styles.root, xstyle)}>
       {itemElement}
       {hasChildren && !isCollapsed && (
+        <LayoutChangeSnapshot
+          value={isItemCollapsed}
+          onBeforeChange={measureGroupChange}
+        />
+      )}
+      {hasChildren && !isCollapsed && (
         <div
+          ref={groupRef}
           id={`${id}-children`}
           role="group"
           aria-labelledby={`${id}-label`}
           aria-hidden={isItemCollapsed}
           inert={isItemCollapsed ? true : undefined}
           {...stylex.props(
-            styles.childrenCollapsible,
-            isItemCollapsed && styles.childrenCollapsed,
+            styles.childrenGroup,
+            isItemCollapsed && !isGroupExiting && styles.childrenHidden,
           )}>
-          <div {...stylex.props(styles.childrenInner)}>
+          {/* One box holds the rows, so the reveal slides them under the
+              group's clip. */}
+          <div>
             <span id={`${id}-label`} hidden>
               {label}
             </span>

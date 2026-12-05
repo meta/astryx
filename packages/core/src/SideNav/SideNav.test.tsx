@@ -1280,9 +1280,9 @@ describe('SideNavItem', () => {
     expect(indentOf(general)).toBe('calc(1 * var(--spacing-6))');
   });
 
-  it('clips the children group only while it is collapsed', async () => {
-    // Nested rows sit flush with the group, so a permanent clip would cut off
-    // their focus ring. The group clips for the collapse animation only.
+  it('never clips an open group, and hides a closed one', async () => {
+    // Nested rows sit flush with the group, so a clip would cut off their
+    // focus ring. The group clips only while its reveal plays.
     const user = userEvent.setup();
     render(
       <SideNavItem label="Settings" collapsible>
@@ -1290,11 +1290,13 @@ describe('SideNavItem', () => {
       </SideNavItem>,
     );
     const group = () => screen.getByRole('group', {hidden: true});
-    expect(declaredOn(group(), 'overflow')).toEqual(['visible']);
+    expect(declaredOn(group(), 'overflow')).toEqual([]);
     expect(declaredOn(group().firstElementChild!, 'overflow')).toEqual([]);
+    expect(declaredOn(group(), 'display')).toEqual([]);
 
     await user.click(screen.getByRole('button', {name: 'Settings'}));
-    expect(declaredOn(group(), 'overflow')).toEqual(['hidden']);
+    expect(declaredOn(group(), 'display')).toEqual(['none']);
+    expect(group()).toHaveAttribute('inert');
   });
 
   it('puts the indent on the primary link of a nested actions row', () => {
