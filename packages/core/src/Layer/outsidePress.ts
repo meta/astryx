@@ -5,11 +5,12 @@
 /**
  * @file outsidePress.ts
  * @input Pointer presses on a document and on the shadow roots around a
- *   given root; with closesOnPan, pan moves from core's input stream
+ *   given root; with closesOnPan or onPan, pan moves from core's input stream
  * @output watchOutsidePress, and useOutsidePress, one watch per component.
  *   noteOutsideDismissal and outsideDismissalCount keep a per-document count
  *   of layers that an outside press or focus move closed. The inside tests
- *   are isPressInsideOwnedLayer and isFocusInsideOwnedLayer
+ *   are isPressInsideOwnedLayer and isFocusInsideOwnedLayer. hasPanBegun is
+ *   the pan test that the watch and an anchored menu's outside hold share
  * @position Internal to Layer: the outside-press dismissal for a manual
  *   popover whose owner decides what counts as inside. Not exported.
  */
@@ -19,6 +20,21 @@ import {UIKIT_PAN} from '../motion/uikit/gestures';
 import {shadowHostOf, shadowRootsOutward} from '../utils/flatTree';
 import {subscribeInput} from '../utils/inputStream';
 import {isElement, isNode} from '../utils/nodeType';
+import {touchActionAllowsPan} from '../utils/scrollView';
+import {sharedWeakMap} from '../utils/sharedRealm';
+
+/** Whether a press that went down at `start` has begun to pan at `point`. */
+export function hasPanBegun(
+  start: {readonly x: number; readonly y: number},
+  point: {readonly clientX: number; readonly clientY: number},
+): boolean {
+  return (
+    Math.max(
+      Math.abs(point.clientX - start.x),
+      Math.abs(point.clientY - start.y),
+    ) >= UIKIT_PAN.hysteresis.value
+  );
+}
 
 export interface OutsidePressOptions {
   /** The pointer types the watch follows; every type when omitted. */
@@ -30,16 +46,50 @@ export interface OutsidePressOptions {
    */
   readonly closesOnPan?: boolean;
   /**
+   * Called as a press outside begins a pan that the browser could take as a
+   * scroll: `touch-action` from the press's target up leaves the pan's axis
+   * to the browser. A pan on a control that takes the touch itself (a
+   * resize handle, a swiped row) is not reported. The watch then judges that
+   * press no more, and it calls `onOutside` for no press: an owner whose
+   * layer the browser light-dismisses learns only of pans. Ignored with
+   * `closesOnPan`.
+   */
+  readonly onPan?: () => void;
+  /**
+   * A touch or pen press outside that pans past the shared pan distance is a
+   * gesture, not a press: its lift calls no `onOutside`. Ignored with
+   * `closesOnPan` or `onPan`.
+   */
+  readonly ignoresPans?: boolean;
+  /**
+   * Called as each press the watch follows begins, with whether it is
+   * inside. The watch then judges no lift: a press that starts and ends
+   * outside calls no `onOutside` and counts no dismissal. Each shadow root
+   * reports after the roots outside it, so the last report stands.
+   */
+  readonly onPress?: (isInside: boolean) => void;
+  /**
    * The shadow root the layer renders in. The document sees a press inside a
    * closed root as a press on its host. So each root from this one out to the
    * document judges presses too, and an inner root's judgment stands.
    */
   readonly root?: Node | null;
+  /**
+   * Whether `onOutside` closes a layer, so the press counts as an outside
+   * dismissal that a modal host's backdrop press reads. False for an owner
+   * whose outside press closes no layer, such as an open still waiting for
+   * its layer to load: the backdrop press then still closes the host.
+   * Defaults to true.
+   */
+  readonly isDismissal?: boolean;
 }
 
 // A modal host's backdrop press reads this. A press that closed a layer above
 // the host is that layer's, so the host stays open.
-const outsideDismissals = new WeakMap<Document, number>();
+const outsideDismissals = sharedWeakMap<Document, number>(
+  'layer/outside-press/outside-dismissals',
+  1,
+);
 
 /** Records that a layer in `doc` is closing because a press or focus went outside it. */
 export function noteOutsideDismissal(doc: Document): void {
@@ -67,9 +117,20 @@ export function watchOutsidePress(
   owner: Element,
   isInside: (path: ReadonlyArray<EventTarget>) => boolean,
   onOutside: () => void,
-  {pointerTypes, closesOnPan = false, root = null}: OutsidePressOptions = {},
+  {
+    pointerTypes,
+    closesOnPan = false,
+    onPan,
+    onPress,
+    ignoresPans = false,
+    root = null,
+    isDismissal = true,
+  }: OutsidePressOptions = {},
 ): () => void {
   const doc = owner.ownerDocument;
+  const reportPan = closesOnPan ? undefined : onPan;
+  const skipsPans = ignoresPans && !closesOnPan && reportPan == null;
+  const followsPans = closesOnPan || reportPan != null || skipsPans;
   const shadows = root == null ? [] : shadowRootsOutward(root);
   let startedOutside = false;
   let panStart: {id: number; x: number; y: number} | null = null;
@@ -78,7 +139,9 @@ export function watchOutsidePress(
   const close = () => {
     startedOutside = false;
     panStart = null;
-    noteOutsideDismissal(doc);
+    if (isDismissal) {
+      noteOutsideDismissal(doc);
+    }
     onOutside();
   };
 
@@ -98,32 +161,54 @@ export function watchOutsidePress(
       return;
     }
     startedOutside = !isInside(event.composedPath());
-    if (closesOnPan) {
-      panStart = startedOutside
-        ? {id: event.pointerId, x: event.clientX, y: event.clientY}
-        : null;
+    onPress?.(!startedOutside);
+    if (followsPans) {
+      panStart =
+        startedOutside && !(skipsPans && event.pointerType === 'mouse')
+          ? {id: event.pointerId, x: event.clientX, y: event.clientY}
+          : null;
     }
   };
   const handleMove = (event: PointerEvent) => {
-    if (
-      panStart?.id === event.pointerId &&
-      Math.max(
-        Math.abs(event.clientX - panStart.x),
-        Math.abs(event.clientY - panStart.y),
-      ) >= UIKIT_PAN.hysteresis.value
-    ) {
+    if (panStart?.id === event.pointerId && hasPanBegun(panStart, event)) {
+      if (reportPan != null) {
+        const axis =
+          Math.abs(event.clientX - panStart.x) >=
+          Math.abs(event.clientY - panStart.y)
+            ? 'x'
+            : 'y';
+        const target = event.composedPath()[0];
+        startedOutside = false;
+        panStart = null;
+        if (isElement(target) && touchActionAllowsPan(target, axis)) {
+          reportPan();
+        }
+        return;
+      }
+      if (skipsPans) {
+        startedOutside = false;
+        panStart = null;
+        return;
+      }
       close();
     }
   };
   const judgeUp = (event: PointerEvent) => {
-    if (!follows(event) || (closesOnPan && panStart?.id !== event.pointerId)) {
+    if (
+      reportPan != null ||
+      onPress != null ||
+      !follows(event) ||
+      (closesOnPan && panStart?.id !== event.pointerId)
+    ) {
       return;
     }
     const wasOutside = startedOutside;
     startedOutside = false;
     panStart = null;
     if (wasOutside && !isInside(event.composedPath())) {
-      noteOutsideDismissal(doc);
+      if (isDismissal) {
+        noteOutsideDismissal(doc);
+      }
       onOutside();
     }
   };
@@ -161,6 +246,7 @@ export function watchOutsidePress(
       close();
     } else if (!closesOnPan) {
       startedOutside = false;
+      panStart = null;
     }
   };
 
@@ -173,7 +259,7 @@ export function watchOutsidePress(
   }
   const view = doc.defaultView;
   const stopMoves =
-    closesOnPan && view != null
+    followsPans && view != null
       ? subscribeInput(view, 'pointermove', handleMove)
       : null;
   doc.addEventListener('pointerup', handleUp, true);

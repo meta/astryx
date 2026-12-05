@@ -1,7 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-'use client';
-
 /**
  * @file index.ts
  * @input Imports from component directories (Button/, Card/, Layout/, Layer/, Toast/)
@@ -69,6 +67,7 @@ export * from './Grid';
 export * from './Section';
 export * from './SegmentedControl';
 export * from './SelectableCard';
+export * from './SelectableCardGroup';
 export * from './Selector';
 export * from './MultiSelector';
 export * from './Icon';
@@ -76,6 +75,7 @@ export * from './InfoTip';
 export * from './Indicator';
 export * from './InputGroup';
 export * from './Item';
+export * from './Swipe';
 export * from './Text';
 export * from './TextInput';
 export * from './TabList';
@@ -200,6 +200,7 @@ export {
   createReorderable,
   type Reorderable,
   type ReorderableOptions,
+  type ReorderHandleOptions,
   type ReorderMove,
 } from './reorderable/createReorderable';
 

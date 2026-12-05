@@ -4,15 +4,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import {
+  RENDER_WRITE_EXCEPTIONS,
   SHARED_OWNERS,
   addsDocumentListener,
   authoredLineCount,
   changesetFindings,
+  effectBody,
   effectFindings,
   mergeFindings,
   recordGapFindings,
   sharedOwnerFindings,
-  sizeFindings,
+  sizeAdvice,
 } from './pre-review-findings.mjs';
 import {readDiff} from './review-diff.mjs';
 
@@ -49,11 +51,11 @@ describe('authoredLineCount', () => {
     const diff = [
       diffOf('pnpm-lock.yaml', lines(50)),
       diffOf('packages/core/src/__snapshots__/A.test.tsx.snap', lines(40)),
-      diffOf('packages/core/api-report.md', lines(30)),
+      diffOf('packages/core/src/data.generated.ts', lines(30)),
       diffOf('packages/core/src/A/A.tsx', lines(7)),
     ].join('\n');
     expect(
-      authoredLineCount(counted(diff), file => file.endsWith('api-report.md')),
+      authoredLineCount(counted(diff), file => file.endsWith('.generated.ts')),
     ).toBe(7);
   });
 
@@ -64,44 +66,15 @@ describe('authoredLineCount', () => {
   });
 });
 
-describe('sizeFindings', () => {
-  it('passes at the limit', () => {
-    expect(sizeFindings(2000, null)).toEqual([]);
+describe('sizeAdvice', () => {
+  it('says nothing at the guideline', () => {
+    expect(sizeAdvice(2000)).toBeNull();
   });
 
-  it('warns above the limit and asks for the description when it is not read', () => {
-    const [finding] = sizeFindings(2001, null);
-    expect(finding.item).toBe('h');
-    expect(finding.rule).toBe('2001 authored lines, over 2000');
-    expect(finding.fix).toContain('--body-file');
-  });
-
-  it('accepts a declared behavior module at any size', () => {
-    for (const body of [
-      'Behavior module: the gesture host wheel module',
-      'This behavior-module pull request adds the wheel module.',
-    ]) {
-      expect(sizeFindings(20000, body)).toEqual([]);
-    }
-    for (const body of [
-      "This isn't a behavior-module PR.",
-      'This is not a behavior-module pull request.',
-      'One fix.',
-    ]) {
-      expect(sizeFindings(5000, body)).toHaveLength(1);
-    }
-  });
-
-  it('raises the limit to 8,000 for a Batch row', () => {
-    const body = 'Batch: Slider · finger tracking';
-    expect(sizeFindings(8000, body)).toEqual([]);
-    const [finding] = sizeFindings(8001, body);
-    expect(finding.rule).toBe('8001 authored lines, over 8000 for a batch');
-  });
-
-  it('counts a stacked pull request, and names the base to count against', () => {
-    const [finding] = sizeFindings(5000, '- Stack: 2 of 3, above #123');
-    expect(finding.fix).toContain('pass --base the branch below it');
+  it('advises a split above the guideline, and is never a finding', () => {
+    expect(sizeAdvice(9000)).toBe(
+      'Over 2,000 authored lines: consider splitting if a smaller change would review more easily.',
+    );
   });
 });
 
@@ -180,10 +153,10 @@ describe('sharedOwnerFindings', () => {
 describe('effectFindings', () => {
   const file = 'packages/core/src/Tooltip/useTooltip.ts';
 
-  function findingsFor(source) {
+  function findingsFor(source, at = file) {
     const sourceLines = source.split('\n');
-    return effectFindings(addedLinesOf(file, sourceLines), name =>
-      name === file ? source : null,
+    return effectFindings(addedLinesOf(at, sourceLines), name =>
+      name === at ? source : null,
     ).map(f => [f.line, f.rule]);
   }
 
@@ -220,27 +193,93 @@ describe('effectFindings', () => {
     ).toEqual([]);
   });
 
-  it('flags an Effect that only copies a value into a ref', () => {
+  it('flags an Effect of any kind that only copies a value into a ref', () => {
+    const copy = 'The Effect only copies a value into a ref';
     expect(
       findingsFor(
         [
+          '// Keeps the committed handler for the gesture callbacks.',
+          'useIsomorphicLayoutEffect(() => {',
+          '  onPanRef.current = onPan;',
+          '});',
+          'useInsertionEffect(() => {',
+          '  // Keeps the committed getter for the key handlers.',
+          '  getPartsRef.current = props.getParts;',
+          '});',
           '// Keeps the latest handler.',
           'useEffect(() => {',
           '  onChangeRef.current = onChange;',
           '});',
         ].join('\n'),
       ),
-    ).toEqual([[2, 'The Effect only copies a value into a ref']]);
+    ).toEqual([
+      [2, copy],
+      [5, copy],
+      [10, copy],
+    ]);
+  });
+
+  it('points a ref copy at the shared committed-ref hooks', () => {
+    const [finding] = effectFindings(
+      addedLinesOf(file, [
+        'useLayoutEffect(() => {',
+        '  onPanRef.current = onPan;',
+        '});',
+      ]),
+      () =>
+        ['useLayoutEffect(() => {', '  onPanRef.current = onPan;', '});'].join(
+          '\n',
+        ),
+    );
+    expect(finding.fix).toContain('useCommittedRef');
+    expect(finding.fix).toContain('useCommittedRefInto');
+    expect(finding.fix).toContain('packages/core/src/hooks/useCommittedRef.ts');
+  });
+
+  it("accepts the committed-ref hook's own insertion Effect", () => {
     expect(
       findingsFor(
         [
-          '// Keeps the getter current for gesture callbacks.',
-          'useIsomorphicLayoutEffect(() => {',
-          '  getPartsRef.current = getParts;',
-          '});',
+          '  // Stores values only. Refs to DOM nodes are not attached yet when this runs.',
+          '  useInsertionEffect(() => {',
+          '    ref.current = value;',
+          '  });',
+        ].join('\n'),
+        'packages/core/src/hooks/useCommittedRef.ts',
+      ),
+    ).toEqual([]);
+  });
+
+  it('flags a committed ref read during render or in useMemo', () => {
+    expect(
+      findingsFor(
+        [
+          'export function Panel({onPan, label}: Props) {',
+          '  const onPanRef = useCommittedRef(onPan);',
+          '  const labelRef = useRef(label);',
+          '  useCommittedRefInto(labelRef, label);',
+          '  const text = labelRef.current;',
+          '  const trimmed = useMemo(() => labelRef.current.trim(), []);',
+          '  const upper = useMemo(() => {',
+          '    return labelRef.current.toUpperCase();',
+          '  }, []);',
+          '  const onClick = () => onPanRef.current(labelRef.current);',
+          '  useEffect(() => {',
+          '    // Subscribes to the window pan stream.',
+          '    return listen(() => onPanRef.current());',
+          '  }, [onPanRef]);',
+          '  return null;',
+          '}',
         ].join('\n'),
       ),
-    ).toEqual([[2, 'The Effect only copies a value into a ref']]);
+    ).toEqual([
+      [5, '`labelRef.current` is read during render'],
+      [6, '`labelRef.current` is read during render'],
+      [8, '`labelRef.current` is read during render'],
+    ]);
+  });
+
+  it('accepts an Effect that sets a ref and also syncs an external system', () => {
     expect(
       findingsFor(
         [
@@ -249,6 +288,227 @@ describe('effectFindings', () => {
           '  onChangeRef.current = onChange;',
           "  node.addEventListener('input', onInput);",
           '}, [onChange]);',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('flags an Effect that only copies a prop into state', () => {
+    expect(
+      findingsFor(
+        [
+          '// Mirrors the value.',
+          'useEffect(() => {',
+          '  setDraft(value);',
+          '}, [value]);',
+        ].join('\n'),
+      ),
+    ).toEqual([[2, 'The Effect only copies a value into state']]);
+  });
+
+  it('flags a ref write in a component or hook body', () => {
+    expect(
+      findingsFor(
+        [
+          'export function Button({label}: Props) {',
+          '  labelRef.current = label;',
+          '  return null;',
+          '}',
+          'export const useLatest = <T,>(value: T) => {',
+          '  if (value !== previousRef.current) {',
+          '    previousRef.current = value;',
+          '  }',
+          '};',
+          'function useCache(input) {',
+          '  return useMemo(() => {',
+          '    cacheRef.current = input;',
+          '    return input;',
+          '  }, [input]);',
+          '}',
+          'function useCount(reducer, arg) {',
+          '  rendersRef.current += 1;',
+          '  ++passesRef.current;',
+          '  return useReducer(reducer, arg, init => {',
+          '    seedRef.current = init;',
+          '    return init;',
+          '  });',
+          '}',
+        ].join('\n'),
+      ),
+    ).toEqual([
+      [2, '`labelRef.current` is written during render'],
+      [7, '`previousRef.current` is written during render'],
+      [12, '`cacheRef.current` is written during render'],
+      [17, '`rendersRef.current` is written during render'],
+      [18, '`passesRef.current` is written during render'],
+      [20, '`seedRef.current` is written during render'],
+    ]);
+  });
+
+  it('reports only the lines a change adds, not existing ones in a touched file', () => {
+    const source = [
+      'export function Panel({label, next, onPan}: Props) {',
+      '  labelRef.current = label;',
+      '  const onPanRef = useCommittedRef(onPan);',
+      '  const text = onPanRef.current;',
+      '  // Keeps the latest handler.',
+      '  useLayoutEffect(() => {',
+      '    handlerRef.current = onPan;',
+      '  });',
+      '  nextRef.current = next;',
+      '  return null;',
+      '}',
+    ].join('\n');
+    const added = [{file, line: 9, text: '  nextRef.current = next;'}];
+
+    expect(
+      effectFindings(added, name => (name === file ? source : null)).map(f => [
+        f.line,
+        f.rule,
+      ]),
+    ).toEqual([[9, '`nextRef.current` is written during render']]);
+  });
+
+  it('exempts the render-time writes a current record allows, and only those', () => {
+    const at = (path, lines) =>
+      effectFindings(addedLinesOf(path, lines), () => lines.join('\n')).map(
+        f => [f.line, f.rule],
+      );
+    const markdown = 'packages/core/src/Markdown/Markdown.tsx';
+    const sortable =
+      'packages/core/src/Table/plugins/sortable/useTableSortable.tsx';
+    expect(
+      at(markdown, [
+        'export function Markdown({children}: Props) {',
+        '  boundariesRef.current = next;',
+        '  prevBlocksRef.current = blocks;',
+        '  prevInlineNodesRef.current = nodes;',
+        '  prevMathRef.current = hasMath;',
+        '}',
+      ]),
+    ).toEqual([[5, '`prevMathRef.current` is written during render']]);
+    expect(
+      at(sortable, [
+        'export function useTableSortable(config: Config) {',
+        '  configRef.current = config;',
+        '}',
+      ]),
+    ).toEqual([]);
+    // The same writes elsewhere stay findings.
+    expect(
+      at('packages/core/src/List/List.tsx', [
+        'export function List({config}: Props) {',
+        '  boundariesRef.current = next;',
+        '  configRef.current = config;',
+        '}',
+      ]),
+    ).toEqual([
+      [2, '`boundariesRef.current` is written during render'],
+      [3, '`configRef.current` is written during render'],
+    ]);
+  });
+
+  it('names a committed-ref module that exists', () => {
+    expect(
+      fs.existsSync(
+        path.join(repoRoot, 'packages/core/src/hooks/useCommittedRef.ts'),
+      ),
+    ).toBe(true);
+  });
+
+  it('names an exception only where its record clause names the site', () => {
+    const records = {
+      'component:Markdown': 'docs/specs/components/Markdown/Markdown.spec.md',
+      'architecture:react-component-runtime':
+        'docs/architecture/react-component-runtime.md',
+    };
+    for (const {file: site, record} of RENDER_WRITE_EXCEPTIONS) {
+      const [id, clause] = record.split('/');
+      const text = fs.readFileSync(path.join(repoRoot, records[id]), 'utf8');
+      expect(text).toMatch(new RegExp(`\\b${clause}\\b`));
+      expect(fs.existsSync(path.join(repoRoot, site))).toBe(true);
+    }
+    const runtime = fs.readFileSync(
+      path.join(repoRoot, records['architecture:react-component-runtime']),
+      'utf8',
+    );
+    expect(runtime).toMatch(/INV17[\s\S]*useTableSortable/);
+    expect(runtime).toMatch(/INV17[\s\S]*`component:Markdown` DEC-7/);
+  });
+
+  it("does not flag Toast's earlier-sibling commit sync", () => {
+    const toast = 'packages/core/src/Toast/ToastViewport.tsx';
+    const lines = [
+      'function ToastRefSync({onCommit}: {onCommit: () => void}): null {',
+      "  // Syncs the viewport's rendered list with the committed render.",
+      '  useInsertionEffect(() => {',
+      '    onCommit();',
+      '  });',
+      '  return null;',
+      '}',
+      'export function ToastViewport() {',
+      '  const syncRendered = useCallback(() => {',
+      '    renderedToastsRef.current = toasts;',
+      '  }, [toasts]);',
+      '  return null;',
+      '}',
+    ];
+    expect(
+      effectFindings(addedLinesOf(toast, lines), () => lines.join('\n')),
+    ).toEqual([]);
+  });
+
+  it('accepts lazy initialization of a ref during render', () => {
+    expect(
+      findingsFor(
+        [
+          'export function useStore() {',
+          '  if (storeRef.current == null) {',
+          '    storeRef.current = createStore();',
+          '  }',
+          '  if (!cacheRef.current) cacheRef.current = new Map();',
+          '  idsRef.current ??= new Set();',
+          '  namesRef.current ||= [];',
+          '  if (countRef.current >= 1 && countRef.current <= 9) count();',
+          '  if (storeRef.current === null) {',
+          '    otherRef.current = createStore();',
+          '  }',
+          '}',
+        ].join('\n'),
+      ),
+    ).toEqual([[10, '`otherRef.current` is written during render']]);
+  });
+
+  it('accepts a ref write in a handler, a callback ref, or outside a component', () => {
+    expect(
+      findingsFor(
+        [
+          'export function Button({label}: Props) {',
+          '  const onClick = () => {',
+          '    countRef.current += 1;',
+          '    pressedRef.current = true;',
+          '  };',
+          '  const setNode = useCallback(node => {',
+          '    nodeRef.current = node;',
+          '  }, []);',
+          '  const handlers = {',
+          '    onKeyDown() {',
+          '      keyRef.current = label;',
+          '    },',
+          '  };',
+          '  return (',
+          '    <button',
+          '      onBlur={() => (blurredRef.current = true)}',
+          '      ref={node => {',
+          '        elementRef.current = node;',
+          '      }}>',
+          "      Don't {`${label} {`}",
+          '    </button>',
+          '  );',
+          '}',
+          'function createStore() {',
+          '  storeRef.current = new Map();',
+          '}',
         ].join('\n'),
       ),
     ).toEqual([]);
@@ -264,6 +524,254 @@ describe('effectFindings', () => {
         ].join('\n'),
       ),
     ).toEqual([[1, 'A DOM node is kept in React state']]);
+  });
+
+  it('ignores braces inside strings, template literals, and comments when scanning Effect bodies', () => {
+    expect(
+      findingsFor(
+        [
+          '// Syncs brace delimiters to the external listener.',
+          'useEffect(() => {',
+          "  onPanRef.current = '}';",
+          '  // Closing brace } inside a comment',
+          '  const tag = `${ok ? "{a}" : "{b}"}`;',
+          '  const s = `}`;',
+          "  node.addEventListener('input', onInput);",
+          '}, [onPan, ok]);',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('reads a closing brace inside a template literal as text', () => {
+    expect(
+      findingsFor(
+        [
+          '// Keeps the committed label, then syncs the listener.',
+          'useEffect(() => {',
+          '  labelRef.current = `}`;',
+          '  sync();',
+          '});',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('scans past a regex literal holding a backtick inside an Effect', () => {
+    expect(
+      findingsFor(
+        [
+          '// Strips backticks into the label ref.',
+          'useEffect(() => {',
+          "  labelRef.current = text.replace(/`/g, '');",
+          '});',
+        ].join('\n'),
+      ),
+    ).toEqual([[2, 'The Effect only copies a value into a ref']]);
+  });
+
+  it('scans past a regex literal holding a quote inside an Effect', () => {
+    const lines = [
+      '// Syncs quote handling with the external listener.',
+      'useEffect(() => {',
+      "  if (/'/.test(text)) {",
+      '    sync();',
+      '  }',
+      '});',
+    ];
+    expect(effectBody(lines, 1)).toBe(
+      "\n  if (/'/.test(text)) {\n    sync();\n  }\n",
+    );
+    expect(findingsFor(lines.join('\n'))).toEqual([]);
+  });
+
+  it('reads a JSX closing tag as markup, not as a regex', () => {
+    // `</button>)}` must not swallow its `)}`: the write after the component
+    // ends is not a render write.
+    expect(
+      findingsFor(
+        [
+          'function Test() {',
+          '  return (',
+          '    <>',
+          '      {popover.render(<button type="button">Inside</button>)}',
+          '    </>',
+          '  );',
+          '}',
+          'anchorRef.current = null;',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('reads a self-closing JSX tag as markup, not as a regex', () => {
+    // `/>` after `}` must not swallow the `)}` that follows it.
+    expect(
+      findingsFor(
+        [
+          'function Test() {',
+          '  return (',
+          '    <>',
+          '      {popover.render(<Button onPress={close} />)}',
+          '    </>',
+          '  );',
+          '}',
+          'anchorRef.current = null;',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('still reads a regex after a prefix `!` or an arrow', () => {
+    expect(
+      effectBody(
+        [
+          'useEffect(() => {',
+          "  if (!/'/.test(a)) {",
+          '    b();',
+          '  }',
+          '});',
+        ],
+        0,
+      ),
+    ).toBe("\n  if (!/'/.test(a)) {\n    b();\n  }\n");
+    expect(
+      effectBody(
+        [
+          'useEffect(() => {',
+          "  if ([a].some(x => /'/.test(x))) {",
+          '    b();',
+          '  }',
+          '});',
+        ],
+        0,
+      ),
+    ).toBe("\n  if ([a].some(x => /'/.test(x))) {\n    b();\n  }\n");
+  });
+
+  it('reads a slash after a non-null assertion as division', () => {
+    expect(
+      findingsFor(
+        [
+          'function Panel({size, limit, value}) {',
+          '  const latestRef = useRef(value);',
+          '  if (size! / 2 > limit) {',
+          '    grow();',
+          '  }',
+          '  latestRef.current = value;',
+          '  return null;',
+          '}',
+        ].join('\n'),
+      ),
+    ).toEqual([[6, '`latestRef.current` is written during render']]);
+  });
+
+  it('reads a slash in JSX text after an expression or a tag as text', () => {
+    expect(
+      findingsFor(
+        [
+          'function Count({items, total, value}) {',
+          '  const latestRef = useRef(value);',
+          '  const view = (',
+          '    <p>',
+          '      {items.length}/{total} {items.map(item => (',
+          '        <span key={item}>{item}</span>',
+          '      ))}',
+          '      <b>/{items.map(item => (',
+          '        <i key={item}>{item}</i>',
+          '      ))}</b>',
+          '    </p>',
+          '  );',
+          '  latestRef.current = value;',
+          '  return view;',
+          '}',
+        ].join('\n'),
+      ),
+    ).toEqual([[13, '`latestRef.current` is written during render']]);
+  });
+
+  it('reads a slash after a non-ASCII operand, a property or an identifier part as division', () => {
+    expect(
+      findingsFor(
+        [
+          'function Panel({café, counts, $in, limit, value}) {',
+          '  const latestRef = useRef(value);',
+          '  if (café! / 2 > limit) {',
+          '    grow();',
+          '  }',
+          '  if (counts.new / counts.total > limit) {',
+          '    grow();',
+          '  }',
+          '  if ($in / 2 > limit) {',
+          '    grow();',
+          '  }',
+          '  latestRef.current = value;',
+          '  return null;',
+          '}',
+        ].join('\n'),
+      ),
+    ).toEqual([[12, '`latestRef.current` is written during render']]);
+  });
+
+  it('reads a self-closing tag at the start of a line as markup', () => {
+    expect(
+      findingsFor(
+        [
+          'function Test() {',
+          '  return (',
+          '    <>',
+          '      {popover.render(',
+          '        <Button onPress={close}',
+          '        />)}',
+          '    </>',
+          '  );',
+          '}',
+          'anchorRef.current = null;',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('ends a template interpolation at its own closing brace', () => {
+    expect(
+      findingsFor(
+        [
+          '// Keeps the committed label for the key handlers.',
+          'useEffect(() => {',
+          '  labelRef.current = `${prefix}-${name}`;',
+          '});',
+          'export function Label({prefix, name}) {',
+          '  const id = `${prefix}-${name}`;',
+          '  labelRef.current = id;',
+          '  return null;',
+          '}',
+        ].join('\n'),
+      ),
+    ).toEqual([
+      [2, 'The Effect only copies a value into a ref'],
+      [7, '`labelRef.current` is written during render'],
+    ]);
+  });
+
+  it('reports every non-exempt ref write or committed-ref read on the same line', () => {
+    expect(
+      findingsFor(
+        [
+          'export function Markdown({children}: Props) {',
+          '  badRef.current = 1; boundariesRef.current = next;',
+          '  const aRef = useCommittedRef(children);',
+          '  const bRef = useCommittedRef(children);',
+          '  const pair = [aRef.current, bRef.current];',
+          '  return null;',
+          '}',
+        ].join('\n'),
+        'packages/core/src/Markdown/Markdown.tsx',
+      ),
+    ).toEqual([
+      [2, '`badRef.current` is written during render'],
+      [5, '`aRef.current` is read during render'],
+      [5, '`bRef.current` is read during render'],
+    ]);
   });
 });
 
@@ -321,6 +829,34 @@ describe('changesetFindings', () => {
     expect(
       findingsFor({shipped: [], changesets: [changeset('chore')]}),
     ).toEqual([]);
+  });
+
+  it('advises removing only the non-shipping package when a Changeset also covers a shipping package', () => {
+    const cli = '@astryxdesign/cli';
+    const findings = changesetFindings({
+      coverage: {
+        required: new Map([
+          [
+            core,
+            new Map([['source', ['packages/core/src/Button/Button.tsx']]]),
+          ],
+        ]),
+        covered: new Set([core]),
+      },
+      changesets: [
+        {
+          file: '.changeset/multi.md',
+          text: `---\n'${core}': patch\n'${cli}': patch\n---\n\n[fix] Update button.\n\n@someone\n`,
+        },
+      ],
+    });
+    expect(findings).toHaveLength(1);
+    expect(findings[0].rule).toBe(
+      `\`[fix]\` names ${cli}, but nothing ${cli} ships changes`,
+    );
+    expect(findings[0].fix).toBe(
+      `Remove \`${cli}\` from the Changeset frontmatter. Tests, stories, fixtures, and tooling need none.`,
+    );
   });
 });
 

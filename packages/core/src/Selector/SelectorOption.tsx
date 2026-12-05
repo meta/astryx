@@ -1,8 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+'use client';
+
 /**
  * @file SelectorOption.tsx
- * @output Exports SelectorOption component for custom option rendering
+ * @input Uses Item, Icon, and the Selector row layout context
+ * @output Exports SelectorOption component for custom option rendering; its
+ *   `ref` and DOM props reach the row
  * @position Sub-component; used by Selector and consumers for custom options
  *
  * Composes Item for the shared start content + label + description + end content layout.
@@ -14,6 +18,7 @@ import type {StyleXStyles} from '@stylexjs/stylex';
 import {renderIconSlot, type IconType} from '../Icon';
 import {Item} from '../Item';
 import {useSelectorRowLayout} from './SelectorRowLayoutContext';
+import type {BaseProps} from '../BaseProps';
 import {mergeProps} from '../utils';
 import {themeProps} from '../utils/themeProps';
 
@@ -29,7 +34,86 @@ const embeddedStyles = stylex.create({
   },
 });
 
-export interface SelectorOptionProps {
+/**
+ * Props the Selector option row or the listbox owns. The option row owns the
+ * role and the selected, disabled, and current state. The listbox owns focus.
+ * On Item, `onClick` adds a second press target inside the option.
+ */
+type OwnedRowProps =
+  | 'role'
+  | 'aria-selected'
+  | 'aria-disabled'
+  | 'aria-current'
+  | 'tabIndex'
+  | 'onClick';
+
+const OWNED_ROW_PROPS: ReadonlySet<string> = new Set<OwnedRowProps>([
+  'role',
+  'aria-selected',
+  'aria-disabled',
+  'aria-current',
+  'tabIndex',
+  'onClick',
+]);
+
+/**
+ * The props `BaseProps` keeps that are not ARIA, data, event, or styling
+ * props. The record lists each one, so a key that `BaseProps` gains fails to
+ * compile until it is listed here.
+ */
+type GlobalAttribute = Exclude<
+  keyof Omit<BaseProps<HTMLElement>, OwnedRowProps>,
+  | `aria-${string}`
+  | `data-${string}`
+  | `on${string}`
+  | 'className'
+  | 'style'
+  | 'xstyle'
+>;
+
+const GLOBAL_ATTRIBUTE_NAMES = {
+  id: true,
+  dir: true,
+  draggable: true,
+  hidden: true,
+  inert: true,
+  part: true,
+} satisfies Record<GlobalAttribute, true>;
+
+const GLOBAL_ATTRIBUTES: ReadonlySet<string> = new Set(
+  Object.keys(GLOBAL_ATTRIBUTE_NAMES),
+);
+
+/**
+ * The caller props that reach the row: global attributes, ARIA, data, and
+ * event props, without the owned ones. A JavaScript caller can pass any prop.
+ * Item props such as `href` or `isSelected` would add a link or a state
+ * inside the option, so the row takes only DOM attribute names.
+ */
+function rowDomProps(props: Record<string, unknown>): Record<string, unknown> {
+  const rowProps: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(props)) {
+    const isDomName =
+      GLOBAL_ATTRIBUTES.has(name) ||
+      name.startsWith('aria-') ||
+      name.startsWith('data-') ||
+      /^on[A-Z]/.test(name);
+    if (isDomName && !OWNED_ROW_PROPS.has(name)) {
+      rowProps[name] = value;
+    }
+  }
+  return rowProps;
+}
+
+export interface SelectorOptionProps extends Omit<
+  BaseProps<HTMLElement>,
+  OwnedRowProps
+> {
+  /**
+   * Ref to the row element.
+   */
+  ref?: React.Ref<HTMLElement>;
+
   /**
    * Icon to display before the label.
    */
@@ -41,7 +125,8 @@ export interface SelectorOptionProps {
   label: ReactNode;
 
   /**
-   * Secondary description text displayed below the label.
+   * Secondary description text: below the label in the stacked layout, on
+   * the same line in the inline layout.
    */
   description?: ReactNode;
 
@@ -52,8 +137,8 @@ export interface SelectorOptionProps {
    *
    * In a Selector trigger this is the caller's choice and the trigger sizes
    * itself to it — one line at the size token, two lines exactly one text line
-   * taller. Inside an `InputGroup` the row height is pinned by the group, so
-   * `inline` is forced.
+   * taller. As a trigger value inside an `InputGroup` the row height is pinned
+   * by the group, so `inline` is forced; options in the list keep this choice.
    *
    * @default 'stacked'
    */
@@ -90,8 +175,8 @@ export interface SelectorOptionProps {
 /**
  * A helper component for rendering custom selector options with consistent styling.
  *
- * Use this inside the `renderOption` prop of Selector to create
- * custom option layouts while maintaining design system consistency.
+ * Use this inside the `renderOption` or `renderValue` function of Selector to
+ * create custom option layouts while maintaining design system consistency.
  *
  * @example
  * ```
@@ -119,6 +204,8 @@ export function SelectorOption({
   xstyle,
   className,
   style,
+  ref,
+  ...rest
 }: SelectorOptionProps) {
   // A height-pinned host (the trigger inside an InputGroup) overrides the
   // caller's choice: the row physically cannot be two lines there.
@@ -126,6 +213,8 @@ export function SelectorOption({
 
   return (
     <Item
+      {...rowDomProps(rest)}
+      ref={ref}
       startContent={
         icon
           ? renderIconSlot(icon, {size: 'sm', color: 'secondary'})

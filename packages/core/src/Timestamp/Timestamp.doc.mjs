@@ -111,6 +111,29 @@ export const docs = {
       type: "'normal' | 'medium' | 'semibold' | 'bold'",
       description: 'Font weight override.',
     },
+    {
+      name: 'href',
+      type: 'string',
+      description:
+        "When set, the timestamp is a link to this destination, such as a comment's permalink. The link renders through the shared link component (`as`, else the LinkProvider component, else `<a>`), keeps the timestamp's color, and underlines on hover on hover-capable pointers. The link, not the `<time>`, takes the Tab stop and, when the timestamp has a hover card, is the card's trigger: the card opens on hover and on keyboard focus, and a tap on touch follows the link. Event props, onClick included, stay on the `<time>` element, so put navigation work in the link component. A destination that the shared navigation rule rejects renders no link.",
+    },
+    {
+      name: 'as',
+      type: 'LinkComponentType',
+      description:
+        "Custom link component used when `href` is set (e.g. `next/link`). Overrides the provider-level LinkProvider default. Only applies with an accepted `href`. The component must render an anchor and pass `ref`, `className` and `style` to it: the hover card attaches there, and the link's look comes through them.",
+    },
+    {
+      name: 'target',
+      type: 'string',
+      description:
+        "Link target attribute. Only applies with `href`. A '_blank' target adds `noopener noreferrer` to rel, as Link does.",
+    },
+    {
+      name: 'rel',
+      type: 'string',
+      description: 'Link rel attribute. Only applies with `href`.',
+    },
   ],
   theming: {
     targets: [
@@ -121,13 +144,14 @@ export const docs = {
       {
         slot: 'timestamp-copy',
         description: 'The copy button icon on a hover card row.',
-        fallback: '`copy`; `check` while copied',
+        fallback:
+          '`copy`; `check` while copied; `close` while a failed copy shows',
         state: [
           {
             name: 'copied',
             type: 'boolean',
             description:
-              'True while the copied feedback shows after a successful copy.',
+              'True while the copied feedback shows after a successful copy. False while a failed copy shows, so a theme-mapped slot keeps its rest glyph then.',
           },
         ],
         whenNull:
@@ -178,6 +202,11 @@ export const docs = {
         guidance: true,
         description:
           'Reach for tooltipEntries when readers need to grab an exact value: an incident log or deploy record where someone pastes the UTC time or Unix seconds elsewhere; configuring entries turns the hover into copy-to-clipboard rows.',
+      },
+      {
+        guidance: true,
+        description:
+          "Pass href when the time opens what it dates, like a comment's permalink in a feed. Don't wrap a Timestamp in your own link: its hover card then needs a second tab stop inside the link.",
       },
       {
         guidance: false,
@@ -439,5 +468,9 @@ export const docsDense = {
     size: 'font size override',
     color: 'text color',
     weight: 'font weight override',
+    href: 'makes the timestamp a link (<a>/custom); the link is the tab stop and opens the hover card. Event props stay on the <time>. Rejected destinations render no link.',
+    as: 'custom link component for href (e.g. Next Link); must pass ref to its element. Only with href.',
+    target: "link target; '_blank' adds noopener noreferrer. Only with href.",
+    rel: 'link rel. Only with href.',
   },
 };

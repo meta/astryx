@@ -43,12 +43,14 @@
  *
  * `--changed-only <specs> --changed-files <files> --owned-by <components>
  * [--dependents-of <folders>]` (the default check of the components a pull
- * request touches, a wide change included): run the browser specs the pull
+ * request touches, a wide change included; `--shared-modules <files>` adds the
+ * touched shared hooks and utils, `SHARED_MODULE`): run the browser specs the pull
  * request adds or modifies, listed one per line in <specs>, then the `scoped`
  * and `release-only` specs that the comma-separated touched components own
  * (`ownedSpecs`; <files> lists every changed path, one per line, for the
  * folder-change rule), then the `scoped` and `release-only` specs of the
- * component folders that render a touched folder (`dependentSpecs`, nearest
+ * component folders that render a touched folder or import a touched shared
+ * module (`dependentSpecs`, nearest
  * first), in the time left. It reads no title and runs no component audit; a
  * changed `audit` spec still waits for its audit pull request. To stay inside the job's 15-minute budget
  * it takes at most CHANGED_SPEC_LIMIT changed files, starts each file only
@@ -70,7 +72,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import {costOf, splitByDuration} from '../../scripts/lib/duration-split.mjs';
+import {costOf, fitLegsToBudget} from '../../scripts/lib/duration-split.mjs';
 
 export const EVIDENCE_DIR = 'pr-a11y-evidence';
 
@@ -406,10 +408,11 @@ export function ownedSpecs({specs, components, changedPaths}) {
 
 const SOURCE = /\.(?:[cm]?[jt]sx?)$/;
 const NOT_RENDERED =
-  /(?:^|\/)__tests__\/|\.(?:test|stories|doc)\.[^/]+$|\.spec\.[^/]+$|\.d\.ts$/;
+  /(?:^|\/)__tests__\/|\.(?:test|stories|doc)\.[^/]+$|\.spec\.[^/]+$|\.d\.(?:[^/.]+\.)?[cm]?ts$/;
 const STATEMENT =
   /(?:^|[\n;])\s*(import|export)\s+(type\s+)?([^'";]*?)\s*from\s*['"]([^'"]+)['"]|(?:^|[\n;])\s*import\s*['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)/g;
-const RESOLVE_SUFFIXES = [
+/** The suffixes an import specifier resolves through, in order. */
+export const RESOLVE_SUFFIXES = [
   '',
   '.ts',
   '.tsx',
@@ -422,13 +425,29 @@ const RESOLVE_SUFFIXES = [
   '/index.js',
 ];
 
+const COMPONENT_FOLDER = /^packages\/([^/]+)\/src\/([A-Z][^/]*)\//;
+
 /**
  * The component folder that holds a file, as `<package>/<Folder>`.
  * @param {string} file
  */
 export const componentFolderOf = file => {
-  const match = /^packages\/([^/]+)\/src\/([A-Z][^/]*)\//.exec(file);
+  const match = COMPONENT_FOLDER.exec(file);
   return match ? `${match[1]}/${match[2]}` : null;
+};
+
+/**
+ * The folder path of the component a file belongs to: its component folder
+ * (`packages/core/src/Button/`), else its package's source folder, as for a
+ * package with no component folders (`packages/richtext/src/`).
+ * @param {string} file
+ * @returns {string | null}
+ */
+export const componentPathOf = file => {
+  const match = COMPONENT_FOLDER.exec(file);
+  if (match) return `packages/${match[1]}/src/${match[2]}/`;
+  const source = /^packages\/([^/]+)\/src\//.exec(file);
+  return source ? `packages/${source[1]}/src/` : null;
 };
 
 /**
@@ -587,26 +606,74 @@ export function importerGraph(root) {
 }
 
 /**
- * The component folders that render a touched folder, nearest first, then in
- * path order. A step from one component folder into another counts one;
- * steps inside a folder or through shared files count none.
+ * The component folders that render a touched folder, or that import a
+ * touched shared module (a hook or util, `SHARED_MODULE`), nearest first, then
+ * in path order. A step from one component folder into another, or from a
+ * shared module into a component folder, counts one; steps inside a folder or
+ * through shared files count none. `via` says which seed reached the folder at
+ * its depth: `component` before `shared` when both do.
  * @param {Map<string, Set<string>>} importers
  * @param {string[]} touched `<pkg>/<Folder>`
- * @returns {{folder: string, depth: number}[]}
+ * @param {string[]} [shared] touched shared module files
+ * @returns {{folder: string, depth: number, via: 'component' | 'shared'}[]}
  */
-export function renderingFolders(importers, touched) {
+export function renderingFolders(importers, touched, shared = []) {
+  const byComponent = seededFolders(importers, touched, null);
+  const byShared =
+    shared.length > 0
+      ? seededFolders(importers, touched, new Set(shared))
+      : new Map();
+  const folders = new Map();
+  for (const [folder, d] of byComponent)
+    folders.set(folder, {folder, depth: d, via: 'component'});
+  for (const [folder, d] of byShared)
+    if (!folders.has(folder) || folders.get(folder).depth > d)
+      folders.set(folder, {folder, depth: d, via: 'shared'});
+  return [...folders.values()].sort(
+    (a, b) => a.depth - b.depth || a.folder.localeCompare(b.folder),
+  );
+}
+
+/** A changed file under Core's `hooks/` or `utils/` folder, which Core's components import. */
+export const SHARED_MODULE = /^packages\/core\/src\/(?:hooks|utils)\//;
+
+/**
+ * The changed shared hooks and utils (`SHARED_MODULE`) that can put code on a
+ * page: never a test, story, doc, spec or type declaration. The touched step
+ * reads it for its `contract_shared` output, and `--shared-modules` keeps only
+ * these.
+ * @param {string[]} files
+ */
+export function sharedModules(files) {
+  return files.filter(
+    file => SHARED_MODULE.test(file) && isRenderedSource(file),
+  );
+}
+
+/**
+ * Each component folder outside `touched` that the seeds reach, at its least
+ * depth. The seeds are the files of the touched folders, or, with `seeds`,
+ * those files only.
+ * @param {Map<string, Set<string>>} importers
+ * @param {string[]} touched
+ * @param {Set<string> | null} seeds
+ * @returns {Map<string, number>}
+ */
+function seededFolders(importers, touched, seeds) {
   const touchedSet = new Set(touched);
+  const isSeed = file =>
+    seeds ? seeds.has(file) : touchedSet.has(componentFolderOf(file));
   const depth = new Map();
   const deque = [];
   for (const file of importers.keys()) {
-    if (touchedSet.has(componentFolderOf(file))) {
+    if (isSeed(file)) {
       depth.set(file, 0);
       deque.push(file);
     }
   }
   for (const [, set] of importers) {
     for (const file of set) {
-      if (touchedSet.has(componentFolderOf(file)) && !depth.has(file)) {
+      if (isSeed(file) && !depth.has(file)) {
         depth.set(file, 0);
         deque.push(file);
       }
@@ -633,20 +700,111 @@ export function renderingFolders(importers, touched) {
     if (!folder || touchedSet.has(folder)) continue;
     if (!folders.has(folder) || folders.get(folder) > d) folders.set(folder, d);
   }
-  return [...folders]
-    .map(([folder, d]) => ({folder, depth: d}))
-    .sort((a, b) => a.depth - b.depth || a.folder.localeCompare(b.folder));
+  return folders;
+}
+
+/**
+ * The listed file an import target names, through `RESOLVE_SUFFIXES`, or
+ * null.
+ * @param {Set<string>} known every listed file
+ * @param {string} target a repository path without its suffix
+ */
+export function resolveModule(known, target) {
+  for (const suffix of RESOLVE_SUFFIXES)
+    if (known.has(`${target}${suffix}`)) return `${target}${suffix}`;
+  return null;
+}
+
+/**
+ * The files each proof page loads through value imports, followed file by
+ * file: relative specifiers and `@astryxdesign/<package>` roots and paths.
+ * The roots are the interaction specs and what their pages render: the
+ * Storybook stories, Storybook's preview, and each fixture a spec bundles
+ * (a quoted path in the spec that names a listed file). A unit test, doc,
+ * record or
+ * accessibility spec in a component folder puts nothing on a proof's page
+ * and selects no proof, unless a root loads it; this map finds that case
+ * (spec:AST-030 FR31). It throws when a root or a file it loads cannot be
+ * read, so a caller runs every proof instead. `read` reads a file; by
+ * default from `root`, and a sparse checkout passes one that falls back to
+ * the commit.
+ * @param {{root: string, listed: string[], isProof: (file: string) => boolean, read?: (file: string) => string}} options
+ * @returns {Map<string, Set<string>>} each loaded file, to the roots that load it
+ */
+export function proofImporters({
+  root,
+  listed,
+  isProof,
+  read = file => fs.readFileSync(path.join(root, file), 'utf8'),
+}) {
+  const known = new Set(listed);
+  const resolve = target => resolveModule(known, target);
+  const targetOf = (file, specifier) => {
+    if (specifier.startsWith('.'))
+      return resolve(
+        path.posix.normalize(`${path.posix.dirname(file)}/${specifier}`),
+      );
+    const match = /^@astryxdesign\/([^/]+)(?:\/(.+))?$/.exec(specifier);
+    return match
+      ? resolve(`packages/${match[1]}/src/${match[2] ?? 'index'}`)
+      : null;
+  };
+  // A spec bundles a fixture by path (`new URL('./fixture.ts', …)`,
+  // `bundleOf('fixture.ts')`): every quoted path beside it that names a
+  // listed source file counts as an import.
+  const QUOTED_PATH = /['"`]((?:\.{1,2}\/)?[\w./-]+\.[cm]?[jt]sx?)['"`]/g;
+  const bundledBy = (file, text) =>
+    [...text.matchAll(QUOTED_PATH)]
+      .map(match =>
+        resolve(
+          path.posix.normalize(
+            `${path.posix.dirname(file)}/${match[1].replace(/^(?!\.)/, './')}`,
+          ),
+        ),
+      )
+      .filter(Boolean);
+  const imports = new Map();
+  const importsOf = file => {
+    if (!imports.has(file)) {
+      const text = read(file);
+      imports.set(file, [
+        ...valueImports(text)
+          .map(({specifier}) => targetOf(file, specifier))
+          .filter(Boolean),
+        ...(isProof(file) ? bundledBy(file, text) : []),
+      ]);
+    }
+    return imports.get(file);
+  };
+  const importers = new Map();
+  for (const proof of listed.filter(isProof)) {
+    const seen = new Set([proof]);
+    const queue = [proof];
+    while (queue.length > 0) {
+      for (const target of importsOf(queue.pop())) {
+        if (seen.has(target)) continue;
+        seen.add(target);
+        queue.push(target);
+        if (!importers.has(target)) importers.set(target, new Set());
+        importers.get(target).add(proof);
+      }
+    }
+  }
+  return importers;
 }
 
 /**
  * The `scoped` and `release-only` specs of the component folders that render a
- * touched folder, nearest first, then in path order, leaving out `planned`.
+ * touched folder or import a changed module under `packages/core/src/hooks/`
+ * or `packages/core/src/utils/` (`via: 'shared'`), nearest first, then in path
+ * order, leaving out `planned`.
  * @param {{file: string, routing: {mode: string}}[]} specs
- * @param {{folder: string, depth: number}[]} rendering
+ * @param {{folder: string, depth: number, via: 'component' | 'shared'}[]} rendering
  * @param {Set<string>} planned
  */
 export function dependentSpecs(specs, rendering, planned) {
   const depthOf = new Map(rendering.map(({folder, depth}) => [folder, depth]));
+  const viaOf = new Map(rendering.map(({folder, via}) => [folder, via]));
   const folderOf = file => {
     const match = /^packages\/([^/]+)\/src\/([^/]+)\//.exec(file);
     return match ? `${match[1]}/${match[2]}` : null;
@@ -658,11 +816,15 @@ export function dependentSpecs(specs, rendering, planned) {
         !planned.has(file) &&
         depthOf.has(folderOf(file)),
     )
-    .map(({file}) => ({file, depth: depthOf.get(folderOf(file))}))
-    .sort((a, b) => a.depth - b.depth || a.file.localeCompare(b.file))
-    .map(({file, depth}) => ({
+    .map(({file}) => ({
       file,
-      reason: `renders a touched component${depth > 1 ? ` (${depth} folders away)` : ''}`,
+      depth: depthOf.get(folderOf(file)),
+      via: viaOf.get(folderOf(file)),
+    }))
+    .sort((a, b) => a.depth - b.depth || a.file.localeCompare(b.file))
+    .map(({file, depth, via}) => ({
+      file,
+      reason: `${via === 'shared' ? 'imports a touched shared hook or util' : 'renders a touched component'}${depth > 1 ? ` (${depth} folders away)` : ''}`,
     }));
 }
 
@@ -709,28 +871,61 @@ function median(values) {
 export const LEG_BUDGET_MS = 10 * 60 * 1000;
 
 /**
+ * The longest a leg may be planned at: a leg's job has 15 minutes, and its
+ * setup takes about two. A plan over it fails by name before any leg starts.
+ */
+export const LEG_LIMIT_MS = 12 * 60 * 1000;
+
+/**
+ * The longest a release check's one leg may be planned at: its job has 360
+ * minutes. Every recorded spec file together takes about 137.
+ */
+export const RELEASE_LEG_LIMIT_MS = 345 * 60 * 1000;
+
+/**
+ * The error a plan fails with when its longest leg is over the time its job
+ * leaves for specs (LEG_LIMIT_MS for a pull request's legs,
+ * RELEASE_LEG_LIMIT_MS for a release check's one leg), or '' when it fits.
+ * @param {{count: number, longestMs: number}} legs
+ * @param {boolean} isPullRequest
+ */
+export function planOverLimit(legs, isPullRequest) {
+  const limit = isPullRequest ? LEG_LIMIT_MS : RELEASE_LEG_LIMIT_MS;
+  if (legs.longestMs <= limit) return '';
+  const minutes = (legs.longestMs / 60000).toFixed(1);
+  const job = isPullRequest
+    ? "a leg's 15-minute job"
+    : "the release check's 360-minute job";
+  return `::error title=Accessibility specs over their leg's time::${legs.count} legs still leave ${minutes} min of recorded time in one leg, more than the ${limit / 60000} minutes ${job} leaves for its specs. Split the change, or its longest spec files.`;
+}
+
+/**
  * The legs an opt-in run needs: enough that each leg's recorded time fits
- * LEG_BUDGET_MS, at most `maxLegs`, split slowest first onto the leg with the
- * least time (`splitByDuration`, as the other leg planners). The recorded
- * times come from release legs that run four files at once on four cores; one
- * file alone on a pull-request runner runs faster, so a leg sums them without
- * the default check's margin.
+ * LEG_BUDGET_MS, at most `maxLegs` (`fitLegsToBudget`, as the dependent-audit
+ * planner). It starts at the total over the budget and adds a leg while one
+ * is still over it. A file longer than the budget runs in a leg of its own,
+ * unless, at `maxLegs`, an even split is shorter (`fitLegsToBudget`).
+ * An empty selection plans one leg with no files. The recorded times come from
+ * release legs that run four files at once on four cores; one file alone on a
+ * pull-request runner runs faster, so a leg sums them without the default
+ * check's margin.
  * @param {string[]} files
  * @param {Record<string, number>} seconds
  * @param {number} maxLegs
  */
 export function planLegs(files, seconds, maxLegs) {
+  if (files.length === 0) return {count: 1, shares: [[]], longestMs: 0};
   const cost = costOf(files, seconds);
-  const sum = list => list.reduce((total, file) => total + cost(file), 0);
-  const count = Math.min(
-    Math.max(1, maxLegs),
-    Math.max(1, Math.ceil((sum(files) * 1000) / LEG_BUDGET_MS)),
-  );
-  const shares = splitByDuration(files, count, cost);
+  const totalMs = files.reduce((sum, file) => sum + cost(file), 0) * 1000;
+  const plan = fitLegsToBudget(files, cost, {
+    budget: LEG_BUDGET_MS / 1000,
+    maxLegs: Math.max(1, maxLegs),
+    start: Math.ceil(totalMs / LEG_BUDGET_MS),
+  });
   return {
-    count,
-    shares,
-    longestMs: Math.max(...shares.map(share => sum(share) * 1000)),
+    count: plan.count,
+    shares: plan.shares,
+    longestMs: plan.longest * 1000,
   };
 }
 
@@ -799,7 +994,7 @@ export function planDefaultCheck({
       withFile =>
         projectedMs(withFile, msOf, workers) - beforeDependents <=
         dependentShareMs,
-      `${dependentShareMs / 60000}-minute share for folders that render a touched component`,
+      `${dependentShareMs / 60000}-minute share for folders that render a touched component or import a touched shared hook or util`,
     );
   }
   return {run, notRun};
@@ -825,7 +1020,7 @@ export function summaryMarkdown({
   if (rendering.length) {
     lines.push(
       '',
-      `Folders that render a touched component: ${rendering.length}; their specs run, nearest first, within ${DEPENDENT_SHARE_MS === 60 * 1000 ? 'one minute' : `${DEPENDENT_SHARE_MS / 60000} minutes`} of the time left.`,
+      `Folders that render a touched component or import a touched shared hook or util: ${rendering.length}; their specs run, nearest first, within ${DEPENDENT_SHARE_MS === 60 * 1000 ? 'one minute' : `${DEPENDENT_SHARE_MS / 60000} minutes`} of the time left.`,
     );
   }
   lines.push('');
@@ -1080,6 +1275,10 @@ function main() {
   const ownedBy = (ownedByValue ?? '').split(',').filter(Boolean);
   const dependentsOfValue = flagValue(argv, '--dependents-of');
   const dependentsOf = (dependentsOfValue ?? '').split(',').filter(Boolean);
+  const sharedModulesValue = flagValue(argv, '--shared-modules');
+  const sharedModuleFiles = sharedModules(
+    (sharedModulesValue ?? '').split(',').filter(Boolean),
+  );
   const countLegsValue = flagValue(argv, '--count-legs');
   const legValue = flagValue(argv, '--leg');
   const ofValue = flagValue(argv, '--of');
@@ -1094,11 +1293,12 @@ function main() {
   if (
     (ownedByValue != null ||
       changedFilesFile != null ||
-      dependentsOfValue != null) &&
+      dependentsOfValue != null ||
+      sharedModulesValue != null) &&
     changedOnlyFile == null
   ) {
     throw new Error(
-      '--owned-by, --changed-files and --dependents-of need --changed-only',
+      '--owned-by, --changed-files, --dependents-of and --shared-modules need --changed-only',
     );
   }
   // Without every changed path the folder rule selects nothing, and the
@@ -1113,6 +1313,7 @@ function main() {
     changedFilesFile,
     ownedByValue,
     dependentsOfValue,
+    sharedModulesValue,
     countLegsValue,
     legValue,
     ofValue,
@@ -1150,8 +1351,9 @@ function main() {
     title,
   });
   const rendering =
-    changedOnlyFile != null && dependentsOf.length > 0
-      ? renderingFolders(importerGraph(root), dependentsOf)
+    changedOnlyFile != null &&
+    (dependentsOf.length > 0 || sharedModuleFiles.length > 0)
+      ? renderingFolders(importerGraph(root), dependentsOf, sharedModuleFiles)
       : [];
   const budgeted = (() => {
     if (changedOnlyFile == null) return {run: routed, notRun: []};
@@ -1187,7 +1389,7 @@ function main() {
       ? scopeLost
         ? planLegs(
             budgeted.run.map(({file}) => file),
-            {},
+            readDurations(root, policySha),
             1,
           )
         : planLegs(
@@ -1207,9 +1409,16 @@ function main() {
     console.log(
       `Accessibility legs: ${legs.count} for ${budgeted.run.length} spec files (the longest leg's recorded time ${minutes} min).`,
     );
+    // A lost scope plans the whole selection as one leg, so it too fails by
+    // name when that leg cannot fit, instead of being cut at the cap.
+    const overLimit = planOverLimit(legs, isPullRequest);
+    if (overLimit) {
+      console.log(overLimit);
+      return 1;
+    }
     if (legs.longestMs > LEG_BUDGET_MS) {
       console.log(
-        `::warning title=Accessibility specs over ten minutes::${legs.count} legs still leave ${minutes} min of recorded time in one leg. The selection needs more legs.`,
+        `::warning title=Accessibility specs over ten minutes::${legs.count} legs still leave ${minutes} min of recorded time in one leg.`,
       );
     }
     // The run step reads this leg's share from here, so it runs exactly
@@ -1222,9 +1431,19 @@ function main() {
       );
     }
     if (process.env.GITHUB_OUTPUT) {
+      // The plan job hands every leg its share, so a leg starts only with a
+      // share to run.
+      const shares = legs.shares.map(list => {
+        const share = new Set(list);
+        return {
+          scopeKnown,
+          run: budgeted.run.filter(({file}) => share.has(file)),
+        };
+      });
+      const numbers = Array.from({length: legs.count}, (_, i) => i + 1);
       fs.appendFileSync(
         process.env.GITHUB_OUTPUT,
-        `count=${legs.count}\nruns=${leg <= legs.count}\nleg=${leg}\n`,
+        `count=${legs.count}\nruns=${leg <= legs.count}\nleg=${leg}\nlegs=${JSON.stringify(numbers)}\nshares=${JSON.stringify(shares)}\n`,
       );
     }
     return 0;
@@ -1355,4 +1574,196 @@ function main() {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   process.exitCode = main();
+}
+
+/**
+ * The files a module loads through relative value imports, itself included.
+ * @param {string} file
+ * @param {Set<string>} known
+ * @param {(file: string) => string} read
+ */
+export function localModules(file, known, read) {
+  const seen = new Set([file]);
+  const queue = [file];
+  while (queue.length > 0) {
+    const current = queue.pop();
+    for (const {specifier} of valueImports(read(current))) {
+      if (!specifier.startsWith('.')) continue;
+      const target = resolveModule(
+        known,
+        path.posix.normalize(`${path.posix.dirname(current)}/${specifier}`),
+      );
+      if (target && !seen.has(target)) {
+        seen.add(target);
+        queue.push(target);
+      }
+    }
+  }
+  return [...seen];
+}
+
+/**
+ * The folder that holds a component: the one named for it, else the one with
+ * its source file (`SideNavCollapseButton` lives in `SideNav/`).
+ * @param {string} name
+ * @param {string[]} listed
+ * @param {string} [pkg] the package to look in, as a pattern; any by default
+ */
+export function componentFolderNamed(name, listed, pkg = '[^/]+') {
+  const own = listed.find(file =>
+    new RegExp(`^packages/${pkg}/src/${name}/`).test(file),
+  );
+  if (own) return componentPathOf(own);
+  const source = listed.find(file =>
+    new RegExp(`^packages/${pkg}/src/[A-Z][^/]*/${name}\\.tsx$`).test(file),
+  );
+  return source ? componentPathOf(source) : null;
+}
+
+/**
+ * Storybook's id for a title: lower case, each run of other characters a
+ * single `-`, as Storybook's own `sanitize` makes it.
+ * @param {string} title
+ */
+export function storyIdOf(title) {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/** A Storybook story file. */
+export const isStoryFile = file =>
+  /^apps\/storybook\/.+\.stories\.[cm]?[jt]sx?$/.test(file);
+
+/**
+ * The `title` and `id` of a story file's default-export meta, read at the
+ * meta's own depth, so a nested object's or a data row's `title` never counts.
+ * @param {string} text
+ * @returns {{title: string | null, id: string | null}}
+ */
+export function storyMeta(text) {
+  const exported = /export\s+default\s+(\{|[A-Za-z_$][\w$]*)/.exec(text);
+  if (!exported) return {title: null, id: null};
+  let start = exported.index + exported[0].length - 1;
+  if (exported[1] !== '{') {
+    const name = exported[1].replace(/[$]/g, '\\$');
+    const declared = new RegExp(
+      `(?:const|let|var)\\s+${name}\\b[^=]*=\\s*\\{`,
+    ).exec(text);
+    if (!declared) return {title: null, id: null};
+    start = declared.index + declared[0].length - 1;
+  }
+  const meta = {title: null, id: null};
+  let depth = 0;
+  for (let i = start; i < text.length; i += 1) {
+    const char = text[i];
+    if (char === '"' || char === "'" || char === '`') {
+      const end = text.indexOf(char, i + 1);
+      if (end === -1) break;
+      i = end;
+      continue;
+    }
+    if ('{[('.includes(char)) depth += 1;
+    else if ('}])'.includes(char)) {
+      depth -= 1;
+      if (depth === 0) break;
+    } else if (depth === 1) {
+      const field = /^(title|id)\s*:\s*(['"`])([^'"`]+)\2/.exec(
+        text.slice(i, i + 200),
+      );
+      if (field && /[\s{,]/.test(text[i - 1]) && meta[field[1]] == null)
+        meta[field[1]] = field[3];
+    }
+  }
+  return meta;
+}
+
+/**
+ * Each story id prefix (a title's id, or a meta's own id), to the story files
+ * that make it.
+ * @param {string[]} listed
+ * @param {(file: string) => string} read
+ * @returns {Map<string, string[]>}
+ */
+export function storyFiles(listed, read) {
+  const byId = new Map();
+  for (const file of listed.filter(isStoryFile)) {
+    const {title, id} = storyMeta(read(file));
+    if (title == null) continue;
+    const ids = new Set([storyIdOf(title)]);
+    if (id) ids.add(id);
+    for (const id of ids) byId.set(id, [...(byId.get(id) ?? []), file]);
+  }
+  return byId;
+}
+
+/** A story id prefix in a spec or its helpers: `core-bottomsheet--…`. */
+const STORY_ID = /(?:id=|['"`])([a-z0-9][a-z0-9-]*?)--(?:[a-z0-9$]|['"`])/g;
+/** A story id whose component part a template fills: `core-${name}--`. */
+const TEMPLATED_ID = /([a-z0-9][a-z0-9-]*)-\$\{[^}]+\}--/g;
+/** A quoted name a template can fill. */
+const NAME = /['"`]([a-z0-9][a-z0-9-]*)['"`]/g;
+/**
+ * The story ids a file and its local helpers open: each literal id, and each
+ * templated id (`core-${name}--`) a quoted name in the same file fills to a
+ * story that exists. `unfilled` lists each template no quoted name fills.
+ * @param {string} file
+ * @param {{listed: string[], read: (file: string) => string, stories: Map<string, string[]>}} options
+ * @returns {{ids: string[], unfilled: string[]}}
+ */
+export function storyIdsOpened(file, {listed, read, stories}) {
+  const texts = localModules(file, new Set(listed), read).map(read);
+  const ids = new Set(
+    texts.flatMap(text => [...text.matchAll(STORY_ID)].map(m => m[1])),
+  );
+  const unfilled = [];
+  for (const text of texts)
+    for (const [template, prefix] of text.matchAll(TEMPLATED_ID)) {
+      const filled = [...text.matchAll(NAME)]
+        .map(m => `${prefix}-${m[1]}`)
+        .filter(id => stories.has(id));
+      if (filled.length === 0) unfilled.push(template);
+      for (const id of filled) ids.add(id);
+    }
+  return {ids: [...ids], unfilled};
+}
+
+/**
+ * The component folders a story file renders: each component it, or a local
+ * helper it imports, takes by value. A package path names its folder
+ * (`@astryxdesign/core/Button`); a name from a package's root names the folder
+ * that holds that component's source; a relative import into a component
+ * folder names that folder. A name that no folder holds stays unresolved.
+ * @param {string} file
+ * @param {{listed: string[], read: (file: string) => string}} options
+ * @returns {{folders: string[], unresolved: string[]}}
+ */
+export function storyComponentFolders(file, {listed, read}) {
+  const known = new Set(listed);
+  const folders = new Set();
+  const unresolved = [];
+  for (const module of localModules(file, known, read)) {
+    const own = componentFolderOf(module) && componentPathOf(module);
+    if (own) folders.add(own);
+    for (const {specifier, names} of valueImports(read(module))) {
+      const match = /^@astryxdesign\/([^/]+)(?:\/([^/]+))?/.exec(specifier);
+      if (!match) continue;
+      const [, pkg, top] = match;
+      if (top) {
+        if (/^[A-Z]/.test(top)) folders.add(`packages/${pkg}/src/${top}/`);
+        continue;
+      }
+      if (names.length === 0) {
+        unresolved.push(`${module} takes all of @astryxdesign/${pkg}`);
+        continue;
+      }
+      for (const name of names) {
+        const folder = componentFolderNamed(name, listed, pkg);
+        if (folder) folders.add(folder);
+        else unresolved.push(`${module} takes ${name}, which no folder holds`);
+      }
+    }
+  }
+  return {folders: [...folders].sort(), unresolved};
 }

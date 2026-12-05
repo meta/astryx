@@ -32,6 +32,8 @@ import {
   visualResult,
   wideReport,
 } from './touched-components.mjs';
+import {sharedModules} from './a11y-pr-contracts.mjs';
+import {withoutCheckoutRetries} from './lib/checkout-retries.mjs';
 
 const ci = yaml.parse(
   fs.readFileSync(new URL('../workflows/ci.yml', import.meta.url), 'utf8'),
@@ -292,6 +294,23 @@ describe('wide changes', () => {
     expect(summaryMarkdown(report)).toContain('Wide change (6 components)');
     expect(summaryMarkdown(report)).toContain('`ci:run-visual`');
   });
+
+  it('pairs each label with the one suite it runs, so no label reads as running the visual suite', () => {
+    const scope = owners(9);
+    const text = summaryMarkdown(
+      wideReport({
+        headSha: 'abc',
+        scope,
+        decision: decideWideChange(scope, []),
+      }),
+    );
+    expect(text).toContain(
+      'Each label runs only its own full suite: `ci:run-visual` for Visual, `ci:run-a11y` for Accessibility, `ci:run-rtl` for RTL.',
+    );
+    expect(text).not.toMatch(
+      /`ci:run-a11y` or `ci:run-rtl` to run the full suite/,
+    );
+  });
 });
 
 describe('per-component results', () => {
@@ -413,6 +432,26 @@ describe('per-component results', () => {
         },
       ]),
     ).toEqual({result: 'fail', detail: 'RTL coverage-gap'});
+    // A verified-N/A reason that an applicable check now contradicts needs a
+    // new look when that check passes, and still fails when it fails.
+    const stale = verdict => [
+      {
+        autoDiscovery: {
+          results: [{component: 'core/Button', verdict}],
+        },
+        coverage: {
+          results: [{component: 'core/Button', status: 'stale-verified-na'}],
+        },
+      },
+    ];
+    expect(rtlResult(button, stale('pass'))).toEqual({
+      result: 'reverify',
+      detail: 'RTL stale-verified-na',
+    });
+    expect(rtlResult(button, stale('fail'))).toEqual({
+      result: 'fail',
+      detail: '1 RTL check(s) failed',
+    });
     expect(rtlResult(button, [], 'failure').result).toBe('fail');
     expect(rtlResult(button, [], 'success').result).toBe('not-run');
     // A partial curated card (some dimensions hold, others do not) fails.
@@ -542,7 +581,7 @@ describe('pr-touched-components routing', () => {
     expect(report.run).toContain('--a11y-step "$A11Y_STEP"');
     expect(report.run).toContain('--rtl-step "$RTL_STEP"');
     expect(report.run).toContain(
-      '--baseline-manifest .github/visual-baseline/manifest.json',
+      '--baseline-manifest .head-baseline/.github/visual-baseline/manifest.json',
     );
   });
 
@@ -553,7 +592,7 @@ describe('pr-touched-components routing', () => {
     const decide = visualStep('Decide the default touched visual check');
     expect(decide.run).toContain('--wide-verdict .visual-run/verdict.json');
     expect(decide.run).toContain(
-      '--baseline-manifest .github/visual-baseline/manifest.json',
+      '--baseline-manifest .head-visual-baseline/.github/visual-baseline/manifest.json',
     );
     expect(decide.env.ASTRYX_PR_HEAD_SHA).toBe(
       '${{ github.event.pull_request.head.sha }}',
@@ -575,7 +614,8 @@ describe('pr-touched-components routing', () => {
     expect(baseline.with).toMatchObject({
       ref: '${{ github.event.pull_request.head.sha }}',
       path: '.head-baseline',
-      'sparse-checkout': '.github/a11y-baseline.json',
+      'sparse-checkout':
+        '.github/a11y-baseline.json\n.github/visual-baseline/manifest.json\n',
     });
     expect(step('Report per-component results').run).toContain(
       '--a11y-baseline .head-baseline/.github/a11y-baseline.json',
@@ -695,7 +735,7 @@ describe('pr-component-a11y-contracts routing', () => {
     "Run the touched components' accessibility contracts",
   );
   const ran =
-    "steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true'";
+    "steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'";
 
   it('starts after the Storybook build, beside the test owners, never after pr-visual or the touched check', () => {
     expect(contracts.needs).toEqual([
@@ -704,8 +744,14 @@ describe('pr-component-a11y-contracts routing', () => {
       'heavy-ci',
       'build-storybook',
     ]);
-    // The same gate as the interaction proofs, which the test join also reads.
-    expect(contracts.if).toBe(ci.jobs['pr-interaction'].if);
+    // The same gate as the WebKit interaction proofs, which the test join
+    // also reads, without the weekly full WebKit run.
+    expect(contracts.if).toBe(
+      ci.jobs['pr-interaction-webkit'].if.replace(
+        "(github.event_name != 'workflow_dispatch' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always()",
+        "github.event_name != 'workflow_dispatch' && always()",
+      ),
+    );
     expect(contracts['runs-on']).toBe('ubuntu-latest');
     expect(contracts['timeout-minutes']).toBeLessThanOrEqual(15);
     expect(contracts.permissions).toEqual({
@@ -835,7 +881,7 @@ describe('pr-component-a11y-contracts routing', () => {
     }
     // Only the selection and head checkouts: no later checkout moves the tree.
     expect(
-      contracts.steps
+      withoutCheckoutRetries(contracts.steps)
         .filter(candidate => candidate.uses?.startsWith('actions/checkout@'))
         .map(({name}) => name),
     ).toEqual([
@@ -852,7 +898,7 @@ describe('pr-component-a11y-contracts routing', () => {
       'git show "$WORKFLOW_SHA:.github/scripts/a11y-pr-contracts.mjs" > "$runner"',
     );
     expect(runStep.run).toContain(
-      'node "$runner" --changed-only "$SPECS_PATH" --changed-files "$FILES_PATH" --owned-by "$OWNERS" --dependents-of "$FOLDERS"',
+      'node "$runner" --changed-only "$SPECS_PATH" --changed-files "$FILES_PATH" --owned-by "$OWNERS" --dependents-of "$FOLDERS" --shared-modules "$SHARED"',
     );
     // Every changed path, not only the changed specs: a change in a
     // component folder owns that folder's specs.
@@ -866,6 +912,9 @@ describe('pr-component-a11y-contracts routing', () => {
     );
     expect(runStep.env.FOLDERS).toBe(
       '${{ steps.touched.outputs.contract_folders }}',
+    );
+    expect(runStep.env.SHARED).toBe(
+      '${{ steps.touched.outputs.contract_shared }}',
     );
     expect(runStep.env.A11Y_CONTRACT_WORKERS).toBe(4);
     expect(runStep.env.WORKFLOW_SHA).toBe('${{ github.sha }}');
@@ -1047,5 +1096,37 @@ describe('the audit of changed stories no other audit covers', () => {
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});
     }
+  });
+});
+
+describe('sharedModules (spec:AST-030 FR12)', () => {
+  it('lists changed hooks and utils that components import, never a test, story, doc or declaration', () => {
+    expect(
+      sharedModules([
+        'packages/core/src/hooks/useAnnounce.ts',
+        'packages/core/src/utils/clamp.tsx',
+        'packages/core/src/hooks/__tests__/useAnnounce.test.ts',
+        'packages/core/src/utils/clamp.stories.tsx',
+        'packages/core/src/utils/clamp.doc.mjs',
+        'packages/core/src/hooks/useAnnounce.a11y.chromium.spec.ts',
+        'packages/core/src/utils/types.d.ts',
+        'packages/core/src/hooks/useThing.d.mts',
+        'packages/core/src/utils/types.d.cts',
+        'packages/core/src/utils/theme.d.css.ts',
+        'packages/core/src/Button/Button.tsx',
+        'packages/lab/src/hooks/useLab.ts',
+      ]),
+    ).toEqual([
+      'packages/core/src/hooks/useAnnounce.ts',
+      'packages/core/src/utils/clamp.tsx',
+    ]);
+  });
+
+  it('gives the contract job the shared modules as their own output', () => {
+    const source = fs.readFileSync(
+      new URL('./touched-components.mjs', import.meta.url),
+      'utf8',
+    );
+    expect(source).toContain("contract_shared: sharedModules(files).join(',')");
   });
 });

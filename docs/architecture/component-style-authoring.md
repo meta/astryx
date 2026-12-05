@@ -112,7 +112,9 @@ not evidence of conformance or violation.
   to one component is flagged. Its pull request either takes that JavaScript
   from the shared internal touch modules (`architecture:react-component-runtime`
   INV13), which a page carries once however many components use them, or
-  justifies the cost. For flagged CSS, its pull request
+  justifies the cost. A flagged component that defers a surface revealed by
+  interaction (`architecture:component-import-boundaries` INV1) counts only its
+  eager JavaScript. For flagged CSS, its pull request
   justifies the cost, because that CSS stays in the package stylesheet
   (`spec:AST-080` FR1, FR8). Sizes are gzip at the default compression level,
   and 1 KB is 1,024 bytes; measured as `spec:AST-080` FR8 measures CSS, a
@@ -145,8 +147,12 @@ not evidence of conformance or violation.
   handoff between sheets, such as the cross-fade
   `design:reduced-motion` DR2 requires; AppShell's old content wrap during a
   side nav collapse or expand (`component:AppShell` FR17); the SideNav rail's
-  old state during a collapse or expand (`component:SideNav` FR6); or one moving preview while a
-  reorderable item is dragged (`design:ordered-collection-reordering`); it is
+  old state during a collapse or expand (`component:SideNav` FR6); the old
+  place of content that a Reduce Motion cross-fade moves, fading out as the
+  content fades in at its new place, such as RefreshControl's list at a
+  release or a refresh's end (`design:reduced-motion` DR2); or one moving
+  preview while a reorderable item is dragged
+  (`design:ordered-collection-reordering`); it is
   made by one Core mechanism for its kind, rather than by each component, and is removed within 1
   second of the transition ending. Until that shared mechanism exists, a
   layer's own exit, presentation-switch, or handoff copy, or a reorderable
@@ -232,6 +238,8 @@ This record does not absorb adjacent audit rules:
   define client entry points, directive placement, mixed/server-safe barrels,
   built-output preservation, and RSC-usable exports. This record does not turn
   `'use client'` placement into style policy.
+  Which modules a public import reaches eagerly, including surfaces revealed by
+  interaction and opt-in capabilities, is `architecture:component-import-boundaries`.
 
 ## Audit-row routing
 

@@ -20,7 +20,15 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import ThemeShowcase, {
   ThemeShowcaseStore,
 } from '../../../../../packages/cli/assets/templates/pages/theme-showcase/page';
@@ -263,6 +271,48 @@ describe('theme-showcase local interactions', () => {
     ).toBeInTheDocument();
   });
 
+  it('opens a sign-in dialog from the navigation, closes it, and reopens it empty', async () => {
+    // jsdom does not implement the modal dialog methods; remove the stubs
+    // afterwards so other tests see jsdom unchanged.
+    const proto = HTMLDialogElement.prototype;
+    proto.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    };
+    proto.close = function (this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    };
+    onTestFinished(() => {
+      delete (proto as Partial<HTMLDialogElement>).showModal;
+      delete (proto as Partial<HTMLDialogElement>).close;
+    });
+    const user = userEvent.setup();
+    // Opening a dialog reads the tab stops near its opener. Here that is the
+    // whole page, and each read costs tens of milliseconds in jsdom. So the
+    // store renders no inventory and no products, and the queries stay inside
+    // the navigation.
+    render(<ThemeShowcaseStore inventory={[]} products={[]} />);
+    const navigation = screen.getByRole('navigation', {
+      name: 'Theme preview navigation',
+    });
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
+    await user.click(within(navigation).getByRole('button', {name: 'Sign in'}));
+    const dialog = await screen.findByRole('dialog', {name: 'Sign in'});
+    const email = within(dialog).getByLabelText('Email');
+    await user.type(email, 'customer@example.com');
+    expect(email).toHaveValue('customer@example.com');
+    await user.click(within(dialog).getByRole('button', {name: 'Cancel'}));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', {name: 'Sign in'}),
+      ).not.toBeInTheDocument(),
+    );
+
+    await user.click(within(navigation).getByRole('button', {name: 'Sign in'}));
+    const reopened = await screen.findByRole('dialog', {name: 'Sign in'});
+    expect(within(reopened).getByLabelText('Email')).toHaveValue('');
+    // A machine with a third of a CPU core runs this case for about 25 s.
+  }, 60_000);
+
   it('filters inventory by text and changes cart feedback without navigation', async () => {
     const user = userEvent.setup();
     render(<ThemeShowcaseStore />);
@@ -337,8 +387,12 @@ describe('theme-showcase local interactions', () => {
       />,
     );
     const table = screen.getByRole('table');
+    // A role query reads the styles of each match and its ancestors, which
+    // is slow in jsdom on this page, so the filter queries stay in the
+    // filter group.
+    const filters = screen.getByRole('group', {name: 'Inventory filters'});
     async function choose(label: string, value: string) {
-      const picker = screen.getByRole('combobox', {name: label});
+      const picker = within(filters).getByRole('combobox', {name: label});
       await user.click(picker);
       expect(picker).toHaveAttribute('aria-expanded', 'true');
       const popup = document.getElementById(
@@ -355,7 +409,9 @@ describe('theme-showcase local interactions', () => {
       within(table).queryByText('Studio Headphones'),
     ).not.toBeInTheDocument();
     expect(within(table).queryByText('Desk Speaker')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', {name: /Clear.*Locations/i}));
+    await user.click(
+      within(filters).getByRole('button', {name: /Clear.*Locations/i}),
+    );
     expect(within(table).getByText('Studio Headphones')).toBeInTheDocument();
     expect(within(table).getByText('Desk Speaker')).toBeInTheDocument();
     await choose('Tags', 'Sale');
@@ -363,13 +419,18 @@ describe('theme-showcase local interactions', () => {
       within(table).queryByText('Studio Headphones'),
     ).not.toBeInTheDocument();
     expect(within(table).getByText('Desk Speaker')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', {name: /Clear.*Tags/i}));
+    await user.click(
+      within(filters).getByRole('button', {name: /Clear.*Tags/i}),
+    );
     expect(within(table).getByText('Studio Headphones')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', {name: /Clear.*Categories/i}));
+    await user.click(
+      within(filters).getByRole('button', {name: /Clear.*Categories/i}),
+    );
     expect(within(table).getByText('Studio Headphones')).toBeInTheDocument();
     expect(within(table).getByText('Canvas Bag')).toBeInTheDocument();
     expect(within(table).getByText('Desk Speaker')).toBeInTheDocument();
-  });
+    // A machine with a third of a CPU core runs this case for about 25 s.
+  }, 60_000);
 
   it('keeps category-less inventory fixtures usable without an inert category picker', async () => {
     const user = userEvent.setup();

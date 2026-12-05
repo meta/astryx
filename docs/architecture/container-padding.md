@@ -13,11 +13,15 @@ applies_to:
   [
     packages/core/src/Layout/container.stylex.ts,
     packages/core/src/Layout/containerCorners.stylex.ts,
+    packages/core/src/Layout/containerBlockBleed.stylex.ts,
+    packages/core/src/theme/derivedVarRegistry.ts,
+    packages/core/src/theme/generateThemeRules.ts,
     packages/core/src/Layout/padding.stylex.ts,
     packages/core/src/Layout/edgeCompensation.stylex.ts,
     packages/core/src/Card/,
     packages/core/src/Dialog/,
     packages/core/src/BottomSheet/,
+    packages/core/src/Drawer/,
     packages/core/src/Lightbox/,
     packages/core/src/MobileNav/,
     packages/core/src/Section/,
@@ -46,6 +50,9 @@ verified_by:
     packages/core/src/AppShell/AppShell.test.tsx,
     packages/core/src/AppShell/__tests__/AppShellLayoutRoot.interaction.browser.spec.ts,
     packages/core/src/Layout/__tests__/ContainerCorners.a11y.chromium.spec.ts,
+    packages/core/src/Layout/__tests__/ContainerBlockBleed.a11y.chromium.spec.ts,
+    packages/core/src/theme/generateThemeRules.test.ts,
+    packages/core/src/theme/derivedVarRegistry.test.ts,
   ]
 deciding_specs: [spec:AST-002/DEC-1, spec:AST-002/DEC-2, spec:AST-025/DEC-2]
 ---
@@ -66,7 +73,8 @@ deciding_specs: [spec:AST-002/DEC-1, spec:AST-002/DEC-2, spec:AST-025/DEC-2]
       "INV9",
       "INV10",
       "INV11",
-      "INV12"
+      "INV12",
+      "INV15"
     ],
     "public-api": ["INV3", "INV7", "INV9", "INV10", "INV11"]
   }
@@ -93,19 +101,22 @@ The protocol has four layers:
    public spacing scale. Theme component overrides may set supported padding
    properties. `architecture:theme-authoring-contract` and
    `architecture:component-theming-surface` own those public surfaces.
-2. **Container lowering.** `container()` resolves Card, Section, Dialog, and
-   BottomSheet padding into internal logical-edge variables. An explicit
+2. **Container lowering.** `container()` resolves Card, Section, Dialog,
+   BottomSheet, and Drawer padding into internal logical-edge variables. An explicit
    component padding prop may publish the same geometry through the maps in
    `padding.stylex.ts`.
 3. **Descendant geometry.** Four inherited `--container-padding-*` variables
    carry the inset that bleed descendants subtract, and four inherited
    `--container-corner-*` variables carry the corner radius they take where
-   they reach a corner (see Corner geometry below). Container publishers and
+   they reach a corner (see Corner geometry below). Two inherited
+   `--_container-bleed-block-*` variables carry the block padding a Table
+   cancels where it reaches a block edge (see Block-edge bleed below). Container publishers and
    explicit region-padding paths couple those variables to their padding.
    Layout also carries an outer/inner split through
    `--layout-padding-outer-*` and `--layout-padding-inner-*`; automatic region
-   placement applies that split, but not every current path republishes the
-   resulting edge exactly (see the conformance gap below).
+   placement applies that split, and each region republishes the edge it
+   applies, except LayoutContent's content-width gutter, which is applied but
+   not published (`component:LayoutContent` FR2).
 4. **Boundary reset.** An overlay leaves its ancestor's visual box while
    remaining a DOM descendant. `overlayPaddingReset` zeroes values descendants
    subtract or take as a corner and invalidates values descendants add, so readers fall through to
@@ -116,14 +127,14 @@ The protocol has four layers:
 
 ### Current and admitted publishers and consumers
 
-| Role                       | Participants                                                   | Contract responsibility                                                                                                                                                  |
-| -------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Container publisher        | Card, Section, Dialog, BottomSheet, ScrollableArea             | Resolve component padding or publish explicit content-box padding as logical-edge and Layout inset variables                                                             |
-| Region publisher           | LayoutHeader, LayoutContent, LayoutFooter, LayoutPanel         | Publish baseline or explicit-padding geometry; LayoutPanel's automatic-edge publication has the conformance gap below                                                    |
-| Bleed consumer             | Section, ScrollableArea, Layout, Divider, Table, TabList, List | Subtract inherited inset on the edges each component is designed to escape; ScrollableArea does so only with `isFullBleed`, TabList and List only with `edge="bleed"`    |
-| Edge-compensation consumer | List/ListItem rows with `edge="outset"`                        | Move visible content toward the container content line while retaining component-owned interaction padding; exact alignment depends on each component's bounded geometry |
-| Alignment consumer         | Toolbar and edge-compensating child components                 | Read the current inline inset to align visible content rather than stacked touch-target padding                                                                          |
-| Boundary owner             | Layer surfaces and dialog-based overlay roots; AppShell's root | Apply `overlayPaddingReset`, or at AppShell's root Layout's `layoutReset`, before descendants read inherited page geometry                                               |
+| Role                       | Participants                                                   | Contract responsibility                                                                                                                                                                                |
+| -------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Container publisher        | Card, Section, Dialog, BottomSheet, Drawer, ScrollableArea     | Resolve component padding or publish explicit content-box padding as logical-edge and Layout inset variables                                                                                           |
+| Region publisher           | LayoutHeader, LayoutContent, LayoutFooter, LayoutPanel         | Publish the padding each region applies, on every edge, on the automatic and explicit-padding paths; LayoutContent's content-width gutter is applied but not published (`component:LayoutContent` FR2) |
+| Bleed consumer             | Section, ScrollableArea, Layout, Divider, Table, TabList, List | Subtract inherited inset on the edges each component is designed to escape; ScrollableArea does so only with `isFullBleed`, TabList and List only with `edge="bleed"`                                  |
+| Edge-compensation consumer | List/ListItem rows with `edge="outset"`                        | Move visible content toward the container content line while retaining component-owned interaction padding; exact alignment depends on each component's bounded geometry                               |
+| Alignment consumer         | Toolbar and edge-compensating child components                 | Read the current inline inset to align visible content rather than stacked touch-target padding                                                                                                        |
+| Boundary owner             | Layer surfaces and dialog-based overlay roots; AppShell's root | Apply `overlayPaddingReset`, or at AppShell's root Layout's `layoutReset`, before descendants read inherited page geometry                                                                             |
 
 The participant list is the shared container system, not a Layout-owned family:
 Section and ScrollableArea publish content inset, Section and opt-in full-bleed
@@ -257,6 +268,14 @@ logical corner: `start-start`, `start-end`, `end-start`, and `end-end`, in the
 order of the logical `border-radius` properties. A missing value means a square
 corner.
 
+A rounded host sets `--_container-radius` to the radius that draws its own
+corner. When a theme styles the host's radius, the theme pipeline writes each
+corner of that radius to the container's corner variables,
+`--_container-radius-<corner>` for the four physical and the four logical
+corners, on the host. The host clears those variables on its root, so a nested
+host that the theme does not style publishes its own radius. The shared corner
+publication reads them to set `--container-corner-*` (INV15).
+
 A child that reads corners marks itself with `data-container-corner`. A
 rounded container publishes its block-start corners only while a reader is its
 first child, and its block-end corners only while a reader is its last child.
@@ -264,19 +283,20 @@ It publishes no corner while any reader sits deeper inside it, because such a
 reader could take a corner it does not reach. A reader therefore takes a corner
 only as the direct child of the container that publishes it.
 
-| Host        | Published corners                                                                                               |
-| ----------- | --------------------------------------------------------------------------------------------------------------- |
-| Card        | Its radius. Its full-bleed child reaches under the border, so this is the outer radius                          |
-| Dialog      | Its radius; 0 when full screen                                                                                  |
-| BottomSheet | None: its content keeps the grab bar's band at the top, so a full-bleed child never reaches the sheet's corners |
-| Every other | None                                                                                                            |
+| Host        | Published corners                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Card        | Its radius, each corner as the theme gives it. Its full-bleed child reaches under the border, so this is the outer radius |
+| Dialog      | Its radius, each corner as the theme gives it; 0 when full screen                                                         |
+| BottomSheet | None: its content keeps the grab bar's band at the top, so a full-bleed child never reaches the sheet's corners           |
+| Every other | None                                                                                                                      |
 
 A reader takes a corner only where its bleed reaches it. At each corner its
 radius is the published corner less the padding it keeps on the block edge that
 meets there, and never less than 0:
 
-- Table's scroll region bleeds on a block edge only as its container's first or
-  last child. There it takes the full corner; every other corner is 0.
+- Table's scroll region bleeds on a block edge only where its host publishes
+  block bleed to it (Block-edge bleed, below). There it takes the full corner;
+  every other corner is 0.
 - A List with `edge="bleed"` keeps the host's block padding. Its first row takes
   the block-start corners less that padding when the list is its container's
   first child; its last row takes the block-end corners less the block-end
@@ -290,6 +310,25 @@ container, inside a wrapper element, or between other content every corner
 resolves to 0. Popover, menus, and other surfaces that are not container
 publishers are outside this geometry.
 
+### Block-edge bleed
+
+The `--container-padding-block-*` variables inherit through every element that
+does not set them, Stacks and plain wrappers included. A Table reads the block
+padding it cancels from two other variables, `--_container-bleed-block-start`
+and `--_container-bleed-block-end`, which follow the corner rule. Each padding
+publisher sets them on the element that publishes its block padding:
+`container()` (Card, Section, Dialog, BottomSheet's Content area, and Drawer),
+ScrollableArea's content box, and each Layout region.
+
+A publisher sets its block-start value to its block-start padding only while a
+reader (`data-container-corner`) is its first child, and its block-end value to
+its block-end padding only while a reader is its last child. It sets both to 0
+while any reader sits deeper inside it. A Table therefore cancels block padding
+only as the direct first or last child of the publisher. Inside a Stack or a
+wrapper it keeps that padding, so it never pulls its parent short and never
+overlaps the content after that parent. Inline bleed has no such rule: a
+Table cancels the inherited inline padding wherever it sits.
+
 `--_section-padding-propagated` is separate from the public
 `--astryx-section-padding` property. The private value carries one ancestor
 Section's explicit padding. An overlay can therefore drop ancestor geometry
@@ -298,14 +337,15 @@ without dropping the active theme's Section default.
 ## Boundaries and invariants
 
 - **INV1 — Internal geometry is not theme API.** `--container-padding-*`,
-  `--container-corner-*`, `--layout-padding-*`, and
+  `--container-corner-*`, `--_container-bleed-block-*`, `--layout-padding-*`, and
   `--_section-padding-propagated` are implementation protocol. Themes use documented component properties instead of setting or
   depending on these names.
 - **INV2 — Coupled publication paths stay coupled.** Where current source
   publishes geometry alongside a padding declaration—container lowering,
   Section's logical-edge overrides, explicit Layout-region padding, and
-  full-bleed reset—the matching variable changes with that declaration. This
-  invariant does not claim parity for every automatic Layout-region edge.
+  full-bleed reset—the matching variable changes with that declaration. An
+  automatic Layout-region edge publishes the padding it applies, except
+  LayoutContent's content-width gutter (`component:LayoutContent` FR2).
 - **INV3 — Bleed is opt-in and edge-specific.** A descendant escapes padding
   only when its component contract opts into bleed, and only on the edges that
   contract covers. The presence of an inherited variable does not make every
@@ -313,14 +353,14 @@ without dropping the active theme's Section default.
 - **INV4 — Layout distinguishes outer and inner edges.** Named Layout regions
   apply outer inset where they touch the shell and inner inset where they meet
   another region. Slot presence and each region's explicit padding select the
-  applied edge styles. Exact descendant-variable parity for automatic outer
-  edges is not guaranteed by this invariant.
+  applied edge styles, and each region republishes the edge it applies (INV2).
 - **INV5 — Section propagation has narrower authority than theme defaults.** An
   ancestor Section's explicit padding may propagate to nested Sections, but it
   does not replace the public theme property and does not cross an overlay
   boundary or a layout root.
 - **INV6 — Overlay and layout-root boundaries terminate stale geometry.** The outermost styled
-  overlay root zeroes `--container-padding-*` and `--container-corner-*`, invalidates
+  overlay root zeroes `--container-padding-*`, `--container-corner-*`, and
+  `--_container-bleed-block-*`, invalidates
   `--layout-padding-*` and `--_section-padding-propagated`, and leaves public
   theme properties intact. AppShell's root is a layout root: it applies
   Layout's `layoutReset`, which does the same and also resets the remaining
@@ -363,21 +403,30 @@ without dropping the active theme's Section default.
   on the element that publishes its padding. It publishes a corner only to a
   reader that is its first or last child at that block edge, and none while a
   reader sits deeper inside it. A reader takes a corner only where its bleed
-  reaches that edge. Every other element publishes no corner.
-
-### Known conformance gap
-
-LayoutPanel does not currently publish the padding it applies on every
-automatic edge: it changes padding on shell-facing inline and block edges while
-its baseline geometry variables remain on the inner values. LayoutContent
-publishes the padding it applies on every edge (`component:LayoutContent` FR2).
-
-A full-bleed descendant of such a panel can therefore compensate against a value
-that differs from the region's applied padding. Explicit region padding and
-`padding={0}` do update/reset the geometry variables. No current browser matrix
-covers every slot and descendant-bleed combination, so this record does not claim
-exact region parity. Correcting the mismatch is runtime work with compatibility
-evidence.
+  reaches that edge. Every other element publishes no corner. Block-edge bleed
+  follows the same rule: a padding publisher gives a block edge's padding to a
+  Table only when the Table is its first or last child at that edge, and none
+  while a reader sits deeper inside it. An inherited `--container-padding-block-*`
+  value alone never makes a Table bleed on a block edge (INV3, INV8).
+- **INV15 — Corner radius flows only through the container's per-corner
+  variables.** A host such as Card or Dialog publishes its corner radius to
+  `--container-corner-*` at each logical corner from the container's
+  per-corner variables, and a reader takes it from there (INV12); no
+  component adds a component-specific radius variable. The theme pipeline writes a themed host
+  radius to the container's corner variables (`--_container-radius-<corner>`),
+  and the shared corner publication turns them into `--container-corner-*`
+  (DEC-3). Card's and Dialog's radius entries carry the `corners` flag of
+  `ComponentThemingDerivedVar`, which selects that write. The flag stays for
+  compatibility with released theming metadata; no other component's entry
+  uses it. Implementation gap: these component-specific radius variables exist
+  today: `--_avatar-radius`, `--_banner-radius`, `--_button-radius`,
+  `--_card-radius`, `--_chat-composer-radius`, `--_dialog-radius`,
+  `--_dropdown-menu-radius`, `--_field-radius`, `--_hovercard-radius`,
+  `--_popover-radius`, `--_segmented-control-radius`, SegmentedControl's
+  `--_segmented-lens-border-*-radius` and `--_segmented-after-border-*-radius`
+  corner variables, and List's `--_list-corner-*`. `--_card-radius` and `--_dialog-radius` are the released
+  theming targets of Card's and Dialog's radius; each host sets
+  `--_container-radius` from its own one and keeps no per-corner variable.
 
 ## Current-state impact
 
@@ -405,7 +454,12 @@ evidence.
   Section, Dialog, BottomSheet, Layout regions, and overlay behavior together.
 - Changing a rounded publisher's radius source, or adding a rounded publisher
   or a corner reader, updates the corner publication, the reader mark, and the
-  corner evidence together (INV12).
+  corner evidence together (INV12). A new rounded publisher's theme radius
+  expands to the container's corner variables, never to corner variables of
+  its own (INV15).
+- Adding a padding publisher applies the block-edge bleed publication on the
+  element that publishes its block padding, and adds block-bleed evidence for a
+  Table as its direct child (INV12).
 - Changing overlay hosting or adding an overlay root or layout root verifies
   that stale page geometry stops at the new boundary without suppressing public
   theme values.
@@ -422,19 +476,26 @@ evidence.
   explicit padding into internal geometry.
 - `packages/core/src/Layout/containerCorners.stylex.ts` — holds the one corner
   publication rounded hosts share; the package does not export it.
+- `packages/core/src/Layout/containerBlockBleed.stylex.ts` — holds the one
+  block-edge bleed publication padding publishers share; the package does not
+  export it.
 - `packages/core/src/Layout/padding.stylex.ts` — owns public spacing-step maps,
   logical-edge setters, Section propagation, and the overlay reset.
 - `packages/core/src/Layout/edgeCompensation.stylex.ts` — owns the container-side
   alignment adjustment for marked edge content.
-- Card, Section, Dialog, BottomSheet, ScrollableArea, and Layout region
+- Card, Section, Dialog, BottomSheet, Drawer, ScrollableArea, and Layout region
   implementations — publish their current geometry.
 - Section, ScrollableArea, Layout, Divider, Table, TabList, List, and Toolbar
   implementations — consume the current geometry for bleed or alignment.
 - TabList currently lowers its component-owned projection; List lowers its
   `edge` projection. `component:TabList` and `component:List` define their local
   padding, row/strip geometry, and private propagation.
-- Card and Dialog implementations — set the radius at each block edge for the
-  shared corner publication.
+- Card and Dialog implementations — set `--_container-radius` to their radius
+  and clear the container's corner variables on their root, for the shared
+  corner publication.
+- `packages/core/src/theme/generateThemeRules.ts` and
+  `packages/core/src/theme/derivedVarRegistry.ts` — write a themed Card or
+  Dialog radius to the container's corner variables.
 - Table and List implementations — mark themselves as readers and take the
   corners they reach.
 - Overlay roots — apply the reset at the visual boundary.
@@ -455,20 +516,40 @@ evidence.
   `max(host inset - own inset, 0)`, so their content lands on the host line, or
   further in when the host inset is smaller than their own.
 
+### DEC-3 — A host's corners use the container's corner variables
+
+**Reference:** `architecture:container-padding/DEC-3`
+**Decider:** `cixzhang`, `2026-12-04 05:43 PT`
+
+> "Why do we need per Dialog and card? Couldn’t ee only expand container
+> radius to each corner and use that? Remove the per host internal vars and
+> use the container vars. We should write into the container spec that no
+> other component specific bars should be added"
+
+A theme that gives a Card or a Dialog corners of different radii reaches the
+full-bleed child through one set of container corner variables, so every
+rounded host shares one path and no host keeps corner variables of its own
+(INV15).
+
+Rejected: corner variables for each host, which the theme pipeline wrote and
+each host copied into the container's variables.
+
 ## Verification
 
-| Invariant        | Evidence                                                                                                         | Failure signal                                                                                                                                                                                                                                            |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| INV2, INV5       | `Section.test.tsx` per-edge and nested-propagation tests                                                         | A per-edge prop leaves a stale geometry variable, or nested Sections lose the shipped propagation order                                                                                                                                                   |
-| INV2, INV3, INV8 | `ScrollableArea.test.tsx` padding and full-bleed tests                                                           | The content box publishes inset different from its applied padding, or the viewport escapes inherited padding without explicit full bleed                                                                                                                 |
-| INV4             | Layout source review plus `Layout.test.tsx` and `LayoutSlots.test.tsx`                                           | Slot presence stops selecting the shipped applied outer/inner edge styles; exact republished geometry remains limited by the named conformance gap                                                                                                        |
-| INV2             | `BottomSheetPanel.test.tsx` padding tests                                                                        | The Content area publishes an inset that differs from its applied padding on any edge but the block start, its block start publishes more than the padding past the grab bar's band, or the `padding` prop or theme `padding` does not reach it           |
-| INV6             | `overlayPaddingReset.test.tsx`                                                                                   | An overlay inherits page inset, loses its theme's Section padding, or lets ancestor Section propagation cross the boundary                                                                                                                                |
-| INV5, INV6       | `AppShellLayoutRoot.interaction.browser.spec.ts` and the `AppShell.test.tsx` "AppShell layout root (FR18)" suite | AppShell's regions inside a padded Card, Section, or Layout differ from its page-root render, or a reset value or context leaks into the shell                                                                                                            |
-| INV3, INV7       | `Layout/__tests__/edgeCompensation.test.tsx` plus component tests                                                | An unmarked child is compensated, or marked edge content loses direct-child discoverability                                                                                                                                                               |
-| INV9, INV10      | `List.test.tsx` plus real-browser geometry evidence                                                              | The header moves; a row reads the wrong logical edge, diverges from themed/density padding, applies the wrong bounded movement, or loses paint inset                                                                                                      |
-| INV10, INV11     | `TabList.test.tsx` plus real-browser overflow, divider, and indicator evidence                                   | Full host-inset consumption, bounded content movement, divider span, interaction, focus, overflow, scroll controls, or indicator geometry regresses                                                                                                       |
-| INV3, INV12      | `ContainerCorners.a11y.chromium.spec.ts`                                                                         | A Table or bleeding List row that is a Card's or Dialog's first or last child stays square, or its ring is cut at the corner; or a reader between other content, inside a wrapper, past the container's padding, or below a BottomSheet's grab bar rounds |
+| Invariant         | Evidence                                                                                                                                                                                                                              | Failure signal                                                                                                                                                                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| INV2, INV5        | `Section.test.tsx` per-edge and nested-propagation tests                                                                                                                                                                              | A per-edge prop leaves a stale geometry variable, or nested Sections lose the shipped propagation order                                                                                                                                                   |
+| INV2, INV3, INV8  | `ScrollableArea.test.tsx` padding and full-bleed tests                                                                                                                                                                                | The content box publishes inset different from its applied padding, or the viewport escapes inherited padding without explicit full bleed                                                                                                                 |
+| INV4              | Layout source review plus `Layout.test.tsx` and `LayoutSlots.test.tsx`; `nestedPadding.test.tsx` and the region audit specs (`LayoutPanelAudit`, `LayoutContentAudit`, `LayoutHeaderAudit`, `LayoutFooterAudit`) for published values | Slot presence stops selecting the shipped applied outer/inner edge styles, or a region republishes an edge that differs from the padding it applies                                                                                                       |
+| INV2              | `BottomSheetPanel.test.tsx` padding tests                                                                                                                                                                                             | The Content area publishes an inset that differs from its applied padding on any edge but the block start, its block start publishes more than the padding past the grab bar's band, or the `padding` prop or theme `padding` does not reach it           |
+| INV6              | `overlayPaddingReset.test.tsx`                                                                                                                                                                                                        | An overlay inherits page inset, loses its theme's Section padding, or lets ancestor Section propagation cross the boundary                                                                                                                                |
+| INV5, INV6        | `AppShellLayoutRoot.interaction.browser.spec.ts` and the `AppShell.test.tsx` "AppShell layout root (FR18)" suite                                                                                                                      | AppShell's regions inside a padded Card, Section, or Layout differ from its page-root render, or a reset value or context leaks into the shell                                                                                                            |
+| INV3, INV7        | `Layout/__tests__/edgeCompensation.test.tsx` plus component tests                                                                                                                                                                     | An unmarked child is compensated, or marked edge content loses direct-child discoverability                                                                                                                                                               |
+| INV9, INV10       | `List.test.tsx` plus real-browser geometry evidence                                                                                                                                                                                   | The header moves; a row reads the wrong logical edge, diverges from themed/density padding, applies the wrong bounded movement, or loses paint inset                                                                                                      |
+| INV10, INV11      | `TabList.test.tsx` plus real-browser overflow, divider, and indicator evidence                                                                                                                                                        | Full host-inset consumption, bounded content movement, divider span, interaction, focus, overflow, scroll controls, or indicator geometry regresses                                                                                                       |
+| INV3, INV12       | `ContainerCorners.a11y.chromium.spec.ts`                                                                                                                                                                                              | A Table or bleeding List row that is a Card's or Dialog's first or last child stays square, or its ring is cut at the corner; or a reader between other content, inside a wrapper, past the container's padding, or below a BottomSheet's grab bar rounds |
+| INV15             | `generateThemeRules.test.ts` "a radius of each corner" suite, `derivedVarRegistry.test.ts`, and `ContainerCorners.a11y.chromium.spec.ts` themed-corner stories                                                                        | A themed Card or Dialog radius writes a host-specific corner variable, misses a container corner variable, or a menu radius writes corner variables; or a table in a themed Card or Dialog does not take each corner as the host draws it                 |
+| INV3, INV8, INV12 | `ContainerBlockBleed.a11y.chromium.spec.ts`                                                                                                                                                                                           | A Table that is a Card's, Section's, or Dialog's only child stops short of a block edge; or a Table inside a Stack in a Section or Card cancels block padding, or the content after that Stack overlaps the Table                                         |
 
 The List evidence must cover each `edge` value in its neutral root and in each
 bounded host List admits (Card, Section, Dialog, BottomSheet), with the optional

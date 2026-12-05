@@ -37,6 +37,7 @@ import {solveSpring, solveSpringTowardRamp, toSpring} from './spring';
 import {scroll} from './uikit/scroll';
 import {springs} from './uikit/springs';
 import {timing} from './uikit/timing';
+import {realmValue, sharedKey} from '../utils/sharedRealm';
 
 interface Recorded {
   element: Element;
@@ -1314,6 +1315,210 @@ describe('a call from rest starts at the commit, as Core Animation does', () => 
       expect(sampleAt(retarget, 'opacity', 1202)[0]).toBeCloseTo(shown, 2);
     });
 
+    describe("a call made in an input event's own task (start: 'next-frame')", () => {
+      it('starts at the first frame after it, however long its task ran', async () => {
+        const {animator} = setup();
+        const handle = animator.animate(
+          {x: 300},
+          {spring: springs.settle},
+          {start: 'next-frame'},
+        );
+        // A listener later in the same task holds the main thread 800 ms.
+        clock += 800;
+        const [animation] = live('translate');
+        clock += 16;
+        await commitFrame(clock, {startUnread: true});
+        expect(animation.startTime).toBe(clock);
+        await expect(handle.started).resolves.toBe(clock);
+      });
+
+      it('moves a start the browser dates before a later listener’s block (WebKit) to the first frame after it', async () => {
+        // WebKit dates the animation at its last frame time before the task.
+        // The task's first microtask ran before the later listener's block,
+        // so only the caller says the task ran on.
+        Object.defineProperty(document, 'timeline', {
+          configurable: true,
+          get: () => ({currentTime: clock}),
+        });
+        try {
+          const {animator} = setup();
+          const handle = animator.animate(
+            {x: 300},
+            {spring: springs.settle},
+            {start: 'next-frame'},
+          );
+          // The call's listener returns: its first microtask runs.
+          await Promise.resolve();
+          // A later listener of the same event holds the main thread 800 ms.
+          clock += 800;
+          const [animation] = live('translate');
+          animation.startTime = 1000;
+          clock += 16;
+          await commitFrame(clock);
+          await expect(handle.started).resolves.toBe(clock);
+          expect(animation.startTime).toBe(clock);
+        } finally {
+          Reflect.deleteProperty(document, 'timeline');
+        }
+      });
+
+      /** Two calls from rest in one task, on two animators: one plain, one with the option. */
+      const callBoth = (nextFrameFirst: boolean) => {
+        const first = setup().animator;
+        const second = setup().animator;
+        const call = (
+          animator: ReturnType<typeof setup>['animator'],
+          isNextFrame: boolean,
+        ) =>
+          animator.animate(
+            {x: 300},
+            {spring: springs.settle},
+            isNextFrame ? {start: 'next-frame'} : {},
+          );
+        return [call(first, nextFrameFirst), call(second, !nextFrameFirst)];
+      };
+
+      it.each([
+        ['the plain call first', false],
+        ['the call with the option first', true],
+      ])(
+        'starts the calls made before its task’s first microtask at the first frame after it, %s',
+        async (_order, nextFrameFirst) => {
+          const handles = callBoth(nextFrameFirst);
+          // A listener later in the same task holds the main thread 800 ms.
+          clock += 816;
+          const animations = live('translate');
+          expect(animations).toHaveLength(2);
+          await commitFrame(clock, {startUnread: true});
+          for (const animation of animations) {
+            expect(animation.startTime).toBe(clock);
+          }
+          for (const handle of handles) {
+            await expect(handle.started).resolves.toBe(clock);
+          }
+        },
+      );
+
+      it.each([
+        ['the plain call first', false],
+        ['the call with the option first', true],
+      ])(
+        'moves the calls made before its task’s first microtask past a later listener’s block (WebKit), %s',
+        async (_order, nextFrameFirst) => {
+          Object.defineProperty(document, 'timeline', {
+            configurable: true,
+            get: () => ({currentTime: clock}),
+          });
+          try {
+            const handles = callBoth(nextFrameFirst);
+            await Promise.resolve();
+            clock += 800;
+            const animations = live('translate');
+            expect(animations).toHaveLength(2);
+            for (const animation of animations) {
+              animation.startTime = 1000;
+            }
+            clock += 16;
+            await commitFrame(clock);
+            for (const handle of handles) {
+              await expect(handle.started).resolves.toBe(clock);
+            }
+            for (const animation of animations) {
+              expect(animation.startTime).toBe(clock);
+            }
+          } finally {
+            Reflect.deleteProperty(document, 'timeline');
+          }
+        },
+      );
+
+      it('starts a call whose first frame comes late without a block (WebKit) at that frame', async () => {
+        // The first read stands for the task's end. So a slow first frame,
+        // with no block in the task, also moves WebKit's dated start to that
+        // frame. The page painted nothing before it, so the motion waits for
+        // that frame and does not skip into its curve.
+        Object.defineProperty(document, 'timeline', {
+          configurable: true,
+          get: () => ({currentTime: clock}),
+        });
+        try {
+          const {animator} = setup();
+          const handle = animator.animate(
+            {x: 300},
+            {spring: springs.settle},
+            {start: 'next-frame'},
+          );
+          await Promise.resolve();
+          const [animation] = live('translate');
+          animation.startTime = 1000;
+          // The first frame comes 100 ms after the call.
+          clock = 1100;
+          await commitFrame(clock);
+          await expect(handle.started).resolves.toBe(1100);
+          expect(animation.startTime).toBe(1100);
+        } finally {
+          Reflect.deleteProperty(document, 'timeline');
+        }
+      });
+
+      it('leaves a call with an explicit start to that start', async () => {
+        // `at` pins the call's clock: it never waits for a start.
+        const {animator} = setup();
+        const at = clock;
+        animator.animate(
+          {x: 300},
+          {spring: springs.settle},
+          {at, start: 'next-frame'},
+        );
+        clock += 800;
+        const [animation] = live('translate');
+        expect(animation.startTime).toBe(at);
+        clock += 16;
+        await commitFrame(clock, {startUnread: true});
+        expect(animation.startTime).toBe(at);
+      });
+
+      it('leaves an earlier waiting call to its own rule when a call with an explicit start joins it', async () => {
+        // An explicit `at` no later than a waiting call from rest joins that
+        // call's start on the same channel. A call with `at` ignores `start`,
+        // so the earlier call keeps its own rule.
+        const {animator} = setup();
+        const handle = animator.animate({x: 300}, {spring: springs.settle});
+        animator.animate(
+          {x: 400},
+          {spring: springs.settle},
+          {at: clock, start: 'next-frame'},
+        );
+        // A block before the first frame: without 'next-frame' the call
+        // keeps the browser's start.
+        clock += 816;
+        await commitFrame(clock, {startUnread: true});
+        expect(live('translate').at(-1)?.startTime).toBeNull();
+        let started = false;
+        void handle.started.then(() => {
+          started = true;
+        });
+        await Promise.resolve();
+        expect(started).toBe(false);
+      });
+
+      it('starts a call that continues motion now, as by default', async () => {
+        const {animator} = setup();
+        animator.animate({x: 300}, {spring: springs.settle});
+        clock = 1016;
+        await commitFrame(1016);
+        clock = 1100;
+        animator.animate(
+          {x: 400},
+          {spring: springs.settle},
+          {start: 'next-frame'},
+        );
+        await commitFrame(1100);
+        const retarget = live('translate').at(-1) as Recorded;
+        expect(retarget.startTime).toBe(1100);
+      });
+    });
+
     it('a call the page pauses before its first frame waits for its start', async () => {
       // A harness or a page that pauses the animation: nothing starts it at
       // the commit, so nothing sets a start for it either.
@@ -2120,6 +2325,52 @@ describe('promotion: a compositing layer while it moves', () => {
     await advance(end + PROMOTION_LINGER_MS - 5);
     expect(element.style.willChange).toBe('translate, opacity');
     await advance(10);
+    expect(element.style.willChange).toBe('');
+  });
+
+  it('keeps the layer while the animation plays its curve on a clock behind the page clock, and ends it after the animation retires', async () => {
+    const {animator, element} = setup();
+    animator.animate({x: 120}, {spring: springs.settle});
+    const [animation] = live('translate');
+    await commitFrame(clock);
+    const start = animation.startTime as number;
+    const curve = Number(animation.options.duration) - END_HOLD_MS;
+    // The animation's own clock runs at a quarter of the page clock's speed,
+    // as a timeline that keeps a late frame's time runs behind it.
+    Object.defineProperty(animation, 'currentTime', {
+      configurable: true,
+      get: () => (clock - start) / 4,
+    });
+    Object.defineProperty(animation, 'effect', {
+      configurable: true,
+      value: {getTiming: () => ({duration: animation.options.duration})},
+    });
+    // The page clock is past the curve's end and the linger, and the
+    // animation still plays its curve.
+    await advance(curve + PROMOTION_LINGER_MS + 10);
+    expect(live('translate')).toContain(animation);
+    expect(element.style.willChange).toBe('translate');
+    // Its own clock reaches the curve's end: it retires, and the layer ends
+    // after the linger.
+    await advance(3 * curve + 2 * PROMOTION_LINGER_MS);
+    expect(live('translate')).not.toContain(animation);
+    expect(element.style.willChange).toBe('');
+  });
+
+  it('keeps the layer while a sampler holds the animation paused, and ends it after the animation stops', async () => {
+    const {animator, element} = setup();
+    animator.animate({x: 120}, {spring: springs.quickChange});
+    const [animation] = live('translate');
+    await commitFrame(clock);
+    const curve = Number(animation.options.duration) - END_HOLD_MS;
+    // A paused animation never reaches its curve's end, so it never retires.
+    animation.paused = true;
+    await advance(curve + PROMOTION_LINGER_MS + 10);
+    expect(animation.cancelled).toBe(false);
+    expect(element.style.willChange).toBe('translate');
+    // Stopped, nothing waits to retire, and the layer ends after the linger.
+    animator.stop();
+    await advance(PROMOTION_LINGER_MS + 10);
     expect(element.style.willChange).toBe('');
   });
 
@@ -3063,6 +3314,25 @@ describe('finished', () => {
     await expect(handle.finished).resolves.toBe(false);
     expect(recorded.every(a => a.cancelled)).toBe(true);
     expect(animator.element).toBeNull();
+  });
+});
+
+describe('curve ends: the map that the input hold reads (spec:AST-094 FR35)', () => {
+  /** The curve-end map, read by its registered name as the input hold reads it. */
+  const curveEndsByName = () =>
+    realmValue(
+      sharedKey('motion/curve-ends/curve-ends', 1),
+      () => new WeakMap<object, number>(),
+    );
+
+  it("writes a run's curve end, and a handle's once its start is known, into the map that the input hold reads by name", async () => {
+    const {animator} = setup();
+    const handle = animator.animate({x: 40}, {spring: springs.quickChange});
+    await commitFrame(clock);
+    const start = await handle.started;
+    const [run] = live('translate');
+    expect(curveEndsByName().get(run)).toBeGreaterThan(start);
+    expect(curveEndsByName().get(handle)).toBeGreaterThan(start);
   });
 });
 

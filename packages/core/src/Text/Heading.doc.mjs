@@ -4,6 +4,9 @@
 
 export const docs = {
   name: 'Heading',
+  playground: {
+    defaults: {level: 1, children: 'Heading'},
+  },
   subComponentOf: 'Text',
   displayName: 'Heading',
   description:
@@ -21,7 +24,7 @@ export const docs = {
       name: 'level',
       type: '1 | 2 | 3 | 4 | 5 | 6',
       description:
-        'Heading level. Determines the semantic HTML element (h1-h6) and the visual styling from the theme (unless `type` is set).',
+        'Heading level. Determines the semantic HTML element (h1-h6) and the visual styling from the theme (unless `type` is set). Pass it on every heading: without a level from 1 to 6, the heading renders as `h2` and warns in development.',
       required: true,
     },
     {
@@ -79,7 +82,7 @@ export const docs = {
       name: 'wordBreak',
       type: "'break-word' | 'break-all'",
       description:
-        "Word break behavior when truncating. Defaults to 'break-all' for single-line truncation, 'break-word' otherwise. Without truncation, a token longer than its line (a URL, an ID) wraps (`overflow-wrap: break-word`), so in ordinary flow text does not make the page scroll sideways. Inside a flex row, give the flex child `min-width: 0` so it can shrink. A container you style with `overflow-wrap: anywhere` does not reach this text; Astryx's own containers pass their wrap through.",
+        "Word break behavior when truncating. Defaults to 'break-word' for both single-line and multi-line truncation; pass 'break-all' when splitting inside words is intentional. Without truncation, a token longer than its line (a URL, an ID) wraps (`overflow-wrap: break-word`), so in ordinary flow text does not make the page scroll sideways. Inside a flex row, give the flex child `min-width: 0` so it can shrink. A container you style with `overflow-wrap: anywhere` does not reach this text; Astryx's own containers pass their wrap through.",
     },
     {
       name: 'textWrap',
@@ -146,7 +149,7 @@ export const docsZh = {
       name: 'level',
       type: '1 | 2 | 3 | 4 | 5 | 6',
       description:
-        '标题级别。决定语义 HTML 元素（h1–h6）和来自主题的样式（除非设置了 `type`）。',
+        '标题级别。决定语义 HTML 元素（h1–h6）和来自主题的样式（除非设置了 `type`）。每个标题都要传入：没有 1 到 6 的级别时，标题渲染为 `h2`，并在开发环境中发出警告。',
       required: true,
     },
     {
@@ -203,7 +206,7 @@ export const docsZh = {
       name: 'wordBreak',
       type: "'break-word' | 'break-all'",
       description:
-        "截断时的断词行为。单行截断默认为 'break-all'，其他情况默认为 'break-word'。不截断时，超过一行宽度的长串（如 URL、ID）会换行（`overflow-wrap: break-word`），因此在普通文档流中文本不会让页面横向滚动。在 flex 行中，请为 flex 子元素设置 `min-width: 0` 以便其收缩。你自己设置了 `overflow-wrap: anywhere` 的容器不会作用于此文本；Astryx 自带的容器会传递其换行方式。",
+        "截断时的断词行为。单行和多行截断都默认为 'break-word'；如果确实要在单词内部断开，请传入 'break-all'。不截断时，超过一行宽度的长串（如 URL、ID）会换行（`overflow-wrap: break-word`），因此在普通文档流中文本不会让页面横向滚动。在 flex 行中，请为 flex 子元素设置 `min-width: 0` 以便其收缩。你自己设置了 `overflow-wrap: anywhere` 的容器不会作用于此文本；Astryx 自带的容器会传递其换行方式。",
     },
     {
       name: 'textWrap',
@@ -281,7 +284,7 @@ export const docsDense = {
     hasTruncateTooltip:
       "Tooltip for truncated text; true=default position, false=disabled, or a placement ('above' | 'below' | 'start' | 'end').",
     wordBreak:
-      "Word break behavior when truncating; defaults 'break-all' for single-line, 'break-word' otherwise. Untruncated long tokens wrap (overflow-wrap: break-word); a flex child needs min-width: 0; your own container's overflow-wrap: anywhere does not reach this text (Astryx containers pass theirs through).",
+      "Word break behavior when truncating; defaults 'break-word' for both single-line and multi-line truncation. Pass 'break-all' when splitting inside words is intentional. Untruncated long tokens wrap (overflow-wrap: break-word); a flex child needs min-width: 0; your own container's overflow-wrap: anywhere does not reach this text (Astryx containers pass theirs through).",
     textWrap: 'Text wrapping behavior.',
     justify:
       "Text alignment (justification); logical values 'start' | 'center' | 'end' for RTL.",

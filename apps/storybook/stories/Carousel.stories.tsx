@@ -15,6 +15,7 @@ import {
   typographyVars,
   radiusVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
+import {SAMPLE_IMAGES} from './assets/samples/samples';
 
 const styles = stylex.create({
   pageWrapper: {
@@ -63,7 +64,10 @@ const styles = stylex.create({
     justifyContent: 'center',
     height: 120,
     borderRadius: radiusVars['--radius-element'],
-    backgroundColor: colorVars['--color-background-muted'],
+    // The story frame paints the body color. The card fill and a 1 px ring
+    // show where the carousel starts and ends, so a person swipes on it.
+    backgroundColor: colorVars['--color-background-card'],
+    boxShadow: `inset 0 0 0 1px ${colorVars['--color-border']}`,
     color: colorVars['--color-text-primary'],
     fontFamily: typographyVars['--font-family-body'],
     fontSize: 24,
@@ -84,14 +88,14 @@ const styles = stylex.create({
 });
 
 const IMAGES = [
-  {id: 1, src: 'https://picsum.photos/id/1042/200/200', label: 'dark.jpg'},
-  {id: 2, src: 'https://picsum.photos/id/1043/200/200', label: 'light.jpg'},
-  {id: 3, src: 'https://picsum.photos/id/1044/200/200', label: 'warm.jpg'},
-  {id: 4, src: 'https://picsum.photos/id/1047/200/200', label: 'mixed.jpg'},
-  {id: 5, src: 'https://picsum.photos/id/1050/200/200', label: 'nature.jpg'},
-  {id: 6, src: 'https://picsum.photos/id/1055/200/200', label: 'city.jpg'},
-  {id: 7, src: 'https://picsum.photos/id/1060/200/200', label: 'ocean.jpg'},
-  {id: 8, src: 'https://picsum.photos/id/1069/200/200', label: 'forest.jpg'},
+  {id: 1, src: SAMPLE_IMAGES.dark200x200, label: 'dark.jpg'},
+  {id: 2, src: SAMPLE_IMAGES.light200x200, label: 'light.jpg'},
+  {id: 3, src: SAMPLE_IMAGES.warm200x200, label: 'warm.jpg'},
+  {id: 4, src: SAMPLE_IMAGES.mixed200x200, label: 'mixed.jpg'},
+  {id: 5, src: SAMPLE_IMAGES.meadow200x200, label: 'nature.jpg'},
+  {id: 6, src: SAMPLE_IMAGES.city200x200, label: 'city.jpg'},
+  {id: 7, src: SAMPLE_IMAGES.beach200x200, label: 'ocean.jpg'},
+  {id: 8, src: SAMPLE_IMAGES.forest200x200, label: 'forest.jpg'},
 ];
 
 const meta: Meta<typeof Carousel> = {

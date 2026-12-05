@@ -113,9 +113,11 @@ const animatedLayout = useAnimatedLayout({containerRef: scrollRef});
   not a visual boolean.
 - **FR7 — Documentation.** The hook's documentation reads: "Returns a handle
   to pass to a component whose size changes, such as TreeList or Collapsible.
-  When that component changes size, it and the content after it inside
-  `containerRef` animate together on one shared motion that follows the
-  theme's motion tokens and tempo. Fixed and stuck
+  When that component changes size, it and the content before and after it
+  inside `containerRef` animate together on one shared motion that follows the
+  theme's motion tokens and tempo. Inside an absolutely positioned, fixed,
+  stuck sticky or top-layer ancestor of the component, only the content after
+  it moves. Fixed and stuck
   sticky elements stay put, the glide never scrolls the area, and Reduce
   Motion is respected."
 - **FR8 — Two elements can swap in place.** An area can swap one element for
@@ -226,6 +228,17 @@ Out of coverage, each taking its final place at once:
   their docs gain the `animatedLayout` handle.
 - Core gains the `useAnimatedLayout` export and its documentation (FR7).
 - `architecture:react-component-runtime` INV12 produces the glide.
+- A change made while none of INV12's motions runs holds each of its motions
+  at its first keyframe until the first frame drawn after the change's task.
+  So a glide from rest starts at its first drawn frame, and a long task before
+  that frame does not skip it (`spec:AST-094` FR6). A change made while one
+  of those motions runs starts at the change, so a retargeted glide keeps the
+  motion it carries. FR3 gap: in such a change, content that starts from rest
+  also starts at the change, so a long task after it can show that content's
+  glide partway through. FR3 gap: a main-thread stall after a glide's first
+  frame still lets WebKit draw the glide's end next, because no frames are
+  drawn during the stall. The long-table row expansion on WebKit can stall
+  about 11 s after its first frame.
 - `architecture:react-component-runtime` INV12 also gains the in-place swap
   (FR8); no component swaps yet.
 - INV12 also produces the edge reveal (FR9). SideNav's rail clip and ride move
@@ -239,6 +252,19 @@ Out of coverage, each taking its final place at once:
   handles, on an element mid-glide, still goes to what was at that spot before
   the glide, until the glide ends (glides last at most the theme's move
   duration).
+- Each motion of a change also makes the engine resolve its element once
+  more, in the first frame the motion is drawn near its end: within half a
+  pixel or half a percent, or 0.005 of an opacity or of an indicator's turn.
+  WebKit can draw a compositor animation's last frame, and every frame of a
+  long task over its end, with the values it last resolved; that frame shows
+  the motion's end. It covers the glides, an exit and its parts, a reveal's
+  parts and an indicator's transition. A Reduce Motion fade gets none: WebKit
+  draws its end values at its end. Implementation gap: a long task that starts
+  before that frame still shows the values from the last resolve, and a
+  motion near its end only at its last keyframe (a linear curve, or a long
+  move on a steep curve) gets no such resolve. Review condition: re-measure on
+  each WebKit release, and remove these resolves once WebKit draws an ended
+  compositor animation at its final values.
 
 ## Verification
 

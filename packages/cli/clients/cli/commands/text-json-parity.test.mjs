@@ -113,7 +113,8 @@ function extractListItems(text) {
  * @returns {string[]}
  */
 function extractTextBlocks(text) {
-  const HINT_PREFIXES = /^(Usage|Summary|Read|Example|Tip|Import from|Related blocks|Each key|Props take|One component|No results|Try a|Browse instead|No failures|All checks|Some checks|Pass --\w)[:.]?/i;
+  const HINT_PREFIXES =
+    /^(Usage|Summary|Read|Example|Tip|Import from|Related blocks|Each key|Props take|One component|No results|Try a|Browse instead|No failures|All checks|Some checks|Pass --\w)[:.]?/i;
   const lines = text.split('\n');
   /** @type {string[]} */
   const blocks = [];
@@ -128,9 +129,15 @@ function extractTextBlocks(text) {
     if (HINT_PREFIXES.test(trimmed)) continue;
     // Skip lines that look like code, commands, or status tokens
     if (trimmed.startsWith('`') || trimmed.startsWith('$')) continue;
-    if (trimmed.startsWith('[ok]') || trimmed.startsWith('[skip]') ||
-        trimmed.startsWith('[fail]') || trimmed.startsWith('[warn]') ||
-        trimmed.startsWith('!') || trimmed.startsWith('(')) continue;
+    if (
+      trimmed.startsWith('[ok]') ||
+      trimmed.startsWith('[skip]') ||
+      trimmed.startsWith('[fail]') ||
+      trimmed.startsWith('[warn]') ||
+      trimmed.startsWith('!') ||
+      trimmed.startsWith('(')
+    )
+      continue;
     // Skip continuation lines (indented, part of a wrapped record or list)
     if (/^\s{2,}\S/.test(lines[i])) continue;
     // Skip section headings: a line preceded by blank (or start) that belongs
@@ -153,7 +160,8 @@ function extractTextBlocks(text) {
     if (!prevBlank && nextBlank && i >= 1) {
       const prevLine = lines[i - 1]?.trim() ?? '';
       const prevPrevBlank = i < 2 || !lines[i - 2]?.trim();
-      if (prevPrevBlank && prevLine.length <= 80 && !/[.!?]$/.test(prevLine)) continue;
+      if (prevPrevBlank && prevLine.length <= 80 && !/[.!?]$/.test(prevLine))
+        continue;
     }
     blocks.push(normalize(trimmed));
   }
@@ -170,11 +178,66 @@ function jsonLeafValues(obj) {
   /** @type {Set<string>} */
   const values = new Set();
   if (obj == null) return values;
-  if (typeof obj === 'string') { values.add(normalize(obj)); return values; }
-  if (typeof obj === 'number' || typeof obj === 'boolean') { values.add(String(obj)); return values; }
-  if (Array.isArray(obj)) { for (const item of obj) { for (const v of jsonLeafValues(item)) values.add(v); } return values; }
-  if (typeof obj === 'object') { for (const value of Object.values(obj)) { for (const v of jsonLeafValues(value)) values.add(v); } }
+  if (typeof obj === 'string') {
+    values.add(normalize(obj));
+    return values;
+  }
+  if (typeof obj === 'number' || typeof obj === 'boolean') {
+    values.add(String(obj));
+    return values;
+  }
+  if (Array.isArray(obj)) {
+    for (const item of obj) {
+      for (const v of jsonLeafValues(item)) values.add(v);
+    }
+    return values;
+  }
+  if (typeof obj === 'object') {
+    for (const value of Object.values(obj)) {
+      for (const v of jsonLeafValues(value)) values.add(v);
+    }
+  }
   return values;
+}
+
+/**
+ * The length of every array in a JSON value, as strings.  A text count such as
+ * "1 added" is data when it is the length of the array it counts.
+ * @param {unknown} obj
+ * @returns {Set<string>}
+ */
+function jsonArrayLengths(obj) {
+  /** @type {Set<string>} */
+  const lengths = new Set();
+  const visit = (/** @type {unknown} */ value) => {
+    if (Array.isArray(value)) {
+      lengths.add(String(value.length));
+      value.forEach(visit);
+    } else if (value && typeof value === 'object') {
+      Object.values(value).forEach(visit);
+    }
+  };
+  visit(obj);
+  return lengths;
+}
+
+/**
+ * True when a text block shares at least one word with the JSON values.
+ * Words shorter than four letters count only when they are numbers, because
+ * numbers are data.  A number also counts when it is the length of a JSON
+ * array, as in "1 added" over one added theme.
+ * @param {string} block
+ * @param {Set<string>} jsonValues
+ * @param {Set<string>} arrayLengths
+ */
+function textBlockOverlaps(block, jsonValues, arrayLengths) {
+  const words = block.split(/\s+/).filter(w => w.length > 3 || /^\d+$/.test(w));
+  if (words.length === 0) return true;
+  return words.some(
+    w =>
+      (/^\d+$/.test(w) && arrayLengths.has(w)) ||
+      [...jsonValues].some(jv => jv.includes(w)),
+  );
 }
 
 /**
@@ -204,7 +267,11 @@ function jsonLeafKeys(obj) {
         keys.add(key);
       } else {
         for (const item of value) {
-          if (item != null && typeof item === 'object' && !Array.isArray(item)) {
+          if (
+            item != null &&
+            typeof item === 'object' &&
+            !Array.isArray(item)
+          ) {
             for (const k of jsonLeafKeys(item)) keys.add(k);
           }
         }
@@ -227,7 +294,10 @@ function jsonKeyValues(obj) {
   const map = new Map();
   function walk(/** @type {unknown} */ node) {
     if (node == null || typeof node !== 'object') return;
-    if (Array.isArray(node)) { for (const item of node) walk(item); return; }
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item);
+      return;
+    }
     for (const [key, value] of Object.entries(node)) {
       if (value == null) continue;
       if (typeof value !== 'object') {
@@ -259,7 +329,8 @@ function jsonKeyValues(obj) {
  */
 function jsonContainsKey(obj, target) {
   if (obj == null || typeof obj !== 'object') return false;
-  if (Array.isArray(obj)) return obj.some(item => jsonContainsKey(item, target));
+  if (Array.isArray(obj))
+    return obj.some(item => jsonContainsKey(item, target));
   for (const [key, value] of Object.entries(obj)) {
     if (key === target) return true;
     if (jsonContainsKey(value, target)) return true;
@@ -277,7 +348,16 @@ function jsonContainsKey(obj, target) {
  * @property {(dir: string) => void} [setup] - Prepare a tmpDir before the run.
  * @property {string[]} [jsonFieldAllowlist] - JSON keys forgiven from text.
  * @property {boolean} [skipFieldChecks] - Skip both record-key and field checks.
+ * @property {string} [dir] - The tmpDir folder `setup` writes, when cases
+ *   of one command each need their own (default: the name).
+ * @property {string[]} [textBlockAllowlist] - Text blocks forgiven from the
+ *   JSON, each `<block> — why` (a code line the text shows: the JSON carries
+ *   its parts).
+ * @property {string[]} [expectData] - Data fields the JSON must carry: the
+ *   command succeeds, so the field checks run on its receipt.
  * @property {boolean} [errorExpected] - The command is expected to error.
+ * @property {() => Promise<string>} [prepare] - Make the working directory (instead of `cwd`).
+ * @property {(cwd: string) => Promise<void>} [beforeEachRun] - Run before the text run and before the JSON run.
  */
 
 /** @type {ParityCase[]} */
@@ -422,11 +502,12 @@ const CASES = [
     ],
   },
   {
-    name: 'experimental render',
-    args: ['experimental', 'render', 'page.jsx'],
+    name: 'experimental export',
+    args: ['experimental', 'export', 'page.jsx'],
     cwd: '__TMP__',
-    // A page with no imports, in a folder that can resolve React and Core, so
-    // the page gets Core's stylesheets in every runner.
+    // A page that imports only Core's stylesheet (export refuses a page with
+    // no Astryx), in a folder that can resolve React and Core, so the page
+    // gets Core's stylesheets in every runner.
     setup: dir => {
       fs.mkdirSync(path.join(dir, 'node_modules', '@astryxdesign'), {
         recursive: true,
@@ -443,19 +524,114 @@ const CASES = [
       );
       fs.writeFileSync(
         path.join(dir, 'page.jsx'),
-        'export default function Page() { return <h1>Hello</h1>; }\n',
+        "import '@astryxdesign/core/astryx.css';\nexport default function Page() { return <h1>Hello</h1>; }\n",
       );
     },
     jsonFieldAllowlist: ['warnings — listed under Warnings when present'],
+    textBlockAllowlist: [
+      "The file's markup and stylesheets load nothing from outside the file. — the text form of an empty checks.outside",
+    ],
+  },
+  {
+    // A page that names an https image: the text names the images not
+    // fetched under the JSON's own key. `.invalid` never resolves. It shares
+    // the folder of the case above, which links React and Core.
+    name: 'experimental export',
+    args: ['experimental', 'export', 'remote.jsx'],
+    cwd: '__TMP__',
+    setup: dir => {
+      fs.writeFileSync(
+        path.join(dir, 'remote.jsx'),
+        'export default function Page() { return <img src="https://images.example.invalid/a.png" alt="" />; }\nimport "@astryxdesign/core/astryx.css";\n',
+      );
+    },
+    jsonFieldAllowlist: [
+      'warnings — listed under Warnings when present',
+      "code — each warning's kind; the text prints its message",
+    ],
+  },
+  {
+    // A page that gives a Core component a prop it does not take: the text
+    // prints the unknown-prop warning the JSON carries. It shares the folder
+    // of the cases above; TypeScript and React's types let the export read
+    // Core's.
+    name: 'experimental export',
+    args: ['experimental', 'export', 'wrong-prop.tsx'],
+    cwd: '__TMP__',
+    setup: dir => {
+      fs.mkdirSync(path.join(dir, 'node_modules', '@types'), {recursive: true});
+      fs.symlinkSync(
+        path.join(REPO_ROOT, 'node_modules', '@types', 'react'),
+        path.join(dir, 'node_modules', '@types', 'react'),
+      );
+      fs.symlinkSync(
+        path.join(REPO_ROOT, 'node_modules', 'typescript'),
+        path.join(dir, 'node_modules', 'typescript'),
+      );
+      fs.writeFileSync(
+        path.join(dir, 'wrong-prop.tsx'),
+        'import {AlertDialog} from \'@astryxdesign/core/AlertDialog\';\nexport default function Page() { return <AlertDialog isOpen onOpenChange={() => {}} title="Delete?" description="Gone for good." actionLabel="Delete" onAction={() => {}} onConfirm={() => {}} />; }\n',
+      );
+    },
+    jsonFieldAllowlist: [
+      'warnings — listed under Warnings when present',
+      "code — each warning's kind; the text prints its message",
+    ],
+    textBlockAllowlist: [
+      "The file's markup and stylesheets load nothing from outside the file. — the text form of an empty checks.outside",
+    ],
   },
   {
     // The --reverse projection (same command, same folder as the case above).
-    name: 'experimental render',
-    args: ['experimental', 'render', '--reverse', 'carried.html', '--out', 'back.tsx', '--overwrite'],
+    name: 'experimental export',
+    args: [
+      'experimental',
+      'export',
+      '--reverse',
+      'carried.html',
+      '--out',
+      'back.tsx',
+      '--overwrite',
+    ],
     cwd: '__TMP__',
     // A rendered file that carries its page.
     setup: dir => {
-      const source = Buffer.from('export default function Page() { return <h1>Hello</h1>; }\n');
+      const source = Buffer.from(
+        'export default function Page() { return <h1>Hello</h1>; }\nimport "@astryxdesign/core/astryx.css";\n',
+      );
+      const json = JSON.stringify({
+        version: 1,
+        entry: 'page.jsx',
+        files: [
+          {
+            path: 'page.jsx',
+            sha256: crypto.createHash('sha256').update(source).digest('hex'),
+            base64: source.toString('base64'),
+          },
+        ],
+      });
+      fs.writeFileSync(
+        path.join(dir, 'carried.html'),
+        `<!doctype html><html><body><h1 class="astryx-heading">Hello</h1><script type="application/x-astryx-source">${json}</script></body></html>`,
+      );
+    },
+  },
+  {
+    // The way back as its own command: the --reverse projection above.
+    name: 'experimental import',
+    args: [
+      'experimental',
+      'import',
+      'carried.html',
+      '--out',
+      'back.tsx',
+      '--overwrite',
+    ],
+    cwd: '__TMP__',
+    setup: dir => {
+      const source = Buffer.from(
+        'export default function Page() { return <h1>Hello</h1>; }\nimport "@astryxdesign/core/astryx.css";\n',
+      );
       const json = JSON.stringify({
         version: 1,
         entry: 'page.jsx',
@@ -488,6 +664,7 @@ const CASES = [
       'score — only shown with --verbose',
       'reason — only shown with --verbose',
       'kind — internal domain subtype, not shown in default text',
+      'isReady — an unready template\'s kind reads "(not ready)"',
     ],
   },
   {
@@ -502,7 +679,7 @@ const CASES = [
     skipFieldChecks: true,
     jsonFieldAllowlist: [
       'id — not shown in text records (#6265)',
-      'isReady — folded into name as "(WIP)" suffix (#6265)',
+      'isReady — folded into name as "(not ready)" suffix (#6265)',
     ],
   },
   {
@@ -510,6 +687,81 @@ const CASES = [
     args: ['theme', 'add', '--list'],
     // Themes are rendered as list items, not records.
     skipFieldChecks: true,
+  },
+  {
+    // The receipt of a first add in an app whose installed package names
+    // the provider that wires its themes (AST-017 FR13): its note in text
+    // and JSON.
+    name: 'theme add',
+    args: ['theme', 'add', 'brand', '--package', '@acme/ui'],
+    cwd: '__TMP__',
+    dir: 'theme add provider',
+    setup: providerApp,
+    expectData: ['appProvider'],
+    textBlockAllowlist: [
+      '</Theme> — the closing tag of the wiring the text shows',
+    ],
+    // Each run is a first add.
+    beforeEachRun: cwd => {
+      fs.rmSync(cwd, {recursive: true, force: true});
+      providerApp(cwd);
+    },
+  },
+  {
+    // The same, when the provider takes the theme through a prop: the one
+    // change that passes it, in text and JSON.
+    name: 'theme add',
+    args: ['theme', 'add', 'brand', '--package', '@acme/ui'],
+    cwd: '__TMP__',
+    dir: 'theme add provider theme prop',
+    setup: dir => providerApp(dir, 'theme'),
+    expectData: ['appProvider'],
+    textBlockAllowlist: [
+      '</AcmeThemeProvider> — the closing tag of the wiring the text shows; its opening tag is appProvider.line',
+    ],
+    beforeEachRun: cwd => {
+      fs.rmSync(cwd, {recursive: true, force: true});
+      providerApp(cwd, 'theme');
+    },
+  },
+  {
+    // And for a theme with one color mode, when the provider takes the mode.
+    name: 'theme add',
+    args: ['theme', 'add', 'brand', '--package', '@acme/ui'],
+    cwd: '__TMP__',
+    setup: dir =>
+      providerApp(dir, 'theme', {modeProp: 'themeMode', oneMode: true}),
+    dir: 'theme add provider mode prop',
+    expectData: ['appProvider'],
+    textBlockAllowlist: [
+      '</AcmeThemeProvider> — the closing tag of the wiring the text shows; its opening tag is appProvider.line',
+    ],
+    beforeEachRun: cwd => {
+      fs.rmSync(cwd, {recursive: true, force: true});
+      providerApp(cwd, 'theme', {modeProp: 'themeMode', oneMode: true});
+    },
+  },
+  {
+    // The removal of the last theme in an app whose one provider takes the
+    // theme (and names a mode prop the module never used): its receipt.
+    name: 'theme remove',
+    args: ['theme', 'remove', 'brand'],
+    cwd: '__TMP__',
+    dir: 'theme remove provider',
+    jsonFieldAllowlist: [
+      "default — '' once the last theme is removed: the text says the module was deleted",
+    ],
+    setup: dir => providerApp(dir, 'theme', {modeProp: 'themeMode'}),
+    expectData: ['appProvider'],
+    textBlockAllowlist: [
+      '</AcmeThemeProvider> — the closing tag of the wiring the text shows; its opening tag is appProvider.line',
+    ],
+    // Each run removes the theme a fresh add put there.
+    beforeEachRun: async cwd => {
+      fs.rmSync(cwd, {recursive: true, force: true});
+      providerApp(cwd, 'theme', {modeProp: 'themeMode'});
+      await runCli(['theme', 'add', 'brand', '--package', '@acme/ui'], {cwd});
+    },
   },
   {
     name: 'theme remove',
@@ -592,16 +844,110 @@ const CASES = [
       'written — stated in status token ([ok] / [skip])',
       'path — stated in the "[ok] Wrote ..." line',
       'reason — absent; only in skip envelopes',
+      'overwritable — stated by the hint after [skip]: --overwrite, or a new path',
+      'alternative — the path in the suggested template command; null when --overwrite works',
     ],
   },
   {
     name: 'upgrade',
     args: ['upgrade', '--list'],
     cwd: '__TMP__',
+    jsonFieldAllowlist: [
+      'optional — printed as "(optional)" after the title of a codemod that runs only on request',
+    ],
   },
 ];
 
+/**
+ * An app whose installed package, `@acme/ui`, names the provider that wires
+ * its one theme, `brand`, and, with `themeProp`, the prop it takes a theme
+ * object through.
+ * @param {string} dir
+ * @param {string} [themeProp]
+ * @param {{modeProp?: string, oneMode?: boolean}} [more] the provider's mode
+ *   prop, and a theme with one color mode
+ */
+function providerApp(dir, themeProp, more = {}) {
+  /** @param {string} rel @param {string} content */
+  const put = (rel, content) => {
+    const file = path.join(dir, rel);
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.writeFileSync(file, content);
+  };
+  put('tsconfig.json', '{}\n');
+  put(
+    'package.json',
+    JSON.stringify({
+      name: 'provider-app',
+      private: true,
+      dependencies: {'@acme/ui': '1.0.0'},
+    }),
+  );
+  put(
+    'node_modules/@acme/ui/package.json',
+    JSON.stringify({
+      name: '@acme/ui',
+      version: '1.0.0',
+      type: 'module',
+      exports: {
+        './theme': './dist/theme.js',
+        './themes/brand': './dist/brand.js',
+        './themes/brand.css': './dist/brand.css',
+      },
+    }),
+  );
+  put(
+    'node_modules/@acme/ui/astryx.integration.mjs',
+    `export default {themes: './themes', themeProvider: ${JSON.stringify({export: 'AcmeThemeProvider', from: '@acme/ui/theme', ...(themeProp ? {themeProp} : {}), ...(more.modeProp ? {modeProp: more.modeProp} : {})})}};\n`,
+  );
+  put(
+    'node_modules/@acme/ui/dist/theme.js',
+    'export function AcmeThemeProvider({children}) { return children; }\n',
+  );
+  put(
+    'node_modules/@acme/ui/themes/brand/brandTheme.doc.mjs',
+    "/** @type {import('@astryxdesign/cli/authoring').ThemeDoc} */\nexport default {type: 'theme', name: 'brand', displayName: 'brand', description: 'brand theme.', maintained: true};\n",
+  );
+  put(
+    'node_modules/@acme/ui/themes/brand/brandTheme.ts',
+    "export const brandTheme = {name: 'brand', tokens: {}};\n",
+  );
+  put(
+    'node_modules/@acme/ui/dist/brand.js',
+    `export const brandTheme = {name: 'brand', tokens: {}};\n${more.oneMode ? 'export const colorModes = ["dark"];\n' : ''}`,
+  );
+  put(
+    'node_modules/@acme/ui/dist/brand.css',
+    '[data-astryx-theme="brand"] { --color-text: black; }\n',
+  );
+}
+
 // ─── Suite ──────────────────────────────────────────────────────────────────
+
+describe('text block overlap', () => {
+  // A count in the text is data when the JSON carries the counted array, even
+  // when no JSON leaf spells the number: "App themes — 1 added" over
+  // data.themes with one entry, at a version with no "1" in it.
+  const data = {themes: [{slug: 'brand', owner: '@acme/ui'}]};
+  const meta = {versions: {cli: '0.7.20', core: '0.7.20'}};
+  const values = () => {
+    const v = jsonLeafValues(data);
+    for (const m of jsonLeafValues(meta)) v.add(m);
+    return v;
+  };
+
+  it('a count matches the length of the array it counts', () => {
+    expect(textBlockOverlaps('1 added', values(), jsonArrayLengths(data))).toBe(
+      true,
+    );
+  });
+
+  it('a number that is no value and no array length does not match', () => {
+    expect(textBlockOverlaps('3 added', values(), jsonArrayLengths(data))).toBe(
+      false,
+    );
+  });
+});
 
 describe('text-json-parity', () => {
   /** @type {string[]} */
@@ -616,7 +962,7 @@ describe('text-json-parity', () => {
     manifestCommands = manifest.data.jsonSupported;
   });
 
-  afterAll(() => {
+  afterAll(async () => {
     fs.rmSync(tmpDir, {recursive: true, force: true});
   });
 
@@ -643,17 +989,23 @@ describe('text-json-parity', () => {
       let run;
 
       beforeAll(async () => {
-        let cwd = tc.cwd === '__TMP__' ? tmpDir : (tc.cwd || REPO_ROOT);
+        let cwd = tc.cwd === '__TMP__' ? tmpDir : tc.cwd || REPO_ROOT;
         if (tc.cwd === '__TMP__') {
-          const sub = path.join(tmpDir, tc.name.replace(/\s+/g, '-'));
+          const sub = path.join(
+            tmpDir,
+            (tc.dir ?? tc.name).replace(/\s+/g, '-'),
+          );
           fs.mkdirSync(sub, {recursive: true});
           if (tc.setup) tc.setup(sub);
           cwd = sub;
         }
+        if (tc.prepare) cwd = await tc.prepare();
 
         // Run sequentially: runCli uses process.chdir, which is global
         // state and races under Promise.all.
+        await tc.beforeEachRun?.(cwd);
         const textResult = await runCli(tc.args, {cwd});
+        await tc.beforeEachRun?.(cwd);
         const jsonResult = await runCli([...tc.args, '--json'], {cwd});
 
         let jsonData;
@@ -691,6 +1043,13 @@ describe('text-json-parity', () => {
         expect(run.text).toContain(run.json.package);
       });
 
+      if (tc.expectData)
+        it('returns the receipt with its fields', () => {
+          expect(run.json?.error).toBeUndefined();
+          for (const field of tc.expectData ?? [])
+            expect(run.json?.data, field).toHaveProperty(field);
+        });
+
       if (!tc.skipFieldChecks && !tc.errorExpected) {
         it('every text record key exists in the JSON data', () => {
           if (!run.json?.data) return;
@@ -726,14 +1085,17 @@ describe('text-json-parity', () => {
           for (const key of jsonKeys) {
             const inRecords = textKeys.has(key);
             // Check for `key:` as a field label at start of line.
-            const asLabel = new RegExp(`(?:^|\\n)\\s*${key}:`, 'm').test(run.text);
+            const asLabel = new RegExp(`(?:^|\\n)\\s*${key}:`, 'm').test(
+              run.text,
+            );
             // For inline records (no labels): check if THIS KEY's values
             // appear in the text.  This catches inline-layout projections
             // where the key name is only in the section subtitle.
             const myVals = keyVals.get(key) ?? new Set();
-            const valuesInText = !inRecords && !asLabel && [...myVals].some(v =>
-              v.length > 2 && run.text.includes(v),
-            );
+            const valuesInText =
+              !inRecords &&
+              !asLabel &&
+              [...myVals].some(v => v.length > 2 && run.text.includes(v));
             const allowed = allowedKeys.has(key);
             if (!inRecords && !asLabel && !valuesInText && !allowed) {
               missing.push(key);
@@ -751,9 +1113,12 @@ describe('text-json-parity', () => {
           if (run.json.meta) {
             for (const v of jsonLeafValues(run.json.meta)) jsonValues.add(v);
           }
+          const arrayLengths = jsonArrayLengths(run.json.data);
           const items = extractListItems(run.text);
           const textBlocks = extractTextBlocks(run.text);
           const violations = [];
+          /** @type {Set<string>} */
+          const usedBlocks = new Set();
           for (const item of items) {
             // Each list item should match (or be a substring of) some JSON value.
             const found = [...jsonValues].some(
@@ -766,18 +1131,22 @@ describe('text-json-parity', () => {
           for (const block of textBlocks) {
             // Each text block should contain at least one word that appears in
             // the JSON values.  A block with no JSON overlap is a fact the
-            // envelope does not carry.  Numbers (even short) count because
-            // they are data.
-            const words = block.split(/\s+/).filter(w =>
-              w.length > 3 || /^\d+$/.test(w),
-            );
-            const anyOverlap = words.some(w =>
-              [...jsonValues].some(jv => jv.includes(w)),
-            );
-            if (!anyOverlap && words.length > 0) {
-              violations.push(`[text] ${block.slice(0, 80)}`);
+            // envelope does not carry.
+            if (!textBlockOverlaps(block, jsonValues, arrayLengths)) {
+              const forgiven = (tc.textBlockAllowlist ?? []).find(
+                a => a.split(' — ')[0] === block,
+              );
+              if (forgiven) usedBlocks.add(forgiven);
+              else violations.push(`[text] ${block.slice(0, 80)}`);
             }
           }
+          const staleBlocks = (tc.textBlockAllowlist ?? []).filter(
+            a => !usedBlocks.has(a),
+          );
+          expect(
+            staleBlocks,
+            `Stale text block allowlist entries — remove them:\n${staleBlocks.join('\n')}`,
+          ).toEqual([]);
           expect(
             violations,
             `Text content not found in JSON data:\n${violations.join('\n')}`,
@@ -793,7 +1162,10 @@ describe('text-json-parity', () => {
           const stale = [];
           for (const entry of tc.jsonFieldAllowlist) {
             const key = entry.split(' — ')[0].trim();
-            if (!jsonContainsKey(searchTarget, key) && !jsonContainsKey(run.json.meta, key)) {
+            if (
+              !jsonContainsKey(searchTarget, key) &&
+              !jsonContainsKey(run.json.meta, key)
+            ) {
               stale.push(entry);
             }
           }
@@ -825,7 +1197,9 @@ describe('text-json-parity', () => {
     it('upgrade --list --registry emits one error envelope in --json mode', async () => {
       const sub = path.join(tmpDir, 'upgrade-list-fail-json');
       fs.mkdirSync(sub, {recursive: true});
-      const r = await runCli(['upgrade', '--list', '--registry', '--json'], {cwd: sub});
+      const r = await runCli(['upgrade', '--list', '--registry', '--json'], {
+        cwd: sub,
+      });
       expect(r.status).toBe(1);
       const parsed = JSON.parse(r.stdout);
       expect(parsed).toHaveProperty('error');
@@ -839,16 +1213,23 @@ describe('text-json-parity', () => {
       expect(r.status).toBe(1);
       // The error should appear exactly once.
       const combined = r.stdout + r.stderr;
-      const lines = combined.split('\n').filter(l => l.includes('notsemver') || l.includes('ERR'));
+      const lines = combined
+        .split('\n')
+        .filter(l => l.includes('notsemver') || l.includes('ERR'));
       // At most one line carries the error; zero is OK if the API formats
       // differently, but more than one means duplication.
-      expect(lines.length, 'error should not be duplicated').toBeLessThanOrEqual(1);
+      expect(
+        lines.length,
+        'error should not be duplicated',
+      ).toBeLessThanOrEqual(1);
     });
 
     it('non-list upgrade failure emits one error envelope in --json mode', async () => {
       const sub = path.join(tmpDir, 'upgrade-nonlist-fail-json');
       fs.mkdirSync(sub, {recursive: true});
-      const r = await runCli(['upgrade', '--from', 'notsemver', '--json'], {cwd: sub});
+      const r = await runCli(['upgrade', '--from', 'notsemver', '--json'], {
+        cwd: sub,
+      });
       expect(r.status).toBe(1);
       const parsed = JSON.parse(r.stdout);
       expect(parsed).toHaveProperty('error');

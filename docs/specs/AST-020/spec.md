@@ -45,10 +45,10 @@ review. It does not claim that one automated pass proves complete accessibility.
 
 ## Non-goals
 
-- Implementing the spec-test package or CI jobs in this specification pull request.
+- Implementing the spec-test package or CI jobs.
 - Defining how existing component tests migrate; that is owned by
   [AST-021](../AST-021/spec.md).
-- Publishing the first implementation as a supported package.
+- Publishing the spec-test package as a supported package.
 - Reimplementing axe rules or replacing browser, visual, manual, or real-AT
   verification.
 - Treating WAI-ARIA Authoring Practices as a substitute for WCAG conformance.
@@ -135,7 +135,9 @@ review. It does not claim that one automated pass proves complete accessibility.
   rows act on nothing after a lift off the row), SelectableCard, or any
   control that selects rather than toggles; other controls join only by a
   later decision, and every other control that activates on a lift keeps
-  slide-off cancelling (DEC-5).
+  slide-off cancelling (DEC-5) unless DEC-6 covers it. SegmentedControl, a
+  one-axis control, tracks a press along its axis instead (DEC-6): returning
+  to the current choice, or Escape, takes the press back before the lift.
 
 ### Completeness and review
 
@@ -146,28 +148,29 @@ review. It does not claim that one automated pass proves complete accessibility.
   or surfaces that own a page. Every row follows FR5 and FR6 rather than being
   forced into the reusable runtime contract.
 
-| WCAG 2.2 source                     | Outcome to consider                                                                        | Usual ownership                       |
-| ----------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------- |
-| 1.1.1 Non-text Content              | Informative non-text content has an equivalent alternative; decorative content is ignored. | Component or content                  |
-| 1.3.1 Info and Relationships        | Visual structure and relationships are programmatically available.                         | Component or composition              |
-| 1.3.2 Meaningful Sequence           | Programmatic reading sequence preserves meaning.                                           | Component or composition              |
-| 1.4.1 Use of Color                  | Color is not the only way to convey information or state.                                  | Component, theme, and caller content  |
-| 1.4.3 Contrast (Minimum)            | Text and images of text meet the required contrast.                                        | Component and theme                   |
-| 1.4.11 Non-text Contrast            | Controls, states, and meaningful graphics meet non-text contrast.                          | Component and theme                   |
-| 2.1.1 Keyboard                      | Every component-owned function is operable by keyboard.                                    | Component                             |
-| 2.1.2 No Keyboard Trap              | Keyboard focus can leave any component unless the user has a documented exit.              | Component or composition              |
-| 2.4.2 Page Titled                   | A page has a descriptive title.                                                            | Page only                             |
-| 2.4.3 Focus Order                   | Sequential focus preserves meaning and operation.                                          | Component or composition              |
-| 2.4.4 Link Purpose (In Context)     | A link's purpose is determinable.                                                          | Component and caller content          |
-| 2.4.6 Headings and Labels           | Headings and labels describe their topic or purpose.                                       | Component and caller content          |
-| 2.4.7 Focus Visible                 | Keyboard focus has a visible indicator.                                                    | Component and theme                   |
-| 2.4.11 Focus Not Obscured (Minimum) | Focused content is not entirely hidden by author-created content.                          | Component or composition              |
-| 2.5.8 Target Size (Minimum)         | Pointer targets meet the minimum size or an allowed exception.                             | Component or composition              |
-| 3.1.1 Language of Page              | The page language is programmatically available.                                           | Page only                             |
-| 3.2.4 Consistent Identification     | Repeated functions are identified consistently.                                            | System, component, and caller content |
-| 3.3.2 Labels or Instructions        | Inputs have persistent labels or needed instructions.                                      | Component and caller content          |
-| 4.1.2 Name, Role, Value             | Name, role, state, value, and changes are programmatically available.                      | Component                             |
-| 4.1.3 Status Messages               | Status changes are exposed without moving focus.                                           | Component or composition              |
+| WCAG 2.2 source                     | Outcome to consider                                                                                                                                                                                                               | Usual ownership                       |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| 1.1.1 Non-text Content              | Informative non-text content has an equivalent alternative; decorative content is ignored.                                                                                                                                        | Component or content                  |
+| 1.3.1 Info and Relationships        | Visual structure and relationships are programmatically available.                                                                                                                                                                | Component or composition              |
+| 1.3.2 Meaningful Sequence           | Programmatic reading sequence preserves meaning.                                                                                                                                                                                  | Component or composition              |
+| 1.4.1 Use of Color                  | Color is not the only way to convey information or state.                                                                                                                                                                         | Component, theme, and caller content  |
+| 1.4.3 Contrast (Minimum)            | Text and images of text meet the required contrast.                                                                                                                                                                               | Component and theme                   |
+| 1.4.10 Reflow                       | Content reflows at 320 CSS px wide (256 CSS px tall when it scrolls horizontally) without loss of information or functionality or two-dimensional scrolling, except parts that need two-dimensional layout, such as data tables.  | Component or composition              |
+| 1.4.11 Non-text Contrast            | Visual information required to identify controls and states, and parts of graphics required to understand content, meet applicable non-text contrast; `design:non-text-contrast` decides which treatments carry that information. | Component and theme                   |
+| 2.1.1 Keyboard                      | Every component-owned function is operable by keyboard.                                                                                                                                                                           | Component                             |
+| 2.1.2 No Keyboard Trap              | Keyboard focus can leave any component unless the user has a documented exit.                                                                                                                                                     | Component or composition              |
+| 2.4.2 Page Titled                   | A page has a descriptive title.                                                                                                                                                                                                   | Page only                             |
+| 2.4.3 Focus Order                   | Sequential focus preserves meaning and operation.                                                                                                                                                                                 | Component or composition              |
+| 2.4.4 Link Purpose (In Context)     | A link's purpose is determinable.                                                                                                                                                                                                 | Component and caller content          |
+| 2.4.6 Headings and Labels           | Headings and labels describe their topic or purpose.                                                                                                                                                                              | Component and caller content          |
+| 2.4.7 Focus Visible                 | Keyboard focus has a visible indicator.                                                                                                                                                                                           | Component and theme                   |
+| 2.4.11 Focus Not Obscured (Minimum) | Focused content is not entirely hidden by author-created content.                                                                                                                                                                 | Component or composition              |
+| 2.5.8 Target Size (Minimum)         | Pointer targets meet the minimum size or an allowed exception.                                                                                                                                                                    | Component or composition              |
+| 3.1.1 Language of Page              | The page language is programmatically available.                                                                                                                                                                                  | Page only                             |
+| 3.2.4 Consistent Identification     | Repeated functions are identified consistently.                                                                                                                                                                                   | System, component, and caller content |
+| 3.3.2 Labels or Instructions        | Inputs have persistent labels or needed instructions.                                                                                                                                                                             | Component and caller content          |
+| 4.1.2 Name, Role, Value             | Name, role, state, value, and changes are programmatically available.                                                                                                                                                             | Component                             |
+| 4.1.3 Status Messages               | Status changes are exposed without moving focus.                                                                                                                                                                                  | Component or composition              |
 
 - **FR11 — The contract itself has positive and negative proof.** Each expectation
   MUST pass against a minimally conforming fixture or binding and fail when its
@@ -204,41 +207,36 @@ review. It does not claim that one automated pass proves complete accessibility.
 
 ## Current-state impact
 
-[Issue #4112](https://github.com/meta/astryx/issues/4112) established the
-reusable pattern-contract direction. The closed
-[Switch prototype](https://github.com/meta/astryx/pull/4113) demonstrated one
-contract running through jsdom and Chromium bindings, source-linked expectation ids,
-and exact known failures. It also showed why axe and pattern contracts are
-complementary: axe finds broad markup violations, while the contract verifies the
-state and interaction that make a switch behave as a switch.
+A reusable pattern contract runs one contract through jsdom and Chromium
+bindings, with source-linked expectation ids and exact known failures. Axe and
+pattern contracts are complementary: axe finds broad markup violations, while
+the contract verifies the state and interaction that make a switch behave as a
+switch.
 
-The prototype is evidence, not current policy. Its package name, scoring model,
-priority names, and harness shape remain implementation choices unless this or
-another current record adopts them. This spec keeps the proven contract boundary
-while correcting two risks before scale-out: a numeric score must not stand in for
-conformance, and each expectation must name the evidence layer that can actually
-observe its outcome.
+Package names, scoring models, priority names, and harness shapes remain
+implementation choices unless a current record adopts them. Numeric aggregate
+scores do not stand in for conformance, and every expectation names the evidence
+layer that can observe its outcome.
 
-The completeness review incorporates recurrent component-owned failures such as
-text alternatives, semantic relationships and order, focus order and visibility,
+The completeness review includes component-owned outcomes such as text
+alternatives, semantic relationships and order, focus order and visibility,
 descriptive labels and links, consistent identification, persistent instructions,
-and name/role/value/state. It updates that review to WCAG 2.2 and keeps page-owned,
-browser-owned, and real-AT-owned checks outside a component runtime contract when
-that is the honest boundary.
+and name/role/value/state. Page-owned, browser-owned, and real-AT-owned checks stay
+outside a component runtime contract when the component cannot prove them.
 
-This accepted spec creates no tests, package, CLI documentation, component behavior,
-or CI gate. Those changes follow in implementation work governed by this record.
+This record defines no test package, CLI surface, component behavior, or CI gate.
+Any implementation of those surfaces conforms to the requirements here.
 
 ## Verification
 
-| Contract  | Verification                                                                  | Representative states                                                                                                                                                                                                 | Mutation or failure expectation                                                                                                                                                                                                        |
-| --------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR1–FR3   | Source and ownership review against WCAG 2.2, APG, and current Astryx records | component-owned A/AA criterion; page-owned criterion; one component with multiple parts                                                                                                                               | A draft WCAG 3.0 statement gates CI, an APG example is treated as universal WCAG, or one component is forced into one pattern                                                                                                          |
-| FR4–FR9   | Contract schema and runner self-tests                                         | required/advisory; unit/DOM/tree/axe/browser/manual/AT; toggle round trip; component-specific callback; a slide-off lift on Switch, Checkbox, CheckboxListItem, Radio, SegmentedControl, and DropdownMenuCheckboxItem | A check lacks a source or layer, passes from an unsupported harness, depends on private markup, or one-way behavior hides a reverse-path failure, a slide-off lift that completes a lift-activated control outside the exception fails |
-| FR10–FR12 | Completed checklist, positive/negative fixture suite, and independent review  | simple control; composite widget; overlay; page-owned criterion                                                                                                                                                       | A dimension disappears silently, a mutation still passes, or review finds an unrecorded contract-encodable requirement                                                                                                                 |
-| FR15      | Adoption review against the component's current role claims                   | a disclosure set adopting required parts only; a composite control adopting arrow keys; a named exception                                                                                                             | A required part is skipped without the owning record's reason, or arrow keys are added to independently focusable controls without a named exception                                                                                   |
-| FR13–FR14 | Pull-request template check plus id migration tests                           | new pattern; narrowed expectation; file-only refactor                                                                                                                                                                 | Reviewers cannot understand the test from the PR, or an id change orphans bindings and gaps                                                                                                                                            |
-| Platform  | Real-browser and AST-009 evidence-boundary checks                             | focus navigation; accessibility tree; forced colors; announcement timing                                                                                                                                              | jsdom or a tree snapshot is credited with pixels, browser behavior, or spoken output it cannot observe                                                                                                                                 |
+| Contract  | Verification                                                                  | Representative states                                                                                                                                                                                                             | Mutation or failure expectation                                                                                                                                                                                                        |
+| --------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR1–FR3   | Source and ownership review against WCAG 2.2, APG, and current Astryx records | component-owned A/AA criterion; page-owned criterion; one component with multiple parts                                                                                                                                           | A draft WCAG 3.0 statement gates CI, an APG example is treated as universal WCAG, or one component is forced into one pattern                                                                                                          |
+| FR4–FR9   | Contract schema and runner self-tests                                         | required/advisory; unit/DOM/tree/axe/browser/manual/AT; toggle round trip; component-specific callback; a slide-off lift on Switch, Checkbox, CheckboxListItem, Radio, and DropdownMenuCheckboxItem; a drift off SegmentedControl | A check lacks a source or layer, passes from an unsupported harness, depends on private markup, or one-way behavior hides a reverse-path failure, a slide-off lift that completes a lift-activated control outside the exception fails |
+| FR10–FR12 | Completed checklist, positive/negative fixture suite, and independent review  | simple control; composite widget; overlay; page-owned criterion                                                                                                                                                                   | A dimension disappears silently, a mutation still passes, or review finds an unrecorded contract-encodable requirement                                                                                                                 |
+| FR15      | Adoption review against the component's current role claims                   | a disclosure set adopting required parts only; a composite control adopting arrow keys; a named exception                                                                                                                         | A required part is skipped without the owning record's reason, or arrow keys are added to independently focusable controls without a named exception                                                                                   |
+| FR13–FR14 | Pull-request template check plus id migration tests                           | new pattern; narrowed expectation; file-only refactor                                                                                                                                                                             | Reviewers cannot understand the test from the PR, or an id change orphans bindings and gaps                                                                                                                                            |
+| Platform  | Real-browser and AST-009 evidence-boundary checks                             | focus navigation; accessibility tree; forced colors; announcement timing                                                                                                                                                          | jsdom or a tree snapshot is credited with pixels, browser behavior, or spoken output it cannot observe                                                                                                                                 |
 
 ### Completion criteria
 
@@ -321,6 +319,29 @@ decision; controls that select, such as Radio and SegmentedControl, keep
 slide-off cancelling because a second activation does not undo them.
 
 Rejected: slide-off cancelling for every control without exception.
+
+### DEC-6 — A one-axis control keeps choosing along its axis after a drift
+
+**Reference:** `spec:AST-020/DEC-6`
+**Decider:** `cixzhang`, `2026-11-09`; mouse and pen, `2026-11-10`
+
+Design review asked for it in these words:
+"I would actually like for it to be more forgoving though" and
+"like dragging the segmented control vertically off the control should still let me set the balue after i left".
+That is, a drag that leaves the control vertically still chooses a value at
+the lift. So a control whose options sit along one axis tracks a press along
+that axis.
+A drift off it never cancels, and the lift chooses the option under the
+pointer's position along the axis, clamped to the end options. It meets WCAG
+2.5.2 by abort and undo: returning to the current choice before the lift, or
+Escape, takes the press back, and choosing the original option undoes it. A
+browser cancel (`pointercancel`) also takes it back. The decision covers
+SegmentedControl only; other controls join by a later decision. It replaces
+DEC-5's SegmentedControl clause, and DEC-5 stands for the other controls it
+names. The rule holds for a mouse and a pen as for a finger.
+
+Rejected: a cancel zone a fixed distance off the control; slide-off cancelling
+for one-axis controls.
 
 ## Open questions
 

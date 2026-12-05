@@ -21,6 +21,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -115,8 +116,8 @@ type AgentCommandItem = ChatComposerTriggerItem & {
   auxiliaryData: CommentAgentCommand;
 };
 
-function renderAgentCommandItem(item: ChatComposerTriggerItem): ReactNode {
-  const agent = (item as AgentCommandItem).auxiliaryData;
+function AgentCommandOption({agent}: {agent: CommentAgentCommand}) {
+  const t = useTranslator();
   return (
     <HStack gap={2} align="center">
       <Avatar
@@ -127,12 +128,25 @@ function renderAgentCommandItem(item: ChatComposerTriggerItem): ReactNode {
         tooltip={false}
       />
       <VStack gap={0.5}>
-        <Text weight="semibold">{`/${agent.command} <prompt>`}</Text>
+        <Text weight="semibold">
+          {t('@astryx.commentComposer.agentCommandUsage', {
+            command: agent.command,
+          })}
+        </Text>
         <Text type="supporting" color="secondary">
-          {`${agent.name} · ${agent.description}`}
+          {t('@astryx.commentComposer.agentCommandSummary', {
+            name: agent.name,
+            description: agent.description,
+          })}
         </Text>
       </VStack>
     </HStack>
+  );
+}
+
+function renderAgentCommandItem(item: ChatComposerTriggerItem): ReactNode {
+  return (
+    <AgentCommandOption agent={(item as AgentCommandItem).auxiliaryData} />
   );
 }
 
@@ -235,17 +249,28 @@ export function CommentComposerBase({
         : [...hostTriggers, agentCommandTrigger],
     [agentCommandTrigger, hostTriggers],
   );
+  // The host owns these props, so no handler here sees each change. Each ref
+  // is written at commit: a render React discards must not leave its value.
   const latestValueRef = useRef(value);
-  latestValueRef.current = value;
+  // Syncs the handlers' draft with the committed `value`.
+  useLayoutEffect(() => {
+    latestValueRef.current = value;
+  });
   const isMountedRef = useRef(true);
   const actionPendingRef = useRef(false);
   // The latest callback, read when reporting. An inline callback is new on
   // every render; depending on it would re-run the unmount cleanup below on
   // each render and leave the composer busy after its upload ends.
   const onActionPendingChangeRef = useRef(onActionPendingChange);
-  onActionPendingChangeRef.current = onActionPendingChange;
+  // Syncs the reporting callback with the committed prop.
+  useLayoutEffect(() => {
+    onActionPendingChangeRef.current = onActionPendingChange;
+  });
   const isSubmittingRef = useRef(isSubmitting);
-  isSubmittingRef.current = isSubmitting;
+  // Syncs the busy guard with the committed `isSubmitting`.
+  useLayoutEffect(() => {
+    isSubmittingRef.current = isSubmitting;
+  });
   const imageInputRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<ChatComposerInputHandle | null>(null);
   // Focus lands once per `focusKey`, when the input attaches: the handle ref
@@ -556,7 +581,14 @@ export function CommentComposerBase({
       </VStack>
     );
 
-  const {xstyle, className, style, ...restRootProps} = rootProps ?? {};
+  const {
+    xstyle,
+    className,
+    style,
+    onClick: onRootClick,
+    ...restRootProps
+  } = rootProps ?? {};
+  const isInThread = context.kind !== 'comment';
   return (
     <VStack
       ref={rootRef}
@@ -571,9 +603,13 @@ export function CommentComposerBase({
         style,
       )}
       onClick={event => {
-        // The composer keeps its clicks: in a thread, a press on its empty
-        // space would otherwise reach the thread and collapse it.
-        event.stopPropagation();
+        onRootClick?.(event);
+        // Inside a thread, the click stays in the composer. A press on a
+        // reply composer's empty space would otherwise reach the thread and
+        // collapse it.
+        if (isInThread) {
+          event.stopPropagation();
+        }
         const target = event.target as Element;
         if (
           target.closest(COMPOSER_CONTROL_SELECTOR) == null &&

@@ -25,9 +25,11 @@ import {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {spacingVars, radiusVars} from '../../../theme/tokens.stylex';
+import {spacingVars} from '../../../theme/tokens.stylex';
 import {Icon} from '../../../Icon';
 import {Button} from '../../../Button';
+import {IconButton} from '../../../IconButton/IconButton';
+import {tableHeaderControlStyles} from '../../tableHeaderControl.stylex';
 import {Popover} from '../../../Popover';
 import {TextInput} from '../../../TextInput';
 import {NumberInput} from '../../../NumberInput';
@@ -373,6 +375,20 @@ const filterStyles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     flexShrink: 0,
+    // A positioned header cell after this one, such as a sortable or
+    // resizable column's, paints over this cell's overflow. The trigger
+    // paints above it, so its touch band reaches past the cell's end. A pinned
+    // cell stays above it, as it stays above the columns it covers.
+    position: 'relative',
+    zIndex: 1,
+  },
+  // The label cuts its own text before the trigger, so the cell need not clip.
+  // An unclipped cell lets Button's touch band grow the target toward 44 px
+  // past the cell's edges, as a resize boundary reaches past it. In a column
+  // narrower than the trigger and its padding, the trigger itself passes the
+  // edge too.
+  headerCellUnclipped: {
+    overflow: 'visible',
   },
   afterInline: {
     display: 'flex',
@@ -381,35 +397,12 @@ const filterStyles = stylex.create({
     marginTop: spacingVars['--spacing-1'],
     minWidth: 0,
   },
-  triggerButton: {
-    backgroundColor: 'transparent',
-    borderWidth: 0,
-    borderStyle: 'none',
-    cursor: {
-      default: 'pointer',
-      ':is(:disabled,[aria-disabled="true"])': 'default',
-    },
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 0,
-    borderRadius: radiusVars['--radius-element'],
-    flexShrink: 0,
-    // Minimum 44px touch target on coarse pointer devices (iOS guideline).
-    '@media (pointer: coarse)': {
-      minWidth: '44px',
-      minHeight: '44px',
-    },
-  },
   triggerInactive: {
     opacity: {
       default: 0.35,
       ':is(th:hover *)': 1,
       ':focus-visible': 1,
     },
-  },
-  triggerActive: {
-    opacity: 1,
   },
   popoverContent: {
     width: '240px',
@@ -744,6 +737,7 @@ function DateFilterControl({
     <DateInput
       label={t('@astryx.tableFiltering.filterByColumn', {header})}
       isLabelHidden
+      entryErrorBehavior="complete"
       value={(value as ISODateString | undefined) ?? undefined}
       onChange={newValue => {
         store.getConfig().onFilterChange(columnKey, newValue ?? null);
@@ -773,6 +767,7 @@ function TimeFilterControl({
     <TimeInput
       label={t('@astryx.tableFiltering.filterByColumn', {header})}
       isLabelHidden
+      entryErrorBehavior="complete"
       value={(value as ISOTimeString | undefined) ?? undefined}
       onChange={newValue => {
         store.getConfig().onFilterChange(columnKey, newValue ?? null);
@@ -1025,20 +1020,17 @@ function PopoverFilterTrigger({
           </div>
         </FilterStoreContext>
       }>
-      <button
-        type="button"
-        aria-label={t('@astryx.tableFiltering.filterByColumn', {header})}
+      <IconButton
+        label={t('@astryx.tableFiltering.filterByColumn', {header})}
         aria-haspopup="dialog"
-        {...stylex.props(
-          filterStyles.triggerButton,
-          hasValue ? filterStyles.triggerActive : filterStyles.triggerInactive,
-        )}>
-        <Icon
-          icon="funnel"
-          size="xsm"
-          color={hasValue ? 'accent' : 'secondary'}
-        />
-      </button>
+        variant="ghost"
+        size="sm"
+        icon={<Icon icon="funnel" color={hasValue ? 'accent' : 'secondary'} />}
+        xstyle={[
+          tableHeaderControlStyles.tiny,
+          hasValue ? undefined : filterStyles.triggerInactive,
+        ]}
+      />
     </Popover>
   );
 }
@@ -1226,6 +1218,7 @@ export function useTableFiltering<T extends Record<string, unknown>>(
 
           return {
             ...props,
+            xstyle: [...props.xstyle, filterStyles.headerCellUnclipped],
             after: (
               <>
                 {props.after}

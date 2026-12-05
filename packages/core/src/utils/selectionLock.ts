@@ -36,8 +36,10 @@ import {
   shadowRootsOutward,
 } from './flatTree';
 import {subscribeInput} from './inputStream';
+import {caretAt} from './caretAt';
 import {isIosWebKit} from './touchQueries';
 import {isElement, isNode} from './nodeType';
+import {sharedWeakMap} from './sharedRealm';
 
 /** What a held finger must not start on a control or a cell. */
 const SELECTION_LOCK = [
@@ -66,14 +68,18 @@ export function locksSelectionFor(pointerType: string): boolean {
   return pointerType !== 'mouse';
 }
 
-/** Locked elements, how many contacts hold each, and what to restore. */
-const locks = new WeakMap<
+/**
+ * Locked elements, how many contacts hold each, and what to restore. Every
+ * copy of Core counts here, so the first lock's saved styles come back only
+ * after the last release in any copy.
+ */
+const locks = sharedWeakMap<
   Element,
   {
     count: number;
     saved: ReadonlyArray<{name: string; value: string; priority: string}>;
   }
->();
+>('utils/selection-lock/locks', 1);
 
 /**
  * Refuse a selection and the touch callout on `elements` (and on a non-text
@@ -355,42 +361,6 @@ function isInButton(node: Node): boolean {
     }
   }
   return false;
-}
-
-/** The caret position the engine puts at a point, by either query. */
-export function caretAt(
-  doc: Document,
-  x: number,
-  y: number,
-  shadowRoots: ReadonlyArray<ShadowRoot>,
-): {node: Node; offset: number} | null {
-  const queries = doc as Document & {
-    caretPositionFromPoint?: (
-      x: number,
-      y: number,
-      options?: {shadowRoots?: ShadowRoot[]},
-    ) => {offsetNode: Node; offset: number} | null;
-    caretRangeFromPoint?: (x: number, y: number) => Range | null;
-  };
-  if (typeof queries.caretPositionFromPoint === 'function') {
-    // Without the roots, a point over shadow text answers at its host.
-    const position =
-      shadowRoots.length > 0
-        ? queries.caretPositionFromPoint(x, y, {
-            shadowRoots: [...shadowRoots],
-          })
-        : queries.caretPositionFromPoint(x, y);
-    return position == null
-      ? null
-      : {node: position.offsetNode, offset: position.offset};
-  }
-  if (typeof queries.caretRangeFromPoint === 'function') {
-    const range = queries.caretRangeFromPoint(x, y);
-    return range == null
-      ? null
-      : {node: range.startContainer, offset: range.startOffset};
-  }
-  return null;
 }
 
 /** Whether an element's text can be selected (`user-select` is not none). */

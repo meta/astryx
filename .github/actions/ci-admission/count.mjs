@@ -18,13 +18,28 @@ import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
-export const CI_CEILING = 90;
+export const CI_CEILING = 120;
 // Below this many API calls left this hour, a run starts rather than spend
 // the budget every job shares.
 export const BUDGET_FLOOR = 1500;
 // A step that uses the admission action is named this; a waiting run is found
 // by it.
 export const STEP = 'Wait for room under the CI ceiling';
+// ci.yml's admission job runs a step of this name when the run starts its
+// widening matrices at full width, and skips it at tight width.
+export const WIDE_STEP = 'Run the legs at full width';
+
+/**
+ * The leg width a run's admission picked, read from its jobs: 'full',
+ * 'tight', or null while admission has not decided.
+ */
+export function legWidth(jobs) {
+  const step = jobs
+    .flatMap(job => job.steps ?? [])
+    .find(item => item.name === WIDE_STEP);
+  if (step?.status !== 'completed') return null;
+  return step.conclusion === 'success' ? 'full' : 'tight';
+}
 // A pull-request run yields to a waiting `main` run for the first fifteen
 // minutes of that wait. After that the `main` run still counts its whole
 // peak, so a pull-request run starts only when it fits beside it
@@ -37,19 +52,79 @@ export const MAIN_YIELD_MS = 15 * 60_000;
 export const AT_LIMIT_SPACING_MS = 10 * 60_000;
 // A wait this close to the longest wait counts as one that ran out.
 export const AT_LIMIT_SLACK_MS = 30_000;
+// ci.yml's `room` job runs a step of this name, which says how many jobs its
+// widening matrices add at full width: each `leg-widths` job's `full - tight`
+// (its Node leg count follows the recorded Node times).
+export const WIDEN_STEP = /^Hold (\d+) more jobs at full width$/;
+
+/**
+ * The jobs a run's widening matrices add at full width, read from its jobs,
+ * or 0 when it names none (a run that plans no widening matrix).
+ */
+export function widenOf(jobs) {
+  for (const step of jobs.flatMap(job => job.steps ?? [])) {
+    const match = WIDEN_STEP.exec(step.name ?? '');
+    if (match) return Number(match[1]);
+  }
+  return 0;
+}
+
+// Each leg of a matrix that limits its legs with `max-parallel` runs a step
+// of this name, which gives that limit (`strategy.max-parallel`). GitHub lists
+// the legs it holds back as queued, but they hold no runner, so a run counts
+// at most that many live legs of the matrix.
+export const AT_ONCE_STEP = /^Run at most (\d+) legs at once$/;
+
+/** The matrix a job is a leg of, from its `<job> (<index>/<total>)` name. */
+const matrixOf = name => /^(.+) \(\d+\/\d+\)$/.exec(name ?? '')?.[1];
+
+/**
+ * The jobs a run holds: its live jobs, with each matrix that names its
+ * `max-parallel` (AT_ONCE_STEP) counted at no more legs than that.
+ */
+export function liveJobs(jobs) {
+  const live = jobs.filter(job => LIVE.includes(job.status));
+  const atOnce = new Map();
+  for (const job of live) {
+    const matrix = matrixOf(job.name);
+    if (matrix == null) continue;
+    for (const step of job.steps ?? []) {
+      const match = AT_ONCE_STEP.exec(step.name ?? '');
+      if (match) atOnce.set(matrix, Number(match[1]));
+    }
+  }
+  const legs = new Map();
+  let holds = 0;
+  for (const job of live) {
+    const matrix = matrixOf(job.name);
+    if (matrix != null && atOnce.has(matrix)) {
+      legs.set(matrix, (legs.get(matrix) ?? 0) + 1);
+    } else {
+      holds += 1;
+    }
+  }
+  for (const [matrix, count] of legs) {
+    holds += Math.min(count, atOnce.get(matrix));
+  }
+  return holds;
+}
+
 // The most jobs a run holds at once, by workflow: ci.yml's release-check and
 // Main's runs (a push's fast checks or a unit run) from their `peak`
-// (ci-admission.test.mjs), a pull-request ci.yml run from its measured most,
-// every other workflow's run one or two slim jobs.
+// (ci-admission.test.mjs), a pull-request ci.yml run from its measured most
+// at the leg width its admission picked: `peak` at tight width, plus the jobs
+// its matrices add (`widenOf`) at full width or while undecided. Every other
+// workflow's run holds one or two slim jobs.
 // One line per workflow: ci-admission.test.mjs reads each estimate from it.
 // prettier-ignore
 const ESTIMATE = {
-  '.github/workflows/ci.yml': run => (run.event === 'workflow_dispatch' ? 39 : 17),
-  '.github/workflows/deploy.yml': run => (run.event === 'push' ? 4 : 14),
+  '.github/workflows/ci.yml': (run, jobs) => (run.event === 'workflow_dispatch' ? 48 : legWidth(jobs) === 'tight' ? 19 : 19 + widenOf(jobs)),
+  '.github/workflows/deploy.yml': run => (run.event === 'push' ? 4 : 23),
   '.github/workflows/review-signal.yml': () => 2,
   '.github/workflows/audits-at-head.yml': () => 10,
 };
-export const estimate = run => (ESTIMATE[run.path] ?? (() => 1))(run);
+export const estimate = (run, jobs = []) =>
+  (ESTIMATE[run.path] ?? (() => 1))(run, jobs);
 // Jobs always counted for small, unadmitted workflows: they peaked at twenty
 // at once in a day's runs and rose by fourteen within two minutes in
 // ninety-nine looks of a hundred (spec:AST-030 DEC-16).
@@ -92,11 +167,103 @@ export const waitSpan = waits => {
   };
 };
 
+/** A run's jobs are first read in pages of 100: one call for a run of up to 100 jobs (DEC-16). */
+export const FIRST_PAGE = 100;
+/** After a 502 or 504 on a page of 100, pages of 30, then 15, then 1 (readAllJobs). */
+export const JOB_PAGE = 30;
+const SPLIT_STATUSES = new Set([502, 504]);
+const MAX_PAGES = 40;
+
+/**
+ * Every job of one run. It reads pages of FIRST_PAGE, which is one call for
+ * nearly every run. For a large run GitHub can answer HTTP 502 or 504 to a
+ * page and still answer smaller ones: then the run is read again from its
+ * start in pages of JOB_PAGE, a page of 30 that answers 502 or 504 as its two
+ * pages of 15, and a page of 15 as its single jobs. Any other failure, a
+ * single job that still fails, or a read that keeps fewer jobs than GitHub's
+ * `total_count` (a job that moved onto a page already read) fails the read:
+ * a count is never made from part of a run.
+ * @param {(perPage: number, page: number) => Promise<{jobs?: object[], total_count?: number}>} readPage
+ *   one page of the run's latest jobs; a failure carries its HTTP `status`
+ * @returns {Promise<{jobs: object[], calls: number}>}
+ */
+export async function readAllJobs(readPage) {
+  const byId = new Map();
+  let calls = 0;
+  let total;
+  // Reads the jobs of one page, splitting a page of 30 or 15 on a 502 or 504;
+  // returns how many it read, which is short only at the end of the run.
+  const read = async (perPage, page) => {
+    calls += 1;
+    try {
+      const {jobs = [], total_count: count} = await readPage(perPage, page);
+      if (Number.isInteger(count)) total = count;
+      // A page boundary can shift between reads; the id keeps a job once.
+      for (const job of jobs) byId.set(job.id ?? Symbol('job'), job);
+      return jobs.length;
+    } catch (error) {
+      if (perPage === 1 || perPage === FIRST_PAGE) throw error;
+      if (!SPLIT_STATUSES.has(error?.status)) throw error;
+    }
+    const size = perPage === JOB_PAGE ? 15 : 1;
+    const parts = perPage / size;
+    let got = 0;
+    for (let part = 1; part <= parts; part += 1) {
+      const n = await read(size, (page - 1) * parts + part);
+      got += n;
+      if (n < size || whole()) break;
+    }
+    return got;
+  };
+  // Every job GitHub counts is kept: no page after the last one is read.
+  const whole = () => total !== undefined && byId.size >= total;
+  const readRun = async perPage => {
+    for (let page = 1; page <= MAX_PAGES; page += 1) {
+      if ((await read(perPage, page)) < perPage || whole()) return;
+    }
+    throw new Error(`a run with more than ${MAX_PAGES * perPage} jobs`);
+  };
+  try {
+    await readRun(FIRST_PAGE);
+  } catch (error) {
+    if (!SPLIT_STATUSES.has(error?.status)) throw error;
+    byId.clear();
+    total = undefined;
+    await readRun(JOB_PAGE);
+  }
+  if (total !== undefined && byId.size < total) {
+    throw new Error(`read ${byId.size} of the run's ${total} jobs`);
+  }
+  return {jobs: [...byId.values()], calls};
+}
+
+/**
+ * One page of a run's jobs through the admission action's GitHub client. A
+ * page that can still be split (more than one job) is sent once without the
+ * client's retries, since a 502 or 504 there repeats and readAllJobs splits the
+ * page instead; any other failure sends it again with the client's retries, as
+ * every read was sent before. A single job always has the retries.
+ * @param {(params: object) => Promise<{data: object}>} request listJobsForWorkflowRun
+ * @param {object} params the request's parameters, with per_page and page
+ * @returns {Promise<object>} the page
+ */
+export async function readJobsPage(request, params) {
+  if (params.per_page > 1) {
+    try {
+      return (await request({...params, request: {retries: 0}})).data;
+    } catch (error) {
+      if (SPLIT_STATUSES.has(error?.status)) throw error;
+    }
+  }
+  return (await request(params)).data;
+}
+
 /**
  * One look at CI.
  * @param {object} options
  * @param {(status: string) => Promise<{runs: object[], remaining?: number}>} options.listRuns
- * @param {(runId: number) => Promise<object[]>} options.listJobs
+ * @param {(runId: number) => Promise<object[] | {jobs: object[], calls: number}>} options.listJobs
+ *   a run's jobs, alone (one call) or with the calls the read made (readAllJobs)
  * @param {number | null} options.selfId this run's id, left out of the count
  * @param {boolean} options.main whether the looking run is a `main` check
  * @param {number} options.maxWaitMs a pull-request run's longest wait
@@ -143,8 +310,9 @@ export async function countLook({
         smallBy[short(run)] = (smallBy[short(run)] ?? 0) + estimate(run);
         continue;
       }
-      calls += 1;
-      const jobs = await listJobs(run.id);
+      const listed = await listJobs(run.id);
+      const jobs = Array.isArray(listed) ? listed : listed.jobs;
+      calls += Array.isArray(listed) ? 1 : listed.calls;
       // A CI run waits in `room`, then in `admission`.
       const waits = jobs
         .flatMap(job => job.steps ?? [])
@@ -153,8 +321,9 @@ export async function countLook({
       if (waits.some(step => step.status === 'in_progress')) {
         if (isPullRun(run)) pullWaiters.push({id: run.id, began: span.began});
         // Still waiting for room. A `main` run holds its whole peak, ahead of
-        // this one. A pull-request run holds what it runs: the job that waits
-        // and its Storybook build, which starts beside it. `main` runs queue
+        // this one. A pull-request run holds what it runs: the job that waits,
+        // its Storybook build, which starts beside it, and its superseded-runs
+        // sweep, which starts with the run. `main` runs queue
         // by when they began waiting, both read on GitHub's clock, a tie going
         // to the lower run id: a `main` run that began after this one holds
         // only what it runs, so of two waiting `main` runs exactly one counts
@@ -164,9 +333,7 @@ export async function countLook({
           !main ||
           !(span.began > mine || (span.began === mine && run.id > selfId));
         const holds =
-          isMain(run) && ahead
-            ? estimate(run)
-            : Math.max(1, jobs.filter(job => LIVE.includes(job.status)).length);
+          isMain(run) && ahead ? estimate(run) : Math.max(1, liveJobs(jobs));
         if (isMain(run) && !main && !(Date.now() - span.began >= MAIN_YIELD_MS))
           mainWaiting = true;
         large += holds;
@@ -191,13 +358,13 @@ export async function countLook({
           startedAtLimit.push({id: run.id, ago: Date.now() - span.ended});
         }
       }
-      const live = jobs.filter(job => LIVE.includes(job.status)).length;
+      const live = liveJobs(jobs);
       const ended = waits
         .map(step => Date.parse(step.completed_at ?? ''))
         .filter(Number.isFinite);
       const admittedAt = ended.length > 0 ? Math.max(...ended) : NaN;
       const fresh = Date.now() - admittedAt < JUST_ADMITTED_MS;
-      const holds = fresh ? Math.max(live, estimate(run)) : live;
+      const holds = fresh ? Math.max(live, estimate(run, jobs)) : live;
       large += holds;
       counted.push(
         `${short(run)} ${run.id} ${run.event}: ${holds}${fresh && holds > live ? ` (admitted just now, ${live} live)` : ' live'}`,
@@ -219,12 +386,20 @@ export async function countLook({
 }
 
 function ghJson(path) {
-  return JSON.parse(
-    execFileSync('gh', ['api', path], {
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-    }),
-  );
+  try {
+    return JSON.parse(
+      execFileSync('gh', ['api', path], {
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }),
+    );
+  } catch (error) {
+    // gh names the HTTP status on stderr ("HTTP 502"); readAllJobs splits on it.
+    const status = /HTTP (\d{3})/.exec(String(error.stderr ?? ''))?.[1];
+    if (status) error.status = Number(status);
+    throw error;
+  }
 }
 
 /**
@@ -300,9 +475,11 @@ async function main() {
           .workflow_runs,
       }),
       listJobs: async id =>
-        ghJson(
-          `repos/${repo}/actions/runs/${id}/jobs?filter=latest&per_page=100`,
-        ).jobs,
+        readAllJobs(async (perPage, page) =>
+          ghJson(
+            `repos/${repo}/actions/runs/${id}/jobs?filter=latest&per_page=${perPage}&page=${page}`,
+          ),
+        ),
       selfId: runId,
       main: isMainCheck,
       maxWaitMs: (isMainCheck ? 120 : 12) * 60_000,
