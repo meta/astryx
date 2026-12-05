@@ -366,9 +366,24 @@ export function SegmentedControl({
   useIsomorphicLayoutEffect(() => {
     const pending = revealAfterSelectRef.current;
     revealAfterSelectRef.current = null;
+    const track = trackRef.current;
+    if (!isScrollingRef.current || track == null) {
+      return;
+    }
     // A parent that kept its value leaves nothing to reveal.
-    if (pending != null && pending.value === value && isScrollingRef.current) {
-      revealInScroller(trackRef.current, pending.segment);
+    if (pending != null && pending.value === value) {
+      revealInScroller(track, pending.segment);
+      return;
+    }
+    // A press or click selected the focused segment: its new width can push
+    // its edge out of view again.
+    const focused = track.ownerDocument.activeElement;
+    if (
+      focused instanceof HTMLElement &&
+      track.contains(focused) &&
+      focused.dataset.value === value
+    ) {
+      revealInScroller(track, focused);
     }
   }, [value]);
   const observeTrack = useCallback(
