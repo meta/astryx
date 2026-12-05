@@ -102,19 +102,6 @@ describe('useInputMask', () => {
     expect(event.target.value).toBe('(555) 123-4567');
   });
 
-  it('does not read a literal digit after a slot as a typed digit', () => {
-    const onChange = vi.fn();
-    const {result} = renderHook(() =>
-      useInputMask({mask: '##-0-##', value: '123', onChange}),
-    );
-
-    const event = changeEvent('12-0-34', 7);
-    act(() => result.current.inputProps.onChange(event.target.value, event));
-
-    expect(onChange).toHaveBeenCalledWith('1234', event);
-    expect(event.target.value).toBe('12-0-34');
-  });
-
   it('inserts a digit at the start of a full field without reading its literal digit', () => {
     const onChange = vi.fn();
     const {result} = renderHook(() =>
@@ -125,6 +112,61 @@ describe('useInputMask', () => {
     act(() => result.current.inputProps.onChange(event.target.value, event));
 
     expect(onChange).toHaveBeenCalledWith('9555123456', event);
+  });
+
+  it('inserts the literal digit itself at the start of a full field', () => {
+    const onChange = vi.fn();
+    const {result} = renderHook(() =>
+      useInputMask({mask: COUNTRY, value: '5551234567', onChange}),
+    );
+
+    const event = changeEvent('1(+1) 555 123 4567', 1);
+    act(() => result.current.inputProps.onChange(event.target.value, event));
+
+    expect(onChange).toHaveBeenCalledWith('1555123456', event);
+  });
+
+  it("reads a pasted partial value without the pattern's leading literals", () => {
+    const onChange = vi.fn();
+    const {result} = renderHook(() =>
+      useInputMask({mask: COUNTRY, value: '', onChange}),
+    );
+
+    const event = changeEvent('(+1) 555 123', 12, 'insertFromPaste');
+    act(() => result.current.inputProps.onChange(event.target.value, event));
+
+    expect(onChange).toHaveBeenCalledWith('555123', event);
+    expect(event.target.value).toBe('(+1) 555 123');
+  });
+
+  it('moves the caret across a run of separators that Backspace reaches', () => {
+    const onChange = vi.fn();
+    const {result} = renderHook(() =>
+      useInputMask({mask: PHONE, value: '555123', onChange}),
+    );
+
+    // The caret sat after ') '; Backspace removed only the space.
+    const event = changeEvent('(555)123', 5, 'deleteContentBackward');
+    act(() => result.current.inputProps.onChange(event.target.value, event));
+
+    expect(onChange).toHaveBeenCalledWith('555123', event);
+    expect(event.target.value).toBe('(555) 123');
+    expect(event.target.selectionStart).toBe(4);
+  });
+
+  it('moves the caret across a run of separators that Delete reaches', () => {
+    const onChange = vi.fn();
+    const {result} = renderHook(() =>
+      useInputMask({mask: PHONE, value: '555123', onChange}),
+    );
+
+    // The caret sat before ') '; Delete removed only the parenthesis.
+    const event = changeEvent('(555 123', 4, 'deleteContentForward');
+    act(() => result.current.inputProps.onChange(event.target.value, event));
+
+    expect(onChange).toHaveBeenCalledWith('555123', event);
+    expect(event.target.value).toBe('(555) 123');
+    expect(event.target.selectionStart).toBe(6);
   });
 
   it('keeps the digits and moves the caret past a separator that Delete removes', () => {
@@ -200,6 +242,54 @@ describe('useInputMask', () => {
 });
 
 describe('useInputMask on a TextInput', () => {
+  it('types a digit after a literal digit as its own digit', async () => {
+    const user = userEvent.setup();
+    const onReport = vi.fn();
+    function MaskedCode() {
+      const [code, setCode] = useState('');
+      const mask = useInputMask({
+        mask: '##-0-##',
+        value: code,
+        onChange: raw => {
+          onReport(raw);
+          setCode(raw);
+        },
+      });
+      return <TextInput label="Code" {...mask.inputProps} />;
+    }
+    render(<MaskedCode />);
+    const field = screen.getByRole('textbox', {name: 'Code'});
+
+    await user.type(field, '1203');
+
+    expect(field).toHaveValue('12-0-03');
+    expect(onReport).toHaveBeenLastCalledWith('1203');
+  });
+
+  it('types a first digit equal to the leading literal digit', async () => {
+    const user = userEvent.setup();
+    const onReport = vi.fn();
+    function MaskedCountry() {
+      const [phone, setPhone] = useState('');
+      const mask = useInputMask({
+        mask: COUNTRY,
+        value: phone,
+        onChange: raw => {
+          onReport(raw);
+          setPhone(raw);
+        },
+      });
+      return <TextInput label="Phone" {...mask.inputProps} />;
+    }
+    render(<MaskedCountry />);
+    const field = screen.getByRole('textbox', {name: 'Phone'});
+
+    await user.type(field, '15');
+
+    expect(field).toHaveValue('(+1) 15');
+    expect(onReport).toHaveBeenLastCalledWith('15');
+  });
+
   it('types into a pattern with a literal digit between slots', async () => {
     const user = userEvent.setup();
     const onReport = vi.fn();

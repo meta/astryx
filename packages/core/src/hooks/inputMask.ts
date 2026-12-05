@@ -20,7 +20,7 @@ export interface InputMaskHiddenInput {
 }
 
 /** Configuration for createInputMask. */
-export interface CreateInputMaskOptions {
+export interface InputMaskOptions {
   /** Pattern where `#` marks a digit slot; every other character is a literal. */
   mask: string;
   /** Raw value in the caller's own shape, typically digits only. */
@@ -87,7 +87,6 @@ export function formatMaskedValue(value: string, mask: string): string {
       display += value[rawIndex];
       rawIndex += 1;
     } else if (mask.slice(maskIndex).includes('#') && rawIndex < value.length) {
-      // Keep a literal only when a later slot still has a digit to show.
       display += char;
     }
   }
@@ -114,19 +113,29 @@ function typedDigitsBefore(display: string, mask: string): number {
   return count;
 }
 
+/** Keeps the characters that tell a country code from other digits. */
+function codeCharacters(text: string): string {
+  return text.replace(/[^\d+]/g, '');
+}
+
 /**
- * Raw value after a change. The edited region is the part that differs from
- * the previous display, and only typed digits leave the raw value, so a
- * deleted literal, a literal digit included, cannot shift the digits around
- * it. A whole value pasted from another source can carry the digits of the
- * pattern's leading literals, such as a country code; they are read once.
+ * Raw value after a change, and the number of digits before the caret.
+ *
+ * The edited region is the part that differs from the previous display. Only
+ * typed digits leave the raw value, so a deleted literal cannot shift the
+ * digits around it. A literal digit stays a literal.
+ *
+ * A pasted value can carry the pattern's leading literals, such as a country
+ * code. They are dropped from a paste at the start that begins with them, and
+ * from any value with more digits than the pattern has slots.
  */
 function readChangeValue(
   nextDisplay: string,
   previousDisplay: string,
   previousRaw: string,
   mask: string,
-): string {
+  inputType: string | undefined,
+): {raw: string; caretCount: number} {
   let prefixLength = 0;
   const shortest = Math.min(nextDisplay.length, previousDisplay.length);
   while (
@@ -143,29 +152,41 @@ function readChangeValue(
   ) {
     suffixLength += 1;
   }
-  let inserted = digitsOnly(
-    nextDisplay.slice(prefixLength, nextDisplay.length - suffixLength),
+  const insertedText = nextDisplay.slice(
+    prefixLength,
+    nextDisplay.length - suffixLength,
   );
+  let inserted = digitsOnly(insertedText);
   const start = typedDigitsBefore(previousDisplay.slice(0, prefixLength), mask);
   const end = typedDigitsBefore(
     previousDisplay.slice(0, previousDisplay.length - suffixLength),
     mask,
   );
   const capacity = slotCount(mask);
-  const kept = Math.min(previousRaw.length, capacity) - (end - start);
   const prefix = leadingLiteralDigits(mask);
+  const firstSlot = mask.indexOf('#');
+  const prefixCode = codeCharacters(
+    firstSlot < 0 ? mask : mask.slice(0, firstSlot),
+  );
+  const isPaste = inputType === 'insertFromPaste' || insertedText.length > 1;
+  const pasteStartsWithPrefix =
+    isPaste &&
+    start === 0 &&
+    prefixCode.length > 0 &&
+    codeCharacters(insertedText).startsWith(prefixCode);
   if (
-    inserted.length > capacity - kept &&
     prefix.length > 0 &&
-    inserted.startsWith(prefix)
+    inserted.startsWith(prefix) &&
+    (pasteStartsWithPrefix || inserted.length > capacity)
   ) {
     inserted = inserted.slice(prefix.length);
   }
-  return (
+  const raw = (
     previousRaw.slice(0, start) +
     inserted +
     previousRaw.slice(end)
   ).slice(0, capacity);
+  return {raw, caretCount: Math.min(start + inserted.length, raw.length)};
 }
 
 /**
@@ -206,13 +227,12 @@ function removedLiteralRange(
 
 function displayIndexForRawCount(rawCount: number, mask: string): number {
   if (rawCount === 0) {
-    return 0;
+    return Math.max(mask.indexOf('#'), 0);
   }
   let displayIndex = 0;
   let seen = 0;
   for (let maskIndex = 0; maskIndex < mask.length; maskIndex += 1) {
     if (seen === rawCount) {
-      // The caret sits at the next digit slot, past literals from this group.
       let nextSlot = maskIndex;
       while (nextSlot < mask.length && mask[nextSlot] !== '#') {
         nextSlot += 1;
@@ -241,24 +261,35 @@ export function applyMaskedEdit(
 ): string {
   const nextDisplay = input.value;
   const previousDisplay = formatMaskedValue(previousRaw, mask);
-  const raw = readChangeValue(nextDisplay, previousDisplay, previousRaw, mask);
-  const caret = input.selectionStart;
-  input.value = formatMaskedValue(raw, mask);
+  const {raw, caretCount} = readChangeValue(
+    nextDisplay,
+    previousDisplay,
+    previousRaw,
+    mask,
+    inputType,
+  );
+  const display = formatMaskedValue(raw, mask);
+  input.value = display;
   const literals =
     raw === previousRaw
       ? removedLiteralRange(nextDisplay, previousDisplay, mask)
       : null;
+  let position = displayIndexForRawCount(caretCount, mask);
   if (literals != null) {
-    const position =
-      inputType === 'deleteContentForward' ? literals.end : literals.start;
-    input.setSelectionRange(position, position);
-  } else if (caret != null) {
-    const position = displayIndexForRawCount(
-      typedDigitsBefore(nextDisplay.slice(0, caret), mask),
-      mask,
-    );
-    input.setSelectionRange(position, position);
+    // Cross the whole run of literals, so the next key reaches a digit.
+    position = literals.start;
+    if (inputType === 'deleteContentForward') {
+      position = literals.end;
+      while (position < display.length && mask[position] !== '#') {
+        position += 1;
+      }
+    } else {
+      while (position > 0 && mask[position - 1] !== '#') {
+        position -= 1;
+      }
+    }
   }
+  input.setSelectionRange(position, position);
   return raw;
 }
 
@@ -290,7 +321,7 @@ export function createInputMask({
   value,
   onChange,
   name,
-}: CreateInputMaskOptions): InputMask {
+}: InputMaskOptions): InputMask {
   const inputProps: InputMaskElement = {
     value: formatMaskedValue(value, mask),
     onChange: event => {
