@@ -9,13 +9,14 @@
  *   cell from branded Chrome (Playwright's `chrome` channel), after the cell's
  *   scripted steps when it has them and only when its expectFocus target then
  *   has focus, and the Chrome version; `report`: a Markdown and JSON record of the head, the base, macOS,
- *   Chrome and each cell's result
+ *   Chrome and each cell's result; `stillsKey`: the dispatch's dedupe key
  * @position The helper of .github/workflows/chrome-macos-stills.yml, taken
  *   from the workflow's own ref, not from the pull request under test, so a
  *   head that predates it still runs.
  */
 
 import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import {createRequire} from 'node:module';
@@ -24,6 +25,56 @@ import {pathToFileURL} from 'node:url';
 
 /** The report's first line: what the stills are, and what they are not. */
 export const TITLE = 'Branded Chrome on macOS (Playwright chrome channel)';
+
+/** A value with every object's keys in sorted order, so equal values serialize alike. */
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map(key => [key, canonical(value[key])]),
+    );
+  }
+  return value;
+}
+
+/**
+ * The dedupe key of a dispatch: the same key means the same stills. It covers
+ * every input that changes a capture (the pull request, its head, the base as
+ * given, the cells and whether they publish) and the blob of this workflow
+ * and of this script, so a change to either captures again. Cells that parse
+ * as JSON key by their value: not their spacing, and not their key order.
+ * @param {{pr: string, headSha: string, baseSha: string, cells: string,
+ *   publish: boolean | string, workflowBlob: string, scriptBlob: string}} input
+ * @returns {string} sha256, hex
+ */
+export function stillsKey({
+  pr,
+  headSha,
+  baseSha,
+  cells,
+  publish,
+  workflowBlob,
+  scriptBlob,
+}) {
+  let cellValue = cells;
+  try {
+    cellValue = canonical(JSON.parse(cells));
+  } catch {
+    // A cell list that does not parse fails its own check later; it keys as given.
+  }
+  const fields = [
+    String(pr),
+    String(headSha),
+    String(baseSha ?? ''),
+    cellValue,
+    String(publish) === 'true',
+    String(workflowBlob),
+    String(scriptBlob),
+  ];
+  return createHash('sha256').update(JSON.stringify(fields)).digest('hex');
+}
 
 /** The most cells one dispatch captures. */
 export const MAX_CELLS = 24;
