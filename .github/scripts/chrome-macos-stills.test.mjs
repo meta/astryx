@@ -1258,6 +1258,14 @@ describe('the stills dedupe', () => {
     );
     expect(find).toContain('getWorkflowRun');
     expect(find).toContain('run.display_title !== title');
+    // A dispatch that publishes never reuses: a reuse would skip publish and
+    // leave another dispatch's stills in the pull request body.
+    expect(
+      find.indexOf("if (process.env.PUBLISH === 'true') return;"),
+    ).toBeGreaterThan(-1);
+    expect(
+      find.indexOf("if (process.env.PUBLISH === 'true') return;"),
+    ).toBeLessThan(find.indexOf('mainArtifacts('));
     // A run dispatched more than six days ago is not reused, even if a late re-run uploaded its key.
     expect(find).toContain(
       'Date.now() - Date.parse(run.created_at) > 6 * 24 * 60 * 60_000',

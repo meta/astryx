@@ -51,11 +51,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # A dispatch at the pull request's current head whose inputs (cells compared
-  # by value), workflow and capture script match a complete run that this
-  # workflow was dispatched from main for in the last six days and that recorded
-  # its key, while that run's stills are still kept, reuses those stills instead
-  # of capturing them again on macOS. A key that cannot be read reuses nothing:
+  # A dispatch that does not publish, at the pull request's current head, whose
+  # inputs (cells compared by value), workflow and capture script match a
+  # complete run that this workflow was dispatched from main for in the last six
+  # days and that recorded its key, while that run's stills are still kept,
+  # reuses those stills instead of capturing them again on macOS. A dispatch
+  # that publishes always captures. A key that cannot be read reuses nothing:
   # the stills run, and a run whose key was never computed records none.
   dedupe:
     runs-on: ubuntu-slim
@@ -107,6 +108,9 @@ jobs:
               scriptBlob: await blob('.github/scripts/chrome-macos-stills.mjs'),
             });
             core.setOutput('key', key);
+            // A dispatch that publishes captures fresh: a reuse skips publish, and
+            // another dispatch at the same head may have published since.
+            if (process.env.PUBLISH === 'true') return;
             // A moved head reuses nothing, so the stills job reports the move.
             const {data: pull} = await github.rest.pulls.get({...context.repo, pull_number: Number(process.env.PR)});
             if (pull.head.sha !== process.env.HEAD_SHA) return;
