@@ -780,16 +780,6 @@
       ]
     },
     {
-      "name": "component-lab-transfer-list",
-      "path": "components/lab/transfer-list",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-transfer-list-selector",
-      "path": "components/lab/transfer-list-selector",
-      "aliases": []
-    },
-    {
       "name": "component-lab-video-player",
       "path": "components/lab/video-player",
       "aliases": []
@@ -1269,6 +1259,16 @@
     {
       "name": "component-top-nav-menu",
       "path": "components/top-nav-menu",
+      "aliases": []
+    },
+    {
+      "name": "component-transfer-list",
+      "path": "components/transfer-list",
+      "aliases": []
+    },
+    {
+      "name": "component-transfer-list-selector",
+      "path": "components/transfer-list-selector",
       "aliases": []
     },
     {
@@ -3868,6 +3868,11 @@
     {
       "name": "example-use-collapsible-custom-disclosure",
       "path": "examples/use-collapsible/custom-disclosure",
+      "aliases": []
+    },
+    {
+      "name": "example-use-collapsible-side-panel-trigger",
+      "path": "examples/use-collapsible/side-panel-trigger",
       "aliases": []
     },
     {

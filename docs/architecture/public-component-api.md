@@ -589,9 +589,9 @@ author `aria-*`, and each family moves it into Core:
   `aria-label` or `aria-labelledby`.
 - `component:VisuallyHidden` AR2: a caller sets `role` or `aria-live` on its
   own region, as its live-region example does.
-- `component:Spinner` ORD1 and AR1: with a rich-node `label`, the caller names
-  the indicator through `aria-label` or `aria-labelledby`, and a composer
-  silences a Spinner with `aria-hidden`.
+- `component:Spinner` ORD1 and AR1: a caller with a rich-node `label` names the
+  Spinner through `aria-label`; a caller `aria-labelledby` reaches it only
+  without a `label`; and a composer silences a Spinner with `aria-hidden`.
 - The `useInputStatusIcon` example writes the returned id into
   `aria-describedby` by hand, and sets `aria-invalid`.
 - The `useCombobox` doc has a caller name the listbox through `aria-label`,
