@@ -135,11 +135,20 @@ function readChangeValue(
   previousRaw: string,
   mask: string,
   inputType: string | undefined,
+  caret: number | null,
 ): {raw: string; caretCount: number} {
+  // The caret marks the end of the edit. Bounding both ends by it keeps an
+  // edit next to an equal character at the caret, not at the end of the run.
+  const delta = nextDisplay.length - previousDisplay.length;
+  const prefixLimit =
+    caret == null ? Infinity : Math.max(caret - Math.max(delta, 0), 0);
+  const suffixLimit =
+    caret == null ? Infinity : Math.max(nextDisplay.length - caret, 0);
   let prefixLength = 0;
   const shortest = Math.min(nextDisplay.length, previousDisplay.length);
   while (
     prefixLength < shortest &&
+    prefixLength < prefixLimit &&
     nextDisplay[prefixLength] === previousDisplay[prefixLength]
   ) {
     prefixLength += 1;
@@ -147,6 +156,7 @@ function readChangeValue(
   let suffixLength = 0;
   while (
     suffixLength < shortest - prefixLength &&
+    suffixLength < suffixLimit &&
     nextDisplay[nextDisplay.length - 1 - suffixLength] ===
       previousDisplay[previousDisplay.length - 1 - suffixLength]
   ) {
@@ -267,6 +277,7 @@ export function applyMaskedEdit(
     previousRaw,
     mask,
     inputType,
+    input.selectionStart,
   );
   const display = formatMaskedValue(raw, mask);
   input.value = display;

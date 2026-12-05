@@ -114,6 +114,35 @@ describe('useInputMask', () => {
     expect(onChange).toHaveBeenCalledWith('9555123456', event);
   });
 
+  it('keeps the caret at an insertion next to an equal digit', async () => {
+    const user = userEvent.setup();
+    const onReport = vi.fn();
+    function MaskedPhone555() {
+      const [phone, setPhone] = useState('555123');
+      const mask = useInputMask({
+        mask: PHONE,
+        value: phone,
+        onChange: raw => {
+          onReport(raw);
+          setPhone(raw);
+        },
+      });
+      return <TextInput label="Phone" {...mask.inputProps} />;
+    }
+    render(<MaskedPhone555 />);
+    const field = screen.getByRole<HTMLInputElement>('textbox', {
+      name: 'Phone',
+    });
+
+    // The caret sits before the 1 of "(555) 123".
+    await user.click(field);
+    field.setSelectionRange(6, 6);
+    await user.keyboard('19');
+
+    expect(onReport).toHaveBeenLastCalledWith('55519123');
+    expect(field).toHaveValue('(555) 191-23');
+  });
+
   it('inserts the literal digit itself at the start of a full field', () => {
     const onChange = vi.fn();
     const {result} = renderHook(() =>
