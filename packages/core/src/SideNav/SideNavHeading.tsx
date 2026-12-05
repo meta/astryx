@@ -77,6 +77,9 @@ registerEnglishFallback(english);
 // Styles
 // =============================================================================
 
+/** The smallest pointer target, WCAG 2.2 SC 2.5.8. */
+const MIN_TARGET_SIZE = '24px';
+
 /** The rows a press can act on in the heading's menu. */
 const HEADING_MENU_ITEM_SELECTOR =
   '[role="menuitem"]:not([aria-disabled="true"])';
@@ -196,6 +199,20 @@ const styles = stylex.create({
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
+  },
+  // The suite link's line is shorter than a 24 px target. A hit layer,
+  // centred on the link, takes the pointer across 24 px, so the visible link
+  // and the layout stay as they are.
+  superheadingLink: {
+    position: 'relative',
+    '::before': {
+      content: '""',
+      position: 'absolute',
+      insetBlockStart: `min(0px, calc(50% - ${MIN_TARGET_SIZE} / 2))`,
+      insetInlineStart: `min(0px, calc(50% - ${MIN_TARGET_SIZE} / 2))`,
+      blockSize: `max(100%, ${MIN_TARGET_SIZE})`,
+      inlineSize: `max(100%, ${MIN_TARGET_SIZE})`,
+    },
   },
   headingRow: {
     display: 'flex',
@@ -768,12 +785,13 @@ export function SideNavHeading({
       text: ReactNode,
       href: string | undefined,
       lineStyle: typeof styles.superheading,
+      linkStyle?: typeof styles.superheadingLink,
     ) => {
       if (!isLinked(href)) {
         return <span {...stylex.props(lineStyle)}>{text}</span>;
       }
       return linksLines ? (
-        <Link href={href} color="secondary" size="xsm">
+        <Link href={href} color="secondary" size="xsm" xstyle={linkStyle}>
           {text}
         </Link>
       ) : (
@@ -787,7 +805,12 @@ export function SideNavHeading({
     return (
       <span {...stylex.props(styles.textContainer)}>
         {superheading &&
-          supportingLine(superheading, superheadingHref, styles.superheading)}
+          supportingLine(
+            superheading,
+            superheadingHref,
+            styles.superheading,
+            styles.superheadingLink,
+          )}
         <span {...stylex.props(styles.headingRow)}>
           {isLinked(headingHref) && linksLines ? (
             <LinkComponent

@@ -40,8 +40,12 @@ const COLLAPSIBLE_STORY = 'core-sidenav--collapsible-sidebar';
 const COLLAPSED_MENU_STORY = 'core-sidenav--collapsed-header-menu';
 
 type Mode = 'light' | 'dark';
-/** Every case runs in the Storybook default theme. */
-type Theme = 'neutral';
+/**
+ * Every case runs in the Storybook default theme. The links-menu case also
+ * runs in butter, whose shorter `xs` line is the tightest for the suite
+ * link's 24 px target.
+ */
+type Theme = 'neutral' | 'butter';
 type Direction = 'ltr' | 'rtl';
 type Viewport = {width: number; height: number};
 type Check = (condition: boolean, message: string) => void;
@@ -84,8 +88,9 @@ const KNOWN: {
   {
     story: LINKS_MENU_STORY,
     rule: 'target-size',
-    within: `${TARGET} .astryx-link, ${MENU_HEADING_BUTTON} .astryx-link`,
-    reason: 'Open finding: a supporting-line link is shorter than 24 px.',
+    within: `${TARGET} .astryx-link`,
+    reason:
+      'axe measures the suite link box, not its hit layer; checkWholeTarget samples the 24 px area.',
   },
 ];
 
@@ -120,6 +125,9 @@ async function pageSensors(page: Page) {
         document.documentElement.getAttribute('data-theme') ??
         document.documentElement.style.getPropertyValue('color-scheme'),
       direction: root == null ? null : getComputedStyle(root).direction,
+      theme: document
+        .querySelector('[data-astryx-theme]')
+        ?.getAttribute('data-astryx-theme'),
       viewport: {width: innerWidth, height: innerHeight},
       dpr: devicePixelRatio,
       fonts: document.fonts.status,
@@ -308,6 +316,43 @@ async function checkFocusRing(
   return ring;
 }
 
+/**
+ * A target takes the pointer across a 24 px area centred on it (WCAG 2.2 SC
+ * 2.5.8), and a point sampled every 2 px across that area lands on the
+ * target. A hit layer drawn by a pseudo-element is outside the element's
+ * box, so axe's target-size rule cannot see it; this check can.
+ */
+async function checkWholeTarget(check: Check, target: Locator, label: string) {
+  const result = await target.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    const width = Math.max(box.width, 24);
+    const height = Math.max(box.height, 24);
+    const left = box.left + (box.width - width) / 2;
+    const top = box.top + (box.height - height) / 2;
+    const misses: string[] = [];
+    for (let y = top + 0.5; y < top + height; y += 2) {
+      for (let x = left + 0.5; x < left + width; x += 2) {
+        const hit = document.elementFromPoint(x, y);
+        if (!hit || !element.contains(hit)) {
+          misses.push(
+            `(${Math.round(x - left)}, ${Math.round(y - top)}) ${
+              hit?.tagName.toLowerCase() ?? 'nothing'
+            }`,
+          );
+        }
+      }
+    }
+    return {box: {width: box.width, height: box.height}, width, height, misses};
+  });
+  check(
+    result.misses.length === 0,
+    `${label} ${result.width} x ${result.height} px area loses ${
+      result.misses.length
+    } points: ${result.misses.slice(0, 5).join('; ')}`,
+  );
+  return result;
+}
+
 /** Start edge of a box in the given direction. */
 function startEdge(
   box: {left: number; right: number},
@@ -379,52 +424,65 @@ for (const mode of ['light', 'dark'] as const) {
       },
     });
 
-    cases.push({
-      ...base,
-      key: `links-menu__${mode}__${direction}`,
-      group: 'links-menu',
-      story: LINKS_MENU_STORY,
-      run: async (page, check, frame) => {
-        const heading = await readHeading(page);
-        checkOneTarget(check, heading);
-        check(
-          partNamed(heading, 'a', /^Suite Name$/).length === 1,
-          'suite link missing',
-        );
-        check(
-          partNamed(heading, 'a', /^Product Name$/).length === 2,
-          'icon link and heading link must both be named by the heading',
-        );
-        const chevrons = partNamed(heading, 'button', /Product Name/);
-        check(
-          chevrons.length === 1,
-          `chevron name must contain the heading: ${JSON.stringify(heading.parts)}`,
-        );
-        const axe = await checkAxe(page, check, LINKS_MENU_STORY);
-        await frame('rest', {heading, axe});
+    const linksMenuThemes: Theme[] =
+      mode === 'light' ? ['neutral', 'butter'] : ['neutral'];
+    for (const theme of linksMenuThemes) {
+      cases.push({
+        ...base,
+        theme,
+        key:
+          theme === 'neutral'
+            ? `links-menu__${mode}__${direction}`
+            : `links-menu__${theme}__${mode}__${direction}`,
+        group: 'links-menu',
+        story: LINKS_MENU_STORY,
+        run: async (page, check, frame) => {
+          const heading = await readHeading(page);
+          checkOneTarget(check, heading);
+          check(
+            partNamed(heading, 'a', /^Suite Name$/).length === 1,
+            'suite link missing',
+          );
+          check(
+            partNamed(heading, 'a', /^Product Name$/).length === 2,
+            'icon link and heading link must both be named by the heading',
+          );
+          const chevrons = partNamed(heading, 'button', /Product Name/);
+          check(
+            chevrons.length === 1,
+            `chevron name must contain the heading: ${JSON.stringify(heading.parts)}`,
+          );
+          const axe = await checkAxe(page, check, LINKS_MENU_STORY);
+          const suiteTarget = await checkWholeTarget(
+            check,
+            page.locator(TARGET).getByRole('link', {name: 'Suite Name'}),
+            'suite link',
+          );
+          await frame('rest', {heading, axe, suiteTarget});
 
-        const chevron = page
-          .locator(TARGET)
-          .getByRole('button', {name: /Product Name/});
-        const ring = await checkFocusRing(page, check, chevron, 'chevron');
-        await frame('chevron-focus-visible', {ring});
-        await page.keyboard.press('Enter');
-        await settle(page);
-        const menu = await readMenu(page);
-        check(menu.open, 'Enter on the chevron does not open the menu');
-        check(!menu.dialog, 'menu is wrapped in a dialog');
-        check(menu.menuName === 'Product Name', `menu name ${menu.menuName}`);
-        const openAxe = await checkAxe(page, check, LINKS_MENU_STORY);
-        await frame('open', {menu, axe: openAxe});
-        await page.keyboard.press('Escape');
-        await settle(page);
-        check(!(await readMenu(page)).open, 'Escape does not close the menu');
-        check(
-          await chevron.evaluate(node => node === document.activeElement),
-          'Escape does not return focus to the chevron',
-        );
-      },
-    });
+          const chevron = page
+            .locator(TARGET)
+            .getByRole('button', {name: /Product Name/});
+          const ring = await checkFocusRing(page, check, chevron, 'chevron');
+          await frame('chevron-focus-visible', {ring});
+          await page.keyboard.press('Enter');
+          await settle(page);
+          const menu = await readMenu(page);
+          check(menu.open, 'Enter on the chevron does not open the menu');
+          check(!menu.dialog, 'menu is wrapped in a dialog');
+          check(menu.menuName === 'Product Name', `menu name ${menu.menuName}`);
+          const openAxe = await checkAxe(page, check, LINKS_MENU_STORY);
+          await frame('open', {menu, axe: openAxe});
+          await page.keyboard.press('Escape');
+          await settle(page);
+          check(!(await readMenu(page)).open, 'Escape does not close the menu');
+          check(
+            await chevron.evaluate(node => node === document.activeElement),
+            'Escape does not return focus to the chevron',
+          );
+        },
+      });
+    }
 
     cases.push({
       ...base,
@@ -684,6 +742,7 @@ async function runCase(page: Page, item: AuditCase) {
     sensors = await pageSensors(page);
     check(!sensors.storybookError, 'storybook error display');
     check(sensors.mode === item.mode, `mode ${sensors.mode}`);
+    check(sensors.theme === item.theme, `theme ${sensors.theme}`);
     check(
       sensors.direction === item.direction,
       `direction ${sensors.direction}`,
