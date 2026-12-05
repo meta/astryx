@@ -115,7 +115,7 @@ export const docs = {
       name: 'presets',
       type: 'Array<DateRangePreset>',
       description:
-        'Preset ranges shown as quick-select options beside the calendar, or above it when the two do not fit side by side. A preset is disabled when either endpoint violates min, max, or dateConstraints, or when its span violates minRangeSpan or maxRangeSpan.',
+        'Preset ranges shown as quick-select options beside the calendar, or above it when the two do not fit side by side. In the bottom sheet they show as one scrolling row of chips under the title; a chip fills the range, and Apply reports it. A preset is disabled when either endpoint violates min, max, or dateConstraints, or when its span violates minRangeSpan or maxRangeSpan.',
     },
     {
       name: 'hasClear',
@@ -155,8 +155,16 @@ export const docs = {
     {
       name: 'numberOfMonths',
       type: '1 | 2',
-      description: 'Number of months in the calendar.',
+      description:
+        'Number of months in the popover calendar. The bottom sheet lays out its own months.',
       default: '2',
+    },
+    {
+      name: 'presentation',
+      type: "'popover' | 'bottom-sheet' | 'adaptive-bottom-sheet'",
+      description:
+        "The surface that collects the range. 'adaptive-bottom-sheet' opens a bottom sheet under a coarse primary pointer (a phone or a tablet, at any width) and the popover otherwise. 'popover' keeps the popover on every device; 'bottom-sheet' shows the sheet on every device. In the sheet, months scroll vertically under one weekday row on a compact screen and sit two side by side otherwise. The first tap marks a start and the second ends the range; Apply reports the range through onChange and closes the sheet, and closing the sheet without Apply keeps the value.",
+      default: "'adaptive-bottom-sheet'",
     },
     {
       name: 'weekStartsOn',
@@ -208,7 +216,7 @@ export const docs = {
   },
   usage: {
     description:
-      'DateRangeInput lets users select a start and end date from a dual-month calendar popover. Use it for filtering data by time period, report generation, analytics dashboards, and booking flows.',
+      'DateRangeInput lets users select a start and end date from a dual-month calendar popover, or from a bottom sheet of scrolling months on a phone or a tablet. Use it for filtering data by time period, report generation, analytics dashboards, and booking flows.',
     bestPractices: [
       {
         guidance: true,
@@ -234,6 +242,11 @@ export const docs = {
         guidance: true,
         description:
           'Provide clear labels and descriptions so users understand what the range controls.',
+      },
+      {
+        guidance: true,
+        description:
+          'Keep the adaptive default so touch users pick in the bottom sheet. Set presentation="popover" only where the popover must show on every device.',
       },
       {
         guidance: false,
@@ -282,10 +295,16 @@ export const docs = {
           'A dual-month calendar grid with range selection and hover preview.',
       },
       {
+        name: 'Touch sheet frame',
+        required: false,
+        description:
+          "Under a coarse pointer, a bottom sheet titled with the label takes the popover's place: scrolling months, the preset chips and a pinned Apply button. It takes BottomSheet's theming.",
+      },
+      {
         name: 'Preset sidebar',
         required: false,
         description:
-          'A list of preset range options beside the calendar, or above it when the two do not fit side by side.',
+          'A list of preset range options beside the calendar, or above it when the two do not fit side by side. In the bottom sheet, one row of chips under the title that scrolls sideways.',
       },
       {
         name: 'Preset button',
@@ -310,7 +329,7 @@ export const docs = {
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
 export const docsDense = {
   description:
-    'date range picker with dual-month calendar popover and preset ranges',
+    'date range picker with dual-month calendar popover (bottom sheet of scrolling months under a coarse pointer) and preset ranges',
   usage: {
     description:
       'DateRangeInput lets users select start+end dates from a dual-month calendar. Use for filtering, reports, analytics, and booking.',
@@ -377,7 +396,7 @@ export const docsDense = {
     minRangeSpan:
       'min days a range must span, both endpoints counted (2 forbids a single-day range); repeated start click commits one day when allowed, otherwise cancels; default 1',
     presets:
-      'preset ranges as quick-select options; disabled when an endpoint or span violates the corresponding constraints',
+      'preset ranges as quick-select options (in the sheet: 1 scrolling chip row; a chip fills the range, Apply emits it); disabled when an endpoint or span violates the corresponding constraints',
     hasClear: 'clear button when range is set (default true)',
     placeholder: 'placeholder when empty',
     size: 'trigger size',
@@ -385,7 +404,9 @@ export const docsDense = {
     statusVariant:
       'How status message is placed: attached overlaps below input; detached floats below w/ spacing; tooltip hides the box and shows it on the status icon.',
     labelTooltip: 'tooltip via info icon at label end',
-    numberOfMonths: 'months in calendar (default 2)',
+    numberOfMonths: 'months in the popover calendar (default 2)',
+    presentation:
+      "surface: 'adaptive-bottom-sheet' (default; sheet under a coarse pointer, popover otherwise), 'popover', or 'bottom-sheet'; in the sheet taps pick a draft range; Apply emits it + closes; closing without Apply keeps the value",
     calendar:
       "calendar for the trigger text + popover calendar (default: provider's, else 'gregory'); values and presets stay Gregorian ISO; no typed entry; non-Gregorian-aligned calendars need Temporal (native or app-loaded polyfill), else Gregorian",
     weekStartsOn:
