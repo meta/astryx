@@ -33,6 +33,7 @@ import {BaseTypeahead, type BaseTypeaheadHandle} from './BaseTypeahead';
 import {CommittedChoicesKeyContext} from './committedChoicesKey';
 import {OpeningQueryContext} from './OpeningQueryContext';
 import {Typeahead} from './Typeahead';
+import {TypeaheadItem} from './TypeaheadItem';
 import {Tokenizer} from '../Tokenizer';
 import {InternationalizationProvider} from '../i18n';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
@@ -1753,6 +1754,208 @@ describe('BaseTypeahead pending work after a dismissal', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('a disabled TypeaheadItem result', () => {
+  const people: SearchSource<SearchableItem> = {
+    search: () => [
+      {id: 'ana', label: 'Ana'},
+      {id: 'ben', label: 'Ben'},
+      {id: 'cy', label: 'Cy'},
+    ],
+    bootstrap: () => [],
+  };
+  function People({
+    disabledId,
+    onChange,
+  }: {
+    disabledId: string | null;
+    onChange: (item: SearchableItem | null) => void;
+  }) {
+    return (
+      <Typeahead
+        label="Add people"
+        searchSource={people}
+        value={null}
+        onChange={onChange}
+        debounceMs={0}
+        renderItem={item => (
+          <TypeaheadItem item={item} isDisabled={item.id === disabledId} />
+        )}
+      />
+    );
+  }
+
+  it('is announced as disabled, and Enter, click and tap pick nothing and keep the list open', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<People disabledId="ben" onChange={onChange} />);
+    await user.type(screen.getByRole('combobox'), 'a');
+    const ben = await screen.findByRole('option', {name: 'Ben', hidden: true});
+    expect(ben).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      screen.getByRole('option', {name: 'Ana', hidden: true}),
+    ).not.toHaveAttribute('aria-disabled');
+
+    await user.click(ben);
+    fireEvent.pointerDown(ben, {pointerType: 'touch'});
+    fireEvent.click(ben);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('combobox')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+
+    // Arrow keys still reach it; Enter on it picks nothing.
+    const combobox = screen.getByRole('combobox');
+    for (
+      let step = 0;
+      step < 3 && combobox.getAttribute('aria-activedescendant') !== ben.id;
+      step++
+    ) {
+      await user.keyboard('{ArrowDown}');
+    }
+    expect(combobox).toHaveAttribute('aria-activedescendant', ben.id);
+    await user.keyboard('{Enter}');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('combobox')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+
+    // The next result is still reached and picked.
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0][0]).toMatchObject({id: 'cy'});
+  });
+
+  it('takes no hover highlight', async () => {
+    const user = userEvent.setup();
+    render(<People disabledId="ben" onChange={() => {}} />);
+    const combobox = screen.getByRole('combobox');
+    await user.type(combobox, 'a');
+    const ben = await screen.findByRole('option', {name: 'Ben', hidden: true});
+    const cy = screen.getByRole('option', {name: 'Cy', hidden: true});
+    // A real pointer move releases the hover hold, then each row the pointer
+    // moves over takes the highlight.
+    const moveOver = (option: HTMLElement, y: number) => {
+      fireEvent.pointerMove(option, {screenX: 10, screenY: y});
+      fireEvent.mouseMove(option, {screenX: 10, screenY: y});
+    };
+    moveOver(cy, 10);
+    moveOver(cy, 20);
+    expect(combobox).toHaveAttribute('aria-activedescendant', cy.id);
+    moveOver(ben, 30);
+    expect(combobox).toHaveAttribute('aria-activedescendant', cy.id);
+  });
+
+  it('reads the mark from the row it acts on when two results share an id', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const twins: SearchSource<SearchableItem> = {
+      search: () => [
+        {id: 'ben', label: 'Ben A'},
+        {id: 'ben', label: 'Ben B'},
+      ],
+      bootstrap: () => [],
+    };
+    render(
+      <Typeahead
+        label="Add people"
+        searchSource={twins}
+        value={null}
+        onChange={onChange}
+        debounceMs={0}
+        renderItem={item => (
+          <TypeaheadItem item={item} isDisabled={item.label === 'Ben B'} />
+        )}
+      />,
+    );
+    await user.type(screen.getByRole('combobox'), 'b');
+    const second = await screen.findByRole('option', {
+      name: 'Ben B',
+      hidden: true,
+    });
+    await user.click(second);
+    expect(onChange).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('option', {name: 'Ben A', hidden: true}));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0][0]).toMatchObject({label: 'Ben A'});
+  });
+
+  it('is not picked inside a shadow root', async () => {
+    const onChange = vi.fn();
+    const host = document.createElement('div');
+    document.body.append(host);
+    const mount = document.createElement('div');
+    host.attachShadow({mode: 'open'}).append(mount);
+    try {
+      render(<People disabledId="ben" onChange={onChange} />, {
+        container: mount,
+      });
+      const field = within(mount);
+      const combobox = field.getByRole('combobox');
+      // user-event types into the document's active element, which is the
+      // shadow host here, so the input event goes to the field directly.
+      act(() => {
+        combobox.focus();
+      });
+      fireEvent.change(combobox, {target: {value: 'a'}});
+      const ben = await field.findByRole('option', {name: 'Ben', hidden: true});
+      expect(ben).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(ben);
+      expect(onChange).not.toHaveBeenCalled();
+      fireEvent.click(field.getByRole('option', {name: 'Ana', hidden: true}));
+      expect(onChange).toHaveBeenCalledTimes(1);
+    } finally {
+      host.remove();
+    }
+  });
+
+  it('is picked again once it is no longer disabled', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const {rerender} = render(<People disabledId="ben" onChange={onChange} />);
+    await user.type(screen.getByRole('combobox'), 'a');
+    const ben = await screen.findByRole('option', {name: 'Ben', hidden: true});
+    expect(ben).toHaveAttribute('aria-disabled', 'true');
+    rerender(<People disabledId={null} onChange={onChange} />);
+    expect(
+      screen.getByRole('option', {name: 'Ben', hidden: true}),
+    ).not.toHaveAttribute('aria-disabled');
+    await user.click(screen.getByRole('option', {name: 'Ben', hidden: true}));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0][0]).toMatchObject({id: 'ben'});
+  });
+
+  it('marks a result whose element is false, which TypeaheadItem lays out as usual', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const source: SearchSource<SearchableItem> = {
+      search: () => [
+        {id: 'ana', label: 'Ana'},
+        {id: 'ben', label: 'Ben', element: false},
+      ],
+      bootstrap: () => [],
+    };
+    render(
+      <Typeahead
+        label="Add people"
+        searchSource={source}
+        value={null}
+        onChange={onChange}
+        debounceMs={0}
+        renderItem={item => (
+          <TypeaheadItem item={item} isDisabled={item.id === 'ben'} />
+        )}
+      />,
+    );
+    await user.type(screen.getByRole('combobox'), 'a');
+    const ben = await screen.findByRole('option', {name: 'Ben', hidden: true});
+    expect(ben).toHaveAttribute('aria-disabled', 'true');
+    await user.click(ben);
+    expect(onChange).not.toHaveBeenCalled();
   });
 });
 
