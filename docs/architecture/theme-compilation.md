@@ -191,16 +191,12 @@ Platform-specific details stay inside that compiler.
   value differs from the value the root resolves under both, the surface
   inherits that token there, so a lowering bundler gives it the page's scheme
   under both queries. With `light-dark()` kept, a media surface resolves each
-  value as the theme root does, with one exception. A token the theme declares
-  with a scheme-dependent value takes the theme's value on the surface, so a
-  value set for that token on the theme root, or on an element between the
-  theme root and the surface, does not reach the surface. A re-declared value
-  that refers to a scheme-dependent token the surface sets itself takes the
-  theme's value of that token, so an app's value for that token on the theme
-  root does not reach that re-declared value. A token the theme leaves to Core
-  or an enclosing theme, and a token whose theme value ignores the scheme, take
-  a value set for them on the theme root, as do the values that read them
-  through the root alias. `substituteVarReferences` in `declarationBoundary.ts` writes those
+  value as the theme root does, with one exception: a token the surface
+  re-declares resolves from the theme's values, so a value set on the theme
+  root, or on an element between the theme root and the surface, for that
+  token or for a scheme-dependent theme token its value refers to, does not
+  reach it on the surface. A token the surface does not re-declare takes such
+  a value, and a token the surface sets itself takes none. `substituteVarReferences` in `declarationBoundary.ts` writes those
   values with the declaration scanner, so a comment or a string never counts as
   a reference.
 
