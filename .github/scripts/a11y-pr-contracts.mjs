@@ -52,7 +52,7 @@
  * component folders that render a touched folder or import a touched shared
  * module (`dependentSpecs`, nearest
  * first), in the time left. It reads no title and runs no component audit; a
- * changed `audit` spec still waits for its audit pull request. To stay inside the job's 15-minute budget
+ * changed `audit` spec runs as a changed file (only that file). To stay inside the job's 15-minute budget
  * it takes at most CHANGED_SPEC_LIMIT changed files, starts each file only
  * when the run still fits PLAN_BUDGET_MS at that file's recorded time
  * (.github/a11y-contract-durations.json), and stops at
@@ -1049,15 +1049,26 @@ export function summaryMarkdown({
 
 /**
  * The changed-only selection: of the specs the routing selects, only those the
- * pull request itself adds or modifies, each because it changed.
+ * pull request itself adds or modifies, each because it changed. A changed
+ * `audit` spec runs too. The routing leaves it to a component-audit pull
+ * request, and no other pull-request run reaches it. Only the changed file
+ * runs, never the rest of the audit class.
  * @param {{file: string, reason: string}[]} selected
  * @param {string[]} changedPaths
+ * @param {{file: string, routing: {mode: string}}[]} [specs]
  */
-export function changedOnly(selected, changedPaths) {
+export function changedOnly(selected, changedPaths, specs = []) {
   const changed = new Set(changedPaths);
-  return selected
+  const picked = selected
     .filter(({file}) => changed.has(file))
     .map(({file}) => ({file, reason: 'spec changed'}));
+  const seen = new Set(picked.map(({file}) => file));
+  for (const {file, routing} of specs) {
+    if (routing.mode === 'audit' && changed.has(file) && !seen.has(file)) {
+      picked.push({file, reason: 'audit spec changed'});
+    }
+  }
+  return picked;
 }
 
 /**
@@ -1357,7 +1368,7 @@ function main() {
       : [];
   const budgeted = (() => {
     if (changedOnlyFile == null) return {run: routed, notRun: []};
-    const changed = changedOnly(routed, changedPaths);
+    const changed = changedOnly(routed, changedPaths, specs);
     const owned = ownedSpecs({
       specs,
       components: ownedBy,

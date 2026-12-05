@@ -107,6 +107,7 @@ describe('changedOnly (the default check runs changed specs)', () => {
         title: '',
       }),
       changed,
+      specs,
     );
 
   it('selects a spec the pull request adds, which no label-free run reached before', () => {
@@ -135,8 +136,10 @@ describe('changedOnly (the default check runs changed specs)', () => {
     );
   });
 
-  it('leaves a changed audit spec to its own component-audit pull request', () => {
-    expect(run([AUDIT])).toEqual([]);
+  it('runs a changed audit spec, only that file, since no other pull-request run reaches it', () => {
+    expect(run([AUDIT])).toEqual([{file: AUDIT, reason: 'audit spec changed'}]);
+    // An unchanged audit spec still waits for its component-audit pull request.
+    expect(run([NEW_SPEC]).map(({file}) => file)).not.toContain(AUDIT);
   });
 
   it('runs at most the budget of files, in path order, and reports the rest as not run', () => {

@@ -258,8 +258,8 @@ they are separately named.
   needs only the pull request's Storybook build. First it runs the browser
   accessibility spec files the change adds or modifies, at most four, in path
   order, routed by their own `@pr-a11y` lines read from the merge commit; a
-  changed `audit` spec waits for its component-audit pull request. Then, a
-  wide change included, it runs the `scoped` and `release-only` spec files that
+  changed `audit` spec runs too, only that file, since no other pull-request
+  run reaches it. Then, a wide change included, it runs the `scoped` and `release-only` spec files that
   each touched component owns, in path order, found by the same `@pr-a11y`
   scope and spec-location mapping the labelled run uses. Then, in the time
   left and for at most one minute of it, it runs the `scoped` and
@@ -998,7 +998,7 @@ browser accessibility spec file a pull request adds or modifies, and every
 `scoped` or `release-only` spec file a touched component owns, runs in its
 own job, in parallel with the unit-test jobs, so a component's own contracts
 are checked on its own pull request rather than first on `main`'s release
-check; an `audit` spec still first runs on its audit pull request. A failing
+check; an unchanged `audit` spec still first runs on its audit pull request. A failing
 contract blocks the merge through the `test` join (DEC-22). A
 failure on `main` is repaired forward with an atomic pull request, not reverted
 first. This supersedes DEC-5's choice to keep these checks off main pushes:
@@ -1351,8 +1351,8 @@ merge and no new required name appears.
 The result reports what happened. A file that the budget or a limit leaves out
 is "not run" in the check's summary and annotations, with the label that runs
 it, and is never split; it never reads as a pass and never fails the join. Shared modules keep their scope (DEC-23 covers wide changes and the folders
-that render a touched component), `audit` bindings
-still first run on their audit pull request, and the release check still runs
+that render a touched component), unchanged `audit`
+bindings still first run on their audit pull request, and the release check still runs
 every contract.
 
 Rejected: an advisory result (a red advisory check does not stop a merge when
