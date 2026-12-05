@@ -257,8 +257,8 @@ const styles = stylex.create({
   drawerChevronExpanded: {
     transform: 'rotate(180deg)',
   },
-  // Clips only while the shared reveal moves; see TopNavMenu
-  // drawerStyles.itemsHidden.
+  // A closed section is hidden after its exit. The shared reveal clips it only
+  // while it moves.
   drawerItemsHidden: {
     display: 'none',
   },
