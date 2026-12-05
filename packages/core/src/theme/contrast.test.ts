@@ -163,6 +163,66 @@ describe('the form-control edge (--color-border-control)', () => {
     expectControlEdge(defineTheme({name: 'generated', color}), 'generated');
   });
 });
+describe('the label on a solid Button fill, in every press state', () => {
+  // Button paints its hover and pressed overlay over the fill (design:user-states
+  // DR1), and its label keeps WCAG 1.4.3's 4.5:1 in each state.
+  const MODES = ['light', 'dark'] as const;
+  const PAIRS = [
+    ['--color-accent', '--color-on-accent'],
+    ['--color-error', '--color-on-error'],
+  ] as const;
+  const STATES = [
+    ['rest', null],
+    ['hover', '--color-overlay-hover'],
+    ['pressed', '--color-overlay-pressed'],
+  ] as const;
+
+  function expectSolidLabels(theme: DefinedTheme | null, label: string): void {
+    for (const mode of MODES) {
+      for (const [fill, on] of PAIRS) {
+        const fillColor = parseColor(resolveThemeToken(theme, fill, {mode}));
+        const text = resolveThemeToken(theme, on, {mode});
+        if (fillColor == null) {
+          throw new Error(`${label} ${mode}: ${fill} does not resolve`);
+        }
+        for (const [state, overlay] of STATES) {
+          const tint =
+            overlay == null
+              ? null
+              : parseColor(resolveThemeToken(theme, overlay, {mode}));
+          const paint = formatColor(
+            tint == null ? fillColor : compositeOver(tint, fillColor),
+          );
+          expect(
+            contrastRatio(text, paint),
+            `${label} ${mode} ${state}: ${on} ${text} on ${fill} ${paint}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  }
+
+  it("meets 4.5:1 in Core's defaults", () => {
+    expectSolidLabels(null, 'Core');
+  });
+
+  const TEMPLATES = '../../../cli/assets/templates/themes';
+  it.each([
+    'butter',
+    'chocolate',
+    'gothic',
+    'matcha',
+    'neutral',
+    'stone',
+    'y2k',
+  ])('meets 4.5:1 in the %s theme template', async name => {
+    const module = (await import(
+      /* @vite-ignore */ `${TEMPLATES}/${name}/${name}Theme.ts`
+    )) as Record<string, DefinedTheme>;
+    expectSolidLabels(module[`${name}Theme`], name);
+  });
+});
+
 describe('secondary text on the neutral fill', () => {
   // An unselected SegmentedControl label and AvatarGroup's overflow count are
   // secondary text on a translucent --color-neutral fill. The fill lifts the
