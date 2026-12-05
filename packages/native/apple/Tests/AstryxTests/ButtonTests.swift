@@ -184,6 +184,7 @@ import Testing
 @Test func childrenReplaceTheWordsAndTheLabelStaysTheName() {
   let short = Astryx.Button(label: "Save this draft", children: "Save") {}
   #expect(short.accessibilityText == "Save this draft")
+  #expect(short.namesWithLabel)
   let long = Astryx.Button(label: "Save this draft") {}
   #expect(Pixels(short.fixedSize()).width < Pixels(long.fixedSize()).width)
 }
@@ -273,4 +274,13 @@ private func settle(_ done: () -> Bool) async {
   #expect(!button.showsSpinner)
   // Explicit loading on a Button that is not interruptible shows it at once.
   #expect(Astryx.Button(label: "Save", isLoading: true).showsSpinner)
+}
+
+@MainActor
+@Test func theWordsAndEndContentNameAPlainButton() {
+  // Core Button ORD4: `label` names the icon-only form and differing
+  // `children`; otherwise the content names the Button.
+  #expect(!Astryx.Button(label: "Inbox") {}.namesWithLabel)
+  #expect(!Astryx.Button(label: "Inbox", children: "Inbox") {}.namesWithLabel)
+  #expect(Astryx.Button(label: "Inbox", icon: .menu, isIconOnly: true) {}.namesWithLabel)
 }

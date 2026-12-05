@@ -2,8 +2,8 @@
 // Adapted from github.com/ejc3/astryx-swift (MIT).
 
 /// A labeled action, painted with the theme's tokens. It takes core's Button
-/// props (`ButtonProps`) and core's `endContent`, one trailing `Icon` or
-/// `Badge`. With `href` it is a link the system opens. The tap
+/// props (`ButtonProps`) and core's `endContent`, trailing content such as
+/// an `Icon`. With `href` it is a link the system opens. The tap
 /// area reaches the platform's 44-by-44-point minimum even when the drawn
 /// button is smaller. On iOS and iPadOS 26 and later, in a system bar or a
 /// container `astryxFloating()` marks, it draws the system's Liquid Glass in
@@ -17,11 +17,9 @@ public struct Button<EndContent: View>: View {
   @Environment(\.colorSchemeContrast) private var contrast
   /// Whether a system bar hosts this Button, as its bar probe reports.
   @State private var isInBar = false
-  /// The `clickAction`s in flight (core Button FR6–FR8).
-  @State private var actions = ButtonActions()
-  /// Whether an interruptible Button's `isLoading` spinner shows yet: it
-  /// waits the reveal delay, as a pending Action's does (core Button FR8).
-  @State private var isLoadingRevealed = false
+  /// The `clickAction`s in flight and the busy period's spinner reveal
+  /// (core Button FR6–FR8).
+  @State private var busy = ButtonBusy()
   @Environment(\.accessibilityReduceMotion) private var reducesMotion
   /// Which part of a Button with `href` holds focus: its link, or the button
   /// it draws while disabled.
@@ -64,7 +62,7 @@ public struct Button<EndContent: View>: View {
   ///   - clickAction: core's `clickAction`, an Action that runs after
   ///     `onClick` on each press that lands; the Button is pending until it
   ///     returns.
-  ///   - endContent: core's `endContent`, one trailing `Icon` or `Badge`
+  ///   - endContent: core's `endContent`, trailing content such as an `Icon`
   ///     after the words; the icon-only form does not draw it.
   public init(
     label: String,
@@ -110,7 +108,7 @@ public struct Button<EndContent: View>: View {
 
   var isLoading: Bool { props.isLoading == true }
   /// Whether a `clickAction` is in flight.
-  var isPending: Bool { actions.pending > 0 }
+  var isPending: Bool { busy.pending > 0 }
   /// Busy: loading, or an Action in flight (core Button FR8).
   var isBusy: Bool { isLoading || isPending }
   var isInterruptible: Bool { props.isInterruptible == true }
@@ -121,7 +119,7 @@ public struct Button<EndContent: View>: View {
   /// delay, so a fast Action never flashes a spinner (core Button FR8).
   var showsSpinner: Bool {
     if isLoading && !isInterruptible && !isPending { return true }
-    return isPending ? actions.isRevealed : isLoading && isLoadingRevealed
+    return isBusy && busy.isRevealed
   }
 
   /// Core's default `--duration-medium-min`; the Swift theme carries no
@@ -129,8 +127,9 @@ public struct Button<EndContent: View>: View {
   var revealDelay: Duration { reducesMotion ? .zero : .milliseconds(310) }
   var isIconOnly: Bool { props.isIconOnly == true }
 
-  /// The size an unsized `Icon` in the button draws at, as in core: `sm` in
-  /// a small or medium button, `md` in a large one.
+  /// The size an unsized `Icon` in `icon` draws at, as in core: `sm` in a
+  /// small or medium button, `md` in a large one. An `Icon` in `endContent`
+  /// keeps its own default.
   var iconSize: IconSize { props.size == .lg ? .md : .sm }
   var isDisabled: Bool { props.isDisabled == true }
 
@@ -155,16 +154,13 @@ public struct Button<EndContent: View>: View {
       // The shared Astryx tooltip on hover and keyboard focus, as core's
       // Button tooltip; its words are the VoiceOver hint.
       .astryxTooltip(props.tooltip, hint: props.tooltip, focus: .control)
-      .accessibilityLabel(SwiftUI.Text(accessibilityText))
+      .modifier(ButtonLabelName(label: namesWithLabel ? accessibilityText : nil))
       .accessibilityValue(SwiftUI.Text(loadingValue ?? ""))
-      .onChange(of: isBusy) { _, busy in
-        if busy { AccessibilityNotification.Announcement(AstryxStrings.buttonLoading).post() }
+      .onChange(of: isBusy) { _, isNowBusy in
+        if isNowBusy { AccessibilityNotification.Announcement(AstryxStrings.buttonLoading).post() }
       }
-      .task(id: isLoading) {
-        isLoadingRevealed = false
-        guard isLoading, isInterruptible else { return }
-        try? await Task.sleep(for: revealDelay)
-        if !Task.isCancelled { isLoadingRevealed = true }
+      .onChange(of: isLoading, initial: true) { _, loading in
+        busy.setLoading(loading, revealAfter: revealDelay)
       }
       .astryxBase(props.base)
   }
@@ -210,8 +206,21 @@ public struct Button<EndContent: View>: View {
     SwiftUI.Button(action: activate) { content }
       .accessibilityAddTraits(Self.accessibilityTraits)
       .accessibilityRepresentation {
-        SwiftUI.Button(accessibilityText, action: activate).disabled(isDisabled)
+        SwiftUI.Button(action: activate) { accessibleWords }.disabled(isDisabled)
       }
+  }
+
+  /// What VoiceOver reads as the name (core Button ORD4): `label` when it
+  /// names the Button, else the words and the trailing content.
+  @ViewBuilder private var accessibleWords: some View {
+    if namesWithLabel {
+      SwiftUI.Text(accessibilityText)
+    } else {
+      SwiftUI.HStack {
+        SwiftUI.Text(props.children ?? props.label)
+        endContent.accessibilityHidden(isBusy)
+      }
+    }
   }
 
   /// The icon, the words, and the trailing content, in core's order. The
@@ -219,15 +228,15 @@ public struct Button<EndContent: View>: View {
   private var content: some View {
     SwiftUI.HStack(spacing: astryx.tokens.space.s2) {
       if let icon = props.icon {
-        Icon(icon)
+        Icon(icon).environment(\.astryxIconDefaultSize, iconSize)
       }
       if !isIconOnly {
         SwiftUI.Text(props.children ?? props.label)
           .lineLimit(1)
-        endContent
+        // While busy the words alone name the Button.
+        endContent.accessibilityHidden(isBusy)
       }
     }
-    .environment(\.astryxIconDefaultSize, iconSize)
     // The content keeps its place while loading so the width holds; the
     // spinner draws over it.
     .opacity(showsSpinner ? 0 : 1)
@@ -312,8 +321,15 @@ public struct Button<EndContent: View>: View {
     #endif
   }
 
-  /// The button's accessible name: its label, also while loading.
+  /// The button's `label`, its accessible name wherever `label` names it.
   var accessibilityText: String { props.label }
+
+  /// Whether `label` names the Button rather than its content (core Button
+  /// ORD4): the icon-only form with a label, and `children` that differ from
+  /// `label`. Otherwise the words and `endContent` name it.
+  var namesWithLabel: Bool {
+    (isIconOnly && !props.label.isEmpty) || (props.children != nil && props.children != props.label)
+  }
 
   /// The traits assistive technology gets: a button.
   static var accessibilityTraits: AccessibilityTraits { .isButton }
@@ -341,7 +357,7 @@ public struct Button<EndContent: View>: View {
   private func press() {
     props.onClick?()
     if let action = props.clickAction {
-      actions.run(action, revealAfter: revealDelay)
+      busy.run(action, revealAfter: revealDelay)
     }
   }
 
@@ -542,32 +558,69 @@ private struct SystemBarLabel: ViewModifier {
   }
 }
 
-/// The `clickAction`s a Button has in flight. A class, so a press reads the
-/// count the press before it raised, and two presses in one moment start one
-/// Action unless the Button is interruptible (core Button FR7).
+/// `label` as the accessible name where it names the Button; elsewhere the
+/// content names it.
+private struct ButtonLabelName: ViewModifier {
+  let label: String?
+
+  func body(content: Content) -> some View {
+    if let label {
+      content.accessibilityLabel(SwiftUI.Text(label))
+    } else {
+      content
+    }
+  }
+}
+
+/// A Button's busy period: its `clickAction`s in flight and the caller's
+/// `isLoading`, with one spinner reveal per period (core Button FR7, FR8). A
+/// class, so a press reads the count the press before it raised, and two
+/// presses in one moment start one Action unless the Button is
+/// interruptible.
 @MainActor @Observable
-final class ButtonActions {
+final class ButtonBusy {
   private(set) var pending = 0
-  /// Whether the pending spinner shows: after the reveal delay, so a fast
-  /// Action never flashes one.
+  /// Whether the spinner reveal delay of this busy period has passed.
   private(set) var isRevealed = false
+  private var isLoading = false
+  private var reveal: Task<Void, Never>?
 
   nonisolated init() {}
 
+  var isBusy: Bool { isLoading || pending > 0 }
+
+  func setLoading(_ loading: Bool, revealAfter delay: Duration) {
+    let wasBusy = isBusy
+    isLoading = loading
+    busyChanged(from: wasBusy, revealAfter: delay)
+  }
+
   func run(_ action: @escaping @MainActor () async -> Void, revealAfter delay: Duration) {
+    let wasBusy = isBusy
     pending += 1
-    if pending == 1 {
-      Task { [weak self] in
-        try? await Task.sleep(for: delay)
-        guard let self, self.pending > 0 else { return }
-        self.isRevealed = true
-      }
-    }
+    busyChanged(from: wasBusy, revealAfter: delay)
     Task { [weak self] in
       await action()
       guard let self else { return }
+      let wasBusy = self.isBusy
       self.pending -= 1
-      if self.pending == 0 { self.isRevealed = false }
+      self.busyChanged(from: wasBusy, revealAfter: delay)
+    }
+  }
+
+  /// Starts the reveal when a busy period begins, and ends it with the period.
+  private func busyChanged(from wasBusy: Bool, revealAfter delay: Duration) {
+    guard wasBusy != isBusy else { return }
+    reveal?.cancel()
+    isRevealed = false
+    guard isBusy else {
+      reveal = nil
+      return
+    }
+    reveal = Task { [weak self] in
+      try? await Task.sleep(for: delay)
+      guard !Task.isCancelled, let self, self.isBusy else { return }
+      self.isRevealed = true
     }
   }
 }
