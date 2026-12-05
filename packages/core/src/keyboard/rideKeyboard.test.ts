@@ -4,8 +4,8 @@
  * @file rideKeyboard.test.ts
  * @input vitest, rideKeyboard, a stand-in animator
  * @output Tests that a ride plays its transition's curve from the
- *   transition's start and asks for an entrance. A jump or an ended slide
- *   lands at once.
+ *   transition's start, asks for an entrance and adds to a curve on screen
+ *   where asked. A jump or an ended slide lands at once.
  * @position Unit tests for keyboard/rideKeyboard.ts
  */
 
