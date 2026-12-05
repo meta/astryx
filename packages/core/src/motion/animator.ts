@@ -345,6 +345,12 @@ export interface MotionCurve {
    * cross-fades like `animate` (`design:reduced-motion` DR2).
    */
   readonly isTransition?: boolean;
+  /**
+   * The curve to play when `rebase` moves this one by an amount: it starts
+   * from the moved value at the velocity this curve has then. A curve
+   * without one moves whole, its end included.
+   */
+  rebased?(from: number, velocity: number): MotionCurve;
 }
 
 /** How `set` puts values in place. */
@@ -524,11 +530,22 @@ export interface Animator {
   ): MotionHandle;
   /**
    * Moves properties by the given amounts at once, as when a layout shift
-   * moves the element under them: a property moving on a spring keeps its
-   * spring, velocity and target (the curve restarts from the shifted value);
-   * any other moving curve shifts whole, its end included; a resting
-   * property takes the offset and stays. `towards` moves some springs whole
-   * instead (RebaseOptions).
+   * moves the element under them. The amount adds to the value as drawn. For
+   * opacity, that is the animator's, a running animation's or the stylesheet's
+   * value. For x, y, scale and rotate, it is the animator's own `translate`,
+   * `scale` and `rotate`. They replace the stylesheet's and compose with any
+   * stylesheet `transform`. A property moving on a spring keeps its
+   * spring, velocity and target: the curve restarts from the shifted value. A
+   * curve that gives `rebased` is planned again from the shifted value at its
+   * velocity. A Reduce Motion fade plays the rest of its stops from the
+   * shifted value to its own end. Any other moving curve shifts whole, its end
+   * included, and so does a curve's Reduce Motion move still waiting to land.
+   * A spring's Reduce Motion move still waiting to land keeps its target. A
+   * Reduce Motion dip comes back to the opacity the element rests at, moved by
+   * an opacity shift, unless a call names that opacity. An opacity shifted at
+   * rest, in a Reduce Motion fade or in a dip still waiting to land stays
+   * between 0 and 1. A resting property takes the offset and stays. `towards`
+   * moves some springs whole instead (RebaseOptions).
    */
   rebase(deltas: MotionValues, options?: RebaseOptions): void;
   /** Freezes properties (all by default) at their presentation values. */
@@ -569,6 +586,13 @@ interface Segment {
   readonly source?: MotionCurve;
   /** A Reduce Motion fade: an interruption finishes it instead of freezing it. */
   readonly isFade?: true;
+  /** A fade's stops, ms after its start: a shift plays the rest of them. */
+  readonly fadeStops?: ReadonlyArray<{at: number; value: number}>;
+  /**
+   * A dip's fade back in to the opacity the element rests at, which a shift
+   * moves, as it moves a resting channel.
+   */
+  readonly returnsToRest?: boolean;
   readonly owner: HandleState;
   /** The call's start group while its start waits for the commit. */
   group?: StartGroup;
@@ -640,6 +664,12 @@ interface HandleState {
   resolve: (finished: boolean) => void;
   settled: boolean;
   timer: ReturnType<typeof setTimeout> | null;
+  /**
+   * A curve's call (`play`): a `rebase` moves its Reduce Motion move still
+   * waiting to land, as it shifts a curve whole. A spring's call keeps its
+   * target.
+   */
+  shiftsWhole?: true;
 }
 
 /**
@@ -660,11 +690,13 @@ interface Landing {
   /**
    * The fade back in that follows the landing (a dip); `isBorrowed` when it
    * returns to the stylesheet's opacity, which owns it again once it ends.
+   * `named` when it returns to a call's own opacity target.
    */
   fadeIn: {
     readonly to: number;
     readonly ms: number;
     readonly isBorrowed?: boolean;
+    readonly named?: boolean;
   } | null;
   /** The opacity written with the landing (an exit by role). */
   restore: number | null;
@@ -3545,6 +3577,7 @@ export function createMotionEngine(
       jumps,
       owner,
       isFade: true,
+      fadeStops: stops,
     };
   };
 
@@ -4047,6 +4080,26 @@ export function createMotionEngine(
     return to;
   };
 
+  /** An opacity as it is drawn: between 0 and 1. */
+  const unitOpacity = (value: number): number =>
+    Math.min(1, Math.max(0, value));
+
+  /**
+   * Whether opacity heads for a call's own target (a running animation's end,
+   * or a waiting dip back to one), not for the opacity the element rests at.
+   * An animation that has ended heads nowhere: its value is the rest.
+   */
+  const opacityHeadsForCall = (time: number): boolean => {
+    let named: boolean | undefined;
+    for (const landing of landings) {
+      if (landing.fadeIn != null || landing.restore != null) {
+        named = landing.fadeIn?.named === true;
+      }
+    }
+    const segment = segmentAt('opacity', time);
+    return named ?? (segment != null && !segment.returnsToRest);
+  };
+
   const endLanding = (landing: Landing) => {
     if (landing.timer != null) {
       clearTimeout(landing.timer);
@@ -4176,13 +4229,13 @@ export function createMotionEngine(
     const appears = landing.fadeIn != null && late >= landing.fadeIn.ms;
     if (landing.fadeIn != null && !appears) {
       const ms = landing.fadeIn.ms - late;
-      segments.set(
-        'opacity',
-        fadeSegment(landing.owner, time, [
+      segments.set('opacity', {
+        ...fadeSegment(landing.owner, time, [
           {at: 0, value: valueAt('opacity', time)},
           {at: ms, value: landing.fadeIn.to},
         ]),
-      );
+        returnsToRest: !landing.fadeIn.named,
+      });
       changed.push('opacity');
       end = time + ms;
     } else if (landing.fadeIn != null) {
@@ -4333,6 +4386,7 @@ export function createMotionEngine(
     role?: 'entrance' | 'exit',
   ): ReducedPlan => {
     const heading = opacityHeading();
+    const headsForCall = opacityHeadsForCall(time);
     // An entrance or an exit by role drives the opacity as a named one does.
     takeOverLandings(properties, targets.opacity != null || role != null);
     if (targets.opacity != null) {
@@ -4355,7 +4409,12 @@ export function createMotionEngine(
     return {
       next,
       holds: plan.holds,
-      landing: plan.landing,
+      // A dip back to the opacity a running call heads for keeps it, as a
+      // dip back to the call's own opacity does.
+      landing:
+        headsForCall && plan.landing?.fadeIn != null
+          ? {...plan.landing, fadeIn: {...plan.landing.fadeIn, named: true}}
+          : plan.landing,
       borrowed: plan.borrowed,
       joins: plan.joins,
     };
@@ -4713,6 +4772,7 @@ export function createMotionEngine(
       }
       const time = playOptions.at ?? callTime(now);
       const {owner, finished} = newOwner();
+      owner.shiftsWhole = true;
       const byProperty: Partial<Record<MotionProperty, MotionCurve>> = {};
       // `scale` first, so an explicit `scaleX` or `scaleY` beside it wins.
       const entries = (
@@ -4990,6 +5050,31 @@ export function createMotionEngine(
         if (delta === 0) {
           continue;
         }
+        // A curve's Reduce Motion move still waiting to land lands that much
+        // further: it shifts whole, its end included. A spring's lands on its
+        // target, which a shift keeps.
+        for (const landing of landings) {
+          const {fadeIn} = landing;
+          const end = landing.values.get(property);
+          const call = landing.owners.get(property) ?? landing.owner;
+          if (end != null && call.shiftsWhole) {
+            landing.values.set(property, end + delta);
+          }
+          // A dip comes back to the opacity the element rests at, which a
+          // shift moves as it moves a resting channel. The stylesheet cannot
+          // hold the shifted value, so a borrowed one becomes the animator's.
+          // A dip back to the call's own opacity keeps it, as a spring keeps
+          // its target.
+          if (property === 'opacity' && fadeIn != null && !fadeIn.named) {
+            landing.fadeIn = {
+              to: unitOpacity(fadeIn.to + delta),
+              ms: fadeIn.ms,
+            };
+          }
+        }
+        if (property === 'opacity') {
+          borrowedOpacity = null;
+        }
         const noted = shown.get(property);
         if (noted != null) {
           noted.offset += delta;
@@ -4997,7 +5082,14 @@ export function createMotionEngine(
         const segment = segmentAt(property, time);
         if (segment == null) {
           changed.push(property);
-          resting[property] = valueAt(property, time) + delta;
+          // A shift adds to the value as drawn: an opacity the animator holds
+          // none of is the stylesheet's. An opacity stays between 0 and 1.
+          const shifted =
+            (property === 'opacity' && !writesOwnOpacity()
+              ? ownOpacity()
+              : valueAt(property, time)) + delta;
+          resting[property] =
+            property === 'opacity' ? unitOpacity(shifted) : shifted;
           segments.delete(property);
           continue;
         }
@@ -5071,16 +5163,61 @@ export function createMotionEngine(
             owner: segment.owner,
             spring: segment.spring,
           });
-        } else {
+        } else if (segment.isFade === true) {
+          // A Reduce Motion fade is never left half done: from the shifted
+          // value, it plays the rest of its stops to its own end. A dip's fade
+          // back in comes back to the opacity the element rests at, which the
+          // shift moves too. Every value stays between 0 and 1.
+          const moved = segment.returnsToRest ? delta : 0;
+          const from = unitOpacity(valueAt(property, time) + delta);
           if (latest != null) {
             leaveWaitingCall(segment, CHANNEL_OF[property], latest);
           }
+          const elapsed = time - segment.start;
+          const ahead = (segment.fadeStops ?? [])
+            .filter(stop => stop.at > elapsed)
+            .map(stop => ({
+              at: stop.at - elapsed,
+              value: unitOpacity(stop.value + moved),
+            }));
           replace({
-            ...segment,
-            source: undefined,
-            target: segment.target + delta,
-            at: t => segment.at(t) + delta,
+            ...fadeSegment(segment.owner, group?.provisional ?? time, [
+              {at: 0, value: from},
+              ...(ahead.length > 0
+                ? ahead
+                : [{at: 0, value: unitOpacity(segment.target + moved)}]),
+            ]),
+            returnsToRest: segment.returnsToRest,
+            ...(group != null ? {group} : {}),
           });
+        } else {
+          const rebased = segment.source?.rebased?.(
+            valueAt(property, time) + delta,
+            velocityAt(property, time),
+          );
+          if (latest != null) {
+            leaveWaitingCall(segment, CHANNEL_OF[property], latest);
+          }
+          replace(
+            rebased == null
+              ? {
+                  ...segment,
+                  source: undefined,
+                  target: segment.target + delta,
+                  at: t => segment.at(t) + delta,
+                }
+              : {
+                  start: group?.provisional ?? time,
+                  ...(group != null ? {group} : {}),
+                  duration: Math.min(MAX_DURATION_MS, rebased.duration * 1000),
+                  target: rebased.at(rebased.duration),
+                  at: t => rebased.at(t / 1000),
+                  speed: t => rebased.velocity(t / 1000),
+                  jumps: [],
+                  owner: segment.owner,
+                  source: rebased,
+                },
+          );
         }
       }
       // A waiting channel shows its old curve, moved with the element, until
