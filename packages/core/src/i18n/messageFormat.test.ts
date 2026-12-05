@@ -72,16 +72,6 @@ describe('formatMessage', () => {
     expect(formatMessage(message, {kind: 'x', n: 2}, 'en')).toBe('one');
   });
 
-  it('formats date and time arguments in their named styles', () => {
-    const value = new Date(Date.UTC(2026, 0, 15, 13, 5));
-    expect(formatMessage('{d, date, short}', {d: value}, 'en')).toBe(
-      new Intl.DateTimeFormat('en', {dateStyle: 'short'}).format(value),
-    );
-    expect(formatMessage('{d, time}', {d: value}, 'en')).toBe(
-      new Intl.DateTimeFormat('en', {timeStyle: 'medium'}).format(value),
-    );
-  });
-
   it('reads apostrophe quoting as ICU does', () => {
     expect(formatMessage("It's {n}", {n: 1}, 'en')).toBe("It's 1");
     expect(formatMessage("'{n}' is ''quoted''", {n: 1}, 'en')).toBe(

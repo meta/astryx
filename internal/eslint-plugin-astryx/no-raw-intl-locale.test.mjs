@@ -36,8 +36,6 @@ const DATE_PARSER_INFRA_FILE = 'packages/core/src/utils/dateParser.ts';
 const COLLATOR_INFRA_FILE = 'packages/core/src/i18n/useCollator.ts';
 const LIST_FORMATTER_INFRA_FILE = 'packages/core/src/i18n/listFormat.ts';
 const MESSAGE_FORMAT_INFRA_FILE = 'packages/core/src/i18n/messageFormat.ts';
-const MESSAGE_FORMAT_TEST_ORACLE_FILE =
-  'packages/core/src/i18n/messageFormat.test.ts';
 const RELATIVE_TIME_INFRA_FILE =
   'packages/core/src/Timestamp/formatRelativeTime.ts';
 const NUMBER_PARSER_INFRA_FILE =
@@ -189,10 +187,6 @@ tester.run('no-raw-intl-locale', rule, {
     {
       code: `new Intl.NumberFormat('de-DE').format(1234234234);`,
       filename: NUMBER_PARSER_TEST_ORACLE_FILE,
-    },
-    {
-      code: `new Intl.DateTimeFormat('en', {dateStyle: 'short'}).format(value);`,
-      filename: MESSAGE_FORMAT_TEST_ORACLE_FILE,
     },
     {
       code: `new Intl.NumberFormat(locale).formatToParts(11111111111);`,

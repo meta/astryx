@@ -89,7 +89,6 @@ Approved implementations:
 
 Named test oracles:
 
-- `packages/core/src/i18n/messageFormat.test.ts`
 - `packages/charts/src/formatters.test.ts`
 - `packages/charts/src/ChartAxis.test.tsx`
 - `packages/charts/src/valueFormat.test.tsx`

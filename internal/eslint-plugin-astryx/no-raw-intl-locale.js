@@ -135,9 +135,6 @@ const APPROVED_IMPLEMENTATION_FILES = [
 ];
 
 const APPROVED_TEST_ORACLE_FILES = [
-  // Date and time arguments checked against platform Intl rather than
-  // against the formatter that renders them.
-  'packages/core/src/i18n/messageFormat.test.ts',
   'packages/charts/src/formatters.test.ts',
   // ChartAxis's tick text with each built-in, checked against platform Intl
   // rather than against the built-in it renders.

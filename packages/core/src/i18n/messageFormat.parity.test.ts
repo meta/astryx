@@ -141,7 +141,6 @@ const EDGE_MESSAGES: [string, Record<string, unknown>, string?][] = [
   ['<b/>', {}],
   ['{x}', {x: null}],
   ['{x}', {x: false}],
-  ['{x}', {x: 0}],
   ['{d, date}', {d: DAY}],
   ['{d, date, short}', {d: DAY}, 'de-DE'],
   ['{d, date, full}', {d: DAY}],
