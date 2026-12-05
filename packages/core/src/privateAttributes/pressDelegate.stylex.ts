@@ -5,8 +5,7 @@
  * @input A control that a row delegates its activation to, and whether the
  *   row does
  * @output setPressDelegate, which marks or frees the control, and
- *   pressDelegateRow, pressDelegateAt and delegateOfRow, which the press
- *   controller reads
+ *   pressDelegateRow and delegateFor, which the press controller reads
  * @position Owner module of the private press-delegate attribute: the only
  *   file that writes its name. Item marks the control it delegates to through
  *   hooks/useClickableContainer.ts, and the press controller reads it
@@ -84,7 +83,7 @@ export function pressDelegateRow(
 }
 
 /** The control that `row`, a delegating row, delegates to, if it has one. */
-export function delegateOfRow(row: Element): Element | null {
+function delegateOfRow(row: Element): Element | null {
   if (!row.matches(DELEGATING_ROW)) {
     return null;
   }
@@ -97,28 +96,9 @@ export function delegateOfRow(row: Element): Element | null {
 }
 
 /**
- * The delegated control that `target` is in, or that a label `target` is in
- * names, if there is one. `surface` is the pressable surface the press
- * lands on. A surface inside that label, such as a Link, takes the press
- * itself (innermost wins), so the label names no delegate for it.
+ * The delegated control a press on `surface` belongs to: the one it carries
+ * a press for, or, for a delegating row, the one the row delegates to.
  */
-export function pressDelegateAt(
-  target: Element,
-  surface: Element | null,
-): Element | null {
-  const delegate = target.closest(PRESS_DELEGATE_SELECTOR);
-  if (delegate != null) {
-    return delegate;
-  }
-  const label = target.closest('label');
-  const control = label?.control ?? null;
-  if (
-    control?.hasAttribute(PRESS_DELEGATE) !== true ||
-    (surface != null &&
-      surface !== control &&
-      label?.contains(surface) === true)
-  ) {
-    return null;
-  }
-  return control;
+export function delegateFor(surface: Element): Element | null {
+  return delegateCarriedBy(surface) ?? delegateOfRow(surface);
 }

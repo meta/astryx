@@ -65,8 +65,7 @@ import {msSinceInput} from './inputAge';
 import {TOUCH_QUERY} from './touchPresentation';
 import {pressBoxesIn} from '../privateAttributes/pressBox.stylex';
 import {
-  delegateOfRow,
-  pressDelegateAt,
+  delegateFor,
   pressDelegateRow,
 } from '../privateAttributes/pressDelegate.stylex';
 import {isDisabledControl} from './pressDisabled';
@@ -414,17 +413,11 @@ function surfaceAt(
     return null;
   }
   const marked = target.closest(`[${PRESSABLE_ATTRIBUTE}]`);
-  // A press on a disabled delegated control, or on its label, invokes
-  // nothing, so nothing paints: not the control and not the row.
-  const delegate = followsDelegate ? pressDelegateAt(target, marked) : null;
+  // A press on a disabled delegated control, or on its row, invokes nothing,
+  // so nothing paints: not the control and not the row.
+  const delegate =
+    followsDelegate && marked != null ? delegateFor(marked) : null;
   if (delegate != null && isDisabledControl(delegate)) {
-    return null;
-  }
-  // A row whose delegate is disabled invokes nothing, so a press on its own
-  // surface paints nothing either.
-  const rowDelegate =
-    followsDelegate && marked != null ? delegateOfRow(marked) : null;
-  if (rowDelegate != null && isDisabledControl(rowDelegate)) {
     return null;
   }
   if (!isLiveSurface(marked)) {
