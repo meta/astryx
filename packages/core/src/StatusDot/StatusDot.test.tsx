@@ -1,10 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {describe, it, expect} from 'vitest';
+import {describe, it, expect, vi} from 'vitest';
+import userEvent from '@testing-library/user-event';
 import {render, screen} from '@testing-library/react';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../theme/tokens.stylex';
 import {StatusDot} from './StatusDot';
+import {Button} from '../Button/Button';
+import {Item} from '../Item/Item';
+import {Link} from '../Link/Link';
 import {getForcedColorsRules} from '../__tests__/forcedColors';
 import {declaredValue} from '../__tests__/stylexDeclarations';
 import {rulesDeclaredFor} from '../__tests__/pressState';
@@ -362,5 +366,118 @@ describe('StatusDot contract', () => {
     expect(declaredValue(dot, 'background-color')).toBe('transparent');
     expect(dot).toHaveClass('app-dot', 'astryx-status-dot');
     expect(dot).toHaveStyle({marginInlineStart: '4px'});
+  });
+});
+
+describe('StatusDot tooltip placement', () => {
+  it('makes a standalone dot with a tooltip its own focus stop, still an image', () => {
+    render(<StatusDot variant="warning" label="Away" tooltip="Back at 3 pm" />);
+    const dot = screen.getByRole('img', {name: 'Away'});
+    expect(dot).toHaveAttribute('tabindex', '0');
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(dot).not.toHaveAttribute('aria-expanded');
+  });
+
+  it('shows a standalone dot tooltip when keyboard focus reaches the dot', async () => {
+    render(<StatusDot variant="warning" label="Away" tooltip="Back at 3 pm" />);
+    const dot = screen.getByRole('img', {name: 'Away'});
+    // jsdom has no :focus-visible; keyboard focus matches it in a browser.
+    const realMatches = dot.matches.bind(dot);
+    vi.spyOn(dot, 'matches').mockImplementation((selector: string) =>
+      selector === ':focus-visible' ? true : realMatches(selector),
+    );
+    await userEvent.tab();
+    expect(dot).toHaveFocus();
+    expect(
+      await screen.findByRole('tooltip', {hidden: true}),
+    ).toHaveTextContent('Back at 3 pm');
+  });
+
+  it('passes a click on a standalone dot to its container', async () => {
+    const onContainerClick = vi.fn();
+    render(
+      <div onClick={onContainerClick}>
+        <StatusDot variant="warning" label="Away" tooltip="Back at 3 pm" />
+      </div>,
+    );
+    await userEvent.click(screen.getByRole('img', {name: 'Away'}));
+    expect(onContainerClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds no focus stop inside a button and joins the tooltip text to its name', () => {
+    render(
+      <Button
+        label="Ana"
+        onClick={() => {}}
+        endContent={
+          <StatusDot variant="warning" label="Busy" tooltip="In a meeting" />
+        }
+      />,
+    );
+    const dot = screen.getByRole('img', {name: 'Busy'});
+    expect(dot).not.toHaveAttribute('tabindex');
+    expect(dot).not.toHaveAttribute('aria-describedby');
+    expect(
+      screen.getByRole('button', {name: 'Ana Busy In a meeting'}),
+    ).toBeInTheDocument();
+  });
+
+  it('joins the tooltip text to a menu item row name', () => {
+    render(
+      <Item
+        role="menuitem"
+        label="Ana"
+        endContent={
+          <StatusDot variant="warning" label="Busy" tooltip="In a meeting" />
+        }
+      />,
+    );
+    expect(screen.getByRole('img', {name: 'Busy'})).not.toHaveAttribute(
+      'tabindex',
+    );
+    expect(
+      screen.getByRole('menuitem', {name: 'Ana Busy In a meeting'}),
+    ).toBeInTheDocument();
+  });
+
+  it('joins the tooltip text to a link name', () => {
+    render(
+      <Link href="/people/ana">
+        Ana <StatusDot variant="warning" label="Busy" tooltip="In a meeting" />
+      </Link>,
+    );
+    expect(
+      screen.getByRole('link', {name: 'Ana Busy In a meeting'}),
+    ).toBeInTheDocument();
+  });
+
+  it('does not repeat a tooltip that matches the label inside a control', () => {
+    render(
+      <Button
+        label="Ana"
+        onClick={() => {}}
+        endContent={
+          <StatusDot variant="success" label="Online" tooltip="Online" />
+        }
+      />,
+    );
+    expect(
+      screen.getByRole('button', {name: 'Ana Online'}),
+    ).toBeInTheDocument();
+  });
+
+  it('previews a hosted dot tooltip on hover', async () => {
+    render(
+      <Button
+        label="Ana"
+        onClick={() => {}}
+        endContent={
+          <StatusDot variant="warning" label="Busy" tooltip="In a meeting" />
+        }
+      />,
+    );
+    expect(
+      await tooltipTextOnHover(screen.getByRole('img', {name: 'Busy'})),
+    ).toBe('In a meeting');
   });
 });

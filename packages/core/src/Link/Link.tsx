@@ -49,6 +49,7 @@ import type {LinkComponentType} from './types';
 import {mergeProps} from '../utils';
 import {computeTargetAndRel} from './computeTargetAndRel';
 import {useInteractiveRole} from '../hooks/useInteractiveRole';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {themeDataAttributes, themeProps} from '../utils/themeProps';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
@@ -440,6 +441,15 @@ export function Link({
       )}
     </>
   );
+  // A link or link-styled button is one control, so content inside it is too.
+  const hostedContent =
+    href != null || onClick != null ? (
+      <InteractiveHostContext value={true}>
+        {sharedContent}
+      </InteractiveHostContext>
+    ) : (
+      sharedContent
+    );
 
   let linkElement: React.ReactElement;
 
@@ -472,7 +482,7 @@ export function Link({
         {...props}
         {...reflectedAttributes}
         {...(isDisabled ? disabledButtonProps(props.onKeyDown) : null)}>
-        {sharedContent}
+        {hostedContent}
       </button>
     );
   } else if (isDisabled) {
@@ -505,7 +515,7 @@ export function Link({
         tabIndex={props.tabIndex ?? 0}
         {...reflectedAttributes}
         {...disabledAnchorProps(props.onKeyDown)}>
-        {sharedContent}
+        {hostedContent}
       </a>
     );
   } else {
@@ -538,7 +548,7 @@ export function Link({
         )}
         {...props}
         {...reflectedAttributes}>
-        {sharedContent}
+        {hostedContent}
       </LinkComponent>
     );
   }

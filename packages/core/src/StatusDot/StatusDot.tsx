@@ -16,13 +16,19 @@
  * - /packages/cli/assets/templates/blocks/components/StatusDot/ (showcase blocks)
  */
 
-import type {ReactNode} from 'react';
+import type {ReactNode, Ref} from 'react';
 
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../theme/tokens.stylex';
 import type {BaseProps} from '../BaseProps';
 import {Tooltip} from '../Tooltip/Tooltip';
+import {useTooltip} from '../Tooltip/useTooltip';
+import {TooltipDescribesContext} from '../Tooltip/tooltipPresentInterest';
+import {VisuallyHidden} from '../VisuallyHidden/VisuallyHidden';
+import {useIsInsideInteractiveHost} from '../internal/interactiveHost';
+import {useMergedRefs} from '../hooks/useMergedRefs';
 import {isRenderable, mergeProps} from '../utils';
+import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {themeProps} from '../utils/themeProps';
 import type {StatusDotVariantMap} from './index';
 
@@ -142,8 +148,13 @@ export interface StatusDotProps extends BaseProps<HTMLSpanElement> {
    */
   isPulsing?: boolean;
   /**
-   * Tooltip text shown on hover to explain the status meaning.
-   * When omitted, no tooltip is rendered.
+   * Tooltip text that explains the status. When omitted, no tooltip is
+   * rendered.
+   *
+   * A standalone dot with a tooltip is a focus stop: hover, keyboard focus,
+   * or a tap shows the tooltip, and a click passes to the container. Inside a
+   * button, link, menu item, or option, the dot adds no focus stop, the
+   * tooltip shows on hover, and its text joins that control's accessible name.
    */
   tooltip?: string;
   /**
@@ -200,14 +211,20 @@ export function StatusDot({
   ref,
   ...props
 }: StatusDotProps) {
+  const isInsideHost = useIsInsideInteractiveHost();
   // Booleans and empty renders don't count (safe for `cond && <Icon />`) —
   // same contract as AvatarStatusDot.
   const showsIcon = isRenderable(icon);
-  const dot = (
+  // A standalone dot with a tooltip is its own focus stop, so a keyboard user
+  // reaches the tooltip. It has no action, so a click passes to its container.
+  // Inside a control, the control is the only focus stop.
+  const isFocusStop = Boolean(tooltip) && !isInsideHost;
+  const renderDot = (dotRef?: Ref<HTMLSpanElement>) => (
     <span
-      ref={ref}
+      ref={dotRef ?? ref}
       role="img"
       aria-label={label}
+      tabIndex={isFocusStop ? 0 : undefined}
       {...mergeProps(
         themeProps('status-dot', {variant}),
         stylex.props(
@@ -215,6 +232,7 @@ export function StatusDot({
           variants[variant],
           isPulsing && styles.pulsing,
           isPulsing && styles.reducedMotion,
+          isFocusStop && focusOutlineStyles.focusVisible,
           xstyle,
         ),
         className,
@@ -229,11 +247,55 @@ export function StatusDot({
     </span>
   );
 
-  if (tooltip) {
-    return <Tooltip content={tooltip}>{dot}</Tooltip>;
+  if (!tooltip) {
+    return renderDot();
   }
+  if (isInsideHost) {
+    return (
+      <HostedStatusDot
+        label={label}
+        tooltip={tooltip}
+        callerRef={ref}
+        renderDot={renderDot}
+      />
+    );
+  }
+  return <Tooltip content={tooltip}>{renderDot()}</Tooltip>;
+}
 
-  return dot;
+/**
+ * A dot with a tooltip inside a control. The tooltip previews on hover only,
+ * because focus and a tap belong to the control. Its text joins the control's
+ * accessible name, so a screen reader hears the status with the control.
+ */
+function HostedStatusDot({
+  label,
+  tooltip,
+  callerRef,
+  renderDot,
+}: {
+  label: string;
+  tooltip: string;
+  callerRef: Ref<HTMLSpanElement> | undefined;
+  renderDot: (dotRef: Ref<HTMLSpanElement>) => ReactNode;
+}) {
+  const hoverTooltip = useTooltip({
+    placement: 'above',
+    focusTrigger: 'never',
+    touchTrigger: 'none',
+  });
+  const dotRef = useMergedRefs(callerRef, hoverTooltip.ref);
+  return (
+    <>
+      {renderDot(dotRef)}
+      {tooltip !== label && <VisuallyHidden>{tooltip}</VisuallyHidden>}
+      {/* The text is already in the control's name, so it is not also a
+          description. */}
+      <TooltipDescribesContext value={false}>
+        {hoverTooltip.renderTooltip(tooltip)}
+      </TooltipDescribesContext>
+    </>
+  );
 }
 
 StatusDot.displayName = 'StatusDot';
