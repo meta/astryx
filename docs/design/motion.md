@@ -35,13 +35,16 @@ when motion is reduced.
   deceleration rather than ornamental bounce or elasticity; a theme's
   expressive character may overshoot on entrances and moves only
   (`spec:AST-108`).
-- **DR4 — Stable content stays stable.** An interaction's animation MUST move
-  only the element interacted with and what it directly reveals. It never makes
-  unrelated content lay out again on each frame: anything that moves animates
-  `transform`, `translate`, `scale` or `opacity`, and a layout change happens
-  once, not per frame. Motion preserves reading and interaction context.
-  `spec:AST-094` FR5 holds a touch presentation's motion to the compositor
-  (DEC-2).
+- **DR4 — Stable content stays stable.** An interaction's animation MUST NOT make content lay out
+  again on each frame. The element interacted with and what it directly reveals
+  move by `transform`, `translate`, `scale`, `rotate`, `opacity` or a clip that
+  moves with an edge, and a layout change happens once, not per frame. Content
+  that follows the change moves only where the caller opts into layout motion
+  (`spec:AST-105`), and it moves the same way. Motion preserves reading and
+  interaction context. `spec:AST-094` FR5 is the same rule for touch
+  presentations (DEC-2). DR4 gap: `component:AppShell` FR17's content area and
+  `component:TreeList` FR8's rows below a branch glide by default, without the
+  caller opting into layout motion.
 - **DR5 — Reduced motion preserves meaning.** Every animated transition MUST have
   an immediate or minimally moving form that communicates the same state change.
   `design:reduced-motion` owns the current reduced-motion rule.
@@ -152,13 +155,15 @@ promotion.
 
 ### Verification
 
-| Contract | Verification                                                                                         | Representative states                                              | Failure signal                                                                                                                                                                                        |
-| -------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| DR4      | Real-browser rendering trace of the interaction (`traceRendering` in `internal/interaction-harness`) | A press; an expand and a collapse; an entrance and an exit; a drag | A Layout on an animation frame after the first; an animated property other than `transform`, `translate`, `scale` or `opacity`; content outside the interacted element and what it reveals that moves |
+| Contract | Verification                                                                                                                     | Representative states                                              | Failure signal                                                                                                                                           |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DR4      | Real-browser trace of the interaction (`traceRendering`, `watchAnimations` and `trackMarkers` in `internal/interaction-harness`) | A press; an expand and a collapse; an entrance and an exit; a drag | A Layout on an animation frame after the first; an animated property other than `transform`, `translate`, `scale`, `rotate`, `opacity` or an edge's clip |
 
-Verification gap: no static check flags motion code that animates `height`,
-`width`, `top`, `margin` or `grid-template-rows` through the Web Animations API
-or a CSS transition; the browser trace is the check.
+Verification gap: outside the shared layout-motion module, whose
+`animatedLayout.boundary.test.ts` fails `height`, `width`, `top` and `margin`
+keyframes, no static check flags motion code that animates `height`, `width`,
+`top`, `margin` or `grid-template-rows` through the Web Animations API or a CSS
+transition; the browser trace is the check.
 
 ## Decision log
 
@@ -185,7 +190,7 @@ surface's default delay is rejected inside this decision: it trades a pointer
 guard for no benefit to keyboard or touch users, who already see the content at
 once.
 
-### DEC-2 — An interaction animates only the element interacted with
+### DEC-2 — An interaction never lays content out again on each frame
 
 **Reference:** `design:motion/DEC-2`
 **Decider:** `cixzhang`, `2026-12-04 16:32 PT`
@@ -194,9 +199,10 @@ The owner said: "We should never be recomputing thousands of boxes every frame
 from an interaction that should impact the animation of only the element that
 was interacted with". An animation that makes unrelated content lay out again
 costs that work on every frame and every device, and it moves content the
-person did not touch. Animating the moving element's `transform`, `translate`,
-`scale` or `opacity` keeps the work on that element (DR4); `spec:AST-094` FR5
-holds touch presentations to the same rule.
+person did not touch. Animating the moving element's `transform`, `translate`, `scale`, `rotate`,
+`opacity` or edge clip keeps the work on that element, and following content
+moves only where the caller opts into layout motion (DR4); `spec:AST-094` FR5
+is the same rule for touch presentations.
 
 Rejected: animating a layout property, such as `height` or `top`, on each frame
 of an interaction.
