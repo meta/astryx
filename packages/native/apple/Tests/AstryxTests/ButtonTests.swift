@@ -56,7 +56,7 @@ import Testing
 @Test func aButtonIsNamedByItsLabelAndIsAButton() {
   #expect(Astryx.Button(label: "Save") {}.accessibilityText == "Save")
   #expect(Astryx.Button(label: "Save", isLoading: true) {}.accessibilityText == "Save")
-  #expect(Astryx.Button.accessibilityTraits.contains(.isButton))
+  #expect(Astryx.Button<EmptyView>.accessibilityTraits.contains(.isButton))
 }
 
 @MainActor
@@ -148,11 +148,11 @@ import Testing
 
 @Test func aSafeDestinationIsNormalizedAsCoresRule() {
   // Accepted destinations come back trimmed and without control characters.
-  #expect(Astryx.Button.safeDestination("  https://example.com/a \n") == "https://example.com/a")
-  #expect(Astryx.Button.safeDestination("https://exa\u{0}mple.com") == "https://example.com")
-  #expect(Astryx.Button.safeDestination("/settings") == "/settings")
-  #expect(Astryx.Button.safeDestination("data:image/png;base64,AAAA") != nil)
-  #expect(Astryx.Button.safeDestination(" data: text/html,x") == nil)
+  #expect(Astryx.Button<EmptyView>.safeDestination("  https://example.com/a \n") == "https://example.com/a")
+  #expect(Astryx.Button<EmptyView>.safeDestination("https://exa\u{0}mple.com") == "https://example.com")
+  #expect(Astryx.Button<EmptyView>.safeDestination("/settings") == "/settings")
+  #expect(Astryx.Button<EmptyView>.safeDestination("data:image/png;base64,AAAA") != nil)
+  #expect(Astryx.Button<EmptyView>.safeDestination(" data: text/html,x") == nil)
 }
 
 @MainActor
@@ -165,4 +165,47 @@ import Testing
   #expect(!disabled.acceptsPress)
   let enabled = Astryx.Button(label: "Docs", href: "https://example.com")
   #expect(enabled.link == enabled.destination)
+}
+
+// Core Button's icon, icon-only form, visible-text override and trailing
+// content.
+
+@MainActor
+@Test func anIconOnlyButtonIsSquareAndNamedByItsLabel() {
+  for size in [ButtonSize.sm, .md, .lg] {
+    let iconOnly = Astryx.Button(label: "Settings", size: size, icon: .wrench, isIconOnly: true) {}
+    let drawn = Pixels(iconOnly.fixedSize())
+    #expect(drawn.width == drawn.height)
+    #expect(iconOnly.accessibilityText == "Settings")
+  }
+}
+
+@MainActor
+@Test func childrenReplaceTheWordsAndTheLabelStaysTheName() {
+  let short = Astryx.Button(label: "Save this draft", children: "Save") {}
+  #expect(short.accessibilityText == "Save this draft")
+  let long = Astryx.Button(label: "Save this draft") {}
+  #expect(Pixels(short.fixedSize()).width < Pixels(long.fixedSize()).width)
+}
+
+@MainActor
+@Test func anIconAndEndContentAddToTheWordsButNotToTheIconOnlyForm() {
+  let plain = Pixels(Astryx.Button(label: "Filter") {}.fixedSize())
+  let withIcon = Pixels(Astryx.Button(label: "Filter", icon: .funnel) {}.fixedSize())
+  let withEnd = Pixels(
+    Astryx.Button(label: "Filter", onClick: {}, endContent: { Icon(.chevronDown) }).fixedSize())
+  #expect(withIcon.width > plain.width)
+  #expect(withEnd.width > plain.width)
+  let iconOnly = Pixels(
+    Astryx.Button(label: "Filter", icon: .funnel, isIconOnly: true, onClick: {}, endContent: {
+      Icon(.chevronDown)
+    }).fixedSize())
+  #expect(iconOnly.width == iconOnly.height)
+}
+
+@MainActor
+@Test func anUnsizedIconFollowsTheButtonSize() {
+  #expect(Astryx.Button(label: "Go", size: .sm).iconSize == .sm)
+  #expect(Astryx.Button(label: "Go").iconSize == .sm)
+  #expect(Astryx.Button(label: "Go", size: .lg).iconSize == .md)
 }

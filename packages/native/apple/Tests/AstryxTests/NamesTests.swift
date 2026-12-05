@@ -16,7 +16,7 @@ import Testing
   let system: SwiftUI.Text = SwiftUI.Text("System")
   let systemButton = SwiftUI.Button("Cancel") {}
   #expect(type(of: qualified) == Astryx.Text.self)
-  #expect(type(of: button) == Astryx.Button.self)
+  #expect(type(of: button) == Astryx.Button<EmptyView>.self)
   #expect(type(of: card) == Astryx.Card<Astryx.Text>.self)
   #expect(type(of: system) == SwiftUI.Text.self)
   #expect(type(of: systemButton) == SwiftUI.Button<SwiftUI.Text>.self)
