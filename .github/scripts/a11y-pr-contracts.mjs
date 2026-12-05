@@ -262,6 +262,8 @@ export function auditArgs(plan) {
  * @param {string[] | null} options.changedPaths null when unknown
  * @param {string[]} options.components the PR's package-qualified components
  * @param {string} options.title the PR title
+ * @param {Map<string, string>} [options.reachedFolders] component folder
+ *   (`<package>/<Folder>`) to why the change reaches it (`reachedFolders`)
  * @returns {{file: string, reason: string}[]}
  */
 export function selectSpecs({
@@ -270,6 +272,7 @@ export function selectSpecs({
   changedPaths,
   components,
   title,
+  reachedFolders = new Map(),
 }) {
   const audited = auditedComponents(title);
   // A knowledge record (`<Name>.spec.md`) is Markdown no browser renders, so a
@@ -299,6 +302,14 @@ export function selectSpecs({
         if (components.includes(component)) return `component ${component}`;
       }
       if (routing.mode === 'release-only') return null;
+      // A component folder the change reaches through the import graph (it
+      // imports a changed shared module, or renders a changed component)
+      // runs its scoped specs.
+      for (const prefix of owners.prefixes) {
+        const folder = componentFolderOf(prefix);
+        const why = folder && reachedFolders.get(folder);
+        if (why) return why;
+      }
       for (const token of routing.scope) {
         if (token.startsWith('^')) {
           const pattern = new RegExp(token);
@@ -701,6 +712,68 @@ function seededFolders(importers, touched, seeds) {
     if (!folders.has(folder) || folders.get(folder) > d) folders.set(folder, d);
   }
   return folders;
+}
+
+/**
+ * The component folders that import a changed shared module, each with the
+ * first changed module that reached it. A shared module is rendered source
+ * under a package's `src/` outside every component folder (`hooks/`,
+ * `utils/`, `internal/`). The walk goes through other shared files, such as
+ * a folder barrel, and stops at the first component folder on each path.
+ * @param {Map<string, Set<string>>} importers `importerGraph`
+ * @param {string[]} changedPaths
+ * @returns {Map<string, string>} `<package>/<Folder>` to the shared module
+ */
+export function sharedModuleImporters(importers, changedPaths) {
+  const shared = changedPaths
+    .filter(
+      file =>
+        /^packages\/[^/]+\/src\//.test(file) &&
+        componentFolderOf(file) == null &&
+        isRenderedSource(file),
+    )
+    .sort();
+  const found = new Map();
+  for (const start of shared) {
+    const seen = new Set([start]);
+    const queue = [start];
+    while (queue.length > 0) {
+      for (const importer of importers.get(queue.shift()) ?? []) {
+        if (seen.has(importer)) continue;
+        seen.add(importer);
+        const folder = componentFolderOf(importer);
+        if (folder == null) queue.push(importer);
+        else if (!found.has(folder)) found.set(folder, start);
+      }
+    }
+  }
+  return found;
+}
+
+/**
+ * The component folders a pull request's change reaches beyond its own
+ * folders: each folder that imports a changed shared module (depth 0), and
+ * each folder that renders a changed component or one of those importers
+ * (depth 1), with why. The run never selects more than every spec.
+ * @param {Map<string, Set<string>>} importers `importerGraph`
+ * @param {string[]} changedPaths
+ * @returns {Map<string, string>} `<package>/<Folder>` to the reason
+ */
+export function reachedFolders(importers, changedPaths) {
+  const reached = new Map();
+  for (const [folder, module] of sharedModuleImporters(importers, changedPaths))
+    reached.set(folder, `imports ${module}`);
+  const changedFolders = changedPaths
+    .filter(isRenderedSource)
+    .map(componentFolderOf)
+    .filter(Boolean);
+  const touched = [...new Set([...changedFolders, ...reached.keys()])].sort();
+  for (const {folder, depth} of renderingFolders(importers, touched)) {
+    if (depth > 1) break;
+    if (!reached.has(folder))
+      reached.set(folder, 'renders a component this change reaches');
+  }
+  return reached;
 }
 
 /**
@@ -1342,6 +1415,17 @@ function main() {
     isPullRequest && changedOnlyFile == null
       ? (process.env.PR_TITLE ?? '')
       : '';
+  // The components a changed file reaches one step beyond its own folder run
+  // their specs too; the graph is read only when the pull request changes
+  // rendered package source.
+  const reached =
+    changedOnlyFile == null &&
+    isPullRequest &&
+    changedPaths?.some(
+      file => /^packages\/[^/]+\/src\//.test(file) && isRenderedSource(file),
+    )
+      ? reachedFolders(importerGraph(root), changedPaths)
+      : new Map();
   const routed = selectSpecs({
     specs,
     // The changed-only run is always a pull request's.
@@ -1349,6 +1433,7 @@ function main() {
     changedPaths,
     components,
     title,
+    reachedFolders: reached,
   });
   const rendering =
     changedOnlyFile != null &&
