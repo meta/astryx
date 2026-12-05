@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[feat] `createContextMenu(element, options)` attaches ContextMenu's menu to any element, without wrapping it, and `useContextMenu(ref, options)` does the same from a component. A ListItem row passes its ref, so the list keeps `ul > li`, with no wrapper element, and its dividers. The menu opens on a long press, a right click, Shift+F10 or the context-menu key. `destroy` closes the menu and removes every listener, observer, container and attribute it added, so the element is as it was before the attach. The page-wide listeners Core and React share across components stay.
+[feat] `createContextMenu(element, options)` attaches ContextMenu's menu to any element, without wrapping it, and `useContextMenu(ref, options)` does the same from a component. A ListItem row passes its ref, so the list keeps `ul > li`, with no wrapper element, and its dividers. The menu opens on a right click, Shift+F10 or the context-menu key, and on a long press in the document or an open shadow root. `destroy` closes the menu and removes every listener, observer, container and attribute it added, so the element is as it was before the attach. The page-wide listeners Core and React share across components stay.
 
 @vjeux

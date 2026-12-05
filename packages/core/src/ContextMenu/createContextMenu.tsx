@@ -357,10 +357,11 @@ function AttachedMenu({
 
 /**
  * Attaches a context menu to `element`. It opens on the element's context
- * request (a held finger or pen, a right click, Shift+F10 or the
- * context-menu key), or at `open(at)`'s point, and `destroy` removes every
- * listener, observer, container and attribute it added. The page-wide
- * listeners Core and React share across components stay.
+ * request (a right click, Shift+F10 or the context-menu key, and a held
+ * finger or pen in the document or an open shadow root), or at `open(at)`'s
+ * point, and `destroy` removes every listener, observer, container and
+ * attribute it added. The page-wide listeners Core and React share across
+ * components stay.
  *
  * The options mean what ContextMenu's props of the same names mean. The menu
  * lives in a container in the element's nearest dialog or popover (the
@@ -370,10 +371,11 @@ function AttachedMenu({
  * usable, and a shadow root's styles reach it. It adds no child to the
  * element, and an event inside the menu never passes through the element,
  * unless the element is a dialog, a popover, the body or the root element,
- * where the container is inside it. No element's request takes input from
- * inside an attached menu that sits inside the element, its own or another's.
- * An element inside another menu's content still takes its own input. While
- * attached, the element carries the long press's touch-action mark.
+ * where the container is inside it. In the document or an open shadow root,
+ * no element's request takes input from inside an attached menu that sits
+ * inside the element, its own or another's. An element inside another menu's
+ * content still takes its own input. While attached, the element carries the
+ * long press's touch-action mark.
  *
  * @example
  * ```

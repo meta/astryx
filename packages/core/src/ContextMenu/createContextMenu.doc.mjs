@@ -83,12 +83,12 @@ export const docs = {
   ],
   usage: {
     description:
-      "Attaches ContextMenu's menu to an element that is already on the page, without React. It opens on the element's context request: a held finger or pen, a right click, Shift+F10 or the context-menu key, each once per gesture. The menu is ContextMenu's own, with its rows, keys, sub-menus and dismissal. Use the `useContextMenu` hook in React. When you render the trigger yourself, use the ContextMenu component instead.",
+      "Attaches ContextMenu's menu to an element that is already on the page, without React. It opens on the element's context request, each once per gesture: a right click, Shift+F10 or the context-menu key, and a held finger or pen in the document or an open shadow root. The menu is ContextMenu's own, with its rows, keys, sub-menus and dismissal. Use the `useContextMenu` hook in React. When you render the trigger yourself, use the ContextMenu component instead.",
     bestPractices: [
       {
         guidance: true,
         description:
-          'Attach it to the element a person acts on, such as a row, so a long press, a right click and Shift+F10 all reach it.',
+          'Attach it to the element a person acts on, such as a row, so a right click and Shift+F10 reach it, and so does a long press in the document or an open shadow root.',
       },
       {
         guidance: true,
@@ -130,7 +130,7 @@ export const docs = {
 /** @type {import('@astryxdesign/cli/authoring').HookTranslationDoc} */
 export const docsDense = {
   description:
-    "Attaches ContextMenu's menu to an existing element, without React; opens on a long press, a right click or Shift+F10.",
+    "Attaches ContextMenu's menu to an existing element, without React; opens on a right click or Shift+F10, and on a long press in the document or an open shadow root.",
   paramDescriptions: {
     element:
       'The element that owns the menu; the menu adds no wrapper, and adds a child only to a dialog, a popover, `<body>` or `<html>`. While attached the element carries a touch-action mark.',

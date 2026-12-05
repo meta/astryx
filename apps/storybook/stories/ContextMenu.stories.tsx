@@ -748,7 +748,7 @@ export const HeadlessOnAListRow: Story = {
     docs: {
       description: {
         story:
-          'createContextMenu attaches ContextMenu to an element that is already on the page, here a list row, without React; useContextMenu does the same from a component. A held finger, a right click, Shift+F10 or the context-menu key opens it.',
+          'createContextMenu attaches ContextMenu to an element that is already on the page, here a list row, without React; useContextMenu does the same from a component. A right click, Shift+F10 or the context-menu key opens it, and so does a held finger in the document or an open shadow root.',
       },
     },
   },
