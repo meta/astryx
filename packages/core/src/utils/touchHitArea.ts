@@ -131,11 +131,34 @@ function takesTaps(element: Element): boolean {
  * takes taps. False when the finger is on the visible box of a natively
  * disabled control: that tap does nothing, as it does without the band. It
  * sees only what the browser hit-tests, so a control with
- * `pointer-events: none` is not seen. It reads boxes
- * only when the finger is outside the host's, up to the host's own container
- * (what paints below, such as the page under a layer, is not beside it), in
- * one layout flush. A group that takes its members' presses asks it first.
+ * `pointer-events: none` is not seen. It reads boxes only when the finger
+ * is outside the host's box. It stops at the host's container: what paints
+ * below it, such as the page under a layer, is not beside it. All its reads
+ * share one layout flush. Inside a shadow root it reads that root's own list.
+ * A group that takes its members' presses asks it first.
  */
+/**
+ * Whether `node` is `outer` or lies inside it, through any shadow roots
+ * between them. `Node.contains` stops at a shadow root.
+ */
+function containsComposed(outer: Node, node: Node | null): boolean {
+  let current = node;
+  while (current != null) {
+    if (current === outer) {
+      return true;
+    }
+    current =
+      current.parentNode ??
+      (current instanceof ShadowRoot ? current.host : null);
+  }
+  return false;
+}
+
+/** The node an event started on, inside any shadow root it left. */
+function originOf(event: Event): EventTarget | null {
+  return event.composedPath?.()[0] ?? event.target;
+}
+
 export function targetUnderFinger(
   host: Element,
   x: number,
@@ -146,11 +169,14 @@ export function targetUnderFinger(
     return null;
   }
   let nearest: HTMLElement | SVGElement | null = null;
-  for (const element of host.ownerDocument.elementsFromPoint?.(x, y) ?? []) {
-    if (host.contains(element)) {
+  // Inside a shadow root, its own list holds the shadow tree's elements.
+  const root = host.getRootNode();
+  const tree = root instanceof ShadowRoot ? root : host.ownerDocument;
+  for (const element of tree.elementsFromPoint?.(x, y) ?? []) {
+    if (containsComposed(host, element)) {
       continue;
     }
-    if (element.contains(host)) {
+    if (containsComposed(element, host)) {
       break;
     }
     // The browser also lists an element whose band, not its box, is under
@@ -247,12 +273,13 @@ function checkTaps(host: Element, ownsDescendantTouches: boolean): () => void {
   }
   let endPress: (() => void) | null = null;
   const stopPresses = subscribeInput(view, 'pointerdown', press => {
-    const {target, clientX, clientY} = press;
+    const {clientX, clientY} = press;
+    const target = originOf(press);
     // The band, and so the check, exists while the primary pointer is coarse,
     // for a finger, a pen and a mouse alike.
     if (
       !isElement(target) ||
-      !host.contains(target) ||
+      !containsComposed(host, target) ||
       (ownsDescendantTouches && target !== host) ||
       !isCoarsePointer(view)
     ) {
@@ -260,10 +287,11 @@ function checkTaps(host: Element, ownsDescendantTouches: boolean): () => void {
     }
     const onClick = (click: MouseEvent): void => {
       end();
+      const clicked = originOf(click);
       if (
         click.detail === 0 ||
-        !isElement(click.target) ||
-        !host.contains(click.target)
+        !isElement(clicked) ||
+        !containsComposed(host, clicked)
       ) {
         return;
       }

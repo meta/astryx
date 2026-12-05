@@ -255,6 +255,51 @@ describe('at a tap', () => {
     expect(onA).toHaveBeenCalledTimes(1);
   });
 
+  it('gives a tap on the band of a control inside a shadow root that lies on a neighbour’s visible box to that neighbour', () => {
+    const onA = vi.fn();
+    const onB = vi.fn();
+    render(
+      <div data-testid="container">
+        <div data-testid="shadow-host" />
+        <a href="#b" id="b" onClick={onB}>
+          Neighbour
+        </a>
+      </div>,
+    );
+    const shadowHost = screen.getByTestId('shadow-host');
+    const shadow = shadowHost.attachShadow({mode: 'open'});
+    const mount = document.createElement('div');
+    shadow.append(mount);
+    render(<Host id="a" onClick={onA} />, {container: mount});
+    const a = shadow.getElementById('a') as HTMLElement;
+    const b = document.getElementById('b') as HTMLElement;
+    a.getBoundingClientRect = () => rect(100, 100, 24, 24);
+    b.getBoundingClientRect = () => rect(128, 100, 60, 24);
+    Object.defineProperty(shadow, 'elementsFromPoint', {
+      configurable: true,
+      value: vi.fn(() => [
+        a,
+        b,
+        screen.getByTestId('container'),
+        document.body,
+      ]),
+    });
+    // A browser's pointer events and clicks leave a shadow root (composed).
+    const press = new Event('pointerdown', {bubbles: true, composed: true});
+    Object.assign(press, {pointerType: 'touch', clientX: 130, clientY: 112});
+    a.dispatchEvent(press);
+    const click = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      detail: 1,
+    });
+    a.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    expect(onA).not.toHaveBeenCalled();
+    expect(onB).toHaveBeenCalledTimes(1);
+  });
+
   it('gives a tap in the empty gap to the candidate whose box is nearest the finger', () => {
     const {a, b, container, onA, onB} = setUp();
     // The control ends at 124 and the link starts at 128. Both bands lie over
