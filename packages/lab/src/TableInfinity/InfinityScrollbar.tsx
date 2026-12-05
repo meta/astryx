@@ -8,7 +8,8 @@
  * @output Keyboard and pointer control across the full range
  * @position Scrollbar for a clipped Lab viewport
  */
-import {useRef, type RefObject} from 'react';
+import {useEffect, useRef, type RefObject} from 'react';
+import {useCommittedRef} from '@astryxdesign/core/internal/committed-ref';
 import * as stylex from '@stylexjs/stylex';
 import {
   colorVars,
@@ -74,6 +75,11 @@ interface InfinityScrollbarProps {
   readInlineSign: () => number;
   navigate: (position: ScrollPosition) => boolean;
   move: (delta: number) => boolean;
+  /** Moves one item forwards (1) or backwards (-1) along the logical axis. */
+  step: (direction: 1 | -1) => boolean;
+  onDragStart: () => void;
+  onDrag: (position: ScrollPosition) => boolean;
+  onDragEnd: () => void;
   readFraction: () => number;
 }
 
@@ -87,6 +93,10 @@ export function InfinityScrollbar({
   readInlineSign,
   navigate,
   move,
+  step,
+  onDragStart,
+  onDrag,
+  onDragEnd,
   readFraction,
 }: InfinityScrollbarProps) {
   const drag = useRef<{
@@ -95,7 +105,18 @@ export function InfinityScrollbar({
     fraction: number;
     sign: number;
   } | null>(null);
-  const {viewportHeight: extent, itemHeight: pitch} = geometry;
+  const endDrag = useCommittedRef(onDragEnd);
+  // Effect: ends a drag that is still held when the scrollbar unmounts.
+  useEffect(
+    () => () => {
+      if (drag.current !== null) {
+        drag.current = null;
+        endDrag.current();
+      }
+    },
+    [endDrag],
+  );
+  const extent = geometry.viewportHeight;
   const vertical = orientation === 'vertical';
   const axisSign = () => (vertical ? 1 : readInlineSign());
   const travel = extent - thumbHeight;
@@ -157,10 +178,10 @@ export function InfinityScrollbar({
               move(-extent);
               break;
             case vertical ? 'ArrowDown' : 'ArrowRight':
-              move(pitch * axisSign());
+              step(axisSign() > 0 ? 1 : -1);
               break;
             case vertical ? 'ArrowUp' : 'ArrowLeft':
-              move(-pitch * axisSign());
+              step(axisSign() > 0 ? -1 : 1);
               break;
             default:
               return;
@@ -180,6 +201,7 @@ export function InfinityScrollbar({
             fraction: readFraction(),
             sign: axisSign(),
           };
+          onDragStart();
         }}
         onPointerMove={event => {
           const active = drag.current;
@@ -187,7 +209,7 @@ export function InfinityScrollbar({
             return;
           }
           const coordinate = vertical ? event.clientY : event.clientX;
-          navigate(
+          onDrag(
             positionAtFraction(
               geometry,
               active.fraction +
@@ -198,6 +220,7 @@ export function InfinityScrollbar({
         onLostPointerCapture={event => {
           if (drag.current?.pointer === event.pointerId) {
             drag.current = null;
+            onDragEnd();
           }
         }}
       />

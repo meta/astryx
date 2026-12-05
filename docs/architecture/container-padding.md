@@ -14,6 +14,8 @@ applies_to:
     packages/core/src/Layout/container.stylex.ts,
     packages/core/src/Layout/containerCorners.stylex.ts,
     packages/core/src/Layout/containerBlockBleed.stylex.ts,
+    packages/core/src/theme/derivedVarRegistry.ts,
+    packages/core/src/theme/generateThemeRules.ts,
     packages/core/src/Layout/padding.stylex.ts,
     packages/core/src/Layout/edgeCompensation.stylex.ts,
     packages/core/src/Layout/edgeCompensation.internal.stylex.ts,
@@ -51,6 +53,8 @@ verified_by:
     packages/core/src/AppShell/__tests__/AppShellLayoutRoot.interaction.browser.spec.ts,
     packages/core/src/Layout/__tests__/ContainerCorners.a11y.chromium.spec.ts,
     packages/core/src/Layout/__tests__/ContainerBlockBleed.a11y.chromium.spec.ts,
+    packages/core/src/theme/generateThemeRules.test.ts,
+    packages/core/src/theme/derivedVarRegistry.test.ts,
   ]
 deciding_specs: [spec:AST-002/DEC-1, spec:AST-002/DEC-2, spec:AST-025/DEC-2]
 ---
@@ -74,6 +78,7 @@ deciding_specs: [spec:AST-002/DEC-1, spec:AST-002/DEC-2, spec:AST-025/DEC-2]
       "INV12",
       "INV13",
       "INV14",
+      "INV15",
       "INV16"
     ],
     "public-api": ["INV3", "INV7", "INV9", "INV10", "INV11", "INV13", "INV14"]
@@ -275,6 +280,14 @@ logical corner: `start-start`, `start-end`, `end-start`, and `end-end`, in the
 order of the logical `border-radius` properties. A missing value means a square
 corner.
 
+A rounded host sets `--_container-radius` to the radius that draws its own
+corner. When a theme styles the host's radius, the theme pipeline writes each
+corner of that radius to the container's corner variables,
+`--_container-radius-<corner>` for the four physical and the four logical
+corners, on the host. The host clears those variables on its root, so a nested
+host that the theme does not style publishes its own radius. The shared corner
+publication reads them to set `--container-corner-*` (INV15).
+
 A child that reads corners marks itself with `data-container-corner`. A
 rounded container publishes its block-start corners only while a reader is its
 first child, and its block-end corners only while a reader is its last child.
@@ -282,12 +295,12 @@ It publishes no corner while any reader sits deeper inside it, because such a
 reader could take a corner it does not reach. A reader therefore takes a corner
 only as the direct child of the container that publishes it.
 
-| Host        | Published corners                                                                                               |
-| ----------- | --------------------------------------------------------------------------------------------------------------- |
-| Card        | Its radius. Its full-bleed child reaches under the border, so this is the outer radius                          |
-| Dialog      | Its radius; 0 when full screen                                                                                  |
-| BottomSheet | None: its content keeps the grab bar's band at the top, so a full-bleed child never reaches the sheet's corners |
-| Every other | None                                                                                                            |
+| Host        | Published corners                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Card        | Its radius, each corner as the theme gives it. Its full-bleed child reaches under the border, so this is the outer radius |
+| Dialog      | Its radius, each corner as the theme gives it; 0 when full screen                                                         |
+| BottomSheet | None: its content keeps the grab bar's band at the top, so a full-bleed child never reaches the sheet's corners           |
+| Every other | None                                                                                                                      |
 
 A reader takes a corner only where its bleed reaches it. At each corner its
 radius is the published corner less the padding it keeps on the block edge that
@@ -429,6 +442,25 @@ host cuts an edge tab's standard focus ring (`component:TabList` AR2 gap).
   PT: "The inner padding to clear is the button's". DialogHeader's and
   DrawerHeader's end slots are outside INV14; `module:Dialog/DialogHeader` FR6
   and `component:DrawerHeader` FR4 set their amounts.
+- **INV15 — Corner radius flows only through the container's per-corner
+  variables.** A host such as Card or Dialog publishes its corner radius to
+  `--container-corner-*` at each logical corner from the container's
+  per-corner variables, and a reader takes it from there (INV12); no
+  component adds a component-specific radius variable. The theme pipeline writes a themed host
+  radius to the container's corner variables (`--_container-radius-<corner>`),
+  and the shared corner publication turns them into `--container-corner-*`
+  (DEC-3). Card's and Dialog's radius entries carry the `corners` flag of
+  `ComponentThemingDerivedVar`, which selects that write. The flag stays for
+  compatibility with released theming metadata; no other component's entry
+  uses it. Implementation gap: these component-specific radius variables exist
+  today: `--_avatar-radius`, `--_banner-radius`, `--_button-radius`,
+  `--_card-radius`, `--_chat-composer-radius`, `--_dialog-radius`,
+  `--_dropdown-menu-radius`, `--_field-radius`, `--_hovercard-radius`,
+  `--_popover-radius`, `--_segmented-control-radius`, SegmentedControl's
+  `--_segmented-lens-border-*-radius` and `--_segmented-after-border-*-radius`
+  corner variables, and List's `--_list-corner-*`. `--_card-radius` and `--_dialog-radius` are the released
+  theming targets of Card's and Dialog's radius; each host sets
+  `--_container-radius` from its own one and keeps no per-corner variable.
 - **INV16 — A container that aligns its contents to its edge sets the default
   edge treatment of what it holds.** A container that aligns its contents to
   its edge tells each edge-treatment component it holds which default `edge`
@@ -485,7 +517,9 @@ unit rather than as individually compensated buttons; it uses
   Section, Dialog, BottomSheet, Layout regions, and overlay behavior together.
 - Changing a rounded publisher's radius source, or adding a rounded publisher
   or a corner reader, updates the corner publication, the reader mark, and the
-  corner evidence together (INV12).
+  corner evidence together (INV12). A new rounded publisher's theme radius
+  expands to the container's corner variables, never to corner variables of
+  its own (INV15).
 - Adding a padding publisher applies the block-edge bleed publication on the
   element that publishes its block padding, and adds block-bleed evidence for a
   Table as its direct child (INV12).
@@ -523,8 +557,12 @@ unit rather than as individually compensated buttons; it uses
 - TabList and List lower their `edge` projections. `component:TabList` and
   `component:List` define their local padding, row/strip geometry, and private
   propagation.
-- Card and Dialog implementations — set the radius at each block edge for the
-  shared corner publication.
+- Card and Dialog implementations — set `--_container-radius` to their radius
+  and clear the container's corner variables on their root, for the shared
+  corner publication.
+- `packages/core/src/theme/generateThemeRules.ts` and
+  `packages/core/src/theme/derivedVarRegistry.ts` — write a themed Card or
+  Dialog radius to the container's corner variables.
 - Table and List implementations — mark themselves as readers and take the
   corners they reach.
 - Overlay roots — apply the reset at the visual boundary.
@@ -598,6 +636,24 @@ field is added.
 Rejected: a new theme-authoring member that names the per-side inset, because
 the ordinary padding override already carries it.
 
+### DEC-3 — A host's corners use the container's corner variables
+
+**Reference:** `architecture:container-padding/DEC-3`
+**Decider:** `cixzhang`, `2026-12-04 05:43 PT`
+
+> "Why do we need per Dialog and card? Couldn’t ee only expand container
+> radius to each corner and use that? Remove the per host internal vars and
+> use the container vars. We should write into the container spec that no
+> other component specific bars should be added"
+
+A theme that gives a Card or a Dialog corners of different radii reaches the
+full-bleed child through one set of container corner variables, so every
+rounded host shares one path and no host keeps corner variables of its own
+(INV15).
+
+Rejected: corner variables for each host, which the theme pipeline wrote and
+each host copied into the container's variables.
+
 ### DEC-4 — A container sets the default edge treatment of what it holds
 
 **Reference:** `architecture:container-padding/DEC-4`
@@ -651,6 +707,7 @@ real fix may need another technique with the same result.
 | INV16, DEC-4               | `TabList.test.tsx` and `Toolbar.test.tsx` plus real-browser evidence: a default TabList standalone and in a Toolbar's start and end slots, and a TabList with an explicit `edge` in a Toolbar                                         | A default TabList in a Toolbar that looks different from today, an explicit `edge` that loses to the container's default, or a TabList compensated by both the Toolbar and itself                                                                                                        |
 | INV13, INV14, DEC-1, DEC-2 | `List.test.tsx` and `TabList.test.tsx` plus real-browser geometry evidence with the host inset smaller than, equal to, and larger than the component's own inset, and a theme padding override on the component's target              | An `outset` or `bleed` row or edge tab paints past the host's padding edge, or an `outset` move ignores a theme padding override or reads a spacing token                                                                                                                                |
 | INV3, INV12                | `ContainerCorners.a11y.chromium.spec.ts`                                                                                                                                                                                              | A Table or bleeding List row that is a Card's or Dialog's first or last child stays square, or its ring is cut at the corner; or a reader between other content, inside a wrapper, past the container's padding, or below a BottomSheet's grab bar rounds                                |
+| INV15                      | `generateThemeRules.test.ts` "a radius of each corner" suite, `derivedVarRegistry.test.ts`, and `ContainerCorners.a11y.chromium.spec.ts` themed-corner stories                                                                        | A themed Card or Dialog radius writes a host-specific corner variable, misses a container corner variable, or a menu radius writes corner variables; or a table in a themed Card or Dialog does not take each corner as the host draws it                                                |
 | INV3, INV8, INV12          | `ContainerBlockBleed.a11y.chromium.spec.ts`                                                                                                                                                                                           | A Table that is a Card's, Section's, or Dialog's only child stops short of a block edge; or a Table inside a Stack in a Section or Card cancels block padding, or the content after that Stack overlaps the Table                                                                        |
 
 The List evidence must cover each `edge` value in its neutral root and in each
