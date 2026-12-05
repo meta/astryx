@@ -1812,6 +1812,62 @@ describe('ContextMenu inline trigger (triggerAs)', () => {
   });
 });
 
+describe('ContextMenu position fallbacks', () => {
+  const fallbacksOf = (popover: HTMLElement | null) =>
+    (popover?.style.positionTryFallbacks ?? '')
+      .split(',')
+      .map(option => option.trim());
+
+  it('flips the menu through named position options, with no flip tactic', () => {
+    render(
+      <ContextMenu data-testid="area" items={[{label: 'Open'}]}>
+        Area
+      </ContextMenu>,
+    );
+    fireEvent.contextMenu(screen.getByTestId('area'), {
+      clientX: 20,
+      clientY: 10,
+      detail: 1,
+    });
+    const fallbacks = fallbacksOf(
+      document.querySelector<HTMLElement>('[popover]'),
+    );
+    expect(fallbacks).toEqual([
+      '--astryx-layer-flip-above-start',
+      '--astryx-layer-flip-below-end',
+      '--astryx-layer-flip-above-end',
+      '--astryx-layer-slide-below-same',
+      '--astryx-layer-slide-below-opposite',
+    ]);
+  });
+
+  it('gives an inline trigger the same fallbacks', () => {
+    render(
+      <p>
+        Filed under{' '}
+        <ContextMenu
+          triggerAs="span"
+          data-testid="ref"
+          items={[{label: 'Open'}]}>
+          T123
+        </ContextMenu>
+      </p>,
+    );
+    fireEvent.contextMenu(screen.getByTestId('ref'), {
+      clientX: 20,
+      clientY: 10,
+      detail: 1,
+    });
+    const fallbacks = fallbacksOf(
+      document.querySelector<HTMLElement>('[popover]'),
+    );
+    for (const option of fallbacks) {
+      expect(option).not.toMatch(/^flip-(block|inline)/);
+    }
+    expect(fallbacks).toContain('--astryx-layer-flip-below-end');
+  });
+});
+
 describe('ContextMenu outside dismissal', () => {
   const finger = (pointerId: number) => ({pointerType: 'touch', pointerId});
 
