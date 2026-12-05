@@ -287,8 +287,7 @@ describe('touch presentation', () => {
       touchKeys.iosSupports,
       '@media (any-pointer: coarse)',
       '@media (pointer: fine)',
-      reducedMotionKeys.fade,
-      reducedMotionKeys.instant,
+      reducedMotionKeys.reduce,
     ]);
     const references = new Set<string>([...pointerKeys, touchKeys.compact]);
     // AppShell's standard width points are width-only queries, not the

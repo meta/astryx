@@ -209,7 +209,7 @@ const {detach} = reorderable.attach(listElement, {
     for it; a cancelled drag calls nothing;
   - under Reduce Motion the moving preview still follows the finger or pointer,
     and the other rows and the drop take their places without travel
-    (`design:reduced-motion` DR1, DR2; a mouse drop cross-fades too; gap: under a fine primary pointer it lands at once).
+    (`design:reduced-motion` DR1, DR2; a mouse drop cross-fades too).
 - **FR4 — Reorder mode is the one path without a drag.** Each reorderable
   row's handle is a toggle button named "Reorder" and the row's label, with
   `aria-pressed`. Activating it, by click, Enter, or Space, enters reorder

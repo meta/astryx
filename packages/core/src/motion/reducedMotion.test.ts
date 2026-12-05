@@ -16,8 +16,7 @@ import {join, resolve} from 'node:path';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {fakeAnimate} from './__tests__/fakeWebAnimation';
 import {
-  REDUCED_MOTION_FADE_QUERY,
-  REDUCED_MOTION_INSTANT_QUERY,
+  REDUCE_MOTION_SETTING_QUERY,
   playReducedMotionDip,
   reducedMotionFade,
 } from './reducedMotion';
@@ -60,9 +59,11 @@ describe('reducedMotionFade', () => {
     expect(fade?.duration).toBeLessThanOrEqual(200);
   });
 
-  it('completes at once on any other pointer, unless a touch release started it', () => {
+  it('fades the same way on a fine pointer, with or without a touch release', () => {
     settings(true, false);
-    expect(reducedMotionFade(null)).toEqual({duration: 0, easing: 'linear'});
+    expect(reducedMotionFade(null)?.duration).toBe(
+      timing.reducedMotionCrossFadeMs,
+    );
     expect(reducedMotionFade(null, {touchRelease: true})?.duration).toBe(
       timing.reducedMotionCrossFadeMs,
     );
@@ -190,18 +191,13 @@ describe('the CSS side of the policy', () => {
     );
   });
 
-  it('spells the two media keys from the queries', () => {
-    expect(reducedMotionKeys.fade).toBe(`@media ${REDUCED_MOTION_FADE_QUERY}`);
-    expect(reducedMotionKeys.instant).toBe(
-      `@media ${REDUCED_MOTION_INSTANT_QUERY}`,
+  it('spells the media key from the query', () => {
+    expect(reducedMotionKeys.reduce).toBe(
+      `@media ${REDUCE_MOTION_SETTING_QUERY}`,
     );
   });
 
-  it('every key that splits Reduce Motion by pointer is one of the two constants, spelled exactly', () => {
-    const allowed = new Set<string>([
-      reducedMotionKeys.fade,
-      reducedMotionKeys.instant,
-    ]);
+  it('no key splits Reduce Motion by pointer, and none is a computed constant', () => {
     const root = resolve(__dirname, '..');
     const offenders: string[] = [];
     const walk = (dir: string) => {
@@ -218,16 +214,12 @@ describe('the CSS side of the policy', () => {
           for (const match of readFileSync(path, 'utf8').matchAll(
             /'(@media[^']*prefers-reduced-motion: reduce[^']*pointer[^']*)'/g,
           )) {
-            if (!allowed.has(match[1])) {
-              offenders.push(`${path.slice(root.length)}: ${match[1]}`);
-            }
+            offenders.push(`${path.slice(root.length)}: ${match[1]}`);
           }
           // A constant as a computed key lands in a later priority layer.
           if (
             !/[/\\]motion[/\\]reducedMotion\.ts$/.test(path) &&
-            /\[reducedMotionKeys\.(fade|instant)\]/.test(
-              readFileSync(path, 'utf8'),
-            )
+            readFileSync(path, 'utf8').includes('[reducedMotionKeys.reduce]')
           ) {
             offenders.push(
               `${path.slice(root.length)}: a computed reducedMotionKeys key`,

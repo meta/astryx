@@ -980,7 +980,7 @@ test.describe('component:SideNav FR6 and component:AppShell FR17 under a mouse',
   });
 
   for (const load of LOADS) {
-    test(`under Reduce Motion a click changes the rail and the page at once${underLoad(load)} (design:reduced-motion DR3)`, async ({
+    test(`under Reduce Motion a click only cross-fades, in 200 ms or less, as a tap does${underLoad(load)} (design:reduced-motion DR2)`, async ({
       page,
     }) => {
       await page.emulateMedia({reducedMotion: 'reduce'});
@@ -989,7 +989,12 @@ test.describe('component:SideNav FR6 and component:AppShell FR17 under a mouse',
       await recordMotion(page);
       await toggleButton(page).click();
       await expect(toggleButton(page)).toHaveAccessibleName('Expand sidebar');
-      expect(await settledMotion(page)).toEqual([]);
+      const motion = await settledMotion(page);
+      expect(motion.length).toBeGreaterThan(0);
+      for (const {properties, endTime} of motion) {
+        expect(properties).toEqual(['opacity']);
+        expect(endTime).toBeLessThanOrEqual(200);
+      }
       expect(await railAtRest(page)).toMatchObject({
         labelsShown: false,
         copies: 0,

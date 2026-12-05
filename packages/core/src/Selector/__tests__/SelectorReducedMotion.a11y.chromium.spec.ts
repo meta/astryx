@@ -5,8 +5,8 @@
  * @file SelectorReducedMotion.a11y.chromium.spec.ts
  * @input Storybook story core-selector--default
  * @output The open list's opacity transition in a real browser: under Reduce
- *   Motion it completes at once on a fine pointer and takes the 200 ms shared
- *   cross-fade on a coarse one; with no preference it keeps its short fade.
+ *   Motion it takes the 200 ms shared cross-fade on every pointer; with no
+ *   preference it keeps its short fade.
  * @position Real-browser check: jsdom evaluates no media queries.
  */
 
@@ -49,10 +49,13 @@ async function listTransition(page: Page) {
 test.describe('fine pointer', () => {
   test.use({isMobile: false, hasTouch: false});
 
-  test('under Reduce Motion the list appears at once', async ({page}) => {
+  test('under Reduce Motion the list takes the shared 200 ms cross-fade', async ({
+    page,
+  }) => {
     await page.emulateMedia({reducedMotion: 'reduce'});
     const transition = await listTransition(page);
-    expect(transition.duration).toBe('0s');
+    expect(transition.property).toBe('opacity');
+    expect(transition.duration).toBe('0.2s');
   });
 
   test('with no preference the list keeps its short fade', async ({page}) => {

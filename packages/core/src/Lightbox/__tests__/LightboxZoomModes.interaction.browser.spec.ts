@@ -520,10 +520,10 @@ test('with zoom off, a tap on the dark area around the photo closes the viewer o
   await expect(dialog).toBeHidden();
 });
 
-test('under Reduce Motion a keyboard zoom with a fine pointer completes at once', async ({
+test('under Reduce Motion a keyboard zoom with a fine pointer cross-fades, with no travel', async ({
   browser,
 }) => {
-  // design:reduced-motion DR3: on any pointer but a coarse one, at once.
+  // design:reduced-motion DR2: a cross-fade on every pointer.
   const context = await browser.newContext({
     viewport: {width: 1280, height: 800},
     hasTouch: false,
@@ -548,12 +548,37 @@ test('under Reduce Motion a keyboard zoom with a fine pointer completes at once'
     await dialog.getByRole('button', {name: 'Zoom'}).focus();
     await page.keyboard.press('+');
     await frames(page, 1);
+    // An opacity fade runs, and nothing else: the zoom never scales into place.
+    const animated = await img.evaluate(el =>
+      el
+        .getAnimations()
+        .flatMap(animation =>
+          (animation.effect as KeyframeEffect)
+            .getKeyframes()
+            .flatMap(frame => Object.keys(frame)),
+        )
+        .filter(
+          key =>
+            !['offset', 'computedOffset', 'easing', 'composite'].includes(key),
+        ),
+    );
+    expect(animated, String(animated)).toContain('opacity');
+    expect(
+      animated.every(key => key === 'opacity'),
+      String(animated),
+    ).toBe(true);
+    await expect
+      .poll(async () =>
+        img.evaluate(
+          el =>
+            el.getAnimations().filter(a => a.playState === 'running').length,
+        ),
+      )
+      .toBe(0);
     const now = await img.evaluate(el => ({
-      running: el.getAnimations().filter(a => a.playState === 'running').length,
       scale: parseFloat(getComputedStyle(el).scale),
       opacity: parseFloat(getComputedStyle(el).opacity),
     }));
-    expect(now.running).toBe(0);
     expect(now.scale).toBeGreaterThan(1.5);
     expect(now.opacity).toBe(1);
   } finally {

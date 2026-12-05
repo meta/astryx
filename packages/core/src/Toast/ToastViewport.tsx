@@ -206,6 +206,12 @@ const styles = stylex.create({
   toastWrapperExiting: {
     gridTemplateRows: '0fr',
     paddingBlockEnd: 0,
+    // Under reduced motion the row collapses at once, after the card's
+    // 200 ms fade, so the fade shows before the card unmounts.
+    transitionDelay: {
+      default: null,
+      '@media (prefers-reduced-motion: reduce)': '200ms',
+    },
   },
   toastWrapperInner: {
     width: '100%',

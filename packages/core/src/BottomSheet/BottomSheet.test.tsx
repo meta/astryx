@@ -5125,7 +5125,7 @@ describe('BottomSheet', () => {
       expect(dialog).not.toHaveAttribute('open');
     });
 
-    it('a touch swipe dismissal does not outlive the sheet: reopened and closed from a control, it leaves at once again', () => {
+    it('a touch swipe dismissal does not outlive the sheet: reopened and closed from a control, it fades out again', () => {
       stubReducedMotion(false);
       function Reopenable() {
         const [isOpen, setIsOpen] = useState(true);
@@ -5155,12 +5155,14 @@ describe('BottomSheet', () => {
       fireEvent.click(screen.getByRole('button', {name: 'Open'}));
       expect(dialog).toHaveAttribute('open');
       fireEvent.click(screen.getByRole('button', {name: 'Close'}));
-      // A control dismissal: its collapsed transform end closes the dialog.
+      // A control dismissal fades out too, on every pointer.
       fireEvent.transitionEnd(getSheet(), {propertyName: 'transform'});
+      expect(dialog).toHaveAttribute('open');
+      fireEvent.transitionEnd(getSheet(), {propertyName: 'opacity'});
       expect(dialog).not.toHaveAttribute('open');
     });
 
-    it('a refused touch swipe spends its request: a guarded onOpenChange keeps the sheet open, and the next close from a control leaves at once', () => {
+    it('a refused touch swipe spends its request: a guarded onOpenChange keeps the sheet open, and the next close from a control fades out', () => {
       stubReducedMotion(false);
       function Guarded() {
         const [isOpen, setIsOpen] = useState(true);
@@ -5193,27 +5195,32 @@ describe('BottomSheet', () => {
       expect(dialog).toHaveAttribute('open');
       fireEvent.click(screen.getByRole('button', {name: 'Unlock'}));
       fireEvent.click(screen.getByRole('button', {name: 'Close'}));
-      // A control close: its collapsed transform end closes the dialog; the
-      // spent swipe request does not turn it into a cross-fade.
+      // A control close fades out, as every close does under reduced motion.
       fireEvent.transitionEnd(getSheet(), {propertyName: 'transform'});
+      expect(dialog).toHaveAttribute('open');
+      fireEvent.transitionEnd(getSheet(), {propertyName: 'opacity'});
       expect(dialog).not.toHaveAttribute('open');
     });
 
-    it('a mouse drag dismissal under reduced motion on a fine pointer leaves at once (DR3): a mouse or pen drag is not a touch drag', () => {
+    it('a mouse drag dismissal under reduced motion on a fine pointer fades out (DR3)', () => {
       stubReducedMotion(false);
       render(<Controlled />);
       const dialog = screen.getByRole('dialog');
       drag(getHandle(), [{y: 0}, {y: 40}, {y: 120}], 'mouse');
       fireEvent.transitionEnd(getSheet(), {propertyName: 'transform'});
+      expect(dialog).toHaveAttribute('open');
+      fireEvent.transitionEnd(getSheet(), {propertyName: 'opacity'});
       expect(dialog).not.toHaveAttribute('open');
     });
 
-    it('a dismissal from a control under reduced motion on a fine pointer leaves at once (DR3): its (collapsed) transform end closes the dialog', () => {
+    it('a dismissal from a control under reduced motion on a fine pointer fades out (DR3)', () => {
       stubReducedMotion(false);
       render(<Controlled />);
       const dialog = screen.getByRole('dialog');
       fireEvent.click(screen.getByRole('button', {name: 'Close'}));
       fireEvent.transitionEnd(getSheet(), {propertyName: 'transform'});
+      expect(dialog).toHaveAttribute('open');
+      fireEvent.transitionEnd(getSheet(), {propertyName: 'opacity'});
       expect(dialog).not.toHaveAttribute('open');
     });
 

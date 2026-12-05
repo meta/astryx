@@ -132,8 +132,7 @@ Supporting one does not justify omitting another from the durable contract.
   inputs and keeps the observable boundary in FR6.
 - **AV5 — Expansion motion.** Under reduced motion nothing travels: under every
   pointer the group fades in where it lands and out where it is
-  (`design:reduced-motion` DR2). AV5 gap: under a fine primary pointer it
-  changes at once.
+  (`design:reduced-motion` DR2).
 
 ### Representative states
 
