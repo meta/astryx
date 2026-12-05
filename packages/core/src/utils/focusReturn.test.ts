@@ -727,6 +727,53 @@ describe('isFocusStrandedByHiding', () => {
     expect(isFocusStrandedByHiding(surface)).toBe(false);
   });
 
+  it.each([
+    [
+      'an element that hosts an open shadow root',
+      () => {
+        const host = document.createElement('div');
+        host.tabIndex = 0;
+        host.attachShadow({mode: 'open'});
+        return host;
+      },
+    ],
+    [
+      'an element whose name attachShadow refuses',
+      () => document.createElement('font-face'),
+    ],
+    [
+      'a custom element whose class disables shadow roots',
+      () => {
+        if (customElements.get('focus-return-no-shadow') == null) {
+          customElements.define(
+            'focus-return-no-shadow',
+            class extends HTMLElement {
+              static disabledFeatures = ['shadow'];
+            },
+          );
+        }
+        return document.createElement('focus-return-no-shadow');
+      },
+    ],
+  ])(
+    'counts focus on %s as outside on a page above the chain that holds its frame out of reach',
+    (_name, make) => {
+      const {doc, surface, inside} = nestFramedSurface();
+      const outer = framesHolding(doc)[1];
+      vi.spyOn(doc.defaultView!, 'frameElement', 'get').mockReturnValue(null);
+      vi.spyOn(
+        outer as HTMLIFrameElement,
+        'contentWindow',
+        'get',
+      ).mockReturnValue(null);
+      const focused = make();
+      document.body.append(focused);
+      inside.focus();
+      vi.spyOn(document, 'activeElement', 'get').mockReturnValue(focused);
+      expect(isFocusStrandedByHiding(surface)).toBe(false);
+    },
+  );
+
   it('keeps focus on the top page when a surface two frames down is removed', async () => {
     const {doc, opener, surface, inside, field} = nestFramedSurface();
     inside.focus();

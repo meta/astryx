@@ -118,9 +118,10 @@ Consumer migration instructions belong in consumer docs and release notes.
   in a frame of another origin, focus returns to that frame element, and the
   frame's document has no focused control. Above a frame of another origin,
   when a page holds the Drawer's frame chain inside a closed shadow root and
-  its focused element is a shadow host, or another element that can hold a
-  shadow root, a completed close returns focus to the captured element, and a
-  modal close gives that element no focus back.
+  its focused element may host a closed shadow root (an element that
+  `attachShadow` accepts, with no open shadow root of its own), a completed
+  close returns focus to the captured element, and a modal close gives that
+  element no focus back.
 
 ## Ownership boundary
 

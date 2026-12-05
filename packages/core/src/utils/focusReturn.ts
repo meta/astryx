@@ -159,13 +159,10 @@ export function ancestorsAbove(
 }
 
 /**
- * True when the page's focus is on nothing or in the frame that leads down
- * to the document. The page gives that frame as its focused element, or the
- * host of the open shadow root that holds the frame. When the page holds
- * that frame where it cannot be found, as in a closed shadow root, and its
- * focused element can hold a shadow root, the check cannot tell whether the
- * page's focus is in that frame, so it does not count focus as outside. A
- * focused element that cannot hold one, such as a field, is outside.
+ * True when the page's focus is on nothing or in the frame toward the
+ * document, read through open shadow roots. When the page holds that frame
+ * out of reach, focus on an element that may host a closed shadow root gives
+ * no verdict.
  */
 function isFocusInChainOrLost({doc, via}: AncestorAbove): boolean {
   if (isFocusDetached(doc)) {
@@ -203,13 +200,42 @@ const SHADOW_HOST_NAMES = new Set([
   'span',
 ]);
 
+/** Names with a `-` on which `attachShadow` throws. */
+const RESERVED_CUSTOM_NAMES = new Set([
+  'annotation-xml',
+  'color-profile',
+  'font-face',
+  'font-face-src',
+  'font-face-uri',
+  'font-face-format',
+  'font-face-name',
+  'missing-glyph',
+]);
+
+/**
+ * True when `element` may host a closed shadow root. An element hosts one
+ * shadow root at most, so a host of an open one cannot.
+ */
 function canHoldShadowRoot(element: Element | null): boolean {
-  return (
-    element != null &&
-    element.namespaceURI === 'http://www.w3.org/1999/xhtml' &&
-    (SHADOW_HOST_NAMES.has(element.localName) ||
-      element.localName.includes('-'))
-  );
+  if (
+    element == null ||
+    element.namespaceURI !== 'http://www.w3.org/1999/xhtml' ||
+    element.shadowRoot != null
+  ) {
+    return false;
+  }
+  const name = element.localName;
+  if (SHADOW_HOST_NAMES.has(name)) {
+    return true;
+  }
+  if (!name.includes('-') || RESERVED_CUSTOM_NAMES.has(name)) {
+    return false;
+  }
+  const definition = element.ownerDocument.defaultView?.customElements?.get(
+    name,
+  ) as {disabledFeatures?: unknown} | undefined;
+  const disabled = definition?.disabledFeatures;
+  return !(Array.isArray(disabled) && disabled.includes('shadow'));
 }
 
 function isFrameOf(element: Element | null, view: Window): boolean {
@@ -290,7 +316,8 @@ type FocusTarget = HTMLElement | SVGElement;
  * ancestorsAbove) is read the same way, nearest first. A page cannot read
  * past a closed shadow root or a frame of another origin, so there it gives
  * the shadow host or the frame element.
- * Null when each of those pages has its focus in the frame or on nothing.
+ * Null when each of those pages has its focus in the frame or on nothing, or
+ * gives no verdict (see isFocusInChainOrLost).
  * The close of a modal dialog in the frame moves focus to the dialog's
  * opener, so the close takes focus from this element. Internal: not exported
  * from the utils barrel.
