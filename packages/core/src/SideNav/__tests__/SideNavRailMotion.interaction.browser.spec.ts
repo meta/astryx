@@ -989,7 +989,9 @@ test.describe('component:SideNav FR6 and component:AppShell FR17 under a mouse',
       await recordMotion(page);
       await toggleButton(page).click();
       await expect(toggleButton(page)).toHaveAccessibleName('Expand sidebar');
-      for (const {properties, endTime} of await settledMotion(page)) {
+      const motion = await settledMotion(page);
+      expect(motion.length).toBeGreaterThan(0);
+      for (const {properties, endTime} of motion) {
         expect(properties).toEqual(['opacity']);
         expect(endTime).toBeLessThanOrEqual(200);
       }

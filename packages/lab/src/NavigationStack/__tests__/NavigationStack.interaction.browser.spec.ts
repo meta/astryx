@@ -2482,6 +2482,8 @@ test.describe('with Reduce Motion', () => {
           ),
       );
       expect(first.x === 'none' || parseFloat(first.x) === 0).toBe(true);
+      // The first frame is mid-fade, so the push did not land at once.
+      expect(first.opacity).toBeLessThan(1);
       await expect
         .poll(() =>
           top.evaluate(element => Number(getComputedStyle(element).opacity)),

@@ -1386,8 +1386,12 @@ describe('under a mouse or a pen (spec:AST-094 FR43)', () => {
     ctx.motion.clicked(ctx.track, 'table', false);
     await Promise.resolve();
     select(ctx, 'grid', 'table');
-    // The lens lands where it is, with no travel, and fades.
+    // The lens lands where it is, with no travel, and cross-fades there.
     expect(ctx.animator.get('x', start)).toBeCloseTo(0, 6);
+    expectReducedMotionCrossFade(ctx, start, {
+      left: centerOf('table') - SEGMENTS.grid.width / 2,
+      width: SEGMENTS.grid.width,
+    });
     await advance(3000);
     expect(ctx.motion.isSliding).toBe(false);
     expectOwnSurface(ctx.segments.table);

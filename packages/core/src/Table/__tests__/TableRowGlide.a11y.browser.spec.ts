@@ -451,7 +451,8 @@ test('the chevron turns on the glide; column lines change at once, and Reduce Mo
 
   await page.emulateMedia({reducedMotion: 'reduce'});
   await mount(page, 'gliding-rows');
-  await toggleAndHold(page, 0, 0);
+  // The rows animate, so the check below has animations to read.
+  expect(await toggleAndHold(page, 0, 0)).toBeGreaterThan(0);
   // With a mouse too, the rows fade at their new place, never translate
   // (design:reduced-motion DR2).
   const moves = await page.evaluate(

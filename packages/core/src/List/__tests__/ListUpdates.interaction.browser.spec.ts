@@ -322,7 +322,7 @@ test('a mouse gets the same motion: a removal glides the rows after it (every po
   });
 });
 
-test('under Reduce Motion: a finger cross-fades with no travel, a mouse changes at once', async ({
+test('under Reduce Motion: a finger and a mouse cross-fade with no travel', async ({
   page,
   browser,
 }) => {
@@ -412,6 +412,7 @@ test('under Reduce Motion, an inserted row fades in where it lands, under a fing
             !['offset', 'computedOffset', 'easing', 'composite'].includes(key),
         ),
     );
+    expect(animated, String(animated)).toContain('opacity');
     expect(
       animated.every(key => key === 'opacity'),
       String(animated),

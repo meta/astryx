@@ -6,8 +6,8 @@
  * @input Built Dialog and AlertDialog stories in Chromium and WebKit, with
  *   reduced motion emulated and a coarse (touch) or fine (mouse) pointer
  * @output Browser evidence for docs/design/reduced-motion.md: on a touch
- *   screen the dialog's entrance is an opacity-only cross-fade of 200 ms or
- *   less (DR1, DR2); with a mouse it appears at once (DR3)
+ *   screen and with a mouse the dialog's entrance is an opacity-only
+ *   cross-fade of 200 ms or less (DR1, DR2)
  * @position Cross-browser proof; jsdom computes no CSS animations.
  *
  * The checks are the record's Verification rows: the animations the browser

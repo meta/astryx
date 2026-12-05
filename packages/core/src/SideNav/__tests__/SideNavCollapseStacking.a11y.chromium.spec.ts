@@ -173,6 +173,7 @@ test('the collapse keeps its frames and timing, and Reduce Motion only cross-fad
         ms: Number(animation.effect?.getComputedTiming().duration),
       })),
   );
+  expect(reduced.length).toBeGreaterThan(0);
   for (const {keys, ms} of reduced) {
     expect(
       keys.every(key => key === 'opacity'),

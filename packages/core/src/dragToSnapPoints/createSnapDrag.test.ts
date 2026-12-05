@@ -921,6 +921,9 @@ describe('createSnapDrag on the compositor (compositorParts)', () => {
       expect(snap.settleTo(0)).not.toBeNull();
       // No compositor travel: the animator cross-fades, opacity only.
       expect(
+        played.some(entry => entry.keyframes.some(frame => 'opacity' in frame)),
+      ).toBe(true);
+      expect(
         played.every(entry =>
           entry.keyframes.every(frame =>
             Object.keys(frame).every(

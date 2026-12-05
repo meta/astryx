@@ -548,7 +548,7 @@ test('under Reduce Motion a keyboard zoom with a fine pointer cross-fades, with 
     await dialog.getByRole('button', {name: 'Zoom'}).focus();
     await page.keyboard.press('+');
     await frames(page, 1);
-    // Whatever runs changes opacity only: the zoom never scales into place.
+    // An opacity fade runs, and nothing else: the zoom never scales into place.
     const animated = await img.evaluate(el =>
       el
         .getAnimations()
@@ -562,6 +562,7 @@ test('under Reduce Motion a keyboard zoom with a fine pointer cross-fades, with 
             !['offset', 'computedOffset', 'easing', 'composite'].includes(key),
         ),
     );
+    expect(animated, String(animated)).toContain('opacity');
     expect(
       animated.every(key => key === 'opacity'),
       String(animated),

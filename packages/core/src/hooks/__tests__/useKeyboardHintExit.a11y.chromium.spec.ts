@@ -57,5 +57,7 @@ test('with reduced motion and a fine pointer the hint fades out where it opened,
 }) => {
   await page.emulateMedia({reducedMotion: 'reduce'});
   const drawn = await exitDisplacements(page);
-  expect(Math.max(0, ...drawn)).toBeLessThan(1);
+  // Frames were drawn while it faded: it did not close at once.
+  expect(drawn.length).toBeGreaterThan(0);
+  expect(Math.max(...drawn)).toBeLessThan(1);
 });

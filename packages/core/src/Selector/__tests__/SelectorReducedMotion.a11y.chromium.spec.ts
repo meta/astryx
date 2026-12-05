@@ -5,8 +5,8 @@
  * @file SelectorReducedMotion.a11y.chromium.spec.ts
  * @input Storybook story core-selector--default
  * @output The open list's opacity transition in a real browser: under Reduce
- *   Motion it completes at once on a fine pointer and takes the 200 ms shared
- *   cross-fade on a coarse one; with no preference it keeps its short fade.
+ *   Motion it takes the 200 ms shared cross-fade on every pointer; with no
+ *   preference it keeps its short fade.
  * @position Real-browser check: jsdom evaluates no media queries.
  */
 
