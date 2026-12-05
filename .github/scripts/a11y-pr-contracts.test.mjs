@@ -157,6 +157,24 @@ describe('changedOnly (the default check runs changed specs)', () => {
     expect(notRun[0].reason).toContain('ci:run-a11y');
   });
 
+  it('names a changed audit spec past the file limit as not run, never drops it silently', () => {
+    const plain = Array.from(
+      {length: CHANGED_SPEC_LIMIT},
+      (_, i) => `packages/core/src/A${i}/__tests__/A${i}.a11y.chromium.spec.ts`,
+    );
+    const changed = [...plain, AUDIT];
+    const {run: ran, notRun} = withinBudget(
+      changedOnly(
+        plain.map(file => ({file, reason: 'spec changed'})),
+        changed,
+        specs,
+      ),
+    );
+    expect(ran.map(({file}) => file)).toEqual(plain);
+    expect(notRun.map(({file}) => file)).toEqual([AUDIT]);
+    expect(notRun[0].reason).toContain('ci:run-a11y');
+  });
+
   it('widens to nothing else: a changed component folder selects no spec', () => {
     expect(run(['packages/core/src/Chat/ChatSendButton.tsx'])).toEqual([]);
   });
