@@ -8,6 +8,7 @@ import {Card} from '@astryxdesign/core/Card';
 import {Section} from '@astryxdesign/core/Section';
 import {VStack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
+import {useAnnounce} from '@astryxdesign/core/hooks';
 
 const meta: Meta<typeof VisuallyHidden> = {
   title: 'Core/VisuallyHidden',
@@ -78,21 +79,25 @@ export const LiveRegion: Story = {
 
 function LiveRegionDemo() {
   const [count, setCount] = useState(0);
+  const announce = useAnnounce();
+  function add() {
+    const next = count + 1;
+    setCount(next);
+    // VisuallyHidden is not a live region. useAnnounce speaks the change.
+    announce(`${next} item${next === 1 ? '' : 's'} added`);
+  }
   return (
     <Section variant="muted">
       <Card>
         <VStack gap={3} align="start">
           <Text type="body">
-            Activating the button updates a polite live region that a screen
-            reader announces.
+            Activating the button calls useAnnounce, which a screen reader
+            speaks.
           </Text>
-          <Button label="Add item" onClick={() => setCount(c => c + 1)} />
+          <Button label="Add item" onClick={add} />
           <Text type="body" color="secondary">
             Items added: {count}
           </Text>
-          <VisuallyHidden as="div" role="status" aria-live="polite">
-            {count > 0 ? `${count} item${count === 1 ? '' : 's'} added` : ''}
-          </VisuallyHidden>
         </VStack>
       </Card>
     </Section>
