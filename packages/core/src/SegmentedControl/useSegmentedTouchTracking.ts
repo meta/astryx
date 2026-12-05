@@ -9,7 +9,7 @@
  * @output useSegmentedTouchTracking (a press of any pointer, landing to
  *   lift, and its ClickWait), and segmentTargetAt, measureSegments,
  *   measureLiftArea, liftTargetAt and createSegmentLiftTarget, the segment a
- *   pointer counts for
+ *   pointer counts for, and cancelRevealsFocus
  * @position Internal to SegmentedControl; drives useSegmentedSelectionMotion.ts
  *
  * SYNC: When modified, update:
@@ -171,6 +171,18 @@ export function liftTargetAt(
     return isDisabled(under.element) ? null : under.element;
   }
   return segmentTargetAt(x, segments);
+}
+
+/**
+ * Whether a cancelled press reveals the segment it focused. The browser can
+ * take a finger or a pen to scroll, and a scroll reveals nothing. A press a
+ * window blur ends, from any pointer, reveals it. So does a mouse press.
+ */
+export function cancelRevealsFocus(
+  pointerType: string,
+  document: Document,
+): boolean {
+  return pointerType === 'mouse' || !document.hasFocus();
 }
 
 /**
@@ -469,13 +481,7 @@ export function useSegmentedTouchTracking(
           clickWait.end();
           tracker.cancel();
           motion.cancel();
-          // The browser can take a finger or a pen to scroll, and a scroll
-          // reveals nothing. A press a window blur ends, from any pointer,
-          // reveals the segment it focused. So does a mouse press.
-          if (
-            touch.pointerType === 'mouse' ||
-            !track.ownerDocument.hasFocus()
-          ) {
+          if (cancelRevealsFocus(touch.pointerType, track.ownerDocument)) {
             revealFocusedIn(track, isDraggableRef.current);
           }
           break;
