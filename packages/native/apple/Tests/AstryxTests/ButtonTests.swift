@@ -327,6 +327,12 @@ private final class ManualClock {
     waiting = []
     due.forEach { $0.resume() }
   }
+
+  /// Ends the oldest sleep only.
+  func advanceOldest() {
+    guard !waiting.isEmpty else { return }
+    waiting.removeFirst().resume()
+  }
 }
 
 @MainActor
@@ -334,18 +340,18 @@ private final class ManualClock {
   let clock = ManualClock()
   let busy = ButtonBusy(sleep: clock.sleep)
   let log = ActionLog()
-  // An Action that returns before the delay never reveals the spinner.
+  // An Action that returns before the delay ends its busy period.
   busy.run({}, revealAfter: .milliseconds(200))
-  await settle { !busy.isBusy && clock.pending == 1 }
-  clock.advance()
-  await settle { clock.pending == 0 }
-  for _ in 0..<20 { await Task.yield() }
-  #expect(!busy.isRevealed)
-  // A second press starts a new busy period with its own delay.
+  await settle { !busy.isBusy && clock.started == 1 }
+  // A second press inside the first delay starts a new period.
   busy.run(log.action(), revealAfter: .milliseconds(200))
   await settle { clock.started == 2 && log.releases.count == 1 }
+  // The first period's delay ends: it reveals nothing for the second.
+  clock.advanceOldest()
+  for _ in 0..<20 { await Task.yield() }
   #expect(!busy.isRevealed)
-  clock.advance()
+  // The second period's own delay ends: now the spinner shows.
+  clock.advanceOldest()
   await settle { busy.isRevealed }
   #expect(busy.isRevealed)
   log.releaseAll()
