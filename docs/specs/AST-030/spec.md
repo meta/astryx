@@ -237,7 +237,7 @@ they are separately named.
   visual, accessibility and RTL for the components the change touches, never
   their reverse dependents (a wide change's visual part covers the components it
   reaches, within the cap below), against the pull request's Storybook build
-  and within the 15-minute budget. Its visual part is `pr-visual`'s default mode, a focused check of the touched Core components that never escalates to the release plan, so `pr-visual` stays the one visual owner. A pull request's visual check fails when a screenshot its own change reaches moves past the threshold, unless the same pull request updates that screenshot's reviewed baseline. A screenshot that `main`'s latest green release report already lists as changed, with the same new image, is reported, not failed; moving it to a different image fails. A pull request that reaches more than five components is checked within a cap of 120 screenshots, the most affected first; screenshots beyond the cap are named as reported only. Its accessibility and RTL parts and the per-component record are `pr-touched-components`, on one standard runner. A wide change skips those parts: one that touches more than five components, or changes shared styles (themes,
+  and within the 15-minute budget. Its visual part is `pr-visual`'s default mode, a focused check of the touched Core components, or within the 120-shot cap of every Core folder with a baseline story that a wide change reaches, that never escalates to the release plan, so `pr-visual` stays the one visual owner. A pull request's visual check fails when a screenshot its own change reaches moves past the threshold, unless the same pull request updates that screenshot's reviewed baseline. FR12 gap: while `prBlocksOwnChanges` is `false` in `visual-gate.config.json`, the check reports these changes and fails nothing. A screenshot that `main`'s latest green release report already lists as changed, with the same new image, is reported, not failed; moving it to a different image fails. A pull request that reaches more than five components is checked within a cap of 120 screenshots, the most affected first; screenshots beyond the cap are named as reported only. Its accessibility and RTL parts and the per-component record are `pr-touched-components`, on one standard runner. A wide change skips those parts: one that touches more than five components, or changes shared styles (themes,
   tokens, or a `.stylex.ts` file in a package's shared `theme`, `utils`,
   `hooks`, `internal` or `Layer` folder); behaviour-only shared code is not a
   wide change. Every change, a wide one included, also gets an
@@ -329,8 +329,7 @@ they are separately named.
   whole plan when the dependents exceed its focused budget or none has one; RTL
   audits every component each of those folders implements. A Changeset renders nothing and widens no audit. A changed module that no component bundle holds adds none, and without
   a readable build the audits run in full. PR accessibility, when it runs, stays
-  scoped to changed components (FR12). Without a label, the default
-  touched-components check audits only the touched components, and the
+  scoped to changed components (FR12). Without a label, the default touched-components check audits, for accessibility and RTL, only the touched components, and the
   contract job runs the browser accessibility spec files the change adds or
   modifies, those the touched components own, and, for at most one minute of the time left, those of the component folders that render a touched
   component or import a touched module under `packages/core/src/hooks/` or

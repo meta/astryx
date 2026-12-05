@@ -12,10 +12,10 @@
  *   (`blocking.mjs`), and `gate.mjs check --shot-cap` for the cap.
  */
 
+import {changedImages} from '../inherited-shots.mjs';
+
 /** A wide pull request is checked within this many shots, most affected first. */
 export const WIDE_SHOT_CAP = 120;
-
-const SHA256 = /^[0-9a-f]{64}$/;
 
 /**
  * The first `cap` shots in the order of `rankedComponents` (most affected
@@ -78,26 +78,6 @@ export function baselineUpdates(baseManifest, headManifest) {
 }
 
 /**
- * The after-image of each shot a report lists as changed, by key.
- * @param {{verdict: any, manifest: any} | null} report
- * @returns {Map<string, string>}
- */
-export function changedAfterImages(report) {
-  const images = new Map();
-  for (const change of report?.verdict?.changes ?? []) {
-    const hash = report?.manifest?.shots?.[change?.key]?.sha256;
-    if (
-      typeof change?.key === 'string' &&
-      typeof hash === 'string' &&
-      SHA256.test(hash)
-    ) {
-      images.set(change.key, hash);
-    }
-  }
-  return images;
-}
-
-/**
  * Sorts each changed shot of this run (spec:AST-030 FR12):
  
  * - `mainDrift`: `main`'s latest green release report lists the shot as
@@ -122,7 +102,7 @@ export function decideBlocking({
   updatedBaselines,
   mainReport,
 }) {
-  const drifted = changedAfterImages(mainReport);
+  const drifted = mainReport ? changedImages(mainReport) : new Map();
   const own = [];
   const mainDrift = [];
   const baselineUpdated = [];

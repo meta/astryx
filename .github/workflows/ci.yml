@@ -6315,11 +6315,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
         run: |
           set -u
           api() { curl -fsSL --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H "${2:-Accept: application/vnd.github+json}" "https://api.github.com/repos/$REPO/$1"; }
-          api "contents/.github/visual-baseline/manifest.json?ref=$BASE_SHA" 'Accept: application/vnd.github.raw' > .base-visual-baseline.json 2>/dev/null || rm -f .base-visual-baseline.json
+          # The baseline the branch started from: a refresh on main after the branch point is not this pull request's.
+          MERGE_BASE=$(api "compare/$BASE_SHA...$HEAD_SHA" | jq -r '.merge_base_commit.sha // empty' 2>/dev/null)
+          api "contents/.github/visual-baseline/manifest.json?ref=${MERGE_BASE:-$BASE_SHA}" 'Accept: application/vnd.github.raw' > .base-visual-baseline.json 2>/dev/null || rm -f .base-visual-baseline.json
           api "contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_SHA" 'Accept: application/vnd.github.raw' > .base-visual-config.json 2>/dev/null || rm -f .base-visual-config.json
           # main's latest green release check that kept its report.
           mkdir -p .main-visual-report
