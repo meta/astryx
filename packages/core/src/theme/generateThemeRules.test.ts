@@ -2842,6 +2842,31 @@ describe('a media surface that flips with the page', () => {
     );
   });
 
+  it("keeps the inverted pair's side in an adaptation's surface blocks", () => {
+    const css = generateOnMediaCSS(
+      defineTheme({
+        name: 'flip-adapted',
+        tokens: {
+          '--color-background-inverted': ['#e8f1f6', '#e8f1f6'],
+          '--color-on-dark': ['#ffffff', '#ffffff'],
+          '--color-on-light': ['#111111', '#111111'],
+        },
+        adaptations: {
+          rules: [
+            {
+              when: {motion: 'reduce'},
+              value: {tokens: {'--color-text-primary': ['#222222', '#eeeeee']}},
+            },
+          ],
+        },
+      }),
+    );
+    const adapted = css.slice(css.indexOf('prefers-reduced-motion'));
+    expect(adapted).toContain('[data-astryx-media=');
+    // No surface block under the query drops the pair's side.
+    expect(adapted).not.toMatch(/\[data-astryx-media="(dark|light)"\] \{/);
+  });
+
   it('reads an inverted surface written in hsl() for the pair side', () => {
     const css = surfaces({
       '--color-background-inverted': ['hsl(200 40% 94%)', 'hsl(200 40% 94%)'],
