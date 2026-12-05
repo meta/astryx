@@ -8,10 +8,12 @@
  *   with `main`'s latest green release `verdict.json` and `manifest.json`;
  *   missing or unreadable reads as no report), `--base-config` (the base's
  *   `visual-gate.config.json`; `prBlocksOwnChanges: true` makes an own change
- *   block), `--out`, `--summary-output`.
+ *   block), `--capture-outcome` (the capture step's outcome), `--out`,
+ *   `--summary-output`.
  * @output `blocking.json` (see lib/blocking.mjs), the summary, and the
- *   `blocks` step output: true when an own change moves and the base turns
- *   blocking on.
+ *   `blocks` and `reason` step outputs: blocks is true, while the base turns
+ *   blocking on, when the pull request's own run is incomplete or, with
+ *   `main`'s side readable, an own change moves.
  *   The `test` join fails on it; this step exits 0.
  * @position pr-visual, after the visual check writes its verdict.
  */
@@ -97,13 +99,23 @@ export function main(argv = process.argv.slice(2), env = process.env) {
     console.log(
       `::warning title=Visual check report only::The gate could not read ${failures.main.join(', ')}; this run blocks nothing.`,
     );
+  // Why it blocks, for the test job's message: an incomplete own run, or an
+  // own screenshot change.
+  const reason = failures.own.length
+    ? 'incomplete'
+    : blocks
+      ? 'own-change'
+      : 'none';
   if (env.GITHUB_OUTPUT)
-    fs.appendFileSync(env.GITHUB_OUTPUT, `blocks=${blocks && enforced}\n`);
+    fs.appendFileSync(
+      env.GITHUB_OUTPUT,
+      `blocks=${blocks && enforced}\nreason=${reason}\n`,
+    );
   const out = arg('out');
   if (out)
     fs.writeFileSync(
       out,
-      `${JSON.stringify({...decision, blocks, failures, enforced}, null, 2)}\n`,
+      `${JSON.stringify({...decision, blocks, reason, failures, enforced}, null, 2)}\n`,
     );
   const summary = blockingSummary(decision, {
     enforced,

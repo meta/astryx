@@ -298,7 +298,13 @@ describe('blocking.mjs', () => {
       );
       return {
         code,
-        output: fs.readFileSync(path.join(dir, 'out.txt'), 'utf8'),
+        // The blocks line only; the reason line is asserted on its own.
+        output: fs
+          .readFileSync(path.join(dir, 'out.txt'), 'utf8')
+          .split('\n')
+          .filter(line => line.startsWith('blocks='))
+          .map(line => `${line}\n`)
+          .join(''),
         record: fs.existsSync(path.join(dir, 'blocking.json'))
           ? JSON.parse(fs.readFileSync(path.join(dir, 'blocking.json'), 'utf8'))
           : null,
@@ -317,14 +323,25 @@ describe('blocking.mjs', () => {
     }
     // The summary says so loudly, and blocks nothing.
     const record = run({prBlocksOwnChanges: true}, {drop: ['report']}).record;
-    expect(
-      blockingSummary(record, {enforced: true, failures: record.failures}),
-    ).toContain("**Report only: the gate could not read `main`'s side**");
+    const summary = blockingSummary(record, {
+      enforced: true,
+      failures: record.failures,
+    });
+    expect(summary).toContain(
+      "**Report only: the gate could not read `main`'s side**",
+    );
+    // It never also says those shots fail.
+    expect(summary).not.toContain('fail the visual check');
+    expect(summary).toContain('this run fails none of them');
+    expect(summary).toContain('**main report unreadable:**');
   });
 
   it("fails on its own side's failed reads: a failed capture, an unreadable verdict, a shot that failed to render, or its own baseline", () => {
     const cases = {
       'failed capture, no verdict': {capture: 'failure', verdict: null},
+      // An earlier pr-visual step failed (the Storybook artifact, say), so the
+      // capture never started: the required test check still goes red.
+      'capture never started': {capture: 'skipped', verdict: null},
       'unreadable verdict': {capture: 'success', verdict: '{not json'},
       'failed shot': {verdict: JSON.stringify({status: 'failed', changes: []})},
       'unreadable head baseline': {drop: ['head']},
@@ -333,6 +350,14 @@ describe('blocking.mjs', () => {
       const r = run({prBlocksOwnChanges: true}, options);
       expect(r.output, name).toBe('blocks=true\n');
     }
+    // Each says the run is incomplete, never that it moves screenshots.
+    const skipped = run(
+      {prBlocksOwnChanges: true},
+      {capture: 'skipped', verdict: null},
+    );
+    expect(skipped.record.reason).toBe('incomplete');
+    expect(skipped.record.failures.own[0]).toContain('never started');
+    expect(run({prBlocksOwnChanges: true}).record.reason).toBe('own-change');
     // Its own failure blocks even when main's side cannot be read either.
     expect(
       run(

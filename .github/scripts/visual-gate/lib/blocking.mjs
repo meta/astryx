@@ -183,7 +183,11 @@ export function decideBlocking({
  */
 export function readFailures(reads) {
   const own = [];
-  if (reads.captureOutcome && reads.captureOutcome !== 'success')
+  if (reads.captureOutcome === 'skipped')
+    own.push(
+      'the visual capture never started (an earlier pr-visual step failed)',
+    );
+  else if (reads.captureOutcome && reads.captureOutcome !== 'success')
     own.push(`the visual capture (${reads.captureOutcome})`);
   if (reads.verdictPresent && reads.verdict == null)
     own.push('the run verdict');
@@ -239,7 +243,10 @@ export function blockingSummary(
       '',
     );
   }
-  if (baseUnreadable && !failures) {
+  // A run that reads main's side incompletely blocks nothing, so its own-change
+  // list must not say those shots fail.
+  const reportOnly = Boolean(failures?.main.length && !failures?.own.length);
+  if (baseUnreadable) {
     lines.push(
       '**Base baseline unreadable:** no baseline this pull request adds or changes is listed.',
       '',
@@ -247,9 +254,11 @@ export function blockingSummary(
   }
   if (decision.own.length) {
     lines.push(
-      enforced
-        ? `**${decision.own.length} screenshot(s) this pull request changes fail the visual check.** Update each one's reviewed baseline in this pull request if the change is intended.`
-        : `${decision.own.length} screenshot(s) this pull request changes would fail the visual check once it blocks.`,
+      reportOnly
+        ? `${decision.own.length} screenshot(s) this pull request changes would count as its own once the gate can read \`main\`'s side; this run fails none of them.`
+        : enforced
+          ? `**${decision.own.length} screenshot(s) this pull request changes fail the visual check.** Update each one's reviewed baseline in this pull request if the change is intended.`
+          : `${decision.own.length} screenshot(s) this pull request changes would fail the visual check once it blocks.`,
       '',
       list(decision.own),
       '',
@@ -292,9 +301,9 @@ export function blockingSummary(
       '',
     );
   }
-  if (!decision.mainReportRead && !failures) {
+  if (!decision.mainReportRead) {
     lines.push(
-      "**main report unreadable:** `main`'s latest green release report could not be read, so no changed screenshot counts as drift on `main`: each one counts as this pull request's own unless `main` re-baselined it to this image after the branch point.",
+      "**main report unreadable:** `main`'s latest green release report could not be read, so this run reports only and fails no screenshot (spec:AST-030 FR12).",
       '',
     );
   }

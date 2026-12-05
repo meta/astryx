@@ -105,6 +105,22 @@ describe('visual, accessibility and RTL owners', () => {
     expect(step('Visual check for the default touched components').id).toBe(
       'touched-check',
     );
+    // A setup step that fails fails the job, so the capture never starts and
+    // the decision reads it as the pull request's own incomplete run.
+    for (const name of ['Download Storybook artifact', 'Install Playwright'])
+      expect(step(name)['continue-on-error'], name).toBeUndefined();
+    expect(ci.jobs['pr-visual'].outputs.visual_block_reason).toBe(
+      '${{ steps.blocking.outputs.reason }}',
+    );
+    // The required test check says which kind of block it is.
+    const fail = ci.jobs.test.steps.find(
+      item => item.name === "Fail on the pull request's own screenshot changes",
+    );
+    expect(fail.env.REASON).toBe(
+      '${{ needs.pr-visual.outputs.visual_block_reason }}',
+    );
+    expect(fail.run).toContain("This pull request's visual run is incomplete");
+    expect(fail.run).toContain('This pull request moves screenshots');
     // The switch is read from the base, never from the pull request's tree.
     expect(blocking.env.VISUAL_GATE_BLOCKS).toBeUndefined();
     expect(blocking.run).toContain(

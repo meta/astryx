@@ -2613,13 +2613,20 @@ jobs:
           exit 1
 
       # A screenshot the check captures that moves, without a baseline
-      # update and not main's change (spec:AST-030 FR12), fails the check;
-      # pr-visual's step summary names each one. A failed or skipped pr-visual
-      # blocks nothing here.
+      # update and not main's change, fails the check, and so does the pull
+      # request's own incomplete visual run, a capture that never started
+      # included (spec:AST-030 FR12); pr-visual's step summary names each one.
+      # A main-side read it could not make blocks nothing.
       - name: Fail on the pull request's own screenshot changes
         if: needs.pr-visual.outputs.visual_blocks == 'true'
+        env:
+          REASON: ${{ needs.pr-visual.outputs.visual_block_reason }}
         run: |
-          echo "::error title=Screenshot change::This pull request moves screenshots that do not match their reviewed baseline: either it does not update the baseline, or the updated baseline still differs; pr-visual's step summary lists them (spec:AST-030 FR12)."
+          if [ "$REASON" = incomplete ]; then
+            echo "::error title=Visual run incomplete::This pull request's visual run is incomplete: its capture failed or never started, or its verdict cannot be read; pr-visual's step summary names what failed (spec:AST-030 FR12)."
+          else
+            echo "::error title=Screenshot change::This pull request moves screenshots that do not match their reviewed baseline: either it does not update the baseline, or the updated baseline still differs; pr-visual's step summary lists them (spec:AST-030 FR12)."
+          fi
           exit 1
 
       - name: Require expected test-owner outcomes
@@ -5999,6 +6006,7 @@ jobs:
     # while the base's visual-gate.config.json sets prBlocksOwnChanges.
     outputs:
       visual_blocks: ${{ steps.blocking.outputs.blocks }}
+      visual_block_reason: ${{ steps.blocking.outputs.reason }}
     permissions:
       # Reads main's latest green release report for the blocking decision.
       actions: read

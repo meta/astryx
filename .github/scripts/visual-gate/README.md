@@ -16,6 +16,11 @@ components, or a shared style, is checked within 120 screenshots, its most
 affected components first (`gate.mjs check --shot-cap`); the rest are named as
 reported only. The `test` join fails on an own change while the pull request's base sets
 `prBlocksOwnChanges` in `visual-gate.config.json`; the pull request cannot flip that switch.
+A run that cannot read `main`'s side (the merge-base baseline, the base branch
+tip's baseline, or `main`'s latest green release report, found among the newest
+20 green release dispatches) reports only. The pull request's own incomplete
+run fails it: a capture that failed or never started, or a verdict, manifest or
+baseline that cannot be read.
 [AST-030 FR12](../../../docs/specs/AST-030/spec.md) owns this requirement.
 Add coverage to that owner, not to a new component, package, theme, scheduled,
 post-CI, or post-merge workflow.
