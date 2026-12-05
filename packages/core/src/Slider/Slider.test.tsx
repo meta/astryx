@@ -2472,3 +2472,79 @@ describe('value tooltip', () => {
     expect(screen.getByText('40%')).toBeInTheDocument();
   });
 });
+
+describe('Slider row sizer', () => {
+  it('adds nothing to an enclosing form: no element, no value, no field to validate', () => {
+    const {container} = render(
+      <form>
+        <Slider
+          label="Volume"
+          value={40}
+          onChange={() => {}}
+          htmlName="volume"
+        />
+        <Slider label="Plain" value={10} onChange={() => {}} />
+      </form>,
+    );
+    const form = container.querySelector('form') as HTMLFormElement;
+    const names = Array.from(form.elements).map(
+      element => (element as HTMLInputElement).name,
+    );
+    // The only form control is the named Slider's hidden value input.
+    expect(names).toEqual(['volume']);
+    expect(Array.from(new FormData(form).keys())).toEqual(['volume']);
+    expect(form.checkValidity()).toBe(true);
+  });
+
+  it('is hidden from every reader and takes no focus or pointer', () => {
+    const {container} = render(
+      <Slider label="Volume" value={40} onChange={() => {}} />,
+    );
+    const sizer = container.querySelector(
+      'input[size="20"]',
+    ) as HTMLInputElement;
+    expect(sizer).not.toBeNull();
+    expect(sizer.closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(sizer.disabled).toBe(true);
+    expect(sizer.tabIndex).toBe(-1);
+    expect(sizer.getAttribute('autocomplete')).toBe('off');
+    expect(sizer.hasAttribute('name')).toBe(false);
+    expect(sizer.form).toBeNull();
+    expect(sizer.value).toBe('');
+    expect(screen.getAllByRole('slider')).toHaveLength(1);
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('renders no sizer for a vertical slider', () => {
+    const {container} = render(
+      <Slider
+        label="Volume"
+        orientation="vertical"
+        value={40}
+        onChange={() => {}}
+      />,
+    );
+    expect(container.querySelector('input[size="20"]')).toBeNull();
+  });
+});
+
+describe('Slider row sizer on the server', () => {
+  it('renders the same markup on the server as the first client render', async () => {
+    const {renderToString} = await import('react-dom/server');
+    const {hydrateRoot} = await import('react-dom/client');
+    const element = <Slider label="Volume" value={40} onChange={() => {}} />;
+    const html = renderToString(element);
+    expect(html).toContain('size="20"');
+    const host = document.createElement('div');
+    host.innerHTML = html;
+    document.body.appendChild(host);
+    const errors: unknown[] = [];
+    await act(async () => {
+      hydrateRoot(host, element, {
+        onRecoverableError: error => errors.push(error),
+      });
+    });
+    expect(errors).toEqual([]);
+    host.remove();
+  });
+});

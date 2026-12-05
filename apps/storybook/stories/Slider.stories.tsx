@@ -471,3 +471,26 @@ export const InARow: Story = {
     );
   },
 };
+
+export const InASidebar: Story = {
+  name: 'In a sidebar',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A Slider in a 160px sidebar that may shrink but never grows beside the main column. The sidebar keeps its width: a Slider sets no minimum width.',
+      },
+    },
+  },
+  render: () => {
+    const [value, setValue] = useState(40);
+    return (
+      <div style={{display: 'flex', width: 600}}>
+        <aside data-testid="slider-sidebar" style={{flex: '0 1 160px'}}>
+          <Slider label="Volume" value={value} onChange={setValue} />
+        </aside>
+        <main style={{flex: '1 1 auto', padding: 12}}>Main column</main>
+      </div>
+    );
+  },
+};

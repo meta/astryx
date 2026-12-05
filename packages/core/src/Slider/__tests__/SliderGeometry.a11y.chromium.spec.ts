@@ -546,31 +546,40 @@ test('a desktop slider keeps its pointer styles: no touch targets, no inline tou
   expect(styles.inline.flat().filter(Boolean)).toEqual([]);
 });
 
-test("in a row that sizes its items to their content, a slider's control takes a text field's default width", async ({
+for (const theme of ['neutral', 'matcha', 'gothic']) {
+  test(`in a row that sizes its items to their content, a slider's control takes a text field's default width: ${theme}`, async ({
+    page,
+  }) => {
+    await page.goto(
+      `${storybook.origin}/iframe.html?id=core-slider--in-a-row&viewMode=story&globals=astryxTheme:${theme}`,
+    );
+    await page.getByTestId('slider-row').waitFor();
+    const widths = await page.getByTestId('slider-row').evaluate(row => {
+      const [slider, textInput] = Array.from(row.children);
+      const control = slider.querySelector(
+        '.astryx-slider-control',
+      ) as HTMLElement;
+      const box = textInput.querySelector('input')
+        ?.parentElement as HTMLElement;
+      return {
+        control: control.getBoundingClientRect().width,
+        textInputBox: box.getBoundingClientRect().width,
+      };
+    });
+    expect(Math.abs(widths.control - widths.textInputBox)).toBeLessThanOrEqual(
+      TOLERANCE,
+    );
+  });
+}
+
+test('a container that sizes to its content keeps its width: the slider adds no minimum', async ({
   page,
 }) => {
-  await mount(page, 'core-slider--in-a-row', 'ltr', 'ltr');
-  const widths = await page.getByTestId('slider-row').evaluate(row => {
-    const [slider, textInput] = Array.from(row.children);
-    const control = slider.querySelector(
-      '.astryx-slider-control',
-    ) as HTMLElement;
-    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    return {
-      control: control.getBoundingClientRect().width,
-      textInput: textInput.getBoundingClientRect().width,
-      expected: 13.75 * rem,
-    };
-  });
-  // The slider control's default is a fixed 13.75rem. A text field's box
-  // comes from the theme's field metrics, so the two agree in the default
-  // theme only, and only closely.
-  expect(Math.abs(widths.control - widths.expected)).toBeLessThanOrEqual(
-    TOLERANCE,
-  );
-  expect(Math.abs(widths.control - widths.textInput)).toBeLessThanOrEqual(
-    widths.textInput * 0.1,
-  );
+  await mount(page, 'core-slider--in-a-sidebar', 'ltr', 'ltr');
+  const width = await page
+    .getByTestId('slider-sidebar')
+    .evaluate(sidebar => sidebar.getBoundingClientRect().width);
+  expect(Math.abs(width - 160)).toBeLessThanOrEqual(TOLERANCE);
 });
 
 test('in block layout a slider still fills its container', async ({page}) => {
