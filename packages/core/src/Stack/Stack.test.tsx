@@ -675,7 +675,7 @@ describe('Stack padding precedence', () => {
     expect(box()).not.toHaveClass(...blockClass(paddingBlockStartStyles, 2));
   });
 
-  it('publishes no container-padding variables', () => {
+  it('publishes none of its own padding, and ends the inherited padding on each padded edge', () => {
     render(<Stack padding={4} data-testid="stack" />);
     for (const name of [
       '--container-padding-inline-start',
@@ -683,9 +683,17 @@ describe('Stack padding precedence', () => {
       '--container-padding-block-start',
       '--container-padding-block-end',
     ]) {
-      expect(declaredValue(box(), name)).toBeNull();
+      expect(declaredValue(box(), name)).toBe('0px');
       expect(box().style.getPropertyValue(name)).toBe('');
     }
+  });
+
+  it('leaves the inherited padding on an edge it does not pad', () => {
+    render(<Stack paddingBlock={4} paddingInline={0} data-testid="stack" />);
+    expect(declaredValue(box(), '--container-padding-block-start')).toBe('0px');
+    expect(declaredValue(box(), '--container-padding-block-end')).toBe('0px');
+    expect(declaredValue(box(), '--container-padding-inline-start')).toBeNull();
+    expect(declaredValue(box(), '--container-padding-inline-end')).toBeNull();
   });
 });
 
