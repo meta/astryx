@@ -18,13 +18,14 @@ affects_architecture:
   ]
 affects_families: [family:overlay-dismissal]
 affects_contributing: [contributing:api-conventions]
-affects_consumer_docs: [DropdownMenu, ComplexSelector, MultiSelector]
+affects_consumer_docs: [DropdownMenu, ComplexSelector, MultiSelector, Selector]
 review_triggers: [public-api, accessibility, behavior, styling]
 verified_by:
   [
     packages/core/src/DropdownMenu/DropdownMenu.test.tsx,
     packages/core/src/ComplexSelector/ComplexSelector.test.tsx,
     packages/core/src/MultiSelector/MultiSelector.test.tsx,
+    packages/core/src/Selector/Selector.test.tsx,
   ]
 ---
 
@@ -208,9 +209,9 @@ INV2), so the decision lives here and those records cite it.
   caller-supplied control, spelled `renderTrigger` (DEC-5). The system-wide
   `render<X>` prefix rule (DEC-6) lands in `spec:AST-002` and the API
   Conventions page, not here.
-- `component:DropdownMenu`, `component:ComplexSelector`, and
-  `component:MultiSelector` cite this record instead of each recording a private
-  copy of the same decision. Their consumer docs gain the `aria-expanded`
+- `component:DropdownMenu`, `component:ComplexSelector`,
+  `component:MultiSelector`, and `component:Selector` cite this record instead
+  of each recording a private copy of the same decision. Their consumer docs gain the `aria-expanded`
   styling guidance FR6 requires.
 - `family:overlay-dismissal`, `architecture:layer-runtime`, and
   `architecture:interaction-modality` are read, not changed: dismissal order,
@@ -223,16 +224,16 @@ INV2), so the decision lives here and those records cite it.
 
 ## Verification
 
-| Contract      | Verification                                                                                                                  | Representative states                                                                                 | Mutation or failure expectation                                                                                                      |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| FR1, FR3, AR2 | Per-component caller-rendered-trigger suites in `DropdownMenu.test.tsx`, `ComplexSelector.test.tsx`, `MultiSelector.test.tsx` | The caller returns an interactive component; the caller returns a non-button element                  | A component-owned interactive ancestor, or a second element with a role for opening, fails: the rendered tree must hold exactly one. |
-| FR2           | The same suites, spreading the object and adding nothing else                                                                 | Open by pointer, open by keyboard, toggle closed, anchor resolved                                     | A prop the caller must supply by hand, or a missing exported props type, fails.                                                      |
-| FR4, AR2      | Real-Chromium evidence beside the owning component's suites                                                                   | Keyboard focus on the caller's control; the overlay positioned against it                             | A focus ring with no box to paint on, or an overlay that loses its anchor rect, fails. Not provable in jsdom.                        |
-| FR5, FR6      | The same suites plus the component's consumer-doc checks                                                                      | Open and closed; a caller styling the open state from `aria-expanded`                                 | Component-written hover or pressed paint on the caller's element, or a prop documented without the `aria-expanded` route, fails.     |
-| FR7           | The same suites, both controls supplied, in every presentation the component supports                                         | Pointer presentation and touch presentation                                                           | Two rendered controls, a silently dropped prop, or a presentation that resolves the other way, fails.                                |
-| AR1, AR3      | The same suites                                                                                                               | Closed, open, named overlay; close by selection, Escape, light dismiss, and handle                    | A missing disclosure attribute, an unnamed overlay, or focus landing on `<body>` after close, fails.                                 |
-| AR4           | The owning component's keyboard suite                                                                                         | A focusable caller control; a caller control that cannot take focus, where the component supports one | A configuration reachable only by pointer, or an undocumented alternative path, fails.                                               |
-| FR8           | Source inspection of the named hooks                                                                                          | `useLightbox`, `usePopover`, `useMenuHover`, `useHoverCard`                                           | A hook return renamed or reshaped to match a component prop fails: this record changes none of them.                                 |
+| Contract      | Verification                                                                                                                                       | Representative states                                                                                 | Mutation or failure expectation                                                                                                      |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| FR1, FR3, AR2 | Per-component caller-rendered-trigger suites in `DropdownMenu.test.tsx`, `ComplexSelector.test.tsx`, `MultiSelector.test.tsx`, `Selector.test.tsx` | The caller returns an interactive component; the caller returns a non-button element                  | A component-owned interactive ancestor, or a second element with a role for opening, fails: the rendered tree must hold exactly one. |
+| FR2           | The same suites, spreading the object and adding nothing else                                                                                      | Open by pointer, open by keyboard, toggle closed, anchor resolved                                     | A prop the caller must supply by hand, or a missing exported props type, fails.                                                      |
+| FR4, AR2      | Real-Chromium evidence beside the owning component's suites                                                                                        | Keyboard focus on the caller's control; the overlay positioned against it                             | A focus ring with no box to paint on, or an overlay that loses its anchor rect, fails. Not provable in jsdom.                        |
+| FR5, FR6      | The same suites plus the component's consumer-doc checks                                                                                           | Open and closed; a caller styling the open state from `aria-expanded`                                 | Component-written hover or pressed paint on the caller's element, or a prop documented without the `aria-expanded` route, fails.     |
+| FR7           | The same suites, both controls supplied, in every presentation the component supports                                                              | Pointer presentation and touch presentation                                                           | Two rendered controls, a silently dropped prop, or a presentation that resolves the other way, fails.                                |
+| AR1, AR3      | The same suites                                                                                                                                    | Closed, open, named overlay; close by selection, Escape, light dismiss, and handle                    | A missing disclosure attribute, an unnamed overlay, or focus landing on `<body>` after close, fails.                                 |
+| AR4           | The owning component's keyboard suite                                                                                                              | A focusable caller control; a caller control that cannot take focus, where the component supports one | A configuration reachable only by pointer, or an undocumented alternative path, fails.                                               |
+| FR8           | Source inspection of the named hooks                                                                                                               | `useLightbox`, `usePopover`, `useMenuHover`, `useHoverCard`                                           | A hook return renamed or reshaped to match a component prop fails: this record changes none of them.                                 |
 
 Known verification gap: the per-component suites and the real-Chromium evidence
 named above do not exist on `main` yet. This record is `draft` and does not
