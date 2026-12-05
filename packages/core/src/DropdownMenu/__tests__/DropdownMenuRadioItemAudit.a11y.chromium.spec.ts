@@ -452,7 +452,7 @@ for (const item of cases) {
       .filter(row => row.checked === 'true')
       .map(row => row.name);
     const active = expectedActive(item);
-    const markerSize = 'sm';
+    const markerSize = item.size === 'sm' ? 'sm' : 'md';
     const checks = {
       build: storybookSha === checkoutSha,
       noPageErrors: pageErrors.length === 0,

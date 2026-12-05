@@ -17,10 +17,9 @@
  *
  * The round radio visual is the shared radio indicator, decorative
  * (aria-hidden) — the row owns the checked state, and menu radios pick up the
- * same `radio` theming (and any theme replacement) as RadioList. The marker
- * stays at the `sm` control size at every menu size so choice rows match
- * action row height, and swaps to the inline-end on coarse-pointer (touch)
- * devices via CSS `order`.
+ * same `radio` theming (and any theme replacement) as RadioList. This row keeps
+ * the marker box: its size is derived from the menu's item size and it swaps to
+ * the inline-end of the row on coarse-pointer (touch) devices via CSS `order`.
  */
 
 import {
@@ -31,7 +30,7 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {menuRowCornerStyles} from './menuRowCorners.stylex';
-import {menuRowSizeStyles} from './menuRowSize.stylex';
+import {menuRowIndicatorFit, menuRowSizeStyles} from './menuRowSize.stylex';
 import {renderIconSlot, type IconType} from '../Icon';
 import {useIndicator} from '../Indicator';
 import {Item} from '../Item';
@@ -88,6 +87,8 @@ const styles = stylex.create({
   },
 });
 
+// Matches the control sizes RadioList uses, so a radio reads the same in a
+// menu row as it does in a radio group.
 export interface DropdownMenuRadioItemProps extends Omit<
   BaseProps,
   'role' | 'aria-checked' | 'tabIndex'
@@ -164,6 +165,7 @@ export function DropdownMenuRadioItem({
     );
   }
   const menuSize = menuCtx?.menuSize ?? 'md';
+  const controlSize = menuSize === 'sm' ? 'sm' : 'md';
   const isChecked = groupCtx.value === value;
   const RadioControl = useIndicator('radio');
 
@@ -198,15 +200,15 @@ export function DropdownMenuRadioItem({
       tabIndex={-1}
       onPointerMove={composeEventHandlers(handlePointerMove, onPointerMove)}
       marker={
-        // The `sm` marker fits the label line.
-        // Choice rows then match action rows.
+        // No wrapper — see DropdownMenuCheckboxItem: the target belongs on the
+        // visible circle, and the indicator already owns its control size.
         <RadioControl
           state={isChecked ? 'checked' : 'unchecked'}
-          size="sm"
+          size={controlSize}
           isDisabled={isDisabled}
-          xstyle={styles.marker}
+          xstyle={[styles.marker, menuRowIndicatorFit[controlSize]]}
           {...themeProps('dropdown-menu-radio', {
-            size: 'sm',
+            size: controlSize,
             checked: isChecked ? 'checked' : null,
             disabled: isDisabled ? 'disabled' : null,
           })}
@@ -225,9 +227,9 @@ export function DropdownMenuRadioItem({
       xstyle={[
         focusOutlineStyles.focusVisible,
         styles.root,
+        menuRowSizeStyles[menuSize],
         menuRowCornerStyles.root,
         menuPressLitRowStyle,
-        menuRowSizeStyles[menuSize],
         isDisabled && styles.disabled,
         xstyle,
       ]}

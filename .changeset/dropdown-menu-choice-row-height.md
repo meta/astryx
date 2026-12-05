@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] `DropdownMenuCheckboxItem` and `DropdownMenuRadioItem` now share `DropdownMenuItem`'s per-size block padding and use the `sm` (20 px) indicator across `sm`, `md`, and `lg` menus, so choice rows match action row heights (28 / 32 / 36 px with a fine pointer) in mixed menus.
+[fix] DropdownMenu: checkbox and radio rows are now as tall as action and sub-menu rows at every menu size (28, 32 and 36 px for `sm`, `md` and `lg` with a fine pointer), so a menu that mixes them reads as one even list. The checkbox and radio indicators keep their size.
 
 @jiunshinn
