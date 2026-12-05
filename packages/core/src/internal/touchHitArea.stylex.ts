@@ -17,14 +17,10 @@ import * as stylex from '@stylexjs/stylex';
 import {spacingVars} from '../theme/tokens.stylex';
 
 // StyleX reads these at build time, so they are spelled out.
-const TOUCH = '@media (pointer: coarse)';
 const ROOM = '22px';
 // Inside a row's end slot the row's edge is the boundary: a control there
 // grows no taller, and the row takes the taps above and below it.
 const ROOM_BLOCK = 'var(--_hit-row-block, 22px)';
-// A member's layer can render after it, inside the group, so the last member
-// is the last child that is not a layer. SYNC: Button.tsx IS_LAST_ITEM.
-const LAST = ':nth-last-child(1 of :not([popover]):not(template):not(dialog))';
 // The percentages are of the host's padding box, the band's containing block.
 // A host that draws a divider on its block end declares its width, so the
 // band grows from the host's border box.
@@ -34,28 +30,30 @@ const INLINE_SHORTFALL = 'min(0px, (100% - 44px) / 2)';
 
 // The host is the band's containing block, so a host that is not positioned
 // sets `position: relative`. A host decorates itself with a child: under a
-// finger its `::after` is this band.
+// finger its `::after` is this band. Keep the media query and the selectors
+// literal keys. An app's own Babel config can turn a computed key into a
+// helper call. StyleX cannot evaluate that call.
 const BAND = {
-  isolation: {default: null, [TOUCH]: 'isolate'},
+  isolation: {default: null, '@media (pointer: coarse)': 'isolate'},
   '::after': {
-    content: {default: null, [TOUCH]: '""'},
-    position: {default: null, [TOUCH]: 'absolute'},
-    zIndex: {default: null, [TOUCH]: -1},
+    content: {default: null, '@media (pointer: coarse)': '""'},
+    position: {default: null, '@media (pointer: coarse)': 'absolute'},
+    zIndex: {default: null, '@media (pointer: coarse)': -1},
     insetBlockStart: {
       default: null,
-      [TOUCH]: `max(calc(var(--_hit-room-block-start) * -1), ${BLOCK_SHORTFALL})`,
+      '@media (pointer: coarse)': `max(calc(var(--_hit-room-block-start) * -1), ${BLOCK_SHORTFALL})`,
     },
     insetBlockEnd: {
       default: null,
-      [TOUCH]: `calc(max(calc(var(--_hit-room-block-end) * -1), ${BLOCK_SHORTFALL}) - ${DIVIDER})`,
+      '@media (pointer: coarse)': `calc(max(calc(var(--_hit-room-block-end) * -1), ${BLOCK_SHORTFALL}) - ${DIVIDER})`,
     },
     insetInlineStart: {
       default: null,
-      [TOUCH]: `max(calc(var(--_hit-room-inline-start) * -1), ${INLINE_SHORTFALL})`,
+      '@media (pointer: coarse)': `max(calc(var(--_hit-room-inline-start) * -1), ${INLINE_SHORTFALL})`,
     },
     insetInlineEnd: {
       default: null,
-      [TOUCH]: `max(calc(var(--_hit-room-inline-end) * -1), ${INLINE_SHORTFALL})`,
+      '@media (pointer: coarse)': `max(calc(var(--_hit-room-inline-end) * -1), ${INLINE_SHORTFALL})`,
     },
   },
 } as const;
@@ -75,6 +73,9 @@ export const touchHitAreaStyles = stylex.create({
   band: BAND,
   // A group's member. Its root takes the group style of its axis and gap
   // token below: half the gap on that axis, the default room on the other.
+  // A member's layer can render after it, inside the group, so the last
+  // member is the last child that is not a layer. SYNC: Button.tsx
+  // IS_LAST_ITEM.
   member: {
     '--_hit-room-block-start': {
       default: 'var(--_hit-group-block)',
@@ -82,7 +83,8 @@ export const touchHitAreaStyles = stylex.create({
     },
     '--_hit-room-block-end': {
       default: 'var(--_hit-group-block)',
-      [LAST]: ROOM_BLOCK,
+      ':nth-last-child(1 of :not([popover]):not(template):not(dialog))':
+        ROOM_BLOCK,
     },
     '--_hit-room-inline-start': {
       default: 'var(--_hit-group-inline)',
@@ -90,7 +92,7 @@ export const touchHitAreaStyles = stylex.create({
     },
     '--_hit-room-inline-end': {
       default: 'var(--_hit-group-inline)',
-      [LAST]: ROOM,
+      ':nth-last-child(1 of :not([popover]):not(template):not(dialog))': ROOM,
     },
   },
   inline: {
@@ -102,7 +104,10 @@ export const touchHitAreaStyles = stylex.create({
   // beside it, the band of a control inside a field reaches only 2 px.
   besideParts: {
     '--_hit-room-inline-start': {default: '2px', ':first-child': ROOM},
-    '--_hit-room-inline-end': {default: '2px', [LAST]: ROOM},
+    '--_hit-room-inline-end': {
+      default: '2px',
+      ':nth-last-child(1 of :not([popover]):not(template):not(dialog))': ROOM,
+    },
   },
   // A row's end slot: its controls get no block room.
   rowEnd: {'--_hit-row-block': '0px'},

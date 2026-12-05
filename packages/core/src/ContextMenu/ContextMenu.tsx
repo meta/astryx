@@ -85,6 +85,7 @@ import {useInternalListFocus} from '../hooks/useListFocus';
 import {useMenuPress} from '../hooks/useMenuPress';
 import {useTypeahead} from '../hooks/useTypeahead';
 import {useLongPress} from '../hooks/useLongPress';
+import {isAndroidPlatform} from '../utils/isApplePlatform';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import {surfaceEdgeStyles} from '../Popover/surfaceEdge.stylex';
 import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
@@ -710,6 +711,8 @@ export function ContextMenu({
   // `contextmenu` event on long-press, so a context menu is otherwise
   // unreachable on touch. Open the menu at the touch point once the press is
   // held long enough (see useLongPress for timer/move-cancel/cleanup logic).
+  // Android's browser sends `contextmenu` at its own long-press moment, and
+  // the menu opens then, so the timer does not run there.
   // The hook also returns the imperative start/moveTo/cancel API the menu press
   // model drives; only its four touch handlers belong on the trigger element.
   const {
@@ -718,7 +721,7 @@ export function ContextMenu({
     onTouchEnd: handleLongPressTouchEnd,
     onTouchCancel: handleLongPressTouchCancel,
   } = useLongPress({
-    disabled: isDisabled,
+    disabled: isDisabled || isAndroidPlatform(),
     onLongPress: useCallback(
       (point: {x: number; y: number}) => {
         const rect = getAnchorBaseRect();

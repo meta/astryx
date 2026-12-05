@@ -75,8 +75,9 @@ permissions: {}
 # classifier) and skips its work, reporting success, when nothing in its scope
 # changed; anything undecidable runs everything. The one scope job,
 # swizzle-proof-scope, reads the swizzle proof's own scope, so its eight legs
-# start only when the change proves a target, and on a pull request only with
-# the `ci:run-swizzle` label: the proof runs on main (spec:AST-110/DEC-3).
+# start only when the change proves a target. A pull request proves the Core
+# targets its own change reaches; the `ci:run-swizzle` label proves every
+# package's, and main and every release check prove theirs (spec:AST-110/DEC-3).
 #
 # Visual, accessibility and RTL owners (pr-a11y*, visual-scout, pr-visual,
 # pr-rtl*) do not run on pull request updates (a shared primitive's dependent
@@ -170,6 +171,8 @@ jobs:
       node-shards: ${{ steps.node-legs.outputs.shards }}
       node-fits: ${{ steps.node-legs.outputs.fits }}
       node-reason: ${{ steps.node-legs.outputs.reason }}
+      # The swizzle-proof legs a pull request without ci:run-swizzle starts.
+      swizzle-legs: ${{ steps.swizzle-legs.outcome == 'failure' && '8' || steps.swizzle-legs.outputs.legs || '0' }}
     steps:
       - name: Check out the admission action
         id: checkout
@@ -181,12 +184,16 @@ jobs:
           # planner, the modules it imports and the recorded Node times;
           # .github/scripts/lib holds the glob matcher it shares, and brings
           # the .github/scripts files the release-critical label check reads
-          # (run-labels.cjs and review-signal-decision.cjs).
+          # (run-labels.cjs and review-signal-decision.cjs) and the swizzle
+          # leg planner (swizzle-legs.mjs), which reads the proof's scope rule
+          # from packages/cli/test/swizzle-proof and the swizzle copy's modules.
           sparse-checkout: |
             .github/actions/ci-admission
             .github/actions/superseded-runs
             .github/scripts/lib
             scripts/lib
+            packages/cli/test/swizzle-proof
+            packages/cli/api/swizzle
           path: .ci-admission
           persist-credentials: false
 
@@ -202,6 +209,8 @@ jobs:
             .github/actions/superseded-runs
             .github/scripts/lib
             scripts/lib
+            packages/cli/test/swizzle-proof
+            packages/cli/api/swizzle
           path: .ci-admission
           persist-credentials: false
 
@@ -245,6 +254,27 @@ jobs:
         if: steps.node-legs.outputs.widen != ''
         run: echo "At full width the legs add ${{ steps.node-legs.outputs.widen }} jobs."
 
+      # A pull request without the ci:run-swizzle label proves the Core targets
+      # its own change reaches (spec:AST-110/DEC-3). This counts the legs that
+      # start, by the proof's own scope rule, so the run waits for room for
+      # them too (spec:AST-030 DEC-16); a step that fails counts every leg.
+      - name: Plan the swizzle legs
+        id: swizzle-legs
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:run-swizzle')
+        continue-on-error: true
+        timeout-minutes: 3
+        working-directory: .ci-admission
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node .github/scripts/swizzle-legs.mjs
+
+      # Another run's admission reads from this step's name how many jobs the
+      # swizzle legs add (count.mjs).
+      - name: Hold ${{ steps.swizzle-legs.outcome == 'failure' && '8' || steps.swizzle-legs.outputs.legs }} more jobs for the swizzle proof
+        if: steps.swizzle-legs.outcome == 'failure' || (steps.swizzle-legs.outputs.legs != '' && steps.swizzle-legs.outputs.legs != '0')
+        run: echo "The swizzle proof adds ${{ steps.swizzle-legs.outcome == 'failure' && '8' || steps.swizzle-legs.outputs.legs }} jobs."
+
       - name: Wait for room under the CI ceiling
         id: room
         uses: ./.ci-admission/.github/actions/ci-admission
@@ -257,6 +287,7 @@ jobs:
           max-wait-minutes: ${{ github.event_name == 'workflow_dispatch' && 120 || 12 }}
           max-looks: ${{ github.event_name == 'workflow_dispatch' && 30 || 2 }}
           label-legs: '{"ci:run-visual": 6, "ci:run-rtl": 9, "ci:run-a11y": 13, "ci:run-swizzle": 8}'
+          auto-legs: ${{ steps.swizzle-legs.outcome == 'failure' && '8' || steps.swizzle-legs.outputs.legs || '0' }}
           # A dispatch runs neither widening matrix.
           leg-widths: ${{ github.event_name == 'workflow_dispatch' && '{}' || steps.node-legs.outputs.leg-widths }}
 
@@ -345,6 +376,7 @@ jobs:
           max-wait-minutes: ${{ github.event_name == 'workflow_dispatch' && 120 || 12 }}
           max-looks: ${{ github.event_name == 'workflow_dispatch' && 30 || 2 }}
           label-legs: '{"ci:run-visual": 6, "ci:run-rtl": 9, "ci:run-a11y": 13, "ci:run-swizzle": 8}'
+          auto-legs: ${{ needs.room.outputs.swizzle-legs || '0' }}
           # A dispatch runs neither widening matrix.
           leg-widths: ${{ github.event_name == 'workflow_dispatch' && '{}' || needs.room.outputs.leg-widths }}
 
@@ -2030,12 +2062,14 @@ jobs:
           fi
           exit "$rc"
 
-  # The swizzle proof (spec:AST-110 FR7) runs on main: Main's Node legs prove
-  # the targets each validated main commit affects, and the release re-check
-  # proves every target before a cut (spec:AST-110/DEC-3). A pull request runs
-  # it only with the `ci:run-swizzle` label (run-labels), for a change to the
-  # swizzle tooling; it then runs in legs of its own, one slice each, beside
-  # the Node legs rather than inside them. When a change reaches every copy,
+  # The swizzle proof (spec:AST-110 FR7) blocks a merge: a pull request proves
+  # the Core targets its own change reaches, without a label
+  # (SWIZZLE_PROOF_PACKAGES=core). The `ci:run-swizzle` label (run-labels), for
+  # a change to the swizzle tooling, proves every package's targets the change
+  # reaches. Main's Node legs prove the targets each validated main commit
+  # affects, and the release re-check proves every target before a cut
+  # (spec:AST-110/DEC-3). The proof runs in legs of its own, one slice each,
+  # beside the Node legs rather than inside them. When a change reaches every copy,
   # its slices take about 2,300 s of test time, more than the Node legs hold
   # under their limit with the rest of the suite. This job reads the proof's
   # scope first, with Node alone and nothing installed; the legs start only
@@ -2085,7 +2119,7 @@ jobs:
 
       - name: Check out the repository
         id: checkout_2
-        if: (github.event_name != 'pull_request' || needs.run-labels.outputs.swizzle == 'true') && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
         uses: actions/checkout@v7
         timeout-minutes: 4
         continue-on-error: true
@@ -2094,7 +2128,7 @@ jobs:
 
       - name: Check out the repository (second try)
         id: checkout_2_again
-        if: ((github.event_name != 'pull_request' || needs.run-labels.outputs.swizzle == 'true') && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
         timeout-minutes: 4
         continue-on-error: true
@@ -2102,24 +2136,21 @@ jobs:
           fetch-depth: 2
 
       - name: Stop when the checkout failed twice
-        if: ((github.event_name != 'pull_request' || needs.run-labels.outputs.swizzle == 'true') && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
-      # A pull request without the ci:run-swizzle label proves no target here:
-      # main proves them. A docsite-only or spec-only change runs no Node
+      # A pull request without the ci:run-swizzle label proves the Core targets
+      # its own change reaches. A docsite-only or spec-only change runs no Node
       # test, so no slice.
       - name: Decide the proof's scope
         id: proof
         env:
-          OPTED_OUT: ${{ github.event_name == 'pull_request' && needs.run-labels.outputs.swizzle != 'true' }}
+          SWIZZLE_PROOF_PACKAGES: ${{ github.event_name == 'pull_request' && needs.run-labels.outputs.swizzle != 'true' && 'core' || '' }}
           SPECIALIZED: ${{ steps.scope.outputs.docsite_only == 'true' || steps.scope.outputs.spec_only == 'true' }}
         run: |
-          if [ "$OPTED_OUT" = true ]; then
-            echo "The swizzle proof runs on main: Main's Node legs prove the targets each main commit affects, and the release re-check proves every target. A pull request that changes the swizzle tooling runs it here with the ci:run-swizzle label."
-            echo 'mode=none' >> "$GITHUB_OUTPUT"
-          elif [ "$SPECIALIZED" = true ]; then
+          if [ "$SPECIALIZED" = true ]; then
             echo "Specialized PR lane: the swizzle proof proves no target"
             echo 'mode=none' >> "$GITHUB_OUTPUT"
           else
@@ -2128,7 +2159,7 @@ jobs:
 
   swizzle-proof:
     name: swizzle-proof (${{ matrix.slice }}/${{ strategy.job-total }})
-    needs: [admission, heavy-ci, swizzle-proof-scope]
+    needs: [admission, heavy-ci, run-labels, swizzle-proof-scope]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch' && (needs.swizzle-proof-scope.outputs.mode == 'affected' || needs.swizzle-proof-scope.outputs.mode == 'all')))) }}
     strategy:
       fail-fast: false
@@ -2178,6 +2209,8 @@ jobs:
         id: slice
         env:
           VITEST_SHARD_TIMES_FILE: ${{ runner.temp }}/node-file-times.json
+          # Without the ci:run-swizzle label a pull request proves Core's targets.
+          SWIZZLE_PROOF_PACKAGES: ${{ github.event_name == 'pull_request' && needs.run-labels.outputs.swizzle != 'true' && 'core' || '' }}
         run: |
           started=$(ps -o etimes= -C Runner.Worker 2>/dev/null | sort -n | tail -1 | tr -d ' ')
           VITEST_SHARD_WATCHDOG_SECONDS=$(( 14 * 60 - ${started:-180} ))
@@ -2194,8 +2227,8 @@ jobs:
   # Every release proves every swizzle target (spec:AST-110 FR7, DEC-3): the
   # release-check of the commit a release is cut from runs the full swizzle
   # proof, Chromium included, one slice per leg, and release-check requires
-  # every leg. A pull request runs the proof only with ci:run-swizzle
-  # (swizzle-proof, above), and Main's Node legs prove the targets each main
+  # every leg. A pull request proves the Core targets its own change reaches
+  # (swizzle-proof, above; every package's with ci:run-swizzle), and Main's Node legs prove the targets each main
   # commit affects; this is the one run that proves them all before a cut.
   release-swizzle-proof:
     name: release-swizzle-proof (${{ matrix.slice }}/${{ strategy.job-total }})
@@ -7426,10 +7459,13 @@ jobs:
           A11Y_CONTRACT_WORKERS: 4
         run: |
           runner="$RUNNER_TEMP/a11y/.github/scripts/a11y-pr-contracts.mjs"
-          mkdir -p "$RUNNER_TEMP/a11y/.github/scripts" "$RUNNER_TEMP/a11y/scripts/lib"
+          mkdir -p "$RUNNER_TEMP/a11y/.github/scripts/lib" "$RUNNER_TEMP/a11y/scripts/lib"
           git cat-file -e "$WORKFLOW_SHA^{commit}" 2>/dev/null || git fetch --quiet --no-tags --depth=1 origin "$WORKFLOW_SHA"
           git show "$WORKFLOW_SHA:.github/scripts/a11y-pr-contracts.mjs" > "$runner"
           git show "$WORKFLOW_SHA:scripts/lib/duration-split.mjs" > "$RUNNER_TEMP/a11y/scripts/lib/duration-split.mjs"
+          # The dependent-audit planner, so a changed audit spec that leg owes is not run twice.
+          git show "$WORKFLOW_SHA:.github/scripts/a11y-dependent-audits.mjs" > "$RUNNER_TEMP/a11y/.github/scripts/a11y-dependent-audits.mjs"
+          git show "$WORKFLOW_SHA:.github/scripts/lib/a11y-spec-files.mjs" > "$RUNNER_TEMP/a11y/.github/scripts/lib/a11y-spec-files.mjs"
           node "$runner" --changed-only "$SPECS_PATH" --changed-files "$FILES_PATH" --owned-by "$OWNERS" --dependents-of "$FOLDERS" --shared-modules "$SHARED"
 
       # The Schedule specs write each time-grid measurement to their receipts,
@@ -7738,8 +7774,10 @@ jobs:
   # Dependent audits (spec:AST-030 FR12): a change to a component's source runs
   # that component's own `audit` specs, and a change to a shared primitive that
   # .github/a11y-shared-primitives.json lists also runs the `audit` specs of
-  # the components that use it. These otherwise run only in their own
-  # component-audit pull request and in the release check. The plan job reads
+  # the components that use it. Otherwise these run in their own
+  # component-audit pull request, in the release check, and in the default
+  # contract check when the pull request changes the spec file and this leg
+  # does not owe it. The plan job reads
   # the changed files and the import graph at the merge commit and splits the
   # audits into at most three legs of about ten minutes each by recorded time,
   # or four on a first run when a fourth runs every owed audit.
