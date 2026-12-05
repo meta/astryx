@@ -546,25 +546,28 @@ test('a desktop slider keeps its pointer styles: no touch targets, no inline tou
   expect(styles.inline.flat().filter(Boolean)).toEqual([]);
 });
 
-test("in a row that sizes its items to their content, a slider takes a text field's default width", async ({
+test("in a row that sizes its items to their content, a slider's control takes a text field's default width", async ({
   page,
 }) => {
   await mount(page, 'core-slider--in-a-row', 'ltr', 'ltr');
   const widths = await page.getByTestId('slider-row').evaluate(row => {
     const [slider, textInput] = Array.from(row.children);
+    const control = slider.querySelector(
+      '.astryx-slider-control',
+    ) as HTMLElement;
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     return {
-      slider: slider.getBoundingClientRect().width,
+      control: control.getBoundingClientRect().width,
       textInput: textInput.getBoundingClientRect().width,
       expected: 13.75 * rem,
     };
   });
   // A text field's default box comes from its font, so the two agree only
-  // closely; the slider's own default is a fixed 13.75rem.
-  expect(Math.abs(widths.slider - widths.expected)).toBeLessThanOrEqual(
+  // closely; the slider control's own default is a fixed 13.75rem.
+  expect(Math.abs(widths.control - widths.expected)).toBeLessThanOrEqual(
     TOLERANCE,
   );
-  expect(Math.abs(widths.slider - widths.textInput)).toBeLessThanOrEqual(
+  expect(Math.abs(widths.control - widths.textInput)).toBeLessThanOrEqual(
     widths.textInput * 0.1,
   );
 });
@@ -572,16 +575,25 @@ test("in a row that sizes its items to their content, a slider takes a text fiel
 test('in block layout a slider still fills its container', async ({page}) => {
   await mount(page, 'core-slider--default', 'ltr', 'ltr');
   const widths = await page.evaluate(() => {
-    const root = document.getElementById('storybook-root') as HTMLElement;
-    const control = root.querySelector('.astryx-slider-control') as HTMLElement;
-    const style = getComputedStyle(root.firstElementChild as HTMLElement);
+    const control = document.querySelector(
+      '#storybook-root .astryx-slider-control',
+    ) as HTMLElement;
+    // The nearest ancestor with inline padding is the story's padded
+    // wrapper: its content box is the width a block-layout slider fills.
+    let container = control.parentElement as HTMLElement;
+    while (parseFloat(getComputedStyle(container).paddingLeft) === 0) {
+      container = container.parentElement as HTMLElement;
+    }
+    const style = getComputedStyle(container);
     return {
       available:
-        (root.firstElementChild as HTMLElement).getBoundingClientRect().width -
+        container.getBoundingClientRect().width -
         parseFloat(style.paddingLeft) -
         parseFloat(style.paddingRight),
       control: control.getBoundingClientRect().width,
     };
   });
-  expect(widths.control).toBeGreaterThan(widths.available - 4);
+  expect(Math.abs(widths.control - widths.available)).toBeLessThanOrEqual(
+    TOLERANCE,
+  );
 });
