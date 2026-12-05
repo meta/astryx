@@ -30,7 +30,6 @@
 import {
   use,
   useCallback,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -369,7 +368,7 @@ export function Collapsible({
       ? {isOpen: controlledIsOpen, onOpenChange}
       : {defaultIsOpen: defaultIsOpen ?? true, onOpenChange};
 
-  const {isOpen, toggle} = useCollapsible({
+  const {isOpen, toggle, regionProps} = useCollapsible({
     isCollapsible: collapsibleConfig,
     value,
   });
@@ -507,7 +506,7 @@ export function Collapsible({
 
   // Links the trigger to the region it shows/hides so assistive tech can move
   // from the button to its controlled content (disclosure pattern).
-  const contentId = useId();
+  const contentId = regionProps.id;
 
   const chevron = (
     <Icon

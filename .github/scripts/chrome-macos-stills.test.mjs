@@ -1181,7 +1181,7 @@ describe('the stills dedupe', () => {
     scriptBlob: 'c'.repeat(40),
   };
 
-  it('keys the same dispatch the same, so a repeat of a kept complete run from main in the last 6 days at the current head reuses it', () => {
+  it('keys the same dispatch the same, so a repeat of a kept complete run dispatched from main in the last 6 days, at the current head, reuses it', () => {
     expect(stillsKey(base)).toBe(stillsKey({...base}));
     expect(
       stillsKey({
@@ -1214,7 +1214,7 @@ describe('the stills dedupe', () => {
     }
   });
 
-  it('runs the macOS job unless a kept complete run of this workflow from main, dispatched in the last 6 days for this pull request, head, base and publish choice, has the key (which only that pull request could also upload), and fails open', () => {
+  it('runs the macOS job unless a kept complete run of this workflow from main, dispatched in the last 6 days for this pull request, head, base and publish choice, at the current head, has the key (which only that pull request could also upload), and fails open', () => {
     const {dedupe, stills, record} = workflow.jobs;
     expect(dedupe['runs-on']).toBe('ubuntu-slim');
     expect(dedupe.steps.every(step => step['continue-on-error'] === true)).toBe(
@@ -1239,7 +1239,7 @@ describe('the stills dedupe', () => {
     );
   });
 
-  it('reuses a run only within 6 days of its dispatch and while it keeps the stills, and keeps the key no longer than the stills', () => {
+  it('reuses a run only within 6 days of its dispatch and while it keeps the stills, and gives the key a shorter retention than the stills', () => {
     const upload = (job, name) =>
       workflow.jobs[job].steps.find(step => step.name === name).with;
     const stillsDays = upload('stills', 'Upload the stills')['retention-days'];
@@ -1264,6 +1264,104 @@ describe('the stills dedupe', () => {
     );
     expect(find).toContain(
       "const title = `Chrome macOS stills #${process.env.PR} at ${process.env.HEAD_SHA} base ${process.env.BASE_SHA || '-'} publish ${process.env.PUBLISH}`;",
+    );
+  });
+});
+
+describe('a coarse-pointer cell', () => {
+  const one = extra =>
+    parseCells(
+      JSON.stringify([
+        {story: 'core-wheel--minutes', viewport: '420x520', ...extra},
+      ]),
+    )[0];
+
+  it('captures as under a finger, with its own key, and leaves a fine cell unchanged', () => {
+    const coarse = one({pointer: 'coarse', mode: 'dark'});
+    expect(coarse.pointer).toBe('coarse');
+    expect(coarse.key).toBe('core-wheel--minutes__420x520__dark__coarse');
+    expect(one({pointer: 'fine', mode: 'dark'}).key).toBe(
+      'core-wheel--minutes__420x520__dark',
+    );
+    expect(one({mode: 'dark'}).pointer).toBeUndefined();
+  });
+
+  it('refuses any other pointer, and a state named like one', () => {
+    expect(() => one({pointer: 'pen'})).toThrow(
+      'pointer must be one of fine, coarse',
+    );
+    expect(() =>
+      one({
+        state: 'coarse',
+        steps: [{press: 'Tab'}],
+        expectFocus: {body: true},
+      }),
+    ).toThrow('names a theme, mode or direction');
+  });
+
+  it('keeps motion only when a cell asks, with its own key', () => {
+    expect(one({motion: 'full'}).key).toBe(
+      'core-wheel--minutes__420x520__full',
+    );
+    expect(one({motion: 'reduce'}).key).toBe('core-wheel--minutes__420x520');
+    expect(() => one({motion: 'slow'})).toThrow(
+      'motion must be one of reduce, full',
+    );
+    const source = fs.readFileSync(
+      path.join(root, '.github/scripts/chrome-macos-stills.mjs'),
+      'utf8',
+    );
+    expect(source).toContain(
+      "reducedMotion: cell.motion === 'full' ? 'no-preference' : 'reduce'",
+    );
+  });
+
+  it('refuses mouse steps on a coarse cell, and keeps state names that reach no key', () => {
+    expect(() =>
+      one({
+        pointer: 'coarse',
+        state: 'pressed',
+        steps: [{click: {role: 'button', name: 'Go'}}],
+        expectFocus: {body: true},
+      }),
+    ).toThrow(
+      "a coarse cell's steps may only press keys or focus; click uses the mouse",
+    );
+    expect(
+      one({
+        pointer: 'coarse',
+        state: 'tabbed',
+        steps: [{press: 'Tab'}],
+        expectFocus: {body: true},
+      }).key,
+    ).toBe('core-wheel--minutes__420x520__coarse__tabbed');
+    for (const state of ['fine', 'reduce']) {
+      expect(
+        one({
+          state,
+          steps: [{press: 'Tab'}],
+          expectFocus: {body: true},
+        }).state,
+      ).toBe(state);
+    }
+  });
+
+  it('opens the page with touch input and fails a coarse still the page saw as fine', () => {
+    const source = fs.readFileSync(
+      path.join(root, '.github/scripts/chrome-macos-stills.mjs'),
+      'utf8',
+    );
+    expect(source).toContain('hasTouch: coarse');
+    expect(source).toContain('isMobile: coarse');
+    expect(source).toContain("matchMedia('(pointer: coarse)')");
+    expect(source).toContain("'the page did not report (pointer: coarse)'");
+    // The check comes before the image is written.
+    expect(
+      source.indexOf("'the page did not report (pointer: coarse)'"),
+    ).toBeLessThan(
+      source.indexOf(
+        'await page.screenshot({path: path.join(out, `${cell.key}.png`)})',
+      ),
     );
   });
 });

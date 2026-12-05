@@ -97,6 +97,10 @@ const THEMES = new Set([
 ]);
 const MODES = new Set(['light', 'dark']);
 const DIRS = new Set(['ltr', 'rtl']);
+/** A coarse cell captures as under a finger: touch input and a mobile viewport, so `(pointer: coarse)` matches. */
+const POINTERS = new Set(['fine', 'coarse']);
+/** Stills capture under reduced motion, which stops or slows the animations that honour it; `full` keeps motion a look depends on, such as a scroll-driven tilt. */
+const MOTIONS = new Set(['reduce', 'full']);
 
 /** Scripted steps per cell: data from the dispatch input, checked against these lists; never script text. */
 export const MAX_STEPS = 12;
@@ -284,6 +288,8 @@ export function parseCells(text) {
           'theme',
           'mode',
           'dir',
+          'pointer',
+          'motion',
           'state',
           'steps',
           'expectFocus',
@@ -304,6 +310,8 @@ export function parseCells(text) {
       ['theme', THEMES],
       ['mode', MODES],
       ['dir', DIRS],
+      ['pointer', POINTERS],
+      ['motion', MOTIONS],
     ])
       if (cell[field] !== undefined && !allowed.has(cell[field]))
         throw new Error(
@@ -323,15 +331,27 @@ export function parseCells(text) {
       throw new Error(
         `${where}: state must be a string of 1-24 lowercase letters or digits`,
       );
-    // A state named like a theme, mode or direction would share that variant's key.
+    // A state named like a theme, mode, direction, `coarse` or `full` would share that variant's key.
     if (
       scripted.length &&
-      (THEMES.has(cell.state) || MODES.has(cell.state) || DIRS.has(cell.state))
+      (THEMES.has(cell.state) ||
+        MODES.has(cell.state) ||
+        DIRS.has(cell.state) ||
+        cell.state === 'coarse' ||
+        cell.state === 'full')
     )
       throw new Error(
-        `${where}: state ${cell.state} names a theme, mode or direction; pick another name`,
+        `${where}: state ${cell.state} names a theme, mode or direction, or a pointer or motion that reaches a key; pick another name`,
       );
     const steps = scripted.length ? parseSteps(cell.steps, where) : undefined;
+    // Click, hover and pointerDown go through the mouse, so a coarse cell would show mouse behaviour.
+    const mouseStep = steps?.find(st =>
+      ['click', 'hover', 'pointerDown'].includes(st.kind),
+    );
+    if (cell.pointer === 'coarse' && mouseStep)
+      throw new Error(
+        `${where}: a coarse cell's steps may only press keys or focus; ${mouseStep.kind} uses the mouse`,
+      );
     const expectFocus = scripted.length
       ? parseTarget(cell.expectFocus, `${where} expectFocus`, {allowBody: true})
       : undefined;
@@ -353,6 +373,9 @@ export function parseCells(text) {
       cell.theme,
       cell.mode,
       cell.dir,
+      // The default, fine pointer adds nothing, so existing keys stay the same.
+      cell.pointer === 'coarse' ? 'coarse' : undefined,
+      cell.motion === 'full' ? 'full' : undefined,
       cell.state,
     ]
       .filter(Boolean)
@@ -369,6 +392,8 @@ export function parseCells(text) {
       theme: cell.theme,
       mode: cell.mode,
       dir: cell.dir,
+      ...(cell.pointer === 'coarse' ? {pointer: 'coarse'} : {}),
+      ...(cell.motion === 'full' ? {motion: 'full'} : {}),
       ...(steps ? {state: cell.state, steps, expectFocus} : {}),
       ...(baseExpectFocus ? {baseExpectFocus} : {}),
     };
@@ -596,9 +621,12 @@ async function capture({dist, cells, out, side = 'head'}) {
       let page;
       try {
         const story = resolveStory(cell.story, storyIds);
+        const coarse = cell.pointer === 'coarse';
         page = await browser.newPage({
           viewport: {width: cell.width, height: cell.height},
-          reducedMotion: 'reduce',
+          reducedMotion: cell.motion === 'full' ? 'no-preference' : 'reduce',
+          hasTouch: coarse,
+          isMobile: coarse,
         });
         await page.goto(origin + storyPath({...cell, story}), {
           waitUntil: 'networkidle',
@@ -608,10 +636,17 @@ async function capture({dist, cells, out, side = 'head'}) {
         await page.evaluate(() => document.fonts.ready);
         if (cell.steps) await runSteps(page, cell, {side});
         await settle(page, cell, {side});
+        // A coarse still is never a mouse still by mistake: check before the image is written.
+        const pointerCoarse = await page.evaluate(
+          () => matchMedia('(pointer: coarse)').matches,
+        );
+        if (coarse && !pointerCoarse)
+          throw new Error('the page did not report (pointer: coarse)');
         await page.screenshot({path: path.join(out, `${cell.key}.png`)});
         results.push({
           key: cell.key,
           result: 'captured',
+          pointerCoarse,
           ...(story !== cell.story && {story}),
         });
       } catch (error) {
