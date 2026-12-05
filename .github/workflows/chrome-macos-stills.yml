@@ -46,9 +46,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # A dispatch whose inputs, workflow and capture script match an earlier
-  # successful run reuses that run's stills instead of capturing them again on
-  # macOS. A key that cannot be read reuses nothing: the stills run.
+  # A dispatch whose inputs (cells compared by value), workflow and capture
+  # script match a complete run that this workflow ran from main in the last
+  # six days reuses that run's stills instead of capturing them again on macOS.
+  # A key that cannot be read reuses nothing: the stills run.
   dedupe:
     runs-on: ubuntu-slim
     permissions:
@@ -126,7 +127,8 @@ jobs:
     timeout-minutes: 90
     outputs:
       same_repo: ${{ steps.pr.outputs.same_repo }}
-      # Whether the base built and captured; a key records only a complete run.
+      # Whether the base build and capture steps succeeded; a key records only such a
+      # run. A base cell that fails inside a successful capture step still counts.
       base_ok: ${{ steps.base.outcome == 'success' && steps.base-capture.outcome == 'success' }}
     steps:
       # Before any checkout: the head must be the pull request's current head,
@@ -324,9 +326,9 @@ jobs:
           HEAD_SHA: ${{ inputs.head_sha }}
         run: node .github/scripts/publish-stills.mjs --input stills --pr "$PR" --head-sha "$HEAD_SHA" --repository "$GITHUB_REPOSITORY"
 
-  # The dedupe key of a complete run: its stills succeeded with their base
-  # built and captured, and published when asked. It expires before the stills artifact, so a key never names an
-  # expired image set.
+  # The dedupe key of a complete run: its stills succeeded, its base build and
+  # capture steps succeeded, and it published when asked. It expires before the
+  # stills artifact, so a key never names an expired image set.
   record:
     needs: [dedupe, stills, publish]
     if: >-
