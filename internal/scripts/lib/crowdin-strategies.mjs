@@ -106,6 +106,9 @@ export function placeRevealBubble(widgetRect, bubbleSize, placement, viewport) {
  * and size independently can push `x + width` a pixel past the capture.
  */
 export function toDevicePixelRect(rect, dpr) {
+  if (!Number.isFinite(dpr) || dpr <= 0) {
+    throw new RangeError(`Expected a positive finite dpr, got ${dpr}`);
+  }
   const x = Math.round(rect.x * dpr);
   const y = Math.round(rect.y * dpr);
   return {
@@ -144,7 +147,14 @@ export function browserSideMeasure() {
   return function measure(strategy, args) {
     // Utilities ---------------------------------------------------------------
     function visible(el) {
-      return !!el && !!el.getClientRects && el.getClientRects().length > 0;
+      if (!el || !el.getClientRects || el.getClientRects().length === 0) {
+        return false;
+      }
+      if (typeof window.getComputedStyle === 'function') {
+        const style = window.getComputedStyle(el);
+        if (style && style.visibility === 'hidden') return false;
+      }
+      return true;
     }
     function rectOf(el) {
       if (!visible(el)) return null;
@@ -188,11 +198,14 @@ export function browserSideMeasure() {
     // rect is >= minSize × minSize. Used to find the visible widget above a
     // visually-hidden (sr-only) label.
     function walkUpToMeasurable(el, minSize) {
+      if (!visible(el)) return null;
       const min = minSize == null ? 20 : minSize;
       let anc = el.parentElement;
-      while (anc) {
-        const pr = anc.getBoundingClientRect();
-        if (pr.width >= min && pr.height >= min) return anc;
+      while (anc && anc !== document.body && anc !== document.documentElement) {
+        if (visible(anc)) {
+          const pr = anc.getBoundingClientRect();
+          if (pr.width >= min && pr.height >= min) return anc;
+        }
         anc = anc.parentElement;
       }
       return null;
@@ -202,11 +215,14 @@ export function browserSideMeasure() {
     // already the widget but occasionally an inner span too small to
     // measure.
     function expandToMeasurableSelf(el, minSize) {
+      if (!visible(el)) return null;
       const min = minSize == null ? 6 : minSize;
       let w = el;
-      while (w) {
-        const wr = w.getBoundingClientRect();
-        if (wr.width >= min && wr.height >= min) return w;
+      while (w && w !== document.body && w !== document.documentElement) {
+        if (visible(w)) {
+          const wr = w.getBoundingClientRect();
+          if (wr.width >= min && wr.height >= min) return w;
+        }
         w = w.parentElement;
       }
       return null;
@@ -261,9 +277,11 @@ export function browserSideMeasure() {
       bubble.setAttribute('data-crowdin-vh', String(rect.height));
     }
     function existingBubbleRect(text) {
-      const existing = document.querySelector(
-        `[data-crowdin-reveal-text="${CSS.escape(text)}"]`,
-      );
+      const escaped = CSS.escape(text);
+      const existing =
+        document.querySelector(
+          `[data-crowdin-reveal-text="${escaped}"][data-crowdin-reveal-primary="1"]`,
+        ) || document.querySelector(`[data-crowdin-reveal-text="${escaped}"]`);
       if (!existing) return undefined;
       const cached = readCachedRect(existing);
       if (!cached) return undefined;
@@ -317,7 +335,9 @@ export function browserSideMeasure() {
     // edge.
     function injectRevealBubbles(text, anchors, place) {
       let lastRect = null;
+      let lastBubble = null;
       for (const anc of anchors) {
+        if (!visible(anc)) continue;
         const pr = anc.getBoundingClientRect();
         if (!inViewport(pr)) continue;
         const bubble = document.createElement('div');
@@ -333,6 +353,10 @@ export function browserSideMeasure() {
         const rect = positionBubble(bubble, pr, place);
         cacheRect(bubble, rect);
         lastRect = rect;
+        lastBubble = bubble;
+      }
+      if (lastBubble) {
+        lastBubble.setAttribute('data-crowdin-reveal-primary', '1');
       }
       // A bubble larger than the viewport cannot be placed legally.
       return inViewport(lastRect) ? lastRect : null;
@@ -524,7 +548,7 @@ export function browserSideMeasure() {
         if ((el.textContent || '').trim() !== text) continue;
         const r = el.getBoundingClientRect();
         // Only apply when the label itself is visually-hidden (small rect).
-        if (r.width > 20 && r.height > 20) continue;
+        if (r.width > 4 && r.height > 4) continue;
         const anc = walkUpToMeasurable(el, 20);
         if (anc) return rectOf(anc);
       }
@@ -566,7 +590,7 @@ export function browserSideMeasure() {
         for (const el of textCands) {
           if ((el.textContent || '').trim() !== t) continue;
           const r = el.getBoundingClientRect();
-          if (r.width > 20 && r.height > 20) continue;
+          if (r.width > 4 && r.height > 4) continue;
           const anc = walkUpToMeasurable(el, 20);
           if (anc) widgets.push(anc);
         }
