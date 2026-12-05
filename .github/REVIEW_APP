@@ -1,6 +1,7 @@
 # The review app whose verdict the review gate and the heavy turn read
 # (spec:AST-030 DEC-32). The workflows read the REVIEW_APP repository variable;
 # a fork's pull-request run gets no repository variables, so its heavy gate reads
-# this file at the pull request's base commit instead. The heavy-ci job fails when
-# this file and the variable differ: change both together.
+# this file at the pull request's base commit instead. The Roster drift workflow
+# fails when this file and the variable differ: change both together. An unset
+# variable turns the app off, so empty this file then too.
 astracat-bot[bot]

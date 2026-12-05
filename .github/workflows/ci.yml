@@ -818,15 +818,15 @@ jobs:
             let pending = false;
             try {
               const turn = await import(pathToFileURL(process.env.HEAVY_MODULE).href);
-              // A fork's run gets no repository variables: read the checked-in
-              // rosters at the base commit, which the pull request cannot change.
-              const base = context.payload.pull_request.base.sha;
-              const engOwnersText =
-                process.env.ENG_OWNERS ||
-                (await turn.baseRoster({github, ...context.repo, ref: base, path: '.github/ENGOWNERS'}));
-              const reviewApp =
-                process.env.REVIEW_APP ||
-                (await turn.baseRoster({github, ...context.repo, ref: base, path: '.github/REVIEW_APP'}));
+              // A fork's run gets no repository variables: there, and only there,
+              // read the checked-in rosters at the base commit, which the pull
+              // request cannot change. Elsewhere an empty variable names nobody
+              // (an unset REVIEW_APP turns the review app off).
+              const pull = context.payload.pull_request;
+              const fork = pull.head.repo?.full_name !== `${context.repo.owner}/${context.repo.repo}`;
+              const roster = path => turn.baseRoster({github, ...context.repo, ref: pull.base.sha, path});
+              const engOwnersText = fork ? await roster('.github/ENGOWNERS') : process.env.ENG_OWNERS;
+              const reviewApp = fork ? await roster('.github/REVIEW_APP') : process.env.REVIEW_APP;
               let status = null;
               for (let look = 0; look < 12; look += 1) {
                 status = await turn.reviewStatus({github, ...context.repo, sha: process.env.HEAD_SHA});

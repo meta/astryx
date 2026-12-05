@@ -31,29 +31,34 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Check out the roster parser
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts/lib
+          persist-credentials: false
+
+      # Each variable against its file, an empty one included: an empty
+      # variable names nobody (an unset REVIEW_APP turns the app off), and a
+      # fork's heavy gate would still read the file.
       - name: Check the checked-in rosters match the repository variables
-        if: vars.REVIEW_APP != '' && vars.ENGOWNERS != ''
         uses: actions/github-script@v9
         env:
           ENG_OWNERS: ${{ vars.ENGOWNERS }}
           REVIEW_APP: ${{ vars.REVIEW_APP }}
         with:
           script: |
-            // As heavy-turn.mjs reads a roster: `#` comments out the rest of a line.
-            const read = async path => {
-              try {
-                const {data} = await github.rest.repos.getContent({...context.repo, path, ref: context.sha});
-                return Buffer.from(data.content, 'base64').toString('utf8').split('\n')
-                  .map(line => line.replace(/#.*/, '').trim()).filter(Boolean).join(' ');
-              } catch {
-                return '';
-              }
-            };
-            const handles = text =>
-              [...new Set((String(text).match(/@?[A-Za-z0-9-]+/g) ?? []).map(h => h.replace(/^@/, '').toLowerCase()))].sort().join(' ');
-            const app = await read('.github/REVIEW_APP');
-            if (app !== process.env.REVIEW_APP.trim())
-              core.setFailed(`.github/REVIEW_APP names "${app || 'nothing'}" but the REVIEW_APP variable is "${process.env.REVIEW_APP.trim()}": a fork's heavy gate reads the file, so change both together.`);
-            const owners = handles(await read('.github/ENGOWNERS'));
-            if (owners !== handles(process.env.ENG_OWNERS))
-              core.setFailed(`.github/ENGOWNERS (${owners || 'nothing'}) and the ENGOWNERS variable (${handles(process.env.ENG_OWNERS)}) differ: a fork's heavy gate reads the file, so change both together.`);
+            const {pathToFileURL} = await import('node:url');
+            const turn = await import(
+              pathToFileURL(`${process.env.GITHUB_WORKSPACE}/.github/scripts/lib/heavy-turn.mjs`).href
+            );
+            const read = path => turn.baseRoster({github, ...context.repo, ref: context.sha, path});
+            const owners = text => [...new Set(turn.ownerHandles(text))].sort().join(' ');
+            const checks = [
+              ['.github/REVIEW_APP', 'REVIEW_APP', await read('.github/REVIEW_APP'), (process.env.REVIEW_APP ?? '').trim()],
+              ['.github/ENGOWNERS', 'ENGOWNERS', owners(await read('.github/ENGOWNERS')), owners(process.env.ENG_OWNERS)],
+            ];
+            for (const [file, variable, fromFile, fromVariable] of checks)
+              if (fromFile !== fromVariable)
+                core.setFailed(
+                  `${file} names "${fromFile || 'nobody'}" but the ${variable} variable names "${fromVariable || 'nobody'}": a fork's heavy gate reads the file and every other run reads the variable, so change both together.`,
+                );
