@@ -34,7 +34,8 @@ public struct Button<EndContent: View>: View {
   }
 
   /// - Parameters:
-  ///   - label: core's `label`, the button's words and accessible name.
+  ///   - label: core's `label`: the button's words, and its accessible name
+  ///     in the icon-only form and when `children` differ from it.
   ///   - variant: core's `variant`; `secondary` when nil.
   ///   - size: core's `size`; `md` when nil.
   ///   - elevation: core's `elevation`, the theme's shadow at that depth.
