@@ -465,19 +465,20 @@ export function Spinner({
   );
 
   // The app's tracer marks the ring as pending work of the interaction in
-  // scope. On an unlabelled Spinner, caller props come after them and win.
+  // scope. Its attributes come first, so the ring's own attributes and, on an
+  // unlabelled Spinner, caller props win.
   const loadingProps = useInteractionLoadingProps();
 
   const ThemeSpinner = useThemeIndicator('spinner');
   const spinner = (
     <span
+      {...loadingProps}
       ref={hasLabel ? undefined : rootRef}
       // An indeterminate progress indicator, so no aria-valuenow.
       role="progressbar"
       aria-label={namedByVisibleLabel ? undefined : resolvedAriaLabel}
       aria-labelledby={namedByVisibleLabel ? labelId : undefined}
       data-testid={hasLabel ? undefined : testId}
-      {...loadingProps}
       {...(hasLabel ? {} : restProps)}
       {...mergeProps(
         hasLabel ? '' : themeProps('spinner', {size, shade}),

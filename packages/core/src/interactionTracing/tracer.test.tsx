@@ -301,6 +301,25 @@ describe('interaction tracing', () => {
     expect(second.surfaces).toHaveLength(1);
   });
 
+  it("keeps a caller's data-testid over the tracer's attributes", () => {
+    installRecordingTracer({
+      getLoadingProps: () => ({
+        'data-testid': 'tracer',
+        'data-test-pending': 'yes',
+      }),
+    });
+
+    render(
+      <ReportDialog isOpen>
+        <Spinner data-testid="caller" />
+      </ReportDialog>,
+    );
+
+    const ring = screen.getByRole('progressbar', {hidden: true});
+    expect(ring.getAttribute('data-testid')).toBe('caller');
+    expect(ring.getAttribute('data-test-pending')).toBe('yes');
+  });
+
   it('leaves the open untraced when the tracer declines to start', () => {
     const startInteraction = vi.fn(() => null);
     const {surfaces} = installRecordingTracer({startInteraction});

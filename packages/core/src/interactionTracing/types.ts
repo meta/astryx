@@ -17,8 +17,8 @@ import type {ComponentType, ReactNode} from 'react';
 
 /**
  * One operation that the app's tracing library measures, for example a
- * dialog open. Core keeps the value and gives it back to the tracer. Core
- * reads no field of it.
+ * dialog open. Core keeps the value and gives it back to the tracer. It is
+ * opaque to Core apart from its optional `cancel`, which Core calls.
  *
  * @experimental It can change or be removed in a patch release.
  */
