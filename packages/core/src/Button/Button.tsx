@@ -1009,6 +1009,7 @@ export function Button({
     xstyle,
   );
 
+  const ariaPressed = props['aria-pressed'];
   const sharedMergedProps = mergeProps(
     // Inside a group the group owns the surface's elevation, so the button
     // reflects the tier it actually paints rather than the prop it was handed.
@@ -1016,6 +1017,8 @@ export function Button({
       variant,
       size,
       elevation: buttonGroup ? 'none' : elevation,
+      // A caller's aria-pressed lets a theme style a toggle's on state.
+      isPressed: ariaPressed == null ? null : String(ariaPressed),
     }),
     sharedStylexProps,
     className,

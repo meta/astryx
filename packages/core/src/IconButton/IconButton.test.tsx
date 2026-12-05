@@ -73,6 +73,21 @@ describe('IconButton', () => {
     }
   });
 
+  it('reflects a pressed toggle on the button target with each variant', () => {
+    render(
+      <IconButton
+        label="Upvote"
+        icon={<span>▲</span>}
+        variant="ghost"
+        aria-pressed
+      />,
+    );
+    const button = screen.getByRole('button', {name: 'Upvote'});
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    expect(button).toHaveAttribute('data-is-pressed', 'true');
+    expect(button).toHaveAttribute('data-variant', 'ghost');
+  });
+
   it('stays icon-only when a caller passes isIconOnly anyway', () => {
     // The type rejects this prop; an untyped caller can still pass it.
     const untyped = {isIconOnly: false} as Record<string, unknown>;

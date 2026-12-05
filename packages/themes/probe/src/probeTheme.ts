@@ -867,6 +867,12 @@ export const probeTheme = defineTheme({
         borderColor: 'hsl(89.5 88% 25%)',
         outlineColor: 'hsl(270.6 77% 25%)',
       },
+      isPressed: {
+        backgroundColor: 'hsl(61.6 73% 54%)',
+        color: 'hsl(137.1 89% 12%)',
+        borderColor: 'hsl(40.1 88% 25%)',
+        outlineColor: 'hsl(347.2 74% 25%)',
+      },
     },
     'button-group': {
       base: {
