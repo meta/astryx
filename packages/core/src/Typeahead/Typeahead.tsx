@@ -584,9 +584,10 @@ export function Typeahead<T extends SearchableItem>({
   // Show token when value is selected and not in edit mode
   const showToken = optimisticValue != null && !isEditing;
 
-  // A pending Action can withdraw the focused token when the parent does not
-  // accept its item. Focus then goes to the input, not to the page. Without
-  // `changeAction`, no handoff runs.
+  // On a field with `changeAction`, a focused token that leaves hands focus to
+  // the input, not to the page: for example when an Action is not accepted.
+  // Without `changeAction`, the hook has no fallback, so focus stays as React
+  // leaves it.
   const inputFallbackTarget = useCallback(() => inputRef.current, []);
   const setTokenRef = useFocusAcrossSwap(tokenRef, {
     getFocusTarget: tokenButton,

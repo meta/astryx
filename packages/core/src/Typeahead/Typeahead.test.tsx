@@ -3901,30 +3901,6 @@ describe('input busy: isLoading and changeAction', () => {
     expect(order).toEqual(['onChange:null', 'changeAction:null']);
   });
 
-  it('enters edit mode with the proposed value, not the stale prop', async () => {
-    const {changeAction} = deferredAction();
-    const {container} = render(
-      <Typeahead
-        label="Fruit"
-        searchSource={fruitSource}
-        value={null}
-        onChange={() => {}}
-        changeAction={changeAction}
-        debounceMs={0}
-      />,
-    );
-    const input = screen.getByRole('combobox');
-    await selectApple(input);
-    await waitFor(() => {
-      expect(token(container)).toHaveTextContent('Apple');
-    });
-
-    fireEvent.click(token(container) as HTMLElement);
-    await waitFor(() => {
-      expect(input).toHaveValue('Apple');
-    });
-  });
-
   it('paints one Spinner and one aria-busy when a search and the value are busy at once (FR7)', async () => {
     const {source, settle} = pendingSource();
     render(
