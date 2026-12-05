@@ -189,6 +189,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | FR13 | Keys typed into a text-entry field after a finger or pen pressed the trigger are text entry, not keyboard input: character keys, Backspace, Delete, Enter (an on-screen keyboard's Go key), Shift, CapsLock, Dead, Process, Unidentified, and any key during composition leave a pointer press the last input, so focus a closing dialog then returns opens no tooltip (FR4); Tab, Escape, arrow keys, and other named keys are keyboard input. Implementation gap: a field in another document, such as an iframe or a Picture-in-Picture window, is not read as a text-entry field, so typing there still opens the tooltip on the focus a closing dialog returns (Current-state impact).                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Current source and tests                                                                                                                              |
 | FR14 | `useTooltip` returns `triggerProps`. Without `clickTrigger: 'toggle'` it is `{ref, 'aria-describedby'}`; with it, it adds `'aria-expanded'` and `onClick`, which calls `show()` when the tooltip is not held open and `hide()` when it is (FR12). `aria-describedby` is the tooltip's description ID and is present in server markup. `describedBy` stays on the return for components that merge it themselves.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | DEC-2                                                                                                                                                 |
 | FR15 | `useTooltip` accepts `clickTrigger?: 'none' \| 'toggle'`, default `'none'`, beside `focusTrigger` and `touchTrigger`. `'toggle'` declares that the caller's own button toggles the tooltip on click; hover and focus previews keep their behavior. `<Tooltip>` takes no `clickTrigger` (DEC-1).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | DEC-2                                                                                                                                                 |
+| FR16 | A host with no action of its own (a status dot, a badge, an icon-only info mark) is one focus stop whose focus shows the tooltip; it has no button role and passes every pointer click to its container. A pinning trigger is a host that is a button (FR9).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | DEC-3                                                                                                                                                 |
 
 ### Allowed variation
 
@@ -398,6 +399,23 @@ Rejected: a second `pinTriggerProps` object (the owner's note); a prop getter
 that merges caller props (a new pattern in Core); render-prop children on
 `<Tooltip>` with a pin prop (the headless hook would still need hand wiring,
 and DEC-1 keeps a toggle off the wrapping component).
+
+### DEC-3 — A host with no action of its own does not capture clicks
+
+**Reference:** `component:Tooltip/DEC-3`
+**Decider:** `cixzhang`, `2026-12-04 16:51 PT`
+
+A tooltip on a host that does nothing when pressed, such as a status dot or a
+badge, gives that host one focus stop for its tooltip and no click behavior,
+so a press on it reaches the row or card around it (FR16). Only a host that
+is a button pins the tooltip (FR9).
+
+The owner: "hmm for focusable badge and tooltips, I feel like if there's no
+actual interaction it shouldn't block clicks. It should have it's only focus
+target though".
+
+Rejected: a click toggle on every tooltip host, which would take a press away
+from the container around a badge.
 
 ## Open questions
 
