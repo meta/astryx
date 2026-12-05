@@ -109,6 +109,24 @@ function Flow() {
   );
 }
 
+function AutoFocusStepFlow() {
+  const [activeSheet, setActiveSheet] = useState<string | null>(null);
+  return (
+    <>
+      <button type="button" onClick={() => setActiveSheet('search')}>
+        Start search
+      </button>
+      <BottomSheetSwitcher
+        activeSheet={activeSheet}
+        onActiveSheetChange={setActiveSheet}>
+        <BottomSheet sheetId="search" label="Search" data-testid="search-sheet">
+          {activeSheet === 'search' && <input aria-label="Query" autoFocus />}
+        </BottomSheet>
+      </BottomSheetSwitcher>
+    </>
+  );
+}
+
 function ConditionalFlow() {
   const [activeSheet, setActiveSheet] = useState<string | null>(null);
   return (
@@ -1317,6 +1335,18 @@ describe('BottomSheetSwitcher', () => {
     });
     expect(document.activeElement).not.toBe(opener);
     finishSheetTransition(getSheetLayer('confirm-sheet'), 'transform');
+
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('returns focus to the opener when a step mounts an autoFocus field as the flow opens', () => {
+    render(<AutoFocusStepFlow />);
+    const opener = screen.getByRole('button', {name: 'Start search'});
+    opener.focus();
+    fireEvent.click(opener);
+
+    fireEvent.keyDown(getActiveDialog(), {key: 'Escape'});
+    finishSheetTransition(getSheetLayer('search-sheet'), 'transform');
 
     expect(document.activeElement).toBe(opener);
   });

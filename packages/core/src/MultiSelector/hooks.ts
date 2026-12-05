@@ -16,7 +16,7 @@
 
 import {useCallback, useState} from 'react';
 import {isRtlElement} from '../hooks/isRtlElement';
-import {useHighlightedOptionScroll} from '../hooks/useHighlightedOptionScroll';
+import {useHighlightedOptionHover} from '../hooks/useHighlightedOptionScroll';
 import type {MultiSelectorOptionData} from './types';
 import {useTypeahead} from '../hooks/useTypeahead';
 import {enabledEdgeIndex} from '../utils/enabledEdgeIndex';
@@ -111,6 +111,21 @@ export function useMultiCombobox({
 }
 
 /**
+ * The mouse entry returns whether it takes the highlight. A disabled option
+ * cell does not.
+ */
+interface UseMultiComboboxInternalResult extends Omit<
+  UseMultiComboboxResult,
+  'onItemMouseEnter'
+> {
+  onItemMouseEnter: (
+    item: MultiSelectorOptionData,
+    index: number,
+    cell?: MultiComboboxCell,
+  ) => boolean;
+}
+
+/**
  * `useMultiCombobox` with MultiSelector's held open: an open whose list is not
  * in the document yet. Internal; not exported from the package.
  */
@@ -129,7 +144,7 @@ export function useMultiComboboxInternal({
   isGrid = false,
   rowHasAction,
   onActivateAction,
-}: UseMultiComboboxInternalOptions): UseMultiComboboxResult {
+}: UseMultiComboboxInternalOptions): UseMultiComboboxInternalResult {
   const [highlightedIndex, setHighlightedIndexState] = useState<number>(-1);
   const [highlightedCell, setHighlightedCell] =
     useState<MultiComboboxCell>('option');
@@ -219,12 +234,13 @@ export function useMultiComboboxInternal({
 
   // The scroll effect lives here, the highlight owner, so the hover/keyboard
   // split is shared instead of re-implemented in MultiSelector.tsx (#6077).
-  const highlightOnHover = useHighlightedOptionScroll({
-    isOpen,
-    highlightedIndex,
-    setHighlightedIndex,
-    getOptionId: getItemId,
-  });
+  const {highlightFromHover: highlightOnHover, holdHighlight} =
+    useHighlightedOptionHover({
+      isOpen,
+      highlightedIndex,
+      setHighlightedIndex,
+      getOptionId: getItemId,
+    });
 
   const onItemMouseEnter = useCallback(
     (
@@ -236,11 +252,13 @@ export function useMultiComboboxInternal({
       // option itself is disabled (spec:AST-058 FR4).
       if (cell === 'action') {
         highlightOnHover(index, () => setHighlightedCell('action'));
-        return;
+        return true;
       }
-      if (!item.disabled) {
-        highlightOnHover(index, () => setHighlightedCell('option'));
+      if (item.disabled) {
+        return false;
       }
+      highlightOnHover(index, () => setHighlightedCell('option'));
+      return true;
     },
     [highlightOnHover],
   );
@@ -292,6 +310,7 @@ export function useMultiComboboxInternal({
           ) {
             e.preventDefault();
             setHighlightedCell('action');
+            holdHighlight();
           }
           return;
         }
@@ -299,6 +318,7 @@ export function useMultiComboboxInternal({
           if (highlightedCell === 'action') {
             e.preventDefault();
             setHighlightedCell('option');
+            holdHighlight();
           }
           return;
         }
@@ -426,6 +446,7 @@ export function useMultiComboboxInternal({
       isOpen,
       isListShown,
       onOpen,
+      holdHighlight,
       closeAndReset,
       selectableItems,
       highlightedIndex,

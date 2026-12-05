@@ -86,10 +86,6 @@
     "reason": "RichTextEditorAutoLinkPlugin renders no visual or interactive DOM of its own. It transforms typed URL and email text into native-direction links inside the editor and owns no directional glyph, layout, placement, order, scrolling, dragging, overlay, or keyboard behavior."
   },
   {
-    "component": "richtext/RichTextView",
-    "reason": "RichTextView renders serialized content in normal browser text flow. Content and nested bidi runs retain their authored direction through Lexical and the platform; the wrapper owns no directional glyph, physical inline placement, reordering, horizontal scroll action, drag, overlay, or keyboard behavior."
-  },
-  {
     "component": "vega/VegaChart",
     "reason": "VegaChart renders a caller-owned Vega or Vega-Lite data-space specification. Axes, marks, scales, pointer signals, and physical chart coordinates intentionally remain defined by that specification rather than document direction; the React wrapper owns no directional glyph, logical control order, overlay placement, or horizontal keyboard behavior."
   },
@@ -468,6 +464,15 @@
       "apps/storybook/stories/VisuallyHidden.stories.tsx": "sha256:c163e87a911bc4d9413c86b24f9a6dc878a71fdab648bc4475a14b7305a9721e",
       "packages/core/src/VisuallyHidden/VisuallyHidden.tsx": "sha256:28385fc054e66d4b10ef30cef41954342dce9363d97a283b94ebcd765ef7b992",
       "packages/core/src/VisuallyHidden/index.ts": "sha256:e33d2b0f24e30a768df6b4347eddb0261157a57bb98018048ba60112f4134905"
+    }
+  },
+  {
+    "component": "core/Skeleton",
+    "reason": "Skeleton renders one childless, aria-hidden block sized by its width and height props. It has no text, icon, glyph, positioned part, control order, keyboard handling, scrolling or dragging. Its corner radius is the same on every corner, and its pulse changes only opacity, so nothing in it depends on the inline direction. Its stories lay blocks out in logical stacks with gap only.",
+    "evidence": {
+      "apps/storybook/stories/Skeleton.stories.tsx": "sha256:1a56f132f13cdadbd3935375abe42ead459b1a53d6a2259dcca799554a28d569",
+      "packages/core/src/Skeleton/Skeleton.tsx": "sha256:da844f0bd2eb3de8361fc272c26427c09a2fb53b314415fa8c78e4257694e279",
+      "packages/core/src/Skeleton/index.ts": "sha256:151b4088a3a984893e2a9b23cf37dfb3e8081cbc4a7824925d9186701e87f44f"
     }
   }
 ]
