@@ -1072,9 +1072,7 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   removes it (FR7; `spec:AST-090` FR14 and DEC-5 carry it). On Switch and
   SegmentedControl, every change under a touch presentation settles on the
   spring, as it does today; without a touch presentation a click, a key or a
-  change of value keeps the theme's curve, unchanged. Implementation gap:
-  ProgressBar's fill still moves linearly for `progress.fillTrackMs` times the
-  share of the track moved under a coarse pointer (`component:ProgressBar` FR4).
+  change of value keeps the theme's curve, unchanged.
 - Under FR45, a swipe row is a gesture component: a close or return that a tap
   or Escape starts (`spec:AST-057` FR5, FR7) plays the row's spring from rest,
   and a swipe that closes it keeps its measured spring from the release.
