@@ -1137,8 +1137,8 @@ export function AppShell({
     }),
     [drawerHasContentRef],
   );
-  // An app's own mobileNav drawer is never emptied by hidden regions, so it
-  // keeps only this shell's main for a hidden opener.
+  // Hidden regions never empty an app's own mobileNav drawer. Its value gives
+  // MobileNav only this shell's main, for a hidden opener.
   const ownDrawerFocus = useMemo<AppShellDrawerFocus>(
     () => ({main: drawerFocus.main, isDrawerEmpty: () => false}),
     [drawerFocus],
