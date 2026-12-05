@@ -25,6 +25,7 @@ import React, {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
+import {holdMenuTouchOutside} from '../Layer/touchOutsideHold';
 import {useMenuHover} from '../hooks/useMenuHover';
 import {useMenuPress} from '../hooks/useMenuPress';
 import {pressOnItemsOnly} from '../hooks/menuPressOnItems';
@@ -405,6 +406,7 @@ export function TopNavMenu({
   const popover = usePopoverInternal({
     // The menu, not the layer, owns what a touch outside that pans does.
     ownsOutsidePan: true,
+    touchOutsideHold: holdMenuTouchOutside,
     // The popup's own role="menu" is the exposed semantics; a modal dialog
     // wrapper would announce an unnamed dialog around the menu and make the
     // trigger claim aria-haspopup="dialog" for menu content (see TabMenu).

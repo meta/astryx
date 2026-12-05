@@ -45,13 +45,12 @@ import React, {
   useState,
   type ReactNode,
 } from 'react';
-import {useCommittedRef, useCommittedRefInto} from '../hooks/useCommittedRef';
+import {useCommittedRefInto} from '../hooks/useCommittedRef';
 import {labelledByText, readAccessibleName} from '../utils/accessibleName';
 import * as stylex from '@stylexjs/stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
 import {holdEntranceInput} from '../Layer/holdEntranceInput';
-import {holdInput} from '../Layer/inputHold';
-import {hasPanBegun, noteOutsideDismissal} from '../Layer/outsidePress';
+import {holdMenuTouchOutside} from '../Layer/touchOutsideHold';
 import {usePopoverSurfaceMotion} from '../Popover/usePopoverSurfaceMotion';
 import {
   claimPress,
@@ -1059,10 +1058,6 @@ function DropdownMenuPopover({
   // the list ref exists, and its release is kept for the close.
   const holdEntranceRef = useRef<() => void>(() => {});
   const releaseEntranceRef = useRef<(() => void) | null>(null);
-  // The outside hold also starts as the layer shows, and its release is kept
-  // for the close.
-  const holdOutsideRef = useRef<() => void>(() => {});
-  const releaseOutsideRef = useRef<(() => void) | null>(null);
   // The trigger press that asks the menu to open. The show holds the trigger
   // as the invoker through that press; that hold is set below, once the
   // popover exists.
@@ -1130,8 +1125,6 @@ function DropdownMenuPopover({
     touchOpenRef.current = null;
     releaseEntranceRef.current?.();
     releaseEntranceRef.current = null;
-    releaseOutsideRef.current?.();
-    releaseOutsideRef.current = null;
     // Whatever closed the menu — light dismiss, the dismissal stack, Escape
     // or a controlled close — its flyouts close with it.
     hideOpenFlyouts();
@@ -1207,7 +1200,6 @@ function DropdownMenuPopover({
     presentSurfaceRef.current();
     touchOpenRef.current = null;
     holdEntranceRef.current();
-    holdOutsideRef.current();
     resetFocusReturn();
     if (renderTrigger != null) {
       setTriggerName(readAccessibleName(buttonRef.current));
@@ -1243,6 +1235,8 @@ function DropdownMenuPopover({
     hasLightDismiss: true,
     // The menu, not the layer, owns what a touch outside that pans does.
     ownsOutsidePan: true,
+    touchOutsideHold:
+      pressTouchModel === 'uikit' ? holdMenuTouchOutside : undefined,
     hasCloseButton: false,
     hasAutoFocus: false,
     // Without a header or footer the popup's own role="menu" is the exposed
@@ -1417,42 +1411,12 @@ function DropdownMenuPopover({
   // controlled-open layout effect above can show the menu then.
   useCommittedRefInto(holdEntranceRef, holdEntrance);
 
-  // Under the touch presentation, a finger's or pen's tap outside the entered
-  // menu closes it at its lift, as a native menu's does. No control beneath
-  // that acts on a click gets that tap, and a pan still scrolls the page. A
-  // native control that acts on the touch itself, such as a range input, still
-  // can. A press inside a closed shadow root that holds the menu counts as
-  // inside.
-  const closeMenuRef = useCommittedRef(closeMenu);
-  const holdOutside = useCallback(() => {
-    releaseOutsideRef.current?.();
-    const layer =
-      pressTouchModel === 'uikit'
-        ? listRef.current?.closest('[popover]')
-        : null;
-    releaseOutsideRef.current =
-      layer == null
-        ? null
-        : holdInput(layer, {
-            scope: 'outside',
-            owner: buttonRef.current,
-            hasPanBegun,
-            onOutside: () => {
-              noteOutsideDismissal(layer.ownerDocument);
-              closeMenuRef.current();
-            },
-          });
-  }, [listRef, pressTouchModel, closeMenuRef]);
-  useCommittedRefInto(holdOutsideRef, holdOutside);
-
-  // The layer runtime's input holds: an unmount during the entrance, or while
-  // the menu is open, releases them.
+  // The entrance hold: an unmount during the entrance releases it. The
+  // popover releases its own outside hold.
   useEffect(
     () => () => {
       releaseEntranceRef.current?.();
       releaseEntranceRef.current = null;
-      releaseOutsideRef.current?.();
-      releaseOutsideRef.current = null;
     },
     [],
   );
