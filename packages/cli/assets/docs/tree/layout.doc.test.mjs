@@ -11,7 +11,7 @@ describe('the layout doc', () => {
     const text = JSON.stringify(layoutDoc);
     expect(text).toContain('Every page has exactly one main landmark.');
     expect(text).toContain(
-      'Inside AppShell, AppShell renders it with a skip link, so the page sets no `role` of its own',
+      'Inside AppShell, AppShell renders it with a skip link, so the page sets no `main` role of its own',
     );
     expect(text).toContain(
       'or the `Center` root of a page with no content area',

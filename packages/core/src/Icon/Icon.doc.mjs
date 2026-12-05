@@ -159,11 +159,6 @@ export const docs = {
     anatomy,
     bestPractices: [
       {
-        guidance: false,
-        description:
-          "Render an icon library's components (such as @heroicons/react or lucide-react) on their own; render them through Icon (`<Icon icon={HeartIcon} />`), and use a built-in meaning when one fits so a theme's `icons` can swap the artwork.",
-      },
-      {
         guidance: true,
         description:
           'Use built-in meanings when available; they adapt to theme changes automatically.',
@@ -217,6 +212,11 @@ export const docs = {
         guidance: false,
         description:
           'Render raw SVG elements; always wrap in Icon for consistent sizing and color.',
+      },
+      {
+        guidance: false,
+        description:
+          "Render an icon library's components (such as @heroicons/react or lucide-react) on their own; render them through Icon (`<Icon icon={HeartIcon} />`), and use a built-in meaning when one fits so a theme's `icons` can swap the artwork.",
       },
       {
         guidance: false,
@@ -315,11 +315,6 @@ export const docsZh = {
       'Icons are small visual symbols that represent actions, objects, or concepts. They improve scannability and reinforce meaning alongside text. Supports both direct SVG components and built-in meanings that adapt to the active theme.',
     bestPractices: [
       {
-        guidance: false,
-        description:
-          '直接渲染图标库（如 @heroicons/react 或 lucide-react）的组件；请通过 Icon 渲染（`<Icon icon={HeartIcon} />`），有合适的内置含义时使用内置含义，以便主题的 `icons` 替换图形。',
-      },
-      {
         guidance: true,
         description:
           'Use built-in meanings when available; they adapt to theme changes automatically.',
@@ -362,6 +357,11 @@ export const docsZh = {
       {
         guidance: false,
         description:
+          '直接渲染图标库（如 @heroicons/react 或 lucide-react）的组件；请通过 Icon 渲染（`<Icon icon={HeartIcon} />`），有合适的内置含义时使用内置含义，以便主题的 `icons` 替换图形。',
+      },
+      {
+        guidance: false,
+        description:
           'Pass a `name` prop; Icon uses `icon` (not `name`) to specify which icon to render.',
       },
     ],
@@ -377,11 +377,6 @@ export const docsDense = {
       'Icons are small visual symbols that represent actions, objects, or concepts. They improve scannability and reinforce meaning alongside text. Supports both direct SVG components and built-in meanings that adapt to the active theme.',
     anatomy,
     bestPractices: [
-      {
-        guidance: false,
-        description:
-          "Render icon-library components (@heroicons/react, lucide-react) on their own; render them via Icon (`<Icon icon={HeartIcon} />`), built-in meaning when one fits so a theme's `icons` can swap artwork.",
-      },
       {
         guidance: true,
         description:
@@ -436,6 +431,11 @@ export const docsDense = {
         guidance: false,
         description:
           'Render raw SVG elements; always wrap in Icon for consistent sizing and color.',
+      },
+      {
+        guidance: false,
+        description:
+          "Render icon-library components (@heroicons/react, lucide-react) on their own; render them via Icon (`<Icon icon={HeartIcon} />`), built-in meaning when one fits so a theme's `icons` can swap artwork.",
       },
       {
         guidance: false,
