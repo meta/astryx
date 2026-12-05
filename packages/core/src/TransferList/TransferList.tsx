@@ -4,25 +4,22 @@
 
 /**
  * @file TransferList.tsx
- * @input Controlled option data, local action glyphs, core's reorder (List
- *   `reorderable` and ListItem `itemKey`), the core i18n catalog, and the
- *   busy state a TransferListSelector provides. The owner's createReorderable
- *   object is adapted through Core's internal reorder entry, which loads no
- *   reorder code of its own
+ * @input Option data, Core List's reorder entry, the translator, and the
+ *   selector's busy state
  * @output Exports TransferList with immediate transfers, vertical reordering, and responsive scroll ownership
- * @position Lab collection input; consumed by index.ts, TransferListSelector, docs, and tests
+ * @position Core collection input; consumed by index.ts, TransferListSelector, docs, and tests
  *
  * SYNC: When modified, update these files to stay in sync:
- * - /packages/lab/src/TransferList/TransferList.doc.mjs
- * - /packages/lab/src/TransferList/TransferList.test.tsx
- * - /packages/lab/src/TransferList/index.ts
+ * - /packages/core/src/TransferList/TransferList.doc.mjs
+ * - /packages/core/src/TransferList/TransferList.test.tsx
+ * - /packages/core/src/TransferList/index.ts
+ * - /docs/specs/components/TransferList/TransferList.spec.md
  */
 
 import {
   Fragment,
   useCallback,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -32,44 +29,67 @@ import {
   type SVGProps,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import type {BaseProps} from '@astryxdesign/core';
-import {Button} from '@astryxdesign/core/Button';
-import {Icon} from '@astryxdesign/core/Icon';
-import {IconButton} from '@astryxdesign/core/IconButton';
-import {Item} from '@astryxdesign/core/Item';
-import {List, ListItem} from '@astryxdesign/core/List';
-import {type Reorderable, type ReorderMove} from '@astryxdesign/core';
+import type {BaseProps} from '../BaseProps';
+import {useAnnounce} from '../hooks/useAnnounce';
+import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
+import {useCommittedRefInto} from '../hooks/useCommittedRef';
+import {useMergedRefs} from '../hooks/useMergedRefs';
 import {
-  adaptReorderable,
-  reorderableOptions,
-} from '@astryxdesign/core/internal/reorder';
-import {Text} from '@astryxdesign/core/Text';
-import {TextInput} from '@astryxdesign/core/TextInput';
-import {Tooltip} from '@astryxdesign/core/Tooltip';
-import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
-import {useAnnounce} from '@astryxdesign/core/hooks';
-import {useTranslator} from '@astryxdesign/core/i18n';
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../i18n/useComponentTranslator';
+import english from '../i18n/generated-english/TransferList/TransferList.generated';
+import {Icon} from '../Icon/Icon';
+import {IconButton} from '../IconButton/IconButton';
+import {adaptReorderable, reorderableOptions} from '../internal/reorder';
+import {reorderHandle} from '../internal/reorderHandle.stylex';
+import {Item} from '../Item/Item';
+import {Link} from '../Link/Link';
+import {List} from '../List/List';
+import {ListItem} from '../List/ListItem';
+import {
+  transferActionProps,
+  transferActionsIn,
+} from '../privateAttributes/transferAction.stylex';
+import {reorderHandlesIn} from '../privateAttributes/listReorder.stylex';
+import {
+  transferRowIn,
+  transferRowProps,
+} from '../privateAttributes/transferRow.stylex';
+import type {Reorderable, ReorderMove} from '../reorderable/createReorderable';
+import {Text} from '../Text/Text';
+import {TextInput} from '../TextInput/TextInput';
 import {
   borderVars,
   colorVars,
+  focusVars,
   sizeVars,
   spacingVars,
-  typeScaleVars,
-} from '@astryxdesign/core/theme/tokens.stylex';
+} from '../theme/tokens.stylex';
+import {Tooltip} from '../Tooltip/Tooltip';
+import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
-  focusOutlineStyles,
-  mergeProps,
-  mergeRefs,
-  themeProps,
-} from '@astryxdesign/core/utils';
-import {reorderHandle} from '@astryxdesign/core/internal/reorderHandle.stylex';
+  focusForLastInputTemporarily,
+  isFocusUnclaimed,
+} from '../utils/focusReturn';
+import {LayoutChangeSnapshot} from '../motion/LayoutChangeSnapshot';
+import {groupItems} from '../utils/groupItems';
+import {joinAriaIDs} from '../utils/inputAria';
+import {useFocusLeavingChange} from '../utils/useFocusLeavingChange';
+import {useInteractionModalityTracking} from '../utils/interactionModality';
+import {mergeProps} from '../utils/mergeProps';
+import {isHTMLElement} from '../utils/nodeType';
+import {isRenderable} from '../utils/isRenderable';
+import {themeProps} from '../utils/themeProps';
+import {VisuallyHidden} from '../VisuallyHidden/VisuallyHidden';
+import {areOrderedValuesEqual, moveValue} from './moveValue';
 import {transferListVars} from './tokens.stylex';
 import {TransferListBusyContext} from './transferListBusy';
 
-// A Lucide glyph the shared icon registry does not carry (there is no `add`
-// semantic name). Typed as icon components and rendered through `Icon`
-// so sizing, colour and a11y come from the icon pipeline rather than a raw
-// inline `<svg>`. Removal reuses the registry `close` glyph instead.
+registerEnglishFallback(english);
+
+// The registry has no shared add icon, so Add draws this plus glyph through
+// `Icon`, which still gives it the icon pipeline's size and colour.
 function PlusIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
@@ -85,6 +105,72 @@ function PlusIcon(props: SVGProps<SVGSVGElement>) {
     </svg>
   );
 }
+
+/** A transfer the list asked for, announced when the owner's value shows it. */
+interface PendingTransfer<T> {
+  /** The values the transfer adds or removes. */
+  readonly values: ReadonlyArray<T>;
+  readonly isAdd: boolean;
+  /** The announcement, by the committed selected count. */
+  readonly message: (count: number) => string;
+  /** The value when the list asked for the transfer. */
+  readonly from: ReadonlyArray<T>;
+}
+
+/** The focused transfer action, by its index among its panel's enabled actions. */
+interface FocusedAction {
+  readonly element: Element;
+  readonly side: 'selected' | 'available';
+  readonly index: number;
+}
+
+/** What a `value` change noted before the DOM changed. */
+interface NotedValueChange<T> {
+  readonly announcement: PendingTransfer<T> | null;
+  readonly focus: FocusedAction | null;
+}
+
+/** A panel's Add or Remove actions that can take focus after a transfer. */
+function enabledActionsIn(
+  panel: HTMLElement,
+  side: 'selected' | 'available',
+): HTMLElement[] {
+  return transferActionsIn(panel, side).filter(
+    action =>
+      action.getAttribute('aria-disabled') !== 'true' ||
+      action.getAttribute('aria-busy') === 'true',
+  );
+}
+
+function focusedActionIn(
+  root: HTMLElement | null,
+  selectedPanel: HTMLElement | null,
+  availablePanel: HTMLElement | null,
+): FocusedAction | null {
+  const active =
+    root == null
+      ? null
+      : (root.getRootNode() as Document | ShadowRoot).activeElement;
+  if (active == null) {
+    return null;
+  }
+  for (const [side, panel] of [
+    ['selected', selectedPanel],
+    ['available', availablePanel],
+  ] as const) {
+    const index =
+      panel == null
+        ? -1
+        : enabledActionsIn(panel, side).indexOf(active as HTMLElement);
+    if (index >= 0) {
+      return {element: active, side, index};
+    }
+  }
+  return null;
+}
+
+// The phone layout: one column, and the page, not each panel, scrolls.
+const NARROW = '@container (max-width: 40rem)';
 
 export interface TransferListOption<T extends string = string> {
   /** Stable value written to the controlled value array. */
@@ -114,16 +200,19 @@ export interface TransferListProps<T extends string = string> extends Omit<
   /** Supporting guidance shown below the label. */
   description?: string;
   /** Complete option catalog. Option values must be unique. */
-  options: readonly TransferListOption<T>[];
+  options: ReadonlyArray<TransferListOption<T>>;
   /**
    * Disables every transfer, reorder, Clear, Add all and search control. The
    * row controls and the search field stay focusable. @default false
    */
   isDisabled?: boolean;
   /** Ordered selected values. This array is the single source of truth. */
-  value: readonly T[];
-  /** Called with the next ordered selection after a committed change. */
-  onChange: (value: readonly T[]) => void;
+  value: ReadonlyArray<T>;
+  /**
+   * Called with the next ordered selection after a committed change. It is a
+   * new array, so a `useState` setter can take it.
+   */
+  onChange: (value: T[]) => void;
   /** Heading for the selected panel. @default 'Selected' */
   selectedLabel?: string;
   /** Heading for the available panel. @default 'Available' */
@@ -237,6 +326,8 @@ const styles = stylex.create({
     gap: 0,
     minWidth: 0,
     containerType: 'inline-size',
+    [transferListVars['--transfer-list-panel-min-block-size']]: '12rem',
+    [transferListVars['--transfer-list-panel-max-block-size']]: '20rem',
   },
   heading: {
     display: 'flex',
@@ -256,7 +347,7 @@ const styles = stylex.create({
     display: 'grid',
     gridTemplateColumns: {
       default: 'minmax(0, 1fr) minmax(0, 1fr)',
-      '@container (max-width: 40rem)': 'minmax(0, 1fr)',
+      [NARROW]: 'minmax(0, 1fr)',
     },
     gap: 0,
     minWidth: 0,
@@ -270,22 +361,25 @@ const styles = stylex.create({
     // edge one point off while rows glide.
     overflow: {
       default: 'hidden',
-      '@container (max-width: 40rem)': 'visible',
+      [NARROW]: 'visible',
     },
     // Inset, not the shared offset: the panel's own edge is the container
     // boundary, so an outset ring would fall outside the component.
-    outlineOffset: {default: '0', ':focus-visible': -2},
+    outlineOffset: {
+      default: '0',
+      ':focus-visible': `calc(-1 * ${focusVars['--focus-outline-width']})`,
+    },
   },
   panelDivider: {
     borderInlineStartWidth: {
       default: borderVars['--border-width'],
-      '@container (max-width: 40rem)': 0,
+      [NARROW]: 0,
     },
     borderInlineStartStyle: 'solid',
     borderInlineStartColor: colorVars['--color-border'],
     borderBlockStartWidth: {
       default: 0,
-      '@container (max-width: 40rem)': borderVars['--border-width'],
+      [NARROW]: borderVars['--border-width'],
     },
     borderBlockStartStyle: 'solid',
     borderBlockStartColor: colorVars['--color-border'],
@@ -297,7 +391,7 @@ const styles = stylex.create({
     gap: spacingVars['--spacing-2'],
     backgroundColor: {
       default: 'transparent',
-      '@container (max-width: 40rem)': colorVars['--color-background-body'],
+      [NARROW]: colorVars['--color-background-body'],
     },
     paddingBlock: spacingVars['--spacing-2'],
     paddingInline: spacingVars['--spacing-3'],
@@ -305,51 +399,31 @@ const styles = stylex.create({
     borderBlockEndStyle: 'solid',
     borderBlockEndColor: colorVars['--color-border'],
   },
+  // Clear and Add all stand alone in the header. Each keeps a target of at
+  // least 24 px (WCAG 2.5.8), and its text stays on the heading's line.
   headerAction: {
-    // A text-link treatment, but the hit target still has to clear the WCAG
-    // 2.5.8 24px floor. The link keeps `height: auto` so its baseline aligns
-    // with the panel heading; `minBlockSize` gives the button a >=24px target
-    // (the sm element height) without changing where the text sits, and the
-    // width already exceeds 24px.
-    height: 'auto',
     minBlockSize: sizeVars['--size-element-sm'],
-    paddingBlock: 0,
-    paddingInline: 0,
-    borderRadius: 0,
-    color: colorVars['--color-text-accent'],
-    backgroundImage: {
-      default: 'none',
-      ':hover:where(:not(:disabled,[aria-disabled="true"]))': 'none',
-      ':active': 'none',
-    },
-    textDecoration: {
-      default: 'none',
-      ':hover:where(:not(:disabled,[aria-disabled="true"]))': 'underline',
-    },
-    fontSize: typeScaleVars['--text-body-size'],
-    fontWeight: typeScaleVars['--text-body-weight'],
-    lineHeight: typeScaleVars['--text-body-leading'],
   },
   panelBody: {
     minBlockSize: {
       default: transferListVars['--transfer-list-panel-min-block-size'],
-      '@container (max-width: 40rem)': 0,
+      [NARROW]: 0,
     },
     maxBlockSize: {
       default: transferListVars['--transfer-list-panel-max-block-size'],
-      '@container (max-width: 40rem)': 'none',
+      [NARROW]: 'none',
     },
     overflowY: {
       default: 'auto',
-      '@container (max-width: 40rem)': 'visible',
+      [NARROW]: 'visible',
     },
     overscrollBehavior: {
       default: 'contain',
-      '@container (max-width: 40rem)': 'auto',
+      [NARROW]: 'auto',
     },
     scrollbarGutter: {
       default: 'stable',
-      '@container (max-width: 40rem)': 'auto',
+      [NARROW]: 'auto',
     },
     padding: 0,
   },
@@ -381,7 +455,7 @@ const styles = stylex.create({
     justifyContent: 'center',
     minBlockSize: {
       default: transferListVars['--transfer-list-panel-min-block-size'],
-      '@container (max-width: 40rem)': 0,
+      [NARROW]: 0,
     },
     padding: spacingVars['--spacing-4'],
     textAlign: 'center',
@@ -409,36 +483,28 @@ interface DisabledHandleTooltipProps {
   rootRef: RefObject<HTMLElement | null>;
   value: string;
   content: string;
-  /** The handle starts its row (the owner's `handle.placement` is `'start'`). */
-  isAtStart: boolean;
 }
 
 /**
  * The tooltip and description of a disabled list's reorder handle, which say
- * why the row does not move. Core List renders the handle. So the tooltip
- * finds it in its row when it attaches. It takes the row's last toggle
- * button, or its first when the handle starts the row: the handle comes after
- * or before the row's own content.
+ * why the row does not move. Core List renders the handle, so the tooltip
+ * finds it in its row, through List's handle marker, when it attaches.
  */
 function DisabledHandleTooltip({
   rootRef,
   value,
   content,
-  isAtStart,
 }: DisabledHandleTooltipProps) {
   const anchorRef = useMemo(
     () => ({
       get current() {
-        const toggles = rootRef.current?.querySelectorAll<HTMLElement>(
-          `[data-transfer-list-row="${CSS.escape(value)}"] button[aria-pressed]`,
-        );
-        if (toggles == null || toggles.length === 0) {
-          return null;
-        }
-        return isAtStart ? toggles[0] : toggles[toggles.length - 1];
+        const root = rootRef.current;
+        const row = root == null ? null : transferRowIn(root, value);
+        const handle = row == null ? undefined : reorderHandlesIn(row)[0];
+        return handle != null && isHTMLElement(handle) ? handle : null;
       },
     }),
-    [rootRef, value, isAtStart],
+    [rootRef, value],
   );
   return <Tooltip anchorRef={anchorRef} content={content} />;
 }
@@ -488,7 +554,7 @@ export function TransferList<T extends string = string>({
   'aria-describedby': ariaDescribedBy,
   ...restProps
 }: TransferListProps<T>): ReactNode {
-  const t = useTranslator();
+  const t = useComponentTranslator();
   const selectedLabel =
     selectedLabelFromProps ?? t('@astryx.transferList.selectedLabel');
   const availableLabel =
@@ -506,19 +572,20 @@ export function TransferList<T extends string = string>({
   const selectedHeadingId = useId();
   const availableHeadingId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const emptySearchRef = useRef<HTMLDivElement | null>(null);
+  const {ref: modalityRef} = useInteractionModalityTracking();
+  const mergedRef = useMergedRefs(ref, rootRef, modalityRef);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const selectedPanelRef = useRef<HTMLDivElement | null>(null);
   const availablePanelRef = useRef<HTMLDivElement | null>(null);
-  const currentValueRef = useRef<readonly T[]>(value);
+  const currentValueRef = useRef<ReadonlyArray<T>>(value);
   const [query, setQuery] = useState('');
   const announce = useAnnounce();
   const isBusy = use(TransferListBusyContext);
 
-  // Syncs the handlers' ref with the committed `value`. A render React
-  // discards, as a suspended transition does, must not leave its value.
-  useLayoutEffect(() => {
-    currentValueRef.current = value;
-  });
+  // A render React discards, as a suspended transition does, must not leave
+  // its value for the handlers.
+  useCommittedRefInto(currentValueRef, value);
 
   // An option's own message names its own constraint.
   // It does not apply to a disabled list.
@@ -560,63 +627,109 @@ export function TransferList<T extends string = string>({
       ),
     [normalizedQuery, options, selectedValues],
   );
-  const groupedAvailable = useMemo(() => {
-    const groups = new Map<string, TransferListOption<T>[]>();
-    availableOptions.forEach(option => {
-      const group = option.group ?? '';
-      const items = groups.get(group);
-      if (items) {
-        items.push(option);
-      } else {
-        groups.set(group, [option]);
-      }
-    });
-    return Array.from(groups.entries());
-  }, [availableOptions]);
+  // Ungrouped options come first, as in Typeahead and PowerSearch.
+  const groupedAvailable = useMemo(
+    () =>
+      groupItems(
+        availableOptions.map(option => ({
+          id: option.value,
+          label: option.label,
+          auxiliaryData: {group: option.group || undefined},
+          option,
+        })),
+        {ungroupedFirst: true},
+      ),
+    [availableOptions],
+  );
 
   const commit = useCallback(
-    (nextValue: readonly T[]) => {
+    (nextValue: T[]) => {
       currentValueRef.current = nextValue;
       onChange(nextValue);
     },
     [onChange],
   );
 
-  const focusAfterTransfer = useCallback(
-    (side: 'selected' | 'available', index: number) => {
-      const moveFocus = () => {
-        const panel =
-          side === 'selected'
-            ? selectedPanelRef.current
-            : availablePanelRef.current;
-        const actions = Array.from(
-          panel?.querySelectorAll<HTMLButtonElement>(
-            `[data-transfer-list-action="${side}"]:not([disabled])`,
-          ) ?? [],
-        ).filter(
-          action =>
-            action.getAttribute('aria-disabled') !== 'true' ||
-            action.getAttribute('aria-busy') === 'true',
-        );
-        if (actions.length > 0) {
-          actions[Math.min(index, actions.length - 1)]?.focus();
-        } else if (hasSearch) {
-          searchRef.current?.focus();
-        } else {
-          panel?.focus();
-        }
-      };
-      if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(moveFocus);
-      } else {
-        setTimeout(moveFocus, 0);
+  // Announce a transfer once the owner's value shows it. When a value change
+  // removes the focused action, keep focus in the list.
+  const announcementRef = useRef<PendingTransfer<T> | null>(null);
+  const noteValueChange = useFocusLeavingChange(
+    value,
+    (): NotedValueChange<T> | null => {
+      const announcement = announcementRef.current;
+      announcementRef.current = null;
+      const focus = focusedActionIn(
+        rootRef.current,
+        selectedPanelRef.current,
+        availablePanelRef.current,
+      );
+      return announcement == null && focus == null
+        ? null
+        : {announcement, focus};
+    },
+    (
+      {announcement, focus}: NotedValueChange<T>,
+      committed: ReadonlyArray<T>,
+    ) => {
+      if (
+        announcement != null &&
+        announcement.values.every(
+          item => committed.includes(item) === announcement.isAdd,
+        )
+      ) {
+        announce(announcement.message(committed.length));
+      } else if (
+        announcement != null &&
+        announcementRef.current == null &&
+        areOrderedValuesEqual(committed, announcement.from)
+      ) {
+        // An owner that rebuilds an equal value, say for a saving state, has
+        // not answered yet.
+        announcementRef.current = announcement;
+      }
+      if (focus == null || focus.element.isConnected) {
+        return;
+      }
+      const panel =
+        focus.side === 'selected'
+          ? selectedPanelRef.current
+          : availablePanelRef.current;
+      const actions = panel == null ? [] : enabledActionsIn(panel, focus.side);
+      const target =
+        actions[Math.min(focus.index, actions.length - 1)] ??
+        (hasSearch ? searchRef.current : panel);
+      if (target != null) {
+        focusForLastInputTemporarily(target);
       }
     },
-    [hasSearch],
+  );
+  const requestTransfer = useCallback(
+    (nextValue: T[], announcement: Omit<PendingTransfer<T>, 'from'>) => {
+      announcementRef.current = {...announcement, from: value};
+      commit(nextValue);
+    },
+    [commit, value],
   );
 
+  // A press that leaves focus on nothing, or elsewhere in the list, focuses
+  // the pressed action first, as a native button press does in Chromium.
+  // Focus elsewhere on the page stays.
+  const focusPressedAction = useCallback((action: HTMLElement) => {
+    const root = rootRef.current;
+    if (root == null) {
+      return;
+    }
+    const active = (root.getRootNode() as Document | ShadowRoot).activeElement;
+    if (
+      active !== action &&
+      ((active != null && root.contains(active)) || isFocusUnclaimed(root))
+    ) {
+      action.focus({preventScroll: true});
+    }
+  }, []);
+
   const addOption = useCallback(
-    (option: TransferListOption<T>, index: number) => {
+    (option: TransferListOption<T>) => {
       if (
         isBusy ||
         option.isTransferDisabled ||
@@ -624,37 +737,35 @@ export function TransferList<T extends string = string>({
       ) {
         return;
       }
-      const nextValue = [...currentValueRef.current, option.value];
-      commit(nextValue);
-      announce(
-        t('@astryx.transferList.announceAdded', {
-          label: option.label,
-          count: nextValue.length,
-        }),
-      );
-      focusAfterTransfer('available', index);
+      requestTransfer([...currentValueRef.current, option.value], {
+        values: [option.value],
+        isAdd: true,
+        message: count =>
+          t('@astryx.transferList.announceAdded', {label: option.label, count}),
+      });
     },
-    [announce, commit, focusAfterTransfer, isBusy, t],
+    [isBusy, requestTransfer, t],
   );
 
   const removeOption = useCallback(
-    (option: TransferListOption<T>, index: number) => {
+    (option: TransferListOption<T>) => {
       if (isBusy || option.isTransferDisabled) {
         return;
       }
-      const nextValue = currentValueRef.current.filter(
-        item => item !== option.value,
+      requestTransfer(
+        currentValueRef.current.filter(item => item !== option.value),
+        {
+          values: [option.value],
+          isAdd: false,
+          message: count =>
+            t('@astryx.transferList.announceRemoved', {
+              label: option.label,
+              count,
+            }),
+        },
       );
-      commit(nextValue);
-      announce(
-        t('@astryx.transferList.announceRemoved', {
-          label: option.label,
-          count: nextValue.length,
-        }),
-      );
-      focusAfterTransfer('selected', index);
     },
-    [announce, commit, focusAfterTransfer, isBusy, t],
+    [isBusy, requestTransfer, t],
   );
 
   const addAll = useCallback(() => {
@@ -669,29 +780,39 @@ export function TransferList<T extends string = string>({
       )
       .map(option => option.value);
     if (additions.length > 0) {
-      commit([...currentValueRef.current, ...additions]);
-      announce(
-        t('@astryx.transferList.announceBulkAdded', {
-          count: additions.length,
-        }),
-      );
+      requestTransfer([...currentValueRef.current, ...additions], {
+        values: additions,
+        isAdd: true,
+        message: () =>
+          t('@astryx.transferList.announceBulkAdded', {
+            count: additions.length,
+          }),
+      });
     }
-  }, [announce, commit, isBusy, options, t]);
+  }, [isBusy, options, requestTransfer, t]);
 
   const clearSelected = useCallback(() => {
     if (isBusy) {
       return;
     }
-    const nextValue = currentValueRef.current.filter(optionValue => {
+    const removals = currentValueRef.current.filter(optionValue => {
       const option = optionByValue.get(optionValue);
-      return option == null || option.isTransferDisabled;
+      return option != null && !option.isTransferDisabled;
     });
-    const removed = currentValueRef.current.length - nextValue.length;
-    if (removed > 0) {
-      commit(nextValue);
-      announce(t('@astryx.transferList.announceBulkRemoved', {count: removed}));
+    if (removals.length > 0) {
+      requestTransfer(
+        currentValueRef.current.filter(item => !removals.includes(item)),
+        {
+          values: removals,
+          isAdd: false,
+          message: () =>
+            t('@astryx.transferList.announceBulkRemoved', {
+              count: removals.length,
+            }),
+        },
+      );
     }
-  }, [announce, commit, isBusy, optionByValue, t]);
+  }, [isBusy, optionByValue, requestTransfer, t]);
 
   // Reordering is off while a search filters the panel. A hidden row could
   // otherwise move past the shown rows.
@@ -732,14 +853,15 @@ export function TransferList<T extends string = string>({
       : null;
   const reorderSelected = useCallback(
     ({key, to: toIndex}: ReorderMove) => {
+      if (isBusy) {
+        return;
+      }
       const shown = selectedOptions.map(option => option.value);
       const fromIndex = shown.indexOf(key as T);
       if (fromIndex < 0 || fromIndex === toIndex || shown[toIndex] == null) {
         return;
       }
-      const order = [...shown];
-      const [moved] = order.splice(fromIndex, 1);
-      order.splice(toIndex, 0, moved);
+      const order = moveValue(shown, key as T, toIndex);
       // The shown rows' new order goes back into the places the shown values
       // held. So a value without an option keeps its place in this order.
       const isShown = new Set(shown);
@@ -754,7 +876,7 @@ export function TransferList<T extends string = string>({
       // it there keeps the shown rows in this order.
       owner.onReorder({key: key as T, to: nextValue.indexOf(key as T)});
     },
-    [owner, selectedOptions],
+    [isBusy, owner, selectedOptions],
   );
   // The owner's object, adapted so List's moves among the shown rows reach
   // the owner in the value's terms. Its engine is the owner's, so nothing
@@ -780,74 +902,91 @@ export function TransferList<T extends string = string>({
         const count = options.filter(option =>
           matchesQuery(option, normalized),
         ).length;
-        announce(t('@astryx.transferList.announceSearchResults', {count}));
+        if (count > 0) {
+          announce(t('@astryx.transferList.announceSearchResults', {count}));
+        }
       }
     },
     [announce, options, t],
   );
 
+  const isSearchEmpty =
+    normalizedQuery !== '' &&
+    selectedOptions.length === 0 &&
+    availableOptions.length === 0;
+  useAnnounceRenderedText(emptySearchRef, isSearchEmpty, normalizedQuery);
+
+  // A busy selector keeps each action focusable and announces it as busy.
+  const busyProps = (canAct: boolean) => ({
+    'aria-disabled': isBusy || undefined,
+    'aria-busy': (isBusy && canAct) || undefined,
+  });
+
   const optionActions = (
     option: TransferListOption<T>,
     side: 'selected' | 'available',
-    index: number,
   ) => {
     const isTransferDisabled = option.isTransferDisabled === true;
-    const disabledReason =
-      option.disabledMessage ??
-      t('@astryx.transferList.transferDisabled', {label: option.label});
-    if (side === 'available') {
-      return (
-        <IconButton
-          label={t('@astryx.transferList.addOption', {label: option.label})}
-          icon={<Icon icon={PlusIcon} size="sm" />}
-          size="sm"
-          variant="ghost"
-          isDisabled={isTransferDisabled}
-          aria-disabled={isBusy || undefined}
-          aria-busy={(isBusy && !isTransferDisabled) || undefined}
-          tooltip={isTransferDisabled ? disabledReason : undefined}
-          data-transfer-list-action="available"
-          onClick={() => addOption(option, index)}
-        />
-      );
-    }
-    const remove = (
+    const isAdd = side === 'available';
+    const action = (
       <IconButton
-        label={t('@astryx.transferList.removeOption', {label: option.label})}
-        icon={<Icon icon="close" size="sm" />}
+        label={t(
+          isAdd
+            ? '@astryx.transferList.addOption'
+            : '@astryx.transferList.removeOption',
+          {label: option.label},
+        )}
+        icon={<Icon icon={isAdd ? PlusIcon : 'close'} size="sm" />}
         size="sm"
         variant="ghost"
         isDisabled={isTransferDisabled}
-        aria-disabled={isBusy || undefined}
-        aria-busy={(isBusy && !isTransferDisabled) || undefined}
-        tooltip={isTransferDisabled ? disabledReason : undefined}
-        data-transfer-list-action="selected"
-        onClick={() => removeOption(option, index)}
+        {...busyProps(!isTransferDisabled)}
+        tooltip={
+          isTransferDisabled
+            ? (option.disabledMessage ??
+              t('@astryx.transferList.transferDisabled', {label: option.label}))
+            : undefined
+        }
+        {...transferActionProps(side)}
+        onClick={event => {
+          focusPressedAction(event.currentTarget);
+          if (isAdd) {
+            addOption(option);
+          } else {
+            removeOption(option);
+          }
+        }}
         // A row that keeps its place has no handle: its Remove keeps the
         // movable rows' column, clear of where their handles sit. While a
         // search pauses reordering, no row has a handle, so every Remove
         // keeps the row's end, as without the option.
-        xstyle={[
-          keepsHandleRoom &&
-            !isHandleAtStart &&
-            isOrdering &&
-            !canMove(option.value) &&
-            (isHandleAlwaysVisible
-              ? styles.clearsShownHandleAtEnd
-              : styles.clearsHandleAtEnd),
-          isDisabled && styles.removeInDisabledRow,
-        ]}
+        xstyle={
+          isAdd
+            ? undefined
+            : [
+                keepsHandleRoom &&
+                  !isHandleAtStart &&
+                  isOrdering &&
+                  !canMove(option.value) &&
+                  (isHandleAlwaysVisible
+                    ? styles.clearsShownHandleAtEnd
+                    : styles.clearsHandleAtEnd),
+                isDisabled && styles.removeInDisabledRow,
+              ]
+        }
       />
     );
+    if (isAdd) {
+      return action;
+    }
     if (!isDisabled || !isOrdering || !canMove(option.value)) {
-      return remove;
+      return action;
     }
     return (
       <>
-        {remove}
+        {action}
         <DisabledHandleTooltip
           rootRef={rootRef}
-          isAtStart={isHandleAtStart}
           value={option.value}
           content={t('@astryx.transferList.reorderDisabled', {
             label: option.label,
@@ -860,7 +999,6 @@ export function TransferList<T extends string = string>({
   const transferItem = (
     option: TransferListOption<T>,
     side: 'selected' | 'available',
-    index: number,
   ) => {
     // Transfer and reorder are separate states of the row's own target. A
     // row the owner keeps in place is `fixed`.
@@ -880,7 +1018,7 @@ export function TransferList<T extends string = string>({
           key={option.value}
           itemKey={option.value}
           label={renderOption?.(option) ?? option.label}
-          endContent={optionActions(option, side, index)}
+          endContent={optionActions(option, side)}
           // A disabled list keeps each handle as a focusable disabled
           // control. Core List ends its reorder mode and sends a drag home.
           isDisabled={isDisabled}
@@ -896,8 +1034,7 @@ export function TransferList<T extends string = string>({
             (!isOrdering || !canMove(option.value)) && startRoomWithoutHandle,
             isDisabled && styles.disabledItem,
           ]}
-          data-transfer-list-row={option.value}
-          data-transfer-list-index={String(value.indexOf(option.value))}
+          {...transferRowProps(option.value)}
           {...theme}
         />
       );
@@ -908,28 +1045,31 @@ export function TransferList<T extends string = string>({
         as="li"
         density="compact"
         label={renderOption?.(option) ?? option.label}
-        endContent={optionActions(option, side, index)}
+        endContent={optionActions(option, side)}
         xstyle={styles.item}
         {...theme}
       />
     );
   };
 
-  const canClear = value.some(
-    optionValue => !optionByValue.get(optionValue)?.isTransferDisabled,
-  );
+  // As clearSelected: a value with no option keeps its place, so it does not
+  // make Clear able to act.
+  const canClear = value.some(optionValue => {
+    const option = optionByValue.get(optionValue);
+    return option != null && !option.isTransferDisabled;
+  });
   const canAddAll = options.some(
     option => !option.isTransferDisabled && !value.includes(option.value),
   );
 
   const describedBy =
-    [ariaDescribedBy, description != null ? descriptionId : undefined]
+    [ariaDescribedBy, isRenderable(description) ? descriptionId : undefined]
       .filter(Boolean)
       .join(' ') || undefined;
 
   return (
     <div
-      ref={mergeRefs(ref, rootRef)}
+      ref={mergedRef}
       {...restProps}
       {...mergeProps(
         themeProps('transfer-list'),
@@ -938,8 +1078,9 @@ export function TransferList<T extends string = string>({
         style,
       )}
       role={role ?? 'group'}
-      aria-labelledby={ariaLabelledBy ?? labelId}
+      aria-labelledby={joinAriaIDs(labelId, ariaLabelledBy)}
       aria-describedby={describedBy}>
+      <LayoutChangeSnapshot value={value} onBeforeChange={noteValueChange} />
       <div {...stylex.props(styles.heading)}>
         {isLabelHidden ? (
           <VisuallyHidden id={labelId}>{label}</VisuallyHidden>
@@ -948,7 +1089,7 @@ export function TransferList<T extends string = string>({
             {label}
           </Text>
         )}
-        {description != null && (
+        {isRenderable(description) && (
           <Text id={descriptionId} type="supporting" display="block">
             {description}
           </Text>
@@ -991,35 +1132,27 @@ export function TransferList<T extends string = string>({
               {selectedLabel}
             </Text>
             {hasClear && (
-              <Button
-                label={t('@astryx.transferList.clear')}
-                size="sm"
-                variant="ghost"
+              <Link
                 xstyle={styles.headerAction}
-                data-transfer-list-header-action="true"
                 isDisabled={!canClear}
-                aria-disabled={isBusy || undefined}
-                aria-busy={(isBusy && canClear) || undefined}
-                onClick={clearSelected}
-              />
+                {...busyProps(canClear)}
+                onClick={clearSelected}>
+                {t('@astryx.transferList.clear')}
+              </Link>
             )}
           </div>
-          <div
-            data-transfer-list-panel-body="selected"
-            {...stylex.props(styles.panelBody)}>
+          <div {...stylex.props(styles.panelBody)}>
             {selectedOptions.length > 0 ? (
               <List
                 density="compact"
                 header={<VisuallyHidden>{selectedLabel}</VisuallyHidden>}
                 reorderable={reorderable}>
-                {selectedOptions.map((option, index) =>
-                  transferItem(option, 'selected', index),
+                {selectedOptions.map(option =>
+                  transferItem(option, 'selected'),
                 )}
               </List>
             ) : (
-              <div
-                data-transfer-list-empty="selected"
-                {...stylex.props(styles.empty)}>
+              <div ref={emptySearchRef} {...stylex.props(styles.empty)}>
                 <Text type="supporting" color="secondary">
                   {normalizedQuery === '' ? selectedEmptyText : emptySearchText}
                 </Text>
@@ -1046,51 +1179,37 @@ export function TransferList<T extends string = string>({
               {availableLabel}
             </Text>
             {hasSelectAll && (
-              <Button
-                label={t('@astryx.transferList.addAll')}
-                size="sm"
-                variant="ghost"
+              <Link
                 xstyle={styles.headerAction}
-                data-transfer-list-header-action="true"
                 isDisabled={!canAddAll}
-                aria-disabled={isBusy || undefined}
-                aria-busy={(isBusy && canAddAll) || undefined}
-                onClick={addAll}
-              />
+                {...busyProps(canAddAll)}
+                onClick={addAll}>
+                {t('@astryx.transferList.addAll')}
+              </Link>
             )}
           </div>
-          <div
-            data-transfer-list-panel-body="available"
-            {...stylex.props(styles.panelBody)}>
+          <div {...stylex.props(styles.panelBody)}>
             {availableOptions.length > 0 ? (
               <List
                 density="compact"
                 header={<VisuallyHidden>{availableLabel}</VisuallyHidden>}>
-                {groupedAvailable.map(([group, groupOptions]) => (
-                  <Fragment key={group || 'ungrouped'}>
-                    {(group !== '' || groupedAvailable.length > 1) && (
+                {groupedAvailable.map(({heading, items}) => (
+                  <Fragment key={heading ?? 'ungrouped'}>
+                    {(heading != null || groupedAvailable.length > 1) && (
                       <li
                         role="presentation"
                         {...stylex.props(styles.groupHeading)}>
                         <Text type="body" weight="bold" color="primary">
-                          {group || t('@astryx.transferList.ungroupedLabel')}
+                          {heading ?? t('@astryx.transferList.ungroupedLabel')}
                         </Text>
                       </li>
                     )}
-                    {groupOptions.map(option =>
-                      transferItem(
-                        option,
-                        'available',
-                        availableOptions.indexOf(option),
-                      ),
-                    )}
+                    {items.map(({option}) => transferItem(option, 'available'))}
                   </Fragment>
                 ))}
               </List>
             ) : (
-              <div
-                data-transfer-list-empty="available"
-                {...stylex.props(styles.empty)}>
+              <div {...stylex.props(styles.empty)}>
                 <Text type="supporting" color="secondary">
                   {normalizedQuery === ''
                     ? availableEmptyText
