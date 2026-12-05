@@ -175,18 +175,18 @@ export interface TabListProps extends Omit<BaseProps<HTMLElement>, 'onChange'> {
 }
 
 /**
- * A scroll container clips at its padding box, and two things a tab paints sit
- * outside its own box: the focus ring (offset + width) and the selected
- * indicator, which `--_tab-indicator-bottom` pushes further down when a
- * divider rail is reserved. The strip pads by that much and takes the padding
+ * A scroll container clips at its padding box. Two things can paint outside a
+ * stop's box. One is the focus ring (offset + width) of a control in the strip
+ * that is not a tab, such as an action Button. The other is the selected
+ * indicator; `--_tab-indicator-bottom` moves it down when a divider rail is
+ * reserved. A tab's own ring draws inside the tab (`tabFocusRing.stylex.ts`). The strip pads by that much and takes the padding
  * straight back off with a negative margin, so nothing is clipped and the tabs
  * stay exactly where they were.
  *
  * A bleed is not free, though. The padding is real geometry: the strip's
  * border box sticks out of the TabList's, and any ancestor that scrolls counts
  * that as something to scroll to. So the ring's share of the bleed is taken
- * only while a ring is actually drawn inside the strip -- the same
- * `:has(:focus-visible)` condition that draws it -- and at rest the strip is
+ * only while such a ring is drawn inside the strip, and at rest the strip is
  * exactly as wide and as tall as the TabList, as it was before the strip could
  * scroll. The indicator's share is always taken, because the indicator is
  * always drawn.
@@ -284,7 +284,7 @@ const styles = stylex.create({
     },
     [BLEED_VAR]: {
       default: '0px',
-      ':has(:focus-visible)': RING_BLEED,
+      ':has(:focus-visible:not([data-tab-value], [data-tab-menu]))': RING_BLEED,
     },
     paddingBlockStart: BLEED,
     marginBlockStart: `calc(-1 * (${BLEED}))`,
