@@ -494,13 +494,23 @@ describe('createAnimator', () => {
       expect(animator.get()).toMatchObject({x: 200, opacity: 1});
     });
 
-    it('on a fine pointer, a move lands at once', async () => {
+    it('on a fine pointer, a move becomes the same cross-fade', async () => {
       stubMedia({reduced: true, coarse: false});
       const animator = createAnimator(element());
-      const finished = animator.animate({x: 200, scale: 2});
-      expect(animator.get()).toMatchObject({x: 200, scale: 2});
-      await advance(FRAME_MS);
-      await expect(finished).resolves.toBeUndefined();
+      let done = false;
+      void animator.animate({x: 200, scale: 2}).then(() => {
+        done = true;
+      });
+      await started();
+      const opacities: number[] = [];
+      for (let i = 0; i < 40; i++) {
+        await advance(FRAME_MS);
+        opacities.push(animator.get().opacity);
+      }
+      expect(Math.min(...opacities)).toBeLessThan(0.05);
+      await advance(1000);
+      expect(done).toBe(true);
+      expect(animator.get()).toMatchObject({x: 200, scale: 2, opacity: 1});
     });
 
     it('a release coast keeps its momentum: it continues the throw', async () => {

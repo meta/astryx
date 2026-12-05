@@ -292,7 +292,7 @@ test('a pressed button never scales under reduced motion, with a mouse or a fing
   }
 });
 
-test('with a fine primary pointer, a button’s and a card’s state changes are immediate under reduced motion (DR3)', async ({
+test('with a fine primary pointer under reduced motion, a button changes at once and a card cross-fades opacity alone, as on a touch screen (DR3)', async ({
   browser,
 }) => {
   const button = await open(browser, DESKTOP, BUTTON);
@@ -304,11 +304,12 @@ test('with a fine primary pointer, a button’s and a card’s state changes are
   for (const [name, story, index] of CARDS) {
     const card = await open(browser, DESKTOP, story);
     try {
-      const {element, overlay} = await transitionsOf(card.page, index);
-      expect(overlay, `${name} overlay`).toBe(0);
-      if (name !== 'Thumbnail') {
-        expect(element, `${name} border`).toBe(0);
-      }
+      // Only opacity may animate, on the card and on its overlay.
+      const {element, overlay} = await animatedPropertiesOf(card.page, index);
+      expect(element, `${name} element`).toEqual(
+        element.length === 0 ? [] : ['opacity'],
+      );
+      expect(overlay, `${name} overlay`).toEqual(['opacity']);
     } finally {
       await card.close();
     }

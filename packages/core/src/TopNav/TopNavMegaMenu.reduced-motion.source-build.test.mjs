@@ -31,10 +31,6 @@ async function compiledRules() {
 }
 
 const REDUCED = /@media \(prefers-reduced-motion: ?reduce\)\{/;
-const REDUCED_COARSE =
-  /@media \(prefers-reduced-motion: ?reduce\) and \(pointer: ?coarse\)\{/;
-const REDUCED_FINE =
-  /@media \(prefers-reduced-motion: ?reduce\) and \(not \(pointer: ?coarse\)\)\{/;
 
 /** The declarations the rules matching `media` set, as one string each. */
 function declarationsUnder(rules, media) {
@@ -52,32 +48,19 @@ describe('the mega-menu panel under reduced motion', () => {
     expect(reduced).toContainEqual(expect.stringContaining('transform:none'));
   });
 
-  it('cross-fades in 200 ms on easeInOut under a coarse pointer (DR2)', async () => {
-    const rules = await compiledRules();
-    // StyleX rewrites sibling media queries so they never overlap; every
-    // rule that sets the 200 ms still applies only to reduced motion under a
-    // coarse pointer.
-    const fade = rules.filter(rule =>
-      /transition-duration:(\.2s|200ms)/.test(rule),
+  it('cross-fades in 200 ms on easeInOut under every pointer (DR2, DR3)', async () => {
+    const reduced = declarationsUnder(await compiledRules(), REDUCED);
+    expect(reduced).toContainEqual(
+      expect.stringMatching(/transition-duration:(\.2s|200ms)/),
     );
-    expect(fade.length).toBeGreaterThan(0);
-    for (const rule of fade) {
-      expect(rule).toMatch(
-        /\(prefers-reduced-motion: ?reduce\) and \(pointer: ?coarse\)/,
-      );
-    }
-    const coarse = declarationsUnder(rules, REDUCED_COARSE);
-    expect(coarse).toContainEqual(
+    expect(reduced).toContainEqual(
       expect.stringMatching(
         /transition-timing-function:cubic-bezier\(0?\.42,0,0?\.58,1\)/,
       ),
     );
-  });
-
-  it('opens and closes at once under a fine pointer (DR3)', async () => {
-    const fine = declarationsUnder(await compiledRules(), REDUCED_FINE);
-    expect(fine).toContainEqual(
-      expect.stringContaining('transition-duration:0s'),
-    );
+    // No rule splits reduced motion by pointer.
+    for (const rule of await compiledRules()) {
+      expect(rule).not.toMatch(/prefers-reduced-motion[^{]*pointer/);
+    }
   });
 });

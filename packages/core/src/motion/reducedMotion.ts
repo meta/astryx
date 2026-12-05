@@ -48,7 +48,7 @@ import {
 } from './uikit/timing';
 
 /** Reduce Motion: an opacity-only cross-fade, on every pointer. */
-export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+export const REDUCE_MOTION_SETTING_QUERY = '(prefers-reduced-motion: reduce)';
 
 /**
  * The fade to play under Reduce Motion. `duration` 0 means the change

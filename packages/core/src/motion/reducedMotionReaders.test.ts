@@ -41,7 +41,7 @@ const ALLOWED: Readonly<Record<string, readonly [number, string]>> = {
 
 /** Exported pointer-split queries, each usable only in the file that owns it. */
 const QUERY_CONSTANTS: Readonly<Record<string, string>> = {
-  REDUCED_MOTION_QUERY: 'motion/reducedMotion.ts',
+  REDUCE_MOTION_SETTING_QUERY: 'motion/reducedMotion.ts',
 };
 
 /**

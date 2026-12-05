@@ -574,19 +574,23 @@ describe('the two-state edge reveal (spec:AST-105 FR9)', () => {
     }
   });
 
-  it('changes at once under Reduce Motion with a fine pointer (design:reduced-motion DR3)', async () => {
+  it('cross-fades the same way under Reduce Motion with a fine pointer (design:reduced-motion DR3)', async () => {
     media = {'(prefers-reduced-motion: reduce)': true};
     const {handle, panel, column, resize} = rowSetup();
     const hold = resize(48);
-    // Nothing to hold: the change lands at once.
-    expect(hold?.swap).toBeNull();
-    const motion = playLayoutEdge(hold!, panel, handle, {
+    playLayoutEdge(hold!, panel, handle, {
       edge: 'inline-end',
       rideWith: column,
     });
     await flushMicrotasks();
-    expect(played).toEqual([]);
-    expect(motion.shown()).toBeNull();
+    expect(played.length).toBeGreaterThan(0);
+    for (const entry of played) {
+      for (const frame of entry.keyframes) {
+        expect(Object.keys(frame).filter(key => key !== 'offset')).toEqual([
+          'opacity',
+        ]);
+      }
+    }
   });
 });
 
@@ -843,12 +847,15 @@ describe('the edge reveal of a resized element, with no copy (spec:AST-105 FR9)'
     expect(Object.keys(fades[0].keyframes[0])).toEqual(['opacity']);
   });
 
-  it('under Reduce Motion with a fine pointer every change lands at once (design:reduced-motion DR3)', () => {
+  it('under Reduce Motion with a fine pointer a reveal fades in the same way (design:reduced-motion DR3)', () => {
     media = {'(prefers-reduced-motion: reduce)': true};
     const {pane, resize} = paneSetup();
     resize(48, 'inline-end');
-    resize(260, 'inline-end');
     expect(played.filter(entry => entry.element === pane)).toEqual([]);
+    resize(260, 'inline-end');
+    const fades = played.filter(entry => entry.element === pane);
+    expect(fades).toHaveLength(1);
+    expect(Object.keys(fades[0].keyframes[0])).toEqual(['opacity']);
     expect(pane.style.getPropertyValue('inline-size')).toBe('');
   });
 });

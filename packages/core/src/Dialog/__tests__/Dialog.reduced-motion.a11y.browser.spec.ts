@@ -271,19 +271,21 @@ test.describe('with reduced motion on a touch screen (coarse pointer)', () => {
 
 test.describe('with reduced motion and a mouse (fine pointer)', () => {
   for (const dialogCase of cases) {
-    test(`${dialogCase.story}: the dialog appears at once, with no animated property (DR3)`, async ({
+    test(`${dialogCase.story}: the dialog fades in where it lands, opacity only, in 200 ms or less, as on a touch screen (DR3)`, async ({
       page,
     }) => {
       await page.emulateMedia({reducedMotion: 'reduce'});
       expect(
         await page.evaluate(() => matchMedia('(pointer: fine)').matches),
       ).toBe(true);
-      const {animations, firstFrameOpacity} = await openDialog(
-        page,
-        dialogCase,
-      );
-      expect(animations).toEqual([]);
-      expect(firstFrameOpacity).toBe(1);
+      const {animations} = await openDialog(page, dialogCase);
+      expect(animations.length).toBeGreaterThan(0);
+      for (const animation of animations) {
+        expect(animation.properties).toEqual(['opacity']);
+        expect(animation.delayMs + animation.durationMs).toBeLessThanOrEqual(
+          200,
+        );
+      }
     });
   }
 });

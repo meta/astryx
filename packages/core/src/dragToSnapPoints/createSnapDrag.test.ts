@@ -900,7 +900,7 @@ describe('createSnapDrag on the compositor (compositorParts)', () => {
     expect(onSettle).not.toHaveBeenCalled();
   });
 
-  it('keeps the animator’s settle under Reduce Motion', () => {
+  it('hands the settle to the animator’s cross-fade under Reduce Motion', () => {
     const matchMedia = window.matchMedia;
     window.matchMedia = ((query: string) => ({
       matches: query === '(prefers-reduced-motion: reduce)',
@@ -919,7 +919,16 @@ describe('createSnapDrag on the compositor (compositorParts)', () => {
         compositorParts: () => parts,
       });
       expect(snap.settleTo(0)).not.toBeNull();
-      expect(played).toHaveLength(0);
+      // No compositor travel: the animator cross-fades, opacity only.
+      expect(
+        played.every(entry =>
+          entry.keyframes.every(frame =>
+            Object.keys(frame).every(
+              key => key === 'offset' || key === 'opacity',
+            ),
+          ),
+        ),
+      ).toBe(true);
     } finally {
       window.matchMedia = matchMedia;
     }

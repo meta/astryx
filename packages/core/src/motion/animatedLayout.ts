@@ -4060,7 +4060,7 @@ function holdExtent(
  * moving edge rides the glide of the content on that side, frame by frame,
  * and a change made while it runs starts from the extent it shows. It slides:
  * nothing fades. Under Reduce Motion a reveal fades in and a conceal lands at
- * once, on every pointer (`design:reduced-motion` DR2, DR3).
+ * once, on every pointer.
  */
 export function reportLayoutEdge(
   handle: AnimatedLayout | null | undefined,
