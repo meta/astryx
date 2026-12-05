@@ -569,8 +569,8 @@ unit rather than as individually compensated buttons; it uses
 - `packages/core/src/AppShell/AppShell.tsx` — applies Layout's `layoutReset` at
   the shell's root.
 
-Owning-code gap: no internal edge-compensation module is in the tree, and the
-public `Layout/edgeCompensation.stylex.ts` defines `edgeCompSlot` itself.
+DEC-5 gap: the public `Layout/edgeCompensation.stylex.ts` defines
+`edgeCompSlot` itself.
 List, ListItem, DialogHeader and DrawerHeader define their own
 compensation styles; Divider, Section, ScrollableArea, Table and Layout define
 their own full-bleed margins; and Toolbar, Banner and TabList define some
