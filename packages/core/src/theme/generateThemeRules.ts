@@ -2103,14 +2103,13 @@ function withRootAliasesFor(
 }
 
 /**
- * A block's re-declarations, with every reference to a token the surface does
- * not hold with a value of its own pointed at the token's root alias. The root
- * resolves the alias, so the surface reads the value every other descendant of
- * the root reads, not a value set between the root and the surface. The
- * surface holds its own tokens and each re-declaration that is not `inherit`.
- * `carried` are re-declarations that apply under the block but that it does
- * not restate; the block restates each one that refers to a token it does not
- * hold.
+ * A block's re-declarations. Each reference to a token the surface does not
+ * hold with its own value points at the token's root alias. The root resolves
+ * the alias, so the surface reads the value other descendants of the root
+ * read. The surface holds its own tokens and each re-declaration that is not
+ * `inherit`. `carried` are re-declarations that apply under the block but
+ * that it does not restate. The block restates each carried one that refers
+ * to a token it does not hold.
  */
 function withRootAliases(
   entries: [string, string][],
@@ -2361,12 +2360,18 @@ function overlappingRuleBlocks(
         const value = declared[name];
         const resolvedValue =
           typeof value === 'string'
-            ? withRootValuesForSurfaceTokens(value, excluded, declared, aliases)
+            ? withRootValuesForSurfaceTokens(
+                value,
+                excluded,
+                declared,
+                new Set(),
+              )
             : null;
+        // A comparison only: an alias it would write is not emitted.
         const resolved =
           resolvedValue === null
             ? null
-            : withRootAliasesFor(resolvedValue, held, aliases);
+            : withRootAliasesFor(resolvedValue, held, new Set());
         if (resolved !== shown) {
           inherited.push([name, 'inherit']);
         }

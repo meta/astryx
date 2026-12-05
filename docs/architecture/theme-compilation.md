@@ -176,8 +176,7 @@ Platform-specific details stay inside that compiler.
   surface's color scheme even when a consumer's bundler lowers `light-dark()`.
   In a re-declared value, a reference to a token the surface declares itself
   takes the theme's value of that token when that value depends on the
-  scheme, and the token's root alias when it does not, so CSS that keeps
-  `light-dark()` resolves as before. Any other reference in a re-declared value, to a token
+  scheme, and the token's root alias when it does not. Any other reference in a re-declared value, to a token
   the surface does not hold with a value of its own (its own tokens, or a
   re-declaration other than `inherit`), refers to the theme root's private
   alias of it (`--_theme-root-<name>`), with the reference's fallback, which
@@ -191,13 +190,8 @@ Platform-specific details stay inside that compiler.
   Where two adaptation queries match together and a surface's re-declared
   value differs from the value the root resolves under both, the surface
   inherits that token there, so a lowering bundler gives it the page's scheme
-  under both queries. A token the surface re-declares does
-  not take a value set for it on the theme root, or on an element between
-  the theme root and the surface, and a value that refers to a
-  scheme-dependent token the surface declares itself does not take a value
-  set for that token there. This holds in builds that keep `light-dark()`
-  too: an app's override of a scheme-dependent token on the theme root, or a
-  value derived from one, does not reach inside a media surface. `substituteVarReferences` in `declarationBoundary.ts` writes those
+  under both queries. CSS that keeps `light-dark()` resolves as before, with
+  one exception: an app's value for a scheme-dependent token that the surface re-declares or sets itself, set on the theme root or on an element between it and a media surface, no longer reaches inside the surface: not that token, and not a re-declared value that refers to it. A token whose theme value ignores the scheme, and a value that reads it, still take the app's value. `substituteVarReferences` in `declarationBoundary.ts` writes those
   values with the declaration scanner, so a comment or a string never counts as
   a reference.
 
