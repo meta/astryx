@@ -607,6 +607,55 @@ export const docsZh = {
             '间距步进（数字字面量）：0、0.5、1、1.5、2、3、4、5、6、8、10。在 JSX 中使用数字表达式 e.g. gap={4}，不要使用字符串 gap="4"。',
         },
         {
+          name: 'padding',
+          type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10',
+          description:
+            '所有方向的内边距，使用间距比例（0、0.5、1、1.5、2、3、4、5、6、8、10）。与 Card、LayoutContent 和 LayoutPanel 的 padding 属性一致。在 JSX 中使用数字表达式 e.g. padding={3}。',
+        },
+        {
+          name: 'paddingInline',
+          type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10',
+          description:
+            '行内方向（水平）内边距，使用间距比例。两者同时设置时，在行内轴上覆盖 padding。',
+        },
+        {
+          name: 'paddingInlineStart',
+          type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10',
+          description:
+            '行内起始边内边距，使用间距比例（LTR 中为左，RTL 中为右）。仅在该边覆盖 paddingInline 和 padding。',
+        },
+        {
+          name: 'paddingInlineEnd',
+          type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10',
+          description:
+            '行内结束边内边距，使用间距比例（LTR 中为右，RTL 中为左）。仅在该边覆盖 paddingInline 和 padding。',
+        },
+        {
+          name: 'paddingBlock',
+          type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10',
+          description:
+            '块方向（垂直）内边距，使用间距比例。两者同时设置时，在块轴上覆盖 padding。',
+        },
+        {
+          name: 'paddingBlockStart',
+          type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10',
+          description:
+            '块起始边（顶部）内边距，使用间距比例。仅在该边覆盖 paddingBlock 和 padding。',
+        },
+        {
+          name: 'paddingBlockEnd',
+          type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10',
+          description:
+            '块结束边（底部）内边距，使用间距比例。仅在该边覆盖 paddingBlock 和 padding。',
+        },
+        {
+          name: 'isScrollable',
+          type: 'boolean',
+          description:
+            '启用可滚动溢出（overflow: auto）。与 LayoutContent 和 LayoutPanel 的 isScrollable 一致。',
+          default: 'false',
+        },
+        {
           name: 'width',
           type: 'SizeValue',
           description: '堆叠容器的宽度。数字按像素处理，字符串原样使用（如 \'100%\'）。',
@@ -615,6 +664,16 @@ export const docsZh = {
           name: 'height',
           type: 'SizeValue',
           description: '堆叠容器的高度。数字按像素处理，字符串原样使用（如 \'100%\'）。',
+        },
+        {
+          name: 'maxWidth',
+          type: 'SizeValue',
+          description: '堆叠容器的最大宽度。数字按像素处理，字符串原样使用（如 \'100%\'）。',
+        },
+        {
+          name: 'minHeight',
+          type: 'SizeValue',
+          description: '堆叠容器的最小高度。数字按像素处理，字符串原样使用（如 \'100%\'）。',
         },
         {
           name: 'hAlign',
@@ -676,6 +735,55 @@ export const docsZh = {
             '间距步进（数字字面量）：0、0.5、1、1.5、2、3、4、5、6、8、10。在 JSX 中使用数字表达式 e.g. gap={4}，不要使用字符串 gap="4"。',
         },
         {
+          name: 'padding',
+          type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10',
+          description:
+            '所有方向的内边距，使用间距比例（0、0.5、1、1.5、2、3、4、5、6、8、10）。与 Card、LayoutContent 和 LayoutPanel 的 padding 属性一致。在 JSX 中使用数字表达式 e.g. padding={3}。',
+        },
+        {
+          name: 'paddingInline',
+          type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10',
+          description:
+            '行内方向（水平）内边距，使用间距比例。两者同时设置时，在行内轴上覆盖 padding。',
+        },
+        {
+          name: 'paddingInlineStart',
+          type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10',
+          description:
+            '行内起始边内边距，使用间距比例（LTR 中为左，RTL 中为右）。仅在该边覆盖 paddingInline 和 padding。',
+        },
+        {
+          name: 'paddingInlineEnd',
+          type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10',
+          description:
+            '行内结束边内边距，使用间距比例（LTR 中为右，RTL 中为左）。仅在该边覆盖 paddingInline 和 padding。',
+        },
+        {
+          name: 'paddingBlock',
+          type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10',
+          description:
+            '块方向（垂直）内边距，使用间距比例。两者同时设置时，在块轴上覆盖 padding。',
+        },
+        {
+          name: 'paddingBlockStart',
+          type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10',
+          description:
+            '块起始边（顶部）内边距，使用间距比例。仅在该边覆盖 paddingBlock 和 padding。',
+        },
+        {
+          name: 'paddingBlockEnd',
+          type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10',
+          description:
+            '块结束边（底部）内边距，使用间距比例。仅在该边覆盖 paddingBlock 和 padding。',
+        },
+        {
+          name: 'isScrollable',
+          type: 'boolean',
+          description:
+            '启用可滚动溢出（overflow: auto）。与 LayoutContent 和 LayoutPanel 的 isScrollable 一致。',
+          default: 'false',
+        },
+        {
           name: 'width',
           type: 'SizeValue',
           description: '堆叠容器的宽度。数字按像素处理，字符串原样使用（如 \'100%\'）。',
@@ -684,6 +792,16 @@ export const docsZh = {
           name: 'height',
           type: 'SizeValue',
           description: '堆叠容器的高度。数字按像素处理，字符串原样使用（如 \'100%\'）。',
+        },
+        {
+          name: 'maxWidth',
+          type: 'SizeValue',
+          description: '堆叠容器的最大宽度。数字按像素处理，字符串原样使用（如 \'100%\'）。',
+        },
+        {
+          name: 'minHeight',
+          type: 'SizeValue',
+          description: '堆叠容器的最小高度。数字按像素处理，字符串原样使用（如 \'100%\'）。',
         },
         {
           name: 'hAlign',
@@ -801,8 +919,18 @@ export const docsDense = {
       description: 'Horizontal stack; inline direction (left to right in LTR, right to left in RTL), polymorphic rendering.',
       propDescriptions: {
         gap: 'Number literal spacing step: 0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10. Use gap={4} not gap="4".',
+        padding: 'Inner padding, all sides; spacing scale 0–10 as a number (padding={3}).',
+        paddingInline: 'Inline (horizontal) padding; overrides padding on that axis.',
+        paddingInlineStart: 'Inline-start padding (left in LTR); overrides paddingInline and padding on that edge.',
+        paddingInlineEnd: 'Inline-end padding (right in LTR); overrides paddingInline and padding on that edge.',
+        paddingBlock: 'Block (vertical) padding; overrides padding on that axis.',
+        paddingBlockStart: 'Block-start (top) padding; overrides paddingBlock and padding on that edge.',
+        paddingBlockEnd: 'Block-end (bottom) padding; overrides paddingBlock and padding on that edge.',
+        isScrollable: 'overflow:auto when true; as on LayoutContent and LayoutPanel.',
         width: "Width of container. Numbers=pixels, strings=as-is (e.g. '100%').",
         height: "Height of container. Numbers=pixels, strings=as-is (e.g. '100%').",
+        maxWidth: "Max width. Numbers=pixels, strings=as-is (e.g. '100%').",
+        minHeight: "Min height. Numbers=pixels, strings=as-is (e.g. '100%').",
         hAlign: 'Horizontal (main-axis) alignment.',
         vAlign: 'Vertical (cross-axis) alignment.',
         justify: 'Main-axis alignment alias for hAlign. Mirrors CSS justify-content. An explicit hAlign wins.',
@@ -820,8 +948,18 @@ export const docsDense = {
       description: 'Vertical stack; top-to-bottom, polymorphic rendering.',
       propDescriptions: {
         gap: 'Number literal spacing step: 0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10. Use gap={4} not gap="4".',
+        padding: 'Inner padding, all sides; spacing scale 0–10 as a number (padding={3}).',
+        paddingInline: 'Inline (horizontal) padding; overrides padding on that axis.',
+        paddingInlineStart: 'Inline-start padding (left in LTR); overrides paddingInline and padding on that edge.',
+        paddingInlineEnd: 'Inline-end padding (right in LTR); overrides paddingInline and padding on that edge.',
+        paddingBlock: 'Block (vertical) padding; overrides padding on that axis.',
+        paddingBlockStart: 'Block-start (top) padding; overrides paddingBlock and padding on that edge.',
+        paddingBlockEnd: 'Block-end (bottom) padding; overrides paddingBlock and padding on that edge.',
+        isScrollable: 'overflow:auto when true; as on LayoutContent and LayoutPanel.',
         width: "Width of container. Numbers=pixels, strings=as-is (e.g. '100%').",
         height: "Height of container. Numbers=pixels, strings=as-is (e.g. '100%').",
+        maxWidth: "Max width. Numbers=pixels, strings=as-is (e.g. '100%').",
+        minHeight: "Min height. Numbers=pixels, strings=as-is (e.g. '100%').",
         hAlign: 'Horizontal (cross-axis) alignment.',
         vAlign: 'Vertical (main-axis) alignment.',
         justify: 'Main-axis alignment alias for vAlign. Mirrors CSS justify-content.',
