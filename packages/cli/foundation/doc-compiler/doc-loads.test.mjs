@@ -567,6 +567,10 @@ const RUNNERS = {
     runs: "node, to run Doctor's audit of the CLI's own files on a copy of exactly the files the package publishes (at `prepack`)",
     sites: ['child_process.spawnSync'],
   },
+  'scripts/strip-shipped-comments.mjs': {
+    runs: 'the package manager, to run the next `prepack` step (the generators) after the shipped code loses its comments; this script puts every original back if that step fails (at `prepack`)',
+    sites: ['child_process.spawnSync'],
+  },
   'scripts/published-files.mjs': {
     runs: '`npm pack --dry-run --json --ignore-scripts`, to list the files a package publishes (at `prepack`)',
     sites: ['child_process.spawnSync'],

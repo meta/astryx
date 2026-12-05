@@ -51,6 +51,7 @@ function docFilesIn(dir) {
       if (entry.isDirectory()) {
         return entry.name === 'node_modules' ||
           entry.name === '__tests__' ||
+          entry.name === '__fixtures__' ||
           entry.name.startsWith('.')
           ? []
           : docFilesIn(file);
