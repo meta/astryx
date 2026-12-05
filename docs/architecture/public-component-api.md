@@ -571,7 +571,8 @@ author `aria-*`, and each family moves it into Core:
 - BaseTypeahead's, Typeahead's and Tokenizer's `menu` prop has a caller set its
   `role` to `listbox` or `dialog`.
 - The `useMenuPress` doc has a picker that highlights an option wire
-  `aria-activedescendant` itself.
+  `aria-activedescendant` itself, and `role="menu"` on the menu root, which
+  `menuProps` does not carry.
 - FieldStatus's doc has a caller beside a custom control pass its `id` into
   that control's `aria-describedby`.
 - The `useLayer` doc has a caller pass an `id` for `aria-describedby` on the
