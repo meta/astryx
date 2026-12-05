@@ -136,9 +136,9 @@ const variants = stylex.create({
 });
 
 /**
- * The variant's plate and ink. A theme-added variant the active theme does
- * not paint draws as the neutral dot; the target still reflects it, so a
- * theme rule for it wins over this paint.
+ * A theme-added variant that the theme does not paint draws as the neutral
+ * dot. The target still reflects the variant. A theme rule for it wins over
+ * this paint.
  */
 function variantStyle(variant: StatusDotVariant) {
   return Object.hasOwn(variants, variant)
