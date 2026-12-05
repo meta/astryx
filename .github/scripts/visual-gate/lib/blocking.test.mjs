@@ -237,6 +237,7 @@ describe('blocking.mjs', () => {
       drop = [],
       capture = undefined,
       verdict = undefined,
+      out = 'blocking.json',
     } = {},
   ) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'visual-blocking-'));
@@ -292,7 +293,7 @@ describe('blocking.mjs', () => {
           path.join(dir, 'config.json'),
           ...(capture === undefined ? [] : ['--capture-outcome', capture]),
           '--out',
-          path.join(dir, 'blocking.json'),
+          path.join(dir, out),
         ],
         {GITHUB_OUTPUT: path.join(dir, 'out.txt')},
       );
@@ -305,8 +306,8 @@ describe('blocking.mjs', () => {
           .filter(line => line.startsWith('blocks='))
           .map(line => `${line}\n`)
           .join(''),
-        record: fs.existsSync(path.join(dir, 'blocking.json'))
-          ? JSON.parse(fs.readFileSync(path.join(dir, 'blocking.json'), 'utf8'))
+        record: fs.existsSync(path.join(dir, out))
+          ? JSON.parse(fs.readFileSync(path.join(dir, out), 'utf8'))
           : null,
       };
     } finally {
@@ -372,6 +373,21 @@ describe('blocking.mjs', () => {
     expect(bothSummary).toContain(
       "this pull request's own visual run is incomplete",
     );
+    // With blocking off, the summary never says the run fails.
+    const off = run(
+      {prBlocksOwnChanges: false},
+      {capture: 'failure', verdict: null, drop: ['report']},
+    ).record;
+    expect(
+      blockingSummary(off, {enforced: false, failures: off.failures}),
+    ).not.toContain('the run still fails');
+    // A capture that never started leaves no .visual-run folder: the record
+    // is still written.
+    const nested = run(
+      {prBlocksOwnChanges: true},
+      {capture: 'skipped', verdict: null, out: 'missing/dir/blocking.json'},
+    );
+    expect(nested.record.reason).toBe('incomplete');
     expect(
       run(
         {prBlocksOwnChanges: true},

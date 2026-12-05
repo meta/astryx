@@ -112,6 +112,8 @@ export function main(argv = process.argv.slice(2), env = process.env) {
       `blocks=${blocks && enforced}\nreason=${reason}\n`,
     );
   const out = arg('out');
+  // A capture that never started leaves no .visual-run folder.
+  if (out) fs.mkdirSync(path.dirname(out), {recursive: true});
   if (out)
     fs.writeFileSync(
       out,

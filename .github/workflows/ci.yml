@@ -2629,6 +2629,24 @@ jobs:
           fi
           exit 1
 
+      # A pr-visual that ran but never decided (it timed out or was cancelled,
+      # or its decision step crashed) is the pull request's own incomplete run
+      # while the base turns blocking on (spec:AST-030 FR12).
+      - name: Fail when pr-visual ran but never decided
+        if: github.event_name == 'pull_request' && (needs.pr-visual.result == 'cancelled' || needs.pr-visual.result == 'failure') && needs.pr-visual.outputs.visual_block_reason == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          VISUAL_JOB: ${{ needs.pr-visual.result }}
+        run: |
+          config=$(curl -fsSL --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github.raw' "https://api.github.com/repos/$REPO/contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_REF" 2>/dev/null || true)
+          if printf '%s' "$config" | grep -Eq '"prBlocksOwnChanges"[[:space:]]*:[[:space:]]*true'; then
+            echo "::error title=Visual run incomplete::pr-visual ended ($VISUAL_JOB) before it decided, so this pull request's visual run is incomplete (spec:AST-030 FR12)."
+            exit 1
+          fi
+          echo "pr-visual ended ($VISUAL_JOB) before it decided; blocking is off, so this reports only."
+
       - name: Require expected test-owner outcomes
         if: steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true'
         env:

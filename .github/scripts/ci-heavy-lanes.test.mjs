@@ -124,6 +124,43 @@ describe('visual, accessibility and RTL owners', () => {
     );
     expect(fail.run).toContain("This pull request's visual run is incomplete");
     expect(fail.run).toContain('This pull request moves screenshots');
+    // A pr-visual that ran but never decided (timed out, cancelled, or its
+    // decision crashed) fails test while the base turns blocking on.
+    const undecided = ci.jobs.test.steps.find(
+      item => item.name === 'Fail when pr-visual ran but never decided',
+    );
+    expect(undecided.if).toBe(
+      "github.event_name == 'pull_request' && (needs.pr-visual.result == 'cancelled' || needs.pr-visual.result == 'failure') && needs.pr-visual.outputs.visual_block_reason == ''",
+    );
+    const runUndecided = config => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'visual-undecided-'));
+      try {
+        const bin = path.join(dir, 'bin');
+        fs.mkdirSync(bin);
+        fs.writeFileSync(
+          path.join(bin, 'curl'),
+          config == null
+            ? '#!/bin/sh\nexit 22\n'
+            : `#!/bin/sh\nprintf '%s' '${config}'\n`,
+          {mode: 0o755},
+        );
+        return spawnSync('bash', ['-e', '-c', undecided.run], {
+          env: {
+            PATH: `${bin}:${process.env.PATH}`,
+            GH_TOKEN: 't',
+            REPO: 'o/r',
+            BASE_REF: 'main',
+            VISUAL_JOB: 'cancelled',
+          },
+          encoding: 'utf8',
+        }).status;
+      } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
+    };
+    expect(runUndecided('{"prBlocksOwnChanges": true}')).toBe(1);
+    expect(runUndecided('{"prBlocksOwnChanges": false}')).toBe(0);
+    expect(runUndecided(null)).toBe(0);
     // The decide step runs on every pull request and reads an incomplete
     // scope or capture as the pull request's own incomplete run.
     expect(blocking.if).toBe(
