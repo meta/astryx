@@ -1841,6 +1841,23 @@ describe('ContextMenu position fallbacks', () => {
     ]);
   });
 
+  it('installs the named flips in the document head before the menu shows', () => {
+    render(
+      <ContextMenu data-testid="area" items={[{label: 'Open'}]}>
+        Area
+      </ContextMenu>,
+    );
+    fireEvent.contextMenu(screen.getByTestId('area'), {
+      clientX: 20,
+      clientY: 10,
+      detail: 1,
+    });
+    const sheet = document.head.querySelector('#astryx-layer-named-flips');
+    expect(sheet?.textContent).toContain(
+      '@position-try --astryx-layer-flip-below-end{',
+    );
+  });
+
   it('gives an inline trigger the same fallbacks', () => {
     render(
       <p>
