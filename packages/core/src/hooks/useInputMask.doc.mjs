@@ -38,7 +38,7 @@ export const docs = {
       name: 'inputProps',
       type: 'InputMaskInputProps',
       description:
-        'Formatted value, change handler and numeric inputMode for TextInput.',
+        'Formatted value, change handler, numeric inputMode and input ref for TextInput.',
     },
     {
       name: 'rawValue',
@@ -48,7 +48,7 @@ export const docs = {
   ],
   usage: {
     description:
-      'Formats fixed-shape text while a person types. Keep the value controlled: the hook turns the caller’s raw value into display text and reports raw digits back. A literal digit in the pattern is never read as a typed digit, and a complete value pasted with its country code is read once. Formatting and caret placement happen in the change event, so no layout effect is needed.',
+      'Formats numeric digit patterns while a person types. Keep the value controlled: the hook turns the caller’s raw digits into display text and reports raw digits back. A literal digit in the pattern is never read as a typed digit, and a complete value pasted with its country code is read once. Formatting and caret placement happen in the change event, so no layout effect is needed.',
     bestPractices: [
       {
         guidance: true,
@@ -76,7 +76,7 @@ export const docs = {
 /** @type {import('@astryxdesign/cli/authoring').HookTranslationDoc} */
 export const docsDense = {
   description:
-    'Formats fixed-shape text while typing; caller stores raw digits. Literal digits in pattern stay literals; pasted values read once; caret set in change event.',
+    'Formats numeric digit patterns while typing; caller stores raw digits. Literal digits in pattern stay literals; pasted values read once; caret set in change event.',
   paramDescriptions: {
     options: 'config for the mask.',
     'options.mask': "pattern: '#' = digit slot, others literals.",
@@ -84,7 +84,8 @@ export const docsDense = {
     'options.onChange': 'called with raw value after change.',
   },
   returnDescriptions: {
-    inputProps: 'formatted value, change handler, numeric inputMode.',
+    inputProps:
+      'formatted value, change handler, numeric inputMode, input ref.',
     rawValue: 'raw value passed in.',
   },
   usage: {

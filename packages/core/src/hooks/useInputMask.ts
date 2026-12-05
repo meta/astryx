@@ -6,10 +6,10 @@
  * @file useInputMask.ts
  * @input Mask pattern, controlled raw value and change callback
  * @output useInputMask, which spreads masked text-entry props onto TextInput
- * @position Hook for fixed-shape text fields that format while a person types
+ * @position Hook for numeric digit patterns that format while a person types
  */
 
-import {useCallback, useMemo, type ChangeEvent, type Ref} from 'react';
+import {useCallback, useMemo, useRef, type ChangeEvent, type Ref} from 'react';
 import type {BaseProps} from '../BaseProps';
 
 /** Props spread onto the input element that owns the mask. */
@@ -19,9 +19,9 @@ export interface InputMaskInputProps extends Omit<
 > {
   /** Formatted text for the controlled input. */
   value: string;
-  /** Reports raw digits in the caller's value shape. */
-  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  /** Keeps a phone keypad on touch devices. */
+  /** TextInput's change callback, which passes the value before the event. */
+  onChange: (value: string, event: ChangeEvent<HTMLInputElement>) => void;
+  /** Requests a numeric input mode on touch devices. */
   inputMode: 'numeric';
   /** Ref to the masked input. */
   ref?: Ref<HTMLInputElement>;
@@ -45,20 +45,21 @@ export interface UseInputMaskOptions {
   onChange: (value: string, event: ChangeEvent<HTMLInputElement>) => void;
 }
 
-/** Digits from a string, including literals from the pattern. */
 function digitsOnly(text: string): string {
   return text.replace(/\D/g, '');
 }
 
-/** Number of digit slots in a pattern. */
-function slotCount(mask: string): number {
-  let count = 0;
+/** Display index of each digit slot in a pattern. */
+function digitSlots(mask: string): number[] {
+  const positions: number[] = [];
+  let displayIndex = 0;
   for (const char of mask) {
     if (char === '#') {
-      count += 1;
+      positions.push(displayIndex);
     }
+    displayIndex += 1;
   }
-  return count;
+  return positions;
 }
 
 /**
@@ -115,26 +116,50 @@ function typedDigitsBefore(display: string, mask: string): number {
 }
 
 /**
- * Raw value after a change. The edited region is the part that differs from
- * the previous display, so a deleted literal cannot shift the digits around it.
- * A complete pasted value carries more digits than the pattern has slots.
+ * Raw value of a displayed edit. A display that follows the pattern reads its
+ * digits from the slots, so a literal digit stays a literal. An unformatted
+ * paste carries literals of its own; those digits are read once instead.
  */
-function readChangeValue(
-  nextDisplay: string,
-  previousDisplay: string,
-  previousRaw: string,
-  mask: string,
-): string {
-  const capacity = slotCount(mask);
-  const digits = digitsOnly(nextDisplay);
-  if (digits.length > capacity) {
-    const prefix = leadingLiteralDigits(mask);
-    const pasted =
-      prefix.length > 0 && digits.startsWith(prefix)
-        ? digits.slice(prefix.length)
-        : digits;
-    return pasted.slice(0, capacity);
+function readRawValue(display: string, mask: string): string {
+  let raw = '';
+  let displayIndex = 0;
+  let followsPattern = true;
+  for (const char of mask) {
+    if (displayIndex >= display.length) {
+      break;
+    }
+    if (char === '#') {
+      const next = display[displayIndex];
+      if (!/\d/.test(next)) {
+        followsPattern = false;
+        break;
+      }
+      raw += next;
+      displayIndex += 1;
+    } else if (display[displayIndex] === char) {
+      displayIndex += 1;
+    } else {
+      followsPattern = false;
+      break;
+    }
   }
+  if (followsPattern && displayIndex < display.length) {
+    followsPattern = false;
+  }
+  if (followsPattern) {
+    return raw;
+  }
+  const digits = digitsOnly(display);
+  const prefix = leadingLiteralDigits(mask);
+  const pasted =
+    prefix.length > 0 && digits.startsWith(prefix)
+      ? digits.slice(prefix.length)
+      : digits;
+  return pasted.slice(0, digitSlots(mask).length);
+}
+
+/** The characters a change removed, for a Backspace that crossed a literal. */
+function removedText(nextDisplay: string, previousDisplay: string): string {
   let prefixLength = 0;
   const shortest = Math.min(nextDisplay.length, previousDisplay.length);
   while (
@@ -151,22 +176,14 @@ function readChangeValue(
   ) {
     suffixLength += 1;
   }
-  const inserted = digitsOnly(
-    nextDisplay.slice(prefixLength, nextDisplay.length - suffixLength),
-  );
-  const deleted = digitsOnly(
-    previousDisplay.slice(prefixLength, previousDisplay.length - suffixLength),
-  );
-  const start = typedDigitsBefore(previousDisplay.slice(0, prefixLength), mask);
-  return (
-    previousRaw.slice(0, start) +
-    inserted +
-    previousRaw.slice(start + deleted.length)
+  return previousDisplay.slice(
+    prefixLength,
+    previousDisplay.length - suffixLength,
   );
 }
 
-/** Display index just after a given number of typed digits. */
-function displayIndexForRawCount(rawCount: number, mask: string): number {
+/** Display index where the caret lands after an edit that changed the value. */
+function caretAfterEdit(rawCount: number, mask: string): number {
   if (rawCount === 0) {
     return 0;
   }
@@ -174,7 +191,7 @@ function displayIndexForRawCount(rawCount: number, mask: string): number {
   let seen = 0;
   for (let maskIndex = 0; maskIndex < mask.length; maskIndex += 1) {
     if (seen === rawCount) {
-      // The caret sits at the next digit slot, past literals from this group.
+      // Land at the next digit slot, past literals from this group.
       let nextSlot = maskIndex;
       while (nextSlot < mask.length && mask[nextSlot] !== '#') {
         nextSlot += 1;
@@ -192,12 +209,13 @@ function displayIndexForRawCount(rawCount: number, mask: string): number {
 }
 
 /**
- * Format fixed-shape values while a person types. The hook keeps the caller's
- * value as raw digits and spreads a formatted `value` and `onChange` onto
- * TextInput. Formatting and caret placement happen inside the change event,
- * while the browser still owns the edit, so no layout effect or pending caret
- * state is needed. Keep the value controlled: an uncontrolled default renders
- * an unformatted value on the server.
+ * Format numeric digit patterns while a person types. The hook keeps the
+ * caller's value as raw digits and spreads a formatted `value` and a
+ * TextInput-shaped `onChange(value, event)` onto a controlled `TextInput`.
+ * Formatting and caret placement happen inside the change event, while the
+ * browser still owns the edit, so no layout effect or pending caret state is
+ * needed. Keep the value controlled: an uncontrolled default renders an
+ * unformatted value on the server.
  *
  * @example
  * ```
@@ -216,22 +234,30 @@ export function useInputMask({
   onChange,
 }: UseInputMaskOptions): UseInputMaskReturn {
   const display = useMemo(() => formatMaskedValue(value, mask), [value, mask]);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const handleChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
-      const input = event.target;
-      const nextDisplay = input.value;
-      const raw = readChangeValue(nextDisplay, display, value, mask);
+    (nextDisplay: string, event: ChangeEvent<HTMLInputElement>) => {
+      const input = event.currentTarget;
       const caret = input.selectionStart;
-      input.value = formatMaskedValue(raw, mask);
-      if (caret != null) {
-        const rawBeforeCaret = typedDigitsBefore(
-          nextDisplay.slice(0, caret),
-          mask,
-        );
-        const position = displayIndexForRawCount(rawBeforeCaret, mask);
-        input.setSelectionRange(position, position);
+      let raw = readRawValue(nextDisplay, mask);
+      let rawCount = typedDigitsBefore(nextDisplay.slice(0, caret ?? 0), mask);
+      let position = caret ?? 0;
+      if (raw !== value) {
+        position = caretAfterEdit(rawCount, mask);
+      } else {
+        const removed = removedText(nextDisplay, display);
+        // A Backspace that removed only a literal leaves the raw value alone.
+        // Delete the digit before the separator so the caret can cross it.
+        if (removed.length > 0 && !/\d/.test(removed) && rawCount > 0) {
+          const slots = digitSlots(mask);
+          raw = value.slice(0, rawCount - 1) + value.slice(rawCount);
+          rawCount -= 1;
+          position = slots[rawCount - 1] + 1;
+        }
       }
+      input.value = formatMaskedValue(raw, mask);
+      input.setSelectionRange(position, position);
       onChange(raw, event);
     },
     [display, mask, onChange, value],
@@ -242,6 +268,7 @@ export function useInputMask({
       value: display,
       onChange: handleChange,
       inputMode: 'numeric',
+      ref: inputRef,
     },
     rawValue: value,
   };

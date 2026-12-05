@@ -11,7 +11,7 @@ import type {ChangeEvent} from 'react';
 import {describe, expect, it, vi} from 'vitest';
 import {formatMaskedValue, useInputMask} from './useInputMask';
 
-/** Input whose value and selection a change event carries. */
+/** Input whose value and selection a TextInput change event carries. */
 function changeEvent(
   display: string,
   caret?: number,
@@ -21,7 +21,10 @@ function changeEvent(
   if (caret != null) {
     input.setSelectionRange(caret, caret);
   }
-  return {target: input} as unknown as ChangeEvent<HTMLInputElement>;
+  return {
+    target: input,
+    currentTarget: input,
+  } as unknown as ChangeEvent<HTMLInputElement>;
 }
 
 describe('formatMaskedValue', () => {
@@ -56,23 +59,28 @@ describe('useInputMask', () => {
     expect(result.current.rawValue).toBe('5551234567');
 
     const event = changeEvent('(555) 123-45678');
-    act(() => result.current.inputProps.onChange(event));
+    act(() => result.current.inputProps.onChange('(555) 123-45678', event));
 
     expect(onChange).toHaveBeenCalledWith('5551234567', event);
-    expect(event.target.value).toBe('(555) 123-4567');
+    expect(event.currentTarget.value).toBe('(555) 123-4567');
   });
 
-  it('does not read a literal digit as a typed digit', () => {
+  it('does not count a literal digit when it is deleted', () => {
     const onChange = vi.fn();
     const {result} = renderHook(() =>
-      useInputMask({mask: '(+1) ### ### ####', value: '', onChange}),
+      useInputMask({
+        mask: '(+1) ### ### ####',
+        value: '5551234567',
+        onChange,
+      }),
     );
 
-    const event = changeEvent('(+1) 555 123 4567');
-    act(() => result.current.inputProps.onChange(event));
+    // Backspace after the literal '1' removes it from the display only.
+    const event = changeEvent('(+ ) 555 123 4567', 2);
+    act(() => result.current.inputProps.onChange('(+ ) 555 123 4567', event));
 
     expect(onChange).toHaveBeenCalledWith('5551234567', event);
-    expect(event.target.value).toBe('(+1) 555 123 4567');
+    expect(event.currentTarget.value).toBe('(+1) 555 123 4567');
   });
 
   it('reads a pasted value that carries the country code', () => {
@@ -82,7 +90,7 @@ describe('useInputMask', () => {
     );
 
     const event = changeEvent('+1 555 123 4567');
-    act(() => result.current.inputProps.onChange(event));
+    act(() => result.current.inputProps.onChange('+1 555 123 4567', event));
 
     expect(onChange).toHaveBeenCalledWith('5551234567', event);
   });
@@ -99,22 +107,29 @@ describe('useInputMask', () => {
 
     // The first '1' of the exchange is deleted; the caret sits where it was.
     const event = changeEvent('(555) 23-4567', 6);
-    act(() => result.current.inputProps.onChange(event));
+    act(() => result.current.inputProps.onChange('(555) 23-4567', event));
 
     expect(onChange).toHaveBeenCalledWith('555234567', event);
-    expect(event.target.value).toBe('(555) 234-567');
-    expect(event.target.selectionStart).toBe(6);
+    expect(event.currentTarget.value).toBe('(555) 234-567');
+    expect(event.currentTarget.selectionStart).toBe(6);
   });
 
-  it('writes the formatted value even when the caller ignores onChange', () => {
+  it('deletes the digit before a separator on Backspace', () => {
     const onChange = vi.fn();
     const {result} = renderHook(() =>
-      useInputMask({mask: '(###) ###-####', value: '', onChange}),
+      useInputMask({
+        mask: '(###) ###-####',
+        value: '5551234567',
+        onChange,
+      }),
     );
 
-    const event = changeEvent('5551234567');
-    act(() => result.current.inputProps.onChange(event));
+    // The caret sits just after '-'; Backspace removed only the separator.
+    const event = changeEvent('(555) 1234567', 9);
+    act(() => result.current.inputProps.onChange('(555) 1234567', event));
 
-    expect(event.target.value).toBe('(555) 123-4567');
+    expect(onChange).toHaveBeenCalledWith('555124567', event);
+    expect(event.currentTarget.value).toBe('(555) 124-567');
+    expect(event.currentTarget.selectionStart).toBe(8);
   });
 });
