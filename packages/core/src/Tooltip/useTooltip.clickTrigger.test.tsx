@@ -308,6 +308,7 @@ describe('useTooltip triggerProps and clickTrigger (component:Tooltip FR14, FR15
     click(trigger());
     expect(trigger()).toHaveAttribute('aria-expanded', 'true');
     fireEvent.pointerDown(document.body, {pointerType: 'mouse'});
+    fireEvent.pointerUp(document.body, {pointerType: 'mouse'});
     expect(shows()).toBe(false);
     expect(trigger()).toHaveAttribute('aria-expanded', 'false');
   });
