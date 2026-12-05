@@ -618,7 +618,6 @@ function simpleText(value: unknown): string {
     case 'symbol':
     case 'object':
     case 'function':
-      // A value that is not text shows as its own text.
       // eslint-disable-next-line @typescript-eslint/no-base-to-string
       return value === null ? '' : String(value);
   }
