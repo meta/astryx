@@ -278,6 +278,9 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
                   return state == null ? null : {state};
                 },
                 ownerHandles: text => [String(text)],
+                isForkPull: (pull, owner, repo) =>
+                  pull.head.repo?.full_name?.toLowerCase() !==
+                  `${owner}/${repo}`.toLowerCase(),
                 // The heavy turn reads its own predicate (DEC-32), never
                 // the merge gate's.
                 reviewPasses: async () => {
@@ -353,6 +356,27 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
     vi.useRealTimers();
   });
 
+  it('decides a fork in one place: another repository, any case, or a deleted head repository', async () => {
+    const {isForkPull} = await import('./lib/heavy-turn.mjs');
+    const pull = full_name => ({
+      head: {repo: full_name == null ? null : {full_name}},
+    });
+    expect(isForkPull(pull('o/r'), 'o', 'r')).toBe(false);
+    expect(isForkPull(pull('O/R'), 'o', 'r')).toBe(false);
+    expect(isForkPull(pull('someone/r'), 'o', 'r')).toBe(true);
+    expect(isForkPull(pull(null), 'o', 'r')).toBe(true);
+    // The gate step and heavyReviewPasses both call it.
+    expect(
+      ci.jobs['heavy-ci'].steps.find(step => step.id === 'gate').with.script,
+    ).toContain('turn.isForkPull(pull');
+    expect(
+      fs.readFileSync(
+        path.resolve(import.meta.dirname, 'lib/heavy-turn.mjs'),
+        'utf8',
+      ),
+    ).toContain('isForkPull(pull, owner, repo)');
+  });
+
   it('reads a checked-in roster without its comments, and an unreadable one as empty', async () => {
     const {rosterText, baseRoster} = await import('./lib/heavy-turn.mjs');
     expect(rosterText('# Owners\n#\n@a @b # two\n\n@c\n')).toBe('@a @b @c');
@@ -405,6 +429,8 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
     expect(drift.on.push.paths.sort()).toEqual([
       '.github/ENGOWNERS',
       '.github/REVIEW_APP',
+      '.github/scripts/lib/heavy-turn.mjs',
+      '.github/workflows/roster-drift.yml',
     ]);
     expect(Object.keys(ci.jobs)).not.toContain('roster-drift');
     const job = drift.jobs.check;

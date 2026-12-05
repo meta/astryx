@@ -3,7 +3,8 @@
 # The checked-in rosters a fork's heavy gate reads (.github/ENGOWNERS,
 # .github/REVIEW_APP; ci.yml's heavy-ci) must name the same people as the
 # ENGOWNERS and REVIEW_APP repository variables every other run reads. This
-# fails when they differ: on a push to main that changes a roster file, daily
+# fails when they differ: on a push to main that changes a roster file, its parser
+# or this workflow, daily
 # (a variable can change without a commit), and on demand.
 
 name: Roster drift
@@ -14,6 +15,8 @@ on:
     paths:
       - .github/ENGOWNERS
       - .github/REVIEW_APP
+      - .github/scripts/lib/heavy-turn.mjs
+      - .github/workflows/roster-drift.yml
   schedule:
     - cron: '17 6 * * *'
   workflow_dispatch:

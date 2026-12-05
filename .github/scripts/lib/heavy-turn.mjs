@@ -154,6 +154,21 @@ export async function baseRoster({github, owner, repo, ref, path}) {
 }
 
 /**
+ * Whether a pull request comes from a fork. A head with no repository (a
+ * deleted fork) is a fork too.
+ * @param {{head?: {repo?: {full_name?: string} | null}}} pull
+ * @param {string} owner
+ * @param {string} repo
+ * @returns {boolean}
+ */
+export function isForkPull(pull, owner, repo) {
+  return (
+    pull?.head?.repo?.full_name?.toLowerCase() !==
+    `${owner}/${repo}`.toLowerCase()
+  );
+}
+
+/**
  * The handles in an owner variable such as `vars.ENGOWNERS`, lower-cased.
  * @param {string | undefined} text
  * @returns {string[]}
@@ -328,11 +343,7 @@ export async function heavyReviewPasses({
     } catch {
       // An unreadable permission leaves the app's verdict to the fork rule.
     }
-    // A head with no repository (a deleted fork) is a fork too.
-    const fork =
-      pull.head.repo?.full_name?.toLowerCase() !==
-      `${owner}/${repo}`.toLowerCase();
-    if (!appCounts && fork)
+    if (!appCounts && isForkPull(pull, owner, repo))
       appCounts = await maintainerAdmitted({
         github,
         owner,
