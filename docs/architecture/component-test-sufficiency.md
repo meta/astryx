@@ -53,6 +53,8 @@ deciding_specs: []
 {
   "paths": [
     ".github/**/*.test.mjs",
+    ".github/scripts/*-test.mjs",
+    ".github/scripts/*-smoke.mjs",
     "apps/**/*.test.ts",
     "apps/**/*.test.tsx",
     "apps/**/*.test.mjs",
@@ -66,7 +68,13 @@ deciding_specs: []
     "packages/**/*.spec.ts",
     "scripts/**/*.test.mjs",
     "packages/native/apple/**/Tests/**/*.swift",
-    "apps/storybook/stories/**/*.stories.tsx"
+    "apps/storybook/stories/**/*.stories.tsx",
+    "internal/**/smoke-test.ts",
+    "internal/**/smoke-test.sh",
+    "packages/**/test/**",
+    "packages/**/__tests__/**",
+    "apps/**/__tests__/**",
+    "apps/**/e2e/**"
   ]
 }
 ```
@@ -216,8 +224,10 @@ rows, or inventory entries.
   evidence when that layer observes the promise and the existing layer cannot
   (INV7): a real-browser Tab walk proves tab order that a DOM test can only
   infer from attributes. INV13 applies to every committed test in the
-  repository: a `*.test.*` or `*.spec.ts` file in any package, app or script,
-  a Swift test under a `Tests` folder, and a story's `play` function.
+  repository: a `*.test.*` or `*.spec.ts` file in any package, app or script, a
+  smoke or parity test script that CI or a package's scripts run, any file in
+  a `test`, `__tests__` or `e2e` folder, a Swift test under a `Tests` folder,
+  and a story's `play` function.
 
 ## Rational partitioning
 
