@@ -1239,7 +1239,7 @@ describe('the stills dedupe', () => {
     );
   });
 
-  it('expires the key before the stills, so a key never names an expired image set', () => {
+  it('reuses a key only while its run keeps the stills, and expires the key before them', () => {
     const upload = (job, name) =>
       workflow.jobs[job].steps.find(step => step.name === name).with;
     const stillsDays = upload('stills', 'Upload the stills')['retention-days'];
@@ -1248,5 +1248,9 @@ describe('the stills dedupe', () => {
       'chrome-macos-stills-key-${{ needs.dedupe.outputs.key }}',
     );
     expect(keyUpload['retention-days']).toBeLessThan(stillsDays);
+    const find = workflow.jobs.dedupe.steps.find(step => step.id === 'find')
+      .with.script;
+    expect(find).toContain('listWorkflowRunArtifacts');
+    expect(find).toContain('!artifact.expired');
   });
 });

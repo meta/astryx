@@ -105,7 +105,20 @@ jobs:
             if (pull.head.sha !== process.env.HEAD_SHA) return;
             // Only this workflow's own runs on main count: a pull request's run can upload any artifact name.
             const {mainArtifacts} = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/lib/main-artifact.cjs`);
-            const [earlier] = await mainArtifacts({github, ...context.repo, name: `chrome-macos-stills-key-${key}`});
+            const keys = await mainArtifacts({github, ...context.repo, name: `chrome-macos-stills-key-${key}`});
+            // A key reuses only while its run's stills are still kept: a late re-run's key can outlive them.
+            let earlier = null;
+            for (const candidate of keys) {
+              const {data: kept} = await github.rest.actions.listWorkflowRunArtifacts({
+                ...context.repo,
+                run_id: candidate.workflow_run.id,
+                name: `chrome-macos-stills-${process.env.PR}-${process.env.HEAD_SHA}`,
+              });
+              if (kept.artifacts.some(artifact => !artifact.expired)) {
+                earlier = candidate;
+                break;
+              }
+            }
             if (earlier) {
               const url = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${earlier.workflow_run.id}`;
               core.setOutput('reuse', url);
@@ -327,8 +340,8 @@ jobs:
         run: node .github/scripts/publish-stills.mjs --input stills --pr "$PR" --head-sha "$HEAD_SHA" --repository "$GITHUB_REPOSITORY"
 
   # The dedupe key of a complete run: its stills succeeded, its base build and
-  # capture steps succeeded, and it published when asked. It expires before the
-  # stills artifact, so a key never names an expired image set.
+  # capture steps succeeded, and it published when asked. dedupe reuses a key
+  # only while that run's stills artifact is unexpired.
   record:
     needs: [dedupe, stills, publish]
     if: >-
