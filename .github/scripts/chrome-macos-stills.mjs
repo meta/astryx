@@ -286,13 +286,21 @@ export function parseCells(text) {
       (THEMES.has(cell.state) ||
         MODES.has(cell.state) ||
         DIRS.has(cell.state) ||
-        POINTERS.has(cell.state) ||
-        MOTIONS.has(cell.state))
+        cell.state === 'coarse' ||
+        cell.state === 'full')
     )
       throw new Error(
-        `${where}: state ${cell.state} names a theme, mode, direction, pointer or motion; pick another name`,
+        `${where}: state ${cell.state} names a theme, mode or direction, or a pointer or motion that reaches a key; pick another name`,
       );
     const steps = scripted.length ? parseSteps(cell.steps, where) : undefined;
+    // Click, hover and pointerDown go through the mouse, so a coarse cell would show mouse behaviour.
+    const mouseStep = steps?.find(st =>
+      ['click', 'hover', 'pointerDown'].includes(st.kind),
+    );
+    if (cell.pointer === 'coarse' && mouseStep)
+      throw new Error(
+        `${where}: a coarse cell's steps may only press keys or focus; ${mouseStep.kind} uses the mouse`,
+      );
     const expectFocus = scripted.length
       ? parseTarget(cell.expectFocus, `${where} expectFocus`, {allowBody: true})
       : undefined;
@@ -577,18 +585,16 @@ async function capture({dist, cells, out, side = 'head'}) {
         await page.evaluate(() => document.fonts.ready);
         if (cell.steps) await runSteps(page, cell, {side});
         await settle(page, cell, {side});
-        await page.screenshot({path: path.join(out, `${cell.key}.png`)});
-        // Whether the page saw a coarse pointer, so a coarse still is never a mouse still by mistake.
+        // A coarse still is never a mouse still by mistake: check before the image is written.
         const pointerCoarse = await page.evaluate(
           () => matchMedia('(pointer: coarse)').matches,
         );
+        if (coarse && !pointerCoarse)
+          throw new Error('the page did not report (pointer: coarse)');
+        await page.screenshot({path: path.join(out, `${cell.key}.png`)});
         results.push({
           key: cell.key,
-          result: coarse && !pointerCoarse ? 'failed' : 'captured',
-          ...(coarse &&
-            !pointerCoarse && {
-              reason: 'the page did not report (pointer: coarse)',
-            }),
+          result: 'captured',
           pointerCoarse,
           ...(story !== cell.story && {story}),
         });

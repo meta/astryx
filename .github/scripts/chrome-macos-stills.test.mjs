@@ -604,17 +604,17 @@ describe('scripted steps', () => {
     [
       'a state named like a mode',
       {...open, state: 'dark'},
-      'names a theme, mode, direction, pointer or motion',
+      'names a theme, mode or direction',
     ],
     [
       'a state named like a theme',
       {...open, state: 'neutral'},
-      'names a theme, mode, direction, pointer or motion',
+      'names a theme, mode or direction',
     ],
     [
       'a state named like a direction',
       {...open, state: 'rtl'},
-      'names a theme, mode, direction, pointer or motion',
+      'names a theme, mode or direction',
     ],
     [
       'a name over 80 characters',
@@ -1194,10 +1194,10 @@ describe('a coarse-pointer cell', () => {
     expect(() =>
       one({
         state: 'coarse',
-        steps: [{kind: 'press', key: 'Tab'}],
+        steps: [{press: 'Tab'}],
         expectFocus: {body: true},
       }),
-    ).toThrow('names a theme, mode, direction, pointer or motion');
+    ).toThrow('names a theme, mode or direction');
   });
 
   it('keeps motion only when a cell asks, with its own key', () => {
@@ -1217,6 +1217,36 @@ describe('a coarse-pointer cell', () => {
     );
   });
 
+  it('refuses mouse steps on a coarse cell, and keeps state names that reach no key', () => {
+    expect(() =>
+      one({
+        pointer: 'coarse',
+        state: 'pressed',
+        steps: [{click: {role: 'button', name: 'Go'}}],
+        expectFocus: {body: true},
+      }),
+    ).toThrow(
+      "a coarse cell's steps may only press keys or focus; click uses the mouse",
+    );
+    expect(
+      one({
+        pointer: 'coarse',
+        state: 'tabbed',
+        steps: [{press: 'Tab'}],
+        expectFocus: {body: true},
+      }).key,
+    ).toBe('core-wheel--minutes__420x520__coarse__tabbed');
+    for (const state of ['fine', 'reduce']) {
+      expect(
+        one({
+          state,
+          steps: [{press: 'Tab'}],
+          expectFocus: {body: true},
+        }).state,
+      ).toBe(state);
+    }
+  });
+
   it('opens the page with touch input and fails a coarse still the page saw as fine', () => {
     const source = fs.readFileSync(
       path.join(root, '.github/scripts/chrome-macos-stills.mjs'),
@@ -1226,5 +1256,13 @@ describe('a coarse-pointer cell', () => {
     expect(source).toContain('isMobile: coarse');
     expect(source).toContain("matchMedia('(pointer: coarse)')");
     expect(source).toContain("'the page did not report (pointer: coarse)'");
+    // The check comes before the image is written.
+    expect(
+      source.indexOf("'the page did not report (pointer: coarse)'"),
+    ).toBeLessThan(
+      source.indexOf(
+        'await page.screenshot({path: path.join(out, `${cell.key}.png`)})',
+      ),
+    );
   });
 });
