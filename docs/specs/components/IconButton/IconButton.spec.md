@@ -52,8 +52,11 @@ Consumer usage lives in `IconButton.doc.mjs`.
 ## Compatibility and migration
 
 - Released default preserved: `yes`; defaults are Button's
-- Compatibility class: records shipped behavior; no public prop, default,
-  export, or DOM change
+- Compatibility class: records shipped behavior, except `component:Button`
+  FR4's behavior fix (`[fix]`): an IconButton's height follows the label line
+  under a larger root font size or a set text size, and its width follows its
+  height; no public prop, default, export, or DOM change, and no change at the
+  default root size and the default text size
 - Controlled/uncontrolled behavior: not applicable
 - Migration decision: none
 
@@ -182,7 +185,7 @@ it renders Button's `button` target.
   Spinner, as `component:Button` FR8 records.
 - **Icon-only height (FR4).** An IconButton keeps its element height under a
   larger browser root font size or a set text size, while labelled Buttons
-  beside it grow, as `component:Button` FR4 records; under that FR its height
+  beside it grow, as `component:Button`'s FR4 gap records; under FR4 its height
   follows the label line and, square by default, its width follows its
   height.
 
