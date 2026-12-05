@@ -51,8 +51,8 @@ import {
 export const REDUCE_MOTION_SETTING_QUERY = '(prefers-reduced-motion: reduce)';
 
 /**
- * The fade to play under Reduce Motion. `duration` 0 means the change
- * completes at once; `easing` is a CSS timing function.
+ * The fade to play under Reduce Motion: `duration` in milliseconds, and
+ * `easing` as a CSS timing function.
  */
 export interface ReducedMotionFade {
   readonly duration: number;

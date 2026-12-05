@@ -427,9 +427,8 @@ export function ScrollWheel({
       if (!isReAim) {
         reAimRef.current = null;
       }
-      // Under Reduce Motion the wheel's own scroll lands without travel. It
-      // dips on a touch screen or for a touch drag's release. Otherwise it
-      // lands at once.
+      // Under Reduce Motion the wheel's own scroll lands without travel,
+      // under an opacity dip.
       const fadeTiming =
         behavior === 'smooth'
           ? reducedMotionFade(scroller, {touchRelease})
@@ -442,7 +441,7 @@ export function ScrollWheel({
         scroller.scrollTo({top, behavior});
         return;
       }
-      if (fadeTiming.duration === 0 || typeof scroller.animate !== 'function') {
+      if (typeof scroller.animate !== 'function') {
         pendingFadeRef.current = null;
         scroller.scrollTo({top, behavior: 'auto'});
         return;
