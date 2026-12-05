@@ -248,6 +248,12 @@ const MARK_LABEL_OFFSET = THUMB_SIZE / 2 + 4;
 // The horizontal track's block size under a touch pointer (WCAG 2.5.8 AA).
 const TOUCH_TRACK_MIN_BLOCK = 24;
 
+/**
+ * The default inline size of a single-line text field at `md`: the box a
+ * 20-character input gives in the default theme (220px at a 16px root).
+ */
+const HORIZONTAL_DEFAULT_INLINE_SIZE = '13.75rem';
+
 const styles = stylex.create({
   sliderRow: {
     display: 'flex',
@@ -317,7 +323,11 @@ const styles = stylex.create({
       default: null,
       '@media (pointer: coarse)': `${TOUCH_TRACK_MIN_BLOCK}px`,
     },
-    width: '100%',
+    // A row that sizes its items to their content gives the track the
+    // default width of a text field. Block layout still fills, and a narrow
+    // row can still shrink it.
+    width: HORIZONTAL_DEFAULT_INLINE_SIZE,
+    minWidth: 0,
     cursor: {
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',

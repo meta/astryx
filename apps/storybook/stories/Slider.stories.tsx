@@ -4,6 +4,8 @@
 import {useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {Slider} from '@astryxdesign/core/Slider';
+import {Button} from '@astryxdesign/core/Button';
+import {TextInput} from '@astryxdesign/core/TextInput';
 
 const meta: Meta<typeof Slider> = {
   title: 'Core/Slider',
@@ -440,6 +442,31 @@ export const InScrollingList: Story = {
             }
           />
         ))}
+      </div>
+    );
+  },
+};
+
+export const InARow: Story = {
+  name: 'In a row',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A Slider beside a TextInput and a Button in a row that sizes its items to their content. The Slider takes the same default width as the TextInput, not the width of its label.',
+      },
+    },
+  },
+  render: () => {
+    const [value, setValue] = useState(40);
+    const [name, setName] = useState('');
+    return (
+      <div
+        data-testid="slider-row"
+        style={{display: 'flex', alignItems: 'flex-end', gap: 12, width: 800}}>
+        <Slider label="Volume" value={value} onChange={setValue} />
+        <TextInput label="Name" value={name} onChange={setName} />
+        <Button label="Apply" />
       </div>
     );
   },

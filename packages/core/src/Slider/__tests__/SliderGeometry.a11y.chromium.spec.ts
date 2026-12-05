@@ -545,3 +545,43 @@ test('a desktop slider keeps its pointer styles: no touch targets, no inline tou
   expect(styles.userSelect).toBe('none');
   expect(styles.inline.flat().filter(Boolean)).toEqual([]);
 });
+
+test("in a row that sizes its items to their content, a slider takes a text field's default width", async ({
+  page,
+}) => {
+  await mount(page, 'core-slider--in-a-row', 'ltr', 'ltr');
+  const widths = await page.getByTestId('slider-row').evaluate(row => {
+    const [slider, textInput] = Array.from(row.children);
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return {
+      slider: slider.getBoundingClientRect().width,
+      textInput: textInput.getBoundingClientRect().width,
+      expected: 13.75 * rem,
+    };
+  });
+  // A text field's default box comes from its font, so the two agree only
+  // closely; the slider's own default is a fixed 13.75rem.
+  expect(Math.abs(widths.slider - widths.expected)).toBeLessThanOrEqual(
+    TOLERANCE,
+  );
+  expect(Math.abs(widths.slider - widths.textInput)).toBeLessThanOrEqual(
+    widths.textInput * 0.1,
+  );
+});
+
+test('in block layout a slider still fills its container', async ({page}) => {
+  await mount(page, 'core-slider--default', 'ltr', 'ltr');
+  const widths = await page.evaluate(() => {
+    const root = document.getElementById('storybook-root') as HTMLElement;
+    const control = root.querySelector('.astryx-slider-control') as HTMLElement;
+    const style = getComputedStyle(root.firstElementChild as HTMLElement);
+    return {
+      available:
+        (root.firstElementChild as HTMLElement).getBoundingClientRect().width -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight),
+      control: control.getBoundingClientRect().width,
+    };
+  });
+  expect(widths.control).toBeGreaterThan(widths.available - 4);
+});
