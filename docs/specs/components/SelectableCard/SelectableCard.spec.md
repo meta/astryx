@@ -142,7 +142,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 - The `selectable-card` target and the public `--selectable-card-ring-color`
   variable.
 - As a `SelectableCardGroup` member identified by `value`: reading its
-  selection, input type (`radio` in a `type="single"` group, `checkbox` in a
+  selection, input type (`radio` in a `type="single"` or `type="singleClearable"`
+  group, `checkbox` in a
   `type="multiple"` group), input name, and disabled default from the group,
   and sending the group its selection requests. The group provides them
   through a private context; no context is exported.
