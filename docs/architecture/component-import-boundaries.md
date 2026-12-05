@@ -18,7 +18,7 @@ verified_by:
     scripts/check-component-import-boundaries.mjs,
     scripts/check-component-import-boundaries.test.mjs,
   ]
-deciding_specs: [spec:AST-116/DEC-12]
+deciding_specs: [spec:AST-116/DEC-12, component:Timestamp/DEC-1]
 ---
 
 # Component import boundaries architecture
@@ -265,6 +265,11 @@ one pending load per module, caches a success, and resets after a failure.
   feature, and an engineering owner accepts its cost over the allowance
   (`spec:AST-116` DEC-12).
 
+  Named entry: Timestamp's link (`href`) costs under 0.8 KB gzip on a page
+  that renders only Timestamp, and under 0.3 KB on a page that also renders
+  Link and Avatar. It is an unused optional feature, and an engineering owner
+  accepts its cost over the allowance (`component:Timestamp` DEC-1).
+
 - **INV11 — Core adds no deferred load.** Outside INV1's list, a Core
   module reaches every module it uses through a static import. Core has no
   `import()`, `React.lazy`, or shared module-loader call outside that list.
@@ -495,6 +500,9 @@ stays invisible.
 
 Amended: `spec:AST-116` DEC-12 accepts one optional feature over this
 allowance, `usePopover`'s `tabBehavior: 'pageOrder'`. INV10 names it.
+
+Amended: `component:Timestamp` DEC-1 accepts Timestamp's link (`href`) over
+this allowance. INV10 names it.
 
 ### DEC-6 — Core loads statically; only the existing layer surfaces load on demand
 
