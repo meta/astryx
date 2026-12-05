@@ -38,7 +38,7 @@
  */
 
 import {UIKIT_PAN} from '../motion/uikit/gestures';
-import {centroid} from './geometry';
+import {centroid, hysteresisTravel, reachesHysteresis} from './geometry';
 import {
   ALL_NATIVE_TOUCH,
   GestureRecognizer,
@@ -378,7 +378,7 @@ export class PanGestureRecognizer extends GestureRecognizer {
       return;
     }
     const moved = this.raw;
-    if (Math.max(Math.abs(moved.x), Math.abs(moved.y)) < this.hysteresis) {
+    if (!reachesHysteresis(moved, this.hysteresis)) {
       return;
     }
     const verdict = this.classify(moved);
@@ -415,11 +415,7 @@ export class PanGestureRecognizer extends GestureRecognizer {
    * case is not modelled.
    */
   private startFromHere(): void {
-    const limit = this.hysteresis;
-    const swallowed = {
-      x: Math.sign(this.raw.x) * Math.min(Math.abs(this.raw.x), limit),
-      y: Math.sign(this.raw.y) * Math.min(Math.abs(this.raw.y), limit),
-    };
+    const swallowed = hysteresisTravel(this.raw, this.hysteresis);
     this.travelAtBegan = swallowed;
     this.offset = {x: -swallowed.x, y: -swallowed.y};
   }

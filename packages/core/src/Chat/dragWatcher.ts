@@ -42,6 +42,7 @@ import {
   trackFinger,
   trackPointer,
 } from '../gestures/contactTracker';
+import {hysteresisTravel, reachesHysteresis} from '../gestures/geometry';
 import {VelocityTracker} from '../gestures/VelocityTracker';
 import type {Point, TouchInput} from '../gestures/types';
 import {UIKIT_PAN} from '../motion/uikit/gestures';
@@ -217,15 +218,12 @@ export function watchDrags(
           continue;
         }
         const limit = UIKIT_PAN.hysteresis.value;
-        if (Math.max(Math.abs(follow.raw.x), Math.abs(follow.raw.y)) < limit) {
+        if (!reachesHysteresis(follow.raw, limit)) {
           continue;
         }
-        // UIKit's start at .began: the threshold's travel, up to `limit` per
-        // axis, is left out, so an overshooting step keeps its overshoot.
-        follow.offset = {
-          x: -Math.sign(follow.raw.x) * Math.min(Math.abs(follow.raw.x), limit),
-          y: -Math.sign(follow.raw.y) * Math.min(Math.abs(follow.raw.y), limit),
-        };
+        // UIKit's start at .began, as PanGestureRecognizer's.
+        const swallowed = hysteresisTravel(follow.raw, limit);
+        follow.offset = {x: -swallowed.x, y: -swallowed.y};
         follow.state = 'began';
         report(follow, 'began');
       }

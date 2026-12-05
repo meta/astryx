@@ -4,7 +4,8 @@
  * @file geometry.ts
  * @input Touches
  * @output Exports the small geometry helpers recognizers share: centroid,
- *   distance, span and angle of two touches, angle unwrapping
+ *   distance, span and angle of two touches, angle unwrapping, and a pan's
+ *   begin threshold and the travel it takes
  * @position Pure helpers under packages/core/src/gestures
  */
 
@@ -35,6 +36,26 @@ export function distance(a: Point, b: Point): number {
 /** How far a touch is from where it landed. */
 export function travel(touch: GestureTouch): number {
   return Math.hypot(touch.x - touch.startX, touch.y - touch.startY);
+}
+
+/**
+ * Whether a drag's travel reaches a pan's begin threshold: `hysteresis` px
+ * along either axis, as UIKit's pan begins.
+ */
+export function reachesHysteresis(travel: Point, hysteresis: number): boolean {
+  return Math.max(Math.abs(travel.x), Math.abs(travel.y)) >= hysteresis;
+}
+
+/**
+ * The travel a pan's begin threshold takes, which UIKit leaves out of the
+ * translation at .began: up to `hysteresis` px per axis, so a slow drag starts
+ * at zero and a step that overshoots keeps the overshoot.
+ */
+export function hysteresisTravel(travel: Point, hysteresis: number): Point {
+  return {
+    x: Math.sign(travel.x) * Math.min(Math.abs(travel.x), hysteresis),
+    y: Math.sign(travel.y) * Math.min(Math.abs(travel.y), hysteresis),
+  };
 }
 
 /** The angle of the vector from the first touch to the second, radians. */
