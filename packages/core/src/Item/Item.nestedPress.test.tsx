@@ -375,6 +375,29 @@ it("turns off the row's own paint for a mouse press on its own text when its del
   fireEvent.pointerUp(text, {pointerType: 'mouse', pointerId: 1});
 });
 
+function DisabledLinkDelegatingRow() {
+  const ref = useRef<HTMLAnchorElement>(null);
+  return (
+    <Item
+      label={
+        <Link ref={ref} href="#change-1" isDisabled>
+          Change 1
+        </Link>
+      }
+      description="Row text"
+      interactiveRef={ref}
+    />
+  );
+}
+
+it('paints nothing for a finger on a row whose delegated Link is disabled: the row invokes nothing', () => {
+  render(<DisabledLinkDelegatingRow />);
+  const text = screen.getByText('Row text');
+  fingerOn(text);
+  expect(rowOf(text).hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+  fireEvent.pointerUp(text, {pointerType: 'touch', pointerId: 1});
+});
+
 function rowWithin(element: Element): Element {
   const row = element.closest('[data-astryx-pressable]');
   if (row == null) {
