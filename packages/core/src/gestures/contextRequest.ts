@@ -10,6 +10,7 @@
  *   headless context menu and row menus build on it.
  */
 
+import {isAndroidPlatform} from '../utils/isApplePlatform';
 import {lockSelection} from '../utils/selectionLock';
 import {sharedWeakSet} from '../utils/sharedRealm';
 import {getGestureHost, type GestureHost} from './GestureHost';
@@ -118,6 +119,9 @@ export function attachContextRequest(
     selectionLock: lockSelection,
     shouldReceiveTouch: (_recognizer, touch) => {
       if (
+        // On Android the browser's own menu event times a held finger's or
+        // pen's menu, so the hold takes neither (onContextMenu).
+        isAndroidPlatform() ||
         !isEnabled() ||
         isIgnored(touch.target) ||
         isYielded(touch.target) ||
@@ -172,6 +176,30 @@ export function attachContextRequest(
     menu.preventDefault();
     const time = host.arena.now();
     const pointerType = pointerKindOf(menu);
+    if (
+      isAndroidPlatform() &&
+      (pointerType === 'touch' ||
+        pointerType === 'pen' ||
+        host.isFingerDownIn(element))
+    ) {
+      // On Android this event is a held finger's or pen's hold. A
+      // hold-repeat control inside keeps it, and so does another
+      // participant whose own hold of the press began.
+      if (
+        host.keepsPressBetween(originOf(menu), element) ||
+        host.isPressHeldIn(element)
+      ) {
+        return;
+      }
+      options.onRequest({
+        kind: 'hold',
+        pointerType: pointerType ?? 'touch',
+        point: {x: menu.clientX, y: menu.clientY},
+        pointerId: (menu as Partial<PointerEvent>).pointerId ?? null,
+        time,
+      });
+      return;
+    }
     // A held finger's menu is the hold's to request, or a claim refused it.
     // That needs a finger down inside this element. A key's menu event is
     // that key's echo.
