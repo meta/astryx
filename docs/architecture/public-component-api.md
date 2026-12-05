@@ -587,8 +587,6 @@ author `aria-*`, and each family moves it into Core:
   `aria-label`.
 - `component:TreeList` AR1: without a Header, the tree is named by a caller
   `aria-label` or `aria-labelledby`.
-- `component:VisuallyHidden` AR2: a caller sets `role` or `aria-live` on its
-  own region, as its live-region example does.
 - `component:Spinner` ORD1 and AR1: a caller with a rich-node `label` names the
   Spinner through `aria-label`; a caller `aria-labelledby` reaches it only
   without a `label`; and a composer silences a Spinner with `aria-hidden`.
@@ -616,6 +614,8 @@ author `aria-*`, and each family moves it into Core:
   `useTypeahead`, `useSyntaxTheme` and `useTheme` examples, Item document tabs,
   the SideNavHeading showcase, Spinner with label, and the animator,
   drag-to-snap-points and pan-gesture cards.
+- Page templates that write their own live region: the inline form wizard
+  page, and the table filter page's loading region.
 - Docs that ask a caller for `aria-*`: AppShell renames SideNav through
   `aria-label`, Skeleton has the caller set `aria-busy` on the region and
   `aria-hidden={false}` to expose a Skeleton, a replacement Indicator must
