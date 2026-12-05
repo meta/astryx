@@ -689,3 +689,87 @@ describe('attachContextRequest (spec:AST-094 FR43)', () => {
     ]);
   });
 });
+
+describe('attachContextRequest on Android (spec:AST-094 FR12)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      userAgentData: {platform: 'Android'},
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("takes no hold of a finger, and makes one request from the browser's menu event during it, at its point", () => {
+    const {row} = mount('<div id="row">Row</div>');
+    const seen = requests(row);
+    touch('touchstart', row, {id: 1, x: 20, y: 10}, 0);
+    host.arena.advanceTime(600);
+    expect(seen).toEqual([]);
+    const native = contextmenu(row, {x: 20, y: 10, pointerType: 'touch'});
+    expect(native.defaultPrevented).toBe(true);
+    expect(seen).toEqual([
+      expect.objectContaining({
+        kind: 'hold',
+        pointerType: 'touch',
+        point: {x: 20, y: 10},
+      }),
+    ]);
+    touch('touchend', row, {id: 1, x: 20, y: 10}, 700, true);
+    expect(seen).toHaveLength(1);
+  });
+
+  it("takes no hold of a pen, and makes one request from that pen's menu event", () => {
+    const {row} = mount('<div id="row">Row</div>');
+    const seen = requests(row);
+    pointer('pointerdown', row, {
+      pointerType: 'pen',
+      x: 20,
+      y: 10,
+      buttons: 1,
+      time: 0,
+    });
+    host.arena.advanceTime(600);
+    expect(seen).toEqual([]);
+    contextmenu(row, {x: 20, y: 10, pointerType: 'pen'});
+    pointer('pointerup', row, {pointerType: 'pen', x: 20, y: 10, time: 700});
+    expect(seen.map(request => [request.kind, request.pointerType])).toEqual([
+      ['hold', 'pen'],
+    ]);
+  });
+
+  it("leaves a hold-repeat control its hold, and another participant's claimed hold its finger: their menu events make no request", () => {
+    const {row, stepper, handle} = mount(
+      '<div id="row">Row <button id="stepper">+</button><span id="handle">≡</span></div>',
+    );
+    const seen = requests(row);
+    detachers.push(
+      host.attachConsumer(
+        stepper,
+        createPressTracker({getBounds: () => null, keepsTouch: true}),
+      ),
+    );
+    // A reorder handle's own hold claims the finger first.
+    const reorder = new LongPressGestureRecognizer({
+      name: 'reorder',
+      minimumPressDuration: 150,
+    });
+    detachers.push(host.attach(handle, reorder));
+    let time = 0;
+    for (const [id, target] of [
+      [1, stepper],
+      [2, handle],
+    ] as const) {
+      touch('touchstart', target, {id, x: 5, y: 5}, time);
+      time += 700;
+      host.arena.advanceTime(time);
+      const menu = contextmenu(target, {x: 5, y: 5, pointerType: 'touch'});
+      expect(menu.defaultPrevented).toBe(true);
+      touch('touchend', target, {id, x: 5, y: 5}, time, true);
+      time += 2000;
+      host.arena.advanceTime(time);
+    }
+    expect(seen).toEqual([]);
+  });
+});

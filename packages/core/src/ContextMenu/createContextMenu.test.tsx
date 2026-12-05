@@ -1091,6 +1091,37 @@ describe('createContextMenu: a finger\u2019s press outside (spec:AST-107 FR8)', 
     });
     expect(isOpen()).toBe(false);
   });
+
+  it("in a browser that reports Android, opens at the browser's menu event for a held finger, with no timer of its own, and keeps open through that press's compatibility mousedown", () => {
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      userAgentData: {platform: 'Android'},
+    });
+    try {
+      attach({items: [{label: 'Archive'}]});
+      act(() => {
+        fingerDown(element, 1);
+      });
+      act(() => {
+        vi.advanceTimersByTime(1_000);
+      });
+      expect(isOpen()).toBe(false);
+      fingerMenuEvent(element);
+      expect(isOpen()).toBe(true);
+      act(() => {
+        element.dispatchEvent(
+          new MouseEvent('mousedown', {bubbles: true, cancelable: true}),
+        );
+      });
+      expect(isOpen()).toBe(true);
+      fingerUp(element);
+      act(() => {
+        vi.advanceTimersByTime(1_000);
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 /**
@@ -1221,7 +1252,7 @@ describe('createContextMenu on a row inside a ContextMenu, under a finger', () =
     unmount();
   });
 
-  it("in a browser that reports Android, a held finger on the row opens only the row menu, and the browser's menu event after it opens nothing more", () => {
+  it("in a browser that reports Android, a held finger on the row opens no menu by itself, and the browser's menu event opens only the row menu", () => {
     vi.stubGlobal('navigator', {
       ...navigator,
       userAgentData: {platform: 'Android'},
@@ -1233,7 +1264,7 @@ describe('createContextMenu on a row inside a ContextMenu, under a finger', () =
     act(() => {
       vi.advanceTimersByTime(LONG_PRESS_DURATION_MS + 10);
     });
-    expect(isLabelledOpen('Row menu')).toBe(true);
+    expect(isLabelledOpen('Row menu')).toBe(false);
     expect(isLabelledOpen('Region menu')).toBe(false);
     fingerMenuEvent(row);
     expect(isLabelledOpen('Row menu')).toBe(true);
@@ -1268,9 +1299,42 @@ function renderContextMenuInRow() {
   return {chip: view.getByTestId('chip'), unmount: view.unmount};
 }
 
+/**
+ * The same row, with ContextMenu's trigger element replaced while
+ * ContextMenu stays mounted: `triggerAs` turns from a div into a span.
+ */
+function renderContextMenuInRowWithReplacedTrigger() {
+  const tree = (triggerAs: 'div' | 'span') => (
+    <div data-testid="menu-row" tabIndex={0}>
+      Row with a{' '}
+      <ContextMenu
+        items={[{label: 'Chip action'}]}
+        label="Chip menu"
+        triggerAs={triggerAs}>
+        <span data-testid="chip">chip</span>
+      </ContextMenu>
+    </div>
+  );
+  const view = render(tree('div'));
+  attach(
+    {items: [{label: 'Row action'}], label: 'Row menu'},
+    view.getByTestId('menu-row'),
+  );
+  view.rerender(tree('span'));
+  return {chip: view.getByTestId('chip'), unmount: view.unmount};
+}
+
 describe('a ContextMenu inside a row with its own attached menu', () => {
   it('a right click on the ContextMenu opens only its menu', () => {
     const {chip, unmount} = renderContextMenuInRow();
+    rightClick(chip);
+    expect(isLabelledOpen('Chip menu')).toBe(true);
+    expect(isLabelledOpen('Row menu')).toBe(false);
+    unmount();
+  });
+
+  it('after its trigger element is replaced while it stays mounted, a right click on the ContextMenu still opens only its menu', () => {
+    const {chip, unmount} = renderContextMenuInRowWithReplacedTrigger();
     rightClick(chip);
     expect(isLabelledOpen('Chip menu')).toBe(true);
     expect(isLabelledOpen('Row menu')).toBe(false);
@@ -1302,6 +1366,23 @@ describe('a ContextMenu inside a row with its own attached menu, under a finger'
 
   it('a held finger on the ContextMenu opens only its menu', () => {
     const {chip, unmount} = renderContextMenuInRow();
+    act(() => {
+      fingerDown(chip);
+    });
+    act(() => {
+      vi.advanceTimersByTime(LONG_PRESS_DURATION_MS + 10);
+    });
+    expect(isLabelledOpen('Chip menu')).toBe(true);
+    expect(isLabelledOpen('Row menu')).toBe(false);
+    fingerUp(chip);
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+    });
+    unmount();
+  });
+
+  it('after its trigger element is replaced while it stays mounted, a held finger on the ContextMenu still opens only its menu', () => {
+    const {chip, unmount} = renderContextMenuInRowWithReplacedTrigger();
     act(() => {
       fingerDown(chip);
     });
