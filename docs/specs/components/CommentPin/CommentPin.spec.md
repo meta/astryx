@@ -351,10 +351,10 @@ standard ARIA props; no ARIA prop is required. The owner's words, 2026-12-04:
 at 04:13, "Expanded is better but then it needs to point at the comment thread
 and needs an expanded ref"; at 04:14:16, "Then we need is expanded? But also
 the api needs y to guarantee a pointer"; at 04:17, "only use what parents were
-already have"; at 05:10, "Don’t require aria props"; at 05:11, "I think is
-highlighted and on click maybe. But the example should show usage with
-expandable areas"; at 05:11:49, "not all areas will be popovers"; at
-05:25, "We don’t need aria pressed".
+already have"; at 05:10, "Don’t require aria props"; at 05:11:49, "I think
+is highlighted and on click maybe. But the example should show usage with
+expandable areas"; at 05:11:56, "not all areas will be popovers"; at 05:25,
+"We don’t need aria pressed".
 Rejected: `isSelected`, `defaultIsSelected`, and `onSelectedChange` with
 `aria-pressed`, which do not name the area the pin opens; new `isExpanded`,
 `onExpandedChange`, and thread-ref props, which add three loosely connected
