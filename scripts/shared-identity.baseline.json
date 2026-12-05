@@ -1,5 +1,6 @@
 {
-  "$comment": "Module-scope cross-module identity the FR3 check knows about (spec:AST-110 FR3, FR7). \"open\" names the fix group that removes the entry; \"allowed\" gives the approved reason. A new hit or a stale entry fails scripts/shared-identity.test.mjs.",
+  "$comment": "Module-scope cross-module identity the FR3 check knows about (spec:AST-110 FR3, FR7). \"open\" names the fix group that removes the entry; \"allowed\" gives the approved reason. A new hit or a stale entry fails scripts/shared-identity.test.mjs. \"sharedSlots\" lists each shared slot a record shares by name across modules on purpose, by its name, with the exact files that declare it and a reason naming the record; each listed declaration uses the same helper, type arguments and version.",
+  "sharedSlots": {},
   "entries": {
     "packages/core/src/BottomSheet/BottomSheetPanel.tsx:stopViewportResize": {
       "status": "allowed",
@@ -409,10 +410,6 @@
       "status": "allowed",
       "reason": "A memo cache; a second cache per copy changes no result."
     },
-    "packages/core/src/utils/devWarning.ts:missingCallbacks": {
-      "status": "allowed",
-      "reason": "A memo cache that keeps one stand-in callback per component, prop and message; a component renders with one copy, so a second cache per copy changes no result."
-    },
     "packages/core/src/utils/devWarning.ts:warnedKeys": {
       "status": "allowed",
       "reason": "Deduplicates development warnings; a copy can at most repeat a warning once."
@@ -626,12 +623,8 @@
       "reason": "Deduplicates an idempotent style insertion; a copy can at most insert the same rules again."
     },
     "packages/richtext/src/markdownExtensionNode.ts:decorators": {
-      "status": "open",
-      "group": "F12 RichText extensions"
-    },
-    "packages/richtext/src/markdownExtensions.ts:extensionPlugin": {
-      "status": "open",
-      "group": "F12 RichText extensions"
+      "status": "allowed",
+      "reason": "Set and read inside one copy's editor; no copy reads another's. shared-identity.pins.test.mjs pins it."
     },
     "packages/richtext/src/markdownExtensions.ts:withExport": {
       "status": "allowed",

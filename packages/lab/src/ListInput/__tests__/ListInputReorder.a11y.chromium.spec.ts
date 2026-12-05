@@ -2,15 +2,17 @@
 
 /**
  * @file ListInputReorder.a11y.chromium.spec.ts
- * @input The Lab/ListInput › Tag Options story and the A11y/ListInput ›
- *   Fixed record fixture in a built Storybook. Real Chromium touch input
- *   (CDP) and keys on a phone viewport
+ * @input The Lab/ListInput › Tag Options and Reorder Handle Options stories
+ *   and the A11y/ListInput › Fixed record fixture in a built Storybook. Real
+ *   Chromium touch input (CDP) and keys on a phone viewport
  * @output Browser evidence that on a touch screen a keyboard move slides the
  *   records it swaps rather than jumping them in one frame. UIKit's motion is
  *   the same on every touch screen. With a mouse, the records take their
  *   places without travel. Reorder mode marks the record with the list's
  *   insertion line, and stays on through each move. The Add button, each
- *   handle and a fixed record's Remove keep to the record columns
+ *   handle and a fixed record's Remove keep to the record columns. A start
+ *   handle's finger target is at least an end handle's, with each reveal
+ *   behaviour and in a host that clips at the list's edges
  * @position Chromium proof for ListInput's reorder, which runs on core List's
  *   reorder session (List/ListReorderScope.tsx)
  */
@@ -253,8 +255,16 @@ test.describe('a mouse drop that moves the first record', () => {
     // The other records stay still during the drag: these are their shown
     // places just before the drop.
     const shown = await fieldTops();
+    // The glide starts at the drop and runs on the page's animation clock.
+    // The clock stands still from just before the release until the tops are
+    // read, so the read sees the glide's first frame however slowly the test
+    // runs.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Animation.enable');
+    await cdp.send('Animation.setPlaybackRate', {playbackRate: 0});
     await page.mouse.up();
     const landed = await fieldTops();
+    await cdp.send('Animation.setPlaybackRate', {playbackRate: 1});
     const after = await order();
     expect(after[0]).toBe(before[1]);
     // The record that became first gained the column labels, and its fields
@@ -377,30 +387,49 @@ test.describe('a record that stays put', () => {
   }
 });
 
+const REVEAL_BEHAVIORS = ['always', 'adaptive'] as const;
+const LABEL_LAYOUTS = ['vertical', 'horizontal-labels'] as const;
+
 test.describe('a finger on the reorder handle', () => {
   /** The span across the first handle's centre that lands on it, each axis. */
   async function handleTarget(
     page: Page,
     placement: 'start' | 'end',
+    revealBehavior: (typeof REVEAL_BEHAVIORS)[number],
     isClipped = false,
+    labelLayout: (typeof LABEL_LAYOUTS)[number] = 'vertical',
   ) {
     await page.goto(
-      `${storybook.origin}/iframe.html?id=lab-listinput--reorder-handle-options&viewMode=story&args=placement:${placement};revealBehavior:always`,
+      `${storybook.origin}/iframe.html?id=lab-listinput--reorder-handle-options&viewMode=story&args=placement:${placement};revealBehavior:${revealBehavior};labelLayout:${labelLayout}`,
     );
     const handle = page.locator(HANDLE).first();
     await handle.waitFor();
     if (isClipped) {
-      // The element right around the ListInput becomes a host that clips at
-      // the list's edges and publishes no padding.
+      // ListInput's nearest boxing host (Field's root under vertical labels,
+      // Field's input-status wrapper under horizontal labels) becomes a host
+      // that clips at the list's edges and publishes no padding.
       await page.evaluate(() => {
-        const host = document
+        const group = document
           .querySelector('[data-list-input-row]')
-          ?.closest('ol')?.parentElement?.parentElement;
-        if (host == null) {
-          throw new Error('no element around the ListInput');
+          ?.closest<HTMLElement>('[role="group"]');
+        const host = group?.parentElement;
+        if (group == null || host == null) {
+          throw new Error('no ListInput clipping host');
         }
         host.style.setProperty('padding', '0');
         host.style.setProperty('overflow', 'clip');
+        const clip = getComputedStyle(host);
+        const box = host.getBoundingClientRect();
+        if (
+          clip.display === 'contents' ||
+          clip.overflowX !== 'clip' ||
+          box.width <= 0 ||
+          box.height <= 0
+        ) {
+          throw new Error(
+            `the ListInput clipping host does not clip (display ${clip.display}, overflow-x ${clip.overflowX}, box ${box.width}x${box.height})`,
+          );
+        }
       });
     }
     // The hit area's observers settle its reach after layout.
@@ -433,31 +462,51 @@ test.describe('a finger on the reorder handle', () => {
     });
   }
 
-  test("a start handle's target is at least as large as an end handle's", async ({
-    page,
-  }) => {
-    test.skip(
-      !(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)),
-      'the finger target applies under (pointer: coarse)',
-    );
-    const end = await handleTarget(page, 'end');
-    const start = await handleTarget(page, 'start');
-    const detail = JSON.stringify({start, end});
-    expect(start.width, detail).toBeGreaterThanOrEqual(end.width - 0.5);
-    expect(start.height, detail).toBeGreaterThanOrEqual(end.height - 0.5);
-  });
+  for (const revealBehavior of REVEAL_BEHAVIORS) {
+    test.describe(`revealing ${revealBehavior}`, () => {
+      test("a start handle's target is at least as large as an end handle's", async ({
+        page,
+      }) => {
+        test.skip(
+          !(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)),
+          'the finger target applies under (pointer: coarse)',
+        );
+        const end = await handleTarget(page, 'end', revealBehavior);
+        const start = await handleTarget(page, 'start', revealBehavior);
+        const detail = JSON.stringify({start, end});
+        expect(start.width, detail).toBeGreaterThanOrEqual(end.width - 0.5);
+        expect(start.height, detail).toBeGreaterThanOrEqual(end.height - 0.5);
+      });
 
-  test("in a host that clips at the list's edges, a start handle's target is still at least as large as an end handle's", async ({
-    page,
-  }) => {
-    test.skip(
-      !(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)),
-      'the finger target applies under (pointer: coarse)',
-    );
-    const end = await handleTarget(page, 'end', true);
-    const start = await handleTarget(page, 'start', true);
-    const detail = JSON.stringify({start, end});
-    expect(start.width, detail).toBeGreaterThanOrEqual(end.width - 0.5);
-    expect(start.height, detail).toBeGreaterThanOrEqual(end.height - 0.5);
-  });
+      for (const labelLayout of LABEL_LAYOUTS) {
+        test(`in a host that clips at the list's edges (${labelLayout} labels), a start handle's target is still at least as large as an end handle's`, async ({
+          page,
+        }) => {
+          test.skip(
+            !(await page.evaluate(
+              () => matchMedia('(pointer: coarse)').matches,
+            )),
+            'the finger target applies under (pointer: coarse)',
+          );
+          const end = await handleTarget(
+            page,
+            'end',
+            revealBehavior,
+            true,
+            labelLayout,
+          );
+          const start = await handleTarget(
+            page,
+            'start',
+            revealBehavior,
+            true,
+            labelLayout,
+          );
+          const detail = JSON.stringify({start, end});
+          expect(start.width, detail).toBeGreaterThanOrEqual(end.width - 0.5);
+          expect(start.height, detail).toBeGreaterThanOrEqual(end.height - 0.5);
+        });
+      }
+    });
+  }
 });

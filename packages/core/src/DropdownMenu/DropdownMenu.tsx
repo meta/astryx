@@ -45,11 +45,13 @@ import React, {
   useState,
   type ReactNode,
 } from 'react';
-import {useCommittedRefInto} from '../hooks/useCommittedRef';
+import {useCommittedRef, useCommittedRefInto} from '../hooks/useCommittedRef';
 import {labelledByText, readAccessibleName} from '../utils/accessibleName';
 import * as stylex from '@stylexjs/stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
 import {holdEntranceInput} from '../Layer/holdEntranceInput';
+import {holdInput} from '../Layer/inputHold';
+import {hasPanBegun, noteOutsideDismissal} from '../Layer/outsidePress';
 import {usePopoverSurfaceMotion} from '../Popover/usePopoverSurfaceMotion';
 import {
   claimPress,
@@ -191,16 +193,6 @@ const styles = stylex.create({
       MENU_MAX_BLOCK_SIZE_FALLBACK,
     ),
     '--_dropdown-menu-radius': radiusVars['--radius-container'],
-    // Theme corner variables inherit. Reset them, so a nested surface that the
-    // theme does not style hands out its own radius.
-    '--_dropdown-menu-radius-top-left': 'initial',
-    '--_dropdown-menu-radius-top-right': 'initial',
-    '--_dropdown-menu-radius-bottom-right': 'initial',
-    '--_dropdown-menu-radius-bottom-left': 'initial',
-    '--_dropdown-menu-radius-start-start': 'initial',
-    '--_dropdown-menu-radius-start-end': 'initial',
-    '--_dropdown-menu-radius-end-start': 'initial',
-    '--_dropdown-menu-radius-end-end': 'initial',
     '--_dropdown-menu-padding': spacingVars['--spacing-1'],
     padding: spacingVars['--spacing-1'],
     borderRadius: 'var(--_dropdown-menu-radius)',
@@ -650,7 +642,10 @@ function DropdownMenuBottomSheet({
   const viewHeadingRef = useRef<HTMLHeadingElement>(null);
   const previousSubmenuDepthRef = useRef(0);
   const [internalIsOpen, setInternalIsOpen] = useState(false);
-  const [submenuPath, setSubmenuPath] = useState<DropdownMenuItemData[]>([]);
+  // The open sub-menus, outermost first, as keys into the current `items`:
+  // the row's `id`, else its position. The rows render from the current
+  // `items`, so a re-render shows a sub-menu's new labels and checks.
+  const [submenuPath, setSubmenuPath] = useState<SubmenuKey[]>([]);
   // A level whose label is not a string is named by the label's text, read
   // from its row when the level opened.
   const [submenuTitles, setSubmenuTitles] = useState<(string | undefined)[]>(
@@ -683,13 +678,27 @@ function DropdownMenuBottomSheet({
     (renderTrigger != null
       ? resolveCustomTriggerMenuName(rest['aria-label'], triggerName)
       : undefined) ?? button.label;
-  const currentSubmenu = submenuPath.at(-1);
+  const openSubmenus = resolveSubmenuPath(items, submenuPath);
+  const currentSubmenu = openSubmenus.at(-1);
   const currentItems = currentSubmenu?.items ?? items;
+  // A sub-menu whose row left `items`, or has no rows left, closes back to the
+  // deepest level that still resolves. Its key goes too, so the row coming
+  // back does not reopen it.
+  const submenuDepth = openSubmenus.length;
+  if (submenuDepth < submenuPath.length) {
+    // Updaters, so a close in the same render keeps its reset to the root.
+    setSubmenuPath(path => path.slice(0, submenuDepth));
+    setSubmenuTitles(titles => titles.slice(0, submenuDepth));
+  }
+  const submenuKey = submenuPath
+    .slice(0, submenuDepth)
+    .map(key => key.id ?? `#${key.index}`)
+    .join('/');
   const currentTitle = currentSubmenu?.label ?? rootTitle;
   const sheetLabel =
     typeof currentTitle === 'string'
       ? currentTitle
-      : (submenuTitles.at(-1) ?? rootTitle);
+      : (submenuTitles[submenuDepth - 1] ?? rootTitle);
 
   const setOpen = useCallback(
     (nextIsOpen: boolean) => {
@@ -765,22 +774,25 @@ function DropdownMenuBottomSheet({
     };
     // Re-run only on open or a sub-menu change. A new `items` array from a
     // parent render must not move focus.
-  }, [currentSubmenu, isOpen]);
+  }, [submenuKey, isOpen]);
 
+  // Syncs DOM focus with the level the sheet shows: when the open depth
+  // changes, focus moves to that level's heading after the frame that draws
+  // it.
   useEffect(() => {
     if (!isOpen) {
       previousSubmenuDepthRef.current = 0;
       return;
     }
-    if (submenuPath.length === previousSubmenuDepthRef.current) {
+    if (submenuDepth === previousSubmenuDepthRef.current) {
       return;
     }
-    previousSubmenuDepthRef.current = submenuPath.length;
+    previousSubmenuDepthRef.current = submenuDepth;
     const frame = requestAnimationFrame(() => {
       viewHeadingRef.current?.focus({preventScroll: true});
     });
     return () => cancelAnimationFrame(frame);
-  }, [isOpen, submenuPath.length]);
+  }, [isOpen, submenuDepth]);
 
   const handleSheetTriggerPointerDown = () => {
     openModalityRef.current = 'pointer';
@@ -816,7 +828,7 @@ function DropdownMenuBottomSheet({
       tabIndex={-1}
       xstyle={[
         bottomSheetStyles.viewHeading,
-        submenuPath.length === 0 && [
+        submenuDepth === 0 && [
           bottomSheetStyles.rootHeading,
           menuBottomSheetStyles.headingAlone,
         ],
@@ -898,7 +910,7 @@ function DropdownMenuBottomSheet({
             className,
             style,
           )}>
-          {submenuPath.length > 0 ? (
+          {submenuDepth > 0 ? (
             <div {...stylex.props(bottomSheetStyles.header)}>
               <Button
                 label={backLabel}
@@ -913,8 +925,8 @@ function DropdownMenuBottomSheet({
                 }
                 isIconOnly
                 onClick={() => {
-                  setSubmenuPath(path => path.slice(0, -1));
-                  setSubmenuTitles(titles => titles.slice(0, -1));
+                  setSubmenuPath(path => path.slice(0, submenuDepth - 1));
+                  setSubmenuTitles(titles => titles.slice(0, submenuDepth - 1));
                 }}
               />
               {viewHeading}
@@ -929,8 +941,15 @@ function DropdownMenuBottomSheet({
             items={currentItems}
             onSelect={handleSelect}
             onOpenSubmenu={(item, title) => {
-              setSubmenuPath(path => [...path, item]);
-              setSubmenuTitles(titles => [...titles, title]);
+              const key = {
+                id: item.id,
+                index: rowsOf(currentItems).indexOf(item),
+              };
+              setSubmenuPath(path => [...path.slice(0, submenuDepth), key]);
+              setSubmenuTitles(titles => [
+                ...titles.slice(0, submenuDepth),
+                title,
+              ]);
             }}
           />
           {isRenderable(footer) && (
@@ -1030,6 +1049,10 @@ function DropdownMenuPopover({
   // the list ref exists, and its release is kept for the close.
   const holdEntranceRef = useRef<() => void>(() => {});
   const releaseEntranceRef = useRef<(() => void) | null>(null);
+  // The outside hold also starts as the layer shows, and its release is kept
+  // for the close.
+  const holdOutsideRef = useRef<() => void>(() => {});
+  const releaseOutsideRef = useRef<(() => void) | null>(null);
   // The trigger press that asks the menu to open. The show holds the trigger
   // as the invoker through that press; that hold is set below, once the
   // popover exists.
@@ -1097,6 +1120,8 @@ function DropdownMenuPopover({
     touchOpenRef.current = null;
     releaseEntranceRef.current?.();
     releaseEntranceRef.current = null;
+    releaseOutsideRef.current?.();
+    releaseOutsideRef.current = null;
     // Whatever closed the menu — light dismiss, the dismissal stack, Escape
     // or a controlled close — its flyouts close with it.
     hideOpenFlyouts();
@@ -1172,6 +1197,7 @@ function DropdownMenuPopover({
     presentSurfaceRef.current();
     touchOpenRef.current = null;
     holdEntranceRef.current();
+    holdOutsideRef.current();
     resetFocusReturn();
     if (renderTrigger != null) {
       setTriggerName(readAccessibleName(buttonRef.current));
@@ -1380,11 +1406,43 @@ function DropdownMenuPopover({
   // The show's entrance hold, written at commit before any layout effect. The
   // controlled-open layout effect above can show the menu then.
   useCommittedRefInto(holdEntranceRef, holdEntrance);
-  // The layer runtime's input hold: an unmount during the entrance releases it.
+
+  // Under the touch presentation, a finger's or pen's tap outside the entered
+  // menu closes it at its lift, as a native menu's does. No control beneath
+  // that acts on a click gets that tap, and a pan still scrolls the page. A
+  // native control that acts on the touch itself, such as a range input, still
+  // can. A press inside a closed shadow root that holds the menu counts as
+  // inside.
+  const closeMenuRef = useCommittedRef(closeMenu);
+  const holdOutside = useCallback(() => {
+    releaseOutsideRef.current?.();
+    const layer =
+      pressTouchModel === 'uikit'
+        ? listRef.current?.closest('[popover]')
+        : null;
+    releaseOutsideRef.current =
+      layer == null
+        ? null
+        : holdInput(layer, {
+            scope: 'outside',
+            owner: buttonRef.current,
+            hasPanBegun,
+            onOutside: () => {
+              noteOutsideDismissal(layer.ownerDocument);
+              closeMenuRef.current();
+            },
+          });
+  }, [listRef, pressTouchModel, closeMenuRef]);
+  useCommittedRefInto(holdOutsideRef, holdOutside);
+
+  // The layer runtime's input holds: an unmount during the entrance, or while
+  // the menu is open, releases them.
   useEffect(
     () => () => {
       releaseEntranceRef.current?.();
       releaseEntranceRef.current = null;
+      releaseOutsideRef.current?.();
+      releaseOutsideRef.current = null;
     },
     [],
   );
@@ -2073,3 +2131,45 @@ export function DropdownMenu(props: DropdownMenuProps) {
 }
 
 DropdownMenu.displayName = 'DropdownMenu';
+
+/** An open sub-menu's row: its `id`, else its position among its level's rows. */
+interface SubmenuKey {
+  readonly id: string | undefined;
+  readonly index: number;
+}
+
+/**
+ * The open sub-menus' rows in the current `items`, outermost first. It stops
+ * at the first key that no longer names a row with rows of its own.
+ */
+function resolveSubmenuPath(
+  items: ReadonlyArray<DropdownMenuOption>,
+  path: ReadonlyArray<SubmenuKey>,
+): DropdownMenuItemData[] {
+  const resolved: DropdownMenuItemData[] = [];
+  let level = items;
+  for (const key of path) {
+    const rows = rowsOf(level);
+    const row =
+      key.id != null ? rows.find(item => item.id === key.id) : rows[key.index];
+    if (row?.items == null || row.items.length === 0) {
+      break;
+    }
+    resolved.push(row);
+    level = row.items;
+  }
+  return resolved;
+}
+
+/** A level's rows in order, with each section's rows in its place. */
+function rowsOf(
+  level: ReadonlyArray<DropdownMenuOption>,
+): DropdownMenuItemData[] {
+  return level.flatMap(option =>
+    'type' in option
+      ? option.type === 'section'
+        ? option.items
+        : []
+      : [option],
+  );
+}

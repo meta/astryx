@@ -328,16 +328,16 @@ those contracts, and one user-facing rule that no component owns: how a
   FR6), and the Reduce Motion substitution for a move, an entrance or an exit
   (`design:reduced-motion` DR1–DR3); the touch hit-area expansion; and List's
   reorder session, for a collection that adapts the reorderable object to its
-  own values or whose rows are not `ListItem`s (`createReorderable`'s
-  plain-element `attach`, `spec:AST-103` FR4b, is not built). One chosen
+  own values or whose rows are not `ListItem`s (`createReorderable` has
+  no plain-element `attach`; `spec:AST-103` FR4b owns that form). One chosen
   start, `start: 'next-frame'`, exists for motion an interaction starts in an
   input event's own task. On a busy page such motion then starts on the first
   frame after that task, so it does not skip ahead. It is internal:
   `createAnimator`'s options do not have it, and no public entry exports it.
   Components import
   them statically, and the bundler
-  keeps one copy per page however many components use them. A surface
-  revealed by interaction that a component loads with `import()` under
+  keeps one copy per page however many components use them. A listed
+  surface that a component loads with `import()` under
   `architecture:component-import-boundaries` INV1 imports these modules
   statically too; the bundler still keeps one copy per page. That `import()`
   targets the surface module, never one of these modules, and it is not a
@@ -380,8 +380,10 @@ those contracts, and one user-facing rule that no component owns: how a
   subpath too: it marks a group's member so press feedback leaves its press to
   the group's tracker.
   `prepareFocusReturnOnRemoval` is on that subpath too: it returns focus when
-  a removal loses it, so a Lab Tour step that ends sends focus to its target
-  or the opener.
+  a removal loses it. `playReducedMotionCrossFade` is on that subpath too:
+  under Reduce Motion, it cross-fades an element through an inert copy, so the
+  element's area never goes blank. The animator and `motion/reducedMotion.ts`
+  give only a dip, which blanks the area between the old state and the new one.
 - **INV15 — The animator animates a number.** The animator has a value mode:
   it plays a number, such as a count or a chart value, on the same timing as its property channels: theme motion tokens for a program-started change, and measured springs only where `spec:AST-094` FR45 keeps them, and hands the value to an `onUpdate`
   callback each frame for the component to format and write. The component owns
@@ -597,6 +599,12 @@ contracts.
   correctness boundary without receiving stable public API status.
 - `packages/core/src/utils/sharedResizeObserver.ts` — current shared Core resize
   observation mechanism; tooling and utility tests own its concrete API.
+- `packages/core/src/utils/selectionLock.ts` — the selection lock during a
+  gesture, one of the known public-API gaps above.
+  `packages/core/src/utils/caretAt.ts` — `caretAt(doc, x, y, shadowRoots)`, the
+  caret position the engine puts at a client point, as `{node, offset}` or
+  null. The selection lock and the keyboard height import it, so the keyboard
+  height does not bring the selection lock into a page.
 - `packages/core/src/hooks/useCommittedRef.ts` — one internal hook with two call
   shapes, beside the internal `useIsomorphicLayoutEffect` (INV3, INV17, DEC-3).
   `useCommittedRef<T>(value: T): { readonly current: T }` returns a read-only
@@ -611,6 +619,18 @@ contracts.
   `@astryxdesign/core/internal/shared-context`, so a Lab component's context
   reaches a swizzled copy's provider under one shared key (`spec:AST-110`
   FR3).
+- `packages/core/src/utils/useFocusAcrossSwap.ts` — the internal hook that
+  carries focus to the node replacing a focused one (`spec:AST-085` FR4).
+  `useFocusAcrossSwap(ref, {getFocusTarget, getFallbackTarget})` returns a
+  callback ref for every node in one swap. A node that attaches after a
+  focused node detached takes focus when focus fell to the page.
+  `getFallbackTarget` covers a swap in which no node attaches after the
+  focused one leaves: a replacement that renders into a container already in
+  the page, such as a more menu already in the header, or a replacement that attached a
+  commit before the focused node left. Then, in the microtask that expires
+  the handoff, an element that `getFallbackTarget()` returns takes focus when
+  focus fell to the page. Without the option, such a swap moves no focus.
+  Internal: Lab imports it from `@astryxdesign/core/internal/touch`.
 - `packages/core/src/hooks/useClipboard.ts` `useClipboardCopy` — the body of
   the public `useClipboard` plus the failed-write state a copy control shows:
   `isFailed` for the copied state's reset time, an optional assertive failure
@@ -618,6 +638,25 @@ contracts.
   sets no state, starts no timer and announces nothing (INV5). Internal: never
   in `hooks/index.ts` or the package entry; Lab imports it from
   `@astryxdesign/core/internal/clipboard-copy`.
+- `packages/core/src/internal/tour.ts` — the entry
+  `@astryxdesign/core/internal/tour`. It re-exports by name what the Lab Tour
+  takes from Core. `usePopoverInternal` is `usePopover` with Core's internal
+  options and results. Tour uses three of those options and one result:
+  `surfaceProps` and `surfaceRef` make the popover surface a component's own
+  root, `getInvoker` chooses the element that the popover follows in the
+  focus order (`spec:AST-116` FR12), and `isFocusInScope` reports whether
+  focus is in the popover's Escape scope. `isModalDialog`, `isShownAsPopover`
+  and `focusRegionAround` find the layer and the focus region that hold an
+  anchor. `getActiveModalOutlet` gives a step with no anchor the open modal
+  to render in. `layerClickBoundary` keeps a press on Tour's overlay from
+  handlers around Tour. `readsPopoverSource` reports whether the browser puts
+  a popover after the element it is shown with, `getFocusableElements` lists
+  the tab stops inside an element, and `precedes` compares two nodes in document
+  order. The rest are an Effect hook (`useIsomorphicLayoutEffect`), a
+  media-query read (`matchesMediaQuery`) and DOM reads and checks
+  (`containsAlongFlatTree`, `deepActiveElement`, `takesFocusAsIs`,
+  `isHTMLElement`). The package entry and the other internal entries export
+  none of these. Internal: never in the package entry.
 
 ## Deciding specs
 

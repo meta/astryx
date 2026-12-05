@@ -32,6 +32,7 @@ import React, {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {isolatedText, withTextDirection} from '../utils/textDirection';
+import {isElement} from '../utils/nodeType';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useTooltip} from '../Tooltip';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
@@ -42,6 +43,11 @@ import {
   inputStatusHoverShadowStyles,
   inputWrapperStyles,
 } from '../Field';
+import {
+  selectorTriggerLineBoxStyles,
+  selectorTriggerRowStyles,
+  selectorTriggerUncappedLineBoxStyles,
+} from '../Field/inputStyles.stylex';
 import {useKeepLayerOpenProps} from '../Layer/useLayer';
 import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
 import {InternalInputClearButton} from '../Field/InputClearButton';
@@ -54,7 +60,6 @@ import {Badge} from '../Badge';
 import {
   colorVars,
   focusVars,
-  sizeVars,
   spacingVars,
   radiusVars,
   durationVars,
@@ -125,6 +130,7 @@ import english from '../i18n/generated-english/MultiSelector/MultiSelector.gener
 import {getLocaleDirection} from '../i18n/getLocaleDirection';
 import {useListPartsFormatter} from '../i18n/useListFormatter';
 import {useLocale} from '../i18n/useLocale';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 // Bundlers replace this value at build time. The declaration lets a product
 // without Node's types type-check this file.
@@ -203,6 +209,11 @@ const styles = stylex.create({
   triggerPlaceholder: {
     color: colorVars['--color-text-secondary'],
   },
+  // Inside an InputGroup the group's row is the height (`groupStyles.inGroup`),
+  // so the trigger drops its padding.
+  triggerInGroup: {
+    paddingBlock: 0,
+  },
   triggerContent: {
     display: 'flex',
     alignItems: 'center',
@@ -245,7 +256,10 @@ const styles = stylex.create({
   // picks these up and needs no transition opt-out.
   triggerIconRotation: {
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
     transformOrigin: 'center',
   },
@@ -451,10 +465,19 @@ const styles = stylex.create({
     backgroundColor: 'transparent',
     borderWidth: 0,
     borderStyle: 'none',
-    outline: 'none',
+    outlineStyle: 'none',
   },
   itemHighlighted: {
     backgroundColor: colorVars['--color-overlay-hover'],
+  },
+  // The fill alone does not reach 3:1 against the listbox. After keyboard
+  // input, the active option also draws the standard focus ring, inside the
+  // row by its own width, as Selector's active option does.
+  itemKeyboardHighlighted: {
+    outlineWidth: focusVars['--focus-outline-width'],
+    outlineStyle: focusVars['--focus-outline-style'],
+    outlineColor: focusVars['--focus-outline-color'],
+    outlineOffset: `calc(-1 * ${focusVars['--focus-outline-width']})`,
   },
   itemDisabled: {
     opacity: 0.5,
@@ -531,18 +554,6 @@ const styles = stylex.create({
     fontFamily: typographyVars['--font-family-body'],
     fontSize: typeScaleVars['--text-label-size'],
     lineHeight: typeScaleVars['--text-label-leading'],
-  },
-});
-
-const sizeStyles = stylex.create({
-  sm: {
-    height: sizeVars['--size-element-sm'],
-  },
-  md: {
-    height: sizeVars['--size-element-md'],
-  },
-  lg: {
-    height: sizeVars['--size-element-lg'],
   },
 });
 
@@ -922,10 +933,10 @@ export interface MultiSelectorProps<
    * Content shown in the panel when a search query matches no options, and
    * announced in a polite live region at the same time.
    *
-   * The panel message is `role="presentation"`, so the live region is the
-   * only route to assistive tech. It announces the text this content renders,
-   * read from the DOM, so an element is announced as written and anything
-   * marked `aria-hidden` is left out of both.
+   * The panel shows the message as its content, and the live region also
+   * announces it. It announces the text this content renders, read from the
+   * DOM, so an element is announced as written and anything marked
+   * `aria-hidden` is left out of both.
    * @default 'No results found'
    */
   emptySearchText?: ReactNode;
@@ -1677,9 +1688,8 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
     [announceSearch, isLoading, selectableItems, getCreateQuery, t],
   );
 
-  // The panel's empty message is role="presentation" — role="listbox" permits
-  // only option and group children — so this region is its only route to
-  // assistive tech, and the region has to say what the panel says. Both
+  // The panel shows its empty message as content, and this region announces
+  // it, so the region has to say what the panel says. Both
   // `emptyText` and `emptySearchText` take a ReactNode, so the words are read
   // off the rendered element rather than guessed from the prop: a caller who
   // puts a link in the dead end is announced their link, not a default
@@ -1697,8 +1707,8 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   const hasCreateRow = createQuery != null;
   const leadingCount = (hasCreateRow ? 1 : 0) + (hasSelectAll ? 1 : 0);
   const realItemCount = sortedItems.length - leadingCount;
-  const isPanelEmpty =
-    surface.isOpen && !isLoading && realItemCount === 0 && !hasCreateRow;
+  const isListEmpty = !isLoading && realItemCount === 0 && !hasCreateRow;
+  const isPanelEmpty = surface.isOpen && isListEmpty;
   // Through the search's announcer: the empty panel is how the search ended,
   // so it and the count replace each other while not yet exposed
   // (`spec:AST-086` FR13).
@@ -1903,7 +1913,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
     getItemId,
     getActionCellId,
     activeDescendantId,
-    onTriggerClick,
+    onTriggerClick: comboboxTriggerClick,
     onKeyDown: onComboboxKeyDown,
     onItemMouseEnter: onComboboxItemMouseEnter,
     setHighlightedIndex,
@@ -1948,12 +1958,39 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
     setHighlightedIndex(-1);
   }
 
-  const {isKeyboardHighlight, onKeyDown, onItemMouseEnter} =
-    useKeyboardHighlight(
-      readModality,
-      onComboboxKeyDown,
-      onComboboxItemMouseEnter,
-    );
+  // Entering another option is pointer input, and so is moving from the
+  // active row's action cell back onto its option cell. Any other entry into
+  // the active row, such as a key scrolling a cell under a still pointer,
+  // keeps the ring.
+  const hoveredOptionOf = useCallback(
+    (...args: Parameters<typeof onComboboxItemMouseEnter>) => {
+      const [, index, cell = 'option'] = args;
+      return index !== highlightedIndex ||
+        (cell === 'option' && highlightedCell === 'action')
+        ? index
+        : null;
+    },
+    [highlightedIndex, highlightedCell],
+  );
+  const {
+    isKeyboardHighlight,
+    hoveredIndex,
+    setHoveredIndex,
+    noteHighlightMove,
+    onKeyDown,
+    onItemMouseEnter,
+  } = useKeyboardHighlight(
+    readModality,
+    onComboboxKeyDown,
+    onComboboxItemMouseEnter,
+    hoveredOptionOf,
+  );
+  // A press that opens the list is pointer input, so its opening highlight
+  // draws no ring.
+  const onTriggerClick = useCallback(() => {
+    comboboxTriggerClick();
+    noteHighlightMove();
+  }, [comboboxTriggerClick, noteHighlightMove]);
 
   // The trigger button owns its click so a consumer `onClick`, which lands on
   // the button, composes after the built-in toggle. A press elsewhere in the
@@ -2245,6 +2282,12 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           handleNavigableToggle(item.value);
         }
       };
+      // A press is pointer input, so the pressed option draws no ring, even
+      // when a key moved the highlight there. A disabled option takes no
+      // highlight, so a press on it leaves the hovered option as it is.
+      const notePress = item.disabled
+        ? undefined
+        : () => setHoveredIndex(flatIndex);
 
       return (
         <div
@@ -2271,6 +2314,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           // In a grid the option cell is the click target, so a press on the
           // action cell never toggles (spec:AST-058 FR4).
           onClick={isGrid ? undefined : toggle}
+          onPointerDown={isGrid ? undefined : notePress}
           onMouseEnter={
             isGrid ? undefined : () => onItemMouseEnter(item, flatIndex)
           }
@@ -2291,6 +2335,13 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
               isSelectAll ? selectAllSizeStyles[size] : itemSizeStyles[size],
               isSelectAll && styles.selectAllWrapper,
               isHighlighted && styles.itemHighlighted,
+              // In a grid the action cell draws its own ring when it is the
+              // active cell.
+              isHighlighted &&
+                isKeyboardHighlight &&
+                flatIndex !== hoveredIndex &&
+                !(isGrid && highlightedCell === 'action') &&
+                styles.itemKeyboardHighlighted,
               item.disabled && styles.itemDisabled,
               isGrid && styles.gridRow,
             ),
@@ -2301,6 +2352,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
                 role="gridcell"
                 id={`${getItemId(flatIndex)}-option`}
                 onClick={toggle}
+                onPointerDown={notePress}
                 onMouseEnter={() => onItemMouseEnter(item, flatIndex, 'option')}
                 {...stylex.props(styles.optionCell)}>
                 {content}
@@ -2334,6 +2386,8 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
       isGrid,
       highlightedCell,
       isKeyboardHighlight,
+      hoveredIndex,
+      setHoveredIndex,
       getActionCellId,
       renderOption,
       indicatorPosition,
@@ -2374,10 +2428,9 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
       cursor++;
     }
 
-    // Empty state — no real items to show. role="presentation" keeps the
-    // message out of the listbox's accessibility tree (role="listbox" only
-    // permits option/group children); the no-results outcome is announced
-    // via the result-count live region instead.
+    // Empty state — no real items to show. With no options, the popup is a
+    // group, named as the listbox is. An empty listbox or grid is invalid. The
+    // message is the group's content, and the live region also announces it.
     // While isLoading the options have not arrived yet, so asserting either
     // message would be a claim the component cannot make; the trigger's
     // spinner covers it.
@@ -2387,7 +2440,6 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
         <div
           key="empty"
           ref={emptyStateRef}
-          role="presentation"
           {...mergeProps(
             themeProps('multi-selector-empty-state'),
             stylex.props(styles.emptyState),
@@ -2511,6 +2563,14 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   const listboxLabelProps = hasExternalTrigger
     ? {'aria-label': label}
     : {'aria-labelledby': triggerId};
+  // With no options, the popup is a group, named as the listbox is. An empty
+  // listbox or grid is invalid. With options it keeps its one role.
+  const listboxRoleProps = isListEmpty
+    ? {role: 'group' as const}
+    : {
+        role: isGrid ? ('grid' as const) : ('listbox' as const),
+        'aria-multiselectable': true as const,
+      };
   // In a bottom sheet, or hung off a caller's anchor that may not take focus,
   // the listbox itself owns the keyboard.
   const listboxOwnsKeyboard =
@@ -2521,6 +2581,22 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
     surface.activePresentation === 'bottom-sheet'
       ? {'aria-label': label}
       : listboxLabelProps;
+  // A press on a row keeps focus in the field: the search input whenever
+  // there is one, otherwise the trigger. The keyboard drives the list from
+  // there through aria-activedescendant. Without search, a listbox that owns
+  // the keyboard takes the press's focus itself. A grid's action cell takes
+  // its own focus.
+  const keepFieldFocus =
+    !hasSearch && listboxOwnsKeyboard
+      ? undefined
+      : (event: React.MouseEvent) => {
+          if (
+            !isElement(event.target) ||
+            event.target.closest('[data-multi-selector-action-cell]') == null
+          ) {
+            event.preventDefault();
+          }
+        };
 
   const panelContent = hasSearch ? (
     <div {...stylex.props(styles.searchPanel)}>
@@ -2530,9 +2606,9 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
         <div
           ref={surface.attachListbox}
           id={listboxId}
-          role={isGrid ? 'grid' : 'listbox'}
-          aria-multiselectable="true"
+          {...listboxRoleProps}
           {...panelListboxLabelProps}
+          onMouseDown={keepFieldFocus}
           {...stylex.props(styles.listbox)}>
           {renderOptions()}
         </div>
@@ -2543,12 +2619,12 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
       <div
         ref={surface.attachListbox}
         id={listboxId}
-        role={isGrid ? 'grid' : 'listbox'}
-        aria-multiselectable="true"
+        {...listboxRoleProps}
         {...panelListboxLabelProps}
         aria-activedescendant={activeDescendantId}
         tabIndex={listboxOwnsKeyboard ? 0 : undefined}
         onKeyDown={listboxOwnsKeyboard ? onKeyDown : undefined}
+        onMouseDown={keepFieldFocus}
         {...stylex.props(styles.listbox)}>
         {renderOptions()}
       </div>
@@ -2660,7 +2736,18 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
       // Base props reach the caller's control, the primary semantic control
       // in this mode; the selector's own wiring below wins over them.
       ...callerProps,
-      'aria-describedby': ariaDescribedByProp,
+      ...(isEffectivelyReadOnly
+        ? {
+            role: 'combobox',
+            'aria-activedescendant': undefined,
+            'aria-label':
+              rest['aria-label'] ??
+              (ariaLabelledByProp != null ? undefined : label),
+          }
+        : null),
+      'aria-describedby': isEffectivelyReadOnly
+        ? joinAriaIDs(ariaDescribedByProp, readOnlyDescriptionId)
+        : ariaDescribedByProp,
       // Only a caller value is handed back, so a control that names itself
       // with its own aria-labelledby before spreading keeps it.
       ...(ariaLabelledByProp != null
@@ -2717,15 +2804,16 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
       'aria-controls': isListboxReferable ? listboxId : undefined,
       'aria-busy': isBusy || undefined,
       'aria-disabled': isDisabled || callerProps['aria-disabled'],
-      // Withholding the disclosure attributes stops the control lying about
-      // a panel, but leaves it silent about WHY it does not open. The field
-      // path says so through its own chrome; the caller's control has none,
-      // so the state is handed over for it to present.
       'aria-readonly': isEffectivelyReadOnly || undefined,
     };
     return (
       <>
         {renderTrigger(triggerProps)}
+        {isEffectivelyReadOnly && (
+          <VisuallyHidden id={readOnlyDescriptionId}>
+            {t('@astryx.input.readOnly')}
+          </VisuallyHidden>
+        )}
         {htmlName != null &&
           !isDisabled &&
           value.map(v => (
@@ -2764,9 +2852,14 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           stylex.props(
             inputWrapperStyles.base,
             styles.triggerContainer,
-            sizeStyles[size],
+            // The height follows the size token and the text size only, and
+            // the value sits where a Selector's does.
+            selectorTriggerRowStyles[size],
+            selectorTriggerLineBoxStyles[size],
             variant === 'secondary' && styles.triggerSecondary,
             variant === 'ghost' && styles.triggerGhost,
+            (variant === 'ghost' || variant === 'secondary') &&
+              selectorTriggerUncappedLineBoxStyles.base,
             variant !== 'input' && interactionOverlayStyles.backgroundImage,
             variant !== 'input' && focusOutlineStyles.focusWithin,
             surface.isTriggerFocusRingSuppressed &&
@@ -2792,6 +2885,8 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
             // Grouped secondary triggers keep their neutral fill but take the
             // group's row height, connected edge radii, and focus stacking.
             variant !== 'ghost' && inputGroup && groupStyles.inGroup,
+            inputGroup && styles.triggerInGroup,
+            inputGroup && selectorTriggerUncappedLineBoxStyles.base,
             controlXstyle,
           ),
           controlClassName,

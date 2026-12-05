@@ -723,11 +723,6 @@
       "aliases": []
     },
     {
-      "name": "component-lab-selectable-card-group",
-      "path": "components/lab/selectable-card-group",
-      "aliases": []
-    },
-    {
       "name": "component-lab-stat",
       "path": "components/lab/stat",
       "aliases": []
@@ -780,12 +775,9 @@
     {
       "name": "component-lab-tour",
       "path": "components/lab/tour",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-tour-step",
-      "path": "components/lab/tour-step",
-      "aliases": []
+      "aliases": [
+        "components/lab/tour-step"
+      ]
     },
     {
       "name": "component-lab-transfer-list",
@@ -1021,6 +1013,13 @@
       "name": "component-selectable-card",
       "path": "components/selectable-card",
       "aliases": []
+    },
+    {
+      "name": "component-selectable-card-group",
+      "path": "components/selectable-card-group",
+      "aliases": [
+        "components/lab/selectable-card-group"
+      ]
     },
     {
       "name": "component-selector",
@@ -3307,6 +3306,11 @@
       "aliases": []
     },
     {
+      "name": "example-table-custom-row",
+      "path": "examples/table/custom-row",
+      "aliases": []
+    },
+    {
       "name": "example-table-grid-dividers",
       "path": "examples/table/grid-dividers",
       "aliases": []
@@ -5429,6 +5433,11 @@
     {
       "name": "showcase-table-default",
       "path": "showcases/table/default",
+      "aliases": []
+    },
+    {
+      "name": "showcase-table-two-axis-archive",
+      "path": "showcases/table/two-axis-archive",
       "aliases": []
     },
     {
