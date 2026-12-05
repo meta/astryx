@@ -10,7 +10,8 @@
  *   segments keep their size and scroll too; that the keys bring the
  *   focused segment into view; that a finger swipe and a trackpad scroll the
  *   track and select nothing, and a swipe after a tap scrolls on from where
- *   the track is; and that a mouse press dragged off a scrolling
+ *   the track is, and a blur-cancelled mouse press still reveals its segment;
+ *   and that a mouse press dragged off a scrolling
  *   track's edge selects the segment shown there, never a hidden one
  * @position Interaction proof for component:SegmentedControl FR15
  */
@@ -262,6 +263,30 @@ test('a trackpad scroll moves the track and selects nothing', async ({
   await expect(
     group.getByRole('radio', {name: 'Daily summary'}),
   ).toHaveAttribute('aria-checked', 'true');
+});
+
+test('a mouse press on a cut-off segment that a window blur cancels still brings it into view', async ({
+  page,
+}) => {
+  const group = await openStory(page, 'ltr');
+  const monthly = group.getByRole('radio', {name: 'Monthly summary'});
+  // Only a sliver of Monthly shows at the track's end.
+  await group.evaluate(track => {
+    const segment = track.querySelectorAll<HTMLElement>('[role="radio"]')[2];
+    track.scrollLeft = segment.offsetLeft - track.clientWidth + 10;
+  });
+  const trackBox = await group.boundingBox();
+  if (trackBox == null) {
+    throw new Error('The control has no box.');
+  }
+  const x = trackBox.x + trackBox.width - 6;
+  const y = trackBox.y + trackBox.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await expect(monthly).toBeFocused();
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.mouse.up();
+  await expect.poll(async () => focusedInView(page)).toBe(true);
 });
 
 test('a mouse press dragged past a scrolling track’s edge selects the shown segment there, never the hidden one', async ({
