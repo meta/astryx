@@ -25,9 +25,9 @@ import type {ComponentType, ReactNode} from 'react';
 export interface TracedInteraction_experimental {
   /**
    * Core calls this when the surface that started the interaction stops
-   * owning it: the surface closes or unmounts, an interaction comes into scope
-   * above it, or the surface renders with another tracer. A tracer ignores the
-   * call when the interaction already ended.
+   * owning it: the surface closes, unmounts or becomes inline, an interaction
+   * comes into scope above it, or the surface renders with another tracer. A
+   * tracer ignores the call when the interaction already ended.
    */
   cancel?(): void;
 }

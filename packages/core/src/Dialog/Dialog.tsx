@@ -64,7 +64,7 @@ import {useModalOutlet} from '../Layer/modalOutlet';
 import {
   InteractionScope,
   useSurfaceInteraction,
-} from '../interactionTracing/interactionTracing';
+} from '../interactionTracing/tracer';
 import {
   colorVars,
   radiusVars,
@@ -624,8 +624,6 @@ export function Dialog({
   // module wraps it. An inline preview is not modal and contains nothing.
   useFocusRegionContainment(dialogRef, isOpen && !isInline);
 
-  // The content renders in the interaction of this open: the one in scope, or
-  // one the app's tracer starts.
   const interaction = useSurfaceInteraction(
     'dialog.open',
     isOpen,

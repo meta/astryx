@@ -34,7 +34,7 @@ import {
 import english from '../i18n/generated-english/Spinner/Spinner.generated';
 import {spinnerRotorStyles, syncRotationPhase} from './spinnerRotor';
 import {useThemeIndicator} from '../Indicator/useThemeIndicator';
-import {useInteractionLoadingProps} from '../interactionTracing/interactionTracing';
+import {useInteractionLoadingProps} from '../interactionTracing/tracer';
 
 registerEnglishFallback(english);
 
@@ -465,7 +465,7 @@ export function Spinner({
   );
 
   // The app's tracer marks the ring as pending work of the interaction in
-  // scope. Caller props come after, so a caller can still override them.
+  // scope. On an unlabelled Spinner, caller props come after them and win.
   const loadingProps = useInteractionLoadingProps();
 
   const ThemeSpinner = useThemeIndicator('spinner');

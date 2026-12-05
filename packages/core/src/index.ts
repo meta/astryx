@@ -209,7 +209,7 @@ export * from './hooks';
 export {createPanGesture} from './gestures/createPanGesture';
 
 // Interaction tracing (experimental)
-export {setInteractionTracer_experimental} from './interactionTracing/interactionTracing';
+export {setInteractionTracer_experimental} from './interactionTracing/tracer';
 export type {
   InteractionScopeHostProps_experimental,
   InteractionTracer_experimental,

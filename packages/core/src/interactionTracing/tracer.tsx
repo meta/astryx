@@ -3,7 +3,7 @@
 'use client';
 
 /**
- * @file interactionTracing.tsx
+ * @file tracer.tsx
  * @input React, sharedState, createSharedContext, the tracer contract
  * @output setInteractionTracer_experimental (public); InteractionScope,
  *   useSurfaceInteraction and useInteractionLoadingProps (internal)
@@ -12,7 +12,7 @@
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/interactionTracing/setInteractionTracer_experimental.doc.mjs
- * - /packages/core/src/interactionTracing/interactionTracing.test.tsx
+ * - /packages/core/src/interactionTracing/tracer.test.tsx
  */
 
 import {
@@ -30,17 +30,16 @@ import type {
 } from './types';
 
 const tracerSlot = sharedState(
-  'interaction-tracing/interaction-tracing/tracer',
+  'interaction-tracing/tracer/state',
   1,
   (): {tracer: InteractionTracer_experimental | null} => ({tracer: null}),
 );
 
-const TracedInteractionContext =
-  createSharedContext<TracedInteraction_experimental | null>(
-    'TracedInteractionContext',
-    1,
-    null,
-  );
+// Inside a surface, `false` means that the surface has no interaction, so
+// its content starts none.
+const TracedInteractionContext = createSharedContext<
+  TracedInteraction_experimental | false | null
+>('InteractionContext', 1, null);
 
 /**
  * Sets the tracer that Core components call, or removes it with null.
@@ -69,7 +68,7 @@ export function InteractionScope({
   interaction,
   children,
 }: {
-  interaction: TracedInteraction_experimental | null;
+  interaction: TracedInteraction_experimental | false | null;
   children: ReactNode;
 }) {
   const HostScope = tracerSlot.tracer?.Scope;
@@ -78,26 +77,28 @@ export function InteractionScope({
       {HostScope == null ? (
         children
       ) : (
-        <HostScope interaction={interaction}>{children}</HostScope>
+        <HostScope interaction={interaction || null}>{children}</HostScope>
       )}
     </TracedInteractionContext>
   );
 }
 
 /**
- * Returns the interaction that a surface's content belongs to.
+ * Returns the interaction that a surface's content belongs to, or false when
+ * the content belongs to none.
  *
  * An inline surface is not an operation: its content keeps the interaction in
  * scope. A closed surface shows nothing, so its content belongs to none. An
- * open surface joins the interaction in scope, or starts its own through the
- * tracer.
+ * open surface joins the interaction in scope. With none in scope, it starts
+ * its own through the tracer. An open surface inside a closed or untraced
+ * surface starts none.
  */
 export function useSurfaceInteraction(
   name: 'dialog.open',
   isOpen: boolean,
   isInline: boolean,
   surfaceRef: RefObject<HTMLElement | null>,
-): TracedInteraction_experimental | null {
+): TracedInteraction_experimental | false | null {
   const {tracer} = tracerSlot;
   const inherited = use(TracedInteractionContext);
   const [owned, setOwned] = useState<TracedInteraction_experimental | null>(
@@ -109,7 +110,7 @@ export function useSurfaceInteraction(
   // ref cannot do this, because the element stays attached while the surface
   // is closed.
   useLayoutEffect(() => {
-    if (tracer == null || !isOpen || isInline) {
+    if (tracer == null || !isOpen || isInline || inherited === false) {
       return;
     }
     const started = inherited == null ? tracer.startInteraction(name) : null;
@@ -122,8 +123,7 @@ export function useSurfaceInteraction(
       setOwned(started);
     }
     const element = surfaceRef.current;
-    const stopTracking =
-      element == null ? undefined : tracer.trackSurface?.(interaction, element);
+    const stopTracking = element && tracer.trackSurface?.(interaction, element);
     return () => {
       stopTracking?.();
       if (started != null) {
@@ -136,7 +136,7 @@ export function useSurfaceInteraction(
   if (isInline) {
     return inherited;
   }
-  return isOpen ? (inherited ?? owned) : null;
+  return (isOpen && (inherited || owned)) || false;
 }
 
 /**
@@ -146,7 +146,7 @@ export function useSurfaceInteraction(
 export function useInteractionLoadingProps():
   Readonly<Record<`data-${string}`, string>> | undefined {
   const interaction = use(TracedInteractionContext);
-  return interaction == null
-    ? undefined
-    : tracerSlot.tracer?.getLoadingProps?.(interaction);
+  return interaction
+    ? tracerSlot.tracer?.getLoadingProps?.(interaction)
+    : undefined;
 }

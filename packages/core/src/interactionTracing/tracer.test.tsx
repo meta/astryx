@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file interactionTracing.test.tsx
+ * @file tracer.test.tsx
  * @input Vitest, Testing Library, Dialog, Spinner, the interaction tracing
  *   module
  * @output Tests for the experimental tracer contract: the no-op default, a
@@ -23,10 +23,7 @@ import {
 import {cleanup, render, screen} from '@testing-library/react';
 import {Dialog} from '../Dialog/Dialog';
 import {Spinner} from '../Spinner/Spinner';
-import {
-  InteractionScope,
-  setInteractionTracer_experimental,
-} from './interactionTracing';
+import {InteractionScope, setInteractionTracer_experimental} from './tracer';
 import type {
   InteractionScopeHostProps_experimental,
   InteractionTracer_experimental,
@@ -213,6 +210,34 @@ describe('interaction tracing', () => {
         interaction.id === outer ? 0 : 1,
       );
     }
+  });
+
+  it('starts nothing new for an open inner dialog when its outer dialog closes', () => {
+    const {started} = installRecordingTracer();
+    function Nested({isOuterOpen}: {isOuterOpen: boolean}) {
+      return (
+        <ReportDialog isOpen={isOuterOpen}>
+          <ReportDialog isOpen />
+        </ReportDialog>
+      );
+    }
+    const {rerender} = render(<Nested isOuterOpen />);
+    const startsBefore = started.length;
+
+    rerender(<Nested isOuterOpen={false} />);
+
+    expect(started).toHaveLength(startsBefore);
+    expect(pendingMarks()).toEqual([null]);
+  });
+
+  it('cancels the interaction when an open modal dialog becomes inline', () => {
+    const {started} = installRecordingTracer();
+    const {rerender} = render(<ReportDialog isOpen />);
+
+    rerender(<ReportDialog isOpen isInline />);
+
+    expect(started[0].cancel).toHaveBeenCalledTimes(1);
+    expect(pendingMarks()).toEqual([null]);
   });
 
   it('cancels and restarts the interaction when an open dialog renders with another tracer', () => {
