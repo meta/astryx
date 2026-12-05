@@ -52,9 +52,9 @@ moves with the arrow keys, and the builder writes no ARIA.
 
 A list may end with an answer in the person's own words. "Something else" is
 one more member card: it is picked, counted, and reached with the arrow keys
-like the others, and typing in it picks it. Once a listed option is picked,
-the words become a note on that pick, outside the group, and are announced as
-one ("Elaborate on Kafka").
+like the others, and its input takes the place of its label, so typing in it
+picks it. Any other interactive content in a card keeps its own keys and
+clicks.
 
 ## Non-goals
 
@@ -63,6 +63,8 @@ one ("Elaborate on Kafka").
 - Number keys, a key that submits, and number badges. A product layers them
   on through the group's base handlers.
 - Multiple-choice groups. A second press already removes a value there.
+- Context a person adds to their pick, such as a note card after the group.
+  The product composes it, and when the text member makes way for it (DEC-3).
 - Equivalent internal implementations remain valid when they satisfy this
   contract.
 - Internal modules, files, function names, algorithms, data structures, storage
@@ -115,52 +117,47 @@ one ("Elaborate on Kafka").
   chosen option again clears it, joined after any description the builder
   gives. That description is the only hint the group adds.
 
-### "Something else": a member with its own field
+### "Something else": a member whose input is its label
 
-- **FR7 — A text member is one member.** A SelectableCard or RadioListItem
-  member may take a `field` part, filled with `component:TextInput` or
-  `component:TextArea`. The member stays one member: its radio carries its
-  name (the member's `label`), its position among the group's radios ("4 of
-  4"), and its checked state. The field renders beside the radio inside the
-  member's container, never inside the radio, because a radio's children are
-  presentational, and it is not counted as a member.
-- **FR8 — The arrows reach the member, and Tab reaches its field.** An arrow
+- **FR7 — `labelField` puts an input in the label's place.** A SelectableCard
+  or RadioListItem takes `labelField`, filled with `component:TextInput` or
+  `component:TextArea`. The input takes the place of the label text in the
+  card's anatomy; the card's `label` (a string) names it and is its
+  placeholder. Inside a group the card stays one member: its radio carries the
+  name (`label`), its position among the group's radios ("4 of 4"), and its
+  checked state. The input renders beside the radio inside the card, never
+  inside it, because a radio's children are presentational, and it is not
+  counted as a member. `children` holds content under the label, inputs
+  included (FR13).
+- **FR8 — The arrows reach the member, and Tab reaches its input.** An arrow
   key onto the member focuses its radio and picks it, as for any member. The
-  field is reachable by Tab only while its member is picked, and by a pointer
-  press at any time. A printable key on the member's radio moves focus into
-  the field, and the character is entered there.
-- **FR9 — Typing picks the member.** Focusing the field or typing in it picks
-  its member. In a single choice that replaces any other pick.
-- **FR10 — Caret keys stay in the field.** In the field, ← and →, Home and End,
-  and ↑ and ↓ between lines move the caret. ↑ with the caret at the very start
-  returns focus to the member's radio and changes nothing. Tab leaves the
-  group, and Shift+Tab returns to the member's radio.
+  `labelField` input is reachable by Tab only while its member is picked, and
+  by a pointer press at any time. A printable key on the member's radio moves
+  focus into the input, and the character is entered there.
+- **FR9 — Focusing the input picks the card.** Focusing the `labelField` input
+  or typing in it picks its card: a member is selected, replacing any other
+  pick in a single choice, and a standalone card is checked.
+- **FR10 — Caret keys stay in the input.** In the `labelField` input, ← and →,
+  Home and End, and ↑ and ↓ between lines move the caret. Inside a group, ↑
+  with the caret at the very start returns focus to the member's radio and
+  changes nothing. Tab leaves the group, and Shift+Tab returns to the member's
+  radio.
 - **FR11 — The radio reads what was typed.** The member's radio is described by
-  its field's text, so moving onto the member reads "Something else, radio
+  its input's text, so moving onto the member reads "Something else, radio
   button, checked, 4 of 4, Use Pulsar".
 - **FR12 — Both submit.** The member's value submits under the group's form
-  name, and the field's text submits under the field's own `name`.
+  name, and the input's text submits under the input's own `name`.
 
-### A note on the pick
+### Content inside a card
 
-- **FR13 — A note on the pick sits outside the group.** A field that adds
-  context to the chosen option is not a member. It renders after the group
-  element, its accessible name names the pick through its own `label` (for
-  example "Elaborate on Kafka", with `isLabelHidden` and a visible placeholder
-  "Elaborate"), and typing in it never changes the selection. When a listed
-  option is picked, the documented pattern swaps the text member (FR7) for the
-  note, and the note carries the member's text; the group's count drops by one.
-- **FR14 — The swap waits until the keyboard leaves the group.** Because the
-  arrow keys pick (FR8), the text member is rendered while keyboard focus is
-  inside the group, so ↓ through the listed options reaches "Something else"
-  ("4 of 4") like any member. The swap to the note happens when focus leaves
-  the group with a listed option picked, so Tab out of the group lands on the
-  note, or at once on a pointer pick (a click or a tap) of a listed option.
-  Keyboard focus entering the group again brings the member back with the
-  note's text, and it swaps out again when focus leaves. Pointer re-entry
-  after a pointer pick keeps the note. Clearing a listed pick (FR1) brings the
-  member back and picks it when it holds text. Clearing the text member itself
-  reports `null`, and its text stays in its field.
+- **FR13 — Interactive content inside a card keeps its own input.** Any
+  interactive descendant of a SelectableCard, meaning anything Core's shared
+  nested-control list `INTERACTIVE_SELECTORS` matches, keeps its own keys and
+  clicks: a click, Space, or Enter on it goes to it and changes no selection,
+  and inside a group a key in it neither moves nor picks. The shared list
+  includes editable content (`[contenteditable]`, except
+  `contenteditable="false"`). `labelField` is the one exception: focusing it
+  picks the card (FR9).
 
 ### Platform support
 
@@ -171,8 +168,8 @@ one ("Elaborate on Kafka").
   nor the description, FR5 and FR6 still hold through the shared announcer and
   the description.
 - Browser evidence: real keyboard and pointer input in Chromium and WebKit for
-  FR1–FR3, FR7–FR10 and FR14; accessibility-tree receipts for FR3, FR7, FR11 and
-  FR13; screen-reader receipts for FR5 within `spec:AST-009`'s evidence
+  FR1–FR3, FR7–FR10 and FR13; accessibility-tree receipts for FR3, FR7 and FR11;
+  screen-reader receipts for FR5 within `spec:AST-009`'s evidence
   boundary.
 
 ## Current-state impact
@@ -181,25 +178,31 @@ one ("Elaborate on Kafka").
   never clear a single choice. RadioList and SegmentedControl gain
   `isClearable`, and SelectableCardGroup's `type` gains `'singleClearable'`
   (FR1–FR6).
-- `component:SelectableCard` and `component:RadioListItem` gain the `field`
-  part (FR7–FR12). SelectableCard's rule that nested interactive content never
-  toggles the card keeps one exception: its own `field` picks its member.
+- `component:SelectableCard` and `component:RadioListItem` gain `labelField`
+  (FR7–FR12). FR7 gap: `component:TextInput` and `component:TextArea` require
+  their own `label`; inside `labelField` the card supplies it from its own
+  `label`, and until the input's `label` is optional there, the builder's
+  types still ask for it.
+- SelectableCard's guard for nested content covers keys as well as clicks and
+  uses the shared `INTERACTIVE_SELECTORS` list (FR13). That list gains
+  `[contenteditable]`, so every clickable container that uses it, such as
+  ClickableCard and Item rows, also leaves editable content's clicks to it.
 - `component:ToggleButtonGroup` single mode already clears (FR4 there) and
   takes no `isClearable`; it is the toggle form of this rule.
 - `family:action-groups`, `family:buttons` and `family:input-fields` link this
   record for their members that hold a single choice.
 - The consumer docs for each component above describe `isClearable` or
-  `type="singleClearable"`, the `field` part and the note pattern.
+  `type="singleClearable"`, `labelField`, and content in `children`.
 
 ## Verification
 
-| Contract  | Verification                                                                                                                                                                                                                           | Representative states                                                                                                                                                                                                                                                                                                                                           | Mutation or failure expectation                                                                                                                                                                                                                                                                                                                                                                                                          |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR1–FR4   | The shared radio-group accessibility suite with clear states for RadioList, SegmentedControl and SelectableCardGroup; per-component click, Space, Enter, arrow and drag cases; real keyboard in Chromium and WebKit with trusted input | checked then cleared; cleared then an arrow; Shift+Tab after a clear; Space on the checked member; Enter on the checked member; a drag that lifts on the selected segment; a disabled group                                                                                                                                                                     | An arrow, Enter, focus move or drag that clears; a click or Space on the checked member that does not; a cleared group that loses its role, name, positions or single Tab stop; a report other than `null`                                                                                                                                                                                                                               |
-| FR5       | Real NVDA, JAWS, VoiceOver (macOS and iOS) and TalkBack receipts within `spec:AST-009`'s evidence boundary; shared-announcer tests                                                                                                     | a clear by Space; a clear by click; each supported pairing of screen reader and browser                                                                                                                                                                                                                                                                         | A supported pairing that says nothing on a clear without the group's announcement, or a pairing that announces the clear twice                                                                                                                                                                                                                                                                                                           |
-| FR6       | jsdom description cases; Chromium accessibility-tree check                                                                                                                                                                             | a clearable group with and without a builder description; a group that is not clearable                                                                                                                                                                                                                                                                         | A clearable group without the sentence, the sentence before the builder's description, or the sentence on a group that does not clear                                                                                                                                                                                                                                                                                                    |
-| FR7–FR12  | jsdom name, description and position cases; Chromium accessibility-tree check; real keyboard in Chromium and WebKit with trusted input; form-submission cases                                                                          | member unpicked; picked by an arrow, a click, Space, a pointer press in the field, or a typed key on the radio; with and without text; a `TextArea` with several lines                                                                                                                                                                                          | A textbox inside the radio; a member missing from the count or a field counted; an arrow that lands in the field; a field Tab stop while unpicked; typing that does not pick; ↑ at the caret's start that changes the pick; a caret key that leaves the field                                                                                                                                                                            |
-| FR13–FR14 | Accessibility-tree check of the documented note pattern; jsdom cases; real keyboard and pointer in Chromium and WebKit with trusted input                                                                                              | ↓ through every member to "Something else"; Tab out of the group with a listed pick, landing on the note; Shift+Tab back into the group with a listed pick, where the member returns, then Tab out again; a click pick that swaps at once, then a pointer press back in the group that keeps the note; a listed pick cleared with text; the text member cleared | A note inside the radio group; a note whose name omits the pick; typing in the note that changes the selection; a swap while focus is inside the group that hides "Something else" from ↓; a Tab out that does not land on the note; a keyboard re-entry that leaves the member out, or a pointer re-entry after a pointer pick that brings it back; a clear that loses the text; a clear of the text member that does not report `null` |
+| Contract | Verification                                                                                                                                                                                                                           | Representative states                                                                                                                                                                                       | Mutation or failure expectation                                                                                                                                                                                                                                                                         |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR1–FR4  | The shared radio-group accessibility suite with clear states for RadioList, SegmentedControl and SelectableCardGroup; per-component click, Space, Enter, arrow and drag cases; real keyboard in Chromium and WebKit with trusted input | checked then cleared; cleared then an arrow; Shift+Tab after a clear; Space on the checked member; Enter on the checked member; a drag that lifts on the selected segment; a disabled group                 | An arrow, Enter, focus move or drag that clears; a click or Space on the checked member that does not; a cleared group that loses its role, name, positions or single Tab stop; a report other than `null`                                                                                              |
+| FR5      | Real NVDA, JAWS, VoiceOver (macOS and iOS) and TalkBack receipts within `spec:AST-009`'s evidence boundary; shared-announcer tests                                                                                                     | a clear by Space; a clear by click; each supported pairing of screen reader and browser                                                                                                                     | A supported pairing that says nothing on a clear without the group's announcement, or a pairing that announces the clear twice                                                                                                                                                                          |
+| FR6      | jsdom description cases; Chromium accessibility-tree check                                                                                                                                                                             | a clearable group with and without a builder description; a group that is not clearable                                                                                                                     | A clearable group without the sentence, the sentence before the builder's description, or the sentence on a group that does not clear                                                                                                                                                                   |
+| FR7–FR12 | jsdom name, placeholder, description and position cases; Chromium accessibility-tree check; real keyboard in Chromium and WebKit with trusted input; form-submission cases                                                             | member unpicked; picked by an arrow, a click, Space, a pointer press in the input, or a typed key on the radio; with and without text; a `TextArea` with several lines; a standalone card with `labelField` | A textbox inside the radio; a member missing from the count or an input counted; an input not named by `label`; an arrow that lands in the input; an input Tab stop while unpicked; focus or typing that does not pick; ↑ at the caret's start that changes the pick; a caret key that leaves the input |
+| FR13     | jsdom click and key cases; real keyboard and pointer in Chromium and WebKit with trusted input                                                                                                                                         | a button, a link, a `TextInput`, a checkbox and an editable region in a card's `children`; click, Space, Enter and arrow keys in each; a standalone card and a group member; `labelField` focus             | A click, Space or Enter in a nested element that changes the selection; a key in it that moves or picks in the group; editable content whose click toggles the card; `labelField` focus that does not pick                                                                                              |
 
 ## Decision log
 
@@ -220,35 +223,42 @@ Rejected: `value: string | null` alone, because a group that is empty but must
 not clear cannot be told apart; toggle buttons with `aria-pressed`, which lose
 the position, the single Tab stop and the arrow keys.
 
-### DEC-2 — "Something else" is a member card with its own field
+### DEC-2 — "Something else" is a member card whose input takes the label's place
 
 **Reference:** `spec:AST-144/DEC-2`
-**Decider:** `cixzhang`, `2026-12-04` (16:01:59, 16:29:50)
+**Decider:** `cixzhang`, `2026-12-04` (16:01:59, 16:29:50, 16:58:50, 16:59:39, 17:05:09)
 
 The owner said: "There's also stuff like, after selecting a radio item, the
-"something else" free form option transforms into an "add context" input",
-and: "I want the choice text variant to be another child and work the same as
-the other cards". The answer in the person's own words is one more member,
-built from the existing member components with a `field` part, so it is
-picked, counted and arrowed to like the others.
+"something else" free form option transforms into an "add context" input";
+"I want the choice text variant to be another child and work the same as the
+other cards"; "So in this case, we want the field to replace the label text in
+the selectable card. Doable?"; "oh should it be like labelField? I dunno if
+it's clear about which anatomy slot it takes up"; and "yeah maybe label,
+labelField (inputs), children if you want input underneath, we do the guard
+for any interactive element in children of the card". The answer in the
+person's own words is one more member whose `labelField` takes the label's
+slot, so it is picked, counted and arrowed to like the others. RadioListItem
+takes `labelField` too, so an "Other: ____" option works the same as the other
+options.
 
 Rejected: a free-text slot that the group owns after its members; a new member
 component, which would repeat SelectableCard's surface and membership
-(`architecture:public-component-api` INV21).
+(`architecture:public-component-api` INV21); a `field` part beside the label,
+which does not say which anatomy slot it takes.
 
-### DEC-3 — A note on the pick sits outside the group
+### DEC-3 — Context for a pick is the product's composition
 
 **Reference:** `spec:AST-144/DEC-3`
-**Decider:** `cixzhang`, `2026-12-04` (16:29:50)
+**Decider:** `cixzhang`, `2026-12-04` (16:29:50, 17:01:26, 17:08:19)
 
 The owner said: "I think after selecitng, transforming it into the open choice
-card is more like putting a card outside of the selectable card group". Once a
-listed option is picked, the words annotate that pick and are no longer a
-choice, so they leave the group. The note names the pick in its own label,
-which adds no prop and no caller ARIA.
-
-Rejected: a description input on the field that the builder links to the
-chosen member's id, which is relationship wiring the builder writes.
+card is more like putting a card outside of the selectable card group"; "I
+think this part can be another selectable card it would be a checkbox
+outside"; and, of that card: ""Add context": its own checkbox card outside
+the group. -- this doesn't need to be in the spec". A note on the chosen
+option is built by the product from a standalone SelectableCard, whose
+`children` and the guard (FR13) already cover it, so this record states no
+rule for it.
 
 ### DEC-4 — A clearable single choice is a value of SelectableCardGroup's `type`, and a boolean elsewhere
 
@@ -265,6 +275,22 @@ axis, so they take the boolean `isClearable`.
 
 Rejected: a boolean beside SelectableCardGroup's `type`, which a builder could
 write with `type="multiple"`.
+
+### DEC-5 — Interactive content inside a card keeps its own input
+
+**Reference:** `spec:AST-144/DEC-5`
+**Decider:** `cixzhang`, `2026-12-04` (17:03:21, 17:04:20, 17:05:09)
+
+The owner said: "Hmm but we could also make any focusable element within the
+card avoid this", "then if we want content underneath the option it just
+becomes children", and "we do the guard for any interactive element in
+children of the card". Every interactive element in a card's `children` keeps
+its own keys and clicks through Core's one shared nested-control list, so a
+card needs no slot per kind of content; `labelField` is the one element that
+picks the card.
+
+Rejected: a guard list of SelectableCard's own, which would drift from the one
+every clickable container shares.
 
 ## Open questions
 

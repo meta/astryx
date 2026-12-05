@@ -186,7 +186,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 - `component:RadioListItem` owns each option and reads the group through
   context.
 - `spec:AST-144` owns clearing a single choice (FR10) and the text member
-  that RadioListItem's `field` part makes.
+  that RadioListItem's `labelField` makes.
 
 ## Verification map
 
