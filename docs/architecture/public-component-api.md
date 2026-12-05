@@ -520,9 +520,9 @@ author `aria-*`, and each family moves it into Core:
   `aria-label` or `aria-labelledby`.
 - `component:VisuallyHidden` AR2: a caller sets `role` or `aria-live` on its
   own region, as its live-region example does.
-- `component:Spinner` ORD1 and AR1: with a rich-node `label`, the caller names
-  the indicator through `aria-label` or `aria-labelledby`, and a composer
-  silences a Spinner with `aria-hidden`.
+- `component:Spinner` ORD1 and AR1: a caller with a rich-node `label` names the
+  Spinner through `aria-label`; a caller `aria-labelledby` reaches it only
+  without a `label`; and a composer silences a Spinner with `aria-hidden`.
 - `Carousel`: a caller names the region through an `aria-label` prop, not a
   named prop such as `label`.
 - The `useInputStatusIcon` example writes the returned id into
@@ -539,8 +539,7 @@ author `aria-*`, and each family moves it into Core:
   the trigger.
 - The `useCollapsible` example writes `aria-expanded` and `aria-controls` on the
   trigger and `aria-label` on the panel: `useCollapsible` returns
-  `{isEnabled, isOpen, toggle}`, and no disclosure hook wires a panel that is
-  not a popover.
+  `{isEnabled, isOpen, toggle}`.
 - Block examples that name, describe, state or announce their own parts with
   `aria-*`:
   AvatarGroup interactive, the `useCalendarNavigation`, `useInputContainer`,
@@ -565,6 +564,10 @@ author `aria-*`, and each family moves it into Core:
   an item through `aria-label` when its label text is absent or rich.
 - Kbd's doc has a caller name a Kbd from visible text through
   `aria-labelledby`.
+- Banner's doc has a caller pass `role="alert"` for an urgent message
+  (`component:Banner` FR8).
+- Popover's `role` prop and `usePopover`'s `role` option have a caller choose
+  `dialog` or `none`.
 - The `useMenuPress` doc has a picker that highlights an option wire
   `aria-activedescendant` itself.
 - FieldStatus's doc has a caller beside a custom control pass its `id` into
