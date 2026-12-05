@@ -366,6 +366,53 @@ export const mapped = [{label: 'A'}].map(p => {
   clear();
   return <Item swipe={fixed} {...p} swipeActions={old} />;
 });
+export function Caught() {
+  const extra = {label: 'c'};
+  const clear = () => {
+    try {
+      work();
+    } catch {
+      const extra = 1;
+      use(extra);
+    }
+    const inner = () => {
+      extra.swipe = undefined;
+    };
+    inner();
+  };
+  clear();
+  return <Item swipe={fixed} {...extra} swipeActions={old} />;
+}
+export function BlockFunction({flag}) {
+  const extra = {label: 'f'};
+  const clear = () => {
+    if (flag) {
+      function extra() {}
+      use(extra);
+    }
+    const inner = () => {
+      extra.swipe = undefined;
+    };
+    inner();
+  };
+  clear();
+  return <Item swipe={fixed} {...extra} swipeActions={old} />;
+}
+export function BlockClass({flag}) {
+  const extra = {label: 'k'};
+  const clear = () => {
+    if (flag) {
+      class extra {}
+      use(extra);
+    }
+    const inner = () => {
+      extra.swipe = undefined;
+    };
+    inner();
+  };
+  clear();
+  return <Item swipe={fixed} {...extra} swipeActions={old} />;
+}
 const legacy = {label: 'z'};
 function arm(flag) {
   if (flag) {
@@ -377,7 +424,7 @@ function arm(flag) {
 arm(true);
 export const commits = <Item {...legacy} swipe={undefined} swipeBehavior="commit" />;`;
     const output = await applyTransform(source);
-    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(3);
+    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(6);
     expect(output.match(/swipeBehavior="commit"/g)).toHaveLength(1);
     await expectStable(output);
   });

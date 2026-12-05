@@ -1865,25 +1865,71 @@ function onlySpreadOrRead(j, binding, name, created) {
 }
 
 /**
- * Whether a scope inside `scope` declares `name` again. A scope lookup puts
- * a nested function's block declarations in that function's scope, so a
- * reference there outside the block looks like the inner name, though it is
- * the outer binding. No proof can tell the two apart, so it refuses.
+ * Whether code inside `scope` declares `name` again: a variable, a function
+ * or class name, a parameter, or a `catch` parameter, other than the scope's
+ * own binding. A scope lookup can put such a declaration in an outer scope
+ * (a nested function's block, a `catch` body), so a reference there looks
+ * like the outer binding or the inner name. No proof can tell the two apart,
+ * so it refuses.
  * @param {any} j @param {any} scope @param {string} name
  * @returns {boolean}
  */
 function redeclaredInside(j, scope, name) {
+  const own = new Set(
+    (scope.getBindings()[name] ?? []).map((/** @type {any} */ b) => b.node),
+  );
   return (
     j(scope.path)
       .find(j.Identifier, {name})
-      .filter(
-        (/** @type {any} */ p) =>
-          p.scope != null &&
-          p.scope.path.node !== scope.path.node &&
-          p.scope.declares(name),
-      )
+      .filter((/** @type {any} */ p) => !own.has(p.node) && declaresName(p))
       .size() > 0
   );
+}
+
+/**
+ * Whether the identifier at `path` declares a name: it is, directly or
+ * inside a destructuring pattern, a variable's target, a function's or
+ * class's name, a parameter, or a `catch` parameter.
+ * @param {any} path
+ * @returns {boolean}
+ */
+function declaresName(path) {
+  let child = path;
+  let parent = path.parent;
+  while (parent != null) {
+    const node = parent.node;
+    const inPattern =
+      node.type === 'ObjectPattern' ||
+      node.type === 'ArrayPattern' ||
+      node.type === 'RestElement' ||
+      (node.type === 'AssignmentPattern' && node.left === child.node) ||
+      ((node.type === 'ObjectProperty' || node.type === 'Property') &&
+        node.value === child.node &&
+        parent.parent?.node?.type === 'ObjectPattern');
+    if (!inPattern) {
+      break;
+    }
+    child = parent;
+    parent = parent.parent;
+  }
+  const node = parent?.node;
+  switch (node?.type) {
+    case 'VariableDeclarator':
+      return node.id === child.node;
+    case 'FunctionDeclaration':
+    case 'FunctionExpression':
+    case 'ArrowFunctionExpression':
+      return node.id === child.node || node.params.includes(child.node);
+    case 'ClassDeclaration':
+    case 'ClassExpression':
+      return node.id === child.node;
+    case 'CatchClause':
+      return node.param === child.node;
+    case 'TSParameterProperty':
+      return true;
+    default:
+      return false;
+  }
 }
 
 /**
