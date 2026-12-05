@@ -93,7 +93,8 @@ export function baselineUpdates(baseManifest, headManifest) {
  * baseline the pull request updates and that matches it is not changed at all; one
  * that still differs is `own`. `baselineUpdated` lists, for the report only, the
  * shots whose baseline the pull request adds or changes. A shot `main` drifted
- * that this run shows with a different image is `own`.
+ * that this run shows with a different image is `own`, unless that image is
+ * the baseline `main` updated it to after the branch point (`mainBaselined`).
  * Without a release report no shot is `mainDrift`; `mainBaselined` still
  * applies, and every other changed shot is `own`.
  * @param {object} options
