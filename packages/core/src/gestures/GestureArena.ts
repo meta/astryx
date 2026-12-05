@@ -399,9 +399,8 @@ export class GestureArena {
     );
     // A coalesced move carries the samples since the previous one. A deadline
     // among them runs between them: the samples stamped before it come first.
-    // Every recognizer's durations are deadlines on the input events' clock,
-    // whatever the pointer, so the split has no pointer gate: a mouse's
-    // coalesced move splits too.
+    // Durations are deadlines on the event clock for every pointer.
+    // So the split has no pointer gate.
     let rest = inputs;
     for (
       let deadline = this.deadlineAmong(rest);
