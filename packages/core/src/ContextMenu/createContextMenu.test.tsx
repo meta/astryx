@@ -350,6 +350,72 @@ describe('createContextMenu', () => {
     }
   });
 
+  it('takes no input from inside an attached menu in a shadow root inside the element: a right click or Shift+F10 on a row menu open in an open shadow root opens no dialog menu', () => {
+    const dialog = document.createElement('dialog');
+    const shadowHost = document.createElement('div');
+    dialog.append(shadowHost);
+    document.body.append(dialog);
+    const shadow = shadowHost.attachShadow({mode: 'open'});
+    const row = document.createElement('div');
+    row.textContent = 'Row';
+    shadow.append(row);
+    // The browser's own contextmenu and keydown events are composed: they
+    // leave the shadow root, retargeted to its host.
+    const composed = (target: Element, event: Event) => {
+      act(() => {
+        target.dispatchEvent(event);
+      });
+    };
+    try {
+      attach({label: 'Dialog actions', items: [{label: 'Close'}]}, dialog);
+      attach({label: 'Row actions', items: [{label: 'Archive'}]}, row);
+      composed(
+        row,
+        new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          clientX: 40,
+          clientY: 50,
+          button: 2,
+        }),
+      );
+      expect(isOpenIn(shadow)).toBe(true);
+      const archive = Array.from(
+        shadow.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+      ).find(item => item.textContent === 'Archive');
+      if (archive == null) {
+        throw new Error('no Archive row');
+      }
+      composed(
+        archive,
+        new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          clientX: 60,
+          clientY: 70,
+          button: 2,
+        }),
+      );
+      expect(isLabelledOpen('Dialog actions')).toBe(false);
+      composed(
+        archive,
+        new KeyboardEvent('keydown', {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          key: 'F10',
+          shiftKey: true,
+        }),
+      );
+      expect(isLabelledOpen('Dialog actions')).toBe(false);
+      expect(isOpenIn(shadow)).toBe(true);
+    } finally {
+      dialog.remove();
+    }
+  });
+
   it('lets an element inside another attached menu take its own input: a right click and Shift+F10 on a row of an open menu open the row’s own menu', () => {
     attach({
       label: 'Inbox actions',

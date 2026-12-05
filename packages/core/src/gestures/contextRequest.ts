@@ -89,6 +89,10 @@ export function attachContextRequest(
 ): () => void {
   const isEnabled = () => options.isEnabled?.() !== false;
   const isIgnored = (target: unknown) => options.ignores?.(target) === true;
+  // Inside an open shadow root, a listener outside it sees the shadow host as
+  // the event's target. The composed path starts at the node the input
+  // reached, as the gesture host reads it for touches.
+  const originOf = (event: Event) => event.composedPath()[0] ?? event.target;
   if (!isEnabled()) {
     return () => {};
   }
@@ -152,7 +156,7 @@ export function attachContextRequest(
       return;
     }
     answered.add(menu);
-    if (isIgnored(menu.target)) {
+    if (isIgnored(originOf(menu))) {
       return;
     }
     // The browser's own menu stays off either way.
@@ -194,7 +198,7 @@ export function attachContextRequest(
       return;
     }
     answered.add(key);
-    if (isIgnored(key.target)) {
+    if (isIgnored(originOf(key))) {
       return;
     }
     key.preventDefault();
