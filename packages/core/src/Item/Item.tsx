@@ -1082,6 +1082,37 @@ export function Item({
         }
       : undefined;
 
+  // Provide the signal only where the row starts a control. A deep tree of
+  // plain rows, such as nested Markdown lists, then adds no render layer.
+  const providesHost = isHostRoot && !isInsideHost;
+  const rowContent = (
+    <ItemTrailingContext value={null}>
+      <ItemDescriptionContext
+        value={hasRenderableDescription ? descriptionID : null}>
+        <ItemLabelContext value={publishedLabelID}>
+          <ItemLabelNeededContext value={false}>
+            <ItemListRowContext value={false}>
+              {isRenderable(marker) && marker}
+              {isRenderable(marker) && columnMarker === marker ? (
+                <span
+                  // The row's own button or link sits in this cell, so the
+                  // row's ring reaches it here.
+                  {...focusOwnerGroupProps}
+                  {...stylex.props(
+                    styles.markerContent,
+                    align === 'first-line' && styles.markerContentFirstLine,
+                  )}>
+                  {content}
+                </span>
+              ) : (
+                content
+              )}
+            </ItemListRowContext>
+          </ItemLabelNeededContext>
+        </ItemLabelContext>
+      </ItemDescriptionContext>
+    </ItemTrailingContext>
+  );
   return (
     <Component
       ref={rootRef as React.Ref<never>}
@@ -1164,34 +1195,13 @@ export function Item({
       )}
       role={role}
       onClick={primaryOnClick}>
-      <InteractiveHostContext value={isHostRoot || isInsideHost}>
-        <ItemTrailingContext value={null}>
-          <ItemDescriptionContext
-            value={hasRenderableDescription ? descriptionID : null}>
-            <ItemLabelContext value={publishedLabelID}>
-              <ItemLabelNeededContext value={false}>
-                <ItemListRowContext value={false}>
-                  {isRenderable(marker) && marker}
-                  {isRenderable(marker) && columnMarker === marker ? (
-                    <span
-                      // The row's own button or link sits in this cell, so the
-                      // row's ring reaches it here.
-                      {...focusOwnerGroupProps}
-                      {...stylex.props(
-                        styles.markerContent,
-                        align === 'first-line' && styles.markerContentFirstLine,
-                      )}>
-                      {content}
-                    </span>
-                  ) : (
-                    content
-                  )}
-                </ItemListRowContext>
-              </ItemLabelNeededContext>
-            </ItemLabelContext>
-          </ItemDescriptionContext>
-        </ItemTrailingContext>
-      </InteractiveHostContext>
+      {providesHost ? (
+        <InteractiveHostContext value={true}>
+          {rowContent}
+        </InteractiveHostContext>
+      ) : (
+        rowContent
+      )}
       {/* The panels: out-of-flow children of this root, so the row gains no
           element. Suspense and lazy add none either, and the fallback is
           nothing; at rest a panel shows nothing. */}

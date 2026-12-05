@@ -233,15 +233,38 @@ describe('StatusDot theme target names', () => {
   });
 });
 
-// jsdom cannot emulate forced colors, so this asserts the compiled rule the
-// status fill relies on (architecture:theme-tokens INV11): the fill becomes
-// Canvas, and a CanvasText boundary keeps its shape.
+// jsdom cannot emulate forced colors, so this asserts the compiled rule
+// each dot relies on: the fill becomes Canvas, and a CanvasText boundary
+// keeps its shape.
 describe('StatusDot forced colors', () => {
   it('keeps a visible boundary on the status fill', () => {
     render(<StatusDot variant="error" label="Offline" />);
     const css = getForcedColorsRules();
     expect(css).toContain('outline-style: solid;');
     expect(css).toContain('outline-color: canvastext;');
+  });
+
+  it('gives every variant, accent and neutral too, the same boundary', () => {
+    for (const variant of [
+      'success',
+      'warning',
+      'error',
+      'accent',
+      'neutral',
+    ] as const) {
+      const {unmount} = render(<StatusDot variant={variant} label={variant} />);
+      const dot = screen.getByRole('img', {name: variant});
+      const boundaryRules = getForcedColorsRules()
+        .split('\n')
+        .filter(rule => rule.includes('outline-style: solid'));
+      const hasBoundary = Array.from(dot.classList).some(name =>
+        boundaryRules.some(rule =>
+          new RegExp(`\\.${name}(?![\\w-])`).test(rule),
+        ),
+      );
+      expect(hasBoundary, variant).toBe(true);
+      unmount();
+    }
   });
 });
 
