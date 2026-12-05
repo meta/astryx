@@ -66,7 +66,7 @@ deciding_specs: []
     "packages/**/*.spec.ts",
     "scripts/**/*.test.mjs",
     "packages/native/apple/**/Tests/**/*.swift",
-    "apps/storybook/stories/*.stories.tsx"
+    "apps/storybook/stories/**/*.stories.tsx"
   ]
 }
 ```
