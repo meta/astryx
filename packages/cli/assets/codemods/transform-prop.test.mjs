@@ -138,6 +138,27 @@ export function Scoped({c}) {
     expect(output).toContain('<Widget migratedtone="const-block"');
   });
 
+  it('reads a block function declaration as the local only inside its block', () => {
+    const output = apply(`import {Widget} from '@example/core';
+{
+  function Widget() {}
+  rows.push(<Widget tone="top-block" />);
+}
+const outside = <Widget tone="top-outside" />;
+export function Rows({c}) {
+  if (c) {
+    function Widget() {}
+    rows.push(<Widget tone="fn-block" />);
+  }
+  return <Widget tone="fn-outside" />;
+}`);
+
+    expect(output).toContain('<Widget tone="top-block"');
+    expect(output).toContain('<Widget tone="fn-block"');
+    expect(output).toContain('<Widget migratedtone="top-outside"');
+    expect(output).toContain('<Widget migratedtone="fn-outside"');
+  });
+
   it('yields only configured props on configured components', () => {
     const output = apply(`import {Widget, Group} from '@example/core';
 const a = <Widget size="old" tone="old" />;

@@ -144,7 +144,8 @@ function isFunctionScoped(binding) {
       return at.node.kind === 'var';
     }
     if (FUNCTION_SCOPE_TYPES.test(type ?? '')) {
-      return true;
+      // A function declaration's own name is block-scoped, as a class is.
+      return at.node.id !== binding.node;
     }
     if (BLOCK_TYPES.has(type) || type === 'Program') {
       return false;
@@ -243,7 +244,8 @@ function encloses(/** @type {any} */ outer, /** @type {any} */ node) {
 const FUNCTION_SCOPE_TYPES = /Function|Method/;
 
 /**
- * Whether a parameter, or any pattern inside it, has a default value.
+ * Whether a parameter, or any pattern inside it, holds an expression: a
+ * default value or a computed key. Such an expression sees the outer scope.
  * @param {any} pattern
  * @returns {boolean}
  */
@@ -252,10 +254,14 @@ function hasDefault(pattern) {
     case 'AssignmentPattern':
       return true;
     case 'ObjectPattern':
-      return pattern.properties.some((/** @type {any} */ property) =>
-        hasDefault(
-          property.type === 'RestElement' ? property.argument : property.value,
-        ),
+      return pattern.properties.some(
+        (/** @type {any} */ property) =>
+          property.computed === true ||
+          hasDefault(
+            property.type === 'RestElement'
+              ? property.argument
+              : property.value,
+          ),
       );
     case 'ArrayPattern':
       return pattern.elements.some(hasDefault);
@@ -301,8 +307,9 @@ function declarationsOf(node, name) {
   const nearestBlock = () => nearest(n => BLOCK_SCOPE_TYPES.has(n.type));
   const nearestFunction = () =>
     nearest(n => FUNCTION_SCOPE_TYPES.test(n.type) || n.type === 'Program');
-  // A reference in a parameter's default value means the outer binding, but
-  // the lookup gives it to a declaration of the same name in the body.
+  // A reference in a parameter's default value or computed key means the
+  // outer binding, but the lookup gives it to a declaration of the same name
+  // in the body.
   const inDefaultedFunction = () => {
     for (let i = ancestors.length - 1; i >= 0; i--) {
       const at = ancestors[i];
@@ -337,6 +344,8 @@ function declarationsOf(node, name) {
   };
   /** @type {boolean} */
   let misread = false;
+  // The lookup scopes a function's parameters correctly, in its own scope.
+  let addingParams = false;
   /** @param {any} pattern @param {any} holder */
   const addPattern = (pattern, holder) => {
     if (pattern == null) {
@@ -348,7 +357,9 @@ function declarationsOf(node, name) {
           found.push({
             id: pattern,
             holder,
-            misread: misread || inPatternCatch() || inDefaultedFunction(),
+            misread:
+              misread ||
+              (!addingParams && (inPatternCatch() || inDefaultedFunction())),
           });
         }
         return;
@@ -405,9 +416,11 @@ function declarationsOf(node, name) {
       // The lookup puts a method's computed key in the method's own scope,
       // where a parameter of the same name hides the outer binding.
       misread = current.computed === true && /Method/.test(current.type);
+      addingParams = true;
       for (const param of current.params) {
         addPattern(param, current);
       }
+      addingParams = false;
       misread = false;
     }
     if (/Function|Class/.test(current.type) && current.id != null) {

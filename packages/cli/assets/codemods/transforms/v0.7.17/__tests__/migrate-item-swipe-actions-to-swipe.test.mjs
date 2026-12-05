@@ -570,14 +570,72 @@ const fill = (run = () => { late.swipeActions = actions; }) => {
   run();
 };
 fill();
-export const ordered = <Item swipeActions={{trailing: [{label: 'Archive', onActivate: archive}]}} {...late} />;`;
+export const ordered = <Item swipeActions={{trailing: [{label: 'Archive', onActivate: archive}]}} {...late} />;
+const keyed = {label: 'k'};
+function clearKeyed({[(keyed.swipe = undefined, 'k')]: k}) {
+  var keyed;
+  return k;
+}
+clearKeyed({});
+export const keyedRow = <Item swipe={fixed} {...keyed} swipeActions={kept} />;
+const keyedLegacy = {label: 'kl'};
+const armKeyed = ({[(keyedLegacy.swipeActions = actions, 'k')]: k}) => {
+  const keyedLegacy = 1;
+  return k;
+};
+armKeyed({});
+export const keyedCommits = <Item {...keyedLegacy} swipe={undefined} swipeBehavior="kept" />;
+const keyedLate = {label: 'kz'};
+const fillKeyed = ({[(keyedLate.swipeActions = actions, 'k')]: k}) => {
+  const keyedLate = 1;
+  return k;
+};
+fillKeyed({});
+export const keyedOrdered = <Item swipeActions={{trailing: [{label: 'Keep', onActivate: keep}]}} {...keyedLate} />;`;
     const output = await applyTransform(source);
     expect(output).toContain('swipeActions={old}');
     expect(output).toContain('swipeBehavior="commit"');
     expect(output).toContain(
       "swipeActions={{trailing: [{label: 'Archive', onActivate: archive}]}}",
     );
+    expect(output).toContain('swipeActions={kept}');
+    expect(output).toContain('swipeBehavior="kept"');
+    expect(output).toContain(
+      "swipeActions={{trailing: [{label: 'Keep', onActivate: keep}]}}",
+    );
     await expectStable(output);
+  });
+
+  it('defines a swipe once beside a callback parameter of the same name in a function with a default or in a destructured catch', async () => {
+    const memoRaw = await applyTransform(`import {useCallback} from 'react';
+import {ListItem} from '@astryxdesign/core/List';
+export function Inbox({items, onDelete = noop}) {
+  const remove = useCallback(() => onDelete(), [onDelete]);
+  const labels = items.map(remove => remove.label);
+  return <ListItem label={labels[0]} swipeActions={{trailing: [{label: 'Delete', onActivate: remove}]}} />;
+}`);
+    const memoOutput = flat(memoRaw);
+    expect(memoOutput).toMatch(
+      /const deleteSwipe = useMemo\(\(\) => createSwipe\(.*\), \[remove\]\);/,
+    );
+    expect(memoOutput).not.toContain('define this swipe once');
+    await expectStable(memoRaw);
+    const moduleRaw =
+      await applyTransform(`import {ListItem} from '@astryxdesign/core/List';
+import {archive} from './actions';
+export function Toolbar({items, size = 'md'}) {
+  return items.map(archive => archive.id);
+}
+try {
+  work();
+} catch ({message}) {
+  log([message].map(archive => archive));
+}
+const a = <ListItem label="A" swipeActions={{trailing: [{label: 'Archive', onActivate: archive}]}} />;`);
+    const moduleOutput = flat(moduleRaw);
+    expect(moduleOutput).toMatch(/const archiveSwipe = createSwipe\(/);
+    expect(moduleOutput).not.toContain('define this swipe once');
+    await expectStable(moduleRaw);
   });
 
   it('keeps the props when a namespace import alias shadows the swipe value', async () => {
