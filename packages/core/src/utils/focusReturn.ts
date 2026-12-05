@@ -162,9 +162,10 @@ export function ancestorsAbove(
  * True when the page's focus is on nothing or in the frame that leads down
  * to the document. The page gives that frame as its focused element, or the
  * host of the open shadow root that holds the frame. When the page holds
- * that frame where it cannot be found, as in a closed shadow root, the check
- * cannot tell whether the page's focus is in that frame, so it does not
- * count focus as outside.
+ * that frame where it cannot be found, as in a closed shadow root, and its
+ * focused element can hold a shadow root, the check cannot tell whether the
+ * page's focus is in that frame, so it does not count focus as outside. A
+ * focused element that cannot hold one, such as a field, is outside.
  */
 function isFocusInChainOrLost({doc, via}: AncestorAbove): boolean {
   if (isFocusDetached(doc)) {
@@ -174,7 +175,41 @@ function isFocusInChainOrLost({doc, via}: AncestorAbove): boolean {
   while (active?.shadowRoot?.activeElement != null) {
     active = active.shadowRoot.activeElement;
   }
-  return isFrameOf(active, via) || !holdsFrameReadably(doc, via);
+  return (
+    isFrameOf(active, via) ||
+    (canHoldShadowRoot(active) && !holdsFrameReadably(doc, via))
+  );
+}
+
+/** The HTML elements that `attachShadow` accepts, besides custom elements. */
+const SHADOW_HOST_NAMES = new Set([
+  'article',
+  'aside',
+  'blockquote',
+  'body',
+  'div',
+  'footer',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'header',
+  'main',
+  'nav',
+  'p',
+  'section',
+  'span',
+]);
+
+function canHoldShadowRoot(element: Element | null): boolean {
+  return (
+    element != null &&
+    element.namespaceURI === 'http://www.w3.org/1999/xhtml' &&
+    (SHADOW_HOST_NAMES.has(element.localName) ||
+      element.localName.includes('-'))
+  );
 }
 
 function isFrameOf(element: Element | null, view: Window): boolean {

@@ -467,3 +467,67 @@ test("a scrimless drawer's close returns focus to its opener when a page above a
     await pages.close();
   }
 });
+
+for (const [story, opener, dialogName, kind, inside] of [
+  ['row-inspector', 'Open drawer', 'Details', 'non-modal', 'Close inspector'],
+  ['scrim', 'With scrim', 'Modal details', 'modal', null],
+] as const) {
+  test(`a field on a page above a frame of another origin that holds the frame chain in a closed shadow root ends with focus a person moves to it during a ${kind} drawer's slide-out`, async ({
+    page,
+  }) => {
+    const pages = await serveBelowOtherOrigin(story, true, true);
+    try {
+      await page.goto(pages.topPage);
+      await expect
+        .poll(() => page.frame({url: /iframe\.html/}) != null, {
+          timeout: 10_000,
+        })
+        .toBe(true);
+      const storyFrame = page.frame({url: /iframe\.html/});
+      if (storyFrame == null) {
+        throw new Error('no story frame');
+      }
+      const button = storyFrame.getByRole('button', {name: opener});
+      await expect(button).toBeVisible();
+      await storyFrame.addStyleTag({
+        content: 'dialog { transition-duration: 1.5s !important; }',
+      });
+      await button.click();
+      const dialog = storyFrame.getByRole('dialog', {name: dialogName});
+      await expect(dialog).toBeVisible();
+      await expect
+        .poll(
+          async () => dialog.evaluate(el => getComputedStyle(el).transform),
+          {timeout: 5_000},
+        )
+        .toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
+      if (inside != null) {
+        await dialog.getByRole('button', {name: inside}).focus();
+      }
+      await page.keyboard.press('Escape');
+      await page.frameLocator('#upper').locator('#upper-field').click();
+      const upperFocus = async () =>
+        page
+          .frame({url: /\/upper\.html$/})
+          ?.evaluate(() =>
+            document.hasFocus() ? document.activeElement?.id : 'none',
+          );
+      expect(await upperFocus()).toBe('upper-field');
+      await expect
+        .poll(
+          async () =>
+            storyFrame.evaluate(
+              () =>
+                document.querySelector('dialog[open], dialog:popover-open') !=
+                null,
+            ),
+          {timeout: 5_000},
+        )
+        .toBe(false);
+      await page.waitForTimeout(300);
+      expect(await upperFocus()).toBe('upper-field');
+    } finally {
+      await pages.close();
+    }
+  });
+}

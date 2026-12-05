@@ -711,6 +711,22 @@ describe('isFocusStrandedByHiding', () => {
     expect(isFocusStrandedByHiding(surface)).toBe(true);
   });
 
+  it('counts a focused field as outside on a page above the chain that holds its frame in a closed shadow root', () => {
+    const {doc, surface, inside, field} = nestFramedSurface();
+    const outer = framesHolding(doc)[1];
+    vi.spyOn(doc.defaultView!, 'frameElement', 'get').mockReturnValue(null);
+    // As in the case above, the page finds no frame. A field cannot hold a
+    // shadow root, so focus on it is outside the chain.
+    vi.spyOn(
+      outer as HTMLIFrameElement,
+      'contentWindow',
+      'get',
+    ).mockReturnValue(null);
+    inside.focus();
+    vi.spyOn(document, 'activeElement', 'get').mockReturnValue(field);
+    expect(isFocusStrandedByHiding(surface)).toBe(false);
+  });
+
   it('keeps focus on the top page when a surface two frames down is removed', async () => {
     const {doc, opener, surface, inside, field} = nestFramedSurface();
     inside.focus();
@@ -827,6 +843,19 @@ describe('focusedOutsideFrames', () => {
     expect(focusedOutsideFrames(frames, ancestorsAbove(doc, frames))).toBe(
       middleField,
     );
+  });
+
+  it('gives a focused field of a page above the chain that holds its frame in a closed shadow root', () => {
+    const {doc, frames, field} = nestFramedSurface();
+    const outer = frames[1];
+    vi.spyOn(doc.defaultView!, 'frameElement', 'get').mockReturnValue(null);
+    vi.spyOn(
+      outer as HTMLIFrameElement,
+      'contentWindow',
+      'get',
+    ).mockReturnValue(null);
+    field.focus();
+    expect(focusedOutsideFrames([], ancestorsAbove(doc, []))).toBe(field);
   });
 
   it('gives the host of a closed shadow root, which a page cannot read past', () => {
