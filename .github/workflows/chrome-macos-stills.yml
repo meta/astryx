@@ -1,0 +1,251 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+
+# Captures named Storybook cells in branded Chrome (Playwright's chrome
+# channel) on a macOS runner, at a pull request's exact head and at its base,
+# for pull-request bodies when no shareable branded-Chrome stills exist. Only a
+# dispatch starts it. The stills job reads the repository and nothing more and
+# uses no secret; a fork's head runs only when its pull request has the ci:run
+# label. The optional publish job, for a same-repository pull request only,
+# runs main's code over the stills artifact and writes the images that pass its
+# signature and size check to that pull request's assets/pr-<n> branch. The
+# helpers come from this workflow's own ref, so a head that predates them still
+# runs.
+name: Chrome macOS stills
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+        type: string
+      head_sha:
+        description: The pull request's current head, as a full 40-character SHA
+        required: true
+        type: string
+      base_sha:
+        description: The base to capture beside the head, a full 40-character SHA (empty for the head's merge base with main)
+        required: false
+        default: ''
+        type: string
+      cells:
+        description: 'A JSON array of cells, at most 24: [{"story":"core-button--primary","viewport":"1280x800","theme":"neutral","mode":"dark","dir":"rtl"}]; theme, mode and dir are optional, "pointer":"coarse" captures as under a finger (touch input, (pointer: coarse); its steps may only press keys or focus), and "motion":"full" keeps motion a look depends on (stills otherwise capture under reduced motion). A story ID may differ from Storybook''s only in hyphens before the first "--" (core-segmented-control--default finds core-segmentedcontrol--default); an exact ID wins, and an ID that matches more than one story fails. A cell with steps (press, click, hover, focus, waitForFocus, pointerDown; at most 12) also needs a state name and an expectFocus target ({body: true} means nothing focused); an optional baseExpectFocus replaces it on the base side only'
+        required: true
+        type: string
+      publish:
+        description: Publish the stills to the pull request's assets/pr-<n> branch (same-repository pull requests only)
+        required: false
+        default: false
+        type: boolean
+
+# Nothing by default: each job names what it needs.
+permissions: {}
+
+concurrency:
+  group: chrome-macos-stills-${{ inputs.pr }}-${{ inputs.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  stills:
+    # The macOS image the native Swift job uses.
+    runs-on: macos-15
+    permissions:
+      contents: read
+    # Two installs and two Storybook builds come before the captures.
+    timeout-minutes: 90
+    outputs:
+      same_repo: ${{ steps.pr.outputs.same_repo }}
+    steps:
+      # Before any checkout: the head must be the pull request's current head,
+      # and a fork's head must carry the ci:run label. Whether the pull request
+      # is from this repository comes from the API, never from an input.
+      - name: Check the pull request's head and label
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ inputs.pr }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+          BASE_SHA: ${{ inputs.base_sha }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$PR" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::pr must be a pull request number, not '$PR'."
+            exit 1
+          fi
+          if ! [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::head_sha must be a full 40-character lowercase SHA, not '$HEAD_SHA'."
+            exit 1
+          fi
+          if [ -n "$BASE_SHA" ] && ! [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::base_sha must be empty or a full 40-character lowercase SHA, not '$BASE_SHA'."
+            exit 1
+          fi
+          # "|" never appears in a SHA, a repository name or a boolean, and,
+          # unlike a tab, read keeps an empty field. A deleted fork has no head
+          # repository; it reads as "-".
+          IFS='|' read -r current head_repo labeled < <(
+            gh api "repos/$REPO/pulls/$PR" \
+              --jq '[.head.sha, (.head.repo.full_name // "-"), ([.labels[].name] | index("ci:run") != null | tostring)] | join("|")'
+          )
+          if [ "$current" != "$HEAD_SHA" ]; then
+            echo "::error::The head of #$PR moved: it is $current, not $HEAD_SHA. Dispatch again with the current head."
+            exit 1
+          fi
+          if [ "$head_repo" != "$REPO" ] && [ "$labeled" != true ]; then
+            echo "::error::#$PR comes from a fork ($head_repo) and has no ci:run label, so its head does not run here."
+            exit 1
+          fi
+          if [ -z "$BASE_SHA" ]; then
+            BASE_SHA=$(gh api "repos/$REPO/compare/main...$HEAD_SHA" --jq .merge_base_commit.sha)
+          fi
+          echo "same_repo=$([ "$head_repo" = "$REPO" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "base_sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
+          echo "#$PR is at $HEAD_SHA (head repository $head_repo); base $BASE_SHA."
+
+      - name: Check out the pull request's head
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          ref: ${{ inputs.head_sha }}
+          persist-credentials: false
+
+      - name: Check out the stills helper
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          ref: ${{ github.sha }}
+          path: .stills-tools
+          sparse-checkout: |
+            .github/scripts/chrome-macos-stills.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Check the cells
+        env:
+          HEAD_SHA: ${{ inputs.head_sha }}
+          CELLS: ${{ inputs.cells }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          node .stills-tools/.github/scripts/chrome-macos-stills.mjs cells --out "$RUNNER_TEMP/cells.json"
+
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup
+
+      - name: Build packages and Storybook at the head
+        run: |
+          node .github/scripts/build-packages-and-storybook.mjs
+          mv apps/storybook/dist "$RUNNER_TEMP/storybook-head"
+
+      - name: Install branded Chrome
+        run: npx playwright install chrome
+
+      - name: Capture the head
+        timeout-minutes: 10
+        run: node .stills-tools/.github/scripts/chrome-macos-stills.mjs capture --side head --dist "$RUNNER_TEMP/storybook-head" --cells "$RUNNER_TEMP/cells.json" --out chrome-macos-stills/head
+
+      - name: Check out the base
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          ref: ${{ steps.pr.outputs.base_sha }}
+          path: .base
+          persist-credentials: false
+
+      # A base that fails to build or capture leaves its cells "not run"; the
+      # head's stills still count.
+      - name: Build packages and Storybook at the base
+        id: base
+        continue-on-error: true
+        working-directory: .base
+        run: |
+          pnpm install --frozen-lockfile
+          node .github/scripts/build-packages-and-storybook.mjs
+
+      - name: Capture the base
+        if: steps.base.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 10
+        run: node .stills-tools/.github/scripts/chrome-macos-stills.mjs capture --side base --dist .base/apps/storybook/dist --cells "$RUNNER_TEMP/cells.json" --out chrome-macos-stills/base
+
+      # The report fails the job unless every head cell was captured (and, with
+      # steps, reached its expected focus), naming each failed cell and its reason
+      # in the job summary; the upload below still runs. After a stop at the first
+      # check nothing is checked out, so only that reason shows.
+      - name: Write the stills report
+        if: always() && steps.pr.outcome == 'success'
+        env:
+          HEAD_SHA: ${{ inputs.head_sha }}
+          BASE_SHA: ${{ steps.pr.outputs.base_sha }}
+        run: node .stills-tools/.github/scripts/chrome-macos-stills.mjs report --head chrome-macos-stills/head --base chrome-macos-stills/base --out chrome-macos-stills
+
+      - name: Upload the stills
+        if: always() && steps.pr.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: chrome-macos-stills-${{ inputs.pr }}-${{ inputs.head_sha }}
+          path: chrome-macos-stills
+          retention-days: 7
+          overwrite: true
+
+  # The only job that writes: it runs main's code, never the pull request's,
+  # keeps no credentials in its checkout, and writes only assets/pr-<n>.
+  publish:
+    needs: stills
+    if: inputs.publish && needs.stills.outputs.same_repo == 'true'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - name: Checkout trusted default-branch code
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          # These three import nothing outside themselves and Node's own modules.
+          sparse-checkout: |
+            .github/scripts/publish-stills.mjs
+            .github/scripts/chrome-macos-stills.mjs
+            .github/scripts/lib/assets-branch.mjs
+          sparse-checkout-cone-mode: false
+
+      # A push during capture supersedes the stills, but their artifact remains available.
+      # Only an exact match from the API enables writes.
+      - name: Check the pull request is from this repository
+        id: verify_pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ inputs.pr }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$PR" =~ ^[1-9][0-9]*$ ]] || { echo "::error::not a pull request number"; exit 1; }
+          details=$(gh api "repos/$REPO/pulls/$PR" --jq '[.head.sha, (.head.repo.full_name // "-")] | join("|")')
+          current=${details%%|*}
+          head_repo=${details#*|}
+          if [ "$head_repo" != "$REPO" ]; then echo "::error::#$PR is not from $REPO; nothing is published."; exit 1; fi
+          [[ "$current" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The API did not return a valid head SHA for #$PR."; exit 1; }
+          if [ "$current" != "$HEAD_SHA" ]; then
+            echo "::error::The head of #$PR moved from $HEAD_SHA to $current; nothing was published; the captured stills are in this run's artifact; dispatch again with the current head."
+            exit 1
+          fi
+          echo 'publish=true' >> "$GITHUB_OUTPUT"
+
+      - name: Download the stills
+        if: steps.verify_pr.outputs.publish == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: chrome-macos-stills-${{ inputs.pr }}-${{ inputs.head_sha }}
+          path: stills
+
+      - name: Publish the stills
+        if: steps.verify_pr.outputs.publish == 'true'
+        id: publish
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+        run: node .github/scripts/publish-stills.mjs --input stills --pr "$PR" --head-sha "$HEAD_SHA" --repository "$GITHUB_REPOSITORY"

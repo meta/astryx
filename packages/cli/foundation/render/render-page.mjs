@@ -1321,8 +1321,7 @@ function inlineAssets(text, kind, ctx) {
     }
     const found = named.file;
     // A stylesheet's file too large to carry, where the caller names such
-    // files itself (the theme editor's own pages): left as it is, as a
-    // missing one is.
+    // files itself: left as it is, as a missing one is.
     if (
       kind === 'css' &&
       ctx.leaveLargeStyleAssets &&
@@ -2012,7 +2011,7 @@ function schemeCssFor(mode) {
  *   `keepClassNames` keeps every class of the first paint as written,
  *   for a caller that styles the markup with its own copy of the styles.
  *   `markupOnly` renders the markup and its styles without the script, for a
- *   caller that shows the markup itself (the theme editor); it writes no file
+ *   caller that shows the markup itself; it writes no file
  *   and reaches no network. The render fetches each https image the page
  *   names, once, so the file carries it (remote-images.mjs; `remoteImages`:
  *   the fetch and its time limits, for tests).
@@ -2760,8 +2759,8 @@ export async function renderPage(entry, options = {}) {
       : path.basename(entry).replace(/\.[^.]+$/, ''));
   const generator = `<meta name="generator" content="Astryx${options.version ? ` ${escapeHtml(options.version)}` : ''}">`;
   const importedSheets = /** @type {{file: string, css: string}[]} */ (message.importedCss ?? []);
-  // The theme editor shows each mode itself, so its markup-only pages keep
-  // both schemes; a written file shows the theme's one mode.
+  // A caller that shows each mode itself gets markup-only pages with both
+  // schemes; a written file shows the theme's one mode.
   // The theme's stylesheet may come through the page's own CSS, by an
   // `@import` that the file inlines.
   const modeSheets = options.markupOnly

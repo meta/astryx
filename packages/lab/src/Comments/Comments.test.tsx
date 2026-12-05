@@ -23,7 +23,11 @@ import {
 
 // jsdom has no layout, so the measuring OverflowList is replaced by one that
 // collapses exactly the comment actions a test names.
-const overflowControl = vi.hoisted(() => ({collapsed: new Set<string>()}));
+const overflowControl = vi.hoisted(() => ({
+  collapsed: new Set<string>(),
+  // Reports in a later commit, as the real OverflowList measures first.
+  reportsLate: false,
+}));
 const announce = vi.hoisted(() => vi.fn());
 // Records each announcement and still speaks it through the real channel, which
 // other tests here read back.
@@ -75,6 +79,11 @@ vi.mock('@astryxdesign/core/OverflowList', async () => {
       );
       const collapsedKey = collapsed.map(actionOf).join(',');
       React.useLayoutEffect(() => {
+        if (overflowControl.reportsLate) {
+          // A late list also reports that nothing overflows any more.
+          setTimeout(() => onOverflowChange?.(collapsed), 0);
+          return;
+        }
         if (collapsed.length > 0) {
           onOverflowChange?.(collapsed);
         }
@@ -105,7 +114,7 @@ const AGENT: CommentUser = {
   id: 'release-bot',
   name: 'Release Assistant',
   kind: 'agent',
-  avatarUrl: '/agent-logo.png',
+  src: '/agent-logo.png',
 };
 
 const COMMENTS: readonly CommentThreadData[] = [
@@ -293,6 +302,7 @@ afterAll(() => {
 beforeEach(() => {
   announce.mockClear();
   overflowControl.collapsed = new Set();
+  overflowControl.reportsLate = false;
   writeText.mockReset();
   writeText.mockResolvedValue(undefined);
   vi.stubGlobal('ResizeObserver', ResizeObserverStub);
@@ -1223,6 +1233,339 @@ describe('Comments resolved and inline threads', () => {
     expect(within(resolved).getByText('Resolved')).toBeTruthy();
     await click(within(resolved).getByRole('button', {name: 'Reopen'}));
     expect(onReopenThread).toHaveBeenCalledWith('done');
+  });
+
+  it('hands focus to Reopen after a keyboard resolve, and back after Reopen', async () => {
+    const user = userEvent.setup();
+    function Host() {
+      const [isResolved, setIsResolved] = useState(false);
+      return (
+        <Sized>
+          <Comments
+            comments={[
+              {
+                id: 'open',
+                author: OTHER,
+                body: 'Open thread',
+                createdAt: '2026-09-30T19:00:00Z',
+                isResolved,
+              },
+            ]}
+            currentUser={VIEWER}
+            onResolveThread={() => setIsResolved(true)}
+            onReopenThread={() => setIsResolved(false)}
+          />
+        </Sized>
+      );
+    }
+    render(<Host />);
+    within(threadSurface('open'))
+      .getByRole('button', {name: 'Mark as resolved'})
+      .focus();
+    await user.keyboard('{Enter}');
+    await flush();
+    expect(
+      within(threadSurface('open')).getByRole('button', {name: 'Reopen'}),
+    ).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await flush();
+    expect(
+      within(threadSurface('open')).getByRole('button', {
+        name: 'Mark as resolved',
+      }),
+    ).toHaveFocus();
+  });
+
+  it('hands focus to the more menu trigger when Reopen collapses into it', async () => {
+    overflowControl.collapsed = new Set(['reopen', 'reply', 'link']);
+    const user = userEvent.setup();
+    function Host() {
+      const [isResolved, setIsResolved] = useState(false);
+      return (
+        <Sized>
+          <Comments
+            comments={[
+              {
+                id: 'open',
+                author: OTHER,
+                body: 'Open thread',
+                createdAt: '2026-09-30T19:00:00Z',
+                isResolved,
+              },
+            ]}
+            currentUser={VIEWER}
+            onResolveThread={() => setIsResolved(true)}
+            onReopenThread={() => setIsResolved(false)}
+          />
+        </Sized>
+      );
+    }
+    render(<Host />);
+    const surface = threadSurface('open');
+    within(surface).getByRole('button', {name: 'Mark as resolved'}).focus();
+    await user.keyboard('{Enter}');
+    await flush();
+    expect(within(surface).queryByRole('button', {name: 'Reopen'})).toBeNull();
+    const more = surface.querySelector<HTMLElement>(
+      '[data-comment-more-menu] button',
+    );
+    expect(more).not.toBeNull();
+    expect(more).toHaveFocus();
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('hands focus to Mark as resolved after Reopen is picked from the more menu', async () => {
+    // Only Reopen collapses, so the more menu empties and unmounts once Mark
+    // as resolved replaces it in the header.
+    overflowControl.collapsed = new Set(['reopen']);
+    const user = userEvent.setup();
+    function Host() {
+      const [isResolved, setIsResolved] = useState(true);
+      return (
+        <Sized>
+          <Comments
+            comments={[
+              {
+                id: 'open',
+                author: OTHER,
+                body: 'Open thread',
+                createdAt: '2026-09-30T19:00:00Z',
+                isResolved,
+              },
+            ]}
+            currentUser={VIEWER}
+            onResolveThread={() => setIsResolved(true)}
+            onReopenThread={() => setIsResolved(false)}
+          />
+        </Sized>
+      );
+    }
+    render(<Host />);
+    const surface = threadSurface('open');
+    const more = surface.querySelector<HTMLElement>(
+      '[data-comment-more-menu] button',
+    );
+    expect(more).not.toBeNull();
+    await user.click(more!);
+    await user.click(
+      await screen.findByRole('menuitem', {name: 'Reopen', hidden: true}),
+    );
+    await flush();
+    expect(surface.querySelector('[data-comment-more-menu]')).toBeNull();
+    expect(
+      within(surface).getByRole('button', {name: 'Mark as resolved'}),
+    ).toHaveFocus();
+  });
+
+  it('hands focus to Mark as resolved after a menu pick when the list reports a commit later', async () => {
+    // Reopen, Reply and Copy link start in the more menu. Reopening frees
+    // the header's room, and the list reports that a commit after Mark as
+    // resolved attaches, so the emptied menu leaves a commit later.
+    overflowControl.collapsed = new Set(['reopen', 'reply', 'link']);
+    overflowControl.reportsLate = true;
+    const user = userEvent.setup();
+    function Host() {
+      const [isResolved, setIsResolved] = useState(true);
+      return (
+        <Sized>
+          <Comments
+            comments={[
+              {
+                id: 'open',
+                author: OTHER,
+                body: 'Open thread',
+                createdAt: '2026-09-30T19:00:00Z',
+                isResolved,
+              },
+            ]}
+            currentUser={VIEWER}
+            onResolveThread={() => setIsResolved(true)}
+            onReopenThread={() => {
+              overflowControl.collapsed = new Set();
+              setIsResolved(false);
+            }}
+          />
+        </Sized>
+      );
+    }
+    render(<Host />);
+    await flush();
+    const surface = threadSurface('open');
+    const more = surface.querySelector<HTMLElement>(
+      '[data-comment-more-menu] button',
+    );
+    expect(more).not.toBeNull();
+    await user.click(more!);
+    await user.click(
+      await screen.findByRole('menuitem', {name: 'Reopen', hidden: true}),
+    );
+    await flush();
+    expect(surface.querySelector('[data-comment-more-menu]')).toBeNull();
+    expect(
+      within(surface).getByRole('button', {name: 'Mark as resolved'}),
+    ).toHaveFocus();
+  });
+
+  it('returns focus to the more menu trigger when the menu stays after a pick', async () => {
+    overflowControl.collapsed = new Set(['reopen', 'reply', 'link']);
+    const user = userEvent.setup();
+    function Host() {
+      const [isResolved, setIsResolved] = useState(true);
+      return (
+        <Sized>
+          <Comments
+            comments={[
+              {
+                id: 'open',
+                author: OTHER,
+                body: 'Open thread',
+                createdAt: '2026-09-30T19:00:00Z',
+                isResolved,
+              },
+            ]}
+            currentUser={VIEWER}
+            onResolveThread={() => setIsResolved(true)}
+            onReopenThread={() => setIsResolved(false)}
+          />
+        </Sized>
+      );
+    }
+    render(<Host />);
+    const surface = threadSurface('open');
+    const more = surface.querySelector<HTMLElement>(
+      '[data-comment-more-menu] button',
+    );
+    await user.click(more!);
+    await user.click(
+      await screen.findByRole('menuitem', {name: 'Reopen', hidden: true}),
+    );
+    await flush();
+    expect(more).toHaveFocus();
+  });
+
+  it('hands focus to the more menu trigger inside a shadow root', async () => {
+    overflowControl.collapsed = new Set(['reopen', 'reply', 'link']);
+    function Host() {
+      const [isResolved, setIsResolved] = useState(false);
+      return (
+        <Sized>
+          <Comments
+            comments={[
+              {
+                id: 'open',
+                author: OTHER,
+                body: 'Open thread',
+                createdAt: '2026-09-30T19:00:00Z',
+                isResolved,
+              },
+            ]}
+            currentUser={VIEWER}
+            onResolveThread={() => setIsResolved(true)}
+            onReopenThread={() => setIsResolved(false)}
+          />
+        </Sized>
+      );
+    }
+    const shadowHost = document.createElement('div');
+    document.body.append(shadowHost);
+    const shadow = shadowHost.attachShadow({mode: 'open'});
+    const container = document.createElement('div');
+    shadow.append(container);
+    render(<Host />, {container});
+    const resolve = within(container).getByRole('button', {
+      name: 'Mark as resolved',
+    });
+    resolve.focus();
+    expect(shadow.activeElement).toBe(resolve);
+    fireEvent.click(resolve);
+    await flush();
+    const more = container.querySelector<HTMLElement>(
+      '[data-comment-more-menu] button',
+    );
+    expect(more).not.toBeNull();
+    expect(shadow.activeElement).toBe(more);
+    shadowHost.remove();
+  });
+
+  it('moves no focus when the host resolves a thread whose control did not have focus', async () => {
+    overflowControl.collapsed = new Set(['reopen', 'reply', 'link']);
+    let resolve = () => {};
+    function Host() {
+      const [isResolved, setIsResolved] = useState(false);
+      resolve = () => setIsResolved(true);
+      return (
+        <Sized>
+          <Comments
+            comments={[
+              {
+                id: 'open',
+                author: OTHER,
+                body: 'Open thread',
+                createdAt: '2026-09-30T19:00:00Z',
+                isResolved,
+              },
+            ]}
+            currentUser={VIEWER}
+            onResolveThread={() => {}}
+            onReopenThread={() => {}}
+          />
+        </Sized>
+      );
+    }
+    render(<Host />);
+    expect(document.body).toHaveFocus();
+    await act(async () => {
+      resolve();
+    });
+    await flush();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('leaves focus where the viewer moved it when the host resolves later', async () => {
+    const user = userEvent.setup();
+    let finishResolve = () => {};
+    function Host() {
+      const [isResolved, setIsResolved] = useState(false);
+      return (
+        <Sized>
+          <Comments
+            comments={[
+              {
+                id: 'open',
+                author: OTHER,
+                body: 'Open thread',
+                createdAt: '2026-09-30T19:00:00Z',
+                isResolved,
+              },
+            ]}
+            currentUser={VIEWER}
+            onResolveThread={() =>
+              new Promise<void>(resolve => {
+                finishResolve = () => {
+                  setIsResolved(true);
+                  resolve();
+                };
+              })
+            }
+            onReopenThread={() => {}}
+          />
+          <button type="button">Elsewhere</button>
+        </Sized>
+      );
+    }
+    render(<Host />);
+    within(threadSurface('open'))
+      .getByRole('button', {name: 'Mark as resolved'})
+      .focus();
+    await user.keyboard('{Enter}');
+    const elsewhere = screen.getByRole('button', {name: 'Elsewhere'});
+    elsewhere.focus();
+    await act(async () => finishResolve());
+    await flush();
+    expect(
+      within(threadSurface('open')).getByRole('button', {name: 'Reopen'}),
+    ).toBeTruthy();
+    expect(elsewhere).toHaveFocus();
   });
 
   it('quotes anchored passages and marks orphaned ones Outdated', () => {

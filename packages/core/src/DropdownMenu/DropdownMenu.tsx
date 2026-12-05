@@ -45,16 +45,19 @@ import React, {
   useState,
   type ReactNode,
 } from 'react';
-import {useCommittedRefInto} from '../hooks/useCommittedRef';
+import {useCommittedRef, useCommittedRefInto} from '../hooks/useCommittedRef';
 import {labelledByText, readAccessibleName} from '../utils/accessibleName';
 import * as stylex from '@stylexjs/stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
 import {holdEntranceInput} from '../Layer/holdEntranceInput';
+import {holdInput} from '../Layer/inputHold';
+import {hasPanBegun, noteOutsideDismissal} from '../Layer/outsidePress';
 import {usePopoverSurfaceMotion} from '../Popover/usePopoverSurfaceMotion';
 import {
   claimPress,
   currentGesture,
   isPressInFlight,
+  unclaimedMousePressInFlight,
 } from '../Layer/gestureCounter';
 import {isHTMLElement} from '../utils/nodeType';
 import {Button, type ButtonProps} from '../Button';
@@ -83,6 +86,7 @@ import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useInternalListFocus} from '../hooks/useListFocus';
 import {
   MENU_PRESS_LONG_PRESS_MS,
+  startTriggerPress,
   useMenuPressInternal,
 } from '../hooks/useMenuPress';
 import type {MenuPressPointerType} from '../hooks/menuPressGesture';
@@ -191,16 +195,6 @@ const styles = stylex.create({
       MENU_MAX_BLOCK_SIZE_FALLBACK,
     ),
     '--_dropdown-menu-radius': radiusVars['--radius-container'],
-    // Theme corner variables inherit. Reset them, so a nested surface that the
-    // theme does not style hands out its own radius.
-    '--_dropdown-menu-radius-top-left': 'initial',
-    '--_dropdown-menu-radius-top-right': 'initial',
-    '--_dropdown-menu-radius-bottom-right': 'initial',
-    '--_dropdown-menu-radius-bottom-left': 'initial',
-    '--_dropdown-menu-radius-start-start': 'initial',
-    '--_dropdown-menu-radius-start-end': 'initial',
-    '--_dropdown-menu-radius-end-start': 'initial',
-    '--_dropdown-menu-radius-end-end': 'initial',
     '--_dropdown-menu-padding': spacingVars['--spacing-1'],
     padding: spacingVars['--spacing-1'],
     borderRadius: 'var(--_dropdown-menu-radius)',
@@ -1057,11 +1051,19 @@ function DropdownMenuPopover({
   // the list ref exists, and its release is kept for the close.
   const holdEntranceRef = useRef<() => void>(() => {});
   const releaseEntranceRef = useRef<(() => void) | null>(null);
+  // The outside hold also starts as the layer shows, and its release is kept
+  // for the close.
+  const holdOutsideRef = useRef<() => void>(() => {});
+  const releaseOutsideRef = useRef<(() => void) | null>(null);
   // The trigger press that asks the menu to open. The show holds the trigger
   // as the invoker through that press; that hold is set below, once the
   // popover exists.
   const openingPressRef = useRef<{gesture: number} | null>(null);
   const holdOpeningPressRef = useRef<() => void>(() => {});
+  // A show takes a mouse press already down, and the trigger press callback
+  // knows it is that take, not a press on the trigger.
+  const takePressRef = useRef<() => void>(() => {});
+  const isTakingPressRef = useRef(false);
 
   // Submenu flyouts are `popover="manual"` elements nested inside the menu's
   // `popover="auto"` element, so the browser's light dismiss of the menu never
@@ -1124,6 +1126,8 @@ function DropdownMenuPopover({
     touchOpenRef.current = null;
     releaseEntranceRef.current?.();
     releaseEntranceRef.current = null;
+    releaseOutsideRef.current?.();
+    releaseOutsideRef.current = null;
     // Whatever closed the menu — light dismiss, the dismissal stack, Escape
     // or a controlled close — its flyouts close with it.
     hideOpenFlyouts();
@@ -1195,10 +1199,12 @@ function DropdownMenuPopover({
 
   const handleLayerShow = useCallback(() => {
     acceptedOpenRef.current = true;
+    takePressRef.current();
     holdOpeningPressRef.current();
     presentSurfaceRef.current();
     touchOpenRef.current = null;
     holdEntranceRef.current();
+    holdOutsideRef.current();
     resetFocusReturn();
     if (renderTrigger != null) {
       setTriggerName(readAccessibleName(buttonRef.current));
@@ -1407,11 +1413,43 @@ function DropdownMenuPopover({
   // The show's entrance hold, written at commit before any layout effect. The
   // controlled-open layout effect above can show the menu then.
   useCommittedRefInto(holdEntranceRef, holdEntrance);
-  // The layer runtime's input hold: an unmount during the entrance releases it.
+
+  // Under the touch presentation, a finger's or pen's tap outside the entered
+  // menu closes it at its lift, as a native menu's does. No control beneath
+  // that acts on a click gets that tap, and a pan still scrolls the page. A
+  // native control that acts on the touch itself, such as a range input, still
+  // can. A press inside a closed shadow root that holds the menu counts as
+  // inside.
+  const closeMenuRef = useCommittedRef(closeMenu);
+  const holdOutside = useCallback(() => {
+    releaseOutsideRef.current?.();
+    const layer =
+      pressTouchModel === 'uikit'
+        ? listRef.current?.closest('[popover]')
+        : null;
+    releaseOutsideRef.current =
+      layer == null
+        ? null
+        : holdInput(layer, {
+            scope: 'outside',
+            owner: buttonRef.current,
+            hasPanBegun,
+            onOutside: () => {
+              noteOutsideDismissal(layer.ownerDocument);
+              closeMenuRef.current();
+            },
+          });
+  }, [listRef, pressTouchModel, closeMenuRef]);
+  useCommittedRefInto(holdOutsideRef, holdOutside);
+
+  // The layer runtime's input holds: an unmount during the entrance, or while
+  // the menu is open, releases them.
   useEffect(
     () => () => {
       releaseEntranceRef.current?.();
       releaseEntranceRef.current = null;
+      releaseOutsideRef.current?.();
+      releaseOutsideRef.current = null;
     },
     [],
   );
@@ -1587,6 +1625,17 @@ function DropdownMenuPopover({
   // neither toggles nor reopens.
   const handleTriggerPress = useCallback(
     (pointerType: MenuPressPointerType): boolean => {
+      if (isTakingPressRef.current) {
+        // The menu shows under a mouse press it did not see begin, and takes
+        // it as this press-open: the trigger stays the invoker, and the
+        // layer claims the press.
+        openingPressRef.current = {gesture: currentGesture()};
+        const layer = listRef.current?.closest('[popover]');
+        if (isHTMLElement(layer)) {
+          claimPress(layer, {releaseTarget: buttonRef.current});
+        }
+        return true;
+      }
       if (isMenuOpenNow) {
         if (pointerType !== 'mouse') {
           // A finger's tap toggles through its click, as it always did.
@@ -1616,10 +1665,9 @@ function DropdownMenuPopover({
       const didOpen = openAndFocus('pointer', true) === 'open';
       // A mouse can release away from the trigger, or the trigger can move
       // away under it. So the layer claims a mouse's press, and that release
-      // lands on the layer; over the trigger, the trigger keeps it. Only a
-      // show accepted here claims it. After a show that waited, the press
-      // model no longer tracks the press, and a settled release outside must
-      // still close the menu.
+      // lands on the layer; over the trigger, the trigger keeps it. A show
+      // accepted here claims it. A show that waits claims it when it takes
+      // the press (takePress).
       const layer = listRef.current?.closest('[popover]');
       if (didOpen && pointerType === 'mouse' && isHTMLElement(layer)) {
         claimPress(layer, {releaseTarget: buttonRef.current});
@@ -1640,7 +1688,11 @@ function DropdownMenuPopover({
   // The press model: the row under a release acts, the highlight follows a
   // held pointer. A mouse released outside the menu dismisses it; a finger
   // released outside leaves it open, so the hook never calls onDismiss then.
-  const {press: menuPress, triggerClickPointerType} = useMenuPressInternal({
+  const {
+    press: menuPress,
+    triggerClickPointerType,
+    triggerContext,
+  } = useMenuPressInternal({
     menuRef: listRef,
     triggerRef: buttonRef,
     itemSelector: MENU_ITEM_SELECTOR,
@@ -1654,6 +1706,21 @@ function DropdownMenuPopover({
   // The hide's gesture cancel, written at commit before any layout effect.
   // The controlled-open layout effect above can hide the menu then.
   useCommittedRefInto(cancelMenuPressRef, menuPress.cancel);
+  // A show under a mouse press the menu did not see begin takes that press,
+  // by the trigger's own press-open rules (startTriggerPress). It takes only
+  // the mouse press the gesture counter recorded as its last input, which no
+  // layer claimed. Written at commit before any layout effect, as the show
+  // can run in the controlled-open layout effect.
+  const takePress = useCallback(() => {
+    const down = unclaimedMousePressInFlight();
+    if (down == null) {
+      return;
+    }
+    isTakingPressRef.current = true;
+    startTriggerPress(triggerContext, down);
+    isTakingPressRef.current = false;
+  }, [triggerContext]);
+  useCommittedRefInto(takePressRef, takePress);
 
   const handleButtonClick = useCallback(
     (e: React.MouseEvent<HTMLElement>) => {

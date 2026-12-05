@@ -657,8 +657,8 @@ for (const pointer of ['a mouse', 'a finger'] as const) {
     });
 
     test('under reduced motion a new value lands at once', async ({page}) => {
-      // Both shared reduced-motion queries, a fine pointer's and a coarse
-      // pointer's, set the fill's duration to 0 s.
+      // The fill's one reduced-motion key sets its duration to 0 s under
+      // every pointer.
       await page.emulateMedia({reducedMotion: 'reduce'});
       await open(page, 20);
       expect(

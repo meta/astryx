@@ -75,8 +75,9 @@ permissions: {}
 # classifier) and skips its work, reporting success, when nothing in its scope
 # changed; anything undecidable runs everything. The one scope job,
 # swizzle-proof-scope, reads the swizzle proof's own scope, so its eight legs
-# start only when the change proves a target, and on a pull request only with
-# the `ci:run-swizzle` label: the proof runs on main (spec:AST-110/DEC-3).
+# start only when the change proves a target. A pull request proves the Core
+# targets its own change reaches; the `ci:run-swizzle` label proves every
+# package's, and main and every release check prove theirs (spec:AST-110/DEC-3).
 #
 # Visual, accessibility and RTL owners (pr-a11y*, visual-scout, pr-visual,
 # pr-rtl*) do not run on pull request updates (a shared primitive's dependent
@@ -170,6 +171,8 @@ jobs:
       node-shards: ${{ steps.node-legs.outputs.shards }}
       node-fits: ${{ steps.node-legs.outputs.fits }}
       node-reason: ${{ steps.node-legs.outputs.reason }}
+      # The swizzle-proof legs a pull request without ci:run-swizzle starts.
+      swizzle-legs: ${{ steps.swizzle-legs.outcome == 'failure' && '8' || steps.swizzle-legs.outputs.legs || '0' }}
     steps:
       - name: Check out the admission action
         id: checkout
@@ -181,15 +184,16 @@ jobs:
           # planner, the modules it imports and the recorded Node times;
           # .github/scripts/lib holds the glob matcher it shares, and brings
           # the .github/scripts files the release-critical label check reads
-          # (run-labels.cjs and review-signal-decision.cjs).
-          # The Node leg planner reads the real-Chrome test files' sources
-          # (scripts/vitest-node-legs.mjs nodeLegsApart).
+          # (run-labels.cjs and review-signal-decision.cjs) and the swizzle
+          # leg planner (swizzle-legs.mjs), which reads the proof's scope rule
+          # from packages/cli/test/swizzle-proof and the swizzle copy's modules.
           sparse-checkout: |
             .github/actions/ci-admission
             .github/actions/superseded-runs
             .github/scripts/lib
             scripts/lib
-            packages/cli/api/theme-edit
+            packages/cli/test/swizzle-proof
+            packages/cli/api/swizzle
           path: .ci-admission
           persist-credentials: false
 
@@ -200,14 +204,13 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
         with:
-          # The Node leg planner reads the real-Chrome test files' sources
-          # (scripts/vitest-node-legs.mjs nodeLegsApart).
           sparse-checkout: |
             .github/actions/ci-admission
             .github/actions/superseded-runs
             .github/scripts/lib
             scripts/lib
-            packages/cli/api/theme-edit
+            packages/cli/test/swizzle-proof
+            packages/cli/api/swizzle
           path: .ci-admission
           persist-credentials: false
 
@@ -251,6 +254,27 @@ jobs:
         if: steps.node-legs.outputs.widen != ''
         run: echo "At full width the legs add ${{ steps.node-legs.outputs.widen }} jobs."
 
+      # A pull request without the ci:run-swizzle label proves the Core targets
+      # its own change reaches (spec:AST-110/DEC-3). This counts the legs that
+      # start, by the proof's own scope rule, so the run waits for room for
+      # them too (spec:AST-030 DEC-16); a step that fails counts every leg.
+      - name: Plan the swizzle legs
+        id: swizzle-legs
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:run-swizzle')
+        continue-on-error: true
+        timeout-minutes: 3
+        working-directory: .ci-admission
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node .github/scripts/swizzle-legs.mjs
+
+      # Another run's admission reads from this step's name how many jobs the
+      # swizzle legs add (count.mjs).
+      - name: Hold ${{ steps.swizzle-legs.outcome == 'failure' && '8' || steps.swizzle-legs.outputs.legs }} more jobs for the swizzle proof
+        if: steps.swizzle-legs.outcome == 'failure' || (steps.swizzle-legs.outputs.legs != '' && steps.swizzle-legs.outputs.legs != '0')
+        run: echo "The swizzle proof adds ${{ steps.swizzle-legs.outcome == 'failure' && '8' || steps.swizzle-legs.outputs.legs }} jobs."
+
       - name: Wait for room under the CI ceiling
         id: room
         uses: ./.ci-admission/.github/actions/ci-admission
@@ -263,6 +287,7 @@ jobs:
           max-wait-minutes: ${{ github.event_name == 'workflow_dispatch' && 120 || 12 }}
           max-looks: ${{ github.event_name == 'workflow_dispatch' && 30 || 2 }}
           label-legs: '{"ci:run-visual": 6, "ci:run-rtl": 9, "ci:run-a11y": 13, "ci:run-swizzle": 8}'
+          auto-legs: ${{ steps.swizzle-legs.outcome == 'failure' && '8' || steps.swizzle-legs.outputs.legs || '0' }}
           # A dispatch runs neither widening matrix.
           leg-widths: ${{ github.event_name == 'workflow_dispatch' && '{}' || steps.node-legs.outputs.leg-widths }}
 
@@ -351,6 +376,7 @@ jobs:
           max-wait-minutes: ${{ github.event_name == 'workflow_dispatch' && 120 || 12 }}
           max-looks: ${{ github.event_name == 'workflow_dispatch' && 30 || 2 }}
           label-legs: '{"ci:run-visual": 6, "ci:run-rtl": 9, "ci:run-a11y": 13, "ci:run-swizzle": 8}'
+          auto-legs: ${{ needs.room.outputs.swizzle-legs || '0' }}
           # A dispatch runs neither widening matrix.
           leg-widths: ${{ github.event_name == 'workflow_dispatch' && '{}' || needs.room.outputs.leg-widths }}
 
@@ -821,8 +847,20 @@ jobs:
           script: |
             const {pathToFileURL} = await import('node:url');
             let passes = false;
+            let pending = false;
             try {
               const turn = await import(pathToFileURL(process.env.HEAVY_MODULE).href);
+              // A fork's run gets no repository variables: there, and only there,
+              // read the checked-in rosters on the base branch, which the pull
+              // request cannot change. Elsewhere an empty variable names nobody
+              // (an unset REVIEW_APP turns the review app off).
+              const pull = context.payload.pull_request;
+              const fork = turn.isForkPull(pull, context.repo.owner, context.repo.repo);
+              // At the base branch, not the base sha: a pull request opened before
+              // a roster file existed keeps that older base sha.
+              const roster = path => turn.baseRoster({github, ...context.repo, ref: pull.base.ref, path});
+              const engOwnersText = fork ? await roster('.github/ENGOWNERS') : process.env.ENG_OWNERS;
+              const reviewApp = fork ? await roster('.github/REVIEW_APP') : process.env.REVIEW_APP;
               let status = null;
               for (let look = 0; look < 12; look += 1) {
                 status = await turn.reviewStatus({github, ...context.repo, sha: process.env.HEAD_SHA});
@@ -837,13 +875,24 @@ jobs:
                   github,
                   ...context.repo,
                   pull: context.payload.pull_request,
-                  engOwners: turn.ownerHandles(process.env.ENG_OWNERS),
-                  reviewApp: process.env.REVIEW_APP,
+                  engOwners: turn.ownerHandles(engOwnersText),
+                  reviewApp,
                 }));
+              // A head a queued push will replace defers its heavy suites to
+              // the replacing head (DEC-32, heavy-turn.mjs pushPending).
+              if (passes) {
+                const waiting = await turn.pushPending({github, ...context.repo, sha: process.env.HEAD_SHA});
+                if (waiting) {
+                  passes = false;
+                  pending = true;
+                  core.info(`A push is pending at this head (${waiting.description || 'no reason given'}): its heavy suites wait for the new head.`);
+                }
+              }
             } catch (error) {
               core.warning(`Could not read the review gate: ${error.message}`);
             }
             core.setOutput('passes', String(passes));
+            core.setOutput('push_pending', String(pending));
 
       - name: Defer the heavy suites unless the change is spec-only, docs-only or Lab-only
         id: decide
@@ -852,6 +901,7 @@ jobs:
           LAB_ONLY: ${{ steps.scope.outputs.lab_only }}
           RELEASE_CRITICAL: ${{ steps.release.outputs.counts }}
           REVIEW_PASSES: ${{ steps.gate.outputs.passes }}
+          PUSH_PENDING: ${{ steps.gate.outputs.push_pending }}
         run: |
           # A docs-only change arrives as spec-only: it builds and tests nothing.
           # A Lab-only change runs only fast work, so nothing is deferred (FR26).
@@ -862,6 +912,12 @@ jobs:
             exit 0
           fi
           echo 'deferred=true' >> "$GITHUB_OUTPUT"
+          # A head a queued push will replace waits for that push (DEC-32), not for a review.
+          if [ "$PUSH_PENDING" = true ]; then
+            echo "::notice title=Heavy CI deferred::Heavy CI deferred: a push will replace this head (astryx/push-pending), so the replacing head runs the heavy suites."
+            echo "Heavy CI deferred: a push will replace this head; the replacing head runs the heavy suites." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           echo "::notice title=Heavy CI deferred::Heavy CI deferred: runs when review passes and before merge. It starts on its own once the review app or an engineering owner approves this exact head and the spec gate passes, while this run is at most six hours old. After that, mark the pull request draft, then ready, for a fresh run on the current main (a fork head needs its ci:run label first); a push or a main merge also works."
           echo "Heavy CI deferred: runs when review passes and before merge." >> "$GITHUB_STEP_SUMMARY"
 
@@ -1852,8 +1908,8 @@ jobs:
 
   # The Node project's browser contracts run in a job of their own, beside the
   # Node legs: theme-family compilation (owned by `theme-build`, not Build,
-  # until that surface has an admitted lane of its own), offline-media's
-  # real-browser cases and the theme editor's render case. No Node leg runs a
+  # until that surface has an admitted lane of its own) and offline-media's
+  # real-browser cases. No Node leg runs a
   # step the others don't, so the legs split the Node files evenly. Same scope
   # as the Node tests; `test` requires it.
   node-browser-contracts:
@@ -1943,16 +1999,6 @@ jobs:
         # One Node-project test file: Vitest finds its project from the path.
         run: pnpm exec vitest run .github/scripts/lib/offline-media.test.mjs --maxWorkers=1
 
-      # theme-real-bases.test.mjs's text-direction render case skips in the
-      # Node legs, which run without a browser. This runs it in the
-      # pinned Chromium once that is in place; with ASTRYX_THEME_EDITOR_BROWSER
-      # set, a missing browser fails it.
-      - name: Theme editor browser case
-        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
-        env:
-          ASTRYX_THEME_EDITOR_BROWSER: '1'
-        run: pnpm exec vitest run packages/cli/api/theme-edit/theme-real-bases.test.mjs -t 'renders own and editor sides|names what it waited on' --maxWorkers=1
-
       # render.charts.browser.test.mjs shows a rendered page's charts at a
       # phone's, a tablet's and a desktop's width. The Node legs run without
       # a browser and skip it; with ASTRYX_RENDER_CHART_BROWSER set, a
@@ -2027,12 +2073,14 @@ jobs:
           fi
           exit "$rc"
 
-  # The swizzle proof (spec:AST-110 FR7) runs on main: Main's Node legs prove
-  # the targets each validated main commit affects, and the release re-check
-  # proves every target before a cut (spec:AST-110/DEC-3). A pull request runs
-  # it only with the `ci:run-swizzle` label (run-labels), for a change to the
-  # swizzle tooling; it then runs in legs of its own, one slice each, beside
-  # the Node legs rather than inside them. When a change reaches every copy,
+  # The swizzle proof (spec:AST-110 FR7) blocks a merge: a pull request proves
+  # the Core targets its own change reaches, without a label
+  # (SWIZZLE_PROOF_PACKAGES=core). The `ci:run-swizzle` label (run-labels), for
+  # a change to the swizzle tooling, proves every package's targets the change
+  # reaches. Main's Node legs prove the targets each validated main commit
+  # affects, and the release re-check proves every target before a cut
+  # (spec:AST-110/DEC-3). The proof runs in legs of its own, one slice each,
+  # beside the Node legs rather than inside them. When a change reaches every copy,
   # its slices take about 2,300 s of test time, more than the Node legs hold
   # under their limit with the rest of the suite. This job reads the proof's
   # scope first, with Node alone and nothing installed; the legs start only
@@ -2082,7 +2130,7 @@ jobs:
 
       - name: Check out the repository
         id: checkout_2
-        if: (github.event_name != 'pull_request' || needs.run-labels.outputs.swizzle == 'true') && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
         uses: actions/checkout@v7
         timeout-minutes: 4
         continue-on-error: true
@@ -2091,7 +2139,7 @@ jobs:
 
       - name: Check out the repository (second try)
         id: checkout_2_again
-        if: ((github.event_name != 'pull_request' || needs.run-labels.outputs.swizzle == 'true') && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
         timeout-minutes: 4
         continue-on-error: true
@@ -2099,24 +2147,21 @@ jobs:
           fetch-depth: 2
 
       - name: Stop when the checkout failed twice
-        if: ((github.event_name != 'pull_request' || needs.run-labels.outputs.swizzle == 'true') && steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
-      # A pull request without the ci:run-swizzle label proves no target here:
-      # main proves them. A docsite-only or spec-only change runs no Node
+      # A pull request without the ci:run-swizzle label proves the Core targets
+      # its own change reaches. A docsite-only or spec-only change runs no Node
       # test, so no slice.
       - name: Decide the proof's scope
         id: proof
         env:
-          OPTED_OUT: ${{ github.event_name == 'pull_request' && needs.run-labels.outputs.swizzle != 'true' }}
+          SWIZZLE_PROOF_PACKAGES: ${{ github.event_name == 'pull_request' && needs.run-labels.outputs.swizzle != 'true' && 'core' || '' }}
           SPECIALIZED: ${{ steps.scope.outputs.docsite_only == 'true' || steps.scope.outputs.spec_only == 'true' }}
         run: |
-          if [ "$OPTED_OUT" = true ]; then
-            echo "The swizzle proof runs on main: Main's Node legs prove the targets each main commit affects, and the release re-check proves every target. A pull request that changes the swizzle tooling runs it here with the ci:run-swizzle label."
-            echo 'mode=none' >> "$GITHUB_OUTPUT"
-          elif [ "$SPECIALIZED" = true ]; then
+          if [ "$SPECIALIZED" = true ]; then
             echo "Specialized PR lane: the swizzle proof proves no target"
             echo 'mode=none' >> "$GITHUB_OUTPUT"
           else
@@ -2125,7 +2170,7 @@ jobs:
 
   swizzle-proof:
     name: swizzle-proof (${{ matrix.slice }}/${{ strategy.job-total }})
-    needs: [admission, heavy-ci, swizzle-proof-scope]
+    needs: [admission, heavy-ci, run-labels, swizzle-proof-scope]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch' && (needs.swizzle-proof-scope.outputs.mode == 'affected' || needs.swizzle-proof-scope.outputs.mode == 'all')))) }}
     strategy:
       fail-fast: false
@@ -2175,6 +2220,8 @@ jobs:
         id: slice
         env:
           VITEST_SHARD_TIMES_FILE: ${{ runner.temp }}/node-file-times.json
+          # Without the ci:run-swizzle label a pull request proves Core's targets.
+          SWIZZLE_PROOF_PACKAGES: ${{ github.event_name == 'pull_request' && needs.run-labels.outputs.swizzle != 'true' && 'core' || '' }}
         run: |
           started=$(ps -o etimes= -C Runner.Worker 2>/dev/null | sort -n | tail -1 | tr -d ' ')
           VITEST_SHARD_WATCHDOG_SECONDS=$(( 14 * 60 - ${started:-180} ))
@@ -2191,8 +2238,8 @@ jobs:
   # Every release proves every swizzle target (spec:AST-110 FR7, DEC-3): the
   # release-check of the commit a release is cut from runs the full swizzle
   # proof, Chromium included, one slice per leg, and release-check requires
-  # every leg. A pull request runs the proof only with ci:run-swizzle
-  # (swizzle-proof, above), and Main's Node legs prove the targets each main
+  # every leg. A pull request proves the Core targets its own change reaches
+  # (swizzle-proof, above; every package's with ci:run-swizzle), and Main's Node legs prove the targets each main
   # commit affects; this is the one run that proves them all before a cut.
   release-swizzle-proof:
     name: release-swizzle-proof (${{ matrix.slice }}/${{ strategy.job-total }})
@@ -2810,8 +2857,7 @@ jobs:
       # can run beside it.
       # Main's size records, the merge-base build and the API changes against
       # an interaction check's throwaway base say nothing about the release
-      # candidate, so its merge base is not searched and they are skipped. Every
-      # other pull request still fails by name without a merge base.
+      # candidate, so its merge base is not searched and they are skipped.
       - name: 'Interaction check: skip the merge-base comparisons'
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request' && env.INTERACTION_CHECK_BASE == 'true'
         run: echo "::notice title=Interaction check::The base is release/interaction-check-base, a throwaway cut far behind main. The merge base, main's size records, the merge-base build and the API changes against it are skipped."
@@ -2821,14 +2867,35 @@ jobs:
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request' && env.INTERACTION_CHECK_BASE != 'true'
         env:
           BASE_REF: ${{ github.base_ref }}
-        # Up to five deepens of 200 commits. A branch further behind fails
-        # here by name, instead of skipping main's size records and API
-        # surface without a word.
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        # Up to five deepens of 200 commits. A branch further behind gets its
+        # merge base from GitHub's compare, and that one commit is fetched, so
+        # how far a branch is behind never fails the job. The size records,
+        # the merge-base build, the component analysis, the Lab-only route
+        # lock and the API comparison read it. When neither finds it (the
+        # compare call or the fetch failed), the size and API comparisons are
+        # skipped, the component analysis stops by name, and a notice and the
+        # job summary say to re-run the job.
         run: |
           sha=$(.github/scripts/merge-base.sh "$BASE_REF" 'the size comparisons' 5 || true)
           if [ -z "$sha" ]; then
-            echo "::error::Merge base not within 1000 commits of $BASE_REF: merge $BASE_REF into this branch."
-            exit 1
+            sha=$(curl -fsS --max-time 60 -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/$REPO/compare/$BASE_REF...$HEAD_SHA" |
+              node -e 'let d = ""; process.stdin.on("data", c => (d += c)).on("end", () => { try { process.stdout.write(JSON.parse(d).merge_base_commit?.sha ?? "") } catch {} })' ||
+              true)
+            if [ -n "$sha" ] && git fetch -q --depth=1 origin "$sha"; then
+              echo "::notice title=Merge base::The merge base ${sha:0:8} is beyond the fetched history; GitHub's compare named it and it was fetched."
+              echo "Merge base ${sha:0:8} found via GitHub compare, fetched at depth 1." >> "$GITHUB_STEP_SUMMARY"
+            else
+              sha=""
+            fi
+          fi
+          if [ -z "$sha" ]; then
+            echo "::notice title=No merge base::No merge base with $BASE_REF was found: GitHub's compare or the fetch of its merge base failed. The size and API comparisons are skipped, and the component analysis stops by name. Re-run this job."
+            echo "No merge base with $BASE_REF was found (GitHub's compare or the fetch of its merge base failed): the size and API comparisons are skipped, and the component analysis stops by name. Re-run this job." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
@@ -3066,17 +3133,30 @@ jobs:
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request'
         env:
           FULL_SUITE: ${{ steps.scope.outputs.full_suite }}
+          MERGE_BASE: ${{ steps.merge-base.outputs.sha }}
+          MERGE_BASE_SEARCH: ${{ steps.merge-base.outcome }}
         run: |
           # Browser audits follow the changed components and their reverse
           # dependents, unless the change touches shared infrastructure.
           FORCE_FULL=()
           if [ "$FULL_SUITE" != false ]; then FORCE_FULL=(--force-full); fi
+          # The merge base found above, locally or through GitHub's compare,
+          # gives an exact three-dot diff. When the search ran and found none,
+          # no exact component list exists and the audits cannot be scoped, so
+          # the step stops by name (spec:AST-030 FR4, FR13).
+          BASE=origin/${{ github.base_ref }}
+          if [ -n "$MERGE_BASE" ]; then
+            BASE=$MERGE_BASE
+          elif [ "$MERGE_BASE_SEARCH" = success ]; then
+            echo "::error title=No merge base::No exact component list without a merge base: GitHub's compare or the fetch of the merge base failed. Re-run this job."
+            exit 1
+          fi
           BASE_RECORD=()
           if [ -f .component-size-base/component-size.json ]; then
             BASE_RECORD=(--base-record .component-size-base/component-size.json)
           fi
           node .github/scripts/analyze-pr.js \
-            --base origin/${{ github.base_ref }} \
+            --base "$BASE" \
             --head HEAD \
             --output analysis.json \
             "${BASE_RECORD[@]}" \
@@ -6840,7 +6920,7 @@ jobs:
   # FR12). It never widens to reverse dependents or a full suite: those run
   # behind the ci:run-<suite> labels and in the release check. It writes
   # touched-components.json, one row per component with each suite's
-  # pass/fail/changed/not-run result, or the wide flag and count, for the
+  # pass/fail/changed/reverify/not-run result, or the wide flag and count, for the
   # pull-request comment. No required context depends on it.
   pr-touched-components:
     name: Touched components (visual, accessibility, RTL)
@@ -7260,9 +7340,10 @@ jobs:
 
       # The same touched components as the touched-components job. Their own
       # specs run even for a wide change (more than five components, or shared
-      # styles), and then the specs of the folders that render them, inside
-      # this job's budget; what does not fit is reported as not run
-      # (spec:AST-030 FR12).
+      # styles), and then the specs of the folders that render them or import
+      # a touched module under packages/core/src/hooks/ or utils/, inside this
+      # job's budget; what does not fit is reported as not run (spec:AST-030
+      # FR12).
       - name: Decide the touched components
         id: touched
         if: steps.scope.outputs.applies == 'true'
@@ -7300,7 +7381,7 @@ jobs:
           fi
 
       - name: Skip when no contract applies
-        if: steps.scope.outputs.applies == 'true' && steps.touched.outputs.contract_owners == '' && steps.specs.outputs.has_specs != 'true'
+        if: steps.scope.outputs.applies == 'true' && steps.touched.outputs.contract_owners == '' && steps.touched.outputs.contract_shared == '' && steps.specs.outputs.has_specs != 'true'
         env:
           WIDE: ${{ steps.touched.outputs.wide_change }}
           COUNT: ${{ steps.touched.outputs.component_count }}
@@ -7317,7 +7398,7 @@ jobs:
       # job of the post-merge and release checks.
       - name: Check out the head that built the Storybook
         id: checkout_3
-        if: steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true'
+        if: steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
@@ -7327,7 +7408,7 @@ jobs:
 
       - name: Check out the head that built the Storybook (second try)
         id: checkout_3_again
-        if: (steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
+        if: (steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
@@ -7336,7 +7417,7 @@ jobs:
           persist-credentials: false
 
       - name: Stop when the checkout failed twice
-        if: (steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
+        if: (steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
@@ -7344,27 +7425,27 @@ jobs:
       # The head's specs run in this lane's environment, which comes from the
       # merge commit. A head older than that environment stops here.
       - name: Require this lane's environment in the branch
-        if: steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true'
+        if: steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'
         run: >-
           node "$RUNNER_TEMP/lane-environment/.github/scripts/lane-environment.mjs" check --lane a11y-contracts
           --workflow "$RUNNER_TEMP/lane-environment/.github/lane-environments.json"
           --head .github/lane-environments.json
 
       - name: Setup Node and pnpm
-        if: steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true'
+        if: steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'
         uses: ./.github/actions/setup
         with:
           install: 'false'
 
       - name: Download Storybook artifact
-        if: steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true'
+        if: steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'
         uses: actions/download-artifact@v8
         with:
           name: storybook-${{ needs.build-storybook.outputs.short_hash }}
           path: apps/storybook/dist
 
       - name: Install Playwright
-        if: steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true'
+        if: steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'
         run: pnpm install --frozen-lockfile && npx playwright install chromium
 
       # The runner and the routing lines come from the merge commit, so an
@@ -7374,7 +7455,7 @@ jobs:
       # that does not fit the budget is not run and does not fail the job.
       - name: Run the touched components' accessibility contracts
         id: contracts
-        if: steps.touched.outputs.contract_owners != '' || steps.specs.outputs.has_specs == 'true'
+        if: steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'
         # The runner stops at eight minutes; this bounds a hung browser and
         # the spec listing inside the job's 15 minutes.
         timeout-minutes: 10
@@ -7385,14 +7466,18 @@ jobs:
           FILES_PATH: ${{ steps.scope.outputs.changed_files_path || steps.everything.outputs.path }}
           OWNERS: ${{ steps.touched.outputs.contract_owners }}
           FOLDERS: ${{ steps.touched.outputs.contract_folders }}
+          SHARED: ${{ steps.touched.outputs.contract_shared }}
           A11Y_CONTRACT_WORKERS: 4
         run: |
           runner="$RUNNER_TEMP/a11y/.github/scripts/a11y-pr-contracts.mjs"
-          mkdir -p "$RUNNER_TEMP/a11y/.github/scripts" "$RUNNER_TEMP/a11y/scripts/lib"
+          mkdir -p "$RUNNER_TEMP/a11y/.github/scripts/lib" "$RUNNER_TEMP/a11y/scripts/lib"
           git cat-file -e "$WORKFLOW_SHA^{commit}" 2>/dev/null || git fetch --quiet --no-tags --depth=1 origin "$WORKFLOW_SHA"
           git show "$WORKFLOW_SHA:.github/scripts/a11y-pr-contracts.mjs" > "$runner"
           git show "$WORKFLOW_SHA:scripts/lib/duration-split.mjs" > "$RUNNER_TEMP/a11y/scripts/lib/duration-split.mjs"
-          node "$runner" --changed-only "$SPECS_PATH" --changed-files "$FILES_PATH" --owned-by "$OWNERS" --dependents-of "$FOLDERS"
+          # The dependent-audit planner, so a changed audit spec that leg owes is not run twice.
+          git show "$WORKFLOW_SHA:.github/scripts/a11y-dependent-audits.mjs" > "$RUNNER_TEMP/a11y/.github/scripts/a11y-dependent-audits.mjs"
+          git show "$WORKFLOW_SHA:.github/scripts/lib/a11y-spec-files.mjs" > "$RUNNER_TEMP/a11y/.github/scripts/lib/a11y-spec-files.mjs"
+          node "$runner" --changed-only "$SPECS_PATH" --changed-files "$FILES_PATH" --owned-by "$OWNERS" --dependents-of "$FOLDERS" --shared-modules "$SHARED"
 
       # The Schedule specs write each time-grid measurement to their receipts,
       # not to the JSON report.
@@ -7700,8 +7785,10 @@ jobs:
   # Dependent audits (spec:AST-030 FR12): a change to a component's source runs
   # that component's own `audit` specs, and a change to a shared primitive that
   # .github/a11y-shared-primitives.json lists also runs the `audit` specs of
-  # the components that use it. These otherwise run only in their own
-  # component-audit pull request and in the release check. The plan job reads
+  # the components that use it. Otherwise these run in their own
+  # component-audit pull request, in the release check, and in the default
+  # contract check when the pull request changes the spec file and this leg
+  # does not owe it. The plan job reads
   # the changed files and the import graph at the merge commit and splits the
   # audits into at most three legs of about ten minutes each by recorded time,
   # or four on a first run when a fourth runs every owed audit.
