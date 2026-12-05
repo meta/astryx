@@ -2506,6 +2506,7 @@ jobs:
         pr-component-a11y-contracts,
         a11y-dependent-audits-plan,
         pr-a11y-dependent-audits,
+        pr-visual,
       ]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' && always() && !cancelled()) }}
     runs-on: ubuntu-slim
@@ -2660,6 +2661,41 @@ jobs:
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
+
+      # A screenshot the check captures that moves, without a baseline
+      # update and not main's change, fails the check, and so does the pull
+      # request's own incomplete visual run, a capture that never started
+      # included (spec:AST-030 FR12); pr-visual's step summary names each one.
+      # A main-side read it could not make blocks nothing.
+      - name: Fail on the pull request's own screenshot changes
+        if: needs.pr-visual.outputs.visual_blocks == 'true'
+        env:
+          REASON: ${{ needs.pr-visual.outputs.visual_block_reason }}
+        run: |
+          if [ "$REASON" = incomplete ]; then
+            echo "::error title=Visual run incomplete::This pull request's visual run is incomplete: its capture failed or never started, or its verdict cannot be read; pr-visual's step summary names what failed (spec:AST-030 FR12)."
+          else
+            echo "::error title=Screenshot change::This pull request moves screenshots that do not match their reviewed baseline: either it does not update the baseline, or the updated baseline still differs; pr-visual's step summary lists them (spec:AST-030 FR12)."
+          fi
+          exit 1
+
+      # A pr-visual that ran but never decided (it timed out or was cancelled,
+      # or its decision step crashed) is the pull request's own incomplete run
+      # while the base turns blocking on (spec:AST-030 FR12).
+      - name: Fail when pr-visual ran but never decided
+        if: github.event_name == 'pull_request' && (needs.pr-visual.result == 'cancelled' || needs.pr-visual.result == 'failure') && needs.pr-visual.outputs.visual_block_reason == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          VISUAL_JOB: ${{ needs.pr-visual.result }}
+        run: |
+          config=$(curl -fsSL --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github.raw' "https://api.github.com/repos/$REPO/contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_REF" 2>/dev/null || true)
+          if printf '%s' "$config" | grep -Eq '"prBlocksOwnChanges"[[:space:]]*:[[:space:]]*true'; then
+            echo "::error title=Visual run incomplete::pr-visual ended ($VISUAL_JOB) before it decided, so this pull request's visual run is incomplete (spec:AST-030 FR12)."
+            exit 1
+          fi
+          echo "pr-visual ended ($VISUAL_JOB) before it decided; blocking is off, so this reports only."
 
       - name: Require expected test-owner outcomes
         if: steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true'
@@ -6034,7 +6070,14 @@ jobs:
          (needs.maintenance-request.result == 'success' && inputs.operation == 'capture')))))
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' && github.triggering_actor != 'github-actions[bot]') && '2-core-ubuntu-arm' || 'ubuntu-24.04-arm' }}
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 360 || 15 }}
+    # `test` fails on `visual_blocks` (spec:AST-030 FR12); it is true only
+    # while the base's visual-gate.config.json sets prBlocksOwnChanges.
+    outputs:
+      visual_blocks: ${{ steps.blocking.outputs.blocks }}
+      visual_block_reason: ${{ steps.blocking.outputs.reason }}
     permissions:
+      # Reads main's latest green release report for the blocking decision.
+      actions: read
       contents: read
       pull-requests: read
     steps:
@@ -6163,11 +6206,11 @@ jobs:
           name: pr-analysis
 
       # Without ci:run-visual a pull request gets the default touched check:
-      # only the Core components it touches, never their reverse dependents
-      # and never the release plan; a wide change skips it (spec:AST-030
-      # FR12).
-      # A wide change writes a skipped verdict naming ci:run-visual, so the
-      # pull-request comment says how to run the full suite.
+      # the Core components it touches, never their reverse dependents and
+      # never the release plan. A wide change is checked within the screenshot
+      # cap, its most affected components first (spec:AST-030 FR12). It first
+      # writes a skipped verdict naming ci:run-visual; the capped check replaces
+      # it, and a capped check that captures nothing removes it.
       - name: Decide the default touched visual check
         id: touched
         if: github.event_name == 'pull_request' && needs.run-labels.outputs.visual != 'true' && steps.visual-scope.outputs.has_stable_visual == 'true'
@@ -6316,14 +6359,21 @@ jobs:
       # and 2 a change for review. A scope that plans no shot or has no stable
       # story leaves no verdict, which reads as not-run; anything else is an
       # infrastructure failure.
+      # A wide change (more than five components, or a foundation) is checked
+      # within a cap of 120 shots, its most affected components first
+      # (spec:AST-030 FR12).
       - name: Visual check for the default touched components
-        if: steps.touched.outputs.has_components == 'true' && steps.touched.outputs.visual_components != ''
+        id: touched-check
+        if: steps.touched.outputs.visual_components != ''
         env:
           COMPONENTS: ${{ steps.touched.outputs.visual_components }}
+          SHOT_CAP: ${{ steps.touched.outputs.visual_shot_cap }}
           ASTRYX_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           ASTRYX_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           ASTRYX_VISUAL_SCOPE: touched
         run: |
+          CAP_ARGS=()
+          if [ -n "$SHOT_CAP" ]; then CAP_ARGS=(--shot-cap "$SHOT_CAP"); fi
           set +e
           node .github/scripts/visual-gate/gate.mjs check \
             --storybook-dir apps/storybook/dist \
@@ -6331,23 +6381,114 @@ jobs:
             --out .visual-run \
             --tiers component \
             --components "$COMPONENTS" \
+            ${CAP_ARGS[@]+"${CAP_ARGS[@]}"} \
             --no-scout \
             --summary-output visual-summary.md 2> >(tee visual-gate.err >&2)
           code=$?
           set -e
+          # Only exit 3 (nothing to capture in scope) leaves no verdict; any
+          # other failure, a crash included, is the pull request's own
+          # incomplete run (spec:AST-030 FR12).
           case "$code" in
             0|2) ;;
-            1)
-              if grep -qE 'planned no shots|no stable visual representative' visual-gate.err; then
-                rm -f .visual-run/verdict.json
-              else
-                exit 1
-              fi
-              ;;
             3) rm -f .visual-run/verdict.json ;;
             *) exit "$code" ;;
           esac
           if [ -f visual-summary.md ]; then cat visual-summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      # A changed shot fails as the pull request's own change unless the pull
+      # request updates its baseline. One whose baseline it leaves alone is
+      # main's, reported only, when main's latest green release report lists it
+      # with the same new image or main re-baselined it to that image after the
+      # branch point (spec:AST-030 FR12).
+      # `test` fails on it only while the base's visual-gate.config.json sets
+      # prBlocksOwnChanges; the pull request cannot flip that switch.
+      - name: Decide which visual changes block
+        id: blocking
+        # It runs on every pull request, after any earlier failure: a run whose
+        # scope or capture never completed is the pull request's own incomplete
+        # run and fails the check, while an unreadable main-side input only
+        # reports (spec:AST-030 FR12). It decides nothing only when the scope
+        # steps succeeded and found nothing to capture, or the capture
+        # succeeded and planned no shot. A touched component with no stable
+        # story (Stack, say) is left out of the check, so a pull request that
+        # touches only such components captures nothing.
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCOPE_OUTCOME: ${{ steps.visual-scope.outcome }}
+          HAS_STABLE_VISUAL: ${{ steps.visual-scope.outputs.has_stable_visual }}
+          FULL_CHECK: ${{ needs.run-labels.outputs.visual }}
+          TOUCHED_OUTCOME: ${{ steps.touched.outcome }}
+          TOUCHED_COMPONENTS: ${{ steps.touched.outputs.visual_components }}
+          CAPTURE_OUTCOME: ${{ needs.run-labels.outputs.visual == 'true' && steps.visual.outcome || steps.touched-check.outcome }}
+          REPO: ${{ github.repository }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+        run: |
+          set -u
+          api() { curl -fsSL --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H "${2:-Accept: application/vnd.github+json}" "https://api.github.com/repos/$REPO/$1"; }
+          # What this run should have captured. A scope step that did not succeed
+          # leaves the capture never started; scope steps that found nothing to
+          # capture decide nothing.
+          capture=$CAPTURE_OUTCOME
+          if [ "$SCOPE_OUTCOME" != success ]; then
+            capture=skipped
+          elif [ "$HAS_STABLE_VISUAL" != true ]; then
+            echo 'No stable visual scope: nothing to decide.'; printf 'blocks=false\nreason=none\n' >> "$GITHUB_OUTPUT"; exit 0
+          elif [ "$FULL_CHECK" != true ] && [ "$TOUCHED_OUTCOME" != success ]; then
+            capture=skipped
+          elif [ "$FULL_CHECK" != true ] && [ -z "$TOUCHED_COMPONENTS" ]; then
+            echo 'No touched component to capture: nothing to decide.'; printf 'blocks=false\nreason=none\n' >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          api "contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_REF" 'Accept: application/vnd.github.raw' > .base-visual-config.json 2>/dev/null || rm -f .base-visual-config.json
+          # Without the checkout the decision script is missing: the run is still the pull request's own incomplete run.
+          if [ ! -f .github/scripts/visual-gate/blocking.mjs ]; then
+            enforced=$(jq -r '.prBlocksOwnChanges == true' .base-visual-config.json 2>/dev/null || echo false)
+            echo "::error title=Visual run incomplete::pr-visual stopped before its visual check could run."
+            printf 'blocks=%s\nreason=incomplete\n' "$enforced" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # The baseline the branch started from: a refresh on main after the branch point is not this pull request's.
+          # Without the merge base the base baseline is unknown, and no baseline update is credited.
+          MERGE_BASE=$(api "compare/$BASE_SHA...$HEAD_SHA" | jq -r '.merge_base_commit.sha // empty' 2>/dev/null)
+          rm -f .base-visual-baseline.json
+          [ -z "$MERGE_BASE" ] || api "contents/.github/visual-baseline/manifest.json?ref=$MERGE_BASE" 'Accept: application/vnd.github.raw' > .base-visual-baseline.json 2>/dev/null || rm -f .base-visual-baseline.json
+          # The base branch's current baseline (its tip, not the event's base sha, which can predate a refresh): a shot
+          # this pull request leaves alone and captures as the image main re-baselined it to is main's.
+          api "contents/.github/visual-baseline/manifest.json?ref=$BASE_REF" 'Accept: application/vnd.github.raw' > .main-visual-baseline.json 2>/dev/null || rm -f .main-visual-baseline.json
+          # main's latest green release check that kept its report.
+          mkdir -p .main-visual-report
+          for run in $(api 'actions/workflows/ci.yml/runs?branch=main&event=workflow_dispatch&status=success&per_page=20' | jq -r '.workflow_runs[].id' 2>/dev/null); do
+            # A run whose artifact list cannot be read may hold the latest report: stop there, with no report.
+            if ! list=$(api "actions/runs/$run/artifacts?name=visual-release-report") || ! artifact=$(jq -re '[.artifacts[] | select(.expired | not)][0].id // ""' <<<"$list" 2>/dev/null); then
+              echo "main's release report: the artifact list of run $run could not be read."
+              break
+            fi
+            [ -n "$artifact" ] || continue
+            # The newest run that kept a report holds main's latest one. If it
+            # fails to download or unpack, the report is unreadable and the run
+            # reports only; an older report never stands in (spec:AST-030 FR12).
+            if api "actions/artifacts/$artifact/zip" > .main-visual-report.zip 2>/dev/null && unzip -qo .main-visual-report.zip verdict.json manifest.json -d .main-visual-report; then
+              echo "main's release report: run $run"
+            else
+              rm -f .main-visual-report/verdict.json .main-visual-report/manifest.json
+              echo "main's release report from run $run could not be read."
+            fi
+            break
+          done
+          node .github/scripts/visual-gate/blocking.mjs \
+            --verdict .visual-run/verdict.json \
+            --manifest .visual-run/manifest.json \
+            --base-baseline .base-visual-baseline.json \
+            --head-baseline .head-visual-baseline/.github/visual-baseline/manifest.json \
+            --main-baseline .main-visual-baseline.json \
+            --main-report .main-visual-report \
+            --base-config .base-visual-config.json \
+            --capture-outcome "$capture" \
+            --out .visual-run/blocking.json \
+            --summary-output "$GITHUB_STEP_SUMMARY"
 
       - name: Upload visual verdict and report
         if: (always() && github.event_name == 'pull_request') && steps.visual-scope.outputs.has_stable_visual == 'true'
@@ -6357,6 +6498,7 @@ jobs:
           path: |
             .visual-run/verdict.json
             .visual-run/manifest.json
+            .visual-run/blocking.json
             .visual-run/shots/
             .visual-run/report/
           retention-days: 30
