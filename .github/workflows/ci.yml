@@ -860,29 +860,6 @@ jobs:
             core.setOutput('passes', String(passes));
             core.setOutput('push_pending', String(pending));
 
-      # A fork's run reads the checked-in rosters instead of the repository
-      # variables (above), so the two must not drift: where the variables are
-      # set, this run's own copy of each roster must name the same people.
-      - name: Check the checked-in rosters match the repository variables
-        if: vars.REVIEW_APP != '' && vars.ENGOWNERS != ''
-        uses: actions/github-script@v9
-        env:
-          HEAVY_MODULE: ${{ github.workspace }}/.test-scope/.github/scripts/lib/heavy-turn.mjs
-          ENG_OWNERS: ${{ vars.ENGOWNERS }}
-          REVIEW_APP: ${{ vars.REVIEW_APP }}
-        with:
-          script: |
-            const {pathToFileURL} = await import('node:url');
-            const turn = await import(pathToFileURL(process.env.HEAVY_MODULE).href);
-            const read = path => turn.baseRoster({github, ...context.repo, ref: context.sha, path});
-            const sorted = text => [...new Set(turn.ownerHandles(text))].sort().join(' ');
-            const app = await read('.github/REVIEW_APP');
-            if (app !== process.env.REVIEW_APP.trim())
-              core.setFailed(`.github/REVIEW_APP names "${app || 'nothing'}" but the REVIEW_APP variable is "${process.env.REVIEW_APP.trim()}": a fork's heavy gate reads the file, so change both together.`);
-            const owners = sorted(await read('.github/ENGOWNERS'));
-            if (owners !== sorted(process.env.ENG_OWNERS))
-              core.setFailed(`.github/ENGOWNERS (${owners || 'nothing'}) and the ENGOWNERS variable (${sorted(process.env.ENG_OWNERS)}) differ: a fork's heavy gate reads the file, so change both together.`);
-
       - name: Defer the heavy suites unless the change is spec-only, docs-only or Lab-only
         id: decide
         env:

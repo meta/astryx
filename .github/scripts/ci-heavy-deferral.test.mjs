@@ -361,7 +361,7 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
     expect(await read(file(null))).toBe('');
   });
 
-  it('checks in the review app and the owners, and fails heavy-ci when they drift from the variables', async () => {
+  it('checks in the review app and the owners, and fails its own workflow when they drift from the variables, never CI or the heavy decision', async () => {
     const {rosterText} = await import('./lib/heavy-turn.mjs');
     // The checked-in review app names exactly one login.
     const app = rosterText(
@@ -371,42 +371,62 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
       ),
     );
     expect(app).toMatch(/^[\w-]+(\[bot\])?$/);
-    const job = ci.jobs['heavy-ci'];
-    const drift = job.steps.find(item =>
-      item.name?.startsWith('Check the checked-in rosters'),
+    // A drift fails its own job, which no other job needs: the heavy-suite
+    // decision in heavy-ci never depends on it (FR20).
+    // Its own workflow, outside ci.yml: a drift never touches CI's admission or
+    // the heavy-suite decision (FR20). It runs on a push to main that
+    // changes a roster, daily (a variable can change without a commit), and on
+    // demand.
+    const drift = read('roster-drift.yml');
+    expect(Object.keys(drift.on).sort()).toEqual([
+      'push',
+      'schedule',
+      'workflow_dispatch',
+    ]);
+    expect(drift.on.push.branches).toEqual(['main']);
+    expect(drift.on.push.paths.sort()).toEqual([
+      '.github/ENGOWNERS',
+      '.github/REVIEW_APP',
+    ]);
+    const job = drift.jobs.check;
+    expect(job.permissions).toEqual({contents: 'read'});
+    // Without the variables there is nothing to compare, so it skips the check.
+    expect(job.steps[0].if).toBe(
+      "vars.REVIEW_APP != '' && vars.ENGOWNERS != ''",
     );
-    expect(drift.if).toBe("vars.REVIEW_APP != '' && vars.ENGOWNERS != ''");
+    expect(Object.keys(ci.jobs)).not.toContain('roster-drift');
     const run = async (vars, files) => {
       const failures = [];
-      process.env.HEAVY_MODULE = '/heavy-turn.mjs';
       process.env.ENG_OWNERS = vars.owners;
       process.env.REVIEW_APP = vars.app;
+      const github = {
+        rest: {
+          repos: {
+            getContent: async ({path: file, ref}) => {
+              expect(ref).toBe('m1');
+              if (!(file in files)) throw new Error('Not Found');
+              return {
+                data: {content: Buffer.from(files[file]).toString('base64')},
+              };
+            },
+          },
+        },
+      };
       await new AsyncFunction(
         'github',
         'context',
         'core',
-        'importModule',
-        drift.with.script.replaceAll('await import(', 'await importModule('),
+        job.steps[0].with.script,
       )(
-        {},
+        github,
         {repo: {owner: 'o', repo: 'r'}, sha: 'm1'},
         {setFailed: message => failures.push(message)},
-        async specifier =>
-          specifier === 'node:url'
-            ? import('node:url')
-            : {
-                ...(await import('./lib/heavy-turn.mjs')),
-                baseRoster: async ({ref, path: file}) => {
-                  expect(ref).toBe('m1');
-                  return files[file] ?? '';
-                },
-              },
       );
       return failures;
     };
     const files = {
-      '.github/REVIEW_APP': 'astracat-bot[bot]',
-      '.github/ENGOWNERS': '@a @B',
+      '.github/REVIEW_APP': '# the app\nastracat-bot[bot]\n',
+      '.github/ENGOWNERS': '# owners\n@a @B # two\n',
     };
     expect(
       await run({app: 'astracat-bot[bot]', owners: '@b @a'}, files),
@@ -416,6 +436,12 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
     );
     expect(
       await run({app: 'astracat-bot[bot]', owners: '@a'}, files),
+    ).toHaveLength(1);
+    expect(
+      await run(
+        {app: 'astracat-bot[bot]', owners: '@a @b'},
+        {'.github/ENGOWNERS': '@a @b'},
+      ),
     ).toHaveLength(1);
     process.env.ENG_OWNERS = '@owner1';
     process.env.REVIEW_APP = 'astracat-bot[bot]';
