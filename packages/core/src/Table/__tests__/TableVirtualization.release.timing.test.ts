@@ -43,6 +43,13 @@ describe('the column release proof timing', () => {
     expect(medianSeriesP95(measured)).toBeLessThanOrEqual(BUDGET_MS);
   });
 
+  it('passes a run where one series met a long stall', () => {
+    // A mean of the p95s would fail here; the median ignores the outlier.
+    expect(
+      medianSeriesP95(run([3.4, 3.5, 3.5, 40, 3.6, 3.5, 3.4])),
+    ).toBeLessThanOrEqual(BUDGET_MS);
+  });
+
   it('passes a run where three of seven series met a busy moment', () => {
     expect(
       medianSeriesP95(run([3.4, 4.2, 3.5, 4.3, 3.6, 4.4, 3.4])),

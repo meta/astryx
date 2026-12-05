@@ -114,8 +114,8 @@ const COLUMN_PITCH = 120;
 // cannot fail the proof on its own, and work that every series repeats
 // slows the median. Each range series steps over the same 300 columns, so
 // work a column does only on its first render falls in the first series. It
-// decides the median only in a run where exactly three later series read
-// above the first.
+// can fail the median only in a run where exactly three later series are over
+// budget as well.
 const COLUMN_SERIES = 7;
 const COLUMN_SERIES_STEPS = 300;
 const COLUMN_SAMPLES = COLUMN_SERIES * COLUMN_SERIES_STEPS;
