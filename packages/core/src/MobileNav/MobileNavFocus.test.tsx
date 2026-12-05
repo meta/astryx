@@ -295,6 +295,49 @@ function ShadowOpenerHarness() {
   );
 }
 
+/**
+ * A drawer whose content holds a button inside a shadow root. That button
+ * disables the opener and closes the drawer while it has focus.
+ */
+function ShadowContentHarness() {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isOpenerDisabled, setIsOpenerDisabled] = useState(false);
+  const hostRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const host = hostRef.current;
+    if (host == null) {
+      return;
+    }
+    const root = host.shadowRoot ?? host.attachShadow({mode: 'open'});
+    let button = root.querySelector('button');
+    if (button == null) {
+      button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Done';
+      root.append(button);
+    }
+    button.onclick = () => {
+      setIsOpenerDisabled(true);
+      setIsOpen(false);
+    };
+  }, [isOpen]);
+  return (
+    <>
+      <button
+        type="button"
+        data-testid="trigger"
+        disabled={isOpenerDisabled}
+        onClick={() => setIsOpen(true)}>
+        Open nav
+      </button>
+      <main tabIndex={-1} data-testid="main" />
+      <MobileNav isOpen={isOpen} onOpenChange={setIsOpen} side="start">
+        <div ref={hostRef} data-testid="shadow-content" />
+      </MobileNav>
+    </>
+  );
+}
+
 /** An opener that hands focus to a related control once armed. */
 function HandOnHarness() {
   const [isOpen, setIsOpen] = useState(false);
@@ -735,6 +778,24 @@ describe('MobileNav focus restoration', () => {
       opener.focus();
       fireEvent.click(opener);
       fireEvent.click(screen.getByTestId('hide'));
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(screen.getByTestId('main')).toHaveFocus();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('moves focus to main when the opener cannot take focus and focus was inside a shadow root in the drawer', () => {
+    vi.useFakeTimers();
+    try {
+      render(<ShadowContentHarness />);
+      openFromTrigger();
+      const done = screen.getByTestId('shadow-content').shadowRoot
+        ?.firstElementChild as HTMLButtonElement;
+      done.focus();
+      fireEvent.click(done);
       act(() => {
         vi.advanceTimersByTime(400);
       });

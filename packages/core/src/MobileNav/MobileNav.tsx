@@ -75,7 +75,7 @@ import {
   type AppShellDrawerFocus,
 } from '../AppShell/appShellDrawerFocus';
 import {useCommittedRef} from '../hooks/useCommittedRef';
-import {focusForLastInputTemporarily} from '../utils/focusReturn';
+import {focusForLastInputTemporarily, isFocusLost} from '../utils/focusReturn';
 import {deepActiveElement} from '../utils/flatTree';
 
 export {MAX_CLOSE_DELAY_MS};
@@ -415,15 +415,9 @@ function closeAndRestoreFocus(
       return;
     }
     opener.focus();
-    // An opener that cannot take focus, such as a disabled one or one hidden
-    // in a way the checks above do not see, leaves focus on the page body or
-    // in the closed drawer. An opener that hands focus on keeps that place.
-    const focused = deepActiveElement(opener.ownerDocument);
-    if (
-      focused != null &&
-      focused !== opener.ownerDocument.body &&
-      !dialog.contains(focused)
-    ) {
+    // A disabled opener refuses focus. So does one hidden in a way the checks
+    // above miss. An opener that hands focus on keeps that place.
+    if (!isFocusLost(dialog, opener.ownerDocument)) {
       return;
     }
   }
