@@ -102,6 +102,10 @@ non-operable control. No component renders the native `disabled` attribute.
   (`architecture:interaction-modality` INV1, INV5).
 - **FR7 — Group disablement follows the same rule.** Members disabled by a group
   or form-level default follow FR1–FR6.
+- **FR9 — A disabled parent's expand control stays enabled.** A parent whose
+  own link or action is disabled keeps its expand control enabled: that control
+  is not a disabled control under FR1–FR6, and the component's record names it
+  (`component:SideNavItem` FR3; DEC-3).
 
 ### Platform support
 
@@ -155,14 +159,15 @@ non-operable control. No component renders the native `disabled` attribute.
 
 ## Verification
 
-| Contract | Verification                                           | Representative states                                                   | Mutation or failure expectation                                  |
-| -------- | ------------------------------------------------------ | ----------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| FR1      | Shared test over every component's disabled story      | Button, text field, checkbox, switch, selector, slider, group-disabled  | Any rendered `disabled` attribute, or a changed tab order, fails |
-| FR2      | Per-component keyboard, pointer, paste, and drop tests | Each change path the component supports                                 | A value change, activation, navigation, or callback fails        |
-| FR3      | Form submission tests reading `FormData`               | Disabled text, checkbox, selector, required-and-disabled field          | A submitted disabled value, or a blocked submit, fails           |
-| FR4      | Real-browser focus-transition checks                   | Last Pagination page, Calendar max month, last Lightbox item, group off | Focus on the document body fails                                 |
-| FR5      | Accessibility-tree checks                              | Focused disabled control with and without a disabled reason             | Missing disabled state, name, or reason fails                    |
-| FR6      | Real-browser computed-style checks                     | Disabled at rest, hover, pressed, keyboard focus                        | Hover or pressed paint, or a missing focus indicator, fails      |
+| Contract | Verification                                                                         | Representative states                                                                                              | Mutation or failure expectation                                                           |
+| -------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| FR1      | Shared test over every component's disabled story                                    | Button, text field, checkbox, switch, selector, slider, group-disabled                                             | Any rendered `disabled` attribute, or a changed tab order, fails                          |
+| FR2      | Per-component keyboard, pointer, paste, and drop tests                               | Each change path the component supports                                                                            | A value change, activation, navigation, or callback fails                                 |
+| FR3      | Form submission tests reading `FormData`                                             | Disabled text, checkbox, selector, required-and-disabled field                                                     | A submitted disabled value, or a blocked submit, fails                                    |
+| FR4      | Real-browser focus-transition checks                                                 | Last Pagination page, Calendar max month, last Lightbox item, group off                                            | Focus on the document body fails                                                          |
+| FR5      | Accessibility-tree checks                                                            | Focused disabled control with and without a disabled reason                                                        | Missing disabled state, name, or reason fails                                             |
+| FR6      | Real-browser computed-style checks                                                   | Disabled at rest, hover, pressed, keyboard focus                                                                   | Hover or pressed paint, or a missing focus indicator, fails                               |
+| FR9      | `component:SideNavItem` FR3 checks: unit and real-browser tests of a disabled parent | A disabled split row's toggle and a whole-row parent (click, Enter, Space); a collapsed-rail parent (a real click) | An expand control that refuses a click, Enter or Space, or exposes `aria-disabled`, fails |
 
 ## Decision log
 
@@ -178,6 +183,19 @@ removes all three failures, and components keep the same `isDisabled` API.
 
 Rejected: moving focus to a component-chosen fallback when a control becomes
 disabled — every component needs its own destination, and focus still jumps.
+
+### DEC-3 — A disabled parent's children stay reachable
+
+**Reference:** `spec:AST-085/DEC-3`
+**Decider:** `cixzhang`, `2026-12-04 07:18 PT`, chose "Yes, children stay
+reachable"
+
+`isDisabled` on a parent disables only its own link or action. The control that
+expands or opens its children stays enabled, so pages under a disabled parent
+stay reachable by pointer and keyboard.
+
+Rejected: disabling the expand control too, which leaves those pages out of
+reach from the navigation.
 
 ## Open questions
 
