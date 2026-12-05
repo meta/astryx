@@ -5,7 +5,8 @@
 /**
  * @file Toast.tsx
  * @input Uses React timers, touch/pen gesture events, Toast options, Button/Icon,
- *   MediaTheme, tokens, and placement motion inherited from ToastViewport
+ *   the fixed-mode media surface, tokens, and placement motion inherited from
+ *   ToastViewport
  * @output Exports the rendered Toast surface and its pause/swipe/dismiss behavior
  * @position Core implementation; rendered by ToastViewport and documented by Toast.doc.mjs
  *
@@ -41,8 +42,7 @@ import {ThemeContext, useThemeDefinition} from '../theme/useTheme';
 import {useIsHydrating} from '../hooks/useIsHydrating';
 import {resolveThemeTokens} from '../theme/tokens';
 import {invertedSideIn} from '../theme/invertedSurfaceSide';
-import {MediaDarkPage} from '../theme/MediaDarkPage';
-import {MediaTheme} from '../theme/MediaTheme';
+import {MediaThemeSurface} from '../theme/MediaThemeSurface';
 import {useSurfaceMediaMode} from '../hooks/useAutoMediaMode';
 import {pickInvertedSide} from '../hooks/mediaSide';
 import type {
@@ -209,8 +209,8 @@ interface ToastSurfaceProps extends ToastProps {
  * Individual toast notification.
  *
  * Renders with inverted surface colors for the default variant,
- * and error-inverted for the error variant. Applies MediaTheme for that
- * surface, unless the painted colors make the chosen side unreadable —
+ * and error-inverted for the error variant. Applies a media side for that
+ * surface through the internal MediaThemeSurface, unless the painted colors make the chosen side unreadable —
  * a theme is free to define an "inverted" background that is not.
  * Pauses auto-dismiss on hover and focus.
  *
@@ -535,47 +535,47 @@ export function ToastSurface({
           isExiting && styles.exiting,
         ),
       )}>
-      <MediaDarkPage side={measuredMediaMode == null ? darkPageSide : null}>
-        <MediaTheme mode={mediaMode}>
-          <div
-            {...stylex.props(
-              styles.sideText,
-              textSide === 'dark' && styles.sideTextOnDark,
-              textSide === 'light' && styles.sideTextOnLight,
-            )}>
-            {renderContent ? (
-              renderContent({
-                body,
-                endContent,
-                type,
-                isAutoHide,
-                autoHideDuration,
-                dismiss: handleDismiss,
-              })
-            ) : (
-              <div {...stylex.props(styles.inner)}>
-                <div ref={bodyRef} {...stylex.props(styles.content)}>
-                  {body}
-                </div>
-
-                <div {...stylex.props(styles.endContent)}>
-                  {endContent}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon={<Icon icon="close" size="sm" color="inherit" />}
-                    className={themeProps('toast-close').className}
-                    xstyle={styles.close}
-                    label={t('@astryx.toast.dismiss')}
-                    onClick={handleDismiss}
-                    isIconOnly
-                  />
-                </div>
+      <MediaThemeSurface
+        side={mediaMode}
+        darkPageSide={measuredMediaMode == null ? darkPageSide : null}>
+        <div
+          {...stylex.props(
+            styles.sideText,
+            textSide === 'dark' && styles.sideTextOnDark,
+            textSide === 'light' && styles.sideTextOnLight,
+          )}>
+          {renderContent ? (
+            renderContent({
+              body,
+              endContent,
+              type,
+              isAutoHide,
+              autoHideDuration,
+              dismiss: handleDismiss,
+            })
+          ) : (
+            <div {...stylex.props(styles.inner)}>
+              <div ref={bodyRef} {...stylex.props(styles.content)}>
+                {body}
               </div>
-            )}
-          </div>
-        </MediaTheme>
-      </MediaDarkPage>
+
+              <div {...stylex.props(styles.endContent)}>
+                {endContent}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={<Icon icon="close" size="sm" color="inherit" />}
+                  className={themeProps('toast-close').className}
+                  xstyle={styles.close}
+                  label={t('@astryx.toast.dismiss')}
+                  onClick={handleDismiss}
+                  isIconOnly
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      </MediaThemeSurface>
     </div>
   );
 }
