@@ -63,7 +63,7 @@ export const docs = {
     },
     {
       name: 'onChange',
-      type: '(nextValue: readonly T[]) => void',
+      type: '(nextValue: T[]) => void',
       description:
         "Called immediately after a permitted option is added, removed, or bulk changed. Moves go to the reorderable object's onReorder instead.",
       required: true,

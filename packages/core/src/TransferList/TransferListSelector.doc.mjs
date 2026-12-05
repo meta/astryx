@@ -58,7 +58,7 @@ export const docs = {
     },
     {
       name: 'onChange',
-      type: '(nextValue: readonly T[]) => void',
+      type: '(nextValue: T[]) => void',
       description:
         'Called after every permitted list edit in immediate behavior, or once when Apply commits a changed draft in staged behavior.',
       required: true,
@@ -235,7 +235,7 @@ export const docs = {
     },
     {
       name: 'changeAction',
-      type: '(value: readonly T[]) => void | Promise<void>',
+      type: '(value: T[]) => void | Promise<void>',
       description:
         "Optional async action run after each immediate commit or a changed staged Apply; drives optimistic and busy state. While it is pending, the list's add, remove, Add all and Clear actions stay focusable but are busy: they make no change and announce none.",
     },
