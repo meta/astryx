@@ -171,8 +171,8 @@ export interface StatusDotProps extends BaseProps<HTMLSpanElement> {
    * Tooltip text that explains the status. A standalone dot with a tooltip is
    * a button in the tab order: hover and keyboard focus preview the tooltip,
    * and a click, tap, Enter, or Space pins it. Inside a button, link, menu
-   * item, or option the dot stays an image. When omitted, no tooltip is
-   * rendered.
+   * item, tree item, tab, option, or other control the dot stays an image.
+   * When omitted, no tooltip is rendered.
    */
   tooltip?: string;
   /**
@@ -207,7 +207,8 @@ export interface StatusDotProps extends BaseProps<HTMLSpanElement> {
  * Renders as a non-focusable `<span>` with `role="img"` and
  * `aria-label` for accessibility. With a `tooltip`, a standalone dot is a
  * button in the tab order whose press pins the tooltip; inside a button,
- * link, menu item, or option it stays an image. Styles use Astryx theme
+ * link, menu item, tree item, tab, option, or other control it stays an
+ * image. Styles use Astryx theme
  * tokens via StyleX.
  * Wrap your app in `<Theme>` to apply a theme.
  *
