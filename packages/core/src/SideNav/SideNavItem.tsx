@@ -666,6 +666,8 @@ export function SideNavItem({
     setIsGroupExiting(false);
   }, []);
   const wasCollapsedRef = useRef(isItemCollapsed);
+  // Effect: syncs the shared reveal's Web Animations with the group's open
+  // state, after the commit that changes it.
   useLayoutEffect(() => {
     if (wasCollapsedRef.current === isItemCollapsed) {
       return;
@@ -692,6 +694,7 @@ export function SideNavItem({
       endGroupExit();
     }
   }, [isItemCollapsed, isGroupExiting, groupChange, groupLayout, endGroupExit]);
+  // Effect: syncs the exit's inline styles with the hidden group.
   useLayoutEffect(() => {
     if (isItemCollapsed && !isGroupExiting && groupRef.current != null) {
       // Hidden again after its exit: drop the exit's inline values.
