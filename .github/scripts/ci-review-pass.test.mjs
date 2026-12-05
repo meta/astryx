@@ -590,7 +590,7 @@ describe('reviews GitHub re-binds to a new head', () => {
     expect(await reasonFor([appApproval('h1', BEFORE)])).toMatch(
       /^no approval of this head since its push \(.+\) counts; the review app's verdict counts for this author$/,
     );
-    expect(reasonForApp('astracat-bot')).resolves.toMatch(
+    await expect(reasonForApp('astracat-bot')).resolves.toMatch(
       /; the review app is off$/,
     );
     expect(turn.reviewAppOn('astracat-bot[bot]')).toBe(true);

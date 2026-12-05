@@ -335,6 +335,10 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
     ).toEqual(['false', 1]);
     // It says why, so the deferral notice can name the replacing push.
     expect(lastOutputs.push_pending).toBe('true');
+    // The gate line matches the step's own output: a pending push defers.
+    expect(infos.filter(line => line.startsWith('Review gate:'))[0]).toContain(
+      'push pending=true; passes=false.',
+    );
     await passes(['success']);
     expect(lastOutputs.push_pending).toBe('false');
     // A run from this repository reads the variables and no roster file.
@@ -367,11 +371,11 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
     const gateLine = () =>
       infos.filter(line => line.startsWith('Review gate:'));
     expect(gateLine()).toEqual([
-      'Review gate: fork=true; rosters from main (review app on, 1 owners); review-required=success; heavy turn: stub: approved; passes=true.',
+      'Review gate: fork=true; rosters from main (review app on, 1 owners); review-required=success; heavy turn: stub: approved; push pending=false; passes=true.',
     ]);
     await passes(['pending'], false);
     expect(gateLine()).toEqual([
-      'Review gate: fork=true; rosters from main (review app on, 1 owners); review-required=pending; heavy turn: stub: no approval; passes=false.',
+      'Review gate: fork=true; rosters from main (review app on, 1 owners); review-required=pending; heavy turn: stub: no approval; push pending=false; passes=false.',
     ]);
     headRepo = 'o/r';
     process.env.REVIEW_APP = 'astracat-bot';
@@ -380,7 +384,7 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
     process.env.REVIEW_APP = '';
     await passes([null]);
     expect(gateLine()).toEqual([
-      'Review gate: fork=false; rosters from the repository variables (review app off, 0 owners); review-required=absent; heavy turn: not asked (no review-required status); passes=false.',
+      'Review gate: fork=false; rosters from the repository variables (review app off, 0 owners); review-required=absent; heavy turn: not asked (no review-required status); push pending=false; passes=false.',
     ]);
     process.env.ENG_OWNERS = '@owner1';
     process.env.REVIEW_APP = 'astracat-bot[bot]';
