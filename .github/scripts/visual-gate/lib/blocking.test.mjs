@@ -89,18 +89,25 @@ describe('decideBlocking (spec:AST-030 FR12)', () => {
     expect(different.own.map(entry => entry.key)).toEqual(['core-a--x__l']);
   });
 
-  it("reports a shot captured as main's current baseline image: main already updated it after the branch point, and a main merge picks it up", () => {
+  it('reports a shot the pull request leaves alone, captured as the image main re-baselined it to after the branch point: a main merge picks it up', () => {
     // The branch merged main after main's commit moved the shot, but before
     // main's baseline refresh for it: main's latest report no longer lists the
-    // shot, and the head's baseline is the old image.
+    // shot, and the head's baseline is the branch point's old image.
+    const branchPoint = manifestOf(shot('core-a--x__l', 1));
     const mainBaseline = manifestOf(shot('core-a--x__l', 7));
-    const refreshed = decideBlocking({
-      verdict: verdictOf('core-a--x__l'),
-      manifest: manifestOf(shot('core-a--x__l', 7)),
-      updatedBaselines: new Set(),
-      mainReport: {verdict: {changes: []}, manifest: manifestOf()},
-      mainBaseline,
-    });
+    const decide = (
+      image,
+      {updated = new Set(), base = branchPoint, main = mainBaseline} = {},
+    ) =>
+      decideBlocking({
+        verdict: verdictOf('core-a--x__l'),
+        manifest: manifestOf(shot('core-a--x__l', image)),
+        updatedBaselines: updated,
+        mainReport: {verdict: {changes: []}, manifest: manifestOf()},
+        mainBaseline: main,
+        baseBaseline: base,
+      });
+    const refreshed = decide(7);
     expect(refreshed.blocks).toBe(false);
     expect(refreshed.mainBaselined.map(entry => entry.key)).toEqual([
       'core-a--x__l',
@@ -108,27 +115,20 @@ describe('decideBlocking (spec:AST-030 FR12)', () => {
     expect(blockingSummary(refreshed, {enforced: true})).toContain(
       '`main` has already updated these baselines to this image; merge `main` to pick them up (1):',
     );
-    // A different image from main's baseline is the pull request's own.
-    const moved = decideBlocking({
-      verdict: verdictOf('core-a--x__l'),
-      manifest: manifestOf(shot('core-a--x__l', 8)),
-      updatedBaselines: new Set(),
-      mainReport: null,
-      mainBaseline,
-    });
-    expect(moved.own.map(entry => entry.key)).toEqual(['core-a--x__l']);
-    // Without main's baseline, or for a shot main's baseline lacks, nothing
-    // counts as main's.
-    for (const baseline of [null, manifestOf()])
-      expect(
-        decideBlocking({
-          verdict: verdictOf('core-a--x__l'),
-          manifest: manifestOf(shot('core-a--x__l', 7)),
-          updatedBaselines: new Set(),
-          mainReport: null,
-          mainBaseline: baseline,
-        }).own,
-      ).toHaveLength(1);
+    // A different image from main's new baseline is the pull request's own.
+    expect(decide(8).own.map(entry => entry.key)).toEqual(['core-a--x__l']);
+    // A pull request that updates this baseline itself, while its render keeps
+    // main's image, still differs from its own baseline: its own.
+    expect(decide(7, {updated: new Set(['core-a--x__l'])}).own).toHaveLength(1);
+    // main did not re-baseline the shot after the branch point: its own.
+    expect(
+      decide(7, {base: manifestOf(shot('core-a--x__l', 7))}).own,
+    ).toHaveLength(1);
+    // Without the branch point's or main's baseline, or for a shot main's
+    // baseline lacks, nothing counts as main's.
+    expect(decide(7, {base: null}).own).toHaveLength(1);
+    for (const main of [null, manifestOf()])
+      expect(decide(7, {main}).own).toHaveLength(1);
   });
 
   it("counts a shot main did not change as the pull request's own, and every shot as own without a report", () => {

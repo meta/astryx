@@ -6334,6 +6334,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
         run: |
@@ -6345,8 +6346,9 @@ jobs:
           rm -f .base-visual-baseline.json
           [ -z "$MERGE_BASE" ] || api "contents/.github/visual-baseline/manifest.json?ref=$MERGE_BASE" 'Accept: application/vnd.github.raw' > .base-visual-baseline.json 2>/dev/null || rm -f .base-visual-baseline.json
           api "contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_SHA" 'Accept: application/vnd.github.raw' > .base-visual-config.json 2>/dev/null || rm -f .base-visual-config.json
-          # main's current baseline: a shot this run captures as main's baseline image is main's, not this pull request's.
-          api "contents/.github/visual-baseline/manifest.json?ref=$BASE_SHA" 'Accept: application/vnd.github.raw' > .main-visual-baseline.json 2>/dev/null || rm -f .main-visual-baseline.json
+          # The base branch's current baseline (its tip, not the event's base sha, which can predate a refresh): a shot
+          # this pull request leaves alone and captures as the image main re-baselined it to is main's.
+          api "contents/.github/visual-baseline/manifest.json?ref=$BASE_REF" 'Accept: application/vnd.github.raw' > .main-visual-baseline.json 2>/dev/null || rm -f .main-visual-baseline.json
           # main's latest green release check that kept its report.
           mkdir -p .main-visual-report
           for run in $(api 'actions/workflows/ci.yml/runs?branch=main&event=workflow_dispatch&status=success&per_page=20' | jq -r '.workflow_runs[].id' 2>/dev/null); do

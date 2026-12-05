@@ -84,9 +84,9 @@ export function baselineUpdates(baseManifest, headManifest) {
  
  * - `mainDrift`: `main`'s latest green release report lists the shot as
  *   changed with the same new image, so the change is already on `main`;
- * - `mainBaselined`: the captured image equals `main`'s current baseline image,
- *   so `main` already updated that baseline (after this branch's merge base)
- *   and a main merge picks it up;
+ * - `mainBaselined`: the pull request leaves the shot's baseline alone, `main`
+ *   updated that baseline after the branch point, and the captured image equals
+ *   `main`'s new image, so a main merge picks it up;
   * - `own`: every other changed shot, the pull request's own change, which fails.
  * The check compares against the baseline the pull request ships, so a shot whose
  * baseline the pull request updates and that matches it is not changed at all; one
@@ -101,6 +101,7 @@ export function baselineUpdates(baseManifest, headManifest) {
  * @param {Set<string>} options.updatedBaselines keys from {@link baselineUpdates}
  * @param {{verdict: any, manifest: any} | null} options.mainReport
  * @param {any} [options.mainBaseline] `main`'s current baseline manifest
+ * @param {any} [options.baseBaseline] the merge base's baseline manifest
  */
 export function decideBlocking({
   verdict,
@@ -108,9 +109,12 @@ export function decideBlocking({
   updatedBaselines,
   mainReport,
   mainBaseline = null,
+  baseBaseline = null,
 }) {
   const drifted = mainReport ? changedImages(mainReport) : new Map();
   const mainShots = mainBaseline?.shots ?? {};
+  // Without the merge base's baseline, no change counts as main's re-baseline.
+  const branchShots = baseBaseline?.shots ?? null;
   const own = [];
   const mainDrift = [];
   const mainBaselined = [];
@@ -125,7 +129,13 @@ export function decideBlocking({
     };
     const image = manifest?.shots?.[key]?.sha256;
     if (drifted.has(key) && drifted.get(key) === image) mainDrift.push(entry);
-    else if (image && mainShots[key]?.sha256 === image)
+    else if (
+      image &&
+      branchShots &&
+      !updatedBaselines.has(key) &&
+      mainShots[key]?.sha256 === image &&
+      branchShots[key]?.sha256 !== image
+    )
       mainBaselined.push(entry);
     else own.push(entry);
   }
@@ -207,7 +217,7 @@ export function blockingSummary(decision, {enforced, baseUnreadable = false}) {
   }
   if (!decision.mainReportRead) {
     lines.push(
-      "**main report unreadable:** `main`'s latest green release report could not be read, so every changed screenshot without a baseline update counts as this pull request's own.",
+      "**main report unreadable:** `main`'s latest green release report could not be read, so a changed screenshot counts as this pull request's own unless `main` re-baselined it to this image after the branch point.",
       '',
     );
   }
