@@ -409,3 +409,16 @@ export const sectionPaddingPropagationStyles = stylex.create({
   8: {'--_section-padding-propagated': spacingVars['--spacing-8']},
   10: {'--_section-padding-propagated': spacingVars['--spacing-10']},
 });
+
+/**
+ * A padded Stack or Center does not publish its padding. On each edge it pads,
+ * it ends the container padding its descendants inherit, so a descendant that
+ * bleeds stops at its content edge instead of pulling by an outer host's
+ * padding.
+ */
+export const inheritedPaddingEndStyles = stylex.create({
+  inlineStart: {'--container-padding-inline-start': '0px'},
+  inlineEnd: {'--container-padding-inline-end': '0px'},
+  blockStart: {'--container-padding-block-start': '0px'},
+  blockEnd: {'--container-padding-block-end': '0px'},
+});

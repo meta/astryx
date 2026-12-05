@@ -23,6 +23,7 @@ import {
   paddingInlineEndStyles,
   paddingBlockStartStyles,
   paddingBlockEndStyles,
+  inheritedPaddingEndStyles,
 } from '../Layout/padding.stylex';
 import {mergeProps} from '../utils';
 import {themeProps} from '../utils/themeProps';
@@ -222,6 +223,16 @@ export function Center({
         paddingBlockStartStyles[resolvedPaddingBlockStart],
       resolvedPaddingBlockEnd != null &&
         paddingBlockEndStyles[resolvedPaddingBlockEnd],
+      // A padded edge ends the container padding its descendants inherit: it
+      // publishes none of its own, so nothing below may pull by an outer host's.
+      (resolvedPaddingInlineStart ?? 0) !== 0 &&
+        inheritedPaddingEndStyles.inlineStart,
+      (resolvedPaddingInlineEnd ?? 0) !== 0 &&
+        inheritedPaddingEndStyles.inlineEnd,
+      (resolvedPaddingBlockStart ?? 0) !== 0 &&
+        inheritedPaddingEndStyles.blockStart,
+      (resolvedPaddingBlockEnd ?? 0) !== 0 &&
+        inheritedPaddingEndStyles.blockEnd,
       xstyle,
     ),
     className,
