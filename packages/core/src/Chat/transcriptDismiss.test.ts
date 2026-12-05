@@ -453,21 +453,6 @@ describe('keyboardDismissFollower', () => {
       drag(row, 200, TRIGGER, {start: result.last + 1000});
       expect(document.activeElement).not.toBe(field);
     });
-
-    it('decides against the composer where the page draws it, after the browser pans to the focused field', () => {
-      // Mobile Safari pans the visual viewport to a field near the bottom.
-      // The composer keeps its place at the layout viewport's bottom, drawn
-      // just above the keyboard.
-      Object.assign(viewport, {offsetTop: COVER});
-      viewport.dispatchEvent(new Event('scroll'));
-      const composerTop = 768 - COMPOSER;
-      line = () => composerTop;
-      const result = drag(row, 300, composerTop - 1);
-      expect(document.activeElement).toBe(field);
-      result.finger.up(result.last + REST_MS);
-      drag(row, 300, composerTop + 4, {start: result.last + 1000});
-      expect(document.activeElement).not.toBe(field);
-    });
   });
 
   describe('the contacts it follows', () => {

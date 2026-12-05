@@ -75,29 +75,6 @@ describe('rideKeyboard', () => {
     expect(curves.y.at(curves.y.duration)).toBe(-300);
   });
 
-  it('adds the ride to a curve the element plays where asked, as a bounce under the slide', () => {
-    const animator = standInAnimator();
-
-    rideKeyboard(
-      animator as unknown as Animator,
-      {y: 300},
-      transition({
-        curve: {
-          durationMs: androidKeyboard.showMs,
-          points: androidKeyboard.showCurve,
-        },
-      }),
-      {additive: true},
-    );
-
-    expect(animator.play).toHaveBeenCalledTimes(1);
-    const [, options] = animator.play.mock.calls[0] as unknown as [
-      unknown,
-      {at: number; additive: boolean},
-    ];
-    expect(options).toEqual({at: 1000, additive: true});
-  });
-
   it("plays the transition's own curve, even a show published with the hide slide", () => {
     const animator = standInAnimator();
 

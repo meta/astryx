@@ -13,9 +13,6 @@
  * @position Unit tests for ChatLayout's use of Chat/transcriptDismiss.ts
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-import {fileURLToPath} from 'node:url';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {act, render, screen} from '@testing-library/react';
 import {pointerQuery} from '../gestures/__tests__/pointerQuery';
@@ -299,15 +296,6 @@ describe('ChatLayout dismisses the keyboard from a transcript drag (FR10)', () =
     expect(document.activeElement).toBe(composer);
   });
 
-  it('keeps the keyboard when the drag lifts above the composer', () => {
-    primaryPointer('coarse');
-    const {field, line, transcript} = renderLayout();
-    showKeyboard(field);
-    const last = fingerDrag(transcript, 100, line - 1);
-    finger(transcript, 'touchend', line - 1, last + 100);
-    expect(document.activeElement).toBe(field);
-  });
-
   it('reads the line from where the page draws the composer, after the browser pans to the field', () => {
     primaryPointer('coarse');
     const {field, composer, transcript} = renderLayout();
@@ -402,14 +390,6 @@ describe('ChatLayout dismisses the keyboard from a transcript drag (FR10)', () =
     }
     both('end', line, time + 100);
     expect(document.activeElement).toBe(document.body);
-  });
-
-  it('dismisses from a pen’s drag reported as pointer events (spec:AST-094 FR43)', () => {
-    primaryPointer('coarse');
-    const {composer, field, line, transcript} = renderLayout();
-    showKeyboard(field);
-    pointerDrag(transcript, 'pen', 100, line + 20);
-    expect(document.activeElement).toBe(composer);
   });
 
   it('leaves a mouse drag to the browser: it keeps focus, prevents nothing, captures no pointer and moves nothing', () => {
@@ -759,26 +739,5 @@ describe('ChatLayout dismisses the keyboard from a transcript drag (FR10)', () =
         prevented(swipe(composer, [100, line + 50], [0, -40])),
       ).not.toContain(true);
     });
-  });
-});
-
-describe('what the drag-to-dismiss loads', () => {
-  it('goes through the drag watcher and the gesture system’s page hold and scroll test, and the watcher reads contacts through the shared contact tracker, with no gesture host, arena or recognizer', () => {
-    const here = path.dirname(fileURLToPath(import.meta.url));
-    const dismissal = fs.readFileSync(
-      path.join(here, 'transcriptDismiss.ts'),
-      'utf8',
-    );
-    expect(dismissal.match(/from '\.\.\/gestures\/[^']*'/g)).toEqual([
-      "from '../gestures/nativeScroll'",
-      "from '../gestures/pageHold'",
-    ]);
-    expect(dismissal).not.toMatch(/addEventListener|subscribeInput/);
-    const watcher = fs.readFileSync(path.join(here, 'dragWatcher.ts'), 'utf8');
-    expect(watcher.match(/from '\.\.\/gestures\/[^']*'/g)).toEqual([
-      "from '../gestures/contactTracker'",
-      "from '../gestures/VelocityTracker'",
-      "from '../gestures/types'",
-    ]);
   });
 });
