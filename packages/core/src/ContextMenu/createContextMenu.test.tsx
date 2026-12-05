@@ -1340,6 +1340,55 @@ describe('a ContextMenu inside a row with its own attached menu', () => {
     expect(isLabelledOpen('Row menu')).toBe(false);
     unmount();
   });
+
+  it('a disabled ContextMenu leaves its right click to the row, and takes it back once enabled', () => {
+    const tree = (isDisabled: boolean) => (
+      <div data-testid="menu-row" tabIndex={0}>
+        Row with a{' '}
+        <ContextMenu
+          items={[{label: 'Chip action'}]}
+          label="Chip menu"
+          triggerAs="span"
+          isDisabled={isDisabled}>
+          <span data-testid="chip">chip</span>
+        </ContextMenu>
+      </div>
+    );
+    const view = render(tree(true));
+    const row = view.getByTestId('menu-row');
+    const controller = attach(
+      {items: [{label: 'Row action'}], label: 'Row menu'},
+      row,
+    );
+    rightClick(view.getByTestId('chip'));
+    expect(isLabelledOpen('Row menu')).toBe(true);
+    act(() => {
+      controller.close();
+    });
+    view.rerender(tree(false));
+    rightClick(view.getByTestId('chip'));
+    expect(isLabelledOpen('Chip menu')).toBe(true);
+    expect(isLabelledOpen('Row menu')).toBe(false);
+    view.unmount();
+  });
+
+  it('calls a callback ref passed to ContextMenu once, though isDisabled turns on and off', () => {
+    const ref = vi.fn();
+    const tree = (isDisabled: boolean) => (
+      <ContextMenu
+        ref={ref}
+        items={[{label: 'Chip action'}]}
+        label="Chip menu"
+        isDisabled={isDisabled}>
+        <span>chip</span>
+      </ContextMenu>
+    );
+    const view = render(tree(false));
+    view.rerender(tree(true));
+    view.rerender(tree(false));
+    expect(ref.mock.calls.map(([element]) => element != null)).toEqual([true]);
+    view.unmount();
+  });
 });
 
 describe('a ContextMenu inside a row with its own attached menu, under a finger', () => {
