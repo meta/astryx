@@ -27,6 +27,7 @@ import {
   openStory,
   tap,
   touchDriver,
+  waitForRest,
   withStorybook,
 } from '@astryxdesign/interaction-harness';
 
@@ -289,6 +290,9 @@ test('on an element that is itself a modal dialog, a right click or Shift+F10 in
   const menu = page.getByRole('menu', {name: 'Message actions'});
   await expect(menu).toBeVisible();
   await expect.poll(async () => focusedName(page)).toBe('Archive');
+  // The menu's layer plays its entrance: read its box only once it rests.
+  const layer = menu.locator('xpath=ancestor::*[@popover][1]');
+  await waitForRest(layer);
   const before = await menu.boundingBox();
   const row = await page.getByRole('menuitem', {name: 'Delete'}).boundingBox();
   if (before == null || row == null) {
@@ -297,6 +301,7 @@ test('on an element that is itself a modal dialog, a right click or Shift+F10 in
   await page.mouse.click(row.x + 5, row.y + row.height / 2, {button: 'right'});
   await page.keyboard.press('Shift+F10');
   await frames(page, 2);
+  await waitForRest(layer);
   const after = await menu.boundingBox();
   expect(after, 'the menu stays shown').not.toBeNull();
   expect(Math.abs((after?.x ?? 0) - before.x)).toBeLessThan(4);

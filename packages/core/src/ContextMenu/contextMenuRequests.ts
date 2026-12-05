@@ -13,7 +13,28 @@
  */
 
 import {attachContextRequest} from '../gestures/contextRequest';
+import {sharedWeakSet} from '../utils/sharedRealm';
 import type {ContextMenuAttachedRequest} from './ContextMenu';
+
+/**
+ * The containers of the attached menus on the page, from every copy of Core.
+ * An input inside one is that menu's. No element's request takes it, also
+ * where the container sits inside another element that has a menu.
+ */
+const menuContainers = sharedWeakSet<Node>('context-menu/containers', 1);
+
+function isInMenuContainer(target: unknown): boolean {
+  for (
+    let node: Node | null = target instanceof Node ? target : null;
+    node != null;
+    node = node instanceof ShadowRoot ? node.host : node.parentNode
+  ) {
+    if (menuContainers.has(node)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /** What a menu receives: a request to open, or a close. */
 export type ContextMenuForwarded = ContextMenuAttachedRequest | 'close';
@@ -33,9 +54,9 @@ export interface ContextMenuRequests {
 /**
  * Attaches `element`'s context request and forwards each request to
  * `forward`. A disabled menu's request registers nothing, so enabling
- * attaches it again, and disabling an open menu closes it. An input inside
- * `menuContainer` makes no request: there the element's own menu renders
- * inside the element.
+ * attaches it again, and disabling an open menu closes it. `menuContainer`
+ * is the menu's container: until `destroy`, an input inside it, or inside any
+ * other attached menu's container, makes no request.
  */
 export function attachContextMenuRequests(
   element: HTMLElement,
@@ -69,10 +90,10 @@ export function attachContextMenuRequests(
         );
       },
       isEnabled: () => !isDestroyed && options.isDisabled !== true,
-      ignores: target =>
-        target instanceof Node && menuContainer.contains(target),
+      ignores: isInMenuContainer,
     });
   };
+  menuContainers.add(menuContainer);
   attach();
 
   return {
@@ -95,6 +116,7 @@ export function attachContextMenuRequests(
         return;
       }
       isDestroyed = true;
+      menuContainers.delete(menuContainer);
       detach();
       detach = () => {};
     },

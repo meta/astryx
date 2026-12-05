@@ -184,6 +184,12 @@ const isOpenIn = (root: ParentNode) =>
     .querySelector('[role="menu"]')
     ?.closest('[popover]')
     ?.hasAttribute('popover-open') === true;
+/** Whether the menu named `label` is showing (the popover mocks above). */
+const isLabelledOpen = (label: string) =>
+  document
+    .querySelector(`[role="menu"][aria-label="${label}"]`)
+    ?.closest('[popover]')
+    ?.hasAttribute('popover-open') === true;
 const rows = () =>
   Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'));
 
@@ -318,6 +324,29 @@ describe('createContextMenu', () => {
       expect(popover.contains(menu())).toBe(true);
     } finally {
       popover.remove();
+    }
+  });
+
+  it('takes no input from inside another attached menu inside the element: a right click on a row menu open in a dialog element opens no dialog menu', () => {
+    const dialog = document.createElement('dialog');
+    const row = document.createElement('div');
+    row.textContent = 'Row';
+    dialog.append(row);
+    document.body.append(dialog);
+    try {
+      attach({label: 'Dialog actions', items: [{label: 'Close'}]}, dialog);
+      attach({label: 'Row actions', items: [{label: 'Archive'}]}, row);
+      rightClick(row);
+      expect(isLabelledOpen('Row actions')).toBe(true);
+      const archive = rows().find(item => item.textContent === 'Archive');
+      if (archive == null) {
+        throw new Error('no Archive row');
+      }
+      rightClick(archive);
+      expect(isLabelledOpen('Dialog actions')).toBe(false);
+      expect(isLabelledOpen('Row actions')).toBe(true);
+    } finally {
+      dialog.remove();
     }
   });
 

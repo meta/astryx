@@ -369,9 +369,9 @@ function AttachedMenu({
  * usable, and a shadow root's styles reach it. It adds no child to the
  * element, and an event inside the menu never passes through the element,
  * unless the element is a dialog, a popover, the body or the root element,
- * where the container is inside it; there the element's request takes no
- * input from inside the menu. While attached, the element carries the
- * long press's touch-action mark.
+ * where the container is inside it. No element's request takes input from
+ * inside an attached menu, its own or another's. While attached, the element
+ * carries the long press's touch-action mark.
  *
  * @example
  * ```
@@ -398,10 +398,9 @@ export function createContextMenu(
   let isOpen = false;
   let isDestroyed = false;
 
-  // Outside the element where it can be: an event inside the menu then never
-  // passes through the element on its way to the document. On a dialog or
-  // popover element, the body or the root element, it is inside the element,
-  // and the element's request takes no input from inside it.
+  // The container sits outside the element where it can, so an event inside
+  // the menu does not pass through the element. On a dialog or popover
+  // element, or on the body or the root element, it sits inside the element.
   const host = doc.createElement('div');
   // No box of its own: the menu is in the top layer, and an empty block
   // beside an inline element would break its line.
