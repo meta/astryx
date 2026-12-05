@@ -5,8 +5,17 @@ Every visual-regression test uses the shared Storybook framework and
 in `release-check`, which `main-heavy-lanes.yml` dispatches after merges to
 `main` (a burst is checked once, at its newest commit) and the release gate dispatches before a cut. A pull request runs its full
 check only with the `ci:run-visual` label; without it, `pr-visual` runs its
-default touched check, which compares only the touched Core components that
-have an accepted baseline shot and never widens (AST-030 FR12, DEC-7).
+default touched check, which compares the touched Core components that have an
+accepted baseline shot, never their reverse dependents (AST-030 FR12, DEC-7). A screenshot the check captures that moves fails it unless the pull request
+updates that screenshot's baseline. Two cases are `main`'s, reported only, for a
+screenshot whose baseline the pull request leaves alone: `main`'s latest green
+release report lists it as changed with the same new image, or `main`
+re-baselined it to the captured image after the branch point
+(`blocking.mjs`, `lib/blocking.mjs`). A pull request that touches more than five
+components, or a shared style, is checked within 120 screenshots, its most
+affected components first (`gate.mjs check --shot-cap`); the rest are named as
+reported only. The `test` join fails on an own change while the pull request's base sets
+`prBlocksOwnChanges` in `visual-gate.config.json`; the pull request cannot flip that switch.
 [AST-030 FR12](../../../docs/specs/AST-030/spec.md) owns this requirement.
 Add coverage to that owner, not to a new component, package, theme, scheduled,
 post-CI, or post-merge workflow.

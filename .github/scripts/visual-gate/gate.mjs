@@ -60,9 +60,11 @@ import {
   storiesInPackages,
   summarizeBaselineAccounting,
   visualComponentScope,
+  representativeStories,
   withThemeMetadata,
 } from './lib/plan.mjs';
 import {renderReport} from './lib/report.mjs';
+import {capShots, representedComponents} from './lib/blocking.mjs';
 import {accept, incomparable, readBaseline} from './lib/baseline.mjs';
 import {loadConfig, loadThemeOverrides, loadThemingTargets, readOnlyGate} from './lib/sources.mjs';
 
@@ -249,6 +251,17 @@ async function plan({scoutOnly = false} = {}) {
     config.defaultTheme,
   );
   const themeStories = baselineVisualStories(stories, baselineManifest);
+  // A wide check covers its touched components, or every Core folder with a
+  // baseline story for a shared-style change. A component with
+  // no stable story of its own is left out; it does not stop the check.
+  if (has('shot-cap')) {
+    const scope = representedComponents(components, representativeStories(stories));
+    if (scope.dropped.length > 0) {
+      console.log(`Components with no stable story, left out of the capped check: ${scope.dropped.join(', ')}`);
+    }
+    components = scope.components;
+    if (components.length === 0) process.exit(BROADEN_EXIT_CODE);
+  }
   if (dependents.length > 0) {
     const scope = visualComponentScope(stories, components, dependents);
     if (scope.dropped.length > 0) {
@@ -459,8 +472,17 @@ function stageReportImages({reportDir, keys, currentDir, baselinePath}) {
 }
 
 async function check() {
-  const {shots, stories, baselineAccount, componentShotCount = 0} =
-    await plan();
+  const planned = await plan();
+  const {stories, baselineAccount} = planned;
+  let {shots, componentShotCount = 0} = planned;
+  // A wide pull request is checked within a cap, its most affected components
+  // first; the shots beyond it are named as reported only (spec:AST-030 FR12).
+  let beyondCap = [];
+  if (has('shot-cap')) {
+    ({shots, beyondCap} = capShots(shots, components, Number(flag('shot-cap'))));
+    componentShotCount = Math.min(componentShotCount, shots.length);
+    if (beyondCap.length) process.stderr.write(`Visual gate: ${beyondCap.length} shots beyond the ${flag('shot-cap')}-shot cap are reported only\n`);
+  }
   const releasePlan = releaseMode ? createReleasePlan(shots) : null;
   const baselineAccounting = releaseMode
     ? summarizeBaselineAccounting(baselineAccount, shots)
@@ -600,6 +622,7 @@ async function check() {
       tiers,
       baselineExists: exists,
       components,
+      ...(beyondCap.length ? {beyondCap} : {}),
       ...(baselineAccounting ? {baselineAccounting} : {}),
       ...(readOnlyGate() ? {themesNotBuilt: [...new Set(themesNotBuilt)].sort()} : {}),
     },

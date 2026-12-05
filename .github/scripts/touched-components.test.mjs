@@ -12,6 +12,8 @@
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
 import {ungated} from './ci-pr-gate.mjs';
@@ -26,6 +28,7 @@ import {
   foundationChanges,
   hasFailure,
   ownerIdentity,
+  rankedVisualComponents,
   resolveTouchedScope,
   rtlResult,
   summaryMarkdown,
@@ -310,6 +313,24 @@ describe('wide changes', () => {
     expect(text).not.toMatch(
       /`ci:run-a11y` or `ci:run-rtl` to run the full suite/,
     );
+  });
+
+  it('tells a wide pull request that its visual check runs, capped, and only accessibility and RTL skip (spec:AST-030 FR12)', () => {
+    const scope = owners(9);
+    const text = summaryMarkdown(
+      wideReport({
+        headSha: 'abc',
+        scope,
+        decision: decideWideChange(scope, []),
+      }),
+    );
+    expect(text).toContain(
+      'the accessibility and RTL checks did not run because',
+    );
+    expect(text).toContain(
+      'The visual check runs on its touched components, or every Core folder with a baseline story for a shared-style change, most affected first, up to 120 screenshots.',
+    );
+    expect(text).not.toContain('the touched-components check did not run');
   });
 });
 
@@ -1090,11 +1111,79 @@ describe('the audit of changed stories no other audit covers', () => {
       );
       expect(outputs.wide_change).toBe('true');
       expect(outputs.has_components).toBe('false');
+      // The visual check still runs, within its cap (spec:AST-030 FR12).
+      expect(outputs.visual_shot_cap).toBe('120');
       expect(outputs.contract_owners.split(',')).toEqual([...owners].sort());
       expect(outputs.contract_folders.split(',')).toContain('core/Spinner');
       expect(outputs.contract_folders.split(',')).toContain('lab/Schedule');
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});
+    }
+  });
+});
+
+describe('rankedVisualComponents (spec:AST-030 FR12)', () => {
+  const narrow = {wideChange: false, foundations: []};
+  it('ranks the touched components by how many changed files name them, then by name', () => {
+    const files = [
+      'packages/core/src/Table/Table.tsx',
+      'packages/core/src/Table/TableRow.tsx',
+      'packages/core/src/Button/Button.tsx',
+      'packages/core/src/Avatar/Avatar.tsx',
+    ];
+    expect(
+      rankedVisualComponents(
+        {visualComponents: ['Avatar', 'Button', 'Table', 'Card']},
+        files,
+        {wideChange: true, foundations: []},
+        {},
+      ),
+    ).toEqual(['Table', 'Avatar', 'Button', 'Card']);
+  });
+
+  it('checks every Core component folder with a baseline story when a foundation changes, and only the touched ones otherwise', () => {
+    // Shaped like the committed baseline manifest: a story id, no component.
+    const shots = {
+      'core-badge--a__neutral-light': {
+        storyId: 'core-badge--a',
+        packageName: '@astryxdesign/core',
+      },
+      'core-forms-avatar--b__neutral-light': {
+        storyId: 'core-forms-avatar--b',
+        packageName: '@astryxdesign/core',
+      },
+      'richtext-editor--a__neutral-light': {
+        storyId: 'richtext-editor--a',
+        packageName: '@astryxdesign/richtext',
+      },
+    };
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ranked-visual-'));
+    try {
+      for (const folder of ['Avatar', 'Badge', 'Card', 'hooks'])
+        fs.mkdirSync(path.join(root, 'packages/core/src', folder), {
+          recursive: true,
+        });
+      const files = ['packages/core/src/theme/tokens.stylex.ts'];
+      expect(
+        rankedVisualComponents(
+          {visualComponents: []},
+          files,
+          {wideChange: true, foundations: files},
+          shots,
+          root,
+        ),
+      ).toEqual(['Avatar', 'Badge']);
+      expect(
+        rankedVisualComponents(
+          {visualComponents: ['Badge']},
+          [],
+          narrow,
+          shots,
+          root,
+        ),
+      ).toEqual(['Badge']);
+    } finally {
+      fs.rmSync(root, {recursive: true, force: true});
     }
   });
 });
