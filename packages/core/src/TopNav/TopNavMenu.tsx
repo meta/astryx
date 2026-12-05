@@ -23,6 +23,8 @@ import React, {
   useState,
   type ReactNode,
 } from 'react';
+import {LayoutChangeSnapshot} from '../motion/LayoutChangeSnapshot';
+import {useDrawerSectionReveal} from './useDrawerSectionReveal';
 import * as stylex from '@stylexjs/stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
 import {useMenuHover} from '../hooks/useMenuHover';
@@ -213,27 +215,10 @@ const drawerStyles = stylex.create({
   chevronExpanded: {
     transform: 'rotate(180deg)',
   },
-  // The section clips its items only for the 0fr collapse animation: a
-  // permanent clip cuts off the focus ring, which paints outside the item.
-  // `overflow` is discrete, so it rides the transition with `allow-discrete`
-  // and switches to `visible` only after the open has finished. Collapsing
-  // clips again at once.
-  items: {
-    display: 'grid',
-    gridTemplateRows: '0fr',
-    overflow: 'hidden',
-    transitionProperty: 'grid-template-rows, overflow',
-    transitionBehavior: 'allow-discrete',
-    transitionDuration: `${durationVars['--duration-medium']}, 0s`,
-    transitionTimingFunction: easeVars['--ease-standard'],
-  },
-  itemsExpanded: {
-    gridTemplateRows: '1fr',
-    overflow: 'visible',
-    transitionDelay: `0s, ${durationVars['--duration-medium']}`,
-  },
-  itemsInner: {
-    minHeight: 0,
+  // An open section never clips its items, so an item's focus ring paints in
+  // full. The shared reveal clips the section's edge only while it moves.
+  itemsHidden: {
+    display: 'none',
   },
   item: {
     paddingInlineStart: spacingVars['--spacing-6'],
@@ -397,6 +382,7 @@ export function TopNavMenu({
   );
   const LinkComponent = useLinkComponent();
   const [drawerExpanded, setDrawerExpanded] = useState(false);
+  const drawerReveal = useDrawerSectionReveal(drawerExpanded);
   const menuId = useId();
 
   const slot = useTopNavSlot();
@@ -543,15 +529,19 @@ export function TopNavMenu({
             ]}
           />
         </button>
+        <LayoutChangeSnapshot
+          value={drawerExpanded}
+          onBeforeChange={drawerReveal.measureBefore}
+        />
         <div
+          ref={drawerReveal.regionRef}
           id={`${menuId}-items`}
           aria-hidden={!drawerExpanded}
           inert={!drawerExpanded ? true : undefined}
-          {...stylex.props(
-            drawerStyles.items,
-            drawerExpanded && drawerStyles.itemsExpanded,
-          )}>
-          <div {...stylex.props(drawerStyles.itemsInner)}>
+          {...stylex.props(drawerReveal.isHidden && drawerStyles.itemsHidden)}>
+          {/* One box holds the items, so the reveal slides them under the
+              section's clip. */}
+          <div>
             {items.map(item => {
               const Element =
                 item.href == null && item.onClick ? 'button' : LinkComponent;

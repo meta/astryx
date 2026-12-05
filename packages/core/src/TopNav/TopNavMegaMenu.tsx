@@ -37,6 +37,8 @@ import React, {
   useState,
   type ReactNode,
 } from 'react';
+import {LayoutChangeSnapshot} from '../motion/LayoutChangeSnapshot';
+import {useDrawerSectionReveal} from './useDrawerSectionReveal';
 import * as stylex from '@stylexjs/stylex';
 import {isRenderable} from '../utils/isRenderable';
 import {
@@ -255,23 +257,10 @@ const styles = stylex.create({
   drawerChevronExpanded: {
     transform: 'rotate(180deg)',
   },
-  // Clips only while collapsed or animating; see TopNavMenu drawerStyles.items.
-  drawerItems: {
-    display: 'grid',
-    gridTemplateRows: '0fr',
-    overflow: 'hidden',
-    transitionProperty: 'grid-template-rows, overflow',
-    transitionBehavior: 'allow-discrete',
-    transitionDuration: `${durationVars['--duration-medium']}, 0s`,
-    transitionTimingFunction: easeVars['--ease-standard'],
-  },
-  drawerItemsExpanded: {
-    gridTemplateRows: '1fr',
-    overflow: 'visible',
-    transitionDelay: `0s, ${durationVars['--duration-medium']}`,
-  },
-  drawerItemsInner: {
-    minHeight: 0,
+  // Clips only while the shared reveal moves; see TopNavMenu
+  // drawerStyles.itemsHidden.
+  drawerItemsHidden: {
+    display: 'none',
   },
 
   // Featured card in drawer — compact version
@@ -594,6 +583,7 @@ function DrawerMegaMenu({
 }: Pick<TopNavMegaMenuProps, 'ref' | 'label' | 'items' | 'featured'> &
   BaseProps<HTMLButtonElement>) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const drawerReveal = useDrawerSectionReveal(isExpanded);
   const pressable = usePressFeedback();
   const menuId = `mega-menu-${label.toLowerCase().replace(/\s+/g, '-')}`;
 
@@ -633,16 +623,19 @@ function DrawerMegaMenu({
         />
       </button>
 
-      {/* Animated expand/collapse container */}
+      <LayoutChangeSnapshot
+        value={isExpanded}
+        onBeforeChange={drawerReveal.measureBefore}
+      />
+      {/* One box holds the items, so the reveal slides them under the
+          section's clip. */}
       <div
+        ref={drawerReveal.regionRef}
         id={`${menuId}-items`}
         aria-hidden={!isExpanded}
         inert={!isExpanded ? true : undefined}
-        {...stylex.props(
-          styles.drawerItems,
-          isExpanded && styles.drawerItemsExpanded,
-        )}>
-        <div {...stylex.props(styles.drawerItemsInner)}>
+        {...stylex.props(drawerReveal.isHidden && styles.drawerItemsHidden)}>
+        <div>
           {/* Items render themselves in drawer mode via TopNavRenderContext */}
           {items}
 

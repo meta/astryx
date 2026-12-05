@@ -13,6 +13,7 @@ import {
 } from '@astryxdesign/core/TopNav';
 import {NavIcon} from '@astryxdesign/core/NavIcon';
 import {Button} from '@astryxdesign/core/Button';
+import {AppShell} from '@astryxdesign/core/AppShell';
 import {
   CubeIcon,
   ChartBarIcon,
@@ -310,6 +311,68 @@ export const MegaMenuSimple: Story = {
         endContent={<Button label="Sign in" variant="primary" />}
       />
     </div>
+  ),
+};
+
+/**
+ * Both menus in the mobile navigation drawer, each a section that expands its
+ * items in place, with a plain item after them.
+ */
+export const MenusInMobileDrawer: Story = {
+  name: 'Menus in mobile drawer',
+  globals: {viewport: {value: 'mobile1', isRotated: false}},
+  render: () => (
+    <AppShell
+      topNav={
+        <TopNav
+          label="Main navigation"
+          heading={<TopNavHeading heading="App" headingHref="#" />}
+          startContent={
+            <>
+              <TopNavMenu
+                label="Products"
+                items={[
+                  {
+                    title: 'Analytics',
+                    description: 'Track and analyze user behavior',
+                    href: '#analytics',
+                  },
+                  {
+                    title: 'Security',
+                    description: 'Enterprise-grade protection',
+                    href: '#security',
+                  },
+                  {
+                    title: 'Automation',
+                    description: 'Streamline your workflows',
+                    href: '#automation',
+                  },
+                ]}
+              />
+              <TopNavMegaMenu
+                label="Features"
+                items={
+                  <>
+                    <TopNavMegaMenuItem
+                      title="Dashboard"
+                      description="Overview of your key metrics"
+                      href="#dashboard"
+                    />
+                    <TopNavMegaMenuItem
+                      title="Integrations"
+                      description="Connect with your favorite tools"
+                      href="#integrations"
+                    />
+                  </>
+                }
+              />
+              <TopNavItem label="Docs" href="#docs" />
+            </>
+          }
+        />
+      }>
+      <p>Page content</p>
+    </AppShell>
   ),
 };
 

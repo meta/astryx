@@ -182,6 +182,7 @@ describe('architecture:react-component-runtime INV12 source boundary', () => {
       'Resizable/resizablePane.ts',
       'SideNav/railMotion.ts',
       'Table/plugins/rowExpansion/useTableRowExpansion.tsx',
+      'TopNav/useDrawerSectionReveal.ts',
       'TreeList/TreeList.tsx',
       'hooks/useAnimatedLayout.ts',
     ]);

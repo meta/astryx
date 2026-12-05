@@ -75,7 +75,10 @@ const animatedLayout = useAnimatedLayout({containerRef: scrollRef});
   and open, as their records state (`component:AppShell` FR17,
   `component:SideNav` FR6, `component:Resizable` FR8, `component:LayoutPanel`
   FR7). Under a coarse pointer, a TreeList with no handle from the app animates
-  its own expand and collapse inside the tree (`component:TreeList` FR8).
+  its own expand and collapse inside the tree (`component:TreeList` FR8). A
+  TopNav menu's drawer section animates its own expand and collapse inside
+  the drawer that holds it (`component:TopNavMenu` FR7,
+  `component:TopNavMegaMenu` FR9).
 - **FR3 — The content after a change glides within the area.** For any change
   a component holding the handle reports, such as a disclosure opening,
   content loading in, a message appearing, or an item inserted or removed,
@@ -154,8 +157,10 @@ const animatedLayout = useAnimatedLayout({containerRef: scrollRef});
   from the shown state starts from where it is. Under Reduce Motion it follows
   `design:reduced-motion` DR2 under a coarse primary pointer and DR3 otherwise.
   Every edge reveal in Core is this one:
-  - Collapsible, TreeList and Table's row expansion keep its block-end form
-    (`component:Collapsible`, `component:TreeList`, `component:Table` FR15).
+  - Collapsible, TreeList, a TopNav menu's drawer section and Table's row
+    expansion keep its block-end form (`component:Collapsible`,
+    `component:TreeList`, `component:TopNavMenu` FR7,
+    `component:TopNavMegaMenu` FR9, `component:Table` FR15).
   - The SideNav rail conceals and reveals by its inline edge in the two-state
     form, and keeps only its labels' and icons' fades of its own
     (`component:SideNav` FR6).

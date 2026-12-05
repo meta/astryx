@@ -1033,8 +1033,9 @@ describe('TopNavMegaMenu — drawer mode', () => {
     expect(screen.getByRole('link', {name: 'Analytics'})).toBeInTheDocument();
   });
 
-  it('clips the drawer section only while it is collapsed', async () => {
-    // The ring paints outside the item, so a permanent clip would cut it off.
+  it('never clips an open drawer section, and hides a closed one', async () => {
+    // The ring paints outside the item, so a clip would cut it off. The
+    // section clips only while its reveal plays.
     const user = userEvent.setup();
     render(
       <TopNavRenderContext value="drawer">
@@ -1048,11 +1049,13 @@ describe('TopNavMegaMenu — drawer mode', () => {
     const section = document.getElementById(
       trigger.getAttribute('aria-controls') ?? '',
     )!;
-    expect(getComputedStyle(section).overflow).toBe('hidden');
-    expect(getComputedStyle(section.firstElementChild!).overflow).toBe('');
+    expect(getComputedStyle(section).display).toBe('none');
+    expect(section).toHaveAttribute('inert');
 
     await user.click(trigger);
-    expect(getComputedStyle(section).overflow).toBe('visible');
+    expect(getComputedStyle(section).display).not.toBe('none');
+    expect(getComputedStyle(section).overflow).not.toBe('hidden');
+    expect(getComputedStyle(section.firstElementChild!).overflow).toBe('');
   });
 
   it('renders featured content when expanded', async () => {
