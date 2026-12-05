@@ -274,12 +274,11 @@ for all 30 shipped locales plus `pseudo`.
 - **INV7 — Messages produce strings.** Astryx catalogs use ICU MessageFormat 1.
   One internal formatter formats every catalog message that Core resolves with
   values; a message resolved with no values is returned as written. It uses
-  only the
-  platform `Intl` objects; no other message formatter is in Core. The formatter
+  only the platform `Intl` objects; no other message formatter is in Core. The formatter
   reads a supported subset of MessageFormat 1. For a message in this subset whose
-  argument values are primitive strings, numbers or bigints, or `Date` objects,
-  whose tag functions return text, and whose locale is a valid BCP 47 tag, the
-  output is identical to the output of the reference implementation that
+  simple arguments take primitive strings, numbers or bigints, whose tag
+  functions return text, and whose locale is a valid BCP 47 tag, the output is
+  identical to the output of the reference implementation that
   the parity test compares against. The supported subset is:
   - simple arguments;
   - `number` arguments with no style, the style `integer` or `percent`, or
@@ -302,11 +301,13 @@ for all 30 shipped locales plus `pseudo`.
   subset, other number skeleton tokens and date and time skeletons may format
   differently; an unread number or date skeleton token is left out and warns
   once in development.
-  A value that is not text comes back as its `String()` text. This applies to
-  the result of a tag function and to a simple argument whose value is not a
-  string or a number. For example, a React element that a tag function returns
-  becomes `[object Object]`. A value that `String()` cannot convert, such as an
-  object with no prototype, throws a `TypeError`.
+  A value that is not text comes back as text. This applies to the result of a
+  tag function and to a simple argument whose value is not a string or a
+  number: `null`, `undefined` and `false` give empty text, an array that a tag
+  function returns is joined with no separator, and any other value gives its
+  `String()` text, so a React element becomes `[object Object]` and a `Date`
+  its `String()` form. A value that `String()` cannot convert, such as an object
+  with no prototype, throws a `TypeError`.
   The shipped catalogs use only simple arguments, `number`, `plural`, `select`,
   `#`, and apostrophe quoting.
   The supported translation result is a string suitable
