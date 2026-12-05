@@ -15,6 +15,7 @@
  * lint then cannot resolve either file.
  */
 
+import * as stylex from '@stylexjs/stylex';
 import {describe, it, expect} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import {MediaTheme} from './MediaTheme';
@@ -33,6 +34,20 @@ function renderMode(mode: MediaThemeMode, fallback?: 'dark' | 'light') {
 }
 
 describe('MediaTheme', () => {
+  it("carries a scoped marker, not StyleX's default one, so a hover style inside keeps its own owner", () => {
+    render(
+      <MediaTheme mode="dark">
+        <span data-testid="child">content</span>
+      </MediaTheme>,
+    );
+    const surface = screen.getByTestId('child').parentElement as HTMLElement;
+    // An unmarked `stylex.when.ancestor(':hover')` inside reads the default
+    // marker, so the surface must not carry it.
+    const defaultMarker = stylex.props(stylex.defaultMarker()).className ?? '';
+    expect(defaultMarker).not.toBe('');
+    expect(surface.classList.contains(defaultMarker)).toBe(false);
+  });
+
   it.each(['dark', 'light'] as const)('applies mode=%s verbatim', mode => {
     expect(renderMode(mode)?.getAttribute('data-astryx-media')).toBe(mode);
   });
