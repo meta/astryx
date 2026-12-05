@@ -66,10 +66,7 @@ color, which apply at once.
 
 - **DR2 — Reduced motion cross-fades.** With reduced motion, an appearing or
   disappearing part uses a short cross-fade, under every pointer: each DR1
-  transition MUST change opacity only and MUST finish in 200 ms or less. The
-  limit holds for every shipped theme; a theme that sets `tempo` scales every
-  duration, so a `tempo` above about 1.14 lengthens the default cross-fade past
-  200 ms. An entering element
+  transition MUST change opacity only and MUST finish in 200 ms or less. An entering element
   appears in its final place and fades in; a leaving element fades out where it
   is. Momentum that continues a throw after release, a decay coast and its
   settle at an edge, is direct movement and does not cross-fade, as scrolling

@@ -60,6 +60,9 @@ When `B >= 16` and no text size is set, the mobile profile retains the desktop b
 ## Responsive and input behavior
 
 - **DR3 — Activation.** By default, mobile MUST match `(width < 1024px) and (pointer: coarse)`.
+  DR3 gap: activation keys on `pointer: coarse` as well as width;
+  `architecture:public-component-api` INV32 keys a viewport difference on the
+  viewport alone.
 
 Width is the layout viewport; coarse refers to the primary pointer.
 Use the effective `lg` breakpoint governed by `spec:AST-012`; the stock value is

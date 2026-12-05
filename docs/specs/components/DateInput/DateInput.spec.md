@@ -172,7 +172,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   `spec:AST-043`.
 - Browser/OS picker appearance, locale, momentum, or hit areas.
 - A cylinder or other 3D wheel look: under a finger each sheet wheel's rows lie
-  flat, and under a mouse the scrolling column keeps its tilt (DEC-2).
+  flat (DEC-2). DEC-2 gap: under a mouse the scrolling column tips its rows; one
+  presentation for every pointer awaits the owner's decision.
 
 ## Public concepts
 
@@ -513,10 +514,10 @@ reach the bound.
 Under a finger, each sheet wheel in DateInput, TimeInput, and DateTimeInput lays
 its rows flat at the scrolling column's pitch and fades them toward its edges,
 without tipping or shrinking. The fade stops at 70% opacity at the edges, so
-every row in view meets WCAG AA contrast in every shipped theme. Under a mouse,
-the scrolling column tips and fades its rows on a scroll timeline. DEC-2 gap: under a mouse the scrolling column tips and fades its rows on a
-scroll timeline; `architecture:public-component-api` INV32 has one
-presentation under every pointer.
+every row in view meets WCAG AA contrast in every shipped theme. DEC-2 gap: under
+a mouse the scrolling column tips and fades its rows on a scroll timeline; one
+presentation for every pointer (`architecture:public-component-api` INV32)
+awaits the owner's decision.
 
 Rejected: a UIPickerView-style cylinder look.
 
