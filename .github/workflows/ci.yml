@@ -819,12 +819,14 @@ jobs:
             try {
               const turn = await import(pathToFileURL(process.env.HEAVY_MODULE).href);
               // A fork's run gets no repository variables: there, and only there,
-              // read the checked-in rosters at the base commit, which the pull
+              // read the checked-in rosters on the base branch, which the pull
               // request cannot change. Elsewhere an empty variable names nobody
               // (an unset REVIEW_APP turns the review app off).
               const pull = context.payload.pull_request;
               const fork = turn.isForkPull(pull, context.repo.owner, context.repo.repo);
-              const roster = path => turn.baseRoster({github, ...context.repo, ref: pull.base.sha, path});
+              // At the base branch, not the base sha: a pull request opened before
+              // a roster file existed keeps that older base sha.
+              const roster = path => turn.baseRoster({github, ...context.repo, ref: pull.base.ref, path});
               const engOwnersText = fork ? await roster('.github/ENGOWNERS') : process.env.ENG_OWNERS;
               const reviewApp = fork ? await roster('.github/REVIEW_APP') : process.env.REVIEW_APP;
               let status = null;

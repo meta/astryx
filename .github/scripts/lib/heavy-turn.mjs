@@ -139,7 +139,7 @@ export function rosterText(text) {
 /**
  * A checked-in roster (`.github/ENGOWNERS`, `.github/REVIEW_APP`) at a commit,
  * for a run without repository variables: a fork's pull-request run gets none.
- * Read at the pull request's base commit, the pull request cannot change it. A
+ * Read on the pull request's base branch, the pull request cannot change it. A
  * file that cannot be read is empty, so nothing counts from it.
  * @param {{github: any, owner: string, repo: string, ref: string, path: string}} input
  * @returns {Promise<string>}

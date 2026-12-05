@@ -245,7 +245,7 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
             pull_request: {
               number: 7,
               head: {sha: 'h1', repo: {full_name: headRepo}},
-              base: {sha: 'b1'},
+              base: {sha: 'b1', ref: 'main'},
             },
           },
         },
@@ -261,7 +261,8 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
                 // A fork's run has no repository variables: it reads the
                 // checked-in rosters at the base commit.
                 baseRoster: async ({ref, path: file}) => {
-                  expect(ref).toBe('b1');
+                  // The base branch, never the base sha, which can predate the file.
+                  expect(ref).toBe('main');
                   rosterReads.push(file);
                   return file === '.github/ENGOWNERS'
                     ? '@owner1'
@@ -290,7 +291,7 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
                   expect(pull).toEqual({
                     number: 7,
                     head: {sha: 'h1', repo: {full_name: headRepo}},
-                    base: {sha: 'b1'},
+                    base: {sha: 'b1', ref: 'main'},
                   });
                   rosters = {engOwners, reviewApp};
                   return reviewed;
