@@ -444,12 +444,23 @@ test('a context click on a cut-off segment brings it into view at the release', 
 test('a macOS Control-click on a cut-off segment brings it into view at the release', async ({
   page,
 }) => {
-  // The page reports macOS, where a Control-click is the context click.
+  // The page reports macOS, where a Control-click is the context click: it
+  // fires no click, so nothing selects the segment and reveals it that way.
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'platform', {get: () => 'MacIntel'});
     Object.defineProperty(navigator, 'userAgentData', {
       get: () => ({platform: 'macOS'}),
     });
+    document.addEventListener(
+      'click',
+      event => {
+        if (event.ctrlKey) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+      },
+      true,
+    );
   });
   const group = await openStory(page, 'ltr');
   const monthly = group.getByRole('radio', {name: 'Monthly summary'});
@@ -470,6 +481,7 @@ test('a macOS Control-click on a cut-off segment brings it into view at the rele
   await page.mouse.up();
   await page.keyboard.up('Control');
   await expect(monthly).toBeFocused();
+  await expect(monthly).toHaveAttribute('aria-checked', 'false');
   await expect.poll(async () => focusedInView(page)).toBe(true);
 });
 
