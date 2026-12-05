@@ -156,8 +156,9 @@ const animatedLayout = useAnimatedLayout({containerRef: scrollRef});
   from the shown state starts from where it is. Under Reduce Motion it follows
   `design:reduced-motion` DR2 under a coarse primary pointer and DR3 otherwise.
   Every edge reveal in Core is this one:
-  - Collapsible, TreeList and Table's row expansion keep its block-end form
-    (`component:Collapsible`, `component:TreeList`, `component:Table` FR15).
+  - Collapsible, TreeList, a SideNav nested group and Table's row expansion
+    keep its block-end form (`component:Collapsible`, `component:TreeList`,
+    `component:SideNavItem` FR13, `component:Table` FR15).
   - The SideNav rail conceals and reveals by its inline edge in the two-state
     form, and keeps only its labels' and icons' fades of its own
     (`component:SideNav` FR6).
