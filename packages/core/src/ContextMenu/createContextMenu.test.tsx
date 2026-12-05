@@ -14,7 +14,7 @@
  * @position Testing for createContextMenu.tsx
  */
 
-import {act, waitFor} from '@testing-library/react';
+import {act, render, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {LONG_PRESS_DURATION_MS} from '../motion/uikit/longPress';
@@ -23,6 +23,7 @@ import {
   createContextMenu,
   type ContextMenuController,
 } from './createContextMenu';
+import {ContextMenu} from './ContextMenu';
 
 let element: HTMLElement;
 let controllers: ContextMenuController[] = [];
@@ -1089,5 +1090,254 @@ describe('createContextMenu: a finger\u2019s press outside (spec:AST-107 FR8)', 
       );
     });
     expect(isOpen()).toBe(false);
+  });
+});
+
+/**
+ * A row with its own attached menu, inside a ContextMenu's region. The
+ * innermost menu answers a request once, and the region's menu stays shut.
+ */
+function renderRowInContextMenu() {
+  const view = render(
+    <ContextMenu items={[{label: 'Region action'}]} label="Region menu">
+      <div>
+        <div data-testid="nested-row" tabIndex={0}>
+          Row
+        </div>
+      </div>
+    </ContextMenu>,
+  );
+  const row = view.getByTestId('nested-row');
+  attach({items: [{label: 'Row action'}], label: 'Row menu'}, row);
+  return {row, unmount: view.unmount};
+}
+
+/** A finger lifts from `target`, so the next case starts with none down. */
+function fingerUp(target: Element) {
+  const up = new PointerEvent('pointerup', {
+    bubbles: true,
+    pointerId: 1,
+    pointerType: 'touch',
+    isPrimary: true,
+  });
+  Object.defineProperty(up, 'timeStamp', {value: performance.now()});
+  const end = new Event('touchend', {bubbles: true});
+  Object.defineProperties(end, {
+    touches: {value: []},
+    changedTouches: {
+      value: [{identifier: 1, target, clientX: 20, clientY: 20}],
+    },
+    timeStamp: {value: performance.now()},
+  });
+  act(() => {
+    target.dispatchEvent(up);
+    target.dispatchEvent(end);
+  });
+}
+
+/** The browser's own menu event for a finger's long press. */
+function fingerMenuEvent(target: Element) {
+  const event = new MouseEvent('contextmenu', {
+    bubbles: true,
+    cancelable: true,
+    clientX: 20,
+    clientY: 20,
+  });
+  Object.defineProperty(event, 'pointerType', {value: 'touch'});
+  act(() => {
+    target.dispatchEvent(event);
+  });
+}
+
+describe('createContextMenu on a row inside a ContextMenu', () => {
+  it('a right click on the row opens only the row menu', () => {
+    const {row, unmount} = renderRowInContextMenu();
+    rightClick(row);
+    expect(isLabelledOpen('Row menu')).toBe(true);
+    expect(isLabelledOpen('Region menu')).toBe(false);
+    unmount();
+  });
+
+  it("Shift+F10 on the row, and the key's echo menu event, open only the row menu", () => {
+    const {row, unmount} = renderRowInContextMenu();
+    row.focus();
+    press(row, 'F10', {shiftKey: true});
+    // Some browsers still send the key's own menu event after a handled key.
+    const echo = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 0,
+      clientY: 0,
+      detail: 0,
+    });
+    act(() => {
+      row.dispatchEvent(echo);
+    });
+    expect(isLabelledOpen('Row menu')).toBe(true);
+    expect(isLabelledOpen('Region menu')).toBe(false);
+    unmount();
+  });
+});
+
+describe('createContextMenu on a row inside a ContextMenu, under a finger', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: [
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+        'performance',
+        'Date',
+      ],
+    });
+    clockEpoch += 100_000;
+    vi.advanceTimersByTime(clockEpoch);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("a held finger on the row opens only the row menu, and the browser's menu event after it opens nothing more", () => {
+    const {row, unmount} = renderRowInContextMenu();
+    act(() => {
+      fingerDown(row);
+    });
+    act(() => {
+      vi.advanceTimersByTime(LONG_PRESS_DURATION_MS + 10);
+    });
+    expect(isLabelledOpen('Row menu')).toBe(true);
+    expect(isLabelledOpen('Region menu')).toBe(false);
+    fingerMenuEvent(row);
+    expect(isLabelledOpen('Row menu')).toBe(true);
+    expect(isLabelledOpen('Region menu')).toBe(false);
+    fingerUp(row);
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+    });
+    unmount();
+  });
+
+  it("in a browser that reports Android, a held finger on the row opens only the row menu, and the browser's menu event after it opens nothing more", () => {
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      userAgentData: {platform: 'Android'},
+    });
+    const {row, unmount} = renderRowInContextMenu();
+    act(() => {
+      fingerDown(row);
+    });
+    act(() => {
+      vi.advanceTimersByTime(LONG_PRESS_DURATION_MS + 10);
+    });
+    expect(isLabelledOpen('Row menu')).toBe(true);
+    expect(isLabelledOpen('Region menu')).toBe(false);
+    fingerMenuEvent(row);
+    expect(isLabelledOpen('Row menu')).toBe(true);
+    expect(isLabelledOpen('Region menu')).toBe(false);
+    fingerUp(row);
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+    });
+    unmount();
+  });
+});
+
+/**
+ * A ContextMenu inside a row that React renders, with the row's own attached
+ * menu. The row's listeners hear a menu event before React does, and the
+ * innermost menu, the ContextMenu, still answers once.
+ */
+function renderContextMenuInRow() {
+  const view = render(
+    <div data-testid="menu-row" tabIndex={0}>
+      Row with a{' '}
+      <ContextMenu
+        items={[{label: 'Chip action'}]}
+        label="Chip menu"
+        triggerAs="span">
+        <span data-testid="chip">chip</span>
+      </ContextMenu>
+    </div>,
+  );
+  const row = view.getByTestId('menu-row');
+  attach({items: [{label: 'Row action'}], label: 'Row menu'}, row);
+  return {chip: view.getByTestId('chip'), unmount: view.unmount};
+}
+
+describe('a ContextMenu inside a row with its own attached menu', () => {
+  it('a right click on the ContextMenu opens only its menu', () => {
+    const {chip, unmount} = renderContextMenuInRow();
+    rightClick(chip);
+    expect(isLabelledOpen('Chip menu')).toBe(true);
+    expect(isLabelledOpen('Row menu')).toBe(false);
+    unmount();
+  });
+});
+
+describe('a ContextMenu inside a row with its own attached menu, under a finger', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: [
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+        'performance',
+        'Date',
+      ],
+    });
+    clockEpoch += 100_000;
+    vi.advanceTimersByTime(clockEpoch);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('a held finger on the ContextMenu opens only its menu', () => {
+    const {chip, unmount} = renderContextMenuInRow();
+    act(() => {
+      fingerDown(chip);
+    });
+    act(() => {
+      vi.advanceTimersByTime(LONG_PRESS_DURATION_MS + 10);
+    });
+    expect(isLabelledOpen('Chip menu')).toBe(true);
+    expect(isLabelledOpen('Row menu')).toBe(false);
+    fingerUp(chip);
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+    });
+    unmount();
+  });
+
+  it("in a browser that reports Android, a held finger on the ContextMenu opens only its menu, at the browser's menu event", () => {
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      userAgentData: {platform: 'Android'},
+    });
+    const {chip, unmount} = renderContextMenuInRow();
+    act(() => {
+      fingerDown(chip);
+    });
+    act(() => {
+      vi.advanceTimersByTime(LONG_PRESS_DURATION_MS + 10);
+    });
+    expect(isLabelledOpen('Chip menu')).toBe(false);
+    expect(isLabelledOpen('Row menu')).toBe(false);
+    fingerMenuEvent(chip);
+    expect(isLabelledOpen('Chip menu')).toBe(true);
+    expect(isLabelledOpen('Row menu')).toBe(false);
+    fingerUp(chip);
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+    });
+    unmount();
   });
 });
