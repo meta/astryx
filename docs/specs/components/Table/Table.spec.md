@@ -104,9 +104,10 @@ public behavior and evidence, without privately replacing the Table renderer.
   change; a third-party plugin that reads `tree`, `detail` or `grouped` there
   reads `custom`.
 - Controlled/uncontrolled behavior: caller data, ordering, selection, activation,
-  expansion and loading remain caller-owned. Dataset/order changes use new data
-  references in the opt-in identity/windowing path; mutable-compatible `T[]` types
-  do not freeze caller data. Adding/removing identity-dependent capability mode,
+  expansion and loading remain caller-owned. In the opt-in identity/windowing path, Table
+  revalidates identity when it receives a new `data` reference or `idKey` (FR16).
+  FR16 limit: Table cannot detect a change made in place to a `data` array it
+  already holds. Mutable-compatible `T[]` types do not freeze caller data. Adding/removing identity-dependent capability mode,
   including row windowing from `useTableRowsVirtualization`, is an explicit
   Table remount boundary; changing `activeKey`, eligibility or geometry inside
   that mounted mode is not a remount boundary.

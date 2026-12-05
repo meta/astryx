@@ -34,15 +34,15 @@ references:
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                          |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | `useTableActivation<T>` returns one `TablePlugin<T>`; its only configuration fields are controlled `activeKey`, `onActivate`, and optional `getIsItemActivatable`.                                                |
-| Behavior                | Eligible flat product rows request activation on primary click or Enter/Space after non-owning handlers; canonical identity, cancellation, descendant controls, and intersecting text selection gate the request. |
-| End-user impact         | One product row anchors adjacent detail or preview state without becoming selection, navigation, or focus ownership.                                                                                              |
-| Builder impact          | The caller supplies explicit stable unique `idKey`, controls the active key, and owns adjacent content; no second extractor, interaction mode, or theme state is public.                                          |
-| Compatibility/readiness | Additive and unreleased. The normative module and parent contracts are complete; implementation and release verification remain separate requirements.                                                            |
-| Review checks           | Reject implicit identity, multiple whole-row owners, non-flat opt-in, nested-control activation, competing paint writers, a colour-only active cue, pinned-cell divergence, or invented approval/evidence.        |
-| Governing rules         | `component:Table` owns composition, including FR16-FR21 and DEC-4/DEC-5; shared modality, public API, theming, and evidence rules retain their owners.                                                            |
+| Area                    | Contract                                                                                                                                                                                                                                                             |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | `useTableActivation<T>` returns one `TablePlugin<T>`; its only configuration fields are controlled `activeKey`, `onActivate`, and optional `getIsItemActivatable`.                                                                                                   |
+| Behavior                | Eligible flat product rows request activation on primary click or Enter/Space after non-owning handlers; canonical identity, cancellation, descendant controls, and intersecting text selection gate the request.                                                    |
+| End-user impact         | One product row anchors adjacent detail or preview state without becoming selection, navigation, or focus ownership.                                                                                                                                                 |
+| Builder impact          | Activation acts on rows with valid unique canonical identity from an explicit `idKey` (`component:Table` FR16); the active key is a controlled prop, and adjacent content stays outside the module; no second extractor, interaction mode, or theme state is public. |
+| Compatibility/readiness | Additive and unreleased. The normative module and parent contracts are complete; implementation and release verification remain separate requirements.                                                                                                               |
+| Review checks           | Reject implicit identity, multiple whole-row owners, non-flat opt-in, nested-control activation, competing paint writers, a colour-only active cue, pinned-cell divergence, or invented approval/evidence.                                                           |
+| Governing rules         | `component:Table` owns composition, including FR16-FR21 and DEC-4/DEC-5; shared modality, public API, theming, and evidence rules retain their owners.                                                                                                               |
 
 This table is a review projection; the body below defines the current contract.
 
