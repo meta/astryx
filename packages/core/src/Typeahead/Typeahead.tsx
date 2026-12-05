@@ -157,9 +157,11 @@ export interface TypeaheadProps<T extends SearchableItem> extends Omit<
   /**
    * Async action on change. Fires after `onChange` with the same proposed
    * item and runs in a React transition: the item shows optimistically and
-   * the field is busy (Spinner and `aria-busy`) until `value` catches up.
-   * Selection and the clear button both go through it. See the input-field
-   * family contract in `docs/families/input-fields.md`.
+   * the field is busy (Spinner and `aria-busy`) until `value` accepts or
+   * replaces it, or until the Action settles. Accept the item in `onChange`
+   * or inside the Action; otherwise the field returns to `value` when the
+   * Action settles. Selection and the clear button both go through it. See
+   * the input-field family contract in `docs/families/input-fields.md`.
    */
   changeAction?: (item: T | null) => void | Promise<void>;
   /** Render function for dropdown items. Default: TypeaheadItem. */

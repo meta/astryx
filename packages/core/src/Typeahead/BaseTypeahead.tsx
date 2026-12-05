@@ -843,8 +843,9 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // busyIndicatorLane.tsx for why this is not a prop.
   const busyLane = useBusyIndicatorLane();
   // The wrapper's half of busy: its field value resolving or being saved
-  // (`isLoading`, or a `changeAction` still pending). It reaches only the
-  // combobox's `aria-busy` below; the search lifecycle never reads it.
+  // (`isLoading`, or a `changeAction` proposal `value` has not accepted). It
+  // reaches only the combobox's `aria-busy` below; the search lifecycle never
+  // reads it.
   const isInputBusy = useIsInputBusy();
   // Without a wrapper that took the indicator over, this input announces each
   // search's busy start (spec:AST-086 FR8); its Spinner stays named but is not

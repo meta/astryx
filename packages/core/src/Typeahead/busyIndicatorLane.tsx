@@ -116,7 +116,8 @@ export function useBusyIndicatorLane(): BusyIndicatorLane | null {
 /**
  * The wrapper's own value-busy state, sent the other way.
  *
- * `isLoading` and a pending `changeAction` mean that the field value is
+ * `isLoading` and a `changeAction` proposal that `value` has not accepted
+ * mean that the field value is
  * resolving or being saved. Only the wrapper knows this. The base owns
  * search busy only. The combobox shows both kinds as one `aria-busy`, so the
  * wrapper sends its kind down through this context and the base adds it to

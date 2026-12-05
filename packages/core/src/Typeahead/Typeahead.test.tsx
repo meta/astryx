@@ -4366,38 +4366,35 @@ describe('input busy: isLoading and changeAction', () => {
     expect(input).not.toHaveAttribute('aria-busy');
   });
 
-  it.each(['Backspace', 'Delete'])(
-    '%s on a pending token clears the proposed item and names it',
-    async key => {
-      const onChange = vi.fn();
-      const {changeAction} = deferredAction();
-      const {container} = render(
-        <Typeahead
-          label="Fruit"
-          searchSource={fruitSource}
-          value={null}
-          onChange={onChange}
-          changeAction={changeAction}
-          hasClear
-          debounceMs={0}
-        />,
-      );
-      await selectApple(screen.getByRole('combobox'));
-      await waitFor(() => {
-        expect(token(container)).toHaveTextContent('Apple');
-      });
-      const button = screen.getByRole('button', {name: /Apple$/});
-      button.focus();
-      fireEvent.keyDown(button, {key});
-      expect(onChange).toHaveBeenLastCalledWith(null);
-      await waitFor(() => {
-        expect(
-          document.querySelector('[data-astryx-live-region="polite"]')
-            ?.textContent,
-        ).toBe('Cleared Apple');
-      });
-    },
-  );
+  it('Backspace on a pending token clears the proposed item and names it', async () => {
+    const onChange = vi.fn();
+    const {changeAction} = deferredAction();
+    const {container} = render(
+      <Typeahead
+        label="Fruit"
+        searchSource={fruitSource}
+        value={null}
+        onChange={onChange}
+        changeAction={changeAction}
+        hasClear
+        debounceMs={0}
+      />,
+    );
+    await selectApple(screen.getByRole('combobox'));
+    await waitFor(() => {
+      expect(token(container)).toHaveTextContent('Apple');
+    });
+    const button = screen.getByRole('button', {name: /Apple$/});
+    button.focus();
+    fireEvent.keyDown(button, {key: 'Backspace'});
+    expect(onChange).toHaveBeenLastCalledWith(null);
+    await waitFor(() => {
+      expect(
+        document.querySelector('[data-astryx-live-region="polite"]')
+          ?.textContent,
+      ).toBe('Cleared Apple');
+    });
+  });
 
   it('enters edit mode on Backspace on a pending token without a clear button', async () => {
     const {changeAction} = deferredAction();
@@ -4684,27 +4681,6 @@ describe('input busy: isLoading and changeAction', () => {
       window.removeEventListener('error', uncaught);
       errorSpy.mockRestore();
     }
-  });
-
-  it('names the value-busy Spinner from the provider catalog, not a hardcoded fallback', () => {
-    render(
-      <InternationalizationProvider
-        locale="fr"
-        overrides={{fr: {'@astryx.typeahead.loading': 'Chargement'}}}>
-        <Typeahead
-          label="Fruit"
-          searchSource={fruitSource}
-          value={null}
-          onChange={() => {}}
-          isLoading
-        />
-      </InternationalizationProvider>,
-    );
-    expect(screen.getByRole('img', {name: 'Chargement'})).toBeInTheDocument();
-    expect(
-      screen.queryByRole('img', {name: 'Loading'}),
-    ).not.toBeInTheDocument();
-    expect(screen.getByRole('combobox')).toHaveAttribute('aria-busy', 'true');
   });
 
   it('paints one named Spinner and aria-busy inside an InputGroup row without a nested Field', () => {

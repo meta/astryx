@@ -150,7 +150,7 @@ export const docs = {
       name: 'changeAction',
       type: '(item: T | null) => void | Promise<void>',
       description:
-        'Async action after onChange, called with the same proposed item. Runs in a transition: the item shows optimistically and the field is busy (spinner and aria-busy) until value accepts or replaces it. Selection and clear both go through it.',
+        'Async action after onChange, called with the same proposed item. Runs in a transition: the item shows optimistically and the field is busy (spinner and aria-busy) until value accepts or replaces it, or until the action settles. Accept the item in onChange or inside the action; otherwise the field returns to value when the action settles. Selection and clear both go through it.',
     },
     {
       name: 'placeholder',
