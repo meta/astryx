@@ -839,12 +839,13 @@ describe('generateOnMediaCSS scheme-dependent replays', () => {
     }
   });
 
-  it('declares no root alias for a theme whose surface values refer only to its own tokens', () => {
+  it('declares no root alias for a theme whose surface values refer only to its own scheme-dependent tokens', () => {
+    // The surface re-declares both tokens, so it holds every reference.
     const own = defineTheme({
       name: 'media-scheme-replay-own-mix',
       tokens: {
         '--color-text-secondary': ['#555555', '#aaaaaa'],
-        '--color-background-muted': '#00ff00',
+        '--color-background-muted': ['#00ff00', '#003300'],
         '--color-border':
           'color-mix(in srgb, var(--color-text-secondary) 50%, var(--color-background-muted))',
       },
