@@ -274,23 +274,24 @@ for all 30 shipped locales plus `pseudo`.
 - **INV7 — Messages produce strings.** Astryx catalogs use ICU MessageFormat 1.
   One internal formatter formats every catalog message. It uses only the
   platform `Intl` objects; no other message formatter is in Core. The formatter
-  reads a supported subset of MessageFormat 1. For a message in this subset, the
-  output is identical to the output of the reference implementation that the
-  parity test compares against. The supported subset is:
+  reads a supported subset of MessageFormat 1. For a message in this subset whose
+  argument values are strings or numbers and whose tag functions return text,
+  the output is identical to the output of the reference implementation that
+  the parity test compares against. The supported subset is:
   - simple arguments;
-  - `number` arguments with the style `integer`, `percent`, or `currency`, or
-    with a skeleton of these tokens: `.0#` precision with no `/` options;
+  - `number` arguments with no style, the style `integer` or `percent`, or
+    a skeleton of these tokens: `.0#` precision with no `/` options;
     `group-off` or `,_`; `percent`, `%`, or `%x100`; `scale/N`;
     `currency/XXX`; `unit/…` or `measure-unit/…`; `unit-width-full-name`,
     `unit-width-short`, or `unit-width-narrow`; `compact-short` or `K`;
     `compact-long` or `KK`; `scientific` and `engineering` with no options;
     `sign-always` or `+!`; `sign-never` or `+_`; `sign-except-zero` or `+?`;
-  - `date` and `time` arguments with the style `short`, `medium`, `long`, or
-    `full`;
+  - `date` and `time` arguments with no style or the style `short`, `medium`,
+    `long`, or `full`;
   - `plural` and `selectordinal` arguments, with `=N` selectors and `offset:N`;
   - `select` arguments;
   - `#`;
-  - tags with function values;
+  - tags whose value is a function that returns text;
   - apostrophe quoting.
 
   The message syntax (names, keys, white space, `=N` and `offset:` values, tags,
@@ -303,11 +304,11 @@ for all 30 shipped locales plus `pseudo`.
   number. For example, a React element that a tag function returns becomes
   `[object Object]`.
   The shipped catalogs use only simple arguments, `number`, `plural`, `select`,
-  and `#`.
+  `#`, and apostrophe quoting.
   The supported translation result is a string suitable
   for visible text and attributes such as `aria-label` and `title`. Rich React
-  nodes, functions, and application-owned message objects are outside this
-  runtime unless a later accepted contract adds them.
+  nodes, functions other than a tag's function, and application-owned message
+  objects are outside this runtime unless a later accepted contract adds them.
 
 - **INV8 — Shared helpers own locale-sensitive behavior.** Astryx-owned date,
   time, number, relative-time, list, collation, speech-recognition, and similar
