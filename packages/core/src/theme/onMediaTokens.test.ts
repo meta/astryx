@@ -645,7 +645,7 @@ describe('generateOnMediaCSS scheme-dependent replays', () => {
     ).not.toHaveProperty('--color-border-emphasized');
   });
 
-  it("takes the theme's value for a reference to a token that ignores the scheme", () => {
+  it("refers to the root's alias of a token that ignores the scheme", () => {
     const mixed = defineTheme({
       name: 'media-scheme-replay-constant-reference',
       tokens: {
@@ -655,15 +655,19 @@ describe('generateOnMediaCSS scheme-dependent replays', () => {
           'color-mix(in srgb, var(--color-text-secondary) 50%, var(--color-background-muted))',
       },
     });
-    // The surface does not re-declare the muted background, so the theme's
-    // value keeps the root's result for a value set between the root and the
-    // surface. The secondary text stays a reference: the surface re-declares
-    // it under its own scheme.
+    // The surface does not re-declare the muted background, so the reference
+    // reads the root's alias: a value set for it on the theme root reaches the
+    // surface, as it reaches the root's own border. The secondary text stays a
+    // reference: the surface re-declares it under its own scheme.
+    const css = generateOnMediaCSS(mixed);
+    expect(css).toContain(
+      '--_theme-root-color-background-muted: var(--color-background-muted);',
+    );
     for (const surface of ['dark', 'light'] as const) {
-      const declared = mediaDeclarations(generateOnMediaCSS(mixed), surface);
+      const declared = mediaDeclarations(css, surface);
       expect(declared).not.toHaveProperty('--color-background-muted');
       expect(declared['--color-border']).toBe(
-        'color-mix(in srgb, var(--color-text-secondary) 50%, #00ff00)',
+        'color-mix(in srgb, var(--color-text-secondary) 50%, var(--_theme-root-color-background-muted))',
       );
     }
   });

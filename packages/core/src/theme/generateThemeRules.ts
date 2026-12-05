@@ -2171,10 +2171,7 @@ function rootAliasEntries(references: ReadonlySet<string>): [string, string][] {
  * result, so the surface's own value never applies; the replacement keeps that
  * result. When the theme does not declare the referenced token, its value
  * comes from an ancestor this theme cannot see, so the token is not
- * re-declared. A reference to a theme token that does not depend on the
- * scheme is replaced with the theme's value too: the surface does not
- * re-declare that token, so after lowering the reference would resolve on the
- * surface and take a value set between the root and the surface. Any other
+ * re-declared. Any other
  * reference stays as it is; `withRootAliases` then points it at the root alias
  * when the surface does not hold the token.
  */
@@ -2185,23 +2182,16 @@ function withRootValuesForSurfaceTokens(
   resolving: ReadonlySet<string> = new Set(),
 ): string | null {
   let isUnknown = false;
-  const dependsOnScheme = schemeDependence(declaredValues);
   const result = substituteVarReferences(value, reference => {
     if (resolving.has(reference) || reference.startsWith(ROOT_ALIAS_PREFIX)) {
       return null;
     }
     const declared = declaredValues[reference];
+    // A token the surface does not hold keeps its reference;
+    // `withRootAliases` points it at the root alias, so a value set for it on
+    // the theme root still reaches the surface.
     if (!surfaceNames.has(reference)) {
-      return typeof declared !== 'string' ||
-        dependsOnScheme(reference) ||
-        analyzeDeclarationValue(declared).important
-        ? null
-        : withRootValuesForSurfaceTokens(
-            declared,
-            surfaceNames,
-            declaredValues,
-            new Set([...resolving, reference]),
-          );
+      return null;
     }
     // The flag ranks the declaration; it is not part of the value the
     // reference reads.

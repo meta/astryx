@@ -175,8 +175,7 @@ Platform-specific details stay inside that compiler.
   base rules and under each adaptation's query, so it resolves under the
   surface's color scheme even when a consumer's bundler lowers `light-dark()`.
   In a re-declared value, a reference to a token the surface declares itself
-  takes the theme's value of that token, and so does a reference to a theme
-  token that does not depend on the scheme, so CSS that keeps `light-dark()`
+  takes the theme's value of that token, so CSS that keeps `light-dark()`
   resolves as before. Any other reference in a re-declared value, to a token
   the surface does not hold with a value of its own (its own tokens, or a
   re-declaration other than `inherit`), refers to the theme root's private
