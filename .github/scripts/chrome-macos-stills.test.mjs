@@ -1181,7 +1181,7 @@ describe('the stills dedupe', () => {
     scriptBlob: 'c'.repeat(40),
   };
 
-  it('keys the same dispatch the same, so the second reuses the first run', () => {
+  it('keys the same dispatch the same, so a repeat of a kept complete run from main at the current head reuses it', () => {
     expect(stillsKey(base)).toBe(stillsKey({...base}));
     expect(
       stillsKey({
@@ -1214,7 +1214,7 @@ describe('the stills dedupe', () => {
     }
   });
 
-  it('runs the macOS job only when no earlier run has the key, and fails open', () => {
+  it('runs the macOS job unless a kept complete run from main at the current head has the key, and fails open', () => {
     const {dedupe, stills, record} = workflow.jobs;
     expect(dedupe['runs-on']).toBe('ubuntu-slim');
     expect(dedupe.steps.every(step => step['continue-on-error'] === true)).toBe(

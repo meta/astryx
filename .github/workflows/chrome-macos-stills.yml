@@ -46,9 +46,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # A dispatch whose inputs (cells compared by value), workflow and capture
-  # script match a complete run that this workflow ran from main in the last
-  # six days reuses that run's stills instead of capturing them again on macOS.
+  # A dispatch at the pull request's current head whose inputs (cells compared
+  # by value), workflow and capture script match a complete run that this
+  # workflow ran from main in the last six days, while that run's stills are
+  # still kept, reuses those stills instead of capturing them again on macOS.
   # A key that cannot be read reuses nothing: the stills run.
   dedupe:
     runs-on: ubuntu-slim
