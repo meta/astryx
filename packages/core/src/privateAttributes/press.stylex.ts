@@ -101,6 +101,9 @@ const CELL_RELEASE = durationVars['--duration-exit'];
 /** The same clock under Reduce Motion, no longer than the Reduce Motion fade. */
 const CELL_RELEASE_REDUCED = `min(${durationVars['--duration-exit']}, ${reducedMotionFadeConsts.duration})`;
 const REDUCED_MOTION = '@media (prefers-reduced-motion: reduce)';
+/** Fractional DPRs (excludes exact 1x and 2x integer densities). */
+const FRACTIONAL_DPR =
+  '@media (not (resolution: 1dppx)) and (not (resolution: 2dppx))';
 
 /** Opacity 1 → 0: the row layer leaves; its fading arm runs it. */
 const cellRelease = stylex.keyframes({
@@ -417,6 +420,49 @@ export const controlPressLayerStyles = stylex.create({
     willChange: {
       default: null,
       [COARSE]: {default: null, [PRESSED_ANY]: 'transform'},
+    },
+  },
+});
+
+/**
+ * Keeps a scale-on-press control promoted to a composited layer at rest on
+ * fractional DPRs (e.g. 1.25 on Windows 125% scaling) unless reduced motion is
+ * active, using `will-change: transform` alongside a near-1 resting scale
+ * (`--_astryx-rest-scale: 0.9999`) so Chromium keeps the same composited
+ * rasterization path across every frame of `scale(0.9999) <-> scale(0.98)`.
+ * Includes the coarse-pointer press arm because StyleX merges `willChange`
+ * last-wins across composed styles.
+ */
+export const pressCompositedAtFractionalDpr = stylex.create({
+  control: {
+    willChange: {
+      default: null,
+      [FRACTIONAL_DPR]: {
+        default: 'transform',
+        [REDUCED_MOTION]: 'auto',
+      },
+      [COARSE]: {
+        default: null,
+        [FRACTIONAL_DPR]: {
+          default: 'transform',
+          [REDUCED_MOTION]: 'auto',
+        },
+        [PRESSED_ANY]: 'transform',
+      },
+    },
+    '--_astryx-rest-scale': {
+      default: null,
+      [FRACTIONAL_DPR]: {
+        default: '0.9999',
+        [REDUCED_MOTION]: '1',
+      },
+      [COARSE]: {
+        default: null,
+        [FRACTIONAL_DPR]: {
+          default: '0.9999',
+          [REDUCED_MOTION]: '1',
+        },
+      },
     },
   },
 });
