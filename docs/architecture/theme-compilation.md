@@ -195,7 +195,9 @@ Platform-specific details stay inside that compiler.
   not take a value set for it on the theme root, or on an element between
   the theme root and the surface, and a value that refers to a
   scheme-dependent token the surface declares itself does not take a value
-  set for that token there. `substituteVarReferences` in `declarationBoundary.ts` writes those
+  set for that token there. This holds in builds that keep `light-dark()`
+  too: an app's override of a scheme-dependent token on the theme root, or a
+  value derived from one, does not reach inside a media surface. `substituteVarReferences` in `declarationBoundary.ts` writes those
   values with the declaration scanner, so a comment or a string never counts as
   a reference.
 
