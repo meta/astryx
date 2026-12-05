@@ -18,7 +18,10 @@ export const button: NativeAdditions = {
   // Icon or Badge.
   slots: {icon: 'icon', children: 'text', endContent: 'content'},
   callbacks: ['onClick'],
-  sameMeaning: {onClick: 'a press, as in Compose'},
+  sameMeaning: {
+    onClick: 'a press, as in Compose',
+    children: "the button's visible words, as on the web",
+  },
   projections: {width: {content: 'auto', fill: '100%'}},
   webOnly: {
     type: 'HTML form submission type',
