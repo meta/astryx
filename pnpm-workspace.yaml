@@ -94,6 +94,10 @@ overrides:
   # happy-dom 20.14 keeps ws 8.22.0 beside the fix, inside its own ^8.21.0. Drop
   # when a lockfile refresh resolves it to 8.23.0 or later on its own.
   ws: ^8.23.0
+  # monaco-editor 0.58 pins dompurify 3.4.17 (GHSA-qm7q-q8h9-jg8q, fixed in 3.4.18;
+  # GHSA-hrxw-jjj6-2g2j, fixed in 3.5.0). Remove once monaco-editor ships a
+  # dompurify >= 3.5.0.
+  'monaco-editor>dompurify': ^3.5.0
 
 # pnpm 11 replaced the onlyBuiltDependencies allowlist with an allowBuilds map
 # (managed via `pnpm approve-builds`). These are the same packages previously
