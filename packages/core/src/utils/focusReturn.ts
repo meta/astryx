@@ -135,11 +135,11 @@ function isFocusInsideOrLost(element: Element): boolean {
 /**
  * True when hiding `surface` now strands focus: focus is inside `surface` or
  * on nothing (see isFocusLost), read in the root that holds it. Each page
- * that holds the surface's frame, up to the top page, must also have its
- * focus in that frame or on nothing, read the same way, so a frame in a
- * shadow root counts. A removed frame's document has no window, so a check
- * after a removal passes the `frames` read before it. Internal: not exported
- * from the utils barrel.
+ * that holds the surface's frame (see framesHolding) must also have its focus
+ * in that frame or on nothing, read the same way, so a frame in a shadow root
+ * counts. The chain stops below a page of another origin. A removed frame's
+ * document has no window, so a check after a removal passes the `frames` read
+ * before it. Internal: not exported from the utils barrel.
  */
 export function isFocusStrandedByHiding(
   surface: Element,

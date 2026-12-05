@@ -110,6 +110,9 @@ Consumer migration instructions belong in consumer docs and release notes.
   When focus never entered the Drawer and is on nothing as the exit ends, a
   completed close still returns focus to the captured element
   (`spec:AST-116` FR17).
+- FR8 gap: a Drawer whose page sits in a frame of another origin reads focus
+  only up to that frame. Focus that moved to a control on the embedding page
+  returns to the captured element when the exit ends.
 
 ## Ownership boundary
 
