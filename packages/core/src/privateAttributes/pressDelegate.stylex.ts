@@ -37,12 +37,11 @@ export function setPressDelegate(control: Element, isDelegate: boolean): void {
 }
 
 /**
- * The delegated control whose press `surface` carries. It is `surface`
- * itself, or a control inside it. That control is not pressable. Its nearest
- * pressable surface is `surface`. Its delegating row holds `surface`. A
- * CheckboxInput or a Switch puts its press marker on a wrapper around its
- * input, so the wrapper carries the input's press. The row itself carries none: a CheckboxList or
- * RadioList row that delegates to its own input stays the surface.
+ * The delegated control whose press `surface` carries: `surface` itself, or a
+ * control inside it. A CheckboxInput or a Switch puts its press marker on a
+ * wrapper around its input, so the wrapper carries the input's press. A
+ * CheckboxList or RadioList row that delegates to its own input stays the
+ * surface.
  */
 function delegateCarriedBy(surface: Element): Element | null {
   if (surface.hasAttribute(PRESS_DELEGATE)) {
