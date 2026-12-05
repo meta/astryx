@@ -380,6 +380,67 @@ test('in a disabled control, a held press scrolls nothing until its release', as
   await expect.poll(async () => focusedInView(page)).toBe(true);
 });
 
+test('in a disabled control, each finger swipe scrolls on, with no jump back to the focused segment', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'touch input needs CDP');
+  const group = await openStory(page, 'ltr', 'min-target-disabled-64');
+  await group.getByRole('radio', {name: 'Daily summary'}).focus();
+  const box = await group.boundingBox();
+  if (box == null) {
+    throw new Error('The control has no box.');
+  }
+  const y = box.y + box.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  const touch = async (
+    type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel',
+    x?: number,
+  ) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: x == null ? [] : [{x, y}],
+    });
+  const swipe = async () => {
+    const from = box.x + box.width - 8;
+    await touch('touchStart', from);
+    for (let i = 1; i <= 8; i++) {
+      await touch('touchMove', from - 5 * i);
+      await page.waitForTimeout(16);
+    }
+    await touch('touchEnd');
+    await page.waitForTimeout(300);
+    return scrollOffset(group);
+  };
+  const first = await swipe();
+  expect(first).toBeGreaterThan(10);
+  const second = await swipe();
+  expect(second).toBeGreaterThan(first + 10);
+});
+
+test('a context click on a cut-off segment brings it into view at the release', async ({
+  page,
+}) => {
+  const group = await openStory(page, 'ltr');
+  const monthly = group.getByRole('radio', {name: 'Monthly summary'});
+  await group.evaluate(track => {
+    const segment = track.querySelectorAll<HTMLElement>('[role="radio"]')[2];
+    track.scrollLeft = segment.offsetLeft - track.clientWidth + 10;
+  });
+  const trackBox = await group.boundingBox();
+  if (trackBox == null) {
+    throw new Error('The control has no box.');
+  }
+  await page.mouse.move(
+    trackBox.x + trackBox.width - 6,
+    trackBox.y + trackBox.height / 2,
+  );
+  await page.mouse.down({button: 'right'});
+  await page.mouse.up({button: 'right'});
+  await expect(monthly).toBeFocused();
+  await expect.poll(async () => focusedInView(page)).toBe(true);
+});
+
 test('a mouse press dragged past a scrolling track’s edge selects the shown segment there, never the hidden one', async ({
   page,
 }) => {

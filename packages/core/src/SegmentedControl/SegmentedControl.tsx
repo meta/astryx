@@ -49,6 +49,8 @@ import {useSegmentedSelectionMotion} from './useSegmentedSelectionMotion';
 import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 import {observeMutations} from '../utils/sharedMutationObserver';
 import {revealInScroller} from '../hooks/useScrollOverflow';
+import {subscribeInput} from '../utils/inputStream';
+import {cancelRevealsFocus} from './useSegmentedTouchTracking';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 
 export interface SegmentedControlProps extends Omit<
@@ -468,33 +470,36 @@ export function SegmentedControl({
     [selection, isDisabled, onKeyDownProp, hint, handleKeyDown],
   );
 
-  // Selection-follows-focus (APG radiogroup): useListFocus only *moves* focus,
-  // so whenever it lands focus on a new radio (arrow/Home/End, or a click) we
-  // select that radio's value. Reading the focused element's data-value here
-  // keeps selection in lockstep with focus without duplicating the navigation
-  // logic. Disabled radios are ignored (they should never become the value),
-  // and the already-selected value is skipped so an initial Tab-in (or a click
-  // on the current segment) is a no-op, matching click behavior.
-  // A pointer held on a scrolling track keeps the content under it. In a
-  // disabled control no press tracker runs, so the release reveals the
-  // focused segment here.
+  // A pointer held on a scrolling track keeps the content under it. The
+  // press tracker reveals at a primary press's lift in an enabled control.
+  // Any other press (a disabled control, a context click) reveals the
+  // focused segment at its release here. A cancel that is a scroll reveals
+  // nothing.
   const isPointerHeldRef = useRef(false);
   const handleContainerPointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (!isScrollingRef.current || isPointerHeldRef.current) {
+      const view = e.currentTarget.ownerDocument.defaultView;
+      if (!isScrollingRef.current || isPointerHeldRef.current || view == null) {
         return;
       }
       isPointerHeldRef.current = true;
       const track = e.currentTarget;
-      const doc = track.ownerDocument;
-      const release = () => {
-        doc.removeEventListener('pointerup', release, true);
-        doc.removeEventListener('pointercancel', release, true);
+      const {pointerType} = e;
+      const isTrackedPress = !isDisabled && e.button === 0;
+      const finish = (event: PointerEvent) => {
+        stopUp();
+        stopCancel();
         isPointerHeldRef.current = false;
-        if (!isDisabled || !isScrollingRef.current) {
+        if (isTrackedPress || !isScrollingRef.current) {
           return;
         }
-        const focused = doc.activeElement;
+        if (
+          event.type === 'pointercancel' &&
+          !cancelRevealsFocus(pointerType, track.ownerDocument)
+        ) {
+          return;
+        }
+        const focused = track.ownerDocument.activeElement;
         if (focused instanceof HTMLElement && track.contains(focused)) {
           revealInScroller(
             track,
@@ -502,12 +507,19 @@ export function SegmentedControl({
           );
         }
       };
-      doc.addEventListener('pointerup', release, true);
-      doc.addEventListener('pointercancel', release, true);
+      const stopUp = subscribeInput(view, 'pointerup', finish);
+      const stopCancel = subscribeInput(view, 'pointercancel', finish);
     },
     [isDisabled],
   );
 
+  // Selection-follows-focus (APG radiogroup): useListFocus only *moves* focus,
+  // so whenever it lands focus on a new radio (arrow/Home/End, or a click) we
+  // select that radio's value. Reading the focused element's data-value here
+  // keeps selection in lockstep with focus without duplicating the navigation
+  // logic. Disabled radios are ignored (they should never become the value),
+  // and the already-selected value is skipped so an initial Tab-in (or a click
+  // on the current segment) is a no-op, matching click behavior.
   const handleContainerFocus = useCallback(
     (e: React.FocusEvent<HTMLDivElement>) => {
       hint.onFocus(e);
