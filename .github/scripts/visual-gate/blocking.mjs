@@ -23,7 +23,9 @@ import {fileURLToPath} from 'node:url';
 import {
   baselineUpdates,
   blockingSummary,
+  blocksWith,
   decideBlocking,
+  readFailures,
 } from './lib/blocking.mjs';
 
 const readJson = file => {
@@ -41,9 +43,19 @@ export function main(argv = process.argv.slice(2), env = process.env) {
     const index = argv.indexOf(`--${name}`);
     return index === -1 ? undefined : argv[index + 1];
   };
-  const verdict = readJson(arg('verdict'));
-  if (verdict == null) {
+  const verdictPath = arg('verdict');
+  const verdictPresent = Boolean(verdictPath && fs.existsSync(verdictPath));
+  const verdict = readJson(verdictPath);
+  const captureOutcome = arg('capture-outcome') ?? null;
+  // A capture that succeeded and planned no shots leaves no verdict: nothing
+  // to decide. Any other missing verdict is the pull request's own failure.
+  if (
+    !verdictPresent &&
+    (captureOutcome == null || captureOutcome === 'success')
+  ) {
     console.log('No visual verdict: nothing to decide.');
+    if (env.GITHUB_OUTPUT)
+      fs.appendFileSync(env.GITHUB_OUTPUT, 'blocks=false\n');
     return 0;
   }
   const reportDir = arg('main-report');
@@ -58,32 +70,45 @@ export function main(argv = process.argv.slice(2), env = process.env) {
       ? {verdict: reportVerdict, manifest: reportManifest}
       : null;
   const baseBaseline = readJson(arg('base-baseline'));
+  const headBaseline = readJson(arg('head-baseline'));
+  const manifest = readJson(arg('manifest'));
+  const mainBaseline = readJson(arg('main-baseline'));
   const decision = decideBlocking({
     verdict,
-    manifest: readJson(arg('manifest')),
-    updatedBaselines: baselineUpdates(
-      baseBaseline,
-      readJson(arg('head-baseline')),
-    ),
+    manifest,
+    updatedBaselines: baselineUpdates(baseBaseline, headBaseline),
     mainReport,
-    mainBaseline: readJson(arg('main-baseline')),
+    mainBaseline,
     baseBaseline,
   });
+  const failures = readFailures({
+    captureOutcome,
+    verdictPresent,
+    verdict,
+    manifest,
+    headBaseline,
+    baseBaseline,
+    mainBaseline,
+    mainReport,
+  });
   const enforced = readJson(arg('base-config'))?.prBlocksOwnChanges === true;
-  if (env.GITHUB_OUTPUT)
-    fs.appendFileSync(
-      env.GITHUB_OUTPUT,
-      `blocks=${decision.blocks && enforced}\n`,
+  const blocks = blocksWith(decision, failures);
+  if (failures.main.length && !failures.own.length)
+    console.log(
+      `::warning title=Visual check report only::The gate could not read ${failures.main.join(', ')}; this run blocks nothing.`,
     );
+  if (env.GITHUB_OUTPUT)
+    fs.appendFileSync(env.GITHUB_OUTPUT, `blocks=${blocks && enforced}\n`);
   const out = arg('out');
   if (out)
     fs.writeFileSync(
       out,
-      `${JSON.stringify({...decision, enforced}, null, 2)}\n`,
+      `${JSON.stringify({...decision, blocks, failures, enforced}, null, 2)}\n`,
     );
   const summary = blockingSummary(decision, {
     enforced,
     baseUnreadable: baseBaseline == null,
+    failures,
   });
   process.stdout.write(summary);
   const summaryOutput = arg('summary-output');

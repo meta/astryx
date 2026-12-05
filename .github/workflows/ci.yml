@@ -6287,6 +6287,7 @@ jobs:
       # within a cap of 120 shots, its most affected components first
       # (spec:AST-030 FR12).
       - name: Visual check for the default touched components
+        id: touched-check
         if: steps.touched.outputs.visual_components != ''
         env:
           COMPONENTS: ${{ steps.touched.outputs.visual_components }}
@@ -6332,9 +6333,13 @@ jobs:
       # prBlocksOwnChanges; the pull request cannot flip that switch.
       - name: Decide which visual changes block
         id: blocking
-        if: github.event_name == 'pull_request' && steps.visual-scope.outputs.has_stable_visual == 'true' && hashFiles('.visual-run/verdict.json') != ''
+        # It runs whenever this run should have captured, even after the capture
+        # failed: the pull request's own failed capture fails the check, while
+        # an unreadable main-side input only reports (spec:AST-030 FR12).
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.visual-scope.outputs.has_stable_visual == 'true' && (needs.run-labels.outputs.visual == 'true' || steps.touched.outputs.visual_components != '') }}
         env:
           GH_TOKEN: ${{ github.token }}
+          CAPTURE_OUTCOME: ${{ needs.run-labels.outputs.visual == 'true' && steps.visual.outcome || steps.touched-check.outcome }}
           REPO: ${{ github.repository }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
@@ -6372,6 +6377,7 @@ jobs:
             --main-baseline .main-visual-baseline.json \
             --main-report .main-visual-report \
             --base-config .base-visual-config.json \
+            --capture-outcome "$CAPTURE_OUTCOME" \
             --out .visual-run/blocking.json \
             --summary-output "$GITHUB_STEP_SUMMARY"
 

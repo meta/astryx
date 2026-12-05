@@ -95,8 +95,15 @@ describe('visual, accessibility and RTL owners', () => {
     // release report, and blocks only while the base's config turns it on.
     const blocking = step('Decide which visual changes block');
     expect(blocking.if).toContain("github.event_name == 'pull_request'");
-    expect(blocking.if).toContain(
-      "hashFiles('.visual-run/verdict.json') != ''",
+    // It runs after a failed capture too, and passes the capture's outcome.
+    expect(blocking.if).toContain('!cancelled()');
+    expect(blocking.if).not.toContain('hashFiles');
+    expect(blocking.env.CAPTURE_OUTCOME).toBe(
+      "${{ needs.run-labels.outputs.visual == 'true' && steps.visual.outcome || steps.touched-check.outcome }}",
+    );
+    expect(blocking.run).toContain('--capture-outcome "$CAPTURE_OUTCOME"');
+    expect(step('Visual check for the default touched components').id).toBe(
+      'touched-check',
     );
     // The switch is read from the base, never from the pull request's tree.
     expect(blocking.env.VISUAL_GATE_BLOCKS).toBeUndefined();

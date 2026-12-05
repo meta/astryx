@@ -161,8 +161,65 @@ export function decideBlocking({
   };
 }
 
+/**
+ * The inputs the gate could not read, by side (spec:AST-030 FR12). The pull
+ * request's own side fails closed: a capture that did not succeed, or a
+ * verdict, run manifest or head baseline that cannot be read, fails the check,
+ * so a pull request cannot escape it by breaking its own capture. `main`'s side
+ * fails open: an unreadable merge-base baseline, base branch tip baseline or
+ * latest green release report makes the run report only, because the gate can
+ * no longer tell which change is the pull request's own.
+ * @param {{
+ *   captureOutcome?: string | null,
+ *   verdictPresent: boolean,
+ *   verdict: any,
+ *   manifest: any,
+ *   headBaseline: any,
+ *   baseBaseline: any,
+ *   mainBaseline: any,
+ *   mainReport: any,
+ * }} reads
+ * @returns {{own: string[], main: string[]}}
+ */
+export function readFailures(reads) {
+  const own = [];
+  if (reads.captureOutcome && reads.captureOutcome !== 'success')
+    own.push(`the visual capture (${reads.captureOutcome})`);
+  if (reads.verdictPresent && reads.verdict == null)
+    own.push('the run verdict');
+  if (reads.verdict?.status === 'failed')
+    own.push('a shot that failed to render');
+  if (reads.verdict != null && reads.manifest == null)
+    own.push('the run manifest');
+  if (reads.verdict != null && reads.headBaseline == null)
+    own.push("the pull request's baseline");
+  const main = [];
+  if (reads.baseBaseline == null) main.push('the merge-base baseline');
+  if (reads.mainBaseline == null) main.push("the base branch tip's baseline");
+  if (reads.mainReport == null)
+    main.push("`main`'s latest green release report");
+  return {own, main};
+}
+
+/**
+ * Whether the run blocks: a failed read on the pull request's own side always
+ * does; otherwise a failed read on `main`'s side never does; otherwise an own
+ * change does.
+ * @param {{blocks: boolean} | null} decision
+ * @param {{own: string[], main: string[]}} failures
+ * @returns {boolean}
+ */
+export function blocksWith(decision, failures) {
+  if (failures.own.length) return true;
+  if (failures.main.length) return false;
+  return Boolean(decision?.blocks);
+}
+
 /** The step summary for a decision; `enforced` says whether it fails the job. */
-export function blockingSummary(decision, {enforced, baseUnreadable = false}) {
+export function blockingSummary(
+  decision,
+  {enforced, baseUnreadable = false, failures = null},
+) {
   const list = entries =>
     entries
       .map(
@@ -171,7 +228,18 @@ export function blockingSummary(decision, {enforced, baseUnreadable = false}) {
       )
       .join('\n');
   const lines = ['## Visual check: own changes', ''];
-  if (baseUnreadable) {
+  if (failures?.own.length) {
+    lines.push(
+      `**${enforced ? 'The check fails' : 'The check would fail once it blocks'}: this pull request's own visual run is incomplete** (${failures.own.join('; ')}). Fix the capture and push again.`,
+      '',
+    );
+  } else if (failures?.main.length) {
+    lines.push(
+      `**Report only: the gate could not read \`main\`'s side** (${failures.main.join('; ')}), so it cannot tell which changes are this pull request's own. No screenshot fails this run; the next green release report catches anything it missed.`,
+      '',
+    );
+  }
+  if (baseUnreadable && !failures) {
     lines.push(
       '**Base baseline unreadable:** no baseline this pull request adds or changes is listed.',
       '',
@@ -224,7 +292,7 @@ export function blockingSummary(decision, {enforced, baseUnreadable = false}) {
       '',
     );
   }
-  if (!decision.mainReportRead) {
+  if (!decision.mainReportRead && !failures) {
     lines.push(
       "**main report unreadable:** `main`'s latest green release report could not be read, so no changed screenshot counts as drift on `main`: each one counts as this pull request's own unless `main` re-baselined it to this image after the branch point.",
       '',

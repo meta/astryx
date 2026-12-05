@@ -227,18 +227,42 @@ describe('capShots (spec:AST-030 FR12 wide pull requests)', () => {
 });
 
 describe('blocking.mjs', () => {
-  const run = (config, {mainDrift = false, mainBaseline = null} = {}) => {
+  // Every main-side input is readable unless a case drops it (`drop`), so an
+  // own change blocks; `capture` passes the capture step's outcome.
+  const run = (
+    config,
+    {
+      mainDrift = false,
+      mainBaseline = null,
+      drop = [],
+      capture = undefined,
+      verdict = undefined,
+    } = {},
+  ) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'visual-blocking-'));
     try {
       const write = (name, value) =>
         fs.writeFileSync(path.join(dir, name), JSON.stringify(value));
-      write('verdict.json', verdictOf('core-a--x__l'));
+      if (verdict === undefined)
+        write('verdict.json', verdictOf('core-a--x__l'));
+      else if (verdict !== null)
+        fs.writeFileSync(path.join(dir, 'verdict.json'), verdict);
       write('manifest.json', manifestOf(shot('core-a--x__l', 2)));
-      write('base.json', manifestOf(shot('core-a--x__l', 1)));
-      write('head.json', manifestOf(shot('core-a--x__l', 1)));
+      if (!drop.includes('base'))
+        write('base.json', manifestOf(shot('core-a--x__l', 1)));
+      if (!drop.includes('head'))
+        write('head.json', manifestOf(shot('core-a--x__l', 1)));
       fs.mkdirSync(path.join(dir, 'main'));
       if (config !== undefined) write('config.json', config);
-      if (mainBaseline) write('main-baseline.json', mainBaseline);
+      if (!drop.includes('main-baseline'))
+        write(
+          'main-baseline.json',
+          mainBaseline ?? manifestOf(shot('core-a--x__l', 1)),
+        );
+      if (!mainDrift && !drop.includes('report')) {
+        write('main/verdict.json', {changes: []});
+        write('main/manifest.json', manifestOf());
+      }
       if (mainDrift) {
         fs.writeFileSync(
           path.join(dir, 'main', 'verdict.json'),
@@ -266,6 +290,7 @@ describe('blocking.mjs', () => {
           path.join(dir, 'main-baseline.json'),
           '--base-config',
           path.join(dir, 'config.json'),
+          ...(capture === undefined ? [] : ['--capture-outcome', capture]),
           '--out',
           path.join(dir, 'blocking.json'),
         ],
@@ -274,14 +299,53 @@ describe('blocking.mjs', () => {
       return {
         code,
         output: fs.readFileSync(path.join(dir, 'out.txt'), 'utf8'),
-        record: JSON.parse(
-          fs.readFileSync(path.join(dir, 'blocking.json'), 'utf8'),
-        ),
+        record: fs.existsSync(path.join(dir, 'blocking.json'))
+          ? JSON.parse(fs.readFileSync(path.join(dir, 'blocking.json'), 'utf8'))
+          : null,
       };
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});
     }
   };
+
+  it("reports only when it cannot read main's side: the merge-base baseline, the base tip's baseline or main's report", () => {
+    for (const input of ['base', 'main-baseline', 'report']) {
+      const r = run({prBlocksOwnChanges: true}, {drop: [input]});
+      expect(r.output, input).toBe('blocks=false\n');
+      expect(r.record.failures.own, input).toEqual([]);
+      expect(r.record.failures.main, input).toHaveLength(1);
+    }
+    // The summary says so loudly, and blocks nothing.
+    const record = run({prBlocksOwnChanges: true}, {drop: ['report']}).record;
+    expect(
+      blockingSummary(record, {enforced: true, failures: record.failures}),
+    ).toContain("**Report only: the gate could not read `main`'s side**");
+  });
+
+  it("fails on its own side's failed reads: a failed capture, an unreadable verdict, a shot that failed to render, or its own baseline", () => {
+    const cases = {
+      'failed capture, no verdict': {capture: 'failure', verdict: null},
+      'unreadable verdict': {capture: 'success', verdict: '{not json'},
+      'failed shot': {verdict: JSON.stringify({status: 'failed', changes: []})},
+      'unreadable head baseline': {drop: ['head']},
+    };
+    for (const [name, options] of Object.entries(cases)) {
+      const r = run({prBlocksOwnChanges: true}, options);
+      expect(r.output, name).toBe('blocks=true\n');
+    }
+    // Its own failure blocks even when main's side cannot be read either.
+    expect(
+      run(
+        {prBlocksOwnChanges: true},
+        {capture: 'failure', verdict: null, drop: ['report']},
+      ).output,
+    ).toBe('blocks=true\n');
+    // A capture that succeeded and planned no shots has nothing to decide.
+    expect(
+      run({prBlocksOwnChanges: true}, {capture: 'success', verdict: null})
+        .output,
+    ).toBe('blocks=false\n');
+  });
 
   it("outputs blocks=true for an own change only while the base's config turns blocking on, and always exits 0", () => {
     const on = run({prBlocksOwnChanges: true});
