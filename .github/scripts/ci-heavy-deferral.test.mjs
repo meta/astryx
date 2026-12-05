@@ -224,6 +224,7 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
      * review of the head cleared it; returns its answer and looks.
      */
     let lastOutputs = {};
+    let rosterReads = [];
     const passes = async (states, reviewed = true, pending = null) => {
       const outputs = {};
       let looks = 0;
@@ -237,7 +238,9 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
         {},
         {
           repo: {owner: 'o', repo: 'r'},
-          payload: {pull_request: {number: 7, head: {sha: 'h1'}}},
+          payload: {
+            pull_request: {number: 7, head: {sha: 'h1'}, base: {sha: 'b1'}},
+          },
         },
         {
           warning: () => {},
@@ -248,6 +251,15 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
           specifier === 'node:url'
             ? import('node:url')
             : {
+                // A fork's run has no repository variables: it reads the
+                // checked-in rosters at the base commit.
+                baseRoster: async ({ref, path: file}) => {
+                  expect(ref).toBe('b1');
+                  rosterReads.push(file);
+                  return file === '.github/ENGOWNERS'
+                    ? '@owner1'
+                    : 'astracat-bot[bot]';
+                },
                 pushPending: async ({sha}) => {
                   expect(sha).toBe('h1');
                   return pending;
@@ -265,7 +277,11 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
                   throw new Error('the heavy turn read reviewPasses');
                 },
                 heavyReviewPasses: async ({pull, engOwners, reviewApp}) => {
-                  expect(pull).toEqual({number: 7, head: {sha: 'h1'}});
+                  expect(pull).toEqual({
+                    number: 7,
+                    head: {sha: 'h1'},
+                    base: {sha: 'b1'},
+                  });
                   expect(engOwners).toEqual(['@owner1']);
                   expect(reviewApp).toBe('astracat-bot[bot]');
                   return reviewed;
@@ -299,7 +315,110 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
     expect(lastOutputs.push_pending).toBe('true');
     await passes(['success']);
     expect(lastOutputs.push_pending).toBe('false');
+    // With the variables set, no roster file is read.
+    expect(rosterReads).toEqual([]);
+    // A fork's run (no repository variables) reads both rosters at the base
+    // commit and still passes a reviewed head, never deferring it for want of
+    // the variables (#11837, #14355).
+    process.env.ENG_OWNERS = '';
+    process.env.REVIEW_APP = '';
+    expect(await passes(['success'])).toEqual(['true', 1]);
+    expect(rosterReads.sort()).toEqual([
+      '.github/ENGOWNERS',
+      '.github/REVIEW_APP',
+    ]);
+    process.env.ENG_OWNERS = '@owner1';
+    process.env.REVIEW_APP = 'astracat-bot[bot]';
     vi.useRealTimers();
+  });
+
+  it('reads a checked-in roster without its comments, and an unreadable one as empty', async () => {
+    const {rosterText, baseRoster} = await import('./lib/heavy-turn.mjs');
+    expect(rosterText('# Owners\n#\n@a @b # two\n\n@c\n')).toBe('@a @b @c');
+    const file = text => ({
+      rest: {
+        repos: {
+          getContent: async ({path: p, ref}) => {
+            expect(ref).toBe('b1');
+            expect(p).toBe('.github/REVIEW_APP');
+            if (text == null) throw new Error('Not Found');
+            return {data: {content: Buffer.from(text).toString('base64')}};
+          },
+        },
+      },
+    });
+    const read = github =>
+      baseRoster({
+        github,
+        owner: 'o',
+        repo: 'r',
+        ref: 'b1',
+        path: '.github/REVIEW_APP',
+      });
+    expect(await read(file('# app\nastracat-bot[bot]\n'))).toBe(
+      'astracat-bot[bot]',
+    );
+    expect(await read(file(null))).toBe('');
+  });
+
+  it('checks in the review app and the owners, and fails heavy-ci when they drift from the variables', async () => {
+    const {rosterText} = await import('./lib/heavy-turn.mjs');
+    // The checked-in review app names exactly one login.
+    const app = rosterText(
+      fs.readFileSync(
+        path.resolve(import.meta.dirname, '../REVIEW_APP'),
+        'utf8',
+      ),
+    );
+    expect(app).toMatch(/^[\w-]+(\[bot\])?$/);
+    const job = ci.jobs['heavy-ci'];
+    const drift = job.steps.find(item =>
+      item.name?.startsWith('Check the checked-in rosters'),
+    );
+    expect(drift.if).toBe("vars.REVIEW_APP != '' && vars.ENGOWNERS != ''");
+    const run = async (vars, files) => {
+      const failures = [];
+      process.env.HEAVY_MODULE = '/heavy-turn.mjs';
+      process.env.ENG_OWNERS = vars.owners;
+      process.env.REVIEW_APP = vars.app;
+      await new AsyncFunction(
+        'github',
+        'context',
+        'core',
+        'importModule',
+        drift.with.script.replaceAll('await import(', 'await importModule('),
+      )(
+        {},
+        {repo: {owner: 'o', repo: 'r'}, sha: 'm1'},
+        {setFailed: message => failures.push(message)},
+        async specifier =>
+          specifier === 'node:url'
+            ? import('node:url')
+            : {
+                ...(await import('./lib/heavy-turn.mjs')),
+                baseRoster: async ({ref, path: file}) => {
+                  expect(ref).toBe('m1');
+                  return files[file] ?? '';
+                },
+              },
+      );
+      return failures;
+    };
+    const files = {
+      '.github/REVIEW_APP': 'astracat-bot[bot]',
+      '.github/ENGOWNERS': '@a @B',
+    };
+    expect(
+      await run({app: 'astracat-bot[bot]', owners: '@b @a'}, files),
+    ).toEqual([]);
+    expect(await run({app: 'other[bot]', owners: '@a @b'}, files)).toHaveLength(
+      1,
+    );
+    expect(
+      await run({app: 'astracat-bot[bot]', owners: '@a'}, files),
+    ).toHaveLength(1);
+    process.env.ENG_OWNERS = '@owner1';
+    process.env.REVIEW_APP = 'astracat-bot[bot]';
   });
 
   it('reads a release-critical label only when someone with write access applied it last (DEC-30)', async () => {
