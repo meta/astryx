@@ -229,6 +229,7 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
     let headRepo = 'o/r';
     let rosters = null;
     let infos = [];
+    const turnModule = await import('./lib/heavy-turn.mjs');
     const passes = async (states, reviewed = true, pending = null) => {
       infos = [];
       const outputs = {};
@@ -281,6 +282,9 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
                   return state == null ? null : {state};
                 },
                 ownerHandles: text => [String(text)],
+                // The gate line reads the app's state the way the heavy
+                // turn does.
+                reviewAppOn: turnModule.reviewAppOn,
                 isForkPull: (pull, owner, repo) =>
                   pull.head.repo?.full_name?.toLowerCase() !==
                   `${owner}/${repo}`.toLowerCase(),
@@ -363,16 +367,20 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
     const gateLine = () =>
       infos.filter(line => line.startsWith('Review gate:'));
     expect(gateLine()).toEqual([
-      'Review gate: fork=true; rosters from main (review app set, 1 owners); review-required=success; heavy turn: stub: approved; passes=true.',
+      'Review gate: fork=true; rosters from main (review app on, 1 owners); review-required=success; heavy turn: stub: approved; passes=true.',
     ]);
     await passes(['pending'], false);
     expect(gateLine()).toEqual([
-      'Review gate: fork=true; rosters from main (review app set, 1 owners); review-required=pending; heavy turn: stub: no approval; passes=false.',
+      'Review gate: fork=true; rosters from main (review app on, 1 owners); review-required=pending; heavy turn: stub: no approval; passes=false.',
     ]);
     headRepo = 'o/r';
+    process.env.REVIEW_APP = 'astracat-bot';
+    await passes(['success']);
+    expect(gateLine()[0]).toContain('(review app off, ');
+    process.env.REVIEW_APP = '';
     await passes([null]);
     expect(gateLine()).toEqual([
-      'Review gate: fork=false; rosters from the repository variables (review app unset, 0 owners); review-required=absent; heavy turn: not asked (no review-required status); passes=false.',
+      'Review gate: fork=false; rosters from the repository variables (review app off, 0 owners); review-required=absent; heavy turn: not asked (no review-required status); passes=false.',
     ]);
     process.env.ENG_OWNERS = '@owner1';
     process.env.REVIEW_APP = 'astracat-bot[bot]';

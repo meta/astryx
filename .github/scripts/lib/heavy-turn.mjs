@@ -283,6 +283,16 @@ export async function maintainerAdmitted({github, owner, repo, number}) {
 }
 
 /**
+ * Whether a review-app value turns the app on: exactly one `name[bot]` login,
+ * read the way the review decision reads it.
+ * @param {string | undefined} value
+ * @returns {boolean}
+ */
+export function reviewAppOn(value) {
+  return reviewDecision.normalizeReviewApp(value) !== '';
+}
+
+/**
  * Whether a pull request's head may start its heavy suites (the heavy turn
  * only, spec:AST-030 FR20 and DEC-32). It clears no gate: merging still reads
  * `review-required`. The spec half of the review gate passes at the head, and a
@@ -374,7 +384,7 @@ export async function heavyReviewPasses({
   onReason(
     approved
       ? 'an approval of this head counts'
-      : `no approval of this head since its push (${headPushedAt ?? 'unknown'}) counts; the review app's verdict ${appCounts ? 'counts' : 'does not count'} for this author`,
+      : `no approval of this head since its push (${headPushedAt ?? 'unknown'}) counts; ${app ? `the review app's verdict ${appCounts ? 'counts' : 'does not count'} for this author` : 'the review app is off'}`,
   );
   return approved;
 }

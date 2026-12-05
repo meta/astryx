@@ -882,7 +882,7 @@ jobs:
                 }));
               // One line a reader can check the decision against.
               core.info(
-                `Review gate: fork=${fork}; rosters ${fork ? `from ${pull.base.ref}` : 'from the repository variables'} (review app ${reviewApp ? 'set' : 'unset'}, ${turn.ownerHandles(engOwnersText).filter(Boolean).length} owners); review-required=${status?.state ?? 'absent'}; heavy turn: ${status == null ? 'not asked (no review-required status)' : reason}; passes=${passes}.`,
+                `Review gate: fork=${fork}; rosters ${fork ? `from ${pull.base.ref}` : 'from the repository variables'} (review app ${turn.reviewAppOn(reviewApp) ? 'on' : 'off'}, ${turn.ownerHandles(engOwnersText).filter(Boolean).length} owners); review-required=${status?.state ?? 'absent'}; heavy turn: ${status == null ? 'not asked (no review-required status)' : reason}; passes=${passes}.`,
               );
               // A head a queued push will replace defers its heavy suites to
               // the replacing head (DEC-32, heavy-turn.mjs pushPending).
