@@ -23,8 +23,8 @@ import {
   paddingInlineEndStyles,
   paddingBlockStartStyles,
   paddingBlockEndStyles,
-  inheritedPaddingEndStyles,
 } from '../Layout/padding.stylex';
+import {inheritedPaddingEndStyles} from '../Layout/inheritedPaddingEnd.stylex';
 import {mergeProps} from '../utils';
 import {themeProps} from '../utils/themeProps';
 
