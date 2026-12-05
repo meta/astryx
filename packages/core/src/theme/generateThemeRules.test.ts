@@ -2842,12 +2842,14 @@ describe('a media surface that flips with the page', () => {
     );
   });
 
-  it('reads a tooltip paint written with the background shorthand, or under one mode only', () => {
+  it('reads a tooltip paint written with the background shorthand, under one mode only, or with !important', () => {
     const tooltipPair =
       '.astryx-tooltip [data-astryx-media="dark"][data-astryx-media-dark-page="light"]';
     for (const tooltip of [
       {base: {background: '#f4f6f8'}},
       {base: {'@light': {backgroundColor: '#f4f6f8'}}},
+      {base: {backgroundColor: '#f4f6f8 !important'}},
+      {base: {backgroundColor: 'white !important'}},
     ]) {
       const css = generateOnMediaCSS(
         defineTheme({

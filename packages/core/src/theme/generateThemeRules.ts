@@ -128,8 +128,11 @@ function tooltipBackground(
     ?.tooltip as
     Record<string, Record<string, unknown> | undefined> | undefined;
   const base = tooltip?.base;
+  // The compiler writes a trailing `!important`; the color is what precedes it.
   const asColor = (value: unknown): string | undefined =>
-    typeof value === 'string' ? value : undefined;
+    typeof value === 'string'
+      ? value.replace(/\s*!important\s*$/i, '')
+      : undefined;
   const paintOf = (block: unknown): string | undefined => {
     const styles = block as Record<string, unknown> | undefined;
     return asColor(styles?.backgroundColor) ?? asColor(styles?.background);
