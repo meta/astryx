@@ -441,6 +441,38 @@ test('a context click on a cut-off segment brings it into view at the release', 
   await expect.poll(async () => focusedInView(page)).toBe(true);
 });
 
+test('a macOS Control-click on a cut-off segment brings it into view at the release', async ({
+  page,
+}) => {
+  // The page reports macOS, where a Control-click is the context click.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'platform', {get: () => 'MacIntel'});
+    Object.defineProperty(navigator, 'userAgentData', {
+      get: () => ({platform: 'macOS'}),
+    });
+  });
+  const group = await openStory(page, 'ltr');
+  const monthly = group.getByRole('radio', {name: 'Monthly summary'});
+  await group.evaluate(track => {
+    const segment = track.querySelectorAll<HTMLElement>('[role="radio"]')[2];
+    track.scrollLeft = segment.offsetLeft - track.clientWidth + 10;
+  });
+  const trackBox = await group.boundingBox();
+  if (trackBox == null) {
+    throw new Error('The control has no box.');
+  }
+  await page.mouse.move(
+    trackBox.x + trackBox.width - 6,
+    trackBox.y + trackBox.height / 2,
+  );
+  await page.keyboard.down('Control');
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.keyboard.up('Control');
+  await expect(monthly).toBeFocused();
+  await expect.poll(async () => focusedInView(page)).toBe(true);
+});
+
 test('a mouse press dragged past a scrolling track’s edge selects the shown segment there, never the hidden one', async ({
   page,
 }) => {

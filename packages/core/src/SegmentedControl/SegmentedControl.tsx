@@ -50,6 +50,7 @@ import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 import {observeMutations} from '../utils/sharedMutationObserver';
 import {revealInScroller} from '../hooks/useScrollOverflow';
 import {subscribeInput} from '../utils/inputStream';
+import {isPrimaryClick} from '../utils/primaryClick';
 import {cancelRevealsFocus} from './useSegmentedTouchTracking';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 
@@ -485,7 +486,8 @@ export function SegmentedControl({
       isPointerHeldRef.current = true;
       const track = e.currentTarget;
       const {pointerType} = e;
-      const isTrackedPress = !isDisabled && e.button === 0;
+      const isTrackedPress =
+        !isDisabled && (e.pointerType === 'touch' || isPrimaryClick(e));
       const finish = (event: PointerEvent) => {
         stopUp();
         stopCancel();
