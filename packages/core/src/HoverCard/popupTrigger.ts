@@ -30,6 +30,12 @@ export const ROLELESS_TRIGGER: PopupTriggerSupport = {
   expanded: false,
 };
 
+/** A link (`a` or `area` with `href`) supports aria-haspopup and aria-expanded. */
+export const LINK_TRIGGER: PopupTriggerSupport = {
+  haspopup: true,
+  expanded: true,
+};
+
 /** The popup attributes the trigger carries without the card. */
 export interface OwnPopupAttributes {
   readonly haspopup?: string | null;
@@ -112,9 +118,7 @@ export function popupTriggerSupport(el: HTMLElement): PopupTriggerSupport {
     case 'A':
     case 'AREA':
       // A link only with an href; otherwise the element is generic.
-      return el.hasAttribute('href')
-        ? {haspopup: true, expanded: true}
-        : ROLELESS_TRIGGER;
+      return el.hasAttribute('href') ? LINK_TRIGGER : ROLELESS_TRIGGER;
     case 'INPUT': {
       const type = (el as HTMLInputElement).type?.toLowerCase() ?? 'text';
       if (BUTTON_INPUT_TYPES.has(type)) {

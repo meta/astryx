@@ -71,6 +71,42 @@ export async function reviewStatus({github, owner, repo, sha}) {
 }
 
 /**
+ * The commit status a maintainer tool sets on a head that a push is about to
+ * replace. Heavy suites at that head would be thrown away, so they wait for
+ * the new head. The status is per commit, so the new head starts without it.
+ */
+export const PUSH_PENDING_STATUS = 'astryx/push-pending';
+
+/** A push-pending status older than this no longer holds the heavy suites back. */
+export const PUSH_PENDING_TTL_MS = 30 * 60_000;
+
+/**
+ * The newest PUSH_PENDING_STATUS on a commit when it is `pending` and younger
+ * than PUSH_PENDING_TTL_MS, or null. A status that cannot be read is null, so
+ * the heavy suites start as before.
+ * @param {{github: any, owner: string, repo: string, sha: string}} input
+ */
+export async function pushPending({github, owner, repo, sha}) {
+  try {
+    const {data} = await github.rest.repos.listCommitStatusesForRef({
+      owner,
+      repo,
+      ref: sha,
+      per_page: 100,
+    });
+    // GitHub lists a commit's statuses newest first.
+    const status = data.find(s => s.context === PUSH_PENDING_STATUS);
+    if (status?.state !== 'pending') return null;
+    const at = Date.parse(status.created_at ?? status.updated_at ?? '');
+    if (!Number.isFinite(at) || Date.now() - at > PUSH_PENDING_TTL_MS)
+      return null;
+    return status;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The pull requests a CI run belongs to, by the shared lookup. A fork's run
  * names none, so a fork's open pull request is taken by the run's head
  * repository and branch, and only at the run's head.
@@ -292,8 +328,9 @@ export async function heavyReviewPasses({
 /**
  * Starts the heavy suites for a pull request whose review passes at its head:
  * re-runs its newest CI run there in full while that run's latest attempt
- * still defers them (a failed-jobs re-run keeps the deferral). Returns what
- * it did, in words.
+ * still defers them (a failed-jobs re-run keeps the deferral), unless a push
+ * is about to replace that head (`pushPending`). Returns what it did, in
+ * words.
  * @param {{
  *   github: any,
  *   owner: string,
@@ -324,6 +361,9 @@ export async function startHeavy({
     }))
   )
     return `${at}: review has not passed`;
+  const waiting = await pushPending({github, owner, repo, sha});
+  if (waiting)
+    return `${at}: a push is pending (${waiting.description || 'no reason given'}), so its heavy suites wait for the new head`;
   const {data} = await github.rest.actions.listWorkflowRuns({
     owner,
     repo,
