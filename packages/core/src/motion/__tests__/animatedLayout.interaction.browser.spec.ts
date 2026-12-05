@@ -1432,6 +1432,321 @@ test.describe('spec:AST-105 Coverage', () => {
       (await page.evaluate(() => window.motionOf('#innerAfter'))).length,
     ).toBe(0);
   });
+
+  for (const painted of [false, true]) {
+    test(`an exit in ${painted ? 'a painted' : 'an unpainted'} area that keeps its space: the content after the area stays until the exit ends, then moves once${painted ? ', and the area’s end edge follows the conceal' : ''}`, async ({
+      page,
+    }) => {
+      await open(
+        page,
+        `<div id="area" style="border-radius: 12px; background: #eef; overflow: hidden; padding: 8px">
+          <div id="content" style="height: 120px; background: #fd9">Details</div></div>
+        <div id="outside" class="row"></div>`,
+      );
+      const result = await page.evaluate(async isPainted => {
+        const area = document.querySelector('#area') as HTMLElement;
+        const content = document.querySelector('#content') as HTMLElement;
+        const outside = document.querySelector('#outside') as HTMLElement;
+        const handle = window.AnimatedLayout.createAnimatedLayout(
+          () => area,
+          undefined,
+          {
+            keepsSpace: true,
+            surface: isPainted
+              ? window.AnimatedLayout.paintedSurface
+              : undefined,
+          },
+        );
+        const report = window.AnimatedLayout.reportLayoutChange(
+          handle,
+          () => content,
+        );
+        report.measureBefore();
+        report.animate();
+        const startTop = outside.getBoundingClientRect().top;
+        let isDone = false;
+        const held = window.AnimatedLayout.holdLayoutExit(
+          handle,
+          content,
+          () => {
+            // The component hides it: the one layout that frees its space.
+            content.style.display = 'none';
+            window.AnimatedLayout.releaseLayoutExit(content);
+            isDone = true;
+          },
+        );
+        const margin = content.style.getPropertyValue('margin-block-end');
+        const frames: {
+          top: number;
+          clip: string;
+          inset: {top: number; right: number; bottom: number; left: number};
+          done: boolean;
+        }[] = [];
+        await new Promise<void>(resolve => {
+          let after = 0;
+          const tick = () => {
+            frames.push({
+              top: outside.getBoundingClientRect().top,
+              clip: getComputedStyle(area).clipPath,
+              inset: window.computedInsetOf(area),
+              done: isDone,
+            });
+            after += isDone ? 1 : 0;
+            if (after < 3) {
+              requestAnimationFrame(tick);
+            } else {
+              resolve();
+            }
+          };
+          requestAnimationFrame(tick);
+        });
+        return {held, margin, startTop, frames};
+      }, painted);
+      expect(result.held).toBe(true);
+      expect(result.margin).toBe('');
+      const during = result.frames.filter(frame => !frame.done);
+      const ended = result.frames.filter(frame => frame.done);
+      expect(during.length).toBeGreaterThan(5);
+      // While it conceals, the content after the area does not move.
+      for (const frame of during) {
+        expect(frame.top).toBe(result.startTop);
+      }
+      // When it ends, that content moves once, by the space it gave up.
+      for (const frame of ended) {
+        expect(frame.top).toBeCloseTo(result.startTop - 120, 0);
+      }
+      // Only the end edge is clipped, with the area's corners.
+      const insets = during.map(({clip, inset}) =>
+        clip.endsWith(' round 12px)') &&
+        inset.top === 0 &&
+        inset.right === 0 &&
+        inset.left === 0
+          ? inset.bottom
+          : null,
+      );
+      if (painted) {
+        // The area's end edge follows what the content has concealed, never
+        // past it, and the surface ends at the area's final size.
+        const known = insets.filter((inset): inset is number => inset != null);
+        expect(known).toHaveLength(insets.length);
+        for (let index = 1; index < known.length; index += 1) {
+          expect(known[index]).toBeGreaterThanOrEqual(known[index - 1]);
+        }
+        const last = known.at(-1) ?? 0;
+        expect(last).toBeGreaterThan(100);
+        expect(last).toBeLessThanOrEqual(120);
+      } else {
+        expect(during.every(frame => frame.clip === 'none')).toBe(true);
+      }
+      // Released with the layout that hides the content: no clip is left.
+      expect(ended.every(frame => frame.clip === 'none')).toBe(true);
+    });
+  }
+
+  test('a painted area that keeps an exiting element\u2019s space lays the close out no more often than an unpainted one', async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(
+      browserName !== 'chromium',
+      'Layouts are counted through the Chrome DevTools Protocol.',
+    );
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Performance.enable');
+    const layouts = async () =>
+      (await cdp.send('Performance.getMetrics')).metrics.find(
+        metric => metric.name === 'LayoutCount',
+      )?.value ?? 0;
+    const counts: {painted: number[]; unpainted: number[]} = {
+      painted: [],
+      unpainted: [],
+    };
+    for (let run = 0; run < 3; run += 1) {
+      for (const painted of [false, true]) {
+        await open(
+          page,
+          `<div id="area" style="border-radius: 12px; background: #eef; overflow: hidden; padding: 8px">
+            <div id="content" style="height: 120px; background: #fd9">Details</div></div>
+          <div id="outside" class="row"></div>`,
+        );
+        const before = await layouts();
+        const held = await page.evaluate(isPainted => {
+          const area = document.querySelector('#area') as HTMLElement;
+          const content = document.querySelector('#content') as HTMLElement;
+          const handle = window.AnimatedLayout.createAnimatedLayout(
+            () => area,
+            undefined,
+            {
+              keepsSpace: true,
+              surface: isPainted
+                ? window.AnimatedLayout.paintedSurface
+                : undefined,
+            },
+          );
+          const report = window.AnimatedLayout.reportLayoutChange(
+            handle,
+            () => content,
+          );
+          report.measureBefore();
+          report.animate();
+          return window.AnimatedLayout.holdLayoutExit(
+            handle,
+            content,
+            () => {},
+          );
+        }, painted);
+        expect(held).toBe(true);
+        counts[painted ? 'painted' : 'unpainted'].push(
+          (await layouts()) - before,
+        );
+      }
+    }
+    expect(Math.min(...counts.painted)).toBe(Math.min(...counts.unpainted));
+  });
+
+  test('an exit in an area that keeps its space, opened again mid-exit, ends at once: its conceal and its surface clip stop, and nothing after the area moved', async ({
+    page,
+  }) => {
+    await open(
+      page,
+      `<div id="area" style="border-radius: 12px; background: #eef; overflow: hidden">
+        <div id="content" style="height: 120px; background: #fd9">Details</div></div>
+      <div id="outside" class="row"></div>`,
+    );
+    const result = await page.evaluate(async () => {
+      const area = document.querySelector('#area') as HTMLElement;
+      const content = document.querySelector('#content') as HTMLElement;
+      const outside = document.querySelector('#outside') as HTMLElement;
+      const handle = window.AnimatedLayout.createAnimatedLayout(
+        () => area,
+        undefined,
+        {keepsSpace: true, surface: window.AnimatedLayout.paintedSurface},
+      );
+      const report = window.AnimatedLayout.reportLayoutChange(
+        handle,
+        () => content,
+      );
+      report.measureBefore();
+      report.animate();
+      const startTop = outside.getBoundingClientRect().top;
+      window.AnimatedLayout.holdLayoutExit(handle, content, () => {});
+      await new Promise<void>(resolve => {
+        let count = 0;
+        const tick = () => {
+          count += 1;
+          if (count < 4) {
+            requestAnimationFrame(tick);
+          } else {
+            resolve();
+          }
+        };
+        requestAnimationFrame(tick);
+      });
+      const clipMidExit = getComputedStyle(area).clipPath;
+      const insetMidExit = window.computedInsetOf(area);
+      window.AnimatedLayout.releaseLayoutExit(content);
+      return {
+        startTop,
+        clipMidExit,
+        insetMidExit,
+        clipAfter: getComputedStyle(area).clipPath,
+        contentClip: getComputedStyle(content).clipPath,
+        animations: [area, content].map(
+          element => element.getAnimations().length,
+        ),
+        top: outside.getBoundingClientRect().top,
+        inert: content.hasAttribute('inert'),
+      };
+    });
+    expect(result.clipMidExit.endsWith(' round 12px)')).toBe(true);
+    expect(result.insetMidExit.bottom).toBeGreaterThan(0);
+    expect([
+      result.insetMidExit.top,
+      result.insetMidExit.right,
+      result.insetMidExit.left,
+    ]).toEqual([0, 0, 0]);
+    expect(result.clipAfter).toBe('none');
+    expect(result.contentClip).toBe('none');
+    expect(result.animations).toEqual([0, 0]);
+    expect(result.top).toBe(result.startTop);
+    expect(result.inert).toBe(false);
+  });
+
+  test('an exit whose element plays its own fade gives up its space at once, adds no conceal, and the content after it glides', async ({
+    page,
+  }) => {
+    await open(
+      page,
+      `<div id="area" class="area"><div id="content" style="height: 80px; background: #fd9; transition: opacity 150ms">Details</div>
+        <div id="a" class="row"></div><div id="b" class="row"></div></div>`,
+    );
+    const result = await page.evaluate(async () => {
+      const area = document.querySelector('#area');
+      const content = document.querySelector('#content') as HTMLElement;
+      const handle = window.AnimatedLayout.createAnimatedLayout(() => area);
+      const report = window.AnimatedLayout.reportLayoutChange(
+        handle,
+        () => content,
+      );
+      report.measureBefore();
+      report.animate();
+      // The component plays its own fade.
+      content.style.opacity = '0';
+      let isDone = false;
+      const held = window.AnimatedLayout.holdLayoutExit(
+        handle,
+        content,
+        () => {
+          isDone = true;
+        },
+        {conceals: false},
+      );
+      await new Promise<void>(resolve => {
+        queueMicrotask(resolve);
+      });
+      const followers =
+        window.motionOf('#a').length + window.motionOf('#b').length;
+      const drawn = content
+        .getAnimations()
+        .filter(animation => !(animation instanceof CSSTransition))
+        .flatMap(animation =>
+          (animation.effect as KeyframeEffect)
+            .getKeyframes()
+            .flatMap(frame =>
+              Object.keys(frame).filter(
+                key =>
+                  !['offset', 'computedOffset', 'easing', 'composite'].includes(
+                    key,
+                  ),
+              ),
+            ),
+        );
+      const clips: string[] = [];
+      await new Promise<void>(resolve => {
+        const tick = () => {
+          clips.push(getComputedStyle(content).clipPath);
+          if (!isDone) {
+            requestAnimationFrame(tick);
+          } else {
+            resolve();
+          }
+        };
+        requestAnimationFrame(tick);
+      });
+      return {
+        held,
+        margin: content.style.getPropertyValue('margin-block-end'),
+        drawn,
+        clips,
+        followers,
+      };
+    });
+    expect(result.held).toBe(true);
+    expect(result.margin).toMatch(/^-\d/);
+    expect(result.drawn).toEqual([]);
+    expect(result.clips.every(clip => clip === 'none')).toBe(true);
+    expect(result.followers).toBeGreaterThan(0);
+  });
 });
 
 test.describe('architecture:react-component-runtime INV12', () => {
