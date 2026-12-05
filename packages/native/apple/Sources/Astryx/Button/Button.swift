@@ -59,11 +59,12 @@ public struct Button<EndContent: View>: View {
   ///     system opens.
   ///   - base: core's base props.
   ///   - onClick: core's `onClick`, the press.
-  ///   - clickAction: core's `clickAction`, an Action that runs after
-  ///     `onClick` on each press that lands; the Button is pending until it
-  ///     returns.
   ///   - endContent: core's `endContent`, trailing content such as an `Icon`
   ///     after the words; the icon-only form does not draw it.
+  ///   - clickAction: core's `clickAction`, an Action that runs after
+  ///     `onClick` on each press that lands; the Button is pending until it
+  ///     returns. It comes after `endContent`, so a trailing closure after
+  ///     `onClick:` stays the trailing content.
   public init(
     label: String,
     variant: ButtonVariant? = nil,
@@ -80,8 +81,8 @@ public struct Button<EndContent: View>: View {
     href: String? = nil,
     base: AstryxBaseProps = AstryxBaseProps(),
     onClick: (() -> Void)? = nil,
-    clickAction: (@MainActor () async -> Void)? = nil,
-    @ViewBuilder endContent: () -> EndContent = { EmptyView() }
+    @ViewBuilder endContent: () -> EndContent = { EmptyView() },
+    clickAction: (@MainActor () async -> Void)? = nil
   ) {
     self.init(
       ButtonProps(
@@ -154,7 +155,6 @@ public struct Button<EndContent: View>: View {
       // The shared Astryx tooltip on hover and keyboard focus, as core's
       // Button tooltip; its words are the VoiceOver hint.
       .astryxTooltip(props.tooltip, hint: props.tooltip, focus: .control)
-      .modifier(ButtonLabelName(label: namesWithLabel ? accessibilityText : nil))
       .accessibilityValue(SwiftUI.Text(loadingValue ?? ""))
       .onChange(of: isBusy) { _, isNowBusy in
         if isNowBusy { AccessibilityNotification.Announcement(AstryxStrings.buttonLoading).post() }
@@ -175,6 +175,9 @@ public struct Button<EndContent: View>: View {
         // A link the system opens, read as a link; while loading it stays a
         // link and opens nothing until loading ends, unless interruptible.
         SwiftUI.Link(destination: destination) { content }
+          .accessibilityRepresentation {
+            SwiftUI.Link(destination: destination) { accessibleWords }
+          }
           .environment(\.openURL, OpenURLAction { _ in
             let lands = acceptsPress
             if lands { press() }
@@ -211,11 +214,13 @@ public struct Button<EndContent: View>: View {
   }
 
   /// What VoiceOver reads as the name (core Button ORD4): `label` when it
-  /// names the Button, else the words and the trailing content.
+  /// names the Button, else the words and the trailing content the Button
+  /// draws. The name is decided inside the representation, so a change of
+  /// name keeps one view structure and its focus.
   @ViewBuilder private var accessibleWords: some View {
     if namesWithLabel {
       SwiftUI.Text(accessibilityText)
-    } else {
+    } else if !isIconOnly {
       SwiftUI.HStack {
         SwiftUI.Text(props.children ?? props.label)
         endContent.accessibilityHidden(isBusy)
@@ -283,8 +288,8 @@ public struct Button<EndContent: View>: View {
     AstryxButtonStyle(
       astryx: astryx,
       height: height,
-      // The icon-only form stays square, so it never fills the width.
-      fillsWidth: props.width == .fill && !isIconOnly,
+      // The icon-only form is square unless `width` asks it to fill.
+      fillsWidth: props.width == .fill,
       foreground: foreground,
       background: background,
       shadow: shadow,
@@ -552,20 +557,6 @@ private struct SystemBarLabel: ViewModifier {
           maxWidth: style.fillsWidth ? .infinity : nil,
           minHeight: minHeight
         )
-    } else {
-      content
-    }
-  }
-}
-
-/// `label` as the accessible name where it names the Button; elsewhere the
-/// content names it.
-private struct ButtonLabelName: ViewModifier {
-  let label: String?
-
-  func body(content: Content) -> some View {
-    if let label {
-      content.accessibilityLabel(SwiftUI.Text(label))
     } else {
       content
     }

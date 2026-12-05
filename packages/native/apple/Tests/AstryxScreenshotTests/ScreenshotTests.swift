@@ -85,8 +85,8 @@ func allCaptures() -> [Capture] { [
     Astryx.Button(label: "Filter", icon: .funnel, onClick: {}, endContent: { Icon(.chevronDown) })
   },
   // An interruptible loading Button before the spinner's reveal delay: its
-  // words stay painted. The spinner after the delay, and at once under Reduce
-  // Motion, are timing states the unit tests check.
+  // words stay painted. ButtonTests checks the reveal timing; no test sets
+  // Reduce Motion.
   Capture("Button", "busy-before-reveal") {
     Astryx.Button(label: "Retry", variant: .primary, isLoading: true, isInterruptible: true) {}
   },

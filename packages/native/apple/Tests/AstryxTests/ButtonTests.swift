@@ -174,8 +174,10 @@ import Testing
 @Test func anIconOnlyButtonIsSquareAndNamedByItsLabel() {
   for size in [ButtonSize.sm, .md, .lg] {
     let iconOnly = Astryx.Button(label: "Settings", size: size, icon: .wrench, isIconOnly: true) {}
-    let drawn = Pixels(iconOnly.fixedSize())
-    #expect(drawn.width == drawn.height)
+    // The tap area is at least 44 by 44 points, so the painted fill, not the
+    // layout frame, shows the shape.
+    let painted = Pixels(iconOnly.fixedSize()).paintedSize()
+    #expect(abs(painted.width - painted.height) <= 1)
     #expect(iconOnly.accessibilityText == "Settings")
   }
 }
@@ -200,8 +202,11 @@ import Testing
   let iconOnly = Pixels(
     Astryx.Button(label: "Filter", icon: .funnel, isIconOnly: true, onClick: {}, endContent: {
       Icon(.chevronDown)
-    }).fixedSize())
-  #expect(iconOnly.width == iconOnly.height)
+    }).fixedSize()).paintedSize()
+  let bare = Pixels(Astryx.Button(label: "Filter", icon: .funnel, isIconOnly: true) {}.fixedSize()).paintedSize()
+  // The icon-only form draws no endContent, so it paints the same square.
+  #expect(iconOnly.width == bare.width)
+  #expect(abs(iconOnly.width - iconOnly.height) <= 1)
 }
 
 @MainActor
@@ -289,10 +294,66 @@ private func settle(_ done: () -> Bool) async {
 }
 
 @MainActor
+@Test func aFastActionThenASecondPressStartsANewRevealDelay() async throws {
+  let busy = ButtonBusy()
+  let log = ActionLog()
+  // An Action that returns before the delay never reveals the spinner.
+  busy.run({}, revealAfter: .milliseconds(200))
+  await settle { !busy.isBusy }
+  #expect(!busy.isRevealed)
+  // A second press starts a new busy period with its own full delay.
+  busy.run(log.action(), revealAfter: .milliseconds(200))
+  try await Task.sleep(for: .milliseconds(100))
+  #expect(!busy.isRevealed)
+  try await Task.sleep(for: .milliseconds(250))
+  #expect(busy.isRevealed)
+  log.releaseAll()
+  await settle { !busy.isBusy }
+  #expect(!busy.isRevealed)
+}
+
+@MainActor
+@Test func loadingStartsOneBusyPeriodThatAnActionJoins() async throws {
+  let busy = ButtonBusy()
+  let log = ActionLog()
+  busy.setLoading(true, revealAfter: .milliseconds(200))
+  try await Task.sleep(for: .milliseconds(100))
+  // An Action that starts inside the period does not restart its delay.
+  busy.run(log.action(), revealAfter: .milliseconds(200))
+  try await Task.sleep(for: .milliseconds(150))
+  #expect(busy.isRevealed)
+  // The Action ends while loading: the period and its spinner go on.
+  log.releaseAll()
+  await settle { busy.pending == 0 }
+  #expect(busy.isRevealed)
+  busy.setLoading(false, revealAfter: .milliseconds(200))
+  #expect(!busy.isBusy)
+  #expect(!busy.isRevealed)
+}
+
+@MainActor
+@Test func aTrailingClosureAfterOnClickIsTheEndContent() {
+  // `clickAction` comes after `endContent`, so this closure draws a chevron
+  // and never runs as an Action.
+  let button = Astryx.Button(label: "Filter", onClick: {}) { Icon(.chevronDown) }
+  #expect(button.props.clickAction == nil)
+  let plain = Pixels(Astryx.Button(label: "Filter") {}.fixedSize()).paintedSize()
+  #expect(Pixels(button.fixedSize()).paintedSize().width > plain.width)
+}
+
+@MainActor
 @Test func theWordsAndEndContentNameAPlainButton() {
   // Core Button ORD4: `label` names the icon-only form and differing
   // `children`; otherwise the content names the Button.
   #expect(!Astryx.Button(label: "Inbox") {}.namesWithLabel)
   #expect(!Astryx.Button(label: "Inbox", children: "Inbox") {}.namesWithLabel)
   #expect(Astryx.Button(label: "Inbox", icon: .menu, isIconOnly: true) {}.namesWithLabel)
+}
+
+@MainActor
+@Test func anIconOnlyButtonFillsTheWidthWhenAsked() {
+  let filled = Pixels(
+    Astryx.Button(label: "Settings", icon: .wrench, isIconOnly: true, width: .fill) {}.frame(width: 240)
+  ).paintedSize()
+  #expect(filled.width >= 236)
 }
