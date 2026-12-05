@@ -504,6 +504,55 @@ export const Collapsible: Story = {
 };
 
 /**
+ * A collapsible block between paragraphs. Without a handle, the block opens
+ * and closes inside itself, and the paragraph after it takes its new place at
+ * once.
+ */
+export const CollapsibleInText: Story = {
+  name: 'Collapsible in text',
+  render: () => (
+    <div style={{maxWidth: 640}}>
+      <p>The hook fetches one user and caches the response.</p>
+      <CodeBlock
+        code={tsExample}
+        language="typescript"
+        title="useUser.ts"
+        isCollapsible
+        width="100%"
+      />
+      <p data-testid="after-block">
+        Call it from any component that needs the signed-in user.
+      </p>
+    </div>
+  ),
+};
+
+/**
+ * A long collapsible block between paragraphs, for measuring the collapse on a
+ * large area.
+ */
+export const CollapsibleLong: Story = {
+  name: 'Collapsible long block',
+  render: () => (
+    <div style={{maxWidth: 640}}>
+      <p>The module below lists every handler.</p>
+      <CodeBlock
+        code={Array.from(
+          {length: 200},
+          (_, index) =>
+            `export const handler${index + 1} = () => ${index + 1};`,
+        ).join('\n')}
+        language="typescript"
+        title="handlers.ts"
+        isCollapsible
+        width="100%"
+      />
+      <p data-testid="after-block">Each handler returns its own number.</p>
+    </div>
+  ),
+};
+
+/**
  * A code excerpt: N lines around a point of interest, with the gutter
  * showing the lines' real file numbers. highlightLines uses the same file
  * coordinates, so the point of interest stays emphasized.
