@@ -95,6 +95,13 @@ import {
   trackRowContext,
 } from './tableRowContextUsage';
 import {devError} from '../utils/devWarning';
+import {
+  describeTableGridInertness,
+  hasTableGridPlugin,
+  isTableGridAdmitted,
+  withoutTableGridPlugins,
+  type TableGridAdmissionInput,
+} from './tableGridAdmission';
 import {useDevWarningPerMessage} from '../hooks/useDevWarning';
 import {EmptyState} from '../EmptyState';
 import {Text} from '../Text';
@@ -105,6 +112,10 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Table/BaseTable.generated';
+
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
 registerEnglishFallback(english);
 
@@ -660,7 +671,10 @@ function BaseTableInner<T extends Record<string, unknown>>({
   const runtime = useMemo(() => createTableRuntime(), []);
   const admission = useMemo(() => resolveTableAdmission(plugins), [plugins]);
   const mode = children ? 'children' : 'data';
-  const usesCanonicalIdentity = virtualization != null;
+  const hasGrid = hasTableGridPlugin(plugins);
+  // The grid tracks its Tab stop and focus by row key, so it needs the same
+  // validated identity as windowing.
+  const usesCanonicalIdentity = virtualization != null || hasGrid;
   const identityLength = data?.length ?? 0;
   const cachedIdentity = useMemo(
     () =>
@@ -772,6 +786,48 @@ function BaseTableInner<T extends Record<string, unknown>>({
     'Table',
     `Windowing disabled: ${windowFallbackReason}. Rendering all rows.`,
     windowFallbackReason != null,
+  );
+  // The grid plugin needs flat data rows with valid keys that all stay
+  // mounted, and its own table role. Where it cannot have them, Table leaves
+  // it out, so the table keeps its native role and Tab order.
+  const gridAdmission: TableGridAdmissionInput = {
+    mode,
+    rowModel: admission.rowModel,
+    // Empty data has no row to judge, so the grid also needs the key itself.
+    hasIdKey: idKey != null,
+    hasValidIdentity:
+      hasGrid && identity.every(row => row.identityStatus === 'valid'),
+    isRowWindowed: windowAdmitted,
+    hasCallerRole: rest.role != null,
+  };
+  const isGridInert = hasGrid && !isTableGridAdmitted(gridAdmission);
+  const elementPlugins = useMemo(
+    () => (isGridInert ? withoutTableGridPlugins(plugins) : plugins),
+    [plugins, isGridInert],
+  );
+  // The messages exist only in development, so a production table that never
+  // uses the grid carries none of their text.
+  const gridInertDiagnostic =
+    process.env.NODE_ENV !== 'production' && isGridInert && mode === 'data'
+      ? `useTableGrid is inert because ${describeTableGridInertness(gridAdmission)}. The table keeps its native role and Tab order.`
+      : '';
+  useDevWarningPerMessage(
+    'Table',
+    gridInertDiagnostic,
+    gridInertDiagnostic !== '',
+  );
+  const gridNameDiagnostic =
+    process.env.NODE_ENV !== 'production' &&
+    hasGrid &&
+    !isGridInert &&
+    rest['aria-label'] == null &&
+    rest['aria-labelledby'] == null
+      ? 'useTableGrid makes the table a grid, which needs an accessible name. Pass aria-label or aria-labelledby to Table.'
+      : '';
+  useDevWarningPerMessage(
+    'Table',
+    gridNameDiagnostic,
+    gridNameDiagnostic !== '',
   );
   const logicalPositionColumns = useMemo(
     () =>
@@ -886,7 +942,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
   }
 
   // --- Plugin pipeline: table ---
-  const tableRenderProps = applyPlugins(plugins, p => p.transformTable, {
+  const tableRenderProps = applyPlugins(elementPlugins, p => p.transformTable, {
     htmlProps: {},
     xstyle: children ? [styles.table, styles.tableAutoLayout] : [styles.table],
   } satisfies TableRenderProps);
@@ -937,7 +993,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
         >,
       };
       const cellRenderProps = applyPlugins(
-        plugins,
+        elementPlugins,
         p => p.transformHeaderCell,
         initialHeaderRenderProps,
         col,
@@ -1066,7 +1122,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
 
     // --- Plugin pipeline: header row ---
     const headerRowRenderProps = applyPlugins(
-      plugins,
+      elementPlugins,
       p => p.transformHeaderRow,
       {
         htmlProps: {},
@@ -1202,7 +1258,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
                             contextIdentity={rowIdentity}
                             renderContext={renderContext}
                             columns={resolvedColumns}
-                            plugins={plugins}
+                            plugins={elementPlugins}
                             textOverflow={textOverflow}
                             RowComponent={RowComponent}
                             CellComponent={CellComponent}
@@ -1289,7 +1345,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
   // sticky shadows, virtualization) and inject before/after chrome.
   const scrollWrapperRenderProps = ScrollWrapper
     ? applyPlugins(
-        plugins,
+        elementPlugins,
         p => p.transformScrollWrapper,
         {
           htmlProps: {},
@@ -1321,8 +1377,8 @@ function BaseTableInner<T extends Record<string, unknown>>({
   // Iterates in reverse so the first plugin in the array wraps outermost,
   // matching the mental model: plugins are listed in priority order, and
   // the first plugin's context provider encompasses all others.
-  for (let i = plugins.length - 1; i >= 0; i--) {
-    const plugin = plugins[i];
+  for (let i = elementPlugins.length - 1; i >= 0; i--) {
+    const plugin = elementPlugins[i];
     if (plugin.transformTableContext) {
       try {
         tableElement = plugin.transformTableContext(tableElement);
