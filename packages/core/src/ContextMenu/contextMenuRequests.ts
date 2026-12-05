@@ -23,10 +23,16 @@ import type {ContextMenuAttachedRequest} from './ContextMenu';
  */
 const menuContainers = sharedWeakSet<Node>('context-menu/containers', 1);
 
-function isInMenuContainer(target: unknown): boolean {
+/**
+ * Whether `target` is in a menu container between it and `element`. The
+ * walk stops at `element`: a container around the element itself holds the
+ * element, as for an element inside another menu's content, and the element
+ * still takes its own input.
+ */
+function isInMenuContainerBelow(element: Node, target: unknown): boolean {
   for (
     let node: Node | null = target instanceof Node ? target : null;
-    node != null;
+    node != null && node !== element;
     node = node instanceof ShadowRoot ? node.host : node.parentNode
   ) {
     if (menuContainers.has(node)) {
@@ -56,7 +62,7 @@ export interface ContextMenuRequests {
  * `forward`. A disabled menu's request registers nothing, so enabling
  * attaches it again, and disabling an open menu closes it. `menuContainer`
  * is the menu's container: until `destroy`, an input inside it, or inside any
- * other attached menu's container, makes no request.
+ * other attached menu's container below the element, makes no request.
  */
 export function attachContextMenuRequests(
   element: HTMLElement,
@@ -90,7 +96,7 @@ export function attachContextMenuRequests(
         );
       },
       isEnabled: () => !isDestroyed && options.isDisabled !== true,
-      ignores: isInMenuContainer,
+      ignores: target => isInMenuContainerBelow(element, target),
     });
   };
   menuContainers.add(menuContainer);

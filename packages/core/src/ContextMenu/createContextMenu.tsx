@@ -35,6 +35,7 @@ import {
   type ContextMenuAttachment,
   type ContextMenuOption,
 } from './ContextMenu';
+import {attachedAnchorOffset} from './attachedAnchor';
 import {
   attachContextMenuRequests,
   type ContextMenuForwarded,
@@ -370,8 +371,9 @@ function AttachedMenu({
  * element, and an event inside the menu never passes through the element,
  * unless the element is a dialog, a popover, the body or the root element,
  * where the container is inside it. No element's request takes input from
- * inside an attached menu, its own or another's. While attached, the element
- * carries the long press's touch-action mark.
+ * inside an attached menu that sits inside the element, its own or another's.
+ * An element inside another menu's content still takes its own input. While
+ * attached, the element carries the long press's touch-action mark.
  *
  * @example
  * ```
@@ -419,7 +421,11 @@ export function createContextMenu(
   };
   placeHost();
   const root = createRoot(host);
-  const attachment: Attachment = {element, handleRef: {current: null}};
+  const attachment: Attachment = {
+    element,
+    handleRef: {current: null},
+    anchorOffset: attachedAnchorOffset,
+  };
 
   const onOpenChange = (next: boolean) => {
     if (next === isOpen) {

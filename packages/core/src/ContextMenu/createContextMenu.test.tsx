@@ -350,6 +350,31 @@ describe('createContextMenu', () => {
     }
   });
 
+  it('lets an element inside another attached menu take its own input: a right click and Shift+F10 on a row of an open menu open the row’s own menu', () => {
+    attach({
+      label: 'Inbox actions',
+      items: [{label: 'Archive'}, {label: 'Delete'}],
+    });
+    rightClick(element);
+    expect(isLabelledOpen('Inbox actions')).toBe(true);
+    const archive = rows().find(item => item.textContent === 'Archive');
+    if (archive == null) {
+      throw new Error('no Archive row');
+    }
+    const rowMenu = attach(
+      {label: 'Archive actions', items: [{label: 'Archive all'}]},
+      archive,
+    );
+    rightClick(archive);
+    expect(isLabelledOpen('Archive actions')).toBe(true);
+    act(() => {
+      rowMenu.close();
+    });
+    expect(isLabelledOpen('Archive actions')).toBe(false);
+    press(archive, 'F10', {shiftKey: true});
+    expect(isLabelledOpen('Archive actions')).toBe(true);
+  });
+
   it("lives inside the element's popover, so opening it leaves that popover open", () => {
     attach({items: [{label: 'Archive'}]});
     const popover = document.createElement('div');
