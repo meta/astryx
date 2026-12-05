@@ -663,6 +663,13 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   );
 
   const isHoldShown = isHeldState && isLayerOpen && isOpen !== false;
+  // Under `clickTrigger: 'toggle'`, a mouse or pen press holds a showing
+  // preview until its click pins it. The trigger reports the pin only.
+  const [isPressHolding, setIsPressHolding] = useState(false);
+  if (isPressHolding && !isHoldShown) {
+    setIsPressHolding(false);
+  }
+  const isPinShown = isHoldShown && !isPressHolding;
 
   // Only a hold announces the text: a preview is already the trigger's
   // description.
@@ -927,10 +934,11 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         // Only an uncontrolled tooltip has a preview to hold.
         if (
           !wasHeld &&
-          latestRef.current.isOpen === undefined &&
+          isOpen === undefined &&
           event.pointerType !== 'touch' &&
           event.button === 0
         ) {
+          setIsPressHolding(true);
           show();
           return;
         }
@@ -1372,6 +1380,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     (event: ReactMouseEvent<HTMLElement>) => {
       const pressHeld = pressHeldRef.current;
       pressHeldRef.current = null;
+      setIsPressHolding(false);
       const wasHeld =
         event.detail > 0 && pressHeld !== null ? pressHeld : isHeldOpen();
       if (wasHeld) {
@@ -1402,7 +1411,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         ? {
             ref: toggleRef,
             'aria-describedby': describedBy || undefined,
-            'aria-expanded': isHoldShown,
+            'aria-expanded': isPinShown,
             onClick: handleToggleClick,
             role: 'button',
             tabIndex: 0,
@@ -1412,7 +1421,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         : {
             ref: toggleRef,
             'aria-describedby': describedBy || undefined,
-            'aria-expanded': isHoldShown,
+            'aria-expanded': isPinShown,
             onClick: handleToggleClick,
           };
 

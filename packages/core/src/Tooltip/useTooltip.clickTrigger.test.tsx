@@ -329,4 +329,10 @@ describe('useTooltip triggerProps and clickTrigger (component:Tooltip FR14, FR15
     expect(span).not.toHaveAttribute('tabindex');
     expect(span).not.toHaveAttribute('aria-expanded');
   });
+  it('reports one onShow per click on a controlled tooltip', () => {
+    const onShow = vi.fn();
+    render(<ClickTip clickTrigger="toggle" isOpen={false} onShow={onShow} />);
+    click(trigger());
+    expect(onShow).toHaveBeenCalledTimes(1);
+  });
 });
