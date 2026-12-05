@@ -572,6 +572,7 @@ describe('the default check of the touched components', () => {
     }
   });
 
+  // Three runner starts, each listing every spec: longer than the project's 30 s default.
   it('leaves a changed audit spec to the dependent-audit leg when it owes it, with the files CI copies', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'changed-audit-'));
     const DRAWER_AUDIT =
@@ -607,7 +608,11 @@ describe('the default check of the touched components', () => {
           filesFile,
           '--dry-run',
         ],
-        {cwd: root, encoding: 'utf8', env: {...process.env, BASE_SHA: 'HEAD'}},
+        {
+          cwd: root,
+          encoding: 'utf8',
+          env: {...process.env, BASE_SHA: 'HEAD', GITHUB_STEP_SUMMARY: ''},
+        },
       );
     };
     try {
@@ -635,7 +640,7 @@ describe('the default check of the touched components', () => {
     } finally {
       fs.rmSync(dir, {recursive: true, force: true});
     }
-  });
+  }, 90_000);
 
   it('copies the dependent-audit planner beside the runner in CI', () => {
     const step = fs.readFileSync(
