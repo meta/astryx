@@ -50,6 +50,13 @@ export const docs = {
       default: "'auto'",
     },
     {
+      name: 'clickTrigger',
+      type: "'none' | 'toggle'",
+      description:
+        'What a click on the trigger does. none: a press closes a showing preview and nothing pins it; toggle makes the trigger your own button: a click pins the tooltip open, and the next click closes it. Spread triggerProps on that button, which keeps its own accessible name. Hover and focus previews keep their behavior.',
+      default: "'none'",
+    },
+    {
       name: 'isEnabled',
       type: 'boolean',
       description: 'Whether hover and focus triggers are enabled.',
@@ -125,6 +132,12 @@ export const docs = {
       description:
         'Closes the tooltip now, and onHide fires. Under a controlled isOpen it only calls onHide.',
     },
+    {
+      name: 'triggerProps',
+      type: "{ref, 'aria-describedby', 'aria-expanded'?, onClick?, role?, tabIndex?, onKeyDown?, onKeyUp?}",
+      description:
+        "Props to spread on the trigger: ref and aria-describedby, present in server markup. With clickTrigger: 'toggle' while the tooltip is enabled, also aria-expanded (true while the tooltip is pinned) and the onClick that pins or closes it. On an element that is not a native button it also gives the button role, one Tab stop, and Enter and Space as a click. Compose your own onClick, onKeyDown or aria-describedby with these yourself.",
+    },
   ],
   usage: {
     description:
@@ -143,7 +156,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'For a toggle-style trigger, have your own button call show() and hide() on each press. Give it aria-describedby set to describedBy and aria-expanded (true while show() holds the tooltip, false after hide() or onHide), and keep its own accessible name. For an info icon, use InfoTip instead.',
+          "For a toggle-style trigger, pass clickTrigger: 'toggle' and spread triggerProps on your own button; it keeps its own accessible name, and the hook sets the ARIA state. For an info icon, use InfoTip instead.",
       },
       {
         guidance: false,
@@ -173,6 +186,8 @@ export const docsDense = {
       'when focus opens tooltip; auto = focus on the trigger, or inside a trigger focusable when focus arrives.',
     touchTrigger:
       'tap behavior with no hover; auto = tap unless trigger acts, tap = always, none = never.',
+    clickTrigger:
+      "click behavior; none = a press closes a preview, toggle = own button's click pins/unpins (spread triggerProps).",
     isEnabled: 'whether hover/focus triggers are enabled.',
     isOpen:
       'controlled open state: true force-show, false force-hide, undefined unmanaged.',
@@ -190,6 +205,8 @@ export const docsDense = {
     renderTooltip: 'renders anchor-positioned tooltip content.',
     show: 'opens + holds until hide()/Escape/outside press/focus leave; announces once; onShow. Controlled: onShow only. No-op when disabled.',
     hide: 'closes; onHide. Controlled: onHide only.',
+    triggerProps:
+      'spread on trigger: ref + aria-describedby (in SSR); toggle adds aria-expanded + onClick, and on a non-button element role=button, tabIndex 0, Enter/Space.',
   },
   usage: {
     description:
@@ -208,7 +225,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Toggle-style trigger: own button calls show()/hide() per press, sets aria-describedby={describedBy}, aria-expanded (true while held), keeps its own name. Info icon: use InfoTip.',
+          "Toggle-style trigger: clickTrigger: 'toggle' + spread triggerProps on own button; keeps its own name, hook sets ARIA. Info icon: use InfoTip.",
       },
       {
         guidance: false,

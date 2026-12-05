@@ -5,8 +5,9 @@
 /**
  * @file useTooltip.tsx
  * @input Uses useLayer, useTouchTriggerInternal, React hooks
- * @output Exports useTooltip hook with stable trigger refs for hover/focus/tap tooltips
- *   and imperative show() and hide() for an app-built toggle trigger
+ * @output Exports useTooltip hook with stable trigger refs for hover/focus/tap
+ *   tooltips, imperative show() and hide(), and triggerProps, which with
+ *   clickTrigger 'toggle' make the trigger a click toggle
  * @position Layer hook; builds on useLayer for tooltip behavior
  *
  * SYNC: When modified, update:
@@ -21,6 +22,8 @@ import {
   useEffect,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   type RefCallback,
   useSyncExternalStore,
@@ -124,6 +127,60 @@ export type TooltipFocusTrigger = 'auto' | 'always' | 'never';
  */
 export type TooltipTouchTrigger = LayerTouchTrigger;
 
+/**
+ * Whether a click on the trigger toggles the tooltip
+ */
+export type TooltipClickTrigger = 'none' | 'toggle';
+
+/**
+ * Props to spread on the trigger element. With `clickTrigger: 'toggle'` they
+ * also carry `aria-expanded` and the click that toggles the tooltip, and on
+ * an element that is not a native button, the button role, one Tab stop, and
+ * Enter and Space as a click.
+ */
+// A returned prop bag to spread on the caller's trigger, not a component's props.
+// eslint-disable-next-line @astryx/require-base-props
+export interface TooltipTriggerProps {
+  ref: RefCallback<HTMLElement>;
+  'aria-describedby': string | undefined;
+  'aria-expanded'?: boolean;
+  onClick?: (event: ReactMouseEvent<HTMLElement>) => void;
+  role?: 'button';
+  tabIndex?: number;
+  onKeyDown?: (event: ReactKeyboardEvent<HTMLElement>) => void;
+  onKeyUp?: (event: ReactKeyboardEvent<HTMLElement>) => void;
+}
+
+/** A native button already has the button role and keys. */
+function isNativeButton(element: HTMLElement): boolean {
+  return (
+    element.tagName === 'BUTTON' ||
+    (element.tagName === 'INPUT' &&
+      /^(button|submit|reset|image)$/i.test((element as HTMLInputElement).type))
+  );
+}
+
+/**
+ * The WAI-ARIA button pattern's keys on an element that is not a button:
+ * Enter clicks on its press, and Space clicks on its release.
+ */
+function handleButtonKeyDown(event: ReactKeyboardEvent<HTMLElement>): void {
+  if (event.key === 'Enter' && !event.repeat) {
+    event.preventDefault();
+    event.currentTarget.click();
+  } else if (event.key === ' ') {
+    // Keeps the page from scrolling.
+    event.preventDefault();
+  }
+}
+
+function handleButtonKeyUp(event: ReactKeyboardEvent<HTMLElement>): void {
+  if (event.key === ' ') {
+    event.preventDefault();
+    event.currentTarget.click();
+  }
+}
+
 export interface TooltipOptions {
   /**
    * Position placement relative to anchor
@@ -171,6 +228,18 @@ export interface TooltipOptions {
    * @default 'auto'
    */
   touchTrigger?: TooltipTouchTrigger;
+
+  /**
+   * What a click on the trigger does:
+   * - `none`: a press on the trigger closes a showing preview, and nothing
+   *   pins it; hover and focus show the tooltip
+   * - `toggle`: the trigger is your own button, and a click pins the tooltip
+   *   open or closes it. Spread `triggerProps` on that button, which keeps its
+   *   own accessible name. Hover and focus previews keep their behavior.
+   *
+   * @default 'none'
+   */
+  clickTrigger?: TooltipClickTrigger;
 
   /**
    * Whether the tooltip is enabled.
@@ -289,6 +358,17 @@ export interface TooltipReturn {
    * `isOpen`, it calls `onHide` and does not change `isOpen`.
    */
   hide: () => void;
+
+  /**
+   * Props to spread on the trigger: `ref` and `aria-describedby`. With
+   * `clickTrigger: 'toggle'` while the tooltip is enabled, also
+   * `aria-expanded` (true while the tooltip is pinned open) and an `onClick`
+   * that pins the tooltip or closes it; on an element that is not a native
+   * button, also `role="button"`, `tabIndex` 0, and `onKeyDown` and `onKeyUp`
+   * that make Enter and Space a click. Compose a caller `onClick`,
+   * `onKeyDown` or `aria-describedby` yourself.
+   */
+  triggerProps: TooltipTriggerProps;
 }
 
 /**
@@ -392,6 +472,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     hideDelay = 0,
     focusTrigger = 'auto',
     touchTrigger = 'auto',
+    clickTrigger = 'none',
     isEnabled = true,
     isOpen,
     isDefaultOpen = false,
@@ -582,6 +663,13 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   );
 
   const isHoldShown = isHeldState && isLayerOpen && isOpen !== false;
+  // Under `clickTrigger: 'toggle'`, a mouse or pen press holds a showing
+  // preview until its click pins it. The trigger reports the pin only.
+  const [isPressHolding, setIsPressHolding] = useState(false);
+  if (isPressHolding && !isHeldState) {
+    setIsPressHolding(false);
+  }
+  const isPinShown = isHoldShown && !isPressHolding;
 
   // Only a hold announces the text: a preview is already the trigger's
   // description.
@@ -799,12 +887,63 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     stopPressTrackingRef.current = stop;
   }, []);
 
+  const show = useCallback(() => {
+    clearTimeouts();
+    if (!isEnabled) {
+      return;
+    }
+    setHeld(true);
+    armOutsideDismiss();
+    isHoldFromPressRef.current = isTriggerPressedRef.current;
+    isHoldInThisTaskRef.current = true;
+    triggerRef.current?.ownerDocument.defaultView?.setTimeout(() => {
+      isHoldInThisTaskRef.current = false;
+    }, 0);
+    const latest = latestRef.current;
+    if (latest.isOpen !== undefined) {
+      latest.onShow?.();
+      return;
+    }
+    showLayer();
+  }, [
+    clearTimeouts,
+    isEnabled,
+    setHeld,
+    armOutsideDismiss,
+    showLayer,
+    latestRef,
+  ]);
+
+  // Under `clickTrigger: 'toggle'`, whether the tooltip was pinned when the
+  // press on the trigger began. The press's click reads it, because a mouse
+  // or pen press pins a showing preview at once.
+  const pressHeldRef = useRef<boolean | null>(null);
+
   const handlePointerDown = useCallback(
     (event: PointerEvent) => {
       // A press before the first move ends that arrival too, so a later move
       // over the pressed trigger opens nothing until the pointer leaves.
       isArrivalUnmovedRef.current = false;
       trackTriggerPress();
+      if (clickTrigger === 'toggle') {
+        const wasHeld = isHeldOpen();
+        pressHeldRef.current = wasHeld;
+        // A mouse or pen press holds the preview, so the click pins it with
+        // no flicker. A press that ends off the trigger with no click lets
+        // it go (the show() hold rule).
+        // Only a showing preview of an uncontrolled tooltip is held.
+        if (
+          !wasHeld &&
+          isOpen === undefined &&
+          latestRef.current.isLayerOpen &&
+          event.pointerType !== 'touch' &&
+          event.button === 0
+        ) {
+          setIsPressHolding(true);
+          show();
+          return;
+        }
+      }
       // The app's hide() closes a held tooltip. A press neither hides it here
       // nor waits for a tap verdict. A show() in a capture handler of this
       // press runs before this listener. Tie that hold to the press.
@@ -832,9 +971,13 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     [
       handleTouchPointerDown,
       trackTriggerPress,
+      clickTrigger,
+      isHeldOpen,
+      show,
       isOpen,
       clearTimeouts,
       hideLayer,
+      latestRef,
     ],
   );
 
@@ -1228,46 +1371,71 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     ],
   );
 
-  const show = useCallback(() => {
-    clearTimeouts();
-    if (!isEnabled) {
-      return;
-    }
-    setHeld(true);
-    armOutsideDismiss();
-    isHoldFromPressRef.current = isTriggerPressedRef.current;
-    isHoldInThisTaskRef.current = true;
-    triggerRef.current?.ownerDocument.defaultView?.setTimeout(() => {
-      isHoldInThisTaskRef.current = false;
-    }, 0);
-    const latest = latestRef.current;
-    if (latest.isOpen !== undefined) {
-      latest.onShow?.();
-      return;
-    }
-    showLayer();
-  }, [
-    clearTimeouts,
-    isEnabled,
-    setHeld,
-    armOutsideDismiss,
-    showLayer,
-    latestRef,
-  ]);
-
   const hide = useCallback(() => {
     clearTimeouts();
     releaseHold();
   }, [clearTimeouts, releaseHold]);
+
+  // A pointer's click has a detail of 1 or more and follows its press. A
+  // keyboard or assistive-technology click has none and reads the hold now.
+  const handleToggleClick = useCallback(
+    (event: ReactMouseEvent<HTMLElement>) => {
+      const pressHeld = pressHeldRef.current;
+      pressHeldRef.current = null;
+      setIsPressHolding(false);
+      const wasHeld =
+        event.detail > 0 && pressHeld !== null ? pressHeld : isHeldOpen();
+      if (wasHeld) {
+        hide();
+      } else {
+        show();
+      }
+    },
+    [isHeldOpen, hide, show],
+  );
+
+  // Under 'toggle', a trigger that is not a native button gets the button
+  // behavior from the hook, read from the element once it mounts.
+  const [needsButtonBehavior, setNeedsButtonBehavior] = useState(false);
+  const readTriggerKind = useCallback((element: HTMLElement | null) => {
+    if (element != null) {
+      setNeedsButtonBehavior(!isNativeButton(element));
+    }
+  }, []);
+  const toggleRef = useMergedRefs<HTMLElement>(ref, readTriggerKind);
+
+  const describedBy = describes ? descriptionId : '';
+  const triggerProps: TooltipTriggerProps =
+    // A disabled tooltip leaves no dead button behind.
+    clickTrigger !== 'toggle' || !isEnabled
+      ? {ref, 'aria-describedby': describedBy || undefined}
+      : needsButtonBehavior
+        ? {
+            ref: toggleRef,
+            'aria-describedby': describedBy || undefined,
+            'aria-expanded': isPinShown,
+            onClick: handleToggleClick,
+            role: 'button',
+            tabIndex: 0,
+            onKeyDown: handleButtonKeyDown,
+            onKeyUp: handleButtonKeyUp,
+          }
+        : {
+            ref: toggleRef,
+            'aria-describedby': describedBy || undefined,
+            'aria-expanded': isPinShown,
+            onClick: handleToggleClick,
+          };
 
   return {
     ref,
     positionRef: layerRef,
     interactionRef,
     anchorId: layerAnchorId,
-    describedBy: describes ? descriptionId : '',
+    describedBy,
     renderTooltip,
     show,
     hide,
+    triggerProps,
   };
 }
