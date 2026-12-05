@@ -461,12 +461,6 @@ function tokenButton(tokenEl: HTMLElement): HTMLElement {
   return tokenEl.querySelector('button') ?? tokenEl;
 }
 
-function focusToken(tokenEl: HTMLElement | null) {
-  if (tokenEl) {
-    tokenButton(tokenEl).focus();
-  }
-}
-
 export function Typeahead<T extends SearchableItem>({
   ref,
   label,
@@ -656,7 +650,10 @@ export function Typeahead<T extends SearchableItem>({
   // users stay in the component after edit mode ends.
   const focusTokenNextFrame = useCallback(() => {
     requestAnimationFrame(() => {
-      focusToken(tokenRef.current);
+      const tokenEl = tokenRef.current;
+      if (tokenEl) {
+        tokenButton(tokenEl).focus();
+      }
     });
   }, []);
 
@@ -666,9 +663,7 @@ export function Typeahead<T extends SearchableItem>({
     () => ({
       inputReturnTarget: () => {
         const tokenEl = tokenRef.current;
-        return tokenEl == null
-          ? null
-          : (tokenEl.querySelector<HTMLElement>('button') ?? tokenEl);
+        return tokenEl == null ? null : tokenButton(tokenEl);
       },
     }),
     [],

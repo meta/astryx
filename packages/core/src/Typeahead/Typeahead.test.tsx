@@ -3974,6 +3974,10 @@ describe('input busy: isLoading and changeAction', () => {
     fireEvent.keyDown(input, {key: 'Escape'});
     expect(input).toHaveAttribute('aria-expanded', 'false');
     fireEvent.keyDown(input, {key: 'Escape'});
+    // A restored token takes focus on the next frame.
+    await act(async () => {
+      await new Promise(r => requestAnimationFrame(r));
+    });
   };
 
   it('runs a second selection at once while the first Action is pending and stays busy until both settle', async () => {
