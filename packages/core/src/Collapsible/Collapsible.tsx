@@ -27,14 +27,7 @@
  * - /packages/cli/assets/templates/blocks/components/Collapsible/ (showcase blocks)
  */
 
-import {
-  use,
-  useCallback,
-  useId,
-  useLayoutEffect,
-  useRef,
-  type ReactNode,
-} from 'react';
+import {use, useCallback, useLayoutEffect, useRef, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {
   borderVars,
@@ -364,7 +357,7 @@ export function Collapsible({
       ? {isOpen: controlledIsOpen, onOpenChange}
       : {defaultIsOpen: defaultIsOpen ?? true, onOpenChange};
 
-  const {isOpen, toggle} = useCollapsible({
+  const {isOpen, toggle, regionProps} = useCollapsible({
     isCollapsible: collapsibleConfig,
     value,
   });
@@ -451,7 +444,7 @@ export function Collapsible({
 
   // Links the trigger to the region it shows/hides so assistive tech can move
   // from the button to its controlled content (disclosure pattern).
-  const contentId = useId();
+  const contentId = regionProps.id;
 
   const chevron = (
     <Icon
