@@ -1495,40 +1495,21 @@ export function Slider({ref, ...props}: SliderProps) {
 
       e.preventDefault();
       const toBound = e.key === 'Home' || e.key === 'End';
-      const clamped = clamp(
-        toBound ? newVal : snapToStep(newVal, min, step),
-        min,
-        max,
-      );
-      updateValue(thumbIndex, newVal, !toBound);
-
-      // Compute exact post-update values so onChangeEnd reports the correct
-      // value even before React batches the state update.
-      if (isRange) {
-        const newValues = [...values] as [number, number];
-        newValues[thumbIndex] = clamped;
-        const minGap = minStepsBetweenThumbs * step;
-        if (thumbIndex === 0) {
-          newValues[0] = Math.min(newValues[0], newValues[1] - minGap);
-        } else {
-          newValues[1] = Math.max(newValues[1], newValues[0] + minGap);
-        }
-        newValues[0] = clamp(newValues[0], min, max);
-        newValues[1] = clamp(newValues[1], min, max);
-        fireChangeEnd(newValues);
-      } else {
-        fireChangeEnd([clamped]);
-      }
+      // The owner renders the step first, so onChangeEnd carries the value
+      // the owner rendered, after any clamp, snap or rejection.
+      // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the owner must render the step before onChangeEnd reads it
+      flushSync(() => {
+        updateValue(thumbIndex, newVal, !toBound);
+      });
+      fireChangeEnd();
     },
     [
       isDisabled,
       isHorizontal,
-      isRange,
       values,
       step,
       min,
       max,
-      minStepsBetweenThumbs,
       updateValue,
       fireChangeEnd,
       readModality,
