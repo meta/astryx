@@ -162,22 +162,16 @@ function isNativeButton(element: HTMLElement): boolean {
 
 /**
  * The WAI-ARIA button pattern's keys on an element that is not a button:
- * Enter clicks on its press, and Space clicks on its release.
+ * Enter clicks on its press, and Space clicks on its release. Space's press
+ * only keeps the page from scrolling.
  */
-function handleButtonKeyDown(event: ReactKeyboardEvent<HTMLElement>): void {
-  if (event.key === 'Enter' && !event.repeat) {
+function handleButtonKey(event: ReactKeyboardEvent<HTMLElement>): void {
+  const isPress = event.type === 'keydown';
+  if (event.key === ' ' || (event.key === 'Enter' && isPress)) {
     event.preventDefault();
-    event.currentTarget.click();
-  } else if (event.key === ' ') {
-    // Keeps the page from scrolling.
-    event.preventDefault();
-  }
-}
-
-function handleButtonKeyUp(event: ReactKeyboardEvent<HTMLElement>): void {
-  if (event.key === ' ') {
-    event.preventDefault();
-    event.currentTarget.click();
+    if (event.key === ' ' ? !isPress : !event.repeat) {
+      event.currentTarget.click();
+    }
   }
 }
 
@@ -1405,27 +1399,22 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   const toggleRef = useMergedRefs<HTMLElement>(ref, readTriggerKind);
 
   const describedBy = describes ? descriptionId : '';
-  const triggerProps: TooltipTriggerProps =
-    // A disabled tooltip leaves no dead button behind.
-    clickTrigger !== 'toggle' || !isEnabled
-      ? {ref, 'aria-describedby': describedBy || undefined}
-      : needsButtonBehavior
-        ? {
-            ref: toggleRef,
-            'aria-describedby': describedBy || undefined,
-            'aria-expanded': isPinShown,
-            onClick: handleToggleClick,
-            role: 'button',
-            tabIndex: 0,
-            onKeyDown: handleButtonKeyDown,
-            onKeyUp: handleButtonKeyUp,
-          }
-        : {
-            ref: toggleRef,
-            'aria-describedby': describedBy || undefined,
-            'aria-expanded': isPinShown,
-            onClick: handleToggleClick,
-          };
+  const triggerProps: TooltipTriggerProps = {
+    ref,
+    'aria-describedby': describedBy || undefined,
+  };
+  // A disabled tooltip leaves no dead button behind.
+  if (clickTrigger === 'toggle' && isEnabled) {
+    triggerProps.ref = toggleRef;
+    triggerProps['aria-expanded'] = isPinShown;
+    triggerProps.onClick = handleToggleClick;
+    if (needsButtonBehavior) {
+      triggerProps.role = 'button';
+      triggerProps.tabIndex = 0;
+      triggerProps.onKeyDown = handleButtonKey;
+      triggerProps.onKeyUp = handleButtonKey;
+    }
+  }
 
   return {
     ref,
