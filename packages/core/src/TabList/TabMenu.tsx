@@ -18,6 +18,7 @@
 
 import React, {useCallback, useId, useRef, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {Icon} from '../Icon';
 import {renderIconSlot, type IconType} from '../Icon';
 import {
@@ -399,32 +400,41 @@ export function TabMenu({
           className,
           style,
         )}>
-        <span
-          aria-hidden="true"
-          {...stylex.props(styles.hoverBg, hoverSizeStyles[size])}
-        />
-        <span {...stylex.props(styles.triggerLabel)}>
-          <span {...stylex.props(styles.triggerLabelText)}>{triggerLabel}</span>
-          <span aria-hidden="true" {...stylex.props(styles.triggerLabelSizer)}>
-            {triggerLabel}
-          </span>
-        </span>
-        <span aria-hidden="true" {...stylex.props(styles.chevron)}>
-          <Icon
-            icon="chevronDown"
-            size="sm"
-            color="inherit"
-            xstyle={[styles.chevronIcon, popover.isOpen && styles.chevronOpen]}
-          />
-        </span>
-        {hasSelectedOption && (
+        <InteractiveHostContext value={true}>
           <span
-            {...mergeProps(
-              themeProps('tab-indicator', {selected: 'selected'}),
-              stylex.props(styles.indicator, styles.indicatorSelected),
-            )}
+            aria-hidden="true"
+            {...stylex.props(styles.hoverBg, hoverSizeStyles[size])}
           />
-        )}
+          <span {...stylex.props(styles.triggerLabel)}>
+            <span {...stylex.props(styles.triggerLabelText)}>
+              {triggerLabel}
+            </span>
+            <span
+              aria-hidden="true"
+              {...stylex.props(styles.triggerLabelSizer)}>
+              {triggerLabel}
+            </span>
+          </span>
+          <span aria-hidden="true" {...stylex.props(styles.chevron)}>
+            <Icon
+              icon="chevronDown"
+              size="sm"
+              color="inherit"
+              xstyle={[
+                styles.chevronIcon,
+                popover.isOpen && styles.chevronOpen,
+              ]}
+            />
+          </span>
+          {hasSelectedOption && (
+            <span
+              {...mergeProps(
+                themeProps('tab-indicator', {selected: 'selected'}),
+                stylex.props(styles.indicator, styles.indicatorSelected),
+              )}
+            />
+          )}
+        </InteractiveHostContext>
       </button>
       {popover.render(
         <div
@@ -473,15 +483,17 @@ export function TabMenu({
                     isSelected && styles.menuItemSelected,
                   ),
                 )}>
-                <span {...stylex.props(styles.menuItemContent)}>
-                  {option.icon &&
-                    renderIconSlot(option.icon, {
-                      size: 'sm',
-                      color: 'secondary',
-                    })}
-                  {option.label}
-                </span>
-                {isSelected && <Icon icon="check" size="sm" color="accent" />}
+                <InteractiveHostContext value={true}>
+                  <span {...stylex.props(styles.menuItemContent)}>
+                    {option.icon &&
+                      renderIconSlot(option.icon, {
+                        size: 'sm',
+                        color: 'secondary',
+                      })}
+                    {option.label}
+                  </span>
+                  {isSelected && <Icon icon="check" size="sm" color="accent" />}
+                </InteractiveHostContext>
               </div>
             );
           })}
