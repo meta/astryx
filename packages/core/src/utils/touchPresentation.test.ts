@@ -390,10 +390,16 @@ describe('touch presentation', () => {
                 platformGates++;
                 continue;
               }
+              // The enclosing key is the nearest earlier line indented less
+              // than this one, not any earlier at-rule key.
+              const indent = line.search(/\S/);
               const outer = lines
                 .slice(0, index)
                 .reverse()
-                .find(previous => /'@(media|supports) /.test(previous));
+                .find(
+                  previous =>
+                    previous.trim() !== '' && previous.search(/\S/) < indent,
+                );
               if (
                 outer == null ||
                 !outer.includes(`'${IOS_TOUCH_STYLE_KEYS[0]}'`)
