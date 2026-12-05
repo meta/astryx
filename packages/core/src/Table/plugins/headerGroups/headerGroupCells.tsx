@@ -9,6 +9,7 @@
  */
 import type {ReactNode, TdHTMLAttributes} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {mergeProps} from '../../../utils/mergeProps';
 import {
   buildDividerStyles,
   tableColumnDividerStyles,
@@ -128,19 +129,21 @@ export function TableHeaderFillerCell({
   const context = useTableContext();
   const {style, className, ...rest} =
     htmlProps as TdHTMLAttributes<HTMLTableCellElement>;
-  // The filler takes the column dividers only: it has no row line.
-  const styled = stylex.props(
-    fillerStyles.cell,
-    ...(context == null
-      ? []
-      : buildDividerStyles(context, null, tableColumnDividerStyles.cell)),
-    ...xstyle,
-  );
   return (
     <td
       {...rest}
-      className={[styled.className, className].filter(Boolean).join(' ')}
-      style={{...styled.style, ...style}}
+      {...mergeProps(
+        // The filler takes the column dividers only: it has no row line.
+        stylex.props(
+          fillerStyles.cell,
+          ...(context == null
+            ? []
+            : buildDividerStyles(context, null, tableColumnDividerStyles.cell)),
+          ...xstyle,
+        ),
+        className,
+        style,
+      )}
     />
   );
 }
