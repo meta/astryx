@@ -251,7 +251,8 @@ async function plan({scoutOnly = false} = {}) {
     config.defaultTheme,
   );
   const themeStories = baselineVisualStories(stories, baselineManifest);
-  // A wide check covers every component the change reaches. A component with
+  // A wide check covers its touched components, or every Core folder with a
+  // baseline story for a shared-style change. A component with
   // no stable story of its own is left out; it does not stop the check.
   if (has('shot-cap')) {
     const scope = representedComponents(components, representativeStories(stories));

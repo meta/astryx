@@ -48,8 +48,8 @@ export function capShots(shots, rankedComponents, cap) {
 
 /**
  * The ranked components that have a stable visual representative, in rank
- * order, and the ones left out. A wide check covers every component a change
- * reaches, and some (Stack, drawn from Layout's story) have no story of their
+ * order, and the ones left out. A wide check covers its touched components,
+ * or every Core folder with a baseline story for a shared-style change, and some (Stack, drawn from Layout's story) have no story of their
  * own; the check leaves them out instead of stopping.
  * @param {string[]} ranked
  * @param {Set<string> | Map<string, unknown>} representatives plan.mjs representativeStories

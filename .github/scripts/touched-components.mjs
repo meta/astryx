@@ -11,9 +11,11 @@
  *   applicable check passes), for the pull-request
  *   comment; a step summary; exit 1 when visual or accessibility failed
  *   (RTL findings are soft, as in pr-rtl).
- * @position Default pull-request check (spec:AST-030 FR12). It audits only the
- *   components a change touches and never widens to a full suite; full suites
- *   run behind their `ci:run-<suite>` labels and in the release check.
+ * @position Default pull-request check (spec:AST-030 FR12). It audits the
+ *   components a change touches (for a wide change's visual part, every Core
+ *   folder with a baseline story when a shared style changed) and never widens
+ *   to a full suite; full suites run behind their `ci:run-<suite>` labels and
+ *   in the release check.
  */
 
 import fs from 'node:fs';
@@ -584,7 +586,7 @@ export function summaryMarkdown(report) {
       report.foundations?.length > 0
         ? `it changes shared styles (${report.foundations.join(', ')})`
         : `it touches ${report.componentCount} components (more than ${MAX_TOUCHED_COMPONENTS})`;
-    return `### Touched components\n\nWide change (${report.componentCount} components): the accessibility and RTL checks did not run because ${reason}. The visual check runs on the touched components it ranks, most affected first, up to ${WIDE_SHOT_CAP} screenshots. Each label runs only its own full suite: \`ci:run-visual\` for Visual, \`ci:run-a11y\` for Accessibility, \`ci:run-rtl\` for RTL.\n`;
+    return `### Touched components\n\nWide change (${report.componentCount} components): the accessibility and RTL checks did not run because ${reason}. The visual check runs on its touched components, or every Core folder with a baseline story for a shared-style change, most affected first, up to ${WIDE_SHOT_CAP} screenshots. Each label runs only its own full suite: \`ci:run-visual\` for Visual, \`ci:run-a11y\` for Accessibility, \`ci:run-rtl\` for RTL.\n`;
   }
   if (report.components.length === 0) {
     return '### Touched components\n\nNo component changed.\n';
