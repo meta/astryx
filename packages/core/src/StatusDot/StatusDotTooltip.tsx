@@ -15,7 +15,6 @@
 import {
   useCallback,
   useState,
-  type KeyboardEvent,
   type MouseEvent,
   type HTMLAttributes,
   type ReactNode,
@@ -78,7 +77,14 @@ export function StatusDotTooltip({
   const tooltip = useTooltip({
     clickTrigger: isInsideControl ? 'none' : 'toggle',
   });
-  const {ref: triggerRef, onClick: toggle} = tooltip.triggerProps;
+  const {
+    ref: triggerRef,
+    onClick: toggle,
+    onKeyDown: triggerKeyDown,
+    onKeyUp: triggerKeyUp,
+    role: triggerRole,
+    tabIndex: triggerTabIndex,
+  } = tooltip.triggerProps;
   const mergedRef = useMergedRefs(rootRef, placeRef, triggerRef);
   // A caller's description joins the tooltip's, as Tooltip does.
   const describedBy = (props: HTMLAttributes<HTMLSpanElement>) =>
@@ -92,19 +98,6 @@ export function StatusDotTooltip({
   const handleClick = (event: MouseEvent<HTMLSpanElement>) => {
     stopInReactTree(event);
     toggle?.(event);
-  };
-
-  // A span with the button role does not turn Enter or Space into a click.
-  // Enter clicks on key down and Space on key up, as on a native button.
-  const handleKey = (event: KeyboardEvent<HTMLSpanElement>) => {
-    const isEnter = event.key === 'Enter';
-    if (!isEnter && event.key !== ' ') {
-      return;
-    }
-    event.preventDefault();
-    if (isEnter === (event.type === 'keydown')) {
-      event.currentTarget.click();
-    }
   };
 
   return (
@@ -121,16 +114,17 @@ export function StatusDotTooltip({
       ) : (
         <span
           ref={mergedRef}
-          role="button"
-          tabIndex={0}
+          role={triggerRole}
+          tabIndex={triggerTabIndex}
           aria-label={label}
           {...toggleProps}
           aria-describedby={describedBy(toggleProps)}
           aria-expanded={tooltip.triggerProps['aria-expanded']}
-          // A caller's handler runs too; it cannot turn the pin off.
+          // A caller's handler runs too; it cannot turn the pin off. The hook
+          // turns Enter and Space into a click, which `handleClick` stops.
           onClick={chainEventHandlers(toggleProps.onClick, handleClick)}
-          onKeyDown={chainEventHandlers(toggleProps.onKeyDown, handleKey)}
-          onKeyUp={chainEventHandlers(toggleProps.onKeyUp, handleKey)}>
+          onKeyDown={chainEventHandlers(toggleProps.onKeyDown, triggerKeyDown)}
+          onKeyUp={chainEventHandlers(toggleProps.onKeyUp, triggerKeyUp)}>
           {children}
         </span>
       )}
