@@ -15,7 +15,8 @@
  *   is in flight from its pointerup to its click or the next task, and
  *   afterRelease runs once, at that click or that task. A press mark names
  *   a pointer press, survives another pointer's press for its own pointer,
- *   and is null for a keystroke
+ *   and is null for a keystroke. The unclaimed mouse press in flight is its
+ *   pointerdown, and null for a finger, after a keystroke or once claimed
  * @position Unit test of packages/core/src/Layer/gestureCounter.ts
  */
 
@@ -30,6 +31,7 @@ import {
   isReleaseInFlight,
   isReleaseWithoutClick,
   listenForGestures,
+  unclaimedMousePressInFlight,
 } from './gestureCounter';
 import {UIKIT_TAP} from '../motion/uikit/gestures';
 import {armClickGuard, disarmClickGuard} from '../utils/clickGuard';
@@ -724,5 +726,62 @@ describe('listenForGestures', () => {
     expect(currentGesture()).toBe(before + 2);
     zone.dispatchEvent(framePointer('pointerup', 23));
     frame.remove();
+  });
+});
+
+/** A pointer event of `type` from a `pointerType` pointer, id 41. */
+function typedPointerEvent(type: string, pointerType: string): Event {
+  return Object.assign(
+    new MouseEvent(type, {bubbles: true, composed: true, button: 0}),
+    {pointerId: 41, pointerType},
+  );
+}
+
+describe('unclaimedMousePressInFlight', () => {
+  afterEach(() => {
+    document.body.dispatchEvent(typedPointerEvent('pointerup', 'mouse'));
+    document.body.dispatchEvent(typedPointerEvent('pointerup', 'touch'));
+  });
+
+  it('is the pointerdown of the mouse press in flight, until its release', () => {
+    listenForGestures(document);
+    const down = typedPointerEvent('pointerdown', 'mouse');
+    document.body.dispatchEvent(down);
+    expect(unclaimedMousePressInFlight()).toBe(down);
+    document.body.dispatchEvent(typedPointerEvent('pointerup', 'mouse'));
+    expect(unclaimedMousePressInFlight()).toBeNull();
+  });
+
+  it('is null for a finger, and after a keystroke during the press', () => {
+    listenForGestures(document);
+    document.body.dispatchEvent(typedPointerEvent('pointerdown', 'touch'));
+    expect(unclaimedMousePressInFlight()).toBeNull();
+    document.body.dispatchEvent(typedPointerEvent('pointerup', 'touch'));
+    document.body.dispatchEvent(typedPointerEvent('pointerdown', 'mouse'));
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', {key: 'a', bubbles: true}),
+    );
+    expect(unclaimedMousePressInFlight()).toBeNull();
+  });
+
+  it('is null once a layer claims the press', () => {
+    listenForGestures(document);
+    HTMLElement.prototype.setPointerCapture = vi.fn();
+    HTMLElement.prototype.hasPointerCapture = () => false;
+    HTMLElement.prototype.releasePointerCapture = vi.fn();
+    const layer = document.createElement('div');
+    document.body.append(layer);
+    try {
+      document.body.dispatchEvent(typedPointerEvent('pointerdown', 'mouse'));
+      expect(unclaimedMousePressInFlight()).not.toBeNull();
+      claimPress(layer);
+      expect(unclaimedMousePressInFlight()).toBeNull();
+    } finally {
+      layer.remove();
+      const proto = HTMLElement.prototype as Partial<HTMLElement>;
+      delete proto.setPointerCapture;
+      delete proto.hasPointerCapture;
+      delete proto.releasePointerCapture;
+    }
   });
 });

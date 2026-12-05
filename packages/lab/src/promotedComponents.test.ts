@@ -38,3 +38,29 @@ describe('Lab entry', () => {
     expectTypeOf<LabSelectableCardGroupProps>().toBeAny();
   });
 });
+
+// The type checker fails these lines if the Lab entry exports a TransferList type.
+// @ts-expect-error Lab exports no TransferListProps; Core owns it.
+type LabTransferListProps = LabEntry.TransferListProps;
+// @ts-expect-error Lab exports no TransferListSelectorProps; Core owns it.
+type LabTransferListSelectorProps = LabEntry.TransferListSelectorProps;
+// @ts-expect-error Lab exports no TransferListOption; Core owns it.
+type LabTransferListOption = LabEntry.TransferListOption;
+// @ts-expect-error Lab exports no TransferListSelectorCommitBehavior.
+type LabCommitBehavior = LabEntry.TransferListSelectorCommitBehavior;
+
+describe('Lab entry, TransferList', () => {
+  it('exports no TransferList, TransferListSelector or transferListVars, which Core owns', () => {
+    const names = Object.keys(lab);
+    expect(names).not.toContain('TransferList');
+    expect(names).not.toContain('TransferListSelector');
+    expect(names).not.toContain('transferListVars');
+  });
+
+  it('exports no TransferList types', () => {
+    expectTypeOf<LabTransferListProps>().toBeAny();
+    expectTypeOf<LabTransferListSelectorProps>().toBeAny();
+    expectTypeOf<LabTransferListOption>().toBeAny();
+    expectTypeOf<LabCommitBehavior>().toBeAny();
+  });
+});

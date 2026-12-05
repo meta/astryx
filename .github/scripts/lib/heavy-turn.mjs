@@ -123,6 +123,52 @@ export async function pullsForRun({github, owner, repo, run}) {
 }
 
 /**
+ * A checked-in roster's names as one line: `#` comments out the rest of a line,
+ * as the spec-owner gate reads `.github/ENGOWNERS`.
+ * @param {string | undefined} text
+ * @returns {string}
+ */
+export function rosterText(text) {
+  return String(text ?? '')
+    .split('\n')
+    .map(line => line.replace(/#.*/, '').trim())
+    .filter(Boolean)
+    .join(' ');
+}
+
+/**
+ * A checked-in roster (`.github/ENGOWNERS`, `.github/REVIEW_APP`) at a commit,
+ * for a run without repository variables: a fork's pull-request run gets none.
+ * Read on the pull request's base branch, the pull request cannot change it. A
+ * file that cannot be read is empty, so nothing counts from it.
+ * @param {{github: any, owner: string, repo: string, ref: string, path: string}} input
+ * @returns {Promise<string>}
+ */
+export async function baseRoster({github, owner, repo, ref, path}) {
+  try {
+    const {data} = await github.rest.repos.getContent({owner, repo, path, ref});
+    return rosterText(Buffer.from(data.content, 'base64').toString('utf8'));
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Whether a pull request comes from a fork. A head with no repository (a
+ * deleted fork) is a fork too.
+ * @param {{head?: {repo?: {full_name?: string} | null}}} pull
+ * @param {string} owner
+ * @param {string} repo
+ * @returns {boolean}
+ */
+export function isForkPull(pull, owner, repo) {
+  return (
+    pull?.head?.repo?.full_name?.toLowerCase() !==
+    `${owner}/${repo}`.toLowerCase()
+  );
+}
+
+/**
  * The handles in an owner variable such as `vars.ENGOWNERS`, lower-cased.
  * @param {string | undefined} text
  * @returns {string[]}
@@ -297,11 +343,7 @@ export async function heavyReviewPasses({
     } catch {
       // An unreadable permission leaves the app's verdict to the fork rule.
     }
-    // A head with no repository (a deleted fork) is a fork too.
-    const fork =
-      pull.head.repo?.full_name?.toLowerCase() !==
-      `${owner}/${repo}`.toLowerCase();
-    if (!appCounts && fork)
+    if (!appCounts && isForkPull(pull, owner, repo))
       appCounts = await maintainerAdmitted({
         github,
         owner,

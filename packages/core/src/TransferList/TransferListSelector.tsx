@@ -4,37 +4,47 @@
 
 /**
  * @file TransferListSelector.tsx
- * @input Controlled option data, uncontrolled ComplexSelector state, action
- *   controls and the core i18n catalog. Also TransferList with the owner's
- *   reorderable object, adapted through Core's internal reorder entry and
- *   aimed at the draft when staged, and told while a change is pending
- * @output Exports the immediate-or-staged TransferListSelector composition with draft cleanup after dismissal
- * @position Lab collection input shell; consumed by the TransferList entry point, docs, and tests
+ * @input Option data, ComplexSelector, TransferList, the owner's reorderable
+ *   object, and the translator
+ * @output Exports the immediate-or-staged TransferListSelector composition; a staged draft resets when the selector closes
+ * @position Core collection input shell; consumed by the TransferList entry point, docs, and tests
  *
  * SYNC: When modified, update these files to stay in sync:
- * - /packages/lab/src/TransferList/TransferListSelector.test.tsx
- * - /packages/lab/src/TransferList/TransferList.doc.mjs
- * - /packages/lab/src/TransferList/index.ts
+ * - /packages/core/src/TransferList/TransferListSelector.test.tsx
+ * - /packages/core/src/TransferList/TransferListSelector.doc.mjs
+ * - /packages/core/src/TransferList/index.ts
+ * - /docs/specs/components/TransferList/TransferListSelector.spec.md
  */
 
-import {useCallback, useEffect, useRef, useState, type ReactNode} from 'react';
+import {useCallback, useState, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {Button} from '@astryxdesign/core/Button';
+import {Button} from '../Button/Button';
 import {
   ComplexSelector,
   type ComplexSelectorProps,
-} from '@astryxdesign/core/ComplexSelector';
-import {useTranslator} from '@astryxdesign/core/i18n';
-import {HStack} from '@astryxdesign/core/Stack';
-import {borderVars, colorVars} from '@astryxdesign/core/theme/tokens.stylex';
-import type {Reorderable} from '@astryxdesign/core';
+} from '../ComplexSelector/ComplexSelector';
+import {HStack} from '../HStack/HStack';
 import {
-  adaptReorderable,
-  reorderableOptions,
-} from '@astryxdesign/core/internal/reorder';
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../i18n/useComponentTranslator';
+import english from '../i18n/generated-english/TransferList/TransferListSelector.generated';
+import {adaptReorderable, reorderableOptions} from '../internal/reorder';
+import type {Reorderable} from '../reorderable/createReorderable';
+import {
+  useFieldInputStyling,
+  type FieldInputBaseProps,
+} from '../Field/fieldParts';
+import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
+import {borderVars, colorVars} from '../theme/tokens.stylex';
+import {areOrderedValuesEqual, moveValue} from './moveValue';
 import {TransferList, type TransferListProps} from './TransferList';
 import {TransferListBusyContext} from './transferListBusy';
 
+registerEnglishFallback(english);
+
+// The field and its popup share this width. The popup also takes the
+// layer's viewport caps (`styles.contentCap`).
 const DEFAULT_SELECTOR_WIDTH = 'min(41rem, calc(100vw - 32px))';
 
 const styles = stylex.create({
@@ -43,11 +53,20 @@ const styles = stylex.create({
   content: (width: string) => ({
     width,
     maxWidth: width,
-    maxHeight: 'calc(100vh - 32px)',
     padding: 0,
     overflow: 'hidden',
     borderRadius: 'inherit',
   }),
+  contentCap: {
+    maxInlineSize: stylex.firstThatWorks(
+      `calc(${layerViewportInset.maxInlineSize})`,
+      `calc(${layerViewportInset.maxInlineSizeFallback})`,
+    ),
+    maxBlockSize: stylex.firstThatWorks(
+      `calc(${layerViewportInset.maxBlockSize})`,
+      `calc(${layerViewportInset.maxBlockSizeFallback})`,
+    ),
+  },
   surface: {
     display: 'flex',
     flexDirection: 'column',
@@ -102,10 +121,7 @@ type TransferListSelectorShellProp =
   | 'size'
   | 'width'
   | 'placement'
-  | 'controlXstyle'
-  | 'controlClassName'
-  | 'controlStyle'
-  | 'data-testid';
+  | 'ref';
 
 type TransferListContentProp =
   | 'options'
@@ -123,17 +139,21 @@ type TransferListContentProp =
 
 export type TransferListSelectorCommitBehavior = 'immediate' | 'staged';
 
-export type TransferListSelectorProps<T extends string = string> = Pick<
-  ComplexSelectorProps<readonly T[]>,
-  TransferListSelectorShellProp
+export type TransferListSelectorProps<T extends string = string> = Omit<
+  FieldInputBaseProps,
+  'children' | 'onChange'
 > &
+  Pick<ComplexSelectorProps<ReadonlyArray<T>>, TransferListSelectorShellProp> &
   Pick<TransferListProps<T>, TransferListContentProp> & {
     /** Ordered values applied outside the selector. */
-    value: readonly T[];
-    /** Called whenever a value is committed. */
-    onChange: (value: readonly T[]) => void;
+    value: ReadonlyArray<T>;
+    /**
+     * Called whenever a value is committed, with a new array, so a `useState`
+     * setter can take it.
+     */
+    onChange: (value: T[]) => void;
     /** Optional async action after a changed value is applied. */
-    changeAction?: (value: readonly T[]) => void | Promise<void>;
+    changeAction?: (value: T[]) => void | Promise<void>;
     /**
      * Controls when changes are committed. Immediate commits each list edit and
      * staged waits for Apply. @default 'immediate'
@@ -153,42 +173,6 @@ export type TransferListSelectorProps<T extends string = string> = Pick<
      */
     reorderable?: Reorderable<T>;
   };
-
-/** `value` with `key` moved to index `to`. */
-function moveValue<T>(value: readonly T[], key: T, to: number): readonly T[] {
-  const next = value.filter(item => item !== key);
-  next.splice(to, 0, key);
-  return next;
-}
-
-function areOrderedValuesEqual<T>(
-  first: readonly T[],
-  second: readonly T[],
-): boolean {
-  return (
-    first.length === second.length &&
-    first.every((item, index) => item === second[index])
-  );
-}
-
-function ResetDraftAfterClose({
-  isOpen,
-  resetDraft,
-}: {
-  isOpen: boolean;
-  resetDraft: () => void;
-}): null {
-  const wasOpenRef = useRef(isOpen);
-
-  useEffect(() => {
-    if (wasOpenRef.current && !isOpen) {
-      resetDraft();
-    }
-    wasOpenRef.current = isOpen;
-  }, [isOpen, resetDraft]);
-
-  return null;
-}
 
 /**
  * A transfer-list field that opens in a selector popover.
@@ -233,14 +217,22 @@ export function TransferListSelector<T extends string = string>({
   selectedEmptyText,
   availableEmptyText,
   emptySearchText,
+  containerXstyle,
+  containerClassName,
+  containerStyle,
   ...selectorProps
 }: TransferListSelectorProps<T>): ReactNode {
-  const t = useTranslator();
+  const t = useComponentTranslator();
+  const {rest: shellProps, container} = useFieldInputStyling(
+    'TransferListSelector',
+    selectorProps,
+    {containerXstyle, containerClassName, containerStyle},
+  );
   const applyLabel =
     applyLabelFromProps ?? t('@astryx.transferListSelector.apply');
   const cancelLabel =
     cancelLabelFromProps ?? t('@astryx.transferListSelector.cancel');
-  const [draftValue, setDraftValue] = useState<readonly T[]>(value);
+  const [draftValue, setDraftValue] = useState<ReadonlyArray<T>>(value);
 
   const resetDraft = useCallback(() => {
     setDraftValue([...value]);
@@ -267,20 +259,34 @@ export function TransferListSelector<T extends string = string>({
 
   return (
     <ComplexSelector
-      {...selectorProps}
+      {...shellProps}
+      containerXstyle={container.xstyle}
+      containerClassName={container.className}
+      containerStyle={container.style}
       label={label}
       description={description}
       value={value}
-      onChange={onChange}
-      changeAction={changeAction}
+      onChange={nextValue => onChange([...nextValue])}
+      changeAction={
+        changeAction == null
+          ? undefined
+          : (nextValue): void | Promise<void> => changeAction([...nextValue])
+      }
       triggerLabel={
         triggerLabel ??
         t('@astryx.transferListSelector.triggerLabel', {count: value.length})
       }
       isDisabled={isDisabled}
       isLoading={isLoading}
+      // A staged draft that closes without Apply starts from the applied
+      // value at the next open.
+      onOpenChange={isOpen => {
+        if (!isOpen && commitBehavior === 'staged') {
+          resetDraft();
+        }
+      }}
       width={resolvedWidth}
-      contentXstyle={styles.content(resolvedWidth)}>
+      contentXstyle={[styles.content(resolvedWidth), styles.contentCap]}>
       {(appliedValue, commit, close, state) => {
         const isStaged = commitBehavior === 'staged';
         const transferListValue = isStaged ? draftValue : appliedValue;
@@ -299,9 +305,6 @@ export function TransferListSelector<T extends string = string>({
             ? undefined
             : adaptReorderable(ownerReorderable, {
                 onReorder: move => {
-                  if (state.isBusy) {
-                    return;
-                  }
                   if (isStaged) {
                     setDraftValue(current =>
                       moveValue(current, move.key, move.to),
@@ -317,12 +320,6 @@ export function TransferListSelector<T extends string = string>({
           <div
             aria-busy={state.isBusy || undefined}
             {...stylex.props(styles.surface)}>
-            {isStaged && (
-              <ResetDraftAfterClose
-                isOpen={state.isOpen}
-                resetDraft={resetDraft}
-              />
-            )}
             <fieldset
               aria-disabled={isDisabled || undefined}
               {...stylex.props(
@@ -337,12 +334,6 @@ export function TransferListSelector<T extends string = string>({
                   isDisabled={isDisabled}
                   value={transferListValue}
                   onChange={nextValue => {
-                    if (isDisabled) {
-                      return;
-                    }
-                    if (state.isBusy) {
-                      return;
-                    }
                     if (isStaged) {
                       setDraftValue(nextValue);
                     } else {

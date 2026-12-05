@@ -208,12 +208,12 @@ describe('TableHeaderCell truncation tooltip', () => {
     await waitFor(() => {
       expect(tooltip()).toHaveTextContent(HEADING);
     });
-    expect(sortButton).not.toHaveAttribute('aria-describedby');
     // The heading is named once: the sort control's name is the heading, and
-    // nothing in the header repeats it as a description.
+    // nothing in the header repeats it as a description. The control's
+    // description gives only its next press.
     const header = screen.getByRole('columnheader');
     expect(sortButton).toHaveAccessibleName(HEADING);
-    expect(sortButton).toHaveAccessibleDescription('');
+    expect(sortButton).toHaveAccessibleDescription('Sort ascending');
     expect(header).not.toHaveAttribute('aria-describedby');
   });
 

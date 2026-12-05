@@ -6,7 +6,7 @@
  * @output Behavioral coverage for immediate transfers, filtering, and
  *   reordering through core List's reorder handles, with keys here. The touch
  *   and mouse drags in a real browser are in the a11y Chromium specs
- * @position Lab tests; validates TransferList.tsx
+ * @position Core tests; validates TransferList.tsx
  *
  * SYNC: When TransferList.tsx behavior changes, update these tests.
  */
@@ -25,7 +25,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
-import {createReorderable} from '@astryxdesign/core';
+import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
+import {createReorderable} from '../reorderable/createReorderable';
 import {
   TransferList,
   type TransferListOption,
@@ -72,10 +73,10 @@ const TRANSFER_LOCKED_OPTIONS: ReadonlyArray<TransferListOption<string>> = [
 
 /** Moves `key` to index `to` of `value`: how an owner applies a move. */
 function moveValue(
-  value: readonly string[],
+  value: ReadonlyArray<string>,
   key: string,
   to: number,
-): readonly string[] {
+): ReadonlyArray<string> {
   const next = value.filter(item => item !== key);
   next.splice(to, 0, key);
   return next;
@@ -85,27 +86,29 @@ type ControlledTransferListProps = Omit<
   TransferListProps<string>,
   'label' | 'options' | 'value' | 'onChange'
 > & {
-  initialValue?: readonly string[];
-  onValueChange?: (value: readonly string[]) => void;
+  initialValue?: ReadonlyArray<string>;
+  onValueChange?: (value: ReadonlyArray<string>) => void;
   options?: ReadonlyArray<TransferListOption<string>>;
   /**
    * Values that keep their place: the helper's reorderable object rejects
    * them in `isReorderable`. Its `onReorder` applies each move to its value.
    */
-  fixed?: readonly string[];
+  fixed?: ReadonlyArray<string>;
   /** Pass no reorderable object, so the selected options keep their order. */
   isUnordered?: boolean;
 };
 
+const NO_VALUES: ReadonlyArray<string> = [];
+
 function ControlledTransferList({
-  initialValue = [],
+  initialValue = NO_VALUES,
   onValueChange,
   options = OPTIONS,
   fixed,
   isUnordered = false,
   ...props
 }: ControlledTransferListProps) {
-  const [value, setValue] = useState<readonly string[]>(initialValue);
+  const [value, setValue] = useState<ReadonlyArray<string>>(initialValue);
   const reorderable = useMemo(
     () =>
       isUnordered
@@ -140,7 +143,7 @@ function ControlledTransferList({
   );
 }
 
-const FIXED_OWNER: readonly string[] = ['owner'];
+const FIXED_OWNER: ReadonlyArray<string> = ['owner'];
 
 const testStyles = stylex.create({
   root: (opacity: number) => ({opacity}),
@@ -148,7 +151,12 @@ const testStyles = stylex.create({
 
 afterEach(() => {
   vi.restoreAllMocks();
+  __resetLiveRegionsForTest();
 });
+
+function politeRegion(): HTMLElement | null {
+  return document.querySelector('[data-astryx-live-region="polite"]');
+}
 
 describe('TransferList', () => {
   it('disables every control while keeping them focusable, without option-specific messages', () => {
@@ -182,6 +190,26 @@ describe('TransferList', () => {
   });
 
   describe('semantics and content', () => {
+    it("joins a caller's aria-labelledby and aria-describedby with the list's own label and description (FR1)", () => {
+      render(
+        <>
+          <h2 id="report-heading">Report</h2>
+          <p id="report-note">Saved per view.</p>
+          <TransferList
+            label="Columns"
+            description="Pick columns"
+            aria-labelledby="report-heading"
+            aria-describedby="report-note"
+            options={OPTIONS}
+            value={['name']}
+            onChange={() => {}}
+          />
+        </>,
+      );
+      const group = screen.getByRole('group', {name: 'Columns Report'});
+      expect(group).toHaveAccessibleDescription('Saved per view. Pick columns');
+    });
+
     it('renders a labelled pair of semantic lists without listbox roles', () => {
       render(
         <TransferList
@@ -242,14 +270,8 @@ describe('TransferList', () => {
       expect(panels[0]?.parentElement).toBe(panels[1]?.parentElement);
 
       expect(screen.queryByText('2 items')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', {name: 'Clear'})).toHaveAttribute(
-        'data-transfer-list-header-action',
-        'true',
-      );
-      expect(screen.getByRole('button', {name: 'Add all'})).toHaveAttribute(
-        'data-transfer-list-header-action',
-        'true',
-      );
+      expect(screen.getByRole('button', {name: 'Clear'})).toBeInTheDocument();
+      expect(screen.getByRole('button', {name: 'Add all'})).toBeInTheDocument();
       const addButton = screen.getByRole('button', {name: 'Add Owner'});
       const removeButton = screen.getByRole('button', {name: 'Remove Name'});
       // Glyphs render through the shared Icon primitive rather than a raw
@@ -462,7 +484,7 @@ describe('TransferList', () => {
         value,
         isPending,
       }: {
-        value: readonly string[];
+        value: ReadonlyArray<string>;
         isPending: boolean;
       }) {
         return (
@@ -510,6 +532,227 @@ describe('TransferList', () => {
       expect(onValueChange).toHaveBeenLastCalledWith(['status', 'owner']);
     });
 
+    it('moves focus after an Add to the next Add in rendered order, with ungrouped options first (FR3, FR4)', async () => {
+      const user = userEvent.setup();
+      render(
+        <ControlledTransferList
+          options={[
+            {value: 'name', label: 'Name', group: 'Identity'},
+            {value: 'notes', label: 'Notes'},
+            {value: 'owner', label: 'Owner', group: 'Identity'},
+          ]}
+          isUnordered
+        />,
+      );
+      const adds = screen
+        .getAllByRole('button')
+        .filter(button =>
+          button.getAttribute('aria-label')?.startsWith('Add '),
+        );
+      expect(adds.map(button => button.getAttribute('aria-label'))).toEqual([
+        'Add Notes',
+        'Add Name',
+        'Add Owner',
+      ]);
+      await user.click(screen.getByRole('button', {name: 'Add Name'}));
+      expect(screen.getByRole('button', {name: 'Add Owner'})).toHaveFocus();
+    });
+
+    it('moves focus after an Add that leaves focus in the search field or on nothing, and keeps focus outside the list (FR4)', () => {
+      render(
+        <>
+          <input aria-label="Outside" />
+          <ControlledTransferList hasSearch isUnordered />
+        </>,
+      );
+      const search = screen.getByRole('searchbox');
+      search.focus();
+      fireEvent.click(screen.getByRole('button', {name: 'Add Name'}));
+      expect(screen.getByRole('button', {name: 'Add Owner'})).toHaveFocus();
+
+      (document.activeElement as HTMLElement).blur();
+      expect(document.activeElement).toBe(document.body);
+      fireEvent.click(screen.getByRole('button', {name: 'Add Owner'}));
+      expect(screen.getByRole('button', {name: 'Add Status'})).toHaveFocus();
+
+      const outside = screen.getByRole('textbox', {name: 'Outside'});
+      outside.focus();
+      fireEvent.click(screen.getByRole('button', {name: 'Add Status'}));
+      expect(outside).toHaveFocus();
+    });
+
+    it('does not announce or move focus for a transfer the owner refuses, and keeps the handle focused through a later reorder (FR4, AR2)', async () => {
+      const user = userEvent.setup();
+      function RefusesTransfers() {
+        const [value, setValue] = useState<ReadonlyArray<string>>([
+          'status',
+          'updated',
+        ]);
+        const reorderable = useMemo(
+          () =>
+            createReorderable<string>({
+              onReorder: ({key, to}) =>
+                setValue(current => moveValue(current, key, to)),
+            }),
+          [],
+        );
+        return (
+          <TransferList
+            label="Columns"
+            options={OPTIONS}
+            value={value}
+            onChange={() => {}}
+            reorderable={reorderable}
+          />
+        );
+      }
+      render(<RefusesTransfers />);
+      const add = screen.getByRole('button', {name: 'Add Name'});
+      await user.click(add);
+      await act(async () => {
+        await new Promise<void>(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        );
+      });
+      expect(politeRegion()?.textContent ?? '').not.toContain('Name');
+      expect(add).toHaveFocus();
+
+      const handle = screen.getByRole('button', {name: 'Reorder Status'});
+      handle.focus();
+      await user.keyboard('{Enter}{ArrowDown}{Escape}');
+      expect(handle).toHaveFocus();
+    });
+
+    it('announces a refused Add when a later owner value shows it, without moving focus (FR4, AR2)', async () => {
+      const user = userEvent.setup();
+      function RefusesThenPresets() {
+        const [value, setValue] = useState<ReadonlyArray<string>>(['status']);
+        return (
+          <>
+            <button type="button" onClick={() => setValue(['status', 'name'])}>
+              Preset
+            </button>
+            <TransferList
+              label="Columns"
+              options={OPTIONS}
+              value={value}
+              onChange={() => {}}
+            />
+          </>
+        );
+      }
+      render(<RefusesThenPresets />);
+      await user.click(screen.getByRole('button', {name: 'Add Name'}));
+      const preset = screen.getByRole('button', {name: 'Preset'});
+      await user.click(preset);
+      expect(
+        screen.getByRole('button', {name: 'Remove Name'}),
+      ).toBeInTheDocument();
+      await waitFor(() =>
+        expect(politeRegion()).toHaveTextContent(
+          'Name added. 2 items selected.',
+        ),
+      );
+      expect(preset).toHaveFocus();
+    });
+
+    it('announces and moves focus when the owner applies an Add in a later transition (FR4, AR2)', async () => {
+      const user = userEvent.setup();
+      function TransitionOwner() {
+        const [value, setValue] = useState<ReadonlyArray<string>>([]);
+        return (
+          <TransferList
+            label="Columns"
+            options={OPTIONS}
+            value={value}
+            onChange={next => startTransition(() => setValue(next))}
+          />
+        );
+      }
+      render(<TransitionOwner />);
+      await user.click(screen.getByRole('button', {name: 'Add Name'}));
+      await waitFor(() =>
+        expect(screen.getByRole('button', {name: 'Add Owner'})).toHaveFocus(),
+      );
+      await waitFor(() =>
+        expect(politeRegion()).toHaveTextContent(
+          'Name added. 1 item selected.',
+        ),
+      );
+    });
+
+    it('announces and moves focus when the owner shows an equal value while it saves, then applies the Add (FR4, AR2)', async () => {
+      const user = userEvent.setup();
+      function SavingOwner() {
+        const [saved, setSaved] = useState<ReadonlyArray<string>>([]);
+        const [isSaving, setIsSaving] = useState(false);
+        return (
+          <>
+            {isSaving ? <span>Saving</span> : null}
+            <TransferList
+              label="Columns"
+              options={OPTIONS}
+              value={[...saved]}
+              onChange={next => {
+                setIsSaving(true);
+                setTimeout(() => {
+                  setSaved(next);
+                  setIsSaving(false);
+                }, 0);
+              }}
+            />
+          </>
+        );
+      }
+      render(<SavingOwner />);
+      await user.click(screen.getByRole('button', {name: 'Add Name'}));
+      await waitFor(() =>
+        expect(screen.getByRole('button', {name: 'Add Owner'})).toHaveFocus(),
+      );
+      await waitFor(() =>
+        expect(politeRegion()).toHaveTextContent(
+          'Name added. 1 item selected.',
+        ),
+      );
+    });
+
+    it('moves focus after an Add to the next enabled Add when a locked option comes first (FR4)', async () => {
+      const user = userEvent.setup();
+      render(
+        <ControlledTransferList
+          isUnordered
+          options={[
+            {value: 'id', label: 'Id', isTransferDisabled: true},
+            {value: 'name', label: 'Name'},
+            {value: 'status', label: 'Status'},
+            {value: 'owner', label: 'Owner'},
+          ]}
+        />,
+      );
+      await user.click(screen.getByRole('button', {name: 'Add Name'}));
+      expect(screen.getByRole('button', {name: 'Add Status'})).toHaveFocus();
+    });
+
+    it('moves focus after an Add in a list inside a shadow root (FR4)', async () => {
+      const host = document.createElement('div');
+      document.body.append(host);
+      const shadow = host.attachShadow({mode: 'open'});
+      const container = document.createElement('div');
+      shadow.append(container);
+      const {unmount} = render(<ControlledTransferList isUnordered />, {
+        container,
+      });
+      const add = within(container).getByRole('button', {name: 'Add Name'});
+      add.focus();
+      expect(shadow.activeElement).toBe(add);
+      fireEvent.click(add);
+      expect(shadow.activeElement).toBe(
+        within(container).getByRole('button', {name: 'Add Owner'}),
+      );
+      unmount();
+      host.remove();
+    });
+
     it('filters both panels with the shared search field', async () => {
       const user = userEvent.setup();
       render(
@@ -552,6 +795,35 @@ describe('TransferList', () => {
         screen.getAllByRole('button', {name: 'Add a column'}),
       ).toHaveLength(2);
       expect(screen.getAllByText(/No matching columns\./)).toHaveLength(2);
+    });
+
+    it('announces the count of a search that matches, and the shown message of one that matches nothing', async () => {
+      const user = userEvent.setup();
+      render(
+        <ControlledTransferList
+          initialValue={['name']}
+          hasSearch
+          emptySearchText={
+            <>
+              No matching columns. <button type="button">Add a column</button>
+            </>
+          }
+        />,
+      );
+      const search = screen.getByRole('searchbox');
+
+      await user.type(search, 'own');
+      await waitFor(() => {
+        expect(politeRegion()).toHaveTextContent('1 item found.');
+      });
+
+      await user.type(search, 'zzz');
+      await waitFor(() => {
+        expect(politeRegion()).toHaveTextContent(
+          'No matching columns. Add a column',
+        );
+      });
+      expect(politeRegion()).not.toHaveTextContent('0 items found.');
     });
 
     it('disables search by default, and shows a reorder handle with reorderable', () => {
@@ -632,6 +904,33 @@ describe('TransferList', () => {
 
       await user.click(screen.getByRole('button', {name: 'Remove Status'}));
       expect(onValueChange).toHaveBeenCalledWith(['owner']);
+    });
+
+    it('disables Clear when the only selected values it could move have no option (FR5, FR8)', () => {
+      const {rerender} = render(
+        <ControlledTransferList
+          options={TRANSFER_LOCKED_OPTIONS}
+          initialValue={['owner', 'retired']}
+          hasClear
+        />,
+      );
+      expect(screen.getByRole('button', {name: 'Clear'})).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+      rerender(
+        <ControlledTransferList
+          key="disabled"
+          options={TRANSFER_LOCKED_OPTIONS}
+          initialValue={['status', 'retired']}
+          hasClear
+          isDisabled
+        />,
+      );
+      expect(screen.getByRole('button', {name: 'Clear'})).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
     });
 
     it('adds all transfer-enabled available values in option order', async () => {
@@ -882,7 +1181,7 @@ describe('TransferList', () => {
       );
       // The rows the list shows: every value with an option, in value order.
       const shown = () =>
-        (onValueChange.mock.lastCall?.[0] as readonly string[]).filter(
+        (onValueChange.mock.lastCall?.[0] as ReadonlyArray<string>).filter(
           value => value !== 'retired',
         );
       screen.getByRole('button', {name: 'Reorder Owner'}).focus();
@@ -1115,7 +1414,10 @@ describe("the owner's reorderable object", () => {
   it("its start(key) turns on reorder mode for that row in TransferList's list (spec:AST-103 FR4a)", () => {
     let start: ((key: string) => void) | undefined;
     function Owned() {
-      const [value, setValue] = useState<readonly string[]>(['name', 'status']);
+      const [value, setValue] = useState<ReadonlyArray<string>>([
+        'name',
+        'status',
+      ]);
       const reorderable = useMemo(
         () =>
           createReorderable<string>({
@@ -1174,7 +1476,7 @@ describe("the owner's reorderable object", () => {
     );
     const rowOf = (value: string) =>
       container.querySelector<HTMLElement>(
-        `[data-transfer-list-row="${value}"]`,
+        `[data-astryx-transfer-row="${value}"]`,
       );
     expect(rowOf('name')).toHaveAttribute('data-reorder', 'fixed');
     expect(rowOf('name')).toHaveAttribute('data-state', 'enabled');
