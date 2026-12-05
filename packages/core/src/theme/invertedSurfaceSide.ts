@@ -71,10 +71,10 @@ export function darkPageSides(
 }
 
 /**
- * The sides Core's default inverted surface (`--color-background-inverted`),
- * or another surface token, takes on a light page and on a dark page, or null
- * where a side cannot be read. Core's own tokens put it on the dark side on a light page and the
- * light side on a dark page.
+ * The sides a surface token takes on a light page and on a dark page. The
+ * default token is `--color-background-inverted`. A side is null where it
+ * cannot be read. Core's own tokens put it on the dark side on a light page
+ * and the light side on a dark page.
  */
 export function invertedSurfaceSides(
   resolved: Record<MediaSide, Record<string, string>>,

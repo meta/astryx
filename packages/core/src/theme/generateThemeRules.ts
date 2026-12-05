@@ -98,8 +98,8 @@ function themeScopeStart(name: string): string {
 const INVERTED_PAIR = `[data-${dataAttrNamespace}-media="dark"]${mediaDarkPageIs('light')}`;
 
 /**
- * A set of elements that carry the inverted pair (the dark side, and the
- * light side for a dark page) and the sides the theme's tokens put their
+ * A set of elements that carry the inverted pair: the dark side, and the
+ * light side for a dark page. It holds the sides the theme's tokens put their
  * surface on, on a light page and on a dark page.
  */
 interface PairRule {
