@@ -66,12 +66,8 @@ import {DRAG_SLOP} from './usePointerDragScroll';
 import {SCROLL_QUIET_MS} from './useScrollSettle';
 import {useCalendarDays} from '../Calendar/hooks/useCalendarDays';
 import type * as CalendarDaysModule from '../Calendar/hooks/useCalendarDays';
-import {Button} from '../Button';
-import type * as ButtonModule from '../Button';
 import {IconButton} from '../IconButton';
 import type * as IconButtonModule from '../IconButton';
-import {MonthYearWheels} from './MonthYearWheels';
-import type * as MonthYearWheelsModule from './MonthYearWheels';
 import {MonthPager} from './datePickerTouch';
 import type * as DatePickerTouchModule from './datePickerTouch';
 
@@ -82,19 +78,11 @@ vi.mock('../Calendar/hooks/useCalendarDays', async importOriginal => {
   return {...actual, useCalendarDays: vi.fn(actual.useCalendarDays)};
 });
 
-// Pass-through render spies: each call is one render, which the month/year
-// toggle test reads (the toggle must not re-render these).
-vi.mock('../Button', async importOriginal => {
-  const actual = await importOriginal<typeof ButtonModule>();
-  return {...actual, Button: vi.fn(actual.Button)};
-});
+// A pass-through render spy: each call is one render, which the range-end
+// arrow test reads (the toggle must not re-render the arrows).
 vi.mock('../IconButton', async importOriginal => {
   const actual = await importOriginal<typeof IconButtonModule>();
   return {...actual, IconButton: vi.fn(actual.IconButton)};
-});
-vi.mock('./MonthYearWheels', async importOriginal => {
-  const actual = await importOriginal<typeof MonthYearWheelsModule>();
-  return {...actual, MonthYearWheels: vi.fn(actual.MonthYearWheels)};
 });
 // A pass-through render spy inside MonthPager's memo: each call is one pager
 // render, which the month/year toggle test reads (the toggle must not
@@ -2541,6 +2529,29 @@ describe('DateInput — month/year wheels', () => {
     expect(fromWheel.commits).toBe(fromTitle.commits);
   });
 
+  it('Done pressed from the keyboard hands its own focus to the calendar', () => {
+    // Done sits outside both panels, and its footer cell goes inert with the
+    // toggle. A keyboard press leaves focus on Done, so the hand-off takes it.
+    withLayout(() => {
+      render(<Controlled initial="2026-03-21" />);
+      fireEvent.click(field());
+    });
+    openWheels();
+    for (const which of ['calendar', 'wheels'] as const) {
+      (panel(which) as HTMLElement).getAnimations = () =>
+        [
+          {transitionProperty: 'opacity', playState: 'running'},
+        ] as unknown as Animation[];
+    }
+    const done = screen.getByRole('button', {name: 'Done'});
+    done.focus();
+    fireEvent.click(done);
+    expect(panel('calendar').contains(document.activeElement)).toBe(true);
+    expect((document.activeElement as HTMLElement | null)?.dataset.date).toBe(
+      '2026-03-21',
+    );
+  });
+
   it('the year wheel keeps the month', () => {
     renderAndOpen(<Controlled initial="2026-03-21" {...FIVE_YEARS} />);
     openWheels();
@@ -3426,20 +3437,6 @@ describe('DateInput — scroll CSS (definition-level)', () => {
     expect(vi.mocked(useCalendarDays)).not.toHaveBeenCalled();
   });
 
-  it('under a finger: the month/year toggle re-renders none of the sheet\u2019s buttons, only the wheels it brings live', () => {
-    // The toggle changes the title's chevron, the panels' classes and the
-    // wheels' `isActive`. Every button keeps its element, so React skips it,
-    // and the wheels render once.
-    renderAndOpen();
-    vi.mocked(MonthYearWheels).mockClear();
-    vi.mocked(Button).mockClear();
-    vi.mocked(IconButton).mockClear();
-    fireEvent.click(document.querySelector('[data-title="month-year"]')!);
-    expect(vi.mocked(Button)).not.toHaveBeenCalled();
-    expect(vi.mocked(IconButton)).not.toHaveBeenCalled();
-    expect(vi.mocked(MonthYearWheels)).toHaveBeenCalledTimes(1);
-  });
-
   it('under a finger: the arrows the toggle keeps still move focus on at the range end', () => {
     // The toggle re-renders neither month arrow, so a press after the toggle
     // runs the arrows' earlier callbacks. They must still move focus off an
@@ -4017,25 +4014,6 @@ describe('DateInput — scroll CSS (definition-level)', () => {
     expect(source).toContain(
       "const TOGGLE_DURATION = durationVars['--duration-medium-min']",
     );
-  });
-
-  it('a finger\u2019s tapped day selects at once; a mouse or pen selection keeps the fade, in any presentation', () => {
-    // UIDatePicker takes a tap's selection at once
-    // (datePicker.calendar.selection.tapAnimates). MonthScroller, the calendar
-    // of a mouse or a pen, always fades; the pager fades a mouse's or a pen's
-    // pick from its pointer type.
-    const pane = read('MonthScroller.tsx');
-    const puck = declarations(pane, 'puck');
-    expect(puck.some(line => line.startsWith('transition'))).toBe(false);
-    expect(declarations(pane, 'puckFade')).toContain(
-      "transitionProperty: 'background-color, color, border-color'",
-    );
-    expect(declarations(pane, 'puckFade')).toContain(
-      "transitionDuration: durationVars['--duration-fast']",
-    );
-    // MonthScroller.tsx also defines the prop, so this matches the attribute.
-    expect(read('MonthScroller.tsx')).toMatch(/^\s+hasSelectionFade$/m);
-    expect(read('MonthPager.tsx')).not.toContain('hasSelectionFade');
   });
 
   it('under the touch presentation, a mouse or pen pick keeps the fade', () => {

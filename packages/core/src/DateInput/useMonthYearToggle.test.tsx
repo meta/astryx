@@ -33,6 +33,7 @@ function Panels({
   });
   const calendarRef = useRef<HTMLDivElement | null>(null);
   const wheelsRef = useRef<HTMLDivElement | null>(null);
+  const stackRef = useRef<HTMLDivElement | null>(null);
   const {isCalendarInert, isWheelsInert, isFading, toggle} = useMonthYearToggle(
     {
       isWheelOpen,
@@ -41,6 +42,7 @@ function Panels({
       isSheetOpen: false,
       calendarRef,
       wheelsRef,
+      stackRef,
     },
   );
   return (
@@ -358,6 +360,7 @@ function Title() {
   const [isOpen, setIsOpen] = useState(false);
   const calendarRef = useRef<HTMLDivElement | null>(null);
   const wheelsRef = useRef<HTMLDivElement | null>(null);
+  const stackRef = useRef<HTMLDivElement | null>(null);
   const {titleRef, toggle} = useMonthYearToggle({
     isWheelOpen: isOpen,
     setIsWheelOpen: setIsOpen,
@@ -365,6 +368,7 @@ function Title() {
     isSheetOpen: false,
     calendarRef,
     wheelsRef,
+    stackRef,
   });
   return (
     <button
@@ -460,6 +464,7 @@ function useWarmth({
 }) {
   const calendarRef = useRef<HTMLDivElement | null>(null);
   const wheelsRef = useRef<HTMLDivElement | null>(null);
+  const stackRef = useRef<HTMLDivElement | null>(null);
   return useMonthYearToggle({
     isWheelOpen: false,
     setIsWheelOpen: () => {},
@@ -467,6 +472,7 @@ function useWarmth({
     isSheetOpen,
     calendarRef,
     wheelsRef,
+    stackRef,
   }).isWheelsWarm;
 }
 

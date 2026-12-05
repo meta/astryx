@@ -407,20 +407,6 @@ const styles = stylex.create({
     minInlineSize: 0,
     position: 'relative',
   },
-  /**
-   * While the month/year toggle cross-fades, a shield over both surfaces
-   * takes touches, as a UIKit view animation ignores them. `inert` swaps only
-   * at the fade's end (useMonthYearToggle). A pseudo-element, so showing it
-   * restyles nothing inside the surfaces.
-   */
-  touchDateSurfaceStackFading: {
-    '::after': {
-      content: '""',
-      position: 'absolute',
-      inset: 0,
-      zIndex: 3,
-    },
-  },
   touchDateSurface: {
     gridArea: '1 / 1',
     display: 'flex',
@@ -720,6 +706,7 @@ export function TouchDateTimeField({
   // toggle at once, and a shield takes touches while the fade runs.
   const calendarSurfaceRef = useRef<HTMLDivElement | null>(null);
   const wheelsSurfaceRef = useRef<HTMLDivElement | null>(null);
+  const surfaceStackRef = useRef<HTMLDivElement | null>(null);
   const {isTouch} = useTouchPresentation();
   const {
     isCalendarInert,
@@ -735,10 +722,11 @@ export function TouchDateTimeField({
     isSheetOpen,
     calendarRef: calendarSurfaceRef,
     wheelsRef: wheelsSurfaceRef,
+    stackRef: surfaceStackRef,
   });
   // The header's arrows and Reset leave with the toggle and arrive with the
-  // fade's end. They sit outside the surfaces' shield, so they go inert at
-  // once.
+  // fade's end. They sit outside the surfaces' input hold, so they go inert
+  // at once.
   const isCalendarActionsInert = isWheelOpen || isCalendarInert || isFading;
   const MonthGrid = isTouch ? MonthPager : MonthScroller;
   const [draftTime, setDraftTime] = useState<ISOTimeString | undefined>(() =>
@@ -1279,10 +1267,8 @@ export function TouchDateTimeField({
           </div>
 
           <div
-            {...stylex.props(
-              styles.touchDateSurfaceStack,
-              isFading && styles.touchDateSurfaceStackFading,
-            )}>
+            ref={surfaceStackRef}
+            {...stylex.props(styles.touchDateSurfaceStack)}>
             <div
               ref={calendarSurfaceRef}
               data-date-surface="calendar"

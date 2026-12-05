@@ -9,9 +9,9 @@
 - The title's chevron points along the reading direction and turns a quarter turn to point down while the wheels show, on the theme's move curve. In DateInput it was a down chevron that flipped up; in DateTimeInput it was a down chevron that stayed still.
 - A finger's tapped day takes its selection at once, with no colour transition. A mouse or pen pick keeps the fade, in the touch sheet too.
 
-Where the primary pointer is a mouse or trackpad, the toggle stays as it is.
+Where the primary pointer is a mouse or trackpad, the toggle looks and moves as it does today.
 
-When the title or Done toggles with keyboard focus in the outgoing panel, focus moves into the incoming one, with any pointer. In DateTimeInput, Done lands on the shown month's day.
+When the title or Done toggles with keyboard focus in the outgoing panel or on Done, focus moves into the incoming one, with any pointer. Done hands focus to the shown month's day.
 
 With Reduce Motion on, nothing travels. On a phone or tablet the toggle cross-fades in 200 ms, and the chevron dips instead of turning, its turn landing mid-dip. Where the primary pointer is a mouse or trackpad, it changes at once.
 

@@ -478,6 +478,33 @@ async function waitForOpacityAbove(locator: Locator, opacity: number) {
 const STRETCH_SHEET_FADES =
   'dialog[open] * { transition-duration: 2000ms !important; }';
 
+test('DateInput: Done pressed from the keyboard hands its own focus to the shown month\u2019s day', async ({
+  page,
+}) => {
+  const {driver, wheels, titleAt} = await openCalendar(page);
+  await driver.tap(titleAt);
+  await waitForRest(wheels);
+  const done = page.locator('dialog[open] button', {hasText: /^Done$/});
+  await done.focus();
+  await page.keyboard.press('Enter');
+  await waitForRest(wheels);
+  // Done's footer cell goes inert with the toggle, so its focus moves into
+  // the calendar, onto the shown month's tab stop, and not to the page.
+  const focused = await page.evaluate(() => {
+    const active = document.activeElement as HTMLElement | null;
+    const calendar = document.querySelector('[data-panel="calendar"]');
+    return {
+      isInCalendar: calendar?.contains(active) ?? false,
+      tabIndex: active?.tabIndex ?? null,
+      tag: active?.tagName ?? null,
+    };
+  });
+  expect(focused, JSON.stringify(focused)).toMatchObject({
+    isInCalendar: true,
+    tabIndex: 0,
+  });
+});
+
 test('a tap on Done during the opening fade does not reach Save beneath it', async ({
   page,
 }) => {

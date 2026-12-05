@@ -4,10 +4,13 @@
 /**
  * @file useMonthYearToggle.ts
  * @input Whether the sheet is open and the month/year wheels show, whether a
- *   finger drives the sheet, and the two panels the toggle cross-fades
+ *   finger drives the sheet, the two panels the toggle cross-fades, the
+ *   element that holds them, and the actions that leave with each
  * @output Exports `useMonthYearToggle`: which panel is `inert`, whether the
  *   cross-fade runs, whether the hidden wheels are warm, and the title's ref.
- *   It also returns `toggle`, which the title and Done call
+ *   It also returns `toggle`, which the title and Done call. The fade's
+ *   shield is the layer runtime's input hold, and the focus hand-off is
+ *   focusReturn's
  * @position Internal hook of TouchDateField.tsx and TouchDateTimeField.tsx
  *
  * SYNC: When modified, update useMonthYearToggle.test.tsx and
@@ -17,6 +20,13 @@
 import {useCallback, useEffect, useRef, useState, type RefObject} from 'react';
 import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
+import {holdInput} from '../Layer/inputHold';
+import {
+  isFocusLost,
+  moveFocusLeftBehind,
+  noteFocusWithin,
+  type FocusWithin,
+} from '../utils/focusReturn';
 import {
   playReducedMotionDip,
   reducedMotionFade,
@@ -108,9 +118,14 @@ const IDLE_TIMEOUT_MS = 300;
  */
 function useWheelsWarmUp(isSheetOpen: boolean): boolean {
   const [isWarm, setIsWarm] = useState(false);
+  // A closed sheet cools the wheels during render, so the next opening waits
+  // for its own settle.
+  if (!isSheetOpen && isWarm) {
+    setIsWarm(false);
+  }
   // Synchronizes with the browser's clock and idle time. The wheels warm after
   // the sheet's present motion settles and the main thread goes idle. Closing
-  // the sheet cancels both and cools them.
+  // the sheet cancels both.
   useEffect(() => {
     if (!isSheetOpen) {
       return undefined;
@@ -126,8 +141,6 @@ function useWheelsWarmUp(isSheetOpen: boolean): boolean {
           : window.setTimeout(warm, 0);
     }, SHEET_SETTLE_MS);
     return () => {
-      // Cooled for the next opening, which waits for its own settle.
-      setIsWarm(false);
       window.clearTimeout(timer);
       if (idle != null) {
         if (typeof window.cancelIdleCallback === 'function') {
@@ -159,6 +172,15 @@ interface MonthYearToggleOptions {
   isSheetOpen: boolean;
   calendarRef: RefObject<HTMLElement | null>;
   wheelsRef: RefObject<HTMLElement | null>;
+  /** The element that holds both panels: the fade's shield covers it. */
+  stackRef: RefObject<HTMLElement | null>;
+  /**
+   * The actions outside the panels that leave with the calendar or with the
+   * wheels, such as Done. Focus on one moves into the incoming panel, as
+   * focus inside the outgoing panel does.
+   */
+  calendarActionsRef?: RefObject<HTMLElement | null>;
+  wheelsActionsRef?: RefObject<HTMLElement | null>;
 }
 
 /**
@@ -167,10 +189,12 @@ interface MonthYearToggleOptions {
  * `inert` is inherited, so flipping it restyles a panel's whole subtree.
  * Under a finger both flips wait for the cross-fade to end, when nothing on
  * screen moves. Meanwhile the caller's `aria-hidden` keeps assistive
- * technology out of the outgoing panel. The caller's shield keeps touches off
- * both, as a UIKit view animation does. A second toggle mid-fade turns the
- * fade around, and the shield stays until it ends. `toggle` moves focus
- * inside the outgoing panel into the incoming one in the toggle's commit.
+ * technology out of the outgoing panel. An input hold on the panels' stack
+ * (`holdInput`, `'surface'`) keeps touches off both, as a UIKit view
+ * animation does. A second toggle mid-fade turns the fade around, and the
+ * hold stays until it ends. `toggle` moves focus inside the outgoing panel,
+ * or on an action that leaves with it, into the incoming one in the toggle's
+ * commit.
  *
  * Under Reduced Motion on a touch screen the title's chevron does not turn.
  * It dips instead (playReducedMotionDip), and the turn lands at the dip's
@@ -182,7 +206,7 @@ interface MonthYearToggleOptions {
  * @example
  * ```
  * const {isCalendarInert, isWheelsInert, isFading, isWheelsWarm, titleRef, toggle} =
- *   useMonthYearToggle({isWheelOpen, setIsWheelOpen, isTouch, isSheetOpen, calendarRef, wheelsRef});
+ *   useMonthYearToggle({isWheelOpen, setIsWheelOpen, isTouch, isSheetOpen, calendarRef, wheelsRef, stackRef});
  * <button ref={titleRef} onClick={() => toggle(!isWheelOpen)} />
  * ```
  */
@@ -193,10 +217,16 @@ export function useMonthYearToggle({
   isSheetOpen,
   calendarRef,
   wheelsRef,
+  stackRef,
+  calendarActionsRef,
+  wheelsActionsRef,
 }: MonthYearToggleOptions): {
   isCalendarInert: boolean;
   isWheelsInert: boolean;
-  /** True while the cross-fade runs under a finger: the caller's shield shows. */
+  /**
+   * True while the cross-fade runs under a finger. The input hold covers the
+   * panels' stack, and the caller keeps its actions inert.
+   */
   isFading: boolean;
   /**
    * True once the open sheet has settled under a finger. The caller shows the
@@ -250,10 +280,10 @@ export function useMonthYearToggle({
   }
   const isFading = settled !== isWheelOpen || isTurning;
 
-  // Synchronizes with the outgoing panel's exit: the swap of `inert` lands on
-  // its end. Nothing here reads style in the toggle's commit, which would
-  // resolve the fade's start there. The exit's own events end it. Two frames
-  // later, a panel with no exit running settles at once.
+  // Synchronizes with the outgoing panel's exit: the swap of `inert` and the
+  // input hold's end land on its end. Nothing here reads style in the toggle's
+  // commit, which would resolve the fade's start there. The exit's own events
+  // end it. Two frames later, a panel with no exit running settles at once.
   useIsomorphicLayoutEffect(() => {
     if (!isFading) {
       return;
@@ -276,6 +306,11 @@ export function useMonthYearToggle({
     const panels = [outgoing, incoming].filter(
       (panel): panel is HTMLElement => panel != null,
     );
+    const stack = stackRef.current;
+    const releaseHold =
+      stack == null
+        ? null
+        : holdInput(stack, {until: new Promise(() => {}), scope: 'surface'});
     let frame = 0;
     // One frame after the cross-fade's end, so the restyle lands after its
     // last frame is on screen rather than holding that frame back.
@@ -331,39 +366,40 @@ export function useMonthYearToggle({
     });
     return () => {
       cancelAnimationFrame(frame);
+      releaseHold?.();
       for (const panel of panels) {
         panel.removeEventListener('transitionrun', onRun);
         panel.removeEventListener('transitionend', onEnd);
         panel.removeEventListener('transitioncancel', onEnd);
       }
     };
-  }, [isFading, isWheelOpen, calendarRef, wheelsRef]);
+  }, [isFading, isWheelOpen, calendarRef, wheelsRef, stackRef]);
 
-  // The incoming panel, and the element that held focus at the hand-off.
-  const pendingFocusRef = useRef<{incoming: HTMLElement; from: Element} | null>(
-    null,
-  );
-  // Focus inside the outgoing panel moves to the incoming one in the toggle's
-  // commit, never staying in a fading panel.
+  // The incoming panel, and where focus was at the hand-off.
+  const pendingFocusRef = useRef<{
+    incoming: HTMLElement;
+    note: FocusWithin;
+  } | null>(null);
+  // Focus inside the outgoing panel, or on an action that leaves with it,
+  // moves to the incoming panel in the toggle's commit. It never stays in a
+  // fading panel or on an action that goes inert.
   const followFocus = useCallback(
     (next: boolean) => {
-      const outgoing = (next ? calendarRef : wheelsRef).current;
       const incoming = (next ? wheelsRef : calendarRef).current;
-      const active = outgoing?.ownerDocument.activeElement ?? null;
-      if (
-        outgoing == null ||
-        incoming == null ||
-        active == null ||
-        !outgoing.contains(active)
-      ) {
+      const note =
+        noteFocusWithin((next ? calendarRef : wheelsRef).current) ??
+        noteFocusWithin(
+          (next ? calendarActionsRef : wheelsActionsRef)?.current,
+        );
+      if (incoming == null || note == null) {
         return;
       }
-      pendingFocusRef.current = {incoming, from: active};
+      pendingFocusRef.current = {incoming, note};
       // The incoming panel goes live with the toggle: focus cannot land in an
       // inert one.
       setFade(fade => ({...fade, focusedFor: next}));
     },
-    [calendarRef, wheelsRef],
+    [calendarRef, wheelsRef, calendarActionsRef, wheelsActionsRef],
   );
   const focusFrameRef = useRef(0);
   // Synchronizes with the document's focus: the incoming panel takes it once
@@ -375,7 +411,7 @@ export function useMonthYearToggle({
       return;
     }
     pendingFocusRef.current = null;
-    const {incoming, from} = pending;
+    const {incoming, note} = pending;
     const target =
       shownTabStop(incoming) ??
       incoming.querySelector<HTMLElement>(FOCUSABLE_SELECTOR) ??
@@ -383,15 +419,18 @@ export function useMonthYearToggle({
     cancelAnimationFrame(focusFrameRef.current);
     let frames = 0;
     const tryFocus = () => {
-      const document = target.ownerDocument;
-      target.focus({preventScroll: true});
       frames += 1;
+      const hasMoved = moveFocusLeftBehind(note, target, note.container, {
+        preventScroll: true,
+      });
       // It retries only while focus is still where the hand-off found it, or
       // has fallen to the page. A tap or Tab elsewhere ends the hand-off.
-      const active = document.activeElement;
-      const isWaiting =
-        active == null || active === document.body || active === from;
-      if (isWaiting && target.isConnected && frames < FOCUS_FRAMES) {
+      if (
+        !hasMoved &&
+        isFocusLost(note.container) &&
+        target.isConnected &&
+        frames < FOCUS_FRAMES
+      ) {
         focusFrameRef.current = requestAnimationFrame(tryFocus);
       }
     };

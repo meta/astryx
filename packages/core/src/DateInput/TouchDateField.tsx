@@ -536,20 +536,6 @@ const styles = stylex.create({
     position: 'relative',
   },
   /**
-   * While the month/year toggle cross-fades, a shield over both panels takes
-   * touches, as a UIKit view animation ignores them. `inert` swaps only at
-   * the fade's end (useMonthYearToggle). A pseudo-element on the body, so
-   * showing it restyles nothing inside the panels.
-   */
-  bodyFading: {
-    '::after': {
-      content: '""',
-      position: 'absolute',
-      inset: 0,
-      zIndex: 3,
-    },
-  },
-  /**
    * The two panels share one grid cell, and the wheels are the one on top.
    */
   panel: {
@@ -655,7 +641,7 @@ const styles = stylex.create({
     visibility: 'hidden',
     opacity: 0,
     // No `pointerEvents`, for the reason at panelBeneathHidden. `inert`,
-    // `visibility` and the fade's shield keep it untouchable.
+    // `visibility` and the fade's input hold keep it untouchable.
     transitionTimingFunction: {
       default: 'linear',
       '@media (pointer: coarse)': TOGGLE_EXIT,
@@ -832,9 +818,12 @@ export function TouchDateField({
   const [isWheelOpen, setIsWheelOpen] = useState(false);
   // The panels swap `inert` when the toggle's fade ends (useMonthYearToggle),
   // since flipping it restyles a panel's subtree. `aria-hidden` follows the
-  // toggle at once, and a shield takes touches while the fade runs.
+  // toggle at once, and an input hold takes touches while the fade runs.
   const calendarPanelRef = useRef<HTMLDivElement | null>(null);
   const wheelsPanelRef = useRef<HTMLDivElement | null>(null);
+  const panelsRef = useRef<HTMLDivElement | null>(null);
+  const calendarActionsRef = useRef<HTMLDivElement | null>(null);
+  const wheelsActionsRef = useRef<HTMLDivElement | null>(null);
   const {isTouch} = useTouchPresentation();
   const {
     isCalendarInert,
@@ -850,10 +839,13 @@ export function TouchDateField({
     isSheetOpen,
     calendarRef: calendarPanelRef,
     wheelsRef: wheelsPanelRef,
+    stackRef: panelsRef,
+    calendarActionsRef,
+    wheelsActionsRef,
   });
   // The header's actions and the footer's two leave with the toggle and
-  // arrive with the fade's end. They sit outside the panels' shield, so they
-  // go inert at once. Otherwise a tap on Done during the fade would fall
+  // arrive with the fade's end. They sit outside the panels' input hold, so
+  // they go inert at once. Otherwise a tap on Done during the fade would fall
   // through to Save.
   const isCalendarActionsInert = isWheelOpen || isCalendarInert || isFading;
   const isWheelsActionsInert = !isWheelOpen || isWheelsInert || isFading;
@@ -1471,7 +1463,7 @@ export function TouchDateField({
         ))}
       </div>
 
-      <div {...stylex.props(styles.body, isFading && styles.bodyFading)}>
+      <div ref={panelsRef} {...stylex.props(styles.body)}>
         <div
           ref={calendarPanelRef}
           aria-hidden={isWheelOpen ? true : undefined}
@@ -1542,6 +1534,7 @@ export function TouchDateField({
             belongs to a surface: Save finishes on the calendar, Done finishes
             the detour through the wheels. */}
         <div
+          ref={calendarActionsRef}
           inert={isCalendarActionsInert ? true : undefined}
           {...stylex.props(
             styles.footerAction,
@@ -1551,6 +1544,7 @@ export function TouchDateField({
           {saveButton}
         </div>
         <div
+          ref={wheelsActionsRef}
           inert={isWheelsActionsInert ? true : undefined}
           {...stylex.props(
             styles.footerAction,
