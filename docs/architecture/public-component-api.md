@@ -501,8 +501,8 @@ this record when no family below remains.
 
 This list names caller-written `aria-*` attributes, and caller-written roles that
 name or describe a part. A landmark role a caller chooses for a region
-(`family:layout-regions` FR8, LayoutPanel, ScrollableArea's `region`, the
-`useCollapsible` panel) is outside this list.
+(`family:layout-regions` FR8, LayoutPanel, ScrollableArea's `region`, the `useCollapsible` panel) is outside this list, and so is an `aria-*`
+pass-through in a styling example (`styling-basics`).
 
 Direction: these current clauses and documented examples have the caller
 author `aria-*`, and each family moves it into Core:
@@ -568,6 +568,8 @@ author `aria-*`, and each family moves it into Core:
   (`component:Banner` FR8).
 - Popover's `role` prop and `usePopover`'s `role` option have a caller choose
   `dialog` or `none`.
+- BaseTypeahead's, Typeahead's and Tokenizer's `menu` prop has a caller set its
+  `role` to `listbox` or `dialog`.
 - The `useMenuPress` doc has a picker that highlights an option wire
   `aria-activedescendant` itself.
 - FieldStatus's doc has a caller beside a custom control pass its `id` into
