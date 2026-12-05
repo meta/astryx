@@ -48,7 +48,7 @@ const MODES = new Set(['light', 'dark']);
 const DIRS = new Set(['ltr', 'rtl']);
 /** A coarse cell captures as under a finger: touch input and a mobile viewport, so `(pointer: coarse)` matches. */
 const POINTERS = new Set(['fine', 'coarse']);
-/** Stills capture under reduced motion, which holds every animation still; `full` keeps motion a look depends on, such as a scroll-driven tilt. */
+/** Stills capture under reduced motion, which stops or slows the animations that honour it; `full` keeps motion a look depends on, such as a scroll-driven tilt. */
 const MOTIONS = new Set(['reduce', 'full']);
 
 /** Scripted steps per cell: data from the dispatch input, checked against these lists; never script text. */
