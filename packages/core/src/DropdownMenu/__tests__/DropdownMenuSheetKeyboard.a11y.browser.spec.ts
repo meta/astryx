@@ -46,6 +46,7 @@ test('ArrowDown and ArrowUp open the bottom sheet at opposite action edges', asy
 
   await trigger.focus();
   await page.keyboard.press('ArrowUp');
+  await expect(sheet).toBeVisible();
   await expect(
     page.getByRole('button', {name: 'Archive project'}),
   ).toBeFocused();

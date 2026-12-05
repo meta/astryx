@@ -782,6 +782,29 @@ describe('DropdownMenu', () => {
     );
   });
 
+  it('opens a bottom sheet on ArrowUp at the last row, not a control in its end content', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu
+        button={{label: 'Actions'}}
+        presentation="bottom-sheet"
+        items={[
+          {label: 'Edit'},
+          {
+            label: 'Delete',
+            endContent: <button type="button">Details</button>,
+          },
+        ]}
+      />,
+    );
+
+    screen.getByRole('button', {name: /Actions/}).focus();
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() =>
+      expect(screen.getByRole('button', {name: /^Delete/})).toHaveFocus(),
+    );
+  });
+
   it('opens a bottom sheet on ArrowUp at the last enabled row, past a disabled one', async () => {
     const user = userEvent.setup();
     render(

@@ -536,11 +536,15 @@ export type DropdownMenuProps =
  * />
  * ```
  */
+/**
+ * A bottom sheet's action rows: ListItem renders each row's action as a
+ * button or a link directly in its `li`, with the end content beside it.
+ */
+const SHEET_ROW_SELECTOR = 'li > button, li > a[href]';
+
 // When the consumer doesn't pass `button`, the default label is looked up
 // at render time so it respects the active InternationalizationProvider
 // locale.
-/** A bottom sheet's action rows: ListItem renders its action as a button or a link. */
-const SHEET_ROW_SELECTOR = 'button, a[href]';
 
 const DEFAULT_BUTTON_I18N_KEY = '@astryx.dropdownMenu.label' as const;
 
