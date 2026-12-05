@@ -121,23 +121,15 @@ export interface CustomOperatorValue {
     isDisabled?: boolean;
     onChange: (value: string | null) => void;
     /**
-     * Sets the value and saves the filter in one step, as Enter does in a
-     * built-in text, number or time editor. Call it from your editor's own
-     * Enter or commit action. A call from your Enter keydown handler handles
-     * that Enter, so the popover does not save again. Commit on the Enter
-     * keydown, not on keypress. If you commit later (on keyup, or after an
-     * async step), prevent the Enter keydown's default in a keydown handler
-     * on your own elements: a document or window listener that bubbles runs
-     * after the popover's Enter handler. Otherwise, outside a nested filter
-     * and with a value already staged, an Enter that reaches the popover's
-     * handler unprevented, is not on a button and does not confirm an IME
-     * composition saves that value and closes the editor, so a keyup commit
-     * never runs and a commit after an async step saves again. In a nested
-     * filter's row the nested editor's tree list takes that Enter, so nothing
-     * saves and a late commit sets the row's value for Apply. A null value
-     * saves nothing. In a nested filter's row it sets the value, and
-     * the editor's Apply saves it. In the sheet presentation it stages the
-     * value, and the sheet's confirm action applies it.
+     * Sets the value and saves the filter in one step. A null value saves
+     * nothing. Call it from your editor's own Enter keydown handler. The
+     * popover then skips its own Enter save for that key, so the filter
+     * saves once. Skip an Enter that confirms an IME composition. To commit
+     * later, on keyup or after an async step, prevent the Enter keydown's
+     * default in a keydown handler on your own elements. In a nested
+     * filter's row it sets the row's value, and the nested editor's Apply
+     * saves it. In the sheet presentation it stages the value for the
+     * sheet's confirm action.
      */
     onSave?: (value: string | null) => void;
     placeholder: string;
