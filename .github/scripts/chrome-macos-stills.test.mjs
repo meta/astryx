@@ -1181,7 +1181,7 @@ describe('the stills dedupe', () => {
     scriptBlob: 'c'.repeat(40),
   };
 
-  it('keys the same dispatch the same, so a repeat of a kept complete run dispatched from main in the last 6 days, at the current head, reuses it', () => {
+  it('keys the same dispatch the same, so a repeat of a kept complete run dispatched from main in the last 6 days that recorded its key, at the current head, reuses it', () => {
     expect(stillsKey(base)).toBe(stillsKey({...base}));
     expect(
       stillsKey({

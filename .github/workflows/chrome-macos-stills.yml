@@ -53,9 +53,10 @@ concurrency:
 jobs:
   # A dispatch at the pull request's current head whose inputs (cells compared
   # by value), workflow and capture script match a complete run that this
-  # workflow was dispatched from main for in the last six days, while that
-  # run's stills are still kept, reuses those stills instead of capturing them again on macOS.
-  # A key that cannot be read reuses nothing: the stills run.
+  # workflow was dispatched from main for in the last six days and that recorded
+  # its key, while that run's stills are still kept, reuses those stills instead
+  # of capturing them again on macOS. A key that cannot be read reuses nothing:
+  # the stills run, and a run whose key was never computed records none.
   dedupe:
     runs-on: ubuntu-slim
     permissions:
