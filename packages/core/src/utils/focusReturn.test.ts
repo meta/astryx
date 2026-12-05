@@ -9,7 +9,7 @@ import {
   focusedOutsideFrames,
   framesHolding,
   isLayerFocusStranded,
-  topAbove,
+  ancestorsAbove,
   trackLayerFocus,
   isFocusLost,
   isFocusStrandedByHiding,
@@ -661,6 +661,36 @@ describe('isFocusStrandedByHiding', () => {
     expect(isFocusStrandedByHiding(surface)).toBe(false);
   });
 
+  it('reads every page of the surface\u2019s origin above a page the chain cannot reach, not only the top page', () => {
+    const {doc, surface, inside} = nestFramedSurface();
+    const middle = framesHolding(doc)[0].ownerDocument;
+    const middleField = middle.createElement('input');
+    middle.body.append(middleField);
+    // The middle page stands in for a page of its origin between the top
+    // page and a page of another origin, which gives no frame element.
+    vi.spyOn(doc.defaultView!, 'frameElement', 'get').mockReturnValue(null);
+    inside.focus();
+    expect(isFocusStrandedByHiding(surface)).toBe(true);
+    middleField.focus();
+    expect(isFocusStrandedByHiding(surface)).toBe(false);
+  });
+
+  it('reads a page above the chain through the open shadow root that holds its frame', () => {
+    const {doc, surface, inside} = nestFramedSurface();
+    const outer = framesHolding(doc)[1];
+    vi.spyOn(doc.defaultView!, 'frameElement', 'get').mockReturnValue(null);
+    // jsdom gives a frame inside a shadow root no document, so the top page
+    // keeps the frame and gives what a browser gives: the shadow host as its
+    // focused element, and the frame as the shadow root's.
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadowRoot = host.attachShadow({mode: 'open'});
+    vi.spyOn(shadowRoot, 'activeElement', 'get').mockReturnValue(outer);
+    inside.focus();
+    vi.spyOn(document, 'activeElement', 'get').mockReturnValue(host);
+    expect(isFocusStrandedByHiding(surface)).toBe(true);
+  });
+
   it('keeps focus on the top page when a surface two frames down is removed', async () => {
     const {doc, opener, surface, inside, field} = nestFramedSurface();
     inside.focus();
@@ -763,7 +793,20 @@ describe('focusedOutsideFrames', () => {
     expect(frames).toEqual([]);
     field.focus();
     expect(focusedOutsideFrames(frames)).toBeNull();
-    expect(focusedOutsideFrames(frames, topAbove(doc, frames))).toBe(field);
+    expect(focusedOutsideFrames(frames, ancestorsAbove(doc, frames))).toBe(
+      field,
+    );
+  });
+
+  it('gives the field of the nearest page of the frame\u2019s origin above a page the chain cannot reach', () => {
+    const {doc, middleField} = nestFramedSurface();
+    vi.spyOn(doc.defaultView!, 'frameElement', 'get').mockReturnValue(null);
+    const frames = framesHolding(doc);
+    middleField.focus();
+    expect(focusedOutsideFrames(frames)).toBeNull();
+    expect(focusedOutsideFrames(frames, ancestorsAbove(doc, frames))).toBe(
+      middleField,
+    );
   });
 
   it('gives the host of a closed shadow root, which a page cannot read past', () => {
@@ -781,21 +824,6 @@ describe('focusedOutsideFrames', () => {
 describe('a standalone layer focus record', () => {
   afterEach(() => {
     document.body.innerHTML = '';
-  });
-
-  it('joins no chain of open layers: a layer opened inside it gets no parent', () => {
-    const drawer = document.createElement('div');
-    const opener = document.createElement('button');
-    drawer.append(opener);
-    document.body.append(drawer);
-    const record = trackLayerFocus({
-      getLayer: () => drawer,
-      isStandalone: true,
-    });
-    const nested = trackLayerFocus({getLayer: () => null, opener});
-    expect(nested.parent).toBeNull();
-    nested.stopListening();
-    record.stopListening();
   });
 
   it('reads focus that entered it inside the shadow root that holds it, and the frame chain', () => {

@@ -121,56 +121,57 @@ export function framesHolding(doc: Document): Element[] {
 }
 
 /**
- * A top page of a document's origin above a page of another origin, which
- * stops the frame chain (see framesHolding): the top page's document, and
- * the window of its frame that leads down to the document. `parent` and
- * `top` stay readable across origins, and a window keeps its identity.
+ * A page of a document's origin above a page of another origin, which stops
+ * the frame chain (see framesHolding): the page's document, and the window
+ * of its frame that leads down to the document. `parent` stays readable
+ * across origins, and a window keeps its identity.
  */
-export interface TopAbove {
+export interface AncestorAbove {
   readonly doc: Document;
   readonly via: Window;
 }
 
 /**
- * The top page above the page of another origin that stops `frames`, when
- * that top page is of the document's origin. Null when the chain reaches the
- * top page, or the top page is of another origin. Internal: not exported
- * from the utils barrel.
+ * The pages above the page of another origin that stops `frames`, nearest
+ * first, that the document's page can read: each one of its origin, up to
+ * the top page. Empty when the chain reaches the top page. Internal: not
+ * exported from the utils barrel.
  */
-export function topAbove(
+export function ancestorsAbove(
   doc: Document,
   frames: ReadonlyArray<Element> = framesHolding(doc),
-): TopAbove | null {
-  const highest = frames.at(-1)?.ownerDocument.defaultView ?? doc.defaultView;
-  if (highest == null) {
-    return null;
-  }
-  try {
-    const top = highest.top;
-    if (top == null || top === highest) {
-      return null;
+): AncestorAbove[] {
+  const ancestors: AncestorAbove[] = [];
+  let via: Window | null =
+    frames.at(-1)?.ownerDocument.defaultView ?? doc.defaultView;
+  // The top page's window is its own parent.
+  while (via != null && via.parent !== via) {
+    const parent: Window = via.parent;
+    try {
+      ancestors.push({doc: parent.document, via});
+    } catch {
+      // A page of another origin throws on `document`. A page above it can
+      // still be of the document's origin.
     }
-    const topDoc = top.document;
-    let via: Window = highest;
-    while (via.parent !== top) {
-      if (via.parent === via) {
-        return null;
-      }
-      via = via.parent;
-    }
-    return {doc: topDoc, via};
-  } catch {
-    // A top page of another origin throws on `document`.
-    return null;
+    via = parent;
   }
+  return ancestors;
 }
 
-/** True when the top page's focus is on nothing or on its frame toward us. */
-function isTopFocusInChainOrLost({doc, via}: TopAbove): boolean {
+/**
+ * True when the page's focus is on nothing or in the frame that leads down
+ * to the document. The page gives that frame as its focused element, or the
+ * host of the open shadow root that holds the frame. A page cannot read
+ * past a closed shadow root, so focus behind one counts as outside.
+ */
+function isFocusInChainOrLost({doc, via}: AncestorAbove): boolean {
   if (isFocusDetached(doc)) {
     return true;
   }
-  const active = doc.activeElement;
+  let active = doc.activeElement;
+  while (active?.shadowRoot?.activeElement != null) {
+    active = active.shadowRoot.activeElement;
+  }
   return (
     active != null &&
     (active.localName === 'iframe' || active.localName === 'frame') &&
@@ -196,21 +197,24 @@ function isFocusInsideOrLost(element: Element): boolean {
  * on nothing (see isFocusLost), read in the root that holds it. Each page
  * that holds the surface's frame (see framesHolding) must also have its focus
  * in that frame or on nothing, read the same way, so a frame in a shadow root
- * counts. The chain stops below a page of another origin. Above it, a top
- * page of the surface's origin (see topAbove) must have its focus on nothing
- * or on its frame toward the surface. A removed frame's document has no
- * window, so a check after a removal passes the `frames` and `top` read
- * before it. Internal: not exported from the utils barrel.
+ * counts. The chain stops below a page of another origin. Above it, each
+ * page of the surface's origin (see ancestorsAbove) must have its focus on
+ * nothing or in its frame toward the surface. A removed frame's document has
+ * no window, so a check after a removal passes the `frames` and `ancestors`
+ * read before it. Internal: not exported from the utils barrel.
  */
 export function isFocusStrandedByHiding(
   surface: Element,
   frames: ReadonlyArray<Element> = framesHolding(surface.ownerDocument),
-  top: TopAbove | null = topAbove(surface.ownerDocument, frames),
+  ancestors: ReadonlyArray<AncestorAbove> = ancestorsAbove(
+    surface.ownerDocument,
+    frames,
+  ),
 ): boolean {
   return (
     isFocusInsideOrLost(surface) &&
     frames.every(isFocusInsideOrLost) &&
-    (top == null || isTopFocusInChainOrLost(top))
+    ancestors.every(isFocusInChainOrLost)
   );
 }
 
@@ -220,8 +224,8 @@ type FocusTarget = HTMLElement | SVGElement;
  * The element that has focus on a page that holds a surface's frame (see
  * framesHolding), when that focus is outside the frame: on the nearest such
  * page, read down through open shadow roots and same-origin frames. Past the
- * chain, a top page of the surface's origin (`top`, see topAbove) is read the
- * same way. A page cannot read past a closed shadow root or a frame of
+ * chain, each page of the surface's origin above it (`ancestors`, see
+ * ancestorsAbove) is read the same way, nearest first. A page cannot read past a closed shadow root or a frame of
  * another origin, so there it gives the shadow host or the frame element.
  * Null when each of those pages has its focus in the frame or on nothing.
  * The close of a modal dialog in the frame moves focus to the dialog's
@@ -230,7 +234,7 @@ type FocusTarget = HTMLElement | SVGElement;
  */
 export function focusedOutsideFrames(
   frames: ReadonlyArray<Element>,
-  top: TopAbove | null = null,
+  ancestors: ReadonlyArray<AncestorAbove> = [],
 ): FocusTarget | null {
   for (const frame of frames) {
     if (isFocusInsideOrLost(frame)) {
@@ -238,8 +242,11 @@ export function focusedOutsideFrames(
     }
     return deepestFocused(frame.ownerDocument);
   }
-  if (top != null && !isTopFocusInChainOrLost(top)) {
-    return deepestFocused(top.doc);
+  for (const ancestor of ancestors) {
+    if (isFocusInChainOrLost(ancestor)) {
+      continue;
+    }
+    return deepestFocused(ancestor.doc);
   }
   return null;
 }
@@ -568,7 +575,8 @@ export function prepareFocusRepairOnRemoval(
     options?.readsFrameChain === true
       ? framesHolding(surface.ownerDocument)
       : null;
-  const top = frames == null ? null : topAbove(surface.ownerDocument, frames);
+  const ancestors =
+    frames == null ? null : ancestorsAbove(surface.ownerDocument, frames);
   return repair => {
     if (
       options?.keepRestingFocus === true &&
@@ -583,7 +591,7 @@ export function prepareFocusRepairOnRemoval(
       const isStranded =
         frames == null
           ? isFocusLost(surface) && (host == null || isFocusLost(host))
-          : isFocusStrandedByHiding(surface, frames, top);
+          : isFocusStrandedByHiding(surface, frames, ancestors ?? []);
       if (isStranded) {
         repair();
       }
@@ -803,16 +811,22 @@ export function trackLayerFocus(
     isDone: false,
     stopListening: () => {},
   };
-  // A document's listener sees a shadow host as the target of focus inside
-  // its shadow root; a standalone record reads the element inside.
-  const targetOf = (event: FocusEvent) =>
-    options.isStandalone === true
-      ? (event.composedPath()[0] ?? event.target)
-      : event.target;
+  // A standalone record reads the composed path, also from a listener on the
+  // layer's own root. A document's listener sees only the host of the shadow
+  // root that holds the layer, and `contains` stops at the shadow root of a
+  // web component inside the layer.
+  const isInLayer = (event: FocusEvent, layer: Element | null) => {
+    if (layer == null) {
+      return false;
+    }
+    if (options.isStandalone === true) {
+      return event.composedPath().includes(layer);
+    }
+    return isElement(event.target) && layer.contains(event.target);
+  };
   const markFocusInside = (event: FocusEvent) => {
     record.focusMovingTo = null;
-    const target = targetOf(event);
-    if (isElement(target) && record.getLayer()?.contains(target)) {
+    if (isInLayer(event, record.getLayer())) {
       record.hadFocusInside = true;
       record.awaitsFocus = false;
     }
@@ -823,13 +837,11 @@ export function trackLayerFocus(
   // and `focusout` listeners, so a close from either sees the note.
   const markFocusMoving = (event: FocusEvent) => {
     const next = event.relatedTarget;
-    const target = targetOf(event);
     const layer = record.getLayer();
     if (
       isElement(next) &&
-      isElement(target) &&
       layer != null &&
-      layer.contains(target) &&
+      isInLayer(event, layer) &&
       !layer.contains(next)
     ) {
       record.focusMovingTo = next;
@@ -844,18 +856,27 @@ export function trackLayerFocus(
   };
   // The layer may render in another document than its opener (a same-origin
   // iframe, a Picture-in-Picture window): focus inside it is reported there.
-  const docs = new Set<Document>([doc]);
+  const docs = new Set<Document | ShadowRoot>([doc]);
   if (layer != null) {
     docs.add(layer.ownerDocument);
+    // Focus inside a closed shadow root reaches listeners in that root only.
+    const root = layer.getRootNode();
+    if (options.isStandalone === true && isShadowRoot(root)) {
+      docs.add(root);
+    }
   }
   for (const each of docs) {
-    each.addEventListener('focusin', markFocusInside, true);
-    each.addEventListener('blur', markFocusMoving, true);
+    each.addEventListener('focusin', markFocusInside as EventListener, true);
+    each.addEventListener('blur', markFocusMoving as EventListener, true);
   }
   record.stopListening = () => {
     for (const each of docs) {
-      each.removeEventListener('focusin', markFocusInside, true);
-      each.removeEventListener('blur', markFocusMoving, true);
+      each.removeEventListener(
+        'focusin',
+        markFocusInside as EventListener,
+        true,
+      );
+      each.removeEventListener('blur', markFocusMoving as EventListener, true);
     }
   };
   if (options.isStandalone !== true) {

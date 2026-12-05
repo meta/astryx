@@ -209,9 +209,14 @@ async function close(server: Server): Promise<void> {
  * address from a page of another origin that a route fulfilled, so a route
  * cannot serve them. The top page's server passes every other path to the
  * Storybook, so the story is of the top page's origin, and the middle page
- * is of another origin.
+ * is of another origin. With `hasUpperPage`, a page of the top page's
+ * origin with a field of its own sits between the top page and the middle
+ * page.
  */
-async function serveBelowOtherOrigin(story: 'scrim' | 'row-inspector') {
+async function serveBelowOtherOrigin(
+  story: 'scrim' | 'row-inspector',
+  hasUpperPage = false,
+) {
   const storybookOrigin = storybook();
   let topOrigin = '';
   const middle = createServer((_incoming, outgoing) => {
@@ -222,13 +227,28 @@ async function serveBelowOtherOrigin(story: 'scrim' | 'row-inspector') {
 </body>`);
   });
   const middleOrigin = await listen(middle);
+  const middleFrame = `<iframe id="middle" title="Middle"
+  style="width:920px;height:660px;border:0"
+  src="${middleOrigin}/middle.html"></iframe>`;
   const top = createServer((incoming, outgoing) => {
     if (incoming.url === '/top.html') {
       outgoing.writeHead(200, {'content-type': 'text/html'});
       outgoing.end(`<!doctype html><html><body style="margin:0">
 <input id="field" aria-label="Top field" style="display:block;margin:8px">
-<iframe id="middle" title="Middle" style="width:920px;height:660px;border:0"
-  src="${middleOrigin}/middle.html"></iframe>
+${
+  hasUpperPage
+    ? `<iframe id="upper" title="Upper" style="width:940px;height:720px;border:0"
+  src="${topOrigin}/upper.html"></iframe>`
+    : middleFrame
+}
+</body></html>`);
+      return;
+    }
+    if (incoming.url === '/upper.html') {
+      outgoing.writeHead(200, {'content-type': 'text/html'});
+      outgoing.end(`<!doctype html><html><body style="margin:0">
+<input id="upper-field" aria-label="Upper field" style="display:block;margin:8px">
+${middleFrame}
 </body></html>`);
       return;
     }
@@ -266,9 +286,14 @@ async function openBelowOtherOrigin(
   topPage: string,
   opener: string,
   dialogName: string,
+  hasUpperPage = false,
 ) {
   await page.goto(topPage);
-  const frame = page.frameLocator('#middle').frameLocator('#story');
+  const frame = (
+    hasUpperPage
+      ? page.frameLocator('#upper').frameLocator('#middle')
+      : page.frameLocator('#middle')
+  ).frameLocator('#story');
   const button = frame.getByRole('button', {name: opener});
   await expect(button).toBeVisible();
   const storyFrame = page.frame({url: /iframe\.html/});
@@ -333,6 +358,54 @@ for (const [story, opener, dialogName, kind, inside] of [
         .toBe(false);
       await page.waitForTimeout(300);
       expect(await topFocus(page)).toEqual({page: 'field'});
+    } finally {
+      await pages.close();
+    }
+  });
+}
+
+for (const [story, opener, dialogName, kind, inside] of [
+  ['row-inspector', 'Open drawer', 'Details', 'non-modal', 'Close inspector'],
+  ['scrim', 'With scrim', 'Modal details', 'modal', null],
+] as const) {
+  test(`a field on a page of the drawer's origin between the top page and a frame of another origin ends with focus a person moves to it during a ${kind} drawer's slide-out`, async ({
+    page,
+  }) => {
+    const pages = await serveBelowOtherOrigin(story, true);
+    try {
+      const {dialog, storyFrame} = await openBelowOtherOrigin(
+        page,
+        pages.topPage,
+        opener,
+        dialogName,
+        true,
+      );
+      if (inside != null) {
+        await dialog.getByRole('button', {name: inside}).focus();
+      }
+      await page.keyboard.press('Escape');
+      const upper = page.frameLocator('#upper');
+      await upper.locator('#upper-field').click();
+      const upperFocus = async () => {
+        const frame = page.frame({url: /\/upper\.html$/});
+        return frame?.evaluate(() =>
+          document.hasFocus() ? document.activeElement?.id : 'none',
+        );
+      };
+      expect(await upperFocus()).toBe('upper-field');
+      await expect
+        .poll(
+          async () =>
+            storyFrame.evaluate(
+              () =>
+                document.querySelector('dialog[open], dialog:popover-open') !=
+                null,
+            ),
+          {timeout: 5_000},
+        )
+        .toBe(false);
+      await page.waitForTimeout(300);
+      expect(await upperFocus()).toBe('upper-field');
     } finally {
       await pages.close();
     }

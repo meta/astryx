@@ -37,12 +37,12 @@ import {holdEntranceInput} from '../Layer/holdEntranceInput';
 import {notifyTopLayerEntry} from '../Layer/modalOutlet';
 import {runPopoverOperation} from '../Layer/popoverOperations';
 import {
+  ancestorsAbove,
   focusedOutsideFrames,
   framesHolding,
   isLayerFocusStranded,
   ownsFocus,
   prepareFocusReturnOnRemoval,
-  topAbove,
   trackLayerFocus,
   type LayerFocusRecord,
 } from '../utils/focusReturn';
@@ -191,8 +191,10 @@ export function useDrawerDialogPresence({
       // page that holds the drawer's frame. That control gets focus back
       // after the close.
       const frames = framesHolding(dialog.ownerDocument);
-      const top = topAbove(dialog.ownerDocument, frames);
-      const focusedOutside = isModal ? focusedOutsideFrames(frames, top) : null;
+      const ancestors = ancestorsAbove(dialog.ownerDocument, frames);
+      const focusedOutside = isModal
+        ? focusedOutsideFrames(frames, ancestors)
+        : null;
       const owesCloseEvent = hideDrawerHost(dialog, isModal);
       // flushSync, not a plain setState: React's default scheduling can land
       // the commit after the next paint, and that one frame is exactly the

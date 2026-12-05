@@ -22,6 +22,7 @@ import {
   StrictMode,
   Suspense,
   createContext,
+  createElement,
   createRef,
   startTransition,
   use,
@@ -869,10 +870,12 @@ describe('Drawer', () => {
           container,
           hasOpenerInside = false,
           hasScrim = false,
+          inside = null,
         }: {
           container: Element | DocumentFragment;
           hasOpenerInside?: boolean;
           hasScrim?: boolean;
+          inside?: React.ReactNode;
         }) {
           const [isOpen, setIsOpen] = useState(false);
           const opener = (
@@ -892,6 +895,7 @@ describe('Drawer', () => {
                     onOpenChange={setIsOpen}
                     label="Inspector"
                     hasScrim={hasScrim}>
+                    {inside}
                     <button type="button" onClick={() => setIsOpen(false)}>
                       Close inspector
                     </button>
@@ -959,6 +963,70 @@ describe('Drawer', () => {
             cleanup();
             host.remove();
           }
+        });
+
+        it('returns focus to the opener when focus is in a drawer inside a closed shadow root as its slide-out ends', () => {
+          const host = document.createElement('div');
+          document.body.appendChild(host);
+          const shadowRoot = host.attachShadow({mode: 'closed'});
+          try {
+            render(<PortaledInspector container={shadowRoot} />);
+            const trigger = screen.getByRole('button', {
+              name: 'Open inspector',
+            });
+            trigger.focus();
+            fireEvent.click(trigger);
+            const close = buttonIn(shadowRoot, 'Close inspector');
+            close.focus();
+            expect(document.activeElement).toBe(host);
+            fireEvent.click(close);
+            endSlideOut(dialogIn(shadowRoot));
+            expect(trigger).toHaveFocus();
+          } finally {
+            // Unmount before the host goes.
+            cleanup();
+            host.remove();
+          }
+        });
+
+        it('returns focus to the opener when focus is on a control inside a web component in the drawer as its slide-out ends', () => {
+          // A web component with its own shadow root that holds a button.
+          if (customElements.get('drawer-test-control-box') == null) {
+            customElements.define(
+              'drawer-test-control-box',
+              class extends HTMLElement {
+                connectedCallback() {
+                  if (this.shadowRoot == null) {
+                    const button = document.createElement('button');
+                    button.textContent = 'Inner control';
+                    this.attachShadow({mode: 'open'}).append(button);
+                  }
+                }
+              },
+            );
+          }
+          render(
+            <PortaledInspector
+              container={document.body}
+              inside={createElement('drawer-test-control-box')}
+            />,
+          );
+          const trigger = screen.getByRole('button', {name: 'Open inspector'});
+          trigger.focus();
+          fireEvent.click(trigger);
+          const box = document.querySelector('drawer-test-control-box')!;
+          const inner = box.shadowRoot!.querySelector('button')!;
+          inner.focus();
+          expect(document.activeElement).toBe(box);
+          // The close button is pressed without taking focus. Focus then
+          // falls to the page, as a browser's hide of the drawer drops it.
+          fireEvent.click(buttonIn(document.body, 'Close inspector'));
+          act(() => {
+            inner.blur();
+          });
+          expect(document.activeElement).toBe(document.body);
+          endSlideOut(dialogIn(document.body));
+          expect(trigger).toHaveFocus();
         });
 
         it('returns focus to the page’s opener when focus is still in a framed drawer as its slide-out ends', () => {
