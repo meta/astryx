@@ -32,7 +32,7 @@ references:
 | Behavior                | Controlled only. The raw value goes in and comes out; the field shows it formatted, and a form posts it raw. Formatting is pure and runs at render. The change event writes the formatted text and the caret into the input before it reports the raw value.                                                                                                                                                                                                                                                                                                                 |
 | End-user impact         | A person typing a phone number, a postal code, or an ID sees the literals appear as they type, keeps the caret at their edit, can paste a whole value once, and the form receives the digits without the literals.                                                                                                                                                                                                                                                                                                                                                           |
 | Builder impact          | New and opt-in. The caller keeps the raw value in its own state, spreads `inputProps` onto `TextInput`, gives the field its format hint through the field's `description`, and, to post the field, passes `name` and renders an input with `hiddenInputProps`.                                                                                                                                                                                                                                                                                                               |
-| Compatibility/readiness | Additive (`[feat]`): one hook, one factory, and three types; no other export, default, or DOM change. Authority: `draft`. Implementation gap: the pending-input cycle is not shared with DateInput, TimeInput, and NumberInput (Parent and system relationships).                                                                                                                                                                                                                                                                                                            |
+| Compatibility/readiness | Additive (`[feat]`): one hook, one factory, and three types; no other export, default, or DOM change. Authority: `draft`. Implementation gap against DEC-3: the pending-input cycle is not shared with DateInput, TimeInput, and NumberInput (Parent and system relationships).                                                                                                                                                                                                                                                                                              |
 | Review checks           | Reject a layout effect, a ref, or pending-caret state in the hook; a format that reads the DOM, `Intl`, or the locale; an uncontrolled or `defaultValue` mode; a named mask; a reported or posted value that carries the pattern's literals; a `name` on `inputProps`; a returned member the hook does not set; a `createInputMask` whose options, meanings, or return concepts differ from the hook's.                                                                                                                                                                      |
 | Governing rules         | `architecture:public-component-api` INV10, INV21, INV22; `family:input-fields` FR10, FR14; `component:TextInput` FR16.                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
@@ -143,11 +143,12 @@ No visual representation is owned by this hook. The field's look is
 - Linked, not copied (`architecture:public-component-api` INV10): the hook takes
   and returns strings, owns no theme surface, and has no native-platform
   counterpart.
-- Implementation gap: DateInput, TimeInput, and NumberInput each run their own
-  pending-input cycle (a pending value while typing, a parse at blur, a format at
-  commit), and `useInputMask` does not share one cycle with them. Masking is the
-  only one of the four that formats during typing, which is why only it places
-  the caret.
+- Implementation gap against DEC-3 (one pending-input cycle shared by the
+  masked field, DateInput, TimeInput, and NumberInput): each of DateInput,
+  TimeInput, and NumberInput runs its own cycle (a pending value while typing, a
+  parse at blur, a format at commit), and `useInputMask` runs its own. Masking is
+  the only one of the four that formats during typing, which is why only it
+  places the caret.
 
 ## Verification map
 
