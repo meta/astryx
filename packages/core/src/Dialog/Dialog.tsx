@@ -39,6 +39,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useInsertionEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -666,8 +667,21 @@ export function Dialog({
   const wasOpenRef = useRef(false);
   // A field with `autoFocus` takes focus while React commits it, before the
   // layout effect below runs. The focus event it fires names the element that
-  // lost focus, which is the opener.
+  // lost focus, which is the opener. In a frame it names no opener.
   const autoFocusOpenerRef = useRef<Element | null>(null);
+  // Note the page's focused element before autoFocus moves focus into a frame.
+  // The page then reports only the frame as active. A dialog that mounts open
+  // has no node yet, so read this window's document.
+  const frameOpenerRef = useRef<HTMLElement | null>(null);
+  useInsertionEffect(() => {
+    if (!isInline && isOpen && !wasOpenRef.current) {
+      const active = document.activeElement;
+      frameOpenerRef.current =
+        isHTMLElement(active) && active !== active.ownerDocument.body
+          ? active
+          : null;
+    }
+  }, [isOpen, isInline]);
   useLayoutEffect(() => {
     const isOpenNow = !isInline && isOpen;
     if (isOpenNow && !wasOpenRef.current) {
@@ -678,14 +692,30 @@ export function Dialog({
       // only as the iframe element, or not at all. A control in the page that
       // opens such a dialog leaves focus in the page.
       const dialogDocument = dialogRef.current?.ownerDocument ?? document;
-      const doc = dialogDocument.hasFocus() ? dialogDocument : document;
+      let doc = dialogDocument.hasFocus() ? dialogDocument : document;
       const focused = doc.activeElement as HTMLElement | null;
       const movedIn =
         focused != null && dialogRef.current?.contains(focused) === true;
+      // Use the page control noted before autoFocus moved focus into the frame.
+      // The iframe element is never the opener.
+      const frame = dialogDocument.defaultView?.frameElement;
+      const noted = frameOpenerRef.current;
+      const frameOpener =
+        movedIn &&
+        !isHTMLElement(autoFocusOpenerRef.current) &&
+        frame != null &&
+        noted != null &&
+        noted !== frame &&
+        noted.ownerDocument === frame.ownerDocument
+          ? noted
+          : null;
+      if (frameOpener != null) {
+        doc = frameOpener.ownerDocument;
+      }
       triggerElementRef.current =
         movedIn && isHTMLElement(autoFocusOpenerRef.current)
           ? autoFocusOpenerRef.current
-          : focused;
+          : (frameOpener ?? focused);
       if (focusRecordRef.current != null) {
         cancelLayerFocus(focusRecordRef.current);
       }
@@ -703,6 +733,7 @@ export function Dialog({
       });
     }
     autoFocusOpenerRef.current = null;
+    frameOpenerRef.current = null;
     wasOpenRef.current = isOpenNow;
   }, [isOpen, isInline]);
 
