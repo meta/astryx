@@ -84,6 +84,12 @@ func allCaptures() -> [Capture] { [
   Capture("Button", "end-content") {
     Astryx.Button(label: "Filter", icon: .funnel, onClick: {}, endContent: { Icon(.chevronDown) })
   },
+  // An interruptible loading Button before the spinner's reveal delay: its
+  // words stay painted. ButtonBusy's reveal timing is unit-tested; no test
+  // runs this view's isLoading reveal or sets Reduce Motion.
+  Capture("Button", "busy-before-reveal") {
+    Astryx.Button(label: "Retry", variant: .primary, isLoading: true, isInterruptible: true) {}
+  },
   Capture("Button", "content-largest-text", largestText: true) {
     VStack(alignment: .leading, spacing: 8) {
       Astryx.Button(label: "Settings", icon: .wrench, isIconOnly: true) {}

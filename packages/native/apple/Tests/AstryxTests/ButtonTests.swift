@@ -225,6 +225,174 @@ import Testing
   #expect(large.width > small.width)
 }
 
+// Core Button's clickAction: it runs after onClick, once per press in flight
+// unless interruptible, and the Button is busy until it returns.
+
+/// What a test's Actions record, held on the main actor so a main-actor
+/// Action can change it under Swift 6 concurrency checking.
+@MainActor
+private final class ActionLog {
+  var order: [String] = []
+  var releases: [CheckedContinuation<Void, Never>] = []
+
+  /// An Action that records itself and waits until the test releases it.
+  func action(_ name: String = "action") -> @MainActor () async -> Void {
+    { [self] in
+      order.append(name)
+      await withCheckedContinuation { releases.append($0) }
+    }
+  }
+
+  func releaseAll() {
+    let pending = releases
+    releases = []
+    pending.forEach { $0.resume() }
+  }
+}
+
+@MainActor
+private func settle(_ done: () -> Bool) async {
+  for _ in 0..<1000 where !done() {
+    await Task.yield()
+  }
+}
+
+@MainActor
+@Test func aClickActionRunsAfterOnClickOncePerActionInFlight() async {
+  let log = ActionLog()
+  let button = Astryx.Button(label: "Save", onClick: { log.order.append("click") }, clickAction: log.action())
+  button.activate()
+  button.activate()
+  await settle { log.releases.count == 1 }
+  #expect(log.order == ["click", "action"])
+  #expect(button.isPending)
+  #expect(button.loadingValue == "Loading")
+  log.releaseAll()
+  await settle { !button.isPending }
+  #expect(!button.isPending)
+  #expect(button.loadingValue == nil)
+}
+
+@MainActor
+@Test func anInterruptibleButtonStartsAnActionOnEachPress() async {
+  let log = ActionLog()
+  let button = Astryx.Button(label: "Retry", isInterruptible: true, clickAction: log.action())
+  button.activate()
+  button.activate()
+  await settle { log.releases.count == 2 }
+  #expect(log.order.count == 2)
+  log.releaseAll()
+  await settle { !button.isPending }
+  #expect(!button.isPending)
+}
+
+@MainActor
+@Test func aPendingActionRevealsItsSpinnerOnlyAfterTheDelay() async throws {
+  let log = ActionLog()
+  let button = Astryx.Button(label: "Save", clickAction: log.action())
+  button.activate()
+  await settle { log.releases.count == 1 }
+  #expect(!button.showsSpinner)
+  // The view's own clock: wait for the reveal rather than a fixed time, so
+  // a slow runner does not fail it.
+  let deadline = ContinuousClock.now + .seconds(5)
+  while !button.showsSpinner && ContinuousClock.now < deadline {
+    try await Task.sleep(for: .milliseconds(20))
+  }
+  #expect(button.showsSpinner)
+  log.releaseAll()
+  await settle { !button.isPending }
+  #expect(!button.showsSpinner)
+  // Explicit loading on a Button that is not interruptible shows it at once.
+  #expect(Astryx.Button(label: "Save", isLoading: true).showsSpinner)
+}
+
+/// A clock the test advances, so the reveal delay does not depend on the
+/// runner's speed. Each sleep waits until `advance()`.
+@MainActor
+private final class ManualClock {
+  private(set) var started = 0
+  private var waiting: [CheckedContinuation<Void, Never>] = []
+  var pending: Int { waiting.count }
+
+  var sleep: @MainActor @Sendable (Duration) async -> Void {
+    { [self] _ in
+      started += 1
+      await withCheckedContinuation { waiting.append($0) }
+    }
+  }
+
+  func advance() {
+    let due = waiting
+    waiting = []
+    due.forEach { $0.resume() }
+  }
+
+  /// Ends the oldest sleep only.
+  func advanceOldest() {
+    guard !waiting.isEmpty else { return }
+    waiting.removeFirst().resume()
+  }
+}
+
+@MainActor
+@Test func aFastActionThenASecondPressStartsANewRevealDelay() async {
+  let clock = ManualClock()
+  let busy = ButtonBusy(sleep: clock.sleep)
+  let log = ActionLog()
+  // An Action that returns before the delay ends its busy period.
+  busy.run({}, revealAfter: .milliseconds(200))
+  await settle { !busy.isBusy && clock.started == 1 }
+  // A second press inside the first delay starts a new period.
+  busy.run(log.action(), revealAfter: .milliseconds(200))
+  await settle { clock.started == 2 && log.releases.count == 1 }
+  // The first period's delay ends: it reveals nothing for the second.
+  clock.advanceOldest()
+  for _ in 0..<20 { await Task.yield() }
+  #expect(!busy.isRevealed)
+  // The second period's own delay ends: now the spinner shows.
+  clock.advanceOldest()
+  await settle { busy.isRevealed }
+  #expect(busy.isRevealed)
+  log.releaseAll()
+  await settle { !busy.isBusy }
+  #expect(!busy.isRevealed)
+}
+
+@MainActor
+@Test func loadingStartsOneBusyPeriodThatAnActionJoins() async {
+  let clock = ManualClock()
+  let busy = ButtonBusy(sleep: clock.sleep)
+  let log = ActionLog()
+  busy.setLoading(true, revealAfter: .milliseconds(200))
+  await settle { clock.started == 1 }
+  // An Action that starts inside the period does not restart its delay.
+  busy.run(log.action(), revealAfter: .milliseconds(200))
+  await settle { log.releases.count == 1 }
+  for _ in 0..<20 { await Task.yield() }
+  #expect(clock.started == 1)
+  clock.advance()
+  await settle { busy.isRevealed }
+  #expect(busy.isRevealed)
+  // The Action ends while loading: the period and its spinner go on.
+  log.releaseAll()
+  await settle { busy.pending == 0 }
+  #expect(busy.isRevealed)
+  busy.setLoading(false, revealAfter: .milliseconds(200))
+  #expect(!busy.isBusy)
+  #expect(!busy.isRevealed)
+}
+
+@MainActor
+@Test func aTrailingClosureAfterOnClickIsTheEndContent() {
+  // `clickAction` comes after `endContent`, so this closure draws a chevron
+  // and never runs as an Action.
+  let button = Astryx.Button(label: "Filter", onClick: {}) { Icon(.chevronDown) }
+  #expect(button.props.clickAction == nil)
+  let plain = Pixels(Astryx.Button(label: "Filter") {}.fixedSize()).paintedSize()
+  #expect(Pixels(button.fixedSize()).paintedSize().width > plain.width)
+}
+
 @MainActor
 @Test func theWordsAndEndContentNameAPlainButton() {
   // Core Button ORD4: `label` names the icon-only form and differing
