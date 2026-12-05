@@ -382,7 +382,8 @@ export function Collapsible({
   // FR1): LayoutChangeSnapshot calls this in the commit, before the DOM
   // changes. The chevron (the trigger's Icon, its `icon` theming target)
   // turns on the glide's motion too.
-  const {measureBefore} = reveal;
+  const {measureBefore, trackRegion} = reveal;
+  const contentRefs = useMergedRefs(contentRef, trackRegion);
   const measureChange = useCallback(() => {
     applyLayoutChangeTransition(
       animatedLayout,
@@ -530,7 +531,7 @@ export function Collapsible({
       </button>
       <LayoutChangeSnapshot value={isOpen} onBeforeChange={beforeOpenChange} />
       <div
-        ref={contentRef}
+        ref={contentRefs}
         id={contentId}
         {...mergeProps(
           themeProps('collapsible-content', {
