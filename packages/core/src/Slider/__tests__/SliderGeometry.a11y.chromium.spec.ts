@@ -572,6 +572,47 @@ for (const theme of ['neutral', 'matcha']) {
   });
 }
 
+for (const theme of ['neutral', 'matcha']) {
+  test(`the row sizer reads a text field's input tokens: ${theme}`, async ({
+    page,
+  }) => {
+    await page.goto(
+      `${storybook.origin}/iframe.html?id=core-slider--in-a-row&viewMode=story&globals=astryxTheme:${theme}`,
+    );
+    const row = page.getByTestId('slider-row');
+    await expect(row).toBeVisible();
+    const tokens = await row.evaluate(element => {
+      const sizer = element.querySelector<HTMLInputElement>(
+        '[aria-hidden="true"] input[size="20"]',
+      );
+      const field = Array.from(
+        element.querySelectorAll<HTMLInputElement>('input'),
+      ).find(input => input !== sizer && input.type !== 'range');
+      if (sizer == null || field == null) {
+        return null;
+      }
+      const box = getComputedStyle(field.parentElement as HTMLElement);
+      const text = getComputedStyle(field);
+      const own = getComputedStyle(sizer);
+      const read = (
+        style: CSSStyleDeclaration,
+        boxStyle: CSSStyleDeclaration,
+      ) => ({
+        fontFamily: style.fontFamily,
+        fontSize: style.fontSize,
+        lineHeight: style.lineHeight,
+        paddingInlineStart: boxStyle.paddingInlineStart,
+        paddingInlineEnd: boxStyle.paddingInlineEnd,
+        borderInlineStartWidth: boxStyle.borderInlineStartWidth,
+        borderInlineEndWidth: boxStyle.borderInlineEndWidth,
+      });
+      return {sizer: read(own, own), field: read(text, box)};
+    });
+    expect(tokens).not.toBeNull();
+    expect(tokens?.sizer).toEqual(tokens?.field);
+  });
+}
+
 test("in an inline box that sizes to its content, a slider's control takes a text field's default width", async ({
   page,
 }) => {
