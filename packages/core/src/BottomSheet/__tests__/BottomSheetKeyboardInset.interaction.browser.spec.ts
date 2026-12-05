@@ -10,7 +10,8 @@
  *   pointer, the field rides Gboard's show. Through the hide the room stays
  *   while the content rides down, and both clear in one commit at rest.
  *   Under Reduce Motion nothing travels. Under a fine pointer nothing of the
- *   ride attaches.
+ *   ride attaches. Outside iOS the field clears the keyboard in the report's
+ *   own task.
  * @position Browser tests for BottomSheet's use of the keyboard module
  */
 
@@ -183,6 +184,34 @@ test('the last field scrolls above the keyboard where the content box keeps the 
   await expect
     .poll(async () => (await readBody(field)).fieldBottom, {timeout: 2000})
     .toBeLessThanOrEqual(keyboardTop);
+});
+
+test('the last field clears the keyboard in the report\u2019s own task outside iOS, before a browser pan can stop it', async ({
+  page,
+}) => {
+  await installKeyboard(page);
+  await openStory(page, storybook(), 'core-bottomsheet--mobile-keyboard');
+  await page.getByRole('button', {name: 'Add a comment'}).click();
+  const dialog = page.getByRole('dialog', {name: 'Add a comment'});
+  await expect(dialog).toBeVisible();
+  await page.waitForTimeout(800);
+  const isIos = await page.evaluate(() =>
+    CSS.supports('(-webkit-touch-callout: none)'),
+  );
+  test.skip(
+    isIos,
+    'on iOS the field rises on the browser\u2019s smooth scroll',
+  );
+  const field = dialog.getByRole('textbox').last();
+  await field.focus();
+  const keyboardTop = await page.evaluate(c => window.innerHeight - c, COVER);
+  // Firefox pans to the field 54 to 143 ms after the report, and that pan can
+  // stop a smooth scroll short, so the field moves within the report's task.
+  const bottomAtReport = await field.evaluate((element, cover) => {
+    (window as unknown as {__keyboard: (c: number) => void}).__keyboard(cover);
+    return element.getBoundingClientRect().bottom;
+  }, COVER);
+  expect(bottomAtReport).toBeLessThanOrEqual(keyboardTop);
 });
 
 /**
