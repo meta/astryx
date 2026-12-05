@@ -367,7 +367,7 @@ new theming target.
   owns selection behavior inside that boundary.
 - `spec:AST-055` owns the family's `renderTrigger` contract; FR11 and AR7 give
   Selector the same contract as `component:MultiSelector`'s anchored mode and
-  `component:ComplexSelector` FR10 and AR2 (DEC-2).
+  `component:ComplexSelector` FR10 and AR2 (DEC-4).
 - `module:DropdownMenu/useMenuPress` owns the listbox press model FR7 adopts
   (release-to-select, pointer-following highlight, outside-release split,
   stray-click swallowing); Selector keeps arrow clamping and its combobox
@@ -412,9 +412,9 @@ compact definition.
 Rejected: keeping `popover` as the default, because a phone then gets a
 pointer-sized anchored list unless the caller opts in.
 
-### DEC-2 — Selector takes the family's `renderTrigger` contract
+### DEC-4 — Selector takes the family's `renderTrigger` contract
 
-**Reference:** `component:Selector/DEC-2`
+**Reference:** `component:Selector/DEC-4`
 **Decider:** `cixzhang`, `2026-10-02` (`spec:AST-055`, applied for sibling parity)
 
 Selector takes the family's `renderTrigger` contract, for parity with
