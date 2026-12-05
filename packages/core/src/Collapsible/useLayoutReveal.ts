@@ -7,8 +7,8 @@
  * @input An open state, an `animatedLayout` handle, and the ref of the region
  *   that opens and closes
  * @output Exports useLayoutReveal: the callback that measures an open-state
- *   change before it commits, a ref callback to merge into the region's ref,
- *   and whether the region is still playing its exit
+ *   change before it commits, and whether the region is still playing its
+ *   exit
  * @position Private to Collapsible, which reveals and conceals its content
  *   region through it, on the shared motion (motion/animatedLayout.ts)
  */
@@ -35,10 +35,6 @@ export interface LayoutReveal {
    * with the open state as its value.
    */
   measureBefore: () => void;
-  /**
-   * Merge it into the region's `ref`, beside the ref the owner passed.
-   */
-  trackRegion: (element: HTMLElement | null) => void;
   /**
    * True while a close plays its exit. The region stays rendered until it is
    * false, then hides.
@@ -79,13 +75,6 @@ export function useLayoutReveal(
     // eslint-disable-next-line @eslint-react/set-state-in-effect -- holdLayoutExit decides from layout read in the closing commit (the region's place in the area's visible part, Reduce Motion, and whether an end margin frees its space); an exit it does not hold hides the region before the frame paints
     setIsExiting(false);
   }, []);
-  // A region removed mid-exit has no exit left to finish. Ending it here
-  // keeps the region hidden when it renders again.
-  const trackRegion = useCallback((element: HTMLElement | null) => {
-    if (element == null) {
-      setIsExiting(false);
-    }
-  }, []);
   const wasOpenRef = useRef(isOpen);
   // Effect: syncs the shared reveal's Web Animations with the open state,
   // after the commit that changes it.
@@ -96,10 +85,6 @@ export function useLayoutReveal(
     wasOpenRef.current = isOpen;
     const region = regionRef.current;
     if (region == null) {
-      // A close while the region is not rendered has no exit to play.
-      if (isExiting) {
-        endExit();
-      }
       return;
     }
     // A change that was not measured (no handle) lands at once, entrance and
@@ -130,5 +115,5 @@ export function useLayoutReveal(
       releaseLayoutExit(regionRef.current);
     }
   }, [isOpen, isExiting, regionRef]);
-  return {measureBefore, trackRegion, isExiting};
+  return {measureBefore, isExiting};
 }

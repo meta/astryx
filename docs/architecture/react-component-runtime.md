@@ -284,7 +284,7 @@ those contracts, and one user-facing rule that no component owns: how a
   copied. Collapsible reports its content's open and close through a private
   hook over the module: it measures each open-state change before it commits,
   plays the region's reveal on open, holds its exit on close, and hides the
-  region when the exit ends, or at once when the region is not rendered. The module also produces `spec:AST-105` FR9's edge reveal, the one
+  region when the exit ends. The module also produces `spec:AST-105` FR9's edge reveal, the one
   edge reveal in Core: Collapsible, TreeList and Table's row expansion
   (`component:Table` FR15) use its block-end form, the SideNav rail
   uses its inline-edge two-state form and keeps only its labels' and icons'
@@ -638,10 +638,8 @@ contracts.
   Collapsible, that it reports its content region's open and close through
   (INV12).
   `useLayoutReveal(isOpen, animatedLayout, regionRef)` returns `measureBefore`,
-  which `LayoutChangeSnapshot` calls before each open-state change commits;
-  `trackRegion`, a ref callback the owner merges into the region's ref, which
-  ends a pending exit when the region is removed; and `isExiting`, true while
-  a close plays its exit. The owner hides the region once it is false.
+  which `LayoutChangeSnapshot` calls before each open-state change commits,
+  and `isExiting`, true while a close plays its exit. The owner hides the region once it is false.
   Without a handle, the change lands at once.
   Internal: not exported from the package, and imported only by Collapsible.
 - `packages/core/src/hooks/useClipboard.ts` `useClipboardCopy` — the body of
