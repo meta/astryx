@@ -1233,6 +1233,61 @@ describe('Button', () => {
     },
   );
 
+  it.each([
+    {platform: 'MacIntel', keys: 'Shift', modifiers: {shiftKey: true}},
+    {platform: 'Win32', keys: 'Shift', modifiers: {shiftKey: true}},
+    {
+      platform: 'MacIntel',
+      keys: 'Shift and Command',
+      modifiers: {shiftKey: true, metaKey: true},
+    },
+    {
+      platform: 'Win32',
+      keys: 'Shift and Control',
+      modifiers: {shiftKey: true, ctrlKey: true},
+    },
+  ] as const)(
+    'on $platform leaves a $keys click on a busy-only anchor to the browser, and runs no activation',
+    ({platform, modifiers}) => {
+      const platformSpy = vi
+        .spyOn(navigator, 'platform', 'get')
+        .mockReturnValue(platform);
+      const handleClick = vi.fn();
+      const handleAction = vi.fn();
+      const ancestorClick = vi.fn();
+      render(
+        <div onClick={ancestorClick}>
+          <Button
+            label="Docs"
+            href="https://example.com"
+            isLoading
+            onClick={handleClick}
+            clickAction={handleAction}
+          />
+        </div>,
+      );
+      const link = screen.getByRole('link', {name: 'Docs'});
+      const event = createEvent.click(link, modifiers);
+      fireEvent(link, event);
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(handleClick).not.toHaveBeenCalled();
+      expect(handleAction).not.toHaveBeenCalled();
+      expect(ancestorClick).not.toHaveBeenCalled();
+      platformSpy.mockRestore();
+    },
+  );
+
+  it('still cancels a Shift-click on a busy button that is not a link', () => {
+    render(<Button label="Save" isLoading />);
+    const button = screen.getByRole('button');
+
+    const event = createEvent.click(button, {shiftKey: true});
+    fireEvent(button, event);
+
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   it('still cancels a Control-click on a busy button that is not a link', () => {
     render(<Button label="Save" isLoading />);
     const button = screen.getByRole('button');

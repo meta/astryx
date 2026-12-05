@@ -7,10 +7,11 @@
  *   mouse and keyboard input.
  * @output Real-engine proof that a busy link Button blocks an ordinary click
  *   and Enter, and lets the platform's new-tab click (Command on Apple,
- *   Control elsewhere) open its destination in a new tab without calling the
- *   caller's or an ancestor's handler; off Apple a Meta-click stays blocked.
- * @position Run with `pnpm test:a11y-contract`. jsdom opens no tab, so only a
- *   browser shows the modified click's default.
+ *   Control elsewhere) open its destination in a new tab, and a Shift-click
+ *   open it in a new window, without calling the caller's or an ancestor's
+ *   handler; off Apple a Meta-click stays blocked.
+ * @position Run with `pnpm test:a11y-contract`. jsdom opens no tab or
+ *   window, so only a browser shows the modified click's default.
  */
 
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
@@ -59,6 +60,24 @@ test("the platform's new-tab click on a busy link opens a new tab and calls no h
   expect(page.url()).toBe(before);
   await expect(page.getByText(untouched)).toBeVisible();
   await tab.close();
+});
+
+test('a Shift-click on a busy link opens a new window and calls no handler', async ({
+  page,
+  context,
+}) => {
+  const link = await open(page);
+  const before = page.url();
+
+  const [win] = await Promise.all([
+    context.waitForEvent('page'),
+    link.click({modifiers: ['Shift'], force: true}),
+  ]);
+
+  await expect.poll(() => win.url()).toContain('#report');
+  expect(page.url()).toBe(before);
+  await expect(page.getByText(untouched)).toBeVisible();
+  await win.close();
 });
 
 test('an ordinary click and Enter on a busy link stay blocked', async ({
