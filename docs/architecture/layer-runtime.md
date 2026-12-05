@@ -719,8 +719,8 @@ layers use Layer rendering without joining Escape/platform dismissal.
   popover's internal `touchOutsideHold` option and `holdMenuTouchOutside`
   (`Layer/touchOutsideHold.ts`) (`spec:AST-094` FR32): DropdownMenu
   and the menus built on it (MoreMenu) under the touch presentation, and
-  TabMenu, a BreadcrumbItem menu, TopNavMenu, and the TopNav and SideNav
-  heading menus. Once the menu has entered, a
+  TabMenu, TopNavMenu, and the TopNav and SideNav heading menus. Once the
+  menu has entered, a
   finger's or a pen's press that starts outside the menu, its trigger, any
   live shield and any closed shadow root that holds the menu is held to its
   end. None of its events reaches the rest of the menu's document, so no

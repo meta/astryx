@@ -51,7 +51,6 @@ import {themeProps} from '../utils/themeProps';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {Icon} from '../Icon';
 import {usePopoverInternal} from '../Popover/usePopover';
-import {holdMenuTouchOutside} from '../Layer/touchOutsideHold';
 import {useListFocus} from '../hooks/useListFocus';
 import {useMenuPress} from '../hooks/useMenuPress';
 import {pressOnItemsOnly} from '../hooks/menuPressOnItems';
@@ -566,7 +565,6 @@ function BreadcrumbMenuTrigger({
   const popover = usePopoverInternal({
     // The menu, not the layer, owns what a touch outside that pans does.
     ownsOutsidePan: true,
-    touchOutsideHold: holdMenuTouchOutside,
     hasLightDismiss: true,
     hasCloseButton: false,
     hasAutoFocus: false,

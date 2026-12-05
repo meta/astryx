@@ -2,8 +2,7 @@
 
 /**
  * @file menuTouchOutside.test.tsx
- * @input TabMenu, a BreadcrumbItem menu, TopNavMenu, a TopNavHeading menu and
- *   a SideNavHeading menu, each open above a control, under a coarse primary
+ * @input TabMenu, TopNavMenu, a TopNavHeading menu and a SideNavHeading menu, each open above a control, under a coarse primary
  *   pointer; a finger's tap outside, as pointer, touch and mouse events in
  *   jsdom
  * @output For each menu, a finger's tap outside closes it at its lift, and
@@ -21,8 +20,6 @@ import type {ReactNode} from 'react';
 import {TabList} from '../TabList/TabList';
 import {Tab} from '../TabList/Tab';
 import {TabMenu} from '../TabList/TabMenu';
-import {Breadcrumbs} from '../Breadcrumbs/Breadcrumbs';
-import {BreadcrumbItem} from '../Breadcrumbs/BreadcrumbItem';
 import {TopNavMenu} from '../TopNav/TopNavMenu';
 import {TopNavHeading} from '../TopNav/TopNavHeading';
 import {SideNavHeading} from '../SideNav/SideNavHeading';
@@ -112,21 +109,6 @@ const MENUS: ReadonlyArray<MenuCase> = [
       </TabList>
     ),
     trigger: /More/,
-  },
-  {
-    name: 'a BreadcrumbItem menu',
-    menu: (
-      <Breadcrumbs>
-        <BreadcrumbItem
-          menu={[
-            {label: 'Design', onClick: () => {}},
-            {label: 'Data', onClick: () => {}},
-          ]}>
-          Teams
-        </BreadcrumbItem>
-      </Breadcrumbs>
-    ),
-    trigger: /Teams/,
   },
   {
     name: 'TopNavMenu',

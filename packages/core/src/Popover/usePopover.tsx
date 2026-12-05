@@ -675,8 +675,8 @@ function usePopoverImplementation(
   // release's click when the layer holds the show for a press's release.
   // Either way the focus lands within the event that opened the popover.
   const focusOnShowRef = useRef<(() => void) | null>(null);
-  // The `touchOutsideHold` hold. It needs the content and the layer's hide,
-  // which exist after the layer, so the show reads it through a ref.
+  // The outside hold needs the content and the layer's hide, which exist
+  // after the layer, so the show reads it through a ref.
   const holdTouchOutsideRef = useRef<() => void>(() => {});
   const releaseTouchOutsideRef = useRef<(() => void) | null>(null);
   const handleLayerShow = useCallback(() => {
