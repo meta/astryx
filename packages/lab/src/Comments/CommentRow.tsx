@@ -46,6 +46,8 @@ import {
 import {
   CommentActions,
   ReactionSummary,
+  commentMoreMenuTrigger,
+  visibleCommentAction,
   type ResolveAction,
 } from './CommentActions';
 import {CommentComposerBase} from './CommentComposer';
@@ -398,8 +400,24 @@ export function CommentRow({
   const isMuted = isResolved || isParentThreadResolved;
   // The host's update replaces Mark as resolved with Reopen, and back.
   // The replacement takes focus if the pressed control had it.
+  // A replacement can render into a more menu already in the header. The
+  // emptied menu can also leave after the replacing button attached. In both
+  // cases no node attaches, so the header's control that holds the action
+  // takes focus.
+  const getResolveFallback = useCallback(() => {
+    const header =
+      articleRef.current?.querySelector<HTMLElement>(
+        '[data-comment-actions="header"]',
+      ) ?? null;
+    return (
+      visibleCommentAction(header, 'resolve') ??
+      visibleCommentAction(header, 'reopen') ??
+      commentMoreMenuTrigger(header)
+    );
+  }, []);
   const resolveControlRef = useFocusAcrossSwap<HTMLElement>(undefined, {
     getFocusTarget: resolveFocusTarget,
+    getFallbackTarget: getResolveFallback,
   });
   const resolveAction: ResolveAction | undefined =
     thread == null || thread.canResolve === false || !canMutate
