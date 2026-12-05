@@ -47,6 +47,21 @@ export function capShots(shots, rankedComponents, cap) {
 }
 
 /**
+ * The ranked components that have a stable visual representative, in rank
+ * order, and the ones left out. A wide check covers every component a change
+ * reaches, and some (Stack, drawn from Layout's story) have no story of their
+ * own; the check leaves them out instead of stopping.
+ * @param {string[]} ranked
+ * @param {Set<string> | Map<string, unknown>} representatives plan.mjs representativeStories
+ */
+export function representedComponents(ranked, representatives) {
+  return {
+    components: ranked.filter(name => representatives.has(name)),
+    dropped: ranked.filter(name => !representatives.has(name)),
+  };
+}
+
+/**
  * The shots whose reviewed baseline the pull request adds or changes: a key
  * whose head baseline image differs from the base's, or that only the head has.
  * @param {any} baseManifest

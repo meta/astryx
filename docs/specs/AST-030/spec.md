@@ -234,15 +234,16 @@ they are separately named.
   run their suites. Without a label, a pull request update
   runs none of these owners at their opted-in scope, and no required context
   depends on them; it runs one default touched-components check instead:
-  visual, accessibility and RTL for only the components the change touches,
-  never their reverse dependents, against the pull request's Storybook build
+  visual, accessibility and RTL for the components the change touches, never
+  their reverse dependents (a wide change's visual part covers the components it
+  reaches, within the cap below), against the pull request's Storybook build
   and within the 15-minute budget. Its visual part is `pr-visual`'s default mode, a focused check of the touched Core components that never escalates to the release plan, so `pr-visual` stays the one visual owner. A pull request's visual check fails when a screenshot its own change reaches moves past the threshold, unless the same pull request updates that screenshot's reviewed baseline. A screenshot that `main`'s latest green release report already lists as changed, with the same new image, is reported, not failed; moving it to a different image fails. A pull request that reaches more than five components is checked within a cap of 120 screenshots, the most affected first; screenshots beyond the cap are named as reported only. Its accessibility and RTL parts and the per-component record are `pr-touched-components`, on one standard runner. A wide change skips those parts: one that touches more than five components, or changes shared styles (themes,
   tokens, or a `.stylex.ts` file in a package's shared `theme`, `utils`,
   `hooks`, `internal` or `Layer` folder); behaviour-only shared code is not a
   wide change. Every change, a wide one included, also gets an
   accessibility audit, new violations only, of each story file it adds or
-  changes that no other audit in the pull request covers. Nothing starts a full suite on its own; a wide change's check
-  is the full suites behind the labels. No required context depends on the touched check's accessibility and RTL parts, and it records each touched component's pass, fail, changed,
+  changes that no other audit in the pull request covers. Nothing starts a full suite on its own; for a wide change's accessibility and
+  RTL, the full suites are behind the labels. No required context depends on the touched check's accessibility and RTL parts, and it records each touched component's pass, fail, changed,
   reverify or not-run result per suite, or that the change was wide and how many
   components it touched, for the pull-request comment. `reverify` marks an RTL
   verified-not-applicable entry that an applicable RTL check now contradicts,
@@ -1025,8 +1026,9 @@ release checks run everything, except where FR13 narrows the Vitest owner for
 the interaction harness and the lint plugin, so no landing or release gate
 narrows; a pull
 request runs the visual, accessibility and RTL owners at their opted-in scope
-only with the suite's `ci:run-*` label, and otherwise only the
-touched-components check for the components it touches (DEC-7).
+only with the suite's `ci:run-*` label, and otherwise only the touched-components check for the components it touches,
+whose visual part checks a wide change within 120 screenshots (DEC-7, amended
+2026-12-04).
 
 Rejected: a full run triggered by approval, a label or a draft-to-ready change,
 which tests the pull request's head rather than the merged result.
@@ -1390,7 +1392,9 @@ The job keeps its eight-minute budget, so a wide change cannot make it slower
 or the critical path; each file that does not fit is reported as not run with
 the label that runs it. The one-minute share holds the added runner time to about 360 minutes a day: the owned contracts are the proven catch, and the
 rendering folders' share widens only if it catches failures the owned
-contracts miss. The default touched-components check keeps its wide-change skip, and
+contracts miss. The default touched-components check keeps its wide-change skip for accessibility
+and RTL; its visual part checks a wide change within 120 screenshots (DEC-7's
+2026-12-04 amendment), and
 unchanged `audit` and `always` specs still do not run on a pull request, except
 a changed component's own audits and the dependent audits of a shared primitive
 (DEC-25).

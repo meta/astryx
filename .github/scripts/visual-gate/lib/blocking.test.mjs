@@ -14,6 +14,7 @@ import {
   blockingSummary,
   capShots,
   decideBlocking,
+  representedComponents,
 } from './blocking.mjs';
 
 const hash = n => String(n).repeat(64).slice(0, 64);
@@ -241,5 +242,24 @@ describe('blocking.mjs', () => {
     expect(run({prBlocksOwnChanges: true}, {mainDrift: true}).output).toBe(
       'blocks=false\n',
     );
+  });
+});
+
+describe('representedComponents (spec:AST-030 FR12 wide pull requests)', () => {
+  it('keeps the ranked components with a stable story, in rank order, and names the rest', () => {
+    const representatives = new Map([
+      ['Table', {}],
+      ['Button', {}],
+      ['Avatar', {}],
+    ]);
+    expect(
+      representedComponents(
+        ['Table', 'Stack', 'Avatar', 'Button'],
+        representatives,
+      ),
+    ).toEqual({
+      components: ['Table', 'Avatar', 'Button'],
+      dropped: ['Stack'],
+    });
   });
 });

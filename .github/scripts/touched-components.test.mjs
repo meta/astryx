@@ -314,6 +314,24 @@ describe('wide changes', () => {
       /`ci:run-a11y` or `ci:run-rtl` to run the full suite/,
     );
   });
+
+  it('tells a wide pull request that its visual check runs, capped, and only accessibility and RTL skip (spec:AST-030 FR12)', () => {
+    const scope = owners(9);
+    const text = summaryMarkdown(
+      wideReport({
+        headSha: 'abc',
+        scope,
+        decision: decideWideChange(scope, []),
+      }),
+    );
+    expect(text).toContain(
+      'the accessibility and RTL checks did not run because',
+    );
+    expect(text).toContain(
+      'The visual check runs on the components the change reaches, in rank order, up to 120 screenshots.',
+    );
+    expect(text).not.toContain('the touched-components check did not run');
+  });
 });
 
 describe('per-component results', () => {

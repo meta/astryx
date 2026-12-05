@@ -60,10 +60,11 @@ import {
   storiesInPackages,
   summarizeBaselineAccounting,
   visualComponentScope,
+  representativeStories,
   withThemeMetadata,
 } from './lib/plan.mjs';
 import {renderReport} from './lib/report.mjs';
-import {capShots} from './lib/blocking.mjs';
+import {capShots, representedComponents} from './lib/blocking.mjs';
 import {accept, incomparable, readBaseline} from './lib/baseline.mjs';
 import {loadConfig, loadThemeOverrides, loadThemingTargets, readOnlyGate} from './lib/sources.mjs';
 
@@ -250,6 +251,16 @@ async function plan({scoutOnly = false} = {}) {
     config.defaultTheme,
   );
   const themeStories = baselineVisualStories(stories, baselineManifest);
+  // A wide check covers every component the change reaches. A component with
+  // no stable story of its own is left out; it does not stop the check.
+  if (has('shot-cap')) {
+    const scope = representedComponents(components, representativeStories(stories));
+    if (scope.dropped.length > 0) {
+      console.log(`Components with no stable story, left out of the capped check: ${scope.dropped.join(', ')}`);
+    }
+    components = scope.components;
+    if (components.length === 0) process.exit(BROADEN_EXIT_CODE);
+  }
   if (dependents.length > 0) {
     const scope = visualComponentScope(stories, components, dependents);
     if (scope.dropped.length > 0) {
