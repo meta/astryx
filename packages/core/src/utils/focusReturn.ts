@@ -162,8 +162,9 @@ export function ancestorsAbove(
  * True when the page's focus is on nothing or in the frame that leads down
  * to the document. The page gives that frame as its focused element, or the
  * host of the open shadow root that holds the frame. When the page holds
- * that frame where it cannot be read, as in a closed shadow root, the page
- * cannot tell where focus is, so it does not count focus as outside.
+ * that frame where it cannot be found, as in a closed shadow root, the check
+ * cannot tell whether the page's focus is in that frame, so it does not
+ * count focus as outside.
  */
 function isFocusInChainOrLost({doc, via}: AncestorAbove): boolean {
   if (isFocusDetached(doc)) {
