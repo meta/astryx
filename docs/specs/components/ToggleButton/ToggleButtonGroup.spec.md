@@ -160,7 +160,10 @@ Consumer migration instructions belong in consumer docs and release notes.
   holds it. Apart from the controls under a press on a toggle's band, a press
   reads no box outside the group. Nothing is read per move
   or at the lift. Each toggle's touch band is CSS: the group sets half its gap
-  as the room between toggles, and the outer toggles keep their room outward.
+  as the room between toggles, and the outer toggles keep their room outward;
+  a hidden follower, such as a tooltip's description, does not count as a
+  toggle, and a wrapped toggle takes the full room on both sides
+  (`component:ButtonGroup` FR3 gap).
   The group adds no observer or listener beyond the press tracking
   `family:action-groups` FR5 gives it.
 

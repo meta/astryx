@@ -73,9 +73,10 @@ export const touchHitAreaStyles = stylex.create({
   band: BAND,
   // A group's member. Its root takes the group style of its axis and gap
   // token below: half the gap on that axis, the default room on the other.
-  // A member's layer can render after it, inside the group, so the last
-  // member is the last child that is not a layer. SYNC: Button.tsx
-  // IS_LAST_ITEM.
+  // A member's layer, or a tooltip's hidden description, can render after
+  // it, inside the group. So the last member is the last child that is not a
+  // layer and is not hidden: a hidden follower takes no tap. SYNC:
+  // privateAttributes/tooltipDescription.stylex.ts IS_LAST_RENDERED_MEMBER.
   member: {
     '--_hit-room-block-start': {
       default: 'var(--_hit-group-block)',
@@ -83,7 +84,7 @@ export const touchHitAreaStyles = stylex.create({
     },
     '--_hit-room-block-end': {
       default: 'var(--_hit-group-block)',
-      ':nth-last-child(1 of :not([popover]):not(template):not(dialog))':
+      ':nth-last-child(1 of :not([popover]):not(template):not(dialog):not([hidden]))':
         ROOM_BLOCK,
     },
     '--_hit-room-inline-start': {
@@ -92,7 +93,8 @@ export const touchHitAreaStyles = stylex.create({
     },
     '--_hit-room-inline-end': {
       default: 'var(--_hit-group-inline)',
-      ':nth-last-child(1 of :not([popover]):not(template):not(dialog))': ROOM,
+      ':nth-last-child(1 of :not([popover]):not(template):not(dialog):not([hidden]))':
+        ROOM,
     },
   },
   inline: {
@@ -106,7 +108,8 @@ export const touchHitAreaStyles = stylex.create({
     '--_hit-room-inline-start': {default: '2px', ':first-child': ROOM},
     '--_hit-room-inline-end': {
       default: '2px',
-      ':nth-last-child(1 of :not([popover]):not(template):not(dialog))': ROOM,
+      ':nth-last-child(1 of :not([popover]):not(template):not(dialog):not([hidden]))':
+        ROOM,
     },
   },
   // A row's end slot: its controls get no block room.

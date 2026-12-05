@@ -852,7 +852,10 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   centered on the control, and no further than that side's room. A group
   whose members sit closer than 44 px sets half its gap as the room between
   them, and its end members keep their room outward, so a tap in the gap goes
-  to the nearer member. A control that sits in running text, such as InfoTip
+  to the nearer member. The last member is the last one shown: a hidden
+  follower, such as a tooltip's description, takes no tap and does not count.
+  A member wrapped in a Tooltip or HoverCard takes the full room on both sides
+  (`component:ButtonGroup` FR3 gap). A control that sits in running text, such as InfoTip
   or StatusDot, has no room sideways. In a row's end slot, a control's band
   does not grow on the block axis: the row's edge is the boundary, and the
   row takes the taps above and below the control. Nothing reads layout for
