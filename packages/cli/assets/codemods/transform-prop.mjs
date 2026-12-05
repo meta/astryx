@@ -128,54 +128,101 @@ export function isModuleBinding(path, localName) {
 
 /**
  * The scope that binds `name` at `path`, or null when the scope lookup
- * cannot tell. The lookup throws on some shapes, such as a `catch` clause
- * with no parameter.
+ * cannot tell. The lookup throws inside a `catch` clause with no parameter,
+ * which binds nothing, so it then looks the name up from outside the clause.
  * @param {any} path @param {string} name
  * @returns {any}
  */
 export function lookupScope(path, name) {
-  try {
-    return path.scope?.lookup(name) ?? null;
-  } catch {
-    return null;
+  for (let at = path; at != null; at = at.parent) {
+    try {
+      return at.scope?.lookup(name) ?? null;
+    } catch {
+      // Try again from the parent, outside the clause.
+    }
   }
+  return null;
 }
 
 /**
- * Whether the top-level statement that holds `path` declares `name` anywhere
- * other than at the identifiers in `own`. The scope lookup misses some
- * declarations, such as one in a `catch` body whose parameter is a pattern,
- * so a proof that a name means one binding also needs this syntax check.
+ * Whether a declaration of `name` other than the identifiers in `own`
+ * encloses `path`: its block, function, `catch` clause or namespace holds
+ * the use. The scope lookup misses some declarations, such as one in a
+ * `catch` body whose parameter is a pattern, or a namespace's `import x =`
+ * alias, so a proof that a name means one binding also needs this syntax
+ * check.
  * @param {any} path @param {string} name @param {Set<any>} own
  * @returns {boolean}
  */
 export function declaredBesides(path, name, own) {
-  let top = path;
-  while (top.parent != null && top.parent.node?.type !== 'Program') {
-    top = top.parent;
+  let root = path;
+  while (root.parent != null) {
+    root = root.parent;
   }
-  return declarationsOf(top.node, name).some(node => !own.has(node));
+  const use = path.node;
+  return declarationsOf(root.node, name).some(
+    ({id, holder}) => !own.has(id) && encloses(holder, use),
+  );
 }
 
 /**
- * The identifiers named `name` that `node` or anything inside it declares:
- * a variable, a function or class name, a parameter of any function or
- * method, a `catch` parameter, or an import.
+ * Whether `path`'s node holds a declaration of `name` other than the
+ * identifiers in `own`. A reference under such a declaration may mean it.
+ * @param {any} path @param {string} name @param {Set<any>} own
+ * @returns {boolean}
+ */
+export function declaredWithin(path, name, own) {
+  return declarationsOf(path.node, name).some(({id}) => !own.has(id));
+}
+
+/** Whether `outer`'s source range holds `node`'s. */
+function encloses(/** @type {any} */ outer, /** @type {any} */ node) {
+  return (
+    typeof outer?.start === 'number' &&
+    typeof node?.start === 'number' &&
+    outer.start <= node.start &&
+    node.end <= outer.end
+  );
+}
+
+const FUNCTION_SCOPE_TYPES = /Function|Method/;
+const BLOCK_SCOPE_TYPES = new Set([...BLOCK_TYPES, 'Program', 'TSModuleBlock']);
+
+/**
+ * Each identifier named `name` that `node` or anything inside it declares,
+ * with the node whose range the declaration covers: a variable's block (or
+ * function, for `var`), a function or class name's block (or the function or
+ * class itself, for an expression), a parameter's function, a `catch`
+ * parameter's clause, an import's program, or an `import x =` alias's block.
  * @param {any} node @param {string} name
- * @returns {any[]}
+ * @returns {{id: any, holder: any}[]}
  */
 function declarationsOf(node, name) {
-  /** @type {any[]} */
+  /** @type {{id: any, holder: any}[]} */
   const found = [];
-  /** @param {any} pattern */
-  const addPattern = pattern => {
+  /** @type {any[]} */
+  const ancestors = [];
+  /** @param {(n: any) => boolean} test */
+  const nearest = test => {
+    for (let i = ancestors.length - 1; i >= 0; i--) {
+      if (test(ancestors[i])) {
+        return ancestors[i];
+      }
+    }
+    return null;
+  };
+  const nearestBlock = () => nearest(n => BLOCK_SCOPE_TYPES.has(n.type));
+  const nearestFunction = () =>
+    nearest(n => FUNCTION_SCOPE_TYPES.test(n.type) || n.type === 'Program');
+  /** @param {any} pattern @param {any} holder */
+  const addPattern = (pattern, holder) => {
     if (pattern == null) {
       return;
     }
     switch (pattern.type) {
       case 'Identifier':
         if (pattern.name === name) {
-          found.push(pattern);
+          found.push({id: pattern, holder});
         }
         return;
       case 'ObjectPattern':
@@ -184,20 +231,23 @@ function declarationsOf(node, name) {
             property.type === 'RestElement'
               ? property.argument
               : property.value,
+            holder,
           );
         }
         return;
       case 'ArrayPattern':
-        pattern.elements.forEach(addPattern);
+        for (const element of pattern.elements) {
+          addPattern(element, holder);
+        }
         return;
       case 'AssignmentPattern':
-        addPattern(pattern.left);
+        addPattern(pattern.left, holder);
         return;
       case 'RestElement':
-        addPattern(pattern.argument);
+        addPattern(pattern.argument, holder);
         return;
       case 'TSParameterProperty':
-        addPattern(pattern.parameter);
+        addPattern(pattern.parameter, holder);
         return;
       default:
         return;
@@ -208,19 +258,31 @@ function declarationsOf(node, name) {
     if (current == null || typeof current.type !== 'string') {
       return;
     }
+    const parent = ancestors[ancestors.length - 1];
     if (current.type === 'VariableDeclarator') {
-      addPattern(current.id);
+      addPattern(
+        current.id,
+        parent?.kind === 'var' ? nearestFunction() : nearestBlock(),
+      );
     } else if (current.type === 'CatchClause') {
-      addPattern(current.param);
+      addPattern(current.param, current);
     } else if (IMPORT_SPECIFIERS.has(current.type)) {
-      addPattern(current.local);
+      addPattern(current.local, ancestors[0]);
+    } else if (current.type === 'TSImportEqualsDeclaration') {
+      addPattern(current.id, nearestBlock());
     }
     if (Array.isArray(current.params)) {
-      current.params.forEach(addPattern);
+      for (const param of current.params) {
+        addPattern(param, current);
+      }
     }
-    if (/Function|Class/.test(current.type)) {
-      addPattern(current.id);
+    if (/Function|Class/.test(current.type) && current.id != null) {
+      addPattern(
+        current.id,
+        /Declaration$/.test(current.type) ? nearestBlock() : current,
+      );
     }
+    ancestors.push(current);
     for (const key of Object.keys(current)) {
       if (key === 'loc' || key === 'comments' || key === 'tokens') {
         continue;
@@ -232,6 +294,7 @@ function declarationsOf(node, name) {
         visit(value);
       }
     }
+    ancestors.pop();
   };
   visit(node);
   return found;

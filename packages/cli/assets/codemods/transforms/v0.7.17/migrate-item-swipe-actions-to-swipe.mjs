@@ -44,6 +44,7 @@
 import {
   blockOf,
   declaredBesides,
+  declaredWithin,
   importedComponents,
   isInside,
   lookupScope,
@@ -1873,9 +1874,9 @@ function onlySpreadOrRead(j, binding, name, created) {
 }
 
 /**
- * Whether `name` is declared again near `scope`'s binding: anywhere in the
- * top-level statement that holds it, other than the binding itself. No proof
- * can tell such a name's references apart, so it refuses.
+ * Whether another declaration of `name` sits inside `scope`, other than the
+ * binding itself. A reference under it may mean that name, and the scope
+ * lookup can miss it, so no proof can tell the references apart: it refuses.
  * @param {any} scope @param {string} name
  * @returns {boolean}
  */
@@ -1883,7 +1884,7 @@ function redeclaredInside(scope, name) {
   const own = new Set(
     (scope.getBindings()[name] ?? []).map((/** @type {any} */ b) => b.node),
   );
-  return declaredBesides(scope.path, name, own);
+  return declaredWithin(scope.path, name, own);
 }
 
 /**

@@ -449,7 +449,7 @@ export const commits = <Item {...legacy} swipe={undefined} swipeBehavior="commit
     await expectStable(output);
   });
 
-  it('reads a spread name inside a catch clause with no parameter without failing the file, and keeps the props it cannot prove', async () => {
+  it('reads a spread name inside a catch clause with no parameter without failing the file', async () => {
     const source = `import {Item} from '@astryxdesign/core';
 const extra = {label: 'x'};
 try {
@@ -459,7 +459,37 @@ try {
 }
 export const Row = () => <Item {...extra} swipeActions={{trailing: []}} />;`;
     const output = await applyTransform(source);
+    // The spread reaches a call, so the props stay with the spread TODO.
     expect(output).toContain('swipeActions={{trailing: []}}');
+    expect(output).toMatch(/TODO/);
+    await expectStable(output);
+  });
+
+  it('keeps the props when a namespace import alias shadows the swipe value', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: archive}]});
+export namespace Rows {
+  import fixed = Other.optionalSwipe;
+  export const row = <Item swipe={fixed} swipeActions={old} />;
+}`;
+    const output = await applyTransform(source);
+    expect(output).toContain('swipeActions={old}');
+    await expectStable(output);
+  });
+
+  it('still reads Item as the import beside a callback parameter of the same name elsewhere', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+export function Rows({renderers, old}) {
+  const extra = renderers.map(Item => <Item />);
+  return (
+    <>
+      {extra}
+      <Item swipe={undefined} swipeActions={old} />
+    </>
+  );
+}`;
+    const output = await applyTransform(source);
     expect(output).toMatch(/TODO/);
     await expectStable(output);
   });
