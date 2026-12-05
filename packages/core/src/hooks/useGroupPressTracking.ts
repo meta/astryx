@@ -85,9 +85,9 @@ function takesPress(group: HTMLElement | null, touch: GestureTouch): boolean {
     if (member == null || !group.contains(member) || !isTrackedMember(member)) {
       return false;
     }
-    // A press on a member's band that lies over a control outside the group,
-    // or nearer one, is that control's tap: the group leaves it, and the
-    // member's press check gives it on, or drops it on a disabled control.
+    // A press on a member's band can lie over a control outside the group, or
+    // nearer one. That press is the control's tap, so the group leaves it.
+    // The member's press check gives it on, or drops it on a disabled control.
     const other = targetUnderFinger(member, touch.startX, touch.startY);
     return other == null || (other !== false && group.contains(other));
   }

@@ -61,6 +61,8 @@ test.beforeAll(async () => {
 // The row is 20 px tall, and its band reaches 12 px below it. The press is
 // 9 px below the row. The neighbour's box starts 2 px below the press, and
 // its band covers the press, so the neighbour's box is nearer the finger.
+// The row paints above the neighbour, so the browser itself takes the touch
+// to the row and only the press check can send it to the neighbour.
 const PRESS = {x: 190, y: 129};
 
 /** Opens the page with the row and `neighbour` below it. */
@@ -73,7 +75,7 @@ async function openRowWithNeighbour(
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <style>
       body { margin: 0; }
-      #host { position: absolute; left: 40px; top: 100px; }
+      #host { position: absolute; left: 40px; top: 100px; z-index: 1; }
       #row { position: relative; width: 200px; height: 20px; margin: 0;
         padding: 0; box-sizing: border-box; isolation: isolate; }
       #row::after { content: ''; position: absolute; inset: -12px;

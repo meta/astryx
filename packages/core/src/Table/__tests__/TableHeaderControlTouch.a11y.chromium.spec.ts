@@ -7,7 +7,7 @@
  * @output Checks the touch bands of the filter trigger and the Sort control:
  *   44 px across and below, up to the row's top above, toward a neighboring
  *   control, whose own box stays its own, and past the cell's end; that a
- *   tap past the midpoint between two Sort controls sorts the next column;
+ *   tap in the next column's cell, past the band, sorts the next column;
  *   and that a fine pointer keeps the header row heights
  * @position Chromium spec for the header controls of the filtering and
  *   sortable plugins
@@ -139,16 +139,46 @@ test('the touch band reaches toward the Sort control beside the trigger, which k
             next == null ? 24 : next.getBoundingClientRect().left - box.right;
           const endReach = Math.min(11.5, endGap / 2 - 0.5);
           // A tap in the gap goes to the nearer control at the click
-          // (`spec:AST-094` FR42), so the band may lie past half the gap;
-          // the Sort control's own box stays its own.
+          // (`spec:AST-094` FR42), so the band may lie past half the gap,
+          // and over the Sort control's box. A tap there is checked below.
           return (
             at(box.left - half + 0.5) === trigger &&
-            at(sortEnd - 0.5) === sort &&
             at(box.right + endReach) === trigger
           );
         }),
       );
     await expect.poll(stop).toEqual([true, true, true]);
+    // A tap on the Sort control's own box sorts, also where the trigger's
+    // band lies over it: the nearer box takes the click.
+    const sortEnds = await page.evaluate(() =>
+      Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '#storybook-root button[aria-label="Filter Name"]',
+        ),
+      ).map(trigger => {
+        const sort = Array.from(
+          trigger.closest('th')?.querySelectorAll('button') ?? [],
+        ).find(button => button !== trigger);
+        const box = sort?.getBoundingClientRect();
+        return box == null
+          ? null
+          : {x: box.right - 0.5, y: box.top + box.height / 2};
+      }),
+    );
+    const headers = page.locator(
+      '#storybook-root th:has(button[aria-label="Filter Name"])',
+    );
+    for (const [index, point] of sortEnds.entries()) {
+      expect(point).not.toBeNull();
+      if (point == null) {
+        continue;
+      }
+      const before = await headers.nth(index).getAttribute('aria-sort');
+      await page.touchscreen.tap(point.x, point.y);
+      await expect
+        .poll(async () => headers.nth(index).getAttribute('aria-sort'))
+        .not.toBe(before);
+    }
   } finally {
     await close();
   }
@@ -193,7 +223,7 @@ test('the Sort control takes taps 44 px below, and past the end of its cell, in 
   }
 });
 
-test('a tap past the midpoint between two Sort controls sorts the next column', async ({
+test('a tap in the next column’s cell, past the Sort control’s band, sorts the next column', async ({
   browser,
 }) => {
   const {page, close} = await openStory(
@@ -203,16 +233,20 @@ test('a tap past the midpoint between two Sort controls sorts the next column', 
   );
   try {
     const headers = page.locator('#storybook-root thead th');
-    // Where the bands meet, the nearest control box takes the tap.
+    // The first Sort control's band reaches at most 12 px past its box. Past
+    // that, a tap in the next column's cell is that cell's, so it sorts the
+    // next column.
     const point = await page.evaluate(() => {
-      const [first, second] = Array.from(
+      const cells = Array.from(
         document.querySelectorAll('#storybook-root thead th'),
-      ).map(cell => cell.querySelector('button')?.getBoundingClientRect());
-      if (first == null || second == null) {
+      );
+      const first = cells[0]?.querySelector('button')?.getBoundingClientRect();
+      const next = cells[1]?.getBoundingClientRect();
+      if (first == null || next == null) {
         return null;
       }
       return {
-        x: (first.right + second.left) / 2 + 2,
+        x: Math.max(next.left + 8, first.right + 13),
         y: first.top + first.height / 2,
       };
     });

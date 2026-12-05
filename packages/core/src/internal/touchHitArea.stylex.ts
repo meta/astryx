@@ -18,7 +18,7 @@ import {spacingVars} from '../theme/tokens.stylex';
 
 // StyleX reads these at build time, so they are spelled out.
 const ROOM = '22px';
-// Inside a row's end slot the row's edge is the boundary: a control there
+// Inside a row's end slot, the row's edge is the boundary. A control there
 // grows no taller, and the row takes the taps above and below it.
 const ROOM_BLOCK = 'var(--_hit-row-block, 22px)';
 // The percentages are of the host's padding box, the band's containing block.

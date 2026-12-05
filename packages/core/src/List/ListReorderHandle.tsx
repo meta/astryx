@@ -557,9 +557,9 @@ export function ListReorderHandle({
     () => false,
   );
   const isEnabled = controller != null && !isDisabled;
-  // A finger's target: the handle's band grows it toward 44 px where the
-  // primary pointer is coarse, and the press check gives a tap on the band
-  // to a target whose box is under or nearer the finger.
+  // Under a coarse primary pointer, the handle's band grows its target
+  // toward 44 px. The press check gives a tap on the band to a target whose
+  // box is under or nearer the finger.
   const hitAreaRef = useTouchHitArea(true);
   const handleRef = useMergedRefs(ref, hitAreaRef);
   // A handle that stops taking gestures mid-drag sends a drag of its row
