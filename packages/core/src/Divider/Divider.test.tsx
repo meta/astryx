@@ -13,6 +13,7 @@ import {describe, it, expect, vi} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import {Divider, type DividerVariant} from './Divider';
 import {declaredValue} from '../__tests__/stylexDeclarations';
+import {Theme, defineTheme} from '../theme';
 
 describe('Divider', () => {
   it('renders horizontal by default', () => {
@@ -84,6 +85,38 @@ describe('Divider', () => {
       'data-variant',
       'hairline',
     );
+  });
+
+  it('leaves the rule unpainted for a theme-added variant the active theme paints, so the theme paint on the root shows', () => {
+    const theme = {
+      ...defineTheme({
+        name: 'divider-hairline',
+        components: {
+          divider: {'variant:hairline': {backgroundColor: 'rgb(200, 0, 0)'}},
+        },
+      }),
+      __built: true as const,
+    };
+    render(
+      <Theme theme={theme}>
+        <Divider variant={'hairline' as DividerVariant} data-testid="painted" />
+        <Divider variant={'dotted' as DividerVariant} data-testid="unpainted" />
+      </Theme>,
+    );
+    const painted = screen.getByTestId('painted');
+    expect(painted).toHaveAttribute('data-variant', 'hairline');
+    expect(
+      declaredValue(
+        painted.firstElementChild as HTMLElement,
+        'background-color',
+      ),
+    ).toBeNull();
+    expect(
+      declaredValue(
+        screen.getByTestId('unpainted').firstElementChild as HTMLElement,
+        'background-color',
+      ),
+    ).not.toBeNull();
   });
 
   it('forwards ref correctly', () => {

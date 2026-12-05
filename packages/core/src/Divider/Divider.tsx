@@ -28,6 +28,8 @@ import {
 import {isRenderable} from '../utils/isRenderable';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
+import type {DefinedTheme} from '../theme/defineTheme';
+import {useThemeDefinition} from '../theme/useTheme';
 import type {DividerVariantMap} from './index';
 
 /**
@@ -131,11 +133,19 @@ const fullBleedStyles = stylex.create({
 });
 
 /**
- * The rule's paint for a variant. A theme-added variant the active theme
- * does not paint draws exactly as `subtle`, so the line never disappears.
+ * Whether the theme styles the `divider` target for this variant value, in a
+ * key such as `variant:hairline` or `variant:hairline+orientation:vertical`.
  */
-function ruleStyle(variant: DividerVariant) {
-  return variant === 'strong' ? lineStyles.strong : lineStyles.subtle;
+function themePaintsVariant(
+  theme: DefinedTheme | undefined,
+  variant: string,
+): boolean {
+  const styles = theme?.components?.divider;
+  if (styles == null) {
+    return false;
+  }
+  const condition = `variant:${variant}`;
+  return Object.keys(styles).some(key => key.split('+').includes(condition));
 }
 
 /**
@@ -164,6 +174,16 @@ export function Divider({
 }: DividerProps) {
   const isHorizontal = orientation === 'horizontal';
   const hasLabel = isRenderable(label);
+  // A theme-added variant draws exactly as `subtle` unless the active theme
+  // paints it. A theme paints it on the root, which an unpainted rule leaves
+  // in view. Only a value without built-in paint reads the theme.
+  const isBuiltIn = variant === 'subtle' || variant === 'strong';
+  const theme = useThemeDefinition(!isBuiltIn);
+  const ruleStyle = isBuiltIn
+    ? lineStyles[variant]
+    : themePaintsVariant(theme, variant)
+      ? null
+      : lineStyles.subtle;
   const labelId = useId();
 
   // A separator does not derive its accessible name from its content, so the
@@ -197,7 +217,7 @@ export function Divider({
       <div
         {...stylex.props(
           isHorizontal ? lineStyles.horizontalLine : lineStyles.verticalLine,
-          ruleStyle(variant),
+          ruleStyle,
         )}
       />
       {hasLabel && (
@@ -214,7 +234,7 @@ export function Divider({
         <div
           {...stylex.props(
             isHorizontal ? lineStyles.horizontalLine : lineStyles.verticalLine,
-            ruleStyle(variant),
+            ruleStyle,
           )}
         />
       )}
