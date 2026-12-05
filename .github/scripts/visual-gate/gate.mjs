@@ -251,16 +251,17 @@ async function plan({scoutOnly = false} = {}) {
     config.defaultTheme,
   );
   const themeStories = baselineVisualStories(stories, baselineManifest);
-  // A wide check covers its touched components, or every Core folder with a
-  // baseline story for a shared-style change. A component with
-  // no stable story of its own is left out; it does not stop the check.
-  if (has('shot-cap')) {
+  // A touched component with no stable story of its own is left out of every
+  // touched check, capped or not; it does not stop the check, so the other
+  // touched components still get their verdict (spec:AST-030 FR12). A check
+  // left with no component asks for the whole plan.
+  if (components.length > 0) {
     const scope = representedComponents(components, representativeStories(stories));
     if (scope.dropped.length > 0) {
-      console.log(`Components with no stable story, left out of the capped check: ${scope.dropped.join(', ')}`);
+      console.log(`Components with no stable story, left out of the check: ${scope.dropped.join(', ')}`);
     }
     components = scope.components;
-    if (components.length === 0) process.exit(BROADEN_EXIT_CODE);
+    if (components.length === 0 && dependents.length === 0) process.exit(BROADEN_EXIT_CODE);
   }
   if (dependents.length > 0) {
     const scope = visualComponentScope(stories, components, dependents);

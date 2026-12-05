@@ -6364,7 +6364,9 @@ jobs:
         # run and fails the check, while an unreadable main-side input only
         # reports (spec:AST-030 FR12). It decides nothing only when the scope
         # steps succeeded and found nothing to capture, or the capture
-        # succeeded and planned no shot.
+        # succeeded and planned no shot. A touched component with no stable
+        # story (Stack, say) is left out of the check, so a pull request that
+        # touches only such components captures nothing.
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         env:
           GH_TOKEN: ${{ github.token }}
