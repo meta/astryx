@@ -30,8 +30,10 @@ import {
   declaredProjectPackages,
   findPackageRoot,
   findWorkspaceRoot,
+  isUniquePnpmWorkspaceName,
   isWorkspaceMember,
   readPackageJson,
+  realDir,
 } from '../fs/paths.mjs';
 import {writtenString} from '../text/written-string.mjs';
 import {hasStylexCompiler} from '../agent-docs/agent-docs.mjs';
@@ -345,15 +347,29 @@ function installDirectoryArgument(dir, otherPathHasPercent = false) {
   const folder = dir.split(path.sep).join('/') || '.';
   const argument = folder.startsWith('-') ? `./${folder}` : folder;
   if (/^[\w@./:-]+$/u.test(argument)) return argument;
+  const shellQuotes =
+    process.platform === 'win32'
+      ? windowsPathNeedsShellQuotes(argument, otherPathHasPercent)
+      : /["“”„‟$`%!\\]/u.test(argument);
+  return shellQuotes ? quoteCommandArgument(argument) : `"${argument}"`;
+}
+
+/**
+ * @param {string} argument
+ * @param {boolean} [otherPathHasPercent]
+ */
+function windowsPathNeedsShellQuotes(argument, otherPathHasPercent = false) {
   // cmd.exe can expand a percent pair across separate quoted paths.
-  const hasPercentPair =
-    /%[^%]*%/u.test(argument) ||
-    (otherPathHasPercent && argument.includes('%'));
-  const shellPunctuation =
-    process.platform === 'win32' ? hasPercentPair : /[!%]/u.test(argument);
-  if (!shellPunctuation && !/["“”„‟$`\\]/u.test(argument))
-    return `"${argument}"`;
-  return quoteCommandArgument(argument);
+  return (
+    /["“”„‟$`]|%[^%]*%/u.test(argument) ||
+    (otherPathHasPercent && argument.includes('%'))
+  );
+}
+
+/** @param {string} target */
+function declaredWorkspaceName(target) {
+  const name = readPackageJson(target)?.name;
+  return typeof name === 'string' && NPM_NAME.test(name) ? name : null;
 }
 
 /**
@@ -365,18 +381,49 @@ function npmWorkspaceSelector(root, from, target) {
   // npm resolves workspace paths from cwd inside the prefix, else from the prefix.
   const base = path.relative(root, from).startsWith('..') ? root : from;
   const relative = path.relative(base, target);
-  if (process.platform === 'win32' && /[$`]/u.test(relative)) {
-    const name = readPackageJson(target)?.name;
+  if (
+    process.platform === 'win32' &&
+    windowsPathNeedsShellQuotes(
+      relative,
+      path.relative(from, root).includes('%'),
+    )
+  ) {
+    const name = declaredWorkspaceName(target);
     // A package name also matches a path if that spelling exists in the workspace.
-    if (
-      typeof name === 'string' &&
-      NPM_NAME.test(name) &&
-      !fs.existsSync(path.resolve(base, name))
-    ) {
+    if (name && !fs.existsSync(path.resolve(base, name))) {
       return name;
     }
   }
   return path.isAbsolute(relative) ? relative : `.${path.sep}${relative}`;
+}
+
+/**
+ * @param {'pnpm'|'yarn'} pm
+ * @param {string} from
+ * @param {string} target
+ * @param {string} relativeTarget
+ */
+function windowsWorkspaceInstallVerb(pm, from, target, relativeTarget) {
+  if (
+    process.platform !== 'win32' ||
+    !windowsPathNeedsShellQuotes(relativeTarget)
+  )
+    return null;
+  const name = declaredWorkspaceName(target);
+  if (!name) return null;
+  const root = findWorkspaceRoot(target);
+  const prefix = installDirectoryArgument(path.relative(from, root));
+  if (
+    pm === 'pnpm' &&
+    !name.endsWith('...') &&
+    isUniquePnpmWorkspaceName(target, root, name)
+  ) {
+    return `pnpm --dir ${prefix} --filter ${name} add`;
+  }
+  if (pm === 'yarn' && isWorkspaceMember(target, root, {includePnpm: false})) {
+    return `yarn --cwd ${prefix} workspace ${name} add`;
+  }
+  return null;
 }
 
 /**
@@ -385,9 +432,14 @@ function npmWorkspaceSelector(root, from, target) {
  * @param {string} target
  */
 function installVerbInPackage(pm, from, target) {
-  const dir = installDirectoryArgument(path.relative(from, target));
-  if (pm === 'pnpm') return `pnpm --dir ${dir} add`;
-  if (pm === 'yarn') return `yarn --cwd ${dir} add`;
+  const relativeTarget = path.relative(from, target);
+  const dir = installDirectoryArgument(relativeTarget);
+  if (pm === 'pnpm' || pm === 'yarn') {
+    return (
+      windowsWorkspaceInstallVerb(pm, from, target, relativeTarget) ??
+      (pm === 'pnpm' ? `pnpm --dir ${dir} add` : `yarn --cwd ${dir} add`)
+    );
+  }
   if (pm === 'bun') return `bun add --cwd ${dir}`;
 
   // Selecting the app as a workspace keeps its lockfile at the root.
@@ -507,8 +559,8 @@ export function installStepFor(packages, cwd) {
  * }}
  */
 export function analyzeTemplateNeeds(source, cwd, targetDir = cwd) {
-  const runDir = realDirectory(cwd);
-  const destination = targetDir === cwd ? runDir : realDirectory(targetDir);
+  const runDir = realDir(cwd);
+  const destination = targetDir === cwd ? runDir : realDir(targetDir);
   const imported = extractImportedPackages(source);
 
   // ── External packages (not framework / design system / stylex runtime) ──
@@ -571,13 +623,4 @@ export function analyzeTemplateNeeds(source, cwd, targetDir = cwd) {
   }
 
   return {notes, missingPackages: missing, installCommand, installGuidance};
-}
-
-/** @param {string} dir */
-function realDirectory(dir) {
-  try {
-    return fs.realpathSync(dir);
-  } catch {
-    return path.resolve(dir);
-  }
 }

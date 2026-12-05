@@ -663,13 +663,22 @@ function pnpmWorkspacePatterns(dir) {
  * @returns {boolean}
  */
 export function isWorkspaceMember(dir, root, {includePnpm = true} = {}) {
-  const rel = path.relative(root, dir).split(path.sep).join('/');
-  if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) return false;
   const workspaces = readPackageJson(root)?.workspaces;
   const patterns = [
     ...(Array.isArray(workspaces) ? workspaces : (workspaces?.packages ?? [])),
     ...(includePnpm ? pnpmWorkspacePatterns(root) : []),
   ].filter(pattern => typeof pattern === 'string');
+  return matchesWorkspacePatterns(dir, root, patterns);
+}
+
+/**
+ * @param {string} dir
+ * @param {string} root
+ * @param {string[]} patterns
+ */
+function matchesWorkspacePatterns(dir, root, patterns) {
+  const rel = path.relative(root, dir).split(path.sep).join('/');
+  if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) return false;
   const matches = (/** @type {string} */ pattern) =>
     workspacePatternRegExp(pattern).test(rel);
   return (
@@ -678,6 +687,35 @@ export function isWorkspaceMember(dir, root, {includePnpm = true} = {}) {
       pattern => pattern.startsWith('!') && matches(pattern.slice(1)),
     )
   );
+}
+
+/**
+ * pnpm applies a name filter to every package with that name.
+ * @param {string} dir
+ * @param {string} root
+ * @param {string} name
+ */
+export function isUniquePnpmWorkspaceName(dir, root, name) {
+  const patterns = pnpmWorkspacePatterns(root);
+  if (!matchesWorkspacePatterns(dir, root, patterns)) return false;
+  const manifestPatterns = patterns
+    .filter(pattern => !pattern.startsWith('!'))
+    .map(pattern => path.posix.join(pattern, 'package.json'));
+  try {
+    const manifests = fs.globSync(['package.json', ...manifestPatterns], {
+      cwd: root,
+      exclude: entry =>
+        ['node_modules', 'bower_components', '.git'].includes(
+          path.basename(entry),
+        ),
+    });
+    const matches = manifests
+      .map(file => path.dirname(path.resolve(root, file)))
+      .filter(folder => readPackageJson(folder)?.name === name);
+    return matches.length === 1 && path.relative(dir, matches[0]) === '';
+  } catch {
+    return false;
+  }
 }
 
 /**
