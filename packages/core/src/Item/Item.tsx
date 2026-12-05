@@ -65,6 +65,10 @@ import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {computeTargetAndRel} from '../Link/computeTargetAndRel';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import {
+  InteractiveHostContext,
+  useIsInsideInteractiveHost,
+} from '../internal/interactiveHost';
+import {
   cancelNestedPress,
   delegatePressToRow,
   pressBelongsToControl,
@@ -402,6 +406,18 @@ export function servesSwipeActions({
   );
 }
 
+/** Row roles that make the whole row one control (a menu item or option). */
+const INTERACTIVE_HOST_ROLES: Readonly<Partial<Record<string, true>>> = {
+  button: true,
+  link: true,
+  menuitem: true,
+  menuitemcheckbox: true,
+  menuitemradio: true,
+  option: true,
+  tab: true,
+  treeitem: true,
+};
+
 // =============================================================================
 // Styles
 // =============================================================================
@@ -719,6 +735,11 @@ export function Item({
   // card still treats it as part of its own surface.
   const hasOwnAction =
     (onClick != null || href != null) && !hasParentRole && !isLinkRoot;
+  // The whole row is one control when its root is a link or carries an
+  // interactive role, so content anywhere in it is inside that control.
+  const isHostRoot =
+    isLinkRoot || (role != null && INTERACTIVE_HOST_ROLES[role] === true);
+  const isInsideHost = useIsInsideInteractiveHost();
   const pressOnRow = (event: React.PointerEvent<HTMLElement>) =>
     cancelNestedPress(
       event,
@@ -989,7 +1010,9 @@ export function Item({
             isInline && styles.inlineContent,
             isDisabled && styles.disabledContent,
           )}>
-          {labelAndDescription}
+          <InteractiveHostContext value={true}>
+            {labelAndDescription}
+          </InteractiveHostContext>
         </RowAnchor>
       ) : onClick != null ? (
         <button
@@ -1007,7 +1030,9 @@ export function Item({
             isInline && styles.inlineContent,
             isDisabled && styles.disabledContent,
           )}>
-          {labelAndDescription}
+          <InteractiveHostContext value={true}>
+            {labelAndDescription}
+          </InteractiveHostContext>
         </button>
       ) : (
         <span
@@ -1139,32 +1164,34 @@ export function Item({
       )}
       role={role}
       onClick={primaryOnClick}>
-      <ItemTrailingContext value={null}>
-        <ItemDescriptionContext
-          value={hasRenderableDescription ? descriptionID : null}>
-          <ItemLabelContext value={publishedLabelID}>
-            <ItemLabelNeededContext value={false}>
-              <ItemListRowContext value={false}>
-                {isRenderable(marker) && marker}
-                {isRenderable(marker) && columnMarker === marker ? (
-                  <span
-                    // The row's own button or link sits in this cell, so the
-                    // row's ring reaches it here.
-                    {...focusOwnerGroupProps}
-                    {...stylex.props(
-                      styles.markerContent,
-                      align === 'first-line' && styles.markerContentFirstLine,
-                    )}>
-                    {content}
-                  </span>
-                ) : (
-                  content
-                )}
-              </ItemListRowContext>
-            </ItemLabelNeededContext>
-          </ItemLabelContext>
-        </ItemDescriptionContext>
-      </ItemTrailingContext>
+      <InteractiveHostContext value={isHostRoot || isInsideHost}>
+        <ItemTrailingContext value={null}>
+          <ItemDescriptionContext
+            value={hasRenderableDescription ? descriptionID : null}>
+            <ItemLabelContext value={publishedLabelID}>
+              <ItemLabelNeededContext value={false}>
+                <ItemListRowContext value={false}>
+                  {isRenderable(marker) && marker}
+                  {isRenderable(marker) && columnMarker === marker ? (
+                    <span
+                      // The row's own button or link sits in this cell, so the
+                      // row's ring reaches it here.
+                      {...focusOwnerGroupProps}
+                      {...stylex.props(
+                        styles.markerContent,
+                        align === 'first-line' && styles.markerContentFirstLine,
+                      )}>
+                      {content}
+                    </span>
+                  ) : (
+                    content
+                  )}
+                </ItemListRowContext>
+              </ItemLabelNeededContext>
+            </ItemLabelContext>
+          </ItemDescriptionContext>
+        </ItemTrailingContext>
+      </InteractiveHostContext>
       {/* The panels: out-of-flow children of this root, so the row gains no
           element. Suspense and lazy add none either, and the fallback is
           nothing; at rest a panel shows nothing. */}
