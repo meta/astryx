@@ -626,12 +626,14 @@ Known verification gaps:
   by adding its factory; a shipped hook's signature changes only when a real
   need arises (INV21a).
 - INV29 gap: no lint rule checks the `Ref` suffix or the ref type;
-  public-API review is the only check. Five shipped members break the rule:
+  public-API review is the only check. Six shipped members break the rule:
   `useMenuPress`'s `getScroller` and `useLayerDismissal`'s `getContainer` take
   a getter, Popover's `anchorRef` takes `RefObject<HTMLElement>`, which
   excludes `null`, `useLayer` returns its trigger ref as `ref`, not
-  `triggerRef`, and Outline's `scrollContainerRef` names the scrolling element
-  that ChatLayout and `useChatStreamScroll` name `scrollRef`. INV21a keeps them until a real need arises. Lab
+  `triggerRef`, Outline's `scrollContainerRef` names the scrolling element
+  that ChatLayout and `useChatStreamScroll` name `scrollRef`, and
+  RichTextEditor's `ref` exposes an imperative handle, the role INV29 names
+  `handleRef`. INV21a keeps them until a real need arises. Lab
   ChatVirtualizer's `scrollElement` takes an element; it must conform on
   promotion, since this record applies to stable public packages.
 - `require-baseprops-passthrough` fails strict lint in `packages/core/src`
