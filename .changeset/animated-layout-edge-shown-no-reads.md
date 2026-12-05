@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[perf] A SideNav rail toggled again while its motion runs starts from what it shows without reading layout for it: the running edge reveal now computes its edge from the glide its clip rides, where it read two boxes and a computed style each time it was asked.
+[perf] In AppShell, a SideNav rail toggled again while it moves no longer reads layout to find the width it shows: its edge reveal now computes that edge from the content's glide, where it read the rail's and the content's boxes each time it was asked.
 
 @vjeux

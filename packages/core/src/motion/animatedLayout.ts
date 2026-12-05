@@ -3345,10 +3345,10 @@ export interface LayoutSwapMotion {
 const NO_RIDE: LayoutRide = {x: 0, y: 0};
 
 /**
- * How far a ridden element has moved `t` ms into its glide, from where it
- * showed when the parts that ride it were read (`glide.shownBefore`), in its
- * own px; its whole `travel` at once when it does not glide. After a block it
- * has moved on by the glide's start, so the parts move with it.
+ * How far a ridden element has moved `t` ms into its glide, in its own px,
+ * from where it showed when its riders were measured (`glide.shownBefore`).
+ * Without a glide, it is the whole `travel` at once. After a block, the glide
+ * starts further on, and the riders move with it.
  */
 function rideOn(
   glide: Glide | undefined,
@@ -3754,14 +3754,13 @@ export function playLayoutEdge(
     );
     let extent = from + (to - from) * progressAt(elapsed);
     if (rideSpec != null) {
-      // The edge is the ridden element's, where its glide has it on the
-      // timeline's clock: the ride the clip draws, in page px as `from` is.
-      // It reads no layout.
+      // The edge is the ride the clip draws on the ridden element's glide, at
+      // the glide's own time, held or not. It is scaled to page px, as `from`
+      // is.
       const glide = glides.get(rideSpec.element);
-      const startTime = glide?.animation.startTime;
       const ride = rideOn(
         glide,
-        startTime == null ? 0 : Math.max(0, now() - Number(startTime)),
+        Math.max(0, Number(glide?.animation.currentTime ?? 0)),
         rideSpec.travel,
       );
       const scale = glide?.scale ?? {x: 1, y: 1};
