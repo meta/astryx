@@ -83,8 +83,7 @@ color, which apply at once.
   follows that cross-fade, such as Switch's track with its thumb
   (`component:Switch` FR15). A touch press's release keeps its fade of 200 ms or less. DR2 gap: under a fine
   primary pointer, today's components change at once instead of cross-fading,
-  except a transition a touch drag's release started, and the Button family's
-  Spinner, which fades on every pointer.
+  except a transition a touch drag's release started.
 - **DR2a — A theme may reduce motion for everyone.** A theme's
   `reducedMotion: 'always'` applies DR1–DR3 for every person, whatever their
   setting; `'system'` follows each person's setting (`spec:AST-108`). No theme

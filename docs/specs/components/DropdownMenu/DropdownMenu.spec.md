@@ -492,7 +492,7 @@ and dividers need no knowledge of it. Works in compound and data mode and in
 
 The query is `COMPACT_TOUCH_PRESENTATION_QUERY`, the one the root
 presentation already uses to decide its bottom sheet, so one component
-carries one meaning of "adaptive". A bare `(pointer: coarse)` disagreed with
+carries one meaning of "adaptive". A bare coarse-pointer query disagreed with
 it on a large touch tablet: the menu stayed an anchored popover while its
 sub-menus replaced rows in place, a combination nobody designed.
 
