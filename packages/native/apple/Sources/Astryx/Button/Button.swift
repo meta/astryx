@@ -2,13 +2,15 @@
 // Adapted from github.com/ejc3/astryx-swift (MIT).
 
 /// A labeled action, painted with the theme's tokens. It takes core's Button
-/// props (`ButtonProps`). With `href` it is a link the system opens. The tap
+/// props (`ButtonProps`) and core's `endContent`, trailing content such as
+/// an `Icon`. With `href` it is a link the system opens. The tap
 /// area reaches the platform's 44-by-44-point minimum even when the drawn
 /// button is smaller. On iOS and iPadOS 26 and later, in a system bar or a
 /// container `astryxFloating()` marks, it draws the system's Liquid Glass in
 /// place of its own fill, keeping its variant's meaning.
-public struct Button: View {
+public struct Button<EndContent: View>: View {
   public let props: ButtonProps
+  let endContent: EndContent
   @Environment(\.astryx) private var astryx
   @Environment(\.astryxFloating) private var isFloating
   @Environment(\.accessibilityReduceTransparency) private var reducesTransparency
@@ -20,12 +22,16 @@ public struct Button: View {
   enum Part: Hashable { case link, button }
   @FocusState private var focus: Part?
 
-  public init(_ props: ButtonProps) {
+  /// A button from its generated contract, for generated and wire-driven
+  /// callers. `endContent` is core's `endContent`.
+  public init(_ props: ButtonProps, @ViewBuilder endContent: () -> EndContent = { EmptyView() }) {
     self.props = props
+    self.endContent = endContent()
   }
 
   /// - Parameters:
-  ///   - label: core's `label`, the button's words and accessible name.
+  ///   - label: core's `label`: the button's words, and its accessible name
+  ///     in the icon-only form and when `children` differ from it.
   ///   - variant: core's `variant`; `secondary` when nil.
   ///   - size: core's `size`; `md` when nil.
   ///   - elevation: core's `elevation`, the theme's shadow at that depth.
@@ -34,8 +40,15 @@ public struct Button: View {
   ///   - isInterruptible: core's `isInterruptible`: presses still land while
   ///     loading, so they can interrupt it.
   ///   - isDisabled: core's `isDisabled`.
+  ///   - icon: core's `icon`, a shared icon name drawn before the words; an
+  ///     unsized icon is `sm` in a small or medium button and `md` in a large
+  ///     one.
+  ///   - isIconOnly: core's `isIconOnly`: a button that draws only `icon`,
+  ///     square unless `width` is `fill`; `label` stays its accessible name.
   ///   - width: core's `width`: `content` (default) or `fill`, the whole width
   ///     offered.
+  ///   - children: core's `children`: the words the button shows in place of
+  ///     `label`, which stays the accessible name.
   ///   - tooltip: core's `tooltip`: a tip on hover with a pointer, and a hint
   ///     VoiceOver reads; a tap belongs to the button, as on core's touch
   ///     screens.
@@ -43,6 +56,8 @@ public struct Button: View {
   ///     system opens.
   ///   - base: core's base props.
   ///   - onClick: core's `onClick`, the press.
+  ///   - endContent: core's `endContent`, trailing content such as an `Icon`
+  ///     after the words; the icon-only form does not draw it.
   public init(
     label: String,
     variant: ButtonVariant? = nil,
@@ -51,11 +66,15 @@ public struct Button: View {
     isLoading: Bool? = nil,
     isInterruptible: Bool? = nil,
     isDisabled: Bool? = nil,
+    icon: IconName? = nil,
+    isIconOnly: Bool? = nil,
     width: ButtonWidth? = nil,
+    children: String? = nil,
     tooltip: String? = nil,
     href: String? = nil,
     base: AstryxBaseProps = AstryxBaseProps(),
-    onClick: (() -> Void)? = nil
+    onClick: (() -> Void)? = nil,
+    @ViewBuilder endContent: () -> EndContent = { EmptyView() }
   ) {
     self.init(
       ButtonProps(
@@ -66,16 +85,26 @@ public struct Button: View {
         isLoading: isLoading,
         isInterruptible: isInterruptible,
         isDisabled: isDisabled,
+        icon: icon,
+        isIconOnly: isIconOnly,
         width: width,
+        children: children,
         tooltip: tooltip,
         onClick: onClick,
         href: href,
         base: base
-      )
+      ),
+      endContent: endContent
     )
   }
 
   var isLoading: Bool { props.isLoading == true }
+  var isIconOnly: Bool { props.isIconOnly == true }
+
+  /// The size an unsized `Icon` in `icon` draws at, as in core: `sm` in a
+  /// small or medium button, `md` in a large one. An `Icon` in `endContent`
+  /// keeps its own default.
+  var iconSize: IconSize { props.size == .lg ? .md : .sm }
   var isDisabled: Bool { props.isDisabled == true }
 
   /// The destination a Button with `href` opens while enabled, or nil when
@@ -99,7 +128,6 @@ public struct Button: View {
       // The shared Astryx tooltip on hover and keyboard focus, as core's
       // Button tooltip; its words are the VoiceOver hint.
       .astryxTooltip(props.tooltip, hint: props.tooltip, focus: .control)
-      .accessibilityLabel(SwiftUI.Text(accessibilityText))
       .accessibilityValue(SwiftUI.Text(loadingValue ?? ""))
       .onChange(of: isLoading) { _, loading in
         if loading { AccessibilityNotification.Announcement(AstryxStrings.buttonLoading).post() }
@@ -117,6 +145,9 @@ public struct Button: View {
         // A link the system opens, read as a link; while loading it stays a
         // link and opens nothing until loading ends, unless interruptible.
         SwiftUI.Link(destination: destination) { content }
+          .accessibilityRepresentation {
+            SwiftUI.Link(destination: destination) { accessibleWords }
+          }
           .environment(\.openURL, OpenURLAction { _ in
             let lands = acceptsPress
             if lands { props.onClick?() }
@@ -148,16 +179,42 @@ public struct Button: View {
     SwiftUI.Button(action: activate) { content }
       .accessibilityAddTraits(Self.accessibilityTraits)
       .accessibilityRepresentation {
-        SwiftUI.Button(accessibilityText, action: activate).disabled(isDisabled)
+        SwiftUI.Button(action: activate) { accessibleWords }.disabled(isDisabled)
       }
   }
 
+  /// What VoiceOver reads as the name (core Button ORD4): `label` when it
+  /// names the Button, else the words and the trailing content the Button
+  /// draws. The name is decided inside the representation, so a change of
+  /// name keeps one view structure and its focus.
+  @ViewBuilder private var accessibleWords: some View {
+    if namesWithLabel {
+      SwiftUI.Text(accessibilityText)
+    } else if !isIconOnly {
+      SwiftUI.HStack {
+        SwiftUI.Text(props.children ?? props.label)
+        endContent.accessibilityHidden(isLoading)
+      }
+    }
+  }
+
+  /// The icon, the words, and the trailing content, in core's order. The
+  /// icon-only form draws the icon alone.
   private var content: some View {
-    // The label keeps its place while loading so the width holds; the
+    SwiftUI.HStack(spacing: astryx.tokens.space.s2) {
+      if let icon = props.icon {
+        Icon(icon).environment(\.astryxIconDefaultSize, iconSize)
+      }
+      if !isIconOnly {
+        SwiftUI.Text(props.children ?? props.label)
+          .lineLimit(1)
+        // While loading the words are hidden, so the name is `label`.
+        endContent.accessibilityHidden(isLoading)
+      }
+    }
+    // The content keeps its place while loading so the width holds; the
     // spinner draws over it.
-    SwiftUI.Text(props.label)
-      .lineLimit(1)
-      .opacity(isLoading ? 0 : 1)
+    .opacity(isLoading ? 0 : 1)
       .overlay {
         if isLoading {
           ProgressView().controlSize(.small).tint(foreground)
@@ -201,12 +258,14 @@ public struct Button: View {
     AstryxButtonStyle(
       astryx: astryx,
       height: height,
+      // The icon-only form is square unless `width` asks it to fill.
       fillsWidth: props.width == .fill,
       foreground: foreground,
       background: background,
       shadow: shadow,
       isDimmed: isDisabled,
-      surface: surface
+      surface: surface,
+      isSquare: isIconOnly
     )
   }
 
@@ -237,8 +296,15 @@ public struct Button: View {
     #endif
   }
 
-  /// The button's accessible name: its label, also while loading.
+  /// The button's `label`, its accessible name wherever `label` names it.
   var accessibilityText: String { props.label }
+
+  /// Whether `label` names the Button rather than its content (core Button
+  /// ORD4): the icon-only form with a label, and `children` that differ from
+  /// `label`. Otherwise the words and `endContent` name it.
+  var namesWithLabel: Bool {
+    (isIconOnly && !props.label.isEmpty) || (props.children != nil && props.children != props.label)
+  }
 
   /// The traits assistive technology gets: a button.
   static var accessibilityTraits: AccessibilityTraits { .isButton }
@@ -310,6 +376,9 @@ struct AstryxButtonStyle: ButtonStyle {
   /// What draws behind the label: the token look unless the Button sits in
   /// a bar or a floating container on iOS 26 (FR7–FR10).
   var surface: ButtonSurface = .token
+  /// Draws the icon-only form: no side padding, and as wide as it is tall
+  /// unless it fills the width.
+  var isSquare = false
   @Environment(\.isEnabled) private var environmentEnabled
   private var isEnabled: Bool { environmentEnabled && !isDimmed }
 
@@ -343,11 +412,16 @@ struct AstryxButtonStyle: ButtonStyle {
   /// with text size, but not so far that one line becomes a tall slab.
   private func label(_ configuration: Configuration, padded: Bool, color: Color? = nil) -> some View {
     let font = astryx.tokens.font
+    let minHeight = height * min(astryx.textScale, 1.4)
     return configuration.label
       .font(astryx.font(TypeStyle(font.label, families: font.family.body)))
       .foregroundStyle(color ?? foreground)
-      .padding(.horizontal, padded ? astryx.tokens.space.s3 : 0)
-      .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: height * min(astryx.textScale, 1.4))
+      .padding(.horizontal, padded && !isSquare ? astryx.tokens.space.s3 : 0)
+      .frame(
+        minWidth: isSquare ? minHeight : nil,
+        maxWidth: fillsWidth ? .infinity : nil,
+        minHeight: minHeight
+      )
   }
 
   private func pressOpacity(_ configuration: Configuration) -> Double {
@@ -433,13 +507,15 @@ private struct SystemBarLabel: ViewModifier {
   func body(content: Content) -> some View {
     if tint != nil {
       let font = style.astryx.tokens.font
+      let minHeight = style.height * min(style.astryx.textScale, 1.4)
       content
         .font(style.astryx.font(TypeStyle(font.label, families: font.family.body)))
         .foregroundStyle(style.foreground)
         .fixedSize(horizontal: !style.fillsWidth, vertical: false)
         .frame(
+          minWidth: style.isSquare ? minHeight : nil,
           maxWidth: style.fillsWidth ? .infinity : nil,
-          minHeight: style.height * min(style.astryx.textScale, 1.4)
+          minHeight: minHeight
         )
     } else {
       content

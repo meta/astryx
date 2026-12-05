@@ -83,9 +83,8 @@ places as on the web, read by VoiceOver in the same order.
 
 ## Current state
 
-- The contract generator knows two slot kinds, `text` and `content`; an icon
-  prop has no portable form, so the icon props of Button and Badge are
-  web-only.
+- Badge's `icon` prop is web-only: Badge's native additions give it no
+  icon slot.
 - The built-in icon names map to SF Symbols in TypeScript only.
 
 ## Open questions

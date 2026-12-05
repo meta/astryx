@@ -45,6 +45,20 @@ struct Pixels {
     return (0..<4).map { Int(bytes[i + $0]) }
   }
 
+  /// The size of the painted area: the smallest box around every pixel that
+  /// is not fully transparent, so a layout frame wider than the drawing does
+  /// not count.
+  func paintedSize() -> (width: Int, height: Int) {
+    var minX = width, minY = height, maxX = -1, maxY = -1
+    for y in 0..<height {
+      for x in 0..<width where at(x, y)[3] > 0 {
+        minX = min(minX, x); maxX = max(maxX, x)
+        minY = min(minY, y); maxY = max(maxY, y)
+      }
+    }
+    return maxX < 0 ? (0, 0) : (maxX - minX + 1, maxY - minY + 1)
+  }
+
   func contains(where match: ([Int]) -> Bool) -> Bool {
     for y in 0..<height { for x in 0..<width where match(at(x, y)) { return true } }
     return false
