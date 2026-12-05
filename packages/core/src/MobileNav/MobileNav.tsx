@@ -415,9 +415,15 @@ function closeAndRestoreFocus(
       return;
     }
     opener.focus();
-    // An opener hidden in a way the checks above do not see, such as under an
-    // inert shadow host or a hidden frame, refuses focus.
-    if (deepActiveElement(opener.ownerDocument) === opener) {
+    // An opener that cannot take focus, such as a disabled one or one hidden
+    // in a way the checks above do not see, leaves focus on the page body or
+    // in the closed drawer. An opener that hands focus on keeps that place.
+    const focused = deepActiveElement(opener.ownerDocument);
+    if (
+      focused != null &&
+      focused !== opener.ownerDocument.body &&
+      !dialog.contains(focused)
+    ) {
       return;
     }
   }

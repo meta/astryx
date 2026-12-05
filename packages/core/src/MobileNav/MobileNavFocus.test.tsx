@@ -295,6 +295,33 @@ function ShadowOpenerHarness() {
   );
 }
 
+/** An opener that hands focus to a related control once armed. */
+function HandOnHarness() {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        data-testid="trigger"
+        onClick={() => setIsOpen(true)}
+        onFocus={event => {
+          if (event.currentTarget.dataset.handOn != null) {
+            document.getElementById('related')?.focus();
+          }
+        }}>
+        Open nav
+      </button>
+      <button type="button" id="related">
+        Related
+      </button>
+      <main tabIndex={-1} data-testid="main" />
+      <MobileNav isOpen={isOpen} onOpenChange={setIsOpen} side="start">
+        <span>Content</span>
+      </MobileNav>
+    </>
+  );
+}
+
 /** Opens the drawer without ever focusing the button that opens it. */
 function BodyHarness() {
   const [isOpen, setIsOpen] = useState(false);
@@ -712,6 +739,23 @@ describe('MobileNav focus restoration', () => {
         vi.advanceTimersByTime(400);
       });
       expect(screen.getByTestId('main')).toHaveFocus();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps focus where an opener hands it on as the drawer closes', () => {
+    vi.useFakeTimers();
+    try {
+      render(<HandOnHarness />);
+      const trigger = openFromTrigger();
+      // From now on the opener hands focus on when it gets it back.
+      trigger.dataset.handOn = '';
+      clickDrawerClose();
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(screen.getByText('Related')).toHaveFocus();
     } finally {
       vi.useRealTimers();
     }
