@@ -57,7 +57,7 @@ export const docs = {
   ],
   usage: {
     description:
-      'Formats numeric digit patterns while a person types. Keep the value controlled: the hook turns the caller’s raw value into display text and reports raw digits back. A literal digit in the pattern is never read as a typed digit, and a complete value pasted with its country code is read once. Formatting and caret placement happen in the change event, so no layout effect is needed. For an input that no React tree renders, createInputMask takes the same options and returns the same props.',
+      'Formats numeric digit patterns while a person types. Keep the value controlled: the hook turns the caller’s raw value into display text and reports raw digits back. A literal digit in the pattern is never read as a typed digit, and a complete value pasted with its country code is read once. Formatting and caret placement happen in the change event, so no layout effect is needed. For an input that no React tree renders, createInputMask takes the same options and returns the same concepts; its change handler is the input event listener.',
     bestPractices: [
       {
         guidance: true,

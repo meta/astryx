@@ -48,12 +48,10 @@ export interface InputMask {
   hiddenInputProps?: InputMaskHiddenInput;
 }
 
-/** Digits from a string, including literals from the pattern. */
 function digitsOnly(text: string): string {
   return text.replace(/\D/g, '');
 }
 
-/** Number of digit slots in a pattern. */
 function slotCount(mask: string): number {
   let count = 0;
   for (const char of mask) {
@@ -96,7 +94,6 @@ export function formatMaskedValue(value: string, mask: string): string {
   return display;
 }
 
-/** Typed digits before a slice of the display. */
 function typedDigitsBefore(display: string, mask: string): number {
   let count = 0;
   let displayIndex = 0;
@@ -119,8 +116,10 @@ function typedDigitsBefore(display: string, mask: string): number {
 
 /**
  * Raw value after a change. The edited region is the part that differs from
- * the previous display, so a deleted literal cannot shift the digits around it.
- * A complete pasted value carries more digits than the pattern has slots.
+ * the previous display, and only typed digits leave the raw value, so a
+ * deleted literal, a literal digit included, cannot shift the digits around
+ * it. A whole value pasted from another source can carry the digits of the
+ * pattern's leading literals, such as a country code; they are read once.
  */
 function readChangeValue(
   nextDisplay: string,
@@ -128,16 +127,6 @@ function readChangeValue(
   previousRaw: string,
   mask: string,
 ): string {
-  const capacity = slotCount(mask);
-  const digits = digitsOnly(nextDisplay);
-  if (digits.length > capacity) {
-    const prefix = leadingLiteralDigits(mask);
-    const pasted =
-      prefix.length > 0 && digits.startsWith(prefix)
-        ? digits.slice(prefix.length)
-        : digits;
-    return pasted.slice(0, capacity);
-  }
   let prefixLength = 0;
   const shortest = Math.min(nextDisplay.length, previousDisplay.length);
   while (
@@ -154,28 +143,42 @@ function readChangeValue(
   ) {
     suffixLength += 1;
   }
-  const inserted = digitsOnly(
+  let inserted = digitsOnly(
     nextDisplay.slice(prefixLength, nextDisplay.length - suffixLength),
   );
-  // Only typed digits leave the raw value: a literal digit stays a literal.
   const start = typedDigitsBefore(previousDisplay.slice(0, prefixLength), mask);
   const end = typedDigitsBefore(
     previousDisplay.slice(0, previousDisplay.length - suffixLength),
     mask,
   );
-  return previousRaw.slice(0, start) + inserted + previousRaw.slice(end);
+  const capacity = slotCount(mask);
+  const kept = Math.min(previousRaw.length, capacity) - (end - start);
+  const prefix = leadingLiteralDigits(mask);
+  if (
+    inserted.length > capacity - kept &&
+    prefix.length > 0 &&
+    inserted.startsWith(prefix)
+  ) {
+    inserted = inserted.slice(prefix.length);
+  }
+  return (
+    previousRaw.slice(0, start) +
+    inserted +
+    previousRaw.slice(end)
+  ).slice(0, capacity);
 }
 
 /**
- * Start of the edited region when the edit removed only literals, else null.
- * The caret moves there, before the literal, so a second Backspace reaches
- * the digit in front of it and no digit moves.
+ * The display range an edit removed when it removed only literals, else null.
+ * The caret moves past those literals in the direction of the deletion, so
+ * the next Backspace or Delete reaches the digit beyond them and no digit
+ * moves.
  */
-function removedLiteralStart(
+function removedLiteralRange(
   nextDisplay: string,
   previousDisplay: string,
   mask: string,
-): number | null {
+): {start: number; end: number} | null {
   if (nextDisplay.length >= previousDisplay.length) {
     return null;
   }
@@ -196,10 +199,11 @@ function removedLiteralStart(
     previousDisplay.slice(0, removedEnd),
     mask,
   );
-  return typedBefore === typedThrough ? prefixLength : null;
+  return typedBefore === typedThrough
+    ? {start: prefixLength, end: removedEnd}
+    : null;
 }
 
-/** Display index just after a given number of typed digits. */
 function displayIndexForRawCount(rawCount: number, mask: string): number {
   if (rawCount === 0) {
     return 0;
@@ -233,18 +237,21 @@ export function applyMaskedEdit(
   input: HTMLInputElement,
   previousRaw: string,
   mask: string,
+  inputType: string | undefined,
 ): string {
   const nextDisplay = input.value;
   const previousDisplay = formatMaskedValue(previousRaw, mask);
   const raw = readChangeValue(nextDisplay, previousDisplay, previousRaw, mask);
   const caret = input.selectionStart;
   input.value = formatMaskedValue(raw, mask);
-  const literalStart =
+  const literals =
     raw === previousRaw
-      ? removedLiteralStart(nextDisplay, previousDisplay, mask)
+      ? removedLiteralRange(nextDisplay, previousDisplay, mask)
       : null;
-  if (literalStart != null) {
-    input.setSelectionRange(literalStart, literalStart);
+  if (literals != null) {
+    const position =
+      inputType === 'deleteContentForward' ? literals.end : literals.start;
+    input.setSelectionRange(position, position);
   } else if (caret != null) {
     const position = displayIndexForRawCount(
       typedDigitsBefore(nextDisplay.slice(0, caret), mask),
@@ -288,7 +295,10 @@ export function createInputMask({
     value: formatMaskedValue(value, mask),
     onChange: event => {
       const input = event.target as HTMLInputElement;
-      onChange(applyMaskedEdit(input, value, mask), event);
+      onChange(
+        applyMaskedEdit(input, value, mask, (event as InputEvent).inputType),
+        event,
+      );
     },
     inputMode: 'numeric',
   };
