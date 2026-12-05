@@ -91,7 +91,36 @@ export interface TableFallbackCell {
   ) => ReactNode;
 }
 
-export type TableFallback = TableLoadingFallback | TableCellFallback;
+/** What Table hands a row's error boundary. */
+export interface TableRowBoundaryProps {
+  readonly fallback: TableRowFallback;
+  readonly item: Record<string, unknown>;
+  /** The resolved columns; a new column set retries a failed row. */
+  readonly columns: unknown;
+  /** Every mounted cell of the row, so the error cell spans the row. */
+  readonly cellCount: number;
+  /** Whether columns window, so a mounted cell carries its column position. */
+  readonly hasColumnPosition: boolean;
+  /** The Table's own cell component, for the error cell. */
+  readonly CellComponent: ComponentType<TableCellComponentProps>;
+  readonly children: ReactNode;
+}
+
+/** An error boundary around each product row's cells. */
+export interface TableRowFallback extends TableFallbackBase {
+  readonly kind: 'row';
+  readonly renderError?: (
+    error: unknown,
+    item: Record<string, unknown>,
+  ) => ReactNode;
+  /** Reports a failure to the caller's committed `onError`. */
+  readonly report: (error: unknown, item: Record<string, unknown>) => void;
+  /** The boundary Table renders inside each product row. */
+  readonly Boundary: ComponentType<TableRowBoundaryProps>;
+}
+
+export type TableFallback =
+  TableLoadingFallback | TableCellFallback | TableRowFallback;
 
 /** The first declaration of each kind, in plugin order. */
 export type ResolvedTableFallbacks = {

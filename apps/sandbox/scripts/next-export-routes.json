@@ -337,6 +337,7 @@
     "/templates/EmptyStateCompact/",
     "/templates/EmptyStateContainer/",
     "/templates/EmptyStateShowcase/",
+    "/templates/ErrorBoundaryHookUsage/",
     "/templates/FieldLabelBasic/",
     "/templates/FieldLabelShowcase/",
     "/templates/FieldRequired/",
