@@ -171,12 +171,14 @@ INV2), so the decision lives here and those records cite it.
   props MUST also carry the `id` the overlay's `aria-labelledby` points at; a
   component that names its overlay another way, such as its own `label`, states
   that in its own record instead.
-- **AR2 — One interactive element, one focus ring.** The caller's control MUST
-  be the only interactive element for opening the overlay. The component MUST
-  NOT add a `<button>`, a link, or a `tabindex` host around it: a control inside
-  a control is invalid HTML, and it breaks keyboard operation and screen-reader
-  announcement. The control's own focus ring MUST be the visible focus
-  indicator, which requires the box FR4 preserves.
+- **AR2 — One interactive element, one focus ring.** The component MUST NOT
+  render an interactive element of its own for opening the overlay, so the
+  caller's control is the only one. The component MUST NOT add a `<button>`, a
+  link, or a `tabindex` host around it: a control inside a control is invalid
+  HTML, and it breaks keyboard operation and screen-reader announcement. The
+  component MUST NOT draw a focus indicator of its own on or around the
+  control, so the control's own focus ring, on the box FR4 preserves, is the
+  visible one.
 - **AR3 — Focus returns to the control.** Closing the overlay by any supported
   route — a selection, Escape, a light dismiss, or an imperative handle — MUST
   return focus to the caller's control while that control is still in the
@@ -211,8 +213,7 @@ INV2), so the decision lives here and those records cite it.
   Conventions page, not here.
 - `component:DropdownMenu`, `component:ComplexSelector`,
   `component:MultiSelector`, and `component:Selector` cite this record instead
-  of each recording a private copy of the same decision. Their consumer docs gain the `aria-expanded`
-  styling guidance FR6 requires.
+  of each recording a private copy of the same decision.
 - `family:overlay-dismissal`, `architecture:layer-runtime`, and
   `architecture:interaction-modality` are read, not changed: dismissal order,
   anchoring, and modality keep their owners.
