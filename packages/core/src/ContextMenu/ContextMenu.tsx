@@ -783,16 +783,17 @@ export function ContextMenu({
 
   // The trigger answers context requests, so an attached menu around it
   // leaves the requests that start on the trigger to this menu. A replaced
-  // trigger element claims them at once, and a disabled one never does.
+  // trigger element claims them at once, and a disabled one never does. A
+  // detached element left in the set is never an event's target again.
   const claimTrigger = useCallback(
     (trigger: HTMLElement | null) => {
-      if (trigger == null || isDisabled) {
-        return undefined;
+      if (trigger != null) {
+        if (isDisabled) {
+          contextMenuClaims.delete(trigger);
+        } else {
+          contextMenuClaims.add(trigger);
+        }
       }
-      contextMenuClaims.add(trigger);
-      return () => {
-        contextMenuClaims.delete(trigger);
-      };
     },
     [isDisabled],
   );
