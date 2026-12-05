@@ -127,6 +127,13 @@ export const docs = {
       default: "'attached' in input mode; 'detached' in dropzone mode",
     },
     {
+      name: 'size',
+      type: "'sm' | 'md' | 'lg'",
+      description:
+        "Size variant of the input. Applies to input mode, where the row height matches same-size single-line inputs; dropzone mode keeps its own geometry.",
+      default: "'md'",
+    },
+    {
       name: 'labelTooltip',
       type: 'string',
       description:
@@ -173,7 +180,7 @@ export const docs = {
   ],
   theming: {
     targets: [
-      {className: 'astryx-file-input', visualProps: ['mode', 'status']},
+      {className: 'astryx-file-input', visualProps: ['mode', 'size', 'status']},
       {className: 'astryx-file-input-icon', visualProps: ['mode']},
     ],
   },
@@ -300,6 +307,13 @@ export const docsZh = {
       default: "输入模式为 'attached'；dropzone 模式为 'detached'",
     },
     {
+      name: 'size',
+      type: "'sm' | 'md' | 'lg'",
+      description:
+        '输入框的尺寸变体。适用于 input 模式，行高与同尺寸单行输入一致；dropzone 模式保持自身布局。',
+      default: "'md'",
+    },
+    {
       name: 'containerXstyle',
       type: 'StyleXStyles',
       description:
@@ -334,7 +348,7 @@ export const docsZh = {
   ],
   theming: {
     targets: [
-      {className: 'astryx-file-input', visualProps: ['mode', 'status']},
+      {className: 'astryx-file-input', visualProps: ['mode', 'size', 'status']},
       {className: 'astryx-file-input-icon', visualProps: ['mode']},
     ],
   },
@@ -409,6 +423,7 @@ export const docsDense = {
     mode: "Visual mode: 'input' (compact) or 'dropzone' (drag-and-drop).",
     status: 'Validation status; colored border. Message floats below.',
     statusVariant: 'How status message is placed: attached overlaps below input; detached floats below w/ spacing; tooltip hides the box and shows it on the status icon. Dropzone: attached unsupported; defaults to detached (explicit attached kept until next minor).',
+    size: 'Size variant of the input.',
     labelTooltip: 'Tooltip in info icon at label end.',
   },
 };
