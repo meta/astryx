@@ -182,15 +182,13 @@ Platform-specific details stay inside that compiler.
   alias of it (`--_theme-root-<name>`), with the reference's fallback, which
   the root resolves, so the surface reads the value every other descendant
   reads. Under a query where the surface inherits a token, a value that refers
-  to it is restated with the alias. When the theme does not declare a token the
-  surface declares itself, the surface does not re-declare a token that refers
-  to it.
+  to it is restated with the alias. When the theme does not declare a token the surface declares itself, the surface does not re-declare a token that refers to it. A re-declared value that reaches such a token through another theme token reads that other token's root alias, so a lowering bundler gives it the page's scheme.
   A token that depends on the color scheme only through tokens the theme does
   not declare is not re-declared.
   Where two adaptation queries match together and a surface's re-declared
   value differs from the value the root resolves under both, the surface
   inherits that token there, so a lowering bundler gives it the page's scheme
-  under both queries. With `light-dark()` kept, a value an app sets on the theme root, or on an element between it and a media surface, does not reach the tokens the surface re-declares or the scheme-dependent tokens they refer to. Every other color follows the app's value through the normal cascade, including a value that reads a token through its `--_theme-root-*` alias and a color that reads `var(--color-on-dark)`. `substituteVarReferences` in `declarationBoundary.ts` writes those
+  under both queries. With `light-dark()` kept, a value an app sets on the theme root, or on an element between it and a media surface, does not reach the tokens the surface re-declares or the scheme-dependent tokens the surface declares itself that they refer to. Every other color follows the app's value through the normal cascade, including a value that reads a token through its `--_theme-root-*` alias and a color that reads a scheme-independent `--color-on-dark`. `substituteVarReferences` in `declarationBoundary.ts` writes those
   values with the declaration scanner, so a comment or a string never counts as
   a reference.
 

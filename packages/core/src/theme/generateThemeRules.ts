@@ -2083,7 +2083,9 @@ function rootAliasCall(
  * The value with each reference to a token the surface does not hold pointed
  * at the token's root alias, with the same fallback. References in a fallback
  * are pointed the same way. Each token it writes an alias for is added to
- * `aliases`, so the theme root declares exactly the aliases the surfaces read.
+ * `aliases`, so the theme root declares every alias a surface reads. A later
+ * reference that drops the re-declaration can leave an alias that no surface
+ * reads.
  */
 function withRootAliasesFor(
   value: string,
