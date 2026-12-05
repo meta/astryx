@@ -891,6 +891,60 @@ describe('ToastViewport keyboard reach + focus', () => {
     expect(document.activeElement).toBe(dismiss);
   });
 
+  it('F6 moves focus to a disclosure summary in the newest toast body, its first control', () => {
+    renderViewport(
+      <ShowToastButton
+        options={{
+          body: (
+            <details>
+              <summary>Sync details</summary>3 files failed
+            </details>
+          ),
+        }}
+        triggerLabel="Trigger A"
+      />,
+    );
+    const trigger = screen.getByText('Trigger A');
+    trigger.focus();
+    act(() => {
+      fireEvent.click(trigger);
+    });
+    act(() => {
+      fireEvent.keyDown(document, {key: 'F6'});
+    });
+    expect(document.activeElement).toBe(screen.getByText('Sync details'));
+  });
+
+  it('F6 skips a menu checkbox that takes no focus and moves focus to the next control', () => {
+    renderViewport(
+      <ShowToastButton
+        options={{
+          body: 'Synced',
+          endContent: (
+            <>
+              <span role="menuitemcheckbox" aria-checked="false">
+                Pin
+              </span>
+              <Button label="Undo" size="sm" />
+            </>
+          ),
+        }}
+        triggerLabel="Trigger A"
+      />,
+    );
+    const trigger = screen.getByText('Trigger A');
+    trigger.focus();
+    act(() => {
+      fireEvent.click(trigger);
+    });
+    act(() => {
+      fireEvent.keyDown(document, {key: 'F6'});
+    });
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', {name: 'Undo'}),
+    );
+  });
+
   it('keeps focus in the replacement when a control inside a toast raises its repeat and dismisses it', () => {
     function OfflineFlow() {
       const toast = useToast();
@@ -3077,6 +3131,49 @@ describe('Toast swipe dismissal', () => {
     });
 
     expect(onHide).not.toHaveBeenCalled();
+  });
+
+  it('does not start a swipe from a disclosure summary or a menu checkbox in the toast', () => {
+    const {visualToast, onHide} = renderSwipeToast({
+      ...SWIPE_TOAST,
+      endContent: (
+        <>
+          <details>
+            <summary>Details</summary>3 files
+          </details>
+          <span role="menuitemcheckbox" aria-checked="false" tabIndex={-1}>
+            Pin
+          </span>
+        </>
+      ),
+    });
+    const targets = [screen.getByText('Details'), screen.getByText('Pin')];
+    targets.forEach((target, index) => {
+      const pointerId = 40 + index;
+      act(() => {
+        fireEvent.pointerDown(target, {
+          pointerId,
+          pointerType: 'pen',
+          button: 0,
+          clientX: 0,
+          clientY: 0,
+        });
+        fireEvent.pointerMove(target, {
+          pointerId,
+          pointerType: 'pen',
+          clientX: 0,
+          clientY: 80,
+        });
+        fireEvent.pointerUp(target, {
+          pointerId,
+          pointerType: 'pen',
+          clientX: 0,
+          clientY: 80,
+        });
+      });
+    });
+    expect(onHide).not.toHaveBeenCalled();
+    expect(visualToast.style.getPropertyValue('--_toast-swipe-y')).toBe('');
   });
 
   it('does not start a swipe from interactive descendants', () => {
