@@ -34,6 +34,7 @@ import {
   isWorkspaceMember,
   readPackageJson,
   realDir,
+  shownDir,
 } from '../fs/paths.mjs';
 import {writtenString} from '../text/written-string.mjs';
 import {hasStylexCompiler} from '../agent-docs/agent-docs.mjs';
@@ -580,8 +581,7 @@ export function analyzeTemplateNeeds(source, cwd, targetDir = cwd) {
   // a project, so the missing packages are named for the project that uses
   // the page instead.
   const targetPackage = findPackageRoot(destination);
-  // Windows shells keep a junction in cwd; their path flags use that spelling.
-  const shownFrom = process.platform === 'win32' ? path.resolve(cwd) : runDir;
+  const shownFrom = shownDir(cwd);
   const {installCommand, noCommandReason, installGuidance} =
     targetPackage == null || missing.length === 0
       ? {installCommand: null, noCommandReason: null, installGuidance: null}
