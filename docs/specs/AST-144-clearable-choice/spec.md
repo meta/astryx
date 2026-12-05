@@ -76,12 +76,16 @@ one ("Elaborate on Kafka").
 
 ### Clearing a pick
 
-- **FR1 — `isDeselectable` lets a second press clear.** RadioList,
-  SelectableCardGroup with `type="single"`, and SegmentedControl take
-  `isDeselectable`. With it, `value` is `string | null` and `onChange` receives
-  `string | null`: a click, a tap, or Space on the checked member calls
-  `onChange(null)` once. Without it, activating the checked member changes
-  nothing. A group with `type="multiple"` takes no `isDeselectable`.
+- **FR1 — A clearable single choice clears on a second press.**
+  SelectableCardGroup takes `type="singleClearable"` on its `type` axis
+  (`'single' | 'singleClearable' | 'multiple'`). RadioList and
+  SegmentedControl, which hold only a single choice and have no `type` axis,
+  take `isClearable`. Only `type="singleClearable"` or `isClearable`
+  makes `value` `string | null` and lets `onChange` receive `null`: a click, a
+  tap, or Space on the checked member calls `onChange(null)` once. Otherwise,
+  activating the checked member changes nothing. A clearable multiple
+  choice cannot be written, because `type="multiple"` already removes a value
+  on its second press.
 - **FR2 — Only the checked member's own activation clears.** Arrow keys, Home,
   End, Enter, focus moving, and a SegmentedControl drag that lifts on the
   selected segment never clear. A pointer click on a checked native radio
@@ -106,7 +110,7 @@ one ("Elaborate on Kafka").
   cleared option politely through the shared announcer (`spec:AST-086`). Where
   the screen reader announces the change itself, the group adds nothing. Which
   platforms need the announcement is verified for each platform.
-- **FR6 — The group says that a second press clears.** A deselectable group's
+- **FR6 — The group says that a second press clears.** A clearable group's
   accessible description ends with a catalog sentence saying that pressing the
   chosen option again clears it, joined after any description the builder
   gives. That description is the only hint the group adds.
@@ -174,26 +178,28 @@ one ("Elaborate on Kafka").
 ## Current-state impact
 
 - `component:RadioList`, `component:SegmentedControl` and SelectableCardGroup
-  never clear a single choice; each gains `isDeselectable` (FR1–FR6).
+  never clear a single choice. RadioList and SegmentedControl gain
+  `isClearable`, and SelectableCardGroup's `type` gains `'singleClearable'`
+  (FR1–FR6).
 - `component:SelectableCard` and `component:RadioListItem` gain the `field`
   part (FR7–FR12). SelectableCard's rule that nested interactive content never
   toggles the card keeps one exception: its own `field` picks its member.
 - `component:ToggleButtonGroup` single mode already clears (FR4 there) and
-  takes no `isDeselectable`; it is the toggle form of this rule.
+  takes no `isClearable`; it is the toggle form of this rule.
 - `family:action-groups`, `family:buttons` and `family:input-fields` link this
   record for their members that hold a single choice.
-- The consumer docs for each component above describe `isDeselectable`, the
-  `field` part and the note pattern.
+- The consumer docs for each component above describe `isClearable` or
+  `type="singleClearable"`, the `field` part and the note pattern.
 
 ## Verification
 
-| Contract  | Verification                                                                                                                                                                                                                              | Representative states                                                                                                                                                                                                                                                                                                                                           | Mutation or failure expectation                                                                                                                                                                                                                                                                                                                                                                                                          |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR1–FR4   | The shared radio-group accessibility suite with deselect states for RadioList, SegmentedControl and SelectableCardGroup; per-component click, Space, Enter, arrow and drag cases; real keyboard in Chromium and WebKit with trusted input | checked then cleared; cleared then an arrow; Shift+Tab after a clear; Space on the checked member; Enter on the checked member; a drag that lifts on the selected segment; a disabled group                                                                                                                                                                     | An arrow, Enter, focus move or drag that clears; a click or Space on the checked member that does not; a cleared group that loses its role, name, positions or single Tab stop; a report other than `null`                                                                                                                                                                                                                               |
-| FR5       | Real NVDA, JAWS, VoiceOver (macOS and iOS) and TalkBack receipts within `spec:AST-009`'s evidence boundary; shared-announcer tests                                                                                                        | a clear by Space; a clear by click; each supported pairing of screen reader and browser                                                                                                                                                                                                                                                                         | A supported pairing that says nothing on a clear without the group's announcement, or a pairing that announces the clear twice                                                                                                                                                                                                                                                                                                           |
-| FR6       | jsdom description cases; Chromium accessibility-tree check                                                                                                                                                                                | a deselectable group with and without a builder description; a group that is not deselectable                                                                                                                                                                                                                                                                   | A deselectable group without the sentence, the sentence before the builder's description, or the sentence on a group that does not clear                                                                                                                                                                                                                                                                                                 |
-| FR7–FR12  | jsdom name, description and position cases; Chromium accessibility-tree check; real keyboard in Chromium and WebKit with trusted input; form-submission cases                                                                             | member unpicked; picked by an arrow, a click, Space, a pointer press in the field, or a typed key on the radio; with and without text; a `TextArea` with several lines                                                                                                                                                                                          | A textbox inside the radio; a member missing from the count or a field counted; an arrow that lands in the field; a field Tab stop while unpicked; typing that does not pick; ↑ at the caret's start that changes the pick; a caret key that leaves the field                                                                                                                                                                            |
-| FR13–FR14 | Accessibility-tree check of the documented note pattern; jsdom cases; real keyboard and pointer in Chromium and WebKit with trusted input                                                                                                 | ↓ through every member to "Something else"; Tab out of the group with a listed pick, landing on the note; Shift+Tab back into the group with a listed pick, where the member returns, then Tab out again; a click pick that swaps at once, then a pointer press back in the group that keeps the note; a listed pick cleared with text; the text member cleared | A note inside the radio group; a note whose name omits the pick; typing in the note that changes the selection; a swap while focus is inside the group that hides "Something else" from ↓; a Tab out that does not land on the note; a keyboard re-entry that leaves the member out, or a pointer re-entry after a pointer pick that brings it back; a clear that loses the text; a clear of the text member that does not report `null` |
+| Contract  | Verification                                                                                                                                                                                                                           | Representative states                                                                                                                                                                                                                                                                                                                                           | Mutation or failure expectation                                                                                                                                                                                                                                                                                                                                                                                                          |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR1–FR4   | The shared radio-group accessibility suite with clear states for RadioList, SegmentedControl and SelectableCardGroup; per-component click, Space, Enter, arrow and drag cases; real keyboard in Chromium and WebKit with trusted input | checked then cleared; cleared then an arrow; Shift+Tab after a clear; Space on the checked member; Enter on the checked member; a drag that lifts on the selected segment; a disabled group                                                                                                                                                                     | An arrow, Enter, focus move or drag that clears; a click or Space on the checked member that does not; a cleared group that loses its role, name, positions or single Tab stop; a report other than `null`                                                                                                                                                                                                                               |
+| FR5       | Real NVDA, JAWS, VoiceOver (macOS and iOS) and TalkBack receipts within `spec:AST-009`'s evidence boundary; shared-announcer tests                                                                                                     | a clear by Space; a clear by click; each supported pairing of screen reader and browser                                                                                                                                                                                                                                                                         | A supported pairing that says nothing on a clear without the group's announcement, or a pairing that announces the clear twice                                                                                                                                                                                                                                                                                                           |
+| FR6       | jsdom description cases; Chromium accessibility-tree check                                                                                                                                                                             | a clearable group with and without a builder description; a group that is not clearable                                                                                                                                                                                                                                                                         | A clearable group without the sentence, the sentence before the builder's description, or the sentence on a group that does not clear                                                                                                                                                                                                                                                                                                    |
+| FR7–FR12  | jsdom name, description and position cases; Chromium accessibility-tree check; real keyboard in Chromium and WebKit with trusted input; form-submission cases                                                                          | member unpicked; picked by an arrow, a click, Space, a pointer press in the field, or a typed key on the radio; with and without text; a `TextArea` with several lines                                                                                                                                                                                          | A textbox inside the radio; a member missing from the count or a field counted; an arrow that lands in the field; a field Tab stop while unpicked; typing that does not pick; ↑ at the caret's start that changes the pick; a caret key that leaves the field                                                                                                                                                                            |
+| FR13–FR14 | Accessibility-tree check of the documented note pattern; jsdom cases; real keyboard and pointer in Chromium and WebKit with trusted input                                                                                              | ↓ through every member to "Something else"; Tab out of the group with a listed pick, landing on the note; Shift+Tab back into the group with a listed pick, where the member returns, then Tab out again; a click pick that swaps at once, then a pointer press back in the group that keeps the note; a listed pick cleared with text; the text member cleared | A note inside the radio group; a note whose name omits the pick; typing in the note that changes the selection; a swap while focus is inside the group that hides "Something else" from ↓; a Tab out that does not land on the note; a keyboard re-entry that leaves the member out, or a pointer re-entry after a pointer pick that brings it back; a clear that loses the text; a clear of the text member that does not report `null` |
 
 ## Decision log
 
@@ -204,7 +210,7 @@ one ("Elaborate on Kafka").
 
 The owner said: "You can check with artifacts session on the behavior, can we
 come up with some reasonable pattern? If isDeselectable we may want it on any
-radio list". A builder opts a radio list into clearing with `isDeselectable`.
+radio list". A builder opts a radio list into clearing (DEC-4 names the prop).
 A click on the checked member has to know whether to clear, and a group that
 starts empty but must not clear looks the same as one that may. The list
 keeps the radio role, so its position, its single Tab stop and its arrow keys
@@ -243,6 +249,22 @@ which adds no prop and no caller ARIA.
 
 Rejected: a description input on the field that the builder links to the
 chosen member's id, which is relationship wiring the builder writes.
+
+### DEC-4 — A clearable single choice is a value of SelectableCardGroup's `type`, and a boolean elsewhere
+
+**Reference:** `spec:AST-144/DEC-4`
+**Decider:** `cixzhang`, `2026-12-04` (16:52:31; naming choice, option A)
+
+The owner said: "can we do like singleTogglable or something similar?
+Basically the isDeselectable is pointless for multiple types", and chose
+"A: `type="singleClearable"`". SelectableCardGroup already chooses its
+selection on `type`, so a single choice that can be cleared is the `type`
+value `'singleClearable'`, and a clearable multiple choice cannot be written.
+RadioList and SegmentedControl hold only a single choice and have no `type`
+axis, so they take the boolean `isClearable`.
+
+Rejected: a boolean beside SelectableCardGroup's `type`, which a builder could
+write with `type="multiple"`.
 
 ## Open questions
 

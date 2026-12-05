@@ -210,7 +210,7 @@ they are outside the family.
 
 - `spec:AST-144` — a single choice that can be cleared: ToggleButtonGroup's
   single mode clears (`spec:AST-144` FR4), and SegmentedControl takes
-  `isDeselectable`.
+  `isClearable`.
 
 - `spec:AST-094/DEC-17` — every group of sibling actions tracks a held
   pointer the same way.

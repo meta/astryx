@@ -478,9 +478,9 @@ The exhaustive coverage obligation follows the membership and adoption tables.
 
 ## Decision links
 
-- `spec:AST-144` — RadioList and SelectableCardGroup take `isDeselectable`,
-  and their members take a `field` part for an answer in the person's own
-  words.
+- `spec:AST-144` — RadioList takes `isClearable` and SelectableCardGroup
+  takes `type="singleClearable"`, and their members take a `field` part for
+  an answer in the person's own words.
 
 ### DEC-1 — Selector is the standalone inline-size exception
 
