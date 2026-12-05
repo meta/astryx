@@ -24,7 +24,8 @@ import * as stylex from '@stylexjs/stylex';
  * omits `className`/`style` and applies a fixed, non-overridable clip block —
  * styling a visually-hidden node is always a mistake. The accessibility
  * pass-throughs from `BaseProps` (`aria-*`, `role`, `id`, `data-*`, event
- * handlers) remain, since the live-region use case needs them.
+ * handlers) remain, so the hidden text can carry an `id` that a control's
+ * `aria-describedby` or `aria-labelledby` points to.
  *
  * `xstyle` stays declared and documented as ignored, because released 0.7.2
  * accepted it through `BaseProps`: narrowing the interface would force every
