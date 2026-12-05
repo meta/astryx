@@ -173,6 +173,21 @@ export function liftTargetAt(
   return segmentTargetAt(x, segments);
 }
 
+/** The track's visible span and `segment`'s span, in viewport x. */
+function shownSpanOf(
+  track: HTMLElement,
+  segment: HTMLElement | null,
+): {left: number; right: number; beganLeft: number; beganRight: number} {
+  const view = track.getBoundingClientRect();
+  const box = segment?.getBoundingClientRect() ?? view;
+  return {
+    left: view.left,
+    right: view.right,
+    beganLeft: box.left,
+    beganRight: box.right,
+  };
+}
+
 /** `x` moved inside `track`'s visible box, so it lands on a shown segment. */
 function clampToShown(track: HTMLElement, x: number): number {
   const view = track.getBoundingClientRect();
@@ -269,6 +284,16 @@ export function useSegmentedTouchTracking(
   const isCancelledRef = useRef(false);
   /** The segments as the finger found them (disabled ones too). */
   const segmentsRef = useRef<SegmentSpan[]>([]);
+  /**
+   * A scrolling track's visible span and the pressed segment's span, read at
+   * the press: no drag scrolls the track, so they hold until the lift.
+   */
+  const shownSpanRef = useRef<{
+    left: number;
+    right: number;
+    beganLeft: number;
+    beganRight: number;
+  } | null>(null);
   /** The lift area as the finger found it. */
   const areaRef = useRef<ReadonlyArray<ControlBounds>>(NO_AREA);
   const trackerRef = useRef<ActionGroupTracker | null>(null);
@@ -339,7 +364,8 @@ export function useSegmentedTouchTracking(
   usePressTracker(attachRef, {
     isEnabled: () => isEnabled,
     onHighlightChange: isHighlighted => {
-      if (isHighlighted) {
+      // A scrolling track clips a lifted lens, so nothing lifts there.
+      if (isHighlighted && isDraggableRef.current) {
         motion.highlighted();
       }
     },
@@ -359,6 +385,9 @@ export function useSegmentedTouchTracking(
           isLensPressRef.current =
             tracker.beganOn?.getAttribute('aria-checked') === 'true';
           motion.begin(track, tracker.beganOn, touch.pointerType === 'touch');
+          shownSpanRef.current = isDraggableRef.current
+            ? null
+            : shownSpanOf(track, tracker.beganOn);
           break;
         }
         case 'touchUpInside':
@@ -428,9 +457,21 @@ export function useSegmentedTouchTracking(
         case 'touchDragInside':
         case 'touchDragOutside':
         case 'touchDragEnter':
-        case 'touchDragExit':
-          // The horizontal pan carries the lens.
+        case 'touchDragExit': {
+          // The horizontal pan carries the lens. A scrolling track pans
+          // nothing, so the drag moves the highlight, the pointer counted on
+          // the track's visible part.
+          const span = shownSpanRef.current;
+          if (span == null || isCancelledRef.current) {
+            break;
+          }
+          const x = Math.min(Math.max(touch.x, span.left + 1), span.right - 1);
+          if (x < span.beganLeft || x > span.beganRight) {
+            isDraggingRef.current = true;
+          }
+          tracker.move(x, touch.y);
           break;
+        }
       }
     },
   });

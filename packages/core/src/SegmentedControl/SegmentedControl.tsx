@@ -114,6 +114,9 @@ const styles = stylex.create({
   // track scrolls them inside its own box.
   scrolling: {
     overflowX: 'auto',
+    // `overflow-x: auto` makes the block axis scroll too; a vertical swipe
+    // must scroll the page, not the segments.
+    overflowY: 'hidden',
     overscrollBehaviorX: 'contain',
     scrollbarWidth: 'thin',
     scrollPaddingInline: 'var(--_segmented-control-padding)',
