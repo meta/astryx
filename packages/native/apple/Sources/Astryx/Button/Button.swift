@@ -127,7 +127,6 @@ public struct Button<EndContent: View>: View {
       // The shared Astryx tooltip on hover and keyboard focus, as core's
       // Button tooltip; its words are the VoiceOver hint.
       .astryxTooltip(props.tooltip, hint: props.tooltip, focus: .control)
-      .modifier(ButtonLabelName(label: namesWithLabel ? accessibilityText : nil))
       .accessibilityValue(SwiftUI.Text(loadingValue ?? ""))
       .onChange(of: isLoading) { _, loading in
         if loading { AccessibilityNotification.Announcement(AstryxStrings.buttonLoading).post() }
@@ -145,6 +144,9 @@ public struct Button<EndContent: View>: View {
         // A link the system opens, read as a link; while loading it stays a
         // link and opens nothing until loading ends, unless interruptible.
         SwiftUI.Link(destination: destination) { content }
+          .accessibilityRepresentation {
+            SwiftUI.Link(destination: destination) { accessibleWords }
+          }
           .environment(\.openURL, OpenURLAction { _ in
             let lands = acceptsPress
             if lands { props.onClick?() }
@@ -181,11 +183,13 @@ public struct Button<EndContent: View>: View {
   }
 
   /// What VoiceOver reads as the name (core Button ORD4): `label` when it
-  /// names the Button, else the words and the trailing content.
+  /// names the Button, else the words and the trailing content the Button
+  /// draws. The name is decided inside the representation, so a change of
+  /// name keeps one view structure and its focus.
   @ViewBuilder private var accessibleWords: some View {
     if namesWithLabel {
       SwiftUI.Text(accessibilityText)
-    } else {
+    } else if !isIconOnly {
       SwiftUI.HStack {
         SwiftUI.Text(props.children ?? props.label)
         endContent.accessibilityHidden(isLoading)
@@ -253,8 +257,8 @@ public struct Button<EndContent: View>: View {
     AstryxButtonStyle(
       astryx: astryx,
       height: height,
-      // The icon-only form stays square, so it never fills the width.
-      fillsWidth: props.width == .fill && !isIconOnly,
+      // The icon-only form is square unless `width` asks it to fill.
+      fillsWidth: props.width == .fill,
       foreground: foreground,
       background: background,
       shadow: shadow,
@@ -511,20 +515,6 @@ private struct SystemBarLabel: ViewModifier {
           maxWidth: style.fillsWidth ? .infinity : nil,
           minHeight: minHeight
         )
-    } else {
-      content
-    }
-  }
-}
-
-/// `label` as the accessible name where it names the Button; elsewhere the
-/// content names it.
-private struct ButtonLabelName: ViewModifier {
-  let label: String?
-
-  func body(content: Content) -> some View {
-    if let label {
-      content.accessibilityLabel(SwiftUI.Text(label))
     } else {
       content
     }

@@ -174,8 +174,10 @@ import Testing
 @Test func anIconOnlyButtonIsSquareAndNamedByItsLabel() {
   for size in [ButtonSize.sm, .md, .lg] {
     let iconOnly = Astryx.Button(label: "Settings", size: size, icon: .wrench, isIconOnly: true) {}
-    let drawn = Pixels(iconOnly.fixedSize())
-    #expect(drawn.width == drawn.height)
+    // The tap area is at least 44 by 44 points, so the painted fill, not the
+    // layout frame, shows the shape.
+    let painted = Pixels(iconOnly.fixedSize()).paintedSize()
+    #expect(abs(painted.width - painted.height) <= 1)
     #expect(iconOnly.accessibilityText == "Settings")
   }
 }
@@ -200,8 +202,11 @@ import Testing
   let iconOnly = Pixels(
     Astryx.Button(label: "Filter", icon: .funnel, isIconOnly: true, onClick: {}, endContent: {
       Icon(.chevronDown)
-    }).fixedSize())
-  #expect(iconOnly.width == iconOnly.height)
+    }).fixedSize()).paintedSize()
+  let bare = Pixels(Astryx.Button(label: "Filter", icon: .funnel, isIconOnly: true) {}.fixedSize()).paintedSize()
+  // The icon-only form draws no endContent, so it paints the same square.
+  #expect(iconOnly.width == bare.width)
+  #expect(abs(iconOnly.width - iconOnly.height) <= 1)
 }
 
 @MainActor
@@ -218,4 +223,12 @@ import Testing
   #expect(!Astryx.Button(label: "Inbox") {}.namesWithLabel)
   #expect(!Astryx.Button(label: "Inbox", children: "Inbox") {}.namesWithLabel)
   #expect(Astryx.Button(label: "Inbox", icon: .menu, isIconOnly: true) {}.namesWithLabel)
+}
+
+@MainActor
+@Test func anIconOnlyButtonFillsTheWidthWhenAsked() {
+  let filled = Pixels(
+    Astryx.Button(label: "Settings", icon: .wrench, isIconOnly: true, width: .fill) {}.frame(width: 240)
+  ).paintedSize()
+  #expect(filled.width >= 236)
 }
