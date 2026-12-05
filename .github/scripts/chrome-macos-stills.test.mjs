@@ -1214,7 +1214,7 @@ describe('the stills dedupe', () => {
     }
   });
 
-  it('runs the macOS job unless a kept complete run from main at the current head has the key, and fails open', () => {
+  it('runs the macOS job unless a kept complete run of this workflow from main, dispatched with these inputs at the current head, has the key, and fails open', () => {
     const {dedupe, stills, record} = workflow.jobs;
     expect(dedupe['runs-on']).toBe('ubuntu-slim');
     expect(dedupe.steps.every(step => step['continue-on-error'] === true)).toBe(
@@ -1252,5 +1252,14 @@ describe('the stills dedupe', () => {
       .with.script;
     expect(find).toContain('listWorkflowRunArtifacts');
     expect(find).toContain('!artifact.expired');
+    // Only a run whose title names these inputs counts, so another pull request's run cannot plant a key.
+    expect(workflow['run-name']).toBe(
+      "Chrome macOS stills #${{ inputs.pr }} at ${{ inputs.head_sha }} base ${{ inputs.base_sha || '-' }} publish ${{ inputs.publish }}",
+    );
+    expect(find).toContain('getWorkflowRun');
+    expect(find).toContain('run.display_title !== title');
+    expect(find).toContain(
+      "const title = `Chrome macOS stills #${process.env.PR} at ${process.env.HEAD_SHA} base ${process.env.BASE_SHA || '-'} publish ${process.env.PUBLISH}`;",
+    );
   });
 });

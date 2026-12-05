@@ -11,6 +11,9 @@
 # helpers come from this workflow's own ref, so a head that predates them still
 # runs.
 name: Chrome macOS stills
+# GitHub sets this title from the dispatch inputs before any job runs, so no code a run executes can change it;
+# dedupe trusts an earlier run's key only when that run's title names the same inputs.
+run-name: "Chrome macOS stills #${{ inputs.pr }} at ${{ inputs.head_sha }} base ${{ inputs.base_sha || '-' }} publish ${{ inputs.publish }}"
 
 on:
   workflow_dispatch:
@@ -104,12 +107,22 @@ jobs:
             // A moved head reuses nothing, so the stills job reports the move.
             const {data: pull} = await github.rest.pulls.get({...context.repo, pull_number: Number(process.env.PR)});
             if (pull.head.sha !== process.env.HEAD_SHA) return;
-            // Only runs on main in this repository count: a pull request's run can upload any artifact name.
+            // Only runs on main in this repository count, and only a dispatch of this workflow whose title names
+            // these inputs: a run executes the pull request's build code, which can upload any artifact name, but
+            // GitHub sets the title from the dispatch inputs, so another pull request's run can never match.
             const {mainArtifacts} = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/lib/main-artifact.cjs`);
             const keys = await mainArtifacts({github, ...context.repo, name: `chrome-macos-stills-key-${key}`});
+            const title = `Chrome macOS stills #${process.env.PR} at ${process.env.HEAD_SHA} base ${process.env.BASE_SHA || '-'} publish ${process.env.PUBLISH}`;
             // A key reuses only while its run's stills are still kept: a late re-run's key can outlive them.
             let earlier = null;
             for (const candidate of keys) {
+              const {data: run} = await github.rest.actions.getWorkflowRun({...context.repo, run_id: candidate.workflow_run.id});
+              if (
+                run.display_title !== title ||
+                run.event !== 'workflow_dispatch' ||
+                run.path.split('@')[0] !== '.github/workflows/chrome-macos-stills.yml'
+              )
+                continue;
               const {data: kept} = await github.rest.actions.listWorkflowRunArtifacts({
                 ...context.repo,
                 run_id: candidate.workflow_run.id,
@@ -130,9 +143,9 @@ jobs:
 
   stills:
     needs: dedupe
-    # Runs unless dedupe found a kept complete run from main, in the last six
-    # days and at the current head, with these stills; a failed dedupe still
-    # runs it.
+    # Runs unless dedupe found a kept complete run of this workflow from main,
+    # dispatched with these inputs in the last six days and at the current head;
+    # a failed dedupe still runs it.
     if: ${{ !cancelled() && needs.dedupe.outputs.reuse == '' }}
     # The macOS image the native Swift job uses.
     runs-on: macos-15
@@ -343,7 +356,8 @@ jobs:
 
   # The dedupe key of a complete run: its stills succeeded, its base build and
   # capture steps succeeded, and it published when asked. dedupe reuses a key
-  # only while that run's stills artifact is unexpired.
+  # only from a run whose title names the same inputs, and only while that
+  # run's stills artifact is unexpired.
   record:
     needs: [dedupe, stills, publish]
     if: >-
