@@ -622,6 +622,7 @@
     "/templates/TableFloatingBulkActionsTable/",
     "/templates/TableGridDividersTable/",
     "/templates/TableGroupedRowsTable/",
+    "/templates/TableHeaderGroupsTable/",
     "/templates/TableInCard/",
     "/templates/TableInlineFilterTable/",
     "/templates/TableLeadingMarkSelection/",

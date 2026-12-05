@@ -4096,6 +4096,11 @@
       "aliases": []
     },
     {
+      "name": "example-use-table-header-groups-quarters-over-months",
+      "path": "examples/use-table-header-groups/quarters-over-months",
+      "aliases": []
+    },
+    {
       "name": "example-use-table-infinite-scroll-load-more-products",
       "path": "examples/use-table-infinite-scroll/load-more-products",
       "aliases": []
@@ -4573,6 +4578,11 @@
     {
       "name": "hook-use-table-grouped-rows",
       "path": "hooks/use-table-grouped-rows",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-table-header-groups",
+      "path": "hooks/use-table-header-groups",
       "aliases": []
     },
     {
