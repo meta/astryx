@@ -387,6 +387,18 @@ document (INV12). A page embedded in a viewer's chrome or an inner scroller
 changes iOS bounce, momentum and URL-bar behavior, so it cannot show what a
 real app does.
 
+### DEC-2 — Test-sufficiency rules surface on every test file
+
+**Reference:** `architecture:component-test-sufficiency/DEC-2`
+**Decider:** `cixzhang`, `2026-12-04`
+
+> "I think it’s okay but i hate how this added a pointless test. Can we scan
+> for useless tests like these and prevent them via spec we should have a spec
+> governing tests and spec search on test files should surface it"
+
+Spec search on any test file surfaces INV7 and INV11, and review checks a new
+test for a named new proof obligation. Implementation gap: `pnpm specs:for` does not name INV7 and INV11 on a test file whose linked component and module records declare review triggers and none of them lists `testing`.
+
 ### DEC-3 — Change evidence stays in the pull request
 
 **Reference:** `architecture:component-test-sufficiency/DEC-3`
