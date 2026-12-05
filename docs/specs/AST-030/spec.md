@@ -257,8 +257,8 @@ they are separately named.
   browser accessibility contracts of the components the change touches. It
   needs only the pull request's Storybook build. First it runs the browser
   accessibility spec files the change adds or modifies, at most four, in path
-  order, routed by their own `@pr-a11y` lines read from the merge commit; a changed `audit` spec runs too, only that file, unless the dependent-audit run
-  below owes it (its component, or a primitive it renders, changed). Then, a wide change included, it runs the `scoped` and `release-only` spec files that
+  order, routed by their own `@pr-a11y` lines read from the merge commit; a changed `audit` spec runs too, only that file, unless the dependent-audit run below owes it, as computed from this head (its
+  component, or a primitive it renders, changed). Then, a wide change included, it runs the `scoped` and `release-only` spec files that
   each touched component owns, in path order, found by the same `@pr-a11y`
   scope and spec-location mapping the labelled run uses. Then, in the time
   left and for at most one minute of it, it runs the `scoped` and
