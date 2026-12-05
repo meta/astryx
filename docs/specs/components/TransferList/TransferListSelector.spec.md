@@ -169,7 +169,7 @@ intentional decision. A `current` contract contains no unresolved rows.
 ### DEC-1 — The selector ships `commitBehavior` and `applyLabel` as named
 
 **Reference:** `component:TransferListSelector/DEC-1`
-**Decider:** `cixzhang`, `2026-12-03`
+**Decider:** `cixzhang`, `2026-12-03 05:37 PT` (decision card, "Approve: both move with staged editing")
 
 The owner chose "Approve: both move with staged editing", with names that ship
 as in Lab: `commitBehavior` (`immediate` or `staged`) sets when an edit
@@ -178,7 +178,7 @@ commits, and `applyLabel` labels the staged commit action.
 ### DEC-2 — A promotion to Core leaves Lab
 
 **Reference:** `component:TransferListSelector/DEC-2`
-**Decider:** `cixzhang`, `2026-12-03`
+**Decider:** `cixzhang`, `2026-12-03 17:54 PT`
 
 A component that moves from Lab to Core leaves Lab entirely: `@astryxdesign/lab`
 keeps no alias and no re-export of it, so it has one import path,
