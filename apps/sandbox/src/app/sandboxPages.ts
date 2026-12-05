@@ -324,8 +324,8 @@ export const categories: SandboxCategory[] = [
           'Expand and collapse an item in the middle of a long list through useAnimatedLayout and measure the walk',
       },
       {
-        name: 'DiffViewer Perf',
-        href: '/pages/diffviewer-perf/',
+        name: 'CodeDiff Perf',
+        href: '/pages/code-diff-perf/',
         description:
           'Render and scroll many files and lines; compare unified and split',
       },

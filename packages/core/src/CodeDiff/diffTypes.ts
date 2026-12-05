@@ -3,32 +3,32 @@
 /**
  * @file diffTypes.ts
  * @input None (type-only module)
- * @output Exports the structured diff model DiffViewer renders: DiffViewerFile,
- *   DiffViewerHunk, DiffViewerLine, DiffViewerLineKind, DiffViewerFileStatus,
- *   DiffViewerSide, DiffViewerLineRef
- * @position Lab data model; produced by parseUnifiedDiff / createDiffFile and
- *   consumed by DiffViewer
+ * @output Exports the structured diff model CodeDiff renders: CodeDiffFile,
+ *   CodeDiffHunk, CodeDiffLine, CodeDiffLineKind, CodeDiffFileStatus,
+ *   CodeDiffSide, CodeDiffLineRef
+ * @position Core data model; produced by createCodeDiffFile or the caller, and
+ *   consumed by CodeDiff
  *
  * SYNC: When modified, update:
- * - /packages/lab/src/DiffViewer/DiffViewer.doc.mjs (types in the props table)
- * - /packages/lab/src/DiffViewer/index.ts (type exports)
+ * - /packages/core/src/CodeDiff/CodeDiff.doc.mjs (types in the props table)
+ * - /packages/core/src/CodeDiff/index.ts (type exports)
  */
 
 /** What one line of a hunk does: adds, removes, or keeps a line. */
-export type DiffViewerLineKind = 'added' | 'removed' | 'context';
+export type CodeDiffLineKind = 'added' | 'removed' | 'context';
 
 /** How the file changed as a whole. */
-export type DiffViewerFileStatus = 'added' | 'deleted' | 'modified' | 'renamed';
+export type CodeDiffFileStatus = 'added' | 'deleted' | 'modified' | 'renamed';
 
 /**
  * Which version of the file a line number belongs to: `old` is the original
  * (left in split view), `new` the changed version (right in split view).
  */
-export type DiffViewerSide = 'old' | 'new';
+export type CodeDiffSide = 'old' | 'new';
 
 /** One line of a hunk, without its leading `+`/`-`/space glyph. */
-export interface DiffViewerLine {
-  kind: DiffViewerLineKind;
+export interface CodeDiffLine {
+  kind: CodeDiffLineKind;
   /** The line's text with the diff glyph removed. */
   content: string;
   /** 1-based line number in the old file; `null` for an added line. */
@@ -38,33 +38,33 @@ export interface DiffViewerLine {
 }
 
 /** One `@@` hunk: a run of changed lines with their surrounding context. */
-export interface DiffViewerHunk {
+export interface CodeDiffHunk {
   /** The hunk header as written, e.g. `@@ -12,7 +12,9 @@ function save()`. */
   header: string;
   oldStart: number;
   oldLines: number;
   newStart: number;
   newLines: number;
-  lines: DiffViewerLine[];
+  lines: CodeDiffLine[];
   /**
    * True when the change was too large to compare line by line, so the hunk
    * lists every old line as removed and every new line as added instead of a
-   * minimal diff. `createDiffFile` sets it; DiffViewer folds the changed lines
+   * minimal diff. `createCodeDiffFile` sets it; CodeDiff folds the changed lines
    * behind a labeled control that shows them on request.
    */
   isReplacedBlock?: boolean;
 }
 
 /** One file's changes. */
-export interface DiffViewerFile {
+export interface CodeDiffFile {
   /** Path before the change; `null` when the file was added. */
   oldPath: string | null;
   /** Path after the change; `null` when the file was deleted. */
   newPath: string | null;
-  status: DiffViewerFileStatus;
+  status: CodeDiffFileStatus;
   /** True when the patch reports a binary change with no line hunks. */
   isBinary: boolean;
-  hunks: DiffViewerHunk[];
+  hunks: CodeDiffHunk[];
 }
 
 /**
@@ -73,9 +73,9 @@ export interface DiffViewerFile {
  * so `side` + `lineNumber` is a stable anchor (e.g. for a review comment): an
  * added line is `new`, a removed line is `old`, and a context line is `new`.
  */
-export interface DiffViewerLineRef {
-  side: DiffViewerSide;
+export interface CodeDiffLineRef {
+  side: CodeDiffSide;
   lineNumber: number;
-  line: DiffViewerLine;
+  line: CodeDiffLine;
   hunkIndex: number;
 }

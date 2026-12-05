@@ -5,8 +5,8 @@
  * @input A workload: a multi-file preset (file count and changed lines) or
  *   one file of a given size
  * @output Deterministic old/new file contents, their line and changed-line
- *   totals, and the megabyte formatter for the DiffViewer performance sandbox
- * @position Pure support utilities for the DiffViewer performance sandbox;
+ *   totals, and the megabyte formatter for the CodeDiff performance sandbox
+ * @position Pure support utilities for the CodeDiff performance sandbox;
  *   no React and no DOM, so any harness can render the same fixtures
  *
  * Multi-file workloads mirror a real large change: many small files, some
@@ -143,7 +143,7 @@ interface EditedLines {
 
 /**
  * Most changed lines in a sparse-edited file. It stays under the limit past
- * which `createDiffFile` shows one replaced block, so sparse edits always get
+ * which `createCodeDiffFile` shows one replaced block, so sparse edits always get
  * a line diff.
  */
 const DIFF_EDIT_LIMIT = 2000;

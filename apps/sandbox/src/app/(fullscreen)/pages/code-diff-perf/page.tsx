@@ -6,13 +6,13 @@
  * @file page.tsx
  * @input Deterministic diff workloads (multi-file presets from typical to the
  *   upper bound, or one file), view mode, and syntax highlighting on or off
- * @output Interactive DiffViewer benchmark: diff-model time, first file on
+ * @output Interactive CodeDiff benchmark: diff-model time, first file on
  *   screen, total render, long tasks, DOM size, heap, scroll frames, and the
  *   cost of collapse, expand, and view switches; files mount on screen by
  *   default, or all at once
 
- * @position Fullscreen sandbox tool for evaluating the Lab DiffViewer on large
- *   change sets
+ * @position Fullscreen sandbox tool for evaluating CodeDiff on large change
+ *   sets
  */
 
 import {
@@ -40,11 +40,11 @@ import {
 import {HStack, VStack} from '@astryxdesign/core/Stack';
 import {Heading, Text} from '@astryxdesign/core/Text';
 import {
-  createDiffFile,
-  DiffViewer,
-  type DiffViewerFile,
-  type DiffViewerViewMode,
-} from '@astryxdesign/lab';
+  createCodeDiffFile,
+  CodeDiff,
+  type CodeDiffFile,
+  type CodeDiffViewMode,
+} from '@astryxdesign/core/CodeDiff';
 import {
   createMultiFileWorkload,
   createSingleFileWorkload,
@@ -65,7 +65,7 @@ import {
 type Scenario = 'multi' | 'single';
 type Syntax = 'on' | 'off';
 /**
- * `visible` mounts a file's DiffViewer only while it is near the viewport, so
+ * `visible` mounts a file's CodeDiff only while it is near the viewport, so
  * a phone can hold any workload; `all` mounts the whole change set at once.
  */
 type Mount = 'visible' | 'all';
@@ -76,7 +76,7 @@ interface RunSubject {
   totalLines: number;
   changedLines: number;
   largestFileChangedLines: number;
-  viewMode: DiffViewerViewMode;
+  viewMode: CodeDiffViewMode;
   syntax: Syntax;
   mount: Mount;
 }
@@ -94,7 +94,7 @@ interface RunMetrics {
 
 /** The view a reading was taken on, kept with it so later switches don't relabel it. */
 interface ViewContext {
-  viewMode: DiffViewerViewMode;
+  viewMode: CodeDiffViewMode;
   syntax: Syntax;
 }
 
@@ -151,8 +151,8 @@ function afterNextPaint(start: number, done: (ms: number) => void) {
   });
 }
 
-function toDiffFile(file: DiffBenchmarkFile): DiffViewerFile {
-  return createDiffFile({
+function toDiffFile(file: DiffBenchmarkFile): CodeDiffFile {
+  return createCodeDiffFile({
     oldValue: file.oldContents ?? '',
     newValue: file.newContents ?? '',
     oldPath: file.oldContents == null ? null : file.path,
@@ -161,7 +161,7 @@ function toDiffFile(file: DiffBenchmarkFile): DiffViewerFile {
 }
 
 /** Lines across every hunk: a removed and an added line count separately. */
-function diffLineCount(files: ReadonlyArray<DiffViewerFile>): number {
+function diffLineCount(files: ReadonlyArray<CodeDiffFile>): number {
   let lines = 0;
   for (const file of files) {
     for (const hunk of file.hunks) {
@@ -178,15 +178,15 @@ const BenchmarkFile = memo(function BenchmarkFile({
   isCollapsed,
   onToggle,
 }: {
-  file: DiffViewerFile;
-  viewMode: DiffViewerViewMode;
+  file: CodeDiffFile;
+  viewMode: CodeDiffViewMode;
   language: string | undefined;
   isCollapsed: boolean;
   onToggle: (path: string, isCollapsed: boolean) => void;
 }) {
   const path = file.newPath ?? file.oldPath ?? '';
   return (
-    <DiffViewer
+    <CodeDiff
       file={file}
       viewMode={viewMode}
       language={language}
@@ -199,10 +199,7 @@ const BenchmarkFile = memo(function BenchmarkFile({
 });
 
 /** A file's height before it has rendered: its header, plus each diff row. */
-function estimateFileHeight(
-  file: DiffViewerFile,
-  isCollapsed: boolean,
-): number {
+function estimateFileHeight(file: CodeDiffFile, isCollapsed: boolean): number {
   if (isCollapsed) {
     return FILE_HEADER_PX;
   }
@@ -304,15 +301,15 @@ function Metric({label, value}: {label: string; value: string}) {
   );
 }
 
-export default function DiffViewerPerfPage() {
+export default function CodeDiffPerfPage() {
   const [scenario, setScenario] = useState<Scenario>('multi');
   const [preset, setPreset] = useState<MultiFileWorkloadId>('large');
   const [lineCount, setLineCount] = useState('5000');
   const [change, setChange] = useState<SingleFileChange>('sparse');
-  const [viewMode, setViewMode] = useState<DiffViewerViewMode>('unified');
+  const [viewMode, setViewMode] = useState<CodeDiffViewMode>('unified');
   const [syntax, setSyntax] = useState<Syntax>('on');
   const [mount, setMount] = useState<Mount>('visible');
-  const [files, setFiles] = useState<ReadonlyArray<DiffViewerFile>>([]);
+  const [files, setFiles] = useState<ReadonlyArray<CodeDiffFile>>([]);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [run, setRun] = useState<RunMetrics>(EMPTY_RUN);
   const [scroll, setScroll] = useState<ScrollMetrics | null>(null);
@@ -396,13 +393,9 @@ export default function DiffViewerPerfPage() {
         // Looks for a rendered diff now and then once per frame, so a file
         // that renders late is caught at the frame it appears.
         const watchFirstFile = () => {
-          // Unified view renders a <table>; split view, a role="table" grid;
-          // a file folded for its size, only its fold row.
-          if (
-            surfaceRef.current?.querySelector(
-              'table, [role="table"], [data-diff-fold]',
-            ) != null
-          ) {
+          // A CodeDiff renders its root and its rows (a table, a
+          // role="table" grid, or a fold row) in one commit.
+          if (surfaceRef.current?.querySelector('.astryx-code-diff') != null) {
             afterNextPaint(renderStart, ms => {
               firstFileMs = ms;
               // On screen, the files near the viewport mount together with
@@ -489,7 +482,7 @@ export default function DiffViewerPerfPage() {
     timeInteraction('Expand all', currentView, () => setCollapsed(new Set()));
 
   const changeViewMode = (next: string) => {
-    const nextMode = next as DiffViewerViewMode;
+    const nextMode = next as CodeDiffViewMode;
     timeInteraction(`Switch to ${next}`, {viewMode: nextMode, syntax}, () =>
       setViewMode(nextMode),
     );
@@ -560,9 +553,9 @@ export default function DiffViewerPerfPage() {
     <AppShell contentPadding={4} height="fill">
       <VStack gap={4}>
         <VStack gap={1}>
-          <Heading level={2}>DiffViewer Performance</Heading>
+          <Heading level={2}>CodeDiff Performance</Heading>
           <Text type="body" color="secondary">
-            Render a whole change set, one DiffViewer per file, while observing
+            Render a whole change set, one CodeDiff per file, while observing
             the first file on screen, the full render, long tasks, DOM size,
             heap, scroll frames, and collapse, expand and view switches.
           </Text>
@@ -704,7 +697,7 @@ export default function DiffViewerPerfPage() {
               </HStack>
               <Grid columns={2} gap={3}>
                 <Metric
-                  label="Diff model (createDiffFile)"
+                  label="Diff model (createCodeDiffFile)"
                   value={formatDuration(run.prepareMs)}
                 />
                 <Metric

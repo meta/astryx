@@ -1,26 +1,26 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file createDiffFile.ts
+ * @file createCodeDiffFile.ts
  * @input Two versions of a text (old and new) plus optional paths
- * @output Exports createDiffFile(options) → DiffViewerFile and
- *   CreateDiffFileOptions
- * @position Lab utility; computes a line diff (Myers) when the caller has two
+ * @output Exports createCodeDiffFile(options) → CodeDiffFile and
+ *   CreateCodeDiffFileOptions
+ * @position Core utility; computes a line diff (Myers) when the caller has two
  *   texts rather than a patch
  *
  * SYNC: When modified, update:
- * - /packages/lab/src/DiffViewer/createDiffFile.test.ts
- * - /packages/lab/src/DiffViewer/DiffViewer.doc.mjs (utilities section)
+ * - /packages/core/src/CodeDiff/createCodeDiffFile.test.ts
+ * - /packages/core/src/CodeDiff/CodeDiff.doc.mjs (utilities section)
  */
 
 import type {
-  DiffViewerFile,
-  DiffViewerFileStatus,
-  DiffViewerHunk,
-  DiffViewerLine,
+  CodeDiffFile,
+  CodeDiffFileStatus,
+  CodeDiffHunk,
+  CodeDiffLine,
 } from './diffTypes';
 
-export interface CreateDiffFileOptions {
+export interface CreateCodeDiffFileOptions {
   /** The original text. */
   oldValue: string;
   /** The changed text. */
@@ -446,30 +446,30 @@ function formatRange(start: number, count: number): string {
 }
 
 /**
- * Compute a {@link DiffViewerFile} from two versions of a text, for callers
+ * Compute a {@link CodeDiffFile} from two versions of a text, for callers
  * that hold file contents rather than a patch.
  *
  * @example
  * ```
- * const file = createDiffFile({oldValue: before, newValue: after, path: 'src/app.ts'});
- * <DiffViewer file={file} />
+ * const file = createCodeDiffFile({oldValue: before, newValue: after, path: 'src/app.ts'});
+ * <CodeDiff file={file} />
  * ```
  */
-export function createDiffFile({
+export function createCodeDiffFile({
   oldValue,
   newValue,
   path,
   oldPath: oldPathOption,
   newPath: newPathOption,
   contextLines = 3,
-}: CreateDiffFileOptions): DiffViewerFile {
+}: CreateCodeDiffFileOptions): CodeDiffFile {
   const oldPath = oldPathOption === undefined ? (path ?? null) : oldPathOption;
   const newPath = newPathOption === undefined ? (path ?? null) : newPathOption;
   const context = Number.isNaN(contextLines)
     ? 3
     : Math.max(0, Math.floor(contextLines));
 
-  let status: DiffViewerFileStatus = 'modified';
+  let status: CodeDiffFileStatus = 'modified';
   if (oldPathOption === null) {
     status = 'added';
   } else if (newPathOption === null) {
@@ -489,7 +489,7 @@ export function createDiffFile({
     }
   });
 
-  const hunks: DiffViewerHunk[] = [];
+  const hunks: CodeDiffHunk[] = [];
   let g = 0;
   while (g < changed.length) {
     let last = changed[g];
@@ -501,7 +501,7 @@ export function createDiffFile({
     const start = Math.max(0, changed[g] - context);
     const end = Math.min(ops.length - 1, last + context);
 
-    const lines: DiffViewerLine[] = [];
+    const lines: CodeDiffLine[] = [];
     let oldCount = 0;
     let newCount = 0;
     for (let i = start; i <= end; i++) {

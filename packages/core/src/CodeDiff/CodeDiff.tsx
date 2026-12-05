@@ -1,40 +1,18 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file DiffViewer.tsx
- * @input Uses React, StyleX, theme tokens, the shared CodeBlock tokenizer and
- *   syntax-theme slots (incl. the diff row slots), useScrollableArea,
- *   useCollapsible, Token, Icon, Button, VisuallyHidden, and the i18n
- *   translator
- * @output Exports DiffViewer component, DiffViewerProps, DiffViewerViewMode,
- *   DiffViewerChangeIndicator, DiffViewerInlineHighlight
- * @position Lab implementation; read-only, syntax-highlighted file diff for
- *   code review surfaces
- *
- * Renders one DiffViewerFile: a file header (path, status, +/- counts, a
- * caller slot, optional disclosure) over its hunks in unified or split view.
- * A hunk marked `isReplacedBlock`, and a file with more than
- * MAX_UNFOLDED_CHANGED_LINES other changed lines, show a labeled fold until
- * the reader opens it.
- * Unified view is one table. Split view is two side-by-side panes (each an
- * ARIA table) whose rows share one grid's row tracks through `subgrid`, so a
- * row is as tall as its taller side while each pane scrolls sideways on its
- * own. Rows take their tint, gutter, and header paint from the same
- * syntax-theme slots CodeBlock's diff layer uses, so a syntax theme styles
- * both. Changed lines can show +/- glyphs or bars, and paired removed/added
- * lines highlight the words (or characters) that changed. Callers can render
- * annotation rows under any line (review comments) and make the line numbers
- * actionable.
- *
- * Known limit: rows are plain DOM — there is NO virtualization. Very large
- * files should be windowed or collapsed by the caller.
+ * @file CodeDiff.tsx
+ * @input React, StyleX, theme tokens, CodeBlock's tokenizer, languages and
+ *   syntax-theme slots, useScrollableArea, useCollapsible, and Core parts
+ * @output Exports CodeDiff, CodeDiffProps, CodeDiffViewMode,
+ *   CodeDiffChangeIndicator, CodeDiffInlineHighlight
+ * @position Core component; read-only file diff for code review surfaces.
  *
  * SYNC: When modified, update these files to stay in sync:
- * - /packages/lab/src/DiffViewer/DiffViewer.doc.mjs (props table, notes)
- * - /packages/lab/src/DiffViewer/DiffViewer.test.tsx (behavior tests)
- * - /packages/lab/src/DiffViewer/index.ts (exports if types change)
- * - /packages/lab/src/DiffViewer/inlineDiff.ts (inline highlight ranges)
- * - /apps/storybook/stories/DiffViewer.stories.tsx (examples and visual coverage)
+ * - /packages/core/src/CodeDiff/CodeDiff.doc.mjs
+ * - /packages/core/src/CodeDiff/CodeDiff.test.tsx
+ * - /apps/storybook/stories/CodeDiff.stories.tsx
+ * - /packages/cli/assets/templates/blocks/components/CodeDiff/
  */
 
 'use client';
@@ -46,7 +24,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type MouseEvent,
   type ReactNode,
   type Ref,
@@ -54,29 +31,32 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 
-import type {BaseProps} from '@astryxdesign/core';
+import type {BaseProps} from '../BaseProps';
+import {Button} from '../Button/Button';
 import {
-  ensureHighlightStyles,
-  tokenize,
+  builtInLanguageForExtension,
+  listedLanguageForFile,
   type CodeLanguage,
+} from '../CodeBlock/grammar';
+import {ensureHighlightStyles} from '../CodeBlock/highlightStyles';
+import {
+  tokenize,
   type SyntaxToken,
   type TokenLine,
-} from '@astryxdesign/core/CodeBlock';
+} from '../CodeBlock/tokenizer';
 import {
   useCollapsible,
   type CollapsibleConfig,
-} from '@astryxdesign/core/Collapsible';
+} from '../Collapsible/useCollapsible';
+import {useScrollableArea} from '../hooks/useScrollableArea';
 import {
-  useScrollableArea,
-  type ScrollableElementProps,
-} from '@astryxdesign/core/hooks';
-import {Button} from '@astryxdesign/core/Button';
-import {useTranslator} from '@astryxdesign/core/i18n';
-import {Icon} from '@astryxdesign/core/Icon';
-import {
-  SyntaxTheme,
-  type SyntaxThemeDefinition,
-} from '@astryxdesign/core/theme/syntax';
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../i18n/useComponentTranslator';
+import english from '../i18n/generated-english/CodeDiff/CodeDiff.generated';
+import {Icon} from '../Icon/Icon';
+import {SyntaxTheme} from '../theme/syntax/SyntaxTheme';
+import type {SyntaxThemeDefinition} from '../theme/syntax/defineSyntaxTheme';
 import {
   borderVars,
   colorVars,
@@ -87,50 +67,50 @@ import {
   spacingVars,
   typeScaleVars,
   typographyVars,
-} from '@astryxdesign/core/theme/tokens.stylex';
-import {
-  focusOutlineProps,
-  isRenderable,
-  mergeProps,
-  rtlStyles,
-  themeProps,
-} from '@astryxdesign/core/utils';
-import {Token, type TokenColor} from '@astryxdesign/core/Token';
-import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
+} from '../theme/tokens.stylex';
+import {Token, type TokenColor} from '../Token/Token';
+import {focusOutlineProps} from '../utils/focusOutline.stylex';
+import {isRenderable} from '../utils/isRenderable';
+import {mergeProps} from '../utils/mergeProps';
+import {rtlStyles} from '../utils/rtlStyles';
+import {themeProps} from '../utils/themeProps';
+import {VisuallyHidden} from '../VisuallyHidden/VisuallyHidden';
 
 import type {
-  DiffViewerFile,
-  DiffViewerFileStatus,
-  DiffViewerLine,
-  DiffViewerLineRef,
-  DiffViewerSide,
+  CodeDiffFile,
+  CodeDiffFileStatus,
+  CodeDiffLine,
+  CodeDiffLineRef,
+  CodeDiffSide,
 } from './diffTypes';
 import {diffInlineRanges, type InlineRange} from './inlineDiff';
 
+registerEnglishFallback(english);
+
 /** How hunks are laid out: one column, or old and new side by side. */
-export type DiffViewerViewMode = 'unified' | 'split';
+export type CodeDiffViewMode = 'unified' | 'split';
 
 /**
  * How a changed line is marked beside its code: `classic` `+`/`-` glyphs,
  * `bars` (a solid bar for added lines and a dashed one for removed lines), or
  * `none`. Screen readers hear "Added"/"Removed" in every mode.
  */
-export type DiffViewerChangeIndicator = 'classic' | 'bars' | 'none';
+export type CodeDiffChangeIndicator = 'classic' | 'bars' | 'none';
 
 /**
  * How finely to highlight what changed inside a removed line and the added
  * line that replaced it: by `word`, by `char`acter, or `none`.
  */
-export type DiffViewerInlineHighlight = 'word' | 'char' | 'none';
+export type CodeDiffInlineHighlight = 'word' | 'char' | 'none';
 
-export interface DiffViewerProps extends BaseProps<HTMLDivElement> {
+export interface CodeDiffProps extends BaseProps<HTMLDivElement> {
   /** Ref forwarded to the root element. */
   ref?: Ref<HTMLDivElement>;
   /**
-   * The file to render. Build one with `parseUnifiedDiff(patch)` (one per
-   * file in the patch) or `createDiffFile({oldValue, newValue})`.
+   * The file to render. Build one from two versions of a text with
+   * `createCodeDiffFile({oldValue, newValue})`.
    */
-  file: DiffViewerFile;
+  file: CodeDiffFile;
   /**
    * `unified` shows one column with removed lines above their replacements;
    * `split` shows the old file on the left and the new file on the right,
@@ -140,7 +120,7 @@ export interface DiffViewerProps extends BaseProps<HTMLDivElement> {
    * rows scroll with the code.
    * @default 'unified'
    */
-  viewMode?: DiffViewerViewMode;
+  viewMode?: CodeDiffViewMode;
   /**
    * Syntax-highlighting language: a built-in identifier such as `'rust'`, or
    * a language value — a module imported on its own, such as `graphql` from
@@ -153,7 +133,7 @@ export interface DiffViewerProps extends BaseProps<HTMLDivElement> {
   /**
    * Language values the file's name or extension may infer, such as
    * `[graphql, dockerfile]`; a later entry wins. Pass the same list to every
-   * DiffViewer on a review page.
+   * CodeDiff on a review page.
    */
   codeLanguages?: ReadonlyArray<CodeLanguage>;
   /**
@@ -165,9 +145,9 @@ export interface DiffViewerProps extends BaseProps<HTMLDivElement> {
    * Wrap long lines instead of scrolling them horizontally. Unwrapped, line
    * numbers and change indicators stay pinned while the code scrolls; in
    * split view each side is its own scroller, the split stays fixed at half
-   * and half, and the two sides scroll sideways in lockstep. While code
-   * overflows sideways, sideways overscroll (elastic bounce, swipe
-   * navigation) is off.
+   * and half, and the two sides scroll sideways in lockstep. While a split
+   * pane's code overflows sideways, its sideways overscroll is contained: no
+   * back/forward swipe and no scroll chaining.
    * @default false
    */
   isWrapped?: boolean;
@@ -175,14 +155,14 @@ export interface DiffViewerProps extends BaseProps<HTMLDivElement> {
    * How changed lines are marked beside their code.
    * @default 'classic'
    */
-  changeIndicator?: DiffViewerChangeIndicator;
+  changeIndicator?: CodeDiffChangeIndicator;
   /**
    * Highlight the changed words (or characters) inside each removed line and
    * the added line that replaced it. Lines that share nothing but whitespace
    * get no inline highlight; the row tint already marks them.
    * @default 'word'
    */
-  inlineHighlight?: DiffViewerInlineHighlight;
+  inlineHighlight?: CodeDiffInlineHighlight;
   /**
    * Tint the rows of added and removed lines. Without it only the change
    * indicator, the line numbers, and the inline highlight mark a change.
@@ -209,23 +189,23 @@ export interface DiffViewerProps extends BaseProps<HTMLDivElement> {
    * Content at the end of the file header, e.g. a "Viewed" checkbox or a menu
    * of file actions.
    */
-  headerEnd?: ReactNode;
+  endContent?: ReactNode;
   /**
    * Render content in a full-width row under a line, e.g. review comments.
    * Return `null` (or `false`) for lines with nothing to show. Called once per line with
-   * its {@link DiffViewerLineRef}; in split view the row sits under the
+   * its {@link CodeDiffLineRef}; in split view the row sits under the
    * line's own side.
    */
-  renderLineAnnotation?: (ref: DiffViewerLineRef) => ReactNode;
+  renderLineAnnotation?: (ref: CodeDiffLineRef) => ReactNode;
   /**
    * Makes each line's number a button (e.g. to start a comment on that line).
-   * Receives the line's {@link DiffViewerLineRef}. Only the number on the
+   * Receives the line's {@link CodeDiffLineRef}. Only the number on the
    * line's anchor side is a button, so an unchanged line's original number
    * stays plain text. Each button is its own Tab stop, like any other set of
    * independent buttons.
    */
   onLineNumberClick?: (
-    ref: DiffViewerLineRef,
+    ref: CodeDiffLineRef,
     event: MouseEvent<HTMLButtonElement>,
   ) => void;
   /** Maximum height of the hunk area before it scrolls. */
@@ -241,51 +221,9 @@ export interface DiffViewerProps extends BaseProps<HTMLDivElement> {
 // Language inference
 // ---------------------------------------------------------------------------
 
-const EXTENSION_LANGUAGES: Record<string, string> = {
-  ts: 'ts',
-  mts: 'ts',
-  cts: 'ts',
-  tsx: 'tsx',
-  js: 'js',
-  mjs: 'js',
-  cjs: 'js',
-  jsx: 'jsx',
-  json: 'json',
-  html: 'html',
-  htm: 'html',
-  xml: 'xml',
-  svg: 'svg',
-  css: 'css',
-  scss: 'scss',
-  less: 'less',
-  py: 'python',
-  sh: 'bash',
-  bash: 'bash',
-  zsh: 'zsh',
-  php: 'php',
-  hack: 'hack',
-  yaml: 'yaml',
-  yml: 'yaml',
-  md: 'markdown',
-  markdown: 'markdown',
-  c: 'c',
-  h: 'c',
-  cpp: 'cpp',
-  cc: 'cpp',
-  cxx: 'cpp',
-  hpp: 'cpp',
-  hh: 'cpp',
-  sql: 'sql',
-  rs: 'rust',
-  kt: 'kotlin',
-  kts: 'kotlin',
-  swift: 'swift',
-  go: 'go',
-};
-
 /**
  * The language a file's name or extension infers: a listed value first (a
- * later entry wins), then a built-in, else plain text (CodeBlock FR13).
+ * later entry wins), then a built-in, else plain text.
  */
 function inferLanguage(
   path: string | null,
@@ -294,23 +232,14 @@ function inferLanguage(
   if (path == null) {
     return 'plaintext';
   }
-  const base = path.slice(path.lastIndexOf('/') + 1);
-  const dot = base.lastIndexOf('.');
-  const extension = dot > 0 ? base.slice(dot + 1).toLowerCase() : null;
-  if (codeLanguages != null) {
-    for (let i = codeLanguages.length - 1; i >= 0; i--) {
-      const language = codeLanguages[i];
-      if (
-        language.fileNames.includes(base) ||
-        (extension != null && language.fileExtensions.includes(extension))
-      ) {
-        return language;
-      }
-    }
-  }
-  return extension == null
-    ? 'plaintext'
-    : (EXTENSION_LANGUAGES[extension] ?? 'plaintext');
+  const fileName = path.slice(path.lastIndexOf('/') + 1);
+  const dot = fileName.lastIndexOf('.');
+  const extension = dot > 0 ? fileName.slice(dot + 1).toLowerCase() : null;
+  return (
+    listedLanguageForFile(codeLanguages, fileName, extension) ??
+    (extension == null ? undefined : builtInLanguageForExtension(extension)) ??
+    'plaintext'
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -318,11 +247,11 @@ function inferLanguage(
 // ---------------------------------------------------------------------------
 
 interface LineCell {
-  line: DiffViewerLine;
-  ref: DiffViewerLineRef;
+  line: CodeDiffLine;
+  ref: CodeDiffLineRef;
   tokens: TokenLine;
   /** Changed character ranges to highlight inside the line. */
-  emphasis: readonly InlineRange[];
+  emphasis: ReadonlyArray<InlineRange>;
 }
 
 /** The control that folds a replaced block's changed lines. */
@@ -358,17 +287,17 @@ type SplitRow =
  * `hasThread && <Thread />` adds no empty row.
  */
 function lineAnnotation(
-  renderLineAnnotation: (ref: DiffViewerLineRef) => ReactNode,
-  ref: DiffViewerLineRef,
+  renderLineAnnotation: (ref: CodeDiffLineRef) => ReactNode,
+  ref: CodeDiffLineRef,
 ): ReactNode {
   const note = renderLineAnnotation(ref);
   return isRenderable(note) ? note : null;
 }
 
 function lineRef(
-  line: DiffViewerLine,
+  line: CodeDiffLine,
   hunkIndex: number,
-): DiffViewerLineRef | null {
+): CodeDiffLineRef | null {
   if (line.kind === 'removed') {
     return line.oldLineNumber == null
       ? null
@@ -428,8 +357,8 @@ const MAX_UNFOLDED_CHANGED_LINES = 2000;
  * a line starts open, so a review comment is never hidden.
  */
 function findAnnotatedHunks(
-  file: DiffViewerFile,
-  renderLineAnnotation: ((ref: DiffViewerLineRef) => ReactNode) | undefined,
+  file: CodeDiffFile,
+  renderLineAnnotation: ((ref: CodeDiffLineRef) => ReactNode) | undefined,
 ): Set<number> {
   const hunks = new Set<number>();
   if (renderLineAnnotation == null) {
@@ -458,7 +387,7 @@ function findAnnotatedHunks(
  * renders from.
  */
 function tokenizeRun(
-  lines: readonly DiffViewerLine[],
+  lines: ReadonlyArray<CodeDiffLine>,
   language: string | CodeLanguage,
 ): TokenLine[] {
   if (language === 'plaintext') {
@@ -490,14 +419,14 @@ function tokenizeRun(
  * context around it, and its changed lines are not tokenized.
  */
 function buildCells(
-  file: DiffViewerFile,
+  file: CodeDiffFile,
   language: string | CodeLanguage,
-  inlineHighlight: DiffViewerInlineHighlight,
+  inlineHighlight: CodeDiffInlineHighlight,
   expandedBlocks: ReadonlySet<number>,
 ): HunkCells[] {
   return file.hunks.map((hunk, hunkIndex) => {
     const cells: LineCell[] = [];
-    const addRun = (lines: readonly DiffViewerLine[]) => {
+    const addRun = (lines: ReadonlyArray<CodeDiffLine>) => {
       const tokens = tokenizeRun(lines, language);
       lines.forEach((line, i) => {
         const ref = lineRef(line, hunkIndex);
@@ -543,7 +472,7 @@ function buildCells(
 }
 
 function buildUnifiedRows(
-  file: DiffViewerFile,
+  file: CodeDiffFile,
   cells: HunkCells[],
 ): UnifiedRow[] {
   const rows: UnifiedRow[] = [];
@@ -567,7 +496,7 @@ function buildUnifiedRows(
  * Pair each run of removed lines with the run of added lines that follows it,
  * row by row; context lines appear on both sides of one row.
  */
-function buildSplitRows(file: DiffViewerFile, cells: HunkCells[]): SplitRow[] {
+function buildSplitRows(file: CodeDiffFile, cells: HunkCells[]): SplitRow[] {
   const rows: SplitRow[] = [];
   file.hunks.forEach((hunk, h) => {
     rows.push({type: 'hunk', key: `h${h}`, header: hunk.header});
@@ -623,9 +552,9 @@ interface Piece {
 function buildPieces(
   text: string,
   tokens: SyntaxToken[],
-  emphasis: readonly InlineRange[],
+  emphasis: ReadonlyArray<InlineRange>,
 ): Piece[] {
-  const segments: Array<{start: number; end: number; type: string | null}> = [];
+  const segments: {start: number; end: number; type: string | null}[] = [];
   let cursor = 0;
   for (const token of tokens) {
     const start = Math.max(token.start, cursor);
@@ -688,7 +617,7 @@ function renderPiece(text: string, piece: Piece): ReactNode {
 function buildSpans(
   text: string,
   tokens: SyntaxToken[],
-  emphasis: readonly InlineRange[],
+  emphasis: ReadonlyArray<InlineRange>,
   changeXstyle: stylex.StyleXStyles,
 ): ReactNode {
   if (text === '') {
@@ -714,10 +643,7 @@ function buildSpans(
       i++;
     }
     parts.push(
-      <span
-        key={`c${first}`}
-        data-diff-change=""
-        {...stylex.props(changeXstyle)}>
+      <span key={`c${first}`} {...stylex.props(changeXstyle)}>
         {run}
       </span>,
     );
@@ -734,10 +660,11 @@ const TAB_SIZE = 2;
 const BAR_WIDTH = `calc(3 * ${borderVars['--border-width']})`;
 
 // Column widths, also used to place pinned cells and size split panes.
-const MARKER_WIDTH: Record<DiffViewerChangeIndicator, string> = {
+const MARKER_WIDTH: Record<CodeDiffChangeIndicator, string> = {
   classic: `calc(1ch + ${spacingVars['--spacing-1']} + ${spacingVars['--spacing-2']})`,
   bars: spacingVars['--spacing-3'],
-  none: spacingVars['--spacing-2'],
+  // The marker cell's padding, so the pinned cell never covers the code.
+  none: `calc(${spacingVars['--spacing-1']} + ${spacingVars['--spacing-2']})`,
 };
 
 function gutterWidth(digits: number): string {
@@ -750,7 +677,7 @@ const styles = stylex.create({
     flexDirection: 'column',
     minWidth: 0,
     overflow: 'hidden',
-    // The pinned cells' z-index stacks inside the DiffViewer, never against
+    // The pinned cells' z-index stacks inside the CodeDiff, never against
     // the host page (a sticky page header stays on top).
     isolation: 'isolate',
     borderRadius: radiusVars['--radius-element'],
@@ -832,7 +759,7 @@ const styles = stylex.create({
   statRemoved: {
     color: colorVars['--color-text-red'],
   },
-  headerEnd: {
+  endContent: {
     display: 'flex',
     alignItems: 'center',
     gap: spacingVars['--spacing-2'],
@@ -850,8 +777,9 @@ const styles = stylex.create({
   message: {
     paddingBlock: spacingVars['--spacing-3'],
     paddingInline: spacingVars['--spacing-4'],
-    color: colorVars['--color-text-secondary'],
+    color: 'var(--color-syntax-punctuation)',
     fontSize: typeScaleVars['--text-supporting-size'],
+    lineHeight: typeScaleVars['--text-supporting-leading'],
   },
   table: {
     borderCollapse: 'collapse',
@@ -923,7 +851,7 @@ const styles = stylex.create({
     verticalAlign: 'top',
     whiteSpace: 'pre',
     userSelect: 'none',
-    color: colorVars['--color-text-secondary'],
+    color: 'var(--color-syntax-punctuation)',
   },
   // The bar sits at the start of the indicator column, beside the code.
   // Added lines get a solid bar, removed lines a dashed one, so the two read
@@ -996,7 +924,7 @@ const styles = stylex.create({
     whiteSpace: 'pre-wrap',
     wordBreak: 'normal',
     overflowWrap: 'anywhere',
-    // Text inside keeps `anywhere` too (Text FR3).
+    // Text inside reads this value, so its long words wrap the same way.
     '--_astryx-text-overflow-wrap': 'anywhere',
   },
   // Row tints are a background-image layer so a pinned (sticky) cell can lay
@@ -1046,7 +974,7 @@ const styles = stylex.create({
     paddingInline: spacingVars['--spacing-3'],
     textAlign: 'start',
     backgroundColor: 'var(--color-syntax-diff-header)',
-    color: colorVars['--color-text-secondary'],
+    color: 'var(--color-syntax-punctuation)',
     fontFamily: typographyVars['--font-family-body'],
     fontSize: typeScaleVars['--text-supporting-size'],
     lineHeight: typeScaleVars['--text-supporting-leading'],
@@ -1155,7 +1083,7 @@ const annotationStyles = stylex.create({
   content: {
     direction: {default: null, ':is([dir="rtl"] *)': 'rtl'},
     overflowWrap: 'anywhere',
-    // Text inside keeps `anywhere` too (Text FR3).
+    // Text inside reads this value, so its long words wrap the same way.
     '--_astryx-text-overflow-wrap': 'anywhere',
     contain: 'inline-size',
   },
@@ -1167,6 +1095,9 @@ const dynamicStyles = stylex.create({
   }),
   stickyAt: (offset: string) => ({
     insetInlineStart: offset,
+  }),
+  maxHeight: (maxHeight: string) => ({
+    maxHeight,
   }),
   splitRows: (count: number) => ({
     gridTemplateRows: `repeat(${count}, auto)`,
@@ -1182,7 +1113,7 @@ const dynamicStyles = stylex.create({
 
 // File status is a category of change, not an alert, so it is a coloured
 // Token rather than a status Badge.
-const STATUS_COLORS: Partial<Record<DiffViewerFileStatus, TokenColor>> = {
+const STATUS_COLORS: Partial<Record<CodeDiffFileStatus, TokenColor>> = {
   added: 'green',
   deleted: 'red',
   renamed: 'blue',
@@ -1190,8 +1121,8 @@ const STATUS_COLORS: Partial<Record<DiffViewerFileStatus, TokenColor>> = {
 
 type CellTag = 'td' | 'div';
 
-interface DiffViewerPaneProps {
-  side: DiffViewerSide;
+interface CodeDiffPaneProps {
+  side: CodeDiffSide;
   label: string;
   /** The pane's `grid-template-columns`. */
   columns: string;
@@ -1202,28 +1133,10 @@ interface DiffViewerPaneProps {
 }
 
 /**
- * Sideways overscroll is turned off on a DiffViewer scroller while its code
- * overflows sideways: no elastic bounce past a line's start or end, and no
- * browser back/forward swipe while reading code. A scroller with nothing to
- * scroll sideways (wrapped lines, or split view's block-only viewport) keeps
- * the hook's policy so sideways gestures reach the page. Vertical overscroll
- * always keeps the hook's policy so the page still scrolls on past the diff.
- * Applied over the hook's own (inline) overscroll style, which only knows
- * `auto` and `contain`.
- */
-function withoutInlineOverscroll(
-  props: ScrollableElementProps<HTMLDivElement>,
-): ScrollableElementProps<HTMLDivElement> {
-  return props['data-scrollable-inline'] === 'true'
-    ? {...props, style: {...props.style, overscrollBehaviorX: 'none'}}
-    : props;
-}
-
-/**
  * One side of split view: a sideways scroller (keyboard-reachable once it
  * overflows) around that side's ARIA table.
  */
-function DiffViewerPane({
+function CodeDiffPane({
   side,
   label,
   columns,
@@ -1231,24 +1144,24 @@ function DiffViewerPane({
   viewportRef,
   onScroll,
   children,
-}: DiffViewerPaneProps) {
+}: CodeDiffPaneProps) {
+  // Contained sideways overscroll: no back/forward swipe and no scroll
+  // chaining while a reader scrolls a pane's code.
   const {getViewportProps, getContentProps} = useScrollableArea({
     axis: 'inline',
     keyboardAccess: {owner: 'viewport', role: 'group', label},
+    overscroll: 'contain',
   });
   return (
     <div
-      data-diff-pane={side}
-      {...withoutInlineOverscroll(
-        getViewportProps<HTMLDivElement>({
-          ...stylex.props(
-            styles.pane,
-            side === 'old' ? styles.paneOld : styles.paneNew,
-          ),
-          ref: viewportRef,
-          onScroll,
-        }),
-      )}>
+      {...getViewportProps<HTMLDivElement>({
+        ...stylex.props(
+          styles.pane,
+          side === 'old' ? styles.paneOld : styles.paneNew,
+        ),
+        ref: viewportRef,
+        onScroll,
+      })}>
       <div
         role="table"
         {...getContentProps<HTMLDivElement>(
@@ -1293,11 +1206,11 @@ function widestLine(lines: Iterable<string>): string {
  *
  * @example
  * ```
- * const [file] = parseUnifiedDiff(patch);
- * <DiffViewer file={file} viewMode="split" />
+ * const file = createCodeDiffFile({oldValue: before, newValue: after, path: 'src/app.ts'});
+ * <CodeDiff file={file} viewMode="split" />
  * ```
  */
-export function DiffViewer({
+export function CodeDiff({
   ref,
   file,
   viewMode = 'unified',
@@ -1309,7 +1222,7 @@ export function DiffViewer({
   inlineHighlight = 'word',
   hasChangeBackground = true,
   collapsible = true,
-  headerEnd,
+  endContent,
   renderLineAnnotation,
   onLineNumberClick,
   maxHeight,
@@ -1318,10 +1231,12 @@ export function DiffViewer({
   className,
   style,
   ...props
-}: DiffViewerProps) {
-  const t = useTranslator();
+}: CodeDiffProps) {
+  const t = useComponentTranslator();
   const bodyId = useId();
 
+  // Syncs the document's shared syntax-token stylesheet. The rules go in one
+  // time, before layout reads.
   useInsertionEffect(() => {
     ensureHighlightStyles();
   }, []);
@@ -1330,7 +1245,7 @@ export function DiffViewer({
   const language = languageProp ?? inferLanguage(path, codeLanguages);
   const displayPath =
     file.status === 'renamed' && file.oldPath != null && file.newPath != null
-      ? t('@astryx.diffViewer.renamedPath', {
+      ? t('@astryx.codeDiff.renamedPath', {
           oldPath: file.oldPath,
           newPath: file.newPath,
         })
@@ -1367,7 +1282,7 @@ export function DiffViewer({
   // hide is annotated. The reader's toggles are kept per file; a new file
   // starts over.
   const [fileToggle, setFileToggle] = useState<{
-    file: DiffViewerFile;
+    file: CodeDiffFile;
     isExpanded: boolean;
   } | null>(null);
   const isFileFolded =
@@ -1380,7 +1295,7 @@ export function DiffViewer({
   };
 
   const [blockToggles, setBlockToggles] = useState<{
-    file: DiffViewerFile;
+    file: CodeDiffFile;
     isExpanded: ReadonlyMap<number, boolean>;
   } | null>(null);
   const toggles = blockToggles?.file === file ? blockToggles.isExpanded : null;
@@ -1452,16 +1367,9 @@ export function DiffViewer({
     keyboardAccess: {
       owner: 'viewport',
       role: 'group',
-      label: displayPath ?? t('@astryx.diffViewer.label'),
+      label: displayPath ?? t('@astryx.codeDiff.label'),
     },
   });
-  const scrollStyle: CSSProperties | undefined =
-    maxHeight != null
-      ? {
-          maxHeight:
-            typeof maxHeight === 'number' ? `${maxHeight}px` : maxHeight,
-        }
-      : undefined;
 
   // --- cells ---------------------------------------------------------------
 
@@ -1474,7 +1382,7 @@ export function DiffViewer({
     isPinned &&
     offset != null && [styles.sticky, dynamicStyles.stickyAt(offset)];
 
-  const tint = (kind: DiffViewerLine['kind'] | undefined) =>
+  const tint = (kind: CodeDiffLine['kind'] | undefined) =>
     hasChangeBackground &&
     (kind === 'added' ? styles.added : kind === 'removed' && styles.removed);
 
@@ -1483,7 +1391,7 @@ export function DiffViewer({
   const renderGutter = (
     tag: CellTag,
     cell: LineCell | null,
-    side: DiffViewerSide,
+    side: CodeDiffSide,
     key: string,
     pinOffset: string,
   ) => {
@@ -1520,8 +1428,7 @@ export function DiffViewer({
         {actionRef != null && onLineNumberClick != null ? (
           <button
             type="button"
-            data-diff-line-button=""
-            aria-label={t('@astryx.diffViewer.lineNumberButton', {
+            aria-label={t('@astryx.codeDiff.lineNumberButton', {
               side,
               line: number,
             })}
@@ -1563,7 +1470,6 @@ export function DiffViewer({
         {isChange && changeIndicator === 'bars' && (
           <span
             aria-hidden="true"
-            data-diff-bar=""
             {...stylex.props(
               styles.bar,
               kind === 'added' ? styles.barAdded : styles.barRemoved,
@@ -1583,8 +1489,8 @@ export function DiffViewer({
         {isChange && (
           <VisuallyHidden>
             {kind === 'added'
-              ? t('@astryx.diffViewer.added')
-              : t('@astryx.diffViewer.removed')}
+              ? t('@astryx.codeDiff.added')
+              : t('@astryx.codeDiff.removed')}
           </VisuallyHidden>
         )}
       </Cell>
@@ -1598,7 +1504,6 @@ export function DiffViewer({
       <Cell
         key={key}
         {...cellRole(tag)}
-        data-diff={kind != null && kind !== 'context' ? kind : undefined}
         {...stylex.props(
           styles.code,
           styles.ltr,
@@ -1623,14 +1528,14 @@ export function DiffViewer({
   ) => (
     <span
       {...stylex.props(styles.foldContent, isSticky && styles.hunkTextSticky)}>
-      <span>{t('@astryx.diffViewer.largeChange', {count: changedLines})}</span>
+      <span>{t('@astryx.codeDiff.largeChange', {count: changedLines})}</span>
       <Button
         size="sm"
         variant="secondary"
         label={
           isExpanded
-            ? t('@astryx.diffViewer.hideFullDiff')
-            : t('@astryx.diffViewer.showFullDiff')
+            ? t('@astryx.codeDiff.hideFullDiff')
+            : t('@astryx.codeDiff.showFullDiff')
         }
         aria-expanded={isExpanded}
         onClick={onToggle}
@@ -1695,11 +1600,11 @@ export function DiffViewer({
         <thead>
           <tr>
             {hasLineNumbers &&
-              columnHeader('th', 'og', t('@astryx.diffViewer.columnOldLine'))}
+              columnHeader('th', 'og', t('@astryx.codeDiff.columnOldLine'))}
             {hasLineNumbers &&
-              columnHeader('th', 'ng', t('@astryx.diffViewer.columnNewLine'))}
-            {columnHeader('th', 'm', t('@astryx.diffViewer.columnChange'))}
-            {columnHeader('th', 'c', t('@astryx.diffViewer.columnCode'))}
+              columnHeader('th', 'ng', t('@astryx.codeDiff.columnNewLine'))}
+            {columnHeader('th', 'm', t('@astryx.codeDiff.columnChange'))}
+            {columnHeader('th', 'c', t('@astryx.codeDiff.columnCode'))}
           </tr>
         </thead>
         <tbody>
@@ -1731,7 +1636,7 @@ export function DiffViewer({
                   {renderMarker('td', row.cell, 'm', markerPin)}
                   {renderCode('td', row.cell, 'c')}
                 </tr>
-                {note != null && (
+                {isRenderable(note) && (
                   <tr>
                     <td colSpan={columns} {...stylex.props(styles.annotation)}>
                       <div {...stylex.props(annotationStyles.content)}>
@@ -1754,7 +1659,7 @@ export function DiffViewer({
   // pane's scrollLeft fires a scroll event there too; the expected value it
   // lands on marks that event as our own echo, so it is not mirrored back
   // (which would fight momentum scrolling on the side the reader drives).
-  const paneRefs = useRef<Record<DiffViewerSide, HTMLDivElement | null>>({
+  const paneElementsRef = useRef<Record<CodeDiffSide, HTMLDivElement | null>>({
     old: null,
     new: null,
   });
@@ -1763,34 +1668,34 @@ export function DiffViewer({
   const paneRefCallbacks = useMemo(
     () => ({
       old: (node: HTMLDivElement | null) => {
-        paneRefs.current.old = node;
+        paneElementsRef.current.old = node;
       },
       new: (node: HTMLDivElement | null) => {
-        paneRefs.current.new = node;
+        paneElementsRef.current.new = node;
       },
     }),
     [],
   );
-  const scrollEcho = useRef<{side: DiffViewerSide; left: number} | null>(null);
+  const scrollEchoRef = useRef<{side: CodeDiffSide; left: number} | null>(null);
   const syncPaneScroll = (
-    side: DiffViewerSide,
+    side: CodeDiffSide,
     event: UIEvent<HTMLDivElement>,
   ) => {
     const left = event.currentTarget.scrollLeft;
-    const echo = scrollEcho.current;
+    const echo = scrollEchoRef.current;
     if (echo != null && echo.side === side) {
-      scrollEcho.current = null;
+      scrollEchoRef.current = null;
       if (Math.abs(echo.left - left) < 1) {
         return;
       }
     }
     const otherSide = side === 'old' ? 'new' : 'old';
-    const other = paneRefs.current[otherSide];
+    const other = paneElementsRef.current[otherSide];
     if (other == null || Math.abs(other.scrollLeft - left) < 1) {
       return;
     }
     other.scrollLeft = left;
-    scrollEcho.current = {side: otherSide, left: other.scrollLeft};
+    scrollEchoRef.current = {side: otherSide, left: other.scrollLeft};
   };
 
   const renderSplit = () => {
@@ -1825,7 +1730,7 @@ export function DiffViewer({
     }`;
     const markerPin = hasLineNumbers ? gutter : '0px';
 
-    const renderSide = (side: DiffViewerSide) => {
+    const renderSide = (side: CodeDiffSide) => {
       const isOld = side === 'old';
       const rows: ReactNode[] = [
         <div key="head" role="row" {...stylex.props(styles.paneRow)}>
@@ -1835,18 +1740,18 @@ export function DiffViewer({
               'g',
               t(
                 isOld
-                  ? '@astryx.diffViewer.columnOldLine'
-                  : '@astryx.diffViewer.columnNewLine',
+                  ? '@astryx.codeDiff.columnOldLine'
+                  : '@astryx.codeDiff.columnNewLine',
               ),
             )}
-          {columnHeader('div', 'm', t('@astryx.diffViewer.columnChange'))}
+          {columnHeader('div', 'm', t('@astryx.codeDiff.columnChange'))}
           {columnHeader(
             'div',
             'c',
             t(
               isOld
-                ? '@astryx.diffViewer.columnOldCode'
-                : '@astryx.diffViewer.columnNewCode',
+                ? '@astryx.codeDiff.columnOldCode'
+                : '@astryx.codeDiff.columnNewCode',
             ),
           )}
         </div>,
@@ -1907,7 +1812,7 @@ export function DiffViewer({
                       {renderFold(row.fold)}
                     </span>
                     <VisuallyHidden>
-                      {t('@astryx.diffViewer.largeChange', {
+                      {t('@astryx.codeDiff.largeChange', {
                         count: row.fold.changedLines,
                       })}
                     </VisuallyHidden>
@@ -1942,7 +1847,7 @@ export function DiffViewer({
               <div
                 role="cell"
                 {...stylex.props(styles.annotation, styles.paneSpan)}>
-                {note != null && (
+                {isRenderable(note) && (
                   <div {...stylex.props(annotationStyles.content)}>{note}</div>
                 )}
               </div>
@@ -1952,11 +1857,7 @@ export function DiffViewer({
       }
       if (hasSizer) {
         rows.push(
-          <div
-            key="sizer"
-            data-diff-sizer=""
-            aria-hidden="true"
-            {...stylex.props(styles.paneRow)}>
+          <div key="sizer" aria-hidden="true" {...stylex.props(styles.paneRow)}>
             <div {...stylex.props(styles.code, styles.ltr, styles.sizer)}>
               {sizerText}
             </div>
@@ -1964,13 +1865,13 @@ export function DiffViewer({
         );
       }
       return (
-        <DiffViewerPane
+        <CodeDiffPane
           key={side}
           side={side}
           label={t(
             isOld
-              ? '@astryx.diffViewer.columnOldCode'
-              : '@astryx.diffViewer.columnNewCode',
+              ? '@astryx.codeDiff.columnOldCode'
+              : '@astryx.codeDiff.columnNewCode',
           )}
           columns={columns}
           isWrapped={isWrapped}
@@ -1979,14 +1880,12 @@ export function DiffViewer({
             hasSizer ? event => syncPaneScroll(side, event) : undefined
           }>
           {rows}
-        </DiffViewerPane>
+        </CodeDiffPane>
       );
     };
 
     return (
-      <div
-        data-diff-split=""
-        {...stylex.props(styles.split, dynamicStyles.splitRows(rowCount))}>
+      <div {...stylex.props(styles.split, dynamicStyles.splitRows(rowCount))}>
         {renderSide('old')}
         {renderSide('new')}
       </div>
@@ -1997,13 +1896,13 @@ export function DiffViewer({
   if (file.isBinary) {
     body = (
       <div {...stylex.props(styles.message)}>
-        {t('@astryx.diffViewer.binary')}
+        {t('@astryx.codeDiff.binary')}
       </div>
     );
   } else if (file.hunks.length === 0) {
     body = (
       <div {...stylex.props(styles.message)}>
-        {t('@astryx.diffViewer.noChanges')}
+        {t('@astryx.codeDiff.noChanges')}
       </div>
     );
   } else {
@@ -2012,7 +1911,7 @@ export function DiffViewer({
     body = (
       <>
         {isLargeFile && (
-          <div data-diff-fold="" {...stylex.props(styles.fold)}>
+          <div {...stylex.props(styles.fold)}>
             {renderFoldControl(
               unfoldedChangedLines,
               !isFileFolded,
@@ -2023,12 +1922,17 @@ export function DiffViewer({
         )}
         {!isFileFolded && (
           <div
-            {...withoutInlineOverscroll(
-              getViewportProps<HTMLDivElement>({
-                ...stylex.props(styles.viewport),
-                style: scrollStyle,
-              }),
-            )}>
+            {...getViewportProps<HTMLDivElement>({
+              ...stylex.props(
+                styles.viewport,
+                maxHeight != null &&
+                  dynamicStyles.maxHeight(
+                    typeof maxHeight === 'number'
+                      ? `${maxHeight}px`
+                      : maxHeight,
+                  ),
+              ),
+            })}>
             <div {...getContentProps<HTMLDivElement>({})}>
               {viewMode === 'split' ? renderSplit() : renderUnified()}
             </div>
@@ -2043,17 +1947,17 @@ export function DiffViewer({
   const statusColor = STATUS_COLORS[file.status];
   const statusLabel =
     file.status === 'added'
-      ? t('@astryx.diffViewer.statusAdded')
+      ? t('@astryx.codeDiff.statusAdded')
       : file.status === 'deleted'
-        ? t('@astryx.diffViewer.statusDeleted')
+        ? t('@astryx.codeDiff.statusDeleted')
         : file.status === 'renamed'
-          ? t('@astryx.diffViewer.statusRenamed')
+          ? t('@astryx.codeDiff.statusRenamed')
           : null;
 
   const pathEl = (
     <span
       {...mergeProps(
-        themeProps('diff-viewer-path'),
+        themeProps('code-diff-path'),
         stylex.props(styles.path, styles.ltr),
       )}>
       {displayPath}
@@ -2061,10 +1965,10 @@ export function DiffViewer({
   );
 
   const header =
-    displayPath != null || headerEnd != null ? (
+    displayPath != null || isRenderable(endContent) ? (
       <div
         {...mergeProps(
-          themeProps('diff-viewer-header'),
+          themeProps('code-diff-header'),
           stylex.props(styles.header, !isCollapsed && styles.headerDivider),
         )}>
         {canCollapse ? (
@@ -2100,21 +2004,21 @@ export function DiffViewer({
         {(addedCount > 0 || removedCount > 0) && (
           <span {...stylex.props(styles.stats, styles.ltr)}>
             <span aria-hidden="true" {...stylex.props(styles.statAdded)}>
-              {t('@astryx.diffViewer.addedCount', {count: addedCount})}
+              {t('@astryx.codeDiff.addedCount', {count: addedCount})}
             </span>
             <span aria-hidden="true" {...stylex.props(styles.statRemoved)}>
-              {t('@astryx.diffViewer.removedCount', {count: removedCount})}
+              {t('@astryx.codeDiff.removedCount', {count: removedCount})}
             </span>
             <VisuallyHidden>
-              {t('@astryx.diffViewer.stats', {
+              {t('@astryx.codeDiff.stats', {
                 added: addedCount,
                 removed: removedCount,
               })}
             </VisuallyHidden>
           </span>
         )}
-        {headerEnd != null && (
-          <div {...stylex.props(styles.headerEnd)}>{headerEnd}</div>
+        {isRenderable(endContent) && (
+          <div {...stylex.props(styles.endContent)}>{endContent}</div>
         )}
       </div>
     ) : null;
@@ -2123,7 +2027,7 @@ export function DiffViewer({
     <div
       ref={ref}
       {...mergeProps(
-        themeProps('diff-viewer', {viewMode}),
+        themeProps('code-diff', {viewMode}),
         stylex.props(styles.root, xstyle),
         className,
         style,
@@ -2143,4 +2047,4 @@ export function DiffViewer({
   );
 }
 
-DiffViewer.displayName = 'DiffViewer';
+CodeDiff.displayName = 'CodeDiff';

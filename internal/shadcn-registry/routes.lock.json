@@ -257,6 +257,11 @@
       "aliases": []
     },
     {
+      "name": "component-code-diff",
+      "path": "components/code-diff",
+      "aliases": []
+    },
+    {
       "name": "component-collapsible",
       "path": "components/collapsible",
       "aliases": []
@@ -615,11 +620,6 @@
     {
       "name": "component-lab-dialog-hero-header",
       "path": "components/lab/dialog-hero-header",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-diff-viewer",
-      "path": "components/lab/diff-viewer",
       "aliases": []
     },
     {
@@ -1949,6 +1949,11 @@
     {
       "name": "example-code-block-code-terminal",
       "path": "examples/code-block/code-terminal",
+      "aliases": []
+    },
+    {
+      "name": "example-code-diff-viewed-files",
+      "path": "examples/code-diff/viewed-files",
       "aliases": []
     },
     {
@@ -4896,6 +4901,11 @@
       "aliases": []
     },
     {
+      "name": "showcase-code-diff-unified-and-split-view",
+      "path": "showcases/code-diff/unified-and-split-view",
+      "aliases": []
+    },
+    {
       "name": "showcase-code-default",
       "path": "showcases/code/default",
       "aliases": []
@@ -5008,11 +5018,6 @@
     {
       "name": "showcase-dialog-default",
       "path": "showcases/dialog/default",
-      "aliases": []
-    },
-    {
-      "name": "showcase-diff-viewer-unified-diff-from-a-patch",
-      "path": "showcases/diff-viewer/unified-diff-from-a-patch",
       "aliases": []
     },
     {

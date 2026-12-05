@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, expect, it} from 'vitest';
-import {createDiffFile} from '../../../../../../../packages/lab/src/DiffViewer/createDiffFile';
+import {createCodeDiffFile} from '../../../../../../../packages/core/src/CodeDiff/createCodeDiffFile';
 import {
   countLines,
   createMultiFileWorkload,
@@ -12,10 +12,10 @@ import {
   type DiffBenchmarkWorkload,
 } from './benchmark';
 
-/** Added plus removed lines in the diff DiffViewer renders, per file. */
+/** Added plus removed lines in the diff CodeDiff renders, per file. */
 function diffChangedLines(workload: DiffBenchmarkWorkload): number[] {
   return workload.files.map(file => {
-    const diff = createDiffFile({
+    const diff = createCodeDiffFile({
       oldValue: file.oldContents ?? '',
       newValue: file.newContents ?? '',
     });
@@ -31,7 +31,7 @@ function diffChangedLines(workload: DiffBenchmarkWorkload): number[] {
   });
 }
 
-describe('DiffViewer performance workloads', () => {
+describe('CodeDiff performance workloads', () => {
   it('builds the same multi-file workload on every call', () => {
     const first = createMultiFileWorkload(50, 4000);
     const second = createMultiFileWorkload(50, 4000);
