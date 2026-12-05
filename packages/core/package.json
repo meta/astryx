@@ -929,6 +929,11 @@
       "types": "./dist/internal/shared-context.d.ts",
       "default": "./dist/internal/shared-context.js"
     },
+    "./internal/table": {
+      "source": "./src/internal/table.ts",
+      "types": "./dist/internal/table.d.ts",
+      "default": "./dist/internal/table.js"
+    },
     "./internal/tour": {
       "source": "./src/internal/tour.ts",
       "types": "./dist/internal/tour.d.ts",
