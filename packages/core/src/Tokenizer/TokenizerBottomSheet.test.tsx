@@ -2657,6 +2657,116 @@ describe('Tokenizer sheet presentation (single-sheet touch flow)', () => {
     }
   });
 
+  it('shows nothing pending and runs no search when a controlled query rejects a keystroke (FR20)', async () => {
+    const search = vi.fn(source.search);
+    // The app strips digits from every report, so a keystroke that only adds
+    // a digit keeps the text already shown.
+    function StrippingDigits() {
+      const [query, setQuery] = useState('');
+      return (
+        <Tokenizer
+          label="Tags"
+          searchSource={{...source, search}}
+          value={[]}
+          onChange={() => {}}
+          query={query}
+          onChangeQuery={next => setQuery(next.replace(/[0-9]/g, ''))}
+          debounceMs={0}
+          presentation="bottom-sheet"
+        />
+      );
+    }
+    render(<StrippingDigits />);
+    fireEvent.click(openTrigger());
+    const field = await screen.findByLabelText('Search Tags');
+    // A query the app accepts searches and settles.
+    fireEvent.change(field, {target: {value: 'Eng'}});
+    await screen.findByRole('checkbox', {name: 'Engineer'});
+    expect(list()).not.toHaveAttribute('aria-busy');
+    const searchesBeforeRejected = search.mock.calls.length;
+    // A keystroke the app strips back to the shown query: nothing is pending,
+    // no search runs, and the list stays settled.
+    fireEvent.change(field, {target: {value: 'Eng5'}});
+    expect(field).toHaveValue('Eng');
+    expect(list()).not.toHaveAttribute('aria-busy');
+    expect(
+      screen.queryByRole('img', {name: 'Loading'}),
+    ).not.toBeInTheDocument();
+    expect(search).toHaveBeenCalledTimes(searchesBeforeRejected);
+    // A subsequent accepted change still searches.
+    fireEvent.change(field, {target: {value: 'Energ'}});
+    await screen.findByRole('checkbox', {name: 'Energizer'});
+    expect(search).toHaveBeenCalledTimes(searchesBeforeRejected + 1);
+  });
+
+  it('searches, shows busy feedback, and announces results when the app changes query while the sheet is open (FR20)', async () => {
+    vi.useFakeTimers();
+    const matches = Element.prototype.matches;
+    const spy = vi
+      .spyOn(Element.prototype, 'matches')
+      .mockImplementation(function (this: Element, selector: string) {
+        return selector === ':modal'
+          ? this instanceof HTMLDialogElement && this.open
+          : matches.call(this, selector);
+      });
+    try {
+      const search = vi.fn(
+        async (q: string) =>
+          new Promise<SearchableItem[]>(resolve =>
+            setTimeout(() => resolve(source.search(q)), 300),
+          ),
+      );
+      const onChangeQuery = vi.fn();
+      const controlled = (query: string) => (
+        <Tokenizer
+          label="Tags"
+          searchSource={{bootstrap: () => ITEMS, search}}
+          value={[]}
+          onChange={() => {}}
+          query={query}
+          onChangeQuery={onChangeQuery}
+          debounceMs={0}
+          presentation="bottom-sheet"
+        />
+      );
+      const {rerender} = render(controlled(''));
+      fireEvent.click(openTrigger());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10);
+      });
+      const dialog = screen.getByRole('dialog', {name: 'Tags'});
+      const region = () =>
+        dialog.querySelector(
+          ':scope > [data-astryx-modal-live-region="polite"]',
+        );
+      expect(list()).not.toHaveAttribute('aria-busy');
+      expect(search).not.toHaveBeenCalled();
+      // The app changes the query while the sheet is open: the search runs
+      // and the list shows busy feedback while the async source is pending.
+      rerender(controlled('Ener'));
+      expect(search).toHaveBeenCalledWith('Ener');
+      expect(list()).toHaveAttribute('aria-busy', 'true');
+      expect(screen.getByRole('img', {name: 'Loading'})).toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(400);
+      });
+      expect(list()).not.toHaveAttribute('aria-busy');
+      expect(
+        screen.queryByRole('img', {name: 'Loading'}),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('checkbox', {name: 'Energizer'}),
+      ).toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50);
+      });
+      expect(region()).toHaveTextContent('1 result');
+    } finally {
+      spy.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it('marks the list pending while the bootstrap set reloads after the create row (FR20, FR22)', async () => {
     vi.useFakeTimers();
     try {
