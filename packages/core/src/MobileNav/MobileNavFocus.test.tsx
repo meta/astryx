@@ -40,7 +40,7 @@ import {
   beforeEach,
   afterEach,
 } from 'vitest';
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {render, screen, fireEvent, act} from '@testing-library/react';
 import {MobileNav} from './MobileNav';
 import {AppShell} from '../AppShell/AppShell';
@@ -206,6 +206,83 @@ function HiddenOpenerHarness({isPlainMain = false}: {isPlainMain?: boolean}) {
           data-testid="hide"
           onClick={() => {
             setIsHidden(true);
+            setIsOpen(false);
+          }}>
+          Hide
+        </button>
+      </main>
+      <MobileNav isOpen={isOpen} onOpenChange={setIsOpen} side="start">
+        <span>Content</span>
+      </MobileNav>
+    </>
+  );
+}
+
+/** Hides the opener with `visibility: hidden` as the drawer closes. */
+function InvisibleOpenerHarness() {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isHidden, setIsHidden] = useState(false);
+  return (
+    <>
+      <div style={isHidden ? {visibility: 'hidden'} : undefined}>
+        <button
+          type="button"
+          data-testid="trigger"
+          onClick={() => setIsOpen(true)}>
+          Open nav
+        </button>
+      </div>
+      <main tabIndex={-1} data-testid="main">
+        <button
+          type="button"
+          data-testid="hide"
+          onClick={() => {
+            setIsHidden(true);
+            setIsOpen(false);
+          }}>
+          Hide
+        </button>
+      </main>
+      <MobileNav isOpen={isOpen} onOpenChange={setIsOpen} side="start">
+        <span>Content</span>
+      </MobileNav>
+    </>
+  );
+}
+
+/**
+ * Puts the opener inside an open shadow root, and makes a region inside that
+ * root inert as the drawer closes. The shadow host stays visible.
+ */
+function ShadowOpenerHarness() {
+  const [isOpen, setIsOpen] = useState(false);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const regionRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const host = hostRef.current;
+    if (host == null || host.shadowRoot != null) {
+      return;
+    }
+    const region = document.createElement('div');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Open nav';
+    const open = () => setIsOpen(true);
+    button.addEventListener('click', open);
+    region.append(button);
+    host.attachShadow({mode: 'open'}).append(region);
+    regionRef.current = region;
+    return () => button.removeEventListener('click', open);
+  }, []);
+  return (
+    <>
+      <div ref={hostRef} data-testid="shadow-host" />
+      <main tabIndex={-1} data-testid="main">
+        <button
+          type="button"
+          data-testid="hide"
+          onClick={() => {
+            regionRef.current?.setAttribute('inert', '');
             setIsOpen(false);
           }}>
           Hide
@@ -588,6 +665,53 @@ describe('MobileNav focus restoration', () => {
         vi.advanceTimersByTime(400);
       });
       expect(main).toHaveFocus();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('moves focus to main when the opener is hidden with visibility: hidden', () => {
+    vi.useFakeTimers();
+    // The test environment has no checkVisibility; this one reads only the
+    // inline visibility a browser would compute.
+    const original = Element.prototype.checkVisibility;
+    Element.prototype.checkVisibility = function (
+      this: Element,
+      options?: CheckVisibilityOptions,
+    ) {
+      return !(
+        options?.visibilityProperty === true &&
+        this.closest('[style*="visibility: hidden"]') != null
+      );
+    };
+    try {
+      render(<InvisibleOpenerHarness />);
+      openFromTrigger();
+      fireEvent.click(screen.getByTestId('hide'));
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(screen.getByTestId('main')).toHaveFocus();
+    } finally {
+      Element.prototype.checkVisibility = original;
+      vi.useRealTimers();
+    }
+  });
+
+  it('moves focus to main when an opener inside a shadow root is hidden there while its host stays visible', () => {
+    vi.useFakeTimers();
+    try {
+      render(<ShadowOpenerHarness />);
+      const opener = screen
+        .getByTestId('shadow-host')
+        .shadowRoot!.querySelector('button')!;
+      opener.focus();
+      fireEvent.click(opener);
+      fireEvent.click(screen.getByTestId('hide'));
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(screen.getByTestId('main')).toHaveFocus();
     } finally {
       vi.useRealTimers();
     }

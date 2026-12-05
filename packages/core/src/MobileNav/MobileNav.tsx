@@ -76,6 +76,7 @@ import {
 } from '../AppShell/appShellDrawerFocus';
 import {useCommittedRef} from '../hooks/useCommittedRef';
 import {focusForLastInputTemporarily} from '../utils/focusReturn';
+import {deepActiveElement, parentAcrossShadow} from '../utils/flatTree';
 
 export {MAX_CLOSE_DELAY_MS};
 import {holdEntranceInput} from '../Layer/holdEntranceInput';
@@ -404,11 +405,7 @@ function closeAndRestoreFocus(
     (!hasRealOpener || !opener.isConnected) &&
     shellFocus?.isDrawerEmpty() === true;
   const isHidden =
-    hasRealOpener &&
-    opener.isConnected &&
-    (opener.closest('[inert]') != null ||
-      (typeof opener.checkVisibility === 'function' &&
-        !opener.checkVisibility()));
+    hasRealOpener && opener.isConnected && cannotTakeFocus(opener);
   if (isEmptiedByHiding || isHidden) {
     const main =
       shellFocus?.main() ??
@@ -652,8 +649,7 @@ export function MobileNav({
         // layer. Only on the transition into open: a reopen while the delayed
         // close is still pending finds the dialog open, and must keep the
         // original opener rather than whatever is focused inside the drawer.
-        triggerElementRef.current =
-          document.activeElement as HTMLElement | null;
+        triggerElementRef.current = focusedElement(document);
         dialog.showModal();
       }
       // Under a coarse primary pointer, nothing takes a touch until the
@@ -851,3 +847,60 @@ export function MobileNav({
 }
 
 MobileNav.displayName = 'MobileNav';
+
+/**
+ * The focused element, inside open shadow roots and same-origin frames, so
+ * the drawer records the control that opened it, not its shadow host or
+ * frame.
+ */
+function focusedElement(doc: Document): HTMLElement | null {
+  let active = deepActiveElement(doc);
+  while (active != null && active.tagName === 'IFRAME') {
+    let inner: Document | null;
+    try {
+      inner = (active as HTMLIFrameElement).contentDocument;
+    } catch {
+      break;
+    }
+    const next = deepActiveElement(inner);
+    if (next == null || next === inner?.body) {
+      break;
+    }
+    active = next;
+  }
+  return active as HTMLElement | null;
+}
+
+/**
+ * Whether `opener` cannot take focus back: it, or an ancestor across shadow
+ * roots, is inert or not rendered or `visibility: hidden`, or so is a
+ * same-origin frame that holds it.
+ */
+function cannotTakeFocus(opener: Element): boolean {
+  for (let element: Element | null = opener; element != null;) {
+    for (
+      let at: Node | null = element;
+      at != null;
+      at = parentAcrossShadow(at)
+    ) {
+      if (
+        at.nodeType === Node.ELEMENT_NODE &&
+        (at as Element).hasAttribute('inert')
+      ) {
+        return true;
+      }
+    }
+    if (
+      typeof element.checkVisibility === 'function' &&
+      !element.checkVisibility({visibilityProperty: true})
+    ) {
+      return true;
+    }
+    try {
+      element = element.ownerDocument.defaultView?.frameElement ?? null;
+    } catch {
+      element = null;
+    }
+  }
+  return false;
+}
