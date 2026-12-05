@@ -86,6 +86,7 @@ export const docs = {
             'Generated: an `@generated` comment at the top of the file, or `linguist-generated` in `.gitattributes`.',
             'Vendored: `linguist-vendored` in `.gitattributes`.',
             'Ignored: a match in `.gitignore` or `.hgignore`.',
+            'Slow `.hgignore` rule: a regular-expression rule takes longer than 100 ms to match the path. The refusal names the file, line and pattern.',
           ],
         },
         {
