@@ -29,6 +29,7 @@ import {
 import {lockSelection} from '../gestures/selectionLock';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {useCommittedRef} from '../hooks/useCommittedRef';
+import {revealInScroller} from '../hooks/useScrollOverflow';
 import {awaitBrowserClick, clickForLift} from '../utils/browserClickWait';
 import {HIT_INSET_PROPERTIES, type HitInsets} from '../utils/hitArea';
 import {armClickGuard} from '../utils/clickGuard';
@@ -172,14 +173,10 @@ export function liftTargetAt(
   return segmentTargetAt(x, segments);
 }
 
-/** Whether all of `segment` shows inside `track`'s box. */
-function isShownIn(track: HTMLElement, segment: HTMLElement | null): boolean {
-  if (segment == null) {
-    return false;
-  }
+/** `x` moved inside `track`'s visible box, so it lands on a shown segment. */
+function clampToShown(track: HTMLElement, x: number): number {
   const view = track.getBoundingClientRect();
-  const box = segment.getBoundingClientRect();
-  return box.left >= view.left - 0.5 && box.right <= view.right + 0.5;
+  return Math.min(Math.max(x, view.left + 1), view.right - 1);
 }
 
 const NO_AREA: ReadonlyArray<ControlBounds> = [];
@@ -264,7 +261,7 @@ export function useSegmentedTouchTracking(
 ): ClickWait {
   /** The horizontal pan began for this touch: it is a drag, not a tap. */
   const isDraggingRef = useRef(false);
-  /** A scrolling track takes taps only, so a lift off its segment is nothing. */
+  /** A scrolling track counts a lift only on its visible part. */
   const isDraggableRef = useCommittedRef(isDraggable);
   /** The press began on the selected segment, so the lens shows it. */
   const isLensPressRef = useRef(false);
@@ -379,21 +376,23 @@ export function useSegmentedTouchTracking(
             motion.cancel();
             break;
           }
-          // The lift decides, wherever the press began.
-          tracker.move(touch.x, touch.y);
+          // The lift decides, wherever the press began. A scrolling track
+          // counts it only on its visible part, so a hidden segment is never
+          // chosen; the chosen one comes into view.
+          const isScrolling = !isDraggableRef.current;
+          tracker.move(
+            isScrolling ? clampToShown(track, touch.x) : touch.x,
+            touch.y,
+          );
           const lifted = tracker.highlighted;
+          if (isScrolling) {
+            revealInScroller(track, lifted);
+          }
           const isTap =
             event === 'touchUpInside' &&
             !isDraggingRef.current &&
             lifted != null &&
             lifted === tracker.beganOn;
-          if (!isDraggableRef.current && !isTap && !isShownIn(track, lifted)) {
-            // A lift on a segment hidden past a scrolling track's edge.
-            tracker.cancel();
-            motion.cancel();
-            armClickGuard(track.ownerDocument);
-            break;
-          }
           const value = motion.release(lifted);
           if (value != null && isTap && lifted != null) {
             // A tap: the browser's own click commits it.

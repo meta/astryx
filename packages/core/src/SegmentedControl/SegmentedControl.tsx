@@ -47,6 +47,7 @@ import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useTouchPresentation} from '../utils/touchPresentation';
 import {useSegmentedSelectionMotion} from './useSegmentedSelectionMotion';
 import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
+import {observeMutations} from '../utils/sharedMutationObserver';
 import {revealInScroller} from '../hooks/useScrollOverflow';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 
@@ -375,23 +376,22 @@ export function SegmentedControl({
       const stop = observeResizeAfterLayout(track, measureScrolling);
       // Segments added or removed change the room they need, though the
       // track may keep its size.
-      const view = track.ownerDocument.defaultView;
-      const segments =
-        view?.MutationObserver == null
-          ? null
-          : new view.MutationObserver(measureScrolling);
-      segments?.observe(track, {childList: true});
+      const stopMutations = observeMutations(
+        track,
+        {childList: true},
+        measureScrolling,
+      );
       return () => {
         stop?.();
-        segments?.disconnect();
+        stopMutations();
       };
     },
     [measureScrolling],
   );
   // Every pointer's press is tracked. A drag from the selected segment
   // carries the lens, and the lift commits the segment nearest the pointer.
-  // While the track scrolls, a swipe scrolls it, nothing drags, and a lift on
-  // a segment hidden past the track's edge commits nothing.
+  // While the track scrolls, a swipe scrolls it, nothing drags, and a lift
+  // counts only on the track's visible part.
   const {selection, attachTrack} = useSegmentedSelectionMotion(
     trackRef,
     value,

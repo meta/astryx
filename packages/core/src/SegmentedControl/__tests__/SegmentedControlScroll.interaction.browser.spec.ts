@@ -10,7 +10,7 @@
  *   segments keep their size and scroll too; that the keys bring the
  *   focused segment into view; that a finger swipe and a trackpad scroll the
  *   track and select nothing; and that a mouse press dragged off a scrolling
- *   track selects nothing
+ *   track's edge selects the segment shown there, never a hidden one
  * @position Interaction proof for component:SegmentedControl FR15
  */
 
@@ -222,8 +222,7 @@ test('a trackpad scroll moves the track and selects nothing', async ({
   ).toHaveAttribute('aria-checked', 'true');
 });
 
-// A guard: the lift lands off the track, over a hidden segment.
-test('a mouse press dragged off a scrolling track selects nothing', async ({
+test('a mouse press dragged past a scrolling track’s edge selects the shown segment there, never the hidden one', async ({
   page,
 }) => {
   const group = await openStory(page, 'ltr');
@@ -247,9 +246,7 @@ test('a mouse press dragged off a scrolling track selects nothing', async ({
   // The lift lands where the hidden Monthly segment lies, off the track.
   await page.mouse.move(hidden.x + hidden.width / 2, y, {steps: 8});
   await page.mouse.up();
-  await expect(
-    group.getByRole('radio', {name: 'Daily summary'}),
-  ).toHaveAttribute('aria-checked', 'true');
+  await expect(weekly).toHaveAttribute('aria-checked', 'true');
   await expect(
     group.getByRole('radio', {name: 'Monthly summary'}),
   ).toHaveAttribute('aria-checked', 'false');
