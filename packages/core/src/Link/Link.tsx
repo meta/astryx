@@ -41,6 +41,10 @@ import type {
   TextDisplay,
 } from '../theme/types';
 import {useLinkComponent} from './useLinkComponent';
+import {
+  focusTargetWithin,
+  useFocusAcrossSwap,
+} from '../utils/useFocusAcrossSwap';
 import type {LinkComponentType} from './types';
 import {mergeProps} from '../utils';
 import {computeTargetAndRel} from './computeTargetAndRel';
@@ -169,8 +173,10 @@ const linkColorStyles = stylex.create({
   accent: {
     color: {
       default: colorVars['--color-text-accent'],
+      // Read with a fallback, never set here: a container or a theme sets
+      // --link-hover-color on an ancestor or the link, and the link takes it.
       ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
-        '@media (hover: hover)': `color-mix(in srgb, ${colorVars['--color-text-accent']}, ${colorVars['--color-tint-hover']} 15%)`,
+        '@media (hover: hover)': `var(--link-hover-color, color-mix(in srgb, ${colorVars['--color-text-accent']}, ${colorVars['--color-tint-hover']} 15%))`,
       },
     },
   },
@@ -318,6 +324,8 @@ function disabledAnchorProps(onKeyDown?: LinkKeyDownHandler) {
   } as const;
 }
 
+const getLinkFocusTarget = focusTargetWithin('.astryx-link');
+
 // The native button keeps its own role.
 function disabledButtonProps(onKeyDown?: LinkKeyDownHandler) {
   return {
@@ -379,6 +387,9 @@ export function Link({
   const newTabLabel = newTabLabelFromProps ?? t('@astryx.link.newTab');
   const LinkComponent = useLinkComponent(as);
   const role = useInteractiveRole({href, onClick, isDisabled});
+  const contentRef = useFocusAcrossSwap<HTMLElement>(undefined, {
+    getFocusTarget: getLinkFocusTarget,
+  });
   // Determine target and rel based on isExternalLink
   const {target, rel} = computeTargetAndRel(
     isExternalLink ? '_blank' : targetFromProps,
@@ -406,6 +417,7 @@ export function Link({
   const sharedContent = (
     <>
       <Text
+        ref={contentRef}
         type={type}
         size={size}
         weight={weight}
@@ -474,7 +486,6 @@ export function Link({
       <a
         ref={ref as React.Ref<HTMLAnchorElement>}
         aria-label={label || undefined}
-        tabIndex={0}
         {...mergeProps(
           themeProps('link', {color}),
           focusOutlineProps.focusVisible(
@@ -491,6 +502,7 @@ export function Link({
           style,
         )}
         {...props}
+        tabIndex={props.tabIndex ?? 0}
         {...reflectedAttributes}
         {...disabledAnchorProps(props.onKeyDown)}>
         {sharedContent}

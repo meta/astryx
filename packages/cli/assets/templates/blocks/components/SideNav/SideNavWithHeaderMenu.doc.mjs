@@ -10,5 +10,5 @@ export const doc = {
     'Side navigation with an account switcher dropdown in the header for multi-account apps.',
   isReady: true,
   aspectRatio: 4 / 3,
-  componentsUsed: ['SideNav', 'List', 'NavIcon'],
+  componentsUsed: ['SideNav', 'NavHeadingMenu', 'NavHeadingMenuItem', 'NavIcon'],
 };

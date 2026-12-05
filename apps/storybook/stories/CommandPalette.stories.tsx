@@ -280,6 +280,57 @@ export const AsyncSearch: Story = {
   },
 };
 
+// ─── Closed while searching ──────────────────────────────────────────────────
+
+/**
+ * The search answers only when the page calls
+ * `window.__releaseCloseWhileSearching()`, so an interaction proof can close
+ * the palette while a search is in flight and then reopen it.
+ */
+export const CloseWhileSearching: Story = {
+  render: function Render() {
+    const [isOpen, setIsOpen] = useState(false);
+    const source = useMemo<SearchSource>(
+      () => ({
+        bootstrap() {
+          return [];
+        },
+        search(query: string) {
+          return new Promise<SearchableItem[]>(resolve => {
+            (
+              window as unknown as {__releaseCloseWhileSearching?: () => void}
+            ).__releaseCloseWhileSearching = () =>
+              resolve(
+                [{id: 'readme', label: 'README.md'}].filter(file =>
+                  file.label.toLowerCase().includes(query.toLowerCase()),
+                ),
+              );
+          });
+        },
+      }),
+      [],
+    );
+    return (
+      <>
+        <Button label="Open file search" onClick={() => setIsOpen(true)} />
+        <CommandPalette
+          isOpen={isOpen}
+          onOpenChange={setIsOpen}
+          searchSource={source}
+          input={
+            <CommandPaletteInput
+              label="Search files"
+              placeholder="Search files..."
+            />
+          }
+          emptyBootstrapText="Type a filename to search"
+          emptySearchText="No files found"
+        />
+      </>
+    );
+  },
+};
+
 // ─── Source replaced while open ──────────────────────────────────────────────
 
 const RECENT_COMMANDS = [

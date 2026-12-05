@@ -7,9 +7,11 @@
  * @input Pointer and context-menu events through the shared input stream;
  *   keydown and click on the document, and on each other document a control
  *   lives in (listenForGestures)
- * @output Exports the gesture identity, whether its click has run, whether a
+ * @output Exports the gesture identity, the element the input in hand landed
+ *   on (currentInputTarget), whether its click has run, whether a
  *   press is down or being released (afterRelease runs a callback once that
- *   release is handled), the press claims (claimPress,
+ *   release is handled), whether that release brings no click
+ *   (isReleaseWithoutClick, afterPressEnd), the press claims (claimPress,
  *   claimContextMenuPress), counting in another document (listenForGestures),
  *   and the touch tap recognizer (useTapRecognizer, TOUCH_POINTER_TYPES)
  * @position Internal to the package, not exported. useLayer reads it to tell
@@ -32,6 +34,13 @@ import {subscribeInput} from '../utils/inputStream';
 import {sharedState} from '../utils/sharedRealm';
 import {clearTouchEndMark, isTouchEndCancelled} from '../utils/touchEndMark';
 
+// How far a touch or pen may lift from where it landed and still bring a
+// click: UIKit's tap allowable movement, 45 px, which the UIKit gestures
+// table records with its source. Kept here, not imported from that table,
+// so a component that counts gestures does not load the table.
+// gestureCounter.test.ts checks that the two agree.
+const TAP_ALLOWABLE_MOVEMENT_PX = 45;
+
 const state = sharedState('layer/gesture-counter/state', 1, () => ({
   gesture: 0,
   clickedGesture: null as number | null,
@@ -45,6 +54,11 @@ const state = sharedState('layer/gesture-counter/state', 1, () => ({
   isDispatchingRelease: false,
   // The pointer type of the release in flight.
   releasingPointerType: '',
+  // Where the press in flight landed, and how far its release ended from it.
+  pressPoint: null as {x: number; y: number} | null,
+  releaseTravel: 0,
+  // Called once when the press in flight ends (see afterPressEnd).
+  pressEndWaiters: new Set<(bringsNoClick: boolean) => void>(),
   claimedPress: null as {
     layer: HTMLElement;
     pointerId: number;
@@ -54,6 +68,9 @@ const state = sharedState('layer/gesture-counter/state', 1, () => ({
   // The other documents (a frame, a pop-out window) whose presses count.
   listenedDocuments: new WeakSet<Document>(),
   unsubscribePress: null as (() => void) | null,
+  // The press, keystroke or click last seen, and the element it landed on.
+  inputEvent: null as Event | null,
+  inputTarget: null as EventTarget | null,
 }));
 
 /**
@@ -73,10 +90,36 @@ function ensureFields(): void {
   if (state.listenedDocuments === undefined) {
     state.listenedDocuments = new WeakSet();
   }
+  if (state.inputTarget === undefined) {
+    state.inputTarget = null;
+  }
+  if (state.inputEvent === undefined) {
+    state.inputEvent = null;
+  }
+  if (state.pressPoint === undefined) {
+    state.pressPoint = null;
+  }
+  if (state.releaseTravel === undefined) {
+    state.releaseTravel = 0;
+  }
+  if (state.pressEndWaiters === undefined) {
+    state.pressEndWaiters = new Set();
+  }
 }
 
-function advance() {
+// The input in hand counts for as long as its own dispatch runs, which
+// includes a controlled open's synchronous effects.
+function noteInputTarget(event: Event): void {
+  ensureFields();
+  state.inputEvent = event;
+  state.inputTarget = event.composedPath()[0] ?? event.target;
+}
+
+function advance(event?: Event) {
   state.gesture += 1;
+  if (event != null) {
+    noteInputTarget(event);
+  }
 }
 
 // The page listens for a press's end and its context menu only while a press
@@ -87,8 +130,9 @@ function startPress(event: PointerEvent) {
   state.isDispatchingRelease = false;
   // A mark from an earlier press never reaches this one.
   clearTouchEndMark();
-  advance();
+  advance(event);
   state.pressPointerId = event.pointerId;
+  state.pressPoint = {x: event.clientX, y: event.clientY};
   const view = event.view ?? document.defaultView;
   if (state.unsubscribePress != null || view == null) {
     return;
@@ -111,6 +155,13 @@ function endPress(event: PointerEvent) {
     const gesture = state.gesture;
     state.releasingGesture = gesture;
     state.releasingPointerType = event.pointerType;
+    state.releaseTravel =
+      state.pressPoint == null
+        ? 0
+        : Math.hypot(
+            event.clientX - state.pressPoint.x,
+            event.clientY - state.pressPoint.y,
+          );
     state.isDispatchingRelease = true;
     // A release that brings no click (a touch whose touchend was cancelled)
     // ends at the next task.
@@ -123,6 +174,13 @@ function endPress(event: PointerEvent) {
   state.pressPointerId = null;
   state.unsubscribePress?.();
   state.unsubscribePress = null;
+  const bringsNoClick =
+    event.type === 'pointercancel' || isReleaseWithoutClick();
+  const waiters = [...state.pressEndWaiters];
+  state.pressEndWaiters.clear();
+  for (const waiter of waiters) {
+    waiter(bringsNoClick);
+  }
 }
 
 function markContextMenu() {
@@ -131,6 +189,7 @@ function markContextMenu() {
 
 function markClicked(event: MouseEvent) {
   ensureFields();
+  noteInputTarget(event);
   state.clickedGesture = state.gesture;
   // A click the page dispatches while the release itself is dispatched (a
   // menu row's activation) comes before the release's light dismiss, so it
@@ -193,6 +252,20 @@ export function listenForGestures(doc: Document | null | undefined): void {
 export function currentGesture(): number {
   listen();
   return state.gesture;
+}
+
+/**
+ * The element the press, keystroke or click being handled landed on, or null
+ * once its dispatch is over.
+ */
+export function currentInputTarget(): EventTarget | null {
+  listen();
+  ensureFields();
+  const {inputEvent} = state;
+  // An event's phase is none again once its dispatch is over.
+  return inputEvent != null && inputEvent.eventPhase !== 0
+    ? state.inputTarget
+    : null;
 }
 
 /** Whether the click belonging to the current gesture already bubbled. */
@@ -265,6 +338,47 @@ export function afterRelease(doc: Document, callback: () => void): () => void {
     clearTimeout(timer);
   }
   return cancel;
+}
+
+/**
+ * Whether the release in flight brings no click: a touch or pen release that
+ * ended further from where it landed than a tap may travel, or a touch whose
+ * touchend the click guard cancels. Any other release can bring its click
+ * later than the next task, as a touch's click does in iOS Safari.
+ */
+export function isReleaseWithoutClick(): boolean {
+  listen();
+  if (
+    state.releasingGesture === null ||
+    state.releasingGesture !== state.gesture ||
+    !TOUCH_POINTER_TYPES.has(state.releasingPointerType)
+  ) {
+    return false;
+  }
+  return (
+    state.releaseTravel > TAP_ALLOWABLE_MOVEMENT_PX ||
+    (state.releasingPointerType === 'touch' && isTouchEndCancelled())
+  );
+}
+
+/**
+ * Calls `callback` once, when the press in flight ends: `true` when its end
+ * brings no click (a cancel, or a release `isReleaseWithoutClick` reads so).
+ * With no press in flight, the callback runs at once with whether the release
+ * in flight brings no click. Returns the cancel.
+ */
+export function afterPressEnd(
+  callback: (bringsNoClick: boolean) => void,
+): () => void {
+  ensureFields();
+  if (!isPressInFlight()) {
+    callback(isReleaseInFlight() && isReleaseWithoutClick());
+    return () => {};
+  }
+  state.pressEndWaiters.add(callback);
+  return () => {
+    state.pressEndWaiters.delete(callback);
+  };
 }
 
 /** Whether a press is down, its release not yet seen by the page. */

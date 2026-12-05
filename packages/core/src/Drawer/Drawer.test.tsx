@@ -26,6 +26,7 @@ import {DrawerHeader} from './DrawerHeader';
 import {Button} from '../Button';
 import {ButtonGroup} from '../ButtonGroup';
 import {Tooltip} from '../Tooltip/Tooltip';
+import {useCollapsible} from '../Collapsible/useCollapsible';
 import {layerTextReset} from '../Layer/layerTextReset.stylex';
 import {layerStructureReset} from '../Layer/layerStructureReset.stylex';
 
@@ -92,6 +93,17 @@ describe('Drawer', () => {
     expect(screen.getByText('Drawer content')).toBeInTheDocument();
   });
 
+  it("paints the theme's text color on its surface, not the browser's", () => {
+    render(
+      <Drawer isOpen onOpenChange={() => {}} label="Host details">
+        Drawer content
+      </Drawer>,
+    );
+    expect(getComputedStyle(screen.getByRole('dialog')).color).toBe(
+      'var(--color-text-primary)',
+    );
+  });
+
   it('does not show when isOpen is false', () => {
     render(
       <Drawer isOpen={false} onOpenChange={() => {}} label="Host details">
@@ -101,6 +113,38 @@ describe('Drawer', () => {
     const dialog = screen.getByRole('dialog', {hidden: true});
     expect(dialog).not.toHaveAttribute('open');
     expect(HTMLDialogElement.prototype.showModal).not.toHaveBeenCalled();
+  });
+
+  it("puts a caller id on the dialog, so a separate button's useCollapsible pointer names it", () => {
+    function FilterPanel() {
+      const filters = useCollapsible({isCollapsible: {defaultIsOpen: false}});
+      return (
+        <>
+          <Button {...filters.triggerProps} label="Filters" />
+          <Drawer
+            {...filters.regionProps}
+            label="Filters"
+            isOpen={filters.isOpen}
+            onOpenChange={filters.setIsOpen}>
+            Filter form
+          </Drawer>
+        </>
+      );
+    }
+    render(<FilterPanel />);
+    const trigger = screen.getByRole('button', {name: 'Filters'});
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    const controlled = trigger.getAttribute('aria-controls');
+    expect(controlled).not.toBeNull();
+    // The pointer names the Drawer's root <dialog> while it is closed too.
+    expect(screen.getByRole('dialog', {hidden: true})).toHaveAttribute(
+      'id',
+      controlled,
+    );
+
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('dialog')).toHaveAttribute('id', controlled);
   });
 
   it('applies the accessible label', () => {
