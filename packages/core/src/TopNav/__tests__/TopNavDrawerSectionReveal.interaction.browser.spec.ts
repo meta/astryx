@@ -3,7 +3,8 @@
 /**
  * @file TopNavDrawerSectionReveal.interaction.browser.spec.ts
  * @input The built Storybook's `Core/TopNavMenu` Menus in mobile drawer story
- *   on a phone (touch, coarse pointer), with the drawer open
+ *   with the drawer open, on a phone (touch, coarse pointer) and with a mouse
+ *   in a narrow window (fine pointer)
  * @output Real-browser evidence for `component:TopNavMenu` FR7 and
  *   `component:TopNavMegaMenu` FR9: a drawer section's expand and collapse
  *   move the sections after it to their new layout place once, and they glide
@@ -109,10 +110,38 @@ async function toggleAndSample(
 
 const distinct = (values: number[]) => new Set(values).size;
 
-for (const [section, next] of [
+const SECTIONS = [
   ['Products', 'Features'],
   ['Features', 'Docs'],
-] as const) {
+] as const;
+
+test.describe('with a mouse in a narrow window', () => {
+  // The drawer opens below the shell's width breakpoint for any pointer.
+  test.use({
+    viewport: {width: 600, height: 800},
+    deviceScaleFactor: 1,
+    isMobile: false,
+    hasTouch: false,
+  });
+  for (const [section, next] of SECTIONS) {
+    test(`expanding and collapsing ${section} lays out the row after it once, and it glides`, async ({
+      page,
+    }) => {
+      await openDrawer(page);
+      for (let toggle = 0; toggle < 2; toggle++) {
+        const {layoutTops, drawnTops} = await toggleAndSample(
+          page,
+          section,
+          next,
+        );
+        expect(distinct(layoutTops)).toBe(1);
+        expect(distinct(drawnTops)).toBeGreaterThan(2);
+      }
+    });
+  }
+});
+
+for (const [section, next] of SECTIONS) {
   test(`expanding and collapsing ${section} lays out the row after it once, and it glides`, async ({
     page,
   }) => {
