@@ -129,6 +129,11 @@ function takesTaps(element: Element): boolean {
   return true;
 }
 
+/** The node an event started on, inside any shadow root it left. */
+function originOf(event: Event): EventTarget | null {
+  return event.composedPath?.()[0] ?? event.target;
+}
+
 /**
  * Where a tap on `host`'s band at (x, y) goes, or null for the host: a visible
  * box under the finger, else the nearest box in empty space, of a target that
@@ -141,11 +146,6 @@ function takesTaps(element: Element): boolean {
  * share one layout flush. Inside a shadow root it reads that root's own list.
  * A group that takes its members' presses asks it first.
  */
-/** The node an event started on, inside any shadow root it left. */
-function originOf(event: Event): EventTarget | null {
-  return event.composedPath?.()[0] ?? event.target;
-}
-
 export function targetUnderFinger(
   host: Element,
   x: number,
