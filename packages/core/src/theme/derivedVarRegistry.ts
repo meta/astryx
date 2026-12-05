@@ -98,7 +98,13 @@ export const derivedVarRegistry: Record<string, DerivedVarEntry[]> = {
     {property: 'borderRadius', vars: ['--_dialog-radius'], corners: true},
     {property: 'padding', expand: 'container'},
   ],
-  divider: [{property: 'backgroundColor', vars: ['--_divider-rule-paint']}],
+  divider: [
+    {property: 'background', vars: ['--_divider-rule-paint']},
+    {property: 'backgroundColor', vars: ['--_divider-rule-paint']},
+    {property: 'backgroundImage', vars: ['--_divider-rule-paint']},
+    {property: 'background-color', vars: ['--_divider-rule-paint']},
+    {property: 'background-image', vars: ['--_divider-rule-paint']},
+  ],
   drawer: [{property: 'padding', expand: 'container'}],
   'context-menu': [
     {

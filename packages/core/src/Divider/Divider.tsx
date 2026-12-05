@@ -95,8 +95,10 @@ const lineStyles = stylex.create({
   subtle: {
     backgroundColor: colorVars['--color-border'],
   },
-  // A theme-added variant draws the theme's root background, which the theme
-  // compiler copies to `--_divider-rule-paint`. A theme that paints nothing
+  // A theme-added variant draws the theme's root fill. The theme compiler
+  // copies the root's background, background color or background image to
+  // `--_divider-rule-paint`. A value that is not a color makes the rule
+  // transparent, so the root's own fill shows. A theme that paints nothing
   // for it leaves the subtle line.
   themeAdded: {
     backgroundColor: `var(--_divider-rule-paint, ${colorVars['--color-border']})`,
