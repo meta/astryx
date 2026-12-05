@@ -17,7 +17,7 @@
  * - /packages/cli/assets/templates/blocks/components/Token/ (showcase blocks)
  */
 
-import {use, type ReactNode} from 'react';
+import {use, type ReactElement, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {
   colorVars,
@@ -26,11 +26,13 @@ import {
   sizeVars,
   durationVars,
   easeVars,
+  focusVars,
   fontWeightVars,
   typeScaleVars,
 } from '../theme/tokens.stylex';
 import {Icon} from '../Icon';
 import {mergeProps} from '../utils';
+import {isRenderable} from '../utils/isRenderable';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import {useInteractiveRole} from '../hooks/useInteractiveRole';
 import {TokenLink} from './TokenLink';
@@ -43,17 +45,26 @@ import {
 } from '../privateAttributes/focusOwner.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
-import {cancelNestedPress} from '../hooks/useClickableContainer';
+import {
+  cancelNestedPress,
+  hasInteractiveAncestor,
+} from '../hooks/useClickableContainer';
 import type {TokenColorMap} from './index';
 import {disabledInteractionProps} from '../utils/disabledInteraction';
+import {isSafeDestination} from '../utils/safeUrl';
 import {TokenNamingContext} from './TokenNamingContext';
-import {textDirectionProps} from '../utils/textDirection';
+import {cutTextDirection, truncatedTextStyles} from '../utils/textDirection';
 import {
   registerEnglishFallback,
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Token/Token.generated';
 import {tokenRemoveProps} from '../privateAttributes/tokenRemove.stylex';
+import {
+  TokenFocusHandoff,
+  TokenLinkLabel,
+  TokenRemoveButton,
+} from './TokenFocusHandoff';
 
 registerEnglishFallback(english);
 
@@ -188,6 +199,22 @@ const styles = stylex.create({
     overflow: 'hidden',
     minWidth: 0,
   },
+  // End content shares the cut with the label, so a long value never pushes
+  // the Remove button past the token's clip. The clip has room for a focus
+  // ring on each side, so a focused control in the end content keeps its
+  // ring; the matching negative margin keeps the layout.
+  endContent: {
+    display: {
+      default: 'inline-flex',
+      ':empty': 'none',
+    },
+    alignItems: 'center',
+    minWidth: 0,
+    overflow: 'hidden',
+    // How far a focus ring reaches outside its control.
+    padding: `calc(${focusVars['--focus-outline-width']} + ${focusVars['--focus-outline-offset']})`,
+    margin: `calc(-1 * (${focusVars['--focus-outline-width']} + ${focusVars['--focus-outline-offset']}))`,
+  },
   removeButton: {
     display: 'inline-flex',
     alignItems: 'center',
@@ -321,6 +348,7 @@ export function Token({
   'aria-describedby': ariaDescribedBy,
   'aria-haspopup': ariaHasPopup,
   'aria-expanded': ariaExpanded,
+  'aria-pressed': ariaPressed,
   ref,
   ...rest
 }: TokenProps) {
@@ -332,18 +360,33 @@ export function Token({
   const LinkComponent = useLinkComponent();
   const role = useInteractiveRole({href, onClick, isDisabled});
   const naming = use(TokenNamingContext);
+  // Disabling a link Token, or enabling it again, replaces its structure.
+  // TokenFocusHandoff stays in place above it, so the new label and Remove
+  // button take focus from the old ones.
+  const isLink = href != null;
+  const Label = isLink ? TokenLinkLabel : 'span';
+  const RemoveButton = isLink ? TokenRemoveButton : 'button';
+  const withFocusHandoff = (structure: ReactElement): ReactElement =>
+    isLink ? <TokenFocusHandoff>{structure}</TokenFocusHandoff> : structure;
 
   // When role is 'button' via context (no explicit onClick), treat as
   // if onClick was provided — the popover attaches its own handler.
   const effectiveOnClick = onClick ?? (role === 'button' ? () => {} : null);
+  // The label cuts its own text, so a label in one script takes its direction.
+  const labelDirection = cutTextDirection(label);
+
+  const endSlot = isRenderable(endContent) ? (
+    <span {...stylex.props(styles.endContent)}>{endContent}</span>
+  ) : null;
 
   const removeButton = onRemove != null && (
-    <button
+    <RemoveButton
       type="button"
       aria-label={t('@astryx.token.remove', {
         label: naming?.removeName ?? label,
       })}
       {...tokenRemoveProps}
+      {...pressable}
       onClick={e => {
         e.stopPropagation();
         onRemove(e);
@@ -351,25 +394,34 @@ export function Token({
       // Focusable while disabled (spec:AST-085 FR1), but inert (FR2).
       aria-disabled={isDisabled || undefined}
       {...(isDisabled ? disabledInteractionProps() : null)}
-      {...focusOutlineProps.focusVisible(styles.removeButton)}>
+      {...focusOutlineProps.focusVisible(
+        styles.removeButton,
+        // The button's own hover and press, on its round box.
+        interactionOverlayStyles.backgroundImage,
+      )}>
       <Icon icon="close" size="xsm" color="inherit" />
-    </button>
+    </RemoveButton>
   );
 
   const content = (
     <>
       {icon}
-      <span
-        {...textDirectionProps(label)}
-        {...stylex.props(styles.label, isLabelHidden && styles.labelHidden)}>
+      <Label
+        {...labelDirection}
+        {...stylex.props(
+          styles.label,
+          labelDirection.dir != null && truncatedTextStyles.pageAlign,
+          isLabelHidden && styles.labelHidden,
+        )}>
         {label}
-      </span>
-      {endContent}
+      </Label>
+      {endSlot}
       {removeButton}
     </>
   );
 
-  // Naming and popup inputs reach the element that owns the token's action:
+  // Naming, popup and pressed inputs reach the element that owns the token's
+  // action:
   // the inner button of a clickable token, otherwise the root
   // (architecture:public-component-api INV5).
   const labellingProps = {
@@ -377,6 +429,7 @@ export function Token({
     'aria-describedby': ariaDescribedBy,
     'aria-haspopup': ariaHasPopup,
     'aria-expanded': ariaExpanded,
+    'aria-pressed': ariaPressed,
   };
 
   const sharedProps = {
@@ -397,12 +450,15 @@ export function Token({
     // The router LinkComponent is skipped, since a custom router link may
     // require a live href.
     const DisabledAnchor = 'a';
-    return (
+    return withFocusHandoff(
       <DisabledAnchor
         ref={ref as React.Ref<HTMLAnchorElement>}
         role="link"
         aria-disabled={true}
-        tabIndex={0}
+        // Disabling keeps the tab order. A destination the shared link
+        // component rejects has no tab stop, so the anchor stays focusable
+        // but out of the tab order.
+        tabIndex={isSafeDestination(href) ? 0 : -1}
         {...mergeProps(
           themeProps('token', {color, size, disabled: 'disabled'}),
           focusOutlineProps.focusVisible(
@@ -421,13 +477,13 @@ export function Token({
         {...disabledInteractionProps(rest.onKeyDown)}
         {...sharedProps}>
         {content}
-      </DisabledAnchor>
+      </DisabledAnchor>,
     );
   }
 
   if (role === 'link' || isDisabledLink) {
     if (onRemove == null) {
-      return (
+      return withFocusHandoff(
         <LinkComponent
           ref={ref as React.Ref<HTMLAnchorElement>}
           href={href as string}
@@ -456,7 +512,7 @@ export function Token({
           {...(isDisabled ? {'aria-disabled': true} : {})}
           {...sharedProps}>
           {content}
-        </LinkComponent>
+        </LinkComponent>,
       );
     }
 
@@ -467,7 +523,7 @@ export function Token({
     // the whole token surface activates the link (including middle-click and
     // cmd/ctrl-click to open in a new tab). Token itself stays presentational
     // (no refs/effects) per the @astryx/presentational-component rule.
-    return (
+    return withFocusHandoff(
       <TokenLink
         ref={ref}
         href={href as string}
@@ -475,7 +531,7 @@ export function Token({
         onLinkClick={onClick}
         LinkComponent={LinkComponent}
         icon={icon}
-        endContent={endContent}
+        endContent={endSlot}
         removeButton={removeButton}
         linkStyleProps={{
           ...stylex.props(styles.invisibleButton),
@@ -483,14 +539,15 @@ export function Token({
         }}
         {...pressable}
         labelContent={
-          <span
-            {...textDirectionProps(label)}
+          <Label
+            {...labelDirection}
             {...stylex.props(
               styles.label,
+              labelDirection.dir != null && truncatedTextStyles.pageAlign,
               isLabelHidden && styles.labelHidden,
             )}>
             {label}
-          </span>
+          </Label>
         }
         {...mergeProps(
           themeProps('token', {
@@ -516,14 +573,19 @@ export function Token({
         {...rest}
         {...labellingProps}
         {...sharedProps}
-      />
+      />,
     );
   }
 
   if (effectiveOnClick != null) {
-    const handleContainerClick = (e: React.MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (target.closest('button, a')) {
+    // A click on the token's own button, or on a control in end content,
+    // belongs to that control. The click asks the same question as the
+    // press, so the two always agree.
+    const handleContainerClick = (e: React.MouseEvent<HTMLElement>) => {
+      if (
+        e.target instanceof Element &&
+        hasInteractiveAncestor(e.target, e.currentTarget)
+      ) {
         return;
       }
       effectiveOnClick(e);
@@ -542,7 +604,7 @@ export function Token({
       );
     };
 
-    return (
+    return withFocusHandoff(
       <span
         ref={ref}
         onClick={isDisabled ? undefined : handleContainerClick}
@@ -583,22 +645,23 @@ export function Token({
           {...(isDisabled ? disabledInteractionProps() : null)}
           {...focusOwnerProps}
           {...stylex.props(styles.invisibleButton)}>
-          <span
-            {...textDirectionProps(label)}
+          <Label
+            {...labelDirection}
             {...stylex.props(
               styles.label,
+              labelDirection.dir != null && truncatedTextStyles.pageAlign,
               isLabelHidden && styles.labelHidden,
             )}>
             {label}
-          </span>
+          </Label>
         </button>
-        {endContent}
+        {endSlot}
         {removeButton}
-      </span>
+      </span>,
     );
   }
 
-  return (
+  return withFocusHandoff(
     <span
       ref={ref}
       {...mergeProps(
@@ -621,7 +684,7 @@ export function Token({
       {...labellingProps}
       {...sharedProps}>
       {content}
-    </span>
+    </span>,
   );
 }
 

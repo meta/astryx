@@ -24,9 +24,19 @@ import {
   walk,
 } from './template-source-tree.mjs';
 import {readStore, storedKey} from '../doc-compiler/stored-docs.mjs';
-import {CLI_ROOT, findPackageRoot, findWorkspaceRoot} from '../fs/paths.mjs';
+import {samePath} from '../fs/path-compare.mjs';
+import {
+  CLI_ROOT,
+  declaredProjectPackages,
+  findPackageRoot,
+  findWorkspaceRoot,
+  isUniquePnpmWorkspaceName,
+  isWorkspaceMember,
+  readPackageJson,
+  realDir,
+} from '../fs/paths.mjs';
 import {writtenString} from '../text/written-string.mjs';
-import {detectStylingSystem} from '../agent-docs/agent-docs.mjs';
+import {hasStylexCompiler} from '../agent-docs/agent-docs.mjs';
 import {hostedPagePackages} from '../runtime/package-root.mjs';
 import {runChoice} from '../release/run-context.mjs';
 import {installGuidanceFor} from '../env/cli-command.mjs';
@@ -38,6 +48,7 @@ import {
 import {
   decidePackageManagerIn,
   formatCliCommand,
+  quoteCommandArgument,
 } from '../env/package-manager.mjs';
 
 // ── Known packages that a template may import without the user installing them.
@@ -288,13 +299,13 @@ function cliPackageRanges() {
 }
 
 /**
- * `packages` as an install command in the project at `cwd` names them. A
- * package Astryx releases with Core names Core's exact release as its peer, so
- * it takes the project's Core release, as `theme add` and `doctor` name it
- * ({@link coreMatchedAdd}). Any other package takes the CLI workspace's
- * range; a `*` range pins nothing, so the bare name says the same in fewer
- * bytes. `exact`: every package is one released with Core, and the project
- * saves it exactly.
+ * `packages` as an install command in the project at `cwd` names them. Core,
+ * the CLI, and a package Astryx releases with Core, which names Core's exact
+ * release as its peer, take the project's Core release, as `theme add` and
+ * `doctor` name a theme ({@link coreMatchedAdd}). Any other package takes the
+ * CLI workspace's range; a `*` range pins nothing, so the bare name says the
+ * same in fewer bytes. `exact`: every package moves with Core, and the
+ * project saves it exactly.
  * @param {string[]} packages
  * @param {string} cwd
  * @returns {{specs: string[], guided: string[], exact: boolean}}
@@ -328,6 +339,124 @@ function installPlan(packages, cwd) {
   return {resolved: resolveInstallVerb(cwd), ...installSpecs(packages, cwd)};
 }
 
+const POWERSHELL_PATH_CHARACTERS = /["“”„‟$`]/u;
+
+/** @param {string} dir */
+function installDirectoryArgument(dir) {
+  const folder = dir.split(path.sep).join('/') || '.';
+  const argument = folder.startsWith('-') ? `./${folder}` : folder;
+  if (/^[\w@./:-]+$/u.test(argument)) return argument;
+  const shellQuotes =
+    process.platform === 'win32'
+      ? POWERSHELL_PATH_CHARACTERS.test(argument)
+      : /["“”„‟$`%!\\]/u.test(argument);
+  return shellQuotes ? quoteCommandArgument(argument) : `"${argument}"`;
+}
+
+/**
+ * @param {string} argument
+ * @param {boolean} [otherPathHasPercent]
+ */
+function windowsPathPrefersWorkspaceName(
+  argument,
+  otherPathHasPercent = false,
+) {
+  // cmd.exe can expand a percent pair across separate quoted paths.
+  return (
+    POWERSHELL_PATH_CHARACTERS.test(argument) ||
+    /%[^%]*%/u.test(argument) ||
+    (otherPathHasPercent && argument.includes('%'))
+  );
+}
+
+/** @param {string} target */
+function declaredWorkspaceName(target) {
+  const name = readPackageJson(target)?.name;
+  return typeof name === 'string' && NPM_NAME.test(name) ? name : null;
+}
+
+/**
+ * @param {string} root
+ * @param {string} from
+ * @param {string} target
+ */
+function npmWorkspaceSelector(root, from, target) {
+  // npm resolves workspace paths from cwd inside the prefix, else from the prefix.
+  const base = path.relative(root, from).startsWith('..') ? root : from;
+  const relative = path.relative(base, target);
+  if (
+    process.platform === 'win32' &&
+    windowsPathPrefersWorkspaceName(
+      relative,
+      path.relative(from, root).includes('%'),
+    )
+  ) {
+    const name = declaredWorkspaceName(target);
+    // A package name also matches a path if that spelling exists in the workspace.
+    if (name && !fs.existsSync(path.resolve(base, name))) {
+      return name;
+    }
+  }
+  return path.isAbsolute(relative) ? relative : `.${path.sep}${relative}`;
+}
+
+/**
+ * @param {'pnpm'|'yarn'} pm
+ * @param {string} from
+ * @param {string} target
+ * @param {string} relativeTarget
+ */
+function windowsWorkspaceInstallVerb(pm, from, target, relativeTarget) {
+  if (
+    process.platform !== 'win32' ||
+    !windowsPathPrefersWorkspaceName(relativeTarget)
+  )
+    return null;
+  const name = declaredWorkspaceName(target);
+  if (!name) return null;
+  const root = findWorkspaceRoot(target);
+  const prefix = installDirectoryArgument(path.relative(from, root));
+  if (
+    pm === 'pnpm' &&
+    !name.endsWith('...') &&
+    isUniquePnpmWorkspaceName(target, root, name)
+  ) {
+    return `pnpm --dir ${prefix} --filter ${name} add`;
+  }
+  if (pm === 'yarn' && isWorkspaceMember(target, root, {includePnpm: false})) {
+    return `yarn --cwd ${prefix} workspace ${name} add`;
+  }
+  return null;
+}
+
+/**
+ * @param {string} pm
+ * @param {string} from
+ * @param {string} target
+ */
+function installVerbInPackage(pm, from, target) {
+  const relativeTarget = path.relative(from, target);
+  const dir = installDirectoryArgument(relativeTarget);
+  if (pm === 'pnpm' || pm === 'yarn') {
+    return (
+      windowsWorkspaceInstallVerb(pm, from, target, relativeTarget) ??
+      (pm === 'pnpm' ? `pnpm --dir ${dir} add` : `yarn --cwd ${dir} add`)
+    );
+  }
+  if (pm === 'bun') return `bun add --cwd ${dir}`;
+
+  // Selecting the app as a workspace keeps its lockfile at the root.
+  const root = findWorkspaceRoot(target);
+  if (isWorkspaceMember(target, root, {includePnpm: false})) {
+    const relativeRoot = path.relative(from, root);
+    const selector = npmWorkspaceSelector(root, from, target);
+    const prefix = installDirectoryArgument(relativeRoot);
+    const member = installDirectoryArgument(selector);
+    return `npm --prefix ${prefix} --workspace ${member} install`;
+  }
+  return `npm --prefix ${dir} install`;
+}
+
 /**
  * The command that installs `packages` in the project at `cwd`, in its package
  * manager and at the versions {@link installSpecs} names. Null, with the
@@ -352,21 +481,28 @@ export function installCommandFor(packages, cwd, shownFrom = cwd) {
 /**
  * {@link installCommandFor} for a plan already made.
  * @param {ReturnType<typeof installPlan>} plan
- * @param {string} cwd
+ * @param {string} guidanceDir
  * @param {string} shownFrom
+ * @param {string} [targetPackage] package to select when it differs from the run's package
  * @returns {{installCommand: string | null, noCommandReason: string | null, installGuidance: string | null}}
  */
-function planCommand({resolved, specs, guided, exact}, cwd, shownFrom) {
+function planCommand(
+  {resolved, specs, guided, exact},
+  guidanceDir,
+  shownFrom,
+  targetPackage,
+) {
   if (specs.length === 0) {
     return {installCommand: null, noCommandReason: null, installGuidance: null};
   }
-  const installGuidance = installGuidanceFor(guided, cwd) ?? null;
+  const installGuidance = installGuidanceFor(guided, guidanceDir) ?? null;
   if (resolved.verb !== null) {
-    const verb = exact
-      ? `${resolved.verb} ${exactAddFlag(resolved.pm)}`
+    const verb = targetPackage
+      ? installVerbInPackage(resolved.pm, shownFrom, targetPackage)
       : resolved.verb;
+    const flags = exact ? ` ${exactAddFlag(resolved.pm)}` : '';
     return {
-      installCommand: `${verb} ${specs.join(' ')}`,
+      installCommand: `${verb}${flags} ${specs.join(' ')}`,
       noCommandReason: null,
       installGuidance,
     };
@@ -410,7 +546,8 @@ export function installStepFor(packages, cwd) {
  * Each note is one actionable line.
  *
  * @param {string} source Template source code
- * @param {string} cwd    Target project directory
+ * @param {string} cwd Working directory of the command
+ * @param {string} [targetDir] Directory that receives the source, if different
  * @returns {{
  *   notes: string[],
  *   missingPackages: string[],
@@ -418,7 +555,9 @@ export function installStepFor(packages, cwd) {
  *   installGuidance: string | null,
  * }}
  */
-export function analyzeTemplateNeeds(source, cwd) {
+export function analyzeTemplateNeeds(source, cwd, targetDir = cwd) {
+  const runDir = realDir(cwd);
+  const destination = targetDir === cwd ? runDir : realDir(targetDir);
   const imported = extractImportedPackages(source);
 
   // ── External packages (not framework / design system / stylex runtime) ──
@@ -429,44 +568,43 @@ export function analyzeTemplateNeeds(source, cwd) {
       name !== STYLEX_RUNTIME,
   );
 
-  // Read the project's installed packages.
-  /** @type {Record<string, string>} */
-  let projectDeps = {};
-  try {
-    const pkg = JSON.parse(
-      fs.readFileSync(path.join(cwd, 'package.json'), 'utf-8'),
-    );
-    projectDeps = {...pkg.dependencies, ...pkg.devDependencies};
-  } catch {
-    // No package.json or unreadable — treat everything as missing.
-  }
-
+  const projectDeps = declaredProjectPackages(destination);
   // Outside a project, a page takes what the host's package set provides,
   // as render serves it, so a package that set provides needs no install.
-  const provided = runChoice(cwd).inProject ? [] : hostedPagePackages();
+  const provided = runChoice(destination).inProject ? [] : hostedPagePackages();
   const missing = external.filter(
-    p => !(p in projectDeps) && !provided.includes(p),
+    p => !projectDeps.has(p) && !provided.includes(p),
   );
 
   // In a folder that no package.json holds, an install would make the folder
   // a project, so the missing packages are named for the project that uses
   // the page instead.
-  const unpackaged = findPackageRoot(cwd) == null;
-  const {installCommand, noCommandReason, installGuidance} = unpackaged
-    ? {installCommand: null, noCommandReason: null, installGuidance: null}
-    : installCommandFor(missing, cwd);
+  const targetPackage = findPackageRoot(destination);
+  // Windows shells keep a junction in cwd; their path flags use that spelling.
+  const shownFrom = process.platform === 'win32' ? path.resolve(cwd) : runDir;
+  const {installCommand, noCommandReason, installGuidance} =
+    targetPackage == null || missing.length === 0
+      ? {installCommand: null, noCommandReason: null, installGuidance: null}
+      : planCommand(
+          installPlan(missing, destination),
+          cwd,
+          shownFrom,
+          targetPackage === findPackageRoot(runDir) &&
+            samePath(shownFrom, runDir)
+            ? undefined
+            : targetPackage,
+        );
 
   // ── StyleX compiler ────────────────────────────────────────────────────
   const usesStylex = imported.has(STYLEX_RUNTIME);
-  const stylexCompilerNeeded =
-    usesStylex && detectStylingSystem(cwd) !== 'stylex';
+  const stylexCompilerNeeded = usesStylex && !hasStylexCompiler(projectDeps);
 
   // ── Notes ──────────────────────────────────────────────────────────────
   /** @type {string[]} */
   const notes = [];
   if (missing.length > 0) {
     notes.push(
-      unpackaged
+      targetPackage == null
         ? `Missing dependencies: ${missing.join(', ')}. Install them in the project that uses this page.`
         : installGuidance
           ? `Install missing dependencies: ${installGuidance}`
@@ -477,7 +615,7 @@ export function analyzeTemplateNeeds(source, cwd) {
   }
   if (stylexCompilerNeeded) {
     notes.push(
-      `This template uses StyleX. Your project needs a StyleX compiler plugin \u2014 see \`${formatCliCommand('docs styling-overview')}\` for setup steps.`,
+      `This template uses StyleX. Your project needs a StyleX compiler plugin \u2014 see \`${formatCliCommand('docs styling-overview stylex-own-code')}\` for setup steps.`,
     );
   }
 

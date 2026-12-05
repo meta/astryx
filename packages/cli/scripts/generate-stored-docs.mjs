@@ -183,7 +183,7 @@ export async function storedDocsText() {
   for (const file of files) {
     const text = fs.readFileSync(file, 'utf-8');
     // Each typed descriptor's statically read value, which the published
-    // package reads instead of parsing the file (theme-discovery.mjs).
+    // package reads instead of parsing the file (static-descriptor.mjs).
     for (const [typeName, asData] of STATIC_DESCRIPTOR_TYPES) {
       if (!text.includes(typeName)) continue;
       let value;

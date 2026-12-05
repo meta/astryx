@@ -39,6 +39,7 @@ import {
 } from './themeAdaptations';
 import {parseStyleKey} from '../utils/parseStyleKey';
 import {
+  CONTAINER_RADIUS_VAR,
   LOGICAL_RADIUS_CORNERS,
   PHYSICAL_RADIUS_CORNERS,
   getDerivedVars,
@@ -349,9 +350,9 @@ const CONTAINER_PADDING_PROPS = new Set([
 
 /**
  * The corner longhands of `border-radius`, each with the corner name its
- * derived variable takes. Physical and logical corners stay apart: which
- * physical corner a logical one is depends on the direction, which only the
- * component reading them knows (as with paddingLeft above).
+ * container corner variable takes. Physical and logical corners stay apart:
+ * which physical corner a logical one is depends on the direction, which only
+ * the container reading them knows (as with paddingLeft above).
  */
 const RADIUS_CORNER_PROPS: Record<string, string> = {
   borderTopLeftRadius: 'top-left',
@@ -867,12 +868,22 @@ function generatedMediaStatusRoleDefaults(
   return aliases;
 }
 
+/**
+ * The scope root always has the theme attribute. The lower limit stops at the
+ * next themed element, so only the root matches. `:where()` keeps the 0,1,0
+ * specificity of `:scope`. Under a list of theme names, Chromium tries a bare
+ * `:scope` on every element. The attribute lets other elements skip this rule.
+ * Keep `:scope` first: the theme editor skips rules that start with it.
+ */
+const ADAPTATION_SCOPE_ROOT = `:scope:where([data-${dataAttrNamespace}-theme])`;
+
 /** The `:scope` token block for portable and theme-local token values. */
 function tokenBlock(
   source: ThemeRuleSource,
   location: string,
   sink: DiagnosticSink,
   tokenEntries: [string, string][] = Object.entries(source.tokens),
+  rootSelector: string = ':scope',
 ): string | null {
   const declarations = [
     // Font sizes follow the reader's text size where the root Theme sets the
@@ -892,7 +903,7 @@ function tokenBlock(
     .join('\n');
   const hasEntries =
     tokenEntries.length > 0 || Object.keys(source.localTokens ?? {}).length > 0;
-  return hasEntries ? `  :scope {\n${declarations}\n  }` : null;
+  return hasEntries ? `  ${rootSelector} {\n${declarations}\n  }` : null;
 }
 
 /** `components.button["variant:secondary"]`-style location for a rule. */
@@ -1066,12 +1077,13 @@ export function generateThemeRules(
   // source passed in directly can still hold undefined. Read it as every
   // layer does: an undefined value is not set.
   const components = withoutUnsetComponents(theme.components);
+  const rootDarkPageSides = darkPageSides(
+    resolveModes({...theme.localTokens, ...theme.tokens}),
+  );
   if (components) {
     generateComponentRules(components, parts, {
       sink,
-      darkPageSides: darkPageSides(
-        resolveModes({...theme.localTokens, ...theme.tokens}),
-      ),
+      darkPageSides: rootDarkPageSides,
     });
   }
 
@@ -1083,7 +1095,9 @@ export function generateThemeRules(
 
   // 5. Text `size`-prop font-size overrides (so an explicit size beats a
   //    themed type's font-size across the astryx-base → astryx-theme layers)
-  generateSizeOverrides(components || {}, parts);
+  generateSizeOverrides(components || {}, parts, {
+    rules: {darkPageSides: rootDarkPageSides},
+  });
 
   // 6. Heading `weight`-prop overrides. These are emitted after authored type
   //    rules in the same layer so an explicit prop remains an override even
@@ -1512,41 +1526,38 @@ function expandComponentDeclarations(
   let containerExpanded = false;
   const replacedProps = new Set<string>();
 
-  // A radius of each corner, written to the corner variables of a
-  // `corners` entry. A later radius in the block replaces what an earlier one
-  // gave a corner, as the cascade does on the element.
+  // A radius of each corner, written to the container's corner variables
+  // for a `corners` entry. A later
+  // radius in the block replaces what an earlier one gave a corner, as the
+  // cascade does on the element.
   const cornerProps = new Map<string, string>();
-  const cornerVarRoots = getDerivedVars(component, 'borderRadius')
-    .filter(entry => entry.corners)
-    .flatMap(entry => entry.vars ?? []);
+  const writesRadiusCorners = getDerivedVars(component, 'borderRadius').some(
+    entry => entry.corners,
+  );
 
   for (const [prop, value] of props) {
-    if (cornerVarRoots.length > 0) {
+    if (writesRadiusCorners) {
       if (prop === 'borderRadius') {
         // The shorthand sets every corner: each physical one, and no
-        // logical one (a component reads a logical corner first), here or
+        // logical one (the container reads a logical corner first), here or
         // from a rule it overrides. `initial` leaves a variable without a
         // value, so the reader falls back to the physical corner.
         const corners = radiusCorners(value);
-        for (const varName of cornerVarRoots) {
-          for (const name of Object.values(RADIUS_CORNER_PROPS)) {
-            cornerProps.delete(`${varName}-${name}`);
-          }
-          if (corners) {
-            PHYSICAL_RADIUS_CORNERS.forEach((name, i) => {
-              cornerProps.set(`${varName}-${name}`, corners[i]);
-            });
-            for (const name of LOGICAL_RADIUS_CORNERS) {
-              cornerProps.set(`${varName}-${name}`, 'initial');
-            }
+        for (const name of Object.values(RADIUS_CORNER_PROPS)) {
+          cornerProps.delete(`${CONTAINER_RADIUS_VAR}-${name}`);
+        }
+        if (corners) {
+          PHYSICAL_RADIUS_CORNERS.forEach((name, i) => {
+            cornerProps.set(`${CONTAINER_RADIUS_VAR}-${name}`, corners[i]);
+          });
+          for (const name of LOGICAL_RADIUS_CORNERS) {
+            cornerProps.set(`${CONTAINER_RADIUS_VAR}-${name}`, 'initial');
           }
         }
       } else if (prop in RADIUS_CORNER_PROPS) {
-        for (const varName of cornerVarRoots) {
-          const name = `${varName}-${RADIUS_CORNER_PROPS[prop]}`;
-          cornerProps.delete(name);
-          cornerProps.set(name, value);
-        }
+        const name = `${CONTAINER_RADIUS_VAR}-${RADIUS_CORNER_PROPS[prop]}`;
+        cornerProps.delete(name);
+        cornerProps.set(name, value);
       }
     }
     const derived = getDerivedVars(component, prop);
@@ -1742,6 +1753,52 @@ const TEXT_SIZE_TOKEN_MAP: Record<string, string> = {
 };
 
 /**
+ * The font sizes of a theme's own Text rule for a `size`: its `fontSize`, and
+ * the `fontSize` of its `@light` and `@dark` blocks. It is null when the rule
+ * sets none that can stay one declaration. Only the font size is taken. A
+ * `font` shorthand or another declaration would reset the type's line height,
+ * family and weight, which `size` keeps. A refused value counts as not
+ * authored, so the inherited rule or Core's token applies; the refusal is
+ * reported where the rule itself is emitted.
+ */
+function authoredSizeFont(
+  components: Record<string, unknown> | undefined,
+  sizeName: string,
+): Record<string, unknown> | null {
+  const text = components?.text as Record<string, unknown> | undefined;
+  const rule = text?.[`size:${sizeName}`];
+  const sizeOf = (block: unknown): string | undefined => {
+    if (block == null || typeof block !== 'object' || Array.isArray(block)) {
+      return undefined;
+    }
+    const value = (block as Record<string, unknown>).fontSize;
+    if (value == null) {
+      return undefined;
+    }
+    const written = stringifyTokenValue(value);
+    return checkDeclarationValue(written) === null ? written : undefined;
+  };
+  if (rule == null || typeof rule !== 'object' || Array.isArray(rule)) {
+    return null;
+  }
+  const font: Record<string, unknown> = {};
+  const size = sizeOf(rule);
+  if (size !== undefined) {
+    font.fontSize = size;
+  }
+  for (const mode of ['@light', '@dark']) {
+    const modeSize = sizeOf((rule as Record<string, unknown>)[mode]);
+    if (modeSize !== undefined) {
+      font[mode] = {fontSize: modeSize};
+    }
+  }
+  return Object.keys(font).length > 0 ? font : null;
+}
+
+/** A sink for a re-emitted declaration: its first emission already reported it. */
+const SILENT_SINK: DiagnosticSink = () => {};
+
+/**
  * Generate `size`-prop font-size overrides for the Text component.
  *
  * The `size` prop is documented as a font-size override that wins over the
@@ -1752,25 +1809,93 @@ const TEXT_SIZE_TOKEN_MAP: Record<string, string> = {
  * same layer as the type rules, same `.astryx-text.<x>` specificity, later in
  * source — restores `size` as a real override.
  *
+ * A size the theme styles keeps the theme's font size. Core's token rule comes
+ * first, and the size rule's font sizes follow it, after the type rules. So
+ * they win in any authored order, and a value the browser drops falls back to
+ * the token. At the theme root, a size whose rule sets a font size only in a
+ * color mode keeps Core's token as its base. On a media surface, what the
+ * surface's own rule leaves unset comes from the root theme's size rule
+ * (`inherited`), then Core's token. Adaptations do not call this per block;
+ * `generateAdaptationCSS` writes one root guard and replays each rule's own
+ * sizes after every block.
+ *
  * Only `font-size` is overridden; line-height and other type properties are
  * intentionally preserved, matching the prop's documented contract.
  *
  * Gated on the theme touching `text` (which includes the auto-generated
  * type-scale rules) — with no theme type rule to beat, the base-layer StyleX
- * class already wins and no override is needed.
+ * class already wins and no override is needed. `forceAll` drops the gate, for
+ * the guard after adaptation blocks that restyle a type. `authoredOnly` emits
+ * only the font sizes `components` itself sets, with no token and nothing
+ * inherited, so a conditional block replays just its own writes.
  */
 function generateSizeOverrides(
   components: Record<string, unknown>,
   parts: string[],
-  surface?: MediaSurface,
+  {
+    surface,
+    inherited,
+    rules = {},
+    forceAll = false,
+    authoredOnly = false,
+  }: {
+    surface?: MediaSurface;
+    inherited?: Record<string, unknown>;
+    rules?: ComponentRuleOptions;
+    forceAll?: boolean;
+    authoredOnly?: boolean;
+  } = {},
 ): void {
-  if (!('text' in components)) {
+  if (!forceAll && !('text' in components)) {
     return;
   }
   for (const [sizeName, sizeValue] of Object.entries(TEXT_SIZE_TOKEN_MAP)) {
     const suffix = parseStyleKey(`size:${sizeName}`);
-    parts.push(
-      `  ${componentSelector('text', suffix, surface)} { font-size: ${sizeValue}; }`,
+    if (!authoredOnly) {
+      parts.push(
+        `  ${componentSelector('text', suffix, surface)} { font-size: ${sizeValue}; }`,
+      );
+    }
+    const own = authoredSizeFont(components, sizeName);
+    if (authoredOnly) {
+      if (own) {
+        generateComponentRules(
+          {text: {[`size:${sizeName}`]: own as StyleOverrides}},
+          parts,
+          {...rules, surface, sink: SILENT_SINK},
+        );
+      }
+      continue;
+    }
+    const root = authoredSizeFont(inherited, sizeName);
+    if (!(own ?? root)) {
+      continue;
+    }
+    // What this layer's rule leaves unset comes from the root theme's size
+    // rule, then the token above. A base font size of this layer's own covers
+    // both modes, as its rule does in the cascade, so the root's mode sizes
+    // fill in only without it.
+    const ownBase = own?.fontSize;
+    const block: Record<string, unknown> = {};
+    const base = ownBase ?? root?.fontSize;
+    if (base !== undefined) {
+      block.fontSize = base;
+    }
+    for (const mode of ['@light', '@dark']) {
+      const modeSize =
+        own?.[mode] ?? (ownBase === undefined ? root?.[mode] : undefined);
+      if (modeSize !== undefined) {
+        block[mode] = modeSize;
+      }
+    }
+    generateComponentRules(
+      {text: {[`size:${sizeName}`]: block as StyleOverrides}},
+      parts,
+      {
+        ...rules,
+        surface,
+        sink: SILENT_SINK,
+      },
     );
   }
 }
@@ -1805,7 +1930,11 @@ export function generateThemeRulesSplit(
   return {component, prose};
 }
 
-function resolvedAdaptationRules(
+/**
+ * A theme's adaptation rules as concrete writes, for a runtime or a built
+ * theme. Internal; Theme.tsx reads it too.
+ */
+export function resolvedAdaptationRules(
   theme: DefinedTheme,
 ): ResolvedThemeAdaptationRule[] {
   // Retained metadata is part of the built-theme contract. Validate it even
@@ -1903,7 +2032,11 @@ export function generateOnMediaCSS(
         location,
       });
       generateColorOverrides(onMedia.components, out, surface);
-      generateSizeOverrides(onMedia.components, out, surface);
+      generateSizeOverrides(onMedia.components, out, {
+        surface,
+        inherited: theme.components,
+        rules: {resetInheritedPaddingSpecificity: true, location},
+      });
 
       // Apply the effective explicit Heading weight after media-specific type
       // rules. A surface-authored target wins, followed by the inherited main
@@ -2009,7 +2142,63 @@ export function generateOnMediaCSS(
     }
   }
 
-  if (parts.length === 0 && adaptationMediaRoleBlocks.length === 0) {
+  // A surface that restyles a type writes a size override after it, which
+  // carries the root theme's size where the surface sets none. An
+  // adaptation's own size font size is a later write than the root's, and
+  // only the surface's own size outranks it. So, after the surfaces and in
+  // rule order, each rule writes its own size font sizes again. It writes
+  // them on the keys the surface used, for each size the surface leaves
+  // unset. The replay includes color-mode sizes; a surface fixes the mode,
+  // so only its own mode's size applies there.
+  const adaptationSurfaceSizeBlocks: string[] = [];
+  for (const rule of rules) {
+    const sizeParts: string[] = [];
+    for (const side of ['dark', 'light'] as const) {
+      const onMedia = side === 'dark' ? theme.__onDark : theme.__onLight;
+      if (!hasTextComponentRules(onMedia?.components)) {
+        continue;
+      }
+      const sizes: Record<string, unknown> = {};
+      for (const sizeName of Object.keys(TEXT_SIZE_TOKEN_MAP)) {
+        const own = authoredSizeFont(rule.components, sizeName);
+        // A surface writes only its base and its own mode's block.
+        const surfaceFont = authoredSizeFont(onMedia?.components, sizeName);
+        const surfaceWrites =
+          surfaceFont?.fontSize !== undefined ||
+          surfaceFont?.[`@${side}`] !== undefined;
+        if (own !== null && !surfaceWrites) {
+          sizes[`size:${sizeName}`] = own;
+        }
+      }
+      if (Object.keys(sizes).length === 0) {
+        continue;
+      }
+      for (const {surface, media} of surfaceKeys(side, flipped)) {
+        const surfaceParts: string[] = [];
+        generateSizeOverrides({text: sizes}, surfaceParts, {
+          surface,
+          authoredOnly: true,
+          rules: {resetInheritedPaddingSpecificity: true},
+        });
+        sizeParts.push(
+          media === undefined
+            ? surfaceParts.join('\n\n')
+            : `  @media ${media} {\n${surfaceParts.join('\n\n')}\n  }`,
+        );
+      }
+    }
+    if (sizeParts.length > 0) {
+      adaptationSurfaceSizeBlocks.push(
+        generateAdaptationMediaBlock(rule.query, sizeParts, scopeSelector),
+      );
+    }
+  }
+
+  if (
+    parts.length === 0 &&
+    adaptationMediaRoleBlocks.length === 0 &&
+    adaptationSurfaceSizeBlocks.length === 0
+  ) {
     return '';
   }
 
@@ -2020,8 +2209,44 @@ export function generateOnMediaCSS(
       `@scope (${scopeSelector}) to (${THEME_SCOPE_TO}) {\n${inner}\n}`,
     );
   }
-  blocks.push(...adaptationMediaRoleBlocks);
+  blocks.push(...adaptationMediaRoleBlocks, ...adaptationSurfaceSizeBlocks);
   return blocks.join('\n\n');
+}
+
+/**
+ * The surface keys, and the media query each one's rules sit in, that the
+ * side's own component rules use: the side itself, or its two unflipped forms
+ * where a dark page flips the other side, and its two dark-page forms where a
+ * dark page flips this side. A side with component rules is never covered by
+ * the other side's copy, so this is the order `generateOnMediaCSS` emits them.
+ */
+function surfaceKeys(
+  side: MediaSide,
+  flipped: ReadonlySet<MediaSide>,
+): {surface: MediaSurface; media?: string}[] {
+  const other: MediaSide = side === 'dark' ? 'light' : 'dark';
+  const keys: {surface: MediaSurface; media?: string}[] = flipped.has(other)
+    ? [
+        {
+          surface: `${side}@unflipped`,
+          media: 'not all and (prefers-color-scheme: dark)',
+        },
+        {
+          surface: `${side}@unflipped-preference`,
+          media: '(prefers-color-scheme: dark)',
+        },
+      ]
+    : [{surface: side}];
+  if (flipped.has(side)) {
+    keys.push(
+      {surface: `${side}@dark-page`},
+      {
+        surface: `${side}@dark-page-preference`,
+        media: '(prefers-color-scheme: dark)',
+      },
+    );
+  }
+  return keys;
 }
 
 /** Generate only the declarations one adaptation rule writes. */
@@ -2033,10 +2258,13 @@ function generateAdaptationRuleRules(
   themeDarkPageSides: ReadonlySet<MediaSide>,
 ): string[] {
   const parts: string[] = [];
-  const tokens = tokenBlock(rule, location, sink, [
-    ...Object.entries(rule.tokens),
-    ...statusRoleDefaults,
-  ]);
+  const tokens = tokenBlock(
+    rule,
+    location,
+    sink,
+    [...Object.entries(rule.tokens), ...statusRoleDefaults],
+    ADAPTATION_SCOPE_ROOT,
+  );
   if (tokens !== null) {
     parts.push(tokens);
   }
@@ -2051,9 +2279,19 @@ function generateAdaptationRuleRules(
       darkPageSides: themeDarkPageSides,
     });
     generateColorOverrides(rule.components, parts);
-    generateSizeOverrides(rule.components, parts);
   }
   return parts;
+}
+
+function hasTextComponentRules(
+  components: Record<string, unknown> | undefined,
+): boolean {
+  const textRules = components?.text;
+  return (
+    textRules !== null &&
+    typeof textRules === 'object' &&
+    !Array.isArray(textRules)
+  );
 }
 
 function hasHeadingComponentRules(
@@ -2144,11 +2382,50 @@ export function generateAdaptationCSS(
       `adaptations[${index}].statusRoles.`,
       sink,
       roleEntries,
+      ADAPTATION_SCOPE_ROOT,
     );
     if (roleRule !== null) {
       blocks.push(
         generateAdaptationMediaBlock(rule.query, [roleRule], scopeSelector),
       );
+    }
+  }
+
+  if (rules.some(rule => hasTextComponentRules(rule.components))) {
+    // The Text size override follows the Heading weight model. One
+    // unconditional root guard after every block keeps a size over any type
+    // an adaptation restyles. Each rule's own size writes follow it in rule
+    // order, so a later block that only restyles a type cannot replace an
+    // earlier rule's size, and the last matching size write wins.
+    const sizeRules = {
+      resetInheritedPaddingSpecificity: true,
+      darkPageSides: themeDarkPageSides,
+    };
+    const rootSizeParts: string[] = [];
+    generateSizeOverrides(theme.components ?? {}, rootSizeParts, {
+      forceAll: true,
+      rules: sizeRules,
+    });
+    blocks.push(
+      `@scope (${scopeSelector}) to (${THEME_SCOPE_TO}) {\n${rootSizeParts.join(
+        '\n\n',
+      )}\n}`,
+    );
+    for (const rule of rules) {
+      const authoredSizeParts: string[] = [];
+      generateSizeOverrides(rule.components ?? {}, authoredSizeParts, {
+        authoredOnly: true,
+        rules: sizeRules,
+      });
+      if (authoredSizeParts.length > 0) {
+        blocks.push(
+          generateAdaptationMediaBlock(
+            rule.query,
+            authoredSizeParts,
+            scopeSelector,
+          ),
+        );
+      }
     }
   }
 

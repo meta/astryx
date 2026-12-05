@@ -84,7 +84,7 @@ export const docs = {
   },
   usage: {
     description:
-      'Thumbnail displays a compact, square preview of an image attachment. It shows a shimmer effect while uploading, the image on success, and a placeholder icon when no source is set. Use it in chat composers, file upload lists, or anywhere you need a small image preview with optional remove and click actions.',
+      'Thumbnail displays a compact, square preview of an image attachment. It shows a pulsing skeleton while uploading, the image on success, and a placeholder icon when no source is set. Use it in chat composers, file upload lists, or anywhere you need a small image preview with optional remove and click actions.',
     bestPractices: [
       {guidance: true, description: 'Always provide a label prop with the file name so the thumbnail and its remove button are accessible to screen readers and show a tooltip on hover.'},
       {guidance: true, description: 'Use isLoading without a src to show a skeleton during initial upload, and isLoading with a src to show a spinner overlay once a preview URL is available.'},
@@ -97,7 +97,7 @@ export const docs = {
       {name: 'Placeholder', required: false, description: 'An image silhouette icon shown when no src is provided.'},
       {name: 'Remove button', required: false, description: 'An overlaid close button in the top-right corner. Appears when onRemove is set. Sits on a fixed --color-overlay scrim with an --color-on-dark icon to stay visible on any image.'},
       {name: 'Upload overlay', required: false, description: 'A semi-transparent overlay with a spinner, shown when isLoading is true and a src preview is available.'},
-      {name: 'Skeleton', required: false, description: 'A shimmer animation shown when isLoading is true and no src is set.'},
+      {name: 'Skeleton', required: false, description: 'A pulsing skeleton shown when isLoading is true and no src is set.'},
     ],
   },
 };
@@ -133,10 +133,10 @@ export const docsZh = {
 
 export const docsDense = {
   description:
-    'Square preview card for image attachments. Skeleton shimmer on upload, image on success, placeholder when no src.',
+    'Square preview card for image attachments. Pulsing skeleton on upload, image on success, placeholder when no src.',
   usage: {
     description:
-      'Compact square image preview. Shimmer while uploading, image on success, placeholder when empty. Use in chat composers, file lists, or small media previews.',
+      'Compact square image preview. Pulsing skeleton while uploading, image on success, placeholder when empty. Use in chat composers, file lists, or small media previews.',
     bestPractices: [
       {guidance: true, description: 'Always set label (file name) for a11y; powers screen reader announce + hover tooltip.'},
       {guidance: true, description: 'isLoading w/o src \u2192 skeleton; isLoading w/ src \u2192 spinner overlay. Two distinct loading states.'},
