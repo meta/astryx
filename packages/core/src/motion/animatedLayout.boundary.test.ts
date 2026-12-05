@@ -177,6 +177,7 @@ describe('architecture:react-component-runtime INV12 source boundary', () => {
     expect(users).toEqual([
       'AppShell/AppShell.tsx',
       'Collapsible/Collapsible.tsx',
+      'Collapsible/useLayoutReveal.ts',
       'List/List.tsx',
       'List/listLayoutUpdates.ts',
       'Resizable/resizablePane.ts',

@@ -31,9 +31,7 @@ import {
   use,
   useCallback,
   useLayoutEffect,
-  useMemo,
   useRef,
-  useState,
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
@@ -50,6 +48,7 @@ import {
 
 import {useCollapsible} from './useCollapsible';
 import {LayoutChangeSnapshot} from '../motion/LayoutChangeSnapshot';
+import {useLayoutReveal} from './useLayoutReveal';
 import {
   moveFocusLeftBehind,
   noteFocusWithin,
@@ -60,10 +59,6 @@ import {useFocusLeavingChange} from '../utils/useFocusLeavingChange';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {
   applyLayoutChangeTransition,
-  holdLayoutExit,
-  playLayoutChange,
-  releaseLayoutExit,
-  reportLayoutChange,
   type AnimatedLayout,
 } from '../motion/animatedLayout';
 import {CollapsibleGroupPresentationContext} from './CollapsibleGroupContext';
@@ -380,23 +375,21 @@ export function Collapsible({
   // changes.
   const contentRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const layoutChange = useMemo(
-    () => reportLayoutChange(animatedLayout, contentRef),
-    [animatedLayout],
-  );
+  const reveal = useLayoutReveal(isOpen, animatedLayout, contentRef);
   // Every open-state change, whatever caused it (a click, an owner-set
   // `isOpen`, a group's value), is measured before it lands (`spec:AST-105`
   // FR1): LayoutChangeSnapshot calls this in the commit, before the DOM
   // changes. The chevron (the trigger's Icon, its `icon` theming target)
   // turns on the glide's motion too.
+  const {measureBefore} = reveal;
   const measureChange = useCallback(() => {
     applyLayoutChangeTransition(
       animatedLayout,
       triggerRef.current?.querySelector<HTMLElement>(':scope > .astryx-icon') ??
         null,
     );
-    layoutChange.measureBefore();
-  }, [animatedLayout, layoutChange]);
+    measureBefore();
+  }, [animatedLayout, measureBefore]);
   // Without a handle the chevron keeps the theme's own turn: a spring a handle
   // set stays only while it is passed (`spec:AST-105` FR2).
   useLayoutEffect(() => {
@@ -410,57 +403,8 @@ export function Collapsible({
     }
   }, [animatedLayout]);
   // A close with a handle keeps the content rendered while it plays its exit
-  // (the exit makes it inert and gives up its space), then hides it
-  // (`spec:AST-105` FR4). Derived from the open state as it changes, during
-  // render, so the closing commit already keeps it.
-  const [renderedIsOpen, setRenderedIsOpen] = useState(isOpen);
-  const [isExiting, setIsExiting] = useState(false);
-  if (renderedIsOpen !== isOpen) {
-    setRenderedIsOpen(isOpen);
-    setIsExiting(!isOpen && animatedLayout != null);
-  }
-  const endExit = useCallback(() => {
-    // eslint-disable-next-line @eslint-react/set-state-in-effect -- holdLayoutExit decides from layout read in the closing commit (the content's place in the area's visible part, Reduce Motion and the pointer, and whether an end margin frees its space); an exit it does not hold hides the content before the frame paints
-    setIsExiting(false);
-  }, []);
-  const wasOpenRef = useRef(isOpen);
-  useLayoutEffect(() => {
-    if (wasOpenRef.current === isOpen) {
-      return;
-    }
-    wasOpenRef.current = isOpen;
-    const content = contentRef.current;
-    if (content == null) {
-      return;
-    }
-    // A change that was not measured (no handle) lands at once, entrance and
-    // exit included, so the content and what follows stay in step.
-    const isMeasured = layoutChange.animate();
-    if (isOpen) {
-      // Opened again mid-exit: the content takes its place in flow.
-      releaseLayoutExit(content);
-      if (isMeasured) {
-        playLayoutChange(animatedLayout, content);
-      }
-      return;
-    }
-    const isHeld =
-      isExiting &&
-      isMeasured &&
-      holdLayoutExit(animatedLayout, content, endExit);
-    if (isExiting && !isHeld) {
-      // An exit holdLayoutExit did not hold (unmeasured, out of view, Reduce
-      // Motion with a fine pointer, or no margin frees its space): hide the
-      // content before this frame paints.
-      endExit();
-    }
-  }, [isOpen, isExiting, layoutChange, animatedLayout, endExit]);
-  useLayoutEffect(() => {
-    if (!isOpen && !isExiting && contentRef.current != null) {
-      // Hidden again after its exit: drop the exit's inline values.
-      releaseLayoutExit(contentRef.current);
-    }
-  }, [isOpen, isExiting]);
+  // (`spec:AST-105` FR4).
+  const {isExiting} = reveal;
 
   // Focus inside the content when it closes would be lost to the page once
   // the content hides. It moves to the trigger that closes it (AR4); focus
