@@ -10,7 +10,14 @@
  */
 
 import {InternationalizationProvider} from '../i18n';
-import {Suspense, startTransition, use, useState, type ReactNode} from 'react';
+import {
+  Activity,
+  Suspense,
+  startTransition,
+  use,
+  useState,
+  type ReactNode,
+} from 'react';
 import {describe, it, expect, vi, beforeEach} from 'vitest';
 import {render, screen, act, fireEvent, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -968,6 +975,36 @@ describe('Slider', () => {
         }
       },
     );
+
+    it('carries the emitted value when the owner hides the slider in its onChange', async () => {
+      const user = userEvent.setup();
+      const onChangeEnd = vi.fn();
+      function Owner() {
+        const [value, setValue] = useState(50);
+        const [isHidden, setIsHidden] = useState(false);
+        return (
+          <Activity mode={isHidden ? 'hidden' : 'visible'}>
+            <Slider
+              label="Volume"
+              value={value}
+              step={5}
+              onChange={(next: number) => {
+                setValue(next);
+                setIsHidden(true);
+              }}
+              onChangeEnd={onChangeEnd}
+            />
+          </Activity>
+        );
+      }
+      render(<Owner />);
+      act(() => {
+        screen.getByRole('slider').focus();
+      });
+      await user.keyboard('{ArrowRight}');
+      expect(onChangeEnd).toHaveBeenCalledOnce();
+      expect(onChangeEnd).toHaveBeenCalledWith(55);
+    });
 
     it('does not fire when the owner unmounts the slider in its onChange', async () => {
       const user = userEvent.setup();

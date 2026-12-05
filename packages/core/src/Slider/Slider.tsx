@@ -1013,7 +1013,7 @@ export function Slider({ref, ...props}: SliderProps) {
       from: ReadonlyArray<number> = values,
     ) => {
       if (isDisabled) {
-        return;
+        return undefined;
       }
       // Home and End pass the bound itself (`snap: false`). The step grid is
       // anchored at `min`, so Home always landed there; `max` may lie off the
@@ -1047,9 +1047,10 @@ export function Slider({ref, ...props}: SliderProps) {
         currentValues[1] = clamp(currentValues[1], min, max);
 
         (onChange as SliderRangeProps['onChange'])?.(currentValues);
-      } else {
-        (onChange as SliderSingleProps['onChange'])?.(clamped);
+        return currentValues;
       }
+      (onChange as SliderSingleProps['onChange'])?.(clamped);
+      return [clamped];
     },
     [
       isDisabled,
@@ -1066,7 +1067,7 @@ export function Slider({ref, ...props}: SliderProps) {
   const onChangeEndRef = useCommittedRef(onChangeEnd);
 
   const fireChangeEnd = useCallback(
-    (newValues?: number[]) => {
+    (newValues?: ReadonlyArray<number>) => {
       const currentValues = newValues ?? valuesRef.current;
       const cb = onChangeEndRef.current;
       // The committed values decide the shape: an owner can answer onChange by
@@ -1499,14 +1500,20 @@ export function Slider({ref, ...props}: SliderProps) {
       const toBound = e.key === 'Home' || e.key === 'End';
       // The owner renders the step first, so onChangeEnd carries the value
       // the owner rendered, after any clamp, snap or rejection.
+      const track = trackRef.current;
+      let emitted: ReadonlyArray<number> | undefined;
       // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the owner must render the step before onChangeEnd reads it
       flushSync(() => {
-        updateValue(thumbIndex, newVal, !toBound);
+        emitted = updateValue(thumbIndex, newVal, !toBound);
       });
-      // An owner that unmounts the slider in its onChange ends the interaction
-      // with no rendered value to report.
       if (trackRef.current != null) {
         fireChangeEnd();
+      } else if (track?.isConnected === true && emitted != null) {
+        // A hidden tree (Activity, or a suspended boundary) keeps its DOM but
+        // detaches its refs, so its committed values cannot be read. It
+        // reports the value the slider emitted. An unmounted slider reports
+        // nothing.
+        fireChangeEnd(emitted);
       }
     },
     [
