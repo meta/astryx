@@ -136,7 +136,7 @@ export const docs = {
       name: 'triggerProps',
       type: "{ref, 'aria-describedby', 'aria-expanded'?, onClick?}",
       description:
-        "Props to spread on the trigger: ref and aria-describedby, present in server markup. With clickTrigger: 'toggle', also aria-expanded (true while the tooltip is pinned) and the onClick that pins or closes it. Compose your own onClick or aria-describedby with these yourself.",
+        "Props to spread on the trigger: ref and aria-describedby, present in server markup. With clickTrigger: 'toggle', also aria-expanded (true while the tooltip is pinned) and the onClick that pins or closes it. On an element that is not a native button it also gives the button role, one Tab stop, and Enter and Space as a click. Compose your own onClick, onKeyDown or aria-describedby with these yourself.",
     },
   ],
   usage: {
@@ -206,7 +206,7 @@ export const docsDense = {
     show: 'opens + holds until hide()/Escape/outside press/focus leave; announces once; onShow. Controlled: onShow only. No-op when disabled.',
     hide: 'closes; onHide. Controlled: onHide only.',
     triggerProps:
-      'spread on trigger: ref + aria-describedby (in SSR); toggle adds aria-expanded + onClick.',
+      'spread on trigger: ref + aria-describedby (in SSR); toggle adds aria-expanded + onClick, and on a non-button element role=button, tabIndex 0, Enter/Space.',
   },
   usage: {
     description:

@@ -102,6 +102,19 @@ function ClickTip(props: TooltipOptions): ReactElement {
   );
 }
 
+/** A non-button trigger, a span, that spreads triggerProps. */
+function SpanTip(props: TooltipOptions): ReactElement {
+  const tooltip = useTooltip(props);
+  return (
+    <>
+      <span aria-label="Status" {...tooltip.triggerProps}>
+        ●
+      </span>
+      {tooltip.renderTooltip(TIP)}
+    </>
+  );
+}
+
 /** A plain trigger that reads triggerProps without spreading it. */
 function PropsProbe(props: {
   options?: TooltipOptions;
@@ -237,6 +250,39 @@ describe('useTooltip triggerProps and clickTrigger (component:Tooltip FR14, FR15
     fireEvent.keyDown(document, {key: 'Escape'});
     expect(shows()).toBe(false);
     expect(trigger()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('gives a span trigger the button role, one Tab stop, and Enter and Space as a click', () => {
+    render(<SpanTip clickTrigger="toggle" />);
+    const span = screen.getByRole('button', {name: 'Status'});
+    expect(span).toHaveAttribute('tabindex', '0');
+    expect(span).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.keyDown(span, {key: 'Enter'});
+    expect(shows()).toBe(true);
+    expect(span).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(span, {key: 'Enter'});
+    expect(shows()).toBe(false);
+
+    // Space clicks on its release, as a button does.
+    fireEvent.keyDown(span, {key: ' '});
+    expect(shows()).toBe(false);
+    fireEvent.keyUp(span, {key: ' '});
+    expect(shows()).toBe(true);
+    expect(span).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('adds no role, Tab stop or keys to a native button', () => {
+    render(<ClickTip clickTrigger="toggle" />);
+    expect(trigger()).not.toHaveAttribute('role');
+    expect(trigger()).not.toHaveAttribute('tabindex');
+  });
+
+  it('gives a span trigger nothing without clickTrigger', () => {
+    render(<SpanTip />);
+    const span = screen.getByLabelText('Status');
+    expect(span).not.toHaveAttribute('role');
+    expect(span).not.toHaveAttribute('tabindex');
   });
 
   it('without clickTrigger, a press on the trigger still hides its preview', () => {
