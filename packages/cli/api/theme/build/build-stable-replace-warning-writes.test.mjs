@@ -151,6 +151,22 @@ describe('a theme file that is a link', () => {
     expect(err.suggestions[0].name).toMatch(/ theme build real\/l\.mjs$/);
   });
 
+  it('names the path from the working folder as given on Windows, where `..` resolves from it', async () => {
+    linked('./nowhere.mjs');
+    const realTmp = fs.realpathSync(tmpDir);
+    const via = path.join(realTmp, 'via');
+    fs.symlinkSync(realTmp, via);
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', {value: 'win32'});
+    try {
+      const {err} = await captured(() => themeBuild('l.mjs', {}, {cwd: via}));
+      expect(err?.code).toBe('ERR_THEME_LOAD');
+      expect(err.message).toContain('l.mjs is a link to ../real/l.mjs');
+    } finally {
+      if (platform) Object.defineProperty(process, 'platform', platform);
+    }
+  });
+
   it('whose import resolves from either folder builds', async () => {
     const real = linked('./tokens.mjs');
     for (const dir of [tmpDir, real])

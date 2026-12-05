@@ -4957,14 +4957,19 @@ async function themeBuildInternal(
     // failure (a package not installed) keeps its own remedy.
     // Paths named from the real working folder, as the real file is: a
     // folder given through a link still names the file from where it is.
-    const realCwd = realDir(cwd);
+    // On Windows the working folder keeps a junction's linked spelling and
+    // `..` resolves from it, so paths stay named from `cwd` there.
+    const isWindows = process.platform === 'win32';
+    const namedFromCwd = isWindows ? cwd : realDir(cwd);
     let link = null;
     try {
       if (
         fs.lstatSync(filePath).isSymbolicLink() &&
         /Cannot find (?:module|package) '\.\.?\//.test(err.message)
       )
-        link = path.relative(realCwd, fs.realpathSync(filePath));
+        link =
+          path.relative(namedFromCwd, fs.realpathSync(filePath)) ||
+          fs.realpathSync(filePath);
     } catch {
       link = null;
     }
@@ -4992,9 +4997,11 @@ async function themeBuildInternal(
                     (climbsOut(link) || path.isAbsolute(link)
                       ? path
                           .relative(
-                            realCwd,
+                            namedFromCwd,
                             path.join(
-                              realDir(path.dirname(filePath)),
+                              isWindows
+                                ? path.dirname(filePath)
+                                : realDir(path.dirname(filePath)),
                               `${path.basename(filePath).replace(/\.[^.]+$/, '')}.css`,
                             ),
                           )
