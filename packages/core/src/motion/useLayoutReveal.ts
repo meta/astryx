@@ -85,12 +85,6 @@ export function useLayoutReveal(
     wasOpenRef.current = isOpen;
     const region = regionRef.current;
     if (region == null) {
-      // The region is not mounted (its owner renders it only in some states),
-      // so there is no exit to play: end it now, or the region would mount
-      // later with its exit still pending and show while closed.
-      if (isExiting) {
-        endExit();
-      }
       return;
     }
     // A change that was not measured (no handle) lands at once, entrance and
@@ -115,6 +109,16 @@ export function useLayoutReveal(
       endExit();
     }
   }, [isOpen, isExiting, layoutChange, animatedLayout, regionRef, endExit]);
+  // Effect: syncs a pending exit with a region that is no longer rendered.
+  // An owner may render the region only in some states. A close while it is
+  // not rendered, or an unmount mid-exit, leaves no exit to finish, so the
+  // exit ends here; otherwise the region would render again later with its
+  // exit still pending and show while closed.
+  useLayoutEffect(() => {
+    if (isExiting && regionRef.current == null) {
+      endExit();
+    }
+  });
   // Effect: syncs the exit's inline styles with the hidden region.
   useLayoutEffect(() => {
     if (!isOpen && !isExiting && regionRef.current != null) {
