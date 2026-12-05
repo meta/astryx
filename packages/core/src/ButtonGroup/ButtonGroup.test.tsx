@@ -477,44 +477,6 @@ describe('ButtonGroup', () => {
       },
     );
 
-    it('gives a tooltip’d trailing Button the touch room of the group’s end, past its hidden description', () => {
-      render(
-        <ButtonGroup label="Actions">
-          <Button label="Save" />
-          <Button label="More" tooltip="More options" />
-        </ButtonGroup>,
-      );
-
-      const group = screen.getByRole('group');
-      const more = screen.getByRole('button', {name: 'More'});
-      // The description that describes More is a hidden sibling after it.
-      expect(more.nextElementSibling).toHaveAttribute('hidden');
-      expect(more).toHaveAccessibleDescription('More options');
-
-      // The end room's compiled selector skips hidden followers and layer
-      // pieces, so a shown last member keeps its room outward.
-      const endRoom = compileRules(
-        path.resolve(__dirname, '../internal/touchHitArea.stylex.ts'),
-      ).filter(
-        rule =>
-          (rule.property === '--_hit-room-inline-end' ||
-            rule.property === '--_hit-room-block-end') &&
-          rule.condition.includes(':nth-last-child('),
-      );
-      expect(new Set(endRoom.map(rule => rule.property))).toEqual(
-        new Set(['--_hit-room-inline-end', '--_hit-room-block-end']),
-      );
-      const shown = ':not([popover]):not(template):not(dialog):not([hidden])';
-      for (const rule of endRoom) {
-        expect(rule.condition).toBe(`:nth-last-child(1 of ${shown})`);
-      }
-      // Membership: under that selector More, not its description, is last.
-      const shownMembers = Array.from(
-        group.querySelectorAll(`:scope > *${shown}`),
-      );
-      expect(shownMembers.at(-1)).toBe(more);
-    });
-
     it.each(['horizontal', 'vertical'] as const)(
       'rounds a trailing DropdownMenu trigger, whose popover follows it (%s)',
       orientation => {

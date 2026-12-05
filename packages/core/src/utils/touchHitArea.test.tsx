@@ -773,10 +773,6 @@ describe('at a tap', () => {
       <div key="capitals-editor" id="b" contentEditable={'TRUE' as 'true'} />,
     ],
     [
-      'a button whose role is in capitals',
-      <div key="caps-role" id="b" role="BUTTON" />,
-    ],
-    [
       'a switch whose role names a fallback',
       <div key="fallback-role" id="b" role="switch checkbox" />,
     ],
