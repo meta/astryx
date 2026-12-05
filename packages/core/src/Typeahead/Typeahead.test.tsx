@@ -4408,6 +4408,7 @@ describe('input busy: isLoading and changeAction', () => {
         value={null}
         onChange={() => {}}
         changeAction={changeAction}
+        hasClear={false}
         debounceMs={0}
       />,
     );
@@ -4416,9 +4417,9 @@ describe('input busy: isLoading and changeAction', () => {
     await waitFor(() => {
       expect(token(container)).toHaveTextContent('Apple');
     });
-    fireEvent.keyDown(screen.getByRole('button', {name: /Apple$/}), {
-      key: 'Backspace',
-    });
+    const button = screen.getByRole('button', {name: /Apple$/});
+    button.focus();
+    fireEvent.keyDown(button, {key: 'Backspace'});
     await waitFor(() => {
       expect(input).toHaveValue('Apple');
     });
