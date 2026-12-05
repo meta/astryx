@@ -252,7 +252,7 @@ disclosure.
 ### DEC-3 — `useCollapsible` hands a separate button its disclosure wiring
 
 **Reference:** `component:Collapsible/DEC-3`
-**Decider:** `cixzhang`, `2026-12-04` (decision card, option A)
+**Decider:** `cixzhang`, `2026-12-04 08:22 PT` (decision card, option A)
 
 A button elsewhere on the page that opens an inline area or a side panel says
 whether it is open and points at what it opens, with no `aria-*` written by
