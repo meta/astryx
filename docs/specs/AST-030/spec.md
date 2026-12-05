@@ -1007,8 +1007,8 @@ Rejected: keeping the suites on every pull request update (spend); a separate
 scheduled or daily owner (FR12 keeps one canonical workflow).
 
 **Amended 2026-12-04.** The visual check blocks a pull request's own screenshot
-changes and checks wide pull requests within a cap; drift already on `main`
-stays reported only. Decider: `cixzhang`, `2026-12-04`, choosing "Block it, and
+changes and checks wide pull requests within a cap; a screenshot `main`'s latest green
+release report lists as changed, with the same new image, is reported only. Decider: `cixzhang`, `2026-12-04`, choosing "Block it, and
 check wide PRs too (capped)". Rejected: report only; blocking while skipping
 wide pull requests.
 

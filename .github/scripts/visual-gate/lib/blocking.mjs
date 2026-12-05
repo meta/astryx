@@ -69,6 +69,8 @@ export function representedComponents(ranked, representatives) {
  * @returns {Set<string>}
  */
 export function baselineUpdates(baseManifest, headManifest) {
+  // An unknown base baseline credits nothing, rather than every head shot.
+  if (baseManifest == null) return new Set();
   const base = baseManifest?.shots ?? {};
   const updated = new Set();
   for (const [key, shot] of Object.entries(headManifest?.shots ?? {})) {
@@ -131,7 +133,7 @@ export function decideBlocking({
 }
 
 /** The step summary for a decision; `enforced` says whether it fails the job. */
-export function blockingSummary(decision, {enforced}) {
+export function blockingSummary(decision, {enforced, baseUnreadable = false}) {
   const list = entries =>
     entries
       .map(
@@ -140,6 +142,12 @@ export function blockingSummary(decision, {enforced}) {
       )
       .join('\n');
   const lines = ['## Visual check: own changes', ''];
+  if (baseUnreadable) {
+    lines.push(
+      '**Base baseline unreadable:** no baseline this pull request adds or changes is listed.',
+      '',
+    );
+  }
   if (decision.own.length) {
     lines.push(
       enforced

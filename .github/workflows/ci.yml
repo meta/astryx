@@ -2599,7 +2599,7 @@ jobs:
       - name: Fail on the pull request's own screenshot changes
         if: needs.pr-visual.outputs.visual_blocks == 'true'
         run: |
-          echo "::error title=Screenshot change::This pull request moves screenshots without updating their reviewed baseline; pr-visual's step summary lists them (spec:AST-030 FR12)."
+          echo "::error title=Screenshot change::This pull request moves screenshots that do not match their reviewed baseline: either it does not update the baseline, or the updated baseline still differs; pr-visual's step summary lists them (spec:AST-030 FR12)."
           exit 1
 
       - name: Require expected test-owner outcomes
@@ -6110,11 +6110,11 @@ jobs:
           name: pr-analysis
 
       # Without ci:run-visual a pull request gets the default touched check:
-      # only the Core components it touches, never their reverse dependents
-      # and never the release plan; a wide change skips it (spec:AST-030
-      # FR12).
-      # A wide change writes a skipped verdict naming ci:run-visual, so the
-      # pull-request comment says how to run the full suite.
+      # the Core components it touches, never their reverse dependents and
+      # never the release plan. A wide change is checked within the screenshot
+      # cap, its most affected components first (spec:AST-030 FR12). It first
+      # writes a skipped verdict naming ci:run-visual, so the pull-request
+      # comment still names the full suite if the capped check does not run.
       - name: Decide the default touched visual check
         id: touched
         if: github.event_name == 'pull_request' && needs.run-labels.outputs.visual != 'true' && steps.visual-scope.outputs.has_stable_visual == 'true'
@@ -6321,8 +6321,10 @@ jobs:
           set -u
           api() { curl -fsSL --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H "${2:-Accept: application/vnd.github+json}" "https://api.github.com/repos/$REPO/$1"; }
           # The baseline the branch started from: a refresh on main after the branch point is not this pull request's.
+          # Without the merge base the base baseline is unknown, and no baseline update is credited.
           MERGE_BASE=$(api "compare/$BASE_SHA...$HEAD_SHA" | jq -r '.merge_base_commit.sha // empty' 2>/dev/null)
-          api "contents/.github/visual-baseline/manifest.json?ref=${MERGE_BASE:-$BASE_SHA}" 'Accept: application/vnd.github.raw' > .base-visual-baseline.json 2>/dev/null || rm -f .base-visual-baseline.json
+          rm -f .base-visual-baseline.json
+          [ -z "$MERGE_BASE" ] || api "contents/.github/visual-baseline/manifest.json?ref=$MERGE_BASE" 'Accept: application/vnd.github.raw' > .base-visual-baseline.json 2>/dev/null || rm -f .base-visual-baseline.json
           api "contents/.github/scripts/visual-gate/visual-gate.config.json?ref=$BASE_SHA" 'Accept: application/vnd.github.raw' > .base-visual-config.json 2>/dev/null || rm -f .base-visual-config.json
           # main's latest green release check that kept its report.
           mkdir -p .main-visual-report

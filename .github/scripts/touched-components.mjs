@@ -67,9 +67,10 @@ export function foundationChanges(files) {
 }
 
 /**
- * Whether the default check runs: at most MAX_TOUCHED_COMPONENTS touched
- * component folders and no foundation changed. A wide change skips it;
- * nothing starts a full suite on its own. Folders are counted, as the
+ * Whether a change is wide: more than MAX_TOUCHED_COMPONENTS touched component
+ * folders, or a foundation change. A wide change skips the touched
+ * accessibility and RTL checks, and its visual check runs within WIDE_SHOT_CAP
+ * shots; nothing starts a full suite on its own. Folders are counted, as the
  * threshold's data counted them, so one change inside a multi-component
  * folder such as Chat is one component.
  */

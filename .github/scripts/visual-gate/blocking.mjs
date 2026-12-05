@@ -56,11 +56,12 @@ export function main(argv = process.argv.slice(2), env = process.env) {
     reportVerdict && reportManifest
       ? {verdict: reportVerdict, manifest: reportManifest}
       : null;
+  const baseBaseline = readJson(arg('base-baseline'));
   const decision = decideBlocking({
     verdict,
     manifest: readJson(arg('manifest')),
     updatedBaselines: baselineUpdates(
-      readJson(arg('base-baseline')),
+      baseBaseline,
       readJson(arg('head-baseline')),
     ),
     mainReport,
@@ -77,7 +78,10 @@ export function main(argv = process.argv.slice(2), env = process.env) {
       out,
       `${JSON.stringify({...decision, enforced}, null, 2)}\n`,
     );
-  const summary = blockingSummary(decision, {enforced});
+  const summary = blockingSummary(decision, {
+    enforced,
+    baseUnreadable: baseBaseline == null,
+  });
   process.stdout.write(summary);
   const summaryOutput = arg('summary-output');
   if (summaryOutput) fs.appendFileSync(summaryOutput, summary);

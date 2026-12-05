@@ -263,3 +263,27 @@ describe('representedComponents (spec:AST-030 FR12 wide pull requests)', () => {
     });
   });
 });
+
+describe('an unknown base baseline (spec:AST-030 FR12)', () => {
+  it('credits no baseline update, rather than every head shot', () => {
+    expect(
+      baselineUpdates(null, {shots: {a: {sha256: 'x'}, b: {sha256: 'y'}}}),
+    ).toEqual(new Set());
+  });
+
+  it('says so in the summary', () => {
+    const decision = {
+      own: [],
+      mainDrift: [],
+      baselineUpdated: [],
+      beyondCap: [],
+      blocks: false,
+    };
+    expect(
+      blockingSummary(decision, {enforced: false, baseUnreadable: true}),
+    ).toContain('**Base baseline unreadable:**');
+    expect(blockingSummary(decision, {enforced: false})).not.toContain(
+      'Base baseline unreadable',
+    );
+  });
+});
