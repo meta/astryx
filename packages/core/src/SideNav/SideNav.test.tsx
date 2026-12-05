@@ -1280,6 +1280,39 @@ describe('SideNavItem', () => {
     expect(indentOf(general)).toBe('calc(1 * var(--spacing-6))');
   });
 
+  it('keeps a group closed while the rail was collapsed hidden when the rail reopens', () => {
+    // The group is not rendered in a collapsed rail, so its close has no exit
+    // to play. Its rows must not show when the rail opens again.
+    function Nav({
+      isRailCollapsed,
+      isGroupCollapsed,
+    }: {
+      isRailCollapsed: boolean;
+      isGroupCollapsed: boolean;
+    }) {
+      return (
+        <SideNav collapsible={{isCollapsed: isRailCollapsed, hasButton: false}}>
+          <SideNavItem
+            label="Settings"
+            collapsible={{isCollapsed: isGroupCollapsed}}>
+            <SideNavItem label="General" href="/settings/general" />
+          </SideNavItem>
+        </SideNav>
+      );
+    }
+    const {rerender} = render(
+      <Nav isRailCollapsed={false} isGroupCollapsed={false} />,
+    );
+    rerender(<Nav isRailCollapsed isGroupCollapsed={false} />);
+    rerender(<Nav isRailCollapsed isGroupCollapsed />);
+    rerender(<Nav isRailCollapsed={false} isGroupCollapsed />);
+    const group = document.querySelector<HTMLElement>(
+      '[role="group"][aria-labelledby]',
+    );
+    expect(group).not.toBeNull();
+    expect(declaredOn(group!, 'display')).toEqual(['none']);
+  });
+
   it('never clips an open group, and hides a closed one', async () => {
     // Nested rows sit flush with the group, so a clip would cut off their
     // focus ring. The group clips only while its reveal plays.

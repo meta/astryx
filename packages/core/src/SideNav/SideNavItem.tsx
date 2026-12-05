@@ -38,7 +38,6 @@ import {
   use,
   useCallback,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -56,13 +55,8 @@ import {
   radiusVars,
 } from '../theme/tokens.stylex';
 import {LayoutChangeSnapshot} from '../motion/LayoutChangeSnapshot';
-import {
-  createAnimatedLayout,
-  holdLayoutExit,
-  playLayoutChange,
-  releaseLayoutExit,
-  reportLayoutChange,
-} from '../motion/animatedLayout';
+import {createAnimatedLayout} from '../motion/animatedLayout';
+import {useLayoutReveal} from '../motion/useLayoutReveal';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import type {LinkComponentType} from '../Link/types';
@@ -644,63 +638,8 @@ export function SideNavItem({
       ),
     [],
   );
-  const groupChange = useMemo(
-    () => reportLayoutChange(groupLayout, groupRef),
-    [groupLayout],
-  );
-  const measureGroupChange = useCallback(
-    () => groupChange.measureBefore(),
-    [groupChange],
-  );
-  // A close keeps the group rendered while it plays its exit, then hides it.
-  // Derived during render, so the closing commit already keeps it.
-  const [renderedIsCollapsed, setRenderedIsCollapsed] =
-    useState(isItemCollapsed);
-  const [isGroupExiting, setIsGroupExiting] = useState(false);
-  if (renderedIsCollapsed !== isItemCollapsed) {
-    setRenderedIsCollapsed(isItemCollapsed);
-    setIsGroupExiting(isItemCollapsed);
-  }
-  const endGroupExit = useCallback(() => {
-    // eslint-disable-next-line @eslint-react/set-state-in-effect -- holdLayoutExit decides from layout read in the closing commit; an exit it does not hold hides the group before the frame paints
-    setIsGroupExiting(false);
-  }, []);
-  const wasCollapsedRef = useRef(isItemCollapsed);
-  // Effect: syncs the shared reveal's Web Animations with the group's open
-  // state, after the commit that changes it.
-  useLayoutEffect(() => {
-    if (wasCollapsedRef.current === isItemCollapsed) {
-      return;
-    }
-    wasCollapsedRef.current = isItemCollapsed;
-    const group = groupRef.current;
-    if (group == null) {
-      return;
-    }
-    // A change that was not measured lands at once.
-    const isMeasured = groupChange.animate();
-    if (!isItemCollapsed) {
-      releaseLayoutExit(group);
-      if (isMeasured) {
-        playLayoutChange(groupLayout, group);
-      }
-      return;
-    }
-    const isHeld =
-      isGroupExiting &&
-      isMeasured &&
-      holdLayoutExit(groupLayout, group, endGroupExit);
-    if (isGroupExiting && !isHeld) {
-      endGroupExit();
-    }
-  }, [isItemCollapsed, isGroupExiting, groupChange, groupLayout, endGroupExit]);
-  // Effect: syncs the exit's inline styles with the hidden group.
-  useLayoutEffect(() => {
-    if (isItemCollapsed && !isGroupExiting && groupRef.current != null) {
-      // Hidden again after its exit: drop the exit's inline values.
-      releaseLayoutExit(groupRef.current);
-    }
-  }, [isItemCollapsed, isGroupExiting]);
+  const {measureBefore: measureGroupChange, isExiting: isGroupExiting} =
+    useLayoutReveal(!isItemCollapsed, groupLayout, groupRef);
 
   const displayIcon = isSelected && selectedIcon ? selectedIcon : icon;
 
