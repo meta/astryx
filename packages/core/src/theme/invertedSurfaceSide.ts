@@ -13,6 +13,9 @@
 import {pickInvertedSide} from '../hooks/mediaSide';
 import {parseColor} from '../utils/color';
 
+const WHITE = {r: 255, g: 255, b: 255, a: 1};
+const BLACK = {r: 0, g: 0, b: 0, a: 1};
+
 /** The inverted surfaces whose fill the theme knows. */
 export const INVERTED_SURFACE_TOKENS = [
   '--color-background-inverted',
@@ -36,11 +39,14 @@ export function invertedSideIn(
   if (fill === null || fill.a < 1) {
     return null;
   }
+  // An on-color the compiler cannot read stands in as white text on the dark
+  // side and black text on the light side, so the surface's own lightness
+  // still picks the side.
   const side = pickInvertedSide(
     fill,
     null,
-    parseColor(resolved['--color-on-dark'] ?? ''),
-    parseColor(resolved['--color-on-light'] ?? ''),
+    parseColor(resolved['--color-on-dark'] ?? '') ?? WHITE,
+    parseColor(resolved['--color-on-light'] ?? '') ?? BLACK,
   );
   return side === 'dark' || side === 'light' ? side : null;
 }

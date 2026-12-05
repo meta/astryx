@@ -131,6 +131,15 @@ describe('parseColor', () => {
     expect(parseColor('hsl(-120 100% 50%)')).toEqual(
       parseColor('hsl(240 100% 50%)'),
     );
+    expect(parseColor('hsl(+200 40% 94%)')).toEqual(
+      parseColor('hsl(200 40% 94%)'),
+    );
+    expect(parseColor('hsl(2e2 40% 94%)')).toEqual(
+      parseColor('hsl(200 40% 94%)'),
+    );
+    expect(parseColor('hsl(.5turn 40% 94%)')).toEqual(
+      parseColor('hsl(180 40% 94%)'),
+    );
     const blue = parseColor('hsl(240 100% 50%)');
     for (const angle of ['4.18879rad', '266.6667grad', '0.6667turn']) {
       const read = parseColor(`hsl(${angle} 100% 50%)`);

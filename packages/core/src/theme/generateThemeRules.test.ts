@@ -2860,6 +2860,22 @@ describe('a media surface that flips with the page', () => {
     }
   });
 
+  it('picks the tooltip side from the paint where the theme writes its on-colors in a form the compiler cannot read', () => {
+    const css = generateOnMediaCSS(
+      defineTheme({
+        name: 'oklch-on',
+        tokens: {
+          '--color-on-dark': 'oklch(1 0 0)',
+          '--color-on-light': 'oklch(0.2 0 0)',
+        },
+        components: {tooltip: {base: {backgroundColor: '#f4f6f8'}}},
+      }),
+    );
+    const tooltipPair =
+      '.astryx-tooltip [data-astryx-media="dark"][data-astryx-media-dark-page="light"]';
+    expect(css).toContain(`:is([data-astryx-media="light"], ${tooltipPair})`);
+  });
+
   it('keeps the tooltip on the dark side where the compiler cannot read its paint', () => {
     const css = generateOnMediaCSS(
       defineTheme({

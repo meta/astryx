@@ -128,7 +128,10 @@ function parseHsl(value: string): RGBA | null {
     .split(/[\s,/]+/)
     .filter(Boolean)
     .map(part => (part.toLowerCase() === 'none' ? '0' : part));
-  const angle = /^(-?[\d.]+)(deg|grad|rad|turn)?$/i.exec(hue ?? '');
+  const angle =
+    /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(deg|grad|rad|turn)?$/i.exec(
+      hue ?? '',
+    );
   if (angle === null || light === undefined) {
     return null;
   }
