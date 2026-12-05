@@ -191,6 +191,8 @@ No design record governs ToggleButtonGroup. Its root carries the
 - `component:ToggleButton` defers its pressed state and requests to the group
   for valued members (`component:ToggleButton` FR6).
 - `spec:AST-085` FR7 applies to group disablement.
+- `spec:AST-144` FR4: single mode already clears (FR4), so it is the toggle
+  form of a single choice that can be cleared and takes no `isDeselectable`.
 
 ## Verification map
 
