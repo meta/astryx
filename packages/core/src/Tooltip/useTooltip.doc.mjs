@@ -53,7 +53,7 @@ export const docs = {
       name: 'clickTrigger',
       type: "'none' | 'toggle'",
       description:
-        'What a click on the trigger does. none does nothing; toggle makes the trigger your own button: a click pins the tooltip open, and the next click closes it. Spread triggerProps on that button, which keeps its own accessible name. Hover and focus previews keep their behavior.',
+        'What a click on the trigger does. none: a press closes a showing preview and nothing pins it; toggle makes the trigger your own button: a click pins the tooltip open, and the next click closes it. Spread triggerProps on that button, which keeps its own accessible name. Hover and focus previews keep their behavior.',
       default: "'none'",
     },
     {
@@ -187,7 +187,7 @@ export const docsDense = {
     touchTrigger:
       'tap behavior with no hover; auto = tap unless trigger acts, tap = always, none = never.',
     clickTrigger:
-      "click behavior; none = nothing, toggle = own button's click pins/unpins (spread triggerProps).",
+      "click behavior; none = a press closes a preview, toggle = own button's click pins/unpins (spread triggerProps).",
     isEnabled: 'whether hover/focus triggers are enabled.',
     isOpen:
       'controlled open state: true force-show, false force-hide, undefined unmanaged.',

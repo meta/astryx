@@ -231,7 +231,8 @@ export interface TooltipOptions {
 
   /**
    * What a click on the trigger does:
-   * - `none`: nothing; hover and focus show the tooltip
+   * - `none`: a press on the trigger closes a showing preview, and nothing
+   *   pins it; hover and focus show the tooltip
    * - `toggle`: the trigger is your own button, and a click pins the tooltip
    *   open or closes it. Spread `triggerProps` on that button, which keeps its
    *   own accessible name. Hover and focus previews keep their behavior.
@@ -923,7 +924,13 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         // A mouse or pen press holds the preview, so the click pins it with
         // no flicker. A press that ends off the trigger with no click lets
         // it go (the show() hold rule).
-        if (!wasHeld && event.pointerType !== 'touch' && event.button === 0) {
+        // Only an uncontrolled tooltip has a preview to hold.
+        if (
+          !wasHeld &&
+          latestRef.current.isOpen === undefined &&
+          event.pointerType !== 'touch' &&
+          event.button === 0
+        ) {
           show();
           return;
         }
